@@ -37,14 +37,12 @@ const WORDS = {
     planner: 'Day cells',
     zoom: 'Zoom',
     day: 'Day',
-    stack: 'Stack Queue 2',
+    stack: 'Steps Queue 2',
     lineFrom: 'Line from',
     lineTo: 'to',
     pickDay: /^Pick a day to see its sessions and nights\.$/m,
     widen: 'Widen the plan',
-    icons: ['Alpha:F-001-T01: done', 'Alpha:F-001-T02: to do', 'Alpha:F-001-T03: running'],
-    stackAll: 'Stack all',
-    doneFold: '1 done',
+    stackAll: 'All steps',
     planned: 'Planned: 2 queues (set here, not read from running agents)',
     kept: /1\/10 done[\s\S]*9 h left \(estimate\)/,
     plannedBand: /0\/10 done/,
@@ -78,10 +76,8 @@ const WORDS = {
     planner: 'Celle dei giorni',
     zoom: 'Zoom',
     day: 'Giorno',
-    stack: 'Impila Coda 2',
-    icons: ['Alpha:F-001-T01: fatto', 'Alpha:F-001-T02: da fare', 'Alpha:F-001-T03: in corso'],
-    stackAll: 'Impila tutte',
-    doneFold: '1 fatti',
+    stack: 'Passi Coda 2',
+    stackAll: 'Tutti i passi',
     planned: 'Previste: 2 code (impostate qui, non lette dagli agenti in esecuzione)',
     kept: /1\/10 fatti[\s\S]*9 h rimaste \(stima\)/,
     plannedBand: /0\/10 fatti/,
@@ -246,45 +242,51 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
             [words.zoom, words.day],
           );
 
-          // F-181-T16 (river v2): each band lists one icon per step, named in words: done, running now, to do.
-          const icons = (b) =>
-            `[...${river}.querySelectorAll('[data-batch-id="${b}"] .bx-bb-steps bx-icon')].map((i) => i.getAttribute('aria-label') ?? i.querySelector('[aria-label]')?.getAttribute('aria-label'))`;
-          await until(`${river}.querySelectorAll('[data-batch-id="q1-b1"] .bx-bb-steps li').length === 10`, 5000);
-          assert.deepEqual((await evaluate(icons('q1-b1'))).slice(0, 3), words.icons);
-          assert.equal((await evaluate(icons('q1-b2'))).length, 3, 'the queued batch lists its steps too');
-          // Stack on a queue head shows its batches as full step cards, the done ones folded; kept on this device.
-          const stackOf = (i) => `${river}.querySelectorAll('.bx-rv-head .bx-rv-stack')[${i}]`;
-          const cards = (b) => `${river}.querySelectorAll('[data-batch-id="${b}"] .bx-bb-stack > bx-step-card').length`;
-          await evaluate(`${stackOf(0)}.click()`);
-          await until(`${stackOf(0)}.getAttribute('aria-pressed') === 'true'`, 5000);
-          assert.equal(await evaluate(cards('q1-b1')), 9, 'the open steps as cards; the done one folded');
-          assert.ok(
-            (
-              await evaluate(
-                `${river}.querySelector('[data-batch-id="q1-b1"] .bx-bb-stack bx-disclosure').textContent.trim()`,
-              )
-            ).startsWith(words.doneFold),
-            'the done step folded under one line',
+          // B-338 (owner 2026-12-12, ten › marks and no step on every batch card): each band lists its open steps as
+          // step cards (project, ID, title), never a bare row of icons; its done steps are counted on its meter line.
+          // The Steps toggle on a queue head folds that queue's batches to their count; kept on this device.
+          const cards = (b) =>
+            `[...${river}.querySelectorAll('[data-batch-id="${b}"] .bx-bb-stack > bx-step-card')].map((c) => c.innerText.replace(/\\s+/g, ' ').trim())`;
+          await until(
+            `${river}.querySelectorAll('[data-batch-id="q1-b1"] .bx-bb-stack > bx-step-card').length === 9`,
+            5000,
           );
-          assert.equal(await evaluate(cards('q2-b1')), 0, 'the other queue stays compact');
-          assert.equal(await evaluate(`localStorage.getItem('nerv.river.stacked')`), '[1]', 'kept on this device');
-          // Stack all, a switch in the river's toolbar, stacks every queue and unstacks them again.
+          assert.equal(await evaluate(`${river}.querySelectorAll('.bx-bb-steps').length`), 0, 'no bare icon row');
+          const q1 = await evaluate(cards('q1-b1'));
+          assert.match(q1[0], /Alpha:F-001-T02/);
+          assert.match(q1[0], /Invented step 2\b/);
+          assert.ok(
+            q1.some((c) => /Invented step 3\b/.test(c) && c.includes(words.running)),
+            `the claimed step says it runs: ${JSON.stringify(q1)}`,
+          );
+          assert.equal((await evaluate(cards('q1-b2'))).length, 3, 'the queued batch lists its steps too');
+          const stackOf = (i) => `${river}.querySelectorAll('.bx-rv-head .bx-rv-stack')[${i}]`;
+          assert.equal(await evaluate(`${stackOf(0)}.getAttribute('aria-pressed')`), 'true', 'steps shown by default');
+          await evaluate(`${stackOf(0)}.click()`);
+          await until(`${stackOf(0)}.getAttribute('aria-pressed') === 'false'`, 5000);
+          assert.equal((await evaluate(cards('q1-b1'))).length, 0, 'folded to its count');
+          assert.match(await evaluate(`${river}.querySelector('[data-batch-id="q1-b1"]').textContent`), words.kept);
+          assert.ok((await evaluate(cards('q2-b1'))).length > 0, 'the other queue keeps its steps');
+          assert.equal(await evaluate(`localStorage.getItem('nerv.river.folded')`), '[1]', 'kept on this device');
+          // All steps, a switch in the river's toolbar, shows every queue's steps, and folds every queue again.
           const all = `document.querySelector('[data-testid="rv-stack-all"] [role="switch"]')`;
           assert.equal(
             await evaluate(`document.querySelector('[data-testid="rv-stack-all"]').textContent.trim()`),
             words.stackAll,
           );
           await evaluate(`${all}.click()`);
-          await until(`${stackOf(1)}.getAttribute('aria-pressed') === 'true'`, 5000);
-          assert.ok((await evaluate(cards('q2-b1'))) > 0, 'Stack all stacks every queue');
+          await until(`${stackOf(0)}.getAttribute('aria-pressed') === 'true'`, 5000);
+          assert.equal(await evaluate(`localStorage.getItem('nerv.river.folded')`), '[]');
           await evaluate(AXE_SOURCE);
-          assert.deepEqual(await evaluate(AXE), { violations: [], undecided: [] }, 'axe, every queue stacked');
+          assert.deepEqual(await evaluate(AXE), { violations: [], undecided: [] }, 'axe, every queue with its steps');
           await evaluate(`${all}.click()`);
           await until(
             `${stackOf(0)}.getAttribute('aria-pressed') === 'false' && ${stackOf(1)}.getAttribute('aria-pressed') === 'false'`,
             5000,
           );
-          assert.equal(await evaluate(`localStorage.getItem('nerv.river.stacked')`), '[]');
+          assert.equal((await evaluate(cards('q2-b1'))).length, 0, 'every queue folded');
+          await evaluate(`${all}.click()`);
+          await until(`${stackOf(1)}.getAttribute('aria-pressed') === 'true'`, 5000);
 
           // F-181-T07: the running batch's steps: the done one says so, the claimed one is marked running with its claim.
           await evaluate(`${river}.querySelector('[data-batch-id="q1-b1"] button').click()`);
@@ -341,12 +343,70 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
               scrolls: list.scrollHeight > list.clientHeight + 1 && list.scrollTop > 0,
               headStill: Math.abs(head.getBoundingClientRect().top - top) < 1,
               contained: getComputedStyle(list).overscrollBehaviorY === 'contain',
-              riverFits: getComputedStyle(${river}.querySelector('bx-river')).getPropertyValue('--bx-river-max-height') === p.style.maxBlockSize,
+              // F-181-T23: the panel shares the river's row, so it never ends below the river.
+              riverFits:
+                p.getBoundingClientRect().bottom <=
+                ${river}.querySelector('bx-river').getBoundingClientRect().bottom + 1,
             };
           })()`);
           assert.deepEqual(fit, { inside: true, scrolls: true, headStill: true, contained: true, riverFits: true });
           // Back to the top of the view and the browser fixture's window.
           await evaluate(`document.querySelector('[data-testid="rv-panel"]').closest('.wg-view').scrollTop = 0`);
+          await page('Emulation.setDeviceMetricsOverride', {
+            width: 1440,
+            height: 1000,
+            deviceScaleFactor: 1,
+            mobile: false,
+          });
+          // F-181-T23 (owner 2026-12-11: the river and the page each drew a vertical scrollbar, side by side): at 1440
+          // and 1024 px the river scrolls in its own area and nothing around it scrolls as well.
+          const scrolling = `(() => {
+            const out = [];
+            for (let e = ${river}.querySelector('.bx-rv-scroll'); e; e = e.parentElement) {
+              const y = getComputedStyle(e).overflowY;
+              if ((e === document.scrollingElement || /auto|scroll/.test(y)) && e.scrollHeight > e.clientHeight + 1)
+                out.push(e.classList[0] ?? e.tagName);
+            }
+            return out;
+          })()`;
+          // F-181-T23 (CI run 48952561118 at 1024 × 768): the max height bounds bx-river's scroll area, under its own
+          // tools line, so the room is measured from that area's top. Both side columns open: the Workshop's side
+          // column and, beside the river, first the long batch's panel (q1-b1, open from above), then the plan column.
+          assert.equal(
+            await evaluate(`document.querySelector('[data-testid="wg-side-toggle"]').getAttribute('aria-expanded')`),
+            'true',
+          );
+          const oneScrollArea = async (column) => {
+            for (const [width, height] of [
+              [1440, 900],
+              [1024, 768],
+            ]) {
+              await page('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false });
+              await until(`${scrolling}.join() === 'bx-rv-scroll'`, 5000).catch(() => {});
+              assert.deepEqual(
+                await evaluate(scrolling),
+                ['bx-rv-scroll'],
+                `${width} × ${height} px, ${column}: one vertical scroll area`,
+              );
+            }
+          };
+          // CI run 48958023251: Linux's wider font wrapped the Italian lines more and the view scrolled again. A wider
+          // letter spacing stands in for any language or font that wraps more, so the case holds on every platform.
+          const wideText = `document.head.insertAdjacentHTML('beforeend', '<style id="rv-wide">*{letter-spacing:0.12em!important}</style>')`;
+          await oneScrollArea('batch panel');
+          await evaluate(wideText);
+          await oneScrollArea('batch panel, wide text');
+          await evaluate(`document.getElementById('rv-wide').remove()`);
+          await evaluate(
+            `document.querySelector('[data-testid="rv-panel"] button').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))`,
+          );
+          await until(`!!document.querySelector('[data-testid="rv-plan"] bx-calendar')`, 5000);
+          await oneScrollArea('plan column');
+          await evaluate(wideText);
+          await oneScrollArea('plan column, wide text');
+          await evaluate(`document.getElementById('rv-wide').remove()`);
+          await evaluate(`${river}.querySelector('[data-batch-id="q1-b1"] button').click()`);
+          await until(`!!document.querySelector('[data-testid="rv-panel"]')`, 5000);
           await page('Emulation.setDeviceMetricsOverride', {
             width: 1440,
             height: 1000,
@@ -436,6 +496,8 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           await until(`${river}.querySelectorAll('.bx-rv-head').length === 2`, 5000);
           await evaluate(AXE_SOURCE);
           assert.deepEqual(await evaluate(textContrast('nerv-river')), [], 'every river text reads at WCAG AA');
+          // B-338: the bands list their steps, so the panel opened above scrolled the view: axe reads it from its top.
+          await evaluate(`${river}.scrollIntoView({ block: 'start' })`);
           assert.deepEqual(await evaluate(AXE), { violations: [], undecided: [] }, 'axe');
 
           // F-181-T13: with no batch open, the right column is the plan: the calendar in its day-cell look with the
