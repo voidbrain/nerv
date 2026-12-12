@@ -38,6 +38,8 @@ const WORDS = {
     zoom: 'Zoom',
     day: 'Day',
     stack: 'Stack Queue 2',
+    lineFrom: 'Line from',
+    lineTo: 'to',
     icons: ['Alpha:F-001-T01: done', 'Alpha:F-001-T02: to do', 'Alpha:F-001-T03: running'],
     stackAll: 'Stack all',
     doneFold: '1 done',
@@ -67,6 +69,8 @@ const WORDS = {
     nightWord: 'Notte',
     back: 'Indietro',
     plan: 'Piano',
+    lineFrom: 'Linea da',
+    lineTo: 'a',
     planner: 'Celle dei giorni',
     zoom: 'Zoom',
     day: 'Giorno',
@@ -208,6 +212,18 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           const kept = await evaluate(`${river}.querySelector('[data-batch-id="q1-b1"]').textContent`);
           assert.match(kept, new RegExp(`Q1·1 · ${words.since} ${today}`));
           assert.doesNotMatch(kept, new RegExp(`· ${words.from} `));
+          // F-181-T08 (owner 2026-12-09: "I'd show lines too"; 2026-12-11: "overlapping, weird start end point, no
+          // arrows"): with no batch selected the river draws every dependency line, in bx-work-graph's line style
+          // (🧱 Bricks 0.25.0, B-040): an arrowhead, and a name in the page's words.
+          await until(`${river}.querySelectorAll('bx-river .bx-wg-line').length > 0`, 5000);
+          const lines = await evaluate(
+            `[...${river}.querySelectorAll('bx-river .bx-wg-line')].map((g) => [g.dataset.line, g.getAttribute('aria-label'), !!g.querySelector('.bx-wg-edge')?.getAttribute('marker-end')])`,
+          );
+          assert.ok(lines.some(([l]) => l.startsWith('q1-b1->')), `step 30 waits on step 1: ${JSON.stringify(lines)}`);
+          for (const [, name, arrow] of lines) {
+            assert.match(name, new RegExp(`^${words.lineFrom} \\S+ ${words.lineTo} \\S+$`), name);
+            assert.equal(arrow, true, `an arrowhead on ${name}`);
+          }
           // Each batch says when it starts.
           assert.match(
             await evaluate(`${river}.querySelector('[data-batch-id="q1-b2"]').textContent`),
