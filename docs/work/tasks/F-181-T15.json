@@ -8,7 +8,8 @@
   "acceptance": [
     "Re-cut by F-181-T20 (docs/design/river-v2.md, \"Second pass\", mock docs/design/river-v2/mock2.html), for the owner to choose: the right column's Unplanned zone lists the steps to place (owner steps 🧑 and night-run steps not in a slot; assumption in docs/design/river-v2.md); a step from Unplanned or the river's future goes to a day or a slot by drag and drop, or by right-click (the context-menu key, Shift+F10, a long press on a phone) Assign to…, a bx-menu of the next slots and \"A day…\"; the slot's steps are the ones F-170-T10 stores for a night or a session, so the calendar, Planned and the river show the same",
     "Italian and English; axe; no text breaks across lines (one line, ellipsis, the full text as the title); a browser test across the river and the calendar, committed failing first",
-    "2026-12-11: re-cut by the second design pass F-181-T20; the first-pass wording is in Git history"
+    "2026-12-11: re-cut by the second design pass F-181-T20; the first-pass wording is in Git history",
+    "2026-12-12 (Queue A batch 40), not started (the batch's context ran short after B-338-T01 and F-181-T23); 🧱 Bricks 0.26.0 has the parts it needs: bx-calendar's stepDrop, bx-river's stepMenu and its pool chips' drag"
   ],
   "dependsOn": [
     "F-181-T13",
