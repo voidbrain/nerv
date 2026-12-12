@@ -1266,7 +1266,7 @@ export class SummaryPanel {
     return [
       { id: 'macro', label: t.smMacro, sortable: true },
       { id: 'project', label: t.smProject, sortable: true },
-      { id: 'area', label: t.smArea, sortable: true },
+      { id: 'area', label: t.smArea, sortable: true, wrap: true },
       { id: 'done', label: t.smAreaDone, align: 'end', hint: t.smAreaDoneHint, sortable: true },
       { id: 'percent', label: '%', align: 'end', sortable: true },
       { id: 'hours', label: t.smAreaHours, align: 'end', sortable: true },
@@ -1892,7 +1892,7 @@ export class SummaryPanel {
     return [
       { id: 'kind', label: t.smProcedure, hint: t.smCheckHint },
       { id: 'state', label: t.smLastRun, hint: t.smStateHint },
-      { id: 'result', label: t.smResult, hint: t.smResultHint },
+      { id: 'result', label: t.smResult, hint: t.smResultHint, wrap: true },
     ];
   });
 
@@ -1974,8 +1974,8 @@ export class SummaryPanel {
     const t = this.t();
     return [
       { id: 'project', label: t.smGapProject, sortable: true },
-      { id: 'missing', label: t.smGapMissing },
-      { id: 'evidence', label: t.smGapEvidence },
+      { id: 'missing', label: t.smGapMissing, wrap: true },
+      { id: 'evidence', label: t.smGapEvidence, wrap: true },
       { id: 'fix', label: t.smGapFix },
       { id: 'decision', label: t.smGapDecision },
     ];

@@ -217,7 +217,7 @@ export class BacklogView {
     return [
       { id: 'id', label: t.blColId },
       ...(this.all() ? [{ id: 'project', label: t.blProject }] : []),
-      { id: 'title', label: t.blColTitle },
+      { id: 'title', label: t.blColTitle, wrap: true },
       { id: 'kind', label: t.blColKind },
       { id: 'priority', label: t.blColPriority },
       { id: 'status', label: t.blColStatus },

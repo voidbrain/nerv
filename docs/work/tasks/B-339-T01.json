@@ -4,9 +4,10 @@
   "parent": "B-339",
   "title": "Adopt Bricks B-046 in every NERV table and test it",
   "goal": "Adopt Bricks B-046 in every NERV table and test it",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
-    "With 🧱 Bricks:B-046 every NERV bx-data-table marks its one wrap column (title or description); a browser test committed failing first checks no ID, count, number, date or status cell spans two lines at 1440 px on Summary, Timeline and Order tables"
+    "With 🧱 Bricks:B-046 every NERV bx-data-table marks its one wrap column (title or description); a browser test committed failing first checks no ID, count, number, date or status cell spans two lines at 1440 px on Summary, Timeline and Order tables",
+    "2026-12-12 (Queue A batch 44), implemented on 🧱 Bricks 0.27.0 (B-046): NERV moves to @voidbrain/bricks ^0.27.0 and each table marks its long-text column wrap: the Backlog record title, the Timeline's Not scheduled step title, the Summary's area and check result, the gap table's Missing and Evidence (Fix in stays one line, as the style guide's Gap review says). Browser test committed failing first, test/workshop-table-lines.browser.mjs (en, it): on 0.26 the records table broke '🌱 F-141', '1 of 3 steps' and '13 Dec'; at 1440 px no cell outside the wrap column of the Backlog's All projects records table, the Not scheduled table and the Summary's areas table spans two lines, and the long title cell is the wrap column. The Order tab draws no table, so 'Order tables' was read as these; the fastest order gains table has no long-text column"
   ],
   "dependsOn": [
     "bricks:B-046-T01"
