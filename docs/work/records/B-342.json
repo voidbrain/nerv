@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "B-342",
+  "kind": "bug",
+  "title": "nerv models pilot-choice reads the Gauntlet ledger from the folder it is run in",
+  "priority": "P1",
+  "opened": "2026-12-12",
+  "reviewed": "2026-12-12"
+}

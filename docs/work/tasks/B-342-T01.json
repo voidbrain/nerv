@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "id": "B-342-T01",
+  "parent": "B-342",
+  "title": "Read the ledger from the install, and say when it is missing",
+  "goal": "Read the ledger from the install, and say when it is missing",
+  "status": "planned",
+  "acceptance": [
+    "Test committed failing first: run from any folder, the command reads the install's ledger (NERV_GAUNTLET_LEDGER still overrides); a missing ledger is said in one line naming the path, never read as no candidates"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.75 h agent",
+    "basis": "Estimated 2026-12-12 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-12",
+    "agentHours": 0.75
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 1543,
+      "note": "recorded"
+    }
+  ],
+  "areas": [
+    "models-and-pilots"
+  ]
+}
