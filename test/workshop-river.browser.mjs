@@ -288,6 +288,17 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           await evaluate(`${all}.click()`);
           await until(`${stackOf(1)}.getAttribute('aria-pressed') === 'true'`, 5000);
 
+          // F-181-T24: a stacked band's step card opens that step's task panel (🧱 Bricks:B-041 passes its click on).
+          const stacked = `[...${river}.querySelectorAll('[data-batch-id="q2-b1"] .bx-bb-stack > bx-step-card')].at(-1)`;
+          const stackedTitle = await evaluate(
+            `${stacked}.querySelector('button').innerText.match(/Invented step \\d+/)[0]`,
+          );
+          await evaluate(`${stacked}.querySelector('button').click()`);
+          await until(
+            `document.querySelector('[data-testid="wg-detail-head"]')?.innerText.includes(${JSON.stringify(stackedTitle)})`,
+            10000,
+          );
+
           // F-181-T07: the running batch's steps: the done one says so, the claimed one is marked running with its claim.
           await evaluate(`${river}.querySelector('[data-batch-id="q1-b1"] button').click()`);
           await until(`!!document.querySelector('[data-testid="rv-panel"]')`, 5000);
