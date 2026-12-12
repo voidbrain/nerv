@@ -37,7 +37,12 @@
     "agentHours": 6
   },
   "category": "code",
-  "prs": [],
+  "prs": [
+    {
+      "pr": 1561,
+      "note": "Queue A batch 51"
+    }
+  ],
   "areas": [
     "coding-agents"
   ]
