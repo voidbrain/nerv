@@ -1,0 +1,38 @@
+{
+  "version": 1,
+  "id": "F-181-T29",
+  "parent": "F-181",
+  "title": "The River opens with dependency lines off",
+  "goal": "Owner 2026-12-13: \"dep lines are very a problem. probably worth skipping them for building the river for now\", then \"keep just the subsequent lines, skip dependencies for now\". Reading (cheap to undo): the River opens with its dependency lines (a batch or pool step waiting on another) off and keeps the order lines (one batch to the next in its queue); the toolbar's dependency-lines switch works on the River so they can be turned on, and a choice made with it is kept on the device; the Graph keeps its own default. Line work (nerv:B-343-T02, bricks:B-052) waits until the River is built.",
+  "status": "planned",
+  "acceptance": [
+    "test/workshop-river-default-lines.browser.mjs: on a fresh device the River draws its queue-order lines and no dependency line, the dependency switch is enabled and off; switched on, dependency lines are drawn and stay on after a reload; the Graph's own line default is unchanged; Italian and English",
+    "test/workshop-river-lines.browser.mjs still runs with the dependency lines switched on"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.5 h agent",
+    "basis": "Estimated 2026-12-12 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-12",
+    "agentHours": 0.5
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "workshop-and-planning"
+  ]
+}

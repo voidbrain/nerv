@@ -3,7 +3,7 @@
   "id": "B-343-T02",
   "parent": "B-343",
   "title": "The river's lines follow a live switch of All steps",
-  "goal": "The river's lines follow a live switch of All steps",
+  "goal": "The river's lines follow a live switch of All steps. Waits until the River is built, by owner decision 2026-12-13 (\"dep lines are very a problem. probably worth skipping them for building the river for now\"): the River opens with dependency lines off (nerv:F-181-T29).",
   "status": "planned",
   "acceptance": [
     "Once 🧱 Bricks:B-052-T01 is released and NERV adopts it: test/workshop-river-lines.browser.mjs checks the owner's rule again right after All steps is switched off and on in the open River (no reload), Italian and English"
