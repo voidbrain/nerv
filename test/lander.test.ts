@@ -1,5 +1,5 @@
 // F-191-T07: NERV's lander. Every lander exit reaches someone: each PR the real tools/merge-when-green.mjs leaves
-// unlanded becomes an inbox notice with its failed check and log link, handed back to the coding job whose branch it
+// unlanded becomes an inbox notice with its failed check and log link, naming the coding job whose branch it
 // is or to the owner; a run with nothing landed is said too. The join tests run the real tool with a fake gh on PATH
 // (a stub lander would hide the cases that matter). Neutral invented data.
 import { after, describe, it } from 'node:test';
@@ -70,7 +70,7 @@ process.env.PATH = bin + delimiter + process.env.PATH;
 process.env.XDG_CACHE_HOME = join(dir, 'cache');
 after(() => rmSync(dir, { recursive: true, force: true }));
 
-const setup = (prs: string[], tool?: string) => {
+const setup = (prs: string[], tool?: string, more: Partial<ConstructorParameters<typeof Lander>[0]> = {}) => {
   writeFileSync(
     join(dir, 'state.json'),
     JSON.stringify(Object.fromEntries(prs.map((n) => [n, FIXTURE[n as keyof typeof FIXTURE]]))),
@@ -83,6 +83,7 @@ const setup = (prs: string[], tool?: string) => {
     notify: (m) => notices.push(m),
     every: 1,
     ...(tool ? { tool } : {}),
+    ...more,
   });
   return { db, lander, notices };
 };
@@ -91,7 +92,7 @@ const skip = process.platform === 'win32' ? 'the fake gh is a node script; spawn
 
 describe('every lander exit reaches someone (join with the real merge-when-green)', () => {
   it(
-    'one failed and one conflicting PR: each is a notice, the failed one with its check and log link, handed back',
+    'one failed and one conflicting PR: each is a notice, the failed one with its check and log link and its job',
     { skip, timeout: 60_000 },
     async () => {
       const { lander, notices } = setup(['11', '12', '13']);
@@ -108,14 +109,10 @@ describe('every lander exit reaches someone (join with the real merge-when-green
       );
       assert.ok(rows.every((r) => r.exit_code === 2));
       assert.ok(
-        notices.includes(
-          `Landing alpha#11 did not land, handed back to coding job job-1: check failed: lint (${LOG}).`,
-        ),
+        notices.includes(`Landing alpha#11 (coding job job-1) did not land: check failed: lint (${LOG}).`),
         notices.join('\n'),
       );
-      assert.ok(
-        notices.includes('Landing alpha#12 did not land, back to you: no coding job owns it: conflicts with its base.'),
-      );
+      assert.ok(notices.includes('Landing alpha#12 (no coding job owns it) did not land: conflicts with its base.'));
       assert.ok(
         notices.includes(
           'Lander for alpha landed #13; not landed: #11, #12 (exit 2: a PR conflicts with the default branch).',
@@ -137,10 +134,7 @@ describe('every lander exit reaches someone (join with the real merge-when-green
     lander.request({ repo: 'alpha', pr: 13, head: 'e'.repeat(40) }, 'one');
     await lander.settled('alpha');
     assert.equal(lander.rows()[0]!.state, 'new-head');
-    assert.match(
-      notices[0]!,
-      /^Landing alpha#13 did not land, back to you: no coding job owns it: a new head \(dddddddd\)/,
-    );
+    assert.match(notices[0]!, /^Landing alpha#13 \(no coding job owns it\) did not land: a new head \(dddddddd\)/);
   });
 });
 
@@ -193,6 +187,66 @@ describe('the landings table and restarts', () => {
   });
 });
 
+describe('review of #1559: every run settles once, with its real cause', () => {
+  const sleeper = () => {
+    const file = join(dir, 'stub-sleep.mjs');
+    writeFileSync(file, 'console.log("waiting for checks"); setTimeout(() => {}, 60_000);');
+    return file;
+  };
+
+  it('a lander that cannot start says why, once, and the repository is not tried again on its own', async () => {
+    const notices: string[] = [];
+    const lander = new Lander({
+      db: new DatabaseSync(':memory:'),
+      checkout: () => join(dir, 'moved-away'),
+      notify: (m) => notices.push(m),
+    });
+    lander.request({ repo: 'alpha', pr: 13, head: D }, 'one');
+    await lander.settled('alpha');
+    await new Promise((done) => setTimeout(done, 100));
+    assert.equal(notices.length, 1, notices.join('\n'));
+    assert.match(notices[0]!, /^Lander for alpha could not start in .*moved-away: .*ENOENT/);
+    assert.equal(lander.rows()[0]!.state, 'failed');
+  });
+
+  it('exit 10 is said once per hold, not at every retry', async () => {
+    const file = join(dir, 'stub-held.mjs');
+    writeFileSync(file, 'console.log("another lander (PID 42) is landing #9"); process.exit(10);');
+    const { lander, notices } = setup(['13'], file, { retryMs: 40 });
+    lander.request({ repo: 'alpha', pr: 13, head: D }, 'train');
+    await lander.settled('alpha');
+    await new Promise((done) => setTimeout(done, 600));
+    lander.stop();
+    assert.equal(notices.filter((n) => n.includes('is waiting')).length, 1, notices.join('\n'));
+  });
+
+  it('a lander over its time limit is stopped, its PRs not landed with the reason, and the repository freed', async () => {
+    const { lander, notices } = setup(['13'], sleeper(), { timeoutMs: 300 });
+    lander.request({ repo: 'alpha', pr: 13, head: D }, 'train');
+    await lander.settled('alpha');
+    const row = lander.rows()[0]!;
+    assert.equal(row.state, 'not-ready');
+    assert.match(row.reason ?? '', /time limit/);
+    assert.ok(
+      notices.some((n) => /^Lander for alpha ran over its time limit/.test(n)),
+      notices.join('\n'),
+    );
+    assert.doesNotThrow(() => lander.request({ repo: 'alpha', pr: 13, head: D }, 'one'));
+    lander.stop();
+  });
+
+  it('reads each PR without blocking: an async reader is awaited', async () => {
+    const file = join(dir, 'stub-0.mjs');
+    writeFileSync(file, 'console.log("all done"); process.exit(0);');
+    const { lander } = setup(['13'], file, {
+      readPr: async () => ({ ...FIXTURE['13'], state: 'MERGED' }),
+    });
+    lander.request({ repo: 'alpha', pr: 13, head: D }, 'train');
+    await lander.settled('alpha');
+    assert.equal(lander.rows()[0]!.state, 'merged');
+  });
+});
+
 describe('words', () => {
   it('names the exits, the owning job and the run', () => {
     assert.equal(exitWords(10), 'another lander holds this repository');
@@ -201,7 +255,7 @@ describe('words', () => {
     assert.equal(jobOfBranch('queue-a/batch-50'), null);
     assert.equal(
       landingNotice({ repo: 'alpha', pr: 4, reason: 'conflicts with its base' }, null),
-      'Landing alpha#4 did not land, back to you: no coding job owns it: conflicts with its base.',
+      'Landing alpha#4 (no coding job owns it) did not land: conflicts with its base.',
     );
     assert.equal(runNotice('alpha', 0, [4, 5], []), 'Lander for alpha landed #4, #5 (exit 0: every PR landed).');
   });

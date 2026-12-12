@@ -112,6 +112,15 @@ describe('LandingZoneReader', () => {
       state: 'failed',
       reason: 'gh failed for alpha: HTTP 502: Bad Gateway',
     });
+    // review of #1559: a failed read is kept briefly too, so a down gh is not asked again at every view
+    let asked = 0;
+    const flaky = new LandingZoneReader(() => {
+      asked++;
+      throw new Error('gh down');
+    });
+    await flaky.read(repos(['alpha']));
+    await flaky.read(repos(['alpha']));
+    assert.equal(asked, 1);
     const down = new LandingZoneReader(() => '[]');
     assert.deepEqual(
       await down.read({
