@@ -1,0 +1,148 @@
+// @ts-check
+// F-191-T03: the batch river's Landing zone. The merge trains from GET /api/landing-zone are drawn by 🧱 Bricks
+// bx-river: an open train in the Landing zone between Running and the now line, named by its project and number, its
+// PRs and its checks in words, each failed check a link that opens its run; a train merged in the last day in the
+// past. Italian and English; axe clean at 1440 and 320 px. In Chrome (run `npm run build` first). Neutral invented
+// data.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { cpSync, mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import { Store } from '../src/store.ts';
+import { makeServer } from '../src/server.ts';
+import { readWorkGraphAnswer } from '../src/live-index.ts';
+import { browser } from './fixtures/browser.mjs';
+import { AXE_SOURCE, axeRun } from './fixtures/axe.mjs';
+
+const RUN = 'https://github.com/voidbrain/alpha/actions/runs/7/job/8';
+const WORDS = {
+  en: { landing: 'Landing', train: 'Alpha · train #101', failed: 'check failed', landed: 'Alpha · train #99' },
+  it: { landing: 'Atterraggio', train: 'Alpha · treno #101', failed: 'controllo fallito', landed: 'Alpha · treno #99' },
+};
+
+for (const language of /** @type {const} */ (['en', 'it'])) {
+  test(
+    `the Landing zone draws each train in flight and the landed ones in the past (${language})`,
+    {
+      timeout: 180000,
+    },
+    async () => {
+      const w = WORDS[language];
+      const root = mkdtempSync(join(tmpdir(), 'nerv-river-landing-web-'));
+      const home = mkdtempSync(join(tmpdir(), 'nerv-river-landing-home-'));
+      cpSync(resolve('dist/web/browser'), root, { recursive: true });
+      const { snapshot, unknown, ...graph } = readWorkGraphAnswer({
+        version: 1,
+        nodes: [
+          {
+            id: 'alpha:F-001-T01',
+            repo: 'alpha',
+            stepId: 'F-001-T01',
+            parent: 'F-001',
+            kind: 'step',
+            title: 'Invented step',
+            status: 'planned',
+            state: 'available',
+            areas: ['core'],
+            area: 'core',
+            remainingHours: 1,
+            dependsOn: [],
+            source: { file: 'docs/work/tasks/F-001-T01.json', url: null },
+          },
+        ],
+        edges: [],
+        repos: [{ id: 'alpha', emoji: null, label: 'Alpha' }],
+      });
+      const store = new Store(':memory:', undefined, { home });
+      Object.assign(store, {
+        liveIndexGraph: () => ({ state: 'ready', screen: 'http://127.0.0.1/', snapshot, unknown, graph }),
+        landingZone: async () => ({
+          state: 'ready',
+          trains: [
+            {
+              repo: 'alpha',
+              number: 99,
+              members: [7, 8],
+              checks: 'passed',
+              failed: [],
+              landed: true,
+              mergedAt: new Date(Date.now() - 3600_000).toISOString(),
+            },
+            {
+              repo: 'alpha',
+              number: 101,
+              members: [11, 12],
+              checks: 'failed',
+              failed: [{ name: 'browser (it)', url: RUN }],
+              landed: false,
+              mergedAt: null,
+            },
+          ],
+        }),
+      });
+      const token = 'l'.repeat(32);
+      const server = makeServer(store, token, { webRoot: root, language, timeZone: 'Europe/Rome' });
+      await new Promise((done) => server.listen(0, '127.0.0.1', () => done(undefined)));
+      const origin = `http://127.0.0.1:${/** @type {import('node:net').AddressInfo} */ (server.address()).port}`;
+      const q = (sel) => `document.querySelector(${JSON.stringify(sel)})`;
+      const text = (sel) => `(${q(sel)}?.innerText ?? '').replace(/\\s+/g, ' ')`;
+      const zone = '[data-testid="wg-river"] [data-zone="landing"]';
+      try {
+        await browser(async ({ page, evaluate, until, errors }) => {
+          const login = await (
+            await fetch(origin + '/api/session/codes', {
+              method: 'POST',
+              headers: { authorization: 'Bearer ' + token },
+            })
+          ).json();
+          await page('Page.navigate', { url: origin + '/workshop#code=' + login.code });
+          await until(`!!${q('[data-testid="li-tab-graph"]')}`, 30000);
+          await until(`document.documentElement.lang === '${language}'`, 10000);
+          await evaluate(`${q('[data-testid="li-tab-graph"]')}.click()`);
+          await until(`!!${q('[data-testid="wg-view-river"] button')}`, 10000);
+          await evaluate(`${q('[data-testid="wg-view-river"] button')}.click()`);
+          await until(`!!${q(zone)}`, 10000);
+          const landing = await evaluate(text(zone));
+          assert.ok(landing.includes(w.landing), landing);
+          assert.ok(landing.includes(w.train), landing);
+          assert.ok(landing.includes('#11') && landing.includes('#12'), landing);
+          assert.ok(landing.includes(w.failed), landing);
+          assert.ok(!landing.includes(w.landed), 'a landed train is not landing');
+          assert.equal(
+            await evaluate(
+              `[...document.querySelectorAll(${JSON.stringify(zone + ' a')})].find((a) => a.textContent.includes('browser (it)'))?.href ?? null`,
+            ),
+            RUN,
+            'the failed check opens its run',
+          );
+          assert.ok((await evaluate(text('[data-testid="wg-river"] [data-zone="past"]'))).includes(w.landed));
+          await evaluate(AXE_SOURCE);
+          for (const width of [1440, 320]) {
+            await page('Emulation.setDeviceMetricsOverride', {
+              width,
+              height: 900,
+              deviceScaleFactor: 1,
+              mobile: false,
+            });
+            await new Promise((done) => setTimeout(done, 300));
+            assert.deepEqual(
+              await evaluate(axeRun('[data-testid="wg-river"]', { 'bx-river': 'textContrast(nerv-river)' })),
+              { violations: [], undecided: [] },
+              `axe at ${width} px`,
+            );
+          }
+          assert.deepEqual(errors, [], 'no page errors');
+        });
+      } finally {
+        await new Promise((done) => {
+          server.close(() => done(undefined));
+          server.closeAllConnections();
+        });
+        store.close();
+        rmSync(root, { recursive: true, force: true });
+        rmSync(home, { recursive: true, force: true });
+      }
+    },
+  );
+}
