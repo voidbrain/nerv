@@ -888,3 +888,7 @@ Merge train #1537: #1535, #1536, merged together from main and tested by one CI 
 ## 2026-12-12 — merge train #1547
 
 Merge train #1547: #1545, #1546, merged together from main and tested by one CI run; each PR keeps its own merge commit and its own record names.
+
+## 2026-12-12 — 🦺 Harness 13.1.1 reconcile (Queue A batch 41)
+
+Agent-speed release, reconciled at once (13.1.0 and 13.1.1 change only the lander and its page), an exception to reconciling only when the template backlog is empty. B-344-T01: 13.0.0 → 13.1.1, tools/merge-when-green.mjs and docs/agents/parallel-work.md copied from the tag; no adapted file changed. Not reconciled: tools/verification.mjs (B-275-T02). No new friction sample: the measurements of 2026-12-11 are within the review interval.
