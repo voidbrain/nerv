@@ -4,11 +4,13 @@ import { ItemLockManager, itemKeysForTool } from './item-locks.ts';
 import type { Verdict } from './policy.ts';
 import type { ProcessClient } from './process-client.ts';
 import type { Effect, Pattern } from './policy.ts';
-import { ownerLanguage } from './config.ts';
+import { ownerLanguage, readConfig } from './config.ts';
+import { GITHUB_WRITE_TOOLS, parsePrTarget } from './github-actions.ts';
+import type { PrStateView } from './pr-state.ts';
 import { MODEL_TIMEOUT_MS, type RouteName } from './model.ts';
 import { OWNER_EXPIRED_REASON, ownerRejectedReason, requestLanguage, type Step, type Turn } from './misato.ts';
 import type { RouteHealth } from './route-health.ts';
-import type { Method } from './rpc.ts';
+import { REFUSED_BEFORE_GATE, RpcFault, type Method } from './rpc.ts';
 import {
   matchesExtraSeat,
   runExtraSeat,
@@ -80,6 +82,8 @@ export interface RuntimeApprovalsHost {
   toolsProcess?(): ProcessClient;
   /** F-171-T04: the agenda of the day (GET /api/agenda's answer), read here because the live index is read here. */
   agenda?(): Promise<unknown>;
+  /** F-191-T06: a PR's state, read afresh when a GitHub write card is proposed (the live index is read here). */
+  githubPr?(repo: string, pr: number, opts: { fresh: boolean }): Promise<PrStateView>;
 }
 
 /**
@@ -219,7 +223,30 @@ export class RuntimeApprovals {
       : null;
   }
 
+  /**
+   * F-191-T06 (design review changes 1, 2, 7): a GitHub write is proposed only for a repository of the solution (the
+   * live index, read afresh), an open same-repository PR and the head GitHub has now; anything else, or the index
+   * down, is refused before a card. Fail closed.
+   */
+  private async checkGithubWrite(action: OwnerAction): Promise<void> {
+    const refuse = (why: string) => new RpcFault(REFUSED_BEFORE_GATE, why.slice(0, 500));
+    try {
+      const allowlist = this.host.home ? (readConfig(this.host.home).codingRepos ?? []).map((r) => r.id) : [];
+      const target = parsePrTarget(action.args, allowlist);
+      if (!this.host.githubPr) throw new Error('PR states cannot be read here.');
+      const view = await this.host.githubPr(target.repo, target.pr, { fresh: true });
+      if (view.state !== 'ready') throw new Error(view.reason);
+      const at = `${target.repo}#${target.pr}`;
+      if (view.pr.state !== 'open') throw new Error(`${at} is ${view.pr.state}.`);
+      if (view.pr.draft || view.pr.fork) throw new Error(`${at} is a draft or comes from a fork.`);
+      if (view.pr.head !== target.head) throw new Error(`${at} has a new head (${view.pr.head.slice(0, 8)}).`);
+    } catch (e) {
+      throw refuse(e instanceof Error ? e.message : 'Refused.');
+    }
+  }
+
   async gate(sortieId: string, action: OwnerAction, askCasper = true, worker?: WorkerLease): Promise<ActReply> {
+    if (GITHUB_WRITE_TOOLS.includes(action.tool)) await this.checkGithubWrite(action);
     const { pattern, effect, intent, cloudAllowed } = (await this.host.nervous.call('actions.preview', {
       sortieId,
       tool: action.tool,

@@ -10,9 +10,9 @@ import { tmpdir } from 'node:os';
 import { delimiter, join } from 'node:path';
 import { builtinTools, execute, toolDocs, type ReminderBackend } from '../src/executors.ts';
 import { ballot, defaultPolicy } from '../src/policy.ts';
-import { failedRunsFor, githubCardText, parsePrTarget, writeRefusal } from '../src/github-actions.ts';
+import { failedRunsFor, parsePrTarget, writeRefusal } from '../src/github-actions.ts';
 import { parsePrState, PrStateReader } from '../src/pr-state.ts';
-import { needCards } from '../src/needs-view.ts';
+import { githubCardText, needCards } from '../src/needs-view.ts';
 import { card } from '../src/telegram.ts';
 import { REFUSED_BEFORE_GATE, RpcFault } from '../src/rpc.ts';
 
@@ -251,6 +251,7 @@ describe('github.rerun_failed (review change 4)', () => {
     run(9, { pull_requests: [{ number: 8 }] }),
     run(10, { head_sha: MOVED }),
     run(11, { conclusion: 'timed_out' }),
+    run(12, { conclusion: 'cancelled' }),
   ];
   it('picks only the failed runs of this PR at this head', () => {
     assert.deepEqual(failedRunsFor(runs, { repo: 'alpha', pr: 7, head: HEAD }, 'feature/invented'), [1, 2, 11]);
@@ -410,7 +411,7 @@ describe('the gate (review changes 1, 2 and 7): checked when proposed, no card o
           act('github.rerun_failed', { repo: 'alpha', pr: 7, head: HEAD }),
           /not a repository of the solution/,
         );
-        index = async () => ({ state: 'unavailable', reason: 'the live index is down' }) as Graph;
+        index = async () => ({ state: 'failed', reason: 'the live index is down' }) as Graph;
         await refused(act('github.update_branch', { repo: 'alpha', pr: 7, head: HEAD }), /live index is down/);
         index = async () => graph(['alpha']);
         prView({ headRefOid: MOVED });
@@ -419,7 +420,7 @@ describe('the gate (review changes 1, 2 and 7): checked when proposed, no card o
         await refused(act('github.update_branch', { repo: 'alpha', pr: 7, head: HEAD }), /merged/);
         prView();
         await refused(act('github.update_branch', { repo: 'alpha', pr: '7', head: HEAD }), /pr must be/);
-        const waiting = await r.approvals(50);
+        const waiting = await r.approvals(20);
         assert.equal(waiting.length, 1, 'only the good proposal made a card');
       } finally {
         await r.close();
@@ -444,7 +445,7 @@ describe('the gate (review changes 1, 2 and 7): checked when proposed, no card o
       assert.equal(out.steps[0]?.tool, 'github.update_branch');
       assert.equal(out.steps[0]?.outcome, 'invalid');
       assert.equal(out.waiting.length, 0);
-      assert.equal((await r.approvals(50)).length, 0);
+      assert.equal((await r.approvals(20)).length, 0);
     } finally {
       await r.close();
       await f.close();
