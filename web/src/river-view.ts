@@ -82,6 +82,9 @@ function storedFlag(key: string): boolean {
   template: `
     <div class="rv-wrap" data-testid="wg-river" data-bx-host>
       <p class="rv-planned" data-testid="rv-planned">{{ planned() }}</p>
+      @if (!running()) {
+        <p class="rv-planned" data-testid="rv-idle">{{ t().rvIdle }}</p>
+      }
       <div class="rv-tools">
         <label class="rv-field"
           >{{ t().tlQueues }}
@@ -108,9 +111,6 @@ function storedFlag(key: string): boolean {
         }
       </div>
       <p class="rv-found" data-testid="rv-found" aria-live="polite">{{ found() }}</p>
-      @if (!running()) {
-        <p class="rv-planned" data-testid="rv-idle">{{ t().rvIdle }}</p>
-      }
       <bx-river
         class="rv-river"
         [style.--bx-river-max-height]="room() === null ? null : room() + 'px'"
@@ -340,9 +340,18 @@ export class RiverView {
     afterNextRender(() => {
       let box = this.host.nativeElement.parentElement;
       while (box && !/auto|scroll/.test(getComputedStyle(box).overflowY)) box = box.parentElement;
-      const fit = () => this.room.set(Math.max(160, (box?.clientHeight ?? window.innerHeight) - 16));
+      // F-181-T23: the room left below the river's top, so the area around it never scrolls as well.
+      const fit = () => {
+        const river = this.host.nativeElement.querySelector('bx-river');
+        const top = river
+          ? river.getBoundingClientRect().top - (box?.getBoundingClientRect().top ?? 0) + (box?.scrollTop ?? 0)
+          : 0;
+        this.room.set(Math.max(160, Math.floor((box?.clientHeight ?? window.innerHeight) - top) - 16));
+      };
       const sizes = new ResizeObserver(fit);
       sizes.observe(box ?? document.documentElement);
+      // The lines above the river (the tools wrapping, a search answer) move its top.
+      sizes.observe(this.host.nativeElement);
       fit();
       const media = matchMedia('(min-width: 900px)');
       const widen = () => this.wide.set(media.matches);
