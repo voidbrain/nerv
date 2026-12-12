@@ -10,7 +10,8 @@
     "+ Queue (F-185-T10) adds a run: Start now (default, the new queue beside the others at the now line), at a time (tomorrow 01:00) or after a step; a queue that starts later shows its head dashed with \"starts tomorrow 01:00\" and its first batch at that time (assumed, docs/design/river-v2.md); until F-185-T04 drives the running queues the block says in words that it is a plan",
     "Adopts the Bricks release with bricks:F-033-T11; Italian and English; axe; no text breaks across lines (one line, ellipsis, the full text as the title); unit and browser tests committed failing first",
     "2026-12-11: re-cut by the second design pass F-181-T20; the first-pass wording is in Git history",
-    "2026-12-11, owner (river screenshot, ~18:40): \"can you pleas stop concatenate and give a proprer organizazion?\": Queues in parallel leaves the river toolbar for the Run block, and the \"Planned: N queues (set here, not read from running agents)\" sentence stops being its own line: the Run block says \"Planned\" in one word with the explanation behind an info button or tooltip"
+    "2026-12-11, owner (river screenshot, ~18:40): \"can you pleas stop concatenate and give a proprer organizazion?\": Queues in parallel leaves the river toolbar for the Run block, and the \"Planned: N queues (set here, not read from running agents)\" sentence stops being its own line: the Run block says \"Planned\" in one word with the explanation behind an info button or tooltip",
+    "2026-12-13 (Queue A batch 51): not started, the batch's context ran short after B-347-T02 and F-185-T24. Found for the next sitting: the side column shows either the plan column or a batch's group panel (river-view.ts), so a Run block on top of the plan column disappears while a panel is open; moving Queues in parallel (rv-queues) and the Planned sentence (rv-planned) out of the river changes workshop-toolbar (its one-row control list), workshop-river (it clicks rv-planned to close a panel; it sets rv-queues), workshop-queues-select and workshop-river-queue-form; on a phone the side column opens only with Plan. Bricks has bx-disclosure (summary and projected rows) and bx-select for it; no Bricks piece is missing. Neither an Ask Misato link (no prefilled-question entry to the Workshop chat exists) nor the code page exists yet"
   ],
   "dependsOn": [
     "F-181-T09",
@@ -51,6 +52,10 @@
     {
       "pr": 1518,
       "note": "owner UI feedback 2026-12-11"
+    },
+    {
+      "pr": 1561,
+      "note": "Queue A batch 51"
     }
   ]
 }

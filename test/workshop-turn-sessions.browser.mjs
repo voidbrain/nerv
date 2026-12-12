@@ -11,8 +11,12 @@ import { join, resolve } from 'node:path';
 import { Store } from '../src/store.ts';
 import { makeServer } from '../src/server.ts';
 import { readWorkGraphAnswer } from '../src/live-index.ts';
+import { pinClock } from './fixtures/clock.mjs';
 import { browser } from './fixtures/browser.mjs';
 import { AXE_SOURCE, axeRun } from './fixtures/axe.mjs';
+
+// B-347: one fixed clock (a Monday morning) for this process, the server in it and the page.
+const CLOCK = pinClock();
 
 const WORDS = {
   en: { unscheduled: 'Not scheduled', session: 'Session', keep: 'Keep' },
@@ -76,6 +80,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         const login = await (
           await fetch(origin + '/api/session/codes', { method: 'POST', headers: { authorization: 'Bearer ' + token } })
         ).json();
+        await page('Page.addScriptToEvaluateOnNewDocument', { source: CLOCK });
         await page('Page.navigate', { url: origin + '/workshop#code=' + login.code });
         await until(`!!${q('[data-testid="li-tab-todo"]')}`, 30000);
         await evaluate(`${q('[data-testid="li-tab-todo"]')}.click()`);

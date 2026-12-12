@@ -3,7 +3,16 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { parseForecastSettings } from '../src/forecast-settings-store.ts';
-import { addRun, modelChoice, parseQueueRuns, RUNNERS, runnerModels, laterRuns } from '../src/queue-runs.ts';
+import {
+  addRun,
+  modelChoice,
+  parseQueueRuns,
+  QueueRunError,
+  RUNNERS,
+  runnerModels,
+  laterRuns,
+} from '../src/queue-runs.ts';
+import { messages } from '../web/src/i18n.ts';
 
 const AT = Date.UTC(2030, 0, 8, 0, 0);
 
@@ -12,6 +21,36 @@ describe('F-185-T10 queue runs', () => {
     assert.deepEqual(RUNNERS, ['claude', 'antigravity', 'codex', 'opencode-local']);
     for (const r of RUNNERS) assert.equal(runnerModels(r)[0], 'default');
     assert.ok(runnerModels('claude').includes('claude-opus-5-5'));
+    // Owner 2026-12-12: "Codex chatgpt": the ChatGPT models the installed codex CLI lists.
+    assert.deepEqual(runnerModels('codex'), ['default', 'gpt-6-luna', 'gpt-5.6-luna']);
+  });
+
+  it('names each refusal as a problem the + Queue form says in English and Italian', () => {
+    const problem = (f: () => unknown) => {
+      try {
+        f();
+      } catch (e) {
+        return e instanceof QueueRunError ? e.problem : 'not a QueueRunError';
+      }
+      return 'no error';
+    };
+    const run = { runner: 'claude', model: 'default', start: 'now' };
+    assert.deepEqual(
+      [
+        problem(() => parseQueueRuns([{ ...run, extra: 1 }])),
+        problem(() => parseQueueRuns([{ ...run, runner: 'gemini' }])),
+        problem(() => parseQueueRuns([{ ...run, model: 1 }])),
+        problem(() => modelChoice('codex', [], 'gpt-9')),
+        problem(() => parseQueueRuns([{ ...run, start: Number.NaN }])),
+        problem(() => parseQueueRuns([{ ...run, until: { steps: 0 } }])),
+        problem(() => parseQueueRuns(Array.from({ length: 9 }, () => run))),
+        problem(() => addRun({ queues: 8 }, { runner: 'claude', model: 'default', start: 'now' })),
+      ],
+      ['shape', 'runner', 'model', 'model', 'start', 'until', 'runs', 'parallel'],
+    );
+    for (const language of ['en', 'it'] as const)
+      for (const p of ['shape', 'runner', 'model', 'start', 'until', 'runs', 'parallel'] as const)
+        assert.ok(messages[language][QueueRunError.keys[p]], `${language} ${p}`);
   });
 
   it('picks the model the runner used last, else its default; refuses a model the runner does not offer, with the list', () => {

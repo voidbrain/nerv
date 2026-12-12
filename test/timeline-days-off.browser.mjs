@@ -10,8 +10,12 @@ import { join, resolve } from 'node:path';
 import { Store } from '../src/store.ts';
 import { makeServer } from '../src/server.ts';
 import { readWorkGraphAnswer } from '../src/live-index.ts';
+import { pinClock } from './fixtures/clock.mjs';
 import { browser } from './fixtures/browser.mjs';
 import { AXE_SOURCE, axeRun } from './fixtures/axe.mjs';
+
+// B-347: one fixed clock (a Monday morning) for this process, the server in it and the page.
+const CLOCK = pinClock();
 
 const WORDS = { en: 'Evenings off every week', it: 'Sere libere ogni settimana' };
 const q = (sel) => `document.querySelector(${JSON.stringify(sel)})`;
@@ -65,6 +69,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
               headers: { authorization: 'Bearer ' + token },
             })
           ).json();
+          await page('Page.addScriptToEvaluateOnNewDocument', { source: CLOCK });
           await page('Page.navigate', { url: origin + '/workshop#code=' + login.code });
           await until(`!!${q('[data-testid="wg-view-timeline"] button')}`, 30000);
           await evaluate(`${q('[data-testid="wg-view-timeline"] button')}.click()`);

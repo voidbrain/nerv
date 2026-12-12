@@ -3,6 +3,7 @@ import { BxButton, BxDialog, BxFormField, BxInput, BxSelect, type SelectOption }
 import { formatDate } from '../../src/dates.ts';
 import {
   addRun,
+  QueueRunError,
   modelChoice,
   parseQueueRuns,
   RUNNERS,
@@ -182,7 +183,14 @@ export class QueueForm {
       );
       this.open.set(false);
     } catch (e) {
-      this.error.set((e as Error).message);
+      // F-185-T24: a refusal in the page's language.
+      if (!(e instanceof QueueRunError)) throw e;
+      this.error.set(
+        Object.entries(e.values).reduce(
+          (text, [k, v]) => text.replace(`{${k}}`, v),
+          this.t()[QueueRunError.keys[e.problem]] as string,
+        ),
+      );
     }
   }
 }
