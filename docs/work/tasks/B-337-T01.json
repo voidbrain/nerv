@@ -4,7 +4,7 @@
   "parent": "B-337",
   "title": "Sort the macro-area groups by their subtotal as well as the areas inside",
   "goal": "Sort the macro-area groups by their subtotal as well as the areas inside",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Test committed failing first: a value sort orders the macro-area groups by their subtotal value, areas inside each group by theirs, both following the direction; macro-area rows with no date (–) go last"
   ],
@@ -34,6 +34,10 @@
     {
       "pr": 1541,
       "note": "recorded"
+    },
+    {
+      "pr": 1548,
+      "note": "batch 41"
     }
   ],
   "areas": [

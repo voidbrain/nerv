@@ -4,7 +4,7 @@
   "parent": "B-344",
   "title": "Copy the two changed files from v13.1.1 and move the stamp",
   "goal": "Copy the two changed files from v13.1.1 and move the stamp",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "check-harness matches v13.1.1 except tools/verification.mjs, whose project JSDoc difference B-275-T02 owns; check:fast, npm test and the build pass; CI green."
   ],
@@ -30,7 +30,12 @@
     "agentHours": 0.25
   },
   "category": "code",
-  "prs": [],
+  "prs": [
+    {
+      "pr": 1548,
+      "note": "batch 41"
+    }
+  ],
   "areas": [
     "backlog-integration"
   ]
