@@ -62,7 +62,13 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           step('F-001-T01', { title: 'Invented agent step', placement: 1 }),
           owner('F-001-T02', 2, 'Invented owner check with a title long enough to need an ellipsis in the column'),
           owner('F-001-T03', 3, 'Invented second owner check'),
-          step('F-001-T04', { title: 'Invented later agent step', placement: 4, state: 'locked', agentReady: false }),
+          step('F-001-T04', {
+            title: 'Invented later agent step',
+            placement: 4,
+            state: 'locked',
+            agentReady: false,
+            dependsOn: ['alpha:F-001-T02'],
+          }),
         ],
         edges: [],
         repos: [{ id: 'alpha', emoji: null, label: 'Alpha' }],
@@ -104,7 +110,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           assert.equal(await evaluate(`${plan}.querySelector('#rp-unplanned').textContent.trim()`), w.unplanned);
           await until(`${unplanned}.length === 2`, 10000);
           const cards = await evaluate(
-            `${unplanned}.map((c) => [c.querySelector('.bx-sc-id').textContent.trim(), c.getAttribute('title'), c.getAttribute('draggable') ?? c.querySelector('[draggable]')?.getAttribute('draggable'), [...c.querySelectorAll('button > span')].every((s) => s.getClientRects().length <= 1 && s.getBoundingClientRect().height < 2 * parseFloat(getComputedStyle(s).fontSize) + 4)])`,
+            `${unplanned}.map((c) => [c.querySelector('.bx-sc-id').textContent.trim().split(' ')[0], c.querySelector('button').title, c.getAttribute('draggable') ?? c.querySelector('[draggable]')?.getAttribute('draggable'), [...c.querySelectorAll('button > span')].every((s) => s.getClientRects().length <= 1 && s.getBoundingClientRect().height < 2 * parseFloat(getComputedStyle(s).fontSize) + 4)])`,
           );
           assert.deepEqual(
             cards.map(([id]) => id),
@@ -119,15 +125,17 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           await evaluate(AXE_SOURCE);
           assert.deepEqual(await evaluate(axeRun('[data-testid="rv-plan"]')), { violations: [], undecided: [] });
 
-          // Drag and drop: the first card onto the day after tomorrow on the calendar.
-          const target = dayFrom(2);
-          await evaluate(`(() => {
+          // Drag and drop: the first card onto a later day the calendar shows (today when the week ends today).
+          const target = await evaluate(`(() => {
+            const days = [...${plan}.querySelectorAll('bx-calendar [data-cal-day]')].map((c) => c.dataset.calDay);
+            const day = days.find((d) => d > '${dayFrom(0)}') ?? '${dayFrom(0)}';
             const card = ${unplanned}[0];
             const data = new DataTransfer();
             card.querySelector('button').dispatchEvent(new DragEvent('dragstart', { bubbles: true, dataTransfer: data }));
-            const cell = ${plan}.querySelector('bx-calendar [data-cal-day="${target}"]');
+            const cell = ${plan}.querySelector('bx-calendar [data-cal-day="' + day + '"]');
             cell.dispatchEvent(new DragEvent('dragover', { bubbles: true, cancelable: true, dataTransfer: data }));
             cell.dispatchEvent(new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer: data }));
+            return day;
           })()`);
           await until(`${unplanned}.length === 1`, 10000);
           assert.equal((await saved())['alpha:F-001-T02'], target, 'kept in the shared forecast settings');

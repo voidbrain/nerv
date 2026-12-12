@@ -7,14 +7,17 @@ import {
   type CalendarNightSlot,
   type CalendarSession,
   type CalendarSlotState,
+  type CalendarStepDrop,
   type StepCardItem,
 } from '@voidbrain/bricks/components';
 import { dayLabel, formatDate } from '../../src/dates.ts';
-import type { Forecast } from '../../src/forecast.ts';
+import { stepHours, type Forecast } from '../../src/forecast.ts';
 import type { WorkGraphNode } from '../../src/live-index.ts';
+import { unplannedSteps } from '../../src/river-assign.ts';
 import { nightGroup, sessionGroup, type StepGroup } from '../../src/step-groups.ts';
 import type { WorkingMarker } from '../../src/working-marker.ts';
-import { refName, type RepoName } from '../../src/workshop-cards.ts';
+import { refName, repoMark, type RepoName } from '../../src/workshop-cards.ts';
+import { ForecastStore } from './forecast-store.ts';
 import { GroupPanel } from './group-panel.ts';
 import { Language } from './language.ts';
 
@@ -25,7 +28,9 @@ type SlotGroup = Extract<StepGroup, { kind: 'session' | 'night' }>;
  * Nights and Me toggles (both on), so a night run and an owner session sit side by side in a day; a picked day lists
  * its slots under the calendar, and Planned lists every slot, each kept or planned in words. A slot opens the F-181-T10
  * group panel in the column, and Back returns. F-181-T26: framed like the batch panel, the calendar fixed at the top and
- * only the sections scrolling, the day's zone always there, slots as bx-step-card rows, a widen toggle.
+ * only the sections scrolling, the day's zone always there, slots as bx-step-card rows, a widen toggle. F-181-T15:
+ * Unplanned lists the owner's steps with no kept session, one line each; a card drags to a day or a session on the
+ * calendar, and its right-click, context-menu key or Shift+F10 (a long press on a phone) asks for Assign to….
  */
 @Component({
   selector: 'nerv-plan-column',
@@ -76,6 +81,7 @@ type SlotGroup = Extract<StepGroup, { kind: 'session' | 'night' }>;
           [(selectedDay)]="day"
           (sessionSelect)="openId.set($event.id)"
           (nightSelect)="openId.set($event.id)"
+          (stepDrop)="assignDrop.emit($event)"
         />
         <!-- Only the sections scroll; the day's zone is always there, so picking a day moves nothing. -->
         <div class="rp-scroll" data-testid="rv-plan-scroll">
@@ -98,6 +104,26 @@ type SlotGroup = Extract<StepGroup, { kind: 'session' | 'night' }>;
               <bx-step-card data-testid="rv-slot" size="row" [item]="slotItem(g)" (open)="openId.set(g.id)" />
             } @empty {
               <p class="rp-none">{{ t().rpNone }}</p>
+            }
+          </section>
+          <section class="rp-zone" data-testid="rv-plan-unplanned" aria-labelledby="rp-unplanned">
+            <h3 class="rp-head" id="rp-unplanned">{{ t().rpUnplanned }}</h3>
+            @for (s of unplanned(); track s.id; let first = $first) {
+              @if (first) {
+                <p class="rp-none">{{ t().rpUnplannedHint }}</p>
+              }
+              <bx-step-card
+                data-testid="rv-unplanned"
+                size="block"
+                [draggable]="true"
+                [item]="s.item"
+                (open)="stepOpen.emit(s.id)"
+                (cardDragStart)="drag($event, s.id)"
+                (contextmenu)="menuAt($event, s.id)"
+                (cardKey)="menuKey($event, s.id)"
+              />
+            } @empty {
+              <p class="rp-none">{{ t().rpNothingToPlace }}</p>
             }
           </section>
         </div>
@@ -177,7 +203,12 @@ export class PlanColumn {
   /** F-181-T26: the column widened (the river keeps it on this device). */
   readonly wide = model(false);
   readonly stepOpen = output<string>();
+  /** F-181-T15: Assign to… asked for a step, at a point in the viewport. */
+  readonly assignMenu = output<{ id: string; x: number; y: number }>();
+  /** F-181-T15: a step dropped on the calendar. */
+  readonly assignDrop = output<CalendarStepDrop>();
 
+  private readonly store = inject(ForecastStore);
   private readonly lang = inject(Language);
   protected readonly t = this.lang.t;
   private readonly language = computed(() => (this.lang.lang() === 'it' ? 'it' : 'en'));
@@ -198,6 +229,39 @@ export class PlanColumn {
     this.groups().filter((g) => (g.kind === 'night' ? this.nights() : this.me())),
   );
   protected readonly dayGroups = computed(() => this.shown().filter((g) => g.day === this.day()));
+  /** F-181-T15: the owner's steps with no kept session, as one-line cards. */
+  protected readonly unplanned = computed(() => {
+    const repos = this.repos();
+    const byId = new Map(this.nodes().map((n) => [n.id, n]));
+    return unplannedSteps(this.forecast(), this.store.saved().confirmed).flatMap((id) => {
+      const n = byId.get(id);
+      if (!n) return [];
+      const hours = stepHours(n);
+      // The block card's one line (ellipsis, the whole text as its title) reads "Alpha:F-001-T02 Title".
+      const item: StepCardItem = {
+        id: refName(repos, id),
+        title: `${refName(repos, id)} ${n.title}`,
+        projectMark: repos.find((r) => r.id === n.repo)?.emoji ?? undefined,
+        projectLabel: repoMark(repos, n.repo).name,
+        ...(hours === null ? {} : { meta: hours + ' h' }),
+      };
+      return [{ id, item }];
+    });
+  });
+  protected drag(e: DragEvent, id: string): void {
+    e.dataTransfer?.setData('text/plain', id);
+    if (e.dataTransfer) e.dataTransfer.effectAllowed = 'move';
+  }
+  protected menuAt(e: MouseEvent, id: string): void {
+    e.preventDefault();
+    this.assignMenu.emit({ id, x: e.clientX, y: e.clientY });
+  }
+  protected menuKey(e: KeyboardEvent, id: string): void {
+    if (e.key !== 'ContextMenu' && !(e.key === 'F10' && e.shiftKey)) return;
+    e.preventDefault();
+    const box = (e.target as HTMLElement).getBoundingClientRect();
+    this.assignMenu.emit({ id, x: box.left, y: box.bottom });
+  }
   protected readonly openGroup = computed(() => this.groups().find((g) => g.id === this.openId()) ?? null);
 
   private stateOf(g: SlotGroup): CalendarSlotState {
