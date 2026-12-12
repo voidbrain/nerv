@@ -81,10 +81,12 @@ function storedFlag(key: string): boolean {
   },
   template: `
     <div class="rv-wrap" data-testid="wg-river" data-bx-host>
-      <p class="rv-planned" data-testid="rv-planned">{{ planned() }}</p>
-      @if (!running()) {
-        <p class="rv-planned" data-testid="rv-idle">{{ t().rvIdle }}</p>
-      }
+      <p class="rv-planned">
+        <span data-testid="rv-planned">{{ planned() }}</span>
+        @if (!running()) {
+          <span data-testid="rv-idle">{{ t().rvIdle }}</span>
+        }
+      </p>
       <div class="rv-tools">
         <label class="rv-field"
           >{{ t().tlQueues }}
