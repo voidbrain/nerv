@@ -10,18 +10,43 @@ export const RUNNERS = ['claude', 'antigravity', 'codex', 'opencode-local'] as c
 export type Runner = (typeof RUNNERS)[number];
 
 /**
- * Each runner's models, a pick list, never free text: "default" is the runner's own configured default. Assumed, for
- * the owner to confirm (F-185-T10): NERV knows only the Claude models by name; the others list their default alone.
+ * Each runner's models, a pick list, never free text: "default" is the runner's own configured default. Codex lists the
+ * ChatGPT models its installed CLI lists (owner 2026-12-12, "Codex chatgpt"; F-185-T24). Antigravity and opencode-local
+ * list their default alone until the owner names theirs (F-185-T24's question).
  */
 const MODELS: Record<Runner, readonly string[]> = {
   claude: ['default', ...CLOUD_MODELS],
   antigravity: ['default'],
-  codex: ['default'],
+  codex: ['default', 'gpt-6-luna', 'gpt-5.6-luna'],
   'opencode-local': ['default'],
 };
 
 export function runnerModels(runner: Runner): readonly string[] {
   return MODELS[runner];
+}
+
+/** What a refused queue run got wrong; the + Queue form says it in the page's language (F-185-T24). */
+export type QueueRunProblem = 'shape' | 'runner' | 'model' | 'start' | 'until' | 'runs' | 'parallel';
+
+/** A refused queue run: its message in English for the API, its problem and values for the form's words. */
+export class QueueRunError extends Error {
+  /** The + Queue form's words for each problem (web/src/i18n.ts). */
+  static readonly keys = {
+    shape: 'qfErrShape',
+    runner: 'qfErrRunner',
+    model: 'qfErrModel',
+    start: 'qfErrStart',
+    until: 'qfErrUntil',
+    runs: 'qfErrRuns',
+    parallel: 'qfErrParallel',
+  } as const;
+  readonly problem: QueueRunProblem;
+  readonly values: Readonly<Record<string, string>>;
+  constructor(problem: QueueRunProblem, message: string, values: Readonly<Record<string, string>> = {}) {
+    super(message);
+    this.problem = problem;
+    this.values = values;
+  }
 }
 
 /** A queue's length: endless when absent, else a number of steps or until a time (epoch ms). */
@@ -45,7 +70,8 @@ export const MAX_QUEUES = 8;
 export function modelChoice(runner: Runner, runs: readonly QueueRun[], named?: string): string {
   const models = runnerModels(runner);
   if (named !== undefined) {
-    if (!models.includes(named)) throw new Error(`${runner} offers: ${models.join(', ')}.`);
+    if (!models.includes(named))
+      throw new QueueRunError('model', `${runner} offers: ${models.join(', ')}.`, { runner, list: models.join(', ') });
     return named;
   }
   return [...runs].reverse().find((r) => r.runner === runner)?.model ?? 'default';
@@ -58,12 +84,18 @@ const RUN_KEYS = new Set(['runner', 'model', 'start', 'until']);
 function parseRun(value: unknown): QueueRun {
   const v = value as Record<string, unknown> | null;
   if (!v || typeof v !== 'object' || Array.isArray(v) || Object.keys(v).some((k) => !RUN_KEYS.has(k)))
-    throw new Error('A queue run takes runner, model, start and until.');
-  if (!RUNNERS.includes(v.runner as Runner)) throw new Error(`runner is one of ${RUNNERS.join(', ')}.`);
+    throw new QueueRunError('shape', 'A queue run takes runner, model, start and until.');
+  if (!RUNNERS.includes(v.runner as Runner))
+    throw new QueueRunError('runner', `runner is one of ${RUNNERS.join(', ')}.`, { list: RUNNERS.join(', ') });
   const runner = v.runner as Runner;
-  if (typeof v.model !== 'string') throw new Error('model is a name from the runner’s list.');
+  if (typeof v.model !== 'string')
+    throw new QueueRunError('model', 'model is a name from the runner’s list.', {
+      runner,
+      list: runnerModels(runner).join(', '),
+    });
   modelChoice(runner, [], v.model);
-  if (v.start !== 'now' && !isTime(v.start)) throw new Error('start is "now" or a time in epoch milliseconds.');
+  if (v.start !== 'now' && !isTime(v.start))
+    throw new QueueRunError('start', 'start is "now" or a time in epoch milliseconds.');
   const run: QueueRun = { runner, model: v.model, start: v.start };
   if (v.until !== undefined) {
     const u = v.until as Record<string, unknown> | null;
@@ -78,14 +110,14 @@ function parseRun(value: unknown): QueueRun {
       run.until = { steps: u!.steps as number };
     else if (keys.length === 1 && keys[0] === 'at' && isTime(u!.at) && (v.start === 'now' || u!.at > v.start))
       run.until = { at: u!.at as number };
-    else throw new Error('until is a number of steps, from 1 to 1000, or a time after the start.');
+    else throw new QueueRunError('until', 'until is a number of steps, from 1 to 1000, or a time after the start.');
   }
   return run;
 }
 /** The saved runs, checked: at most {@link MAX_QUEUES}. */
 export function parseQueueRuns(value: unknown): QueueRun[] {
   if (!Array.isArray(value) || value.length > MAX_QUEUES)
-    throw new Error(`runs lists at most ${MAX_QUEUES} queue runs.`);
+    throw new QueueRunError('runs', `runs lists at most ${MAX_QUEUES} queue runs.`, { n: String(MAX_QUEUES) });
   return value.map(parseRun);
 }
 
@@ -97,7 +129,8 @@ interface RunSettings {
 /** A queue added: one that starts now joins the queues in parallel at once; a later one waits as a planned queue. */
 export function addRun<S extends RunSettings>(settings: S, run: QueueRun): S & { queues: number; runs: QueueRun[] } {
   const queues = settings.queues ?? 1;
-  if (run.start === 'now' && queues >= MAX_QUEUES) throw new Error(`At most ${MAX_QUEUES} queues run in parallel.`);
+  if (run.start === 'now' && queues >= MAX_QUEUES)
+    throw new QueueRunError('parallel', `At most ${MAX_QUEUES} queues run in parallel.`, { n: String(MAX_QUEUES) });
   return {
     ...settings,
     queues: run.start === 'now' ? queues + 1 : queues,
