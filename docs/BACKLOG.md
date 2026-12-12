@@ -9,11 +9,11 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 | | Features | | Bugs | |
 |---|---:|---:|---:|---:|
 | | **Opened** | **Closed** | **Opened** | **Closed** |
-| **This week** | 29 | 8 | 103 | 81 |
+| **This week** | 29 | 8 | 104 | 81 |
 
 | Status | Features | Bugs |
 |---|---:|---:|
-| **Open** | 104 | 115 |
+| **Open** | 104 | 116 |
 | **Require Human 🧑** | 17 | 14 |
 
 ### Require Human 🧑
@@ -38,7 +38,7 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 <!-- recap:end -->
 
 <!-- totals:start -->
-**Remaining effort:** 867.25 h agent + 29.25 h owner across 691 open steps of 103 features and 114 other records. 182.5 h of actual effort recorded on 159 steps. Generated from the task files.
+**Remaining effort:** 868.25 h agent + 29.25 h owner across 692 open steps of 103 features and 115 other records. 182.5 h of actual effort recorded on 159 steps. Generated from the task files.
 <!-- totals:end -->
 
 ## Work items
@@ -499,6 +499,47 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Field | Value |
 |---|---|
 | PR / evidence | Steps: B-342-T01: [PR #1543](https://github.com/voidbrain/nerv/pull/1543) recorded; [PR #1548](https://github.com/voidbrain/nerv/pull/1548) batch 41. — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-12 |
+| Verification | Pending |
+| Reviewed | 2026-12-12 |
+
+</details>
+
+---
+
+### <a id="b-347"></a>[🐞 B-347](#top)
+
+**The Timeline session-cards test depends on the day and hour it runs**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🔴 Open | 🔺 P1 | 🟢 Small | 1 h | — | — | 🤖 | — | — |
+
+💻 **→** Next: B-347-T01 — Pin the session-cards test's clock to a fixed Monday morning (Planned).
+
+| | |
+|---|---|
+| **Issue** | test/timeline-session-chips.browser.mjs (B-297) reads the real clock: the forecast (web/src/timeline-view.ts, now = Date.now(); src/forecast.ts sessionAt) puts the fourteen owner checks in one 19:00 session a day from the next session on, and the Timeline's week view shows only the current week. After Saturday 19:00 only Sunday's session is left in the week, so the wait for >= 2 session cards times out (en and it) until Monday, blocking every NERV PR (PR #1556, CI run 49022982805; main green before 19:00 UTC Sat 12 Dec). |
+| **Reproduce** | On a Saturday after 19:00 (or a Sunday), npm run build, then node --test test/timeline-session-chips.browser.mjs: both cases time out on the >= 2 session cards wait. |
+| **Check** | The test pins the page's clock to a fixed Monday morning and passes on any day and hour, with the same >= 2 cards and layout assertions. |
+
+**Steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
+|---|---|---|---|---|---|---|---|
+| 🟢 Small | <a id="b-347-t01"></a>B-347-T01 — Pin the session-cards test's clock to a fixed Monday morning | — | 0 h | 1 h | Planned | workshop-and-planning | [PR #1558](https://github.com/voidbrain/nerv/pull/1558) fix |
+| 🟢 Small | **Total** | — | 0 h (0 of 1 steps recorded) | 1 h | 0 of 1 completed | | |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/B-347.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: B-347-T01: [PR #1558](https://github.com/voidbrain/nerv/pull/1558) fix. — |
 | Components | — |
 | Decisions | — |
 | Opened | 2026-12-12 |
