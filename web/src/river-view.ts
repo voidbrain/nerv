@@ -361,6 +361,8 @@ export class RiverView {
   readonly repos = input<readonly RepoName[]>([]);
   /** F-181-T07: the coding jobs, so a step a job runs on says which agent and since when (F-164-T05). */
   readonly jobs = input<readonly CodingJobSummary[]>([]);
+  /** F-181-T29: whether the dependency lines are drawn; the order lines (one batch to the next in a queue) always are. */
+  readonly dependencyLines = input(false);
   protected readonly refLabel = refLabel;
   /** A step in the side panel was picked: the card opens its task panel. */
   readonly stepOpen = output<string>();
@@ -583,7 +585,7 @@ export class RiverView {
             },
           };
         }),
-      dependsOn: b.dependsOn,
+      dependsOn: this.dependencyLines() ? b.dependsOn : [],
     }));
   });
   /**
@@ -704,7 +706,7 @@ export class RiverView {
             areaStyle: workGraphAreaStyle(s.area, this.areas()),
             meta: s.hours === null ? undefined : s.hours + ' h',
             owner: s.owner,
-            dependsOn: s.dependsOn.map((d) => refName(repos, d)),
+            dependsOn: this.dependencyLines() ? s.dependsOn.map((d) => refName(repos, d)) : [],
           };
         }),
       })),
