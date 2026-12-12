@@ -447,7 +447,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
 |---|---|---|---|---|---|---|---|
-| 🟡 Medium | <a id="b-299-t02"></a>B-299-T02 — One Bricks token map per theme in styles.css; the twelve copies go | — | 0 h | 2 h | Planned | old-dashboard-migration | [PR #1406](https://github.com/voidbrain/nerv/pull/1406) recorded |
+| 🟡 Medium | <a id="b-299-t02"></a>B-299-T02 — One Bricks token map per theme in styles.css; the twelve copies go | — | 0 h | 2 h | Planned | old-dashboard-migration | [PR #1406](https://github.com/voidbrain/nerv/pull/1406) recorded; [PR #1538](https://github.com/voidbrain/nerv/pull/1538) tooltip case recorded |
 | 🟡 Medium | **Total** | — | 0 h (0 of 2 steps recorded) | 2 h | 1 of 2 completed | | |
 
 <details><summary>Done steps (1)</summary>
@@ -465,7 +465,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | Steps: B-299-T01: [PR #1406](https://github.com/voidbrain/nerv/pull/1406) recorded; [PR #1518](https://github.com/voidbrain/nerv/pull/1518) owner UI feedback 2026-12-11; [PR #1520](https://github.com/voidbrain/nerv/pull/1520) Queue A batch 33; [PR #1536](https://github.com/voidbrain/nerv/pull/1536) closing sweep · B-299-T02: [PR #1406](https://github.com/voidbrain/nerv/pull/1406) recorded. — |
+| PR / evidence | Steps: B-299-T01: [PR #1406](https://github.com/voidbrain/nerv/pull/1406) recorded; [PR #1518](https://github.com/voidbrain/nerv/pull/1518) owner UI feedback 2026-12-11; [PR #1520](https://github.com/voidbrain/nerv/pull/1520) Queue A batch 33; [PR #1536](https://github.com/voidbrain/nerv/pull/1536) closing sweep · B-299-T02: [PR #1406](https://github.com/voidbrain/nerv/pull/1406) recorded; [PR #1538](https://github.com/voidbrain/nerv/pull/1538) tooltip case recorded. — |
 | Components | — |
 | Decisions | — |
 | Opened | 2026-12-09 |
