@@ -4,7 +4,14 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { readWorkGraphAnswer } from '../src/live-index.ts';
-import { ALL_PROJECTS, backlogCells, backlogRows, percentDone, type BacklogRow } from '../src/backlog-records.ts';
+import {
+  ALL_PROJECTS,
+  backlogCells,
+  backlogRows,
+  backlogSort,
+  percentDone,
+  type BacklogRow,
+} from '../src/backlog-records.ts';
 import type { Forecast } from '../src/forecast.ts';
 
 const step = (id: string, extra: Record<string, unknown> = {}) => ({
@@ -209,6 +216,17 @@ describe('F-201-T01 backlog table cells', () => {
       percent: '33%',
       hours: '2.3 h',
       ends: 'at least 2026-12-14',
+    });
+  });
+
+  it('sorts the order, priority, % done, hours left and end by value (B-340-T01)', () => {
+    assert.deepEqual(backlogSort(row(), 3), { order: 3, priority: 2, percent: 33, hours: 2.25, ends: row().endHigh });
+    assert.deepEqual(backlogSort(row({ priority: null, steps: 0, stepsDone: 0, done: true, endHigh: null }), 1), {
+      order: 1,
+      priority: 9,
+      percent: -1,
+      hours: 0,
+      ends: Number.MAX_SAFE_INTEGER,
     });
   });
 
