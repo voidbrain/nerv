@@ -264,7 +264,7 @@ function storedFlag(key: string): boolean {
       overflow: hidden;
       min-inline-size: 0;
     }
-    /* F-181-T17: the Run block on top keeps its height; the plan column under it scrolls its sections. */
+    /* The Run block on top keeps its height; the plan column under it scrolls its sections. */
     .rv-plan nerv-run-block {
       flex: none;
       margin-block-end: var(--bx-space-3);
