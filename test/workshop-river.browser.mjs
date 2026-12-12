@@ -343,11 +343,10 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
               scrolls: list.scrollHeight > list.clientHeight + 1 && list.scrollTop > 0,
               headStill: Math.abs(head.getBoundingClientRect().top - top) < 1,
               contained: getComputedStyle(list).overscrollBehaviorY === 'contain',
-              // F-181-T23: the panel starts at the river's top, above bx-river's tools, so its room is the river's
-              // scroll area's room and more.
+              // F-181-T23: the panel shares the river's row, so it never ends below the river.
               riverFits:
-                parseFloat(p.style.maxBlockSize) >
-                parseFloat(getComputedStyle(${river}.querySelector('bx-river')).getPropertyValue('--bx-river-max-height')),
+                p.getBoundingClientRect().bottom <=
+                ${river}.querySelector('bx-river').getBoundingClientRect().bottom + 1,
             };
           })()`);
           assert.deepEqual(fit, { inside: true, scrolls: true, headStill: true, contained: true, riverFits: true });
@@ -391,12 +390,21 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
               );
             }
           };
+          // CI run 48958023251: Linux's wider font wrapped the Italian lines more and the view scrolled again. A wider
+          // letter spacing stands in for any language or font that wraps more, so the case holds on every platform.
+          const wideText = `document.head.insertAdjacentHTML('beforeend', '<style id="rv-wide">*{letter-spacing:0.12em!important}</style>')`;
           await oneScrollArea('batch panel');
+          await evaluate(wideText);
+          await oneScrollArea('batch panel, wide text');
+          await evaluate(`document.getElementById('rv-wide').remove()`);
           await evaluate(
             `document.querySelector('[data-testid="rv-panel"] button').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))`,
           );
           await until(`!!document.querySelector('[data-testid="rv-plan"] bx-calendar')`, 5000);
           await oneScrollArea('plan column');
+          await evaluate(wideText);
+          await oneScrollArea('plan column, wide text');
+          await evaluate(`document.getElementById('rv-wide').remove()`);
           await evaluate(`${river}.querySelector('[data-batch-id="q1-b1"] button').click()`);
           await until(`!!document.querySelector('[data-testid="rv-panel"]')`, 5000);
           await page('Emulation.setDeviceMetricsOverride', {

@@ -138,7 +138,6 @@ function storedFlag(key: string): boolean {
           [attr.role]="planOpen() ? 'dialog' : null"
           [attr.aria-modal]="planOpen() ? 'true' : null"
           [attr.aria-label]="t().rpPlan"
-          [style.max-block-size.px]="planOpen() ? null : columnRoom()"
         >
           @if (planOpen()) {
             <button
@@ -168,7 +167,7 @@ function storedFlag(key: string): boolean {
         <nerv-group-panel
           class="rv-panel"
           data-testid="rv-panel"
-          [style.max-block-size.px]="columnRoom()"
+          [style.max-block-size.px]="wide() ? null : columnRoom()"
           [group]="g"
           [repos]="repos()"
           [working]="working()"
@@ -208,6 +207,34 @@ function storedFlag(key: string): boolean {
       }
       .rv-wrap:has(.rv-plan-wide) {
         grid-template-columns: minmax(0, 1fr) 480px;
+      }
+      /* In a Workshop view of fixed height (else the percentages fall back to auto), the river and the
+         column beside it share the last row, the room left under the lines above, so neither can make the view scroll
+         whatever the language or font: the river clips at that row (its own scroll area is sized to fit it, room) and
+         the column is never taller, its steps or sections scrolling inside it. */
+      :host {
+        display: block;
+        block-size: 100%;
+      }
+      .rv-wrap {
+        block-size: 100%;
+        grid-template-rows: auto auto auto minmax(0, 1fr);
+      }
+      .rv-wrap:has(> .rv-found:empty) {
+        grid-template-rows: auto auto minmax(0, 1fr);
+      }
+      .rv-river,
+      .rv-panel,
+      .rv-plan:not(.rv-plan-full) {
+        grid-row: -2 / -1;
+      }
+      .rv-river {
+        min-block-size: 0;
+        overflow: clip;
+      }
+      .rv-panel,
+      .rv-plan:not(.rv-plan-full) {
+        max-block-size: 100%;
       }
     }
     /* The column never scrolls as a whole: the plan column keeps its calendar and scrolls its sections. */
@@ -328,7 +355,10 @@ export class RiverView {
    * scroll area's top: that area is at most that tall, so it fills the room below the header and scrolls inside.
    */
   protected readonly room = signal<number | null>(null);
-  /** F-181-T23: the room below the river's top, for the column beside it (the batch panel, the plan), which starts there. */
+  /**
+   * F-181-T23: the room below the river's top, for the column under it on a narrow window (the batch panel); beside the
+   * river (900 px and wider) the grid row caps the column instead.
+   */
   protected readonly columnRoom = signal<number | null>(null);
   private readonly destroyRef = inject(DestroyRef);
   /** F-181-T13: a window wide enough for the plan column beside the river; narrower, a Plan button opens it. */
