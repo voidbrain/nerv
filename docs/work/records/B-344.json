@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "B-344",
+  "kind": "bug",
+  "title": "Reconcile NERV to 🦺 Harness 13.1.1",
+  "priority": "P2",
+  "opened": "2026-12-12",
+  "reviewed": "2026-12-12"
+}

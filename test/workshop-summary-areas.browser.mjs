@@ -184,8 +184,12 @@ for (const [language, words] of /** @type {const} */ ([
           await until(`${rows}.length === 4`, 5000);
           await until(`${shown}.then((v) => v === false)`, 5000);
 
+          // B-337-T01: with web hidden, the ops macro-area (docs 60%) leads the UI one (core 50%) by its subtotal.
+          const hidden = await evaluate(`${rows}.map((r) => r.innerText.replace(/\\s+/g, ' ').trim())`);
+          assert.ok(hidden[0].startsWith(words.ops), hidden[0]);
+
           // A row opens its area in the Workshop.
-          await evaluate(`${rows}[3].querySelector('button').click()`);
+          await evaluate(`${rows}.find((r) => r.innerText.includes('Invented docs')).querySelector('button').click()`);
           await until(
             `document.querySelector('[data-area="alpha:docs"]')?.getAttribute('aria-pressed') === 'true'`,
             10000,

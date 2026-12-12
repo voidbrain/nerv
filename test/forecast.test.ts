@@ -5,6 +5,7 @@ import {
   areaForecast,
   areasToShow,
   macroAreaForecast,
+  sortAreaGroups,
   ASSUMED_HOURS_PER_DAY,
   forecast,
   forecastBasis,
@@ -479,4 +480,66 @@ test('F-166-T33: with Show done off an area whose steps are all done or implemen
     areasToShow(areas, true).map((x) => x.ref),
     ['alpha:open', 'alpha:done', 'alpha:verify', 'alpha:empty'],
   );
+});
+
+// B-337-T01: a value sort ordered the areas inside each macro-area but kept the macro-areas in their fixed order.
+test('B-337-T01: a value sort orders the macro-areas by their subtotal and the areas inside by theirs; no end last', () => {
+  const now = Date.parse('2026-12-01T09:00:00.000Z');
+  const DAY = 86_400_000;
+  const area = (ref: string, hoursLeft: number, end: number | null) => ({
+    ref,
+    repo: ref.slice(0, ref.indexOf(':')),
+    title: ref,
+    done: 1,
+    implemented: 0,
+    total: 2,
+    percent: 50,
+    hoursLeft,
+    end,
+    endHigh: end === null ? null : end + DAY,
+    atLeast: false,
+    owner: false,
+  });
+  const macro = new Map([
+    ['alpha:core', 'ui-bricks'],
+    ['beta:core', 'ui-bricks'],
+    ['alpha:docs', 'ops-security'],
+    ['gamma:x', 'agents-models'],
+    ['gamma:y', 'agents-models'],
+  ]);
+  const groups = macroAreaForecast(
+    [
+      area('alpha:core', 6, now),
+      area('beta:core', 2, now + DAY),
+      area('alpha:docs', 0, null),
+      area('gamma:x', 3, now + 3 * DAY),
+      area('gamma:y', 1, null),
+    ],
+    (ref) => macro.get(ref) ?? 'unmapped',
+  );
+  const order = (column: string | null, descending: boolean) =>
+    sortAreaGroups(groups, column, descending).map((g) => [g.macro, ...g.areas.map((a) => a.ref)].join(' '));
+  assert.deepEqual(order('hours', false), [
+    'ops-security alpha:docs',
+    'agents-models gamma:y gamma:x',
+    'ui-bricks beta:core alpha:core',
+  ]);
+  assert.deepEqual(order('hours', true), [
+    'ui-bricks alpha:core beta:core',
+    'agents-models gamma:x gamma:y',
+    'ops-security alpha:docs',
+  ]);
+  assert.deepEqual(
+    order('end', false),
+    ['ui-bricks alpha:core beta:core', 'agents-models gamma:x gamma:y', 'ops-security alpha:docs'],
+    'no end (–) last',
+  );
+  assert.deepEqual(
+    order('end', true),
+    ['agents-models gamma:x gamma:y', 'ui-bricks beta:core alpha:core', 'ops-security alpha:docs'],
+    'no end (–) last going down too',
+  );
+  const fixed = ['ui-bricks alpha:core beta:core', 'ops-security alpha:docs', 'agents-models gamma:x gamma:y'];
+  assert.deepEqual(order('area', false), fixed, 'a text column keeps the fixed order');
+  assert.deepEqual(order(null, false), fixed, 'no sort keeps the fixed order');
 });

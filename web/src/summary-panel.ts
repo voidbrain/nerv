@@ -72,6 +72,8 @@ import {
   forecastSettings,
   isoDay,
   macroAreaForecast,
+  sortAreaGroups,
+  AREA_SORT_VALUES,
   measuredSpeed,
   openPrWork,
   type AreaForecast,
@@ -109,16 +111,6 @@ const STATE_TONE: Record<WorkGraphNodeState, ChartTone> = {
 };
 
 type SummarySection = 'charts' | 'projects' | 'areas';
-/** F-198-T05: the value each sortable number or day column of the Summary areas table sorts by (no end last). */
-const AREA_SORT_VALUES: Record<
-  string,
-  (a: Pick<AreaForecast, 'done' | 'implemented' | 'percent' | 'hoursLeft' | 'end'>) => number
-> = {
-  done: (a) => a.done + a.implemented,
-  percent: (a) => a.percent,
-  hours: (a) => a.hoursLeft,
-  end: (a) => a.end ?? Number.MAX_SAFE_INTEGER,
-};
 const SECTION_KEYS = { charts: 'summaryCharts', projects: 'summaryProjects', areas: 'summaryAreas' } as const;
 
 export const underDialog = (html: string): string =>
@@ -1310,17 +1302,22 @@ export class SummaryPanel {
     const shown = areasToShow(areaForecast(v.areas, f), this.views().showDone);
     // F-198-T05: a value column sorts each macro-area's areas by number or day under their subtotal row: the table
     // sorts by each row's place in that order (negated going down, so the table's own descending sort keeps it).
+    // B-337-T01: the macro-areas follow their subtotal too.
     const by = this.areaSort();
-    const value = by && AREA_SORT_VALUES[by.column];
     const down = by?.direction === 'descending';
+    const value = by && AREA_SORT_VALUES[by.column];
+    const sorted = sortAreaGroups(
+      macroAreaForecast(shown, (ref) => macroOf.get(ref) ?? 'unmapped'),
+      by?.column ?? null,
+      down,
+    );
     let place = 0;
     const sort = () => (value ? { [by.column]: down ? -place++ : place++ } : undefined);
-    return macroAreaForecast(shown, (ref) => macroOf.get(ref) ?? 'unmapped').flatMap((g) => {
+    return sorted.flatMap((g) => {
       const macro = words[g.macro as MacroAreaKey] ?? g.macro;
-      const areas = value ? [...g.areas].sort((a, b) => (down ? value(b) - value(a) : value(a) - value(b))) : g.areas;
       return [
         { id: 'macro:' + g.macro, sort: sort(), cells: { macro, project: '', area: t.smMacroAll, ...cells(g.total) } },
-        ...areas.map((a) => ({
+        ...g.areas.map((a) => ({
           sort: sort(),
           id: a.ref,
           cells: {
