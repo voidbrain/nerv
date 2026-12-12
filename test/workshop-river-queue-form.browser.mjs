@@ -174,7 +174,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           w.dflt,
           'gemini-4-hydrogen-medium',
           'gemini-4-neon-medium',
-          'gemini-4-carbon-medium',
+          'gemini-4-carbon-high',
         ]);
         await evaluate(pick('qf-when', 'at'));
         await until(`!!${q('[data-testid="wg-river"] [data-testid="qf-day"] input')}`, 5000);
