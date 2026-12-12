@@ -141,7 +141,8 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         assert.deepEqual(await evaluate(options('qf-model')), [w.dflt]);
         await evaluate(pick('qf-when', 'at'));
         await until(`!!${q('[data-testid="wg-river"] [data-testid="qf-day"] input')}`, 5000);
-        // No day yet: the form refuses in the page's language.
+        // No day: the form refuses in the page's language.
+        await evaluate(type('qf-day', ''));
         await evaluate(`${q('[data-testid="wg-river"] [data-testid="qf-save"] button')}.click()`);
         await until(`!!${q('[data-testid="wg-river"] [data-testid="qf-error"]')}.textContent.trim()`, 5000);
         assert.match(

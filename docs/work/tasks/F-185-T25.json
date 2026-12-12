@@ -1,0 +1,44 @@
+{
+  "version": 1,
+  "id": "F-185-T25",
+  "parent": "F-185",
+  "title": "A model tier on every step: shown as bars, a batch runs on its highest tier, mapped to the queue agent's model, raised once on failure",
+  "goal": "A model tier on every step: shown as bars, a batch runs on its highest tier, mapped to the queue agent's model, raised once on failure",
+  "status": "planned",
+  "acceptance": [
+    "Owner, Sat 12 Dec ~23:15 (in chat): \"should go with the best fitting not wasting, like you do, possible?\"; ~23:25: \"it's decided at runtime? should be already evaluated in the step?\"; ~23:35: \"model tier should be nice to be visible. some level / icons?\" · \"decided when the step is written. can change at runtime?\"; ~23:40: \"so it's not just your memory. it's nerv? harness?\"",
+    "Decided when the step is written: each step record carries a model tier (small, middle, strong), set with its estimate; the field, new.mjs prompt, check:backlog rule and record docs are a Harness step (to be recorded by Queue B: harness:<to be recorded by queue B>; written here as a note, not a dependsOn, until its ID exists). NERV reads the tier from the live index for every project",
+    "Visible: a three-level mark like signal bars (one, two, three filled) on every step card, chip and panel, with a tooltip \"Model tier: small · Flash\" in English and Italian; the batch head shows its tier and the model it maps to. Bricks first: bx-step-card gets a tier slot if it has none (record a Bricks step)",
+    "A batch runs on its highest step tier; each queue maps tier to its agent's model (Antigravity: Flash for small, Pro for middle and strong, unless the owner says otherwise); F-185-T23's batching groups steps of one tier, so a small step does not ride on Pro; the owner can still fix a model per queue",
+    "Changed at run time, both shown and logged: (a) the owner changes a step's tier from the card menu or panel, before or during a run: it writes the record (one PR) and the next batch uses it; (b) step-up: a batch that fails or is refused on its tier retries once on the next tier up and says so (\"raised to strong: failed on middle\"); the record keeps its planned tier, and the step-up is evidence for estimate calibration (a step class that often steps up gets a higher default)",
+    "Backfill: open steps get a tier from their category and acceptance in the same PR, listed for review; Italian and English; axe; unit and browser tests committed failing first"
+  ],
+  "dependsOn": [
+    "F-185-T24"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "large",
+    "estimate": "6 h agent",
+    "basis": "Estimated 2026-12-12 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-12",
+    "agentHours": 6
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "coding-agents"
+  ]
+}

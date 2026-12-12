@@ -11,7 +11,7 @@
     "Misato in chat understands \"add a queue with antigravity\", \"set it to gemini\", \"start a gemini queue tonight at 1\", asks only what is missing, and refuses a model the runner does not offer with the list (src/queue-runs.ts modelChoice)",
     "Start after a step, and a length until a named step is done, in the form, the menu and the chat",
     "The calendar shows each agent queue as a lane on the days it runs (beside the You and Night lanes of F-170-T15), and the same + Queue form opens from a day or a time slot there; a finite queue shows where it ends in both views",
-    "Owner question: which models the antigravity, codex and opencode-local pick lists offer by name (F-185-T10 offers their configured default alone); the form's refusals are English words from the checker for now: Italian too",
+    "Answered (owner, Sat 12 Dec ~23:15, in chat): \"Antigravity gemini 4 pro / flash\" · \"Codex chatgpt\" · \"should go with the best fitting not wasting, like you do, possible?\". Done in Queue A batch 51: codex offers default, gpt-6-luna and gpt-5.6-luna (the models the installed codex CLI 0.171 lists as visible; its configured default gpt-5.6-terra is hidden there); the form's refusals are words of the page's language (QueueRunError, en and it). Still open, owner question in plain words: the installed Antigravity CLI (agy models) lists no model called Pro or Flash; it lists Gemini 4 Neon, Carbon and Hydrogen (each Low to XHigh). Which of these is Gemini 4 Pro and which is Flash? Until then Antigravity offers its default alone. \"Best fitting, not wasting\" is the tier step 𖣂 NERV:F-185-T25.",
     "Italian and English; axe; unit and browser tests committed failing first"
   ],
   "dependsOn": [
