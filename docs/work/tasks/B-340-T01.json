@@ -1,0 +1,39 @@
+{
+  "version": 1,
+  "id": "B-340-T01",
+  "parent": "B-340",
+  "title": "An Order column and a Priority column on NERV's tables, and the way back to the Order",
+  "goal": "An Order column and a Priority column on NERV's tables, and the way back to the Order",
+  "status": "planned",
+  "acceptance": [
+    "With 🧱 Bricks:B-047 every NERV table that has a default order shows it as a first Order column (the Workshop rank, 1, 2, 3…) and a Priority column where records have one; a header's third click returns to the Order; a browser test committed failing first on the Summary areas and records tables and the backlog table"
+  ],
+  "dependsOn": [
+    "bricks:B-047-T01"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "1.5 h agent",
+    "basis": "Estimated 2026-12-12 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-12",
+    "agentHours": 1.5
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "workshop-and-planning"
+  ]
+}
