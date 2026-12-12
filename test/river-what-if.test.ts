@@ -7,11 +7,13 @@ import { whatIfMoves, type WhatIfSide } from '../src/river-what-if.ts';
 const H = 3_600_000;
 const T0 = Date.parse('2026-12-14T12:00:00Z');
 
+// A batch moves by its steps: a what-if batch starts earlier than the plan batches that held its steps.
 const plan: WhatIfSide = {
   batches: [
-    { id: 'q1-b1', start: T0 },
-    { id: 'q1-b2', start: T0 + 10 * H },
-    { id: 'q2-b1', start: T0 + 2 * H },
+    { id: 'q1-b1', start: T0, steps: ['a1'] },
+    { id: 'q1-b2', start: T0 + 10 * H, steps: ['a2'] },
+    { id: 'q1-b3', start: T0 + 20 * H, steps: ['a3', 'a4'] },
+    { id: 'q2-b1', start: T0 + 2 * H, steps: ['b1'] },
   ],
   steps: [
     { id: 'Alpha:F-001-T01', end: T0 + 20 * H },
@@ -20,13 +22,13 @@ const plan: WhatIfSide = {
   milestones: [{ id: 'area alpha:core', at: T0 + 4 * 24 * H }],
 };
 
-test('F-181-T21: a batch that starts earlier, a new batch, a step ready earlier and a milestone on a new day', () => {
+test('F-181-T21: a batch whose steps start earlier, a new batch, a step ready earlier and a milestone on a new day', () => {
   const whatIf: WhatIfSide = {
     batches: [
-      { id: 'q1-b1', start: T0 },
-      { id: 'q1-b2', start: T0 + 8 * H },
-      { id: 'q2-b1', start: T0 + 2 * H },
-      { id: 'q3-b1', start: T0 },
+      { id: 'q1-b1', start: T0, steps: ['a1'] },
+      { id: 'q1-b2', start: T0 + 10 * H, steps: ['a4', 'a3'] },
+      { id: 'q2-b1', start: T0 + 2 * H, steps: ['b1'] },
+      { id: 'q3-b1', start: T0, steps: ['a2'] },
     ],
     steps: [
       { id: 'Alpha:F-001-T01', end: T0 + 16 * H },
@@ -35,7 +37,7 @@ test('F-181-T21: a batch that starts earlier, a new batch, a step ready earlier 
     milestones: [{ id: 'area alpha:core', at: T0 + 2 * 24 * H }],
   };
   assert.deepEqual(whatIfMoves(plan, whatIf), [
-    { kind: 'batch', id: 'q1-b2', by: -2 * H },
+    { kind: 'batch', id: 'q1-b2', by: -10 * H },
     { kind: 'added', id: 'q3-b1' },
     { kind: 'step', id: 'Alpha:F-001-T01', at: T0 + 16 * H, was: T0 + 20 * H },
     { kind: 'milestone', id: 'area alpha:core', at: T0 + 2 * 24 * H, was: T0 + 4 * 24 * H },
@@ -52,11 +54,12 @@ test('F-181-T21: moves under half an hour, a milestone on the same day and an un
   assert.deepEqual(whatIfMoves(plan, plan), []);
 });
 
-test('F-181-T21: a batch with no forecast start on one side, or gone from the what-if, is not a move', () => {
+test('F-181-T21: a batch with no forecast start, or whose steps no plan batch held, is not a move', () => {
   const whatIf: WhatIfSide = {
     batches: [
-      { id: 'q1-b1', start: null },
-      { id: 'q2-b1', start: T0 + 2 * H },
+      { id: 'q1-b1', start: null, steps: ['a1'] },
+      { id: 'q1-b2', start: T0, steps: ['c9'] },
+      { id: 'q2-b1', start: T0 + 2 * H, steps: ['b1'] },
     ],
     steps: [],
     milestones: [],
