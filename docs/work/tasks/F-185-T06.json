@@ -4,7 +4,7 @@
   "parent": "F-185",
   "title": "Every view shows and filters by queue",
   "goal": "Every view shows and filters by queue",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "A queue mark (runner icon and name) on cards, tree and list rows; Matrix rows by queue and by lane (agent, night, owner); a queue filter in every view; a Timeline row per queue (F-170-T02); drawn by the Bricks graph component",
     "2026-12-09 (Queue A, batch 1): waits on 🧱 bricks:F-017-T16 (Bricks first). Bricks shows the queue as bare text on full cards only, has no runner icon, and its Matrix groups by area, project or queue, not by lane; F-017-T16 adds the runner-icon queue mark on cards, tree and list rows and Matrix rows by lane",
@@ -31,10 +31,10 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "2.75 h agent",
-    "basis": "Estimated 2026-12-08 at agent speed. Not a measurement. Re-estimated 2026-12-10 from 4 h to 2.75 h by the calibration (node tools/work-items.mjs calibrate: 30 steps closed since 2026-11-26, median actual/baseline 0.75): feature build steps of 3 h or more such as F-005-T15 (0.17x), F-164-T82 (0.5x) and F-164-T41 (0.83x) took less.",
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-08 at agent speed. Not a measurement. Re-estimated 2026-12-10 from 4 h to 2.75 h by the calibration (node tools/work-items.mjs calibrate: 30 steps closed since 2026-11-26, median actual/baseline 0.75): feature build steps of 3 h or more such as F-005-T15 (0.17x), F-164-T82 (0.5x) and F-164-T41 (0.83x) took less. Closed 2026-12-12 (closing sweep #1536): PRs #1258, #1307, #1451, #1473, #1480, #1482 merged; #1482 landed as 3125c8b08, main CI run 48753663649 green on the first attempt; acceptance automated.",
     "reviewed": "2026-12-10",
-    "agentHours": 2.75,
+    "agentHours": 0,
     "baselineAgentHours": 4,
     "estimateAgentHours": 2.75
   },
@@ -61,6 +61,10 @@
     {
       "pr": 1482,
       "note": "Queue A batch 17"
+    },
+    {
+      "pr": 1536,
+      "note": "closing sweep"
     }
   ],
   "areas": [

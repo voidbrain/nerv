@@ -4,7 +4,7 @@
   "parent": "F-164",
   "title": "Category filter: hide owner decisions and procedures, or any category, from the graph",
   "goal": "See only agent work when planning it",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Owner 2026-12-04 in chat: \"a toggle to filter out human decisions / procedures\"; \"we said tasks type (programming, docs, procedures) will have icons to show it\": the icons are F-164-T22; this step filters by the same categories",
     "Beside Show done, a filter by F-164-T22's categories with their icons; a one-click \"Hide owner steps\" hides decisions and procedures (owner-check) in every layout; lines through a hidden step join its neighbours dashed, so a chain still reads; kept on this device; the owner's own tab (F-164-T52) is unchanged",
@@ -41,10 +41,10 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "1 h agent",
-    "basis": "Estimated 2026-12-04 at agent speed. Not a measurement.",
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-04 at agent speed. Not a measurement. Closed 2026-12-12 (closing sweep #1536): PRs #1042, #1474 merged; #1474 landed as 3daa860ca, main CI run 48680504687 green on the first attempt; acceptance automated.",
     "reviewed": "2026-12-04",
-    "agentHours": 1,
+    "agentHours": 0,
     "baselineAgentHours": 1,
     "estimateAgentHours": 1,
     "ownerHours": 0
@@ -60,6 +60,10 @@
     {
       "pr": 1474,
       "note": "batch 12"
+    },
+    {
+      "pr": 1536,
+      "note": "closing sweep"
     }
   ]
 }

@@ -96,7 +96,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
             }
             await until(`!!${plan}?.querySelector('[data-testid="rv-plan-planned"] [data-testid="rv-slot"]')`, 10000);
             await evaluate(
-              `[...${plan}.querySelectorAll('[data-testid="rv-plan-planned"] [data-testid="rv-slot"]')].find((b) => b.innerText.startsWith(${JSON.stringify(w.session)})).click()`,
+              `[...${plan}.querySelectorAll('[data-testid="rv-plan-planned"] [data-testid="rv-slot"] button')].find((b) => b.innerText.includes(${JSON.stringify(w.session)})).click()`,
             );
             await until(`!!${panel}?.querySelector('bx-step-card')`, 5000);
             // Back: one visible text button with an arrow, in the page's words; the X says Close, never Back.

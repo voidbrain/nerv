@@ -4,7 +4,7 @@
   "parent": "F-181",
   "title": "Batch river: adopt the Bricks fixes (Italian band words, the band's name, phone tab ids)",
   "goal": "The river page reads fully in Italian and needs no exception in its axe run",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Found 2026-12-09 by F-181-T03 (Queue B batch 6): the page shows bx-batch-band's English words, its axe run leaves out label-content-name-mismatch on the bands, and its queue names carry a non-breaking space for valid phone tab ids",
     "Once 🧱 bricks:F-033-T04, bricks:B-013 and bricks:B-014 are released: pass the Italian band words through bx-river, drop the axe exception in test/workshop-river.browser.mjs and the non-breaking space in web/src/river-view.ts; Italian and English; axe clean",
@@ -33,10 +33,10 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "0.5 h agent",
-    "basis": "Estimated 2026-12-09 at agent speed. Not a measurement.",
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-09 at agent speed. Not a measurement. Closed 2026-12-12 (closing sweep #1536): PRs #1369, #1481, #1482 merged; #1482 landed as 3125c8b08, main CI run 48753663649 green on the first attempt; acceptance automated.",
     "reviewed": "2026-12-09",
-    "agentHours": 0.5
+    "agentHours": 0
   },
   "category": "code",
   "areas": [
@@ -54,6 +54,10 @@
     {
       "pr": 1482,
       "note": "Queue A batch 17"
+    },
+    {
+      "pr": 1536,
+      "note": "closing sweep"
     }
   ]
 }

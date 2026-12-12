@@ -4,7 +4,7 @@
   "parent": "F-164",
   "title": "Treemap colours by Category (the step's task type)",
   "goal": "Read the treemap by kind of work at a glance",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Split from F-164-T74 on 2026-12-05 (queue 1 batch 5): the owner asked for Project, Area or Category; Category needs the category F-164-T22 shows",
     "The treemap's Colour by switch gains Category: boxes coloured by the step's category (a project, area or record box by its steps' most common category), the legend names each with its icon (F-164-T22)",
@@ -40,10 +40,10 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "1 h agent",
-    "basis": "Estimated 2026-12-05 at agent speed. Not a measurement.",
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-05 at agent speed. Not a measurement. Closed 2026-12-12 (closing sweep #1536): PRs #1474 merged; #1474 landed as 3daa860ca, main CI run 48680504687 green on the first attempt; acceptance automated.",
     "reviewed": "2026-12-05",
-    "agentHours": 1,
+    "agentHours": 0,
     "baselineAgentHours": 1,
     "estimateAgentHours": 1
   },
@@ -54,6 +54,10 @@
     {
       "pr": 1474,
       "note": "batch 12"
+    },
+    {
+      "pr": 1536,
+      "note": "closing sweep"
     }
   ]
 }

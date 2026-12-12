@@ -10,7 +10,8 @@
     "Evidence readers through gh (pr view, run list --commit) and the task file at origin/main; first confirm on a landed train how GitHub marks its member PRs; nerv queue N sweep prints the proposal (and --json)",
     "Owner 2026-12-11 (found on F-130-T27): the proposal also closes an owner-question step whose answer is recorded on it, and the steps that answer settles, with the answer as evidence",
     "Table tests and a CLI test with a fake gh on PATH, committed failing first",
-    "2026-12-11 (Queue A batch 28): built in src/queue-sweep.ts: sweepProposal(batch, evidence), pure, with SWEEP_KEEP_CATEGORIES and the one words constant SWEEP_CHECK_WORDS ('live check', 'visual check', 'device check', 'owner check', 'owner look', '🧑' and the like; not a bare 'live', which every 'live index' line would trip); readSweepEvidence through gh: the task file on main through gh api (repos/voidbrain/<repo>/contents/docs/work/tasks/<ID>.json?ref=main) instead of git show origin/main in a local checkout, so no checkout or fetch is needed (assumption, cheap to change), the PR (state, mergeCommit) and the CI runs on that commit (push runs on main; a later attempt keeps it: rerun, possible flake). Train case confirmed on landed train #1446: its member PR #1429 reads MERGED with the train's merge commit b49d770 as its own mergeCommit, so the run on the commit that reached main is found the same way. An owner-question step whose answer is recorded on it (an acceptance line starting 'Owner YYYY-MM-DD') closes with the answer as evidence, and so do the step IDs that answer line names (assumption: the steps the answer settles are the ones it names). nerv queue N sweep prints the proposal (--json); table tests and a CLI test with a fake gh on PATH committed failing first"
+    "2026-12-11 (Queue A batch 28): built in src/queue-sweep.ts: sweepProposal(batch, evidence), pure, with SWEEP_KEEP_CATEGORIES and the one words constant SWEEP_CHECK_WORDS ('live check', 'visual check', 'device check', 'owner check', 'owner look', '🧑' and the like; not a bare 'live', which every 'live index' line would trip); readSweepEvidence through gh: the task file on main through gh api (repos/voidbrain/<repo>/contents/docs/work/tasks/<ID>.json?ref=main) instead of git show origin/main in a local checkout, so no checkout or fetch is needed (assumption, cheap to change), the PR (state, mergeCommit) and the CI runs on that commit (push runs on main; a later attempt keeps it: rerun, possible flake). Train case confirmed on landed train #1446: its member PR #1429 reads MERGED with the train's merge commit b49d770 as its own mergeCommit, so the run on the commit that reached main is found the same way. An owner-question step whose answer is recorded on it (an acceptance line starting 'Owner YYYY-MM-DD') closes with the answer as evidence, and so do the step IDs that answer line names (assumption: the steps the answer settles are the ones it names). nerv queue N sweep prints the proposal (--json); table tests and a CLI test with a fake gh on PATH committed failing first",
+    "2026-12-12 (closing sweep #1536): kept implemented: main CI run 48812162002 on the merge commit of #1504 (5cdcde682) did not pass (native-macos cancelled, the rest skipped) and was not rerun"
   ],
   "dependsOn": [
     "F-185-T05"
@@ -44,6 +45,10 @@
     {
       "pr": 1504,
       "note": "Queue A batch 28"
+    },
+    {
+      "pr": 1536,
+      "note": "closing sweep: kept"
     }
   ]
 }

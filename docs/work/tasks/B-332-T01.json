@@ -4,7 +4,7 @@
   "parent": "B-332",
   "title": "The recap tooltip pattern accepts Saturday and Sunday in Italian",
   "goal": "The recap tooltip pattern accepts Saturday and Sunday in Italian",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "The Italian pattern accepts every weekday (sabato, domenica); the English one already does"
   ],
@@ -24,16 +24,20 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "0.25 h agent",
-    "basis": "Estimated 2026-12-11 at agent speed. Not a measurement.",
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-11 at agent speed. Not a measurement. Closed 2026-12-12 (closing sweep #1536): PRs #1523 merged; #1523 landed as 7aaca43af, main CI run 48873539059 green on the first attempt; acceptance automated.",
     "reviewed": "2026-12-11",
-    "agentHours": 0.25
+    "agentHours": 0
   },
   "category": "code",
   "prs": [
     {
       "pr": 1523,
       "note": "pattern fixed"
+    },
+    {
+      "pr": 1536,
+      "note": "closing sweep"
     }
   ],
   "areas": [

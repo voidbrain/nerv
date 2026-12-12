@@ -4,7 +4,7 @@
   "parent": "F-185",
   "title": "Each batch ends with a closing sweep and a short report; the next batch is generated at once",
   "goal": "Each batch ends with a closing sweep and a short report; the next batch is generated at once",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "NERV adds the closing sweep step itself: an implemented step closes when its acceptance is automated and its PR merged on green CI (PR and run as evidence, test not flaky); a live, visual or owner check stays To verify with the reason; the report lists what landed, failed and waits on the owner and the next batch's list; the next batch starts in a fresh agent context with a short brief",
     "Owner 2026-12-10 (\"shouldnt be on nerv db instead of antigravity queue?\"): the batch report is stored in NERV with its batch (nerv queue N report, and over MCP with F-185-T08) and shown under that batch on the Queues page; today it is a section of ~/nerv-nights/antigravity-queue.md",
@@ -34,10 +34,10 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "2 h agent",
-    "basis": "Estimated 2026-12-08 at agent speed. Not a measurement. Re-estimated 2026-12-10 from 3 h to 2 h by the calibration (node tools/work-items.mjs calibrate: 30 steps closed since 2026-11-26, median actual/baseline 0.75): feature build steps of 3 h or more such as F-005-T15 (0.17x), F-164-T82 (0.5x) and F-164-T41 (0.83x) took less.",
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-08 at agent speed. Not a measurement. Re-estimated 2026-12-10 from 3 h to 2 h by the calibration (node tools/work-items.mjs calibrate: 30 steps closed since 2026-11-26, median actual/baseline 0.75): feature build steps of 3 h or more such as F-005-T15 (0.17x), F-164-T82 (0.5x) and F-164-T41 (0.83x) took less. Closed 2026-12-12 (closing sweep #1536): PRs #1258, #1409, #1451, #1482, #1487, #1488, #1491, #1498 merged; #1498 landed as efa876947, main CI run 48782973525 green on the first attempt; acceptance automated.",
     "reviewed": "2026-12-10",
-    "agentHours": 2,
+    "agentHours": 0,
     "baselineAgentHours": 3,
     "estimateAgentHours": 2
   },
@@ -73,6 +73,10 @@
     {
       "pr": 1498,
       "note": "Queue B batch 7"
+    },
+    {
+      "pr": 1536,
+      "note": "closing sweep"
     }
   ],
   "areas": [

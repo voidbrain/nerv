@@ -4,7 +4,7 @@
   "parent": "B-299",
   "title": "A browser test over every theme, mode and accent finds a Bricks control lighter than its panel in a dark mode",
   "goal": "A browser test over every theme, mode and accent finds a Bricks control lighter than its panel in a dark mode",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Browser test over every theme, mode and accent",
     "2026-12-11, owner (river screenshot, ~18:40: the Zoom select is white in a dark theme): \"zoom missing nerv token i guess. this is not the first time. didn't we have a fail first test?\"",
@@ -31,10 +31,10 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "1 h agent",
-    "basis": "Estimated 2026-12-09 at agent speed. Not a measurement.",
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-09 at agent speed. Not a measurement. Closed 2026-12-12 (closing sweep #1536): PRs #1406, #1518, #1520 merged; #1520 landed as e4bf3dccc, main CI run 48885973340 green on the first attempt; acceptance automated.",
     "reviewed": "2026-12-09",
-    "agentHours": 1
+    "agentHours": 0
   },
   "category": "code",
   "prs": [
@@ -49,6 +49,10 @@
     {
       "pr": 1520,
       "note": "Queue A batch 33"
+    },
+    {
+      "pr": 1536,
+      "note": "closing sweep"
     }
   ],
   "areas": [

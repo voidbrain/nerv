@@ -11,7 +11,8 @@
     "Italian and English; axe clean; phone width; tests committed failing first",
     "2026-12-05, implemented: Needs and Waits on it lists in the task panel, each step once, nested by level, at most 24 rows with the rest counted; a row scrolls to its card and focuses it (on the phone it opens that step); test/workshop-branches.test.ts and test/workshop-branches.browser.mjs",
     "2026-12-06, kept implemented (verify sweep): needs a phone or device check",
-    "2026-12-11, owner: \"probably we can dump Needs and waits no it since already Depends on and Unlocks\": the Needs and Waits on it lists are removed by F-208-T01"
+    "2026-12-11, owner: \"probably we can dump Needs and waits no it since already Depends on and Unlocks\": the Needs and Waits on it lists are removed by F-208-T01",
+    "2026-12-12 (closing sweep #1536): kept implemented: the 2026-12-06 sweep kept it for a phone or device check, not done; its lists are being removed by F-208-T01"
   ],
   "dependsOn": [],
   "resources": [
@@ -54,6 +55,10 @@
     {
       "pr": 1518,
       "note": "owner UI feedback 2026-12-11"
+    },
+    {
+      "pr": 1536,
+      "note": "closing sweep: kept"
     }
   ]
 }

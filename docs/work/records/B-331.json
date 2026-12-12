@@ -1,9 +1,0 @@
-{
-  "version": 1,
-  "id": "B-331",
-  "kind": "bug",
-  "title": "The next batch carries skipped steps that only wait for their closing",
-  "priority": "P2",
-  "opened": "2026-12-11",
-  "reviewed": "2026-12-11"
-}
