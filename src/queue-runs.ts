@@ -10,12 +10,14 @@ export const RUNNERS = ['claude', 'antigravity', 'codex', 'opencode-local'] as c
 export type Runner = (typeof RUNNERS)[number];
 
 /**
- * Each runner's models, a pick list, never free text: "default" is the runner's own configured default. Assumed, for
- * the owner to confirm (F-185-T10): NERV knows only the Claude models by name; the others list their default alone.
+ * Each runner's models, a pick list, never free text: "default" is the runner's own configured default. Claude and
+ * Antigravity list their models by name; the others their default alone.
  */
 const MODELS: Record<Runner, readonly string[]> = {
   claude: ['default', ...CLOUD_MODELS],
-  antigravity: ['default'],
+  // Owner 2026-12-13 (F-185-T24): Hydrogen (fast), Neon (middle), Carbon (deep reasoning); agy models prints each with
+  // an effort level, the medium one is listed (assumed).
+  antigravity: ['default', 'gemini-4-hydrogen-medium', 'gemini-4-neon-medium', 'gemini-4-carbon-medium'],
   codex: ['default'],
   'opencode-local': ['default'],
 };
