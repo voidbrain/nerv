@@ -1,0 +1,44 @@
+{
+  "version": 1,
+  "id": "F-181-T28",
+  "parent": "F-181",
+  "title": "River future: every day group and milestone folds and unfolds",
+  "goal": "River future: every day group and milestone folds and unfolds",
+  "status": "planned",
+  "acceptance": [
+    "Owner 2026-12-12 in chat: \"river, future days and milestone expandable\": today only 'next week' and 'later' fold to a count (F-181-T14); every future day group (~today, tomorrow, each weekday, next week, later) and every area or feature milestone folds to its count and hours and unfolds on click or Enter/Space (aria-expanded), the choice kept on the device; folding hides the lines to hidden chips and draws one to the group head instead; through bx-river's fold if it has one, else a 🧱 Bricks step first. Browser test committed failing first, en and it, axe"
+  ],
+  "dependsOn": [
+    "F-181-T14"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "1.5 h agent",
+    "basis": "Estimated 2026-12-12 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-12",
+    "agentHours": 1.5
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 1553,
+      "note": "recorded"
+    }
+  ],
+  "areas": [
+    "workshop-and-planning"
+  ]
+}
