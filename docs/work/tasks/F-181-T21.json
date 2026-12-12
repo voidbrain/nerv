@@ -4,18 +4,26 @@
   "parent": "F-181",
   "title": "River v2: a what-if previews in the river with change labels, then Apply or Discard",
   "goal": "The owner sees what a change to the Run rows moves before it takes effect",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Planned by F-181-T20 (docs/design/river-v2.md, Second pass): What if from the Run block (for example +1 agent now) redraws the river in place with a change label on what moved ('starts 2 h earlier', 'ready tomorrow 07:00, was 11:00', a milestone's new date with the old one) and one summary line with Apply and Discard; Apply changes the Run rows, and so the Timeline's Queues in parallel (one setting, owner 2026-12-11); Discard leaves both unchanged (assumed in place; if the owner picks the A/B split, this step and bricks:F-033-T12 are re-cut first)",
     "Adopts the Bricks release with bricks:F-033-T12; the changes come from comparing two forecasts in src/ (unit tested); Italian and English; axe; unit and browser tests committed failing first",
-    "2026-12-11, owner decision in chat: both ways with a toggle: in place by default, with change labels wherever something moved (queues, pool, milestones, calendar), and a toggle to an A/B split of the whole river; Apply or Discard in both; the estimate grows for the split view (re-estimate when started)"
+    "2026-12-11, owner decision in chat: both ways with a toggle: in place by default, with change labels wherever something moved (queues, pool, milestones, calendar), and a toggle to an A/B split of the whole river; Apply or Discard in both; the estimate grows for the split view (re-estimate when started)",
+    "2026-12-13 (Queue A batch 53): built on 🧱 Bricks 0.28.0, which already carries bx-river's what-if (F-033-T12). What if: +1 agent now in the Run block draws the river with one more queue now, saving nothing: the summary line with Side by side, Apply and Discard; change labels in words on a band whose steps start at least half an hour earlier or later than in the plan, \"new\" on a batch only the what-if has, a pool step's new ready time with the old one, a milestone's old day; the A/B split draws the plan on the left. Apply sets Queues in parallel (the Timeline's one setting), Discard leaves it. A band moves by its steps, not its id: a second queue changes which steps an id holds (src/river-what-if.ts, unit tested). Tests committed failing first: test/river-what-if.test.ts, test/workshop-river-what-if.browser.mjs (en and it, axe in place and split). Assumptions, cheap to undo: one What if (+1 agent now), the button disabled while a what-if is drawn; the split's plan side lists the queues in parallel only, not the queues set for later (bx-river's RiverPlan takes names only)"
   ],
   "dependsOn": [
     "F-181-T17",
     "bricks:F-033-T12"
   ],
   "resources": [
-    "AGENTS.md"
+    "AGENTS.md",
+    "docs/STYLE-GUIDE.md",
+    "src/river-what-if.ts",
+    "test/river-what-if.test.ts",
+    "test/workshop-river-what-if.browser.mjs",
+    "web/src/i18n.ts",
+    "web/src/river-view.ts",
+    "web/src/run-block.ts"
   ],
   "capabilities": [
     "bounded-edit"
@@ -29,10 +37,10 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "2 h agent",
+    "estimate": "0 remaining",
     "basis": "Estimated 2026-12-11 at agent speed. Not a measurement.",
     "reviewed": "2026-12-11",
-    "agentHours": 2
+    "agentHours": 0
   },
   "category": "code",
   "prs": [

@@ -1,5 +1,5 @@
-import { Component, computed, inject, input } from '@angular/core';
-import { BxDisclosure, BxIconButton } from '@voidbrain/bricks/components';
+import { Component, computed, inject, input, output } from '@angular/core';
+import { BxButton, BxDisclosure, BxIconButton } from '@voidbrain/bricks/components';
 import { formatDate } from '../../src/dates.ts';
 import { runRows, type RunAgent } from '../../src/queue-runs.ts';
 import { ForecastStore, plannedText } from './forecast-store.ts';
@@ -15,7 +15,7 @@ import { QueueForm } from './queue-form.ts';
  */
 @Component({
   selector: 'nerv-run-block',
-  imports: [BxDisclosure, BxIconButton, QueueForm],
+  imports: [BxButton, BxDisclosure, BxIconButton, QueueForm],
   template: `
     <section class="rb-frame" data-testid="rv-run" aria-labelledby="rb-title">
       <div class="rb-top">
@@ -43,7 +43,17 @@ import { QueueForm } from './queue-form.ts';
       @if (!running()) {
         <p class="rb-idle" data-testid="rv-idle" [attr.title]="t().rvIdle">{{ t().rvIdle }}</p>
       }
-      <div class="rb-add"><nerv-queue-form [today]="today()" /></div>
+      <div class="rb-add">
+        <nerv-queue-form [today]="today()" />
+        <bx-button
+          size="sm"
+          variant="secondary"
+          data-testid="rv-what-if"
+          [disabled]="previewing()"
+          (click)="whatIf.emit()"
+          >{{ t().rvWhatIfOne }}</bx-button
+        >
+      </div>
     </section>
   `,
   styles: `
@@ -124,6 +134,10 @@ export class RunBlock {
   readonly today = input.required<string>();
   /** The page's time (epoch ms): a queue set for a time before it is no longer listed. */
   readonly now = input.required<number>();
+  /** F-181-T21: a what-if is drawn in the river; What if waits for its Apply or Discard. */
+  readonly previewing = input(false);
+  /** F-181-T21: What if: +1 agent now, previewed in the river before it changes the Run rows. */
+  readonly whatIf = output<void>();
 
   private readonly lang = inject(Language);
   protected readonly t = this.lang.t;

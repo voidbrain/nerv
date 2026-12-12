@@ -136,10 +136,13 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           );
           assert.equal((await saved()).queues ?? 1, 1, 'a preview saves nothing');
           await evaluate(AXE_SOURCE);
-          assert.deepEqual(await evaluate(axeRun('[data-testid="wg-river"] bx-river')), {
-            violations: [],
-            undecided: [],
-          });
+          assert.deepEqual(
+            await evaluate(axeRun('[data-testid="wg-river"] bx-river', { 'bx-river': 'textContrast(nerv-river)' })),
+            {
+              violations: [],
+              undecided: [],
+            },
+          );
 
           // The A/B split: the plan on the left, the what-if on the right.
           await evaluate(`${action('split')}.click()`);
@@ -152,10 +155,13 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
             await evaluate(`${q(`${river} .bx-rv-side[data-side="whatif"]`)}.getAttribute('aria-label')`),
             w.whatIf,
           );
-          assert.deepEqual(await evaluate(axeRun('[data-testid="wg-river"] bx-river')), {
-            violations: [],
-            undecided: [],
-          });
+          assert.deepEqual(
+            await evaluate(axeRun('[data-testid="wg-river"] bx-river', { 'bx-river': 'textContrast(nerv-river)' })),
+            {
+              violations: [],
+              undecided: [],
+            },
+          );
 
           // Discard: the river and the setting are as they were.
           await evaluate(`${action('discard')}.click()`);
