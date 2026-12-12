@@ -4,6 +4,9 @@
 // one column marked `wrap` (a title or description, 🧱 Bricks:B-046) wraps. Checked on the Backlog's All projects
 // records table, the Timeline's Not scheduled table and the Summary's areas table. In Chrome (run `npm run build`
 // first), Italian and English. Neutral invented data.
+// B-340-T01 (owner 2026-12-12: "when you order by another how do you reorder by priority?"): the records and areas
+// tables show their order as a first Order column (🧱 Bricks:B-047), the default sort, and a header's third click
+// returns to it.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { cpSync, mkdtempSync, rmSync } from 'node:fs';
@@ -16,6 +19,15 @@ import { browser } from './fixtures/browser.mjs';
 
 const LONG = 'an invented title long enough to take most of a wide table and push every other column narrow';
 const title = (what) => `${what}: ${LONG}, ${LONG}`;
+const ORDER = { en: ['Order', 'Hours left', 'Priority'], it: ['Ordine', 'Ore rimaste', 'Priorità'] };
+/** The table's header texts, aria-sort of its first column and each row's first two cells. */
+const shown = (table) => `JSON.stringify({
+  heads: [...document.querySelectorAll('${table} thead th')].map((h) => h.textContent.trim()),
+  sort: document.querySelector('${table} thead th').getAttribute('aria-sort'),
+  rows: [...document.querySelectorAll('${table} tbody tr:not(.panel-row)')].map((r) => [...r.cells].slice(0, 2).map((c) => c.textContent.trim())),
+})`;
+const press = (table, head) =>
+  `[...document.querySelectorAll('${table} thead th')].find((h) => h.textContent.trim() === ${JSON.stringify(head)}).querySelector('button').click()`;
 
 /** The text of each cell of the table outside its wrap column whose boxes sit on more than one line. */
 const broken = (table) => `[...document.querySelectorAll('${table} tbody tr:not(.panel-row) td:not([data-wrap])')]
@@ -63,6 +75,14 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         node(1),
         node(2, { ownerKind: 'check', ownerHours: 0.25, agentHours: 0, remainingHours: 0.25 }),
         node(3, { status: 'done', state: 'done', remainingHours: 0 }),
+        // B-340-T01: a second record, first in the order, with the fewer hours left.
+        {
+          ...node(4, { placement: 0, remainingHours: 1 }),
+          id: 'beta:B-150-T01',
+          repo: 'beta',
+          stepId: 'B-150-T01',
+          parent: 'B-150',
+        },
       ],
       edges: [],
       repos: [
@@ -80,6 +100,17 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           status: 'Open',
           steps: 3,
           stepsDone: 1,
+        },
+        {
+          id: 'beta:B-150',
+          repo: 'beta',
+          recordId: 'B-150',
+          title: 'Invented short record',
+          kind: 'B',
+          priority: 'P2',
+          status: 'Open',
+          steps: 1,
+          stepsDone: 0,
         },
       ],
     });
@@ -126,9 +157,28 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           `(() => { const s = ${view}.querySelector('select'); s.value = '*'; s.dispatchEvent(new Event('change')); })()`,
         );
         const records = '[data-testid="bl-table"]';
-        await until(`document.querySelectorAll('${records} tbody tr').length === 1`, 10000);
+        await until(`document.querySelectorAll('${records} tbody tr').length === 2`, 10000);
         assert.deepEqual(await evaluate(broken(records)), [], 'records table');
         assert.equal(await evaluate(wraps(records, 'Record:')), true, 'the record title wraps');
+
+        // B-340-T01: the Order column first, ascending by default, a Priority column; Hours left's third click
+        // returns to the Order.
+        const [order, hours, priority] = ORDER[language];
+        const first = JSON.parse(await evaluate(shown(records)));
+        assert.equal(first.heads[0], order);
+        assert.ok(first.heads.includes(priority), first.heads.join());
+        assert.equal(first.sort, 'ascending');
+        assert.deepEqual(first.rows, [
+          ['1', '🪨 B-150'],
+          ['2', '🌱 F-141'],
+        ]);
+        await evaluate(press(records, hours));
+        await evaluate(press(records, hours));
+        await until(`JSON.parse(${shown(records)}).rows[0][1] === '🌱 F-141'`, 5000);
+        assert.equal(JSON.parse(await evaluate(shown(records))).sort, 'none');
+        await evaluate(press(records, hours));
+        await until(`JSON.parse(${shown(records)}).sort === 'ascending'`, 5000);
+        assert.deepEqual(JSON.parse(await evaluate(shown(records))).rows, first.rows, 'back to the Order');
 
         // The Timeline's Not scheduled table.
         await evaluate(`${button('wg-view-timeline')}.click()`);
@@ -143,6 +193,10 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         await until(`document.querySelectorAll('${areas} tbody tr').length === 2`, 15000);
         assert.deepEqual(await evaluate(broken(areas)), [], 'areas table');
         assert.equal(await evaluate(wraps(areas, 'Area:')), true, 'the area title wraps');
+        const areaOrder = JSON.parse(await evaluate(shown(areas)));
+        assert.equal(areaOrder.heads[0], order);
+        assert.equal(areaOrder.sort, 'ascending');
+        assert.equal(areaOrder.rows[1][0], '1', 'the area is first in the order');
         assert.deepEqual(errors, [], 'no page errors');
       });
     } finally {
