@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "reviewed": "2026-12-11T22:34:48.032Z",
+  "reviewed": "2026-12-12T09:50:19.473Z",
   "policy": "af85c38c81546d4af6d1b980dbb55a5b88738b208135324af5ccde5b852c1ee8",
   "inputs": {
     "AGENTS.md": "cc6f125b3fd28fd781ceda38020c38d5d94f70066edd42f90edcc846ae04fd04",
@@ -14,7 +14,7 @@
     "docs/agents/maintenance.md": "79aa7907fb54f3ef001b8a823dd9fadc560f32c6d6a686aa4b02c25a3b7928d4",
     "docs/agents/mcp.md": "7bafc3ad6eb4d137f7f1be21847680d337c41671c710d9c24605eccb46f1d86d",
     "docs/agents/parallel-work-plans.md": "d171d89ec5431668ff770e5fcb0098ad518da6289a0d12a56aafdae60930d567",
-    "docs/agents/parallel-work.md": "655a0acb19370253e22c0b22f25680b82204e10261b84730e45461b3bcc9b79d",
+    "docs/agents/parallel-work.md": "48e417b46c27ecea82f822c583aa3aded995bd67190bb42156b0165cbc09ab4c",
     "docs/agents/procedures.md": "97bd21552f434c4557de4ac23cda28d9c11d09699e7da93430c2e6dde8b70891",
     "docs/agents/prompt-caching.md": "3b8962bd4f2f713d5730e999e65338ebdd90347ee09dffbd9c8da98e2405a21e",
     "docs/agents/rule-review.md": "e6e554032dcf934aed5ffc609aa1c1e4bf43a46a9da598562c6c8374bafe09cd",
@@ -96,22 +96,16 @@
   },
   "outcomes": [
     {
+      "kind": "tool",
+      "disposition": "implemented",
+      "target": "tools/merge-when-green.mjs",
+      "evidence": "Reconciled from project-harness v13.0.0 to v13.1.1: copied merge-when-green.mjs (lock under both <owner>@<repo> and the older <owner>-<repo> name, a single ready PR lands with the repository's others, joined PRs never set the exit, a joined PR's watch exit 6 never ends the run) (B-344-T01)"
+    },
+    {
       "kind": "rule",
       "disposition": "implemented",
-      "target": "docs/backlog/steps.md",
-      "evidence": "Reconciled from project-harness v12.9.1 to v13.0.0: steps.md (a step names its area, B-150), feature-plans.md (at most 99 steps per record), review.md (built views are the default); copied maintenance.md, parallel-work.md, session-start.md and audit-findings.md from v13.0.0 (B-335-T01, #1529)"
-    },
-    {
-      "kind": "tool",
-      "disposition": "implemented",
-      "target": "tools/work-items.mjs",
-      "evidence": "13 copied tools updated from v13.0.0 (unset views read as built, one landing queue per repository and --expect in merge-when-green, new.mjs --area, enforced audit error, removed copies named); CI views step reads an unset views as built; views kept explicit \"built\" for Coordinator checkouts on 12.x (B-335-T01)"
-    },
-    {
-      "kind": "tool",
-      "disposition": "backlog",
-      "target": "B-335",
-      "evidence": "check:backlog's new warning lists 64 open steps without an area: B-335-T02"
+      "target": "docs/agents/parallel-work.md",
+      "evidence": "Copied parallel-work.md from v13.1.1 (the lock names and joined PRs); no adapted file changed in 13.1.x (B-344-T01)"
     },
     {
       "kind": "tool",

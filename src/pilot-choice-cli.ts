@@ -1,6 +1,6 @@
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
-import { readLedgerRows } from './model-catalogue.ts';
+import { DEFAULT_LEDGER_PATH, readLedgerRows } from './model-catalogue.ts';
 import { parsePrices, type Price } from './model-usage.ts';
 import {
   choosePilotModels,
@@ -115,7 +115,9 @@ export function runPilotChoice(input: PilotChoiceInputs): { text: string; applie
   const priceOf = new Map(prices.filter((p) => p.route === 'cloud').map((p) => [p.model, p]));
 
   const candidates = new Map<string, ChoiceCandidate>();
-  const ledger = input.ledgerPath ?? process.env.NERV_GAUNTLET_LEDGER ?? resolve('evals/gauntlet/ledger.json');
+  // B-342-T01: the install's ledger, whatever folder the command runs in; a missing one is said, not read as empty.
+  const ledger = resolve(input.ledgerPath ?? process.env.NERV_GAUNTLET_LEDGER ?? DEFAULT_LEDGER_PATH);
+  if (!existsSync(ledger)) throw new Error(`No Gauntlet ledger at ${ledger}: set NERV_GAUNTLET_LEDGER to its path.`);
   const profiles = input.profilesDir ?? join(dirname(ledger), 'profiles');
   if (existsSync(profiles)) {
     for (const file of readdirSync(profiles).filter((f) => f.endsWith('.json'))) {
