@@ -20,8 +20,8 @@ const GRAPH = 'nerv-work-graph bx-work-graph[data-testid="wg-bx-graph"]';
 const card = (id) => `document.querySelector('${GRAPH} .bx-wg-node[data-node-id="${id}"]')`;
 
 for (const [language, words] of /** @type {const} */ ([
-  ['en', { waiting: 'In PR #4', later: 'Move later F-001-T01', menu: 'Select' }],
-  ['it', { waiting: 'In PR #4', later: 'Sposta dopo F-001-T01', menu: 'Seleziona' }],
+  ['en', { waiting: 'In PR #4', later: 'Move later alpha:F-001-T01', menu: 'Select' }],
+  ['it', { waiting: 'In PR #4', later: 'Sposta dopo alpha:F-001-T01', menu: 'Seleziona' }],
 ])) {
   test(
     `the Graph view draws its situation tree with Bricks' work graph (${language})`,
@@ -136,7 +136,7 @@ for (const [language, words] of /** @type {const} */ ([
           await evaluate(AXE_SOURCE);
           const axe = await evaluate(AXE);
           assert.deepEqual(axe.violations, [], JSON.stringify(axe.violations));
-          assert.deepEqual(errors(), []);
+          assert.deepEqual(errors, [], 'no page errors');
         });
       } finally {
         server.close();
