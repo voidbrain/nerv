@@ -290,12 +290,10 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
 
           // F-181-T24: a stacked band's step card opens that step's task panel (🧱 Bricks:B-041 passes its click on).
           const stacked = `[...${river}.querySelectorAll('[data-batch-id="q2-b1"] .bx-bb-stack > bx-step-card')].at(-1)`;
-          const stackedTitle = await evaluate(
-            `${stacked}.querySelector('button').innerText.match(/Invented step \\d+/)[0]`,
-          );
+          const stackedId = await evaluate(`${stacked}.querySelector('button').innerText.match(/F-\\d+-T\\d+/)[0]`);
           await evaluate(`${stacked}.querySelector('button').click()`);
           await until(
-            `document.querySelector('[data-testid="wg-detail-head"]')?.innerText.includes(${JSON.stringify(stackedTitle)})`,
+            `document.querySelector('[data-testid="wg-detail-head"]')?.innerText.includes(${JSON.stringify(stackedId)})`,
             10000,
           );
 

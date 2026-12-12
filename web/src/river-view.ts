@@ -664,17 +664,11 @@ export class RiverView {
   private readonly poolPlan = computed(() =>
     riverPool(this.nodes(), this.plan(), this.forecast().items, this.now, this.positions().parked ?? []),
   );
-  private readonly poolIds = computed(
-    () =>
-      new Map(
-        [...this.poolPlan().groups.flatMap((g) => g.steps.map((s) => s.id)), ...this.poolPlan().parked].map((id) => [
-          refName(this.repos(), id),
-          id,
-        ]),
-      ),
-  );
+  /** The shown ID of every step (Alpha:F-001-T03, refName) back to its own: pool chips, Parked rows, band cards. */
+  private readonly stepIds = computed(() => new Map(this.nodes().map((n) => [refName(this.repos(), n.id), n.id])));
+  /** F-181-T24: bx-river's stepOpen, from a pool chip, a Parked row or a stacked band's step card (🧱 Bricks:B-041). */
   protected openPoolStep(id: string): void {
-    this.stepOpen.emit(this.poolIds().get(id) ?? id);
+    this.stepOpen.emit(this.stepIds().get(id) ?? id);
   }
   protected readonly pool = computed(() => {
     const t = this.t();
