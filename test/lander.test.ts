@@ -9,7 +9,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { tmpdir } from 'node:os';
 import { delimiter, join } from 'node:path';
 import { exitWords, jobOfBranch, Lander, landingNotice, runNotice } from '../src/lander.ts';
-import { builtinTools, toolDocs } from '../src/executors.ts';
+import { builtinToolDescriptors, builtinTools, toolDocs } from '../src/executors.ts';
 import { githubCardText } from '../src/needs-view.ts';
 
 const A = 'a'.repeat(40),
@@ -208,11 +208,12 @@ describe('words', () => {
 });
 
 describe('Land and Add to train are always the owner card (Blue)', () => {
-  it('registered write-external with owner: true, documented, with card words in en and it', () => {
+  it('registered write-external with owner: true, with card words in en and it', () => {
     for (const name of ['github.land_pr', 'github.train_add']) {
       const tool = builtinTools.find((t) => t.name === name);
       assert.deepEqual(tool && { effect: tool.effect, owner: tool.owner }, { effect: 'write-external', owner: true });
-      assert.ok(toolDocs.some((d) => d.name === name));
+      // a descriptor, but not in Misato's docs: the PR buttons propose them (her system message is at the 24 KiB limit)
+      assert.ok(builtinToolDescriptors.some((d) => d.name === name) && !toolDocs.some((d) => d.name === name));
     }
     const args = { repo: 'alpha', pr: 7, head: A };
     assert.equal(githubCardText('github.land_pr', args, 'en'), 'alpha#7 at aaaaaaaa: land this PR alone when green');

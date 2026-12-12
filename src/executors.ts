@@ -222,7 +222,7 @@ export const builtinTools: Tool[] = [
   { name: 'github.update_branch', effect: 'write-external', card: true },
   { name: 'github.rerun_failed', effect: 'write-external', card: true },
   // F-191-T07: Land and Add to train merge, so each is always the owner's card (Blue), head-bound to the merge by the
-  // lander's --expect.
+  // lander's --expect; proposed by the PR buttons, not by Misato (UNLISTED_DESCRIPTORS).
   { name: 'github.land_pr', effect: 'write-external', owner: true },
   { name: 'github.train_add', effect: 'write-external', owner: true },
 ];
@@ -742,20 +742,6 @@ const rawToolDocs: ToolDoc[] = [
     about: "Reruns a PR's failed checks at the given head on GitHub, after the owner's card.",
     args: '{"repo": repository id, "pr": number, "head": 40-hex head SHA}',
   },
-  {
-    name: 'github.land_pr',
-    effect: 'write-external',
-    about:
-      "Lands one pull request alone once every check passed (NERV's lander, merge-when-green --one), only on the given head, after the owner's card. Never with a failing or pending check.",
-    args: '{"repo": repository id in the solution, "pr": PR number, "head": the PR head commit SHA, 40 hex characters}',
-  },
-  {
-    name: 'github.train_add',
-    effect: 'write-external',
-    about:
-      "Adds a pull request to its repository's next merge train (NERV's lander, merge-when-green), only on the given head, after the owner's card.",
-    args: '{"repo": repository id in the solution, "pr": PR number, "head": the PR head commit SHA, 40 hex characters}',
-  },
 ];
 export type ResultShapeField = 'string' | 'number' | 'boolean' | 'array' | 'object' | 'object|null' | 'string|null';
 export type ResultShape = { kind: 'array' } | { kind: 'object'; required: Record<string, ResultShapeField> };
@@ -839,17 +825,29 @@ export const toolDocs: ToolDoc[] = rawToolDocs.map((doc) => {
     subject: BUILTIN_TOOL_SUBJECTS[doc.name],
   };
 });
+/**
+ * Tools Misato is not told of, with their descriptors: kaji.run (live offers supply its tools) and, F-191-T07, Land and
+ * Add to train, which the PR buttons propose (Misato's system message is at the placement probe's 24 KiB limit).
+ */
+const PR_TARGET_ARGS = '{"repo": repository id, "pr": number, "head": 40-hex head SHA}';
+const UNLISTED_DESCRIPTORS: Record<string, { about: string; args: string }> = {
+  'kaji.run': {
+    about: "Runs one gated action on another of the owner's enrolled bases; live offers supply the available tools.",
+    args: '{"base": enrolled base id or name, "tool": offered tool name, "args": object}',
+  },
+  'github.land_pr': {
+    about: "Lands one PR alone once every check passed, only on the given head, after the owner's card.",
+    args: PR_TARGET_ARGS,
+  },
+  'github.train_add': {
+    about: "Adds a PR to its repository's next merge train, only on the given head, after the owner's card.",
+    args: PR_TARGET_ARGS,
+  },
+};
 /** Versioned descriptors for NERV's own tools, on the same shape used for registered MCP tools (F-021). */
 export const builtinToolDescriptors: ToolDescriptor[] = builtinTools.map((tool) => {
   const doc = toolDocs.find((candidate) => candidate.name === tool.name);
-  const dynamic =
-    tool.name === 'kaji.run'
-      ? {
-          about:
-            "Runs one gated action on another of the owner's enrolled bases; live offers supply the available tools.",
-          args: '{"base": enrolled base id or name, "tool": offered tool name, "args": object}',
-        }
-      : undefined;
+  const dynamic = UNLISTED_DESCRIPTORS[tool.name];
   if (!doc && !dynamic) throw new Error(`Tool registration has no descriptor: ${tool.name}`);
   const value = {
     name: tool.name,
