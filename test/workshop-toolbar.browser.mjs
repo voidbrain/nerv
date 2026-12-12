@@ -1,9 +1,10 @@
 // @ts-check
 // F-164-T70: one compact Workshop toolbar. Every control is a 🧱 Bricks icon button named in words (aria-label and
 // tooltip); changing the view never moves a control: one a view does not use is disabled in place.
-// F-210-T01 (owner 2026-12-11, requirement changed from "one line"): the page switches (Graph, Tree, Kanban, …) are a
-// row of their own, first; the filters and actions a row below, in groups that never split; when they do not fit they
-// become several rows, never a wider page. Italian and English, at 1440 and 390 px; axe clean. In Chrome (run
+// F-212-T01 (owner 2026-12-12, requirement changed from F-210-T01's two rows: "i asked you to separate buttons but to
+// use toolbars, not to go new line"): one 🧱 Bricks bx-toolbar, its groups apart (separator, gap) on one row; a group
+// moves whole to the next line only when the row is out of room, never a wider page. The River's controls are one
+// toolbar too, each label beside its control. Italian and English, at 1440 and 390 px; axe clean. In Chrome (run
 // `npm run build` first). Neutral invented data.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -35,26 +36,39 @@ const CONTROLS = [
   'wg-lines-deps',
   'wg-lines-flow',
 ];
-const PAGES = CONTROLS.slice(0, 8);
-// The page row first, the tools below it, each group whole, nothing wider than the window.
+// One toolbar of whole groups: one row when there is room, several rows of whole groups when not, never wider.
 const LAYOUT = `JSON.stringify((() => {
   const top = (b) => Math.round(b.getBoundingClientRect().top);
-  const pages = ${JSON.stringify(PAGES)}.map((id) => document.querySelector('[data-testid="wg-pages"] [data-testid="' + id + '"] button'));
-  const tools = ${JSON.stringify(CONTROLS.slice(8))}.map((id) => document.querySelector('[data-testid="wg-tools"] [data-testid="' + id + '"] button'));
-  if (pages.includes(null) || tools.includes(null)) return { missing: true };
-  const groups = [...document.querySelectorAll('[data-testid="wg-tools"] [role="group"]')].map(
+  const bar = document.querySelector('[data-testid="wg-bar"]');
+  const buttons = ${JSON.stringify(CONTROLS)}.map((id) => bar.querySelector('[data-testid="' + id + '"] button'));
+  if (buttons.includes(null)) return { missing: true };
+  const groups = [...bar.querySelectorAll('bx-toolbar-group')].map(
     (g) => new Set([...g.querySelectorAll('button')].map(top)).size,
   );
   return {
-    pageRows: new Set(pages.map(top)).size,
-    pagesFirst: Math.max(...pages.map((b) => b.getBoundingClientRect().bottom)) <= Math.min(...tools.map((b) => b.getBoundingClientRect().top)),
-    toolsWrapped: (() => {
-      const row = document.querySelector('[data-testid="wg-tools"]');
-      const tallest = Math.max(...[...row.children].map((c) => c.getBoundingClientRect().height));
-      return row.getBoundingClientRect().height > 1.5 * tallest;
-    })(),
+    toolbar: bar.getAttribute('role') === 'toolbar' && groups.length >= 5,
+    rows: new Set(buttons.map(top)).size,
     splitGroups: groups.filter((n) => n > 1).length,
     wider: document.documentElement.scrollWidth > innerWidth + 1,
+  };
+})())`;
+// The River's toolbar: its controls on one row, each label's text on its control's line.
+const RIVER = `JSON.stringify((() => {
+  const bar = document.querySelector('[data-testid="rv-tools"]');
+  const controls = ['rv-queues', 'rv-search', 'rv-stack-all'].map((id) => document.querySelector('[data-testid="' + id + '"]'));
+  if (!bar || controls.includes(null)) return { missing: true };
+  const mid = (r) => Math.round((r.top + r.bottom) / 2);
+  const beside = [...bar.querySelectorAll('label')].every((l) => {
+    const c = l.querySelector('select, input').getBoundingClientRect();
+    const range = document.createRange();
+    range.selectNodeContents(l.firstChild);
+    const text = range.getBoundingClientRect();
+    return text.right <= c.left && text.bottom > c.top && text.top < c.bottom;
+  });
+  return {
+    toolbar: bar.getAttribute('role') === 'toolbar',
+    rows: new Set(controls.map((c) => mid(c.getBoundingClientRect()))).size,
+    beside,
   };
 })())`;
 const NAMES = {
@@ -74,7 +88,7 @@ const NAMES = {
 
 for (const language of /** @type {const} */ (['en', 'it'])) {
   test(
-    `the Workshop toolbar is page switches in their own row, tools apart, nothing moves (${language})`,
+    `the Workshop toolbar is one row of groups apart, nothing moves (${language})`,
     { timeout: 180000 },
     async () => {
       const root = mkdtempSync(join(tmpdir(), 'nerv-toolbar-web-'));
@@ -139,11 +153,11 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           for (const [id, name] of Object.entries(NAMES[language]))
             assert.equal(await evaluate(`${button(id)}.getAttribute('aria-label')`), name, id);
 
-          // The page switches on a row of their own, the tools on one row below; the counters before the zoom.
+          // One toolbar, its groups apart on one row; the counters before the zoom.
           assert.deepEqual(
             JSON.parse(await evaluate(LAYOUT)),
-            { pageRows: 1, pagesFirst: true, toolsWrapped: false, splitGroups: 0, wider: false },
-            'pages first, tools apart (1440 px)',
+            { toolbar: true, rows: 1, splitGroups: 0, wider: false },
+            'one row of whole groups (1440 px)',
           );
           const before = JSON.parse(await evaluate(boxes));
           const counts = await evaluate(`(() => {
@@ -186,7 +200,23 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           await evaluate(AXE_SOURCE);
           assert.deepEqual(await evaluate(axeRun('nerv-live-index-card')), { violations: [], undecided: [] }, 'axe');
 
-          // On a phone the tools become several rows of whole groups; the page switches keep their own row.
+          // The River's controls: one toolbar on one row, labels beside their controls.
+          await evaluate(`${button('wg-view-river')}.click()`);
+          await until(`!!document.querySelector('[data-testid="rv-queues"]')`, 10000);
+          assert.deepEqual(
+            JSON.parse(await evaluate(RIVER)),
+            { toolbar: true, rows: 1, beside: true },
+            'River toolbar',
+          );
+          assert.deepEqual(
+            await evaluate(axeRun('[data-testid="rv-tools"]')),
+            { violations: [], undecided: [] },
+            'axe River toolbar',
+          );
+          await evaluate(`${button('wg-view-graph')}.click()`);
+          await until(`${button('wg-view-graph')}.getAttribute('aria-pressed') === 'true'`, 5000);
+
+          // On a phone the toolbar becomes several rows of whole groups.
           await page('Emulation.setDeviceMetricsOverride', {
             width: 390,
             height: 844,
@@ -194,10 +224,12 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
             mobile: true,
           });
           await until(`innerWidth === 390`, 10000);
+          const phone = JSON.parse(await evaluate(LAYOUT));
+          assert.ok(phone.rows > 1, `several rows at 390 px: ${phone.rows}`);
           assert.deepEqual(
-            JSON.parse(await evaluate(LAYOUT)),
-            { pageRows: 1, pagesFirst: true, toolsWrapped: true, splitGroups: 0, wider: false },
-            'pages first, the tools in several rows of whole groups (390 px)',
+            { ...phone, rows: 0 },
+            { toolbar: true, rows: 0, splitGroups: 0, wider: false },
+            'whole groups, nothing wider (390 px)',
           );
           assert.deepEqual(
             await evaluate(axeRun('nerv-live-index-card')),
