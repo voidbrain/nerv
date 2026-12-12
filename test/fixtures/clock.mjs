@@ -7,6 +7,7 @@ const MONDAY_MORNING = Date.parse('2026-12-07T10:00:00Z');
 /** Moves `Date` (new Date() and Date.now()) by `shift` ms; dates built from a value are left alone. */
 function shiftClock(/** @type {number} */ shift) {
   const RealDate = Date;
+  // @ts-expect-error: Date() called as a function (a string) is left alone
   globalThis.Date = class extends RealDate {
     /** @param {any[]} a */
     constructor(...a) {
