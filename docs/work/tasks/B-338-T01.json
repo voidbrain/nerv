@@ -6,7 +6,8 @@
   "goal": "Find why the batch cards lose their step rows and fix it",
   "status": "planned",
   "acceptance": [
-    "Browser test committed failing first: each batch card lists its steps as bx-step-card rows with project icon, ID and title (or folded to a count with Stack), no bare chevrons; Running shows a batch whose agent is working, or says why none is (batches tracked outside the store)"
+    "Browser test committed failing first: each batch card lists its steps as bx-step-card rows with project icon, ID and title (or folded to a count with Stack), no bare chevrons; Running shows a batch whose agent is working, or says why none is (batches tracked outside the store)",
+    "Owner 2026-12-12 in chat: \"steps ok\" (Stack renamed Steps / All steps)"
   ],
   "dependsOn": [],
   "resources": [
