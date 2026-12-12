@@ -223,9 +223,61 @@ test('B-274-T01: models pilot-choice with no arguments proposes for every pilot 
     assert.equal(r.status, 0, r.stderr);
     assert.match(r.stdout, /^Pilot\s+What it does\s+Pack\s+Chosen model\s+Pass rate\s+Date/m);
     assert.match(r.stdout, /^rina\s+reminders and lists\s+reminders\s+local gemma4:12b\s+100 %\s+\d{4}-\d{2}-\d{2}/m);
-    assert.match(r.stdout, /^scout\s+field notes\s+no Gauntlet pack: nerv pilots set scout --pack PACK/m);
+    // B-333-T01: the hint moved below the table, once; the pilot's empty columns say '—'.
+    assert.match(r.stdout, /^scout\s+field notes\s+—\s+—\s+—\s+—\s+—$/m);
     assert.doesNotMatch(r.stdout, /^old\s/m);
     assert.match(r.stdout, /nothing is applied without the owner's yes/);
+  } finally {
+    rmSync(home, { recursive: true, force: true });
+  }
+});
+
+test('B-333-T01: pilot-choice prints an aligned table, missing packs listed once below it, the proposal last', () => {
+  const home = mkdtempSync(join(tmpdir(), 'nerv-pilot-choice-align-'));
+  try {
+    const profilesDir = join(home, 'profiles');
+    mkdirSync(profilesDir, { recursive: true });
+    const localProfile = { schemaVersion: 1, id: 'g12', model: 'gemma4:12b' };
+    writeFileSync(join(profilesDir, 'g12.json'), JSON.stringify(localProfile));
+    const ledgerPath = join(home, 'ledger.json');
+    const run = (c: string) => ({
+      pack: 'reminders',
+      case: c,
+      profileHash: sha(localProfile),
+      status: 'passed',
+      finished: '2026-11-29T00:00:00.000Z',
+      modelDigest: null,
+    });
+    writeFileSync(ledgerPath, JSON.stringify({ schemaVersion: 2, entries: [run('r1'), run('r2')] }));
+    const { text } = runPilotChoice({
+      ledgerPath,
+      profilesDir,
+      map: '',
+      pilots: [
+        { id: 'rina', does: 'reminders and lists', pack: 'reminders' },
+        { id: 'scout', does: 'field notes ' + 'and long descriptions '.repeat(6) },
+        { id: 'tinker', does: 'workshop parts' },
+      ],
+      threshold: '0.9',
+      maxAgeDays: '30',
+      now: '2026-12-02T12:00:00.000Z',
+    });
+    const lines = text.split('\n');
+    assert.doesNotMatch(text, /\t/);
+    const header = lines[0]!;
+    const rows = lines.slice(1, 4);
+    // every column starts where the header's does
+    for (const word of ['What it does', 'Pack', 'Chosen model', 'Pass rate', 'Date', 'Why']) {
+      const at = header.indexOf(word);
+      assert.ok(at > 0, word);
+      for (const row of rows) assert.notEqual(row[at - 1], undefined, `${word} in ${row}`);
+      for (const row of rows) assert.equal(row[at - 1], ' ', `${word} starts after a space in ${row}`);
+    }
+    assert.match(rows[1]!, /^scout\s+field notes and long .*…\s+—\s+—\s+—\s+—\s+—$/);
+    assert.match(rows[2]!, /^tinker\s+workshop parts\s+—\s+—\s+—\s+—\s+—$/);
+    assert.equal(text.match(/nerv pilots set/g)?.length, 1);
+    assert.match(text, /^No Gauntlet pack: scout, tinker\. Give one with nerv pilots set ID --pack PACK\.$/m);
+    assert.match(lines.at(-1)!, /nothing is applied without the owner's yes/);
   } finally {
     rmSync(home, { recursive: true, force: true });
   }

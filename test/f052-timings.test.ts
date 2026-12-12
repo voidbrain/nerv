@@ -117,9 +117,21 @@ test('F-052-T02: Runtime records per-call duration on consultant, Misato, Casper
     const detail = (await rt.sortie(out.sortieId)) as {
       timings?: { role: string; durationMs: number }[];
       detail: { durationMs?: number }[];
+      trace?: { id: string; parent: string | null; kind: string; label: string; model: string | null }[];
     } | null;
     assert.ok(detail && detail.timings && detail.timings.length >= 3);
     assert.equal(typeof detail.detail[0]!.durationMs, 'number');
+    // F-211-T01: the same logged rounds, as spans under the turn
+    const trace = detail.trace ?? [];
+    assert.equal(trace[0]?.kind, 'turn');
+    assert.ok(trace.slice(1).every((x) => x.parent === trace[0]!.id));
+    for (const kind of ['consult', 'model', 'vote', 'action'])
+      assert.ok(
+        trace.some((x) => x.kind === kind),
+        kind,
+      );
+    assert.ok(trace.some((x) => x.kind === 'action' && x.label === 'reminders.add'));
+    assert.ok(trace.some((x) => x.kind === 'model' && x.model));
   } finally {
     await rt.close();
     await new Promise<void>((d) => {

@@ -1,0 +1,167 @@
+{
+  "note": "F-211-T01: invented sample, one Misato turn and the coding job it started. Token counts are invented for the design; traceSpans leaves them null until each step logs its own.",
+  "sortieId": "sortie-sample-1",
+  "events": [
+    {
+      "sequence": 101,
+      "kind": "misato.request",
+      "payload": {
+        "text": "Fix the slugify helper in the sample repository"
+      },
+      "created": "2026-12-01T20:00:00.000Z"
+    },
+    {
+      "sequence": 102,
+      "kind": "misato.consult",
+      "payload": {
+        "advice": "A coding job fits.",
+        "model": "qwen2.5-coder:14b",
+        "pilot": {
+          "id": "coder",
+          "name": "Coder"
+        },
+        "durationMs": 4200
+      },
+      "created": "2026-12-01T20:00:04.300Z"
+    },
+    {
+      "sequence": 103,
+      "kind": "misato.step",
+      "payload": {
+        "step": {
+          "tool": "coding.start",
+          "outcome": "grant"
+        },
+        "model": "gemma4:12b",
+        "durationMs": 3100,
+        "actionId": "action-1"
+      },
+      "created": "2026-12-01T20:00:07.500Z"
+    },
+    {
+      "sequence": 104,
+      "kind": "ballot",
+      "payload": {
+        "verdicts": [
+          {
+            "seat": "casper",
+            "vote": "approve",
+            "reason": "bounded",
+            "durationMs": 900
+          }
+        ]
+      },
+      "created": "2026-12-01T20:00:08.500Z"
+    },
+    {
+      "sequence": 105,
+      "kind": "action.done",
+      "payload": {
+        "tool": "coding.start",
+        "result": {
+          "jobId": "run1"
+        },
+        "durationMs": 350
+      },
+      "created": "2026-12-01T20:00:08.900Z"
+    },
+    {
+      "sequence": 106,
+      "kind": "misato.reply",
+      "payload": {
+        "reply": "The coding job runs.",
+        "model": "gemma4:12b",
+        "durationMs": 1800
+      },
+      "created": "2026-12-01T20:00:10.800Z"
+    }
+  ],
+  "jobs": [
+    {
+      "id": "coding-run1",
+      "key": "coding:sample-repo",
+      "hash": "opencode:qwen2.5-coder:14b",
+      "started": "2026-12-01T20:00:08.700Z",
+      "ended": "2026-12-01T20:12:40.000Z"
+    }
+  ],
+  "spans": [
+    {
+      "id": "turn-sortie-sample-1",
+      "parent": null,
+      "kind": "turn",
+      "label": "sortie-sample-1",
+      "start": "2026-12-01T20:00:00.000Z",
+      "end": "2026-12-01T20:12:40.000Z",
+      "model": null,
+      "tokensIn": null,
+      "tokensOut": null
+    },
+    {
+      "id": "consult-102",
+      "kind": "consult",
+      "label": "Coder",
+      "start": "2026-12-01T20:00:00.100Z",
+      "end": "2026-12-01T20:00:04.300Z",
+      "model": "qwen2.5-coder:14b",
+      "parent": "turn-sortie-sample-1",
+      "tokensIn": 1850,
+      "tokensOut": 240
+    },
+    {
+      "id": "model-103",
+      "kind": "model",
+      "label": "coding.start",
+      "start": "2026-12-01T20:00:04.400Z",
+      "end": "2026-12-01T20:00:07.500Z",
+      "model": "gemma4:12b",
+      "parent": "turn-sortie-sample-1",
+      "tokensIn": 2400,
+      "tokensOut": 60
+    },
+    {
+      "id": "vote-104-0",
+      "kind": "vote",
+      "label": "casper",
+      "start": "2026-12-01T20:00:07.600Z",
+      "end": "2026-12-01T20:00:08.500Z",
+      "model": null,
+      "parent": "turn-sortie-sample-1",
+      "tokensIn": null,
+      "tokensOut": null
+    },
+    {
+      "id": "action-105",
+      "kind": "action",
+      "label": "coding.start",
+      "start": "2026-12-01T20:00:08.550Z",
+      "end": "2026-12-01T20:00:08.900Z",
+      "model": null,
+      "parent": "turn-sortie-sample-1",
+      "tokensIn": null,
+      "tokensOut": null
+    },
+    {
+      "id": "coding-run1",
+      "kind": "job",
+      "label": "coding:sample-repo",
+      "start": "2026-12-01T20:00:08.700Z",
+      "end": "2026-12-01T20:12:40.000Z",
+      "model": "qwen2.5-coder:14b",
+      "parent": "action-105",
+      "tokensIn": 48200,
+      "tokensOut": 6100
+    },
+    {
+      "id": "model-106",
+      "kind": "model",
+      "label": "reply",
+      "start": "2026-12-01T20:00:09.000Z",
+      "end": "2026-12-01T20:00:10.800Z",
+      "model": "gemma4:12b",
+      "parent": "turn-sortie-sample-1",
+      "tokensIn": 2600,
+      "tokensOut": 45
+    }
+  ]
+}
