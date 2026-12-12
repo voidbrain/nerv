@@ -30,6 +30,7 @@ import { Language } from './language.ts';
 import { calendarMarks } from '../../src/availability.ts';
 import { FastestOrderPanel } from './fastest-order-panel.ts';
 import { GroupPanel } from './group-panel.ts';
+import { QueueForm } from './queue-form.ts';
 import { nightGroup, sessionGroup, type StepGroup } from '../../src/step-groups.ts';
 import type { CodingJobSummary } from '../../src/coding-job-output.ts';
 import { workingMarker, type WorkingMarker } from '../../src/working-marker.ts';
@@ -50,18 +51,19 @@ function sessionTime(start: string, minutes: number): { start: string; end: stri
 
 @Component({
   selector: 'nerv-timeline',
-  imports: [BxGantt, BxCalendar, BxDataTable, FastestOrderPanel, GroupPanel],
+  imports: [BxGantt, BxCalendar, BxDataTable, FastestOrderPanel, GroupPanel, QueueForm],
   template: `
     <div class="tl" data-testid="wg-timeline">
       <p class="tl-bar tl-settings">
         <label
           >{{ t().tlQueues }}
           <select data-testid="tl-queues" [value]="'' + draft().queues" (change)="set('queues', $event)">
-            @for (q of [1, 2, 3, 4]; track q) {
+            @for (q of queueChoices(); track q) {
               <option [value]="'' + q" [selected]="q === draft().queues">{{ q }}</option>
             }
           </select></label
         >
+        <nerv-queue-form [today]="today" />
         <label
           >{{ t().tlHours }}
           <input
@@ -422,6 +424,10 @@ export class TimelineView {
   private readonly edits = signal<Partial<ForecastSettings>>({});
   /** The settings with the unsaved what-if edits. */
   protected readonly draft = computed<ForecastSettings>(() => ({ ...this.settings(), ...this.edits() }));
+  /** F-185-T10: the queues in parallel to pick from, at least four, more when + Queue added them. */
+  protected readonly queueChoices = computed(() =>
+    Array.from({ length: Math.max(4, this.draft().queues) }, (_, i) => i + 1),
+  );
   protected readonly changed = computed(() => Object.keys(this.edits()).length > 0);
 
   protected readonly current = computed(() => forecast(this.nodes(), this.settings(), this.speed(), this.now));
