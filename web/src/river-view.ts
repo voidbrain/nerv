@@ -36,14 +36,16 @@ import { GroupPanel } from './group-panel.ts';
 import { PlanColumn } from './plan-column.ts';
 import { PositionsDraft } from './positions-draft.ts';
 
-const STACK_KEY = 'nerv.river.stacked';
+const FOLD_KEY = 'nerv.river.folded';
 /** F-181-T26: the plan column widened on this device. */
 const PLAN_WIDE_KEY = 'nerv.river.planWide';
 
-/** F-181-T16: the queues stacked on this device, by number. */
-function storedStacks(): number[] {
+/** B-338: the queues folded to their counts on this device, by number. */
+function storedFolds(): number[] {
   try {
-    const v = JSON.parse(localStorage.getItem(STACK_KEY) ?? '[]') as unknown;
+    // The queues stacked as cards before B-338 made the cards the default: that choice no longer applies.
+    localStorage.removeItem('nerv.river.stacked');
+    const v = JSON.parse(localStorage.getItem(FOLD_KEY) ?? '[]') as unknown;
     return Array.isArray(v) ? v.filter((q): q is number => Number.isInteger(q) && q > 0) : [];
   } catch {
     return [];
@@ -96,7 +98,7 @@ function storedFlag(key: string): boolean {
           /></label>
           <button type="submit" class="rv-btn">{{ t().rvFind }}</button>
         </form>
-        <bx-toggle data-testid="rv-stack-all" [checked]="stackedAll()" (checkedChange)="stackAll($event)">{{
+        <bx-toggle data-testid="rv-stack-all" [checked]="shownAll()" (checkedChange)="showAll($event)">{{
           t().rvStackAll
         }}</bx-toggle>
         @if (!wide()) {
@@ -106,6 +108,9 @@ function storedFlag(key: string): boolean {
         }
       </div>
       <p class="rv-found" data-testid="rv-found" aria-live="polite">{{ found() }}</p>
+      @if (!running()) {
+        <p class="rv-planned" data-testid="rv-idle">{{ t().rvIdle }}</p>
+      }
       <bx-river
         class="rv-river"
         [style.--bx-river-max-height]="room() === null ? null : room() + 'px'"
@@ -117,7 +122,7 @@ function storedFlag(key: string): boolean {
         [milestones]="pool().milestones"
         [parked]="pool().parked"
         [labels]="labels()"
-        [stacked]="stackedNames()"
+        [stacked]="shownNames()"
         [(selected)]="selected"
         (stackToggle)="stackToggle($event)"
         (stepOpen)="openPoolStep($event)"
@@ -474,37 +479,44 @@ export class RiverView {
       total: b.steps.length,
       hoursLeft: b.hoursLeft,
       status: b.status,
-      // F-181-T16: one icon per step (done, running now, to do), the owner's marks, and the step as a full card for
-      // the stacked look; the ID reads with its project's name (B-295).
-      steps: b.steps.map((s) => {
-        const area = workGraphAreaStyle(s.area, this.areas());
-        const repoId = s.id.slice(0, s.id.indexOf(':'));
-        return {
-          id: refName(repos, s.id),
-          area,
-          waiting: s.waiting,
-          state: s.done ? ('done' as const) : active.get(b.id) === s.id ? ('running' as const) : ('todo' as const),
-          owner: s.owner,
-          waitsOnOwner: s.waitsOnOwner,
-          card: {
+      // B-338: each open step as a full card (project, ID with its project's name, B-295, title), never a bare icon
+      // row: Bricks draws one icon per step for any step with a state, so none is given; the done steps are counted
+      // on the band's meter line.
+      steps: b.steps
+        .filter((s) => !s.done)
+        .map((s) => {
+          const area = workGraphAreaStyle(s.area, this.areas());
+          const repoId = s.id.slice(0, s.id.indexOf(':'));
+          return {
             id: refName(repos, s.id),
-            title: s.title,
-            projectMark: repos.find((r) => r.id === repoId)?.emoji ?? undefined,
-            projectLabel: repoMark(repos, repoId).name,
-            areaStyle: area,
-            meta: s.done ? t.rvStepDone : s.hours === null ? '—' : s.hours + ' h',
-          },
-        };
-      }),
+            area,
+            waiting: s.waiting,
+            card: {
+              id: refName(repos, s.id),
+              title: s.title,
+              projectMark: repos.find((r) => r.id === repoId)?.emoji ?? undefined,
+              projectLabel: repoMark(repos, repoId).name,
+              areaStyle: area,
+              // The owner's marks (owner 2026-12-10) in words on the card: the owner's step, an agent step waiting on one.
+              meta: [
+                active.get(b.id) === s.id ? t.rvActive : s.hours === null ? '—' : s.hours + ' h',
+                ...(s.owner ? [t.rvBandOwner] : s.waitsOnOwner ? [t.rvBandWaitsOnOwner] : []),
+              ].join(' · '),
+            },
+          };
+        }),
       dependsOn: b.dependsOn,
     }));
   });
-  /** F-181-T16: the stacked queues (their numbers), kept on this device; Stack all stacks every queue. */
-  private readonly stacked = signal<readonly number[]>(storedStacks());
-  protected readonly stackedNames = computed(() =>
-    this.stacked().flatMap((q) => (this.queueNames()[q - 1] ? [this.queueNames()[q - 1]!] : [])),
-  );
-  protected readonly stackedAll = computed(() => this.stackedNames().length === this.queueNames().length);
+  /**
+   * B-338: the queues folded to their counts (their numbers), kept on this device; every other queue shows its steps as
+   * cards (bx-river's stacked look), and All steps shows every queue's.
+   */
+  private readonly folded = signal<readonly number[]>(storedFolds());
+  protected readonly shownNames = computed(() => this.queueNames().filter((_, i) => !this.folded().includes(i + 1)));
+  protected readonly shownAll = computed(() => this.shownNames().length === this.queueNames().length);
+  /** B-338: whether a batch of NERV's queue store runs; else the river says why Running is empty. */
+  protected readonly running = computed(() => this.plan().some((b) => b.zone === 'running'));
   protected keepPlanWide(on: boolean): void {
     this.planWide.set(on);
     try {
@@ -513,10 +525,10 @@ export class RiverView {
       /* Private mode: the choice lasts this page. */
     }
   }
-  private keepStacks(queues: readonly number[]): void {
-    this.stacked.set(queues);
+  private keepFolds(queues: readonly number[]): void {
+    this.folded.set(queues);
     try {
-      localStorage.setItem(STACK_KEY, JSON.stringify(queues));
+      localStorage.setItem(FOLD_KEY, JSON.stringify(queues));
     } catch {
       /* Private mode: the choice lasts this page. */
     }
@@ -524,11 +536,11 @@ export class RiverView {
   protected stackToggle(name: string): void {
     const q = this.queueNames().indexOf(name) + 1;
     if (!q) return;
-    const now = this.stacked();
-    this.keepStacks(now.includes(q) ? now.filter((x) => x !== q) : [...now, q]);
+    const now = this.folded();
+    this.keepFolds(now.includes(q) ? now.filter((x) => x !== q) : [...now, q]);
   }
-  protected stackAll(on: boolean): void {
-    this.keepStacks(on ? this.queueNames().map((_, i) => i + 1) : []);
+  protected showAll(on: boolean): void {
+    this.keepFolds(on ? [] : this.queueNames().map((_, i) => i + 1));
   }
   /** F-181-T09: the last search and where it found the step, null before any. */
   private readonly search = signal<{ query: string; at: RiverFound | null } | null>(null);

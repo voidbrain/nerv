@@ -438,6 +438,8 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           await until(`${river}.querySelectorAll('.bx-rv-head').length === 2`, 5000);
           await evaluate(AXE_SOURCE);
           assert.deepEqual(await evaluate(textContrast('nerv-river')), [], 'every river text reads at WCAG AA');
+          // B-338: the bands list their steps, so the panel opened above scrolled the view: axe reads it from its top.
+          await evaluate(`${river}.scrollIntoView({ block: 'start' })`);
           assert.deepEqual(await evaluate(AXE), { violations: [], undecided: [] }, 'axe');
 
           // F-181-T13: with no batch open, the right column is the plan: the calendar in its day-cell look with the
