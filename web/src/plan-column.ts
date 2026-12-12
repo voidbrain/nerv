@@ -1,9 +1,13 @@
-import { Component, computed, inject, input, output, signal } from '@angular/core';
+import { Component, computed, inject, input, model, output, signal } from '@angular/core';
 import {
   BxCalendar,
+  BxIconButton,
+  BxStepCard,
+  BxToggle,
   type CalendarNightSlot,
   type CalendarSession,
   type CalendarSlotState,
+  type StepCardItem,
 } from '@voidbrain/bricks/components';
 import { dayLabel, formatDate } from '../../src/dates.ts';
 import type { Forecast } from '../../src/forecast.ts';
@@ -19,12 +23,13 @@ type SlotGroup = Extract<StepGroup, { kind: 'session' | 'night' }>;
 /**
  * F-181-T13: the river's plan column: one 🧱 Bricks bx-calendar in its day-cell look (planner; Week and Month), with
  * Nights and Me toggles (both on), so a night run and an owner session sit side by side in a day; a picked day lists
- * its slots under the calendar, and Planned lists every slot, each kept or planned in words on one line. A slot opens
- * the F-181-T10 group panel in the column, and Back returns.
+ * its slots under the calendar, and Planned lists every slot, each kept or planned in words. A slot opens the F-181-T10
+ * group panel in the column, and Back returns. F-181-T26: framed like the batch panel, the calendar fixed at the top and
+ * only the sections scrolling, the day's zone always there, slots as bx-step-card rows, a widen toggle.
  */
 @Component({
   selector: 'nerv-plan-column',
-  imports: [BxCalendar, GroupPanel],
+  imports: [BxCalendar, BxIconButton, BxStepCard, BxToggle, GroupPanel],
   template: `
     @if (openGroup(); as g) {
       <nerv-group-panel
@@ -36,116 +41,121 @@ type SlotGroup = Extract<StepGroup, { kind: 'session' | 'night' }>;
         (closed)="openId.set(null)"
       />
     } @else {
-      <div class="rp-toggles" role="group" [attr.aria-label]="t().rpShow">
-        <button
-          type="button"
-          class="rp-toggle"
-          data-testid="rv-plan-show-nights"
-          [attr.aria-pressed]="nights()"
-          (click)="nights.set(!nights())"
-        >
-          {{ t().rpNights }}
-        </button>
-        <button
-          type="button"
-          class="rp-toggle"
-          data-testid="rv-plan-show-me"
-          [attr.aria-pressed]="me()"
-          (click)="me.set(!me())"
-        >
-          {{ t().rpMe }}
-        </button>
-      </div>
-      <bx-calendar
-        [label]="t().rpCalendar"
-        [anchorDate]="today()"
-        [planner]="true"
-        [showNights]="nights()"
-        [showSessions]="me()"
-        [sessions]="calSessions()"
-        [nightSlots]="calNights()"
-        [slotLabels]="slotLabels()"
-        [weekdayNames]="weekdayNames()"
-        [(selectedDay)]="day"
-        (sessionSelect)="openId.set($event.id)"
-        (nightSelect)="openId.set($event.id)"
-      />
-      @if (day(); as d) {
-        <section class="rp-zone" data-testid="rv-plan-day" [attr.aria-labelledby]="'rp-day-' + d">
-          <h3 class="rp-head" [id]="'rp-day-' + d">{{ dayLabel(d) }}</h3>
-          @for (g of dayGroups(); track g.id) {
-            <button type="button" class="rp-slot" data-testid="rv-slot" [title]="slotText(g)" (click)="openId.set(g.id)">
-              <span class="rp-slot-text">{{ slotText(g) }}</span>
-            </button>
-          } @empty {
-            <p class="rp-none">{{ t().rpNone }}</p>
+      <section class="rp-frame" data-testid="rv-plan-frame" aria-labelledby="rp-title">
+        <div class="rp-top">
+          <h2 class="rp-title" id="rp-title">{{ t().rpPlan }}</h2>
+          @if (canWiden()) {
+            <bx-icon-button
+              data-testid="rv-plan-wide"
+              kind="toggle"
+              size="sm"
+              [icon]="wide() ? 'chevron-right' : 'chevron-left'"
+              [label]="t().rpWiden"
+              [(on)]="wide"
+            />
           }
-        </section>
-      }
-      <section class="rp-zone" data-testid="rv-plan-planned" aria-labelledby="rp-planned">
-        <h3 class="rp-head" id="rp-planned">{{ t().rpPlanned }}</h3>
-        @for (g of shown(); track g.id) {
-          <button type="button" class="rp-slot" data-testid="rv-slot" [title]="slotText(g)" (click)="openId.set(g.id)">
-            <span class="rp-slot-text">{{ slotText(g) }}</span>
-          </button>
-        } @empty {
-          <p class="rp-none">{{ t().rpNone }}</p>
-        }
+        </div>
+        <div class="rp-toggles" role="group" [attr.aria-label]="t().rpShow">
+          <bx-toggle data-testid="rv-plan-show-nights" [checked]="nights()" (checkedChange)="nights.set($event)">{{
+            t().rpNights
+          }}</bx-toggle>
+          <bx-toggle data-testid="rv-plan-show-me" [checked]="me()" (checkedChange)="me.set($event)">{{
+            t().rpMe
+          }}</bx-toggle>
+        </div>
+        <bx-calendar
+          [label]="t().rpCalendar"
+          [anchorDate]="today()"
+          [planner]="true"
+          [showNights]="nights()"
+          [showSessions]="me()"
+          [sessions]="calSessions()"
+          [nightSlots]="calNights()"
+          [slotLabels]="slotLabels()"
+          [weekdayNames]="weekdayNames()"
+          [(selectedDay)]="day"
+          (sessionSelect)="openId.set($event.id)"
+          (nightSelect)="openId.set($event.id)"
+        />
+        <!-- Only the sections scroll; the day's zone is always there, so picking a day moves nothing. -->
+        <div class="rp-scroll" data-testid="rv-plan-scroll">
+          <section class="rp-zone" data-testid="rv-plan-day" aria-labelledby="rp-day">
+            @if (day(); as d) {
+              <h3 class="rp-head" id="rp-day">{{ dayLabel(d) }}</h3>
+              @for (g of dayGroups(); track g.id) {
+                <bx-step-card data-testid="rv-slot" size="row" [item]="slotItem(g)" (open)="openId.set(g.id)" />
+              } @empty {
+                <p class="rp-none">{{ t().rpNone }}</p>
+              }
+            } @else {
+              <h3 class="rp-head" id="rp-day">{{ t().rpDay }}</h3>
+              <p class="rp-none">{{ t().rpPickDay }}</p>
+            }
+          </section>
+          <section class="rp-zone" data-testid="rv-plan-planned" aria-labelledby="rp-planned">
+            <h3 class="rp-head" id="rp-planned">{{ t().rpPlanned }}</h3>
+            @for (g of shown(); track g.id) {
+              <bx-step-card data-testid="rv-slot" size="row" [item]="slotItem(g)" (open)="openId.set(g.id)" />
+            } @empty {
+              <p class="rp-none">{{ t().rpNone }}</p>
+            }
+          </section>
+        </div>
       </section>
     }
   `,
   styles: `
     :host {
-      display: grid;
-      align-content: start;
-      gap: 0.75rem;
+      display: flex;
+      flex-direction: column;
       min-inline-size: 0;
+      min-block-size: 0;
+    }
+    /* F-181-T26: the batch panel's frame (bx-group-panel's border, radius and padding), on the workspace tokens. */
+    .rp-frame {
+      display: flex;
+      flex-direction: column;
+      gap: var(--bx-space-3);
+      min-block-size: 0;
+      box-sizing: border-box;
+      padding: var(--bx-space-3);
+      border: var(--bx-line-width) solid var(--border);
+      border-radius: var(--bx-radius);
+      background: var(--panel);
+    }
+    .rp-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--bx-space-2);
+    }
+    .rp-title {
+      margin: 0;
+      font-size: var(--bx-font-size-lg);
     }
     .rp-toggles {
       display: flex;
-      gap: 0.5rem;
+      flex-wrap: wrap;
+      gap: var(--bx-space-3);
     }
-    .rp-toggle,
-    .rp-slot {
-      min-block-size: 36px;
-      padding: 0 0.75rem;
-      border: 1px solid var(--border);
-      border-radius: 6px;
-      background: var(--panel2);
-      color: var(--text);
-      font: inherit;
-      cursor: pointer;
-    }
-    .rp-toggle[aria-pressed='true'] {
-      border-color: var(--accent);
-      color: var(--accent);
-    }
-    .rp-toggle:focus-visible,
-    .rp-slot:focus-visible {
-      outline: 2px solid var(--accent);
-      outline-offset: 2px;
+    .rp-scroll {
+      display: grid;
+      align-content: start;
+      gap: var(--bx-space-3);
+      flex: 1 1 auto;
+      min-block-size: 0;
+      overflow-y: auto;
+      overscroll-behavior: contain;
     }
     .rp-zone {
       display: grid;
-      gap: 0.375rem;
+      gap: var(--bx-space-1);
       min-inline-size: 0;
     }
     .rp-head {
       margin: 0;
       font-size: 0.85rem;
       color: var(--muted);
-    }
-    .rp-slot {
-      display: flex;
-      min-inline-size: 0;
-      text-align: start;
-    }
-    /* No line breaks: one line, an ellipsis, the full text as the title. */
-    .rp-slot-text {
-      min-inline-size: 0;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
     }
     .rp-none {
       margin: 0;
@@ -162,6 +172,10 @@ export class PlanColumn {
   readonly today = input.required<string>();
   /** The night runs' model, shown on their chips. */
   readonly model = input('');
+  /** F-181-T26: beside the river the column can widen; full screen it cannot. */
+  readonly canWiden = input(false);
+  /** F-181-T26: the column widened (the river keeps it on this device). */
+  readonly wide = model(false);
   readonly stepOpen = output<string>();
 
   private readonly lang = inject(Language);
@@ -229,12 +243,12 @@ export class PlanColumn {
   protected dayLabel(day: string): string {
     return dayLabel(day, this.language());
   }
-  /** "Night run · Thu 11 Dec 23:00 · 3 h · planned". */
-  protected slotText(g: SlotGroup): string {
+  /** F-181-T26: a slot as a step-card row: "Thu 11 Dec 23:00", "Night run", "3 h · planned", whole and wrapped. */
+  protected slotItem(g: SlotGroup): StepCardItem {
     const t = this.t();
     const at = formatDate(new Date(g.start).toISOString(), this.language());
     const length = g.kind === 'session' ? t.gpMinutes.replace('{n}', String(g.minutes)) : `${g.hours} h`;
     const state = this.stateOf(g) === 'kept' ? t.rpKept : t.rpPlannedSlot;
-    return `${g.kind === 'session' ? t.gpSession : t.gpNight} · ${at.short} ${at.time} · ${length} · ${state}`;
+    return { id: `${at.short} ${at.time}`, title: g.kind === 'session' ? t.gpSession : t.gpNight, meta: `${length} · ${state}` };
   }
 }
