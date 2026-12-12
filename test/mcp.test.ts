@@ -15,7 +15,12 @@ const server = (id = 'notes', v2 = false): McpStdioServer => ({
 });
 test("NERV's own tools expose stable versioned descriptors in the tool registry (F-021)", () => {
   assert.equal(builtinToolDescriptors.length, builtinTools.length);
-  assert.equal(builtinToolDescriptors.length, toolDocs.length + 1, 'kaji.run has a dynamic planner description');
+  // F-191-T07: Land and Add to train have descriptors too, but Misato is not told of them (the PR buttons propose them)
+  assert.equal(
+    builtinToolDescriptors.length,
+    toolDocs.length + 3,
+    'kaji.run, github.land_pr and github.train_add are not in the planner docs',
+  );
   assert.ok(builtinToolDescriptors.every((tool) => tool.source === 'nerv'));
   assert.ok(builtinToolDescriptors.every((tool) => /^[0-9a-f]{16}$/.test(tool.version)));
   assert.equal(new Set(builtinToolDescriptors.map((tool) => tool.name)).size, builtinToolDescriptors.length);

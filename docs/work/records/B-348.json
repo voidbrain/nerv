@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "B-348",
+  "kind": "bug",
+  "title": "River plan column: its scroll area fails axe scrollable-region-focusable when it overflows with nothing to focus",
+  "priority": "P3",
+  "opened": "2026-12-12",
+  "reviewed": "2026-12-12"
+}

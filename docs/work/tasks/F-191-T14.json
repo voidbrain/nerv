@@ -1,0 +1,45 @@
+{
+  "version": 1,
+  "id": "F-191-T14",
+  "parent": "F-191",
+  "title": "Lander join test with a real train: a temporary git checkout, a train/* push and the train PR against the fake gh",
+  "goal": "Lander join test with a real train: a temporary git checkout, a train/* push and the train PR against the fake gh",
+  "status": "planned",
+  "acceptance": [
+    "From the design review of #1559 (Queue A batch 50): F-191-T07's join tests run the real tools/merge-when-green.mjs outside a checkout, so it lands one PR at a time; this test builds a real train: a temporary git repository with a bare remote as the checkout in codingRepos, the tool's worktree, the train/<numbers> push and the train PR opened and merged through the fake gh (as 🦺 Harness's tools/test-merge-train.mjs does), and NERV reads each member's row from GitHub after the exit",
+    "No change to the lander's behaviour unless the test shows a bug (then a B- record, failing test first)"
+  ],
+  "dependsOn": [
+    "F-191-T07"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "1.5 h agent",
+    "basis": "Estimated 2026-12-12 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-12",
+    "agentHours": 1.5
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 1559,
+      "note": "Queue A batch 50, review"
+    }
+  ],
+  "areas": [
+    "workshop-and-planning"
+  ]
+}

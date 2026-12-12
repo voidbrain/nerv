@@ -492,3 +492,36 @@ describe('the gate (review changes 1, 2 and 7): checked when proposed, no card o
     }
   });
 });
+
+describe('Land and Add to train re-check the PR when they run (review of #1559)', () => {
+  const skip = process.platform === 'win32' ? 'the fake gh is a node script; execFile cannot run it on Windows' : false;
+  const requests: unknown[] = [];
+  const withLander = {
+    home,
+    lander: {
+      request: (target: unknown, mode: string) => {
+        requests.push([target, mode]);
+        return { repo: 'alpha', pr: 7, head: HEAD, state: 'waiting' };
+      },
+    },
+  } as unknown as ReminderBackend;
+  it('a PR on another base is refused before the lander', { skip }, () => {
+    prView({ baseRefName: 'develop' });
+    requests.length = 0;
+    try {
+      for (const tool of ['github.land_pr', 'github.train_add'])
+        assert.throws(
+          () => execute(withLander, tool, { repo: 'alpha', pr: 7, head: HEAD }, { ownerApproved: true }),
+          /targets develop, not main/,
+        );
+      assert.equal(requests.length, 0);
+    } finally {
+      prView();
+    }
+  });
+  it('a PR on the default branch at the card head goes to the lander', { skip }, () => {
+    requests.length = 0;
+    execute(withLander, 'github.land_pr', { repo: 'alpha', pr: 7, head: HEAD }, { ownerApproved: true });
+    assert.deepEqual(requests, [[{ repo: 'alpha', pr: 7, head: HEAD }, 'one']]);
+  });
+});

@@ -706,6 +706,14 @@ export function makeServer(
           return;
         }
         reply(200, await store.githubPr(repo, pr));
+      } else if (req.method === 'GET' && path === '/api/landing-zone') {
+        // F-191-T03: the merge trains in flight and landed in the last day, for the river's Landing zone.
+        if (url.search) throw new Error('Unknown landing zone query.');
+        if (!store.landingZone) {
+          reply(404, { error: 'Landing zone unavailable.' });
+          return;
+        }
+        reply(200, await store.landingZone());
       } else if (req.method === 'GET' && path === '/api/live-index/merged') {
         // F-149-T06: the Summary's merged PRs, through the index's work_stats read grant.
         if (url.search) throw new Error('Unknown merged PRs query.');
