@@ -11,8 +11,12 @@ import { join, resolve } from 'node:path';
 import { Store } from '../src/store.ts';
 import { makeServer } from '../src/server.ts';
 import { formatDate } from '../src/dates.ts';
+import { pinClock } from './fixtures/clock.mjs';
 import { browser } from './fixtures/browser.mjs';
 import { AXE_SOURCE, axeRun } from './fixtures/axe.mjs';
+
+// B-347: one fixed clock (a Monday morning) for this process, the server in it and the page.
+const CLOCK = pinClock();
 
 for (const language of /** @type {const} */ (['en', 'it'])) {
   test(`the old dashboard's dates come from NERV's one formatter (${language})`, { timeout: 180000 }, async () => {
@@ -32,6 +36,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         const login = await (
           await fetch(origin + '/api/session/codes', { method: 'POST', headers: { authorization: 'Bearer ' + token } })
         ).json();
+        await page('Page.addScriptToEvaluateOnNewDocument', { source: CLOCK });
         await page('Page.navigate', { url: origin + '/dashboard/#code=' + login.code });
         await until(`!!document.getElementById('clock-date')?.textContent`, 30000);
         assert.equal(

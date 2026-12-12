@@ -15,8 +15,12 @@ import { databasePath } from '../src/config.ts';
 import { makeServer } from '../src/server.ts';
 import { readWorkGraphAnswer } from '../src/live-index.ts';
 import { formatDate } from '../src/dates.ts';
+import { pinClock } from './fixtures/clock.mjs';
 import { browser } from './fixtures/browser.mjs';
 import { AXE_SOURCE, axeRun, textContrast } from './fixtures/axe.mjs';
+
+// B-347: one fixed clock (a Monday morning) for this process, the server in it and the page.
+const CLOCK = pinClock();
 
 const WORDS = {
   en: {
@@ -140,12 +144,16 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         repos: [{ id: 'alpha', emoji: null, label: 'Alpha' }],
       });
       // F-181-T07, B-317-T01: queue 1's batch is kept in NERV's queue state, frozen and its first step ticked done
-      // through the CLI as an agent does, in the data folder the served store then reads.
+      // through the CLI as an agent does, in the data folder the served store then reads; the CLI reads the same clock.
       const cli = (...a) => {
-        const r = spawnSync(process.execPath, ['src/cli.ts', 'queue', '1', ...a], {
-          env: { ...process.env, NERV_HOME: home, NERV_PORT: '9' },
-          encoding: 'utf8',
-        });
+        const r = spawnSync(
+          process.execPath,
+          ['--import', 'data:text/javascript,' + encodeURIComponent(CLOCK), 'src/cli.ts', 'queue', '1', ...a],
+          {
+            env: { ...process.env, NERV_HOME: home, NERV_PORT: '9' },
+            encoding: 'utf8',
+          },
+        );
         assert.equal(r.status, 0, r.stderr);
       };
       cli('freeze', ...Array.from({ length: 10 }, (_, i) => `alpha:${id(i + 1)}`));
@@ -199,6 +207,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
             };
             window.holdResize = (ms) => { window.heldResize = []; setTimeout(window.releaseResize, ms); };`,
           });
+          await page('Page.addScriptToEvaluateOnNewDocument', { source: CLOCK });
           await page('Page.navigate', { url: origin + '/workshop#code=' + login.code });
           await until(`!!${button('wg-view-river')} && !!document.querySelector('[data-testid="wg-stage"]')`, 30000);
           // B-345-T01: the page follows NERV's saved language once the live feed's doctor answer arrives.

@@ -25,6 +25,7 @@ const WORDS = {
     two: 'Run 2 agents',
     later: /^Start 1 agent at /,
     agent: /^Queue 2 · claude · claude-opus-5-5/,
+    noStart: /^Pick when it starts/,
   },
   it: {
     add: '+ Coda',
@@ -36,6 +37,7 @@ const WORDS = {
     two: 'Esegui 2 agenti',
     later: /^Avvia 1 agente alle /,
     agent: /^Coda 2 · claude · claude-opus-5-5/,
+    noStart: /^Scegli quando parte/,
   },
 };
 
@@ -176,6 +178,14 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         ]);
         await evaluate(pick('qf-when', 'at'));
         await until(`!!${q('[data-testid="wg-river"] [data-testid="qf-day"] input')}`, 5000);
+        // No day: the form refuses in the page's language.
+        await evaluate(type('qf-day', ''));
+        await evaluate(`${q('[data-testid="wg-river"] [data-testid="qf-save"] button')}.click()`);
+        await until(`!!${q('[data-testid="wg-river"] [data-testid="qf-error"]')}.textContent.trim()`, 5000);
+        assert.match(
+          await evaluate(`${q('[data-testid="wg-river"] [data-testid="qf-error"]')}.textContent.trim()`),
+          w.noStart,
+        );
         await evaluate(type('qf-day', dayFrom(1)));
         await evaluate(type('qf-time', '01:00'));
         await evaluate(`${q('[data-testid="wg-river"] [data-testid="qf-save"] button')}.click()`);

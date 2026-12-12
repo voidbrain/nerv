@@ -11,6 +11,7 @@
     "Adopts the Bricks release with bricks:F-033-T11; Italian and English; axe; no text breaks across lines (one line, ellipsis, the full text as the title); unit and browser tests committed failing first",
     "2026-12-11: re-cut by the second design pass F-181-T20; the first-pass wording is in Git history",
     "2026-12-11, owner (river screenshot, ~18:40): \"can you pleas stop concatenate and give a proprer organizazion?\": Queues in parallel leaves the river toolbar for the Run block, and the \"Planned: N queues (set here, not read from running agents)\" sentence stops being its own line: the Run block says \"Planned\" in one word with the explanation behind an info button or tooltip",
+    "2026-12-13 (Queue A batch 51): not started, the batch's context ran short after B-347-T02 and F-185-T24. Found for the next sitting: the side column shows either the plan column or a batch's group panel (river-view.ts), so a Run block on top of the plan column disappears while a panel is open; moving Queues in parallel (rv-queues) and the Planned sentence (rv-planned) out of the river changes workshop-toolbar (its one-row control list), workshop-river (it clicks rv-planned to close a panel; it sets rv-queues), workshop-queues-select and workshop-river-queue-form; on a phone the side column opens only with Plan. Bricks has bx-disclosure (summary and projected rows) and bx-select for it; no Bricks piece is missing. Neither an Ask Misato link (no prefilled-question entry to the Workshop chat exists) nor the code page exists yet",
     "2026-12-13 (Queue A batch 52): implemented. nerv-run-block (web/src/run-block.ts) sits on top of the plan column: Queues in parallel (the Timeline's one setting, moved out of the river toolbar), one bx-disclosure row per run from runRows (src/queue-runs.ts): \"Run N agents\" for the queues in parallel, the last ones the runs + Queue added to start now, then \"Start 1 agent at <time>\" for each later queue; a row opens to one line per queue (runner and model when + Queue added it, its length, its batch and the step an agent runs now), one line each with the full text as the title. \"Planned\" in one word with the sentence as an info button's name and tooltip; the line above the river is gone, and the idle sentence is in the block; + Queue is in the block. Tests failing first: test/queue-runs.test.ts, workshop-river-queue-form, workshop-river, workshop-toolbar and workshop-queues-select (the expectations moved with the controls on purpose). Split to F-181-T30, as batch 51 found: the Ask Misato link (no entry opens the Workshop chat with a question already filled in) and the code page link (no code page yet). + Queue's start after a step stays with F-185-T24. While a batch's group panel is open it takes the plan column's place, and the Run block goes with it (the panel closes on Escape or a click outside it). Assumption: queues numbered past those + Queue added list no runner (their runner is the one the owner starts)"
   ],
   "dependsOn": [
@@ -52,6 +53,10 @@
     {
       "pr": 1518,
       "note": "owner UI feedback 2026-12-11"
+    },
+    {
+      "pr": 1561,
+      "note": "Queue A batch 51"
     }
   ]
 }
