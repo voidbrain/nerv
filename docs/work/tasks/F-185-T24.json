@@ -46,5 +46,12 @@
   ],
   "areas": [
     "workshop-and-planning"
+  ],
+  "relates": [
+    {
+      "step": "F-185-T10",
+      "kind": "distinct",
+      "why": "T24 is the rest of F-185-T10, split off by Queue A batch 49 (#1557): T10 keeps the + Queue form, T24 the menu, chat, calendar lanes and step-bound starts and ends"
+    }
   ]
 }
