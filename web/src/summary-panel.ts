@@ -1264,6 +1264,7 @@ export class SummaryPanel {
   protected readonly areaColumns = computed((): TableColumn[] => {
     const t = this.t();
     return [
+      { id: 'order', label: t.colOrder, order: true },
       { id: 'macro', label: t.smMacro, sortable: true },
       { id: 'project', label: t.smProject, sortable: true },
       { id: 'area', label: t.smArea, sortable: true, wrap: true },
@@ -1305,7 +1306,7 @@ export class SummaryPanel {
     // B-337-T01: the macro-areas follow their subtotal too.
     const by = this.areaSort();
     const down = by?.direction === 'descending';
-    const value = by && AREA_SORT_VALUES[by.column];
+    const value = by && (by.column === 'order' || AREA_SORT_VALUES[by.column]);
     const sorted = sortAreaGroups(
       macroAreaForecast(shown, (ref) => macroOf.get(ref) ?? 'unmapped'),
       by?.column ?? null,
@@ -1313,14 +1314,29 @@ export class SummaryPanel {
     );
     let place = 0;
     const sort = () => (value ? { [by.column]: down ? -place++ : place++ } : undefined);
+    // B-340-T01: each area's place in the fixed order, the Order column.
+    const rank = new Map(
+      sortAreaGroups(
+        macroAreaForecast(shown, (ref) => macroOf.get(ref) ?? 'unmapped'),
+        null,
+        false,
+      )
+        .flatMap((g) => g.areas)
+        .map((a, i) => [a.ref, String(i + 1)]),
+    );
     return sorted.flatMap((g) => {
       const macro = words[g.macro as MacroAreaKey] ?? g.macro;
       return [
-        { id: 'macro:' + g.macro, sort: sort(), cells: { macro, project: '', area: t.smMacroAll, ...cells(g.total) } },
+        {
+          id: 'macro:' + g.macro,
+          sort: sort(),
+          cells: { order: '', macro, project: '', area: t.smMacroAll, ...cells(g.total) },
+        },
         ...g.areas.map((a) => ({
           sort: sort(),
           id: a.ref,
           cells: {
+            order: rank.get(a.ref) ?? '',
             macro,
             project: repoMark(this.repos(), a.repo).name,
             area: { kind: 'actions' as const, actions: [{ id: 'open', label: a.title }] },

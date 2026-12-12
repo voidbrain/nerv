@@ -538,6 +538,9 @@ export function sortAreaGroups(
   column: string | null,
   descending: boolean,
 ): MacroAreaForecast[] {
+  // B-340-T01: the Order column: descending reverses the fixed order, the areas inside each macro-area too.
+  if (column === 'order')
+    return descending ? [...groups].reverse().map((g) => ({ ...g, areas: [...g.areas].reverse() })) : [...groups];
   const value = column === null ? undefined : AREA_SORT_VALUES[column];
   if (!value) return [...groups];
   const compare = (a: Parameters<typeof value>[0], b: Parameters<typeof value>[0]) => {

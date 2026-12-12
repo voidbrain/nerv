@@ -13,6 +13,7 @@ import {
   ALL_PROJECTS,
   backlogArea,
   backlogCells,
+  backlogSort,
   backlogRows,
   type BacklogRow,
   type BacklogWords,
@@ -215,17 +216,18 @@ export class BacklogView {
   protected readonly columns = computed((): TableColumn[] => {
     const t = this.t();
     return [
+      { id: 'order', label: t.colOrder, order: true },
       { id: 'id', label: t.blColId },
       ...(this.all() ? [{ id: 'project', label: t.blProject }] : []),
       { id: 'title', label: t.blColTitle, wrap: true },
       { id: 'kind', label: t.blColKind },
-      { id: 'priority', label: t.blColPriority },
+      { id: 'priority', label: t.blColPriority, sortable: true },
       { id: 'status', label: t.blColStatus },
       { id: 'area', label: t.blColArea },
       { id: 'steps', label: t.blColSteps },
-      { id: 'percent', label: t.blColPercent, align: 'end' },
-      { id: 'hours', label: t.blColHours, align: 'end' },
-      { id: 'ends', label: t.blColEnds },
+      { id: 'percent', label: t.blColPercent, align: 'end', sortable: true },
+      { id: 'hours', label: t.blColHours, align: 'end', sortable: true },
+      { id: 'ends', label: t.blColEnds, sortable: true },
     ];
   });
   protected readonly openTable = computed(() => this.table(this.open()));
@@ -258,11 +260,12 @@ export class BacklogView {
       none: '–',
       date: (ms) => formatDate(isoDay(ms), lang).short,
     };
-    return rows.map((r) => ({
+    return rows.map((r, i) => ({
       id: r.id,
-      cells: (({ mark, name }) => backlogCells(r, { ...words, mark, project: name }))(
+      cells: (({ mark, name }) => ({ order: String(i + 1), ...backlogCells(r, { ...words, mark, project: name }) }))(
         repoMark(this.graph().repos, r.repo),
       ),
+      sort: backlogSort(r, i + 1),
       expandable: r.stepIds.length > 0,
     }));
   }
