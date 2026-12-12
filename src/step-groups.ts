@@ -29,6 +29,8 @@ export type StepGroup =
       round: number;
       /** The forecast start (ms), or null. */
       start: number | null;
+      /** B-330: a running store batch's frozen time (ms), or null. */
+      since: number | null;
       done: number;
       hoursLeft: number;
       steps: GroupStep[];
@@ -43,6 +45,7 @@ export function batchGroup(b: RiverPlanBatch): StepGroup {
     queue: b.queue,
     round: b.round,
     start: b.start,
+    since: b.since,
     done: b.done,
     hoursLeft: b.hoursLeft,
     steps: b.steps.map((s) => ({

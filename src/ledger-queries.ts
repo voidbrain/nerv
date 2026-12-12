@@ -3,6 +3,7 @@ import type { Ballot, Verdict } from './policy.ts';
 import { explainSortie, type WhyRecord } from './why.ts';
 import { computeRoleTimingStats, type ModelRound, type RoleTimingStats, type SortieTiming } from './timing.ts';
 import { type SortieEvent } from './events.ts';
+import { traceSpans, type TraceJob, type TraceSpan } from './run-trace.ts';
 import type { ActionDetail, SortieSummary } from './ledger.ts';
 
 export interface LedgerQueryHost {
@@ -117,7 +118,9 @@ export class LedgerQueries {
   /** One sortie with its actions: tool, arguments, ballot and what became of each. */
   sortie(
     id: string,
-  ): (SortieSummary & { detail: ActionDetail[]; timings?: SortieTiming[]; rounds?: ModelRound[] }) | undefined {
+  ):
+    | (SortieSummary & { detail: ActionDetail[]; timings?: SortieTiming[]; rounds?: ModelRound[]; trace?: TraceSpan[] })
+    | undefined {
     if (typeof id !== 'string' || !id || id.length > 100) throw new Error('Invalid sortie.');
     const row = this.host.db
       .prepare('SELECT id,source,title,trust,status,created,closed FROM sorties WHERE id=?')
@@ -180,12 +183,29 @@ export class LedgerQueries {
     });
     const timings = this.collectTimings(id);
     const rounds = this.modelRounds(id);
+    const trace = this.trace(id);
     return {
       ...this.summarize(row),
       detail,
       ...(timings.length ? { timings } : {}),
       ...(rounds.length ? { rounds } : {}),
+      ...(trace.length ? { trace } : {}),
     };
+  }
+  /** F-211-T01: the sortie's logged steps and its EVA jobs (coding jobs among them) as spans. */
+  private trace(sortieId: string): TraceSpan[] {
+    const events = (
+      this.host.db
+        .prepare('SELECT sequence,kind,payload,created FROM events WHERE sortie_id=? ORDER BY sequence')
+        .all(sortieId) as { sequence: number; kind: string; payload: string; created: string }[]
+    ).map((e) => ({ ...e, payload: JSON.parse(e.payload) as Record<string, unknown> }));
+    const hasJobs = this.host.db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='eva_jobs'").get();
+    const jobs = hasJobs
+      ? (this.host.db
+          .prepare('SELECT id,lock_key AS key,hash,started,ended FROM eva_jobs WHERE sortie_id=? ORDER BY started')
+          .all(sortieId) as unknown as TraceJob[])
+      : [];
+    return traceSpans(sortieId, events, jobs);
   }
   seatDisplayName(seat: string): string {
     return seat

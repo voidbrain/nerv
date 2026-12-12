@@ -59,6 +59,12 @@ function storedStacks(): number[] {
 @Component({
   selector: 'nerv-river',
   imports: [BxRiver, BxToggle, GroupPanel, PlanColumn],
+  host: {
+    '(document:pointerdown)': 'pressAt($event)',
+    '(document:pointercancel)': 'pressAt(null)',
+    '(document:click)': 'clickOutside($event)',
+    '(document:keydown.escape)': 'escape($event)',
+  },
   template: `
     <div class="rv-wrap" data-testid="wg-river">
       <p class="rv-planned" data-testid="rv-planned">{{ planned() }}</p>
@@ -82,7 +88,7 @@ function storedStacks(): number[] {
           t().rvStackAll
         }}</bx-toggle>
         @if (!wide()) {
-          <button type="button" class="rv-btn" data-testid="rv-plan-open" (click)="planOpen.set(true)">
+          <button type="button" class="rv-btn rv-plan-open" data-testid="rv-plan-open" (click)="planOpen.set(true)">
             {{ t().rpPlan }}
           </button>
         }
@@ -141,7 +147,7 @@ function storedStacks(): number[] {
           [working]="working()"
           [active]="activeStep().get(g.id) ?? null"
           (stepOpen)="stepOpen.emit($event)"
-          (closed)="selected.set(null)"
+          (closed)="closePanel()"
         />
       }
     </div>
@@ -282,6 +288,8 @@ export class RiverView {
   private readonly now = Date.now();
   /** F-181-T07: each queue's batch as NERV's queue state keeps it; empty until the service answers. */
   private readonly kept = signal<ReadonlyMap<number, readonly KeptStep[]>>(new Map());
+  /** B-330: each store batch's frozen time (ms), by queue. */
+  private readonly frozenAt = signal<ReadonlyMap<number, number>>(new Map());
 
   /**
    * F-181-T11: the height of the area that scrolls the river (the Workshop view, else the window): the river's own scroll
@@ -318,14 +326,48 @@ export class RiverView {
     void this.session
       .request('live-index/queue-batches')
       .then((r) => {
-        const batches = (r as { batches?: { queue: number; steps: KeptStep[] }[] }).batches ?? [];
+        const batches = (r as { batches?: { queue: number; frozen: string; steps: KeptStep[] }[] }).batches ?? [];
         this.kept.set(new Map(batches.map((b) => [b.queue, b.steps])));
+        this.frozenAt.set(new Map(batches.map((b) => [b.queue, Date.parse(b.frozen)])));
       })
       .catch(() => {
         /* not read: every queue's batch is frozen from the order, as before */
       });
   }
   protected readonly selected = signal<string | null>(null);
+  /**
+   * F-181-T25: the batch panel closes on Escape and on a click outside it (not on a batch, which switches it, nor at
+   * the end of a pan of the river, nor while the task panel or the chat has the page) and gives the focus back to the
+   * batch that opened it.
+   */
+  protected closePanel(): void {
+    const id = this.selected();
+    if (id === null) return;
+    this.selected.set(null);
+    this.host.nativeElement.querySelector<HTMLElement>(`[data-batch-id="${CSS.escape(id)}"] button`)?.focus();
+  }
+  private press: { x: number; y: number } | null = null;
+  /** A press the browser cancels (it took the gesture) leaves no position behind. */
+  protected pressAt(e: PointerEvent | null): void {
+    this.press = e && { x: e.clientX, y: e.clientY };
+  }
+  /** The panel is open and the task panel or the chat does not hold the page: a click or Escape is the river's. */
+  private ours(e: Event, inside: string): boolean {
+    if (this.selected() === null || document.documentElement.classList.contains('wg-sheet-open')) return false;
+    return !e.composedPath().some((el) => el instanceof Element && el.matches(inside));
+  }
+  protected clickOutside(e: MouseEvent): void {
+    const p = this.press;
+    this.press = null;
+    if (p && Math.hypot(e.clientX - p.x, e.clientY - p.y) > 5) return;
+    // The phone's full-screen plan and its buttons lie over the panel: they leave it open.
+    if (this.ours(e, 'bx-batch-band, nerv-group-panel, nerv-workshop-chat, .rv-plan, .rv-plan-open')) this.closePanel();
+  }
+  protected escape(e: Event): void {
+    if (this.planOpen() || !this.ours(e, 'nerv-workshop-chat')) return;
+    e.preventDefault();
+    this.closePanel();
+  }
 
   protected readonly settings = computed(() =>
     forecastSettings(measuredSpeed(this.nodes(), this.now), this.store.saved()),
@@ -338,6 +380,7 @@ export class RiverView {
       queues: this.settings().queues,
       starts: new Map(this.forecast().items.map((i) => [i.id, i.start])),
       current: this.kept(),
+      frozen: this.frozenAt(),
     }),
   );
   /** F-164-T05: what runs on each step, from evidence only. */
@@ -391,7 +434,13 @@ export class RiverView {
     const active = this.activeStep();
     return this.plan().map((b) => ({
       id: b.id,
-      label: b.start === null ? this.label(b) : `${this.label(b)} · ${this.t().rvFrom} ${this.when(b.start)}`,
+      // B-330: a running batch says since when it runs, a planned one its forecast start.
+      label:
+        b.since !== null
+          ? `${this.label(b)} · ${this.t().rvSince} ${this.when(b.since)}`
+          : b.start === null
+            ? this.label(b)
+            : `${this.label(b)} · ${this.t().rvFrom} ${this.when(b.start)}`,
       queue: this.queueNames()[b.queue - 1]!,
       zone: b.zone,
       done: b.done,
