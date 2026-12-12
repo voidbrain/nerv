@@ -1,0 +1,69 @@
+// F-185-T10: a queue added with its runner, model, start time and length. Checked input; invalid input refused.
+// Invented data only.
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
+import { parseForecastSettings } from '../src/forecast-settings-store.ts';
+import { addRun, modelChoice, parseQueueRuns, RUNNERS, runnerModels, laterRuns } from '../src/queue-runs.ts';
+
+const AT = Date.UTC(2030, 0, 8, 0, 0);
+
+describe('F-185-T10 queue runs', () => {
+  it('knows the four runners, each with its configured default first and never free text', () => {
+    assert.deepEqual(RUNNERS, ['claude', 'antigravity', 'codex', 'opencode-local']);
+    for (const r of RUNNERS) assert.equal(runnerModels(r)[0], 'default');
+    assert.ok(runnerModels('claude').includes('claude-opus-5-5'));
+  });
+
+  it('picks the model the runner used last, else its default; refuses a model the runner does not offer, with the list', () => {
+    const runs = [
+      { runner: 'claude' as const, model: 'claude-sonnet-5-5', start: 'now' as const },
+      { runner: 'codex' as const, model: 'default', start: AT },
+    ];
+    assert.equal(modelChoice('claude', runs), 'claude-sonnet-5-5');
+    assert.equal(modelChoice('antigravity', runs), 'default');
+    assert.equal(modelChoice('claude', runs, 'claude-haiku-5-5'), 'claude-haiku-5-5');
+    assert.throws(() => modelChoice('antigravity', runs, 'gemini-neon-4'), /antigravity offers: default/);
+  });
+
+  it('takes runs in their shape and refuses anything else', () => {
+    const good = [
+      { runner: 'claude', model: 'default', start: 'now' },
+      { runner: 'antigravity', model: 'default', start: AT, until: { steps: 10 } },
+      { runner: 'opencode-local', model: 'default', start: AT, until: { at: AT + 3_600_000 } },
+    ];
+    assert.deepEqual(parseQueueRuns(good), good);
+    for (const bad of [
+      null,
+      {},
+      [{ runner: 'gemini', model: 'default', start: 'now' }],
+      [{ runner: 'claude', model: 'gpt-9', start: 'now' }],
+      [{ runner: 'claude', model: 'default', start: 'later' }],
+      [{ runner: 'claude', model: 'default', start: -1 }],
+      [{ runner: 'claude', model: 'default', start: 'now', until: { steps: 0 } }],
+      [{ runner: 'claude', model: 'default', start: 'now', until: { steps: 2, at: AT } }],
+      [{ runner: 'claude', model: 'default', start: AT, until: { at: AT } }],
+      [{ runner: 'claude', model: 'default', start: 'now', extra: 1 }],
+      Array.from({ length: 9 }, () => ({ runner: 'claude', model: 'default', start: 'now' })),
+    ])
+      assert.throws(() => parseQueueRuns(bad), undefined, JSON.stringify(bad));
+  });
+
+  it('are kept with the forecast settings', () => {
+    const runs = [{ runner: 'codex', model: 'default', start: AT }];
+    assert.deepEqual(parseForecastSettings({ queues: 2, runs }), { queues: 2, runs });
+    assert.throws(() => parseForecastSettings({ runs: [{ runner: 'x' }] }));
+  });
+
+  it('a queue added now joins the queues in parallel; one added for later waits as a planned queue', () => {
+    const now = AT - 3_600_000;
+    const added = addRun({ queues: 2 }, { runner: 'claude', model: 'default', start: 'now' });
+    assert.equal(added.queues, 3);
+    assert.deepEqual(added.runs, [{ runner: 'claude', model: 'default', start: 'now' }]);
+    const later = addRun(added, { runner: 'antigravity', model: 'default', start: AT });
+    assert.equal(later.queues, 3);
+    assert.deepEqual(laterRuns(later, now), [{ runner: 'antigravity', model: 'default', start: AT }]);
+    // Its time passed and no agent was started (F-185-T04): it is no longer drawn as waiting.
+    assert.deepEqual(laterRuns(later, AT + 1), []);
+    assert.throws(() => addRun({ queues: 8 }, { runner: 'claude', model: 'default', start: 'now' }), /8 queues/);
+  });
+});
