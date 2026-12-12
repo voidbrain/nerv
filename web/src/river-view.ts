@@ -459,17 +459,21 @@ export class RiverView {
   protected readonly trains = computed((): RiverTrain[] =>
     this.landing().map((x) => {
       const { mark, name } = repoMark(this.repos(), x.repo);
-      const pull = (n: number) => `https://github.com/voidbrain/${x.repo}/pull/${n}`;
+      // A failed check is the train's: its name follows the train's, and each PR opens that run (the meter counts PRs).
+      const run = x.failed.find((c) => c.url)?.url;
+      const train = this.t()
+        .rvTrain.replace('{project}', mark === name ? name : `${mark} ${name}`)
+        .replace('{n}', String(x.number));
       return {
         id: `${x.repo}#${x.number}`,
-        label: this.t()
-          .rvTrain.replace('{project}', mark === name ? name : `${mark} ${name}`)
-          .replace('{n}', String(x.number)),
+        label: x.failed.length ? `${train} · ${x.failed.map((c) => c.name).join(', ')}` : train,
         state: x.checks,
-        prs: [
-          ...x.members.map((n) => ({ label: `#${n}`, state: x.checks, href: pull(n), merged: x.landed })),
-          ...x.failed.map((c) => ({ label: c.name, state: 'failed' as const, href: c.url || pull(x.number) })),
-        ],
+        prs: x.members.map((n) => ({
+          label: `#${n}`,
+          state: x.checks,
+          href: run ?? `https://github.com/voidbrain/${x.repo}/pull/${n}`,
+          merged: x.landed,
+        })),
         ...(x.landed && x.mergedAt
           ? { landed: true, day: dayLabel(isoDay(Date.parse(x.mergedAt)), this.language()) }
           : {}),

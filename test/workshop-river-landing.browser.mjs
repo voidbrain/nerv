@@ -109,9 +109,11 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           assert.ok(landing.includes('#11') && landing.includes('#12'), landing);
           assert.ok(landing.includes(w.failed), landing);
           assert.ok(!landing.includes(w.landed), 'a landed train is not landing');
+          assert.ok(landing.includes('browser (it)'), 'the train names its failed check');
+          assert.ok(landing.includes(language === 'it' ? '0 di 2 unite' : '0 of 2 merged'), landing);
           assert.equal(
             await evaluate(
-              `[...document.querySelectorAll(${JSON.stringify(zone + ' a')})].find((a) => a.textContent.includes('browser (it)'))?.href ?? null`,
+              `[...document.querySelectorAll(${JSON.stringify(zone + ' a')})].find((a) => a.textContent.includes('#11'))?.href ?? null`,
             ),
             RUN,
             'the failed check opens its run',
