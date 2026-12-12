@@ -9,10 +9,12 @@
     "Owner screenshot 2026-12-11 (~18:40): \"calendar too, i know will be fixed but 3 scrollbars? a lot of space wasted.\"",
     "Found in the code on 2026-12-11: the plan column (F-181-T13, web/src/plan-column.ts) draws bx-calendar in its planner look (🧱 Bricks:F-033-T10); in a 320 px column a week of square cells is about 40 px wide, and a compact chip prints its start and label (\"Owner session\"), cut to \"O.\" (🧱 Bricks:B-039). The Planned list rows end \"Owner session · 11 Dec 19:00 · 30 min · pl...\"",
     "A browser test committed failing first at 1440 px: a day cell names its session and night by icon and time, never a cut word; a Planned row shows the session, day, time, length and state in full (two lines if needed); no empty band in the column; adopts the Bricks release with Bricks:B-039; axe; Italian and English",
-    "2026-12-12 (Queue A batch 37), not done: the Planned rows now show their whole text (F-181-T26: bx-step-card rows), but the day-cell chips still show icon and words: Bricks 0.25.0 (B-039) shows a chip's time only when the host passes its start time, and with NERV's start times passed (tried) a night chip's time overflows its 37 px chip by about 1 px in the 320 px column, so axe cannot decide its contrast (\"partially obscured\"). Needs a 🧱 Bricks step (a planner chip's icon and time fit a 37 px chip, or the time alone when narrower), not yet recorded in Bricks; then pass {start, end} from plan-column.ts calSessions and calNights (a test that every planner chip shows its time with no word cut was written and reverted in the batch PR)."
+    "2026-12-12 (Queue A batch 37), not done: the Planned rows now show their whole text (F-181-T26: bx-step-card rows), but the day-cell chips still show icon and words: Bricks 0.25.0 (B-039) shows a chip's time only when the host passes its start time, and with NERV's start times passed (tried) a night chip's time overflows its 37 px chip by about 1 px in the 320 px column, so axe cannot decide its contrast (\"partially obscured\"). Needs a 🧱 Bricks step (a planner chip's icon and time fit a 37 px chip, or the time alone when narrower), not yet recorded in Bricks; then pass {start, end} from plan-column.ts calSessions and calNights (a test that every planner chip shows its time with no word cut was written and reverted in the batch PR).",
+    "2026-12-12 (Queue A batch 40), skipped: 🧱 Bricks 0.26.0 does not carry B-044-T01 (bricks#280, the planner chip showing its time alone when too narrow, merged after the v0.26.0 tag). Waits for the next Bricks release, which needs the owner's OK"
   ],
   "dependsOn": [
-    "bricks:B-039-T01"
+    "bricks:B-039-T01",
+    "bricks:B-044-T01"
   ],
   "resources": [
     "web/src/plan-column.ts",
@@ -44,6 +46,10 @@
     {
       "pr": 1535,
       "note": "Queue A batch 37"
+    },
+    {
+      "pr": 1544,
+      "note": "Queue A batch 40"
     }
   ],
   "areas": [

@@ -8,7 +8,8 @@
   "acceptance": [
     "Follow-up of F-181-T16 (2026-12-11, Queue A batch 34): a stacked band's step card emits nothing NERV hears, because bx-river does not pass bx-batch-band's stepOpen on (🧱 Bricks:B-041-T01, bricks#270)",
     "After the Bricks release with B-041-T01: web/src/river-view.ts binds bx-river's stepOpen, maps the card's shown ID (Alpha:F-001-T03, refName) back to the step's own ID and opens the task panel, as the group panel does",
-    "Browser test committed failing first in test/workshop-river.browser.mjs (en, it): a click on a stacked card opens the task panel"
+    "Browser test committed failing first in test/workshop-river.browser.mjs (en, it): a click on a stacked card opens the task panel",
+    "2026-12-12 (Queue A batch 40), skipped: 🧱 Bricks 0.26.0 does not carry B-041-T01 (bricks#280 merged after the v0.26.0 tag; bx-river's band template still drops stepOpen). Waits for the next Bricks release, which needs the owner's OK"
   ],
   "dependsOn": [
     "bricks:B-041-T01"
@@ -38,6 +39,10 @@
     {
       "pr": 1524,
       "note": "Queue A batch 34"
+    },
+    {
+      "pr": 1544,
+      "note": "Queue A batch 40"
     }
   ]
 }

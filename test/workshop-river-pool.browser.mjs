@@ -15,8 +15,15 @@ import { browser } from './fixtures/browser.mjs';
 import { AXE_SOURCE, axeRun } from './fixtures/axe.mjs';
 
 const WORDS = {
-  en: { pool: 'Not in a batch yet', owner: 'your step', area: 'area core complete', feature: 'Alpha:F-001 complete' },
+  en: {
+    pool: 'Not in a batch yet',
+    owner: 'your step',
+    area: 'area core complete',
+    feature: 'Alpha:F-001 complete',
+    idle: "Nothing runs in NERV's queue store: a batch tracked outside it does not show as Running.",
+  },
   it: {
+    idle: 'Niente è in corso nelle code di NERV: un lotto tenuto fuori da esse non appare In corso.',
     pool: 'Non ancora in un lotto',
     owner: 'passo tuo',
     area: 'area core completata',
@@ -99,6 +106,9 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           const pool = `${q('[data-testid="wg-river"] bx-river .bx-rv-pool')}`;
           await until(`!!${pool}`, 10000);
           assert.equal(await evaluate(`${pool}.getAttribute('aria-label')`), w.pool);
+          // B-338 (owner 2026-12-12: Running empty while two queues work): with no batch in NERV's queue store the
+          // river says why nothing shows as Running.
+          assert.equal(await evaluate(text('[data-testid="rv-idle"]')), w.idle);
           const chips = await evaluate(
             `[...${pool}.querySelectorAll('[data-pool-step]')].map((c) => [c.dataset.poolStep, c.innerText.replace(/\\s+/g, ' ').trim()])`,
           );
