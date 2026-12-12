@@ -33,7 +33,12 @@
     "agentHours": 1
   },
   "category": "code",
-  "prs": [],
+  "prs": [
+    {
+      "pr": 1562,
+      "note": "batch 52"
+    }
+  ],
   "areas": [
     "workshop-and-planning"
   ],
