@@ -16,6 +16,7 @@ import {
   riverBlocks,
   riverFind,
   riverPlan,
+  riverPool,
   type KeptStep,
   type RiverFound,
   type RiverPlanBatch,
@@ -33,6 +34,7 @@ import { blockText } from './runway-panel.ts';
 import { Session } from './session.ts';
 import { GroupPanel } from './group-panel.ts';
 import { PlanColumn } from './plan-column.ts';
+import { PositionsDraft } from './positions-draft.ts';
 
 const STACK_KEY = 'nerv.river.stacked';
 /** F-181-T26: the plan column widened on this device. */
@@ -111,10 +113,14 @@ function storedFlag(key: string): boolean {
         [batches]="batches()"
         [nowLabel]="nowLabel()"
         [blockers]="blockers()"
+        [pool]="pool().groups"
+        [milestones]="pool().milestones"
+        [parked]="pool().parked"
         [labels]="labels()"
         [stacked]="stackedNames()"
         [(selected)]="selected"
         (stackToggle)="stackToggle($event)"
+        (stepOpen)="openPoolStep($event)"
       />
       @if (planOpen() || (wide() && !picked())) {
         <div
@@ -560,6 +566,83 @@ export class RiverView {
     if (Number.isFinite(v) && v > 0) this.store.keep({ ...this.store.saved(), queues: v });
   }
   /** F-181-T10: the picked batch as a group for the one group panel. */
+  private readonly positions = inject(PositionsDraft).positions;
+  /**
+   * F-181-T14 (river v2): the work in no batch under its estimate labels, with the milestones the forecast places;
+   * its chips read with their project's name, as the bands' steps do (B-295), and open the step by its node id.
+   */
+  private readonly poolPlan = computed(() =>
+    riverPool(this.nodes(), this.plan(), this.forecast().items, this.now, this.positions().parked ?? []),
+  );
+  private readonly poolIds = computed(
+    () =>
+      new Map(
+        [...this.poolPlan().groups.flatMap((g) => g.steps.map((s) => s.id)), ...this.poolPlan().parked].map((id) => [
+          refName(this.repos(), id),
+          id,
+        ]),
+      ),
+  );
+  protected openPoolStep(id: string): void {
+    this.stepOpen.emit(this.poolIds().get(id) ?? id);
+  }
+  protected readonly pool = computed(() => {
+    const t = this.t();
+    const repos = this.repos();
+    const lang = this.language();
+    const p = this.poolPlan();
+    const time = (at: number | null) => (at === null ? '' : formatDate(new Date(at).toISOString(), lang).time);
+    const label = (g: (typeof p.groups)[number]) =>
+      g.bucket === 'today'
+        ? t.rvPoolToday.replace('{time}', time(g.at))
+        : g.bucket === 'tomorrow'
+          ? t.rvPoolTomorrow.replace('{time}', time(g.at))
+          : g.bucket === 'day'
+            ? dayLabel(g.day!, lang)
+            : g.bucket === 'next-week'
+              ? t.rvPoolNextWeek
+              : t.rvPoolLater;
+    const byId = new Map(this.nodes().map((n) => [n.id, n]));
+    return {
+      groups: p.groups.map((g) => ({
+        id: g.id,
+        label: label(g),
+        ...(g.day === null ? {} : { day: dayLabel(g.day, lang) }),
+        ...(g.folded ? { count: g.steps.length } : {}),
+        steps: g.steps.map((s) => {
+          const repoId = s.id.slice(0, s.id.indexOf(':'));
+          return {
+            id: refName(repos, s.id),
+            title: s.title,
+            projectMark: repos.find((r) => r.id === repoId)?.emoji ?? undefined,
+            projectLabel: repoMark(repos, repoId).name,
+            area: s.area,
+            areaStyle: workGraphAreaStyle(s.area, this.areas()),
+            meta: s.hours === null ? undefined : s.hours + ' h',
+            owner: s.owner,
+            dependsOn: s.dependsOn.map((d) => refName(repos, d)),
+          };
+        }),
+      })),
+      milestones: p.milestones.map((m) => {
+        const day = dayLabel(isoDay(m.at), lang);
+        return {
+          id: m.id,
+          group: m.group,
+          label:
+            m.kind === 'area'
+              ? t.rvMsArea.replace('{day}', day).replace('{name}', m.ref.slice(m.ref.indexOf(':') + 1))
+              : t.rvMsFeature.replace('{day}', day).replace('{ref}', refName(repos, m.ref)),
+        };
+      }),
+      parked: p.parked.map((id) => ({
+        id: refName(repos, id),
+        text: t.rvParkedText,
+        title: byId.get(id)?.title,
+        kind: 'wait' as const,
+      })),
+    };
+  });
   protected readonly picked = computed(() => {
     const b = this.plan().find((x) => x.id === this.selected());
     return b ? batchGroup(b) : null;
@@ -595,6 +678,11 @@ export class RiverView {
       // F-181-T08: each dependency line's name (🧱 Bricks 0.25.0, B-040).
       lineFrom: t.rvLineFrom,
       lineTo: t.rvLineTo,
+      pool: t.rvPool,
+      parked: t.rvParked,
+      steps: t.rvPoolSteps,
+      owner: t.rvOwnerStep,
+      milestone: t.rvMilestone,
       band: {
         steps: t.rvBandSteps,
         done: t.rvBandDone,
