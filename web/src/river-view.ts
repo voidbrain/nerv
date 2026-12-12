@@ -35,6 +35,8 @@ import { GroupPanel } from './group-panel.ts';
 import { PlanColumn } from './plan-column.ts';
 
 const STACK_KEY = 'nerv.river.stacked';
+/** F-181-T26: the plan column widened on this device. */
+const PLAN_WIDE_KEY = 'nerv.river.planWide';
 
 /** F-181-T16: the queues stacked on this device, by number. */
 function storedStacks(): number[] {
@@ -43,6 +45,14 @@ function storedStacks(): number[] {
     return Array.isArray(v) ? v.filter((q): q is number => Number.isInteger(q) && q > 0) : [];
   } catch {
     return [];
+  }
+}
+
+function storedFlag(key: string): boolean {
+  try {
+    return localStorage.getItem(key) === 'true';
+  } catch {
+    return false;
   }
 }
 
@@ -66,7 +76,7 @@ function storedStacks(): number[] {
     '(document:keydown.escape)': 'escape($event)',
   },
   template: `
-    <div class="rv-wrap" data-testid="wg-river">
+    <div class="rv-wrap" data-testid="wg-river" data-bx-host>
       <p class="rv-planned" data-testid="rv-planned">{{ planned() }}</p>
       <div class="rv-tools">
         <label class="rv-field"
@@ -110,6 +120,7 @@ function storedStacks(): number[] {
         <div
           class="rv-plan"
           [class.rv-plan-full]="planOpen()"
+          [class.rv-plan-wide]="planWide() && !planOpen()"
           data-testid="rv-plan"
           [attr.role]="planOpen() ? 'dialog' : null"
           [attr.aria-modal]="planOpen() ? 'true' : null"
@@ -134,6 +145,9 @@ function storedStacks(): number[] {
             [working]="working()"
             [today]="today"
             [model]="settings().night?.model ?? ''"
+            [canWiden]="!planOpen()"
+            [wide]="planWide()"
+            (wideChange)="keepPlanWide($event)"
             (stepOpen)="stepOpen.emit($event)"
           />
         </div>
@@ -159,14 +173,12 @@ function storedStacks(): number[] {
       gap: 1rem;
       font-size: 0.85rem;
       color: var(--text);
-      /* bx-river reads the Bricks tokens: map them to the workspace's, as the Timeline does. */
+      /* bx-river reads the Bricks tokens: map them to the workspace's, as the Timeline does; data-bx-host makes
+         Bricks resolve its component tokens (the Zoom select's colours) from these instead of its light base. */
       --bx-text: var(--text);
       --bx-text-muted: var(--muted);
       --bx-border: var(--border);
       --bx-control-border: var(--border);
-      /* the Zoom select (bx-select) paints these; Bricks resolves them on :root to its light base */
-      --bx-control-bg: var(--bg);
-      --bx-control-fg: var(--text);
       --bx-surface: var(--panel);
       --bx-surface-raised: var(--panel2);
       --bx-surface-sunken: var(--bg);
@@ -181,28 +193,35 @@ function storedStacks(): number[] {
       .rv-wrap:has(.rv-panel, .rv-plan) {
         grid-template-columns: minmax(0, 1fr) 320px;
       }
+      .rv-wrap:has(.rv-plan-wide) {
+        grid-template-columns: minmax(0, 1fr) 480px;
+      }
     }
+    /* The column never scrolls as a whole: the plan column keeps its calendar and scrolls its sections. */
     .rv-plan {
       align-self: start;
       position: sticky;
       top: 0;
-      overflow: auto;
-      overscroll-behavior: contain;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
       min-inline-size: 0;
+    }
+    .rv-plan nerv-plan-column {
+      flex: 1 1 auto;
+      min-block-size: 0;
     }
     .rv-plan-full {
       position: fixed;
       inset: 0;
       z-index: 30;
-      display: grid;
-      align-content: start;
       gap: 0.75rem;
       box-sizing: border-box;
       padding: 1rem;
       background: var(--bg);
     }
     .rv-plan-close {
-      justify-self: end;
+      align-self: flex-end;
     }
     .rv-river {
       min-inline-size: 0;
@@ -301,6 +320,8 @@ export class RiverView {
   protected readonly wide = signal(false);
   /** F-181-T13: the plan column open full screen (a phone's Plan button). */
   protected readonly planOpen = signal(false);
+  /** F-181-T26: the plan column widened, kept on this device. */
+  protected readonly planWide = signal(storedFlag(PLAN_WIDE_KEY));
   private readonly planClose = viewChild<ElementRef<HTMLButtonElement>>('planClose');
   protected readonly today = isoDay(this.now);
 
@@ -478,6 +499,14 @@ export class RiverView {
     this.stacked().flatMap((q) => (this.queueNames()[q - 1] ? [this.queueNames()[q - 1]!] : [])),
   );
   protected readonly stackedAll = computed(() => this.stackedNames().length === this.queueNames().length);
+  protected keepPlanWide(on: boolean): void {
+    this.planWide.set(on);
+    try {
+      localStorage.setItem(PLAN_WIDE_KEY, String(on));
+    } catch {
+      /* Private mode: the choice lasts this page. */
+    }
+  }
   private keepStacks(queues: readonly number[]): void {
     this.stacked.set(queues);
     try {
@@ -563,6 +592,9 @@ export class RiverView {
       zoomLevels: { day: t.rvDay, week: t.rvWeek, month: t.rvMonth, '3m': t.rv3m, '6m': t.rv6m, all: t.rvAll },
       stack: t.rvStack,
       now: t.rvToNow,
+      // F-181-T08: each dependency line's name (🧱 Bricks 0.25.0, B-040).
+      lineFrom: t.rvLineFrom,
+      lineTo: t.rvLineTo,
       band: {
         steps: t.rvBandSteps,
         done: t.rvBandDone,

@@ -92,13 +92,13 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           await page('Page.navigate', { url: origin + '/workshop#code=' + login.code });
           await until(`!!${q('[data-testid="wg-view-timeline"] button')}`, 30000);
           await evaluate(`${q('[data-testid="wg-view-timeline"] button')}.click()`);
-          await until(`!!${q('[data-testid="tl-sec-fastest"] summary')}`, 10000);
+          // B-327: the controls sit in the Gantt's bar as a group named with the title, no longer a folded section.
+          await until(`!!${q('bx-gantt [data-testid="tl-sec-fastest"]')}`, 10000);
           assert.equal(
-            await evaluate(`${q('[data-testid="tl-sec-fastest"] summary')}.textContent.trim()`),
+            await evaluate(`${q('[data-testid="tl-sec-fastest"]')}.getAttribute('aria-label')`),
             WORDS[language].title,
           );
 
-          await evaluate(`${q('[data-testid="tl-sec-fastest"] summary')}.click()`);
           await evaluate(`${q('[data-testid="ff-move-areas"]')}.click()`);
           await evaluate(`${q('[data-testid="ff-run"]')}.click()`);
           await until(`!!${q('[data-testid="ff-gains"]')}`, 30000);
