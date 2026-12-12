@@ -8,7 +8,12 @@ import { execFileSync } from 'node:child_process';
 import { gitCommandEnv } from './coding-job.ts';
 import { parsePrState, PR_VIEW_FIELDS, type PrState } from './pr-state.ts';
 
-export const GITHUB_WRITE_TOOLS: readonly string[] = ['github.update_branch', 'github.rerun_failed'];
+export const GITHUB_WRITE_TOOLS: readonly string[] = [
+  'github.update_branch',
+  'github.rerun_failed',
+  'github.land_pr',
+  'github.train_add',
+];
 
 export interface PrTarget {
   repo: string;

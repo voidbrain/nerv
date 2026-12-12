@@ -114,9 +114,7 @@ describe('every lander exit reaches someone (join with the real merge-when-green
         notices.join('\n'),
       );
       assert.ok(
-        notices.includes(
-          'Landing alpha#12 did not land, back to you: no coding job owns it: conflicts with its base.',
-        ),
+        notices.includes('Landing alpha#12 did not land, back to you: no coding job owns it: conflicts with its base.'),
       );
       assert.ok(
         notices.includes(
@@ -139,7 +137,10 @@ describe('every lander exit reaches someone (join with the real merge-when-green
     lander.request({ repo: 'alpha', pr: 13, head: 'e'.repeat(40) }, 'one');
     await lander.settled('alpha');
     assert.equal(lander.rows()[0]!.state, 'new-head');
-    assert.match(notices[0]!, /^Landing alpha#13 did not land, back to you: no coding job owns it: a new head \(dddddddd\)/);
+    assert.match(
+      notices[0]!,
+      /^Landing alpha#13 did not land, back to you: no coding job owns it: a new head \(dddddddd\)/,
+    );
   });
 });
 
@@ -155,9 +156,12 @@ describe('the landings table and restarts', () => {
     lander.request({ repo: 'alpha', pr: 13, head: D }, 'train');
     await lander.settled('alpha');
     assert.equal(lander.rows()[0]!.state, 'failed');
-    assert.match(notices[0]!, /exit 9: a train branch of another run is on the remote\): train\/12-13 is on the remote/);
+    assert.match(
+      notices[0]!,
+      /exit 9: a train branch of another run is on the remote\): train\/12-13 is on the remote/,
+    );
     lander.resume();
-    assert.equal(lander.settled('alpha'), lander.settled('alpha'));
+    await lander.settled('alpha');
     assert.equal(lander.rows()[0]!.state, 'failed');
   });
 

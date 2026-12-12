@@ -240,6 +240,14 @@ export class RuntimeApprovals {
       if (view.pr.state !== 'open') throw new Error(`${at} is ${view.pr.state}.`);
       if (view.pr.draft || view.pr.fork) throw new Error(`${at} is a draft or comes from a fork.`);
       if (view.pr.head !== target.head) throw new Error(`${at} has a new head (${view.pr.head.slice(0, 8)}).`);
+      // F-191-T07: Land and Add to train wait for pending checks, never for a failed check or a conflict
+      if (
+        (action.tool === 'github.land_pr' || action.tool === 'github.train_add') &&
+        (view.pr.status === 'failed' || view.pr.status === 'conflict')
+      )
+        throw new Error(
+          `${at} ${view.pr.status === 'failed' ? 'has a failed check: rerun it first' : 'conflicts with its base'}.`,
+        );
     } catch (e) {
       throw refuse(e instanceof Error ? e.message : 'Refused.');
     }

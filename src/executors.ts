@@ -104,6 +104,8 @@ export interface ReminderBackend {
   codingPrOpener?: CodingJobPrOpener;
   /** F-090-T07: headless coding jobs (Store builds them from config codingRepos; tests inject fakes). */
   codingJobs?: import('./coding-job-runner.ts').CodingJobs;
+  /** F-191-T07: NERV's lander (Store builds it from config codingRepos; tests inject one). */
+  lander?: import('./lander.ts').Lander;
   bambuLauncher?: BambuConnectLauncher;
   /** F-121-T02: the slicer process runner (tests pass a fake slicer). */
   slicerExec?: SlicerExecFn;
@@ -219,6 +221,10 @@ export const builtinTools: Tool[] = [
   // for the owner's card, whatever the Sync Ratio.
   { name: 'github.update_branch', effect: 'write-external', card: true },
   { name: 'github.rerun_failed', effect: 'write-external', card: true },
+  // F-191-T07: Land and Add to train merge, so each is always the owner's card (Blue), head-bound to the merge by the
+  // lander's --expect.
+  { name: 'github.land_pr', effect: 'write-external', owner: true },
+  { name: 'github.train_add', effect: 'write-external', owner: true },
 ];
 const text = (args: Record<string, unknown>, key: string) => {
   const v = args[key];
@@ -314,6 +320,8 @@ export const BUILTIN_TOOL_SUBJECTS: Readonly<Record<string, ToolSubject>> = {
   'browser.click': 'browser',
   'github.update_branch': 'agency',
   'github.rerun_failed': 'agency',
+  'github.land_pr': 'agency',
+  'github.train_add': 'agency',
 };
 
 /** What Misato is told about each built-in tool. */
@@ -733,6 +741,20 @@ const rawToolDocs: ToolDoc[] = [
     effect: 'write-external',
     about: "Reruns a PR's failed checks at the given head on GitHub, after the owner's card.",
     args: '{"repo": repository id, "pr": number, "head": 40-hex head SHA}',
+  },
+  {
+    name: 'github.land_pr',
+    effect: 'write-external',
+    about:
+      "Lands one pull request alone once every check passed (NERV's lander, merge-when-green --one), only on the given head, after the owner's card. Never with a failing or pending check.",
+    args: '{"repo": repository id in the solution, "pr": PR number, "head": the PR head commit SHA, 40 hex characters}',
+  },
+  {
+    name: 'github.train_add',
+    effect: 'write-external',
+    about:
+      "Adds a pull request to its repository's next merge train (NERV's lander, merge-when-green), only on the given head, after the owner's card.",
+    args: '{"repo": repository id in the solution, "pr": PR number, "head": the PR head commit SHA, 40 hex characters}',
   },
 ];
 export type ResultShapeField = 'string' | 'number' | 'boolean' | 'array' | 'object' | 'object|null' | 'string|null';
@@ -1634,6 +1656,17 @@ function executeRaw(
       );
       const base = repos.find((r) => r.id === target.repo)!.defaultBranch;
       return tool === 'github.update_branch' ? updateBranch(target, base) : rerunFailed(target, base);
+    }
+    case 'github.land_pr':
+    case 'github.train_add': {
+      const repos = backend.home ? (readConfig(backend.home).codingRepos ?? []) : [];
+      const target = parsePrTarget(
+        args,
+        repos.map((r) => r.id),
+      );
+      if (!backend.lander) throw new Error("NERV's lander is not available on this base.");
+      const row = backend.lander.request(target, tool === 'github.land_pr' ? 'one' : 'train');
+      return { repo: row.repo, pr: row.pr, head: row.head, state: row.state };
     }
     case 'coding.approve_pr': {
       only(args, ['jobId']);

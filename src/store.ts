@@ -50,6 +50,7 @@ import {
 import type { WorkerLease } from './worker-jobs.ts';
 import { credentialAges, readConfig } from './config.ts';
 import { createAgentRunner } from './coding-agents.ts';
+import { Lander } from './lander.ts';
 import { CodingJobs } from './coding-job-runner.ts';
 import { randomUUID } from 'node:crypto';
 import { GmailClient } from './gmail.ts';
@@ -254,6 +255,21 @@ export class Store {
   }
   set codingJobs(value: CodingJobs | undefined) {
     this.codingJobsValue = value;
+  }
+  private landerValue?: Lander;
+  /** F-191-T07: NERV's lander over config.json codingRepos; every exit reaches the inbox. Tests may assign one. */
+  get lander(): Lander | undefined {
+    if (this.landerValue || !this.home) return this.landerValue;
+    const home = this.home;
+    this.landerValue = new Lander({
+      db: this.db,
+      checkout: (repo) => (readConfig(home).codingRepos ?? []).find((r) => r.id === repo)?.localPath,
+      notify: (message) => this.addBrief(message),
+    });
+    return this.landerValue;
+  }
+  set lander(value: Lander | undefined) {
+    this.landerValue = value;
   }
   bambuLauncher?: BambuConnectLauncher;
   /** B-132: overrides how long an executor that answers later may take before it ends as action.failed (tests). */
@@ -1158,6 +1174,7 @@ export class Store {
     return this.reviewMarkStore;
   }
   close() {
+    this.landerValue?.stop();
     this.db.close();
   }
 }
