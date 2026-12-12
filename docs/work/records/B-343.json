@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "B-343",
+  "kind": "bug",
+  "title": "River dependency lines run over cards and text, out of the river into the side column",
+  "priority": "P1",
+  "opened": "2026-12-12",
+  "reviewed": "2026-12-12"
+}

@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "id": "B-341-T01",
+  "parent": "B-341",
+  "title": "Give Misato's system message room for the next tools",
+  "goal": "Give Misato's system message room for the next tools",
+  "status": "planned",
+  "acceptance": [
+    "A test committed failing first that keeps at least 2 KB of headroom; tool docs shortened or loaded only for the tools a request can use, or the limit raised with a measured reason"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "1.5 h agent",
+    "basis": "Estimated 2026-12-12 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-12",
+    "agentHours": 1.5
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 1542,
+      "note": "recorded"
+    }
+  ],
+  "areas": [
+    "coding-agents"
+  ]
+}
