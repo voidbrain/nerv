@@ -3,7 +3,7 @@
  * with the forecast settings (F-170-T10); it stays a plan until 𖣂 NERV:F-185-T04 starts and stops agents. Plain
  * TypeScript.
  */
-import { CLOUD_MODELS } from './model.ts';
+import { CLOUD_MODELS } from './cloud-models.ts';
 
 /** The runners F-185-T03 names. */
 export const RUNNERS = ['claude', 'antigravity', 'codex', 'opencode-local'] as const;
@@ -48,7 +48,7 @@ export function modelChoice(runner: Runner, runs: readonly QueueRun[], named?: s
     if (!models.includes(named)) throw new Error(`${runner} offers: ${models.join(', ')}.`);
     return named;
   }
-  return runs.findLast((r) => r.runner === runner)?.model ?? 'default';
+  return [...runs].reverse().find((r) => r.runner === runner)?.model ?? 'default';
 }
 
 const isTime = (v: unknown): v is number => Number.isInteger(v) && (v as number) > 0;

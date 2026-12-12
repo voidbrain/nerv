@@ -1,0 +1,45 @@
+{
+  "version": 1,
+  "id": "F-185-T24",
+  "parent": "F-185",
+  "title": "Queues added with + Queue, the rest: the queue menu, Misato in chat, the calendar lanes, after a step and until a step",
+  "goal": "The owner changes, pauses or stops an added queue from its menu or in chat, and sees every queue in the calendar too",
+  "status": "planned",
+  "acceptance": [
+    "Split from F-185-T10 (Queue A batch 49, 2026-12-12): F-185-T10 built the queue runs (src/queue-runs.ts, kept with the forecast settings), the + Queue form on the river and the Timeline (runner, model pick list, now or a day and time, without end, a number of steps or until a time) and the dashed head of a queue set for later; the rest of F-185-T10's acceptance is here",
+    "Each queue column has a ⋯ menu, the same on right click (🧱 Bricks bx-menu): change the model, pause, resume, stop; a stopped later queue leaves the river",
+    "Misato in chat understands \"add a queue with antigravity\", \"set it to gemini\", \"start a gemini queue tonight at 1\", asks only what is missing, and refuses a model the runner does not offer with the list (src/queue-runs.ts modelChoice)",
+    "Start after a step, and a length until a named step is done, in the form, the menu and the chat",
+    "The calendar shows each agent queue as a lane on the days it runs (beside the You and Night lanes of F-170-T15), and the same + Queue form opens from a day or a time slot there; a finite queue shows where it ends in both views",
+    "Owner question: which models the antigravity, codex and opencode-local pick lists offer by name (F-185-T10 offers their configured default alone); the form's refusals are English words from the checker for now: Italian too",
+    "Italian and English; axe; unit and browser tests committed failing first"
+  ],
+  "dependsOn": [
+    "F-185-T10"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "large",
+    "estimate": "5 h agent",
+    "basis": "Estimated 2026-12-12 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-12",
+    "agentHours": 5
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "workshop-and-planning"
+  ]
+}
