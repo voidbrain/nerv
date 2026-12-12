@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "B-337",
+  "kind": "bug",
+  "title": "Summary areas table: a value sort orders areas inside each macro-area but not the macro-areas",
+  "priority": "P2",
+  "opened": "2026-12-12",
+  "reviewed": "2026-12-12"
+}

@@ -4,7 +4,7 @@
   "parent": "F-181",
   "title": "River v2: the future below the queues: Workshop order under estimate labels, project icons, owner steps, expanding groups and milestones; date strips leave the river",
   "goal": "River v2: the future below the queues: Workshop order under estimate labels, project icons, owner steps, expanding groups and milestones; date strips leave the river",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Re-cut by F-181-T20 (docs/design/river-v2.md, \"Second pass\", mock docs/design/river-v2/mock2.html), for the owner to choose: the work in no batch, in Workshop order, under estimate labels, in the layout the owner picks (a flow on the river's time axis with day lines, proposed, or the grouped list; owner question in docs/design/river-v2.md); every chip carries its project icon; owner steps (🧑) show alongside the agents' work (owner 2026-12-11); a count group (\"next week\", \"later\") expands on click; milestones (an area or a feature complete, for example \"~18 Dec · area workshop-and-planning complete\") drawn where the forecast places them; folded Blocked and Parked close it (replaces the blocker bands, B-293); lines to a step in no batch end at its chip",
     "The future zone's date strips go (no dead code); the milestone dates come from the forecast in src/ (unit tested); adopts the Bricks release with bricks:F-033-T08",
@@ -13,7 +13,8 @@
     "2026-12-11, owner decision in chat: the future is a flow on the time axis (mock2-1440.png), not the grouped list; the grouped list is not built",
     "2026-12-11 (Queue A batch 31), skipped: not started after F-181-T10 and F-181-T13 to keep the batch within one agent's context; it needs a new pure forecast for the pool groups and milestones in src/ (unit tests first), the river's pool, parked and milestone inputs on Bricks 0.23.0 (bx-river pool, RiverPoolGroup, RiverMilestone) and a browser test first; its lines still wait on F-181-T08. Bricks 0.23.0 is in NERV now (this batch's PR), so it can start from main once that PR lands.",
     "2026-12-11 (Queue A batch 32), skipped: not started, so the batch PR carrying the B-320 flake fix (each such failure costs a whole train) is not held for a 3 h UI step, and to stay within one agent's context. Found for the next start: Bricks 0.23.0 bx-river already takes `pool` (RiverPoolGroup, RiverPoolStep with owner, projectMark and dependsOn), `milestones` and `parked`, and draws every line with nothing selected (riverAllLinks, pool chips included); the future's date strips are already gone from NERV's river. Parked steps live only in the positions draft (PositionsDraft.positions().parked), so the river needs that read. Still to build: a pure pool and milestone forecast in src/ (groups under estimate labels from forecast().items, milestones from areaForecast and feature ends; unit tests first), wiring in web/src/river-view.ts with Italian and English labels, and a browser test first.",
-    "2026-12-12 (Queue A batch 37, from F-181-T08): when the pool is built, give each pool step its dependsOn (RiverPoolStep.dependsOn) so bx-river draws the line to its chip; that is the part of F-181-T08's \"lines to the pool\" left here."
+    "2026-12-12 (Queue A batch 37, from F-181-T08): when the pool is built, give each pool step its dependsOn (RiverPoolStep.dependsOn) so bx-river draws the line to its chip; that is the part of F-181-T08's \"lines to the pool\" left here.",
+    "2026-12-12 (Queue A batch 38), implemented: riverPool in src/batch-river.ts (unit tests first) takes the open steps in no batch (owner steps too; not blocked, awaiting verification or parked) in Workshop order under estimate labels from their forecast start (~HH:MM today, tomorrow ~HH:MM, a day this week, then next week and later folded to their count), each with the batches and pool steps it needs (the lines end at its chip, the part of F-181-T08 left here), and the milestones (an area or a feature whose open steps all land) under the group where the forecast places their last landing, else the next group down, else the last; web/src/river-view.ts gives them to bx-river with the parked steps from the positions draft, Italian and English; test/workshop-river-pool.browser.mjs (committed failing first) checks the chips, the owner mark, a line to a chip, both milestones, axe and a chip opening its step. Not checked here: a parked step in the browser (unit tested only) and the owner's look at the flow."
   ],
   "dependsOn": [
     "bricks:F-033-T08",
@@ -65,6 +66,10 @@
     {
       "pr": 1535,
       "note": "Queue A batch 37"
+    },
+    {
+      "pr": 1539,
+      "note": "Queue A batch 38"
     }
   ]
 }

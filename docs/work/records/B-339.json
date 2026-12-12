@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "B-339",
+  "kind": "bug",
+  "title": "NERV's tables break short cells over several lines",
+  "priority": "P1",
+  "opened": "2026-12-12",
+  "reviewed": "2026-12-12"
+}

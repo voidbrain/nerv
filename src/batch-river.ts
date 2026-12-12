@@ -5,6 +5,7 @@
  */
 import { agentCanStart, isOwnersStep, type WorkGraphNode } from './live-index.ts';
 import { awaitsVerification, BATCH_SIZE, freezeBatch, nextInQueue } from './queues.ts';
+import { isoDay } from './forecast.ts';
 import type { StepBlock } from './workshop-runway.ts';
 
 export interface RiverPlanStep {
@@ -223,4 +224,140 @@ export function riverFind(plan: readonly RiverPlanBatch[], query: string): River
   const own = batch.steps.slice(0, at).filter((s) => !s.done);
   const hours = earlier.reduce((sum, b) => sum + b.hoursLeft, 0) + own.reduce((sum, s) => sum + (s.hours ?? 0), 0);
   return { batch: batch.id, step: batch.steps[at]!.id, hours: Math.round(hours * 10) / 10, batches: earlier.length };
+}
+
+/** F-181-T14: a pool group's estimate label, from the step's forecast start: today, tomorrow, a day this week, then less precise. */
+export type PoolBucket = 'today' | 'tomorrow' | 'day' | 'next-week' | 'later';
+
+export interface RiverPoolPlanStep {
+  id: string;
+  title: string;
+  area: string;
+  hours: number | null;
+  owner: boolean;
+  /** The batches (their ids) and pool steps (their ids) it needs: a line to its chip starts at each. */
+  dependsOn: string[];
+}
+
+export interface RiverPoolPlanGroup {
+  /** "today", "tomorrow", "day-2026-12-15", "next-week" or "later". */
+  id: string;
+  bucket: PoolBucket;
+  /** The earliest forecast start of its steps (ms), or null when none has one. */
+  at: number | null;
+  /** Its local day (YYYY-MM-DD) for today, tomorrow and a day; null for the folded groups. */
+  day: string | null;
+  /** Next week and later fold to their count: further down, less detail. */
+  folded: boolean;
+  steps: RiverPoolPlanStep[];
+}
+
+export interface RiverPoolPlanMilestone {
+  /** "area alpha:river" or "feature alpha:F-001". */
+  id: string;
+  kind: 'area' | 'feature';
+  ref: string;
+  /** The last landing (median) of its open steps (ms). */
+  at: number;
+  /** The pool group it sits under: its own bucket's, else the next one down, else the last. */
+  group: string;
+}
+
+const DAY_MS = 86_400_000;
+/** Days from `now`'s local day to `t`'s: 0 today, 1 tomorrow. */
+const daysFrom = (now: number, t: number) =>
+  Math.round((Date.parse(isoDay(t) + 'T12:00:00') - Date.parse(isoDay(now) + 'T12:00:00')) / DAY_MS);
+
+function bucketOf(now: number, t: number | null): { id: string; bucket: PoolBucket; rank: number; day: string | null } {
+  const days = t === null ? Infinity : Math.max(0, daysFrom(now, t));
+  if (days === 0) return { id: 'today', bucket: 'today', rank: 0, day: isoDay(now) };
+  if (days === 1) return { id: 'tomorrow', bucket: 'tomorrow', rank: 1, day: isoDay(t!) };
+  if (days < 7) return { id: `day-${isoDay(t!)}`, bucket: 'day', rank: days, day: isoDay(t!) };
+  if (days < 14) return { id: 'next-week', bucket: 'next-week', rank: 7, day: null };
+  return { id: 'later', bucket: 'later', rank: 14, day: null };
+}
+
+/**
+ * F-181-T14 (river v2, docs/design/river-v2.md, second pass): the river's pool under the queues: the open steps in no
+ * batch of `plan` (owner steps too; not blocked, awaiting verification or `parked`), in Workshop order under estimate
+ * labels from their forecast start, each with the batches and pool steps it needs; and the milestones (an area or a
+ * feature whose open steps all land) under the group where the forecast places their last landing.
+ */
+export function riverPool(
+  nodes: readonly WorkGraphNode[],
+  plan: readonly { id: string; steps: readonly { id: string }[] }[],
+  items: readonly { id: string; start: number; end: number }[],
+  now: number,
+  parked: readonly string[],
+): { groups: RiverPoolPlanGroup[]; milestones: RiverPoolPlanMilestone[]; parked: string[] } {
+  const byId = new Map(nodes.map((n) => [n.id, n]));
+  const holder = new Map(plan.flatMap((b) => b.steps.map((s) => [s.id, b.id] as const)));
+  const item = new Map(items.map((i) => [i.id, i]));
+  const parkedSet = new Set(parked);
+  const open = nodes
+    .filter(
+      (n) =>
+        n.kind === 'step' &&
+        n.state !== 'done' &&
+        n.block === null &&
+        !awaitsVerification(n) &&
+        !holder.has(n.id) &&
+        !parkedSet.has(n.id),
+    )
+    .sort(byOrder);
+  const inPool = new Set(open.map((n) => n.id));
+  const groups = new Map<string, RiverPoolPlanGroup & { rank: number }>();
+  for (const n of open) {
+    const start = item.get(n.id)?.start ?? null;
+    const b = bucketOf(now, start);
+    const g = groups.get(b.id) ?? {
+      id: b.id,
+      bucket: b.bucket,
+      rank: b.rank,
+      at: null,
+      day: b.day,
+      folded: b.bucket === 'next-week' || b.bucket === 'later',
+      steps: [],
+    };
+    if (start !== null) g.at = g.at === null ? start : Math.min(g.at, start);
+    g.steps.push({
+      id: n.id,
+      title: n.title,
+      area: n.area,
+      hours: hoursOf(n),
+      owner: isOwnersStep(n),
+      dependsOn: [
+        ...new Set(n.dependsOn.flatMap((d) => (holder.has(d) ? [holder.get(d)!] : inPool.has(d) ? [d] : []))),
+      ],
+    });
+    groups.set(b.id, g);
+  }
+  const ordered = [...groups.values()].sort((a, b) => a.rank - b.rank);
+  const ends = new Map<string, { kind: 'area' | 'feature'; ref: string; at: number }>();
+  for (const n of nodes) {
+    const i = item.get(n.id);
+    if (!i || n.kind !== 'step' || n.state === 'done') continue;
+    const refs: ['area' | 'feature', string | null][] = [
+      ['area', n.area === 'misc' ? null : `${n.repo}:${n.area}`],
+      ['feature', n.parent === null ? null : `${n.repo}:${n.parent}`],
+    ];
+    for (const [kind, ref] of refs) {
+      if (ref === null) continue;
+      const key = `${kind} ${ref}`;
+      const was = ends.get(key);
+      if (!was || i.end > was.at) ends.set(key, { kind, ref, at: i.end });
+    }
+  }
+  const milestones = [...ends]
+    .flatMap(([id, m]) => {
+      const rank = bucketOf(now, m.at).rank;
+      const group = ordered.find((g) => g.rank >= rank) ?? ordered.at(-1);
+      return group ? [{ id, ...m, group: group.id }] : [];
+    })
+    .sort((a, b) => a.at - b.at || a.id.localeCompare(b.id));
+  return {
+    groups: ordered.map(({ rank: _rank, ...g }) => g),
+    milestones,
+    parked: parked.filter((id) => byId.has(id)),
+  };
 }

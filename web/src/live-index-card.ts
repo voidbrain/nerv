@@ -835,14 +835,19 @@ export class LiveIndexCard implements OnInit {
    * that visit; the saved choice is untouched and holds again in every other view.
    */
   protected readonly timelineShown = signal(false);
+  /** F-181-T19: on a phone the side sections come before the river, so they fold the same way while it shows. */
+  private readonly riverShown = signal(false);
+  private readonly phone = signal(false);
+  private readonly autoFold = computed(() => this.timelineShown() || (this.riverShown() && this.phone()));
   private readonly sideBack = signal(false);
-  protected readonly sideFolded = computed(() => (this.timelineShown() ? !this.sideBack() : this.sideHidden()));
+  protected readonly sideFolded = computed(() => (this.autoFold() ? !this.sideBack() : this.sideHidden()));
   protected viewShown(view: string): void {
     this.timelineShown.set(view === 'timeline');
+    this.riverShown.set(view === 'river');
     this.sideBack.set(false);
   }
   protected toggleSide(): void {
-    if (this.timelineShown()) {
+    if (this.autoFold()) {
       this.sideBack.update((v) => !v);
       return;
     }
@@ -1253,6 +1258,13 @@ export class LiveIndexCard implements OnInit {
   }
 
   constructor() {
+    if (typeof matchMedia === 'function') {
+      const media = matchMedia('(max-width: 640px)');
+      const update = () => this.phone.set(media.matches);
+      update();
+      media.addEventListener('change', update);
+      inject(DestroyRef).onDestroy(() => media.removeEventListener('change', update));
+    }
     effect(() => {
       const id = this.pendingOpen();
       const graph = this.workGraph();

@@ -20,7 +20,8 @@
     "Review change 7 runtime compares head with the live headRefOid at proposal; mismatch: no card.",
     "Review change 8 card text (dashboard and Telegram): repo#pr, short head, effect in words; a PR title only from gh, as a bound argument.",
     "Review change 9 register both {effect:'write-external', card:true}; at Sync Ratio 100 a card is still created. To confirm during the build against the real API: GitHub's 422 for expected_head_sha; the pull_requests fields gh returns.",
-    "2026-12-12 (Queue A batch 39), built with the nine review changes, tests committed failing first in test/github-actions.test.ts (fake gh on PATH): src/github-actions.ts (argument check, the approval-time table, update_branch with expected_head_sha and its 422 as \"new head\", rerun_failed on failed pull_request runs or push runs on the PR's branch in voidbrain/<repo> whose pull_requests include the PR, cancelled runs left as superseded), gh without GH_REPO or GH_HOST; RuntimeApprovals.gate refuses before a card (REFUSED_BEFORE_GATE) outside the solution, with the index down, on a closed, draft or fork PR or a new head, from a fresh PrStateReader read; the base checked is codingRepos' defaultBranch; card text on the dashboard (needs-view) and Telegram. Confirmed read-only against the real API: gh pr view gives baseRefName, headRefName and headRepositoryOwner.login, and workflow runs carry event, head_repository.full_name and pull_requests[].number. Not confirmed: GitHub's 422 for a moved expected_head_sha (a write; the owner's first real Update from main shows it). No button yet: F-191-T08 adds them. Took about 2 h against 1.5 h."
+    "2026-12-12 (Queue A batch 39), built with the nine review changes, tests committed failing first in test/github-actions.test.ts (fake gh on PATH): src/github-actions.ts (argument check, the approval-time table, update_branch with expected_head_sha and its 422 as \"new head\", rerun_failed on failed pull_request runs or push runs on the PR's branch in voidbrain/<repo> whose pull_requests include the PR, cancelled runs left as superseded), gh without GH_REPO or GH_HOST; RuntimeApprovals.gate refuses before a card (REFUSED_BEFORE_GATE) outside the solution, with the index down, on a closed, draft or fork PR or a new head, from a fresh PrStateReader read; the base checked is codingRepos' defaultBranch; card text on the dashboard (needs-view) and Telegram. Confirmed read-only against the real API: gh pr view gives baseRefName, headRefName and headRepositoryOwner.login, and workflow runs carry event, head_repository.full_name and pull_requests[].number. Not confirmed: GitHub's 422 for a moved expected_head_sha (a write; the owner's first real Update from main shows it). No button yet: F-191-T08 adds them. Took about 2 h against 1.5 h.",
+    "2026-12-12 (Queue A batch 38), skipped, not started: the design review is recorded (GO WITH CHANGES), so the build is ready, but its nine required changes span the runtime's gate (src/runtime-approvals.ts), a fresh PrStateReader read, both executors with a fake gh, the PR-state table, input checks and the card text on the dashboard and Telegram, each with its test first: more than this batch's remaining context, after two UI steps. It should start first in a fresh batch; the 1.5 h estimate looks low for nine tested changes (an estimate question, not re-estimated here)."
   ],
   "dependsOn": [
     "F-191-T05"
@@ -66,6 +67,10 @@
     {
       "pr": 1540,
       "note": "Queue A batch 39"
+    },
+    {
+      "pr": 1539,
+      "note": "Queue A batch 38"
     }
   ]
 }
