@@ -4,7 +4,7 @@
   "parent": "F-181",
   "title": "Batch river: search a step, the what-if queue switch, as designed",
   "goal": "Batch river: search a step, the what-if queue switch, as designed",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "2026-12-09, found answering the owner (\"weren't already planned?\"): docs/design/batch-river.md plans \"Search a step\" (the river scrolls to the batch that holds or will hold it and says how much work comes before it, for example about 14 h, 3 batches, about Thursday) and \"What-if queues\" (a Queues 1 · 2 · 3 switch that re-plans the future zone, as the Timeline's switch), and F-181-T03 built neither",
     "Both as designed; the queue switch shares the Timeline's setting; Italian and English; axe; browser tests committed failing first",
@@ -26,10 +26,10 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "1.5 h agent",
-    "basis": "Estimated 2026-12-09 at agent speed. Not a measurement. Re-estimated 2026-12-10 from 2 h to 1.5 h by the calibration (node tools/work-items.mjs calibrate: 30 steps closed since 2026-11-26, median actual/baseline 0.75): feature build steps of 1.5–2.5 h such as F-166-T21 (0.5x), F-156-T01 (0.57x), F-170-T07 (0.67x) and F-089-T04 (0.75x) took less.",
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-09 at agent speed. Not a measurement. Re-estimated 2026-12-10 from 2 h to 1.5 h by the calibration (node tools/work-items.mjs calibrate: 30 steps closed since 2026-11-26, median actual/baseline 0.75): feature build steps of 1.5–2.5 h such as F-166-T21 (0.5x), F-156-T01 (0.57x), F-170-T07 (0.67x) and F-089-T04 (0.75x) took less. Closed 2026-12-12 (closing sweep #1536): PRs #1395, #1451, #1473 merged; #1473 landed as 1a6f2ca81, main CI run 48684203233 green on the first attempt; acceptance automated.",
     "reviewed": "2026-12-10",
-    "agentHours": 1.5,
+    "agentHours": 0,
     "baselineAgentHours": 2,
     "estimateAgentHours": 1.5
   },
@@ -46,6 +46,10 @@
     {
       "pr": 1473,
       "note": "Queue B batch 6"
+    },
+    {
+      "pr": 1536,
+      "note": "closing sweep"
     }
   ],
   "areas": [

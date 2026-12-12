@@ -4,7 +4,7 @@
   "parent": "F-198",
   "title": "Summary areas table: Done, %, Hours left and Forecast end sort by value, inside their macro-area",
   "goal": "Summary areas table: Done, %, Hours left and Forecast end sort by value, inside their macro-area",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "F-198-T04 made every column of the Summary areas table sortable, but bx-data-table 0.19 sorts the cell text: Done (\"3 / 5\"), % and Hours left sort as words and Forecast end (\"12 Dec–14 Dec\") by its letters, and a sort mixes the macro-area subtotal rows with the areas. On a Bricks release with 🧱 Bricks:F-003-T08 (a cell's sort value) each of these columns sorts by its number or date, and the areas stay under their macro-area row; Italian and English; axe; a browser test committed failing first"
   ],
@@ -26,10 +26,10 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "1 h agent",
-    "basis": "Estimated 2026-12-10 at agent speed. Not a measurement.",
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-10 at agent speed. Not a measurement. Closed 2026-12-12 (closing sweep #1536): PRs #1450, #1494 merged; #1494 landed as ff22e0d70, main CI run 48774753524 green on the first attempt; acceptance automated.",
     "reviewed": "2026-12-10",
-    "agentHours": 1
+    "agentHours": 0
   },
   "category": "code",
   "prs": [
@@ -40,6 +40,10 @@
     {
       "pr": 1494,
       "note": "batch 24"
+    },
+    {
+      "pr": 1536,
+      "note": "closing sweep"
     }
   ],
   "relates": [

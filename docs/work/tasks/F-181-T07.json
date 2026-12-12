@@ -4,7 +4,7 @@
   "parent": "F-181",
   "title": "Batch river: the gene stacks, the running step marked, real done counts",
   "goal": "Batch river: the gene stacks, the running step marked, real done counts",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Owner 2026-12-09 in chat, screenshot of the river: \"the 'gene' stacks\"; today web/src/river-view.ts passes each step as { id } only and done: 0, so a band shows a bare bar and 0/10 done",
     "Each band shows its steps as bx-batch-band genes (one cell per step, coloured by area as F-181-T04 assumed, a waiting step hatched); the running batch opens as step cards with the running step marked active (owner 2026-12-07, F-181-T03's acceptance not met yet); done counts the batch's closed or implemented steps",
@@ -31,10 +31,10 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "1.5 h agent",
-    "basis": "Estimated 2026-12-09 at agent speed. Not a measurement.",
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-09 at agent speed. Not a measurement. Closed 2026-12-12 (closing sweep #1536): PRs #1393, #1395, #1397, #1401, #1450, #1473 merged; #1473 landed as 1a6f2ca81, main CI run 48684203233 green on the first attempt; acceptance automated.",
     "reviewed": "2026-12-09",
-    "agentHours": 1.5
+    "agentHours": 0
   },
   "category": "code",
   "prs": [
@@ -61,6 +61,10 @@
     {
       "pr": 1473,
       "note": "Queue B batch 6"
+    },
+    {
+      "pr": 1536,
+      "note": "closing sweep"
     }
   ],
   "areas": [

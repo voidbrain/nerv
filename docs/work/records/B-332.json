@@ -1,9 +1,0 @@
-{
-  "version": 1,
-  "id": "B-332",
-  "kind": "bug",
-  "title": "workshop-recap browser test fails on Friday evenings and weekends (Italian weekday pattern)",
-  "priority": "P2",
-  "opened": "2026-12-11",
-  "reviewed": "2026-12-11"
-}

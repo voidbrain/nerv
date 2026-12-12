@@ -1,9 +1,0 @@
-{
-  "version": 1,
-  "id": "B-315",
-  "kind": "bug",
-  "title": "The Workshop Graph with every card drawn is very slow and jumps",
-  "priority": "P2",
-  "opened": "2026-12-10",
-  "reviewed": "2026-12-10"
-}

@@ -4,7 +4,7 @@
   "parent": "B-331",
   "title": "A skipped step awaiting verification is not carried into the next batch",
   "goal": "A skipped step awaiting verification is not carried into the next batch",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "A test committed failing first: the skipped implemented step is not carried and the note says why; the open one is carried"
   ],
@@ -24,16 +24,20 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "0.5 h agent",
-    "basis": "Estimated 2026-12-11 at agent speed. Not a measurement.",
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-11 at agent speed. Not a measurement. Closed 2026-12-12 (closing sweep #1536): PRs #1522 merged; #1522 landed as 66c9e4d62, main CI run 48879197081 green on the first attempt; acceptance automated.",
     "reviewed": "2026-12-11",
-    "agentHours": 0.5
+    "agentHours": 0
   },
   "category": "code",
   "prs": [
     {
       "pr": 1522,
       "note": "test failing first, then the fix"
+    },
+    {
+      "pr": 1536,
+      "note": "closing sweep"
     }
   ],
   "areas": [

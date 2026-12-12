@@ -4,7 +4,7 @@
   "parent": "F-181",
   "title": "River batch panel closes on a click outside it and on Escape",
   "goal": "River batch panel closes on a click outside it and on Escape",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Owner 2026-12-11 on the River (screenshots of the plan column): \"river, calendar panel. keep calendar always on, scroll only section. make it expandable. close batch panel once i click out. once i click a day i cannot deselect. make calendar panel like batch panel borders, fix paddings, reserve plus zone for the day selected so the queue dont move.\"",
     "A browser test committed failing first: with a batch panel open, a click on the river's empty space or anywhere outside the panel closes it, as does Escape; a click on another batch switches the panel (not closes); focus returns to the batch that opened it; Italian and English"
@@ -25,10 +25,10 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "0.75 h agent",
-    "basis": "Estimated 2026-12-11 at agent speed. Not a measurement.",
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-11 at agent speed. Not a measurement. Closed 2026-12-12 (closing sweep #1536): PRs #1525, #1527 merged; #1527 landed as 6b001fc84, main CI run 48904687919 green on the first attempt; acceptance automated.",
     "reviewed": "2026-12-11",
-    "agentHours": 0.75
+    "agentHours": 0
   },
   "category": "code",
   "prs": [
@@ -39,6 +39,10 @@
     {
       "pr": 1527,
       "note": "batch 35"
+    },
+    {
+      "pr": 1536,
+      "note": "closing sweep"
     }
   ],
   "areas": [

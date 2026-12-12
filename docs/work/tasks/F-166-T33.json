@@ -4,7 +4,7 @@
   "parent": "F-166",
   "title": "One Show done setting for the Workshop and the Summary areas",
   "goal": "One Show done setting for every view, and harness opt-ins as columns in Projects",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Owner 2026-12-10 in chat on the Summary tab: \"hide done to come? overall setting?\" and \"worth add optins/out too?\"",
     "Owner 2026-12-10 (\"wasn already planned for charts in page?\"): F-166-T29's Open or All toggle for the charts is the same choice; this step makes it the one setting, and T29 reads it instead of keeping its own",
@@ -29,10 +29,10 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "1.5 h agent",
-    "basis": "Estimated 2026-12-10 at agent speed. Not a measurement. Re-estimated 2026-12-10 from 2 h to 1.5 h by the calibration (node tools/work-items.mjs calibrate: 30 steps closed since 2026-11-26, median actual/baseline 0.75): feature build steps of 1.5–2.5 h such as F-166-T21 (0.5x), F-156-T01 (0.57x), F-170-T07 (0.67x) and F-089-T04 (0.75x) took less.",
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-10 at agent speed. Not a measurement. Re-estimated 2026-12-10 from 2 h to 1.5 h by the calibration (node tools/work-items.mjs calibrate: 30 steps closed since 2026-11-26, median actual/baseline 0.75): feature build steps of 1.5–2.5 h such as F-166-T21 (0.5x), F-156-T01 (0.57x), F-170-T07 (0.67x) and F-089-T04 (0.75x) took less. Closed 2026-12-12 (closing sweep #1536): PRs #1406, #1407, #1451, #1479 merged; #1479 landed as 3948c3911, main CI run 48691150368 green on the first attempt; acceptance automated.",
     "reviewed": "2026-12-10",
-    "agentHours": 1.5,
+    "agentHours": 0,
     "baselineAgentHours": 2,
     "estimateAgentHours": 1.5
   },
@@ -53,6 +53,10 @@
     {
       "pr": 1479,
       "note": "batch 14"
+    },
+    {
+      "pr": 1536,
+      "note": "closing sweep"
     }
   ],
   "areas": [

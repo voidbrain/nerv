@@ -4,7 +4,7 @@
   "parent": "F-178",
   "title": "A check fails on a NERV component that copies a Bricks one",
   "goal": "The rule cannot be missed again",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Owner 2026-12-04 in chat: \"bricks is the shared ui and should be always the base for components. why did you miss it? other duplicated loose in the way? calendar? gantt? kanban? don't loose the domains of things\"",
     "`npm run check:conventions` fails when a web/src component, or a role it hand-builds (tablist, switch, dialog, a disclosure's aria-expanded, a sortable list, a graph or chart drawing), has a Bricks counterpart, unless the F-178 record lists it as an interim with the Bricks step that replaces it; the message names the Bricks component",
@@ -31,10 +31,10 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "1.25 h agent",
-    "basis": "Estimated 2026-12-04 at agent speed. Not a measurement. Re-estimated 2026-12-10 from 1.5 h to 1.25 h by the calibration (node tools/work-items.mjs calibrate: 30 steps closed since 2026-11-26, median actual/baseline 0.75): feature build steps of 1.5–2.5 h such as F-166-T21 (0.5x), F-156-T01 (0.57x), F-170-T07 (0.67x) and F-089-T04 (0.75x) took less.",
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-04 at agent speed. Not a measurement. Re-estimated 2026-12-10 from 1.5 h to 1.25 h by the calibration (node tools/work-items.mjs calibrate: 30 steps closed since 2026-11-26, median actual/baseline 0.75): feature build steps of 1.5–2.5 h such as F-166-T21 (0.5x), F-156-T01 (0.57x), F-170-T07 (0.67x) and F-089-T04 (0.75x) took less. Closed 2026-12-12 (closing sweep #1536): PRs #1407, #1451, #1483 merged; #1483 landed as 9709d353a, main CI run 48715360404 green on the first attempt; acceptance automated.",
     "reviewed": "2026-12-10",
-    "agentHours": 1.25,
+    "agentHours": 0,
     "baselineAgentHours": 1.5,
     "estimateAgentHours": 1.25
   },
@@ -60,6 +60,10 @@
     {
       "pr": 1483,
       "note": "Queue A batch 18"
+    },
+    {
+      "pr": 1536,
+      "note": "closing sweep"
     }
   ]
 }

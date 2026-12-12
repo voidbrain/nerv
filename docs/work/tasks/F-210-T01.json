@@ -4,7 +4,7 @@
   "parent": "F-210",
   "title": "Workshop toolbar: page switches in their own group, filters and actions apart",
   "goal": "Workshop toolbar: page switches in their own group, filters and actions apart",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Owner 2026-12-11 (~18:40), with point 1 (\"can you pleas stop concatenate and give a proprer organizazion?\"): \"also group pages (graph, kanba, calendar..) apart from other, create multiple panels if the case\"",
     "Found on 2026-12-11: web/src/work-graph.ts draws one wg-bar whose Layout group (the views) sits beside Views (Collapse, Expand, Show done, Hide to verify), Categories (Hide toggles), Highlight and Lines, all on one wrapping line",
@@ -29,10 +29,10 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "1.5 h agent",
-    "basis": "Estimated 2026-12-11 at agent speed. Not a measurement.",
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-11 at agent speed. Not a measurement. Closed 2026-12-12 (closing sweep #1536): PRs #1518, #1524 merged; #1524 landed as 156b74c08, main CI run 48897832673 green on the first attempt; acceptance automated.",
     "reviewed": "2026-12-11",
-    "agentHours": 1.5
+    "agentHours": 0
   },
   "category": "code",
   "prs": [
@@ -43,6 +43,10 @@
     {
       "pr": 1524,
       "note": "Queue A batch 34"
+    },
+    {
+      "pr": 1536,
+      "note": "closing sweep"
     }
   ],
   "areas": [

@@ -4,7 +4,7 @@
   "parent": "F-197",
   "title": "Tree: all open work as project › area › record › step, goals as a filter",
   "goal": "Tree: all open work as project › area › record › step, goals as a filter",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "F-197-T01: the Tree lists all open work as project › area › record › step, folded by default with counts and hours left on folded rows; the goal picker becomes one filter beside project and area; the critical path stays marked on its rows; done subtrees fold to \"✓ n done\"; aria-expanded rows; Italian and English; axe; a browser test committed failing first",
     "2026-12-10, not started (Queue B batch 5, agent context): replacing the Tree means a new model in place of web/src/work-graph-tree.ts (treeRows, treeGoals) and its unit test, the Tree template in web/src/work-graph.ts, and three browser tests that drive the goal picker (test/work-graph.browser.mjs, test/tree-highlight.browser.mjs, test/workshop-move.browser.mjs); left whole for a fresh context. Open question for whoever builds it: goals as a filter keep only the chosen goal's open steps and their prerequisites, or the goal's record alone?",
@@ -27,10 +27,10 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "2 h agent",
-    "basis": "Estimated 2026-12-09 at agent speed. Not a measurement.",
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-09 at agent speed. Not a measurement. Closed 2026-12-12 (closing sweep #1536): PRs #1389, #1450, #1481, #1482 merged; #1482 landed as 3125c8b08, main CI run 48753663649 green on the first attempt; acceptance automated.",
     "reviewed": "2026-12-09",
-    "agentHours": 2
+    "agentHours": 0
   },
   "category": "code",
   "prs": [
@@ -49,6 +49,10 @@
     {
       "pr": 1482,
       "note": "Queue A batch 17"
+    },
+    {
+      "pr": 1536,
+      "note": "closing sweep"
     }
   ],
   "areas": [

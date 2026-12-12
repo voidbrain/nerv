@@ -4,7 +4,7 @@
   "parent": "F-164",
   "title": "Talk to Misato from the Workshop: a floating chat popover",
   "goal": "Ask about the work without leaving the Workshop",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Owner 2026-12-04 in chat: \"a chat (float button click to expand popover?) in the workshop too, to talk to misato? (ex: what step is the counter panel? when will be the fix on?)\"",
     "The Workshop adopts 🧱 bricks:F-006-T09 (bx-chat-popover): the button opens a chat that sends to the existing admin /api/chat (the same Misato and gate as the dashboard chat); the selected card, if any, is the context chip and goes with the message (\"About: nerv:F-164-T49\")",
@@ -43,10 +43,10 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "2 h agent",
-    "basis": "Estimated 2026-12-04 at agent speed. Not a measurement. Re-estimated 2026-12-10 from 3 h to 2 h by the calibration (node tools/work-items.mjs calibrate: 30 steps closed since 2026-11-26, median actual/baseline 0.75): feature build steps of 3 h or more such as F-005-T15 (0.17x), F-164-T82 (0.5x) and F-164-T41 (0.83x) took less.",
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-04 at agent speed. Not a measurement. Re-estimated 2026-12-10 from 3 h to 2 h by the calibration (node tools/work-items.mjs calibrate: 30 steps closed since 2026-11-26, median actual/baseline 0.75): feature build steps of 3 h or more such as F-005-T15 (0.17x), F-164-T82 (0.5x) and F-164-T41 (0.83x) took less. Closed 2026-12-12 (closing sweep #1536): PRs #1038, #1451, #1474, #1480 merged; #1480 landed as bac31112d, main CI run 48697486532 green on the first attempt; acceptance automated.",
     "reviewed": "2026-12-10",
-    "agentHours": 2,
+    "agentHours": 0,
     "baselineAgentHours": 3,
     "estimateAgentHours": 2,
     "ownerHours": 0
@@ -70,6 +70,10 @@
     {
       "pr": 1480,
       "note": "Queue A batch 15"
+    },
+    {
+      "pr": 1536,
+      "note": "closing sweep"
     }
   ]
 }
