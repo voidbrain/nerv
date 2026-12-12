@@ -22,7 +22,7 @@ import { PositionsDraft } from './positions-draft.ts';
   selector: 'nerv-fastest-order',
   imports: [BxDataTable],
   template: `
-    <!-- B-327: drawn in bx-gantt's bar (bx-gantt-actions): its controls beside the zoom, the result on its own line. -->
+    <!-- Drawn in bx-gantt's bar (bx-gantt-actions): its controls beside the zoom, the result on its own line. -->
     <span class="ff-bar" role="group" data-testid="tl-sec-fastest" [attr.aria-label]="t().ffTitle">
       <label
         >{{ t().ffGoal }}

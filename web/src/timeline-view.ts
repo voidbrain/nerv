@@ -96,7 +96,7 @@ function sessionTime(start: string, minutes: number): { start: string; end: stri
       </p>
       <details class="tl-sec" data-testid="tl-sec-forecast" open>
         <summary class="tl-h">{{ t().tlLabel }}</summary>
-        <!-- B-327: the section's title once (the Gantt draws none), every forecast control in the Gantt's bar, and the
+        <!-- The section's title once (the Gantt draws none), every forecast control in the Gantt's bar, and the
              page the only vertical scroll (the Gantt scrolls sideways). -->
         <bx-gantt
           [label]="t().tlLabel"
@@ -300,7 +300,7 @@ function sessionTime(start: string, minutes: number): { start: string; end: stri
       flex-wrap: wrap;
       margin: 0 0 8px;
     }
-    /* B-327: the settings as one row of labelled fields, each label over its field, token gaps. */
+    /* The settings as one row of labelled fields, each label over its field, token gaps. */
     .tl-settings {
       gap: var(--bx-space-2) var(--bx-space-4);
       align-items: end;

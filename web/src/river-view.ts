@@ -197,7 +197,7 @@ function storedFlag(key: string): boolean {
         grid-template-columns: minmax(0, 1fr) 480px;
       }
     }
-    /* F-181-T26: the column never scrolls as a whole: the plan column keeps its calendar and scrolls its sections. */
+    /* The column never scrolls as a whole: the plan column keeps its calendar and scrolls its sections. */
     .rv-plan {
       align-self: start;
       position: sticky;

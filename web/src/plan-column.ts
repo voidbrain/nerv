@@ -111,7 +111,7 @@ type SlotGroup = Extract<StepGroup, { kind: 'session' | 'night' }>;
       min-inline-size: 0;
       min-block-size: 0;
     }
-    /* F-181-T26: the batch panel's frame (bx-group-panel's border, radius and padding), on the workspace tokens. */
+    /* The batch panel's frame (bx-group-panel's border, radius and padding), on the workspace tokens. */
     .rp-frame {
       display: flex;
       flex-direction: column;
