@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "id": "F-191-T13",
+  "parent": "F-191",
+  "title": "Landing zone, rest: CI jobs and reruns, expected merge time, NERV's own landings, the Agenda line per train",
+  "goal": "Landing zone, rest: CI jobs and reruns, expected merge time, NERV's own landings, the Agenda line per train",
+  "status": "planned",
+  "acceptance": [
+    "Split from F-191-T03 (Queue A batch 50), which draws each repository's train/* PRs from gh (open in the Landing zone, merged in the last day in the past) with one check state, its PRs as links and each failed check as a link to its run, on 🧱 Bricks 0.28.0",
+    "Left here: each CI job by name with its state in words (queued, running, passed, failed, rerun, cancelled with no runner), the reruns so far, PR cells with project, ID and title (all need 🧱 Bricks:F-033-T17); the expected merge time from F-170-T19; NERV's own single landings (the landings table of F-191-T07) as bands, and the read refreshed at once when NERV starts or reruns a landing; the home Agenda card's one line per train in flight that opens the river at the Landing zone",
+    "Italian and English; axe; browser tests committed failing first"
+  ],
+  "dependsOn": [
+    "F-191-T03",
+    "bricks:F-033-T17"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "3 h agent",
+    "basis": "Estimated 2026-12-12 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-12",
+    "agentHours": 3
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "workshop-and-planning"
+  ]
+}

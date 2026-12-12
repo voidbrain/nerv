@@ -221,6 +221,8 @@ export interface StoreApi {
   forecastSettings?(): import('./forecast-settings-store.ts').ForecastSettingsStore;
   /** B-283-T02: the average number of queues that ran a day over the last 14 days. */
   queuesRan?(): number;
+  /** F-191-T03: the merge trains for the river's Landing zone. */
+  landingZone?(): Promise<import('./landing-zone.ts').LandingZoneView>;
   /** F-181-T07: each queue's latest batch, for the batch river. */
   queueBatches?(): import('./queue-store.ts').ServedQueueBatch[];
   /** F-185-T14: freezes the queue's next batch once its batch is closed. */

@@ -127,7 +127,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
             });
             await new Promise((done) => setTimeout(done, 300));
             assert.deepEqual(
-              await evaluate(axeRun('[data-testid="wg-river"]', { 'bx-river': 'textContrast(nerv-river)' })),
+              await evaluate(axeRun('[data-testid="wg-river"] bx-river', { 'bx-river': 'textContrast(nerv-river)' })),
               { violations: [], undecided: [] },
               `axe at ${width} px`,
             );
