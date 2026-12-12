@@ -38,6 +38,10 @@ else if (args[0] === 'api' && args.some((a) => a.endsWith('/update-branch'))) {
     process.stderr.write('gh: Head commit does not match expected head sha (HTTP 422)\\n');
     process.exit(1);
   }
+  if (fs.existsSync(path.join(dir, 'conflict'))) {
+    process.stderr.write('gh: merge conflict between base and head (HTTP 422)\\n');
+    process.exit(1);
+  }
   process.stdout.write('{"message":"Updating pull request branch."}');
 } else if (args[0] === 'api' && args.some((a) => a.includes('/actions/runs?'))) process.stdout.write(read('runs.json'));
 else if (args[0] === 'api' && args.some((a) => a.endsWith('/rerun-failed-jobs'))) process.stdout.write('');
@@ -223,6 +227,17 @@ describe('github.update_branch (review change 3)', () => {
       );
     } finally {
       rmSync(join(bin, 'moved'));
+    }
+  });
+  it('another 422 (a merge conflict) is passed through, not read as a new head', () => {
+    writeFileSync(join(bin, 'conflict'), '');
+    try {
+      assert.throws(
+        () => execute(backend, 'github.update_branch', { repo: 'alpha', pr: 7, head: HEAD }, { ownerApproved: true }),
+        (e: Error) => /gh failed: .*merge conflict/.test(e.message) && !/new head/.test(e.message),
+      );
+    } finally {
+      rmSync(join(bin, 'conflict'));
     }
   });
 });
