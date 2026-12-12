@@ -25,6 +25,8 @@ import { Language } from './language.ts';
   template: `
     <bx-button size="sm" variant="secondary" data-testid="qf-open" (click)="openForm()">{{ t().qfAdd }}</bx-button>
     <p class="qf-note" data-testid="qf-note" role="status">{{ note() }}</p>
+    <!-- Drawn only while open: its labelled fields stay out of the toolbar it sits in. -->
+    @if (open()) {
     <bx-dialog [open]="open()" [heading]="t().qfHeading" (closed)="open.set(false)">
       <form class="qf-form" (submit)="$event.preventDefault(); save()">
         <bx-form-field [label]="t().qfRunner">
@@ -67,6 +69,7 @@ import { Language } from './language.ts';
         <bx-button type="submit" size="sm" data-testid="qf-save">{{ t().qfSave }}</bx-button>
       </form>
     </bx-dialog>
+    }
   `,
   styles: `
     /* It sits in a toolbar group: the button takes room there, the line goes on a row of its own, the dialog floats. */
