@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "id": "B-346-T01",
+  "parent": "B-346",
+  "title": "Measure why the River opens slowly, then fix it within a budget",
+  "goal": "Measure why the River opens slowly, then fix it within a budget",
+  "status": "planned",
+  "acceptance": [
+    "Measure first, committed as evidence: time from switching to River to its first painted batch card and to idle, beside Graph and Timeline on the same index, with a profile naming the slow parts (forecast, pool grouping, bx-river layout, line routing from Bricks B-049, calendar); then a budget test committed failing first (River ready within the same budget as Graph, or a measured target) and the fix; re-measure after Bricks 0.28.0's routing"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "2 h agent",
+    "basis": "Estimated 2026-12-12 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-12",
+    "agentHours": 2
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 1551,
+      "note": "recorded"
+    }
+  ],
+  "areas": [
+    "workshop-and-planning"
+  ]
+}

@@ -9,11 +9,11 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 | | Features | | Bugs | |
 |---|---:|---:|---:|---:|
 | | **Opened** | **Closed** | **Opened** | **Closed** |
-| **This week** | 29 | 8 | 102 | 81 |
+| **This week** | 29 | 8 | 103 | 81 |
 
 | Status | Features | Bugs |
 |---|---:|---:|
-| **Open** | 104 | 114 |
+| **Open** | 104 | 115 |
 | **Require Human 🧑** | 17 | 14 |
 
 ### Require Human 🧑
@@ -38,7 +38,7 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 <!-- recap:end -->
 
 <!-- totals:start -->
-**Remaining effort:** 863.25 h agent + 29.25 h owner across 688 open steps of 103 features and 113 other records. 182.5 h of actual effort recorded on 159 steps. Generated from the task files.
+**Remaining effort:** 865.25 h agent + 29.25 h owner across 689 open steps of 103 features and 114 other records. 182.5 h of actual effort recorded on 159 steps. Generated from the task files.
 <!-- totals:end -->
 
 ## Work items
@@ -4472,6 +4472,47 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Field | Value |
 |---|---|
 | PR / evidence | Steps: B-345-T01: [PR #1548](https://github.com/voidbrain/nerv/pull/1548) batch 41. — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-12 |
+| Verification | Pending |
+| Reviewed | 2026-12-12 |
+
+</details>
+
+---
+
+### <a id="b-346"></a>[🐞 B-346](#top)
+
+**The River opens slowly compared with the other Workshop pages**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🔴 Open | 🔶 P2 | 🟡 Medium | 2 h | — | — | 🤖 | — | — |
+
+💻 **→** Next: B-346-T01 — Measure why the River opens slowly, then fix it within a budget (Planned).
+
+| | |
+|---|---|
+| **Issue** | Owner 2026-12-12 in chat: "river quite slow to open compared to other pages. maybe worth a check in the end" |
+| **Reproduce** | Open the Workshop, switch from Graph or Timeline to River on the live index (two queues, the pool, the plan column); time to the first drawn batch card |
+| **Check** | Measure first, committed as evidence: time from switching to River to its first painted batch card and to idle, beside Graph and Timeline on the same index, with a profile naming the slow parts (forecast, pool grouping, bx-river layout, line routing from Bricks B-049, calendar); then a budget test committed failing first (River ready within the same budget as Graph, or a measured target) and the fix; re-measure after Bricks 0.28.0's routing |
+
+**Steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
+|---|---|---|---|---|---|---|---|
+| 🟡 Medium | <a id="b-346-t01"></a>B-346-T01 — Measure why the River opens slowly, then fix it within a budget | — | 0 h | 2 h | Planned | workshop-and-planning | [PR #1551](https://github.com/voidbrain/nerv/pull/1551) recorded |
+| 🟡 Medium | **Total** | — | 0 h (0 of 1 steps recorded) | 2 h | 0 of 1 completed | | |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/B-346.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: B-346-T01: [PR #1551](https://github.com/voidbrain/nerv/pull/1551) recorded. — |
 | Components | — |
 | Decisions | — |
 | Opened | 2026-12-12 |
