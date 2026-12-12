@@ -8,6 +8,7 @@
 import { isOwnersStep, type WorkGraphNode } from './live-index.ts';
 import type { WorkshopArea } from './workshop-areas.ts';
 import { sessionAllowed } from './availability.ts';
+import type { QueueRun } from './queue-runs.ts';
 
 const DAY = 86_400_000;
 /** The owner's evening session (owner decision 2, F-170-T08): starts at 19:00 local time, 30 minutes long. */
@@ -36,6 +37,8 @@ export interface ForecastSettings {
   holidays?: Readonly<Record<string, boolean>>;
   /** F-186-T02: evenings the owner emptied by moving their session away: no session is proposed there again. */
   emptied?: readonly string[];
+  /** F-185-T10: the queues added with their runner, model, start and length. */
+  runs?: readonly QueueRun[];
 }
 
 /** F-170-T03: night runs start at 23:00 local time. */

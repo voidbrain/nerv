@@ -119,6 +119,9 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           );
           assert.match(chips[0][1], /🧑/, 'the owner step is marked');
           assert.match(chips[0][1], new RegExp(w.owner), 'and says so in words');
+          // F-181-T29: the River opens with its dependency lines off; switched on, one ends at the chip.
+          await evaluate(`document.querySelector('[data-testid="wg-lines-deps"] button').click()`);
+          await until(`${q('[data-testid="wg-river"]')}.querySelectorAll('bx-river .bx-wg-line').length > 0`, 5000);
           const lines = await evaluate(
             `[...${q('[data-testid="wg-river"]')}.querySelectorAll('bx-river .bx-wg-line')].map((g) => g.dataset.line)`,
           );

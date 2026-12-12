@@ -18,6 +18,7 @@ import {
   BxToolbarGroup,
   workGraphAreaStyle,
   type RiverBatch,
+  type RiverQueue,
   type RiverTrain,
 } from '@voidbrain/bricks/components';
 import {
@@ -45,6 +46,8 @@ import { GroupPanel } from './group-panel.ts';
 import { AssignMenu } from './assign-menu.ts';
 import { PlanColumn } from './plan-column.ts';
 import { PositionsDraft } from './positions-draft.ts';
+import { QueueForm } from './queue-form.ts';
+import { laterRuns } from '../../src/queue-runs.ts';
 
 const FOLD_KEY = 'nerv.river.folded';
 /** F-181-T26: the plan column widened on this device. */
@@ -82,7 +85,7 @@ function storedFlag(key: string): boolean {
  */
 @Component({
   selector: 'nerv-river',
-  imports: [AssignMenu, BxRiver, BxToggle, BxToolbar, BxToolbarGroup, GroupPanel, PlanColumn],
+  imports: [AssignMenu, BxRiver, QueueForm, BxToggle, BxToolbar, BxToolbarGroup, GroupPanel, PlanColumn],
   host: {
     '(document:pointerdown)': 'pressAt($event)',
     '(document:pointercancel)': 'pressAt(null)',
@@ -103,11 +106,12 @@ function storedFlag(key: string): boolean {
             <label class="rv-field"
               >{{ t().tlQueues }}
               <select data-testid="rv-queues" [value]="'' + settings().queues" (change)="setQueues($event)">
-                @for (q of [1, 2, 3, 4]; track q) {
+                @for (q of queueChoices(); track q) {
                   <option [value]="'' + q" [selected]="q === settings().queues">{{ q }}</option>
                 }
               </select></label
             >
+            <nerv-queue-form [today]="today" />
           </bx-toolbar-group>
           <bx-toolbar-group>
             <form class="rv-find" role="search" [attr.aria-label]="t().rvSearch" (submit)="find($event)">
@@ -135,7 +139,7 @@ function storedFlag(key: string): boolean {
       <bx-river
         class="rv-river"
         [style.--bx-river-max-height]="room() === null ? null : room() + 'px'"
-        [queues]="queueNames()"
+        [queues]="riverQueues()"
         [batches]="batches()"
         [trains]="trains()"
         [nowLabel]="nowLabel()"
@@ -364,6 +368,8 @@ export class RiverView {
   readonly repos = input<readonly RepoName[]>([]);
   /** F-181-T07: the coding jobs, so a step a job runs on says which agent and since when (F-164-T05). */
   readonly jobs = input<readonly CodingJobSummary[]>([]);
+  /** F-181-T29: whether the dependency lines are drawn; the order lines (one batch to the next in a queue) always are. */
+  readonly dependencyLines = input(false);
   protected readonly refLabel = refLabel;
   /** A step in the side panel was picked: the card opens its task panel. */
   readonly stepOpen = output<string>();
@@ -570,6 +576,23 @@ export class RiverView {
         .replace(/ /g, '\u00a0'),
     ),
   );
+  /** F-185-T10: the queues in parallel to pick from, at least four, more when + Queue added them. */
+  protected readonly queueChoices = computed(() =>
+    Array.from({ length: Math.max(4, this.settings().queues) }, (_, i) => i + 1),
+  );
+  /** F-185-T10: the queues, then those set for a later time, their heads dashed with when they start. */
+  protected readonly riverQueues = computed<(string | RiverQueue)[]>(() => {
+    const names = this.queueNames();
+    return [
+      ...names,
+      ...laterRuns(this.store.saved(), this.now).map((r, i) => ({
+        name: this.t()
+          .rvQueue.replace('{n}', String(names.length + i + 1))
+          .replace(/ /g, '\u00a0'),
+        start: this.t().qfStarts.replace('{when}', this.when(r.start as number)),
+      })),
+    ];
+  });
   protected readonly planned = computed(() => plannedText(this.settings().queues, this.t()));
   protected label(b: RiverPlanBatch): string {
     return `Q${b.queue}·${b.round}`;
@@ -619,7 +642,7 @@ export class RiverView {
             },
           };
         }),
-      dependsOn: b.dependsOn,
+      dependsOn: this.dependencyLines() ? b.dependsOn : [],
     }));
   });
   /**
@@ -740,7 +763,7 @@ export class RiverView {
             areaStyle: workGraphAreaStyle(s.area, this.areas()),
             meta: s.hours === null ? undefined : s.hours + ' h',
             owner: s.owner,
-            dependsOn: s.dependsOn.map((d) => refName(repos, d)),
+            dependsOn: this.dependencyLines() ? s.dependsOn.map((d) => refName(repos, d)) : [],
           };
         }),
       })),
