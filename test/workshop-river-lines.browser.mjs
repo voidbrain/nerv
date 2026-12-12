@@ -135,41 +135,66 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
               }),
             });
           })()`;
-          let seen = '';
-          for (let i = 0; i < 40; i++) {
-            const now = await evaluate(
-              `new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => done(${read}))))`,
+          const rule = async (/** @type {string} */ look) => {
+            let seen = '';
+            for (let i = 0; i < 40; i++) {
+              const now = await evaluate(
+                `new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => done(${read}))))`,
+              );
+              if (now === seen) break;
+              seen = now;
+            }
+            const { river, cards, side, lines } = JSON.parse(seen);
+            const batches = cards.filter((c) => /^q\d-b\d+$/.test(c.id));
+            assert.ok(
+              ['q1', 'q2'].every((k) => batches.filter((c) => c.id.startsWith(k + '-')).length >= 4),
+              `two queues of four batches: ${batches.map((c) => c.id)}`,
             );
-            if (now === seen) break;
-            seen = now;
-          }
-          const { river, cards, side, lines } = JSON.parse(seen);
-          const batches = cards.filter((c) => /^q\d-b\d+$/.test(c.id));
-          assert.ok(
-            ['q1', 'q2'].every((k) => batches.filter((c) => c.id.startsWith(k + '-')).length >= 4),
-            `two queues of four batches: ${batches.map((c) => c.id)}`,
-          );
-          assert.ok(cards.length > batches.length, 'the pool has chips');
-          assert.ok(lines.length >= 8, `lines are drawn: ${lines.map((l) => l.id)}`);
-          const problems = [];
-          const all = lines.map((l) => ({ id: l.id, runs: runs(l.d, l.dx, l.dy) }));
-          for (const l of all) {
-            for (const run of l.runs) {
-              for (const [x, y] of run) {
-                if (x < river.left - 0.5 || x > river.right + 0.5 || y < river.top - 0.5 || y > river.bottom + 0.5)
-                  problems.push(`${l.id} leaves the river at ${x},${y}`);
+            assert.ok(cards.length > batches.length, 'the pool has chips');
+            assert.ok(lines.length >= 8, `lines are drawn: ${lines.map((l) => l.id)}`);
+            const problems = [];
+            const all = lines.map((l) => ({ id: l.id, runs: runs(l.d, l.dx, l.dy) }));
+            for (const l of all) {
+              for (const run of l.runs) {
+                for (const [x, y] of run) {
+                  if (x < river.left - 0.5 || x > river.right + 0.5 || y < river.top - 0.5 || y > river.bottom + 0.5)
+                    problems.push(`${l.id} leaves the river at ${x},${y}`);
+                }
+                if (over(run, side)) problems.push(`${l.id} crosses the side column`);
+                for (const c of cards) if (over(run, c)) problems.push(`${l.id} crosses ${c.id}`);
               }
-              if (over(run, side)) problems.push(`${l.id} crosses the side column`);
-              for (const c of cards) if (over(run, c)) problems.push(`${l.id} crosses ${c.id}`);
             }
-          }
-          for (const [i, a] of all.entries()) {
-            for (const b of all.slice(i + 1)) {
-              if (a.runs.some((r) => b.runs.some((s) => shared(r, s))))
-                problems.push(`${a.id} and ${b.id} share a path`);
+            for (const [i, a] of all.entries()) {
+              for (const b of all.slice(i + 1)) {
+                if (a.runs.some((r) => b.runs.some((s) => shared(r, s))))
+                  problems.push(`${a.id} and ${b.id} share a path`);
+              }
             }
-          }
-          assert.deepEqual([...new Set(problems)], [], 'the owner rule: lines in the gutters, apart, inside the river');
+            assert.deepEqual(
+              [...new Set(problems)],
+              [],
+              `the owner rule, ${look}: lines in the gutters, apart, inside the river`,
+            );
+          };
+          await rule('step cards in the bands');
+          // The bands folded to their batch cards (All steps off, kept on the device), the look where the pool sits
+          // highest, on a fresh open: after a live switch bx-river keeps the old paths until 🧱 Bricks:B-052-T01.
+          await evaluate(`${q('[data-testid="rv-stack-all"]')}.querySelector('button').click()`);
+          await page('Page.reload');
+          await until(`!!${q('[data-testid="wg-view-river"] button')}`, 30000);
+          await evaluate(`${q('[data-testid="wg-view-river"] button')}.click()`);
+          await until(
+            `!!${q('[data-testid="wg-river"] bx-river .bx-wg-line')} && !!${q('[data-testid="rv-plan"] nerv-plan-column')}`,
+            15000,
+          );
+          assert.equal(
+            await evaluate(
+              `${q('[data-testid="rv-stack-all"]')}.querySelector('button').getAttribute('aria-checked') ?? ${q('[data-testid="rv-stack-all"]')}.querySelector('button').getAttribute('aria-pressed')`,
+            ),
+            'false',
+            'opened folded',
+          );
+          await rule('batch cards');
           assert.deepEqual(errors, [], 'no page errors');
         });
       } finally {

@@ -3,7 +3,7 @@
 // shape of the live one (2833 steps, 11 projects, 58 areas, about 2250 dependencies, 724 open), the River is ready (its
 // first batch drawn and the page idle: no long task for half a second) within twice the Timeline's time plus 50 ms,
 // the median of three switches from the Backlog each. Batch 45 measured the River at about three times the Timeline on
-// 🧱 Bricks 0.27.0, half of it bx-river's line routing, which Bricks 0.28.0 (B-049) replaced; on 2026-12-13 the same
+// 🧱 Bricks 0.27.0, half of it bx-river's line routing, which Bricks 0.28.0 (B-049) replaced; on 2026-12-12 the same
 // index measured within this budget on both releases (docs/work/records/B-346.md), so this guards the budget rather
 // than failing first. Timing only, so English alone. In Chrome (run `npm run build` first).
 import { test } from 'node:test';
