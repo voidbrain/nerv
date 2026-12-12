@@ -66,7 +66,7 @@ function storedStacks(): number[] {
     '(document:keydown.escape)': 'escape($event)',
   },
   template: `
-    <div class="rv-wrap" data-testid="wg-river">
+    <div class="rv-wrap" data-testid="wg-river" data-bx-host>
       <p class="rv-planned" data-testid="rv-planned">{{ planned() }}</p>
       <div class="rv-tools">
         <label class="rv-field"
@@ -159,14 +159,12 @@ function storedStacks(): number[] {
       gap: 1rem;
       font-size: 0.85rem;
       color: var(--text);
-      /* bx-river reads the Bricks tokens: map them to the workspace's, as the Timeline does. */
+      /* bx-river reads the Bricks tokens: map them to the workspace's, as the Timeline does; data-bx-host makes
+         Bricks resolve its component tokens (the Zoom select's colours) from these instead of its light base. */
       --bx-text: var(--text);
       --bx-text-muted: var(--muted);
       --bx-border: var(--border);
       --bx-control-border: var(--border);
-      /* the Zoom select (bx-select) paints these; Bricks resolves them on :root to its light base */
-      --bx-control-bg: var(--bg);
-      --bx-control-fg: var(--text);
       --bx-surface: var(--panel);
       --bx-surface-raised: var(--panel2);
       --bx-surface-sunken: var(--bg);

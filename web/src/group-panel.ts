@@ -58,27 +58,9 @@ import { workingShort } from './working-words.ts';
     .gp-panel ::ng-deep .bx-gp-steps {
       overscroll-behavior: contain;
     }
-    /* A row says it all in a narrow column: the ID and the whole title wrap on the first line, the hours and
-       what runs on the step on their own line, instead of the row card's one line cut with ellipses (a Bricks
-       row-card bug, named on the class). */
-    .gp-panel ::ng-deep bx-step-card .bx-sc-row-btn {
-      flex-wrap: wrap;
-    }
-    .gp-panel ::ng-deep bx-step-card .bx-sc-row-btn .bx-sc-title {
-      flex: 1 1 0;
-      min-inline-size: 0;
-      overflow: visible;
-      white-space: normal;
-      overflow-wrap: anywhere;
-    }
-    .gp-panel ::ng-deep bx-step-card .bx-sc-meta-text {
-      flex: 1 1 100%;
-      white-space: normal;
-    }
   `,
 })
 export class GroupPanel {
-  // 🧱 Bricks:B-034: the styles wrap a row's title and meta until Bricks fixes its row card (F-181-T22).
   readonly group = input.required<StepGroup>();
   readonly repos = input<readonly RepoName[]>([]);
   /** What runs on each step, from evidence only (F-164-T05). */
