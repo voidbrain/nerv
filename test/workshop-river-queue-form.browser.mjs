@@ -15,8 +15,22 @@ import { browser } from './fixtures/browser.mjs';
 import { AXE_SOURCE, axeRun } from './fixtures/axe.mjs';
 
 const WORDS = {
-  en: { add: '+ Queue', heading: 'Add a queue', plan: /It is a plan/, starts: /starts/, dflt: 'default' },
-  it: { add: '+ Coda', heading: 'Aggiungi una coda', plan: /È un piano/, starts: /parte/, dflt: 'predefinito' },
+  en: {
+    add: '+ Queue',
+    heading: 'Add a queue',
+    plan: /It is a plan/,
+    starts: /starts/,
+    dflt: 'default',
+    noStart: /^Pick when it starts/,
+  },
+  it: {
+    add: '+ Coda',
+    heading: 'Aggiungi una coda',
+    plan: /È un piano/,
+    starts: /parte/,
+    dflt: 'predefinito',
+    noStart: /^Scegli quando parte/,
+  },
 };
 
 const step = (stepId, over) => ({
@@ -127,6 +141,13 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         assert.deepEqual(await evaluate(options('qf-model')), [w.dflt]);
         await evaluate(pick('qf-when', 'at'));
         await until(`!!${q('[data-testid="wg-river"] [data-testid="qf-day"] input')}`, 5000);
+        // No day yet: the form refuses in the page's language.
+        await evaluate(`${q('[data-testid="wg-river"] [data-testid="qf-save"] button')}.click()`);
+        await until(`!!${q('[data-testid="wg-river"] [data-testid="qf-error"]')}.textContent.trim()`, 5000);
+        assert.match(
+          await evaluate(`${q('[data-testid="wg-river"] [data-testid="qf-error"]')}.textContent.trim()`),
+          w.noStart,
+        );
         await evaluate(type('qf-day', dayFrom(1)));
         await evaluate(type('qf-time', '01:00'));
         await evaluate(`${q('[data-testid="wg-river"] [data-testid="qf-save"] button')}.click()`);
