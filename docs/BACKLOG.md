@@ -9,11 +9,11 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 | | Features | | Bugs | |
 |---|---:|---:|---:|---:|
 | | **Opened** | **Closed** | **Opened** | **Closed** |
-| **This week** | 29 | 8 | 96 | 81 |
+| **This week** | 29 | 8 | 98 | 81 |
 
 | Status | Features | Bugs |
 |---|---:|---:|
-| **Open** | 104 | 108 |
+| **Open** | 104 | 110 |
 | **Require Human 🧑** | 17 | 14 |
 
 ### Require Human 🧑
@@ -38,7 +38,7 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 <!-- recap:end -->
 
 <!-- totals:start -->
-**Remaining effort:** 825.5 h agent + 29.5 h owner across 677 open steps of 103 features and 107 other records. 182.5 h of actual effort recorded on 159 steps. Generated from the task files.
+**Remaining effort:** 828.5 h agent + 29.5 h owner across 679 open steps of 103 features and 109 other records. 182.5 h of actual effort recorded on 159 steps. Generated from the task files.
 <!-- totals:end -->
 
 ## Work items
@@ -589,6 +589,47 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Field | Value |
 |---|---|
 | PR / evidence | Steps: B-338-T01: [PR #1541](https://github.com/voidbrain/nerv/pull/1541) recorded. — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-12 |
+| Verification | Pending |
+| Reviewed | 2026-12-12 |
+
+</details>
+
+---
+
+### <a id="b-340"></a>[🐞 B-340](#top)
+
+**NERV's tables come in the Workshop order with no column for it and no way back to it**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🔴 Open | 🔺 P1 | 🟡 Medium | 1.5 h | `bricks:B-047-T01` | — | ⏳ | — | — |
+
+💻 **→** Next: B-340-T01 — An Order column and a Priority column on NERV's tables, and the way back to the Order (Planned).
+
+| | |
+|---|---|
+| **Issue** | Owner 2026-12-12 in chat: "areas table in summary, backlog, etc. are ordered by priority but priority col missing. when you order by another how do you reorder by priority?": Summary's areas and records tables and the backlog tables sort by area order, then solution order, then priority, and none shows that order |
+| **Reproduce** | Summary, records table: sort by Hours left; nothing returns the rows to their first order |
+| **Check** | With 🧱 Bricks:B-047 every NERV table that has a default order shows it as a first Order column (the Workshop rank, 1, 2, 3…) and a Priority column where records have one; a header's third click returns to the Order; a browser test committed failing first on the Summary areas and records tables and the backlog table |
+
+**Steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Depends on | Unlocks | Areas | PRs |
+|---|---|---|---|---|---|---|---|---|---|
+| 🟡 Medium | <a id="b-340-t01"></a>B-340-T01 — An Order column and a Priority column on NERV's tables, and the way back to the Order | — | 0 h | 1.5 h | Planned | `bricks:B-047-T01` | — | workshop-and-planning | [PR #1542](https://github.com/voidbrain/nerv/pull/1542) recorded |
+| 🟡 Medium | **Total** | — | 0 h (0 of 1 steps recorded) | 1.5 h | 0 of 1 completed | | | | |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/B-340.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: B-340-T01: [PR #1542](https://github.com/voidbrain/nerv/pull/1542) recorded. — |
 | Components | — |
 | Decisions | — |
 | Opened | 2026-12-12 |
@@ -4277,6 +4318,47 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Field | Value |
 |---|---|
 | PR / evidence | Steps: B-336-T01: [PR #1536](https://github.com/voidbrain/nerv/pull/1536) recorded. — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-12 |
+| Verification | Pending |
+| Reviewed | 2026-12-12 |
+
+</details>
+
+---
+
+### <a id="b-341"></a>[🐞 B-341](#top)
+
+**Misato's system message has 684 bytes left under its limit**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🔴 Open | 🔶 P2 | 🟡 Medium | 1.5 h | — | — | 🤖 | — | — |
+
+💻 **→** Next: B-341-T01 — Give Misato's system message room for the next tools (Planned).
+
+| | |
+|---|---|
+| **Issue** | Found 2026-12-12 by the fresh-context review of #1540: with F-191-T06's two tool docs Misato's system message is 23,892 of 24,576 bytes (WORKER_MAX_INFER_SYSTEM_BYTES, src/model.ts:150); one more tool doc breaks the P3 placement probe (test/orchestration-selection.test.ts:408) |
+| **Reproduce** | Add one card tool doc of about 700 bytes and run test/orchestration-selection.test.ts |
+| **Check** | A test committed failing first that keeps at least 2 KB of headroom; tool docs shortened or loaded only for the tools a request can use, or the limit raised with a measured reason |
+
+**Steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
+|---|---|---|---|---|---|---|---|
+| 🟡 Medium | <a id="b-341-t01"></a>B-341-T01 — Give Misato's system message room for the next tools | — | 0 h | 1.5 h | Planned | coding-agents | [PR #1542](https://github.com/voidbrain/nerv/pull/1542) recorded |
+| 🟡 Medium | **Total** | — | 0 h (0 of 1 steps recorded) | 1.5 h | 0 of 1 completed | | |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/B-341.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: B-341-T01: [PR #1542](https://github.com/voidbrain/nerv/pull/1542) recorded. — |
 | Components | — |
 | Decisions | — |
 | Opened | 2026-12-12 |

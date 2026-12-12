@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "B-341",
+  "kind": "bug",
+  "title": "Misato's system message has 684 bytes left under its limit",
+  "priority": "P2",
+  "opened": "2026-12-12",
+  "reviewed": "2026-12-12"
+}
