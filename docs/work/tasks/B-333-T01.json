@@ -4,7 +4,7 @@
   "parent": "B-333",
   "title": "pilot-choice prints an aligned table, with missing packs listed below it",
   "goal": "pilot-choice prints an aligned table, with missing packs listed below it",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "A test committed failing first: columns padded to their widest cell (as the other nerv tables), long text wrapped or cut with …; a pilot with no pack shows '—' in the empty columns and the hint once below the table; the proposal line last",
     "2026-12-12 (Queue A batch 36): implemented; test committed failing first (test/pilot-choice-cli.test.ts). Columns padded to the widest cell, the What it does column cut with … past 32 characters (a model name is never cut), the Why column runs on; a pilot with no pack shows '—' and one 'No Gauntlet pack: …' line below the table; the proposal line last. A pack with no passing model now shows '—' in Chosen model, Pass rate and Date too, its reason under Why (test/pilot-model-choice.test.ts expectation changed for this requirement)"
@@ -25,10 +25,10 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "0.5 h agent",
-    "basis": "Estimated 2026-12-11 at agent speed. Not a measurement.",
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-11 at agent speed. Not a measurement. Closed 2026-12-12 (closing sweep #1536): PRs #1525, #1532 merged; #1532 landed as 6b001fc84, main CI run 48904687919 green on the first attempt; acceptance automated.",
     "reviewed": "2026-12-11",
-    "agentHours": 0.5
+    "agentHours": 0
   },
   "category": "code",
   "prs": [
@@ -39,6 +39,10 @@
     {
       "pr": 1532,
       "note": "Queue A batch 36"
+    },
+    {
+      "pr": 1536,
+      "note": "closing sweep"
     }
   ],
   "areas": [

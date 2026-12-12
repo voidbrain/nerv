@@ -38,6 +38,10 @@ const WORDS = {
     zoom: 'Zoom',
     day: 'Day',
     stack: 'Stack Queue 2',
+    lineFrom: 'Line from',
+    lineTo: 'to',
+    pickDay: /^Pick a day to see its sessions and nights\.$/m,
+    widen: 'Widen the plan',
     icons: ['Alpha:F-001-T01: done', 'Alpha:F-001-T02: to do', 'Alpha:F-001-T03: running'],
     stackAll: 'Stack all',
     doneFold: '1 done',
@@ -67,6 +71,10 @@ const WORDS = {
     nightWord: 'Notte',
     back: 'Indietro',
     plan: 'Piano',
+    lineFrom: 'Linea da',
+    lineTo: 'a',
+    pickDay: /^Scegli un giorno per vederne sessioni e notti\.$/m,
+    widen: 'Allarga il piano',
     planner: 'Celle dei giorni',
     zoom: 'Zoom',
     day: 'Giorno',
@@ -208,6 +216,21 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           const kept = await evaluate(`${river}.querySelector('[data-batch-id="q1-b1"]').textContent`);
           assert.match(kept, new RegExp(`Q1·1 · ${words.since} ${today}`));
           assert.doesNotMatch(kept, new RegExp(`· ${words.from} `));
+          // F-181-T08 (owner 2026-12-09: "I'd show lines too"; 2026-12-11: "overlapping, weird start end point, no
+          // arrows"): with no batch selected the river draws every dependency line, in bx-work-graph's line style
+          // (🧱 Bricks 0.25.0, B-040): an arrowhead, and a name in the page's words.
+          await until(`${river}.querySelectorAll('bx-river .bx-wg-line').length > 0`, 5000);
+          const lines = await evaluate(
+            `[...${river}.querySelectorAll('bx-river .bx-wg-line')].map((g) => [g.dataset.line, g.getAttribute('aria-label'), !!g.querySelector('.bx-wg-edge')?.getAttribute('marker-end')])`,
+          );
+          assert.ok(
+            lines.some(([l]) => l.startsWith('q1-b1->')),
+            `step 30 waits on step 1: ${JSON.stringify(lines)}`,
+          );
+          for (const [, name, arrow] of lines) {
+            assert.match(name, new RegExp(`^${words.lineFrom} \\S+ ${words.lineTo} \\S+$`), name);
+            assert.equal(arrow, true, `an arrowhead on ${name}`);
+          }
           // Each batch says when it starts.
           assert.match(
             await evaluate(`${river}.querySelector('[data-batch-id="q1-b2"]').textContent`),
@@ -423,9 +446,10 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           );
           const plan = `document.querySelector('[data-testid="rv-plan"]')`;
           await until(`!!${plan}?.querySelector('bx-calendar .bx-cal-grid.planner')`, 5000);
+          // F-181-T26: the toggles are Bricks switches (bx-toggle), no native toggle buttons.
           assert.deepEqual(
             await evaluate(
-              `[...${plan}.querySelectorAll('[data-testid^="rv-plan-show-"]')].map((b) => [b.textContent.trim(), b.getAttribute('aria-pressed')])`,
+              `[...${plan}.querySelectorAll('[data-testid^="rv-plan-show-"]')].map((b) => [b.textContent.trim(), b.querySelector('[role="switch"]')?.getAttribute('aria-checked')])`,
             ),
             [
               [words.nights, 'true'],
@@ -436,20 +460,45 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
             `${plan}.querySelectorAll('[data-cal-night]').length > 0 && ${plan}.querySelectorAll('[data-cal-session]').length > 0`,
             5000,
           );
-          await evaluate(`${plan}.querySelector('[data-testid="rv-plan-show-nights"]').click()`);
+          await evaluate(`${plan}.querySelector('[data-testid="rv-plan-show-nights"] [role="switch"]').click()`);
           await until(`${plan}.querySelectorAll('[data-cal-night]').length === 0`, 5000);
           assert.ok(await evaluate(`${plan}.querySelectorAll('[data-cal-session]').length > 0`), 'Me stays on');
-          await evaluate(`${plan}.querySelector('[data-testid="rv-plan-show-nights"]').click()`);
+          await evaluate(`${plan}.querySelector('[data-testid="rv-plan-show-nights"] [role="switch"]').click()`);
           await until(`${plan}.querySelectorAll('[data-cal-night]').length > 0`, 5000);
+          // F-181-T26 and B-326 (owner 2026-12-11: "keep calendar always on, scroll only section", "reserve plus zone
+          // for the day selected so the queue dont move"; this replaces one cut line per slot with its title): each
+          // slot is a bx-step-card row with its whole text, wrapped, nothing cut; the column has a frame like the batch
+          // panel's; the calendar stays put while the sections scroll; the day's zone is there before a day is picked.
           const slots = await evaluate(
-            `[...${plan}.querySelectorAll('[data-testid="rv-plan-planned"] [data-testid="rv-slot"]')].map((b) => [b.innerText, b.title, getComputedStyle(b.querySelector('.rp-slot-text')).whiteSpace])`,
+            `[...${plan}.querySelectorAll('[data-testid="rv-plan-planned"] bx-step-card[data-testid="rv-slot"]')].map((c) => [c.innerText.replace(/\\s+/g, ' '), [...c.querySelectorAll('*')].some((e) => e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).overflow !== 'visible')])`,
           );
           assert.ok(slots.length >= 2, JSON.stringify(slots));
-          for (const [text, title, wrap] of slots) {
+          for (const [text, cut] of slots) {
             assert.ok(text.includes(words.slotKept) || text.includes(words.slotPlanned), text);
-            assert.equal(title, text.trim(), 'the full text is the title');
-            assert.equal(wrap, 'nowrap', 'one line');
+            assert.equal(cut, false, `nothing cut: ${text}`);
           }
+          const frame = await evaluate(
+            `(() => { const f = getComputedStyle(${plan}.querySelector('[data-testid="rv-plan-frame"]')); return [f.borderTopStyle, parseFloat(f.borderTopLeftRadius) > 0, parseFloat(f.paddingTop) > 0]; })()`,
+          );
+          assert.deepEqual(frame, ['solid', true, true], "the batch panel's frame");
+          assert.match(
+            await evaluate(`${plan}.querySelector('[data-testid="rv-plan-day"]').innerText`),
+            words.pickDay,
+            'the day zone is reserved before a day is picked',
+          );
+          const scroller = `${plan}.querySelector('[data-testid="rv-plan-scroll"]')`;
+          assert.equal(await evaluate(`getComputedStyle(${scroller}).overflowY`), 'auto', 'the sections scroll');
+          assert.equal(
+            await evaluate(`${scroller}.contains(${plan}.querySelector('bx-calendar'))`),
+            false,
+            'the calendar is not in the scrolling part',
+          );
+          const calTop = `${plan}.querySelector('bx-calendar').getBoundingClientRect().top`;
+          const top0 = await evaluate(calTop);
+          await evaluate(`${scroller}.scrollTop = ${scroller}.scrollHeight`);
+          assert.equal(await evaluate(calTop), top0, 'the calendar stays put while the sections scroll');
+          const queuesAt = `[...${river}.querySelectorAll('.bx-rv-head')].map((h) => Math.round(h.getBoundingClientRect().left))`;
+          const before = await evaluate(queuesAt);
           const nightDay = await evaluate(
             `${plan}.querySelector('[data-cal-night]').closest('[data-cal-day]').dataset.calDay`,
           );
@@ -458,13 +507,32 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
             `(${plan}.querySelector('[data-testid="rv-plan-day"]')?.innerText ?? '').includes(${JSON.stringify(words.nightWord)})`,
             5000,
           );
+          assert.deepEqual(await evaluate(queuesAt), before, 'picking a day moves no queue');
+          // F-181-T26 (owner: "once i click a day i cannot deselect"; 🧱 Bricks 0.25.0, B-042): a second click clears it.
+          await evaluate(`${plan}.querySelector('[data-cal-day="${nightDay}"] .bx-cal-daybtn').click()`);
+          await until(`${plan}.querySelector('[data-testid="rv-plan-day"]').innerText.match(${words.pickDay})`, 5000);
+          await evaluate(`${plan}.querySelector('[data-cal-day="${nightDay}"] .bx-cal-daybtn').click()`);
+          await until(
+            `(${plan}.querySelector('[data-testid="rv-plan-day"]')?.innerText ?? '').includes(${JSON.stringify(words.nightWord)})`,
+            5000,
+          );
+          // The expand control widens the column and narrows it back, kept on this device.
+          const width = `${plan}.getBoundingClientRect().width`;
+          const narrowW = await evaluate(width);
+          const wide = `${plan}.querySelector('[data-testid="rv-plan-wide"] button')`;
+          assert.equal(await evaluate(`${wide}.getAttribute('aria-label')`), words.widen);
+          await evaluate(`${wide}.click()`);
+          await until(`${width} > ${narrowW} + 50`, 5000);
+          assert.equal(await evaluate(`localStorage.getItem('nerv.river.planWide')`), 'true');
+          await evaluate(`${wide}.click()`);
+          await until(`${width} === ${narrowW}`, 5000);
           assert.deepEqual(
             await evaluate(axeRun('[data-testid="rv-plan"]')),
             { violations: [], undecided: [] },
             'axe on the plan',
           );
           await evaluate(
-            `[...${plan}.querySelectorAll('[data-testid="rv-plan-day"] [data-testid="rv-slot"]')].find((b) => b.innerText.includes(${JSON.stringify(words.nightWord)})).click()`,
+            `[...${plan}.querySelectorAll('[data-testid="rv-plan-day"] [data-testid="rv-slot"] button')].find((b) => b.innerText.includes(${JSON.stringify(words.nightWord)})).click()`,
           );
           await until(`!!${plan}.querySelector('[data-testid="group-panel"]')`, 5000);
           assert.match(await evaluate(`${plan}.querySelector('[data-testid="group-panel"]').innerText`), words.night);

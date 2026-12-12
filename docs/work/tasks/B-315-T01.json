@@ -4,7 +4,7 @@
   "parent": "B-315",
   "title": "Measure the Graph with every card on a quiet machine, then draw only what is on screen (or the measured cause), keeping each card's place",
   "goal": "Measure the Graph with every card on a quiet machine, then draw only what is on screen (or the measured cause), keeping each card's place",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "With every step shown, the Graph scrolls and hovers without visible stalls on a quiet machine (a measured budget in the PR), and cards keep their place while it loads",
     "F-205 (Collapse all folds groups) may make the full view rarer, not faster: this step is about the full view itself"
@@ -25,10 +25,10 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "3 h agent",
-    "basis": "Estimated 2026-12-10 at agent speed. Not a measurement.",
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-10 at agent speed. Not a measurement. Closed 2026-12-12 (closing sweep #1536): PRs #1476, #1483 merged; #1483 landed as 9709d353a, main CI run 48715360404 green on the first attempt; acceptance automated.",
     "reviewed": "2026-12-10",
-    "agentHours": 3
+    "agentHours": 0
   },
   "category": "code",
   "prs": [
@@ -39,6 +39,10 @@
     {
       "pr": 1483,
       "note": "Queue A batch 18"
+    },
+    {
+      "pr": 1536,
+      "note": "closing sweep"
     }
   ]
 }

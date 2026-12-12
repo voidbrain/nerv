@@ -4,7 +4,7 @@
   "parent": "F-170",
   "title": "Calendar: copy-paste steps per session, steps in and out of nights, Not scheduled filter, shared store",
   "goal": "The rest of the owner sessions and night slots after the first version (F-170-T03)",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Split from F-170-T03 on 2026-12-07 so the first version could land at once (owner: \"claude should be working to deliver the calendar asap\"); the owner's words are in F-170-T03's acceptance",
     "Each session lists its steps' copy-paste commands and chat text, from each step's human action",
@@ -45,10 +45,10 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "2 h",
-    "basis": "Estimated 2026-12-07: the parts of F-170-T03 left after the first version. Not a measurement. Re-estimated 2026-12-10 from 3 h to 2 h by the calibration (node tools/work-items.mjs calibrate: 30 steps closed since 2026-11-26, median actual/baseline 0.75): feature build steps of 3 h or more such as F-005-T15 (0.17x), F-164-T82 (0.5x) and F-164-T41 (0.83x) took less.",
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-07: the parts of F-170-T03 left after the first version. Not a measurement. Re-estimated 2026-12-10 from 3 h to 2 h by the calibration (node tools/work-items.mjs calibrate: 30 steps closed since 2026-11-26, median actual/baseline 0.75): feature build steps of 3 h or more such as F-005-T15 (0.17x), F-164-T82 (0.5x) and F-164-T41 (0.83x) took less. Closed 2026-12-12 (closing sweep #1536): PRs #1280, #1386, #1451, #1479, #1480, #1518 merged; #1518 landed as 983a877f6, main CI run 48851118776 green on the first attempt; acceptance automated.",
     "reviewed": "2026-12-10",
-    "agentHours": 2,
+    "agentHours": 0,
     "baselineAgentHours": 3,
     "estimateAgentHours": 2
   },
@@ -79,6 +79,10 @@
     {
       "pr": 1518,
       "note": "owner UI feedback 2026-12-11"
+    },
+    {
+      "pr": 1536,
+      "note": "closing sweep"
     }
   ]
 }

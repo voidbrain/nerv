@@ -4,7 +4,7 @@
   "parent": "B-325",
   "title": "Plan column group panel: a real Back control, no sideways scroll, rows show the title and hours in full",
   "goal": "Plan column group panel: a real Back control, no sideways scroll, rows show the title and hours in full",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Owner screenshots 2026-12-11 (~18:40), an owner session opened from the river plan column: \"back? anyway not clickable.\" and \"items can say more, be bigger\"",
     "Found in the code on 2026-12-11: plan-column.ts passes t().rpBack (\"Back\") as the close label of the F-181-T10 group panel; Bricks bx-group-panel draws it as the X icon button, and bx-icon-button shows its label as a tooltip under the button on hover and focus. The owner sees an X and, under it, a \"Back\" box that looks like a button but is a tooltip (not clickable). The tooltip is nowrap and anchored at the button start, so at the column right edge it runs past the 320 px column: the likely cause of the sideways scrollbar (🧱 Bricks:B-038, the tooltip placement)",
@@ -31,10 +31,10 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "1.5 h agent",
-    "basis": "Estimated 2026-12-11 at agent speed. Not a measurement.",
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-11 at agent speed. Not a measurement. Closed 2026-12-12 (closing sweep #1536): PRs #1518, #1520 merged; #1520 landed as e4bf3dccc, main CI run 48885973340 green on the first attempt; acceptance automated.",
     "reviewed": "2026-12-11",
-    "agentHours": 1.5
+    "agentHours": 0
   },
   "category": "code",
   "prs": [
@@ -45,6 +45,10 @@
     {
       "pr": 1520,
       "note": "Queue A batch 33"
+    },
+    {
+      "pr": 1536,
+      "note": "closing sweep"
     }
   ],
   "areas": [

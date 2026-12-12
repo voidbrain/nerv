@@ -53,7 +53,7 @@ function sessionTime(start: string, minutes: number): { start: string; end: stri
   imports: [BxGantt, BxCalendar, BxDataTable, FastestOrderPanel, GroupPanel],
   template: `
     <div class="tl" data-testid="wg-timeline">
-      <p class="tl-bar">
+      <p class="tl-bar tl-settings">
         <label
           >{{ t().tlQueues }}
           <select data-testid="tl-queues" [value]="'' + draft().queues" (change)="set('queues', $event)">
@@ -96,20 +96,27 @@ function sessionTime(start: string, minutes: number): { start: string; end: stri
       </p>
       <details class="tl-sec" data-testid="tl-sec-forecast" open>
         <summary class="tl-h">{{ t().tlLabel }}</summary>
-        <!-- the forecast scrolls inside its own box, so the sections below stay near -->
-        <div class="tl-box" data-testid="tl-gantt-box" tabindex="0" role="region" [attr.aria-label]="t().tlBox">
-          <bx-gantt
-            [label]="t().tlLabel"
-            [items]="items()"
-            [markers]="markers()"
-            [emptyText]="t().tlEmpty"
-            [endLabel]="t().tlEnds"
-            [locale]="locale()"
-            [(zoom)]="zoom"
+        <!-- The section's title once (the Gantt draws none), every forecast control in the Gantt's bar, and the
+             page the only vertical scroll (the Gantt scrolls sideways). -->
+        <bx-gantt
+          [label]="t().tlLabel"
+          [showTitle]="false"
+          [items]="items()"
+          [markers]="markers()"
+          [emptyText]="t().tlEmpty"
+          [endLabel]="t().tlEnds"
+          [locale]="locale()"
+          [(zoom)]="zoom"
+        >
+          <nerv-fastest-order
+            bx-gantt-actions
+            [nodes]="allNodes()"
+            [settings]="settings()"
+            [speed]="speed()"
+            [goal]="goal()"
           />
-        </div>
+        </bx-gantt>
       </details>
-      <nerv-fastest-order [nodes]="allNodes()" [settings]="settings()" [speed]="speed()" [goal]="goal()" />
       <details class="tl-sec" data-testid="tl-sec-calendar" open>
       <summary class="tl-h">{{ t().tlCalendar }}</summary>
       <p class="tl-bar">
@@ -293,6 +300,19 @@ function sessionTime(start: string, minutes: number): { start: string; end: stri
       flex-wrap: wrap;
       margin: 0 0 8px;
     }
+    /* The settings as one row of labelled fields, each label over its field, token gaps. */
+    .tl-settings {
+      gap: var(--bx-space-2) var(--bx-space-4);
+      align-items: end;
+    }
+    .tl-settings label {
+      display: grid;
+      gap: var(--bx-space-1);
+      color: var(--muted);
+    }
+    .tl-settings label :is(select, input) {
+      margin-left: 0;
+    }
     .meta {
       color: var(--muted);
     }
@@ -335,13 +355,8 @@ function sessionTime(start: string, minutes: number): { start: string; end: stri
       margin: 16px 0 8px;
       cursor: pointer;
     }
-    .tl-box {
-      max-block-size: 60vh;
-      overflow: auto;
-    }
-    .tl-box:focus-visible {
-      outline: 2px solid var(--accent);
-      outline-offset: 2px;
+    bx-gantt {
+      --bx-gantt-max-height: none;
     }
     .btn {
       background: var(--panel2);

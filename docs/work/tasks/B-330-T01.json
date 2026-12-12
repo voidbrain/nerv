@@ -4,7 +4,7 @@
   "parent": "B-330",
   "title": "The running batch card shows when it started and counts only open steps as hours left",
   "goal": "The running batch card shows when it started and counts only open steps as hours left",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "A test committed failing first: a running batch shows 'since <frozen time>' (today), never a forecast date; hours left count only open steps (skipped and done count 0); Italian and English"
   ],
@@ -24,10 +24,10 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "1 h agent",
-    "basis": "Estimated 2026-12-11 at agent speed. Not a measurement.",
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-11 at agent speed. Not a measurement. Closed 2026-12-12 (closing sweep #1536): PRs #1521, #1527 merged; #1527 landed as 6b001fc84, main CI run 48904687919 green on the first attempt; acceptance automated.",
     "reviewed": "2026-12-11",
-    "agentHours": 1
+    "agentHours": 0
   },
   "category": "code",
   "prs": [
@@ -38,6 +38,10 @@
     {
       "pr": 1527,
       "note": "batch 35"
+    },
+    {
+      "pr": 1536,
+      "note": "closing sweep"
     }
   ],
   "areas": [

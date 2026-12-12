@@ -4,12 +4,13 @@
   "parent": "F-181",
   "title": "River plan column like the batch panel: the calendar stays on top, only the day sections scroll, expandable, room kept for the day",
   "goal": "River plan column like the batch panel: the calendar stays on top, only the day sections scroll, expandable, room kept for the day",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Owner 2026-12-11 on the River (screenshots of the plan column): \"river, calendar panel. keep calendar always on, scroll only section. make it expandable. close batch panel once i click out. once i click a day i cannot deselect. make calendar panel like batch panel borders, fix paddings, reserve plus zone for the day selected so the queue dont move.\"",
     "Found 2026-12-11 (web/src/plan-column.ts): the column scrolls as a whole, so the calendar scrolls away; its day and Planned sections are bare (no border, uneven padding) unlike the batch panel (nerv-group-panel); a slot is a native button whose text is cut ('Owner session · 12 Dec 19:00 · 45 min · pl…'); the Nights and Me toggles are native buttons; picking a day inserts a section and the queues move",
     "The column has the batch panel's frame (border, radius, header, padding tokens); bx-calendar stays fixed at the top, the day and Planned sections scroll below it; an expand control widens the column (and collapses it back, remembered on the device); the selected day's zone is always reserved (an empty hint when no day is picked), so selecting a day moves nothing; slots are bx-step-card rows with their full text wrapped, the toggles bx-toggle (Bricks first, F-178-T11: no new native control); a day clicked again, or Escape, clears it once 🧱 Bricks:B-042 ships; a browser test committed failing first at 1440 and 390 px: the calendar's top stays put while the sections scroll, and the queues' x positions are equal before and after a day is selected; Italian and English; axe",
-    "The deselect part waits on 🧱 Bricks:B-042 (bx-calendar); the rest needs no Bricks change; the narrow month chips (\"O.\") show icon and time once 🧱 Bricks:B-039 ships in 0.25.0"
+    "The deselect part waits on 🧱 Bricks:B-042 (bx-calendar); the rest needs no Bricks change; the narrow month chips (\"O.\") show icon and time once 🧱 Bricks:B-039 ships in 0.25.0",
+    "2026-12-12 (Queue A batch 37): framed like the batch panel, a Plan heading and a widen toggle (bx-icon-button, 480 px, kept in nerv.river.planWide); bx-calendar fixed at the top, only the day and Planned sections scroll (rv-plan-scroll); the day zone is always there with a hint; a second click clears the day (Bricks 0.25.0, B-042); slots are bx-step-card rows with their whole text; Nights and Me are bx-toggle. test/workshop-river.browser.mjs committed failing first at 1440 px (frame, toggles as switches, nothing cut, calendar top unchanged while the sections scroll, queue heads' x equal before and after a day is picked, deselect, widen and back); axe on the plan. At 390 px the column is the full-screen Plan dialog, covered by the phone pass (no sideways scroll), not by the calendar-fixed check."
   ],
   "dependsOn": [],
   "resources": [
@@ -37,6 +38,10 @@
     {
       "pr": 1525,
       "note": "recorded"
+    },
+    {
+      "pr": 1535,
+      "note": "Queue A batch 37"
     }
   ],
   "areas": [

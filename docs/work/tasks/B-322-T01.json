@@ -4,7 +4,7 @@
   "parent": "B-322",
   "title": "Rebuild the interleaved archive region and guard it with a test",
   "goal": "Rebuild the interleaved archive region and guard it with a test",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "test/archive-blocks.test.ts committed failing first; the region rebuilt as the two commits' own additions in landing order (every line kept, 161 shared lines restored); the Coordinator's reader reads 319 records; the cause goes to the Harness (merge=union on archives)"
   ],
@@ -24,16 +24,20 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "0.5 h agent",
-    "basis": "Estimated 2026-12-11 at agent speed. Not a measurement.",
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-11 at agent speed. Not a measurement. Closed 2026-12-12 (closing sweep #1536): PRs #1510 merged; #1510 landed as 63c1b3553, main CI run 48820247003 green on the first attempt; acceptance automated.",
     "reviewed": "2026-12-11",
-    "agentHours": 0.5
+    "agentHours": 0
   },
   "category": "code",
   "prs": [
     {
       "pr": 1510,
       "note": "test committed failing first, then the archive rebuilt"
+    },
+    {
+      "pr": 1536,
+      "note": "closing sweep"
     }
   ],
   "areas": [

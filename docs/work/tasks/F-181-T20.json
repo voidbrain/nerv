@@ -4,7 +4,7 @@
   "parent": "F-181",
   "title": "River v2 design, second pass from the owner's review of the mock",
   "goal": "River v2 design, second pass from the owner's review of the mock",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Owner review 2026-12-11 of docs/design/river-v2.md and its mock, each point answered in a revised design note and mock (the previous mock kept beside it); no code. Points: (1) the side panel's calendar has a Week and a Month view, cells the same size in both; (2) Nights and Me: assumption (main session), two toggles on one calendar, both on by default, so a night and a session show side by side, instead of tabs; (3) the main river marks each day line with a calendar icon and gets a Now button that scrolls back to the now line after a scroll; (4) no line breaks: slot cards, chips and toolbar text stay on one line (assumption: 'avoid brakes' means line breaks); (5) the side panel has three zones instead of 'Pick steps from the river's bottom': the calendar, Planned (slots with their steps) and Unplanned (steps to place); a step goes to a day or slot by drag and drop or a right-click 'Assign to…' menu; a click on a calendar day shows that day's slots below the calendar (assumption: no dialog)",
     "(6) 'A and B pick from the top' goes: it names no queues (there may be one, or A, C…); (7) + Queue: a new queue starts at the now line beside the others by default; assumption: its add form takes Start now, at a time (tomorrow 01:00) or after a step, and a queue that starts later shows its column head dashed with 'starts tomorrow 01:00' and its first batch below the now line at that time; (8) queues stay compact, with a button that shows each queue's batches stacked as full step cards (project icon, category colour, the usual card details); (9) no dependency or follower lines between queues, or from queues to the rest of the river (this reverses F-181-T08 for the river and changes 🧱 Bricks:F-033-T05)",
@@ -34,10 +34,10 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "2.5 h agent",
-    "basis": "Estimated 2026-12-11 at agent speed. Not a measurement.",
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-11 at agent speed. Not a measurement. Closed 2026-12-12 (closing sweep #1536): PRs #1484, #1485, #1486, #1488 merged; #1488 landed as d1f49522e, main CI run 48758248935 green on the first attempt; acceptance automated.",
     "reviewed": "2026-12-11",
-    "agentHours": 2.5
+    "agentHours": 0
   },
   "category": "docs",
   "prs": [
@@ -56,6 +56,10 @@
     {
       "pr": 1488,
       "note": "owner decisions"
+    },
+    {
+      "pr": 1536,
+      "note": "closing sweep"
     }
   ],
   "areas": [

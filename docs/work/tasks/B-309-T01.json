@@ -4,7 +4,7 @@
   "parent": "B-309",
   "title": "Make the pilots panel's axe check wait for the tab colours to settle",
   "goal": "Make the pilots panel's axe check wait for the tab colours to settle",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "B-309-T01: the test waits for the tab's colour to settle before axe runs (or the cause is named otherwise), committed failing first where it can be made to fail; the selected tab's settled colours meet 4.5:1; the assertion keeps axe's contrast rule."
   ],
@@ -24,10 +24,10 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "0.5 h agent",
-    "basis": "Estimated 2026-12-10 at agent speed. Not a measurement.",
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-10 at agent speed. Not a measurement. Closed 2026-12-12 (closing sweep #1536): PRs #1427, #1480 merged; #1480 landed as bac31112d, main CI run 48697486532 green on the first attempt; acceptance automated.",
     "reviewed": "2026-12-10",
-    "agentHours": 0.5
+    "agentHours": 0
   },
   "category": "code",
   "prs": [
@@ -38,6 +38,10 @@
     {
       "pr": 1480,
       "note": "Queue A batch 15"
+    },
+    {
+      "pr": 1536,
+      "note": "closing sweep"
     }
   ]
 }

@@ -1,9 +1,0 @@
-{
-  "version": 1,
-  "id": "F-210",
-  "kind": "feature",
-  "title": "Workshop toolbar: the page switches (Graph, Tree, Kanban, Matrix, River, Timeline, Calendar) in their own group, apart from filters and actions",
-  "priority": "P2",
-  "opened": "2026-12-11",
-  "reviewed": "2026-12-11"
-}

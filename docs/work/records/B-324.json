@@ -1,9 +1,0 @@
-{
-  "version": 1,
-  "id": "B-324",
-  "kind": "bug",
-  "title": "The river and the Timeline show \"Queues in parallel: 1\" while the plan is 3 queues",
-  "priority": "P2",
-  "opened": "2026-12-11",
-  "reviewed": "2026-12-11"
-}

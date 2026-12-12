@@ -4,7 +4,7 @@
   "parent": "F-181",
   "title": "Design: river v2 from the owner's sketch: landing on top, queues, pick from the bottom, nights and me in a side panel",
   "goal": "Design: river v2 from the owner's sketch: landing on top, queues, pick from the bottom, nights and me in a side panel",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Owner 2026-12-10 in chat, with a paper sketch (kept out of Git; described here): a simpler variant of the river. Top: the landing zone, each train's PRs as cells with their state (passed, failed, waiting; F-191-T03). Under it the running queues side by side (Queue A, Queue B), each with its current batch as a card of steps (each step's kind or state as an icon) and an arrow up to the landing; a queue's next batches (Queue A batch 2 and 3) wait under it, dashed, with dependency lines between batches. At the bottom the queues reunite: the unassigned work, ordered and grouped by estimate labels (\"22:00\", \"tomorrow 01:00\", \"12 Dec\", ...), less precise the further down; each queue picks from there. Scrolling up shows the past.",
     "Owner 2026-12-10: no night strips in the future zone; a side panel with two tabs, Nights and Me (the owner's sessions): a calendar on top with the planned and kept slots, the slot cards under it; steps are picked into a slot from the river's bottom zone. Planned, unplanned and kept slots read in words, not colour alone",
@@ -34,10 +34,10 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "2 h agent",
-    "basis": "Estimated 2026-12-10 at agent speed. Not a measurement.",
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-10 at agent speed. Not a measurement. Closed 2026-12-12 (closing sweep #1536): PRs #1456, #1479 merged; #1479 landed as 3948c3911, main CI run 48691150368 green on the first attempt; acceptance automated.",
     "reviewed": "2026-12-10",
-    "agentHours": 2
+    "agentHours": 0
   },
   "category": "docs",
   "prs": [
@@ -48,6 +48,10 @@
     {
       "pr": 1479,
       "note": "batch 14"
+    },
+    {
+      "pr": 1536,
+      "note": "closing sweep"
     }
   ],
   "areas": [
