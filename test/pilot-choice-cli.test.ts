@@ -293,7 +293,7 @@ test('B-342-T01: pilot-choice reads the install ledger from any folder; a missin
       join(home, 'config.json'),
       JSON.stringify({ models: { local: { baseUrl: 'http://127.0.0.1:9/v1', model: 'm' } }, language: 'en' }),
     );
-    const env = { ...process.env, NERV_HOME: home, NERV_OLLAMA: 'http://127.0.0.1:9' };
+    const env: NodeJS.ProcessEnv = { ...process.env, NERV_HOME: home, NERV_OLLAMA: 'http://127.0.0.1:9' };
     delete env.NERV_GAUNTLET_LEDGER;
     const args = ['models', 'pilot-choice', 'map=coder:nerv-planner-v1', 'max-age-days=36500'];
     const cli = (cwd: string, extra: Record<string, string> = {}) =>
