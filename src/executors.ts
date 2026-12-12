@@ -725,15 +725,14 @@ const rawToolDocs: ToolDoc[] = [
     name: 'github.update_branch',
     effect: 'write-external',
     about:
-      "Merges the base branch into a pull request's branch on GitHub (Update from main), only while the PR's head is still the one given, after the owner's approval card. Never rebases, never merges the PR.",
-    args: '{"repo": repository id in the solution, "pr": PR number, "head": the PR head commit SHA, 40 hex characters}',
+      "Updates a PR's branch from its base on GitHub while its head is the given one, after the owner's card; never merges.",
+    args: '{"repo": repository id, "pr": number, "head": 40-hex head SHA}',
   },
   {
     name: 'github.rerun_failed',
     effect: 'write-external',
-    about:
-      "Reruns the failed jobs of a pull request's failed check runs at the given head commit on GitHub, after the owner's approval card; no other workflow run.",
-    args: '{"repo": repository id in the solution, "pr": PR number, "head": the PR head commit SHA, 40 hex characters}',
+    about: "Reruns a PR's failed checks at the given head on GitHub, after the owner's card.",
+    args: '{"repo": repository id, "pr": number, "head": 40-hex head SHA}',
   },
 ];
 export type ResultShapeField = 'string' | 'number' | 'boolean' | 'array' | 'object' | 'object|null' | 'string|null';
