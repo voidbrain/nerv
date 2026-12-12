@@ -105,10 +105,11 @@ for (const [language, says] of /** @type {const} */ ([
             `[...${table}.querySelectorAll('tbody tr:not(.panel-row)')[${row}].cells].map((c) => c.textContent.trim())`;
           await until(`${table}?.querySelectorAll('tbody tr').length === 2`, 10000);
           assert.deepEqual(
-            await evaluate(`[...${table}.querySelectorAll('tbody tr')].map((r) => r.cells[0].textContent.trim())`),
+            await evaluate(`[...${table}.querySelectorAll('tbody tr')].map((r) => r.cells[1].textContent.trim())`),
             ['🌱 B-002', '🌱 F-001'],
           );
-          assert.deepEqual((await evaluate(cells(1))).slice(0, 9), [
+          // B-340-T01 (deliberate): the Order column comes first.
+          assert.deepEqual((await evaluate(cells(1))).slice(1, 10), [
             '🌱 F-001',
             'Invented record F-001',
             says.feature,
@@ -184,7 +185,7 @@ for (const [language, says] of /** @type {const} */ ([
           await until(`${table}?.querySelectorAll('tbody tr').length === 3`, 5000);
           assert.deepEqual(
             await evaluate(
-              `[...${table}.querySelectorAll('tbody tr')].map((r) => [r.cells[0].textContent.trim(), r.cells[1].textContent.trim()])`,
+              `[...${table}.querySelectorAll('tbody tr')].map((r) => [r.cells[1].textContent.trim(), r.cells[2].textContent.trim()])`,
             ),
             [
               ['🪨 F-009', 'Beta'],
@@ -192,7 +193,7 @@ for (const [language, says] of /** @type {const} */ ([
               ['🌱 B-002', 'Alpha'],
             ],
           );
-          assert.equal(await evaluate(`${table}.querySelector('th:nth-child(2)').textContent.trim()`), says.project);
+          assert.equal(await evaluate(`${table}.querySelector('th:nth-child(3)').textContent.trim()`), says.project);
           assert.deepEqual(
             await evaluate(axeRun('nerv-live-index-card')),
             { violations: [], undecided: [] },
