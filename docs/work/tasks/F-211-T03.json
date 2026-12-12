@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "id": "F-211-T03",
+  "parent": "F-211",
+  "title": "Log tokens in and out per model call, so a trace's steps carry them",
+  "goal": "Log tokens in and out per model call, so a trace's steps carry them",
+  "status": "planned",
+  "acceptance": [
+    "Found 2026-12-12 by Queue A batch 36 (F-211-T01, #1532): the spans' tokens are null because nothing logs them per step; record tokens in and out for each model call (Misato's planner, pilots, coding jobs where the runner reports them) with the call's span id; a test committed failing first; the trace sample and docs/design/F-211-trace.md updated"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "1.5 h agent",
+    "basis": "Estimated 2026-12-12 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-12",
+    "agentHours": 1.5
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 1534,
+      "note": "recorded"
+    }
+  ],
+  "areas": [
+    "coding-agents"
+  ]
+}

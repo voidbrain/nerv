@@ -6,7 +6,8 @@
   "goal": "Gauntlet packs for the pilots with none: file work, time requests and FPV inventory, Italian and English",
   "status": "planned",
   "acceptance": [
-    "Found in F-155-T06 (Queue A batch 36): no consumed pack tests file-system-access, file-management (beyond multi-step-agent's generic inspect-then-update), time-request or fpv-inventory. Write the pack each needs, as a NERV pack beside nerv-planner (evals/gauntlet/, built and checked like it) or a Gauntlet record if it is common work, with Italian and English cases (the owner speaks Italian to modules; FPV is flying in abandoned places), neutral invented data; then the owner sets each with nerv pilots set ID --pack PACK and the pack runs where the ledger has no result"
+    "Found in F-155-T06 (Queue A batch 36): no consumed pack tests file-system-access, file-management (beyond multi-step-agent's generic inspect-then-update), time-request or fpv-inventory. Write the pack each needs, as a NERV pack beside nerv-planner (evals/gauntlet/, built and checked like it) or a Gauntlet record if it is common work, with Italian and English cases (the owner speaks Italian to modules; FPV is flying in abandoned places), neutral invented data; then the owner sets each with nerv pilots set ID --pack PACK and the pack runs where the ledger has no result",
+    "Owner 2026-12-12 in chat, \"a a\" (printer option A): the printer pilot gets its own pack (send a sliced file, read printer status, refuse an unsafe job, Italian and English cases), not cad-3d (slicer settings, materials, OpenSCAD), which tests other work"
   ],
   "dependsOn": [],
   "resources": [
@@ -34,6 +35,10 @@
     {
       "pr": 1532,
       "note": "Queue A batch 36"
+    },
+    {
+      "pr": 1534,
+      "note": "recorded"
     }
   ]
 }
