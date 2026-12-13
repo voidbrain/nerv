@@ -188,7 +188,9 @@
         "test/workshop-summary-findings.browser.mjs",
         "test/workshop-summary-launch.browser.mjs",
         "test/workshop-summary-result.browser.mjs",
-        "test/workshop-river-what-if.browser.mjs"
+        "test/workshop-river-what-if.browser.mjs",
+        "test/workshop-counts.browser.mjs",
+        "test/workshop-dep-status.browser.mjs"
       ],
       "families": [
         "workshop-graph",
@@ -226,7 +228,10 @@
         "test/workshop-side-toggle.browser.mjs",
         "test/workshop-step-panel.browser.mjs",
         "test/workshop-summary.browser.mjs",
-        "test/workshop-timeline-goal.browser.mjs"
+        "test/workshop-timeline-goal.browser.mjs",
+        "test/workshop-branches.browser.mjs",
+        "test/workshop-chain.browser.mjs",
+        "test/workshop-columns.browser.mjs"
       ],
       "families": [
         "workshop-search",
@@ -303,12 +308,7 @@
         "test/workshop-area-chip.browser.mjs",
         "test/workshop-area-legend.browser.mjs",
         "test/workshop-area-pick.browser.mjs",
-        "test/workshop-baseline.browser.mjs",
-        "test/workshop-branches.browser.mjs",
-        "test/workshop-chain.browser.mjs",
-        "test/workshop-columns.browser.mjs",
-        "test/workshop-counts.browser.mjs",
-        "test/workshop-dep-status.browser.mjs"
+        "test/workshop-baseline.browser.mjs"
       ],
       "families": [
         "workshop-turn",
