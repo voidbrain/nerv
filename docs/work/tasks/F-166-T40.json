@@ -1,0 +1,46 @@
+{
+  "version": 1,
+  "id": "F-166-T40",
+  "parent": "F-166",
+  "title": "Summary areas table: the Open button's accessible name names its area",
+  "goal": "A screen reader hears which area each Open button opens",
+  "status": "planned",
+  "acceptance": [
+    "From F-166-T30 (Queue C batch 5): each areas row ends with Open, whose name is only Open because bx-data-table's actions have no name apart from their label; once Bricks F-044-T04 (bricks#310) is released, NERV moves to that Bricks version and names each button Open <area> / Apri <area>",
+    "The Summary areas browser test asserts the name, en and it; axe in every theme"
+  ],
+  "dependsOn": [
+    "F-166-T30",
+    "bricks:F-044-T04"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.5 h agent",
+    "basis": "Estimated 2026-12-13 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-13",
+    "agentHours": 0.5
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 1577,
+      "note": "recorded from F-166-T30"
+    }
+  ],
+  "areas": [
+    "backlog-integration"
+  ]
+}

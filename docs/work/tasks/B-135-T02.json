@@ -35,5 +35,8 @@
     "ownerHours": 0
   },
   "category": "evaluation",
-  "prs": []
+  "prs": [],
+  "areas": [
+    "updates-and-reliability"
+  ]
 }

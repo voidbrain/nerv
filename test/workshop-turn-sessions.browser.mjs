@@ -106,7 +106,16 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         await evaluate(`${q('[data-testid="wg-view-timeline"] button')}.click()`);
         const calSession = 'nerv-timeline bx-calendar button[draggable="true"]';
         await until(`!!${q(calSession)}`, 10000);
-        assert.match(await evaluate(text(calSession)), new RegExp(`^${w.session} ·.*F-001-T02`));
+        // F-170-T16 (deliberate change, owner 2026-12-07 "card format"): the session's card names its kind and length,
+        // and its step is a card of its own beside it in the same day, no longer words in the session's label.
+        assert.match(await evaluate(text(calSession)), new RegExp(`^${w.session} ·`));
+        assert.equal(
+          await evaluate(
+            `${q(calSession)}.closest('[data-cal-day], [data-cal-at]').querySelector('bx-step-card[data-cal-item="alpha:F-001-T02"]')?.innerText.includes('Invented owner check') ?? false`,
+          ),
+          true,
+          "the session's step is a card in its day",
+        );
         assert.equal(
           (await evaluate(text('[data-testid="tl-unscheduled"]'))).includes('Invented owner check'),
           false,

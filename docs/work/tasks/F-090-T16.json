@@ -34,5 +34,8 @@
   },
   "category": "owner-check",
   "prs": [],
-  "ownerLink": "docs/work/records/F-090.md"
+  "ownerLink": "docs/work/records/F-090.md",
+  "areas": [
+    "coding-agents"
+  ]
 }

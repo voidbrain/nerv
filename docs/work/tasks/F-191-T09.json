@@ -37,5 +37,8 @@
       "pr": 1498,
       "note": "Queue B batch 7"
     }
+  ],
+  "areas": [
+    "coding-agents"
   ]
 }

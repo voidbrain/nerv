@@ -35,5 +35,8 @@
     "ownerKind": "decision"
   },
   "prs": [],
-  "ownerLink": "docs/architecture/2026-12-09-docker-review.md"
+  "ownerLink": "docs/architecture/2026-12-09-docker-review.md",
+  "areas": [
+    "updates-and-reliability"
+  ]
 }

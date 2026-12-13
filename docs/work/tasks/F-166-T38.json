@@ -46,5 +46,8 @@
       "kind": "distinct",
       "why": "split from F-166-T33 on 2026-12-11: T33 is the one Show done setting; this step is the harness opt-in columns in Projects"
     }
+  ],
+  "areas": [
+    "backlog-integration"
   ]
 }
