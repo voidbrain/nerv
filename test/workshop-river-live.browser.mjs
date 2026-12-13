@@ -119,7 +119,11 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           await evaluate(`${q('[data-testid="wg-view-river"] button')}.click()`);
           await until(`${text(river)}.includes(${JSON.stringify(w.head)})`, 10000);
           const all = await evaluate(text(river));
-          assert.ok(!all.includes('opencode-local'), 'the head names the runner that ran, not the one set');
+          // The Run block still shows what + Queue set; the queue heads name who ran.
+          const heads = await evaluate(
+            `[...document.querySelectorAll('${river} .bx-rv-head')].map((h) => h.textContent).join(' | ')`,
+          );
+          assert.ok(heads.includes('claude') && !heads.includes('opencode-local'), heads);
           assert.ok(all.includes(w.finished), all);
           assert.ok(all.includes(w.now), 'the reported step runs now');
           const landing = await evaluate(text(`${river} [data-zone="landing"]`));

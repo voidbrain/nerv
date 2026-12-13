@@ -174,7 +174,10 @@ describe('B-368-T02 a running lander in the Landing zone', () => {
   const since = '2026-12-12T21:50:00.000Z';
   it('draws the held PRs as one lander, its checks the worst of theirs; PRs on an open train are not drawn twice', () => {
     const list = [
-      pr(31, 'feat/a', { title: 'Feature A' }),
+      pr(31, 'feat/a', {
+        title: 'Feature A',
+        statusCheckRollup: [{ name: 'test', status: 'COMPLETED', conclusion: 'SUCCESS' }],
+      }),
       pr(32, 'feat/b', {
         statusCheckRollup: [{ name: 'lint', status: 'IN_PROGRESS', conclusion: null }],
       }),
