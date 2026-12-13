@@ -34,5 +34,8 @@
     "agentHours": 0.25
   },
   "category": "research",
-  "prs": []
+  "prs": [],
+  "areas": [
+    "workshop-and-planning"
+  ]
 }

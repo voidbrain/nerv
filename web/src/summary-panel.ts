@@ -22,7 +22,13 @@ import {
   type TableRow,
   type TableSort,
 } from '@voidbrain/bricks/patterns';
-import { projectChartTones, repoMark, type ProjectChartTone, type RepoName } from '../../src/workshop-cards.ts';
+import {
+  areaTokens,
+  projectChartTones,
+  repoMark,
+  type ProjectChartTone,
+  type RepoName,
+} from '../../src/workshop-cards.ts';
 import type { WorkGraphNode, WorkGraphNodeState } from '../../src/live-index.ts';
 import {
   hoursLeftTree,
@@ -1272,6 +1278,7 @@ export class SummaryPanel {
       { id: 'percent', label: '%', align: 'end', sortable: true },
       { id: 'hours', label: t.smAreaHours, align: 'end', sortable: true },
       { id: 'end', label: t.smAreaEnd, hint: t.smAreaEndHint, sortable: true },
+      { id: 'open', label: t.smAreaActions },
     ];
   });
   /** F-198-T05: the table's sort, so Done, %, Hours left and Forecast end sort by value inside their macro-area. */
@@ -1286,6 +1293,7 @@ export class SummaryPanel {
     const macroOf = new Map<string, string>();
     for (const n of this.nodes()) if (n.macroArea) macroOf.set(`${n.repo}:${n.area}`, n.macroArea);
     const words = this.macroWords();
+    const colours = areaTokens(this.nodes());
     const cells = (a: Omit<AreaForecast, 'ref' | 'repo' | 'title'>) => {
       let end = '–';
       if (a.end !== null && a.endHigh !== null) {
@@ -1339,8 +1347,14 @@ export class SummaryPanel {
             order: rank.get(a.ref) ?? '',
             macro,
             project: repoMark(this.repos(), a.repo).name,
-            area: { kind: 'actions' as const, actions: [{ id: 'open', label: a.title }] },
+            // F-166-T30: the name as plain text after a square in the area's own colour (B-213); Open ends the row.
+            area: {
+              kind: 'area' as const,
+              label: a.title,
+              colorToken: colours.get(a.ref.slice(a.repo.length + 1)) ?? '--muted',
+            },
             ...cells(a),
+            open: { kind: 'actions' as const, actions: [{ id: 'open', label: t.smAreaOpen }] },
           },
         })),
       ];

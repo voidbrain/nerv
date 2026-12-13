@@ -52,5 +52,8 @@
       "kind": "distinct",
       "why": "F-164-T20 made the hidden runs; this step stops Collapse all from hiding results"
     }
+  ],
+  "areas": [
+    "workshop-and-planning"
   ]
 }

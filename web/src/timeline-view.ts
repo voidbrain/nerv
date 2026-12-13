@@ -31,7 +31,7 @@ import { calendarMarks } from '../../src/availability.ts';
 import { FastestOrderPanel } from './fastest-order-panel.ts';
 import { GroupPanel } from './group-panel.ts';
 import { QueueForm } from './queue-form.ts';
-import { nightGroup, sessionGroup, type StepGroup } from '../../src/step-groups.ts';
+import { groupItems, nightGroup, sessionGroup, type StepGroup } from '../../src/step-groups.ts';
 import type { CodingJobSummary } from '../../src/coding-job-output.ts';
 import { workingMarker, type WorkingMarker } from '../../src/working-marker.ts';
 
@@ -171,6 +171,7 @@ function sessionTime(start: string, minutes: number): { start: string; end: stri
         (sessionMove)="move($event)"
         (sessionSelect)="groupId.set($event.id)"
         (nightSelect)="groupId.set($event.id)"
+        (itemSelect)="stepOpen.emit($event)"
         (dayToggle)="store.toggleDay($event.date, $event.kind)"
       />
       @if (openGroup(); as g) {
@@ -513,10 +514,10 @@ export class TimelineView {
     this.shownForecast().sessions.map((s) => ({
       id: 'session-' + s.day + (s.time ? 'T' + s.time : ''),
       date: s.day,
-      // The steps ride in the label: bx-calendar names a session by its label only (bricks:B-010), so items shown
-      // apart would not be in its accessible name. F-170-T30: a session kept at another time than 19:00 says it.
-      label: `${s.confirmed ? this.t().tlSession : this.t().tlProposedSession}${s.time ? ' ' + s.time : ''} · ${s.minutes} min · ${s.items.map(this.line).join(', ')}`,
-      items: [],
+      // F-170-T16: the session is a container card (its kind, time and length); each step is a card of its own,
+      // named by its own button. F-170-T30: a session kept at another time than 19:00 says it.
+      label: `${s.confirmed ? this.t().tlSession : this.t().tlProposedSession}${s.time ? ' ' + s.time : ''} · ${s.minutes} min`,
+      items: groupItems(s.items, this.allNodes(), this.repos()),
       // F-170-T30: drawn at its start, 19:00 or the kept time, for its minutes.
       time: sessionTime(s.time ?? this.defaultTime, s.minutes),
     })),
@@ -525,7 +526,7 @@ export class TimelineView {
     this.shownForecast().nights.map((n) => ({
       id: 'night-' + n.day,
       date: n.day,
-      items: n.items.map(this.line),
+      items: groupItems(n.items, this.allNodes(), this.repos()),
       hours: n.hours,
       model: this.draft().night?.model ?? '',
     })),

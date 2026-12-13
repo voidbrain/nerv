@@ -2,7 +2,7 @@
 // its kind, start and length and its steps in order. Invented steps only.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { batchGroup, nightGroup, sessionGroup } from '../src/step-groups.ts';
+import { batchGroup, groupItems, nightGroup, sessionGroup } from '../src/step-groups.ts';
 import type { RiverPlanBatch } from '../src/batch-river.ts';
 import type { WorkGraphNode } from '../src/live-index.ts';
 
@@ -101,5 +101,36 @@ test('F-181-T10: a night starts at the night hour and keeps its hours', () => {
   assert.deepEqual(
     n.steps.map((x) => [x.id, x.hours]),
     [['alpha:S3', 1.5]],
+  );
+});
+
+test('F-170-T16: a session or night lists its steps as cards: project icon, title, hours, one line', () => {
+  const repos = [{ id: 'alpha', emoji: '🅰️', label: 'Alpha' }];
+  const nodes = [
+    node('F-001-T01', { ownerHours: 0.25, agentHours: 0, lane: 'owner', ownerKind: 'check', area: 'core' }),
+    node('F-001-T02', { area: 'misc' }),
+  ];
+  assert.deepEqual(groupItems(['alpha:F-001-T01', 'alpha:F-001-T02', 'beta:F-009-T01'], nodes, repos), [
+    {
+      id: 'alpha:F-001-T01',
+      icon: '🅰️',
+      title: 'Step F-001-T01',
+      duration: '0.25 h',
+      description: 'Alpha:F-001-T01 · core',
+    },
+    {
+      id: 'alpha:F-001-T02',
+      icon: '🅰️',
+      title: 'Step F-001-T02',
+      duration: '2 h',
+      description: 'Alpha:F-001-T02 · misc',
+    },
+    // A step the graph no longer has keeps its ID as its title, with no hours.
+    { id: 'beta:F-009-T01', title: 'beta:F-009-T01' },
+  ]);
+  // A project without an icon shows its name.
+  assert.equal(
+    groupItems(['alpha:F-001-T02'], nodes, [{ id: 'alpha', emoji: null, label: 'Alpha' }])[0]!.icon,
+    'Alpha',
   );
 });

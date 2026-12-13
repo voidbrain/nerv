@@ -35,5 +35,8 @@
   },
   "category": "owner-check",
   "prs": [],
-  "ownerLink": "docs/acceptance/f195-live-checks.md#b-194"
+  "ownerLink": "docs/acceptance/f195-live-checks.md#b-194",
+  "areas": [
+    "backlog-integration"
+  ]
 }
