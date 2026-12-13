@@ -2,9 +2,16 @@
 // model passing at the owner's threshold, and its route names the runner. It writes nothing: the owner's card does.
 // Neutral invented data.
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { describe, it } from 'node:test';
 import { parseRunnerSuggestRequest, suggestRunners } from '../src/step-runner.ts';
 import type { ChoiceCandidate, LedgerRow } from '../src/pilot-model-choice.ts';
+import { Runtime } from '../src/runtime.ts';
+import { makeServer } from '../src/server.ts';
+import { Store } from '../src/store.ts';
 
 const NOW = '2026-12-13T10:00:00.000Z';
 const local: ChoiceCandidate = { model: 'coder:30b', route: 'local', digest: 'coder:30b', paramsMillions: 30 };
@@ -71,5 +78,67 @@ describe('F-185-T03 a runner proposed from the coding pack', () => {
     assert.deepEqual(parseRunnerSuggestRequest({ refs }), { refs });
     for (const bad of [{ refs: [] }, { refs: ['alpha:F-001'] }, { refs: [refs[0], refs[0]] }, { refs, x: 1 }, null])
       assert.throws(() => parseRunnerSuggestRequest(bad), Error);
+  });
+});
+
+describe('F-185-T03 the join: HTTP -> Runtime.suggestRunners -> the Gauntlet ledger and profiles', () => {
+  it('reads the ledger the install names and answers with the runner and evidence; a missing ledger is said', async () => {
+    const home = mkdtempSync(join(tmpdir(), 'nerv-runner-suggest-'));
+    const profiles = join(home, 'gauntlet', 'profiles');
+    mkdirSync(profiles, { recursive: true });
+    const profile = { schemaVersion: 1, id: 'coder', model: 'coder:30b' };
+    writeFileSync(join(profiles, 'coder.json'), JSON.stringify(profile));
+    const hash = createHash('sha256').update(JSON.stringify(profile)).digest('hex');
+    const finished = new Date(Date.now() - 86_400_000).toISOString();
+    const ledger = join(home, 'gauntlet', 'ledger.json');
+    writeFileSync(
+      ledger,
+      JSON.stringify({
+        schemaVersion: 2,
+        entries: ['c1', 'c2'].map((c) => ({ pack: 'coding', case: c, profileHash: hash, status: 'passed', finished })),
+      }),
+    );
+    const saved = process.env.NERV_GAUNTLET_LEDGER;
+    const store = new Store(':memory:', undefined, { home });
+    Object.assign(store, { suggestRunners: Runtime.prototype.suggestRunners.bind({ home } as Runtime) });
+    const token = 's'.repeat(32);
+    const server = makeServer(store, token, { language: 'en', timeZone: 'Europe/Rome' });
+    await new Promise<void>((done) => server.listen(0, '127.0.0.1', () => done()));
+    const origin = `http://127.0.0.1:${(server.address() as import('node:net').AddressInfo).port}`;
+    const ask = async (body: unknown) => {
+      const res = await fetch(origin + '/api/live-index/runners/suggest', {
+        method: 'POST',
+        headers: { authorization: 'Bearer ' + token, 'content-type': 'application/json' },
+        body: JSON.stringify(body),
+      });
+      return { status: res.status, data: (await res.json()) as Record<string, unknown> };
+    };
+    try {
+      process.env.NERV_GAUNTLET_LEDGER = ledger;
+      assert.deepEqual((await ask({ refs: ['alpha:F-001-T01'] })).data, {
+        ok: true,
+        runners: [
+          {
+            ref: 'alpha:F-001-T01',
+            runner: 'opencode-local',
+            evidence: `coding pack: coder:30b 1.00, ${finished.slice(0, 10)}, F-155 table; one pack for every step until F-185-T25`,
+          },
+        ],
+      });
+      assert.equal((await ask({ refs: [] })).status, 400);
+      process.env.NERV_GAUNTLET_LEDGER = join(home, 'none.json');
+      const missing = (await ask({ refs: ['alpha:F-001-T01'] })).data;
+      assert.equal(missing.ok, false);
+      assert.match(String(missing.message), /No Gauntlet ledger at/);
+    } finally {
+      if (saved === undefined) delete process.env.NERV_GAUNTLET_LEDGER;
+      else process.env.NERV_GAUNTLET_LEDGER = saved;
+      await new Promise<void>((done) => {
+        server.close(() => done());
+        server.closeAllConnections();
+      });
+      store.close();
+      rmSync(home, { recursive: true, force: true });
+    }
   });
 });
