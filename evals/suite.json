@@ -358,7 +358,8 @@
         "test/card-ids.browser.mjs",
         "test/mobile-viewport.browser.mjs",
         "test/running-agents.browser.mjs",
-        "test/workshop-river-folds.browser.mjs"
+        "test/workshop-river-folds.browser.mjs",
+        "test/workshop-mock.browser.mjs"
       ],
       "families": [
         "workshop-graph",
