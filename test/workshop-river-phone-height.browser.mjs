@@ -1,0 +1,42 @@
+// @ts-check
+// B-361: on a phone (390 px wide) the River fills the room below its toolbar to the bottom of the window, as
+// mock2-390.png draws it, and its running batch shows; it was a strip a few lines high under the Past heading.
+// At 390x844 and 390x1600, English. In Chrome (run `npm run build` first). Neutral invented data.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { pinClock } from './fixtures/clock.mjs';
+import { browser } from './fixtures/browser.mjs';
+import { riverMock } from './fixtures/river-mock.mjs';
+
+const CLOCK = pinClock();
+
+test('on a phone the River fills the window below its toolbar and shows the running batch', { timeout: 120000 }, async () => {
+  const river = await riverMock({ language: 'en', clock: CLOCK });
+  try {
+    await browser(async (b) => {
+      for (const height of [844, 1600]) {
+        await b.page('Emulation.setDeviceMetricsOverride', { width: 390, height, deviceScaleFactor: 1, mobile: true });
+        await river.open(b);
+        await b.until(`!!document.querySelector('[data-testid="wg-river"] [data-batch-id="q1-b1"]')`, 10000);
+        // Let the River measure its room after the queue tabs and the Landing zone are drawn.
+        await new Promise((done) => setTimeout(done, 500));
+        const m = await b.evaluate(`(() => {
+          const area = document.querySelector('[data-testid="wg-river"] bx-river .bx-rv-scroll');
+          const band = document.querySelector('[data-testid="wg-river"] [data-batch-id="q1-b1"]');
+          area.scrollTop = 0;
+          band.scrollIntoView({ block: 'nearest' });
+          const a = area.getBoundingClientRect();
+          const r = band.getBoundingClientRect();
+          return { top: a.top + scrollY, bottom: a.bottom, height: a.height, all: area.scrollHeight <= area.clientHeight + 1,
+            band: r.height > 0 && r.top >= a.top - 1 && r.bottom <= a.bottom + 1 && r.bottom <= innerHeight + 1 };
+        })()`);
+        // The River's scroll area reaches the window's bottom (or holds all its content), never a strip.
+        assert.ok(m.all || m.height >= height - m.top - 48, `${height}: area ${JSON.stringify(m)}`);
+        assert.ok(m.height >= 360, `${height}: area ${m.height} px tall`);
+        assert.ok(m.band, `${height}: the running batch shows (${JSON.stringify(m)})`);
+      }
+    });
+  } finally {
+    river.close();
+  }
+});

@@ -1,0 +1,140 @@
+// @ts-check
+// The live-shaped River fixture of the mock suites (F-181-T33, B-361): real store batches with running steps and an
+// owner check, a landed train and a landing one with their PRs, a queue set for later. Neutral invented data.
+import assert from 'node:assert/strict';
+import { cpSync, mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import { spawnSync } from 'node:child_process';
+import { Store } from '../../src/store.ts';
+import { databasePath } from '../../src/config.ts';
+import { makeServer } from '../../src/server.ts';
+import { readWorkGraphAnswer } from '../../src/live-index.ts';
+
+/**
+ * Serves the built Workshop on the fixture; `open` logs a page in and shows the River.
+ * @param {{ language: 'en' | 'it', clock: string }} o
+ */
+export async function riverMock({ language, clock }) {
+  const root = mkdtempSync(join(tmpdir(), 'nerv-river-mock-web-'));
+  const home = mkdtempSync(join(tmpdir(), 'nerv-river-mock-home-'));
+  cpSync(resolve('dist/web/browser'), root, { recursive: true });
+  const id = (/** @type {number} */ n) => `F-001-T${String(n).padStart(2, '0')}`;
+  const node = (/** @type {number} */ n, over = {}) => ({
+    id: `alpha:${id(n)}`,
+    repo: 'alpha',
+    stepId: id(n),
+    parent: 'F-001',
+    kind: 'step',
+    title: `Invented step ${n}`,
+    status: 'planned',
+    state: 'available',
+    areas: ['core'],
+    area: 'core',
+    remainingHours: 1,
+    dependsOn: [],
+    placement: n,
+    source: { file: `docs/work/tasks/${id(n)}.json`, url: null },
+    ...over,
+  });
+  const claim = { owner: 'agent-x', since: new Date().toISOString(), expires: null };
+  const nodes = Array.from({ length: 30 }, (_, i) =>
+    i === 3 || i === 13
+      ? node(i + 1, { claim })
+      : i === 5
+        ? node(i + 1, { title: 'Invented owner check', ownerKind: 'check', ownerHours: 0.5, agentHours: 0 })
+        : node(i + 1),
+  );
+  const { snapshot, unknown, ...graph } = readWorkGraphAnswer({
+    version: 1,
+    nodes,
+    edges: [],
+    repos: [{ id: 'alpha', emoji: '🅰', label: 'Alpha' }],
+  });
+  const cli = (/** @type {number} */ q, /** @type {string[]} */ ...a) => {
+    const r = spawnSync(
+      process.execPath,
+      ['--import', 'data:text/javascript,' + encodeURIComponent(clock), 'src/cli.ts', 'queue', String(q), ...a],
+      { env: { ...process.env, HOME: home, NERV_HOME: home, NERV_PORT: '9' }, encoding: 'utf8' },
+    );
+    assert.equal(r.status, 0, r.stderr);
+  };
+  cli(1, 'freeze', ...Array.from({ length: 10 }, (_, i) => `alpha:${id(i + 1)}`));
+  for (const n of [1, 2, 3]) cli(1, 'done', `alpha:${id(n)}`, '--pr', '9');
+  cli(2, 'freeze', ...Array.from({ length: 10 }, (_, i) => `alpha:${id(i + 11)}`));
+  const store = new Store(databasePath(home), undefined, { home });
+  store.forecastSettings().save({
+    queues: 2,
+    hoursPerDay: 4,
+    night: { hours: 3, model: 'local' },
+    runs: [
+      { runner: 'claude', model: 'default', start: 'now' },
+      { runner: 'antigravity', model: 'default', start: 'now' },
+      { runner: 'claude', model: 'default', start: Date.now() + 14 * 3_600_000 },
+    ],
+  });
+  const at = (/** @type {number} */ min) => new Date(Date.now() - min * 60_000).toISOString();
+  Object.assign(store, {
+    liveIndexGraph: () => ({ state: 'ready', screen: 'http://127.0.0.1/', snapshot, unknown, graph }),
+    landingZone: async () => ({
+      state: 'ready',
+      trains: [
+        {
+          repo: 'alpha',
+          number: 71,
+          members: [66, 68],
+          checks: 'passed',
+          failed: [],
+          landed: true,
+          mergedAt: at(170),
+          startedAt: at(200),
+          prs: [
+            { number: 66, title: 'Queue A batch 12', checks: 'passed', merged: true },
+            { number: 68, title: 'Records', checks: 'passed', merged: true },
+          ],
+        },
+        {
+          repo: 'alpha',
+          number: 78,
+          members: [73, 76, 77],
+          checks: 'running',
+          failed: [],
+          landed: false,
+          mergedAt: null,
+          startedAt: at(20),
+          prs: [
+            { number: 73, title: 'Queue B batch 6', checks: 'passed', merged: true },
+            { number: 76, title: 'Records', checks: 'running', merged: false },
+            { number: 77, title: 'Queue A batch 13', checks: 'waiting', merged: false },
+          ],
+        },
+      ],
+    }),
+  });
+  const token = 'k'.repeat(32);
+  const server = makeServer(store, token, { webRoot: root, language, timeZone: 'Europe/Rome' });
+  await new Promise((done) => server.listen(0, '127.0.0.1', () => done(undefined)));
+  const origin = `http://127.0.0.1:${/** @type {import('node:net').AddressInfo} */ (server.address()).port}`;
+  return {
+    /**
+     * Logs the browser in, opens the Workshop and shows the River once its bands and Landing cells are drawn.
+     * @param {{ page: Function, evaluate: Function, until: Function }} b
+     */
+    async open({ page, evaluate, until }) {
+      const login = await (
+        await fetch(origin + '/api/session/codes', { method: 'POST', headers: { authorization: 'Bearer ' + token } })
+      ).json();
+      await page('Page.addScriptToEvaluateOnNewDocument', { source: clock });
+      await page('Page.navigate', { url: origin + '/workshop#code=' + login.code });
+      await until(`!!document.querySelector('[data-testid="wg-view-river"] button')`, 30000);
+      await until(`document.documentElement.lang === '${language}'`, 10000);
+      await evaluate(`document.querySelector('[data-testid="wg-view-river"] button').click()`);
+      await until(`!!document.querySelector('[data-testid="wg-river"] bx-river bx-batch-band')`, 10000);
+    },
+    close() {
+      server.close();
+      rmSync(root, { recursive: true, force: true });
+      rmSync(home, { recursive: true, force: true });
+    },
+  };
+}
