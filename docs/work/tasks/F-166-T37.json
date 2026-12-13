@@ -37,5 +37,8 @@
       "pr": 1479,
       "note": "batch 14"
     }
+  ],
+  "areas": [
+    "backlog-integration"
   ]
 }

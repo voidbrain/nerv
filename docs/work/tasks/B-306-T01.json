@@ -36,5 +36,8 @@
       "pr": 1427,
       "note": "recorded"
     }
+  ],
+  "areas": [
+    "ci-and-tests"
   ]
 }
