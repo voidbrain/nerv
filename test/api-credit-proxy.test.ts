@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { createServer, type IncomingHttpHeaders, type Server } from 'node:http';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
@@ -272,6 +272,17 @@ describe('F-213-T02: a real claude-sdk job never holds the real key (bundled CLI
           timeoutMs: 80_000,
           env: { PATH: process.env.PATH ?? '/usr/bin:/bin', HOME: home },
         })(worktree, 'Look around.', new AbortController().signal);
+        // When the command did not run, say why: the job's summary and what the CLI sent back for the tool call.
+        const why = () =>
+          `${out.testSummary} | ${api.seen
+            .map(
+              (r) =>
+                JSON.stringify(r.body.messages ?? [])
+                  .match(/"tool_result"[^]*$/)?.[0]
+                  ?.slice(0, 1500) ?? '',
+            )
+            .join(' | ')}`;
+        assert.ok(existsSync(dump), `the Bash command did not run: ${why()}`);
         const seen = readFileSync(dump, 'utf8');
         assert.match(seen, /ANTHROPIC_BASE_URL=http:\/\/127\.0\.0\.1/, 'the dump ran');
         assert.match(seen, /claude/, 'ps listed the CLI');

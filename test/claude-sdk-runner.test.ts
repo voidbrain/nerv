@@ -392,15 +392,18 @@ describe('F-213-T02: the API-credit key and the agent name', () => {
       assert.equal(apiCreditKeyStatus(home), 'API-credit key: set');
       assert.ok(!apiCreditKeyStatus(home).includes(FAKE_KEY.slice(0, 12)));
       const file = join(home, 'seat-keys', readdirSync(join(home, 'seat-keys'))[0]!);
-      assert.equal(statSync(file).mode & 0o077, 0, 'readable only by the owner');
       assert.throws(() => writeApiCreditKey(home, 'short'), /does not look like an API key/);
-      // A folder or file left readable by others is made private again before the key is written.
-      const { chmodSync } = await import('node:fs');
-      chmodSync(join(home, 'seat-keys'), 0o755);
-      chmodSync(file, 0o644);
-      writeApiCreditKey(home, FAKE_KEY);
-      assert.equal(statSync(join(home, 'seat-keys')).mode & 0o777, 0o700);
-      assert.equal(statSync(file).mode & 0o777, 0o600);
+      // POSIX modes only: Windows has no owner, group and other bits (as test/seat-pool.test.ts).
+      if (process.platform !== 'win32') {
+        assert.equal(statSync(file).mode & 0o077, 0, 'readable only by the owner');
+        // A folder or file left readable by others is made private again before the key is written.
+        const { chmodSync } = await import('node:fs');
+        chmodSync(join(home, 'seat-keys'), 0o755);
+        chmodSync(file, 0o644);
+        writeApiCreditKey(home, FAKE_KEY);
+        assert.equal(statSync(join(home, 'seat-keys')).mode & 0o777, 0o700);
+        assert.equal(statSync(file).mode & 0o777, 0o600);
+      }
     } finally {
       rmSync(home, { recursive: true, force: true });
     }
