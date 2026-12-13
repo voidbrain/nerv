@@ -51,6 +51,8 @@ describe('landingTrains', () => {
         failed: [],
         landed: false,
         mergedAt: null,
+        startedAt: null,
+        prs: [11, 12, 13].map((number) => ({ number, title: null, checks: null, merged: false })),
       },
       {
         repo: 'alpha',
@@ -60,6 +62,8 @@ describe('landingTrains', () => {
         failed: [],
         landed: true,
         mergedAt: '2026-12-12T20:00:00Z',
+        startedAt: null,
+        prs: [{ number: 14, title: null, checks: null, merged: false }],
       },
       {
         repo: 'alpha',
@@ -69,7 +73,32 @@ describe('landingTrains', () => {
         failed: [{ name: 'browser (it)', url: RUN }],
         landed: false,
         mergedAt: null,
+        startedAt: null,
+        prs: [15, 16].map((number) => ({ number, title: null, checks: null, merged: false })),
       },
+    ]);
+  });
+
+  // Batch 56 (river v2 mock, Landing zone): each PR cell names its title and its own checks in words, read from the
+  // same gh list, and the train says when it started; a member not in the list keeps its number alone.
+  it('names each member PR with its title, its own checks and whether it merged, and the train its start', () => {
+    const list = [
+      pr(201, 'train/21-22-23', { createdAt: '2026-12-12T21:10:00Z' }),
+      pr(21, 'queue-b/batch-6', {
+        title: 'Queue B batch 6',
+        state: 'MERGED',
+        mergedAt: '2026-12-12T21:30:00Z',
+        statusCheckRollup: [{ name: 'test', status: 'COMPLETED', conclusion: 'SUCCESS' }],
+      }),
+      pr(22, 'records/x', { title: 'Records' }),
+      pr(23, 'queue-a/batch-13', { title: 'Queue A batch 13', statusCheckRollup: [] }),
+    ];
+    const [train] = landingTrains('alpha', list, NOW);
+    assert.equal(train!.startedAt, '2026-12-12T21:10:00Z');
+    assert.deepEqual(train!.prs, [
+      { number: 21, title: 'Queue B batch 6', checks: 'passed', merged: true },
+      { number: 22, title: 'Records', checks: 'running', merged: false },
+      { number: 23, title: 'Queue A batch 13', checks: 'waiting', merged: false },
     ]);
   });
 
