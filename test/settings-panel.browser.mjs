@@ -13,6 +13,7 @@ import { browser } from './fixtures/browser.mjs';
 import { AXE_SOURCE, axeRun } from './fixtures/axe.mjs';
 
 const SAVED = { en: 'Settings saved.', it: 'Impostazioni salvate.' };
+const SHOW_DONE = { en: 'Show done', it: 'Mostra fatti' };
 
 for (const language of /** @type {const} */ (['en', 'it'])) {
   test(
@@ -80,6 +81,18 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           await evaluate(`${panel}.querySelector('[data-testid="st-pair"]').click()`);
           await until(`!!${panel}.querySelector('[data-testid="st-code"]')?.textContent.trim()`, 10000);
           assert.equal(await evaluate(`!!${panel}.querySelector('svg.qr path')`), true);
+          // F-166-T37: the Workshop's one saved Show done (live-index/views) switched from Settings too.
+          const showDone = `${panel}.querySelector('[data-testid="st-show-done"] [role="switch"]')`;
+          await until(`${showDone}?.getAttribute('aria-checked') === 'false'`, 10000);
+          assert.equal(
+            await evaluate(`${panel}.querySelector('[data-testid="st-show-done"]').textContent.trim()`),
+            SHOW_DONE[language],
+          );
+          await evaluate(`${showDone}.click()`);
+          await until(`${showDone}.getAttribute('aria-checked') === 'true'`, 5000);
+          for (let i = 0; i < 50 && !store.workshopViews().get().showDone; i++)
+            await new Promise((done) => setTimeout(done, 100));
+          assert.equal(store.workshopViews().get().showDone, true);
           await evaluate(AXE_SOURCE);
           assert.deepEqual(await evaluate(axeRun('nerv-settings-panel')), { violations: [], undecided: [] }, 'axe');
           await page('Emulation.setDeviceMetricsOverride', {
