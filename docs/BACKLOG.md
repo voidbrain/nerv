@@ -9,11 +9,11 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 | | Features | | Bugs | |
 |---|---:|---:|---:|---:|
 | | **Opened** | **Closed** | **Opened** | **Closed** |
-| **This week** | 30 | 8 | 121 | 81 |
+| **This week** | 30 | 8 | 122 | 81 |
 
 | Status | Features | Bugs |
 |---|---:|---:|
-| **Open** | 105 | 133 |
+| **Open** | 105 | 134 |
 | **Require Human 🧑** | 17 | 14 |
 
 ### Require Human 🧑
@@ -38,7 +38,7 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 <!-- recap:end -->
 
 <!-- totals:start -->
-**Remaining effort:** 932 h agent + 29.25 h owner across 733 open steps of 104 features and 132 other records. 182.5 h of actual effort recorded on 159 steps. Generated from the task files.
+**Remaining effort:** 937 h agent + 29.25 h owner across 735 open steps of 104 features and 133 other records. 182.5 h of actual effort recorded on 159 steps. Generated from the task files.
 <!-- totals:end -->
 
 ## Work items
@@ -1235,6 +1235,48 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Opened | 2026-11-26 |
 | Verification | Pending |
 | Reviewed | 2026-11-26 |
+
+</details>
+
+---
+
+### <a id="b-368"></a>[🐞 B-368](#top)
+
+**The River does not show the work really running: the main session's agents and landers are invisible, closed batches stay Running**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🔴 Open | 🔺 P1 | 🔴 Large | 5 h | — | — | 🤖 | — | — |
+
+💻 **→** Next: B-368-T01 — Failing test, then a finished batch reads Finished and the queue head names the real runner (Planned).
+
+| | |
+|---|---|
+| **Issue** | Owner 2026-12-13 20:20 with a screenshot: 'i think i still dont see situation real time'. At that moment the River showed A·1 Running since 12:13 (5/10) and B·1 'opencode-local' Running since 19:29 (2/10), both batches already finished, and no Landing zone. What was really running: a Bricks agent (River speed, ticks, calendar), an agent on F-213-T02, and landers for #1584 and #1585. Causes: (1) the main session's Claude Code agents are not NERV jobs, so the job view and the River never see them; (2) its landers (tools/merge-when-green.mjs) do not write NERV's landings table (F-191-T07), so the Landing zone stays empty; (3) a batch whose steps are all done or skipped stays Running until someone writes the sweep and the report; (4) queue 2 shows runner opencode-local though a Claude agent ran it. |
+| **Reproduce** | Run a batch with a Claude Code subagent and land with tools/merge-when-green.mjs: the River shows no running agent and no train; finish every step but leave the sweep open: the batch stays Running |
+| **Check** | Every agent and lander the main session starts shows in NERV as it runs (the job view and the River's queue head, runner, current step; the Landing zone with the train, its PRs and checks), through one small reporting command or the lander writing NERV's landings table; a batch whose steps are all done or skipped reads Finished, not Running, even before its sweep; the queue head names the runner that actually ran; a browser test covers a running external agent, a train from merge-when-green, and a finished batch |
+
+**Steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Depends on | Unlocks | Areas | PRs |
+|---|---|---|---|---|---|---|---|---|---|
+| 🟡 Medium | <a id="b-368-t01"></a>B-368-T01 — Failing test, then a finished batch reads Finished and the queue head names the real runner | — | 0 h | 2 h | Planned | — | [B-368-T02](#b-368-t02) | workshop-and-planning | [PR #1586](https://github.com/voidbrain/nerv/pull/1586) recorded |
+| 🟡 Medium | <a id="b-368-t02"></a>B-368-T02 — The main session's agents and merge-when-green trains show in the River as they run | — | 0 h | 3 h | Planned | [B-368-T01](#b-368-t01) | — | workshop-and-planning | [PR #1586](https://github.com/voidbrain/nerv/pull/1586) recorded |
+| 🔴 Large | **Total** | — | 0 h (0 of 2 steps recorded) | 5 h | 0 of 2 completed | | | | |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/B-368.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: B-368-T01: [PR #1586](https://github.com/voidbrain/nerv/pull/1586) recorded · B-368-T02: [PR #1586](https://github.com/voidbrain/nerv/pull/1586) recorded. — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-13 |
+| Verification | Pending |
+| Reviewed | 2026-12-13 |
 
 </details>
 
