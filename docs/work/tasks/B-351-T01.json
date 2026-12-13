@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "id": "B-351-T01",
+  "parent": "B-351",
+  "title": "The River's Zoom regroups the pool by its level",
+  "goal": "The River's Zoom regroups the pool by its level",
+  "status": "implemented",
+  "acceptance": [
+    "Browser test committed failing first (test/workshop-river-fit.browser.mjs, B-351): each Zoom level draws its own pool heads, Week by week, Month by month, All in one group; unit test of riverPool's zoom spans; en and it; axe"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "2 h agent",
+    "basis": "Estimated 2026-12-13 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-13",
+    "agentHours": 2
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 1568,
+      "note": "batch 55"
+    }
+  ],
+  "areas": [
+    "workshop-and-planning"
+  ]
+}

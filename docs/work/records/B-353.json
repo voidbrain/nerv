@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "B-353",
+  "kind": "bug",
+  "title": "The River starts far down the page: an empty band above the queue heads",
+  "priority": "P2",
+  "opened": "2026-12-13",
+  "reviewed": "2026-12-13"
+}
