@@ -9,11 +9,11 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 | | Features | | Bugs | |
 |---|---:|---:|---:|---:|
 | | **Opened** | **Closed** | **Opened** | **Closed** |
-| **This week** | 29 | 8 | 114 | 81 |
+| **This week** | 29 | 8 | 115 | 81 |
 
 | Status | Features | Bugs |
 |---|---:|---:|
-| **Open** | 104 | 126 |
+| **Open** | 104 | 127 |
 | **Require Human 🧑** | 17 | 14 |
 
 ### Require Human 🧑
@@ -38,7 +38,7 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 <!-- recap:end -->
 
 <!-- totals:start -->
-**Remaining effort:** 911.75 h agent + 29.25 h owner across 717 open steps of 103 features and 125 other records. 182.5 h of actual effort recorded on 159 steps. Generated from the task files.
+**Remaining effort:** 913.75 h agent + 29.25 h owner across 718 open steps of 103 features and 126 other records. 182.5 h of actual effort recorded on 159 steps. Generated from the task files.
 <!-- totals:end -->
 
 ## Work items
@@ -801,6 +801,47 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Opened | 2026-12-12 |
 | Verification | Pending |
 | Reviewed | 2026-12-12 |
+
+</details>
+
+---
+
+### <a id="b-361"></a>[🐞 B-361](#top)
+
+**At 390 px the River collapses to a thin strip: past, run block and flow are not visible**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🔴 Open | 🔺 P1 | 🟡 Medium | 2 h | — | — | 🤖 | — | — |
+
+💻 **→** Next: B-361-T01 — Failing browser test at 390 px, then the River fills the height on a phone (Planned).
+
+| | |
+|---|---|
+| **Issue** | Seen 2026-12-13 comparing #1573's render docs/design/river-v2/built-2026-12-13-390.png with the approved mock mock2-390.png: under the toolbar and queue tabs only the Past heading and one train line show, then the card ends and the page is empty; the agent noted it already did so before batch 56. |
+| **Reproduce** | Render the Workshop River at 390x1600 with the mock suite's fixture (test/workshop-river-mock.browser.mjs): the River's scroll area is a strip a few lines high; Running, Landing and the flow are cut off |
+| **Check** | At 390 px the River fills the space below its toolbar to the bottom of the page and shows the chosen queue's past line, landing, now line, running batch and the flow as in mock2-390.png; a browser test at 390x844 and 390x1600 measures the River's height (at least the window minus the header) and finds the running batch visible; the side-by-side picture beside mock2-390.png in the step evidence |
+
+**Steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
+|---|---|---|---|---|---|---|---|
+| 🟡 Medium | <a id="b-361-t01"></a>B-361-T01 — Failing browser test at 390 px, then the River fills the height on a phone | — | 0 h | 2 h | Planned | workshop-and-planning | [PR #1574](https://github.com/voidbrain/nerv/pull/1574) recorded |
+| 🟡 Medium | **Total** | — | 0 h (0 of 1 steps recorded) | 2 h | 0 of 1 completed | | |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/B-361.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: B-361-T01: [PR #1574](https://github.com/voidbrain/nerv/pull/1574) recorded. — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-13 |
+| Verification | Pending |
+| Reviewed | 2026-12-13 |
 
 </details>
 
