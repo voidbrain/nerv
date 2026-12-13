@@ -58,6 +58,16 @@ worktree but keep shell and network actions under the agent's own guard; `bypass
   repository ("su nerv", "in nerv", "nerv:F-…", or the only allowlisted one); OpenCode with no model named uses the
   owner's local model. A missing part is one question, never a guess.
 
+## Queue jobs
+
+The number of queues that run is the Timeline's Queues in parallel (none saved: none run). For each queue the service's
+queue supervisor proposes one Blue `queue.start_batch` card per batch: each open step with its repository, runner and
+model (the step's runner, else the queue's + Queue run, else `config.json` `queueRunner`, default `claude` with its
+default model) and the fixed prompt every agent is told. Approving it starts those steps one at a time, each a coding job
+as above, through the nervous process (`queue.startStep`, re-checked before every step). A lower count lets the running
+step finish and starts nothing more; after a restart a job whose runner is gone stays uncertain until `nerv eva
+reconcile`, and the batch asks for a new card. Design: [F-185-T04](../design/F-185-T04.md).
+
 ## Stage 2: the job view
 
 - **Live output:** a bounded, read-only stream per job (server-sent events), with tokens and secrets redacted; ends
