@@ -4,7 +4,7 @@
   "parent": "B-163",
   "title": "Checker reads record status; refresh the stale rows",
   "goal": "The checker fails on a gap citing a closed or archived record, and every current row passes",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "B-163-T01 passes unchanged",
     "ASI08, LLM06, LLM08 and LLM10 cite the tests F-063, F-064 and F-065 delivered, or an open record for what is still missing"
@@ -34,10 +34,10 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "1 h",
-    "basis": "Estimated 2026-11-26: read status from the records, re-read four rows. Not a measurement.",
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-11-26: read status from the records, re-read four rows. Not a measurement. Closed 2026-12-13 (health sweep): PRs #1316 merged with every check green; #1316 landed as 606a87a6c, main CI run(s) 48296751330,48296751350,48296751598 green; acceptance automated.",
     "reviewed": "2026-11-26",
-    "agentHours": 1,
+    "agentHours": 0,
     "baselineAgentHours": 1,
     "estimateAgentHours": 1
   },

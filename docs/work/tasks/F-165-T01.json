@@ -4,7 +4,7 @@
   "parent": "F-165",
   "title": "Status reader: public status pages, cached",
   "goal": "NERV knows which outside services report an incident",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Owner 2026-12-02 in chat",
     "One reader per provider from its public status API (Statuspage JSON where available), a timeout, a 10-minute cache, no credentials; a failing page shows \"unknown\", never an error; tests with recorded fixtures, no network"
@@ -33,10 +33,10 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "1.5 h agent",
-    "basis": "Estimated 2026-12-02 at agent speed. Not a measurement.",
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-02 at agent speed. Not a measurement. Closed 2026-12-13 (health sweep): PRs #1312 merged with every check green; #1312 landed as 41c60925f, main CI run(s) 48292457105,48292457195,48292457175 green; acceptance automated.",
     "reviewed": "2026-12-02",
-    "agentHours": 1.5,
+    "agentHours": 0,
     "baselineAgentHours": 1.5,
     "estimateAgentHours": 1.5
   },

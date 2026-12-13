@@ -436,6 +436,7 @@ test('F-102-T03: resultText reports applied (with restart & after-start health c
       nervous: true,
       brain: true,
       failures: [],
+      waitedMs: 0,
     },
   };
 

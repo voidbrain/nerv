@@ -4,7 +4,7 @@
   "parent": "B-301",
   "title": "Start the version button's accessible name with its visible text",
   "goal": "Start the version button's accessible name with its visible text",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "test/axe-routes.browser.mjs passes on /dashboard/ with no label-content-name-mismatch; the aria-label starts with the visible text (test/dashboard.test.ts).",
     "2026-12-10, implemented in #1415: the aria-label is the visible text, then the commit and how to copy it (web/public/dashboard/dashboard.js showBuild); test/axe-routes.browser.mjs and test/dashboard.test.ts pass"
@@ -25,10 +25,10 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "0.25 h agent",
-    "basis": "Estimated 2026-12-10 at agent speed. Not a measurement.",
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-10 at agent speed. Not a measurement. Closed 2026-12-13 (health sweep): PRs #1415 merged with every check green; #1415 landed as 7bd71653e, main CI run(s) 48555941918,48555941864,48555941920 green; acceptance automated.",
     "reviewed": "2026-12-10",
-    "agentHours": 0.25
+    "agentHours": 0
   },
   "category": "code",
   "prs": [

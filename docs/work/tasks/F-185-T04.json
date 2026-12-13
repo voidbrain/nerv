@@ -37,12 +37,12 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "3 h agent",
-    "basis": "Estimated 2026-12-08 at agent speed. Not a measurement. Re-estimated 2026-12-10 from 4 h to 2.75 h by the calibration (node tools/work-items.mjs calibrate: 30 steps closed since 2026-11-26, median actual/baseline 0.75): feature build steps of 3 h or more such as F-005-T15 (0.17x), F-164-T82 (0.5x) and F-164-T41 (0.83x) took less.",
-    "reviewed": "2026-12-12",
-    "agentHours": 3,
+    "estimate": "5 h agent",
+    "basis": "Estimated 2026-12-08 at agent speed. Not a measurement. Re-estimated 2026-12-10 from 4 h to 2.75 h by the calibration (node tools/work-items.mjs calibrate: 30 steps closed since 2026-11-26, median actual/baseline 0.75): feature build steps of 3 h or more such as F-005-T15 (0.17x), F-164-T82 (0.5x) and F-164-T41 (0.83x) took less. Re-estimated 2026-12-13 from 3 h to 5 h after the re-reviewed design (docs/design/F-185-T04.md, #1588): jobs start through a nervous RPC queue.startStep, EVA recovery at nervous start, one card per queue per batch, queue_grants and queue_jobs tables; owner \"ok estimates\" 2026-12-13.",
+    "reviewed": "2026-12-13",
+    "agentHours": 5,
     "baselineAgentHours": 4,
-    "estimateAgentHours": 3
+    "estimateAgentHours": 5
   },
   "category": "code",
   "prs": [
@@ -78,10 +78,12 @@
       "note": "skipped, Queue C batch 5"
     },
     {
-      "pr": 1584,
-      "note": "skipped, queue 2 batch 15",
       "pr": 1588,
       "note": "design reviewed, Queue 2"
+    },
+    {
+      "pr": 1595,
+      "note": "re-estimated"
     }
   ],
   "areas": [

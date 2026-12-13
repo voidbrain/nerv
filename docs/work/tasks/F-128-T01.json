@@ -4,7 +4,7 @@
   "parent": "F-128",
   "title": "Measure a coding job's instruction load and refuse a route that cannot hold it",
   "goal": "Before each step NERV counts the instruction load and task prompt and refuses a route whose context cannot hold it with headroom",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "A failing-first test: a coding job on a route with a context window below instructionTokens + taskTokens + 16,384 (or below 32,768) is refused at admission with the measured numbers in the reason, and nothing runs",
     "The load counts AGENTS.md, CLAUDE.md, the procedure files the step triggers and the task prompt, with the route token counter or characters / 4 when it has none",
@@ -35,10 +35,10 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "2.5 h agent",
-    "basis": "Estimated 2026-11-25: a counter over the instruction files, an admission check in the coding job and its tests. Not a measurement.",
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-11-25: a counter over the instruction files, an admission check in the coding job and its tests. Not a measurement. Closed 2026-12-13 (health sweep): PRs #1329 merged with every check green; #1329 landed as 41c60925f, main CI run(s) 48292457105,48292457195,48292457175 green; acceptance automated.",
     "reviewed": "2026-11-25",
-    "agentHours": 2.5,
+    "agentHours": 0,
     "baselineAgentHours": 2.5,
     "estimateAgentHours": 2.5
   },
