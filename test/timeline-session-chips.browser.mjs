@@ -33,7 +33,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
     const home = mkdtempSync(join(tmpdir(), 'nerv-session-chips-home-'));
     cpSync(resolve('dist/web/browser'), root, { recursive: true });
     const id = (n) => `F-001-T${String(n).padStart(2, '0')}`;
-    // Fourteen owner checks with long titles: a session a day for the whole week, each label listing several steps.
+    // Fourteen owner checks with long titles: a session a day for the whole week, each session holding several step cards (F-170-T16).
     const { snapshot, unknown, ...graph } = readWorkGraphAnswer({
       version: 1,
       nodes: Array.from({ length: 14 }, (_, i) => ({
@@ -80,21 +80,22 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         await new Promise((done) => setTimeout(done, 200));
         // Every session card: its box inside its day cell, and any text wider than its box clipped with an ellipsis.
         const spills =
-          await evaluate(`[...document.querySelectorAll('nerv-timeline bx-step-card[data-cal-session]')].flatMap((card) => {
+          await evaluate(`[...document.querySelectorAll('nerv-timeline bx-step-card[data-cal-session], nerv-timeline bx-step-card[data-cal-item]')].flatMap((card) => {
           // F-170-T30: a session with a time is drawn in the week's hour grid, in its day's column ([data-cal-at]).
           const cell = card.closest('[data-cal-day], [data-cal-at]').getBoundingClientRect();
+          const name = card.dataset.calSession ?? card.dataset.calItem;
           const out = [];
           const box = card.getBoundingClientRect();
-          if (box.right > cell.right + 0.5 || box.left < cell.left - 0.5) out.push(card.dataset.calSession + ': card outside its day');
+          if (box.right > cell.right + 0.5 || box.left < cell.left - 0.5) out.push(name + ': card outside its day');
           for (const el of [card, ...card.querySelectorAll('*')]) {
             if (el.scrollWidth <= el.clientWidth + 1 || !el.textContent.trim()) continue;
             const s = getComputedStyle(el);
             const clipped = s.overflowX === 'hidden' || s.overflowX === 'clip';
-            if (!clipped) out.push(card.dataset.calSession + ': text spills from ' + el.tagName.toLowerCase() + '.' + el.className);
-            else if (el.children.length === 0 && s.textOverflow !== 'ellipsis') out.push(card.dataset.calSession + ': cut without an ellipsis');
+            if (!clipped) out.push(name + ': text spills from ' + el.tagName.toLowerCase() + '.' + el.className);
+            else if (el.children.length === 0 && s.textOverflow !== 'ellipsis') out.push(name + ': cut without an ellipsis');
           }
-          // The whole label is in the card's tooltip.
-          if (!card.querySelector('[title*="F-001-T"]') && !(card.getAttribute('title') ?? '').includes('F-001-T')) out.push(card.dataset.calSession + ': no tooltip with the whole label');
+          // The whole label is in the card's tooltip. F-170-T16: the label is the session's kind and length; its steps are cards of their own.
+          if (card.dataset.calSession && !card.querySelector('[title*=" min"]') && !(card.getAttribute('title') ?? '').includes(' min')) out.push(card.dataset.calSession + ': no tooltip with the whole label');
           return out;
         })`);
         assert.deepEqual(spills, [], 'every session card stays inside its day');

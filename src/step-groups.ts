@@ -6,6 +6,7 @@
 import type { RiverPlanBatch } from './batch-river.ts';
 import { NIGHT_HOUR, SESSION_HOUR, stepHours, type ForecastNight, type ForecastSession } from './forecast.ts';
 import type { WorkGraphNode } from './live-index.ts';
+import { repoMark, type RepoName } from './workshop-cards.ts';
 
 export interface GroupStep {
   id: string;
@@ -100,4 +101,38 @@ export function nightGroup(n: ForecastNight, nodes: readonly WorkGraphNode[]): S
     hours: n.hours,
     steps: stepsOf(n.items, nodes),
   };
+}
+
+/** F-170-T16: a step's card in a session or night (🧱 Bricks CalendarItem): project icon, title, hours, one line. */
+export interface GroupItem {
+  id: string;
+  icon?: string;
+  title: string;
+  duration?: string;
+  description?: string;
+}
+
+/**
+ * F-170-T16: the steps named by `ids` as cards. The graph carries no goal text, so the one line is the step's
+ * reference and its area; an ID the graph no longer has keeps its ID as its title.
+ */
+export function groupItems(
+  ids: readonly string[],
+  nodes: readonly WorkGraphNode[],
+  repos: readonly RepoName[],
+): GroupItem[] {
+  const byId = new Map(nodes.map((n) => [n.id, n]));
+  return ids.map((id) => {
+    const n = byId.get(id);
+    if (!n) return { id, title: id };
+    const { mark, name } = repoMark(repos, n.repo);
+    const hours = stepHours(n);
+    return {
+      id,
+      icon: mark,
+      title: n.title,
+      ...(hours === null ? {} : { duration: `${hours} h` }),
+      description: `${name}:${n.stepId} · ${n.area}`,
+    };
+  });
 }
