@@ -434,3 +434,83 @@ test('F-181-T28: a milestone carries the pool steps it waits on, in Workshop ord
     ],
   );
 });
+
+// B-351 (owner 2026-12-13: "day-week.. menu does nothing"): the River's Zoom regroups the pool by its level: Day by day
+// (today, tomorrow, each day, next week, later), Week by week, Month by calendar month, 3 and 6 months by quarters and
+// halves from this month, All in one group; a step with no forecast start stays under later; milestones follow.
+test('B-351: the pool groups by the zoom level, from days to one group', () => {
+  const now = new Date(2026, 11, 13, 10, 0).getTime();
+  const at = (days: number) => new Date(2026, 11, 13 + days, 12, 0).getTime();
+  const days = [0, 1, 3, 9, 20, 40, 100, 200];
+  const nodes = [
+    ...days.map((_, i) => node(`P${i}`, { placement: i, parent: 'F-001' })),
+    node('N1', { placement: 99 }),
+  ];
+  const items = days.map((d, i) => ({ id: `alpha:P${i}`, start: at(d), end: at(d) + 3_600_000 }));
+  const ids = (zoom: Parameters<typeof riverPool>[5]) =>
+    riverPool(nodes, [], items, now, [], zoom).groups.map((g) => [g.id, g.steps.length]);
+  assert.deepEqual(ids('day'), [
+    ['today', 1],
+    ['tomorrow', 1],
+    ['day-2026-12-16', 1],
+    ['next-week', 1],
+    ['later', 5],
+  ]);
+  assert.deepEqual(ids(undefined), ids('day'));
+  assert.deepEqual(ids('week'), [
+    ['week-2026-12-13', 3],
+    ['week-2026-12-20', 1],
+    ['week-2026-12-27', 1],
+    ['week-2027-01-17', 1],
+    ['week-2027-03-21', 1],
+    ['week-2027-06-27', 1],
+    ['later', 1],
+  ]);
+  assert.deepEqual(ids('month'), [
+    ['month-2026-12', 4],
+    ['month-2027-01', 2],
+    ['month-2027-03', 1],
+    ['month-2027-07', 1],
+    ['later', 1],
+  ]);
+  assert.deepEqual(ids('3m'), [
+    ['months-2026-12', 6],
+    ['months-2027-03', 1],
+    ['months-2027-06', 1],
+    ['later', 1],
+  ]);
+  assert.deepEqual(ids('6m'), [
+    ['months-2026-12', 7],
+    ['months-2027-06', 1],
+    ['later', 1],
+  ]);
+  assert.deepEqual(ids('all'), [
+    ['all', 8],
+    ['later', 1],
+  ]);
+  const month = riverPool(nodes, [], items, now, [], 'month');
+  assert.deepEqual(
+    month.groups.map((g) => [g.bucket, g.day, g.until]),
+    [
+      ['month', '2026-12-01', '2026-12-31'],
+      ['month', '2027-01-01', '2027-01-31'],
+      ['month', '2027-03-01', '2027-03-31'],
+      ['month', '2027-07-01', '2027-07-31'],
+      ['later', null, null],
+    ],
+  );
+  assert.deepEqual(
+    riverPool(nodes, [], items, now, [], '3m').groups.map((g) => [g.day, g.until]),
+    [
+      ['2026-12-01', '2027-02-28'],
+      ['2027-03-01', '2027-05-31'],
+      ['2027-06-01', '2027-08-31'],
+      [null, null],
+    ],
+  );
+  // The milestone of F-001 lands with its last step, in July: under July's group.
+  assert.deepEqual(
+    month.milestones.map((m) => [m.id, m.group]),
+    [['feature alpha:F-001', 'month-2027-07']],
+  );
+});
