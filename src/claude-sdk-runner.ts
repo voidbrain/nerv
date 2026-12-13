@@ -6,11 +6,13 @@ import { scrubAgentEnv } from './coding-agents.ts';
 import { gitCommandEnv, toolDirs, type CodingJobAgentRunner } from './coding-job.ts';
 import { redactOutput } from './coding-job-output.ts';
 import { readSeatKey, seatKeyPath, writeSeatKey, type ApiCreditCaps } from './config.ts';
+import type { CreditGrant } from './api-credit-proxy.ts';
 
 /**
  * F-213-T02: a coding job on the Claude Agent SDK, billed to the owner's Console API credit (the credit does not cover
- * the Claude Code CLI, it does cover the Agent SDK; found 2026-12-13). The key comes from NERV's private key store and
- * reaches only the SDK's environment; a per-job and a per-day cost cap stop the job, with the reason in words.
+ * the Claude Code CLI, it does cover the Agent SDK; found 2026-12-13). The key stays in NERV's process: the job reaches
+ * the API through the API-credit proxy with a token of its own (src/api-credit-proxy.ts). A per-job and a per-day cost
+ * cap stop the job, with the reason in words.
  */
 
 /** The models a job on the API credit may use: Sonnet for most steps, Haiku for mechanical ones. */
@@ -61,8 +63,14 @@ export class ApiCreditSpend {
   }
 }
 
+/** The API-credit proxy as the runner uses it (tests pass a fake). */
+export interface ApiCredit {
+  key: () => string | undefined;
+  grant: (budgetUsd: number) => Promise<CreditGrant>;
+}
+
 export interface ClaudeSdkRunnerOptions {
-  apiKey: () => string | undefined;
+  credit: ApiCredit;
   model?: string;
   caps: ApiCreditCaps;
   spend: ApiCreditSpend;
@@ -112,10 +120,8 @@ export function createClaudeSdkRunner(options: ClaudeSdkRunnerOptions): CodingJo
     throw new Error(`A claude-sdk job runs on Sonnet or Haiku: ${SDK_MODELS.join(' or ')}.`);
   const query = options.query ?? (sdkQuery as SdkQuery);
   return async (worktree, prompt, signal, onOutput) => {
-    const key = options.apiKey();
+    const key = options.credit.key();
     if (!key) throw new Error('setup: no API-credit key: run nerv job key (it asks for the key without showing it)');
-    // The key is hidden from everything the job shows, whatever the agent prints.
-    const hide = (text: string) => redactOutput(hideKey(text, key));
     const day = options.today();
     const spent = options.spend.spentOn(day);
     const left = options.caps.dayUsd - spent;
@@ -129,6 +135,9 @@ export function createClaudeSdkRunner(options: ClaudeSdkRunnerOptions): CodingJo
     const budget = Math.min(options.caps.jobUsd, left);
     // Reserved before the run, so a job started meanwhile sees it; settled to the cost when the result arrives.
     const reservation = options.spend.add(day, budget);
+    const grant = await options.credit.grant(budget);
+    // The key and the job's token are hidden from everything the job shows, whatever the agent prints.
+    const hide = (text: string) => redactOutput(hideKey(hideKey(text, key), grant.token));
     const abortController = new AbortController();
     let stopped: string | null = null;
     const stop = (why: string) => {
@@ -140,6 +149,7 @@ export function createClaudeSdkRunner(options: ClaudeSdkRunnerOptions): CodingJo
     if (signal.aborted) onAbort();
     else signal.addEventListener('abort', onAbort, { once: true });
     const env = options.env ?? process.env;
+    let settled = false;
     try {
       let result: Extract<SDKMessage, { type: 'result' }> | undefined;
       for await (const message of query({
@@ -147,13 +157,15 @@ export function createClaudeSdkRunner(options: ClaudeSdkRunnerOptions): CodingJo
         options: {
           cwd: worktree,
           model,
-          // Only what the agent needs to find its tools, and the key; NERV's own secrets never pass. The scrub makes the
-          // CLI strip Anthropic and cloud credentials from the environment of its Bash, hooks and MCP servers, and
-          // runs it in the default mode whatever is asked.
+          // Only what the agent needs to find its tools, the proxy's address and the job's token; never the key, never
+          // NERV's own secrets. The scrub makes the CLI strip the token from the environment of its Bash, hooks and MCP
+          // servers, and runs it in the default mode whatever is asked. No telemetry or other calls past the proxy.
           env: {
             ...scrubAgentEnv(gitCommandEnv(env, toolDirs(env.HOME))),
-            ANTHROPIC_API_KEY: key,
+            ANTHROPIC_BASE_URL: grant.baseUrl,
+            ANTHROPIC_API_KEY: grant.token,
             CLAUDE_CODE_SUBPROCESS_ENV_SCRUB: '1',
+            CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1',
           },
           tools: SDK_TOOLS,
           permissionMode: 'default',
@@ -177,11 +189,10 @@ export function createClaudeSdkRunner(options: ClaudeSdkRunnerOptions): CodingJo
       if (stopped) throw new Error(stopped);
       if (!result)
         return { testPassed: false, testSummary: 'claude-sdk ended without a result.', tokens: 0, costUsd: 0 };
-      const costUsd = result.total_cost_usd;
+      // The proxy's count of what the API reported, not the SDK's estimate.
+      const { tokens, costUsd } = grant.usage();
       options.spend.settle(reservation, costUsd);
-      let tokens = 0;
-      for (const u of Object.values(result.modelUsage ?? {}))
-        tokens += u.inputTokens + u.outputTokens + u.cacheReadInputTokens + u.cacheCreationInputTokens;
+      settled = true;
       if (result.subtype === 'error_max_budget_usd')
         return {
           testPassed: false,
@@ -196,6 +207,9 @@ export function createClaudeSdkRunner(options: ClaudeSdkRunnerOptions): CodingJo
       if (stopped) throw new Error(`claude-sdk ${stopped}`);
       throw new Error(hide(`claude-sdk could not run: ${err instanceof Error ? err.message : String(err)}`));
     } finally {
+      grant.revoke();
+      // Without a result the reservation stays, unless the proxy already counted more.
+      if (!settled) options.spend.settle(reservation, Math.max(budget, grant.usage().costUsd));
       clearTimeout(timer);
       signal.removeEventListener('abort', onAbort);
     }

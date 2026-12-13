@@ -7,7 +7,7 @@
   "status": "planned",
   "acceptance": [
     "2026-12-13 (found with the owner): the Console promotional credit ($267.65: $100 expires 2026-12-23, $167.65 expires 2027-01-13) applies to the Agent SDK, API, Batch API, Playground and Managed Agents; a workspace-scoped key works on the Messages API, but the Claude Code CLI with ANTHROPIC_API_KEY gets \"Credit balance too low\": the credit does not cover Claude Code. So this step runs on the Claude Agent SDK (TypeScript), not the Claude Code CLI.",
-    "The key is set at a hidden prompt (nerv job key) into NERV's private key store and nerv job key status says only whether it is set; never logged, in a job's output or in a repository",
+    "The key is set at a hidden prompt (nerv job key) into NERV's private key store and nerv job key status says only whether it is set; never logged, in a job's output or in a repository. Owner decision 2026-12-13 (\"1 proxy\", review of #1587): the key stays in NERV's process; each job reaches the API through a loopback proxy with a per-job token, revoked when the job ends, and the proxy counts the job's cost",
     "A coding job with agent claude-sdk runs a queue step through the Agent SDK in the step's worktree, with Sonnet (claude-sonnet-5-5, default) or Haiku (claude-haiku-5-5), the Claude runner's boundary (read, edit, bash; acceptEdits; other calls denied) and the queue's step prompt; tokens and cost recorded per job; the job view names the model and \"API credit\"",
     "A per-job and a per-day cost cap from config.json apiCredit (default $1 and $5) stop the job, with the reason in words",
     "Tests with a fake SDK and a fake key check the environment and model passed, the caps, and that no key reaches the output"

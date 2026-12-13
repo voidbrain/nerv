@@ -52,6 +52,7 @@ import type { WorkerLease } from './worker-jobs.ts';
 import { credentialAges, DEFAULT_API_CREDIT_CAPS, readConfig } from './config.ts';
 import { createAgentRunner } from './coding-agents.ts';
 import { ApiCreditSpend, createClaudeSdkRunner, readApiCreditKey } from './claude-sdk-runner.ts';
+import { ApiCreditProxy } from './api-credit-proxy.ts';
 import { Lander } from './lander.ts';
 import { CodingJobs } from './coding-job-runner.ts';
 import { randomUUID } from 'node:crypto';
@@ -185,6 +186,8 @@ export const OWNER_SOURCE = 'owner';
 export const MISATO_SOURCE = 'misato';
 export class Store {
   readonly db: DatabaseSync;
+  /** F-213-T02: the API-credit proxy, started by the first claude-sdk job. */
+  private apiCredit: ApiCreditProxy | undefined;
   readonly workerJobs: WorkerJobs;
   readonly wholeJobHandoffs: WholeJobHandoffStore;
   readonly usage: UsageStore;
@@ -239,7 +242,7 @@ export class Store {
       runnerFor: (agent, model) =>
         agent === 'claude-sdk'
           ? createClaudeSdkRunner({
-              apiKey: () => readApiCreditKey(home),
+              credit: (this.apiCredit ??= new ApiCreditProxy({ key: () => readApiCreditKey(home) })),
               caps: readConfig(home).apiCredit ?? DEFAULT_API_CREDIT_CAPS,
               spend: new ApiCreditSpend(this.db),
               today: () => localDay(new Date().toISOString(), readConfig(home).timeZone),
