@@ -9,11 +9,11 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 | | Features | | Bugs | |
 |---|---:|---:|---:|---:|
 | | **Opened** | **Closed** | **Opened** | **Closed** |
-| **This week** | 29 | 8 | 107 | 81 |
+| **This week** | 29 | 8 | 108 | 81 |
 
 | Status | Features | Bugs |
 |---|---:|---:|
-| **Open** | 104 | 119 |
+| **Open** | 104 | 120 |
 | **Require Human 🧑** | 17 | 14 |
 
 ### Require Human 🧑
@@ -38,7 +38,7 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 <!-- recap:end -->
 
 <!-- totals:start -->
-**Remaining effort:** 896.25 h agent + 29.25 h owner across 707 open steps of 103 features and 118 other records. 182.5 h of actual effort recorded on 159 steps. Generated from the task files.
+**Remaining effort:** 897.25 h agent + 29.25 h owner across 708 open steps of 103 features and 119 other records. 182.5 h of actual effort recorded on 159 steps. Generated from the task files.
 <!-- totals:end -->
 
 ## Work items
@@ -3274,6 +3274,47 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Opened | 2026-12-12 |
 | Verification | Pending |
 | Reviewed | 2026-12-12 |
+
+</details>
+
+---
+
+### <a id="b-360"></a>[🐞 B-360](#top)
+
+**A local Coordinator that drops a connection is reported as a tailnet problem**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🔴 Open | 🔶 P2 | 🟢 Small | 1 h | — | — | 🤖 | — | — |
+
+💻 **→** Next: B-360-T01 — Say this Mac for a loopback Coordinator and retry one reset before showing it (Planned).
+
+| | |
+|---|---|
+| **Issue** | 2026-12-13 ~10:50, owner saw: 'the Coordinator cannot be reached (MCP server 127.0.0.1:7380 is unreachable (ECONNRESET): is that machine on, and is this one on the same tailnet?). Retrying.' The Coordinator (io.voidbrain.coordinator-index, up since 12 Dec 00:44) was listening and answered 200 a minute later; its index log shows rebuilds every few minutes. src/mcp.ts httpFailure asks about another machine and the tailnet for every connection error, also for 127.0.0.1 and localhost, and a single reset of a kept-alive socket shows to the owner before the retry has had its chance. |
+| **Reproduce** | Point the Coordinator MCP at 127.0.0.1 and reset one connection (a server that closes a kept-alive socket): the owner sees the tailnet question |
+| **Check** | For a loopback host the words say the Coordinator service on this Mac did not answer (and how to check it), never the tailnet; a single ECONNRESET or UND_ERR_SOCKET is retried once at once before anything shows; tests for both, committed failing first, en and it if the words show in the page |
+
+**Steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
+|---|---|---|---|---|---|---|---|
+| 🟢 Small | <a id="b-360-t01"></a>B-360-T01 — Say this Mac for a loopback Coordinator and retry one reset before showing it | — | 0 h | 1 h | Planned | multi-node | [PR #1567](https://github.com/voidbrain/nerv/pull/1567) recorded |
+| 🟢 Small | **Total** | — | 0 h (0 of 1 steps recorded) | 1 h | 0 of 1 completed | | |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/B-360.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: B-360-T01: [PR #1567](https://github.com/voidbrain/nerv/pull/1567) recorded. — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-13 |
+| Verification | Pending |
+| Reviewed | 2026-12-13 |
 
 </details>
 
