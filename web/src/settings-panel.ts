@@ -158,7 +158,7 @@ type Note = {
             {{ deviceNote() ? say(deviceNote()) : t().stRevokeHint }}
           </p>
         </section>
-        <!-- F-166-T37: the Workshop's one saved Show done, the same value as its views and the Summary's switch. -->
+        <!-- The Workshop's one saved Show done, the same value as its views and the Summary's switch. -->
         <section class="block workshop" data-testid="st-workshop" [attr.aria-label]="t().stWorkshop">
           <h3>{{ t().stWorkshop }}</h3>
           <bx-toggle
