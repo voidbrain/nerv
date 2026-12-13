@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "B-365",
+  "kind": "bug",
+  "title": "Tests read the real HOME's lifecycle journal, so an unresolved lifecycle operation on the Mac fails 36 unrelated tests",
+  "priority": "P2",
+  "opened": "2026-12-13",
+  "reviewed": "2026-12-13"
+}
