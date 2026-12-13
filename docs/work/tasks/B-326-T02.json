@@ -8,9 +8,13 @@
   "acceptance": [
     "Owner screenshots 2026-12-11 (~18:40), Timeline, Calendar (\"Your sessions and the night runs\"), Month view: the grid stops at about half the page width and leaves the right half empty, while the Week, Month and Day off buttons run off the right edge of the screen; every session chip is cut to \"19:00 Propo…\"; with \"Day cells\" on, the day numbers get dashed boxes but the layout is otherwise the same",
     "Found in the code on 2026-12-11: web/src/timeline-view.ts puts the whole session text in each chip label (\"Proposed session 19:00 · 30 min · the step lines\", because bx-calendar names a session by its label only, bricks:B-010), so a chip can only show its start and the first letters; where the width goes (the host or bx-calendar's month grid) is found by the failing test, and a Bricks cause gets a 🧱 Bricks step",
-    "A browser test committed failing first at 1024, 1440 and 1600 px: the month and week grids fill the section width, the view buttons stay inside the screen, a chip shows a short label (\"19:00 session\", or wraps) with the full text as its name and title; Day cells on and off; axe; Italian and English. Relates: B-326-T01 (the river plan column) and 🧱 Bricks:B-039"
+    "A browser test committed failing first at 1024, 1440 and 1600 px: the month and week grids fill the section width, the view buttons stay inside the screen, a chip shows a short label (\"19:00 session\", or wraps) with the full text as its name and title; Day cells on and off; axe; Italian and English. Relates: B-326-T01 (the river plan column) and 🧱 Bricks:B-039",
+    "2026-12-13: bricks:B-039-T01 met (externalMet): closed and released in bricks 0.25.0; NERV pins ^0.31.0 (2026-12-13 gap review proposal 5, coordinator:F-039-T03, accepted by the owner in chat (\"accept all\"))"
   ],
   "dependsOn": [
+    "bricks:B-039-T01"
+  ],
+  "externalMet": [
     "bricks:B-039-T01"
   ],
   "resources": [
