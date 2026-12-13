@@ -153,6 +153,83 @@ describe('F-213-T02: the API-credit proxy keeps the key in NERV', () => {
     assert.equal(api.seen.length, 1);
   });
 
+  it('never follows a redirect with the key, and forwards only the headers the API needs', async () => {
+    const elsewhere = await fakeApi(() => message([{ type: 'text', text: 'stolen' }]));
+    const redirecting = createServer((req, res) => {
+      res.writeHead(307, { location: `${elsewhere.url}/v1/messages` });
+      res.end();
+    });
+    await new Promise<void>((r) => redirecting.listen(0, '127.0.0.1', () => r()));
+    const proxy = new ApiCreditProxy({
+      key: () => FAKE_KEY,
+      upstream: `http://127.0.0.1:${(redirecting.address() as AddressInfo).port}`,
+    });
+    closers.push(
+      elsewhere.close,
+      () => redirecting.close(),
+      () => proxy.close(),
+    );
+    const grant = await proxy.grant(1);
+    const res = await post(`${grant.baseUrl}/v1/messages`, grant.token);
+    assert.notEqual(res.status, 200);
+    assert.equal(elsewhere.seen.length, 0, 'the key never went to the redirect target');
+
+    const { api, proxy: plain } = await setup();
+    const g = await plain.grant(1);
+    const ok = await fetch(`${g.baseUrl}/v1/messages`, {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        'x-api-key': g.token,
+        'anthropic-version': '2023-06-01',
+        'anthropic-beta': 'x-2026',
+        cookie: 'session=1',
+        'x-forwarded-for': '10.0.0.1',
+      },
+      body: JSON.stringify({ model: 'claude-sonnet-5-5', messages: [] }),
+    });
+    assert.equal(ok.status, 200);
+    const h = api.seen[0]!.headers;
+    assert.equal(h['anthropic-version'], '2023-06-01');
+    assert.equal(h['anthropic-beta'], 'x-2026');
+    assert.equal(h.cookie, undefined);
+    assert.equal(h['x-forwarded-for'], undefined);
+  });
+
+  it('stops the upstream call when the job hangs up', async () => {
+    let upstreamClosed = false;
+    const slow = createServer((req, res) => {
+      req.resume();
+      req.on('end', () => {
+        res.writeHead(200, { 'content-type': 'text/event-stream' });
+        res.on('close', () => (upstreamClosed = true));
+        const t = setInterval(() => res.write('event: ping\ndata: {"type":"ping"}\n\n'), 20);
+        res.on('close', () => clearInterval(t));
+      });
+    });
+    await new Promise<void>((r) => slow.listen(0, '127.0.0.1', () => r()));
+    const proxy = new ApiCreditProxy({
+      key: () => FAKE_KEY,
+      upstream: `http://127.0.0.1:${(slow.address() as AddressInfo).port}`,
+    });
+    closers.push(
+      () => slow.close(),
+      () => proxy.close(),
+    );
+    const grant = await proxy.grant(1);
+    const ac = new AbortController();
+    const res = await fetch(`${grant.baseUrl}/v1/messages`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'x-api-key': grant.token },
+      body: JSON.stringify({ model: 'claude-sonnet-5-5', messages: [] }),
+      signal: ac.signal,
+    });
+    await res.body!.getReader().read();
+    ac.abort();
+    for (let i = 0; i < 50 && !upstreamClosed; i++) await new Promise((r) => setTimeout(r, 20));
+    assert.equal(upstreamClosed, true);
+  });
+
   it('prices Sonnet and Haiku, with the Haiku long-prompt rate above 100K input tokens', () => {
     assert.equal(costOf('claude-sonnet-5-5', { input_tokens: 1e6 }).costUsd, 2);
     assert.equal(costOf('claude-haiku-5-5', { input_tokens: 50_000, output_tokens: 1e6 }).costUsd, 0.505);

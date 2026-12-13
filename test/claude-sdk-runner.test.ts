@@ -165,6 +165,46 @@ describe('F-213-T02: a queue step on the Claude Agent SDK, billed to the API cre
     assert.equal((await ask('Read', { file_path: '/home/owner/.nerv/seat-keys/api-credit' }))?.behavior, 'deny');
   });
 
+  it('denies an edit through a symbolic link that leaves the worktree', async () => {
+    const { mkdtempSync, mkdirSync, symlinkSync, rmSync } = await import('node:fs');
+    const { tmpdir } = await import('node:os');
+    const { join } = await import('node:path');
+    const root = mkdtempSync(join(tmpdir(), 'nerv-sdk-link-'));
+    try {
+      const wt = join(root, 'wt');
+      mkdirSync(join(wt, 'src'), { recursive: true });
+      symlinkSync(root, join(wt, 'up'));
+      const sdk = fakeSdk(() => success());
+      const { deps } = setup();
+      await createClaudeSdkRunner({ ...deps, query: sdk.query })(wt, 'p', new AbortController().signal);
+      const ask = (input: Record<string, unknown>) =>
+        sdk.calls[0]!.options.canUseTool!('Write', input, {
+          signal: new AbortController().signal,
+          toolUseID: 't',
+          requestId: 'r',
+        } as never);
+      assert.equal((await ask({ file_path: join(wt, 'src', 'new.ts') }))?.behavior, 'allow');
+      assert.equal((await ask({ file_path: join(wt, 'up', 'pwned.txt') }))?.behavior, 'deny');
+      assert.equal((await ask({ file_path: 'up/deeper/pwned.txt' }))?.behavior, 'deny');
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it('gives the reservation back when the proxy cannot grant a token', async () => {
+    const { deps, spend } = setup({ spent: 1 });
+    const credit = { ...deps.credit, grant: async () => Promise.reject(new Error('port in use')) };
+    await assert.rejects(
+      createClaudeSdkRunner({ ...deps, credit, query: fakeSdk(() => success()).query })(
+        '/tmp/wt',
+        'p',
+        new AbortController().signal,
+      ),
+      /port in use/,
+    );
+    assert.equal(spend.spentOn('2026-12-13'), 1);
+  });
+
   it('reserves the job budget for the day while it runs, then settles it to the cost', async () => {
     const { deps, spend } = setup({ spent: 1, cost: 0.4 });
     let during = -1;
