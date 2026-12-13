@@ -520,7 +520,7 @@ export function proposeNotesFromOrigin(
     const repos = notesByRepo(options.checkout, options.baseBranch ?? 'main', options.notes);
     return { ok: true, title: notesTitle(options.notes), repos: [...repos.keys()] };
   } catch (e) {
-    return { ok: false, message: e instanceof Error ? e.message : String(e) };
+    return { ok: false, message: e instanceof Error ? e.message : 'unexpected error' };
   }
 }
 
@@ -641,7 +641,7 @@ export function proposeNewRecordFromOrigin(
       rmSync(tmp, { recursive: true, force: true });
     }
   } catch (e) {
-    return { ok: false, message: e instanceof Error ? e.message : String(e) };
+    return { ok: false, message: e instanceof Error ? e.message : 'unexpected error' };
   }
 }
 
