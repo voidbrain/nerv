@@ -4,10 +4,11 @@
   "parent": "B-343",
   "title": "The river's lines follow a live switch of All steps",
   "goal": "The river's lines follow a live switch of All steps. Waits until the River is built, by owner decision 2026-12-13 (\"dep lines are very a problem. probably worth skipping them for building the river for now\"): the River opens with dependency lines off (nerv:F-181-T29).",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Once 🧱 Bricks:B-052-T01 is released and NERV adopts it: test/workshop-river-lines.browser.mjs checks the owner's rule again right after All steps is switched off and on in the open River (no reload), Italian and English",
-    "Owner 2026-12-13 in chat, on the live River (lines over cards, chips and the time axis): \"i just wanted they to go on side, left or right. didnt need to reach the precise element if they are inline block. but this is just a mess, so i give up\". If dependency lines come back, the design is side rails: a line leaves its card to the left or right edge, runs in a gutter beside the column, and enters the target's row from the side; never across cards, chips or text, never to the exact chip. Until the owner asks again, dependency lines stay off (F-181-T29)"
+    "Owner 2026-12-13 in chat, on the live River (lines over cards, chips and the time axis): \"i just wanted they to go on side, left or right. didnt need to reach the precise element if they are inline block. but this is just a mess, so i give up\". If dependency lines come back, the design is side rails: a line leaves its card to the left or right edge, runs in a gutter beside the column, and enters the target's row from the side; never across cards, chips or text, never to the exact chip. Until the owner asks again, dependency lines stay off (F-181-T29)",
+    "Implemented in Queue A batch 54 on 🧱 Bricks 0.30.0 (B-052-T01; side rails F-033-T16, the owner's \"ok, go side rails then\" 2026-12-13): test/workshop-river-lines.browser.mjs switches All steps off and on in the open River with no reload and checks the owner's rule after each, en and it, with the dependency lines on by default (F-181-T29) and each one leaving and entering its row from the side. NERV changes no code here, so the test was not shown failing on NERV first: the stale paths were Bricks' (B-052-T01's own test)"
   ],
   "dependsOn": [
     "bricks:B-052-T01"

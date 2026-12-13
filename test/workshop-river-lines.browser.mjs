@@ -4,7 +4,9 @@
 // never over text, no two on one path): at 1440 px, with two queues of four batches, the pool below and the plan column
 // open, no line of NERV's river crosses a batch card, a pool chip or the side column, every line stays inside the river
 // and no two lines share a run. 🧱 Bricks routes them (bricks:B-049-T01, 0.28.0). Italian and English. In Chrome (run
-// `npm run build` first). Neutral invented data.
+// `npm run build` first). Neutral invented data. Since 🧱 Bricks 0.30.0 (owner 2026-12-13, "ok, go side rails then"):
+// each dependency line leaves and enters its row from the side and crosses no text, and the rule holds right after
+// All steps is switched off and on live (B-343-T02).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { cpSync, mkdtempSync, rmSync } from 'node:fs';
@@ -235,24 +237,16 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
             15000,
           );
           await rule('step cards in the bands');
-          // The bands folded to their batch cards (All steps off, kept on the device), the look where the pool sits
-          // highest, on a fresh open: after a live switch bx-river keeps the old paths until 🧱 Bricks:B-052-T01.
-          await evaluate(`${q('[data-testid="rv-stack-all"]')}.querySelector('button').click()`);
-          await page('Page.reload');
-          await until(`!!${q('[data-testid="wg-view-river"] button')}`, 30000);
-          await evaluate(`${q('[data-testid="wg-view-river"] button')}.click()`);
-          await until(
-            `!!${q('[data-testid="wg-river"] bx-river .bx-wg-line')} && !!${q('[data-testid="rv-plan"] nerv-plan-column')}`,
-            15000,
-          );
-          assert.equal(
-            await evaluate(
-              `${q('[data-testid="rv-stack-all"]')}.querySelector('button').getAttribute('aria-checked') ?? ${q('[data-testid="rv-stack-all"]')}.querySelector('button').getAttribute('aria-pressed')`,
-            ),
-            'false',
-            'opened folded',
-          );
-          await rule('batch cards');
+          // B-343-T02 (🧱 Bricks:B-052-T01, 0.30.0): the lines follow a live switch of All steps, no reload: folded to
+          // their batch cards (the look where the pool sits highest), then the step cards again; no stale paths.
+          const all = `${q('[data-testid="rv-stack-all"]')}.querySelector('button')`;
+          const pressed = `(${all}.getAttribute('aria-checked') ?? ${all}.getAttribute('aria-pressed'))`;
+          await evaluate(`${all}.click()`);
+          await until(`${pressed} === 'false'`, 5000);
+          await rule('batch cards, All steps switched off live');
+          await evaluate(`${all}.click()`);
+          await until(`${pressed} === 'true'`, 5000);
+          await rule('step cards, All steps switched on live');
           assert.deepEqual(errors, [], 'no page errors');
         });
       } finally {
