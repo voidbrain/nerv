@@ -94,13 +94,13 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
       ).json();
     const q = (sel) => `document.querySelector(${JSON.stringify(sel)})`;
     // F-181-T17: the form sits in the Run block, after the Assign to… dialog of the toolbar.
-    const dialog = `${q('[data-testid="wg-river"] nerv-queue-form bx-dialog')}`;
+    const dialog = `${q('.rv-tools nerv-queue-form bx-dialog')}`;
     const pick = (id, value) =>
-      `(() => { const s = ${q(`[data-testid="wg-river"] [data-testid="${id}"] select`)}; s.value = ${JSON.stringify(value)}; s.dispatchEvent(new Event('change', { bubbles: true })); })()`;
+      `(() => { const s = ${q(`.rv-tools [data-testid="${id}"] select`)}; s.value = ${JSON.stringify(value)}; s.dispatchEvent(new Event('change', { bubbles: true })); })()`;
     const type = (id, value) =>
-      `(() => { const s = ${q(`[data-testid="wg-river"] [data-testid="${id}"] input`)}; s.value = ${JSON.stringify(value)}; s.dispatchEvent(new Event('input', { bubbles: true })); })()`;
+      `(() => { const s = ${q(`.rv-tools [data-testid="${id}"] input`)}; s.value = ${JSON.stringify(value)}; s.dispatchEvent(new Event('input', { bubbles: true })); })()`;
     const options = (id) =>
-      `[...${q(`[data-testid="wg-river"] [data-testid="${id}"] select`)}.options].map((o) => o.textContent.trim())`;
+      `[...${q(`.rv-tools [data-testid="${id}"] select`)}.options].map((o) => o.textContent.trim())`;
     try {
       await browser(async ({ page, evaluate, until, errors }) => {
         const login = await (
@@ -122,7 +122,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         assert.deepEqual(await evaluate(options('qf-runner')), ['claude', 'antigravity', 'codex', 'opencode-local']);
         assert.ok((await evaluate(options('qf-model'))).includes('claude-opus-5-5'));
         await evaluate(AXE_SOURCE);
-        assert.deepEqual(await evaluate(axeRun('[data-testid="wg-river"] nerv-queue-form bx-dialog')), {
+        assert.deepEqual(await evaluate(axeRun('.rv-tools nerv-queue-form bx-dialog')), {
           violations: [],
           undecided: [],
         });
@@ -130,14 +130,11 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         // Now, Claude on Opus, ten steps: it joins the queues in parallel.
         await evaluate(pick('qf-model', 'claude-opus-5-5'));
         await evaluate(pick('qf-length', 'steps'));
-        await until(`!!${q('[data-testid="wg-river"] [data-testid="qf-steps"] input')}`, 5000);
+        await until(`!!${q('.rv-tools [data-testid="qf-steps"] input')}`, 5000);
         await evaluate(type('qf-steps', '10'));
-        await evaluate(`${q('[data-testid="wg-river"] [data-testid="qf-save"] button')}.click()`);
+        await evaluate(`${q('.rv-tools [data-testid="qf-save"] button')}.click()`);
         await until(`!${dialog}?.querySelector('dialog[open]')`, 5000);
-        await until(
-          `/${w.plan.source}/.test(${q('[data-testid="wg-river"] [data-testid="qf-note"]')}.textContent)`,
-          5000,
-        );
+        await until(`/${w.plan.source}/.test(${q('.rv-tools [data-testid="qf-note"]')}.textContent)`, 5000);
         // The settings are saved after the form closes: wait for them.
         let s = await saved();
         for (let i = 0; i < 50 && !s.runs; i++) s = await new Promise((r) => setTimeout(r, 100)).then(saved);
@@ -174,18 +171,15 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           'gemini-4-carbon-high',
         ]);
         await evaluate(pick('qf-when', 'at'));
-        await until(`!!${q('[data-testid="wg-river"] [data-testid="qf-day"] input')}`, 5000);
+        await until(`!!${q('.rv-tools [data-testid="qf-day"] input')}`, 5000);
         // No day: the form refuses in the page's language.
         await evaluate(type('qf-day', ''));
-        await evaluate(`${q('[data-testid="wg-river"] [data-testid="qf-save"] button')}.click()`);
-        await until(`!!${q('[data-testid="wg-river"] [data-testid="qf-error"]')}.textContent.trim()`, 5000);
-        assert.match(
-          await evaluate(`${q('[data-testid="wg-river"] [data-testid="qf-error"]')}.textContent.trim()`),
-          w.noStart,
-        );
+        await evaluate(`${q('.rv-tools [data-testid="qf-save"] button')}.click()`);
+        await until(`!!${q('.rv-tools [data-testid="qf-error"]')}.textContent.trim()`, 5000);
+        assert.match(await evaluate(`${q('.rv-tools [data-testid="qf-error"]')}.textContent.trim()`), w.noStart);
         await evaluate(type('qf-day', dayFrom(1)));
         await evaluate(type('qf-time', '01:00'));
-        await evaluate(`${q('[data-testid="wg-river"] [data-testid="qf-save"] button')}.click()`);
+        await evaluate(`${q('.rv-tools [data-testid="qf-save"] button')}.click()`);
         await until(`!${dialog}?.querySelector('dialog[open]')`, 5000);
         s = await saved();
         assert.equal(s.runs.length, 2);

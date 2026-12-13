@@ -177,7 +177,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
   });
 
   test(
-    `B-352, B-353: the Zoom and the Now button share the toolbar row, the queue heads right under it (${language})`,
+    `B-352, B-353: the Zoom and the Now button share the toolbar row, the queue heads under the now line (${language})`,
     {
       timeout: 180000,
     },
@@ -193,12 +193,14 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           `the Zoom on the Find row: ${JSON.stringify({ zoom, find })}`,
         );
         assert.ok(await evaluate(`!!${ZOOM}.closest('[data-testid="rv-tools"]')`), 'the Zoom is in the River toolbar');
-        // B-353: no empty band: the toolbar is one row of 32 px controls, the queue heads start under it.
-        const heads = await evaluate(box(`${RIVER} bx-river .bx-rv-cols`));
+        // B-353: the toolbar is one row of 32 px controls; 🧱 Bricks 0.32.0 (F-033-T21, the mock) draws the queue heads
+        // right under the now line.
+        const heads = await evaluate(box(`${RIVER} bx-river .bx-rv-head`));
+        const nowLine = await evaluate(box(`${RIVER} bx-river .bx-rv-now`));
         assert.ok(tools.height <= 48, `one toolbar row: ${JSON.stringify(tools)}`);
         assert.ok(
-          heads.top - tools.bottom <= 24,
-          `the queue heads under the toolbar: ${JSON.stringify({ tools, heads })}`,
+          heads.top >= nowLine.bottom - 1 && heads.top - nowLine.bottom <= 24,
+          `the queue heads under the now line: ${JSON.stringify({ nowLine, heads })}`,
         );
         const area = await evaluate(box(AREA));
         // The now line scrolled away: the Now button is on the same row, nothing moves down.
@@ -263,10 +265,9 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         const again = await fits('resized');
         assert.ok(Math.abs(again.height - first.height) <= 2, `the same height: ${JSON.stringify({ first, again })}`);
         assert.ok(
-          (await evaluate(`document.querySelectorAll('${RIVER} bx-river [data-zone="queued"] bx-batch-band').length`)) >
-            0 &&
+          (await evaluate(`document.querySelectorAll('${RIVER} bx-river bx-batch-band[data-queued]').length`)) > 0 &&
             (await evaluate(
-              `(() => { const a = document.querySelector('${AREA}').getBoundingClientRect(); const b = document.querySelector('${RIVER} bx-river [data-zone="queued"] bx-batch-band').getBoundingClientRect(); return b.top < a.bottom; })()`,
+              `(() => { const a = document.querySelector('${AREA}').getBoundingClientRect(); const b = document.querySelector('${RIVER} bx-river bx-batch-band[data-queued]').getBoundingClientRect(); return b.top < a.bottom; })()`,
             )),
           'the queued batch is drawn inside the area, not cut off under the first group',
         );

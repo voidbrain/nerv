@@ -285,7 +285,8 @@ function readRiverLines(): boolean {
     <div class="wg-root" [attr.data-skin]="skin()" [class.panel-open]="!!selectedNode()">
       @if (todo()) {
         <p class="wg-bar wg-todo-count" data-testid="wg-todo-count">{{ todoCount() }}</p>
-      } @else {
+      } @else if (mode() !== 'river') {
+      <!-- The mock: the River has one toolbar row, its own, in the panel head; Steps there leads back. -->
       <bx-toolbar class="wg-bar" data-testid="wg-bar" [label]="t().wgToolbar">
         <bx-toolbar-group data-testid="wg-pages" [label]="t().wgLayout">
           @for (v of viewPicks; track v.id) {
@@ -366,8 +367,8 @@ function readRiverLines(): boolean {
             data-testid="wg-lines-deps"
             icon="dependency-lines"
             [label]="t().wgLines + ': ' + t().wgLinesDependency"
-            [on]="mode() === 'river' ? riverLines() : lines().dependency"
-            [disabled]="!linesUsed() && mode() !== 'river'"
+            [on]="lines().dependency"
+            [disabled]="!linesUsed()"
             (pressed)="toggleLines('dependency')"
           />
           <bx-icon-button
@@ -637,6 +638,7 @@ function readRiverLines(): boolean {
       } @else if (mode() === 'river') {
         <nerv-river
           [dependencyLines]="riverLines()"
+          (dependencyLinesChange)="keepRiverLines($event)"
           [nodes]="graph().nodes"
           [repos]="graph().repos"
           [jobs]="jobs()"
@@ -3344,7 +3346,16 @@ export class WorkGraphView {
     if (id === 'timeline' || id === 'river' || id === 'backlog') return this.mode() === id;
     return this.mode() === 'graph' && this.layoutChoice().kind === (id === 'graph' ? 'tree' : id);
   }
+  /** F-181-T35: the view picked before the River, where the panel head's Steps leads back. */
+  private beforeRiver: 'graph' | 'tree' | 'timeline' | 'backlog' = 'graph';
+  /** F-181-T35: the panel head's Steps: from the River back to the view picked before it. */
+  showSteps(): void {
+    this.graphMode.set(this.beforeRiver);
+    this.viewChange.emit(this.graphMode());
+  }
   protected pickView(id: (typeof this.viewPicks)[number]['id']): void {
+    const was = this.graphMode();
+    if (was !== 'river') this.beforeRiver = was;
     this.graphMode.set(id === 'tree' || id === 'timeline' || id === 'river' || id === 'backlog' ? id : 'graph');
     if (id !== 'graph') this.zoom.set(1); // F-205-T03: the zoom is the Graph's; Kanban and List lay out at normal size
     this.viewChange.emit(this.graphMode());
@@ -3855,6 +3866,9 @@ export class WorkGraphView {
         this.viewMax.set(Math.max(320, Math.floor(innerHeight - (el.getBoundingClientRect().top + scrollY) - 16)));
       const watch = new ResizeObserver(measure);
       watch.observe(document.body);
+      // B-361: the lines above the view (its toolbar, which the River leaves out) move its top while the page keeps
+      // its height: the view's own parent changes then.
+      if (el.parentElement) watch.observe(el.parentElement);
       addEventListener('resize', measure);
       measure();
       cleanup(() => {
@@ -4318,16 +4332,16 @@ export class WorkGraphView {
     return title.length > 20 ? title.slice(0, 19).trimEnd() + '…' : title;
   }
 
-  protected toggleLines(kind: 'dependency' | 'flow'): void {
-    if (this.mode() === 'river') {
-      this.riverLines.update((on) => !on);
-      try {
-        localStorage.setItem(RIVER_LINES_KEY, String(this.riverLines()));
-      } catch {
-        /* private mode: kept for this page only */
-      }
-      return;
+  /** F-181-T29: the River's dependency lines switch, in the River's toolbar since F-181-T35. */
+  protected keepRiverLines(on: boolean): void {
+    this.riverLines.set(on);
+    try {
+      localStorage.setItem(RIVER_LINES_KEY, String(on));
+    } catch {
+      /* private mode: kept for this page only */
     }
+  }
+  protected toggleLines(kind: 'dependency' | 'flow'): void {
     this.lines.update((l) => ({ ...l, [kind]: !l[kind] }));
     try {
       localStorage.setItem(LINES_KEY, JSON.stringify(this.lines()));

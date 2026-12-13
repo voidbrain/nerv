@@ -188,9 +188,11 @@ A suggested order: the Bricks release with F-033-T09 to F-033-T11 first. Then F-
 
 ## Built against the mock (2026-12-13)
 
-𖣂 NERV:F-181-T33, Queue A batch 56. The River as built, rendered at 1440 and 390 px (Simple, dark, orange) on a live-shaped fixture: two queues with batches from NERV's queue store and running steps, a landing train with its PRs, a queue set for tomorrow 01:00, and the work in no batch. Compare it with the second mock above.
+𖣂 NERV:F-181-T33, F-181-T35 and B-361, Queue A batch 57, on 🧱 Bricks 0.32.0. The River as built, rendered at 1440 and 390 px (Simple, dark, orange) on the live-shaped fixture of the mock suite (test/fixtures/river-mock.mjs): two queues with batches from NERV's queue store and running steps, Queue A folded to its ticks and Queue B stacked as in the mock, a landed train and a landing one with their PRs, a queue set for later, and work in no batch. Queue A batch 56's first render is in git history under the same names.
 
 ![The River as built, 1440 px](river-v2/built-2026-12-13-1440.png)
+
+![The River as built, 1440 px, scrolled to the pool](river-v2/built-2026-12-13-1440-flow.png)
 
 ![The River as built, 390 px](river-v2/built-2026-12-13-390.png)
 
@@ -198,13 +200,16 @@ Zone by zone (mock → built):
 
 | Zone | State | What is left |
 |---|---|---|
-| 1. Toolbar | partly | Find a step, Zoom, Stack all, Now and + Queue sit on one row; the River folds the side column and hides the search and filters, which do not apply to it. The Workshop's view and highlight icons still take the row above it: the mock merges both into the panel head. |
-| 2. Past by train | blocked | One compact line per train: 🧱 Bricks:F-033-T19. NERV already says "Train #1471 · landed 19:40 · 2 PRs". |
-| 3. Landing | matches | Each cell: project icon, "NERV#1473", the PR's title and its own checks in words; the train says when it started (🧱 Bricks 0.31.0, F-033-T17). The expected merge time ("about 22:40") is not read yet. |
-| 4. Queue heads | partly | "Queue A · claude", batches "A·1", and "↑ lands with the next train" over each running batch (🧱 Bricks 0.31.0, F-033-T18). The runner muted and the ⋯ menu: 🧱 Bricks:F-033-T21. |
-| 5. Running batch | partly | A folded queue shows one icon per step (done, running, to do, 🧑, "you"); a stacked one keeps its cards (B-338). The one-line head and the "now · next" line: 🧱 Bricks:F-033-T21. |
-| 6. Time axis | blocked | 🧱 Bricks:F-033-T20. |
-| 7. Future | partly | The pool's head says "Workshop order · each queue picks from the top". The flow rows, "+ N more" and the Flow or List switch: 🧱 Bricks:F-033-T22. NERV draws a milestone for every feature that completes, where the mock shows a few key points: the rule for a key point is the owner's to set. |
-| 8. Run block | partly | One row per queue with its runner and step now, Ask Misato (opens the Workshop's chat), + Add a run, What if, the plan line. Queues in parallel stays as a select in the block's head; "until tomorrow 07:00" shows only when the run has an end. |
-
-At 390 px the river's scroll area is a sliver under the toolbar in this render, as it was before this batch (the River's height fixes, B-354 and B-355).
+| 1. Panel head and toolbar | matches | One row: "Work across projects · Steps ▸ River" (Steps leads back to the step views), Find a step, Zoom, Stack all, ↓ Now (always on the row), + Queue. No Workshop icon row and no side column on the River (F-181-T35). Kept beyond the mock: the dependency lines switch (F-181-T29) at the row's end. |
+| 2. Past by train | matches | "▲ Past: scroll up for earlier trains … by train", a day line, one bordered row per landed train ("Train #71 · landed 08:10 · 2 PRs · checks passed"); its PRs open on a click. |
+| 3. Landing | matches, one gap | Cells with project, number, title and checks; the train's start. Differs: the mock's "about 22:40" (expected merge) has no source yet, and the merged count sits under the train's head beside its meter (kept, owner 2026-12-11). |
+| 4. Queue heads | matches, one gap | Under the now line, "Queue A" with the runner muted, Stack, a later queue dashed with its start. Differs: no ⋯ menu (F-181-T39: its actions are not defined yet); the later queue says "starts 8 Dec 01:00" where the mock says "tomorrow 01:00". |
+| 5. Running batch | partly | One-line head (label, status, start, count, hours left; cut with an ellipsis in a 240 px column, every word in its name), the note "Alpha:F-001-T04 now · Alpha:F-001-T05 ~12:00" from the forecast, the ticks on one row with the "you" mark. Differs: the ticks are bare glyphs (✓, a running figure, ›) where the mock draws bordered ✓ squares, a ringed dot and empty circles: 🧱 Bricks:F-033-T24. |
+| 6. Time axis | matches | The now time on the rail beside the running bands, a day line with its calendar icon where the day changes, each later band at its start (batch starts and step estimates from the forecast). |
+| 7. Lands with the next train | matches | Over each running band while a train lands. |
+| 8. Future (pool) | matches | "Not in a batch yet · Workshop order · each queue picks from the top" with Flow | List (Flow by default), one row per estimate label, "+ N more" after 5 chips, a folded row "20 steps · about 20 h · click to open", milestone chips, Blocked and Parked on one line. NERV draws a milestone for every feature that completes; which are key points is the owner's call (F-181-T36). |
+| 9. Run panel | differs | Rows per queue with runner and step now, Ask Misato, + Add a run, What if, the plan line match. Differs: the head "the same as the Timeline's Queues in parallel" (built: the select), ⋯ on the run rows, "Code page", "Start 1 agent at tomorrow 01:00 · Queue C": F-181-T38. |
+| 10. Calendar panel | differs | Built: a "Plan" title, "Plan calendar", Week, Month, Day off, Holiday, a Monday-first week, "Pick a day". The mock: Week | Month beside the Nights and Me toggles, seven days from today, a legend line, today picked with its slots: 🧱 Bricks:F-033-T23, then F-181-T38. |
+| 11. Planned | differs | One line per slot; the mock draws each slot as a card with its steps and "Drop steps here": F-181-T38. |
+| 12. Unplanned | differs | Steps with Assign to… as built, inside the one plan frame under the fold of a 1036 px window; the mock gives it its own panel: F-181-T38. |
+| 390 px | partly | The River fills the window below its toolbar (B-361; a browser test at 390 × 844 and 390 × 1600), queue tabs, past, Landing, now line, bands and flow. Differs: the toolbar takes two rows (Find, Zoom, ⋯; Now, Plan), as the Workshop panel's padding leaves 326 px of the mock's 370, and the page header above the panel takes about 200 px. |

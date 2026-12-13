@@ -38,7 +38,7 @@ export async function riverMock({ language, clock }) {
     ...over,
   });
   const claim = { owner: 'agent-x', since: new Date().toISOString(), expires: null };
-  const nodes = Array.from({ length: 30 }, (_, i) =>
+  const nodes = Array.from({ length: 100 }, (_, i) =>
     i === 3 || i === 13
       ? node(i + 1, { claim })
       : i === 5

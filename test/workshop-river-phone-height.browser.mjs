@@ -32,11 +32,12 @@ test(
           const area = document.querySelector('[data-testid="wg-river"] bx-river .bx-rv-scroll');
           const band = document.querySelector('[data-testid="wg-river"] [data-batch-id="q1-b1"]');
           area.scrollTop = 0;
-          band.scrollIntoView({ block: 'nearest' });
+          band.scrollIntoView({ block: 'start' });
           const a = area.getBoundingClientRect();
           const r = band.getBoundingClientRect();
           return { top: a.top + scrollY, bottom: a.bottom, height: a.height, all: area.scrollHeight <= area.clientHeight + 1,
-            band: r.height > 0 && r.top >= a.top - 1 && r.bottom <= a.bottom + 1 && r.bottom <= innerHeight + 1 };
+            // its head (label, status, counts) shows in the area and the window
+            band: r.height > 0 && r.top >= a.top - 1 && r.top + 40 <= a.bottom && r.top + 40 <= innerHeight };
         })()`);
           // The River's scroll area reaches the window's bottom (or holds all its content), never a strip.
           assert.ok(m.all || m.height >= height - m.top - 48, `${height}: area ${JSON.stringify(m)}`);

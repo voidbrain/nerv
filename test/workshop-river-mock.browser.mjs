@@ -19,7 +19,7 @@ const WORDS = {
   en: {
     find: 'Find a step…',
     stackAll: 'Stack all',
-    crumb: '· Steps ▸ River',
+    crumb: ['Steps', 'River'],
     queueA: 'Queue A',
     queueB: 'Queue B',
     train: /^Train #78 · started \d\d:\d\d$/,
@@ -38,7 +38,7 @@ const WORDS = {
   it: {
     find: 'Trova un passo…',
     stackAll: 'Impila tutto',
-    crumb: '· Passi ▸ Fiume',
+    crumb: ['Passi', 'Fiume'],
     queueA: 'Coda A',
     queueB: 'Coda B',
     train: /^Treno #78 · partito alle \d\d:\d\d$/,
@@ -75,8 +75,11 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           // Zone 1: the panel head's one row: "· Steps ▸ River", then Find a step (its words in the field), Zoom, Stack
           // all, Now, + Queue; no Workshop toolbar and no side column on the River (F-181-T35).
           const head = `document.querySelector('[data-testid="li-river-head"]')`;
-          assert.equal(
-            await evaluate(`${head}.querySelector('.river-crumb').textContent.replace(/\\s+/g, ' ').trim()`),
+          // "· Steps ▸ River": Steps a button back to the step views, the separators drawn.
+          assert.deepEqual(
+            await evaluate(
+              `[${head}.querySelector('[data-testid="rv-back"]').textContent.trim(), ${head}.querySelector('.river-here').textContent.trim()]`,
+            ),
             w.crumb,
           );
           assert.equal(
