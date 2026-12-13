@@ -4,7 +4,9 @@
 // never over text, no two on one path): at 1440 px, with two queues of four batches, the pool below and the plan column
 // open, no line of NERV's river crosses a batch card, a pool chip or the side column, every line stays inside the river
 // and no two lines share a run. 🧱 Bricks routes them (bricks:B-049-T01, 0.28.0). Italian and English. In Chrome (run
-// `npm run build` first). Neutral invented data.
+// `npm run build` first). Neutral invented data. Since 🧱 Bricks 0.30.0 (owner 2026-12-13, "ok, go side rails then"):
+// each dependency line leaves and enters its row from the side and crosses no text, and the rule holds right after
+// All steps is switched off and on live (B-343-T02).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { cpSync, mkdtempSync, rmSync } from 'node:fs';
@@ -68,6 +70,36 @@ const shared = ([[ax1, ay1], [ax2, ay2]], [[bx1, by1], [bx2, by2]]) => {
   return false;
 };
 
+/** The words and the pool's time axis no line crosses (as 🧱 Bricks' own geometry check reads them). */
+const TEXTS =
+  '.bx-rv-zone-label, .bx-rv-dayline, .bx-rv-pool-label, .bx-rv-milestone, .bx-rv-start, .bx-rv-lane, .bx-rv-now > span';
+/** A card's row: the cards level with it on one line at most 8 px apart (a line of pool chips), as 🧱 Bricks reads it. */
+const row = (cards, card) => {
+  let r = card;
+  for (let grown = true; grown;) {
+    grown = false;
+    for (const c of cards) {
+      const level = c.top < r.bottom && r.top < c.bottom;
+      const near = Math.max(c.left, r.left) - Math.min(c.right, r.right) <= 8;
+      if (level && near && (c.left < r.left || c.right > r.right)) {
+        r = { ...r, left: Math.min(r.left, c.left), right: Math.max(r.right, c.right) };
+        grown = true;
+      }
+    }
+  }
+  return r;
+};
+/** The problems with a line's end run (from the row outward): at the row's left or right edge, inside its height, sideways. */
+const fromSide = ([[x, y], [nx, ny]], r, name) => {
+  const left = Math.abs(x - r.left) < 1;
+  const right = Math.abs(x - r.right) < 1;
+  return [
+    ...(left || right ? [] : [`${name} away from its row's edges at ${x}`]),
+    ...(y > r.top && y < r.bottom ? [] : [`${name} outside its row's height at ${y}`]),
+    ...(Math.abs(ny - y) < 0.5 && (left ? nx < x : nx > x) ? [] : [`${name} not from the side`]),
+  ];
+};
+
 for (const language of /** @type {const} */ (['en', 'it'])) {
   test(
     `the river's lines run in the gutters, never over cards, chips or the side column (${language})`,
@@ -129,9 +161,15 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
               river: box(rv),
               cards: [...rv.querySelectorAll('[data-batch-id], [data-pool-step]')].map((c) => ({ id: c.getAttribute('data-batch-id') ?? c.getAttribute('data-pool-step'), ...box(c) })),
               side: box(${q('[data-testid="rv-plan"]')}),
+              texts: [...rv.querySelectorAll(${JSON.stringify(TEXTS)})].flatMap((t) => {
+                const range = document.createRange();
+                range.selectNodeContents(t);
+                const r = range.getBoundingClientRect();
+                return r.width ? [{ id: t.className + ' ' + t.textContent.trim().slice(0, 30), left: r.left, top: r.top, right: r.right, bottom: r.bottom }] : [];
+              }),
               lines: [...rv.querySelectorAll('.bx-wg-line')].map((g) => {
                 const s = g.ownerSVGElement.getBoundingClientRect();
-                return { id: g.dataset.line, d: g.querySelector('.bx-wg-edge').getAttribute('d'), dx: s.left, dy: s.top };
+                return { id: g.dataset.line, kind: g.dataset.edgeKind, d: g.querySelector('.bx-wg-edge').getAttribute('d'), dx: s.left, dy: s.top };
               }),
             });
           })()`;
@@ -144,7 +182,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
               if (now === seen) break;
               seen = now;
             }
-            const { river, cards, side, lines } = JSON.parse(seen);
+            const { river, cards, side, texts, lines } = JSON.parse(seen);
             const batches = cards.filter((c) => /^q\d-b\d+$/.test(c.id));
             assert.ok(
               ['q1', 'q2'].every((k) => batches.filter((c) => c.id.startsWith(k + '-')).length >= 4),
@@ -162,7 +200,24 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
                 }
                 if (over(run, side)) problems.push(`${l.id} crosses the side column`);
                 for (const c of cards) if (over(run, c)) problems.push(`${l.id} crosses ${c.id}`);
+                for (const t of texts) if (over(run, t, 1)) problems.push(`${l.id} crosses the text ${t.id}`);
               }
+            }
+            // Side rails (owner 2026-12-13, "ok, go side rails then"): a dependency line leaves its card's row at the
+            // left or right edge and enters the target's row from the side (a folded group's head is not a card).
+            const box = new Map(cards.map((c) => [c.id, c]));
+            const deps = lines.filter((x) => x.kind !== 'queue');
+            assert.ok(
+              deps.some((l) => l.id.split('->').every((end) => box.has(end))),
+              `a dependency line between two cards: ${deps.map((l) => l.id)}`,
+            );
+            for (const l of deps) {
+              const [from, to] = l.id.split('->');
+              const [first, ...rest] = all.find((a) => a.id === l.id).runs;
+              const last = rest.at(-1) ?? first;
+              if (box.has(from)) problems.push(...fromSide(first, row(cards, box.get(from)), `${l.id} leaves`));
+              if (box.has(to))
+                problems.push(...fromSide([last[1], last[0]], row(cards, box.get(to)), `${l.id} enters`));
             }
             for (const [i, a] of all.entries()) {
               for (const b of all.slice(i + 1)) {
@@ -176,32 +231,22 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
               `the owner rule, ${look}: lines in the gutters, apart, inside the river`,
             );
           };
-          // F-181-T29 (owner 2026-12-13): the River opens with its dependency lines off; this rule checks them on (the
-          // choice is kept on the device, so after the reload below too).
-          await evaluate(`document.querySelector('[data-testid="wg-lines-deps"] button').click()`);
+          // F-181-T29 (owner 2026-12-13, "ok, go side rails then"): the River opens with its dependency lines on again.
           await until(
             `[...document.querySelectorAll('[data-testid="wg-river"] bx-river .bx-wg-line')].some((g) => g.dataset.edgeKind === 'needs')`,
             15000,
           );
           await rule('step cards in the bands');
-          // The bands folded to their batch cards (All steps off, kept on the device), the look where the pool sits
-          // highest, on a fresh open: after a live switch bx-river keeps the old paths until 🧱 Bricks:B-052-T01.
-          await evaluate(`${q('[data-testid="rv-stack-all"]')}.querySelector('button').click()`);
-          await page('Page.reload');
-          await until(`!!${q('[data-testid="wg-view-river"] button')}`, 30000);
-          await evaluate(`${q('[data-testid="wg-view-river"] button')}.click()`);
-          await until(
-            `!!${q('[data-testid="wg-river"] bx-river .bx-wg-line')} && !!${q('[data-testid="rv-plan"] nerv-plan-column')}`,
-            15000,
-          );
-          assert.equal(
-            await evaluate(
-              `${q('[data-testid="rv-stack-all"]')}.querySelector('button').getAttribute('aria-checked') ?? ${q('[data-testid="rv-stack-all"]')}.querySelector('button').getAttribute('aria-pressed')`,
-            ),
-            'false',
-            'opened folded',
-          );
-          await rule('batch cards');
+          // B-343-T02 (🧱 Bricks:B-052-T01, 0.30.0): the lines follow a live switch of All steps, no reload: folded to
+          // their batch cards (the look where the pool sits highest), then the step cards again; no stale paths.
+          const all = `${q('[data-testid="rv-stack-all"]')}.querySelector('button')`;
+          const pressed = `(${all}.getAttribute('aria-checked') ?? ${all}.getAttribute('aria-pressed'))`;
+          await evaluate(`${all}.click()`);
+          await until(`${pressed} === 'false'`, 5000);
+          await rule('batch cards, All steps switched off live');
+          await evaluate(`${all}.click()`);
+          await until(`${pressed} === 'true'`, 5000);
+          await rule('step cards, All steps switched on live');
           assert.deepEqual(errors, [], 'no page errors');
         });
       } finally {

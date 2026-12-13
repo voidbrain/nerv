@@ -245,14 +245,14 @@ function readLines(): { dependency: boolean; flow: boolean } {
 }
 
 /**
- * F-181-T29 (owner 2026-12-13, "keep just the subsequent lines, skip dependencies for now"): the River's dependency
- * lines, remembered on this device; off by default, the Graph's lines keep their own default.
+ * F-181-T29: the River's dependency lines, remembered on this device; on by default since 🧱 Bricks routes them as side
+ * rails (owner 2026-12-13, "ok, go side rails then"), the Graph's lines keep their own default.
  */
 function readRiverLines(): boolean {
   try {
-    return localStorage.getItem(RIVER_LINES_KEY) === 'true';
+    return localStorage.getItem(RIVER_LINES_KEY) !== 'false';
   } catch {
-    return false;
+    return true;
   }
 }
 
