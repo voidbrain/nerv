@@ -21,9 +21,10 @@
   "parent": "B-256",
   "title": "sortable-order joins the CI suite once the draft bar is Bricks",
   "goal": "Every browser test runs in CI: the eight left out pass and are listed",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
-    "After F-130-T23 (NERV#1302) lands, test/sortable-order.browser.mjs passes (its only finding on main was the old nerv-draft-bar Commit button's contrast, axe order tab · dark), moves into a Workshop browser group and leaves AWAITING_FIX in test/browser-suite-coverage.test.ts, which then ends empty"
+    "After F-130-T23 (NERV#1302) lands, test/sortable-order.browser.mjs passes (its only finding on main was the old nerv-draft-bar Commit button's contrast, axe order tab · dark), moves into a Workshop browser group and leaves AWAITING_FIX in test/browser-suite-coverage.test.ts, which then ends empty",
+    "Implemented 2026-12-13 (queue 2 batch 15, #1584): test/sortable-order.browser.mjs passes and runs in browser-workshop-d (the lightest group, 91 s of 300 s in CI; the test about 10 s) and left AWAITING_FIX. Its one failure on main was a stale selector, not the draft bar: it clicked the card's first [panel-meta] button, a tab on the Workshop page since F-169-T10 moved Refresh into the page header; it now clicks ws-refresh (requirement changed by F-169-T10, the assertion unchanged). AWAITING_FIX does not end empty: workshop-top stays for B-256-T03."
   ],
   "dependsOn": [
     "F-130-T23"
@@ -52,6 +53,10 @@
   "prs": [
     {
       "pr": 1333
+    },
+    {
+      "pr": 1584,
+      "note": "implemented"
     }
   ]
 }
