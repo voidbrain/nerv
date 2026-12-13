@@ -10,6 +10,7 @@ import {
   readFileSync,
   readSync,
   realpathSync,
+  statSync,
   writeFileSync,
 } from 'node:fs';
 import { dirname, isAbsolute, join, resolve } from 'node:path';
@@ -576,24 +577,34 @@ export async function assertServiceStartup(host: ServiceHost, managedStart = fal
     check.close();
   }
 }
-/** The OS service manages only the user's default data folder (every service host refuses another profile), so only a
- * command on that folder meets its lifecycle fence. A command given another folder, such as a test's temporary home,
- * never reads the service journal (B-365, B-273: an unresolved live update failed every local CLI test). */
-export async function guardLocalService(home: string, managedStart = false): Promise<void> {
+/** The OS service manages only the user's default data folder (every lifecycle host refuses another profile), so a
+ * command on another folder, such as a test's temporary home, never reads the service journal (B-365, B-273: an
+ * unresolved live update failed every local CLI test). The folder is compared by identity, so a symlink or another
+ * case of ~/.nerv stays fenced; `actsOnService` keeps the fence for the legacy `nerv service` actions, which drive the
+ * one OS service whatever folder they are given. */
+export async function guardLocalService(home: string, managedStart = false, actsOnService = false): Promise<void> {
   const serviceHome = resolve(join(homedir(), '.nerv'));
-  if (
-    (process.platform !== 'darwin' && process.platform !== 'linux' && process.platform !== 'win32') ||
-    resolve(home) !== serviceHome ||
-    !present(join(homedir(), '.nerv-lifecycle'))
-  )
-    return;
+  if (process.platform !== 'darwin' && process.platform !== 'linux' && process.platform !== 'win32') return;
+  const own = sameFolder(home, serviceHome);
+  if ((!own && !actsOnService) || !present(join(homedir(), '.nerv-lifecycle'))) return;
   const host =
     process.platform === 'win32'
       ? windowsServiceHost(serviceHome)
       : process.platform === 'linux'
         ? linuxServiceHost(serviceHome)
         : macServiceHost(serviceHome);
-  await assertServiceStartup(host, managedStart);
+  await assertServiceStartup(host, managedStart && own);
+}
+function sameFolder(a: string, b: string): boolean {
+  if (resolve(a) === resolve(b)) return true;
+  try {
+    const x = statSync(a),
+      y = statSync(b);
+    return x.dev === y.dev && x.ino === y.ino;
+  } catch (e) {
+    if (e instanceof Error && 'code' in e && e.code === 'ENOENT') return false;
+    throw e;
+  }
 }
 export async function waitFor(check: () => Promise<boolean>): Promise<void> {
   for (let i = 0; i < 80; i++) {

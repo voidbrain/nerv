@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, realpathSync, rmSync, existsSync } from 'node:fs';
+import { mkdtempSync, realpathSync, rmSync, existsSync, symlinkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { spawnSync } from 'node:child_process';
@@ -18,12 +18,15 @@ test(
   async () => {
     const f = serviceFixture();
     const other = realpathSync(mkdtempSync(join(tmpdir(), 'nerv-b365-')));
-    const init = (home: string) =>
-      spawnSync(process.execPath, ['src/cli.ts', 'init', '--no-model-setup'], {
-        env: { ...process.env, HOME: f.directory, NERV_HOME: home },
+    // The child gets no NERV_* setting of the developer's shell, only the fixture home and the data folder.
+    const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => !k.startsWith('NERV_')));
+    const cli = (home: string, ...args: string[]) =>
+      spawnSync(process.execPath, ['src/cli.ts', ...args], {
+        env: { ...env, HOME: f.directory, NERV_HOME: home },
         encoding: 'utf8',
         timeout: 30000,
       });
+    const init = (home: string) => cli(home, 'init', '--no-model-setup');
     let checked = false;
     try {
       const p = await planService(f.host, 'install');
@@ -34,8 +37,18 @@ test(
         const elsewhere = init(profile);
         assert.equal(elsewhere.status, 0, elsewhere.stderr);
         assert.equal(existsSync(join(profile, 'config.json')), true);
-        const service = init(f.host.context.home);
-        assert.notEqual(service.status, 0, 'the service home must stay fenced');
+        // The service's folder stays fenced under its own path and under a symlink to it (design review, #1603).
+        const alias = join(other, 'alias');
+        symlinkSync(f.host.context.home, alias);
+        for (const home of [f.host.context.home, alias]) {
+          const refused = init(home);
+          assert.notEqual(refused.status, 0, home + ' must stay fenced');
+          assert.match(refused.stderr, /Lifecycle operation is unresolved/);
+        }
+        // `nerv service` drives the one OS service whatever folder it is given, so it stays fenced too. An unknown
+        // action is harmless if the fence were missing: it ends in the usage error instead of the refusal.
+        const service = cli(profile, 'service', 'neutral-unknown-action');
+        assert.notEqual(service.status, 0);
         assert.match(service.stderr, /Lifecycle operation is unresolved/);
         checked = true;
       });
