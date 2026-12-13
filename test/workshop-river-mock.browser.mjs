@@ -218,7 +218,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
             JSON.stringify(trains),
           );
           const cells = await evaluate(
-            `[...${river}.querySelectorAll('[data-train-id=\"alpha#78\"] .bx-rv-pr')].map((c) => [c.dataset.state, c.textContent.replace(/\\s+/g, ' ').trim()])`,
+            `[...${river}.querySelectorAll('[data-train-id="alpha#78"] .bx-rv-pr')].map((c) => [c.dataset.state, c.textContent.replace(/\\s+/g, ' ').trim()])`,
           );
           assert.deepEqual(
             cells.map(([s]) => s),
