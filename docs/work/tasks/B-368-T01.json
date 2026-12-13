@@ -1,0 +1,37 @@
+{
+  "version": 1,
+  "id": "B-368-T01",
+  "parent": "B-368",
+  "title": "Failing test, then a finished batch reads Finished and the queue head names the real runner",
+  "goal": "Failing test, then a finished batch reads Finished and the queue head names the real runner",
+  "status": "planned",
+  "acceptance": [
+    "Every agent and lander the main session starts shows in NERV as it runs (the job view and the River's queue head, runner, current step; the Landing zone with the train, its PRs and checks), through one small reporting command or the lander writing NERV's landings table; a batch whose steps are all done or skipped reads Finished, not Running, even before its sweep; the queue head names the runner that actually ran; a browser test covers a running external agent, a train from merge-when-green, and a finished batch"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "2 h agent",
+    "basis": "Estimated 2026-12-13 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-13",
+    "agentHours": 2
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "workshop-and-planning"
+  ]
+}

@@ -1,0 +1,39 @@
+{
+  "version": 1,
+  "id": "B-368-T02",
+  "parent": "B-368",
+  "title": "The main session's agents and merge-when-green trains show in the River as they run",
+  "goal": "The main session's agents and merge-when-green trains show in the River as they run",
+  "status": "planned",
+  "acceptance": [
+    "A command the main session (or any agent outside NERV's runner) calls when it starts, advances and ends a step's agent, and merge-when-green writing NERV's landings table for each train, so the River's queue heads, runners and Landing zone show them live; failing tests first across the command, the store and the River"
+  ],
+  "dependsOn": [
+    "B-368-T01"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "3 h agent",
+    "basis": "Estimated 2026-12-13 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-13",
+    "agentHours": 3
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "workshop-and-planning"
+  ]
+}
