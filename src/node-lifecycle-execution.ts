@@ -576,19 +576,24 @@ export async function assertServiceStartup(host: ServiceHost, managedStart = fal
     check.close();
   }
 }
+/** The OS service manages only the user's default data folder (every service host refuses another profile), so only a
+ * command on that folder meets its lifecycle fence. A command given another folder, such as a test's temporary home,
+ * never reads the service journal (B-365, B-273: an unresolved live update failed every local CLI test). */
 export async function guardLocalService(home: string, managedStart = false): Promise<void> {
+  const serviceHome = resolve(join(homedir(), '.nerv'));
   if (
     (process.platform !== 'darwin' && process.platform !== 'linux' && process.platform !== 'win32') ||
+    resolve(home) !== serviceHome ||
     !present(join(homedir(), '.nerv-lifecycle'))
   )
     return;
   const host =
     process.platform === 'win32'
-      ? windowsServiceHost(join(homedir(), '.nerv'))
+      ? windowsServiceHost(serviceHome)
       : process.platform === 'linux'
-        ? linuxServiceHost(join(homedir(), '.nerv'))
-        : macServiceHost(join(homedir(), '.nerv'));
-  await assertServiceStartup(host, managedStart && resolve(home) === host.context.home);
+        ? linuxServiceHost(serviceHome)
+        : macServiceHost(serviceHome);
+  await assertServiceStartup(host, managedStart);
 }
 export async function waitFor(check: () => Promise<boolean>): Promise<void> {
   for (let i = 0; i < 80; i++) {
