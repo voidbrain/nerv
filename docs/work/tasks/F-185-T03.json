@@ -7,7 +7,8 @@
   "status": "planned",
   "acceptance": [
     "Card menu and Misato set the runner; a proposal names its evidence (F-155 measured pilots) and waits for the owner's OK; the choice writes the harness runner field (F-113) through a PR, never a NERV-only copy",
-    "2026-12-08 (queue 2 batch 2): skipped, waits: (1) the proposal from evidence reads the pilot table the owner has not confirmed yet (F-155-T05, 🧑); (2) no NERV job yet writes a task JSON field (`runner`) in its owning repository through a PR behind the Orange card, as the reorder job does for the order file; that job is part of this step and needs its design (which repository's worktree, one PR per change or batched like the reorder)"
+    "2026-12-08 (queue 2 batch 2): skipped, waits: (1) the proposal from evidence reads the pilot table the owner has not confirmed yet (F-155-T05, 🧑); (2) no NERV job yet writes a task JSON field (`runner`) in its owning repository through a PR behind the Orange card, as the reorder job does for the order file; that job is part of this step and needs its design (which repository's worktree, one PR per change or batched like the reorder)",
+    "2026-12-13 (Queue C batch 5, #PRNUM): skipped, not started. Both dependencies are closed now (F-155-T05 included), but point (2) of the 2026-12-08 note stands: there is no design for the NERV job that writes a step's runner field in its owning repository through a PR behind the Orange card (which repository's worktree; one PR per change or batched like the reorder). A service job that opens PRs in other repositories wants a short design note and its fresh-context review before a queue builds it. Until then F-185-T04's start cards use a default runner from config (owner 2026-12-12)."
   ],
   "dependsOn": [
     "F-164-T12",

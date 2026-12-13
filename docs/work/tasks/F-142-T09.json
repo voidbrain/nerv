@@ -34,5 +34,8 @@
   },
   "category": "owner-check",
   "prs": [],
-  "ownerLink": "docs/work/records/F-142.md"
+  "ownerLink": "docs/work/records/F-142.md",
+  "areas": [
+    "assistant-skills"
+  ]
 }

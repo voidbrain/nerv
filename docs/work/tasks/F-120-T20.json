@@ -35,5 +35,8 @@
   },
   "category": "owner-check",
   "prs": [],
-  "ownerLink": "docs/evaluations/gauntlet.md#domain-packs-0100-and-0110-f-120-t03"
+  "ownerLink": "docs/evaluations/gauntlet.md#domain-packs-0100-and-0110-f-120-t03",
+  "areas": [
+    "gauntlet-coverage"
+  ]
 }
