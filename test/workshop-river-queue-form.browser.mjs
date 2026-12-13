@@ -111,7 +111,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         await evaluate(`${q('[data-testid="li-tab-graph"]')}.click()`);
         await until(`!!${q('[data-testid="wg-view-river"] button')}`, 10000);
         await evaluate(`${q('[data-testid="wg-view-river"] button')}.click()`);
-        const open = q('[data-testid="wg-river"] [data-testid="qf-open"] button');
+        const open = q('.rv-tools [data-testid="qf-open"] button');
         await until(`!!${open}`, 10000);
         assert.equal(await evaluate(`${open}.textContent.trim()`), w.add);
 

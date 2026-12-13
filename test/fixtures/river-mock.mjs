@@ -124,6 +124,7 @@ export async function riverMock({ language, clock }) {
       const login = await (
         await fetch(origin + '/api/session/codes', { method: 'POST', headers: { authorization: 'Bearer ' + token } })
       ).json();
+      await page('Page.navigate', { url: 'about:blank' });
       await page('Page.addScriptToEvaluateOnNewDocument', { source: clock });
       await page('Page.navigate', { url: origin + '/workshop#code=' + login.code });
       await until(`!!document.querySelector('[data-testid="wg-view-river"] button')`, 30000);

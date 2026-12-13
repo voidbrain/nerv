@@ -43,7 +43,7 @@ const WORDS = {
     day: 'Day',
     zooms: ['Day', 'Week', 'Month', '3 months', '6 months', 'All'],
     toNow: /Now$/,
-    stack: 'Steps Queue B',
+    stack: 'Stack Queue B',
     lineFrom: 'Line from',
     lineTo: 'to',
     pickDay: /^Pick a day to see its sessions and nights\.$/m,
@@ -84,7 +84,7 @@ const WORDS = {
     day: 'Giorno',
     zooms: ['Giorno', 'Settimana', 'Mese', '3 mesi', '6 mesi', 'Tutto'],
     toNow: /Adesso$/,
-    stack: 'Passi Coda B',
+    stack: 'Impila Coda B',
     stackAll: 'Impila tutto',
     plannedInfo: 'Un piano, impostato qui o nella Timeline: gli agenti in esecuzione non lo leggono ancora.',
     kept: /1\/10 fatti[\s\S]*9 h rimaste \(stima\)/,
@@ -445,19 +445,9 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
             return out;
           })()`;
           // F-181-T23 (CI run 48952561118 at 1024 × 768): the max height bounds bx-river's scroll area, under its own
-          // tools line, so the room is measured from that area's top. Both side columns open: the Workshop's side
-          // column and, beside the river, first the long batch's panel (q1-b1, open from above), then the plan column.
-          // F-181-T33 (the mock): the River folds the side column, as the Timeline does; its toggle brings it back.
-          const side = `document.querySelector('[data-testid="wg-side-toggle"]')`;
-          assert.equal(await evaluate(`${side}.getAttribute('aria-expanded')`), 'false');
-          await evaluate(`${side}.click()`);
-          // That click lands outside the batch panel, which closes it (F-181-T25): open it again.
-          await evaluate(`${river}.querySelector('[data-batch-id="q1-b1"] button').click()`);
-          await until(`!!document.querySelector('[data-testid="rv-panel"]')`, 5000);
-          assert.equal(
-            await evaluate(`document.querySelector('[data-testid="wg-side-toggle"]').getAttribute('aria-expanded')`),
-            'true',
-          );
+          // tools line, so the room is measured from that area's top. Beside the river, first the long batch's panel
+          // (q1-b1, open from above), then the plan column. F-181-T35 (the mock): the River draws no side column.
+          assert.equal(await evaluate(`!!document.querySelector('[data-testid="wg-side-toggle"]')`), false);
           const oneScrollArea = async (column) => {
             for (const [width, height] of [
               [1440, 900],
@@ -487,9 +477,6 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           await evaluate(wideText);
           await oneScrollArea('plan column, wide text');
           await evaluate(`document.getElementById('rv-wide').remove()`);
-          // The River's own look again: its side column folded (F-181-T33).
-          await evaluate(`${side}.click()`);
-          await until(`${side}.getAttribute('aria-expanded') === 'false'`, 5000);
           await evaluate(`${river}.querySelector('[data-batch-id="q1-b1"] button').click()`);
           await until(`!!document.querySelector('[data-testid="rv-panel"]')`, 5000);
           // B-345-T01: at 1024 px the river beside the panel is narrower than a phone, so bx-river draws one queue in
@@ -746,6 +733,9 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
             deviceScaleFactor: 1,
             mobile: false,
           });
+          // F-181-T35: the River's head leads back to the step views, whose toolbar picks the Timeline.
+          await evaluate(`document.querySelector('[data-testid="rv-back"]').click()`);
+          await until(`!!${button('wg-view-timeline')}`, 5000);
           await evaluate(`${button('wg-view-timeline')}.click()`);
           await until(`!!document.querySelector('nerv-timeline bx-calendar [data-cal-night] button')`, 10000);
           await evaluate(`document.querySelector('nerv-timeline bx-calendar [data-cal-night] button').click()`);
