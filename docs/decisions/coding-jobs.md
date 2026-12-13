@@ -35,15 +35,20 @@ requests once that cost reaches its budget. The credit covers the Agent SDK but 
 Code CLI (2026-12-13). Each job stops at `apiCredit.jobUsd` and no job starts past `apiCredit.dayUsd` for the owner's
 day (config.json; default $1 and $5), with the reason in words. A job reserves its budget for the day when it starts
 and settles to the proxy's count; a job with no result (cancel, timeout, SDK error) keeps the reservation unless the
-proxy counted more. The SDK's `maxBudgetUsd` and the proxy both check the budget before a model call, so one job can
-pass its cap by the cost of one call.
+proxy counted more. The SDK's `maxBudgetUsd` and the proxy both check the budget before a model call and count after
+it, so a job can pass its cap by the cost of the calls it has in flight (one, unless it makes several at once). A stream
+cut before its last event counts only the output tokens reported so far.
 
 `CLAUDE_CODE_SUBPROCESS_ENV_SCRUB=1` removes the job's token from the environment of the agent's Bash, hooks and MCP
 servers. `ps eww` on the CLI process still shows the token (2026-12-13, bundled CLI against a local fake API), never
-the key: a Bash command could spend what is left of the job's budget through the proxy while the job runs, nothing
-more. The real check is in test/api-credit-proxy.test.ts. A job can read what the owner's user can read when the
+the key: a Bash command could spend what is left of the job's budget through the proxy while the job runs. The proxy
+forwards a request body as it is, so such a command could also ask for the API's server tools (web search, web fetch,
+code execution, MCP servers), whose fees the token count does not include. The proxy forwards only `content-type`,
+`accept`, `anthropic-version`, `anthropic-beta` and `user-agent`, never follows a redirect, and stops the upstream call
+when the job hangs up. An edit through a symbolic link that leaves the worktree is denied. The real check is in test/api-credit-proxy.test.ts. A job can read what the owner's user can read when the
 owner's allow rules let its Bash run code; since 2026-12-13 those rules no longer allow `gh pr merge` or
-`node tools/merge-when-green.mjs`, so a job cannot merge.
+`node tools/merge-when-green.mjs`, so a job cannot merge. They still allow `git push origin v*` and `gh release create v*`,
+which a job may run.
 
 `--permission-mode acceptEdits` (Claude) and `--sandbox workspace-write` (Codex) let the agent edit files in the
 worktree but keep shell and network actions under the agent's own guard; `bypassPermissions` and

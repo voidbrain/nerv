@@ -22,6 +22,8 @@ const CACHE_WRITE = 1.25;
 const CACHE_WRITE_1H = 2;
 const PATHS = new Set(['/v1/messages', '/v1/messages/count_tokens']);
 const MAX_BODY = 32 * 1024 * 1024;
+/** The only request headers passed to the API; the key is added by the proxy. */
+const FORWARD = ['content-type', 'accept', 'anthropic-version', 'anthropic-beta', 'user-agent'];
 
 export interface Usage {
   input_tokens?: number;
@@ -149,13 +151,23 @@ export class ApiCreditProxy {
     const key = this.key();
     if (!key) return refuse(res, 401, 'no API-credit key: run nerv job key.');
     const headers: Record<string, string> = { 'x-api-key': key };
-    for (const [name, value] of Object.entries(req.headers))
-      if (
-        typeof value === 'string' &&
-        !['host', 'x-api-key', 'authorization', 'content-length', 'connection', 'accept-encoding'].includes(name)
-      )
-        headers[name] = value;
-    const upstream = await fetch(this.upstream + url.pathname + url.search, { method: 'POST', headers, body });
+    for (const name of FORWARD) {
+      const value = req.headers[name];
+      if (typeof value === 'string') headers[name] = value;
+    }
+    // The upstream call stops when the job hangs up, so a cancelled job stops generating; a redirect is never followed
+    // (fetch would resend x-api-key to the new host).
+    const hangUp = new AbortController();
+    res.on('close', () => {
+      if (!res.writableFinished) hangUp.abort();
+    });
+    const upstream = await fetch(this.upstream + url.pathname + url.search, {
+      method: 'POST',
+      headers,
+      body,
+      redirect: 'error',
+      signal: hangUp.signal,
+    });
     const out: Record<string, string> = {};
     upstream.headers.forEach((value, name) => {
       if (!['content-encoding', 'content-length', 'transfer-encoding', 'connection'].includes(name)) out[name] = value;

@@ -1,6 +1,6 @@
 import type { DatabaseSync } from 'node:sqlite';
-import { existsSync } from 'node:fs';
-import { isAbsolute, relative, resolve } from 'node:path';
+import { existsSync, realpathSync } from 'node:fs';
+import { dirname, isAbsolute, relative, resolve } from 'node:path';
 import { query as sdkQuery, type Options, type SDKMessage } from '@anthropic-ai/claude-agent-sdk';
 import { scrubAgentEnv } from './coding-agents.ts';
 import { gitCommandEnv, toolDirs, type CodingJobAgentRunner } from './coding-job.ts';
@@ -105,12 +105,27 @@ export function hideKey(text: string, key: string): string {
 
 const EDIT_TOOLS = new Set(['Edit', 'Write', 'NotebookEdit']);
 
-/** An edit tool's file is inside the worktree. */
+/** The real path of `path`'s nearest existing ancestor and the rest of it: a symbolic link cannot lead elsewhere. */
+function realish(path: string): string {
+  let head = path;
+  let rest = '';
+  while (!existsSync(head) && dirname(head) !== head) {
+    rest = rest ? `${head.slice(dirname(head).length + 1)}/${rest}` : head.slice(dirname(head).length + 1);
+    head = dirname(head);
+  }
+  return resolve(realpathSync(head), rest);
+}
+
+/** An edit tool's file is inside the worktree, links resolved. */
 function insideWorktree(worktree: string, input: Record<string, unknown>): boolean {
   const file = input.file_path ?? input.notebook_path;
   if (typeof file !== 'string' || !file) return false;
-  const rel = relative(resolve(worktree), resolve(worktree, file));
-  return rel !== '' && !rel.startsWith('..') && !isAbsolute(rel);
+  try {
+    const rel = relative(realish(resolve(worktree)), realish(resolve(worktree, file)));
+    return rel !== '' && !rel.startsWith('..') && !isAbsolute(rel);
+  } catch {
+    return false;
+  }
 }
 const tail = (s: string, n = 600) => (s.length > n ? '…' + s.slice(-n) : s);
 
@@ -135,7 +150,13 @@ export function createClaudeSdkRunner(options: ClaudeSdkRunnerOptions): CodingJo
     const budget = Math.min(options.caps.jobUsd, left);
     // Reserved before the run, so a job started meanwhile sees it; settled to the cost when the result arrives.
     const reservation = options.spend.add(day, budget);
-    const grant = await options.credit.grant(budget);
+    let grant: CreditGrant;
+    try {
+      grant = await options.credit.grant(budget);
+    } catch (err) {
+      options.spend.settle(reservation, 0);
+      throw err;
+    }
     // The key and the job's token are hidden from everything the job shows, whatever the agent prints.
     const hide = (text: string) => redactOutput(hideKey(hideKey(text, key), grant.token));
     const abortController = new AbortController();
