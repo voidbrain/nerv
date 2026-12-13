@@ -1,0 +1,39 @@
+{
+  "version": 1,
+  "id": "B-352-T02",
+  "parent": "B-352",
+  "title": "Adopt bx-river's host tools input and drop the River's ::ng-deep tools rule",
+  "goal": "Adopt bx-river's host tools input and drop the River's ::ng-deep tools rule",
+  "status": "planned",
+  "acceptance": [
+    "After 🧱 Bricks:B-054 is released: the River passes tools off to bx-river and reads its now-line state instead of hiding .bx-rv-tools and measuring .bx-rv-now itself; test/workshop-river-fit.browser.mjs passes unchanged"
+  ],
+  "dependsOn": [
+    "bricks:B-054-T01"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-13 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-13",
+    "agentHours": 1
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "workshop-and-planning"
+  ]
+}
