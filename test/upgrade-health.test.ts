@@ -22,6 +22,19 @@ const supported = { skip: process.platform === 'win32' || process.getuid?.() ===
 const PREV = 'a'.repeat(40);
 const NEXT = 'b'.repeat(40);
 
+/** B-364: a short start-up deadline for the fixture, each doctor try bounded. */
+const STARTUP = { deadlineMs: 2000, timeoutMs: 200, intervalMs: 20 };
+const healthy = (revision: string) => ({
+  status: 200,
+  body: {
+    base: { id: 'BASE-01' },
+    build: { commit: revision },
+    database: { quick_check: 'ok' },
+    processes: { nervous: 9999998, brain: 9999997, brainAlive: true },
+    models: { misato: 'neutral-local' },
+  },
+});
+
 /** B-362: 800 neutral leaked test processes with long arguments, more than 1 MB in all. */
 const LEAKED_PROCESSES = Array.from(
   { length: 800 },
@@ -30,7 +43,7 @@ const LEAKED_PROCESSES = Array.from(
 ).join('');
 
 async function adapterFixture(
-  doctorFor: (revision: string, callCount: number) => { status: number; body: unknown },
+  doctorFor: (revision: string, callCount: number) => { status: number; body: unknown } | 'hang',
   options: { leakedProcesses?: boolean } = {},
 ) {
   const f = serviceFixture();
@@ -51,6 +64,8 @@ async function adapterFixture(
     }
     doctorCalls++;
     const reply = doctorFor(revision, doctorCalls);
+    // B-364: a doctor still warming up never answers this request.
+    if (reply === 'hang') return;
     res.statusCode = reply.status;
     res.setHeader('content-type', 'application/json');
     res.end(JSON.stringify(reply.body));
@@ -163,7 +178,7 @@ async function adapterFixture(
     server.closeAllConnections();
     return { status: 0, err: '', out: '' };
   };
-  const host = macServiceAdapter(c, run);
+  const host = macServiceAdapter(c, run, undefined, STARTUP);
   mkdirSync(join(c.source, 'dist/web/browser'), { recursive: true });
   writeFileSync(join(c.source, 'dist/web/browser/index.html'), '<!doctype html>');
   writeFileSync(f.definition, plist, { mode: 0o600 });
@@ -233,6 +248,35 @@ test('B-362: an update passes its process check when the process list is over 1 
     const after = await f.host.inspect();
     assert.deepEqual(after.pids, [9999998, 9999999]);
     assert.equal(after.runtime, 'owned');
+  } finally {
+    await f.close();
+  }
+});
+
+// Calls 1 and 2 are the start's and the verify step's inspections; the post-start health check asks from call 3.
+test('B-364: the post-start check waits for a doctor that answers after 3 slow tries', supported, async () => {
+  const f = await adapterFixture((revision, call) => (call >= 3 && call <= 5 ? 'hang' : healthy(revision)));
+  try {
+    const plan = await planService(f.host, 'update', NEXT);
+    const receipt = await applyService(f.host, plan, plan.digest);
+    assert.equal(receipt.state, 'completed');
+    assert.equal(receipt.health?.ok, true);
+    assert.equal(receipt.health?.commit, NEXT);
+    assert.ok(receipt.health!.waitedMs >= 3 * STARTUP.timeoutMs, String(receipt.health!.waitedMs));
+  } finally {
+    await f.close();
+  }
+});
+
+test('B-364: a doctor that never answers leaves the update uncertain and names the wait', supported, async () => {
+  const f = await adapterFixture((revision, call) => (call >= 3 ? 'hang' : healthy(revision)));
+  try {
+    const plan = await planService(f.host, 'update', NEXT);
+    await assert.rejects(applyService(f.host, plan, plan.digest), /no healthy answer within 2\.0 s \(\d+ tries\)/);
+    const receipt = serviceReceipt(f.host, plan.digest) as ServiceReceipt;
+    assert.equal(receipt.state, 'uncertain');
+    assert.equal(receipt.health?.ok, false);
+    assert.ok(receipt.health!.waitedMs >= STARTUP.deadlineMs, String(receipt.health!.waitedMs));
   } finally {
     await f.close();
   }
