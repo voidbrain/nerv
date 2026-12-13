@@ -257,6 +257,7 @@ export class StoreSorties {
     if (applied.grantId && action && !action.used && hasExecutor(action.tool)) {
       const outcome = this.run(action.sortieId, action.actionId, applied.grantId, action.tool, action.args, {
         ownerApproved: applied.decision === 'approve',
+        approvalId: id,
       });
       if (outcome instanceof Promise) {
         return {
@@ -417,9 +418,15 @@ export class StoreSorties {
      * `deferRemote`: only the gate's own call (actions.act) leaves a remote slice for the coordinator to send.
      * `ownerApproved`: the grant comes from the owner approving this action's card.
      */
-    options: { agency?: AgencySnapshot; agenda?: unknown; deferRemote?: boolean; ownerApproved?: boolean } = {},
+    options: {
+      agency?: AgencySnapshot;
+      agenda?: unknown;
+      deferRemote?: boolean;
+      ownerApproved?: boolean;
+      approvalId?: string;
+    } = {},
   ): RunOutcome | Promise<RunOutcome> {
-    const { agency, agenda, deferRemote = false, ownerApproved = false } = options;
+    const { agency, agenda, deferRemote = false, ownerApproved = false, approvalId } = options;
     this.host.ledger.authorize(grantId, tool, args);
     const execT0 = performance.now();
     const failed = (e: unknown): RunOutcome => ({ error: e instanceof Error ? e.message : 'Executor failed.' });
@@ -431,6 +438,7 @@ export class StoreSorties {
         ...(agency ? { agency } : {}),
         ...(agenda ? { agenda } : {}),
         ...(ownerApproved ? { ownerApproved } : {}),
+        ...(approvalId ? { approvalId } : {}),
       });
     } catch (e) {
       return this.ran(sortieId, actionId, tool, failed(e), execT0, deferRemote);

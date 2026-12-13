@@ -1,0 +1,433 @@
+/**
+ * F-185-T04 (docs/design/F-185-T04.md, items 1 to 10): the number of queues starts and stops agents. For each queue up
+ * to the saved Queues in parallel, the supervisor proposes one Blue queue.start_batch card per batch, and once the owner
+ * approves it starts the batch's steps one at a time through the nervous RPC `queue.startStep` (coding jobs live in
+ * the nervous process; this module never builds its own). It ticks on a timer and after a settings save, and learns a
+ * job's end or a step's progress from the store on its next tick. A queue above the count drains: its running job
+ * finishes, nothing new starts. Plain TypeScript; the runtime gives it the live index, the gate and the RPC.
+ */
+import type { DatabaseSync } from 'node:sqlite';
+import { EvaJobs } from './eva-jobs.ts';
+import type { WorkGraphNode } from './live-index.ts';
+import type { GrantState, QueueGrant } from './queue-grants.ts';
+import { queueLetter, runnerAgent, runRows, stepRunner, type QueueRun, type RunnerChoice } from './queue-runs.ts';
+import {
+  cardRequest,
+  QUEUE_PROMPT,
+  type StartBatchCard,
+  type StartStepParams,
+  type StartStepReply,
+} from './queue-start.ts';
+import { QueueStore, type QueueBatch } from './queue-store.ts';
+import { nextInQueue, type OpenPrCount, type PrWait, type QueueWait, type RunningJob } from './queues.ts';
+export type { StartStepReply } from './queue-start.ts';
+
+export interface QueueSupervisorDeps {
+  /** The service's database: the queue tables and the EVA receipts (the repository locks). */
+  db: DatabaseSync;
+  /** The saved forecast settings: `queues` is the number of queues that run (none saved: none run). */
+  settings(): { queues?: number; runs?: readonly QueueRun[] };
+  /** The live index's work graph; null when it cannot be read. */
+  nodes(): Promise<readonly WorkGraphNode[] | null>;
+  /** config.json codingRepos ids. */
+  repos(): readonly string[];
+  /** config.json queueRunner, or its default. */
+  queueRunner(): RunnerChoice;
+  /** The owner's local model, for opencode-local. */
+  localModel(): string | undefined;
+  language(): 'en' | 'it';
+  /** The owner's note on a step (F-169-T02), as the agent is told it. */
+  note(ref: string): string | undefined;
+  /** A card's decision and expiry; null when there is no such card. */
+  approval(id: string): { decision: string | null; expires: string } | null;
+  /** The approvals path (`runtime.act`, as `/api/actions` uses). */
+  act(action: {
+    request: string;
+    tool: string;
+    args: Record<string, unknown>;
+  }): Promise<{ approvalId?: string; outcome: string; reason: string }>;
+  /** The nervous RPC `queue.startStep`. */
+  startStep(params: StartStepParams): Promise<StartStepReply>;
+  /** F-185-T11: a repository's open PR count (absent: not checked). */
+  openPrs?(repo: string): OpenPrCount;
+  prLimit?: number;
+  now?(): Date;
+}
+
+/** What a queue is doing, for the views (F-185-T21). */
+export interface QueueStatus {
+  queue: number;
+  batch: number | null;
+  grant: GrantState | null;
+  job: { step: string; jobId: string; runner: string } | null;
+  /** Why it starts nothing now, in NERV's language; null while a job runs or nothing is pending. */
+  wait: string | null;
+  waiting: QueueWait[];
+}
+
+const WORDS = {
+  en: {
+    noBatch: 'no batch frozen',
+    outside: (runner: string) => `run by ${runner} outside NERV`,
+    card: 'waits for your start card',
+    declined: 'declined: save the queue count to ask again',
+    expired: 'expired: save the queue count to ask again',
+    notApproved: 'refused when approved: save the queue count to ask again',
+    noCard: (why: string) => `no card: ${why}`,
+    reconcile: 'waits for you to reconcile (nerv eva reconcile)',
+    drains: 'drains after this step',
+    above: 'above the queue count: resumes when it rises',
+    done: (batch: number) => `batch ${batch} done: next batch's card`,
+    index: 'the live index cannot be read',
+    busy: (repo: string) => `repository ${repo} busy`,
+    noAdapter: (step: string, runner: string) => `${step}: ${runner} has no headless job adapter`,
+    notRepo: (step: string, repo: string) => `${step}: ${repo} is not in codingRepos`,
+    waitsOn: (step: string, on: string, queue: string) => `${step} waits on ${on} (${queue})`,
+    queue: (letter: string) => `queue ${letter}`,
+    parked: 'parked',
+    prs: (w: PrWait) =>
+      w.open === null
+        ? `the open PRs of ${w.repo} cannot be counted`
+        : `${w.repo} has ${w.open} open PRs (limit ${w.limit})`,
+    tried: 'job ended, step still open: waits for you',
+    failed: (why: string) => `start failed: ${why}`,
+  },
+  it: {
+    noBatch: 'nessun lotto congelato',
+    outside: (runner: string) => `in mano a ${runner} fuori da NERV`,
+    card: 'aspetta la tua carta di avvio',
+    declined: 'rifiutata: salva il numero di code per chiedere di nuovo',
+    expired: 'scaduta: salva il numero di code per chiedere di nuovo',
+    notApproved: "rifiutata all'approvazione: salva il numero di code per chiedere di nuovo",
+    noCard: (why: string) => `nessuna carta: ${why}`,
+    reconcile: 'aspetta che tu riconcili (nerv eva reconcile)',
+    drains: 'si svuota dopo questo passo',
+    above: 'oltre il numero di code: riprende quando sale',
+    done: (batch: number) => `lotto ${batch} finito: carta del prossimo lotto`,
+    index: "l'indice live non si legge",
+    busy: (repo: string) => `repository ${repo} occupato`,
+    noAdapter: (step: string, runner: string) => `${step}: ${runner} non ha un adattatore per job headless`,
+    notRepo: (step: string, repo: string) => `${step}: ${repo} non è in codingRepos`,
+    waitsOn: (step: string, on: string, queue: string) => `${step} aspetta ${on} (${queue})`,
+    queue: (letter: string) => `coda ${letter}`,
+    parked: 'parcheggiato',
+    prs: (w: PrWait) =>
+      w.open === null
+        ? `le PR aperte di ${w.repo} non si contano`
+        : `${w.repo} ha ${w.open} PR aperte (limite ${w.limit})`,
+    tried: 'job finito, passo ancora aperto: aspetta te',
+    failed: (why: string) => `avvio fallito: ${why}`,
+  },
+} as const;
+
+export class QueueSupervisor {
+  private readonly deps: QueueSupervisorDeps;
+  private readonly store: QueueStore;
+  private statuses: QueueStatus[] = [];
+  private ticking?: Promise<void>;
+  private again = false;
+  /** A settings save since the last pass: a refused card may be proposed again. */
+  private resaved = false;
+  private timer?: NodeJS.Timeout;
+  constructor(deps: QueueSupervisorDeps) {
+    this.deps = deps;
+    this.store = new QueueStore(deps.db);
+    new EvaJobs(deps.db);
+  }
+
+  /** Each queue's state after the last pass. */
+  status(): QueueStatus[] {
+    return this.statuses.map((s) => ({ ...s, waiting: [...s.waiting] }));
+  }
+
+  /** Ticks every `everyMs` (60 s in the service). */
+  start(everyMs = 60_000): void {
+    this.stop();
+    this.timer = setInterval(
+      () => void this.tick().catch(() => console.error('Queue supervisor tick failed.')),
+      everyMs,
+    );
+    this.timer.unref?.();
+  }
+
+  stop(): void {
+    if (this.timer) clearInterval(this.timer);
+    this.timer = undefined;
+  }
+
+  /** The owner saved the queue count: a declined or expired card may be asked again. */
+  saved(): Promise<void> {
+    this.resaved = true;
+    return this.tick();
+  }
+
+  /** One pass at a time; a tick asked for during a pass runs once after it. */
+  tick(): Promise<void> {
+    if (this.ticking) {
+      this.again = true;
+      return this.ticking;
+    }
+    this.ticking = (async () => {
+      try {
+        do {
+          this.again = false;
+          await this.pass();
+        } while (this.again);
+      } finally {
+        this.ticking = undefined;
+      }
+    })();
+    return this.ticking;
+  }
+
+  private get words() {
+    return WORDS[this.deps.language()];
+  }
+
+  private async pass(): Promise<void> {
+    const now = this.deps.now?.() ?? new Date();
+    const settings = this.deps.settings();
+    const count = settings.queues ?? 0;
+    const resaved = this.resaved;
+    this.resaved = false;
+    let nodes: readonly WorkGraphNode[] | null | undefined;
+    const graph = async () => (nodes === undefined ? (nodes = await this.deps.nodes().catch(() => null)) : nodes);
+    const queues = new Set([...this.store.batches().keys(), ...Array.from({ length: count }, (_, i) => i + 1)]);
+    const out: QueueStatus[] = [];
+    for (const queue of [...queues].sort((a, b) => a - b)) {
+      const st: QueueStatus = { queue, batch: null, grant: null, job: null, wait: null, waiting: [] };
+      out.push(st);
+      const running = this.store.grants.running(queue);
+      if (running) st.job = { step: running.step, jobId: running.jobId, runner: running.runner };
+      const b = this.store.current(queue);
+      if (!b) {
+        st.wait = this.words.noBatch;
+        continue;
+      }
+      st.batch = b.batch;
+      const g = this.store.grants.get(queue, b.batch);
+      st.grant = g?.state ?? null;
+      if (queue > count) {
+        // Draining: the running job finishes; nothing new starts until the count rises again.
+        st.wait = running ? this.words.drains : g?.state === 'approved' ? this.words.above : null;
+        continue;
+      }
+      const outside = this.store.agent(queue, b.batch);
+      if (outside && !outside.ended && !running) {
+        st.wait = this.words.outside(outside.runner);
+        continue;
+      }
+      await this.queuePass(queue, b, g, { now, settings, resaved, graph, st });
+    }
+    this.statuses = out;
+  }
+
+  private async queuePass(
+    queue: number,
+    b: QueueBatch,
+    g: QueueGrant | null,
+    ctx: {
+      now: Date;
+      settings: { runs?: readonly QueueRun[]; queues?: number };
+      resaved: boolean;
+      graph: () => Promise<readonly WorkGraphNode[] | null>;
+      st: QueueStatus;
+    },
+  ): Promise<void> {
+    const { st } = ctx;
+    const open = b.steps.some((s) => s.state === 'open');
+    const propose = () => (open ? this.propose(queue, b, ctx) : void (st.wait = this.words.done(b.batch)));
+    if (!g) return propose();
+    if (g.state === 'proposed') {
+      const decided = this.cardDecided(queue, b.batch, g, ctx.now);
+      if (decided === null) return void (st.wait = this.words.card);
+      st.wait = decided;
+      if (!ctx.resaved) return;
+      this.store.grants.refuse(queue, b.batch, decided, ctx.now);
+      return propose();
+    }
+    if (g.state === 'refused') {
+      if (ctx.resaved) return propose();
+      return void (st.wait = g.reason);
+    }
+    if (g.state === 'interrupted') {
+      if (this.uncertain(queue)) return void (st.wait = this.words.reconcile);
+      return propose();
+    }
+    if (g.state === 'ended') return void (st.wait = this.words.done(b.batch));
+    return this.advance(queue, b, g, ctx);
+  }
+
+  /**
+   * A proposed grant's card: null while it waits for the owner; else why it ended (declined, expired, or approved but
+   * refused by its re-check), and a denied or expired card's grant is refused at once.
+   */
+  private cardDecided(queue: number, batch: number, g: QueueGrant, now: Date): string | null {
+    if (!g.approval) {
+      // A pass makes its card right after the claim; a claim left without one (a crash in between) is refused.
+      const reason = this.words.noCard('the card was not made');
+      this.store.grants.refuse(queue, batch, reason, now);
+      return reason;
+    }
+    const a = this.deps.approval(g.approval);
+    if (a && a.decision === null && a.expires > now.toISOString()) return null;
+    if (a?.decision === 'approve') return this.words.notApproved;
+    const reason = a?.decision === 'reject' ? this.words.declined : this.words.expired;
+    this.store.grants.refuse(queue, batch, reason, now);
+    return reason;
+  }
+
+  /** A receipt of one of the queue's jobs is uncertain: the owner reconciles it before a new card. */
+  private uncertain(queue: number): boolean {
+    return Boolean(
+      this.deps.db
+        .prepare(
+          "SELECT 1 FROM queue_jobs j JOIN eva_jobs e ON e.id = 'coding-' || j.job_id WHERE j.queue = ? AND e.state = 'uncertain' LIMIT 1",
+        )
+        .get(queue),
+    );
+  }
+
+  /** The card for the batch's open steps: each with the runner it starts with and the owner's note. */
+  private card(
+    queue: number,
+    b: QueueBatch,
+    nodes: readonly WorkGraphNode[],
+    settings: { runs?: readonly QueueRun[]; queues?: number },
+    now: Date,
+  ): StartBatchCard {
+    const run = runRows(settings, now.getTime())[0]!.agents.find((a) => a.queue === queue)?.run ?? null;
+    const fallback = this.deps.queueRunner();
+    const byId = new Map(nodes.map((n) => [n.id, n]));
+    return {
+      queue,
+      batch: b.batch,
+      frozen: b.frozen,
+      template: QUEUE_PROMPT,
+      steps: b.steps
+        .filter((s) => s.state === 'open')
+        .map((s) => {
+          const choice = stepRunner(byId.get(s.step)?.runner ?? null, run, fallback);
+          const model = choice.runner === 'opencode-local' ? (this.deps.localModel() ?? 'default') : choice.model;
+          const note = this.deps.note(s.step);
+          return {
+            step: s.step,
+            repo: s.step.slice(0, s.step.indexOf(':')),
+            runner: choice.runner,
+            model,
+            ...(note ? { note } : {}),
+          };
+        }),
+    };
+  }
+
+  /** Claims the batch's grant first, then makes its card; a card that cannot be made refuses the grant with why. */
+  private async propose(
+    queue: number,
+    b: QueueBatch,
+    ctx: {
+      now: Date;
+      settings: { runs?: readonly QueueRun[]; queues?: number };
+      graph: () => Promise<readonly WorkGraphNode[] | null>;
+      st: QueueStatus;
+    },
+  ): Promise<void> {
+    const { st } = ctx;
+    const nodes = await ctx.graph();
+    if (!nodes) return void (st.wait = this.words.index);
+    const card = this.card(queue, b, nodes, ctx.settings, ctx.now);
+    const grant = this.store.grants.propose(queue, b.batch, b.frozen, card.steps, ctx.now);
+    if (!grant) return void (st.wait = this.words.card);
+    st.grant = 'proposed';
+    try {
+      const res = await this.deps.act({
+        request: cardRequest(card, this.deps.language()),
+        tool: 'queue.start_batch',
+        args: { ...card },
+      });
+      if (!res.approvalId) throw new Error(res.reason);
+      this.store.grants.setApproval(queue, b.batch, grant.round, res.approvalId);
+      st.wait = this.words.card;
+    } catch (e) {
+      const reason = this.words.noCard(e instanceof Error ? e.message : String(e));
+      this.store.grants.refuse(queue, b.batch, reason, ctx.now);
+      st.grant = 'refused';
+      st.wait = reason;
+    }
+  }
+
+  /** An approved batch: the next step that can start now, with the card's runner, or why none can. */
+  private async advance(
+    queue: number,
+    b: QueueBatch,
+    g: QueueGrant,
+    ctx: { now: Date; graph: () => Promise<readonly WorkGraphNode[] | null>; st: QueueStatus },
+  ): Promise<void> {
+    const { st } = ctx;
+    if (st.job) return;
+    const open = b.steps.filter((s) => s.state === 'open');
+    if (!open.length) {
+      this.store.grants.end(queue, b.batch, this.words.done(b.batch));
+      st.grant = 'ended';
+      return void (st.wait = this.words.done(b.batch));
+    }
+    const nodes = await ctx.graph();
+    if (!nodes) return void (st.wait = this.words.index);
+    const tried = new Set(this.store.grants.jobs(queue, b.batch, g.round).map((j) => j.step));
+    const repos = this.deps.repos();
+    const waits: string[] = [];
+    const candidates: string[] = [];
+    for (const s of open) {
+      const entry = g.steps.find((e) => e.step === s.step);
+      if (!entry || tried.has(s.step)) continue;
+      if (!runnerAgent(entry.runner)) waits.push(this.words.noAdapter(s.step, entry.runner));
+      else if (!repos.includes(entry.repo)) waits.push(this.words.notRepo(s.step, entry.repo));
+      else candidates.push(s.step);
+    }
+    const running = this.locks();
+    const batches = new Map(this.store.batches());
+    batches.set(queue, candidates);
+    const openPrs = this.deps.openPrs
+      ? new Map([...new Set(candidates.map((c) => c.slice(0, c.indexOf(':'))))].map((r) => [r, this.deps.openPrs!(r)]))
+      : undefined;
+    const next = nextInQueue(queue, nodes, {
+      batches,
+      running,
+      ...(openPrs ? { openPrs } : {}),
+      ...(this.deps.prLimit !== undefined ? { prLimit: this.deps.prLimit } : {}),
+    });
+    st.waiting = next.waiting;
+    if (next.step) {
+      const entry = g.steps.find((e) => e.step === next.step)!;
+      let reply: StartStepReply;
+      try {
+        reply = await this.deps.startStep({ queue, batch: b.batch, step: next.step, approval: g.approval! });
+      } catch (e) {
+        reply = { state: 'failed', reason: e instanceof Error ? e.message : String(e) };
+      }
+      if (reply.state === 'running') {
+        st.job = { step: next.step, jobId: reply.jobId, runner: entry.runner };
+        st.wait = null;
+      } else st.wait = this.words.failed(reply.reason);
+      return;
+    }
+    const w = this.words;
+    for (const q of next.waiting)
+      waits.push(w.waitsOn(q.step, q.on, q.queue === 'parked' ? w.parked : w.queue(queueLetter(q.queue))));
+    if (next.prWait) waits.push(w.prs(next.prWait));
+    const busy = new Set(candidates.map((c) => c.slice(0, c.indexOf(':'))).filter((r) => running.has(r)));
+    for (const r of busy) waits.push(w.busy(r));
+    if (open.some((s) => tried.has(s.step))) waits.push(w.tried);
+    st.wait = waits.join('; ') || null;
+  }
+
+  /** The repositories a coding job holds (running or uncertain EVA receipts, the owner's own jobs included). */
+  private locks(): Map<string, RunningJob> {
+    const rows = this.deps.db
+      .prepare(
+        "SELECT id, lock_key AS key FROM eva_jobs WHERE state IN ('running', 'uncertain') AND lock_key LIKE 'coding:%'",
+      )
+      .all() as { id: string; key: string }[];
+    return new Map(rows.map((r) => [r.key.slice('coding:'.length), { queue: 0, step: r.id, docsOnly: false }]));
+  }
+}

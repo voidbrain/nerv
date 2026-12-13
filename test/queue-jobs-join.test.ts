@@ -112,7 +112,11 @@ describe('F-185-T04 the join: settings save → card → approve → a fake agen
     new QueueStore(seed).freeze(1, [A1, A2]);
     seed.close();
     const log = join(home, 'agents.log');
-    const runtime = new Runtime(databasePath(home), undefined, home, { codingAgentLog: log });
+    // The open PR count is faked: the test never runs gh.
+    const runtime = new Runtime(databasePath(home), undefined, home, {
+      codingAgentLog: log,
+      openPrs: () => ({ open: 0 }),
+    });
     const token = 'j'.repeat(32);
     const api = makeServer(runtime, token, { language: 'en', timeZone: 'Europe/Rome' });
     const call = async (method: string, path: string, body?: unknown) => {

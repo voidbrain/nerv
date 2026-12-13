@@ -37,6 +37,8 @@ export interface CodingJobDeps {
   gh?: GhRunner;
   /** F-090-T14: the F-090-T04 resume path a job stopped at its usage limit is handed to, once. */
   sessionLimits?: SessionLimitResumes;
+  /** F-185-T04: hears each run's end (completed: ended; anything else: failed, with why), so a queue job's row ends. */
+  onJobEnd?: (runId: string, state: 'ended' | 'failed', reason: string) => void;
 }
 
 /**
@@ -215,6 +217,11 @@ export class CodingJobs {
         freeLease();
         ended(res.limit ? 'failed' : res.status);
         const limited = this.handOff(runId, res);
+        this.jobEnded(
+          runId,
+          res.status === 'completed' && !res.limit ? 'ended' : 'failed',
+          limited ?? `${res.status}: ${res.testResult.summary}`,
+        );
         if (limited) {
           this.jobs.finish(`coding-${runId}`, 'failed', 'usage limit');
           this.deps.notify(limited);
@@ -236,12 +243,22 @@ export class CodingJobs {
         freeLease();
         ended('failed');
         const why = err instanceof Error ? err.message : String(err);
+        this.jobEnded(runId, 'failed', why);
         this.jobs.finish(`coding-${runId}`, 'failed', why);
         this.deps.notify(`Coding job ${runId} (${repo.id}, ${input.agent}) could not run: ${why.slice(0, 300)}`);
         return undefined;
       },
     );
     this.runs.set(runId, run);
+  }
+
+  /** F-185-T04: a failing listener never changes the job's own outcome. */
+  private jobEnded(runId: string, state: 'ended' | 'failed', reason: string): void {
+    try {
+      this.deps.onJobEnd?.(runId, state, reason);
+    } catch (e) {
+      console.error(`Coding job ${runId}: its end was not recorded: ${e instanceof Error ? e.message : String(e)}`);
+    }
   }
 
   /** F-090-T10: the newest jobs, newest first. */

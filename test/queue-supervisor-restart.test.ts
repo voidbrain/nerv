@@ -48,8 +48,18 @@ function crashed(path: string) {
   const claim = q.grants.claimJob({ queue: 1, batch: b.batch, step: A1, runner: 'claude', model: 'default', round: 1 });
   q.grants.setJobId(claim, 'f-001-t01-aaaa1111');
   const eva = new EvaJobs(store.db);
-  eva.begin({ id: 'coding-f-001-t01-aaaa1111', sortieId: 's-queue', key: 'coding:alpha', hash: 'claude:' });
-  eva.begin({ id: 'coding-owner-bbbb2222', sortieId: 's-owner', key: 'coding:beta', hash: 'codex:' });
+  eva.begin({
+    id: 'coding-f-001-t01-aaaa1111',
+    sortieId: store.ledger.openSortie('owner', 'Queue A, batch 1', 'trusted'),
+    key: 'coding:alpha',
+    hash: 'claude:',
+  });
+  eva.begin({
+    id: 'coding-owner-bbbb2222',
+    sortieId: store.ledger.openSortie('owner', 'An owner job', 'trusted'),
+    key: 'coding:beta',
+    hash: 'codex:',
+  });
   store.db.prepare("UPDATE eva_jobs SET runner = ?, runner_started = 'invented'").run(DEAD_PID);
   return { store, q, b };
 }

@@ -158,6 +158,10 @@ import { LiveIndexCache } from './live-index-cache.ts';
 import { LandingZoneReader, type LandingZoneView } from './landing-zone.ts';
 import { PrStateReader, type PrStateView } from './pr-state.ts';
 import { QueueStore, type QueueNext, type ServedQueueBatch } from './queue-store.ts';
+import { QueueSupervisor, type StartStepReply } from './queue-supervisor.ts';
+import { DEFAULT_QUEUE_RUNNER } from './queue-runs.ts';
+import { countOpenPrs, ghList } from './open-prs.ts';
+import type { OpenPrCount } from './queues.ts';
 import { ReviewMarkStore } from './review-marks.ts';
 import { parseNewRecordRequest } from './new-record.ts';
 import { readWorkshopDoc, workshopDocText, type WorkshopDoc } from './workshop-doc.ts';
@@ -192,10 +196,18 @@ export class Runtime implements StoreApi {
     database: string,
     brainEntry = new URL('./brain-process.ts', import.meta.url),
     home?: string,
-    test: { bambuLaunchLog?: string; browserCdp?: boolean } = {},
+    test: {
+      bambuLaunchLog?: string;
+      browserCdp?: boolean;
+      /** F-185-T04 (tests only): coding jobs run a fake agent that writes each start to this file. */
+      codingAgentLog?: string;
+      /** F-185-T04 (tests only): the queue supervisor's open PR count instead of `gh`. */
+      openPrs?: (repo: string) => OpenPrCount;
+    } = {},
   ) {
     this.database = database;
     this.home = home;
+    this.testOpenPrs = test.openPrs;
     if (test.bambuLaunchLog && !home) throw new Error('bambuLaunchLog needs a data home.');
     this.nervous = new ProcessClient(
       new URL('./nervous-process.ts', import.meta.url),
@@ -205,6 +217,7 @@ export class Runtime implements StoreApi {
             home,
             ...(test.bambuLaunchLog ? [`--bambu-launch-log=${test.bambuLaunchLog}`] : []),
             ...(test.browserCdp ? ['--browser-cdp-test'] : []),
+            ...(test.codingAgentLog ? [`--coding-agent-log=${test.codingAgentLog}`] : []),
           ]
         : [database],
       'nervous',
@@ -1667,6 +1680,56 @@ export class Runtime implements StoreApi {
     const q = (this.queueStore ??= new QueueStore(this.healthDb!));
     return readQueueNext({ home: this.home, toolsProcess: () => this.toolsProcess() }, q, queue);
   }
+  private readonly testOpenPrs?: (repo: string) => OpenPrCount;
+  private queueSupervisorValue?: QueueSupervisor;
+  /**
+   * F-185-T04: the queue supervisor (docs/design/F-185-T04.md): cards through this runtime's gate, steps started in the
+   * nervous process over `queue.startStep`, on the same connection as the order draft.
+   */
+  private queueSupervisor(): QueueSupervisor {
+    if (this.queueSupervisorValue) return this.queueSupervisorValue;
+    this.orderDrafts();
+    const db = this.healthDb!;
+    const home = this.home;
+    const config = () => (home ? readConfig(home) : undefined);
+    this.queueSupervisorValue = new QueueSupervisor({
+      db,
+      settings: () => this.forecastSettings().get(),
+      nodes: async () => {
+        const view = await this.liveIndexGraph();
+        return view.state === 'ready' ? view.graph.nodes : null;
+      },
+      repos: () => (config()?.codingRepos ?? []).map((r) => r.id),
+      queueRunner: () => config()?.queueRunner ?? DEFAULT_QUEUE_RUNNER,
+      localModel: () => config()?.models?.local?.model,
+      language: () => ownerLanguage(home),
+      note: (ref) => {
+        const n = this.stepNotes()
+          .list()
+          .find((x) => x.ref === ref);
+        return n && `The owner's note on this step (${n.updated.slice(0, 10)}): ${n.text}`;
+      },
+      approval: (id) =>
+        (db.prepare('SELECT decision, expires FROM approvals WHERE id = ?').get(id) as
+          { decision: string | null; expires: string } | undefined) ?? null,
+      act: (action) => this.act(action),
+      startStep: (params) => this.nervous.call('queue.startStep', { ...params }) as Promise<StartStepReply>,
+      openPrs: this.testOpenPrs ?? ((repo) => countOpenPrs(repo, (a) => ghList(a, 5_000))),
+      ...(config()?.queueOpenPrLimit !== undefined ? { prLimit: config()!.queueOpenPrLimit! } : {}),
+    });
+    return this.queueSupervisorValue;
+  }
+  /** F-185-T04: the service ticks the queue supervisor every minute (`serve` only). */
+  startQueueSupervisor(everyMs = 60_000): void {
+    this.queueSupervisor().start(everyMs);
+    void this.queueSupervisor()
+      .tick()
+      .catch(() => console.error('Queue supervisor tick failed.'));
+  }
+  /** F-185-T04: the owner saved the queue count: the supervisor ticks at once (a declined card may be asked again). */
+  queuesSaved(): Promise<void> {
+    return this.queueSupervisor().saved();
+  }
   private baselineStore?: BaselineStore;
   /** F-170-T04: the forecast's saved baselines, on the same connection as the order draft. */
   baselines(): BaselineStore {
@@ -1691,6 +1754,8 @@ export class Runtime implements StoreApi {
   /** B-118: the child processes are always stopped (bounded by ProcessClient.close), even when a step before throws. */
   async close() {
     try {
+      this.queueSupervisorValue?.stop();
+      this.queueSupervisorValue = undefined;
       this.healthDb?.close();
       this.healthDb = undefined;
       this.orderDraftStore = undefined;

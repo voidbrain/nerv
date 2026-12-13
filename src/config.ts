@@ -33,6 +33,7 @@ import { validateAppWorkflowConfig, type AppWorkflowConfig } from './app-workflo
 import { validateSolutionConfig, type SolutionConfig } from './solution-order-job.ts';
 import { validateVapidSubject } from './push.ts';
 import { isLoopbackBase, pairingBase } from './pairing-address.ts';
+import { validateQueueRunner, type RunnerChoice } from './queue-runs.ts';
 /** telegram.chatId: the one private chat (the owner's) the Aoba bot answers; set by `telegram link`. */
 export interface Config {
   port: number;
@@ -75,6 +76,8 @@ export interface Config {
   channelFreshSeconds?: number;
   /** F-185-T11: a queue takes no new step while its repository has more open PRs than this (default 10). */
   queueOpenPrLimit?: number;
+  /** F-185-T04: the runner a queue job takes when neither the step nor its queue names one (default claude). */
+  queueRunner?: RunnerChoice;
 }
 /** This machine's identity in the NERV mesh: an id (NERV-01) and a name (Neo Tokyo-3), shown in the dashboard, doctor and brief. */
 export interface Base {
@@ -174,6 +177,7 @@ export function readConfig(home: string): Config {
       throw new Error('The open PR limit is a whole number from 1 to 1000.');
     config.queueOpenPrLimit = limit;
   }
+  if ('queueRunner' in raw) config.queueRunner = validateQueueRunner((raw as Record<string, unknown>).queueRunner);
   if ('telegram' in raw) {
     const t = raw.telegram as Record<string, unknown>;
     if (

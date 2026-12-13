@@ -97,6 +97,17 @@ export const methodSchemas = {
     },
     additionalProperties: false,
   },
+  'queue.startStep': {
+    type: 'object',
+    required: ['queue', 'batch', 'step', 'approval'],
+    properties: {
+      queue: { type: 'integer', minimum: 1, maximum: 8 },
+      batch: { type: 'integer', minimum: 1 },
+      step: { type: 'string', pattern: '^[a-z0-9][a-z0-9-]{0,40}:[A-Z]-\\d{3}-T\\d{2}$' },
+      approval: { type: 'string', pattern: '^[a-zA-Z0-9-]{1,80}$' },
+    },
+    additionalProperties: false,
+  },
   'usage.cloudSpend': {
     type: 'object',
     required: ['since'],
