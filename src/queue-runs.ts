@@ -16,9 +16,9 @@ export type Runner = (typeof RUNNERS)[number];
  */
 const MODELS: Record<Runner, readonly string[]> = {
   claude: ['default', ...CLOUD_MODELS],
-  // Hydrogen (fast), Neon (middle), Carbon (deep reasoning); agy models prints each with an effort level, the medium
-  // one is listed (assumed).
-  antigravity: ['default', 'gemini-4-hydrogen-medium', 'gemini-4-neon-medium', 'gemini-4-carbon-medium'],
+  // Hydrogen (fast), Neon (middle), Carbon (deep reasoning), each with the effort level the owner set (2026-12-13):
+  // Hydrogen and Neon at Medium, Carbon at High.
+  antigravity: ['default', 'gemini-4-hydrogen-medium', 'gemini-4-neon-medium', 'gemini-4-carbon-high'],
   codex: ['default', 'gpt-6-luna', 'gpt-5.6-luna'],
   'opencode-local': ['default'],
 };

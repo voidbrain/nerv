@@ -54,12 +54,12 @@ describe('F-185-T10 queue runs', () => {
         assert.ok(messages[language][QueueRunError.keys[p]], `${language} ${p}`);
   });
 
-  it('offers Antigravity its three Gemini tiers by the ids agy models prints (owner 2026-12-13, F-185-T24)', () => {
+  it('offers Antigravity its three Gemini tiers by the ids agy models prints, Carbon at High (owner 2026-12-13, F-185-T24)', () => {
     assert.deepEqual(runnerModels('antigravity'), [
       'default',
       'gemini-4-hydrogen-medium',
       'gemini-4-neon-medium',
-      'gemini-4-carbon-medium',
+      'gemini-4-carbon-high',
     ]);
   });
 

@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "B-349",
+  "kind": "bug",
+  "title": "Windows: the F-013 runtime-load test fails with EPERM removing its temp folder",
+  "priority": "P3",
+  "opened": "2026-12-12",
+  "reviewed": "2026-12-12"
+}
