@@ -467,6 +467,7 @@ test('F-166-T33: with Show done off an area whose steps are all done or implemen
     total,
     percent: total ? Math.round(((done + implemented) / total) * 100) : 100,
     hoursLeft: 0,
+    start: null,
     end: null,
     endHigh: null,
     atLeast: false,

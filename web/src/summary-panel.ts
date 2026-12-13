@@ -76,7 +76,6 @@ import {
   areasToShow,
   forecast,
   forecastSettings,
-  isoDay,
   macroAreaForecast,
   sortAreaGroups,
   AREA_SORT_VALUES,
@@ -86,7 +85,7 @@ import {
 } from '../../src/forecast.ts';
 import type { LiveIndexAreasView } from '../../src/workshop-areas.ts';
 import { basisText, ForecastStore } from './forecast-store.ts';
-import { formatDate, type FormattedDate } from '../../src/dates.ts';
+import { coarseWhen, formatDate, type FormattedDate } from '../../src/dates.ts';
 import {
   draftsOf,
   evidenceKind,
@@ -1277,6 +1276,7 @@ export class SummaryPanel {
       { id: 'done', label: t.smAreaDone, align: 'end', hint: t.smAreaDoneHint, sortable: true },
       { id: 'percent', label: '%', align: 'end', sortable: true },
       { id: 'hours', label: t.smAreaHours, align: 'end', sortable: true },
+      { id: 'start', label: t.smAreaStart, hint: t.smAreaStartHint, sortable: true },
       { id: 'end', label: t.smAreaEnd, hint: t.smAreaEndHint, sortable: true },
       { id: 'open', label: t.smAreaActions },
     ];
@@ -1289,22 +1289,22 @@ export class SummaryPanel {
     if (v?.state !== 'ready') return [];
     const t = this.t();
     const f = forecast(this.nodes(), this.settings(), this.speed(), this.now);
-    const date = (at: number) => this.day(isoDay(at)).short;
+    // F-166-T39: the farther a day is, the less precisely it is said (src/dates.ts coarseWhen).
+    const when = (low: number, high: number) => coarseWhen(low, high, this.now, this.language.lang()).short;
     const macroOf = new Map<string, string>();
     for (const n of this.nodes()) if (n.macroArea) macroOf.set(`${n.repo}:${n.area}`, n.macroArea);
     const words = this.macroWords();
     const colours = areaTokens(this.nodes());
     const cells = (a: Omit<AreaForecast, 'ref' | 'repo' | 'title'>) => {
       let end = '–';
-      if (a.end !== null && a.endHigh !== null) {
-        const range = date(a.end) === date(a.endHigh) ? date(a.end) : `${date(a.end)}–${date(a.endHigh)}`;
-        end = `${a.atLeast ? t.wgAtLeast + ' ' : ''}${range}${a.owner ? ` · ${t.smAreaOwner}` : ''}`;
-      }
+      if (a.end !== null && a.endHigh !== null)
+        end = `${a.atLeast ? t.wgAtLeast + ' ' : ''}${when(a.end, a.endHigh)}${a.owner ? ` · ${t.smAreaOwner}` : ''}`;
       return {
         // F-166-T34: implemented steps count as finished and are said apart, as work_graph counts them.
         done: `${a.done + a.implemented} / ${a.total}${a.implemented ? ` · ${t.wgCountVerify.replace('{n}', String(a.implemented))}` : ''}`,
         percent: `${a.percent}%`,
         hours: `${Math.round(a.hoursLeft * 10) / 10} h`,
+        start: a.start === null ? '–' : when(a.start, a.start),
         end,
       };
     };

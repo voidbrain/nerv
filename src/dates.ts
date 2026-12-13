@@ -274,8 +274,6 @@ export function coarseWhen(
   return {
     short: a === b ? a : `${a} – ${b}`,
     full:
-      from === to
-        ? fullOf(from)
-        : `${fullOf(from)} – ${fullOf(to)} (${COARSE_WORDS[language].days(to - from + 1)})`,
+      from === to ? fullOf(from) : `${fullOf(from)} – ${fullOf(to)} (${COARSE_WORDS[language].days(to - from + 1)})`,
   };
 }

@@ -498,6 +498,8 @@ export const messages = {
     smAreaDoneHint:
       'Passi fatti su tutti i passi dell’area; un passo implementato conta come fatto ed è detto da verificare',
     smAreaHours: 'Ore rimaste',
+    smAreaStart: 'Inizio previsto',
+    smAreaStartHint: 'Quando può partire il suo primo passo aperto, dalla stessa previsione della Timeline',
     smAreaEnd: 'Fine prevista',
     smAreaEndHint:
       'Quando arriva l’ultimo passo aperto, dalla stessa previsione della Timeline (mediana–80° percentile)',
@@ -1802,6 +1804,8 @@ export const messages = {
     smAreaDone: 'Done',
     smAreaDoneHint: 'Steps done of all the area’s steps; an implemented step counts as done and is said to verify',
     smAreaHours: 'Hours left',
+    smAreaStart: 'Forecast start',
+    smAreaStartHint: 'When its first open step can start, from the same forecast as the Timeline',
     smAreaEnd: 'Forecast end',
     smAreaEndHint: 'When its last open step lands, from the same forecast as the Timeline (median–80th percentile)',
     smAreaOwner: 'waits on your session',
