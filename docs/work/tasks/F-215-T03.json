@@ -35,7 +35,12 @@
     "agentHours": 2
   },
   "category": "code",
-  "prs": [],
+  "prs": [
+    {
+      "pr": 1599,
+      "note": "recorded"
+    }
+  ],
   "areas": [
     "old-dashboard-migration"
   ],
