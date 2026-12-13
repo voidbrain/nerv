@@ -774,7 +774,11 @@ describe('F-185-T03 the join: HTTP -> Orange card -> runner job -> one PR per re
       return `https://github.com/example/pr/${opened.length}`;
     };
     const ask = (runners: unknown[]) =>
-      store.runAction(store.ledger.openSortie('owner', 'runner', 'trusted'), { tool: 'solution.runner_pr', args: { runners }, stage: 'production' }) as {
+      store.runAction(store.ledger.openSortie('owner', 'runner', 'trusted'), {
+        tool: 'solution.runner_pr',
+        args: { runners },
+        stage: 'production',
+      }) as {
         outcome: string;
         approvalId?: string;
       };
