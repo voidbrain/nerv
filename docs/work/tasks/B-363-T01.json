@@ -4,9 +4,10 @@
   "parent": "B-363",
   "title": "Failing check for the leftover process, then the timing test stops its hung fixture",
   "goal": "Failing check for the leftover process, then the timing test stops its hung fixture",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
-    "After test/test-timing-reporter.test.mjs ends no process runs its hung fixture (the test kills the child's whole process group and removes its temporary folder); a test asserts it by looking for the fixture's process after the run"
+    "After test/test-timing-reporter.test.mjs ends no process runs its hung fixture (the test kills the child's whole process group and removes its temporary folder); a test asserts it by looking for the fixture's process after the run",
+    "Implemented 2026-12-13 (Queue C batch 6): test/test-timing-reporter-cleanup.test.ts (committed failing first) runs test/test-timing-reporter.test.mjs under an isolated temporary directory and asserts no hung.test.mjs process or temporary fixture directory remains; test/test-timing-reporter.test.mjs spawns each hung run in its own process group, kills the whole group (or process tree on Windows) and waits for exit before removing its temporary directory."
   ],
   "dependsOn": [],
   "resources": [
