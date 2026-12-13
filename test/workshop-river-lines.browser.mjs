@@ -68,6 +68,36 @@ const shared = ([[ax1, ay1], [ax2, ay2]], [[bx1, by1], [bx2, by2]]) => {
   return false;
 };
 
+/** The words and the pool's time axis no line crosses (as 🧱 Bricks' own geometry check reads them). */
+const TEXTS =
+  '.bx-rv-zone-label, .bx-rv-dayline, .bx-rv-pool-label, .bx-rv-milestone, .bx-rv-start, .bx-rv-lane, .bx-rv-now > span';
+/** A card's row: the cards level with it on one line at most 8 px apart (a line of pool chips), as 🧱 Bricks reads it. */
+const row = (cards, card) => {
+  let r = card;
+  for (let grown = true; grown; ) {
+    grown = false;
+    for (const c of cards) {
+      const level = c.top < r.bottom && r.top < c.bottom;
+      const near = Math.max(c.left, r.left) - Math.min(c.right, r.right) <= 8;
+      if (level && near && (c.left < r.left || c.right > r.right)) {
+        r = { ...r, left: Math.min(r.left, c.left), right: Math.max(r.right, c.right) };
+        grown = true;
+      }
+    }
+  }
+  return r;
+};
+/** The problems with a line's end run (from the row outward): at the row's left or right edge, inside its height, sideways. */
+const side = ([[x, y], [nx, ny]], r, name) => {
+  const left = Math.abs(x - r.left) < 1;
+  const right = Math.abs(x - r.right) < 1;
+  return [
+    ...(left || right ? [] : [`${name} away from its row's edges at ${x}`]),
+    ...(y > r.top && y < r.bottom ? [] : [`${name} outside its row's height at ${y}`]),
+    ...(Math.abs(ny - y) < 0.5 && (left ? nx < x : nx > x) ? [] : [`${name} not from the side`]),
+  ];
+};
+
 for (const language of /** @type {const} */ (['en', 'it'])) {
   test(
     `the river's lines run in the gutters, never over cards, chips or the side column (${language})`,
@@ -129,9 +159,15 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
               river: box(rv),
               cards: [...rv.querySelectorAll('[data-batch-id], [data-pool-step]')].map((c) => ({ id: c.getAttribute('data-batch-id') ?? c.getAttribute('data-pool-step'), ...box(c) })),
               side: box(${q('[data-testid="rv-plan"]')}),
+              texts: [...rv.querySelectorAll(TEXTS)].flatMap((t) => {
+                const range = document.createRange();
+                range.selectNodeContents(t);
+                const r = range.getBoundingClientRect();
+                return r.width ? [{ id: t.className + ' ' + t.textContent.trim().slice(0, 30), left: r.left, top: r.top, right: r.right, bottom: r.bottom }] : [];
+              }),
               lines: [...rv.querySelectorAll('.bx-wg-line')].map((g) => {
                 const s = g.ownerSVGElement.getBoundingClientRect();
-                return { id: g.dataset.line, d: g.querySelector('.bx-wg-edge').getAttribute('d'), dx: s.left, dy: s.top };
+                return { id: g.dataset.line, kind: g.dataset.edgeKind, d: g.querySelector('.bx-wg-edge').getAttribute('d'), dx: s.left, dy: s.top };
               }),
             });
           })()`;
@@ -144,7 +180,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
               if (now === seen) break;
               seen = now;
             }
-            const { river, cards, side, lines } = JSON.parse(seen);
+            const { river, cards, side, texts, lines } = JSON.parse(seen);
             const batches = cards.filter((c) => /^q\d-b\d+$/.test(c.id));
             assert.ok(
               ['q1', 'q2'].every((k) => batches.filter((c) => c.id.startsWith(k + '-')).length >= 4),
@@ -162,7 +198,18 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
                 }
                 if (over(run, side)) problems.push(`${l.id} crosses the side column`);
                 for (const c of cards) if (over(run, c)) problems.push(`${l.id} crosses ${c.id}`);
+                for (const t of texts) if (over(run, t, 1)) problems.push(`${l.id} crosses the text ${t.id}`);
               }
+            }
+            // Side rails (owner 2026-12-13, "ok, go side rails then"): a dependency line leaves its card's row at the
+            // left or right edge and enters the target's row from the side (a folded group's head is not a card).
+            const box = new Map(cards.map((c) => [c.id, c]));
+            for (const l of lines.filter((x) => x.kind !== 'queue')) {
+              const [from, to] = l.id.split('->');
+              const [first, ...rest] = all.find((a) => a.id === l.id).runs;
+              const last = rest.at(-1) ?? first;
+              if (box.has(from)) problems.push(...side(first, row(cards, box.get(from)), `${l.id} leaves`));
+              if (box.has(to)) problems.push(...side([last[1], last[0]], row(cards, box.get(to)), `${l.id} enters`));
             }
             for (const [i, a] of all.entries()) {
               for (const b of all.slice(i + 1)) {
@@ -176,9 +223,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
               `the owner rule, ${look}: lines in the gutters, apart, inside the river`,
             );
           };
-          // F-181-T29 (owner 2026-12-13): the River opens with its dependency lines off; this rule checks them on (the
-          // choice is kept on the device, so after the reload below too).
-          await evaluate(`document.querySelector('[data-testid="wg-lines-deps"] button').click()`);
+          // F-181-T29 (owner 2026-12-13, "ok, go side rails then"): the River opens with its dependency lines on again.
           await until(
             `[...document.querySelectorAll('[data-testid="wg-river"] bx-river .bx-wg-line')].some((g) => g.dataset.edgeKind === 'needs')`,
             15000,
