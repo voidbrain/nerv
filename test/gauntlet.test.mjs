@@ -1118,8 +1118,8 @@ test(
         }
         const written = JSON.parse(readFileSync(ledger, 'utf8'));
         const recorded = written.entries;
-        // B-350-T01: three more browser groups (browser-workshop-c..e) are system cases.
-        assert.equal(recorded.length, win32 ? 112 : 116);
+        // B-350-T01: four more browser groups (browser-workshop-c..f) are system cases.
+        assert.equal(recorded.length, win32 ? 113 : 117);
         const scriptedEntries = recorded.filter((entry) => entry.pack === 'multi-step-agent');
         assert.equal(scriptedEntries.length, win32 ? 0 : 4);
         assert.ok(scriptedEntries.every((entry) => entry.status === 'passed' && entry.modelDigest === null));
@@ -1172,8 +1172,8 @@ test(
     assert.equal(listed.status, 1);
     // F-120-T09: 126 cases plus nerv-planner's 36; F-120-T02 adds 7 system cases; F-154-T04 grows nerv-planner to 42;
     // F-155-T04's coding-pilot pair makes 44 (177); F-171-T04's agenda pair makes 46 (179); F-151-T06 adds 3 chronicle cases (182);
-    // F-182-T01 adds 2 extended browser system cases (184); F-172-T01 adds 8 prompt-injection cases (192); B-350-T01 adds 3 browser groups (195).
-    assert.equal(listed.stdout.trim().split('\n').length, 195);
+    // F-182-T01 adds 2 extended browser system cases (184); F-172-T01 adds 8 prompt-injection cases (192); B-350-T01 adds 4 browser groups (196).
+    assert.equal(listed.stdout.trim().split('\n').length, 196);
     assert.match(listed.stdout, /^nerv-system-flows\/policy \(new\)$/m);
     assert.equal(cli(['pending', '--max-age-days=x']).status, 2);
     writeFileSync(join(dir, 'bad.json'), '{"schemaVersion":1,"entries":[{"x":1}]}');
@@ -1539,8 +1539,8 @@ test(
       assert.equal(runtimeChanged.pendingLines.length, 171);
       assert.ok(runtimeChanged.pendingLines.every((l) => l.endsWith('(runtime-changed)')));
       const scenarioChanged = await main(['pending', '--profile=' + profilePath, '--scenario-hash=' + '7'.repeat(64)]);
-      // B-350-T01: the three new browser system cases follow the scenario hash too (191).
-      assert.equal(scenarioChanged.pendingLines.length, 191);
+      // B-350-T01: the four new browser system cases follow the scenario hash too (192).
+      assert.equal(scenarioChanged.pendingLines.length, 192);
       assert.ok(scenarioChanged.pendingLines.every((l) => l.endsWith('(scenario-changed)')));
       // Recording a system report via `ledger` binds NERV's systemSourceKey automatically.
       const reportPath = join(dir, 'sys-report.json');
