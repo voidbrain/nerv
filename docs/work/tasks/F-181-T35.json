@@ -31,7 +31,12 @@
     "agentHours": 2
   },
   "category": "code",
-  "prs": [],
+  "prs": [
+    {
+      "pr": 1573,
+      "note": "Queue A batch 56"
+    }
+  ],
   "areas": [
     "workshop-and-planning"
   ]
