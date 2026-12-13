@@ -6,6 +6,8 @@ import { assertNoPromotionInProgress } from './coordinator-promote.ts';
 import { assertRootMigrationReady } from './root-migration.ts';
 import { guardLocalService } from './node-lifecycle-execution.ts';
 import { codingJobArgs } from './coding-job-start.ts';
+import { isCodingAgent } from './coding-agents.ts';
+import { apiCreditKeyStatus, writeApiCreditKey } from './claude-sdk-runner.ts';
 import {
   GMAIL_NOT_CONNECTED,
   connectGmail,
@@ -1382,12 +1384,23 @@ export async function tryRunCliCommand(
   } else if (command === 'job') {
     // F-090-T08: the service creates the coding.start_job card and, once approved, runs the job; this process never does.
     const [sub, repoId, stepId] = args;
+    // F-213-T02: the API-credit key claude-sdk jobs use, typed at a hidden prompt; status says only whether it is set.
+    if (sub === 'key') {
+      if (repoId === 'status') console.log(apiCreditKeyStatus(home));
+      else if (repoId === undefined) {
+        writeApiCreditKey(home, await ctx.readSecret('Console API key for API-credit jobs (not shown): '));
+        console.log(`Saved to NERV's private key store (readable only by you). ${apiCreditKeyStatus(home)}.`);
+      } else throw new Error('Usage: job key | job key status');
+      return true;
+    }
     const agent = args.find((a) => a.startsWith('--agent='))?.slice(8) ?? args[args.indexOf('--agent') + 1];
     const model =
       args.find((a) => a.startsWith('--model='))?.slice(8) ??
       (args.includes('--model') ? args[args.indexOf('--model') + 1] : undefined);
-    if (sub !== 'start' || !repoId || !stepId || !agent || !['claude', 'codex', 'opencode'].includes(agent))
-      throw new Error('Usage: job start <repo> <step-id> --agent claude|codex|opencode [--model M]');
+    if (sub !== 'start' || !repoId || !stepId || !agent || !isCodingAgent(agent))
+      throw new Error(
+        'Usage: job start <repo> <step-id> --agent claude|claude-sdk|codex|opencode [--model M] | job key | job key status',
+      );
     const config = readConfig(home);
     const response = await fetch(`http://127.0.0.1:${config.port}/api/actions`, {
       method: 'POST',
@@ -1398,7 +1411,7 @@ export async function tryRunCliCommand(
         args: codingJobArgs({
           repoId,
           stepId,
-          agent: agent as 'claude' | 'codex' | 'opencode',
+          agent,
           ...((model ?? (agent === 'opencode' ? config.models.local?.model : undefined))
             ? { model: (model ?? config.models.local?.model)! }
             : {}),

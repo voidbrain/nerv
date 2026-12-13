@@ -1,4 +1,5 @@
 import type { Tool } from './policy.ts';
+import { CODING_AGENTS, isCodingAgent } from './coding-agents.ts';
 import { parsePrTarget, readForWrite, rerunFailed, updateBranch } from './github-actions.ts';
 import type { Approval, SortieSummary } from './ledger.ts';
 import type { Reminder, ReminderInput } from './store.ts';
@@ -691,8 +692,8 @@ const rawToolDocs: ToolDoc[] = [
     name: 'coding.start_job',
     effect: 'write-local',
     about:
-      "Starts a headless coding agent (claude, codex or opencode on a local model) on one repository in the owner's coding allowlist, in a fresh worktree, after the owner's approval card; the result comes to the inbox. It never pushes: use coding.push_pr.",
-    args: '{"repoId": string, "agent": "claude"|"codex"|"opencode", "prompt": string, "model"?: string, "stepId"?: backlog step id}',
+      "Starts a headless coding agent (claude, claude-sdk on the API credit with Sonnet or Haiku, codex, or opencode on a local model) on one repository in the owner's coding allowlist, in a fresh worktree, after the owner's approval card; the result comes to the inbox. It never pushes: use coding.push_pr.",
+    args: '{"repoId": string, "agent": "claude"|"claude-sdk"|"codex"|"opencode", "prompt": string, "model"?: string, "stepId"?: backlog step id}',
   },
   {
     name: 'coding.stop_job',
@@ -1678,8 +1679,7 @@ function executeRaw(
       if (!backend.codingJobs) throw new Error('Coding jobs are not available on this base.');
       if (!context.sortieId) throw new Error('coding.start_job needs a sortie.');
       const agent = text(args, 'agent');
-      if (agent !== 'claude' && agent !== 'codex' && agent !== 'opencode')
-        throw new Error('agent must be claude, codex or opencode.');
+      if (!isCodingAgent(agent)) throw new Error(`agent must be ${CODING_AGENTS.join(', ')}.`);
       return backend.codingJobs.start(
         {
           repoId: text(args, 'repoId'),

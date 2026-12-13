@@ -20,6 +20,13 @@ All three use the owner's existing command-line logins on the base; NERV stores 
 | Claude Code | `claude -p <prompt> --output-format json --permission-mode acceptEdits --max-budget-usd <limit> [--model M]` | the JSON result: final text, `total_cost_usd`, token usage, session id (for resume, F-090-T04) |
 | Codex | `codex exec --json -C <worktree> --sandbox workspace-write [-m M] <prompt>` | the JSON event stream: final message, token counts; cost is not reported (recorded as unknown) |
 | OpenCode | `opencode run --model ollama/<model> <prompt>` (OpenCode is not installed on NERV-01 on 2026-12-02: a missing binary is a named setup error) | final text; tokens from Ollama, cost 0 (local) |
+| claude-sdk (F-213-T02) | the Claude Agent SDK (`@anthropic-ai/claude-agent-sdk`) in the worktree: tools Read, Edit, Write, Glob, Grep, Bash; `acceptEdits`; any other call denied; model `claude-sonnet-5-5` (default) or `claude-haiku-5-5` | the result message: final text, `total_cost_usd`, tokens from `modelUsage`; billed to the owner's Console API credit |
+
+claude-sdk is the one exception to "NERV stores no keys": the owner's Console API key, set with `nerv job key` at a
+hidden prompt, lives in NERV's private key store (`seat-keys/api-credit`, mode 600) and reaches only the SDK's
+environment; `nerv job key status` says only whether it is set. The credit covers the Agent SDK but not the Claude
+Code CLI (2026-12-13). Each job stops at `apiCredit.jobUsd` and no job starts past `apiCredit.dayUsd` for the owner's
+day (config.json; default $1 and $5), with the reason in words.
 
 `--permission-mode acceptEdits` (Claude) and `--sandbox workspace-write` (Codex) let the agent edit files in the
 worktree but keep shell and network actions under the agent's own guard; `bypassPermissions` and
@@ -48,7 +55,7 @@ worktree but keep shell and network actions under the agent's own guard; `bypass
 
 ## Start
 
-- CLI: `nerv job start <repo> <step-id> --agent claude|codex|opencode [--model M]`.
+- CLI: `nerv job start <repo> <step-id> --agent claude|claude-sdk|codex|opencode [--model M]`.
 - Chat (Italian and English): "fai F-153-T06 con opencode", "start F-153-T06 with codex". Both create the same
   approval card; an ambiguous phrase asks.
 - **The service runs every job** (F-090-T08). Approving inside a CLI process would run the agent in that process and
