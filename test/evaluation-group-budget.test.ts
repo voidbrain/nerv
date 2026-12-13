@@ -68,13 +68,36 @@ test('browser suite groups keep every file once and split so each group runs in 
   }
 });
 
-test('evaluation report guard refuses a report without a positive groupTimeoutMs or results', () => {
+test('evaluation report guard refuses a report without a positive groupTimeoutMs, without results, or with a run group lacking a numeric duration', () => {
   const dir = mkdtempSync(join(realpathSync(tmpdir()), 'nerv-eval-budget-'));
   try {
     for (const [name, report] of [
-      ['no-limit.json', { schemaVersion: 1, limits: {}, results: [] }],
-      ['zero-limit.json', { schemaVersion: 1, limits: { groupTimeoutMs: 0 }, results: [] }],
+      [
+        'no-limit.json',
+        { schemaVersion: 1, limits: {}, results: [{ id: 'browser', status: 'passed', durationMs: 1 }] },
+      ],
+      [
+        'zero-limit.json',
+        {
+          schemaVersion: 1,
+          limits: { groupTimeoutMs: 0 },
+          results: [{ id: 'browser', status: 'passed', durationMs: 1 }],
+        },
+      ],
       ['no-results.json', { schemaVersion: 1, limits: { groupTimeoutMs: 300_000 } }],
+      ['empty-results.json', { schemaVersion: 1, limits: { groupTimeoutMs: 300_000 }, results: [] }],
+      [
+        'string-duration.json',
+        {
+          schemaVersion: 1,
+          limits: { groupTimeoutMs: 300_000 },
+          results: [{ id: 'browser', status: 'passed', durationMs: '999999' }],
+        },
+      ],
+      [
+        'run-without-duration.json',
+        { schemaVersion: 1, limits: { groupTimeoutMs: 300_000 }, results: [{ id: 'browser', status: 'passed' }] },
+      ],
     ] as const) {
       const file = join(dir, name);
       writeFileSync(file, JSON.stringify(report));
