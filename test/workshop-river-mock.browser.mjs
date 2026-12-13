@@ -4,7 +4,8 @@
 // batches with running steps, a landing train with its PRs, a queue set for later. Zones: 1 the panel head's one row
 // (· Steps ▸ River, Find a step, Zoom, Stack all, Now, + Queue; no Workshop toolbar, no side column); 2 the past, one
 // line per landed train; 3 the Landing zone's cells; 4 the queue heads under the now line, the runner muted; 5 the
-// running batch's one-line head, its note and its step ticks; 6 the time rail; 7 the pool's flow; 8 the Run block.
+// running batch's one-line head, its note and its step ticks; 6 the time rail; 7 the pool's flow; 8 the Run block;
+// 9 the calendar's head row and legend.
 // Italian and English; axe clean. In Chrome (run `npm run build` first). Neutral invented data.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -34,6 +35,7 @@ const WORDS = {
     ask: 'Ask Misato',
     addRun: '+ Add a run',
     plan: 'A plan, set here or in the Timeline: the running agents do not read it yet.',
+    legend: 'Moon: a night; face: your session. Each says kept or planned in words.',
   },
   it: {
     find: 'Trova un passo…',
@@ -53,6 +55,7 @@ const WORDS = {
     ask: 'Chiedi a Misato',
     addRun: "+ Aggiungi un'esecuzione",
     plan: 'Un piano, impostato qui o nella Timeline: gli agenti in esecuzione non lo leggono ancora.',
+    legend: 'Luna: una notte; volto: una tua sessione. Ognuna dice a parole se è confermata o pianificata.',
   },
 };
 
@@ -179,6 +182,20 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
             `[...${river}.querySelectorAll('[data-batch-id="q1-b1"] .bx-bb-steps li')].map((l) => Math.round(l.getBoundingClientRect().top))`,
           );
           assert.equal(new Set(tops).size, 1, `the ticks on one row: ${JSON.stringify(tops)}`);
+          // The mock's ticks (🧱 Bricks 0.33.0): every step an equal box; done, the step now, the owner's and to do
+          // each in its own frame.
+          const boxes = await evaluate(
+            `[...${river}.querySelectorAll('[data-batch-id="q1-b1"] .bx-bb-steps li')].map((l) => { const t = l.querySelector('.bx-bb-tick'); if (!t) return null; const r = t.getBoundingClientRect(); return Math.round(r.width) + 'x' + Math.round(r.height); })`,
+          );
+          assert.ok(!boxes.includes(null) && new Set(boxes).size === 1, `equal tick boxes: ${JSON.stringify(boxes)}`);
+          const frames = await evaluate(
+            `(() => { const c = (s) => getComputedStyle(${river}.querySelector('[data-batch-id="q1-b1"] ' + s + ' .bx-bb-tick')).borderTopColor; return [c('li[data-state="done"]'), c('li[data-state="running"]'), c('li[data-owner]'), c('li[data-state="todo"]:not([data-owner])')]; })()`,
+          );
+          assert.equal(
+            new Set(frames).size,
+            4,
+            `done, now, the owner's and to do framed apart: ${JSON.stringify(frames)}`,
+          );
           assert.equal(
             await evaluate(`${river}.querySelectorAll('[data-batch-id="q2-b1"] .bx-bb-steps li').length`),
             0,
@@ -212,6 +229,23 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           await evaluate(`${run}.querySelector('[data-testid="rv-ask"]').click()`);
           await until(`!!document.querySelector('nerv-workshop-chat .bx-chat-panel')`, 5000);
           await evaluate(`document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))`);
+
+          // Zone 9: the calendar's head is one row (Week | Month, then Nights and Me at its far end), no title and no
+          // Day off or Holiday, a legend line under the days (🧱 Bricks 0.33.0).
+          const cal = `document.querySelector('[data-testid="rv-plan-frame"] bx-calendar')`;
+          const calHead =
+            await evaluate(`(() => { const m = (e) => { const r = e.getBoundingClientRect(); return Math.round(r.top + r.height / 2); };
+            const c = ${cal}; return { title: !!c.querySelector('.bx-cal-title'), marks: c.querySelectorAll('[data-cal-mark-mode]').length,
+              middles: [...c.querySelectorAll('[data-cal-view]'), ...c.querySelectorAll('[data-testid^="rv-plan-show-"]')].map(m),
+              legend: c.querySelector('.bx-cal-legend')?.textContent.trim() }; })()`);
+          assert.deepEqual(
+            [calHead.title, calHead.marks, calHead.middles.length, calHead.legend],
+            [false, 0, 4, w.legend],
+          );
+          assert.ok(
+            Math.max(...calHead.middles) - Math.min(...calHead.middles) <= 8,
+            `one head row ${JSON.stringify(calHead)}`,
+          );
 
           await evaluate(AXE_SOURCE);
           assert.deepEqual(
