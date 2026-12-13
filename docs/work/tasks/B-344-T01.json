@@ -4,7 +4,7 @@
   "parent": "B-344",
   "title": "Copy the two changed files from v13.1.1 and move the stamp",
   "goal": "Copy the two changed files from v13.1.1 and move the stamp",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "check-harness matches v13.1.1 except tools/verification.mjs, whose project JSDoc difference B-275-T02 owns; check:fast, npm test and the build pass; CI green."
   ],
@@ -24,10 +24,10 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "0.25 h agent",
-    "basis": "Estimated 2026-12-12 at agent speed. Not a measurement.",
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-12 at agent speed. Not a measurement. Closed 2026-12-13 (health sweep): PRs #1548 merged with every check green; #1548 landed as 3a94b8863, main CI run(s) 48965065256,48965065314,48965065242,48965065285 green; acceptance automated.",
     "reviewed": "2026-12-12",
-    "agentHours": 0.25
+    "agentHours": 0
   },
   "category": "code",
   "prs": [

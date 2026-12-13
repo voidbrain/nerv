@@ -4,7 +4,7 @@
   "parent": "F-166",
   "title": "Solution-wide checks: the same marks and panel",
   "goal": "Once-per-solution checks read like the projects",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "The solution-wide table of F-166-T07 (cross-project audit, gap review, suitable models) uses the marks and the in-place panel of F-166-T14; a check not served yet reads ? with \"not served yet\" on hover",
     "Italian and English; axe; tests committed failing first",
@@ -30,7 +30,7 @@
   "effort": {
     "size": "small",
     "estimate": "0 remaining",
-    "basis": "Estimated 2026-12-05 at agent speed. Not a measurement.",
+    "basis": "Estimated 2026-12-05 at agent speed. Not a measurement. Closed 2026-12-13 (health sweep): PRs #1265 merged with every check green; #1265 landed as f7c440a7d, main CI run(s) 48158725557,48158725179,48158725140 green; acceptance automated.",
     "reviewed": "2026-12-08",
     "agentHours": 0,
     "baselineAgentHours": 1,

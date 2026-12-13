@@ -4,7 +4,7 @@
   "parent": "B-349",
   "title": "runtime-load removes its temp folder with the shared retrying helper",
   "goal": "runtime-load removes its temp folder with the shared retrying helper",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "test/runtime-load.test.ts removes its temp folder with removeDir from test/fixtures/teardown.ts; the next five Windows runs pass the file without a rerun",
     "2026-12-13 (Queue A batch 53): implemented as B-076-T07 did for the bootstrap fixture: the finally block calls removeDir (retries five times 200 ms apart, never fails the run over a leftover folder); what the test proves is unchanged. It does not reproduce on a Mac, so no failing test can be committed first; the evidence is the Windows CI runs, as for B-076-T04 to T07"
@@ -29,7 +29,7 @@
   "effort": {
     "size": "small",
     "estimate": "0 remaining",
-    "basis": "Estimated 2026-12-12 at agent speed. Not a measurement.",
+    "basis": "Estimated 2026-12-12 at agent speed. Not a measurement. Closed 2026-12-13 (health sweep): PRs #1563 merged with every check green; #1563 landed as 5fc4c100d, main CI run(s) 49050118110,49050118137,49050118155,49050118124 green; acceptance automated.",
     "reviewed": "2026-12-12",
     "agentHours": 0
   },
