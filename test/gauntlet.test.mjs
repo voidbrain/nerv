@@ -1540,8 +1540,8 @@ test(
       assert.equal(runtimeChanged.pendingLines.length, 173);
       assert.ok(runtimeChanged.pendingLines.every((l) => l.endsWith('(runtime-changed)')));
       const scenarioChanged = await main(['pending', '--profile=' + profilePath, '--scenario-hash=' + '7'.repeat(64)]);
-      // B-350-T01: the four new browser system cases follow the scenario hash too (192).
-      assert.equal(scenarioChanged.pendingLines.length, 192);
+      // B-350-T01: the four new browser system cases follow the scenario hash too (192); F-185-T03's pair (194).
+      assert.equal(scenarioChanged.pendingLines.length, 194);
       assert.ok(scenarioChanged.pendingLines.every((l) => l.endsWith('(scenario-changed)')));
       // Recording a system report via `ledger` binds NERV's systemSourceKey automatically.
       const reportPath = join(dir, 'sys-report.json');
