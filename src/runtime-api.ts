@@ -241,6 +241,8 @@ export interface StoreApi {
   workshopViews?(): import('./order-draft.ts').WorkshopViewStore;
   /** F-164: a step's record Markdown, rendered and sanitised, from a configured repository checkout. */
   workshopDoc?(repo: unknown, file: unknown): import('./workshop-doc.ts').WorkshopDoc;
+  /** F-181-T34: a feature's approved mock beside its latest side-by-side screenshot. */
+  featureMock?(repo: unknown, record: unknown): import('./feature-mock.ts').FeatureMockView;
   /** B-168: the owner's configured language (`config.language`), for replies to requests with no language signal. */
   language?(): 'it' | 'en';
   selectExecution?(
