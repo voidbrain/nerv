@@ -38,6 +38,10 @@
     {
       "pr": 1566,
       "note": "implemented 2026-12-13: six browser groups and the 50 % budget guard; Antigravity started it, Claude finished it"
+    },
+    {
+      "pr": 1569,
+      "note": "seventh group browser-workshop-f, 13 files moved by CI time; every group expected near 113 s (B 103 s)"
     }
   ],
   "areas": [
