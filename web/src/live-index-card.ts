@@ -193,7 +193,7 @@ function readSideHidden(): boolean {
       }
       @if (page()) {
       <!-- The search filters Steps and Your turn only; hidden, not removed, elsewhere, so its query is kept. The River
-           draws every step whatever the filters (F-181-T33, the mock: its toolbar is the one row), so it hides them too. -->
+           draws every step whatever the filters (the mock: its toolbar is the one row), so it hides them too. -->
       <div class="li-head" [class.li-head-off]="(tab() !== 'graph' && tab() !== 'todo') || riverShown()">
       <nerv-live-index-search [repos]="graphRepos()" [shownCount]="searchShownCount()" [(reposOff)]="reposOff" (found)="onFound($event)" (opened)="openHit($event)">
       @if ((tab() === 'graph' || tab() === 'todo') && graphReady(); as gr) {
