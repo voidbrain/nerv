@@ -370,7 +370,7 @@ export class RiverView {
   /** F-181-T07: the coding jobs, so a step a job runs on says which agent and since when (F-164-T05). */
   readonly jobs = input<readonly CodingJobSummary[]>([]);
   /** F-181-T29: whether the dependency lines are drawn; the order lines (one batch to the next in a queue) always are. */
-  readonly dependencyLines = input(false);
+  readonly dependencyLines = input(true);
   protected readonly refLabel = refLabel;
   /** A step in the side panel was picked: the card opens its task panel. */
   readonly stepOpen = output<string>();

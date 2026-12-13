@@ -74,7 +74,7 @@ const TEXTS =
 /** A card's row: the cards level with it on one line at most 8 px apart (a line of pool chips), as 🧱 Bricks reads it. */
 const row = (cards, card) => {
   let r = card;
-  for (let grown = true; grown; ) {
+  for (let grown = true; grown;) {
     grown = false;
     for (const c of cards) {
       const level = c.top < r.bottom && r.top < c.bottom;
@@ -88,7 +88,7 @@ const row = (cards, card) => {
   return r;
 };
 /** The problems with a line's end run (from the row outward): at the row's left or right edge, inside its height, sideways. */
-const side = ([[x, y], [nx, ny]], r, name) => {
+const fromSide = ([[x, y], [nx, ny]], r, name) => {
   const left = Math.abs(x - r.left) < 1;
   const right = Math.abs(x - r.right) < 1;
   return [
@@ -159,7 +159,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
               river: box(rv),
               cards: [...rv.querySelectorAll('[data-batch-id], [data-pool-step]')].map((c) => ({ id: c.getAttribute('data-batch-id') ?? c.getAttribute('data-pool-step'), ...box(c) })),
               side: box(${q('[data-testid="rv-plan"]')}),
-              texts: [...rv.querySelectorAll(TEXTS)].flatMap((t) => {
+              texts: [...rv.querySelectorAll(${JSON.stringify(TEXTS)})].flatMap((t) => {
                 const range = document.createRange();
                 range.selectNodeContents(t);
                 const r = range.getBoundingClientRect();
@@ -204,12 +204,18 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
             // Side rails (owner 2026-12-13, "ok, go side rails then"): a dependency line leaves its card's row at the
             // left or right edge and enters the target's row from the side (a folded group's head is not a card).
             const box = new Map(cards.map((c) => [c.id, c]));
-            for (const l of lines.filter((x) => x.kind !== 'queue')) {
+            const deps = lines.filter((x) => x.kind !== 'queue');
+            assert.ok(
+              deps.some((l) => l.id.split('->').every((end) => box.has(end))),
+              `a dependency line between two cards: ${deps.map((l) => l.id)}`,
+            );
+            for (const l of deps) {
               const [from, to] = l.id.split('->');
               const [first, ...rest] = all.find((a) => a.id === l.id).runs;
               const last = rest.at(-1) ?? first;
-              if (box.has(from)) problems.push(...side(first, row(cards, box.get(from)), `${l.id} leaves`));
-              if (box.has(to)) problems.push(...side([last[1], last[0]], row(cards, box.get(to)), `${l.id} enters`));
+              if (box.has(from)) problems.push(...fromSide(first, row(cards, box.get(from)), `${l.id} leaves`));
+              if (box.has(to))
+                problems.push(...fromSide([last[1], last[0]], row(cards, box.get(to)), `${l.id} enters`));
             }
             for (const [i, a] of all.entries()) {
               for (const b of all.slice(i + 1)) {
