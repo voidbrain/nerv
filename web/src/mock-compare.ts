@@ -79,8 +79,10 @@ type ReadyMock = Extract<FeatureMockView, { state: 'ready' }>;
     }
     img {
       display: block;
-      width: 100%;
+      max-width: 100%;
       height: auto;
+      /* a phone mock is tall: every picture fits in the panel, whole */
+      max-height: 280px;
       border: 1px solid var(--border);
       border-radius: 4px;
       background: var(--bg);
