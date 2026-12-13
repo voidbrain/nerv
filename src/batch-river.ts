@@ -33,7 +33,8 @@ export interface RiverPlanBatch {
   queue: number;
   round: number;
   zone: 'running' | 'queued' | 'future';
-  status: 'running' | 'waiting';
+  /** B-368: a store batch whose steps are all done or skipped is done, even before its sweep. */
+  status: 'running' | 'waiting' | 'done';
   steps: RiverPlanStep[];
   /** F-181-T07: how many of its steps are done. */
   done: number;
@@ -92,6 +93,8 @@ export function riverPlan(
   const carry = new Map<number, string[]>();
   const isDone = (n: WorkGraphNode) => n.state === 'done' || awaitsVerification(n) || doneInStore.has(n.id);
   const kept = new Map<number, string[]>();
+  // B-368: the store batches whose every step is done or skipped (or done in the graph): finished, sweep or not.
+  const ended = new Set<number>();
   for (let queue = 1; queue <= queues; queue++) {
     const own = (current.get(queue) ?? []).filter((s) => byId.has(s.step));
     own.filter((s) => s.state === 'done').forEach((s) => doneInStore.add(s.step));
@@ -105,6 +108,7 @@ export function riverPlan(
       );
       moved.forEach((id) => skipped.add(id));
       carry.set(queue, [...moved]);
+      if (own.every((s) => s.state !== 'open' || byId.get(s.step)!.state === 'done')) ended.add(queue);
     }
   }
   [...kept.values()].flat().forEach((id) => taken.add(id));
@@ -153,7 +157,7 @@ export function riverPlan(
         round,
         // B-334: only a batch kept in NERV's queue store runs; a queue with none shows its first batch as planned.
         zone: kept.has(queue) && round === 1 ? 'running' : round <= 2 ? 'queued' : 'future',
-        status: kept.has(queue) && round === 1 ? 'running' : 'waiting',
+        status: kept.has(queue) && round === 1 ? (ended.has(queue) ? 'done' : 'running') : 'waiting',
         steps: own.map((n) => ({
           id: n.id,
           title: n.title,
