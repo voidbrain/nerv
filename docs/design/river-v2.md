@@ -200,8 +200,8 @@ Zone by zone (mock → built):
 |---|---|---|
 | 1. Toolbar | partly | Find a step, Zoom, Stack all, Now and + Queue sit on one row; the River folds the side column and hides the search and filters, which do not apply to it. The Workshop's view and highlight icons still take the row above it: the mock merges both into the panel head. |
 | 2. Past by train | blocked | One compact line per train: 🧱 Bricks:F-033-T19. NERV already says "Train #1471 · landed 19:40 · 2 PRs". |
-| 3. Landing | partly | Each cell names "NERV#1473" and its own checks; the train says when it started. Titles and project icons draw with 🧱 Bricks 0.31.0 (F-033-T17); NERV passes them already. |
-| 4. Queue heads | partly | "Queue A · claude", batches "A·1". "↑ lands with the next train" draws with 🧱 Bricks 0.31.0 (F-033-T18), passed already; the runner muted and the ⋯ menu: 🧱 Bricks:F-033-T21. |
+| 3. Landing | matches | Each cell: project icon, "NERV#1473", the PR's title and its own checks in words; the train says when it started (🧱 Bricks 0.31.0, F-033-T17). The expected merge time ("about 22:40") is not read yet. |
+| 4. Queue heads | partly | "Queue A · claude", batches "A·1", and "↑ lands with the next train" over each running batch (🧱 Bricks 0.31.0, F-033-T18). The runner muted and the ⋯ menu: 🧱 Bricks:F-033-T21. |
 | 5. Running batch | partly | A folded queue shows one icon per step (done, running, to do, 🧑, "you"); a stacked one keeps its cards (B-338). The one-line head and the "now · next" line: 🧱 Bricks:F-033-T21. |
 | 6. Time axis | blocked | 🧱 Bricks:F-033-T20. |
 | 7. Future | partly | The pool's head says "Workshop order · each queue picks from the top". The flow rows, "+ N more" and the Flow or List switch: 🧱 Bricks:F-033-T22. NERV draws a milestone for every feature that completes, where the mock shows a few key points: the rule for a key point is the owner's to set. |

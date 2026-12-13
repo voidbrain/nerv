@@ -225,8 +225,7 @@
         "test/workshop-branches.browser.mjs",
         "test/workshop-chain.browser.mjs",
         "test/workshop-columns.browser.mjs",
-        "test/workshop-river-fit.browser.mjs",
-        "test/workshop-river-mock.browser.mjs"
+        "test/workshop-river-fit.browser.mjs"
       ],
       "families": [
         "workshop-search",
@@ -359,7 +358,8 @@
         "test/card-ids.browser.mjs",
         "test/mobile-viewport.browser.mjs",
         "test/running-agents.browser.mjs",
-        "test/workshop-river-folds.browser.mjs"
+        "test/workshop-river-folds.browser.mjs",
+        "test/workshop-river-mock.browser.mjs"
       ],
       "families": [
         "workshop-graph",

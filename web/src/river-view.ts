@@ -56,10 +56,6 @@ import { QueueForm } from './queue-form.ts';
 import { RunBlock } from './run-block.ts';
 import { laterRuns, queueLetter, runRows } from '../../src/queue-runs.ts';
 
-/** 🧱 Bricks 0.31.0's fields (F-033-T17, F-033-T18), passed ahead of the release: 0.30.1 ignores them. */
-type PrTrain = RiverTrain & { prs: (RiverTrain['prs'][number] & { projectMark?: string; title?: string })[] };
-type LandsBatch = RiverBatch & { lands?: string };
-
 const FOLD_KEY = 'nerv.river.folded';
 const ZOOMS: readonly PoolZoom[] = ['day', 'week', 'month', '3m', '6m', 'all'];
 /** F-181-T26: the plan column widened on this device. */
@@ -586,7 +582,7 @@ export class RiverView {
 
   /** F-191-T03: the merge trains from gh, for the Landing zone (open) and the past (landed in the last day). */
   private readonly landing = signal<readonly LandingTrainView[]>([]);
-  protected readonly trains = computed((): PrTrain[] => {
+  protected readonly trains = computed((): RiverTrain[] => {
     const t = this.t();
     const lang = this.language();
     const time = (at: string | null) => (at ? formatDate(at, lang).time : '');
@@ -762,7 +758,7 @@ export class RiverView {
     return `${queueLetter(b.queue)}·${b.round}`;
   }
   protected readonly batches = computed(() => this.toBatches(this.whatIfPlan()?.plan ?? this.plan()));
-  private toBatches(plan: readonly RiverPlanBatch[]): LandsBatch[] {
+  private toBatches(plan: readonly RiverPlanBatch[]): RiverBatch[] {
     const t = this.t();
     const repos = this.repos();
     const active = this.activeStep();
