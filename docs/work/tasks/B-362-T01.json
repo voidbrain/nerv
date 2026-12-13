@@ -1,0 +1,37 @@
+{
+  "version": 1,
+  "id": "B-362-T01",
+  "parent": "B-362",
+  "title": "Failing test with more than 1 MB of process list, then the process read stays inside its bound",
+  "goal": "Failing test with more than 1 MB of process list, then the process read stays inside its bound",
+  "status": "planned",
+  "acceptance": [
+    "The process-list read no longer depends on the total size of every process's arguments: it asks only for what it needs (for example pid, ppid and comm, or a bounded args width), or reads it with its own larger bound; a unit test with a fake ps printing more than 1 MB passes the update's process check; the update on a host with many long processes completes; the message, if any bound is still hit, names the command"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "1.5 h agent",
+    "basis": "Estimated 2026-12-13 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-13",
+    "agentHours": 1.5
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "updates-and-reliability"
+  ]
+}
