@@ -229,7 +229,8 @@
         "test/workshop-summary-findings.browser.mjs",
         "test/workshop-summary-launch.browser.mjs",
         "test/workshop-summary-result.browser.mjs",
-        "test/workshop-river-what-if.browser.mjs"
+        "test/workshop-river-what-if.browser.mjs",
+        "test/workshop-river-folds.browser.mjs"
       ],
       "families": [
         "workshop-graph",
