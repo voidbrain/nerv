@@ -221,3 +221,61 @@ export function startWhen(
     full,
   };
 }
+
+const COARSE_WORDS: Record<
+  DateLanguage,
+  { part: readonly [string, string, string]; quarter: (q: number, y: number) => string; days: (n: number) => string }
+> = {
+  en: { part: ['early', 'mid', 'late'], quarter: (q, y) => `Q${q} ${y}`, days: (n) => `${n} days` },
+  it: { part: ['inizio', 'metà', 'fine'], quarter: (q, y) => `T${q} ${y}`, days: (n) => `${n} giorni` },
+};
+
+/** A calendar day (days since 1970) at a precision: 0 the day, 1 the part of the month, 2 the month, 3 the quarter. */
+function coarseDay(day: number, precision: number, language: DateLanguage): string {
+  const at = new Date(day * 86_400_000);
+  const iso = at.toISOString().slice(0, 10);
+  if (precision === 0) return dayLabel(iso, language);
+  const words = COARSE_WORDS[language];
+  if (precision === 1) {
+    const d = at.getUTCDate();
+    const month = dateTimeFormat(LOCALE[language], { timeZone: 'UTC', month: 'short' }).format(at);
+    return `${words.part[d <= 10 ? 0 : d <= 20 ? 1 : 2]} ${month}`;
+  }
+  if (precision === 2) return dateTimeFormat(LOCALE[language], { timeZone: 'UTC', month: 'long' }).format(at);
+  return words.quarter(Math.floor(at.getUTCMonth() / 3) + 1, at.getUTCFullYear());
+}
+
+/**
+ * F-166-T39 (owner 2026-12-10, "the more you go, the less precise"): a forecast day said less precisely the farther
+ * it is: within the week the day ("Fri 12 Dec"), within four weeks the part of the month ("late Dec"), within about
+ * three months the month ("January"), further the quarter ("Q1 2032"); a low–high range in the coarser of its two
+ * precisions ("late Dec – early Jan"), one value when both read the same. `full` holds the whole dates and the range
+ * in days, for the tooltip and screen readers.
+ */
+export function coarseWhen(
+  low: number,
+  high: number,
+  now: number,
+  language: DateLanguage,
+  options: { timeZone?: string } = {},
+): { short: string; full: string } {
+  const today = dayNumber(new Date(now), options.timeZone);
+  const from = dayNumber(new Date(low), options.timeZone);
+  const to = dayNumber(new Date(high), options.timeZone);
+  const precisionOf = (day: number) => {
+    const away = day - today;
+    return away < 7 ? 0 : away < 28 ? 1 : away < 91 ? 2 : 3;
+  };
+  const precision = Math.max(precisionOf(from), precisionOf(to));
+  const a = coarseDay(from, precision, language);
+  const b = coarseDay(to, precision, language);
+  const fullOf = (day: number) =>
+    formatDate(new Date(day * 86_400_000).toISOString().slice(0, 10), language, { now: new Date(now) }).full;
+  return {
+    short: a === b ? a : `${a} – ${b}`,
+    full:
+      from === to
+        ? fullOf(from)
+        : `${fullOf(from)} – ${fullOf(to)} (${COARSE_WORDS[language].days(to - from + 1)})`,
+  };
+}
