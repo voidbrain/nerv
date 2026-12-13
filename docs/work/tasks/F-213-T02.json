@@ -1,0 +1,39 @@
+{
+  "version": 1,
+  "id": "F-213-T02",
+  "parent": "F-213",
+  "title": "A queue runs on an API-key Claude agent with a chosen model",
+  "goal": "A queue runs on an API-key Claude agent with a chosen model",
+  "status": "planned",
+  "acceptance": [
+    "The EVA runner (or the queue launch) can start Claude Code headless with the API key from NERV's keystore and a model (Sonnet or Haiku), so its usage bills the API credit and not Max; the job view names the model and the billing (API); a test with a fake key and a fake claude binary checks the environment and model passed; no key in logs"
+  ],
+  "dependsOn": [
+    "F-213-T01"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "3 h agent",
+    "basis": "Estimated 2026-12-13 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-13",
+    "agentHours": 3
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "coding-agents"
+  ]
+}

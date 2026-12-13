@@ -8,7 +8,8 @@
   "acceptance": [
     "Owner 2026-12-13 in chat, about a queue planned for 2 am: 'or can i even tell him \"do this\"?'. A queue, started now or set for later, can carry the steps the owner names (one or more step IDs, in their order): it runs those first, then, if its length leaves room, the next ready steps of the Workshop order at its start; a named step that is not ready at the start (dependency open, done, taken by another queue) is skipped with its reason in words, never run out of order",
     "The + Queue form, the queue column's menu (F-185-T24) and Misato in chat take the steps: 'start a gemini queue tonight at 2 with F-191-T15 and B-350-T01', 'add F-170-T16 to queue 2'; the River and the calendar lane show the named steps on that queue before it starts",
-    "Italian and English; axe; unit and browser tests committed failing first"
+    "Italian and English; axe; unit and browser tests committed failing first",
+    "Seen 2026-12-13: closing queue 2 batch 14 auto-froze batch 15 with 5 of 10 steps (F-185-T03, F-185-T04, F-170-T15, F-166-T36, F-166-T27) skipped an hour earlier in queue 1 batch 18 for reasons that still held; a skipped step carries into the next batch only when its skip reason has changed (its record, a dependency or an owner answer), so a fresh batch is not half blocked"
   ],
   "dependsOn": [
     "F-185-T10"
