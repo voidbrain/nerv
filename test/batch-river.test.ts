@@ -514,3 +514,29 @@ test('B-351: the pool groups by the zoom level, from days to one group', () => {
     [['feature alpha:F-001', 'month-2027-07']],
   );
 });
+
+// B-368-T01 (owner 2026-12-13, "i think i still dont see situation real time"): a store batch whose steps are all
+// done or skipped is finished, even before its sweep: it stays where it ran (the sweep is still to write) but reads
+// Finished, never Running; a step still open in the store (B-334) keeps it running.
+test('B-368: a store batch with every step done or skipped reads finished before its sweep', () => {
+  const nodes = [
+    node('A', { placement: 0, status: 'implemented' }),
+    node('B', { placement: 1 }),
+    node('C', { placement: 2, state: 'done', status: 'closed' }),
+    node('D', { placement: 3 }),
+  ];
+  const finished = new Map([
+    [
+      1,
+      [
+        { step: 'alpha:A', state: 'done' },
+        { step: 'alpha:B', state: 'skipped' },
+        { step: 'alpha:C', state: 'open' },
+      ],
+    ],
+  ]);
+  const [b1] = riverPlan(nodes, { queues: 1, current: finished });
+  assert.deepEqual([b1!.id, b1!.zone, b1!.status], ['q1-b1', 'running', 'done']);
+  const open = new Map([[1, [...finished.get(1)!.slice(0, 2), { step: 'alpha:D', state: 'open' }]]]);
+  assert.equal(riverPlan(nodes, { queues: 1, current: open })[0]!.status, 'running');
+});
