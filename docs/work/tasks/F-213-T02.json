@@ -40,6 +40,10 @@
     {
       "pr": 1583,
       "note": "recorded"
+    },
+    {
+      "pr": 1587,
+      "note": "built: claude-sdk runner, key, caps"
     }
   ],
   "areas": [
