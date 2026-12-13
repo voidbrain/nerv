@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "id": "B-367-T01",
+  "parent": "B-367",
+  "title": "Failing test with another Node, then the blocker names both Node paths and the command to use",
+  "goal": "Failing test with another Node, then the blocker names both Node paths and the command to use",
+  "status": "planned",
+  "acceptance": [
+    "The blocked plan names the definition's Node path and the running CLI's Node path, and says to run the CLI with the definition's Node (the exact command); a unit test with a different execPath gets both paths in the blocker; the recovery list of an uncertain update says the same"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-13 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-13",
+    "agentHours": 1
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 1582,
+      "note": "recorded"
+    }
+  ],
+  "areas": [
+    "updates-and-reliability"
+  ]
+}
