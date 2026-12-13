@@ -19,6 +19,7 @@ import {
   BxRiver,
   BxSelect,
   BxToolbar,
+  BxToolbarOverflow,
   BxToolbarGroup,
   workGraphAreaStyle,
   type RiverBatch,
@@ -119,6 +120,7 @@ function storedFlag(key: string): boolean {
     NgTemplateOutlet,
     BxSelect,
     BxToolbar,
+    BxToolbarOverflow,
     BxToolbarGroup,
     GroupPanel,
     PlanColumn,
@@ -179,21 +181,21 @@ function storedFlag(key: string): boolean {
             <bx-toolbar-group>
               <ng-container [ngTemplateOutlet]="lines" />
             </bx-toolbar-group>
+          } @else {
+            <!-- On a phone (mock2-390.png) the row is Find, Zoom, Now, Plan and ⋯: Stack all, the lines switch and
+                 + Queue wait behind ⋯ (🧱 Bricks bx-toolbar-overflow). -->
+            <bx-toolbar-group>
+              <bx-toolbar-overflow data-testid="rv-more" [label]="t().rvMore">
+                <ng-container [ngTemplateOutlet]="stackAll" />
+                <ng-container [ngTemplateOutlet]="lines" />
+                <nerv-queue-form [today]="today" />
+              </bx-toolbar-overflow>
+            </bx-toolbar-group>
           }
         </bx-toolbar>
         @if (wide()) {
           <!-- + Queue ends the toolbar row (the mock), outside the toolbar so its dialog keeps its own keys. -->
           <nerv-queue-form [today]="today" />
-        } @else {
-          <!-- On a phone (mock2-390.png) Stack all, the lines switch and + Queue wait behind ⋯. -->
-          <details class="rv-more" data-testid="rv-more">
-            <summary class="rv-btn" [attr.aria-label]="t().rvMore" [title]="t().rvMore"></summary>
-            <div class="rv-more-list">
-              <ng-container [ngTemplateOutlet]="stackAll" />
-              <ng-container [ngTemplateOutlet]="lines" />
-              <nerv-queue-form [today]="today" />
-            </div>
-          </details>
         }
       </div>
     </ng-template>
@@ -495,51 +497,34 @@ function storedFlag(key: string): boolean {
         font-size: 16px;
       }
     }
-    /* On a phone: ⋯ opens Stack all, the lines switch and + Queue under the row. */
-    .rv-more {
-      position: relative;
-    }
-    .rv-more > summary {
-      display: inline-flex;
-      align-items: center;
-      list-style: none;
-    }
-    /* Drawn, not read: the summary's name is its label (a text ⋯ leaves axe's contrast check undecided). */
-    .rv-more > summary::before {
-      content: '⋯' / '';
-    }
-    .rv-more > summary::-webkit-details-marker {
-      display: none;
-    }
-    .rv-more-list {
-      position: absolute;
-      inset-inline-end: 0;
-      z-index: 2;
-      display: grid;
-      justify-items: start;
-      gap: var(--bx-space-2);
-      padding: var(--bx-space-2);
-      border: 1px solid var(--border);
-      border-radius: 4px;
-      background: var(--panel);
-    }
     .rv-tools {
       letter-spacing: normal;
     }
+    /* On a phone the mock's one row: Find, Zoom, Now, Plan and ⋯, close together with no separators; the zoom
+       select keeps its name (its label is drawn on a wide screen only). */
     @media (max-width: 899px) {
+      .rv-tools {
+        --bx-toolbar-gap: var(--bx-space-1);
+        --bx-toolbar-separator: transparent;
+      }
+      .rv-tools bx-toolbar,
+      .rv-tools bx-toolbar-group {
+        flex-wrap: nowrap;
+      }
+      /* Find a step takes the room the other controls leave (the Italian words are longer). */
+      .rv-tools bx-toolbar-group:first-child {
+        flex: 1 1 0;
+        min-inline-size: 3.5rem;
+      }
+      .rv-find,
       .rv-input {
-        inline-size: 6.5rem;
+        inline-size: 100%;
+      }
+      .rv-zoom > span {
+        display: none;
       }
       .rv-zoom bx-select {
-        inline-size: 5.5rem;
-      }
-      /* ⋯ stays at the row's end; the toolbar wraps its groups in the room left of it. */
-      .rv-tools {
-        flex-wrap: nowrap;
-        align-items: flex-start;
-      }
-      .rv-tools bx-toolbar {
-        flex: 1 1 0;
+        inline-size: 4.5rem;
       }
     }
     /* The group panel stays in view beside the river, no taller than the area that scrolls it (room). */

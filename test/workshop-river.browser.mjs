@@ -238,8 +238,9 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
             ),
             words.plannedInfo,
           );
+          // Bricks 0.32.0 (F-033-T20): with a time rail the queued bands sit on it beside the running ones, dashed.
           const zone = (z) =>
-            `[...${river}.querySelectorAll('[data-zone="${z}"] bx-batch-band')].map((b) => b.dataset.batchId)`;
+            `[...${river}.querySelectorAll('[data-zone="running"] bx-batch-band${z === 'queued' ? '[data-queued]' : ':not([data-queued])'}')].map((b) => b.dataset.batchId)`;
           // B-334-T01: only queue 1 has a batch in NERV's queue store, so only it runs; queue 2's first batch is
           // planned, never Running, and holds only work left (the merged step 50 is not in it, none of it done).
           await until(`${zone('running')}.join() === 'q1-b1'`, 5000);
@@ -254,7 +255,9 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           // B-330-T01: the running batch says since when it runs (its frozen time, today), never a forecast start.
           const today = formatDate(new Date().toISOString(), language).short;
           const kept = await evaluate(`${river}.querySelector('[data-batch-id="q1-b1"]').textContent`);
-          assert.match(kept, new RegExp(`A·1 · ${words.since} ${today}`));
+          // F-181-T33 (the mock, 🧱 Bricks 0.32.0): the band's head says the time it runs since, its day on the rail's
+          // day line; the panel says since when in words (below).
+          assert.match(kept, /^ ?A·1\b.*\d\d:\d\d · 1\/10/);
           assert.doesNotMatch(kept, new RegExp(`· ${words.from} `));
           // F-181-T08 (owner 2026-12-09: "I'd show lines too"; 2026-12-11: "overlapping, weird start end point, no
           // arrows"): with no batch selected the river draws every dependency line, in bx-work-graph's line style
@@ -278,7 +281,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           // Each batch says when it starts.
           assert.match(
             await evaluate(`${river}.querySelector('[data-batch-id="q1-b2"]').textContent`),
-            new RegExp(`A·2 · ${words.from} `),
+            /^ ?A·2\b.*\d\d:\d\d/,
           );
           // Bricks 0.23.0 (F-033-T08, F-033-T11): the future zone's days, nights and owner marks left the river (they
           // move to the calendar beside it, F-181-T13); the zoom is a select named in the page's words, Day first.
