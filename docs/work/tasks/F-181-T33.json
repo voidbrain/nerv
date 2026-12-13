@@ -1,0 +1,46 @@
+{
+  "version": 1,
+  "id": "F-181-T33",
+  "parent": "F-181",
+  "title": "River against the approved mock: side by side on live-shaped data, every difference fixed or recorded",
+  "goal": "The live River looks like the mock the owner approved (docs/design/river-v2/mock2-1440.png, dark)",
+  "status": "planned",
+  "acceptance": [
+    "Owner 2026-12-13 in chat, after the main session showed a light catalogue picture instead: 'you already did a preview. it was approved. (it was dark theme) WHERE IS IT??'. The approved mock is docs/design/river-v2/mock2-1440.png (and mock2-390.png), second pass F-181-T20. Most River v2 steps are implemented and pass their tests, but the owner's live River (screenshots 2026-12-13: queues 'waiting', trains as bare #N chips, no step icons, no runner names, no time axis) does not look like it",
+    "Render the River at 1440 px and 390 px, Simple dark orange, on a live-shaped index with real store batches (running steps, a landing train with PRs, a later queue, owner sessions, nights, unplanned steps), beside mock2-1440.png and mock2-390.png; list every difference zone by zone (toolbar, Past by train, Landing with PR cells, queue heads with runner and Stack, running batch with step icons and the running step, lands with the next train, the time axis, the future flow with milestones and folds, Run, calendar, Planned, Unplanned); each one fixed here, or a step recorded and cited (Bricks first for Bricks parts)",
+    "The comparison pictures are committed under docs/design/river-v2/ (built-YYYY-MM-DD-1440.png beside the mock) and linked from docs/design/river-v2.md"
+  ],
+  "dependsOn": [
+    "F-181-T18"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "3 h agent",
+    "basis": "Estimated 2026-12-13 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-13",
+    "agentHours": 3
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 1570,
+      "note": "recorded"
+    }
+  ],
+  "areas": [
+    "workshop-and-planning"
+  ]
+}
