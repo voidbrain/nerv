@@ -1,0 +1,43 @@
+{
+  "version": 1,
+  "id": "F-191-T15",
+  "parent": "F-191",
+  "title": "A release publish as a NERV approval card: the owner's tap approves the waiting GitHub environment deployment for that tag",
+  "goal": "The owner approves a release publish (Publish Bricks 0.30.0?) from NERV, on the phone too, instead of an approval through the main session",
+  "status": "planned",
+  "acceptance": [
+    "Owner 2026-12-13 in chat, \"ok go a\": a NERV approval card for a release publish (\"Publish 🧱 Bricks 0.30.0?\"): the owner taps it (phone too) and NERV approves the waiting GitHub environment deployment for that tag; until then the main session approves after the owner's chat ok",
+    "Searched first (2026-12-13, Queue A batch 53): F-191-T06 (approval-card actions bound to a PR head) and F-191-T10 (Approve on the phone) are the nearest; none approves an environment deployment. The card is bound to the repository, the tag and the run's pending deployment, and approves only that one; a new GitHub write path, so a fresh-context design review comes before the build; tests committed failing first; Italian and English"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "2 h agent",
+    "basis": "Estimated 2026-12-12 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-12",
+    "agentHours": 2
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 1563,
+      "note": "batch 53"
+    }
+  ],
+  "areas": [
+    "workshop-and-planning"
+  ]
+}

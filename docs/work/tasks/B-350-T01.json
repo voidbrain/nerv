@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "id": "B-350-T01",
+  "parent": "B-350",
+  "title": "Split browser group B and guard each group's time budget",
+  "goal": "Split browser group B and guard each group's time budget",
+  "status": "planned",
+  "acceptance": [
+    "Group B split so every browser group stays under half its 300 s budget on CI, with a check that fails when a group's measured time passes 50 % (the evaluation report already records durationMs); the CI step for the new group added to .github/workflows/ci.yml as a project line (Harness-managed file, project only)"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-13 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-13",
+    "agentHours": 1
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 1563,
+      "note": "recorded; the what-if test moved to group A"
+    }
+  ],
+  "areas": [
+    "coding-agents"
+  ]
+}

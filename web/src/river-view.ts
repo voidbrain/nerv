@@ -18,8 +18,11 @@ import {
   BxToolbarGroup,
   workGraphAreaStyle,
   type RiverBatch,
+  type RiverChange,
   type RiverQueue,
   type RiverTrain,
+  type RiverWhatIf,
+  type RiverWhatIfView,
 } from '@voidbrain/bricks/components';
 import {
   riverBlocks,
@@ -32,7 +35,8 @@ import {
 } from '../../src/batch-river.ts';
 import type { CodingJobSummary } from '../../src/coding-job-output.ts';
 import { dayLabel, formatDate } from '../../src/dates.ts';
-import { forecast, forecastSettings, isoDay, measuredSpeed } from '../../src/forecast.ts';
+import { forecast, forecastSettings, isoDay, measuredSpeed, type Forecast } from '../../src/forecast.ts';
+import { whatIfMoves, type WhatIfMove, type WhatIfSide } from '../../src/river-what-if.ts';
 import type { LandingTrainView } from '../../src/landing-zone.ts';
 import type { WorkGraphNode } from '../../src/live-index.ts';
 import { batchGroup } from '../../src/step-groups.ts';
@@ -132,6 +136,11 @@ function storedFlag(key: string): boolean {
         [parked]="pool().parked"
         [labels]="labels()"
         [stacked]="shownNames()"
+        [changes]="whatIfView().changes"
+        [whatIf]="whatIfView().whatIf"
+        [(whatIfView)]="whatIfLayout"
+        (apply)="applyWhatIf()"
+        (discard)="discardWhatIf()"
         [(selected)]="selected"
         (stackToggle)="stackToggle($event)"
         (stepOpen)="openPoolStep($event)"
@@ -164,6 +173,8 @@ function storedFlag(key: string): boolean {
             [running]="running()"
             [today]="today"
             [now]="now"
+            [previewing]="extra() > 0"
+            (whatIf)="extra.set(1)"
           />
           <nerv-plan-column
             [forecast]="forecast()"
@@ -517,14 +528,15 @@ export class RiverView {
   protected readonly forecast = computed(() =>
     forecast(this.nodes(), this.settings(), measuredSpeed(this.nodes(), this.now), this.now),
   );
-  private readonly plan = computed(() =>
-    riverPlan(this.nodes(), {
-      queues: this.settings().queues,
-      starts: new Map(this.forecast().items.map((i) => [i.id, i.start])),
+  private readonly plan = computed(() => this.planFor(this.settings().queues, this.forecast()));
+  private planFor(queues: number, fc: Forecast): RiverPlanBatch[] {
+    return riverPlan(this.nodes(), {
+      queues,
+      starts: new Map(fc.items.map((i) => [i.id, i.start])),
       current: this.kept(),
       frozen: this.frozenAt(),
-    }),
-  );
+    });
+  }
   /** F-164-T05: what runs on each step, from evidence only. */
   protected readonly working = computed(() => {
     const now = new Date(this.now);
@@ -559,16 +571,18 @@ export class RiverView {
    * The queue names, which bx-river also uses as its phone tabs' ids: a non-breaking space keeps those ids valid
    * until 🧱 bricks:B-014 is released.
    */
-  protected readonly queueNames = computed(() =>
-    Array.from({ length: this.settings().queues }, (_, i) =>
+  private namesFor(queues: number): string[] {
+    return Array.from({ length: queues }, (_, i) =>
       this.t()
         .rvQueue.replace('{n}', String(i + 1))
         .replace(/ /g, '\u00a0'),
-    ),
-  );
+    );
+  }
+  /** The queues the river draws: the queues in parallel, and the agents a what-if adds now (F-181-T21). */
+  protected readonly queueNames = computed(() => this.namesFor(this.settings().queues + this.extra()));
   /** F-185-T10: the queues, then those set for a later time, their heads dashed with when they start. */
-  protected readonly riverQueues = computed<(string | RiverQueue)[]>(() => {
-    const names = this.queueNames();
+  protected readonly riverQueues = computed(() => this.riverQueuesFor(this.queueNames()));
+  private riverQueuesFor(names: readonly string[]): (string | RiverQueue)[] {
     return [
       ...names,
       ...laterRuns(this.store.saved(), this.now).map((r, i) => ({
@@ -578,7 +592,7 @@ export class RiverView {
         start: this.t().qfStarts.replace('{when}', this.when(r.start as number)),
       })),
     ];
-  });
+  }
   /** F-181-T17: what each queue runs, for the Run block: its running batch (else its first) and the step run now. */
   protected readonly runWork = computed(() => {
     const active = this.activeStep();
@@ -598,11 +612,12 @@ export class RiverView {
   protected label(b: RiverPlanBatch): string {
     return `Q${b.queue}·${b.round}`;
   }
-  protected readonly batches = computed<RiverBatch[]>(() => {
+  protected readonly batches = computed(() => this.toBatches(this.whatIfPlan()?.plan ?? this.plan()));
+  private toBatches(plan: readonly RiverPlanBatch[]): RiverBatch[] {
     const t = this.t();
     const repos = this.repos();
     const active = this.activeStep();
-    return this.plan().map((b) => ({
+    return plan.map((b) => ({
       id: b.id,
       // B-330: a running batch says since when it runs, a planned one its forecast start.
       label:
@@ -645,7 +660,7 @@ export class RiverView {
         }),
       dependsOn: this.dependencyLines() ? b.dependsOn : [],
     }));
-  });
+  }
   /**
    * B-338: the queues folded to their counts (their numbers), kept on this device; every other queue shows its steps as
    * cards (bx-river's stacked look), and All steps shows every queue's.
@@ -725,11 +740,11 @@ export class RiverView {
   protected openPoolStep(id: string): void {
     this.stepOpen.emit(this.stepIds().get(id) ?? id);
   }
-  protected readonly pool = computed(() => {
+  protected readonly pool = computed(() => this.toPool(this.whatIfPlan()?.pool ?? this.poolPlan()));
+  private toPool(p: ReturnType<typeof riverPool>) {
     const t = this.t();
     const repos = this.repos();
     const lang = this.language();
-    const p = this.poolPlan();
     const time = (at: number | null) => (at === null ? '' : formatDate(new Date(at).toISOString(), lang).time);
     const label = (g: (typeof p.groups)[number]) =>
       g.bucket === 'today'
@@ -781,7 +796,100 @@ export class RiverView {
         kind: 'wait' as const,
       })),
     };
+  }
+  /** F-181-T21: the agents What if adds now (+1 agent now, from the Run block); 0 with no what-if drawn. */
+  protected readonly extra = signal(0);
+  /** F-181-T21: in place (the default) or the A/B split, bx-river's toggle. */
+  protected readonly whatIfLayout = signal<RiverWhatIfView>('inplace');
+  /** F-181-T21: the river as the what-if would make it: its forecast, batches and pool; null with no what-if. */
+  private readonly whatIfPlan = computed(() => {
+    if (this.extra() === 0) return null;
+    const settings = { ...this.settings(), queues: this.settings().queues + this.extra() };
+    const fc = forecast(this.nodes(), settings, measuredSpeed(this.nodes(), this.now), this.now);
+    const plan = this.planFor(settings.queues, fc);
+    const pool = riverPool(this.nodes(), plan, fc.items, this.now, this.positions().parked ?? []);
+    return { fc, plan, pool };
   });
+  /**
+   * F-181-T21: what the what-if moves (src/river-what-if.ts) as bx-river's change labels in words, its summary line,
+   * the batches and queue it adds, and the plan as it is for the A/B split.
+   */
+  protected readonly whatIfView = computed<{ changes: RiverChange[]; whatIf: RiverWhatIf | null }>(() => {
+    const w = this.whatIfPlan();
+    if (!w) return { changes: [], whatIf: null };
+    const t = this.t();
+    const lang = this.language();
+    const repos = this.repos();
+    const side = (plan: readonly RiverPlanBatch[], pool: ReturnType<typeof riverPool>, fc: Forecast): WhatIfSide => {
+      const ends = new Map(fc.items.map((i) => [i.id, i.end]));
+      return {
+        batches: plan.map((b) => ({ id: b.id, start: b.start, steps: b.steps.map((s) => s.id) })),
+        steps: pool.groups.flatMap((g) =>
+          g.steps.flatMap((s) => (ends.has(s.id) ? [{ id: s.id, end: ends.get(s.id)! }] : [])),
+        ),
+        milestones: pool.milestones,
+      };
+    };
+    const moves = whatIfMoves(side(this.plan(), this.poolPlan(), this.forecast()), side(w.plan, w.pool, w.fc));
+    const shown = this.toPool(w.pool);
+    const milestone = new Map(shown.milestones.map((m) => [m.id, m.label]));
+    const at = (ms: number) => {
+      const d = formatDate(new Date(ms).toISOString(), lang);
+      return isoDay(ms) === isoDay(this.now) ? d.time : `${dayLabel(isoDay(ms), lang)} ${d.time}`;
+    };
+    const day = (ms: number) => dayLabel(isoDay(ms), lang);
+    const changes = moves.map((m) => {
+      if (m.kind === 'added') return { id: m.id, text: t.rvWhatIfNew };
+      if (m.kind === 'batch') {
+        const h = String(Math.max(1, Math.round(Math.abs(m.by) / 3_600_000)));
+        return { id: m.id, text: (m.by < 0 ? t.rvWhatIfEarlier : t.rvWhatIfLater).replace('{h}', h) };
+      }
+      if (m.kind === 'step')
+        return {
+          id: refName(repos, m.id),
+          text: t.rvWhatIfReady.replace('{when}', at(m.at)).replace('{was}', at(m.was)),
+        };
+      return { id: m.id, text: t.rvWhatIfWas.replace('{day}', day(m.was)) };
+    });
+    const moved = moves.filter((m) => m.kind === 'added' || m.kind === 'batch').length;
+    const first = moves.find((m): m is Extract<WhatIfMove, { was: number }> => m.kind === 'milestone');
+    const summary = [
+      t.rvWhatIfOne,
+      moved === 0 ? t.rvWhatIfNone : moved === 1 ? t.rvWhatIfMovedOne : t.rvWhatIfMoved.replace('{n}', String(moved)),
+      ...(first && milestone.has(first.id)
+        ? [`${milestone.get(first.id)}, ${t.rvWhatIfWas.replace('{day}', day(first.was))}`]
+        : []),
+    ].join(' · ');
+    const base = this.namesFor(this.settings().queues);
+    const basePool = this.toPool(this.poolPlan());
+    return {
+      changes,
+      whatIf: {
+        summary,
+        added: [
+          ...this.queueNames().filter((n) => !base.includes(n)),
+          ...moves.filter((m) => m.kind === 'added').map((m) => m.id),
+        ],
+        baseline: {
+          queues: base,
+          batches: this.toBatches(this.plan()),
+          pool: basePool.groups,
+          milestones: basePool.milestones,
+        },
+      },
+    };
+  });
+  /** F-181-T21: Apply: the what-if's queues become Queues in parallel, the Timeline's one setting. */
+  protected applyWhatIf(): void {
+    const queues = this.settings().queues + this.extra();
+    this.discardWhatIf();
+    this.store.keep({ ...this.store.saved(), queues });
+  }
+  /** F-181-T21: Discard: the river and the setting stay as they were. */
+  protected discardWhatIf(): void {
+    this.extra.set(0);
+    this.whatIfLayout.set('inplace');
+  }
   protected readonly picked = computed(() => {
     const b = this.plan().find((x) => x.id === this.selected());
     return b ? batchGroup(b) : null;
@@ -835,6 +943,12 @@ export class RiverView {
       done: t.rvDone,
       hoursLeft: t.rvHoursLeft,
       landing: t.rvLanding,
+      // F-181-T21: the what-if's summary line and the A/B split (🧱 Bricks F-033-T12).
+      whatIf: t.rvWhatIf,
+      apply: t.rvWhatIfApply,
+      discard: t.rvWhatIfDiscard,
+      split: t.rvWhatIfSplit,
+      plan: t.rpPlan,
       merged: t.rvMergedOf,
       checks: {
         passed: t.rvCheckPassed,

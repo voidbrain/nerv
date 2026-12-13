@@ -1,0 +1,52 @@
+{
+  "version": 1,
+  "id": "F-181-T32",
+  "parent": "F-181",
+  "title": "River: a one-line Run summary at the top of the right column while a batch panel takes it",
+  "goal": "The owner still sees the runs and queues in parallel while a batch is open",
+  "status": "planned",
+  "acceptance": [
+    "Owner 2026-12-13 in chat, \"2 ok\" to: while a batch panel takes the River's right column, a one-line Run summary stays at its top (runs and queues in parallel, opens the Run block). Answers batch 52's question on F-181-T17",
+    "The line says the runs and the queues in parallel in words; a click or Enter opens the Run block (the plan column) in place of the batch panel; Italian and English; axe; unit and browser tests committed failing first"
+  ],
+  "dependsOn": [
+    "F-181-T17"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-12 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-12",
+    "agentHours": 1
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 1563,
+      "note": "batch 53"
+    }
+  ],
+  "areas": [
+    "workshop-and-planning"
+  ],
+  "relates": [
+    {
+      "step": "F-181-T30",
+      "kind": "distinct",
+      "why": "T30 adds Misato and code page links to each run row; T32 keeps a one-line Run summary while a batch panel takes the column"
+    }
+  ]
+}
