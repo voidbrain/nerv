@@ -334,6 +334,11 @@ function storedFlag(key: string): boolean {
       flex: 1 1 auto;
       min-block-size: 0;
     }
+    /* The full-screen plan covers the River: what lies behind it is hidden too, so nothing under it is read or
+       measured (its queue tabs sit right behind the plan's rows now that the River has the panel's top). */
+    .rv-wrap:has(> .rv-plan-full) > :not(.rv-plan) {
+      visibility: hidden;
+    }
     .rv-plan-full {
       position: fixed;
       inset: 0;
