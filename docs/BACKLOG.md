@@ -9,11 +9,11 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 | | Features | | Bugs | |
 |---|---:|---:|---:|---:|
 | | **Opened** | **Closed** | **Opened** | **Closed** |
-| **This week** | 29 | 8 | 115 | 81 |
+| **This week** | 29 | 8 | 118 | 81 |
 
 | Status | Features | Bugs |
 |---|---:|---:|
-| **Open** | 104 | 127 |
+| **Open** | 104 | 130 |
 | **Require Human 🧑** | 17 | 14 |
 
 ### Require Human 🧑
@@ -38,7 +38,7 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 <!-- recap:end -->
 
 <!-- totals:start -->
-**Remaining effort:** 916.25 h agent + 29.25 h owner across 721 open steps of 103 features and 126 other records. 182.5 h of actual effort recorded on 159 steps. Generated from the task files.
+**Remaining effort:** 920.25 h agent + 29.25 h owner across 724 open steps of 103 features and 129 other records. 182.5 h of actual effort recorded on 159 steps. Generated from the task files.
 <!-- totals:end -->
 
 ## Work items
@@ -550,6 +550,47 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 ---
 
+### <a id="b-363"></a>[🐞 B-363](#top)
+
+**test-timing-reporter leaves its hung fixture running after every npm test**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🔴 Open | 🔺 P1 | 🟢 Small | 1 h | — | — | 🤖 | — | — |
+
+💻 **→** Next: B-363-T01 — Failing check for the leftover process, then the timing test stops its hung fixture (Planned).
+
+| | |
+|---|---|
+| **Issue** | Seen 2026-12-13 while finding why nerv update failed (B-362): 768 orphaned node processes (parent 1, some 10 days old) ran /var/folders/.../T/nerv-timing-*/hung.test.mjs, the fixture test/test-timing-reporter.test.mjs writes ('leaks a timer', setInterval) and runs; each npm test run leaves one. They filled the process list past 1 MB. Stopped by hand. |
+| **Reproduce** | Run node --test test/test-timing-reporter.test.mjs, then ps -axo ppid=,args= \| grep 'nerv-timing-.*/hung.test.mjs': a process with parent 1 is still running after the test ends |
+| **Check** | After test/test-timing-reporter.test.mjs ends no process runs its hung fixture (the test kills the child's whole process group and removes its temporary folder); a test asserts it by looking for the fixture's process after the run |
+
+**Steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
+|---|---|---|---|---|---|---|---|
+| 🟢 Small | <a id="b-363-t01"></a>B-363-T01 — Failing check for the leftover process, then the timing test stops its hung fixture | — | 0 h | 1 h | Planned | ci-and-tests | [PR #1576](https://github.com/voidbrain/nerv/pull/1576) recorded |
+| 🟢 Small | **Total** | — | 0 h (0 of 1 steps recorded) | 1 h | 0 of 1 completed | | |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/B-363.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: B-363-T01: [PR #1576](https://github.com/voidbrain/nerv/pull/1576) recorded. — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-13 |
+| Verification | Pending |
+| Reviewed | 2026-12-13 |
+
+</details>
+
+---
+
 ### <a id="b-299"></a>[🐞 B-299](#top)
 
 **White Bricks buttons in dark themes keep coming back: twelve hand-copied token maps**
@@ -837,6 +878,88 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Field | Value |
 |---|---|
 | PR / evidence | Steps: B-361-T01: [PR #1574](https://github.com/voidbrain/nerv/pull/1574) recorded. — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-13 |
+| Verification | Pending |
+| Reviewed | 2026-12-13 |
+
+</details>
+
+---
+
+### <a id="b-362"></a>[🐞 B-362](#top)
+
+**nerv update fails with 'Lifecycle command output exceeded its bound' when the process list passes 1 MB**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🔴 Open | 🔺 P1 | 🟡 Medium | 1.5 h | — | — | 🤖 | — | — |
+
+💻 **→** Next: B-362-T01 — Failing test with more than 1 MB of process list, then the process read stays inside its bound (Planned).
+
+| | |
+|---|---|
+| **Issue** | Owner 2026-12-13 ~17:30 ran nerv update: 'Lifecycle command output exceeded its bound.' The install stayed on #1567 while main had #1568, #1573 and #1575. The macOS lifecycle reads the whole process list (src/node-lifecycle-mac.ts:155, ps -axo pid=,ppid=,comm=,args=) through command() in src/node-lifecycle-execution.ts, which fails past 1,048,576 bytes; this Mac had 1,569 processes and 1,060,526 bytes, 768 of them leaked test fixtures (B-363). Cleared by hand: 157,159 bytes. |
+| **Reproduce** | A host whose ps -axo pid=,ppid=,comm=,args= prints more than 1 MB (many processes with long arguments): nerv update stops with 'Lifecycle command output exceeded its bound' and never updates |
+| **Check** | The process-list read no longer depends on the total size of every process's arguments: it asks only for what it needs (for example pid, ppid and comm, or a bounded args width), or reads it with its own larger bound; a unit test with a fake ps printing more than 1 MB passes the update's process check; the update on a host with many long processes completes; the message, if any bound is still hit, names the command |
+
+**Steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
+|---|---|---|---|---|---|---|---|
+| 🟡 Medium | <a id="b-362-t01"></a>B-362-T01 — Failing test with more than 1 MB of process list, then the process read stays inside its bound | — | 0 h | 1.5 h | Planned | updates-and-reliability | [PR #1576](https://github.com/voidbrain/nerv/pull/1576) recorded |
+| 🟡 Medium | **Total** | — | 0 h (0 of 1 steps recorded) | 1.5 h | 0 of 1 completed | | |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/B-362.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: B-362-T01: [PR #1576](https://github.com/voidbrain/nerv/pull/1576) recorded. — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-13 |
+| Verification | Pending |
+| Reviewed | 2026-12-13 |
+
+</details>
+
+---
+
+### <a id="b-364"></a>[🐞 B-364](#top)
+
+**An update reports 'uncertain' when the started service is still warming up: the health check tries once for 5 s**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🔴 Open | 🔺 P1 | 🟡 Medium | 1.5 h | — | — | 🤖 | — | — |
+
+💻 **→** Next: B-364-T01 — Failing test with a slow-starting doctor, then the post-start check retries until a start-up deadline (Planned).
+
+| | |
+|---|---|
+| **Issue** | Owner 2026-12-13 ~17:45, nerv update to 64db7e9: 'Outcome: uncertain. Started service failed post-start health check (The operation was aborted due to timeout)', with a five-step manual recovery. The service was in fact up on 64db7e9 (launchctl running, /dashboard/ 200, /api/doctor 200 in 0.3 s a few minutes later); right after start it was warming the local model and timing out on NERV-02. src/node-lifecycle-mac.ts health() calls /api/doctor once with AbortSignal.timeout(5000) and no retry. Related: B-135-T02 (naming a slow check). |
+| **Reproduce** | Update while the service's start-up takes more than 5 s to answer /api/doctor (local model warm-up, an unreachable worker): the outcome is uncertain and the owner is told to stop the service and recover by hand, though it is healthy |
+| **Check** | health() retries /api/doctor until a start-up deadline (for example 90 s, each try bounded) and passes as soon as it answers with the expected commit; only a service that never answers, or answers with another commit, is uncertain; the outcome names how long it waited; a unit test with a doctor that answers after 3 slow tries passes, one that never answers fails with the wait named |
+
+**Steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
+|---|---|---|---|---|---|---|---|
+| 🟡 Medium | <a id="b-364-t01"></a>B-364-T01 — Failing test with a slow-starting doctor, then the post-start check retries until a start-up deadline | — | 0 h | 1.5 h | Planned | updates-and-reliability | [PR #1576](https://github.com/voidbrain/nerv/pull/1576) recorded |
+| 🟡 Medium | **Total** | — | 0 h (0 of 1 steps recorded) | 1.5 h | 0 of 1 completed | | |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/B-364.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: B-364-T01: [PR #1576](https://github.com/voidbrain/nerv/pull/1576) recorded. — |
 | Components | — |
 | Decisions | — |
 | Opened | 2026-12-13 |
