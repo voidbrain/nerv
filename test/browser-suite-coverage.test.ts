@@ -7,7 +7,6 @@ import { it } from 'node:test';
 
 /** Failing on main and not yet in CI: B-256 fixes each and moves it into a group. */
 const AWAITING_FIX: Readonly<Record<string, string>> = {
-  'sortable-order.browser.mjs': 'B-256',
   'workshop-top.browser.mjs': 'B-256',
 };
 
