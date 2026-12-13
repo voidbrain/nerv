@@ -24,7 +24,9 @@ import { Language } from './language.ts';
   selector: 'nerv-queue-form',
   imports: [BxButton, BxDialog, BxFormField, BxInput, BxSelect],
   template: `
-    <bx-button size="sm" variant="secondary" data-testid="qf-open" (click)="openForm()">{{ t().qfAdd }}</bx-button>
+    <bx-button size="sm" variant="secondary" data-testid="qf-open" (click)="openForm()">{{
+      label() ?? t().qfAdd
+    }}</bx-button>
     <p class="qf-note" data-testid="qf-note" role="status">{{ note() }}</p>
     <!-- Drawn only while open: its labelled fields stay out of the toolbar it sits in. -->
     @if (open()) {
@@ -104,6 +106,8 @@ import { Language } from './language.ts';
 export class QueueForm {
   /** Today as YYYY-MM-DD. */
   readonly today = input.required<string>();
+  /** The open button's words: "+ Queue" by default, "+ Add a run" in the Run block (the mock). */
+  readonly label = input<string | null>(null);
 
   private readonly lang = inject(Language);
   protected readonly t = this.lang.t;

@@ -21,10 +21,10 @@ const WORDS = {
     plan: /It is a plan/,
     starts: /starts/,
     dflt: 'default',
-    planned: 'Planned',
+    planned: /^A plan, set here or in the Timeline/,
     two: 'Run 2 agents',
     later: /^Start 1 agent at /,
-    agent: /^Queue 2 · claude · claude-opus-5-5/,
+    agent: /^Queue B · claude · claude-opus-5-5/,
     noStart: /^Pick when it starts/,
   },
   it: {
@@ -33,10 +33,10 @@ const WORDS = {
     plan: /È un piano/,
     starts: /parte/,
     dflt: 'predefinito',
-    planned: 'Previsto',
+    planned: /^Un piano, impostato qui o nella Timeline/,
     two: 'Esegui 2 agenti',
     later: /^Avvia 1 agente alle /,
-    agent: /^Coda 2 · claude · claude-opus-5-5/,
+    agent: /^Coda B · claude · claude-opus-5-5/,
     noStart: /^Scegli quando parte/,
   },
 };
@@ -153,11 +153,8 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         );
         assert.ok(await evaluate(`!${q('[data-testid="rv-tools"] [data-testid="rv-queues"]')}`), 'not in the toolbar');
         assert.ok(await evaluate(`!${q('[data-testid="wg-river"] .rv-planned')}`), 'no Planned line above the river');
-        assert.equal(await evaluate(`${q(`${run} [data-testid="rv-planned"]`)}.textContent.trim()`), w.planned);
-        assert.match(
-          await evaluate(`${q(`${run} [data-testid="rv-planned-info"] button`)}.getAttribute('aria-label')`),
-          /2/,
-        );
+        // F-181-T33 (the mock): one muted line says it is a plan, in place of F-181-T17's Planned word and info button.
+        assert.match(await evaluate(`${q(`${run} [data-testid="rv-run-plan"]`)}.textContent.trim()`), w.planned);
         const rows = `[...document.querySelectorAll('${run} [data-testid="rv-run-row"] summary')]`;
         assert.deepEqual(await evaluate(`${rows}.map((s) => s.textContent.trim())`), [w.two]);
         await evaluate(`${rows}[0].click()`);

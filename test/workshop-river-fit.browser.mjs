@@ -84,6 +84,8 @@ async function onRiver(language, work) {
         failed: [],
         landed: true,
         mergedAt,
+        startedAt: null,
+        prs: [n * 2, n * 2 + 1].map((number) => ({ number, title: null, checks: 'passed', merged: true })),
       })),
     }),
   });

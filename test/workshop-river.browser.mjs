@@ -24,7 +24,7 @@ const CLOCK = pinClock();
 
 const WORDS = {
   en: {
-    queue: 'Queue 2',
+    queue: 'Queue B',
     now: /^now \d\d:\d\d$/,
     from: 'from',
     blocked: 'Blocked',
@@ -43,14 +43,13 @@ const WORDS = {
     day: 'Day',
     zooms: ['Day', 'Week', 'Month', '3 months', '6 months', 'All'],
     toNow: /Now$/,
-    stack: 'Steps Queue 2',
+    stack: 'Steps Queue B',
     lineFrom: 'Line from',
     lineTo: 'to',
     pickDay: /^Pick a day to see its sessions and nights\.$/m,
     widen: 'Widen the plan',
-    stackAll: 'All steps',
-    planned: 'Planned',
-    plannedInfo: 'Planned: 2 queues (set here, not read from running agents)',
+    stackAll: 'Stack all',
+    plannedInfo: 'A plan, set here or in the Timeline: the running agents do not read it yet.',
     kept: /1\/10 done[\s\S]*9 h left \(estimate\)/,
     plannedBand: /0\/10 done/,
     runningBand: 'Running',
@@ -62,7 +61,7 @@ const WORDS = {
     missing: 'F-001-T99: not in the planned batches',
   },
   it: {
-    queue: 'Coda 2',
+    queue: 'Coda B',
     now: /^adesso \d\d:\d\d$/,
     from: 'dal',
     blocked: 'Bloccato',
@@ -85,10 +84,9 @@ const WORDS = {
     day: 'Giorno',
     zooms: ['Giorno', 'Settimana', 'Mese', '3 mesi', '6 mesi', 'Tutto'],
     toNow: /Adesso$/,
-    stack: 'Passi Coda 2',
-    stackAll: 'Tutti i passi',
-    planned: 'Previsto',
-    plannedInfo: 'Previste: 2 code (impostate qui, non lette dagli agenti in esecuzione)',
+    stack: 'Passi Coda B',
+    stackAll: 'Impila tutto',
+    plannedInfo: 'Un piano, impostato qui o nella Timeline: gli agenti in esecuzione non lo leggono ancora.',
     kept: /1\/10 fatti[\s\S]*9 h rimaste \(stima\)/,
     plannedBand: /0\/10 fatti/,
     runningBand: 'In corso',
@@ -232,17 +230,11 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           assert.equal(heads.length, 2);
           assert.equal(heads[1][0].replace(/\u00a0/g, ' '), words.queue);
           assert.equal(heads[1][1].replace(/\u00a0/g, ' '), words.stack);
-          // F-170-T22: the queue count is a plan, said in words until the running queues drive it; F-181-T17: the Run
-          // block says Planned in one word, the sentence is its info button's name and tooltip.
+          // F-170-T22: the queue count is a plan, said in words until the running queues drive it; F-181-T33 (the
+          // mock, replacing F-181-T17's Planned word and info button): one muted line closes the Run block.
           assert.equal(
             await evaluate(
-              `document.querySelector('[data-testid="rv-run"] [data-testid="rv-planned"]').textContent.trim()`,
-            ),
-            words.planned,
-          );
-          assert.equal(
-            await evaluate(
-              `document.querySelector('[data-testid="rv-planned-info"] button').getAttribute('aria-label')`,
+              `document.querySelector('[data-testid="rv-run"] [data-testid="rv-run-plan"]').textContent.trim()`,
             ),
             words.plannedInfo,
           );
@@ -262,7 +254,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           // B-330-T01: the running batch says since when it runs (its frozen time, today), never a forecast start.
           const today = formatDate(new Date().toISOString(), language).short;
           const kept = await evaluate(`${river}.querySelector('[data-batch-id="q1-b1"]').textContent`);
-          assert.match(kept, new RegExp(`Q1·1 · ${words.since} ${today}`));
+          assert.match(kept, new RegExp(`A·1 · ${words.since} ${today}`));
           assert.doesNotMatch(kept, new RegExp(`· ${words.from} `));
           // F-181-T08 (owner 2026-12-09: "I'd show lines too"; 2026-12-11: "overlapping, weird start end point, no
           // arrows"): with no batch selected the river draws every dependency line, in bx-work-graph's line style
@@ -286,7 +278,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           // Each batch says when it starts.
           assert.match(
             await evaluate(`${river}.querySelector('[data-batch-id="q1-b2"]').textContent`),
-            new RegExp(`Q1·2 · ${words.from} `),
+            new RegExp(`A·2 · ${words.from} `),
           );
           // Bricks 0.23.0 (F-033-T08, F-033-T11): the future zone's days, nights and owner marks left the river (they
           // move to the calendar beside it, F-181-T13); the zoom is a select named in the page's words, Day first.
@@ -343,7 +335,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           assert.ok((await evaluate(cards('q2-b1'))).length > 0, 'the other queue keeps its steps');
           assert.equal(await evaluate(`localStorage.getItem('nerv.river.folded')`), '[1]', 'kept on this device');
           // All steps, a switch in the river's toolbar, shows every queue's steps, and folds every queue again.
-          const all = `document.querySelector('[data-testid="rv-stack-all"] [role="switch"]')`;
+          const all = `document.querySelector('[data-testid="rv-stack-all"]')`;
           assert.equal(
             await evaluate(`document.querySelector('[data-testid="rv-stack-all"]').textContent.trim()`),
             words.stackAll,
@@ -455,6 +447,13 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           // F-181-T23 (CI run 48952561118 at 1024 × 768): the max height bounds bx-river's scroll area, under its own
           // tools line, so the room is measured from that area's top. Both side columns open: the Workshop's side
           // column and, beside the river, first the long batch's panel (q1-b1, open from above), then the plan column.
+          // F-181-T33 (the mock): the River folds the side column, as the Timeline does; its toggle brings it back.
+          const side = `document.querySelector('[data-testid="wg-side-toggle"]')`;
+          assert.equal(await evaluate(`${side}.getAttribute('aria-expanded')`), 'false');
+          await evaluate(`${side}.click()`);
+          // That click lands outside the batch panel, which closes it (F-181-T25): open it again.
+          await evaluate(`${river}.querySelector('[data-batch-id="q1-b1"] button').click()`);
+          await until(`!!document.querySelector('[data-testid="rv-panel"]')`, 5000);
           assert.equal(
             await evaluate(`document.querySelector('[data-testid="wg-side-toggle"]').getAttribute('aria-expanded')`),
             'true',
@@ -488,6 +487,9 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           await evaluate(wideText);
           await oneScrollArea('plan column, wide text');
           await evaluate(`document.getElementById('rv-wide').remove()`);
+          // The River's own look again: its side column folded (F-181-T33).
+          await evaluate(`${side}.click()`);
+          await until(`${side}.getAttribute('aria-expanded') === 'false'`, 5000);
           await evaluate(`${river}.querySelector('[data-batch-id="q1-b1"] button').click()`);
           await until(`!!document.querySelector('[data-testid="rv-panel"]')`, 5000);
           // B-345-T01: at 1024 px the river beside the panel is narrower than a phone, so bx-river draws one queue in
@@ -513,7 +515,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
             await evaluate(`document.querySelector('[data-testid="rv-found"]').textContent.trim()`),
             words.found,
           );
-          assert.match(await evaluate(`document.querySelector('[data-testid="rv-panel"]').innerText`), /Q1·2/);
+          assert.match(await evaluate(`document.querySelector('[data-testid="rv-panel"]').innerText`), /A·2/);
           await search('F-001-T99');
           await until(`/T99/.test(document.querySelector('[data-testid="rv-found"]').textContent)`, 5000);
           assert.equal(
@@ -532,17 +534,17 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           await evaluate('window.releaseResize()');
           assert.equal(await evaluate(`document.activeElement === ${band('q1-b2')}`), true, 'focus back on the batch');
           await evaluate(`${band('q1-b2')}.click()`);
-          await until(`/Q1·2/.test(${panelText})`, 5000);
+          await until(`/A·2/.test(${panelText})`, 5000);
           await evaluate(`${band('q1-b1')}.click()`);
-          await until(`/Q1·1/.test(${panelText})`, 5000);
+          await until(`/A·1/.test(${panelText})`, 5000);
           await evaluate(`document.querySelector('[data-testid="rv-tools"]').click()`);
           await until(`!document.querySelector('[data-testid="rv-panel"]')`, 5000);
           await evaluate(`${band('q1-b2')}.click()`);
-          await until(`/Q1·2/.test(${panelText})`, 5000);
+          await until(`/A·2/.test(${panelText})`, 5000);
           await evaluate(`${river}.querySelector('bx-river').click()`);
           await until(`!document.querySelector('[data-testid="rv-panel"]')`, 5000);
           await evaluate(`${band('q1-b2')}.click()`);
-          await until(`/Q1·2/.test(${panelText})`, 5000);
+          await until(`/A·2/.test(${panelText})`, 5000);
           // The end of a pan (a press moved more than 5 px) and a click while the task panel holds the page leave the
           // panel open.
           const empty = `${river}.querySelector('bx-river')`;
@@ -554,7 +556,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
             evaluate(`${empty}.dispatchEvent(new MouseEvent('click', { bubbles: true, clientX: ${x}, clientY: 10 }))`);
           const stillOpen = async () => {
             await new Promise((r) => setTimeout(r, 300));
-            return evaluate(`/Q1·2/.test(${panelText})`);
+            return evaluate(`/A·2/.test(${panelText})`);
           };
           await pointer('pointerdown', 10);
           await clickAt(40);
@@ -570,7 +572,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           await clickAt(0);
           await until(`!document.querySelector('[data-testid="rv-panel"]')`, 5000);
           await evaluate(`${band('q1-b2')}.click()`);
-          await until(`/Q1·2/.test(${panelText})`, 5000);
+          await until(`/A·2/.test(${panelText})`, 5000);
 
           // F-181-T09: the what-if queue switch re-plans the river and is the Timeline's setting. F-181-T17: it sits in the
           // Run block on top of the plan column, which the batch panel takes the place of: close the panel first.
@@ -588,7 +590,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           await queues(2);
           await until(`${river}.querySelectorAll('.bx-rv-head').length === 2`, 5000);
           await evaluate(`${band('q1-b2')}.click()`);
-          await until(`/Q1·2/.test(${panelText})`, 5000);
+          await until(`/A·2/.test(${panelText})`, 5000);
           await evaluate(AXE_SOURCE);
           assert.deepEqual(await evaluate(textContrast('nerv-river')), [], 'every river text reads at WCAG AA');
           // B-338: the bands list their steps, so the panel opened above scrolled the view: axe reads it from its top.

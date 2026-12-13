@@ -199,6 +199,17 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
                 before.map(([x, y]) => [x + shift, y]),
                 `${id}: the controls move together, on their rows`,
               );
+            } else if (id === 'wg-view-river') {
+              // F-181-T33 (the mock): the River folds the side column too and hides the search and filters, which do
+              // not apply to it: the toolbar moves up and left as one, every control on its row.
+              const dx = now[0][0] - before[0][0];
+              const dy = now[0][1] - before[0][1];
+              assert.ok(dx < 0 && dy < 0, `${id}: the toolbar takes the folded column's and the filters' room`);
+              assert.deepEqual(
+                now,
+                before.map(([x, y]) => [x + dx, y + dy]),
+                `${id}: the controls move together, on their rows`,
+              );
             } else assert.deepEqual(now, before, `${id}: nothing moves`);
             for (const o of off) assert.ok(await evaluate(disabled(o)), `${id}: ${o} disabled in place`);
             if (!off.length) assert.equal(await evaluate(disabled('wg-lines-deps')), false, `${id}: lines on`);

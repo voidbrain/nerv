@@ -192,8 +192,9 @@ function readSideHidden(): boolean {
         </p>
       }
       @if (page()) {
-      <!-- The search filters Steps and Your turn only; hidden, not removed, elsewhere, so its query is kept. -->
-      <div class="li-head" [class.li-head-off]="tab() !== 'graph' && tab() !== 'todo'">
+      <!-- The search filters Steps and Your turn only; hidden, not removed, elsewhere, so its query is kept. The River
+           draws every step whatever the filters (F-181-T33, the mock: its toolbar is the one row), so it hides them too. -->
+      <div class="li-head" [class.li-head-off]="(tab() !== 'graph' && tab() !== 'todo') || riverShown()">
       <nerv-live-index-search [repos]="graphRepos()" [shownCount]="searchShownCount()" [(reposOff)]="reposOff" (found)="onFound($event)" (opened)="openHit($event)">
       @if ((tab() === 'graph' || tab() === 'todo') && graphReady(); as gr) {
           <div class="wg-filters">
@@ -835,10 +836,12 @@ export class LiveIndexCard implements OnInit {
    * that visit; the saved choice is untouched and holds again in every other view.
    */
   protected readonly timelineShown = signal(false);
-  /** F-181-T19: on a phone the side sections come before the river, so they fold the same way while it shows. */
-  private readonly riverShown = signal(false);
-  private readonly phone = signal(false);
-  private readonly autoFold = computed(() => this.timelineShown() || (this.riverShown() && this.phone()));
+  /**
+   * F-181-T19: on a phone the side sections come before the river, so they fold the same way while it shows; F-181-T33
+   * (the mock): at every width, as for the Timeline, so the river and its plan column have the panel's width.
+   */
+  protected readonly riverShown = signal(false);
+  private readonly autoFold = computed(() => this.timelineShown() || this.riverShown());
   private readonly sideBack = signal(false);
   protected readonly sideFolded = computed(() => (this.autoFold() ? !this.sideBack() : this.sideHidden()));
   protected viewShown(view: string): void {
@@ -1258,13 +1261,6 @@ export class LiveIndexCard implements OnInit {
   }
 
   constructor() {
-    if (typeof matchMedia === 'function') {
-      const media = matchMedia('(max-width: 640px)');
-      const update = () => this.phone.set(media.matches);
-      update();
-      media.addEventListener('change', update);
-      inject(DestroyRef).onDestroy(() => media.removeEventListener('change', update));
-    }
     effect(() => {
       const id = this.pendingOpen();
       const graph = this.workGraph();

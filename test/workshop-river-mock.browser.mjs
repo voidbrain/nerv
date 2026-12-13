@@ -34,6 +34,7 @@ const WORDS = {
     run: 'Run 2 agents',
     agent: /^Queue A · claude · A·1, Alpha:F-001-T04 now$/,
     ask: 'Ask Misato',
+    addRun: '+ Add a run',
     plan: 'A plan, set here or in the Timeline: the running agents do not read it yet.',
   },
   it: {
@@ -48,6 +49,7 @@ const WORDS = {
     run: 'Esegui 2 agenti',
     agent: /^Coda A · claude · A·1, Alpha:F-001-T04 ora$/,
     ask: 'Chiedi a Misato',
+    addRun: "+ Aggiungi un'esecuzione",
     plan: 'Un piano, impostato qui o nella Timeline: gli agenti in esecuzione non lo leggono ancora.',
   },
 };
@@ -195,9 +197,12 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
             '.rv-tools [data-testid="qf-open"]',
           ])
             assert.ok(Math.abs((await evaluate(mid(sel))) - row) < 8, `${sel} on the Find row`);
+          // The Run block's own button adds a run (the mock's "+ Add a run").
           assert.equal(
-            await evaluate(`!!document.querySelector('[data-testid="rv-run"] [data-testid="qf-open"]')`),
-            false,
+            await evaluate(
+              `document.querySelector('[data-testid="rv-run"] [data-testid="qf-open"]').textContent.trim()`,
+            ),
+            w.addRun,
           );
 
           // Zone 3: the Landing zone's train and the past's: each cell names project, number, title and its own checks.

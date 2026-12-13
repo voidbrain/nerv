@@ -8,6 +8,7 @@ import {
   withContext,
   type CommsLine,
 } from '../../src/comms-view.ts';
+import { ChatOpen } from './chat-open.ts';
 import { Language } from './language.ts';
 import { RequestError, Session } from './session.ts';
 
@@ -72,7 +73,7 @@ export class WorkshopChat {
   protected readonly t = this.language.t;
   /** The selected card's id, if any: the context chip. */
   readonly context = model('');
-  protected readonly open = signal(false);
+  protected readonly open = inject(ChatOpen).open;
   protected readonly pending = signal(false);
   protected readonly lines = signal<readonly CommsLine[]>([]);
   private readonly conversation = newConversationId(crypto.getRandomValues(new Uint8Array(8)));

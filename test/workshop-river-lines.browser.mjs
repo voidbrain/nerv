@@ -239,7 +239,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           await rule('step cards in the bands');
           // B-343-T02 (🧱 Bricks:B-052-T01, 0.30.0): the lines follow a live switch of All steps, no reload: folded to
           // their batch cards (the look where the pool sits highest), then the step cards again; no stale paths.
-          const all = `${q('[data-testid="rv-stack-all"]')}.querySelector('button')`;
+          const all = q('[data-testid="rv-stack-all"]');
           const pressed = `(${all}.getAttribute('aria-checked') ?? ${all}.getAttribute('aria-pressed'))`;
           await evaluate(`${all}.click()`);
           await until(`${pressed} === 'false'`, 5000);
