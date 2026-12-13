@@ -38,7 +38,7 @@ import {
   DOCTOR_PROBE,
   type DoctorProbeOptions,
   exclusive,
-  FOREGROUND_ENTRY,
+  serviceProcesses,
   fileHash,
   hash,
   object,
@@ -152,27 +152,7 @@ export function macServiceAdapter(
         registered = macRegistrationMatches(manager.out, context) ? 'owned' : 'foreign';
         managerPid = Number(manager.out.match(/^\s*pid = (\d+)$/m)?.[1]) || 0;
       }
-      const ps = await run('ps', ['-axo', 'pid=,ppid=,comm=,args=']);
-      if (ps.status !== 0) throw Error('Process ownership could not be inspected.');
-      const rows = ps.out.split('\n').flatMap((line) => {
-        const m = /^\s*(\d+)\s+(\d+)\s+(\S+)\s+(.*)$/.exec(line);
-        return m ? [{ pid: Number(m[1]), parent: Number(m[2]), comm: m[3]!, args: m[4]! }] : [];
-      });
-      const roots = rows.filter(
-        (r) => (r.comm === 'node' || r.comm.endsWith('/node')) && FOREGROUND_ENTRY.test(r.args),
-      );
-      const ids = new Set(roots.map((r) => r.pid));
-      if (managerPid) ids.add(managerPid);
-      let changed = true;
-      while (changed) {
-        changed = false;
-        for (const r of rows)
-          if (ids.has(r.parent) && !ids.has(r.pid)) {
-            ids.add(r.pid);
-            changed = true;
-          }
-      }
-      const pids = [...ids].sort((a, b) => a - b);
+      const pids = await serviceProcesses(run, managerPid);
       let runtime: ServiceObservation['runtime'] = pids.length ? 'unknown' : 'stopped';
       let unanswered: ServiceObservation['doctor'];
       const answer = await probeDoctor(config.port, token, doctor);

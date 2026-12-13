@@ -618,12 +618,18 @@ export interface Result {
   out: string;
   err: string;
 }
+const OUTPUT_BOUND = 1048576;
+/**
+ * Run a lifecycle command with a time and output bound. `line`, when given, reduces each line of standard output as it
+ * arrives, and only what it keeps counts against the bound (B-362).
+ */
 export async function command(
   program: string,
   args: string[],
   cwd?: string,
   timeout = 15000,
   extra: Record<string, string> = {},
+  line?: (line: string) => string,
 ): Promise<Result> {
   const env: Record<string, string | undefined> = {
     ...childEnv(process.env, dirname(process.execPath)),
@@ -633,31 +639,76 @@ export async function command(
     const child = spawn(program, args, { cwd, env, stdio: ['ignore', 'pipe', 'pipe'] });
     let out = '',
       err = '',
+      partial = '',
       bytes = 0;
     const timer = setTimeout(() => {
       child.kill();
       fail(Error('Lifecycle command timed out; effects remain uncertain.'));
     }, timeout);
-    const add = (target: 'out' | 'err', b: Buffer) => {
-      bytes += b.length;
-      if (bytes > 1048576) {
-        child.kill();
-        clearTimeout(timer);
-        fail(Error('Lifecycle command output exceeded its bound.'));
-      } else if (target === 'out') out += b;
-      else err += b;
+    /** False once the output passed its bound: the command is stopped and named (B-362). */
+    const within = (more: number) => {
+      bytes += more;
+      if (bytes + Buffer.byteLength(partial) <= OUTPUT_BOUND) return true;
+      child.kill();
+      clearTimeout(timer);
+      fail(Error(`Lifecycle command output exceeded its bound: ${[program, ...args].join(' ')}.`));
+      return false;
     };
-    child.stdout.on('data', (b: Buffer) => add('out', b));
-    child.stderr.on('data', (b: Buffer) => add('err', b));
+    if (line) child.stdout.setEncoding('utf8');
+    child.stdout.on('data', (b: Buffer | string) => {
+      if (!line) {
+        if (within(b.length)) out += b;
+        return;
+      }
+      const lines = (partial + b).split('\n');
+      partial = lines.pop()!;
+      const kept = lines.map((l) => line(l) + '\n').join('');
+      if (within(Buffer.byteLength(kept))) out += kept;
+    });
+    child.stderr.on('data', (b: Buffer) => {
+      if (within(b.length)) err += b;
+    });
     child.once('error', () => {
       clearTimeout(timer);
       fail(Error('Lifecycle command could not start.'));
     });
     child.once('close', (status) => {
       clearTimeout(timer);
+      if (line && partial) out += line(partial);
       done({ status, out, err });
     });
   });
+}
+const ROW = /^\s*(\d+)\s+(\d+)(?:\s+(\S+)\s+(.*))?$/;
+const foregroundEntry = (comm: string | undefined, args: string | undefined) =>
+  !!comm && (comm === 'node' || comm.endsWith('/node')) && FOREGROUND_ENTRY.test(args ?? '');
+/**
+ * The service's processes: NERV's own entries run by node, the manager's pid, and all their descendants. Every other
+ * process keeps only its pid and parent as the list is read, so the read stays inside the command's bound whatever the
+ * number of processes and the length of their arguments (B-362: 768 leaked test processes passed 1 MB).
+ */
+export async function serviceProcesses(run: typeof command, managerPid: number): Promise<number[]> {
+  const ps = await run('ps', ['-axo', 'pid=,ppid=,comm=,args='], undefined, undefined, undefined, (line) => {
+    const m = ROW.exec(line);
+    return !m ? '' : foregroundEntry(m[3], m[4]) ? line : m[1] + ' ' + m[2];
+  });
+  if (ps.status !== 0) throw Error('Process ownership could not be inspected.');
+  const rows = ps.out.split('\n').flatMap((line) => {
+    const m = ROW.exec(line);
+    return m ? [{ pid: Number(m[1]), parent: Number(m[2]), root: foregroundEntry(m[3], m[4]) }] : [];
+  });
+  const ids = new Set(rows.filter((r) => r.root).map((r) => r.pid));
+  if (managerPid) ids.add(managerPid);
+  let changed = true;
+  while (changed) {
+    changed = false;
+    for (const r of rows)
+      if (ids.has(r.parent) && !ids.has(r.pid)) {
+        ids.add(r.pid);
+        changed = true;
+      }
+  }
+  return [...ids].sort((a, b) => a - b);
 }
 /** Public keys follow baseKey's mode644 convention; private credentials and matching key identity remain mandatory. */
 export function serviceProfileIdentity(c: ServiceContext): string {
