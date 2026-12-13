@@ -4,7 +4,7 @@
   "parent": "F-198",
   "title": "Summary areas table grouped by macro-area, with a Macro-area column and subtotals",
   "goal": "Summary areas table grouped by macro-area, with a Macro-area column and subtotals",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Owner 2026-12-09 in chat: \"list macros and areas, with progress and completion (summary area table too?)\", then \"the hell, a col for areas too\": the Summary areas table (F-166-T28) has separate columns Macro-area, Project, Area, Done (of all), %, Hours left and Forecast end; rows group under their macro-area, each macro-area row with its subtotal (its end is the latest of its areas)",
     "Owner 2026-12-10 in chat again: \"can't order columns\": every column of the Summary areas table sorts both ways (bx-data-table's sort), the order kept while the page is open",
@@ -28,7 +28,7 @@
   "effort": {
     "size": "small",
     "estimate": "0 remaining",
-    "basis": "Estimated 2026-12-09 at agent speed. Not a measurement.",
+    "basis": "Estimated 2026-12-09 at agent speed. Not a measurement. Closed 2026-12-13 (health sweep): PRs #1390, #1450, #1464 merged with every check green; #1464 landed as b489d63c6, main CI run(s) 48640722285,48640722250,48640722097 green; acceptance automated.",
     "reviewed": "2026-12-10",
     "agentHours": 0,
     "baselineAgentHours": 1,
