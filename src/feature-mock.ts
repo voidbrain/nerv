@@ -70,7 +70,8 @@ export function readFeatureMock(
   record: unknown,
 ): FeatureMockView {
   if (typeof repo !== 'string' || !REPO.test(repo)) throw new Error('repo must be a short lowercase name.');
-  if (typeof record !== 'string' || !RECORD.test(record)) throw new Error('record must be a record ID, B- or F- with three digits.');
+  if (typeof record !== 'string' || !RECORD.test(record))
+    throw new Error('record must be a record ID, B- or F- with three digits.');
   const checkout = repos.find((r) => r.id === repo)?.localPath;
   if (!checkout) return { state: 'missing', reason: `${repo} is not a configured repository on this Mac` };
   const mock = readJson(checkout, `docs/work/records/${record}.json`)?.mock as Record<string, unknown> | undefined;
