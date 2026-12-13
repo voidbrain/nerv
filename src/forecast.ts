@@ -440,6 +440,8 @@ export interface AreaForecast {
   total: number;
   percent: number;
   hoursLeft: number;
+  /** F-166-T39: the earliest start of its open steps; null with nothing open in the forecast. */
+  start: number | null;
   /** The latest landing of its open steps, median and 80th percentile; null with nothing open in the forecast. */
   end: number | null;
   endHigh: number | null;
@@ -469,6 +471,7 @@ export function areaForecast(areas: readonly WorkshopArea[], f: Forecast): AreaF
       // F-166-T34: an implemented step has no work left (work_graph's rule), so it counts as finished here.
       percent: total ? Math.round(((a.done + a.implemented) / total) * 100) : 100,
       hoursLeft: a.hoursLeft,
+      start: items.length ? Math.min(...items.map((i) => i.start)) : null,
       end: items.length ? Math.max(...items.map((i) => i.end)) : null,
       endHigh: lastOne?.endHigh ?? null,
       atLeast: items.some((i) => i.atLeast),
@@ -512,6 +515,7 @@ export function macroAreaForecast(
         total,
         percent: total ? Math.round(((done + implemented) / total) * 100) : 100,
         hoursLeft: sum((a) => a.hoursLeft),
+        start: ends.length ? Math.min(...ends.map((a) => a.start!)) : null,
         end: ends.length ? Math.max(...ends.map((a) => a.end!)) : null,
         endHigh: last?.endHigh ?? null,
         atLeast: list.some((a) => a.atLeast),
@@ -524,11 +528,12 @@ export function macroAreaForecast(
 /** F-198-T05: the value each sortable number or day column of the Summary areas table sorts by (no end: null). */
 export const AREA_SORT_VALUES: Record<
   string,
-  (a: Pick<AreaForecast, 'done' | 'implemented' | 'percent' | 'hoursLeft' | 'end'>) => number | null
+  (a: Pick<AreaForecast, 'done' | 'implemented' | 'percent' | 'hoursLeft' | 'start' | 'end'>) => number | null
 > = {
   done: (a) => a.done + a.implemented,
   percent: (a) => a.percent,
   hours: (a) => a.hoursLeft,
+  start: (a) => a.start,
   end: (a) => a.end,
 };
 

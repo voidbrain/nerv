@@ -14,6 +14,7 @@ import {
   type OpenPrCount,
   type PrWait,
 } from './queues.ts';
+import { RUNNERS, type Runner } from './queue-runs.ts';
 
 export const QUEUE_STEP_STATES = ['open', 'done', 'skipped'] as const;
 export type QueueStepState = (typeof QUEUE_STEP_STATES)[number];
@@ -46,8 +47,21 @@ export interface QueueClosing {
   written: string | null;
 }
 
+/**
+ * B-368-T02: the agent outside NERV's runner that runs the batch (`nerv queue N start STEP --runner R`): its runner,
+ * the step it runs since when, and when it ended (null while it runs).
+ */
+export interface QueueAgent {
+  runner: Runner;
+  step: string;
+  since: string;
+  ended: string | null;
+}
+
 /** F-185-T14: a served batch, with its closing and the closing (with its report) of the batch before. */
 export interface ServedQueueBatch extends QueueBatch {
+  /** B-368-T02: the agent that said it runs this batch, if any. */
+  agent: QueueAgent | null;
   closing: QueueClosing | null;
   previous: QueueClosing | null;
   /** F-185-T16: the steps skipped in the batch before and carried into this one, with that skip's reason. */
@@ -97,7 +111,10 @@ export class QueueStore {
         // F-185-T05: its own table, so no reader of the steps (nor an older service) sees the closing.
         'CREATE TABLE IF NOT EXISTS queue_closings(queue INTEGER NOT NULL, batch INTEGER NOT NULL, sweep TEXT NOT NULL, ' +
         'sweep_note TEXT, sweep_updated TEXT, report TEXT, report_written TEXT, PRIMARY KEY(queue, batch), ' +
-        'FOREIGN KEY(queue, batch) REFERENCES queue_batches(queue, batch))',
+        'FOREIGN KEY(queue, batch) REFERENCES queue_batches(queue, batch));' +
+        // B-368-T02: the agent outside NERV's runner on each batch, one row per batch.
+        'CREATE TABLE IF NOT EXISTS queue_agents(queue INTEGER NOT NULL, batch INTEGER NOT NULL, runner TEXT NOT NULL, ' +
+        'step TEXT NOT NULL, since TEXT NOT NULL, ended TEXT, PRIMARY KEY(queue, batch))',
     );
   }
 
@@ -274,6 +291,38 @@ export class QueueStore {
     };
   }
 
+  /** B-368-T02: an agent outside NERV's runner starts (or moves on to) a step of the queue's batch. */
+  start(queue: number, step: string, runner: string, now = new Date()): QueueAgent {
+    const b = this.current(queue);
+    if (!b) throw new Error(`queue ${queue} has no batch.`);
+    if (!b.steps.some((s) => s.step === step)) throw new Error(`${step} is not in queue ${queue}'s batch.`);
+    if (!RUNNERS.includes(runner as Runner)) throw new Error(`runner is one of ${RUNNERS.join(', ')}.`);
+    this.db
+      .prepare(
+        'INSERT OR REPLACE INTO queue_agents(queue, batch, runner, step, since, ended) VALUES(?, ?, ?, ?, ?, NULL)',
+      )
+      .run(queue, b.batch, runner, step, now.toISOString());
+    return this.agent(queue, b.batch)!;
+  }
+
+  /** B-368-T02: the agent ends; the batch keeps its runner, so the queue head still names who ran it. */
+  end(queue: number, now = new Date()): QueueAgent | null {
+    const b = this.current(queue);
+    if (!b) throw new Error(`queue ${queue} has no batch.`);
+    this.db
+      .prepare('UPDATE queue_agents SET ended = ? WHERE queue = ? AND batch = ? AND ended IS NULL')
+      .run(now.toISOString(), queue, b.batch);
+    return this.agent(queue, b.batch);
+  }
+
+  /** B-368-T02: the agent of the queue's batch, or null when none said it runs it. */
+  agent(queue: number, batch: number): QueueAgent | null {
+    const a = this.db
+      .prepare('SELECT runner, step, since, ended FROM queue_agents WHERE queue = ? AND batch = ?')
+      .get(queue, batch) as QueueAgent | undefined;
+    return a ? { ...a } : null;
+  }
+
   /** F-185-T14: each queue's latest batch with its closing and the closing of the batch before, as the service serves them. */
   served(): ServedQueueBatch[] {
     return [...this.batches().keys()].map((n) => {
@@ -282,6 +331,7 @@ export class QueueStore {
       const skipped = new Map(before?.steps.filter((s) => s.state === 'skipped').map((s) => [s.step, s.note]) ?? []);
       return {
         ...b,
+        agent: this.agent(n, b.batch),
         closing: this.closing(n, b.batch),
         previous: before ? this.closing(n, before.batch) : null,
         carried: b.steps
@@ -362,6 +412,7 @@ export function queueBatchText(
   queue: number,
   wait: PrWait | null = null,
   closing: QueueClosing | null = null,
+  agent: QueueAgent | null = null,
 ): string {
   if (!b) return `Queue ${queue} has no batch.`;
   const mark = { open: '[ ]', done: '[x]', skipped: '[skipped]' } as const;
@@ -377,6 +428,10 @@ export function queueBatchText(
   return [
     `Queue ${queue}, batch ${b.batch}: ${b.steps.length} steps, frozen ${b.frozen}`,
     ...waiting,
+    // B-368-T02: the agent outside NERV's runner on this batch.
+    ...(agent
+      ? [`Agent: ${agent.runner} on ${agent.step} since ${agent.since}${agent.ended ? `, ended ${agent.ended}` : ''}`]
+      : []),
     ...b.steps.map(
       (s, i) => `${i + 1}. ${mark[s.state]} ${s.step}${s.pr ? ` · #${s.pr}` : ''}${s.note ? ` · ${s.note}` : ''}`,
     ),

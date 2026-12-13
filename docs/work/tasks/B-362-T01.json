@@ -4,9 +4,10 @@
   "parent": "B-362",
   "title": "Failing test with more than 1 MB of process list, then the process read stays inside its bound",
   "goal": "Failing test with more than 1 MB of process list, then the process read stays inside its bound",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
-    "The process-list read no longer depends on the total size of every process's arguments: it asks only for what it needs (for example pid, ppid and comm, or a bounded args width), or reads it with its own larger bound; a unit test with a fake ps printing more than 1 MB passes the update's process check; the update on a host with many long processes completes; the message, if any bound is still hit, names the command"
+    "The process-list read no longer depends on the total size of every process's arguments: it asks only for what it needs (for example pid, ppid and comm, or a bounded args width), or reads it with its own larger bound; a unit test with a fake ps printing more than 1 MB passes the update's process check; the update on a host with many long processes completes; the message, if any bound is still hit, names the command",
+    "2026-12-13, implemented: command() in src/node-lifecycle-execution.ts takes a line filter whose kept output counts against the 1 MB bound (an unfinished line counts too); serviceProcesses(), shared by the macOS and Linux adapters, keeps the full ps row only for NERV's own node entries and reduces every other process to its pid and parent, so the read no longer depends on the processes' arguments; a bound still hit names the command. Tests in test/upgrade-health.test.ts: an update whose fake ps (a real child through the production command runner) prints 800 leaked processes, over 1 MB, plans and completes with the service's pids found; a bound names its command; an endless filtered line still hits the bound. Not verified: a real nerv update on a host with many long processes (live check, open)."
   ],
   "dependsOn": [],
   "resources": [
@@ -34,6 +35,10 @@
     {
       "pr": 1576,
       "note": "recorded"
+    },
+    {
+      "pr": 1593,
+      "note": "fix"
     }
   ],
   "areas": [

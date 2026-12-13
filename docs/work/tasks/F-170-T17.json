@@ -4,7 +4,7 @@
   "parent": "F-170",
   "title": "Your turn and the calendar: one list of your steps, each with its session",
   "goal": "Your turn and the calendar show the same steps: each Your turn row names its session, and keeping or moving it in either place updates both",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Owner 2026-12-07: \"should be connected with your turn?\" (about the sessions and Not scheduled)",
     "Your turn (Now, Waiting, Blocked) and the calendar's sessions read one list: your steps from the work graph, with the session the forecast proposes or you kept",
@@ -43,10 +43,10 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "2.5 h agent",
-    "basis": "Estimated 2026-12-07 at agent speed. Not a measurement.",
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-07 at agent speed. Not a measurement. Closed 2026-12-13 (health sweep): PRs #1226, #1277 merged with every check green; #1277 landed as ed514bb4c, main CI run(s) 48169869752,48169870129,48169869488 green; acceptance automated.",
     "reviewed": "2026-12-07",
-    "agentHours": 2.5,
+    "agentHours": 0,
     "baselineAgentHours": 2.5,
     "estimateAgentHours": 2.5,
     "ownerHours": 0

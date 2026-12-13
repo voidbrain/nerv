@@ -968,6 +968,13 @@ export function makeServer(
           return;
         }
         reply(200, await store.proposeNotes(await body(req, 120000)));
+      } else if (req.method === 'POST' && path === '/api/live-index/runners/suggest') {
+        // F-185-T03: a runner proposed from the Gauntlet coding pack; it writes nothing, the owner's card does.
+        if (!store.suggestRunners) {
+          reply(404, { error: 'Runner suggestions unavailable.' });
+          return;
+        }
+        reply(200, await store.suggestRunners(await body(req, 8000)));
       } else if (req.method === 'POST' && path === '/api/live-index/records/propose') {
         const waits = waitsForIndex();
         if (waits) {

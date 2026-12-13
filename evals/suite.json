@@ -254,6 +254,7 @@
         "test/workshop-river-default-lines.browser.mjs",
         "test/workshop-river-budget.browser.mjs",
         "test/workshop-river-landing.browser.mjs",
+        "test/workshop-river-live.browser.mjs",
         "test/workshop-scrollbars.browser.mjs",
         "test/workshop-backlog.browser.mjs",
         "test/workshop-toolbar.browser.mjs",
@@ -299,7 +300,8 @@
         "test/workshop-area-chip.browser.mjs",
         "test/workshop-area-legend.browser.mjs",
         "test/workshop-area-pick.browser.mjs",
-        "test/workshop-baseline.browser.mjs"
+        "test/workshop-baseline.browser.mjs",
+        "test/sortable-order.browser.mjs"
       ],
       "families": [
         "workshop-turn",
@@ -361,7 +363,8 @@
         "test/workshop-river-folds.browser.mjs",
         "test/workshop-river-mock.browser.mjs",
         "test/workshop-mock.browser.mjs",
-        "test/timeline-step-cards.browser.mjs"
+        "test/timeline-step-cards.browser.mjs",
+        "test/workshop-runner.browser.mjs"
       ],
       "families": [
         "workshop-graph",

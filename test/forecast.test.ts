@@ -361,6 +361,9 @@ test('F-166-T28: each area in the area order: steps done of all, hours left and 
   assert.equal(docs!.end, by['alpha:O1']!.end, "the owner's session lands last in docs");
   assert.equal(docs!.owner, true, 'its end waits on an owner session');
   assert.equal(idle!.end, null, 'nothing open: no forecast end');
+  // F-166-T39: an area starts when its first open step can start.
+  assert.equal(core!.start, Math.min(by['alpha:A1']!.start, by['alpha:A2']!.start), 'its earliest step start');
+  assert.equal(idle!.start, null, 'nothing open: no forecast start');
   const [verify] = areaForecast([{ ...area('alpha:core', 1, 2, 8), implemented: 5 }], f);
   assert.deepEqual(
     [verify!.done, verify!.implemented, verify!.total, verify!.percent],
@@ -379,6 +382,7 @@ test('F-198-T04: areas grouped by macro-area, each macro-area with its subtotal;
     total,
     percent: Math.round((done / total) * 100),
     hoursLeft,
+    start: end === null ? null : end - DAY,
     end,
     endHigh: end === null ? null : end + DAY,
     atLeast: false,
@@ -406,6 +410,8 @@ test('F-198-T04: areas grouped by macro-area, each macro-area with its subtotal;
     [ui.done, ui.total, ui.percent, ui.hoursLeft, ui.end, ui.endHigh],
     [2, 8, 25, 8, now + DAY, now + 2 * DAY],
   );
+  assert.equal(ui.start, now - DAY, 'F-166-T39: a macro-area starts with its earliest area');
+  assert.equal(groups[1]!.total.start, null, 'nothing open: no start');
   assert.equal(groups[1]!.total.end, null, 'nothing open: no end');
 });
 
@@ -461,6 +467,7 @@ test('F-166-T33: with Show done off an area whose steps are all done or implemen
     total,
     percent: total ? Math.round(((done + implemented) / total) * 100) : 100,
     hoursLeft: 0,
+    start: null,
     end: null,
     endHigh: null,
     atLeast: false,
@@ -495,6 +502,7 @@ test('B-337-T01: a value sort orders the macro-areas by their subtotal and the a
     total: 2,
     percent: 50,
     hoursLeft,
+    start: end === null ? null : end - DAY,
     end,
     endHigh: end === null ? null : end + DAY,
     atLeast: false,
@@ -538,6 +546,11 @@ test('B-337-T01: a value sort orders the macro-areas by their subtotal and the a
     order('end', true),
     ['agents-models gamma:x gamma:y', 'ui-bricks beta:core alpha:core', 'ops-security alpha:docs'],
     'no end (–) last going down too',
+  );
+  assert.deepEqual(
+    order('start', false),
+    ['ui-bricks alpha:core beta:core', 'agents-models gamma:x gamma:y', 'ops-security alpha:docs'],
+    'F-166-T39: Forecast start sorts by value too, no start last',
   );
   const fixed = ['ui-bricks alpha:core beta:core', 'ops-security alpha:docs', 'agents-models gamma:x gamma:y'];
   assert.deepEqual(order('area', false), fixed, 'a text column keeps the fixed order');

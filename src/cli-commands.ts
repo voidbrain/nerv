@@ -276,6 +276,7 @@ export async function tryRunCliCommand(
     // F-185-T01: agents read their batch and write progress back, instead of editing a queue file.
     const usage =
       'Usage: queue N [--json] | queue N freeze STEP… | queue N done|skip|open STEP [--pr N] [--note TEXT]' +
+      ' | queue N start STEP --runner R | queue N end' +
       ' | queue N sweep done|skip|open [--note TEXT] | queue N report --file PATH|- | queue N report --template' +
       ' | queue N sweep [--json] | queue N next';
     const json = args.includes('--json');
@@ -291,6 +292,7 @@ export async function tryRunCliCommand(
     const pr = flag('pr');
     const note = flag('note');
     const file = flag('file');
+    const runner = flag('runner');
     const template = rest.includes('--template');
     if (template) rest.splice(rest.indexOf('--template'), 1);
     const [n, sub, ...steps] = rest;
@@ -325,7 +327,15 @@ export async function tryRunCliCommand(
         console.log(json ? JSON.stringify(items, null, 2) : sweepProposalText(queue, b.batch, items));
         return true;
       }
-      if (sub === 'freeze') q.freeze(queue, steps);
+      // B-368-T02: an agent outside NERV's runner says when it starts, advances (start the next step) and ends.
+      if (sub === 'start' || sub === 'end') {
+        if (sub === 'start' ? steps.length !== 1 || runner === null : steps.length || runner !== null)
+          throw new Error(usage);
+        if (pr !== null || note !== null || file !== null) throw new Error(usage);
+        if (sub === 'start') q.start(queue, steps[0]!, runner!);
+        else q.end(queue);
+      } else if (runner !== null) throw new Error(usage);
+      else if (sub === 'freeze') q.freeze(queue, steps);
       else if ((sub === 'done' || sub === 'skip' || sub === 'open') && steps.length === 1)
         q.progress(queue, steps[0]!, {
           state: sub === 'skip' ? 'skipped' : sub,
@@ -345,7 +355,9 @@ export async function tryRunCliCommand(
       const wait = batchPrWait(b, countOpenPrs, readConfig(home).queueOpenPrLimit);
       if (said && !json) console.log(`Next batch: ${said}`);
       console.log(
-        json ? JSON.stringify(b && { ...b, prWait: wait, closing }, null, 2) : queueBatchText(b, queue, wait, closing),
+        json
+          ? JSON.stringify(b && { ...b, prWait: wait, closing, agent: q.agent(queue, b.batch) }, null, 2)
+          : queueBatchText(b, queue, wait, closing, b && q.agent(queue, b.batch)),
       );
     } finally {
       store.close();

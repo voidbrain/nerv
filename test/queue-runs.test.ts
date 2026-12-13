@@ -14,6 +14,7 @@ import {
   MAX_QUEUES,
   queueLetter,
   runRows,
+  batchRunner,
 } from '../src/queue-runs.ts';
 import { messages } from '../web/src/i18n.ts';
 
@@ -148,5 +149,23 @@ describe('F-181-T17 the Run block rows', () => {
 describe('queueLetter', () => {
   it('names queues by letter, as the river v2 mock does: A for the first, H for the eighth', () => {
     assert.deepEqual([1, 2, 3, MAX_QUEUES].map(queueLetter), ['A', 'B', 'C', 'H']);
+  });
+});
+
+// B-368-T01: the queue head names the runner that actually ran its batch, never only the one + Queue set: the agent it
+// reported (nerv queue N start), else the newest NERV coding job on one of the batch's steps; null with neither.
+describe('B-368: the runner that ran a batch', () => {
+  const job = (stepId: string | null, agent: string, started: string) => ({ repoId: 'alpha', stepId, agent, started });
+  const steps = ['alpha:F-001-T01', 'alpha:F-001-T02'];
+  it('names the reported agent first, else the newest job on a batch step, else none', () => {
+    const jobs = [
+      job('F-001-T01', 'codex', '2030-01-08T09:00:00Z'),
+      job('F-001-T02', 'claude', '2030-01-08T10:00:00Z'),
+      job('F-009-T01', 'antigravity', '2030-01-08T11:00:00Z'),
+      job(null, 'opencode-local', '2030-01-08T12:00:00Z'),
+    ];
+    assert.equal(batchRunner(steps, jobs, 'antigravity'), 'antigravity');
+    assert.equal(batchRunner(steps, jobs, null), 'claude');
+    assert.equal(batchRunner(steps, [jobs[2]!, jobs[3]!], null), null);
   });
 });

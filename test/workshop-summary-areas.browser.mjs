@@ -21,6 +21,9 @@ for (const [language, words] of /** @type {const} */ ([
       tab: 'Summary',
       owner: 'waits on your session',
       verify: '1 to verify',
+      start: 'Forecast start',
+      end: 'Forecast end',
+      day: /^[A-Z][a-z]{2} \d{1,2} [A-Z][a-z]{2}$/,
       ui: 'UI & Bricks',
       ops: 'Ops, Security & Maintenance',
       open: 'Open',
@@ -32,6 +35,9 @@ for (const [language, words] of /** @type {const} */ ([
       tab: 'Riepilogo',
       owner: 'attende una tua sessione',
       verify: '1 da verificare',
+      start: 'Inizio previsto',
+      end: 'Fine prevista',
+      day: /^[a-z]{3} \d{1,2} [a-z]{3}$/,
       ui: 'UI & Bricks',
       ops: 'Ops, Sicurezza & Manutenzione',
       open: 'Apri',
@@ -140,6 +146,18 @@ for (const [language, words] of /** @type {const} */ ([
           assert.ok(texts[3].includes(words.verify), texts[3]);
           assert.ok(!texts[1].includes(words.verify), texts[1]);
           assert.ok(texts[3].includes(words.owner), texts[3]);
+
+          // F-166-T39 (owner 2026-12-10, "forecast start?", "the more you go, the less precise"): a Forecast start
+          // column before the end; a start this week reads as its day ("Sun 13 Dec"), coarser further away.
+          const heads = await evaluate(
+            `[...document.querySelectorAll('[data-testid="li-summary-areas"] thead th')].map((h) => h.textContent.trim())`,
+          );
+          const startAt = heads.findIndex((h) => h.startsWith(words.start));
+          assert.ok(startAt > 0 && heads[startAt + 1].startsWith(words.end), heads.join(' | '));
+          const startCell = await evaluate(
+            `[...${rows}.find((r) => r.innerText.includes('Invented core')).querySelectorAll('td, th')][${startAt}].innerText.trim()`,
+          );
+          assert.match(startCell, words.day);
 
           // The queues and hours a day it assumes, changed in place and saved as the Timeline's.
           assert.ok((await evaluate(basis)).includes(': 1 × 4 h = 4 h'), await evaluate(basis));

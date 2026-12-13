@@ -4,7 +4,7 @@
   "parent": "F-164",
   "title": "The forecast date a step can start, beside \"Starts after XX h\"",
   "goal": "Each card and step panel show the date a step can start, from the F-170 forecast",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Split from F-164-T35 on 2026-12-04: that step shipped the hours; the date needs F-170's forecast (capacity, weekends counted), which is not built",
     "The step panel and the card's tooltip show the forecast start date from F-170 (weekends counted); a Ready step reads \"can start now\"; Italian and English; axe clean; tests committed failing first",
@@ -41,7 +41,7 @@
   "effort": {
     "size": "small",
     "estimate": "0 remaining",
-    "basis": "Estimated 2026-12-04 at agent speed. Not a measurement.",
+    "basis": "Estimated 2026-12-04 at agent speed. Not a measurement. Closed 2026-12-13 (health sweep): PRs #1268 merged with every check green; #1268 landed as e73ae82b9, main CI run(s) 48186702148,48186702158,48186702199 green; acceptance automated.",
     "reviewed": "2026-12-08",
     "agentHours": 0,
     "baselineAgentHours": 1,

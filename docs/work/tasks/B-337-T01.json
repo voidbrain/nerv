@@ -4,7 +4,7 @@
   "parent": "B-337",
   "title": "Sort the macro-area groups by their subtotal as well as the areas inside",
   "goal": "Sort the macro-area groups by their subtotal as well as the areas inside",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Test committed failing first: a value sort orders the macro-area groups by their subtotal value, areas inside each group by theirs, both following the direction; macro-area rows with no date (–) go last"
   ],
@@ -24,10 +24,10 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "1 h agent",
-    "basis": "Estimated 2026-12-12 at agent speed. Not a measurement.",
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-12 at agent speed. Not a measurement. Closed 2026-12-13 (health sweep): PRs #1541, #1548 merged with every check green; #1548 landed as 3a94b8863, main CI run(s) 48965065256,48965065314,48965065242,48965065285 green; acceptance automated.",
     "reviewed": "2026-12-12",
-    "agentHours": 1
+    "agentHours": 0
   },
   "category": "code",
   "prs": [
