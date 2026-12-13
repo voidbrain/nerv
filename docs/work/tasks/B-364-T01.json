@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "id": "B-364-T01",
+  "parent": "B-364",
+  "title": "Failing test with a slow-starting doctor, then the post-start check retries until a start-up deadline",
+  "goal": "Failing test with a slow-starting doctor, then the post-start check retries until a start-up deadline",
+  "status": "planned",
+  "acceptance": [
+    "health() retries /api/doctor until a start-up deadline (for example 90 s, each try bounded) and passes as soon as it answers with the expected commit; only a service that never answers, or answers with another commit, is uncertain; the outcome names how long it waited; a unit test with a doctor that answers after 3 slow tries passes, one that never answers fails with the wait named"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "1.5 h agent",
+    "basis": "Estimated 2026-12-13 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-13",
+    "agentHours": 1.5
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 1576,
+      "note": "recorded"
+    }
+  ],
+  "areas": [
+    "updates-and-reliability"
+  ]
+}

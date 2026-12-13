@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "B-364",
+  "kind": "bug",
+  "title": "An update reports 'uncertain' when the started service is still warming up: the health check tries once for 5 s",
+  "priority": "P1",
+  "opened": "2026-12-13",
+  "reviewed": "2026-12-13"
+}
