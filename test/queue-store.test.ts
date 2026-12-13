@@ -9,6 +9,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { describe, it } from 'node:test';
 import { QueueStore } from '../src/queue-store.ts';
 import { Store } from '../src/store.ts';
+import { databasePath } from '../src/config.ts';
 import { makeServer } from '../src/server.ts';
 
 const at = new Date('2030-01-07T09:00:00Z');
@@ -290,6 +291,78 @@ describe('B-283-T02 queues that ran', () => {
         server.closeAllConnections();
       });
       store.close();
+    }
+  });
+});
+
+// B-368-T02 (owner 2026-12-13, "i think i still dont see situation real time"): an agent outside NERV's runner (the
+// main session's Claude Code agents) says when it starts, advances and ends a step of its queue's batch, so the
+// River's queue head names its runner and its current step runs now. Checked input; invalid input refused.
+describe("B-368-T02 a queue's agent outside NERV's runner", () => {
+  it('starts on a step of the batch, advances to the next, ends; a new batch has none; bad input is refused', () => {
+    const q = new QueueStore(new DatabaseSync(':memory:'));
+    assert.throws(() => q.start(1, steps[0]!, 'claude', at), /queue 1 has no batch/);
+    q.freeze(1, steps, at);
+    assert.throws(() => q.start(1, 'alpha:F-009-T01', 'claude', at), /is not in queue 1's batch/);
+    assert.throws(() => q.start(1, steps[0]!, 'someone', at), /runner is one of claude, antigravity/);
+    assert.equal(q.served()[0]!.agent, null);
+    q.start(1, steps[0]!, 'claude', at);
+    assert.deepEqual(q.served()[0]!.agent, { runner: 'claude', step: steps[0], since: at.toISOString(), ended: null });
+    const later = new Date(at.getTime() + 60_000);
+    q.progress(1, steps[0]!, { state: 'done', pr: 12 }, later);
+    q.start(1, steps[1]!, 'claude', later);
+    assert.deepEqual(q.served()[0]!.agent, {
+      runner: 'claude',
+      step: steps[1],
+      since: later.toISOString(),
+      ended: null,
+    });
+    q.end(1, later);
+    assert.deepEqual(q.served()[0]!.agent?.ended, later.toISOString());
+    assert.throws(() => new QueueStore(new DatabaseSync(':memory:')).end(1, at), /queue 1 has no batch/);
+    q.progress(1, steps[1]!, { state: 'done', pr: 13 }, later);
+    q.sweep(1, 'done', 'sweep PRs alpha#3', later);
+    q.report(1, REPORT, later);
+    q.freeze(1, ['alpha:F-001-T02'], later);
+    assert.equal(q.served()[0]!.agent, null);
+  });
+
+  it('across the join: nerv queue N start|end through the CLI, then GET /api/live-index/queue-batches serves the agent', async () => {
+    const home = mkdtempSync(join(tmpdir(), 'nerv-queue-agent-'));
+    const cli = cliIn(home);
+    try {
+      assert.equal((await cli('queue', '2', 'freeze', ...steps)).status, 0);
+      const started = await cli('queue', '2', 'start', steps[0]!, '--runner', 'claude');
+      assert.equal(started.status, 0, started.stderr);
+      assert.match(started.stdout, /Agent: claude on alpha:F-001-T01 since /);
+      assert.match((await cli('queue', '2', 'start', steps[0]!)).stderr, /Usage: queue N/);
+      const store = new Store(databasePath(home));
+      const token = 'a'.repeat(32);
+      const server = makeServer(store, token, { language: 'en', timeZone: 'Europe/Rome' });
+      await new Promise((done) => server.listen(0, '127.0.0.1', () => done(undefined)));
+      const origin = `http://127.0.0.1:${(server.address() as import('node:net').AddressInfo).port}`;
+      const agent = async () =>
+        (
+          (await (
+            await fetch(origin + '/api/live-index/queue-batches', { headers: { authorization: 'Bearer ' + token } })
+          ).json()) as { batches: { agent: { runner: string; step: string; ended: string | null } | null }[] }
+        ).batches[0]!.agent;
+      try {
+        assert.deepEqual(
+          [(await agent())?.runner, (await agent())?.step, (await agent())?.ended],
+          ['claude', steps[0], null],
+        );
+        assert.equal((await cli('queue', '2', 'end')).status, 0);
+        assert.notEqual((await agent())?.ended, null);
+      } finally {
+        await new Promise((done) => {
+          server.close(() => done(undefined));
+          server.closeAllConnections();
+        });
+        store.close();
+      }
+    } finally {
+      rmSync(home, { recursive: true, force: true });
     }
   });
 });
