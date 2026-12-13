@@ -773,9 +773,12 @@ export function makeServer(
         }
         if (req.method === 'GET') reply(200, store.forecastSettings().get());
         else if (req.method === 'PUT') {
-          reply(200, store.forecastSettings().save(await body(req, 200000)));
-          // F-185-T04: the queue count is the number of queues that run: the supervisor proposes or drains at once.
-          void store.queuesSaved?.().catch(() => console.error('Queue supervisor tick failed.'));
+          const before = store.forecastSettings().get().queues;
+          const saved = store.forecastSettings().save(await body(req, 200000));
+          reply(200, saved);
+          // F-185-T04: the queue count is the number of queues that run: the supervisor proposes or drains at once;
+          // only a changed count asks again for a declined card (the page saves every setting at each change).
+          void store.queuesSaved?.(saved.queues !== before).catch(() => console.error('Queue supervisor tick failed.'));
         } else reply(405, { error: 'Method not allowed.' });
       } else if (req.method === 'GET' && path === '/api/live-index/queues-ran') {
         // B-283-T02: the average number of queues that ran a day, so the forecast splits the measured speed.

@@ -48,6 +48,7 @@ function harness(
     repos?: string[];
     runs?: QueueRun[];
     language?: 'en' | 'it';
+    note?: (ref: string) => string | undefined;
   } = {},
 ) {
   const db = new DatabaseSync(':memory:');
@@ -79,7 +80,7 @@ function harness(
     queueRunner: () => DEFAULT_QUEUE_RUNNER,
     localModel: () => 'gemma4:26b',
     language: () => options.language ?? 'en',
-    note: () => undefined,
+    note: options.note ?? (() => undefined),
     approval: (id) => decisions.get(id) ?? null,
     act: (action) => fakes.act(action),
     startStep: async (p): Promise<StartStepReply> => {
@@ -215,6 +216,18 @@ describe('F-185-T04 QueueSupervisor: cards', () => {
     await h.supervisor.tick();
     assert.equal(h.cards.length, 0);
     assert.match(h.status(1).wait!, /run by codex outside NERV/);
+  });
+
+  it('a card over the 8 KB argument cap is not made, and says why', async () => {
+    const h = harness({
+      queues: 1,
+      note: (ref) => `The owner's note on this step (2030-01-01): ${ref} ${'x'.repeat(1990)}`,
+    });
+    h.queues.freeze(1, [A1, A2, B1, B2]);
+    await h.supervisor.tick();
+    assert.equal(h.cards.length, 0);
+    assert.equal(h.queues.grants.get(1, 1), null, 'no grant is claimed');
+    assert.match(h.status(1).wait!, /over 8 KB: shorten the owner's notes/);
   });
 
   it('with no saved queue count no queue runs', async () => {

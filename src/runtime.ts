@@ -1726,9 +1726,12 @@ export class Runtime implements StoreApi {
       .tick()
       .catch(() => console.error('Queue supervisor tick failed.'));
   }
-  /** F-185-T04: the owner saved the queue count: the supervisor ticks at once (a declined card may be asked again). */
-  queuesSaved(): Promise<void> {
-    return this.queueSupervisor().saved();
+  /**
+   * F-185-T04: the owner saved the forecast settings: the supervisor ticks at once; only a changed queue count lets a
+   * declined or expired card be asked again.
+   */
+  queuesSaved(countChanged: boolean): Promise<void> {
+    return countChanged ? this.queueSupervisor().saved() : this.queueSupervisor().tick();
   }
   private baselineStore?: BaselineStore;
   /** F-170-T04: the forecast's saved baselines, on the same connection as the order draft. */

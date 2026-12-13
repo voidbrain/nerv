@@ -65,6 +65,9 @@ export interface QueueStatus {
   waiting: QueueWait[];
 }
 
+/** Below the ledger's 8192-byte cap on an action's arguments. */
+const CARD_MAX_BYTES = 8000;
+
 const WORDS = {
   en: {
     noBatch: 'no batch frozen',
@@ -91,6 +94,7 @@ const WORDS = {
         : `${w.repo} has ${w.open} open PRs (limit ${w.limit})`,
     tried: 'job ended, step still open: waits for you',
     failed: (why: string) => `start failed: ${why}`,
+    tooLarge: "the card would be over 8 KB: shorten the owner's notes on its steps",
   },
   it: {
     noBatch: 'nessun lotto congelato',
@@ -117,6 +121,7 @@ const WORDS = {
         : `${w.repo} ha ${w.open} PR aperte (limite ${w.limit})`,
     tried: 'job finito, passo ancora aperto: aspetta te',
     failed: (why: string) => `avvio fallito: ${why}`,
+    tooLarge: 'la carta supererebbe 8 KB: accorcia le note del proprietario sui suoi passi',
   },
 } as const;
 
@@ -336,6 +341,8 @@ export class QueueSupervisor {
     const nodes = await ctx.graph();
     if (!nodes) return void (st.wait = this.words.index);
     const card = this.card(queue, b, nodes, ctx.settings, ctx.now);
+    // The ledger refuses card arguments over 8 KB: say so before claiming, rather than refuse the same card each save.
+    if (Buffer.byteLength(JSON.stringify(card)) > CARD_MAX_BYTES) return void (st.wait = this.words.tooLarge);
     const grant = this.store.grants.propose(queue, b.batch, b.frozen, card.steps, ctx.now);
     if (!grant) return void (st.wait = this.words.card);
     st.grant = 'proposed';
@@ -387,8 +394,13 @@ export class QueueSupervisor {
     const running = this.locks();
     const batches = new Map(this.store.batches());
     batches.set(queue, candidates);
+    // gh runs only for free repositories: nextInQueue skips a held one before it reads its count.
     const openPrs = this.deps.openPrs
-      ? new Map([...new Set(candidates.map((c) => c.slice(0, c.indexOf(':'))))].map((r) => [r, this.deps.openPrs!(r)]))
+      ? new Map(
+          [...new Set(candidates.map((c) => c.slice(0, c.indexOf(':'))))]
+            .filter((r) => !running.has(r))
+            .map((r) => [r, this.deps.openPrs!(r)]),
+        )
       : undefined;
     const next = nextInQueue(queue, nodes, {
       batches,

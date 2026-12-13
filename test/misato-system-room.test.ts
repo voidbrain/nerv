@@ -30,8 +30,9 @@ test('B-341: Misato gets every tool grouped by subject and keeps 2 KB of room un
   assert.equal(MAX_FREE_SUBJECT_READS, 2, 'the worst case below reads two subjects in full');
   for (const language of ['it', 'en'] as const) {
     const index = systemBytes([], language);
-    // kaji.run's tools come from live offers; every other built-in tool is listed, Land and Add to train included.
-    for (const tool of builtinTools.filter((t) => t.name !== 'kaji.run'))
+    // kaji.run's tools come from live offers, and queue.start_batch is the queue supervisor's alone (F-185-T04);
+    // every other built-in tool is listed, Land and Add to train included.
+    for (const tool of builtinTools.filter((t) => t.name !== 'kaji.run' && t.name !== 'queue.start_batch'))
       assert.ok(index.text.includes(tool.name), `${tool.name} is listed (${language})`);
     assert.ok(index.bytes <= limit, `index only: ${index.bytes} bytes (${language})`);
     for (const a of subjects)
