@@ -261,6 +261,8 @@ export interface RiverPoolPlanMilestone {
   at: number;
   /** The pool group it sits under: its own bucket's, else the next one down, else the last. */
   group: string;
+  /** F-181-T28: the pool steps it waits on (its area's or feature's open steps in no batch), in Workshop order. */
+  steps: string[];
 }
 
 const DAY_MS = 86_400_000;
@@ -333,7 +335,7 @@ export function riverPool(
     groups.set(b.id, g);
   }
   const ordered = [...groups.values()].sort((a, b) => a.rank - b.rank);
-  const ends = new Map<string, { kind: 'area' | 'feature'; ref: string; at: number }>();
+  const ends = new Map<string, { kind: 'area' | 'feature'; ref: string; at: number; steps: string[] }>();
   for (const n of nodes) {
     const i = item.get(n.id);
     if (!i || n.kind !== 'step' || n.state === 'done') continue;
@@ -344,9 +346,12 @@ export function riverPool(
     for (const [kind, ref] of refs) {
       if (ref === null) continue;
       const key = `${kind} ${ref}`;
-      const was = ends.get(key);
-      if (!was || i.end > was.at) ends.set(key, { kind, ref, at: i.end });
+      const was = ends.get(key) ?? { kind, ref, at: i.end, steps: [] };
+      ends.set(key, { ...was, at: Math.max(was.at, i.end) });
     }
+  }
+  for (const n of open) {
+    for (const key of [`area ${n.repo}:${n.area}`, `feature ${n.repo}:${n.parent}`]) ends.get(key)?.steps.push(n.id);
   }
   const milestones = [...ends]
     .flatMap(([id, m]) => {

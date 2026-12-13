@@ -4,9 +4,10 @@
   "parent": "F-181",
   "title": "River future: every day group and milestone folds and unfolds",
   "goal": "River future: every day group and milestone folds and unfolds",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
-    "Owner 2026-12-12 in chat: \"river, future days and milestone expandable\": today only 'next week' and 'later' fold to a count (F-181-T14); every future day group (~today, tomorrow, each weekday, next week, later) and every area or feature milestone folds to its count and hours and unfolds on click or Enter/Space (aria-expanded), the choice kept on the device; folding hides the lines to hidden chips and draws one to the group head instead; through bx-river's fold if it has one, else a 🧱 Bricks step first. Browser test committed failing first, en and it, axe"
+    "Owner 2026-12-12 in chat: \"river, future days and milestone expandable\": today only 'next week' and 'later' fold to a count (F-181-T14); every future day group (~today, tomorrow, each weekday, next week, later) and every area or feature milestone folds to its count and hours and unfolds on click or Enter/Space (aria-expanded), the choice kept on the device; folding hides the lines to hidden chips and draws one to the group head instead; through bx-river's fold if it has one, else a 🧱 Bricks step first. Browser test committed failing first, en and it, axe",
+    "Implemented in Queue A batch 54 on 🧱 Bricks 0.30.0 (bricks:F-033-T15): test/workshop-river-folds.browser.mjs (committed failing first, en and it, axe, one fixed clock) folds and unfolds each future day group on a click and Enter, keeps the open groups and the milestone after a reload, and unfolds a milestone into the pool steps it waits on (riverPool's milestone steps, test/batch-river.test.ts); the lines to a folded group's chips end at its head in bx-river itself (Bricks' own test)"
   ],
   "dependsOn": [
     "F-181-T14",

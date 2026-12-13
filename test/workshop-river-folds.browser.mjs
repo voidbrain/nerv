@@ -139,7 +139,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           await evaluate(`${ms}.click()`);
           await until(`${ms}.getAttribute('aria-expanded') !== ${JSON.stringify(msOpen)}`, 5000);
           if (msOpen === 'true') await evaluate(`${ms}.click()`);
-          await until(`${pool}.querySelectorAll('[data-milestone] [data-pool-step]').length > 0`, 5000);
+          await until(`${pool}.querySelectorAll('[data-milestone] .bx-rv-chip').length > 0`, 5000);
           // The choice is kept on the device.
           await page('Page.reload');
           await open();

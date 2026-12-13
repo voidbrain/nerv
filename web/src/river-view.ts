@@ -56,6 +56,18 @@ import { laterRuns } from '../../src/queue-runs.ts';
 const FOLD_KEY = 'nerv.river.folded';
 /** F-181-T26: the plan column widened on this device. */
 const PLAN_WIDE_KEY = 'nerv.river.planWide';
+/** F-181-T28: the pool groups and milestones open on this device, by id (bx-river's openGroups). */
+const OPEN_GROUPS_KEY = 'nerv.river.openGroups';
+
+/** F-181-T28: the open pool groups and milestones kept on this device; null before any fold, bx-river's default. */
+function storedOpenGroups(): string[] | null {
+  try {
+    const v = JSON.parse(localStorage.getItem(OPEN_GROUPS_KEY) ?? 'null') as unknown;
+    return Array.isArray(v) ? v.filter((g): g is string => typeof g === 'string') : null;
+  } catch {
+    return null;
+  }
+}
 
 /** B-338: the queues folded to their counts on this device, by number. */
 function storedFolds(): number[] {
@@ -136,6 +148,8 @@ function storedFlag(key: string): boolean {
         [parked]="pool().parked"
         [labels]="labels()"
         [stacked]="shownNames()"
+        [openGroups]="openGroups()"
+        (openGroupsChange)="keepOpenGroups($event)"
         [changes]="whatIfView().changes"
         [whatIf]="whatIfView().whatIf"
         [(whatIfView)]="whatIfLayout"
@@ -678,6 +692,16 @@ export class RiverView {
       /* Private mode: the choice lasts this page. */
     }
   }
+  /** F-181-T28: the pool groups and milestones unfolded, kept on this device (null: bx-river's default). */
+  protected readonly openGroups = signal<readonly string[] | null>(storedOpenGroups());
+  protected keepOpenGroups(ids: readonly string[] | null): void {
+    this.openGroups.set(ids);
+    try {
+      localStorage.setItem(OPEN_GROUPS_KEY, JSON.stringify(ids));
+    } catch {
+      /* Private mode: the choice lasts this page. */
+    }
+  }
   private keepFolds(queues: readonly number[]): void {
     this.folded.set(queues);
     try {
@@ -783,6 +807,7 @@ export class RiverView {
         return {
           id: m.id,
           group: m.group,
+          steps: m.steps.map((s) => refName(repos, s)),
           label:
             m.kind === 'area'
               ? t.rvMsArea.replace('{day}', day).replace('{name}', m.ref.slice(m.ref.indexOf(':') + 1))
@@ -928,6 +953,9 @@ export class RiverView {
       pool: t.rvPool,
       parked: t.rvParked,
       steps: t.rvPoolSteps,
+      // F-181-T28: a fold's count of one and its hours (🧱 Bricks 0.30.0, F-033-T15).
+      step: t.rvPoolStep,
+      hours: t.rvPoolHours,
       owner: t.rvOwnerStep,
       milestone: t.rvMilestone,
       band: {
