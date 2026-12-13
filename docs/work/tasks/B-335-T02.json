@@ -8,7 +8,7 @@
   "acceptance": [
     "npm run check:backlog prints no 'open step with no area' warning",
     "Each area chosen from the step's record and its other steps; a doubtful one is named in the PR",
-    "Implemented 2026-12-13 in #PRNUM (Queue C batch 5): the 56 open steps still without an area (64 at the 13.0.0 reconcile, fewer since) each take one of docs/areas.json's areas: the most common area of their record's other steps, else chosen from the record. F-185-T12, T15 and T18 take workshop-and-planning and F-191-T09 takes coding-agents, the closer of their record's two areas. Doubtful choices, named in the PR: B-306-T01 ci-and-tests (a Harness guard and the F-195 sweep), F-206-T01 assistant-skills (Misato answering the Workshop chat), and F-166-T37 backlog-integration (Show done across views; workshop-and-planning also fits). npm run check:backlog prints no 'open step with no area' warning."
+    "Implemented 2026-12-13 in #1577 (Queue C batch 5): the 56 open steps still without an area (64 at the 13.0.0 reconcile, fewer since) each take one of docs/areas.json's areas: the most common area of their record's other steps, else chosen from the record. F-185-T12, T15 and T18 take workshop-and-planning and F-191-T09 takes coding-agents, the closer of their record's two areas. Doubtful choices, named in the PR: B-306-T01 ci-and-tests (a Harness guard and the F-195 sweep), F-206-T01 assistant-skills (Misato answering the Workshop chat), and F-166-T37 backlog-integration (Show done across views; workshop-and-planning also fits). npm run check:backlog prints no 'open step with no area' warning."
   ],
   "dependsOn": [],
   "resources": [
@@ -32,7 +32,12 @@
     "agentHours": 1
   },
   "category": "docs",
-  "prs": [],
+  "prs": [
+    {
+      "pr": 1577,
+      "note": "implemented"
+    }
+  ],
   "areas": [
     "backlog-integration"
   ]

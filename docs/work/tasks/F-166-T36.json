@@ -37,7 +37,7 @@
     "design: docs/design/F-166-T36.md",
     "2026-12-11 (Queue B batch 8), skipped again, not built: the plan the review needs is written (docs/design/F-166-T36.md: additive, no row rewritten or deleted; old marks read as Evaluated; result-level measures not copied; about 3 h against 1.5 h). Before it starts: a fresh-context design review of the note (the main session) and the owner's answer to the question above",
     "2026-12-11, owner decision in chat: \"Evaluated\": results the owner already accepted or declined show as Evaluated, never back as To check; the earlier verdict counts as the evaluation (Queue B batch 8 asked, docs/design/F-166-T36.md)",
-    "2026-12-13 (Queue C batch 5, #PRNUM): skipped, not started. The owner has answered (Evaluated, 2026-12-11), but the fresh-context design review of docs/design/F-166-T36.md that the 2026-12-11 note asks for is not recorded: the note has no Review section. The step migrates NERV's SQLite review marks, and the queue rules send that to the review first."
+    "2026-12-13 (Queue C batch 5, #1577): skipped, not started. The owner has answered (Evaluated, 2026-12-11), but the fresh-context design review of docs/design/F-166-T36.md that the 2026-12-11 note asks for is not recorded: the note has no Review section. The step migrates NERV's SQLite review marks, and the queue rules send that to the review first."
   ],
   "validation": [
     "npm run check:fast",
@@ -69,6 +69,10 @@
     {
       "pr": 1506,
       "note": "recorded 2026-12-11"
+    },
+    {
+      "pr": 1577,
+      "note": "skipped, Queue C batch 5"
     }
   ]
 }

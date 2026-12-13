@@ -12,7 +12,7 @@
     "Owner 2026-12-07 in chat, on the sessions calendar: \"cards for the tasks, card container for the proposed / session\": a session or night is a container card (its kind, start and length, proposed or confirmed) holding one card per step, never one run-on text line",
     "Owner 2026-12-09 in chat: \"when i click night blocks and humans blocks does nothing\": a click or Enter on a session or a night opens its card with the steps (each opening the task panel) and what the owner can do there",
     "2026-12-09 (owner: \"are calendar panels and river's panels different?\"): a session's or night's card opens the one group panel of F-181-T10, shared with the river",
-    "Implemented 2026-12-13 in #PRNUM (Queue C batch 5): in the Timeline's calendar a session or night is a container card (its kind, time and length; the steps are no longer words in its label) followed by one 🧱 Bricks step card per step (bx-calendar's CalendarItem, Bricks 0.31.0): the project's icon, the title, the hours and one line; a click or Enter on a step card opens the task panel, and a click on the session or night card opens F-181-T10's group panel as before. Assumption (cheap to undo): the work graph carries no goal text, so the one line is the step's reference and area (groupItems, src/step-groups.ts). Tests failing first: test/step-groups.test.ts, test/timeline-step-cards.browser.mjs (en, it, axe in both themes and modes); B-297's test now also keeps each step card inside its day (its tooltip check reads the session's label, which no longer lists the steps)."
+    "Implemented 2026-12-13 in #1577 (Queue C batch 5): in the Timeline's calendar a session or night is a container card (its kind, time and length; the steps are no longer words in its label) followed by one 🧱 Bricks step card per step (bx-calendar's CalendarItem, Bricks 0.31.0): the project's icon, the title, the hours and one line; a click or Enter on a step card opens the task panel, and a click on the session or night card opens F-181-T10's group panel as before. Assumption (cheap to undo): the work graph carries no goal text, so the one line is the step's reference and area (groupItems, src/step-groups.ts). Tests failing first: test/step-groups.test.ts, test/timeline-step-cards.browser.mjs (en, it, axe in both themes and modes); B-297's test now also keeps each step card inside its day (its tooltip check reads the session's label, which no longer lists the steps)."
   ],
   "dependsOn": [
     "F-170-T14",
@@ -79,6 +79,10 @@
     {
       "pr": 1479,
       "note": "batch 14"
+    },
+    {
+      "pr": 1577,
+      "note": "implemented"
     }
   ]
 }

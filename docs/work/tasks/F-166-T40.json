@@ -34,7 +34,12 @@
     "agentHours": 0.5
   },
   "category": "code",
-  "prs": [],
+  "prs": [
+    {
+      "pr": 1577,
+      "note": "recorded from F-166-T30"
+    }
+  ],
   "areas": [
     "backlog-integration"
   ]
