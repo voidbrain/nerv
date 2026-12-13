@@ -1,8 +1,9 @@
 import { Component, computed, inject, input, output } from '@angular/core';
-import { BxButton, BxDisclosure, BxIconButton } from '@voidbrain/bricks/components';
+import { BxButton, BxDisclosure } from '@voidbrain/bricks/components';
 import { formatDate } from '../../src/dates.ts';
-import { runRows, type RunAgent } from '../../src/queue-runs.ts';
-import { ForecastStore, plannedText } from './forecast-store.ts';
+import { queueLetter, runRows, type RunAgent } from '../../src/queue-runs.ts';
+import { ChatOpen } from './chat-open.ts';
+import { ForecastStore } from './forecast-store.ts';
 import { Language } from './language.ts';
 import { QueueForm } from './queue-form.ts';
 
@@ -15,36 +16,39 @@ import { QueueForm } from './queue-form.ts';
  */
 @Component({
   selector: 'nerv-run-block',
-  imports: [BxButton, BxDisclosure, BxIconButton, QueueForm],
+  imports: [BxButton, BxDisclosure, QueueForm],
   template: `
     <section class="rb-frame" data-testid="rv-run" aria-labelledby="rb-title">
       <div class="rb-top">
         <h2 class="rb-title" id="rb-title">{{ t().rvRun }}</h2>
-        <span class="rb-planned" data-testid="rv-planned">{{ t().rvRunPlanned }}</span>
-        <bx-icon-button data-testid="rv-planned-info" icon="info" size="sm" [label]="planned()" />
+        <label class="rb-field"
+          >{{ t().tlQueues }}
+          <select data-testid="rv-queues" [value]="'' + queues()" (change)="setQueues($event)">
+            @for (q of choices(); track q) {
+              <option [value]="'' + q" [selected]="q === queues()">{{ q }}</option>
+            }
+          </select></label
+        >
       </div>
-      <label class="rb-field"
-        >{{ t().tlQueues }}
-        <select data-testid="rv-queues" [value]="'' + queues()" (change)="setQueues($event)">
-          @for (q of choices(); track q) {
-            <option [value]="'' + q" [selected]="q === queues()">{{ q }}</option>
-          }
-        </select></label
-      >
       @for (row of rows(); track row.key) {
-        <bx-disclosure data-testid="rv-run-row" [summary]="row.summary" [attr.title]="row.summary">
+        <bx-disclosure data-testid="rv-run-row" [summary]="row.summary" [attr.title]="row.summary" [open]="row.key === 0">
           <ul class="rb-agents">
             @for (a of row.agents; track a) {
               <li class="rb-agent" data-testid="rv-run-agent" [attr.title]="a">{{ a }}</li>
             }
           </ul>
+          @if (row.key === 0) {
+            <button type="button" class="rb-ask" data-testid="rv-ask" (click)="chat.open.set(true)">
+              {{ t().rvAskMisato }}
+            </button>
+          }
         </bx-disclosure>
       }
       @if (!running()) {
         <p class="rb-idle" data-testid="rv-idle" [attr.title]="t().rvIdle">{{ t().rvIdle }}</p>
       }
       <div class="rb-add">
-        <nerv-queue-form [today]="today()" />
+        <nerv-queue-form [today]="today()" [label]="t().rvAddRun" />
         <bx-button
           size="sm"
           variant="secondary"
@@ -54,6 +58,7 @@ import { QueueForm } from './queue-form.ts';
           >{{ t().rvWhatIfOne }}</bx-button
         >
       </div>
+      <p class="rb-plan" data-testid="rv-run-plan">{{ t().rvRunPlan }}</p>
     </section>
   `,
   styles: `
@@ -67,14 +72,34 @@ import { QueueForm } from './queue-form.ts';
     .rb-top {
       display: flex;
       align-items: center;
+      justify-content: space-between;
       gap: var(--bx-space-2);
+    }
+    .rb-plan {
+      margin: 0;
+      font-size: 0.8rem;
+    }
+    /* Ask Misato reads as a link (the mock): it opens the Workshop's chat with Misato. */
+    .rb-ask {
+      margin-block-start: var(--bx-space-1);
+      padding: 0;
+      border: 0;
+      background: none;
+      color: var(--accent);
+      font: inherit;
+      text-decoration: underline;
+      cursor: pointer;
+    }
+    .rb-ask:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
     }
     .rb-title {
       margin: 0;
       font-size: 1rem;
     }
-    .rb-planned,
     .rb-field,
+    .rb-plan,
     .rb-idle {
       color: var(--muted);
     }
@@ -143,7 +168,7 @@ export class RunBlock {
   protected readonly t = this.lang.t;
   private readonly store = inject(ForecastStore);
 
-  protected readonly planned = computed(() => plannedText(this.queues(), this.t()));
+  protected readonly chat = inject(ChatOpen);
   /** F-185-T10: the queues in parallel to pick from, at least four, more when + Queue added them. */
   protected readonly choices = computed(() => Array.from({ length: Math.max(4, this.queues()) }, (_, i) => i + 1));
 
@@ -161,8 +186,8 @@ export class RunBlock {
         : t.rvRunUntil.replace('{when}', this.when(r.until.at))
       : null;
     return [
-      t.rvQueue.replace('{n}', String(a.queue)),
-      ...(r ? [r.runner, r.model === 'default' ? t.qfDefault : r.model] : []),
+      t.rvQueue.replace('{n}', queueLetter(a.queue)),
+      ...(r ? [r.runner, ...(r.model === 'default' ? [] : [r.model])] : []),
       ...(until ? [until] : []),
       ...(this.work().has(a.queue) ? [this.work().get(a.queue)!] : []),
     ].join(' · ');

@@ -65,6 +65,11 @@ export interface QueueRun {
 /** At most this many queues run in parallel (the forecast settings' range). */
 export const MAX_QUEUES = 8;
 
+/** F-181-T33 (the river v2 mock): a queue's letter, "A" for queue 1 up to "H" for the eighth. */
+export function queueLetter(queue: number): string {
+  return String.fromCharCode(64 + queue);
+}
+
 /**
  * The model a new queue of this runner uses: the named one when the runner offers it, else the one that runner used
  * last, else its default. A named model the runner does not offer is refused with the list.

@@ -15,7 +15,6 @@ import {
 import {
   BxRiver,
   BxSelect,
-  BxToggle,
   BxToolbar,
   BxToolbarGroup,
   workGraphAreaStyle,
@@ -53,8 +52,9 @@ import { GroupPanel } from './group-panel.ts';
 import { AssignMenu } from './assign-menu.ts';
 import { PlanColumn } from './plan-column.ts';
 import { PositionsDraft } from './positions-draft.ts';
+import { QueueForm } from './queue-form.ts';
 import { RunBlock } from './run-block.ts';
-import { laterRuns } from '../../src/queue-runs.ts';
+import { laterRuns, queueLetter, runRows } from '../../src/queue-runs.ts';
 
 const FOLD_KEY = 'nerv.river.folded';
 const ZOOMS: readonly PoolZoom[] = ['day', 'week', 'month', '3m', '6m', 'all'];
@@ -107,7 +107,7 @@ function storedFlag(key: string): boolean {
  */
 @Component({
   selector: 'nerv-river',
-  imports: [AssignMenu, BxRiver, BxSelect, BxToggle, BxToolbar, BxToolbarGroup, GroupPanel, PlanColumn, RunBlock],
+  imports: [AssignMenu, BxRiver, BxSelect, BxToolbar, BxToolbarGroup, GroupPanel, PlanColumn, QueueForm, RunBlock],
   host: {
     '(document:pointerdown)': 'pressAt($event)',
     '(document:pointercancel)': 'pressAt(null)',
@@ -120,27 +120,21 @@ function storedFlag(key: string): boolean {
         <bx-toolbar data-testid="rv-tools" [label]="t().rvTools">
           <bx-toolbar-group>
             <form class="rv-find" role="search" [attr.aria-label]="t().rvSearch" (submit)="find($event)">
-              <label class="rv-field"
-                >{{ t().rvSearch }}
-                <input data-testid="rv-search" type="search" name="q" [placeholder]="t().rvSearchHint" autocomplete="off"
-              /></label>
-              <button type="submit" class="rv-btn">{{ t().rvFind }}</button>
+              <input
+                class="rv-input"
+                data-testid="rv-search"
+                type="search"
+                name="q"
+                [placeholder]="t().rvSearchHint"
+                [attr.aria-label]="t().rvSearch"
+                autocomplete="off"
+              />
             </form>
           </bx-toolbar-group>
-          <bx-toolbar-group>
-            <bx-toggle data-testid="rv-stack-all" [checked]="shownAll()" (checkedChange)="showAll($event)">{{
-              t().rvStackAll
-            }}</bx-toggle>
-            @if (!wide()) {
-              <button type="button" class="rv-btn rv-plan-open" data-testid="rv-plan-open" (click)="planOpen.set(true)">
-                {{ t().rpPlan }}
-              </button>
-            }
-          </bx-toolbar-group>
-          <!-- The Zoom and the Now button on the River's one toolbar row (bx-river's own row is hidden). -->
+          <!-- The mock's one row: Find a step, Zoom, Stack all, Now (bx-river's own row is hidden), + Queue. -->
           <bx-toolbar-group>
             <span class="rv-field rv-zoom"
-              ><span aria-hidden="true">{{ t().rvZoom }}</span>
+              ><span aria-hidden="true">{{ t().rvZoom }}:</span>
               <bx-select
                 data-testid="rv-zoom"
                 [options]="zoomOptions()"
@@ -148,13 +142,31 @@ function storedFlag(key: string): boolean {
                 [value]="zoom()"
                 (valueChange)="setZoom($event)"
             /></span>
+          </bx-toolbar-group>
+          <bx-toolbar-group>
+            <button
+              type="button"
+              class="rv-btn"
+              data-testid="rv-stack-all"
+              [attr.aria-pressed]="shownAll()"
+              (click)="showAll(!shownAll())"
+            >
+              {{ t().rvStackAll }}
+            </button>
+            @if (!wide()) {
+              <button type="button" class="rv-btn rv-plan-open" data-testid="rv-plan-open" (click)="planOpen.set(true)">
+                {{ t().rpPlan }}
+              </button>
+            }
             @if (nowAway()) {
               <button type="button" class="rv-btn rv-now" data-testid="rv-now" (click)="toNow()">
-                <span aria-hidden="true">↕</span> {{ t().rvToNow }}
+                {{ t().rvToNow }}
               </button>
             }
           </bx-toolbar-group>
         </bx-toolbar>
+        <!-- + Queue ends the toolbar row (the mock), outside the toolbar so its dialog keeps its own keys. -->
+        <nerv-queue-form [today]="today" />
         <nerv-assign-menu [forecast]="forecast()" [nodes]="nodes()" [repos]="repos()" [today]="today" />
       </div>
       <p class="rv-found" data-testid="rv-found" aria-live="polite">{{ found() }}</p>
@@ -322,6 +334,11 @@ function storedFlag(key: string): boolean {
       flex: 1 1 auto;
       min-block-size: 0;
     }
+    /* The full-screen plan covers the River: what lies behind it is hidden too, so nothing under it is read or
+       measured (its queue tabs sit right behind the plan's rows now that the River has the panel's top). */
+    .rv-wrap:has(> .rv-plan-full) > :not(.rv-plan) {
+      visibility: hidden;
+    }
     .rv-plan-full {
       position: fixed;
       inset: 0;
@@ -342,7 +359,12 @@ function storedFlag(key: string): boolean {
     .rv-river ::ng-deep .bx-rv-tools {
       display: none;
     }
+    /* The arrow is drawn, not read: the button's name stays its word. */
+    .rv-now::before {
+      content: '↓ ';
+    }
     .rv-now {
+      border-color: var(--accent);
       color: var(--accent);
       font-weight: 600;
     }
@@ -359,7 +381,10 @@ function storedFlag(key: string): boolean {
     }
     /* The River's controls are one Bricks toolbar, each label beside its control on one line; the assign
        menu's note follows it (outside it, so its menu keeps its own keys). */
+    /* Above the river in the stacking order: + Queue's dialog opens from this row (axe reads the order from the DOM). */
     .rv-tools {
+      position: relative;
+      z-index: 1;
       display: flex;
       flex-wrap: wrap;
       align-items: center;
@@ -376,7 +401,7 @@ function storedFlag(key: string): boolean {
       margin: 0;
       color: var(--muted);
     }
-    .rv-field input,
+    .rv-input,
     .rv-btn {
       min-block-size: 32px;
       padding: 0 0.5rem;
@@ -386,21 +411,24 @@ function storedFlag(key: string): boolean {
       color: var(--text);
       font: inherit;
     }
-    .rv-field input {
+    .rv-input {
       margin: 0;
       inline-size: 12rem;
       max-inline-size: 100%;
     }
+    .rv-btn[aria-pressed='true'] {
+      border-color: var(--accent);
+    }
     .rv-btn {
       cursor: pointer;
     }
-    .rv-field input:focus-visible,
+    .rv-input:focus-visible,
     .rv-btn:hover,
     .rv-btn:focus-visible {
       border-color: var(--accent);
     }
     @media (max-width: 640px) {
-      .rv-field input {
+      .rv-input {
         font-size: 16px;
       }
     }
@@ -559,30 +587,43 @@ export class RiverView {
 
   /** F-191-T03: the merge trains from gh, for the Landing zone (open) and the past (landed in the last day). */
   private readonly landing = signal<readonly LandingTrainView[]>([]);
-  protected readonly trains = computed((): RiverTrain[] =>
-    this.landing().map((x) => {
+  protected readonly trains = computed((): RiverTrain[] => {
+    const t = this.t();
+    const lang = this.language();
+    const time = (at: string | null) => (at ? formatDate(at, lang).time : '');
+    // A train names its project only when trains of more than one project are drawn; each PR cell always does.
+    const several = new Set(this.landing().map((x) => x.repo)).size > 1;
+    return this.landing().map((x) => {
       const { mark, name } = repoMark(this.repos(), x.repo);
       // A failed check is the train's: its name follows the train's, and each PR opens that run (the meter counts PRs).
       const run = x.failed.find((c) => c.url)?.url;
-      const train = this.t()
-        .rvTrain.replace('{project}', mark === name ? name : `${mark} ${name}`)
-        .replace('{n}', String(x.number));
+      const train = t.rvTrain.replace('{project}', several ? name : '').replace('{n}', String(x.number));
+      const head =
+        x.landed && x.mergedAt
+          ? t.rvTrainLanded
+              .replace('{train}', train)
+              .replace('{time}', time(x.mergedAt))
+              .replace('{n}', String(x.members.length))
+          : x.startedAt
+            ? t.rvTrainStarted.replace('{train}', train).replace('{time}', time(x.startedAt))
+            : train;
       return {
         id: `${x.repo}#${x.number}`,
-        label: x.failed.length ? `${train} · ${x.failed.map((c) => c.name).join(', ')}` : train,
+        label: x.failed.length ? `${head} · ${x.failed.map((c) => c.name).join(', ')}` : head,
         state: x.checks,
-        prs: x.members.map((n) => ({
-          label: `#${n}`,
-          state: x.checks,
-          href: run ?? `https://github.com/voidbrain/${x.repo}/pull/${n}`,
-          merged: x.landed,
+        // The mock's cells: project icon, "NERV#1473", the PR's title and its own checks in words (🧱 Bricks 0.31.0).
+        prs: x.prs.map((p) => ({
+          label: `${name}#${p.number}`,
+          state: p.checks ?? x.checks,
+          href: run ?? `https://github.com/voidbrain/${x.repo}/pull/${p.number}`,
+          merged: p.merged,
+          ...(mark === name ? {} : { projectMark: mark }),
+          ...(p.title ? { title: p.title } : {}),
         })),
-        ...(x.landed && x.mergedAt
-          ? { landed: true, day: dayLabel(isoDay(Date.parse(x.mergedAt)), this.language()) }
-          : {}),
+        ...(x.landed && x.mergedAt ? { landed: true, day: dayLabel(isoDay(Date.parse(x.mergedAt)), lang) } : {}),
       };
-    }),
-  );
+    });
+  });
   protected readonly selected = signal<string | null>(null);
   /**
    * F-181-T25: the batch panel closes on Escape and on a click outside it (not on a batch, which switches it, nor at
@@ -668,12 +709,27 @@ export class RiverView {
    * until 🧱 bricks:B-014 is released.
    */
   private namesFor(queues: number): string[] {
-    return Array.from({ length: queues }, (_, i) =>
-      this.t()
-        .rvQueue.replace('{n}', String(i + 1))
-        .replace(/ /g, '\u00a0'),
+    return Array.from({ length: queues }, (_, i) => this.queueName(i + 1));
+  }
+  /** F-181-T33 (the mock): "Queue A · claude": the queue's letter and the runner + Queue set for it, if any. */
+  private queueName(queue: number): string {
+    const t = this.t();
+    const name = t.rvQueue.replace('{n}', queueLetter(queue));
+    const runner = this.runners().get(queue);
+    return (runner ? t.rvQueueRunner.replace('{queue}', name).replace('{runner}', runner) : name).replace(
+      / /g,
+      '\u00a0',
     );
   }
+  /** Each queue's runner, from the Run block's rows (src/queue-runs.ts), the later queues numbered after the rest. */
+  private readonly runners = computed(
+    () =>
+      new Map(
+        runRows({ ...this.store.saved(), queues: this.settings().queues + this.extra() }, this.now)
+          .flatMap((r) => r.agents)
+          .flatMap((a) => (a.run ? [[a.queue, a.run.runner] as const] : [])),
+      ),
+  );
   /** The queues the river draws: the queues in parallel, and the agents a what-if adds now (F-181-T21). */
   protected readonly queueNames = computed(() => this.namesFor(this.settings().queues + this.extra()));
   /** F-185-T10: the queues, then those set for a later time, their heads dashed with when they start. */
@@ -682,9 +738,7 @@ export class RiverView {
     return [
       ...names,
       ...laterRuns(this.store.saved(), this.now).map((r, i) => ({
-        name: this.t()
-          .rvQueue.replace('{n}', String(names.length + i + 1))
-          .replace(/ /g, '\u00a0'),
+        name: this.queueName(names.length + i + 1),
         start: this.t().qfStarts.replace('{when}', this.when(r.start as number)),
       })),
     ];
@@ -706,56 +760,74 @@ export class RiverView {
     return out;
   });
   protected label(b: RiverPlanBatch): string {
-    return `Q${b.queue}·${b.round}`;
+    return `${queueLetter(b.queue)}·${b.round}`;
   }
   protected readonly batches = computed(() => this.toBatches(this.whatIfPlan()?.plan ?? this.plan()));
   private toBatches(plan: readonly RiverPlanBatch[]): RiverBatch[] {
     const t = this.t();
     const repos = this.repos();
     const active = this.activeStep();
-    return plan.map((b) => ({
-      id: b.id,
-      // B-330: a running batch says since when it runs, a planned one its forecast start.
-      label:
-        b.since !== null
-          ? `${this.label(b)} · ${this.t().rvSince} ${this.when(b.since)}`
-          : b.start === null
-            ? this.label(b)
-            : `${this.label(b)} · ${this.t().rvFrom} ${this.when(b.start)}`,
-      queue: this.queueNames()[b.queue - 1]!,
-      zone: b.zone,
-      done: b.done,
-      total: b.steps.length,
-      hoursLeft: b.hoursLeft,
-      status: b.status,
-      // B-338: each open step as a full card (project, ID with its project's name, B-295, title), never a bare icon
-      // row: Bricks draws one icon per step for any step with a state, so none is given; the done steps are counted
-      // on the band's meter line.
-      steps: b.steps
-        .filter((s) => !s.done)
-        .map((s) => {
-          const area = workGraphAreaStyle(s.area, this.areas());
-          const repoId = s.id.slice(0, s.id.indexOf(':'));
-          return {
-            id: refName(repos, s.id),
-            area,
-            waiting: s.waiting,
-            card: {
+    const landing = this.trains().some((x) => !x.landed);
+    return plan.map((b) => {
+      // F-181-T33 (the mock): a folded queue draws one icon per step (done, running now, to do, the owner's, a
+      // "you" mark on an agent step that waits on one); a stacked queue lists its open steps as cards (B-338).
+      const folded = this.folded().includes(b.queue);
+      return {
+        id: b.id,
+        // B-330: a running batch says since when it runs, a planned one its forecast start.
+        label:
+          b.since !== null
+            ? `${this.label(b)} · ${t.rvSince} ${this.when(b.since)}`
+            : b.start === null
+              ? this.label(b)
+              : `${this.label(b)} · ${t.rvFrom} ${this.when(b.start)}`,
+        queue: this.queueNames()[b.queue - 1]!,
+        zone: b.zone,
+        done: b.done,
+        total: b.steps.length,
+        hoursLeft: b.hoursLeft,
+        status: b.status,
+        steps: folded
+          ? b.steps.map((s) => ({
               id: refName(repos, s.id),
-              title: s.title,
-              projectMark: repos.find((r) => r.id === repoId)?.emoji ?? undefined,
-              projectLabel: repoMark(repos, repoId).name,
-              areaStyle: area,
-              // The owner's marks (owner 2026-12-10) in words on the card: the owner's step, an agent step waiting on one.
-              meta: [
-                active.get(b.id) === s.id ? t.rvActive : s.hours === null ? '—' : s.hours + ' h',
-                ...(s.owner ? [t.rvBandOwner] : s.waitsOnOwner ? [t.rvBandWaitsOnOwner] : []),
-              ].join(' · '),
-            },
-          };
-        }),
-      dependsOn: this.dependencyLines() ? b.dependsOn : [],
-    }));
+              area: workGraphAreaStyle(s.area, this.areas()),
+              waiting: s.waiting,
+              state: s.done ? ('done' as const) : active.get(b.id) === s.id ? ('running' as const) : ('todo' as const),
+              owner: s.owner,
+              waitsOnOwner: !s.owner && s.waitsOnOwner,
+            }))
+          : // B-338: each open step as a full card (project, ID with its project's name, B-295, title), never a bare
+            // icon row: Bricks draws one icon per step for any step with a state, so none is given; the done steps are
+            // counted on the band's meter line.
+            b.steps
+              .filter((s) => !s.done)
+              .map((s) => {
+                const area = workGraphAreaStyle(s.area, this.areas());
+                const repoId = s.id.slice(0, s.id.indexOf(':'));
+                return {
+                  id: refName(repos, s.id),
+                  area,
+                  waiting: s.waiting,
+                  card: {
+                    id: refName(repos, s.id),
+                    title: s.title,
+                    projectMark: repos.find((r) => r.id === repoId)?.emoji ?? undefined,
+                    projectLabel: repoMark(repos, repoId).name,
+                    areaStyle: area,
+                    // The owner's marks (owner 2026-12-10) in words on the card: the owner's step, an agent step
+                    // waiting on one.
+                    meta: [
+                      active.get(b.id) === s.id ? t.rvActive : s.hours === null ? '—' : s.hours + ' h',
+                      ...(s.owner ? [t.rvBandOwner] : s.waitsOnOwner ? [t.rvBandWaitsOnOwner] : []),
+                    ].join(' · '),
+                  },
+                };
+              }),
+        dependsOn: this.dependencyLines() ? b.dependsOn : [],
+        // F-181-T33: a running batch lands with the next train, said while a train lands (🧱 Bricks 0.31.0).
+        ...(b.zone === 'running' && landing ? { lands: t.rvLands } : {}),
+      };
+    });
   }
   /**
    * B-338: the queues folded to their counts (their numbers), kept on this device; every other queue shows its steps as

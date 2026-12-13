@@ -16,7 +16,8 @@ import { AXE_SOURCE, axeRun } from './fixtures/axe.mjs';
 
 const WORDS = {
   en: {
-    pool: 'Not in a batch yet',
+    // F-181-T33 (the mock): the pool's head says its order and who picks from it.
+    pool: 'Not in a batch yet · Workshop order · each queue picks from the top',
     owner: 'your step',
     area: 'area core complete',
     feature: 'Alpha:F-001 complete',
@@ -24,7 +25,7 @@ const WORDS = {
   },
   it: {
     idle: 'Niente è in corso nelle code di NERV: un lotto tenuto fuori da esse non appare In corso.',
-    pool: 'Non ancora in un lotto',
+    pool: "Non ancora in un lotto · ordine del Workshop · ogni coda prende dall'alto",
     owner: 'passo tuo',
     area: 'area core completata',
     feature: 'Alpha:F-001 completata',

@@ -64,8 +64,9 @@ test(
           await until(`!!document.querySelector('[data-testid="wg-view-river"] button')`, 30000);
           await evaluate(view('river'));
           await until(
-            // F-181-T17: the Run block's Planned info button carries the sentence.
-            `/3 queues/.test(document.querySelector('[data-testid="rv-planned-info"] button')?.getAttribute('aria-label') ?? '')`,
+            // F-181-T33 (the approved mock replaced F-181-T17's Planned info button): the Run block's first row says
+            // the saved count.
+            `/^Run 3 agents$/.test(document.querySelector('[data-testid="rv-run-row"] summary')?.textContent.trim() ?? '')`,
             10000,
           );
           assert.equal(await evaluate(shown('rv-queues')), '3', `river, ${pass}`);

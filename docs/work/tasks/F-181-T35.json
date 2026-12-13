@@ -1,0 +1,43 @@
+{
+  "version": 1,
+  "id": "F-181-T35",
+  "parent": "F-181",
+  "title": "The River's tools join the Workshop's panel head, as in the mock",
+  "goal": "One toolbar row above the River, as the mock draws it",
+  "status": "planned",
+  "acceptance": [
+    "Found by F-181-T33 (Queue A batch 56) comparing the built River with docs/design/river-v2/mock2-1440.png: while the River shows, the Workshop's view and highlight icons still take a row above the River's toolbar; the mock draws one row in the panel head (WORK ACROSS PROJECTS · STEPS ▸ RIVER, then Find a step, Zoom, Stack all, Now, + Queue)",
+    "The River shows one toolbar row at 1440 px with a way back to the other views; the 390 px toolbar stays as the phone mock; Italian and English; axe clean"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "2 h agent",
+    "basis": "Estimated 2026-12-13 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-13",
+    "agentHours": 2
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 1573,
+      "note": "Queue A batch 56"
+    }
+  ],
+  "areas": [
+    "workshop-and-planning"
+  ]
+}
