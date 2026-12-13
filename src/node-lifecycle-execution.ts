@@ -98,6 +98,8 @@ export interface ServiceHealthCheck {
   nervous: boolean;
   brain: boolean;
   failures: string[];
+  /** How long the check waited for a healthy answer (B-364; receipts written before it lack it). */
+  waitedMs: number;
 }
 export interface ServiceReceipt {
   digest: string;
@@ -344,6 +346,14 @@ export interface DoctorProbeOptions {
 }
 /** B-135: 1.5 s once was refused as an ownership problem on a busy Mac (load 25–40); 5 s, asked twice. */
 export const DOCTOR_PROBE: DoctorProbeOptions = { timeoutMs: 5000, attempts: 2 };
+/** How long the post-start health check asks the started service's doctor, each try bounded, and how often (B-364). */
+export interface StartupHealthOptions {
+  deadlineMs: number;
+  timeoutMs: number;
+  intervalMs: number;
+}
+/** B-364: one 5 s try read a service still warming up its local model as uncertain; it answered within minutes. */
+export const STARTUP_HEALTH: StartupHealthOptions = { deadlineMs: 90000, timeoutMs: 5000, intervalMs: 1000 };
 export type DoctorAnswer = { base?: { id: string }; build?: { commit: string } };
 /**
  * Ask the running NERV for its doctor at most `attempts` times. Returns the answer, or what happened instead: a
@@ -374,7 +384,7 @@ export async function probeDoctor(
     unanswered: { ...last, ms: Date.now() - started, attempts: options.attempts, timeoutMs: options.timeoutMs },
   };
 }
-const seconds = (ms: number) => (ms / 1000).toFixed(1) + ' s';
+export const seconds = (ms: number) => (ms / 1000).toFixed(1) + ' s';
 /**
  * B-135: NERV's processes are there but its doctor did not answer. That is not an ownership finding: the owner is told
  * what happened, the time it took, and that nothing was stopped.

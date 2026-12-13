@@ -46,7 +46,10 @@ import {
   probeDoctor,
   requireServiceHome,
   safe,
+  seconds,
   serviceProfileIdentity,
+  STARTUP_HEALTH,
+  type StartupHealthOptions,
   type Result,
   type ServiceContext,
   type ServiceHost,
@@ -100,6 +103,7 @@ export function macServiceAdapter(
   context: ServiceContext,
   run: typeof command = command,
   doctor: DoctorProbeOptions = DOCTOR_PROBE,
+  startup: StartupHealthOptions = STARTUP_HEALTH,
 ): ServiceHost {
   const gui = 'gui/' + context.uid,
     target = gui + '/io.nerv.agent',
@@ -207,62 +211,81 @@ export function macServiceAdapter(
     health: async (p) => {
       const expectedRevision = p.nextRevision ?? p.before.revision;
       const checkedAt = new Date().toISOString();
-      const failures: string[] = [];
-      let commit: string | null = null;
-      let baseId: string | null = null;
-      let database: string | null = null;
-      let nervous = false;
-      let brain = false;
-      try {
-        const config = readConfig(context.home);
-        const token = readToken(context.home);
-        const r = await fetch('http://127.0.0.1:' + config.port + '/api/doctor', {
-          headers: { authorization: 'Bearer ' + token },
-          signal: AbortSignal.timeout(5000),
-        });
-        if (!r.ok) {
-          failures.push(`doctor returned HTTP ${r.status}`);
-        } else {
-          const body = (await r.json()) as Record<string, unknown>;
-          const build = object(body.build) ? body.build : undefined;
-          const base = object(body.base) ? body.base : undefined;
-          const dbInfo = object(body.database) ? body.database : undefined;
-          const processes = object(body.processes) ? body.processes : undefined;
-          commit = typeof build?.commit === 'string' ? build.commit : null;
-          baseId = typeof base?.id === 'string' ? base.id : null;
-          database = typeof dbInfo?.quick_check === 'string' ? dbInfo.quick_check : null;
-          nervous =
-            typeof processes?.nervous === 'number' &&
-            Number.isSafeInteger(processes.nervous) &&
-            processes.nervous > 0 &&
-            dbInfo !== undefined;
-          brain =
-            typeof processes?.brain === 'number' &&
-            Number.isSafeInteger(processes.brain) &&
-            processes.brain > 0 &&
-            processes.brainAlive === true &&
-            object(body.models);
-          if (commit !== expectedRevision)
-            failures.push(`build commit ${commit ?? 'missing'} did not match ${expectedRevision}`);
-          if (baseId !== config.base.id)
-            failures.push(`base identity ${baseId ?? 'missing'} did not match ${config.base.id}`);
-          if (database !== 'ok') failures.push(`database quick_check ${database ?? 'missing'} is not ok`);
-          if (!nervous) failures.push('nervous process did not answer doctor');
-          if (!brain) failures.push('brain process did not answer ping');
+      /** One doctor try, bounded by `timeoutMs`. */
+      const once = async (timeoutMs: number) => {
+        const failures: string[] = [];
+        let commit: string | null = null;
+        let baseId: string | null = null;
+        let database: string | null = null;
+        let nervous = false;
+        let brain = false;
+        let final = false;
+        try {
+          const config = readConfig(context.home);
+          const token = readToken(context.home);
+          const r = await fetch('http://127.0.0.1:' + config.port + '/api/doctor', {
+            headers: { authorization: 'Bearer ' + token },
+            signal: AbortSignal.timeout(timeoutMs),
+          });
+          if (!r.ok) {
+            failures.push(`doctor returned HTTP ${r.status}`);
+          } else {
+            const body = (await r.json()) as Record<string, unknown>;
+            const build = object(body.build) ? body.build : undefined;
+            const base = object(body.base) ? body.base : undefined;
+            const dbInfo = object(body.database) ? body.database : undefined;
+            const processes = object(body.processes) ? body.processes : undefined;
+            commit = typeof build?.commit === 'string' ? build.commit : null;
+            baseId = typeof base?.id === 'string' ? base.id : null;
+            database = typeof dbInfo?.quick_check === 'string' ? dbInfo.quick_check : null;
+            nervous =
+              typeof processes?.nervous === 'number' &&
+              Number.isSafeInteger(processes.nervous) &&
+              processes.nervous > 0 &&
+              dbInfo !== undefined;
+            brain =
+              typeof processes?.brain === 'number' &&
+              Number.isSafeInteger(processes.brain) &&
+              processes.brain > 0 &&
+              processes.brainAlive === true &&
+              object(body.models);
+            if (commit !== expectedRevision)
+              failures.push(`build commit ${commit ?? 'missing'} did not match ${expectedRevision}`);
+            if (baseId !== config.base.id)
+              failures.push(`base identity ${baseId ?? 'missing'} did not match ${config.base.id}`);
+            if (database !== 'ok') failures.push(`database quick_check ${database ?? 'missing'} is not ok`);
+            if (!nervous) failures.push('nervous process did not answer doctor');
+            if (!brain) failures.push('brain process did not answer ping');
+            // Another build or base answered: waiting longer cannot make it this install.
+            final = (commit !== null && commit !== expectedRevision) || (baseId !== null && baseId !== config.base.id);
+          }
+        } catch (e) {
+          failures.push(e instanceof Error ? e.message : 'doctor request failed');
         }
-      } catch (e) {
-        failures.push(e instanceof Error ? e.message : 'doctor request failed');
-      }
-      return {
-        ok: failures.length === 0,
-        checkedAt,
-        commit,
-        baseId,
-        database,
-        nervous,
-        brain,
-        failures,
+        return {
+          ok: failures.length === 0,
+          commit,
+          baseId,
+          database,
+          nervous,
+          brain,
+          failures,
+          final,
+        };
       };
+      // B-364: a service still warming up (local model, an unreachable worker) is asked again until the start-up
+      // deadline, each try bounded; a healthy answer passes at once. No try starts after the deadline.
+      const started = Date.now();
+      for (let tries = 1; ; tries++) {
+        const { final, ...check } = await once(startup.timeoutMs);
+        const waitedMs = Date.now() - started;
+        if (check.ok || final || waitedMs >= startup.deadlineMs) {
+          if (!check.ok && !final)
+            check.failures.push(`no healthy answer within ${seconds(startup.deadlineMs)} (${tries} tries)`);
+          return { ...check, checkedAt, waitedMs };
+        }
+        await new Promise((done) => setTimeout(done, Math.min(startup.intervalMs, startup.deadlineMs - waitedMs)));
+      }
     },
     compatible: (revision) => compatibleServiceRevision(context, revision, run),
     authorizedStart: async (p) => {
