@@ -291,6 +291,81 @@
       ]
     },
     {
+      "id": "browser-workshop-c",
+      "layer": "system",
+      "split": "regression",
+      "capabilities": [
+        "dashboard-operator",
+        "accessibility"
+      ],
+      "critical": true,
+      "expensive": true,
+      "runner": "browser-workshop-c",
+      "area": "ui-visual",
+      "requirements": [
+        "posix-process-groups",
+        "built-browser-assets"
+      ],
+      "inputs": [
+        "evals/suite.json",
+        "evals/gauntlet/system-v1.json",
+        "src/",
+        "shared/",
+        "web/",
+        "test/fixtures/browser.mjs"
+      ]
+    },
+    {
+      "id": "browser-workshop-d",
+      "layer": "system",
+      "split": "regression",
+      "capabilities": [
+        "dashboard-operator",
+        "accessibility"
+      ],
+      "critical": true,
+      "expensive": true,
+      "runner": "browser-workshop-d",
+      "area": "ui-visual",
+      "requirements": [
+        "posix-process-groups",
+        "built-browser-assets"
+      ],
+      "inputs": [
+        "evals/suite.json",
+        "evals/gauntlet/system-v1.json",
+        "src/",
+        "shared/",
+        "web/",
+        "test/fixtures/browser.mjs"
+      ]
+    },
+    {
+      "id": "browser-workshop-e",
+      "layer": "system",
+      "split": "regression",
+      "capabilities": [
+        "dashboard-operator",
+        "accessibility"
+      ],
+      "critical": true,
+      "expensive": true,
+      "runner": "browser-workshop-e",
+      "area": "ui-visual",
+      "requirements": [
+        "posix-process-groups",
+        "built-browser-assets"
+      ],
+      "inputs": [
+        "evals/suite.json",
+        "evals/gauntlet/system-v1.json",
+        "src/",
+        "shared/",
+        "web/",
+        "test/fixtures/browser.mjs"
+      ]
+    },
+    {
       "id": "script-plans",
       "layer": "system",
       "split": "regression",

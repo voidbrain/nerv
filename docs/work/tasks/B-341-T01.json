@@ -4,7 +4,7 @@
   "parent": "B-341",
   "title": "Give Misato's system message room for the next tools",
   "goal": "Give Misato's system message room for the next tools",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "A test committed failing first that keeps at least 2 KB of headroom; tool docs shortened or loaded only for the tools a request can use, or the limit raised with a measured reason",
     "2026-12-13, owner decision in chat (\"3 a\"): Misato receives the tools grouped by subject (a short index, a subject's details only when a request needs them), so the list stays under the probe limit as it grows; the limit is not raised. The test committed failing first keeps at least 2 KB of headroom with every tool listed, github.land_pr and github.train_add included"
@@ -43,6 +43,10 @@
     {
       "pr": 1563,
       "note": "batch 53"
+    },
+    {
+      "pr": 1566,
+      "note": "implemented 2026-12-13: Land and Add to train get planner docs; the probes send the grouped tools; 2 KB headroom test"
     }
   ],
   "areas": [

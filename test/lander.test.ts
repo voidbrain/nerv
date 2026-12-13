@@ -266,8 +266,9 @@ describe('Land and Add to train are always the owner card (Blue)', () => {
     for (const name of ['github.land_pr', 'github.train_add']) {
       const tool = builtinTools.find((t) => t.name === name);
       assert.deepEqual(tool && { effect: tool.effect, owner: tool.owner }, { effect: 'write-external', owner: true });
-      // a descriptor, but not in Misato's docs: the PR buttons propose them (her system message is at the 24 KiB limit)
-      assert.ok(builtinToolDescriptors.some((d) => d.name === name) && !toolDocs.some((d) => d.name === name));
+      // B-341: a descriptor and, with Misato's tools grouped by subject, a planner doc under agency
+      assert.ok(builtinToolDescriptors.some((d) => d.name === name));
+      assert.equal(toolDocs.find((d) => d.name === name)?.subject, 'agency');
     }
     const args = { repo: 'alpha', pr: 7, head: A };
     assert.equal(githubCardText('github.land_pr', args, 'en'), 'alpha#7 at aaaaaaaa: land this PR alone when green');

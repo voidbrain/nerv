@@ -24,6 +24,7 @@ import { signRecord, type RegistryBody } from '../src/kaji.ts';
 import { misatoAsk } from '../src/misato.ts';
 import { Runtime } from '../src/runtime.ts';
 import { makeServer } from '../src/server.ts';
+import { compactToolCatalogue } from '../src/tool-index.ts';
 import { WorkerLink, type WorkerAdapter } from '../src/worker-link.ts';
 
 const baseModels: Models = {
@@ -405,13 +406,21 @@ test('F-006-T07: 2-node scheduler join runs job on worker X using remote inferen
     assert.equal(execResult.outcome, 'grant');
     assert.equal(execResult.result?.title, 'Remote Mac summary ok');
 
-    // F-006-T27: a P3 placement probe with Misato's own system message (about 17,600 characters) crosses the
-    // whole join: NERV-02's HTTP route -> probe -> NERV-02 runtime -> WorkerLink -> NERV-01 receiver -> its model.
+    // F-006-T27: a P3 placement probe with Misato's own system message crosses the whole join: NERV-02's HTTP route
+    // -> probe -> NERV-02 runtime -> WorkerLink -> NERV-01 receiver -> its model. B-341: she gets her tools grouped by
+    // subject, so the probe sends her largest usual message: the two biggest subjects read in full.
+    const history = ['agency', 'reminders'].map((subject) => ({
+      tool: 'tools.read',
+      args: { subject },
+      outcome: 'grant' as const,
+    }));
+    const catalogue = compactToolCatalogue(toolDocs, history);
     const ask = misatoAsk(
       {
         request: 'Remind me to water the plants tomorrow at 9.',
-        history: [],
-        tools: toolDocs,
+        history,
+        tools: catalogue.tools,
+        subjects: catalogue.index,
         now: '2031-01-01T10:00:00Z',
         timeZone: 'Europe/Rome',
       },
