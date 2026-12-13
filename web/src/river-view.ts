@@ -448,6 +448,8 @@ export class RiverView {
   private readonly destroyRef = inject(DestroyRef);
   /** F-181-T13: a window wide enough for the plan column beside the river; narrower, a Plan button opens it. */
   protected readonly wide = signal(false);
+  /** The area that scrolls the river (the Workshop view, else none: the window). */
+  private readonly scrollBox = signal<HTMLElement | null>(null);
   /** F-181-T13: the plan column open full screen (a phone's Plan button). */
   protected readonly planOpen = signal(false);
   /** F-181-T26: the plan column widened, kept on this device. */
@@ -462,22 +464,22 @@ export class RiverView {
       const media = matchMedia('(min-width: 900px)');
       let box = this.host.nativeElement.parentElement;
       while (box && !/auto|scroll/.test(getComputedStyle(box).overflowY)) box = box.parentElement;
+      this.scrollBox.set(box);
       // F-181-T23: the river's scroll area gets the room left below its own top, which the max height bounds: bx-river's
       // tools (and its queue tabs on a narrower window) sit above it and its tab panel's padding below it, so the area
       // around the river never scrolls as well; its floor only keeps a sliver usable on a very short window. The column
       // beside it starts at the river's top and keeps its own floor, so its head and meta always show.
-      // B-355: what bx-river draws under its scroll area (a tab panel's padding) is read from the boxes between them, never
-      // from the river's own bottom: beside the column the grid row stretches the river, so its bottom minus the area's
-      // took the empty stretch for content and the room shrank at every measure, down to the floor after a resize.
-      const below = (area: Element, river: Element) => {
+      // B-355: beside the column (900 px and wider) the grid row stretches the river, so its bottom minus the area's is
+      // empty stretch, not content: what bx-river draws under its scroll area (a tab panel's padding) is read from the
+      // boxes between them, and the area ends at the row's end. Narrower, the river follows its content: what lies under
+      // the area is the river's bottom minus the area's, and the area ends above the bottom of the area that scrolls.
+      const padding = (area: Element, river: Element) => {
         let sum = 0;
-        for (let e: Element | null = area; e && e !== river; e = e.parentElement) {
+        for (let e = area.parentElement; e && e !== river; e = e.parentElement) {
           const s = getComputedStyle(e);
           sum += parseFloat(s.paddingBottom) + parseFloat(s.borderBottomWidth) + parseFloat(s.marginBottom);
         }
-        return (
-          sum - parseFloat(getComputedStyle(area).paddingBottom) - parseFloat(getComputedStyle(area).borderBottomWidth)
-        );
+        return sum + parseFloat(getComputedStyle(area).marginBottom);
       };
       const fit = () => {
         const river = this.host.nativeElement.querySelector('bx-river');
@@ -485,14 +487,16 @@ export class RiverView {
         const height = box?.clientHeight ?? window.innerHeight;
         const top = (e: Element | null | undefined) =>
           e ? e.getBoundingClientRect().top - (box?.getBoundingClientRect().top ?? 0) + (box?.scrollTop ?? 0) : 0;
-        const under = river && area && area !== river ? below(area, river) : 0;
-        // Beside the column (900 px and wider) the river fills the grid row: the area ends at the row's end. Narrower,
-        // the river follows its content: the area ends above the bottom of the area that scrolls the view.
-        const end =
+        const room =
           river && area && media.matches
-            ? river.getBoundingClientRect().bottom - area.getBoundingClientRect().top
-            : height - top(area) - 16;
-        this.room.set(Math.max(96, Math.floor(end - under)));
+            ? river.getBoundingClientRect().bottom -
+              area.getBoundingClientRect().top -
+              (area === river ? 0 : padding(area, river))
+            : height -
+              top(area) -
+              (river && area ? river.getBoundingClientRect().bottom - area.getBoundingClientRect().bottom : 0) -
+              16;
+        this.room.set(Math.max(96, Math.floor(room)));
         this.columnRoom.set(Math.max(160, Math.floor(height - top(river)) - 16));
       };
       const sizes = new ResizeObserver(fit);
@@ -516,6 +520,7 @@ export class RiverView {
       this.destroyRef.onDestroy(() => {
         sizes.disconnect();
         swaps.disconnect();
+        if (box) box.style.overflow = '';
         this.host.nativeElement.removeEventListener('scroll', scrolled, true);
         media.removeEventListener('change', widen);
       });
@@ -526,6 +531,11 @@ export class RiverView {
       this.pool();
       this.room();
       this.checkNow();
+    });
+    // The full-screen plan is modal: the view behind it does not scroll while it is open.
+    effect(() => {
+      const box = this.scrollBox();
+      if (box) box.style.overflow = this.planOpen() ? 'hidden' : '';
     });
     // The full-screen plan takes the focus when it opens.
     effect(() => this.planClose()?.nativeElement.focus());
