@@ -282,6 +282,38 @@ test('B-364: a doctor that never answers leaves the update uncertain and names t
   }
 });
 
+test('B-364: another build answering after the start ends the wait at once', supported, async () => {
+  const f = await adapterFixture((revision, call) => (call >= 3 ? healthy(PREV) : healthy(revision)));
+  try {
+    const plan = await planService(f.host, 'update', NEXT);
+    await assert.rejects(applyService(f.host, plan, plan.digest), /build commit/);
+    const receipt = serviceReceipt(f.host, plan.digest) as ServiceReceipt;
+    assert.equal(receipt.state, 'uncertain');
+    assert.ok(receipt.health!.waitedMs < STARTUP.deadlineMs, String(receipt.health!.waitedMs));
+    assert.ok(!receipt.health!.failures.some((m) => m.includes('no healthy answer')));
+  } finally {
+    await f.close();
+  }
+});
+
+test('B-362: a filtered line that never ends still counts against the bound', supported, async () => {
+  const f = serviceFixture();
+  try {
+    const endless = join(f.directory, 'endless');
+    writeFileSync(
+      endless,
+      `#!/bin/sh\nexec ${JSON.stringify(process.execPath)} -e 'process.stdout.write("z".repeat(2100000))'\n`,
+    );
+    chmodSync(endless, 0o700);
+    await assert.rejects(
+      command(endless, [], undefined, undefined, undefined, () => ''),
+      /exceeded its bound: .*endless/,
+    );
+  } finally {
+    f.close();
+  }
+});
+
 test('B-362: a lifecycle command past its output bound names the command', supported, async () => {
   const f = serviceFixture();
   try {
