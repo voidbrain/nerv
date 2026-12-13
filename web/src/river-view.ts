@@ -164,7 +164,7 @@ function storedFlag(key: string): boolean {
             }
             @if (nowAway()) {
               <button type="button" class="rv-btn rv-now" data-testid="rv-now" (click)="toNow()">
-                <span aria-hidden="true">↓</span> {{ t().rvToNow }}
+                {{ t().rvToNow }}
               </button>
             }
           </bx-toolbar-group>
@@ -357,6 +357,10 @@ function storedFlag(key: string): boolean {
        the River's toolbar holds them instead. Bricks has no input for it yet (see the class comment). */
     .rv-river ::ng-deep .bx-rv-tools {
       display: none;
+    }
+    /* The arrow is drawn, not read: the button's name stays its word. */
+    .rv-now::before {
+      content: '↓ ';
     }
     .rv-now {
       border-color: var(--accent);
