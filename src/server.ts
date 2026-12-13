@@ -898,6 +898,15 @@ export function makeServer(
           return;
         }
         reply(200, store.workshopDoc(url.searchParams.get('repo'), url.searchParams.get('file')));
+      } else if (req.method === 'GET' && path === '/api/live-index/mock') {
+        // F-181-T34: a feature's approved mock and its latest side-by-side screenshot, from a configured repository.
+        if ([...url.searchParams.keys()].some((k) => k !== 'repo' && k !== 'record'))
+          throw new Error('Unknown mock query.');
+        if (!store.featureMock) {
+          reply(404, { error: 'Mocks unavailable.' });
+          return;
+        }
+        reply(200, store.featureMock(url.searchParams.get('repo'), url.searchParams.get('record')));
       } else if (path === '/api/live-index/views') {
         // F-164: show done and expanded, kept server-side so the Mac and the phone share them.
         if (url.search) throw new Error('Unknown views query.');

@@ -4,10 +4,11 @@
   "parent": "F-181",
   "title": "A feature's record panel shows its approved mock beside the latest built screenshot",
   "goal": "The owner sees at a glance whether a feature matches the mock they approved",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Owner 2026-12-13 ('ok mock rule', with 🦺 Harness:F-145): the record panel of a feature whose record names a mock (Harness F-145 field) shows the mock and the latest side-by-side screenshot from its steps' evidence, each with its date; when they differ or no screenshot exists yet, the record reads 'does not match the mock yet' in words, and the feature is never shown as done while that is so; the River v2 record (F-181) names docs/design/river-v2/mock2-1440.png and mock2-390.png as its mock",
-    "Italian and English; axe; unit and browser tests committed failing first"
+    "Italian and English; axe; unit and browser tests committed failing first",
+    "Implemented 2026-12-13 in #1575 (Queue C batch 4): GET /api/live-index/mock (src/feature-mock.ts) reads a feature record’s mock in the Harness F-145 shape (picture one image or a list, source, approved, by) from a configured checkout, the latest dated side-by-side screenshot its done steps name (Harness F-145-T02’s evidence entry), and the owner-check step that accepted it; the task panel (web/src/mock-compare.ts) shows each mock picture and the screenshot with their dates and says ‘Does not match the mock yet’ (with why) until an owner-check step of the feature is verified or closed; it never calls the feature done. Assumption (cheap to undo): only the owner’s acceptance step says they match; NERV does not compare pixels. Tests failing first: test/feature-mock.test.ts, test/workshop-mock.browser.mjs (en, it, axe, phone). Not done here: F-181’s own mock field, refused by NERV’s work-items 13.1.1 until the Harness release with F-145 is reconciled: F-181-T37. Bricks first: NERV-local interim until 🧱 Bricks:F-052-T01 (bricks#308)."
   ],
   "dependsOn": [
     "project-harness:F-145-T01"
@@ -37,6 +38,10 @@
     {
       "pr": 1571,
       "note": "recorded"
+    },
+    {
+      "pr": 1575,
+      "note": "implemented; not landed"
     }
   ],
   "areas": [

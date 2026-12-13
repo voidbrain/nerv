@@ -1,0 +1,52 @@
+{
+  "version": 1,
+  "id": "F-181-T37",
+  "parent": "F-181",
+  "title": "The F-181 record names its approved mock (mock2-1440.png, mock2-390.png) in the Harness mock field",
+  "goal": "The record panel shows the River mock beside the build once NERV's work-items accepts the field",
+  "status": "planned",
+  "acceptance": [
+    "Once NERV reconciles to the Harness release with F-145 (its work-items 13.1.1 refuses the mock field as unknown): docs/work/records/F-181.json gains mock {picture: [docs/design/river-v2/mock2-1440.png, docs/design/river-v2/mock2-390.png], source: docs/design/river-v2/mock2.html, approved, by: owner}; approved is the day the owner approved mock2 (second pass F-181-T20 on 2026-12-11, confirmed 2026-12-13 in F-181-T33): check it before writing; check:work passes; the task panel of a River step shows it (F-181-T34)"
+  ],
+  "dependsOn": [
+    "F-181-T34",
+    "project-harness:F-145-T02"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.25 h agent",
+    "basis": "Estimated 2026-12-13 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-13",
+    "agentHours": 0.25
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 1575,
+      "note": "recorded"
+    }
+  ],
+  "areas": [
+    "workshop-and-planning"
+  ],
+  "relates": [
+    {
+      "step": "F-181-T34",
+      "kind": "distinct",
+      "why": "T34 builds the panel and its reader; this step only writes F-181’s mock field once NERV’s work-items accepts it"
+    }
+  ]
+}

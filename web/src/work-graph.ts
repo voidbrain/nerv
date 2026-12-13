@@ -117,6 +117,8 @@ import {
 } from '@voidbrain/bricks/components';
 import { NgTemplateOutlet } from '@angular/common';
 import { StepNote } from './step-note.ts';
+import { MockCompare } from './mock-compare.ts';
+import type { FeatureMockView } from '../../src/feature-mock.ts';
 import type { StepBlock } from '../../src/workshop-runway.ts';
 import { blockText } from './runway-panel.ts';
 import { recapLine, stepRecap, type RecapWords, type StepRecap } from '../../src/step-recap.ts';
@@ -263,6 +265,7 @@ function readRiverLines(): boolean {
   host: { '[class.fill]': 'fill()' },
   imports: [
     StepNote,
+    MockCompare,
     BxDisclosure,
     BxIcon,
     BxIconButton,
@@ -1421,6 +1424,9 @@ function readRiverLines(): boolean {
                 }
               </ul>
             </section>
+          }
+          @if (featureMock(); as fm) {
+            <nerv-mock-compare [mock]="fm" />
           }
           @if (branches(); as br) {
             @if (br.needs.length || br.waits.length) {
@@ -4096,7 +4102,9 @@ export class WorkGraphView {
     this.explainState.set('');
     this.recapNext.set(null);
     this.acceptance.set([]);
+    this.featureMock.set(null);
     void this.readStepFields(id);
+    void this.readMock(id, node.repo, node.parent);
     this.nodeSelect.emit(id);
     const { repo, file } = recordDocOf(node);
     void this.loadDoc(repo, file, `${repo}:${file.slice(file.lastIndexOf('/') + 1, -3)}`);
@@ -4117,6 +4125,19 @@ export class WorkGraphView {
       this.acceptance.set(Array.isArray(r.acceptance) ? r.acceptance : []);
     } catch {
       /* No step fields: the panel shows the record alone. */
+    }
+  }
+  /** F-181-T34: the selected step's feature's approved mock beside its latest side-by-side screenshot, if it has one. */
+  protected readonly featureMock = signal<Extract<FeatureMockView, { state: 'ready' }> | null>(null);
+  private async readMock(id: string, repo: string, record: string | null): Promise<void> {
+    if (!record) return;
+    try {
+      const r = (await this.session.request(
+        `live-index/mock?${new URLSearchParams({ repo, record }).toString()}`,
+      )) as FeatureMockView;
+      if (this.selectedId() === id && r.state === 'ready') this.featureMock.set(r);
+    } catch {
+      /* No mock: the panel shows the step alone. */
     }
   }
   /** F-164-T10: the selected step's acceptance list, a checklist ticked once the step is done. */
