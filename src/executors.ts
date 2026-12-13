@@ -689,9 +689,8 @@ const rawToolDocs: ToolDoc[] = [
   {
     name: 'solution.runner_pr',
     effect: 'write-external',
-    about:
-      "Sets, changes or removes the runner (who runs the step: claude, antigravity for Gemini, codex or opencode-local) of one or more steps, in each step's task file behind the owner's card: one PR per repository, from temporary worktrees of origin; never merges. A missing step or an unknown runner is one question with the runner list, never a guess.",
-    args: '{"runners": [{"ref": "repo:ID-Tnn", "runner": "claude"|"antigravity"|"codex"|"opencode-local"|null, "evidence"?: string}]}',
+    about: "Sets or removes steps' runner (antigravity = Gemini) behind the owner's card; a PR per repo.",
+    args: '{"runners": [{"ref": "repo:ID-Tnn", "runner": "claude"|"antigravity"|"codex"|"opencode-local"|null}]}',
   },
   {
     name: 'solution.new_record_pr',
