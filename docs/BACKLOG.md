@@ -515,9 +515,9 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
 |---|---|---|---|---|---|:---:|:---:|:---:|
-| 🔴 Open | 🔺 P1 | 🟢 Small | 1 h | — | — | 🤖 | — | — |
+| 🟡 Implemented | 🔺 P1 | 🟢 Small | 1 h | — | — | 🤖 | — | — |
 
-💻 **→** Next: B-350-T01 — Split browser group B and guard each group's time budget (Planned).
+💻 **→** Next: B-350-T01 — Split browser group B and guard each group's time budget (Implemented; verification pending).
 
 | | |
 |---|---|
@@ -529,7 +529,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
 |---|---|---|---|---|---|---|---|
-| 🟢 Small | <a id="b-350-t01"></a>B-350-T01 — Split browser group B and guard each group's time budget | — | 0 h | 1 h | Planned | coding-agents | [PR #1563](https://github.com/voidbrain/nerv/pull/1563) recorded; the what-if test moved to group A |
+| 🟢 Small | <a id="b-350-t01"></a>B-350-T01 — Split browser group B and guard each group's time budget | — | 0 h | 1 h | Implemented; verification pending | coding-agents | [PR #1563](https://github.com/voidbrain/nerv/pull/1563) recorded; the what-if test moved to group A; [PR #1566](https://github.com/voidbrain/nerv/pull/1566) implemented 2026-12-13: six browser groups and the 50 % budget guard; Antigravity started it, Claude finished it |
 | 🟢 Small | **Total** | — | 0 h (0 of 1 steps recorded) | 1 h | 0 of 1 completed | | |
 
 <details>
@@ -539,7 +539,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | Steps: B-350-T01: [PR #1563](https://github.com/voidbrain/nerv/pull/1563) recorded; the what-if test moved to group A. — |
+| PR / evidence | Steps: B-350-T01: [PR #1563](https://github.com/voidbrain/nerv/pull/1563) recorded; the what-if test moved to group A; [PR #1566](https://github.com/voidbrain/nerv/pull/1566) implemented 2026-12-13: six browser groups and the 50 % budget guard; Antigravity started it, Claude finished it. — |
 | Components | — |
 | Decisions | — |
 | Opened | 2026-12-13 |
@@ -4497,9 +4497,9 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
 |---|---|---|---|---|---|:---:|:---:|:---:|
-| 🔴 Open | 🔶 P2 | 🟡 Medium | 1.5 h | — | — | 🤖 | — | — |
+| 🟡 Implemented | 🔶 P2 | 🟡 Medium | 1.5 h | — | — | 🤖 | — | — |
 
-💻 **→** Next: B-341-T01 — Give Misato's system message room for the next tools (Planned).
+💻 **→** Next: B-341-T01 — Give Misato's system message room for the next tools (Implemented; verification pending).
 
 | | |
 |---|---|
@@ -4511,7 +4511,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
 |---|---|---|---|---|---|---|---|
-| 🟡 Medium | <a id="b-341-t01"></a>B-341-T01 — Give Misato's system message room for the next tools | — | 0 h | 1.5 h | Planned | coding-agents | [PR #1542](https://github.com/voidbrain/nerv/pull/1542) recorded; [PR #1561](https://github.com/voidbrain/nerv/pull/1561) Queue A batch 51; [PR #1563](https://github.com/voidbrain/nerv/pull/1563) batch 53 |
+| 🟡 Medium | <a id="b-341-t01"></a>B-341-T01 — Give Misato's system message room for the next tools | — | 0 h | 1.5 h | Implemented; verification pending | coding-agents | [PR #1542](https://github.com/voidbrain/nerv/pull/1542) recorded; [PR #1561](https://github.com/voidbrain/nerv/pull/1561) Queue A batch 51; [PR #1563](https://github.com/voidbrain/nerv/pull/1563) batch 53; [PR #1566](https://github.com/voidbrain/nerv/pull/1566) implemented 2026-12-13: Land and Add to train get planner docs; the probes send the grouped tools; 2 KB headroom test |
 | 🟡 Medium | **Total** | — | 0 h (0 of 1 steps recorded) | 1.5 h | 0 of 1 completed | | |
 
 <details>
@@ -4521,7 +4521,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | Steps: B-341-T01: [PR #1542](https://github.com/voidbrain/nerv/pull/1542) recorded; [PR #1561](https://github.com/voidbrain/nerv/pull/1561) Queue A batch 51; [PR #1563](https://github.com/voidbrain/nerv/pull/1563) batch 53. — |
+| PR / evidence | Steps: B-341-T01: [PR #1542](https://github.com/voidbrain/nerv/pull/1542) recorded; [PR #1561](https://github.com/voidbrain/nerv/pull/1561) Queue A batch 51; [PR #1563](https://github.com/voidbrain/nerv/pull/1563) batch 53; [PR #1566](https://github.com/voidbrain/nerv/pull/1566) implemented 2026-12-13: Land and Add to train get planner docs; the probes send the grouped tools; 2 KB headroom test. — |
 | Components | — |
 | Decisions | — |
 | Opened | 2026-12-12 |

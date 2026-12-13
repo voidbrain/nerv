@@ -145,32 +145,7 @@
         "test/language-control.browser.mjs",
         "test/simple-page-language.browser.mjs",
         "test/push-opened.browser.mjs",
-        "test/health-diagnostics.browser.mjs",
-        "test/adoption-effect.browser.mjs",
-        "test/review-tokens.browser.mjs",
-        "test/usage-rings.browser.mjs",
-        "test/summary-retry.browser.mjs",
-        "test/steps-retry.browser.mjs",
-        "test/workshop-stale.browser.mjs",
-        "test/workshop-stale-summary.browser.mjs",
-        "test/workshop-loading.browser.mjs",
-        "test/running-agents.browser.mjs",
-        "test/settings-panel.browser.mjs",
-        "test/push-panel.browser.mjs",
-        "test/health-panel.browser.mjs",
-        "test/skills-panel.browser.mjs",
-        "test/lilith-panel.browser.mjs",
-        "test/pilots-panel.browser.mjs",
-        "test/bases-panel.browser.mjs",
-        "test/needs-panel.browser.mjs",
-        "test/sorties-panel.browser.mjs",
-        "test/coming-up.browser.mjs",
-        "test/comms-panel.browser.mjs",
-        "test/header-chrome.browser.mjs",
-        "test/agenda-card.browser.mjs",
-        "test/dashboard-dates.browser.mjs",
-        "test/coding-jobs-card.browser.mjs",
-        "test/mobile-viewport.browser.mjs"
+        "test/health-diagnostics.browser.mjs"
       ],
       "families": [
         "dashboard-operator",
@@ -185,22 +160,6 @@
     {
       "id": "browser-workshop-a",
       "files": [
-        "test/area-edit.browser.mjs",
-        "test/card-ids.browser.mjs",
-        "test/positions-arrange.browser.mjs",
-        "test/project-names.browser.mjs",
-        "test/runway-panel.browser.mjs",
-        "test/tree-highlight.browser.mjs",
-        "test/work-graph.browser.mjs",
-        "test/workshop-area-chip.browser.mjs",
-        "test/workshop-area-legend.browser.mjs",
-        "test/workshop-area-pick.browser.mjs",
-        "test/workshop-baseline.browser.mjs",
-        "test/workshop-branches.browser.mjs",
-        "test/workshop-chain.browser.mjs",
-        "test/workshop-columns.browser.mjs",
-        "test/workshop-counts.browser.mjs",
-        "test/workshop-dep-status.browser.mjs",
         "test/workshop-waits-until.browser.mjs",
         "test/workshop-turn-from.browser.mjs",
         "test/workshop-dim.browser.mjs",
@@ -229,7 +188,9 @@
         "test/workshop-summary-findings.browser.mjs",
         "test/workshop-summary-launch.browser.mjs",
         "test/workshop-summary-result.browser.mjs",
-        "test/workshop-river-what-if.browser.mjs"
+        "test/workshop-river-what-if.browser.mjs",
+        "test/workshop-counts.browser.mjs",
+        "test/workshop-dep-status.browser.mjs"
       ],
       "families": [
         "workshop-graph",
@@ -268,6 +229,21 @@
         "test/workshop-step-panel.browser.mjs",
         "test/workshop-summary.browser.mjs",
         "test/workshop-timeline-goal.browser.mjs",
+        "test/workshop-branches.browser.mjs",
+        "test/workshop-chain.browser.mjs",
+        "test/workshop-columns.browser.mjs"
+      ],
+      "families": [
+        "workshop-search",
+        "workshop-turn",
+        "workshop-treemap",
+        "accessibility"
+      ],
+      "minimumTests": 2
+    },
+    {
+      "id": "browser-workshop-c",
+      "files": [
         "test/workshop-timeline-scope.browser.mjs",
         "test/workshop-timeline.browser.mjs",
         "test/workshop-fastest-order.browser.mjs",
@@ -292,7 +268,18 @@
         "test/workshop-zoom.browser.mjs",
         "test/workshop-treemap-fill.browser.mjs",
         "test/workshop-treemap-fit.browser.mjs",
-        "test/workshop-treemap.browser.mjs",
+        "test/workshop-treemap.browser.mjs"
+      ],
+      "families": [
+        "workshop-river",
+        "workshop-treemap",
+        "accessibility"
+      ],
+      "minimumTests": 2
+    },
+    {
+      "id": "browser-workshop-d",
+      "files": [
         "test/workshop-treemap-category.browser.mjs",
         "test/workshop-turn-cards.browser.mjs",
         "test/workshop-turn-lines.browser.mjs",
@@ -311,12 +298,58 @@
         "test/workshop-verify-now.browser.mjs",
         "test/workshop-verify.browser.mjs",
         "test/workshop-working.browser.mjs",
-        "test/workshop-window.browser.mjs"
+        "test/workshop-window.browser.mjs",
+        "test/card-ids.browser.mjs",
+        "test/positions-arrange.browser.mjs",
+        "test/project-names.browser.mjs",
+        "test/runway-panel.browser.mjs",
+        "test/tree-highlight.browser.mjs",
+        "test/work-graph.browser.mjs",
+        "test/workshop-area-chip.browser.mjs",
+        "test/workshop-area-legend.browser.mjs",
+        "test/workshop-area-pick.browser.mjs",
+        "test/workshop-baseline.browser.mjs"
       ],
       "families": [
-        "workshop-search",
         "workshop-turn",
-        "workshop-treemap",
+        "workshop-graph",
+        "accessibility"
+      ],
+      "minimumTests": 2
+    },
+    {
+      "id": "browser-workshop-e",
+      "files": [
+        "test/area-edit.browser.mjs",
+        "test/adoption-effect.browser.mjs",
+        "test/review-tokens.browser.mjs",
+        "test/usage-rings.browser.mjs",
+        "test/summary-retry.browser.mjs",
+        "test/steps-retry.browser.mjs",
+        "test/workshop-stale.browser.mjs",
+        "test/workshop-stale-summary.browser.mjs",
+        "test/workshop-loading.browser.mjs",
+        "test/running-agents.browser.mjs",
+        "test/settings-panel.browser.mjs",
+        "test/push-panel.browser.mjs",
+        "test/health-panel.browser.mjs",
+        "test/skills-panel.browser.mjs",
+        "test/lilith-panel.browser.mjs",
+        "test/pilots-panel.browser.mjs",
+        "test/bases-panel.browser.mjs",
+        "test/needs-panel.browser.mjs",
+        "test/sorties-panel.browser.mjs",
+        "test/coming-up.browser.mjs",
+        "test/comms-panel.browser.mjs",
+        "test/header-chrome.browser.mjs",
+        "test/agenda-card.browser.mjs",
+        "test/dashboard-dates.browser.mjs",
+        "test/coding-jobs-card.browser.mjs",
+        "test/mobile-viewport.browser.mjs"
+      ],
+      "families": [
+        "dashboard-operator",
+        "workshop-areas",
         "accessibility"
       ],
       "minimumTests": 2

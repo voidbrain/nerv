@@ -1,0 +1,43 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { builtinTools, toolDocs } from '../src/executors.ts';
+import { misatoAsk, type Step } from '../src/misato.ts';
+import { WORKER_MAX_INFER_SYSTEM_BYTES } from '../src/model.ts';
+import { MAX_FREE_SUBJECT_READS, TOOL_SUBJECT_SUMMARIES, compactToolCatalogue } from '../src/tool-index.ts';
+
+const HEADROOM_BYTES = 2048;
+const read = (subject: string): Step => ({ tool: 'tools.read', args: { subject }, outcome: 'grant' }) as Step;
+const systemBytes = (history: Step[], language: 'it' | 'en') => {
+  const { tools, index } = compactToolCatalogue(toolDocs, history);
+  const ask = misatoAsk(
+    {
+      request: 'Ricordami di annaffiare le piante domani alle 9.',
+      history,
+      tools,
+      subjects: index,
+      now: '2031-01-01T10:00:00Z',
+      timeZone: 'Europe/Rome',
+      language,
+    },
+    'local',
+  );
+  return { text: ask.system ?? '', bytes: Buffer.byteLength(ask.system ?? '') };
+};
+
+test('B-341: Misato gets every tool grouped by subject and keeps 2 KB of room under the placement probe limit', () => {
+  const limit = WORKER_MAX_INFER_SYSTEM_BYTES - HEADROOM_BYTES;
+  const subjects = Object.keys(TOOL_SUBJECT_SUMMARIES);
+  assert.equal(MAX_FREE_SUBJECT_READS, 2, 'the worst case below reads two subjects in full');
+  for (const language of ['it', 'en'] as const) {
+    const index = systemBytes([], language);
+    // kaji.run's tools come from live offers; every other built-in tool is listed, Land and Add to train included.
+    for (const tool of builtinTools.filter((t) => t.name !== 'kaji.run'))
+      assert.ok(index.text.includes(tool.name), `${tool.name} is listed (${language})`);
+    assert.ok(index.bytes <= limit, `index only: ${index.bytes} bytes (${language})`);
+    for (const a of subjects)
+      for (const b of subjects.filter((s) => s > a)) {
+        const { bytes } = systemBytes([read(a), read(b)], language);
+        assert.ok(bytes <= limit, `${a} and ${b} read in full: ${bytes} of ${limit} bytes (${language})`);
+      }
+  }
+});

@@ -75,10 +75,16 @@ export async function roleItems() {
   const { casperAsk } = await import('../src/casper.ts');
   const { misatoAsk } = await import('../src/misato.ts');
   const { toolDocs } = await import('../src/executors.ts');
+  const { compactToolCatalogue } = await import('../src/tool-index.ts');
+  // B-341: Misato gets her tools grouped by subject, as the planner sends them.
+  const misato = (input) => {
+    const { tools, index } = compactToolCatalogue(toolDocs, input.history ?? []);
+    return misatoAsk({ ...input, tools, ...(index.length ? { subjects: index } : {}) }, 'local');
+  };
   return roleCases('both').cases.map((item) => ({
     id: `${item.role}:${item.case.id}`,
     split: item.case.split,
-    ask: item.role === 'casper' ? casperAsk(item.case.input) : misatoAsk({ ...item.case.input, tools: toolDocs }, 'local'),
+    ask: item.role === 'casper' ? casperAsk(item.case.input) : misato(item.case.input),
     grade: (text) => gradeRole(item.role, item.case, text).status,
   }));
 }
