@@ -262,7 +262,8 @@ export const messages = {
     stSaved: 'Impostazioni salvate.',
     stUnsaved: 'Modifiche non salvate',
     stWorkshop: 'Workshop',
-    stShowDoneHelp: 'Mostra i passi e le aree finiti nel Workshop e nel Riepilogo; è la stessa scelta del loro interruttore.',
+    stShowDoneHelp:
+      'Mostra i passi e le aree finiti nel Workshop e nel Riepilogo; è la stessa scelta del loro interruttore.',
     stDevices: 'Dispositivi associati',
     stPair: 'Associa un dispositivo',
     stRefresh: 'Aggiorna',
