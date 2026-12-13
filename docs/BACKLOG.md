@@ -9,11 +9,11 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 | | Features | | Bugs | |
 |---|---:|---:|---:|---:|
 | | **Opened** | **Closed** | **Opened** | **Closed** |
-| **This week** | 29 | 8 | 118 | 81 |
+| **This week** | 29 | 8 | 119 | 81 |
 
 | Status | Features | Bugs |
 |---|---:|---:|
-| **Open** | 104 | 130 |
+| **Open** | 104 | 131 |
 | **Require Human 🧑** | 17 | 14 |
 
 ### Require Human 🧑
@@ -38,7 +38,7 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 <!-- recap:end -->
 
 <!-- totals:start -->
-**Remaining effort:** 920.25 h agent + 29.25 h owner across 724 open steps of 103 features and 129 other records. 182.5 h of actual effort recorded on 159 steps. Generated from the task files.
+**Remaining effort:** 920.75 h agent + 29.25 h owner across 725 open steps of 103 features and 130 other records. 182.5 h of actual effort recorded on 159 steps. Generated from the task files.
 <!-- totals:end -->
 
 ## Work items
@@ -581,6 +581,47 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Field | Value |
 |---|---|
 | PR / evidence | Steps: B-363-T01: [PR #1576](https://github.com/voidbrain/nerv/pull/1576) recorded. — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-13 |
+| Verification | Pending |
+| Reviewed | 2026-12-13 |
+
+</details>
+
+---
+
+### <a id="b-366"></a>[🐞 B-366](#top)
+
+**Test Chrome asks macOS for a keychain: 'A keychain cannot be found to store Chrome'**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🔴 Open | 🔺 P1 | 🟢 Small | 0.5 h | — | — | 🤖 | — | — |
+
+💻 **→** Next: B-366-T01 — Failing check over every Chrome launch, then the mock keychain flags everywhere (Planned).
+
+| | |
+|---|---|
+| **Issue** | Owner 2026-12-13 ~18:10: a macOS dialog 'A keychain cannot be found to store Chrome' while an agent ran browser tests with a temporary HOME (the B-365 workaround). Every place NERV starts headless Google Chrome (test/fixtures/browser.mjs, test/angular.browser.mjs, test/browser-click.browser.mjs, test/diyfpv-read.browser.mjs, tools/render-icons.mjs) lets Chrome use the macOS keychain; with no keychain in that HOME, macOS asks the owner. |
+| **Reproduce** | Run a browser test on macOS with HOME set to an empty temporary folder: macOS shows 'A keychain cannot be found to store Chrome' |
+| **Check** | Every headless Chrome NERV starts passes --use-mock-keychain and --password-store=basic; a unit test reads every file that starts Chrome with --headless and fails when one lacks either flag; no keychain dialog on a browser run with a temporary HOME |
+
+**Steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
+|---|---|---|---|---|---|---|---|
+| 🟢 Small | <a id="b-366-t01"></a>B-366-T01 — Failing check over every Chrome launch, then the mock keychain flags everywhere | — | 0 h | 0.5 h | Planned | ci-and-tests | [PR #1579](https://github.com/voidbrain/nerv/pull/1579) fix |
+| 🟢 Small | **Total** | — | 0 h (0 of 1 steps recorded) | 0.5 h | 0 of 1 completed | | |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/B-366.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: B-366-T01: [PR #1579](https://github.com/voidbrain/nerv/pull/1579) fix. — |
 | Components | — |
 | Decisions | — |
 | Opened | 2026-12-13 |

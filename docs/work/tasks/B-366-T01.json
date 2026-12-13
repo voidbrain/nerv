@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "id": "B-366-T01",
+  "parent": "B-366",
+  "title": "Failing check over every Chrome launch, then the mock keychain flags everywhere",
+  "goal": "Failing check over every Chrome launch, then the mock keychain flags everywhere",
+  "status": "planned",
+  "acceptance": [
+    "Every headless Chrome NERV starts passes --use-mock-keychain and --password-store=basic; a unit test reads every file that starts Chrome with --headless and fails when one lacks either flag; no keychain dialog on a browser run with a temporary HOME"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.5 h agent",
+    "basis": "Estimated 2026-12-13 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-13",
+    "agentHours": 0.5
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 1579,
+      "note": "fix"
+    }
+  ],
+  "areas": [
+    "ci-and-tests"
+  ]
+}

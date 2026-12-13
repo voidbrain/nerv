@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "B-366",
+  "kind": "bug",
+  "title": "Test Chrome asks macOS for a keychain: 'A keychain cannot be found to store Chrome'",
+  "priority": "P1",
+  "opened": "2026-12-13",
+  "reviewed": "2026-12-13"
+}

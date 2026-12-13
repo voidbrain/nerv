@@ -39,6 +39,8 @@ try {
       chrome,
       [
         '--headless',
+        '--use-mock-keychain',
+        '--password-store=basic',
         '--no-first-run',
         '--disable-gpu',
         '--hide-scrollbars',
