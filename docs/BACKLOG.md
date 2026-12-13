@@ -556,9 +556,9 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
 |---|---|---|---|---|---|:---:|:---:|:---:|
-| 🔴 Open | 🔺 P1 | 🟢 Small | 1 h | — | — | 🤖 | — | — |
+| 🟡 Implemented | 🔺 P1 | 🟢 Small | 1 h | — | — | 🤖 | — | — |
 
-💻 **→** Next: B-363-T01 — Failing check for the leftover process, then the timing test stops its hung fixture (Planned).
+💻 **→** Next: B-363-T01 — Failing check for the leftover process, then the timing test stops its hung fixture (Implemented; verification pending).
 
 | | |
 |---|---|
@@ -570,7 +570,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
 |---|---|---|---|---|---|---|---|
-| 🟢 Small | <a id="b-363-t01"></a>B-363-T01 — Failing check for the leftover process, then the timing test stops its hung fixture | — | 0 h | 1 h | Planned | ci-and-tests | [PR #1576](https://github.com/voidbrain/nerv/pull/1576) recorded |
+| 🟢 Small | <a id="b-363-t01"></a>B-363-T01 — Failing check for the leftover process, then the timing test stops its hung fixture | — | 0 h | 1 h | Implemented; verification pending | ci-and-tests | [PR #1576](https://github.com/voidbrain/nerv/pull/1576) recorded; [PR #1591](https://github.com/voidbrain/nerv/pull/1591) implemented |
 | 🟢 Small | **Total** | — | 0 h (0 of 1 steps recorded) | 1 h | 0 of 1 completed | | |
 
 <details>
@@ -580,7 +580,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | Steps: B-363-T01: [PR #1576](https://github.com/voidbrain/nerv/pull/1576) recorded. — |
+| PR / evidence | Steps: B-363-T01: [PR #1576](https://github.com/voidbrain/nerv/pull/1576) recorded; [PR #1591](https://github.com/voidbrain/nerv/pull/1591) implemented. — |
 | Components | — |
 | Decisions | — |
 | Opened | 2026-12-13 |

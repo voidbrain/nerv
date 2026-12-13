@@ -8,9 +8,13 @@ import { join } from 'node:path';
 import { afterEach, describe, it } from 'node:test';
 import { summarize } from '../tools/test-timing-reporter.mjs';
 
+/** @type {string[]} */
 const dirs = [];
 afterEach(() => {
-  while (dirs.length) rmSync(dirs.pop(), { recursive: true, force: true });
+  while (dirs.length) {
+    const dir = dirs.pop();
+    if (dir) rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+  }
 });
 
 function files() {
@@ -52,6 +56,46 @@ const env = (log) => {
   delete next.NODE_TEST_CONTEXT;
   return next;
 };
+const startRun = (/** @type {string} */ log, /** @type {string[]} */ ...paths) =>
+  spawn(process.execPath, args(...paths), {
+    env: env(log),
+    stdio: 'ignore',
+    detached: process.platform !== 'win32',
+    windowsHide: true,
+  });
+async function stopGroup(/** @type {import('node:child_process').ChildProcess} */ child) {
+  const pid = child.pid;
+  const exited =
+    child.exitCode !== null || child.signalCode !== null
+      ? Promise.resolve()
+      : new Promise((done) => child.once('exit', () => done(undefined)));
+  if (pid !== undefined) {
+    if (process.platform === 'win32') {
+      spawnSync('taskkill', ['/PID', String(pid), '/T', '/F'], { stdio: 'ignore', windowsHide: true });
+    } else {
+      try {
+        process.kill(-pid, 'SIGKILL');
+      } catch (error) {
+        if (error?.code !== 'ESRCH' && error?.code !== 'EPERM') throw error;
+      }
+    }
+  }
+  await exited;
+  if (pid !== undefined && process.platform !== 'win32') {
+    // On macOS (XNU killpg1), kill(-pgid, 0) returns EPERM while remaining group members are zombies
+    // awaiting PID 1 reap, then ESRCH once the group is gone.
+    const deadline = Date.now() + 5000;
+    while (Date.now() < deadline) {
+      try {
+        process.kill(-pid, 0);
+      } catch (error) {
+        if (error?.code === 'ESRCH') break;
+        if (error?.code !== 'EPERM') throw error;
+      }
+      await new Promise((done) => setTimeout(done, 20));
+    }
+  }
+}
 
 describe('B-118 test timing reporter', () => {
   it('lists each finished file with its time, slowest first, and the run end', () => {
@@ -78,7 +122,7 @@ describe('B-118 test timing reporter', () => {
 
   it('names the file that never finished when the run is stopped from outside', async () => {
     const f = files();
-    const child = spawn(process.execPath, args(f.quick, f.hung), { env: env(f.log), stdio: 'ignore' });
+    const child = startRun(f.log, f.quick, f.hung);
     try {
       // Stop the run once the finished file is logged, as the CI step limit would: the hung file stays open.
       const end = Date.now() + 20000;
@@ -89,7 +133,7 @@ describe('B-118 test timing reporter', () => {
       await new Promise((done) => setTimeout(done, 300));
       assert.equal(child.exitCode, null, 'the leaked timer keeps the run alive');
     } finally {
-      child.kill('SIGKILL');
+      await stopGroup(child);
     }
     const { done, unfinished, end } = summarize(readFileSync(f.log, 'utf8'));
     assert.deepEqual(
@@ -110,7 +154,7 @@ describe('B-118 test timing reporter', () => {
   // results behind the hung one, so the failing test was never named.
   it('names each failed test and its error as it happens, while another file keeps the run alive', async () => {
     const f = files();
-    const child = spawn(process.execPath, args(f.hung, f.failing), { env: env(f.log), stdio: 'ignore' });
+    const child = startRun(f.log, f.hung, f.failing);
     try {
       const end = Date.now() + 20000;
       while (!(existsSync(f.log) && /^done .*zfail\.test\.mjs/m.test(readFileSync(f.log, 'utf8')))) {
@@ -119,7 +163,7 @@ describe('B-118 test timing reporter', () => {
       }
       assert.equal(child.exitCode, null, 'the hung file keeps the run alive');
     } finally {
-      child.kill('SIGKILL');
+      await stopGroup(child);
     }
     const { failed, unfinished } = summarize(readFileSync(f.log, 'utf8'));
     assert.deepEqual(
