@@ -1,4 +1,5 @@
 import { Component, computed, DestroyRef, inject, signal } from '@angular/core';
+import { BxToggle } from '@voidbrain/bricks/components';
 import {
   deviceLine,
   pairingRefusal,
@@ -10,6 +11,7 @@ import {
 import { Language } from './language.ts';
 import { RequestError, Session } from './session.ts';
 import { Panel } from './ui.ts';
+import { WorkshopViewsStore } from './workshop-views.ts';
 
 interface Device {
   id: string;
@@ -34,7 +36,7 @@ type Note = {
  */
 @Component({
   selector: 'nerv-settings-panel',
-  imports: [Panel],
+  imports: [BxToggle, Panel],
   template: `
     <nerv-panel [heading]="t().stTitle" headingId="dash-settings" id="settings">
       <div class="cols">
@@ -156,6 +158,17 @@ type Note = {
             {{ deviceNote() ? say(deviceNote()) : t().stRevokeHint }}
           </p>
         </section>
+        <!-- F-166-T37: the Workshop's one saved Show done, the same value as its views and the Summary's switch. -->
+        <section class="block workshop" data-testid="st-workshop" [attr.aria-label]="t().stWorkshop">
+          <h3>{{ t().stWorkshop }}</h3>
+          <bx-toggle
+            data-testid="st-show-done"
+            [checked]="views().showDone"
+            (checkedChange)="viewsStore.set({ showDone: $event })"
+            >{{ t().wgShowDone }}</bx-toggle
+          >
+          <p class="meta">{{ t().stShowDoneHelp }}</p>
+        </section>
       </div>
       <details class="advanced">
         <summary class="meta">{{ t().stAdvanced }}</summary>
@@ -199,6 +212,17 @@ type Note = {
     }
     .block {
       min-width: 0;
+    }
+    .workshop {
+      /* The Show done switch (bx-toggle) reads the Bricks tokens: map them to the workspace's. */
+      --bx-text: var(--text);
+      --bx-text-muted: var(--muted);
+      --bx-border: var(--border);
+      --bx-control-border: var(--border);
+      --bx-surface: var(--panel);
+      --bx-surface-raised: var(--panel2);
+      --bx-accent: var(--accent);
+      --bx-on-accent: var(--brand-fg);
     }
     .grid {
       display: grid;
@@ -314,8 +338,11 @@ export class SettingsPanel {
     return a ? pairingView(a, location.hostname, this.language.lang()) : null;
   });
   private expiry: ReturnType<typeof setTimeout> | undefined;
+  protected readonly viewsStore = inject(WorkshopViewsStore);
+  protected readonly views = this.viewsStore.views;
 
   constructor() {
+    void this.viewsStore.read();
     void this.load();
     void this.loadDevices();
     inject(DestroyRef).onDestroy(() => clearTimeout(this.expiry));
