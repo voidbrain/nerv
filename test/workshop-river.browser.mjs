@@ -41,13 +41,16 @@ const WORDS = {
     planner: 'Day cells',
     zoom: 'Zoom',
     day: 'Day',
+    zooms: ['Day', 'Week', 'Month', '3 months', '6 months', 'All'],
+    toNow: /Now$/,
     stack: 'Steps Queue 2',
     lineFrom: 'Line from',
     lineTo: 'to',
     pickDay: /^Pick a day to see its sessions and nights\.$/m,
     widen: 'Widen the plan',
     stackAll: 'All steps',
-    planned: 'Planned: 2 queues (set here, not read from running agents)',
+    planned: 'Planned',
+    plannedInfo: 'Planned: 2 queues (set here, not read from running agents)',
     kept: /1\/10 done[\s\S]*9 h left \(estimate\)/,
     plannedBand: /0\/10 done/,
     runningBand: 'Running',
@@ -80,9 +83,12 @@ const WORDS = {
     planner: 'Celle dei giorni',
     zoom: 'Zoom',
     day: 'Giorno',
+    zooms: ['Giorno', 'Settimana', 'Mese', '3 mesi', '6 mesi', 'Tutto'],
+    toNow: /Adesso$/,
     stack: 'Passi Coda 2',
     stackAll: 'Tutti i passi',
-    planned: 'Previste: 2 code (impostate qui, non lette dagli agenti in esecuzione)',
+    planned: 'Previsto',
+    plannedInfo: 'Previste: 2 code (impostate qui, non lette dagli agenti in esecuzione)',
     kept: /1\/10 fatti[\s\S]*9 h rimaste \(stima\)/,
     plannedBand: /0\/10 fatti/,
     runningBand: 'In corso',
@@ -226,10 +232,19 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           assert.equal(heads.length, 2);
           assert.equal(heads[1][0].replace(/\u00a0/g, ' '), words.queue);
           assert.equal(heads[1][1].replace(/\u00a0/g, ' '), words.stack);
-          // F-170-T22: the queue count is a plan, said in words until the running queues drive it.
+          // F-170-T22: the queue count is a plan, said in words until the running queues drive it; F-181-T17: the Run
+          // block says Planned in one word, the sentence is its info button's name and tooltip.
           assert.equal(
-            await evaluate(`document.querySelector('[data-testid="rv-planned"]').textContent.trim()`),
+            await evaluate(
+              `document.querySelector('[data-testid="rv-run"] [data-testid="rv-planned"]').textContent.trim()`,
+            ),
             words.planned,
+          );
+          assert.equal(
+            await evaluate(
+              `document.querySelector('[data-testid="rv-planned-info"] button').getAttribute('aria-label')`,
+            ),
+            words.plannedInfo,
           );
           const zone = (z) =>
             `[...${river}.querySelectorAll('[data-zone="${z}"] bx-batch-band')].map((b) => b.dataset.batchId)`;
@@ -283,6 +298,24 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
             ),
             [words.zoom, words.day],
           );
+          // F-181-T18 (owner 2026-12-11): one time zoom list, Day to All.
+          assert.deepEqual(
+            await evaluate(
+              `[...${river}.querySelector('.bx-rv-zoom select').options].map((o) => o.textContent.trim())`,
+            ),
+            words.zooms,
+          );
+          // F-181-T18: after a scroll away from the now line, the Now button brings it back into view.
+          const area = `${river}.querySelector('bx-river .bx-rv-scroll')`;
+          await evaluate(`${area}.scrollTop = ${area}.scrollHeight`);
+          await until(`!!${river}.querySelector('.bx-rv-nowbtn')`, 5000);
+          assert.match(await evaluate(`${river}.querySelector('.bx-rv-nowbtn').textContent.trim()`), words.toNow);
+          await evaluate(`${river}.querySelector('.bx-rv-nowbtn').click()`);
+          await until(
+            `(() => { const a = ${area}.getBoundingClientRect(), n = ${river}.querySelector('.bx-rv-now').getBoundingClientRect(); return n.top >= a.top && n.bottom <= a.bottom; })()`,
+            5000,
+          );
+          await evaluate(`${area}.scrollTop = 0`);
 
           // B-338 (owner 2026-12-12, ten › marks and no step on every batch card): each band lists its open steps as
           // step cards (project, ID, title), never a bare row of icons; its done steps are counted on its meter line.
@@ -503,7 +536,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           await until(`/Q1·2/.test(${panelText})`, 5000);
           await evaluate(`${band('q1-b1')}.click()`);
           await until(`/Q1·1/.test(${panelText})`, 5000);
-          await evaluate(`document.querySelector('[data-testid="rv-planned"]').click()`);
+          await evaluate(`document.querySelector('[data-testid="rv-tools"]').click()`);
           await until(`!document.querySelector('[data-testid="rv-panel"]')`, 5000);
           await evaluate(`${band('q1-b2')}.click()`);
           await until(`/Q1·2/.test(${panelText})`, 5000);
@@ -540,7 +573,10 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           await evaluate(`${band('q1-b2')}.click()`);
           await until(`/Q1·2/.test(${panelText})`, 5000);
 
-          // F-181-T09: the what-if queue switch re-plans the river and is the Timeline's setting.
+          // F-181-T09: the what-if queue switch re-plans the river and is the Timeline's setting. F-181-T17: it sits in the
+          // Run block on top of the plan column, which the batch panel takes the place of: close the panel first.
+          await evaluate(`document.querySelector('[data-testid="rv-tools"]').click()`);
+          await until(`!!document.querySelector('[data-testid="rv-run"] [data-testid="rv-queues"]')`, 5000);
           const queues = (n) =>
             evaluate(
               `(() => { const s = document.querySelector('[data-testid="rv-queues"]'); s.value = '${n}'; s.dispatchEvent(new Event('change')); })()`,
@@ -552,6 +588,8 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           assert.equal(store.forecastSettings().get().queues, 3, 'saved as the Timeline setting');
           await queues(2);
           await until(`${river}.querySelectorAll('.bx-rv-head').length === 2`, 5000);
+          await evaluate(`${band('q1-b2')}.click()`);
+          await until(`/Q1·2/.test(${panelText})`, 5000);
           await evaluate(AXE_SOURCE);
           assert.deepEqual(await evaluate(textContrast('nerv-river')), [], 'every river text reads at WCAG AA');
           // B-338: the bands list their steps, so the panel opened above scrolled the view: axe reads it from its top.
@@ -646,6 +684,8 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           assert.equal(await evaluate(`localStorage.getItem('nerv.river.planWide')`), 'true');
           await evaluate(`${wide}.click()`);
           await until(`${width} === ${narrowW}`, 5000);
+          // F-181-T17: the Run block above leaves the sections less room: axe reads them from the top of their scroll.
+          await evaluate(`${plan}.querySelector('[data-testid="rv-plan-scroll"]').scrollTop = 0`);
           assert.deepEqual(
             await evaluate(axeRun('[data-testid="rv-plan"]')),
             { violations: [], undecided: [] },

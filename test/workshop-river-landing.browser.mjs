@@ -119,6 +119,13 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
             'the failed check opens its run',
           );
           assert.ok((await evaluate(text('[data-testid="wg-river"] [data-zone="past"]'))).includes(w.landed));
+          // F-181-T18: the past is grouped by train, each day line starting with a calendar icon before its day in words.
+          assert.deepEqual(
+            await evaluate(
+              `[...document.querySelectorAll('[data-testid="wg-river"] [data-zone="past"] .bx-rv-dayline')].map((l) => [!!l.querySelector('bx-icon[name="calendar"] svg'), l.textContent.trim().length > 0])`,
+            ),
+            [[true, true]],
+          );
           await evaluate(AXE_SOURCE);
           for (const width of [1440, 320]) {
             await page('Emulation.setDeviceMetricsOverride', {
