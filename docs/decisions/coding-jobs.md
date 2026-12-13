@@ -20,13 +20,20 @@ All three use the owner's existing command-line logins on the base; NERV stores 
 | Claude Code | `claude -p <prompt> --output-format json --permission-mode acceptEdits --max-budget-usd <limit> [--model M]` | the JSON result: final text, `total_cost_usd`, token usage, session id (for resume, F-090-T04) |
 | Codex | `codex exec --json -C <worktree> --sandbox workspace-write [-m M] <prompt>` | the JSON event stream: final message, token counts; cost is not reported (recorded as unknown) |
 | OpenCode | `opencode run --model ollama/<model> <prompt>` (OpenCode is not installed on NERV-01 on 2026-12-02: a missing binary is a named setup error) | final text; tokens from Ollama, cost 0 (local) |
-| claude-sdk (F-213-T02) | the Claude Agent SDK (`@anthropic-ai/claude-agent-sdk`) in the worktree: tools Read, Edit, Write, Glob, Grep, Bash; `acceptEdits`; any other call denied; model `claude-sonnet-5-5` (default) or `claude-haiku-5-5` | the result message: final text, `total_cost_usd`, tokens from `modelUsage`; billed to the owner's Console API credit |
+| claude-sdk (F-213-T02) | the Claude Agent SDK (`@anthropic-ai/claude-agent-sdk`) in the worktree: tools Read, Edit, Write, Glob, Grep, Bash; edits inside the worktree allowed, any other call the owner's own allow rules do not allow denied (the default mode, which `CLAUDE_CODE_SUBPROCESS_ENV_SCRUB` forces); the owner's user settings only, never the repository's; model `claude-sonnet-5-5` (default) or `claude-haiku-5-5` | the result message: final text, `total_cost_usd`, tokens from `modelUsage`; billed to the owner's Console API credit |
 
 claude-sdk is the one exception to "NERV stores no keys": the owner's Console API key, set with `nerv job key` at a
 hidden prompt, lives in NERV's private key store (`seat-keys/api-credit`, mode 600) and reaches only the SDK's
 environment; `nerv job key status` says only whether it is set. The credit covers the Agent SDK but not the Claude
 Code CLI (2026-12-13). Each job stops at `apiCredit.jobUsd` and no job starts past `apiCredit.dayUsd` for the owner's
-day (config.json; default $1 and $5), with the reason in words.
+day (config.json; default $1 and $5), with the reason in words. A job reserves its budget for the day when it starts
+and settles to its reported cost; a job with no result (cancel, timeout, SDK error) keeps the reservation. The SDK
+checks `maxBudgetUsd` between model calls, so one job can pass its cap by the cost of one call.
+
+`CLAUDE_CODE_SUBPROCESS_ENV_SCRUB=1` removes the key from the environment of the agent's Bash, hooks and MCP servers
+(checked 2026-12-13 with the bundled CLI against a local fake API). It does not hide it from `ps eww` on the CLI process
+itself, which a Bash command the owner's allow rules permit can read on macOS: the review of #1587 holds the PR until
+that is closed.
 
 `--permission-mode acceptEdits` (Claude) and `--sandbox workspace-write` (Codex) let the agent edit files in the
 worktree but keep shell and network actions under the agent's own guard; `bypassPermissions` and

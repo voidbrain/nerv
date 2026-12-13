@@ -488,7 +488,10 @@ export function writeSeatKey(home: string, id: string, key: string): void {
   if (!clean || /[\s]/.test(clean)) throw new Error('Invalid seat key.');
   const dir = join(home, 'seat-keys');
   mkdirSync(dir, { recursive: true, mode: 0o700 });
+  chmodSync(dir, 0o700);
   const file = seatKeyPath(home, id);
+  // An existing file keeps its mode on write: make it private before the key goes in.
+  if (existsSync(file)) chmodSync(file, 0o600);
   writeFileSync(file, clean + '\n', { mode: 0o600 });
   chmodSync(file, 0o600);
 }

@@ -1,5 +1,6 @@
 import type { DatabaseSync } from 'node:sqlite';
 import { existsSync } from 'node:fs';
+import { isAbsolute, relative, resolve } from 'node:path';
 import { query as sdkQuery, type Options, type SDKMessage } from '@anthropic-ai/claude-agent-sdk';
 import { scrubAgentEnv } from './coding-agents.ts';
 import { gitCommandEnv, toolDirs, type CodingJobAgentRunner } from './coding-job.ts';
@@ -36,15 +37,21 @@ export function apiCreditKeyStatus(home: string): string {
   return `API-credit key: ${existsSync(seatKeyPath(home, KEY_ID)) ? 'set' : 'not set'}`;
 }
 
-/** Each API-credit job's cost by the owner's local day, for the day cap. */
+/**
+ * Each API-credit job's cost by the owner's local day, for the day cap. A job reserves its whole budget when it starts
+ * and settles to its reported cost when it ends; without a result (cancel, timeout, SDK error) the reservation stays.
+ */
 export class ApiCreditSpend {
   private readonly db: DatabaseSync;
   constructor(db: DatabaseSync) {
     this.db = db;
     db.exec('CREATE TABLE IF NOT EXISTS api_credit_spend(day TEXT NOT NULL, usd REAL NOT NULL)');
   }
-  add(day: string, usd: number): void {
-    if (usd > 0) this.db.prepare('INSERT INTO api_credit_spend(day, usd) VALUES(?, ?)').run(day, usd);
+  add(day: string, usd: number): number {
+    return Number(this.db.prepare('INSERT INTO api_credit_spend(day, usd) VALUES(?, ?)').run(day, usd).lastInsertRowid);
+  }
+  settle(id: number, usd: number): void {
+    this.db.prepare('UPDATE api_credit_spend SET usd = ? WHERE rowid = ?').run(usd, id);
   }
   spentOn(day: string): number {
     const row = this.db.prepare('SELECT COALESCE(SUM(usd), 0) AS usd FROM api_credit_spend WHERE day = ?').get(day) as {
@@ -68,6 +75,35 @@ export interface ClaudeSdkRunnerOptions {
 }
 
 const usd = (n: number) => `$${n.toFixed(2)}`;
+
+/** Hides every run of 12 or more characters copied from the key, with or without its prefix. */
+export function hideKey(text: string, key: string): string {
+  const windows = new Set<string>();
+  for (let i = 0; i + 12 <= key.length; i++) windows.add(key.slice(i, i + 12));
+  let out = '';
+  let at = 0;
+  while (at < text.length) {
+    if (!windows.has(text.slice(at, at + 12))) {
+      out += text[at++];
+      continue;
+    }
+    let end = at + 12;
+    while (end < text.length && key.includes(text.slice(at, end + 1))) end++;
+    out += '[redacted]';
+    at = end;
+  }
+  return out;
+}
+
+const EDIT_TOOLS = new Set(['Edit', 'Write', 'NotebookEdit']);
+
+/** An edit tool's file is inside the worktree. */
+function insideWorktree(worktree: string, input: Record<string, unknown>): boolean {
+  const file = input.file_path ?? input.notebook_path;
+  if (typeof file !== 'string' || !file) return false;
+  const rel = relative(resolve(worktree), resolve(worktree, file));
+  return rel !== '' && !rel.startsWith('..') && !isAbsolute(rel);
+}
 const tail = (s: string, n = 600) => (s.length > n ? '…' + s.slice(-n) : s);
 
 export function createClaudeSdkRunner(options: ClaudeSdkRunnerOptions): CodingJobAgentRunner {
@@ -79,7 +115,7 @@ export function createClaudeSdkRunner(options: ClaudeSdkRunnerOptions): CodingJo
     const key = options.apiKey();
     if (!key) throw new Error('setup: no API-credit key: run nerv job key (it asks for the key without showing it)');
     // The key is hidden from everything the job shows, whatever the agent prints.
-    const hide = (text: string) => redactOutput(text.split(key).join('[redacted]'));
+    const hide = (text: string) => redactOutput(hideKey(text, key));
     const day = options.today();
     const spent = options.spend.spentOn(day);
     const left = options.caps.dayUsd - spent;
@@ -91,6 +127,8 @@ export function createClaudeSdkRunner(options: ClaudeSdkRunnerOptions): CodingJo
         costUsd: 0,
       };
     const budget = Math.min(options.caps.jobUsd, left);
+    // Reserved before the run, so a job started meanwhile sees it; settled to the cost when the result arrives.
+    const reservation = options.spend.add(day, budget);
     const abortController = new AbortController();
     let stopped: string | null = null;
     const stop = (why: string) => {
@@ -109,13 +147,24 @@ export function createClaudeSdkRunner(options: ClaudeSdkRunnerOptions): CodingJo
         options: {
           cwd: worktree,
           model,
-          // Only what the agent needs to find its tools, and the key; NERV's own secrets never pass.
-          env: { ...scrubAgentEnv(gitCommandEnv(env, toolDirs(env.HOME))), ANTHROPIC_API_KEY: key },
+          // Only what the agent needs to find its tools, and the key; NERV's own secrets never pass. The scrub makes the
+          // CLI strip Anthropic and cloud credentials from the environment of its Bash, hooks and MCP servers, and
+          // runs it in the default mode whatever is asked.
+          env: {
+            ...scrubAgentEnv(gitCommandEnv(env, toolDirs(env.HOME))),
+            ANTHROPIC_API_KEY: key,
+            CLAUDE_CODE_SUBPROCESS_ENV_SCRUB: '1',
+          },
           tools: SDK_TOOLS,
-          permissionMode: 'acceptEdits',
-          // A call the permission mode and the owner's allow rules do not already allow is denied, as in `claude -p`.
-          canUseTool: async (toolName) => ({ behavior: 'deny', message: `${toolName} is not allowed in a NERV job.` }),
-          settingSources: ['user', 'project', 'local'],
+          permissionMode: 'default',
+          // As `claude -p --permission-mode acceptEdits`: edits inside the worktree run; a call the owner's allow rules
+          // do not already allow is denied.
+          canUseTool: async (toolName, input) =>
+            EDIT_TOOLS.has(toolName) && insideWorktree(worktree, input)
+              ? { behavior: 'allow', updatedInput: input }
+              : { behavior: 'deny', message: `${toolName} is not allowed in a NERV job.` },
+          // The owner's own settings only: the repository's hooks, MCP servers and allow rules are not loaded.
+          settingSources: ['user'],
           systemPrompt: { type: 'preset', preset: 'claude_code' },
           maxBudgetUsd: budget,
           abortController,
@@ -129,7 +178,7 @@ export function createClaudeSdkRunner(options: ClaudeSdkRunnerOptions): CodingJo
       if (!result)
         return { testPassed: false, testSummary: 'claude-sdk ended without a result.', tokens: 0, costUsd: 0 };
       const costUsd = result.total_cost_usd;
-      options.spend.add(day, costUsd);
+      options.spend.settle(reservation, costUsd);
       let tokens = 0;
       for (const u of Object.values(result.modelUsage ?? {}))
         tokens += u.inputTokens + u.outputTokens + u.cacheReadInputTokens + u.cacheCreationInputTokens;
