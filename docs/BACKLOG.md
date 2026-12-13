@@ -9,11 +9,11 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 | | Features | | Bugs | |
 |---|---:|---:|---:|---:|
 | | **Opened** | **Closed** | **Opened** | **Closed** |
-| **This week** | 29 | 8 | 108 | 81 |
+| **This week** | 29 | 8 | 114 | 81 |
 
 | Status | Features | Bugs |
 |---|---:|---:|
-| **Open** | 104 | 120 |
+| **Open** | 104 | 126 |
 | **Require Human 🧑** | 17 | 14 |
 
 ### Require Human 🧑
@@ -38,7 +38,7 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 <!-- recap:end -->
 
 <!-- totals:start -->
-**Remaining effort:** 900.25 h agent + 29.25 h owner across 709 open steps of 103 features and 119 other records. 182.5 h of actual effort recorded on 159 steps. Generated from the task files.
+**Remaining effort:** 909.25 h agent + 29.25 h owner across 716 open steps of 103 features and 125 other records. 182.5 h of actual effort recorded on 159 steps. Generated from the task files.
 <!-- totals:end -->
 
 ## Work items
@@ -3279,6 +3279,129 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 ---
 
+### <a id="b-353"></a>[🐞 B-353](#top)
+
+**The River starts far down the page: an empty band above the queue heads**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🟡 Implemented | 🔶 P2 | 🟢 Small | 1 h | — | — | 🤖 | — | — |
+
+💻 **→** Next: B-353-T01 — No empty band above the River's queue heads (Implemented; verification pending).
+
+| | |
+|---|---|
+| **Issue** | Owner 2026-12-13 (~10:00) on the live River (NERV main, Bricks 0.28), verbatim: "day-week.. menu does nothing and is pushed down when ↕ Now button appears. it wasted space even in normal position. river starts almost mid page. river bottom is not at page bottom. the past, but check passed, but click do nothing.. whats up here? resized windows and resized again: nothing visible." Screenshots: /private/tmp/claude-501/s/732667796537/scratchpad/river-owner/67.png and 68.png. Defect (c). Reproduced: the River toolbar is 81 px tall for 32 px controls: the page's base label and input margins (20 px and 9 px, web/src/styles.css) apply to the Find field; with bx-river's own tools row (B-352) the queue heads start 142 px under the toolbar's top. |
+| **Reproduce** | Workshop, River, 1440 px: measure from the toolbar's top to the queue heads |
+| **Check** | Browser test committed failing first (B-353): the toolbar is one row (at most 48 px) and the queue heads start at most 24 px under it; en and it |
+
+**Steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
+|---|---|---|---|---|---|---|---|
+| 🟢 Small | <a id="b-353-t01"></a>B-353-T01 — No empty band above the River's queue heads | — | 0 h | 1 h | Implemented; verification pending | workshop-and-planning | [PR #1568](https://github.com/voidbrain/nerv/pull/1568) batch 55 |
+| 🟢 Small | **Total** | — | 0 h (0 of 1 steps recorded) | 1 h | 0 of 1 completed | | |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/B-353.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: B-353-T01: [PR #1568](https://github.com/voidbrain/nerv/pull/1568) batch 55. — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-13 |
+| Verification | Pending |
+| Reviewed | 2026-12-13 |
+
+</details>
+
+---
+
+### <a id="b-354"></a>[🐞 B-354](#top)
+
+**The River does not reach the bottom of the page**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🟡 Implemented | 🔶 P2 | 🟢 Small | 1 h | — | — | 🤖 | — | — |
+
+💻 **→** Next: B-354-T01 — The River fills the height left and scrolls inside (Implemented; verification pending).
+
+| | |
+|---|---|
+| **Issue** | Owner 2026-12-13 (~10:00) on the live River (NERV main, Bricks 0.28), verbatim: "day-week.. menu does nothing and is pushed down when ↕ Now button appears. it wasted space even in normal position. river starts almost mid page. river bottom is not at page bottom. the past, but check passed, but click do nothing.. whats up here? resized windows and resized again: nothing visible." Screenshots: /private/tmp/claude-501/s/732667796537/scratchpad/river-owner/67.png and 68.png. Defect (d). Reproduced: the river's scroll area height (room, F-181-T11/T23) subtracted the river's bottom minus the area's bottom; beside the plan column the grid row stretches the river, so that difference counted empty stretch (or, at the first measure, negative content) and the area ended about 70 px past the river's clipped bottom at 1440 x 1000 or far above it after later measures. |
+| **Reproduce** | Workshop, River, 1440 x 900: the scroll area's bottom against the river's and the view's |
+| **Check** | Browser test committed failing first (B-354): the scroll area ends inside the river within 4 px of its bottom, the river within 4 px of the view's bottom; en and it |
+
+**Steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
+|---|---|---|---|---|---|---|---|
+| 🟢 Small | <a id="b-354-t01"></a>B-354-T01 — The River fills the height left and scrolls inside | — | 0 h | 1 h | Implemented; verification pending | workshop-and-planning | [PR #1568](https://github.com/voidbrain/nerv/pull/1568) batch 55 |
+| 🟢 Small | **Total** | — | 0 h (0 of 1 steps recorded) | 1 h | 0 of 1 completed | | |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/B-354.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: B-354-T01: [PR #1568](https://github.com/voidbrain/nerv/pull/1568) batch 55. — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-13 |
+| Verification | Pending |
+| Reviewed | 2026-12-13 |
+
+</details>
+
+---
+
+### <a id="b-355"></a>[🐞 B-355](#top)
+
+**After resizing the window the River draws nothing below the first group**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🟡 Implemented | 🔶 P2 | 🟢 Small | 1 h | — | — | 🤖 | — | — |
+
+💻 **→** Next: B-355-T01 — The River redraws at its full height after any resize (Implemented; verification pending).
+
+| | |
+|---|---|
+| **Issue** | Owner 2026-12-13 (~10:00) on the live River (NERV main, Bricks 0.28), verbatim: "day-week.. menu does nothing and is pushed down when ↕ Now button appears. it wasted space even in normal position. river starts almost mid page. river bottom is not at page bottom. the past, but check passed, but click do nothing.. whats up here? resized windows and resized again: nothing visible." Screenshots: /private/tmp/claude-501/s/732667796537/scratchpad/river-owner/67.png and 68.png. Defect (f). Reproduced in a probe: 1440 to 600 px wide and back, the scroll area stays at its 96 px floor (Past and its day line only), as in 68.png: the stretched-river subtraction of B-354 kept shrinking it, and bx-river's queue tabs (below its phone width) come and go above the area without changing bx-river's size, so no resize observer measured again. |
+| **Reproduce** | Workshop, River, 1440 px: resize the window to 600 px wide and back to 1440 px: the river shows its first group only |
+| **Check** | Browser test committed failing first (B-355): after 600, 1440, 800 and 1440 px the scroll area is as tall as when opened and the queued batch is inside it; en and it |
+
+**Steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
+|---|---|---|---|---|---|---|---|
+| 🟢 Small | <a id="b-355-t01"></a>B-355-T01 — The River redraws at its full height after any resize | — | 0 h | 1 h | Implemented; verification pending | workshop-and-planning | [PR #1568](https://github.com/voidbrain/nerv/pull/1568) batch 55 |
+| 🟢 Small | **Total** | — | 0 h (0 of 1 steps recorded) | 1 h | 0 of 1 completed | | |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/B-355.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: B-355-T01: [PR #1568](https://github.com/voidbrain/nerv/pull/1568) batch 55. — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-13 |
+| Verification | Pending |
+| Reviewed | 2026-12-13 |
+
+</details>
+
+---
+
 ### <a id="b-360"></a>[🐞 B-360](#top)
 
 **A local Coordinator that drops a connection is reported as a tailnet problem**
@@ -4650,6 +4773,130 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Opened | 2026-12-12 |
 | Verification | Pending |
 | Reviewed | 2026-12-12 |
+
+</details>
+
+---
+
+### <a id="b-351"></a>[🐞 B-351](#top)
+
+**The River's Zoom changes nothing: Day and Week draw the same river**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🟡 Implemented | 🔶 P2 | 🟡 Medium | 2 h | — | — | 🤖 | — | — |
+
+💻 **→** Next: B-351-T01 — The River's Zoom regroups the pool by its level (Implemented; verification pending).
+
+| | |
+|---|---|
+| **Issue** | Owner 2026-12-13 (~10:00) on the live River (NERV main, Bricks 0.28), verbatim: "day-week.. menu does nothing and is pushed down when ↕ Now button appears. it wasted space even in normal position. river starts almost mid page. river bottom is not at page bottom. the past, but check passed, but click do nothing.. whats up here? resized windows and resized again: nothing visible." Screenshots: /private/tmp/claude-501/s/732667796537/scratchpad/river-owner/67.png and 68.png. Defect (a). Reproduced on queue-a/batch-54 (Bricks 0.30.0) in test/workshop-river-fit.browser.mjs: Day and Week draw the same pool heads; from Month out bx-river only folds the pool groups (its only zoom effect, F-033-T11), so Month, 3 months, 6 months and All look alike. NERV gives bx-river its pool groups (src/batch-river.ts riverPool, F-181-T14), always by day. |
+| **Reproduce** | Workshop, River, 1440 px: pick Week, then Day, in the Zoom select: the pool's group heads stay the same |
+| **Check** | Browser test committed failing first (test/workshop-river-fit.browser.mjs, B-351): each Zoom level draws its own pool heads, Week by week, Month by month, All in one group; unit test of riverPool's zoom spans; en and it; axe |
+
+**Steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
+|---|---|---|---|---|---|---|---|
+| 🟡 Medium | <a id="b-351-t01"></a>B-351-T01 — The River's Zoom regroups the pool by its level | — | 0 h | 2 h | Implemented; verification pending | workshop-and-planning | [PR #1568](https://github.com/voidbrain/nerv/pull/1568) batch 55 |
+| 🟡 Medium | **Total** | — | 0 h (0 of 1 steps recorded) | 2 h | 0 of 1 completed | | |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/B-351.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: B-351-T01: [PR #1568](https://github.com/voidbrain/nerv/pull/1568) batch 55. — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-13 |
+| Verification | Pending |
+| Reviewed | 2026-12-13 |
+
+</details>
+
+---
+
+### <a id="b-352"></a>[🐞 B-352](#top)
+
+**The River's Zoom takes a row of its own under the toolbar and moves down when Now shows**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🔴 Open | 🔶 P2 | 🟡 Medium | 2 h | `bricks:B-054-T01` | — | 🤖 | — | — |
+
+💻 **→** Next: B-352-T01 — The Zoom and the Now button on the River's one toolbar row (Implemented; verification pending).
+
+| | |
+|---|---|
+| **Issue** | Owner 2026-12-13 (~10:00) on the live River (NERV main, Bricks 0.28), verbatim: "day-week.. menu does nothing and is pushed down when ↕ Now button appears. it wasted space even in normal position. river starts almost mid page. river bottom is not at page bottom. the past, but check passed, but click do nothing.. whats up here? resized windows and resized again: nothing visible." Screenshots: /private/tmp/claude-501/s/732667796537/scratchpad/river-owner/67.png and 68.png. Defect (b). Reproduced on Bricks 0.30.0: bx-river draws its Zoom and Now in its own tools row above its scroll area (the Find row at 248-280 px, the Zoom at 316-353 px); the 36 px Now button makes that row taller when it shows. bx-river has no input to leave them to the host (recorded as 🧱 Bricks:B-054). |
+| **Reproduce** | Workshop, River, 1440 px: the Zoom sits on its own row right of the queues; scroll the river until ↕ Now shows: the row grows |
+| **Check** | Browser test committed failing first (B-352): the Zoom and the Now button on the Find row of the River toolbar, the toolbar keeps its row when Now shows; en and it; axe |
+
+**Steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Depends on | Unlocks | Areas | PRs |
+|---|---|---|---|---|---|---|---|---|---|
+| 🟢 Small | <a id="b-352-t01"></a>B-352-T01 — The Zoom and the Now button on the River's one toolbar row | — | 0 h | 1 h | Implemented; verification pending | — | — | workshop-and-planning | [PR #1568](https://github.com/voidbrain/nerv/pull/1568) batch 55 |
+| 🟢 Small | <a id="b-352-t02"></a>B-352-T02 — Adopt bx-river's host tools input and drop the River's ::ng-deep tools rule | — | 0 h | 1 h | Planned | `bricks:B-054-T01` | — | workshop-and-planning | — |
+| 🟡 Medium | **Total** | — | 0 h (0 of 2 steps recorded) | 2 h | 0 of 2 completed | | | | |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/B-352.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: B-352-T01: [PR #1568](https://github.com/voidbrain/nerv/pull/1568) batch 55. — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-13 |
+| Verification | Pending |
+| Reviewed | 2026-12-13 |
+
+</details>
+
+---
+
+### <a id="b-356"></a>[🐞 B-356](#top)
+
+**A past train and its PR chips do nothing on a click**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🔴 Open | 🔶 P2 | 🟡 Medium | 2 h | `bricks:B-055-T01` | — | ⏳ | — | — |
+
+💻 **→** Next: B-356-T01 — A train's head opens its detail; its PR links open a new tab (Planned).
+
+| | |
+|---|---|
+| **Issue** | Owner 2026-12-13 (~10:00) on the live River (NERV main, Bricks 0.28), verbatim: "day-week.. menu does nothing and is pushed down when ↕ Now button appears. it wasted space even in normal position. river starts almost mid page. river bottom is not at page bottom. the past, but check passed, but click do nothing.. whats up here? resized windows and resized again: nothing visible." Screenshots: /private/tmp/claude-501/s/732667796537/scratchpad/river-owner/67.png and 68.png. Defect (e). Checked on Bricks 0.30.0: each PR chip's #N is a link to its pull request (or the failed run) and a click opens it in the same tab, leaving the Workshop; the train head and its checks badge are plain text in bx-river (no output), so a click does nothing. Assumption (no question asked): the #N links open the PR in a new tab; the train head is a button that opens the train's detail beside the river as a batch card opens its group panel: its project and number, checks, merge time, each PR with its link and the batches it carried (F-181-T31). Both need bx-river: recorded as 🧱 Bricks:B-055. |
+| **Reproduce** | Workshop, River, a train landed in the last day: click its head or its checks badge: nothing; click #N: GitHub replaces the Workshop |
+| **Check** | After 🧱 Bricks:B-055 is released: browser test committed failing first: the train head is a button that opens the train panel (its PRs as links in a new tab, checks, merge time, batches), focus back on the head on close; a PR link opens a new tab; en and it; axe |
+
+**Steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Depends on | Unlocks | Areas | PRs |
+|---|---|---|---|---|---|---|---|---|---|
+| 🟡 Medium | <a id="b-356-t01"></a>B-356-T01 — A train's head opens its detail; its PR links open a new tab | — | 0 h | 2 h | Planned | `bricks:B-055-T01` | — | workshop-and-planning | [PR #1568](https://github.com/voidbrain/nerv/pull/1568) recorded |
+| 🟡 Medium | **Total** | — | 0 h (0 of 1 steps recorded) | 2 h | 0 of 1 completed | | | | |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/B-356.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: B-356-T01: [PR #1568](https://github.com/voidbrain/nerv/pull/1568) recorded. — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-13 |
+| Verification | Pending |
+| Reviewed | 2026-12-13 |
 
 </details>
 

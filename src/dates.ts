@@ -105,6 +105,14 @@ export function dayLabel(day: string, language: DateLanguage): string {
     .replace(',', '');
 }
 
+/** B-351: a month (YYYY-MM or a day in it) as its short name and year: "Dec 2026", "dic 2026". */
+export function monthLabel(month: string, language: DateLanguage): string {
+  const [y, m] = month.split('-').map(Number);
+  return dateTimeFormat(LOCALE[language], { timeZone: 'UTC', month: 'short', year: 'numeric' }).format(
+    new Date(Date.UTC(y!, m! - 1, 1)),
+  );
+}
+
 /** F-170-T23: the parts of the day a forecast start names, by the hour they begin (local time). */
 const PARTS = [
   { from: 23, part: 'night' },

@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "B-351",
+  "kind": "bug",
+  "title": "The River's Zoom changes nothing: Day and Week draw the same river",
+  "priority": "P2",
+  "opened": "2026-12-13",
+  "reviewed": "2026-12-13"
+}
