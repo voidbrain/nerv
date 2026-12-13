@@ -224,7 +224,8 @@
         "test/workshop-timeline-goal.browser.mjs",
         "test/workshop-branches.browser.mjs",
         "test/workshop-chain.browser.mjs",
-        "test/workshop-columns.browser.mjs"
+        "test/workshop-columns.browser.mjs",
+        "test/workshop-river-fit.browser.mjs"
       ],
       "families": [
         "workshop-search",

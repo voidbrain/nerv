@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "id": "B-354-T01",
+  "parent": "B-354",
+  "title": "The River fills the height left and scrolls inside",
+  "goal": "The River fills the height left and scrolls inside",
+  "status": "implemented",
+  "acceptance": [
+    "Browser test committed failing first (B-354): the scroll area ends inside the river within 4 px of its bottom, the river within 4 px of the view's bottom; en and it"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-13 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-13",
+    "agentHours": 1
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 1568,
+      "note": "batch 55"
+    }
+  ],
+  "areas": [
+    "workshop-and-planning"
+  ]
+}
