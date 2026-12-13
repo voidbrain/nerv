@@ -1,0 +1,52 @@
+{
+  "version": 1,
+  "id": "F-181-T30",
+  "parent": "F-181",
+  "title": "Run block: each run row links to ask Misato about its agents and to the code page",
+  "goal": "The links of F-181-T17 that wait on pieces NERV lacks, in an open run row",
+  "status": "planned",
+  "acceptance": [
+    "Split from F-181-T17 (Queue A batch 52, 2026-12-13), which built the Run block: an open run row links to ask Misato about its agents, once the Workshop chat can open with a question already filled in, and to the code page once it exists; until then neither link is drawn. + Queue's start after a step stays with F-185-T24",
+    "Italian and English; axe; one line each, the full text as the title; browser tests committed failing first"
+  ],
+  "dependsOn": [
+    "F-181-T17"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-12 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-12",
+    "agentHours": 1
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 1562,
+      "note": "batch 52"
+    }
+  ],
+  "areas": [
+    "workshop-and-planning"
+  ],
+  "relates": [
+    {
+      "step": "F-181-T17",
+      "kind": "distinct",
+      "why": "F-181-T17 keeps the Run block, its rows and Queues in parallel; this step keeps only the two links an open row adds once their targets exist"
+    }
+  ]
+}

@@ -11,12 +11,14 @@ export type Runner = (typeof RUNNERS)[number];
 
 /**
  * Each runner's models, a pick list, never free text: "default" is the runner's own configured default. Codex lists the
- * ChatGPT models its installed CLI lists (owner 2026-12-12, "Codex chatgpt"; F-185-T24). Antigravity and opencode-local
- * list their default alone until the owner names theirs (F-185-T24's question).
+ * ChatGPT models its installed CLI lists (owner 2026-12-12, "Codex chatgpt"; F-185-T24). Antigravity lists its Gemini 4
+ * tiers (owner 2026-12-13, F-185-T24). opencode-local lists its default alone until the owner names its models.
  */
 const MODELS: Record<Runner, readonly string[]> = {
   claude: ['default', ...CLOUD_MODELS],
-  antigravity: ['default'],
+  // Hydrogen (fast), Neon (middle), Carbon (deep reasoning); agy models prints each with an effort level, the medium
+  // one is listed (assumed).
+  antigravity: ['default', 'gemini-4-hydrogen-medium', 'gemini-4-neon-medium', 'gemini-4-carbon-medium'],
   codex: ['default', 'gpt-6-luna', 'gpt-5.6-luna'],
   'opencode-local': ['default'],
 };
@@ -144,4 +146,36 @@ export function addRun<S extends RunSettings>(settings: S, run: QueueRun): S & {
  */
 export function laterRuns(settings: RunSettings, now: number): QueueRun[] {
   return (settings.runs ?? []).filter((r) => r.start !== 'now' && r.start > now);
+}
+
+/** F-181-T17: one queue of a Run block row, with the run + Queue added for it, if any. */
+export interface RunAgent {
+  queue: number;
+  run: QueueRun | null;
+}
+
+/** F-181-T17: a Run block row: the queues that run now, or one queue set for a later time. */
+export interface RunRow {
+  start: 'now' | number;
+  agents: RunAgent[];
+}
+
+/**
+ * F-181-T17: the Run block's rows: first the queues in parallel, which run now, the last of them the ones + Queue added
+ * to start now (addRun counts them in); then each queue set for later, numbered after them as the river draws it.
+ */
+export function runRows(settings: RunSettings, now: number): RunRow[] {
+  const queues = settings.queues ?? 1;
+  const added = (settings.runs ?? []).filter((r) => r.start === 'now').slice(-queues);
+  const first = queues - added.length;
+  return [
+    {
+      start: 'now',
+      agents: Array.from({ length: queues }, (_, i) => ({ queue: i + 1, run: i < first ? null : added[i - first]! })),
+    },
+    ...laterRuns(settings, now).map((run, i) => ({
+      start: run.start,
+      agents: [{ queue: queues + i + 1, run }],
+    })),
+  ];
 }

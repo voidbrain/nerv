@@ -12,6 +12,7 @@
     "Start after a step, and a length until a named step is done, in the form, the menu and the chat",
     "The calendar shows each agent queue as a lane on the days it runs (beside the You and Night lanes of F-170-T15), and the same + Queue form opens from a day or a time slot there; a finite queue shows where it ends in both views",
     "Answered (owner, Sat 12 Dec ~23:15, in chat): \"Antigravity gemini 4 pro / flash\" · \"Codex chatgpt\" · \"should go with the best fitting not wasting, like you do, possible?\". Done in Queue A batch 51: codex offers default, gpt-6-luna and gpt-5.6-luna (the models the installed codex CLI 0.171 lists as visible; its configured default gpt-5.6-terra is hidden there); the form's refusals are words of the page's language (QueueRunError, en and it). Still open, owner question in plain words: the installed Antigravity CLI (agy models) lists no model called Pro or Flash; it lists Gemini 4 Neon, Carbon and Hydrogen (each Low to XHigh). Which of these is Gemini 4 Pro and which is Flash? Until then Antigravity offers its default alone. \"Best fitting, not wasting\" is the tier step 𖣂 NERV:F-185-T25.",
+    "Answered (owner, Sun 13 Dec, in chat, via the main session): \"antigravity: yes, they are the right names. Gemini 4 Neon (middle / high-efficiency frontier) $3 / 1M input tokens and $15 / 1M output tokens. Gemini 4 Carbon (heavy / deep-reasoning model) $4 / 1M input tokens and $20 / 1M output tokens. Gemini 4 Hydrogen (fast / everyday workhorse) $1.50 / 1M input tokens and $7.50 / 1M output tokens. don't know if prices useful, should be right\". Question closed. Done in Queue A batch 52: Antigravity offers default, gemini-4-hydrogen-medium, gemini-4-neon-medium and gemini-4-carbon-medium (agy models prints each tier only with an effort level, Low to XHigh, never alone; the medium one is listed, an assumption: say if another level, or every level, should be offered). The prices go to F-185-T25's cost line",
     "Italian and English; axe; unit and browser tests committed failing first"
   ],
   "dependsOn": [
@@ -46,6 +47,10 @@
     {
       "pr": 1561,
       "note": "Queue A batch 51"
+    },
+    {
+      "pr": 1562,
+      "note": "batch 52"
     }
   ],
   "areas": [
