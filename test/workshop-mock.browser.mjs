@@ -144,8 +144,8 @@ for (const [language, words] of /** @type {const} */ ([
             await evaluate(
               `[...document.querySelectorAll('[data-testid="wg-mock"] time')].map((t) => t.getAttribute('datetime'))`,
             ),
-            ['2026-12-11', '2026-12-12'],
-            'each picture dated',
+            ['2026-12-11', '2026-12-11', '2026-12-12'],
+            'each mock picture and the screenshot dated',
           );
           await evaluate(AXE_SOURCE);
           assert.deepEqual(await evaluate(AXE), NO_FINDINGS, 'axe with the mock open');
