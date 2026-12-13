@@ -11,7 +11,7 @@ Closed records in this archive, grouped by closing date (Monday–Sunday). Links
 
 | Closing week | Features closed | Bugs closed |
 |---|---:|---:|
-| [2026-12-07 – 2026-12-13](#archive-week-2026-12-07) | 8 | 81 |
+| [2026-12-07 – 2026-12-13](#archive-week-2026-12-07) | 10 | 91 |
 | [2026-11-30 – 2026-12-06](#archive-week-2026-11-30) | 8 | 23 |
 | [2026-11-23 – 2026-11-29](#archive-week-2026-11-23) | 11 | 34 |
 | [2026-11-16 – 2026-11-22](#archive-week-2026-11-16) | 21 | 32 |
@@ -12036,6 +12036,440 @@ Merged evidence: [PR #424](https://github.com/voidbrain/nerv/pull/424) delivered
 <summary>Next action, estimates and evidence</summary>
 
 **Next action / closure evidence:** Closed 2026-12-12: every step closed in the closing sweep #1536: its PRs merged and main CI green on the merge commit (run named on each step); acceptance automated. 2026-12-11: opened; first step F-210-T01. 2026-12-11 (Queue A batch 34): F-210-T01 implemented, page switches in a row of their own, tools in whole groups below.
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-11 |
+| Verification | Pending |
+| Reviewed | 2026-12-11 |
+
+</details>
+
+---
+
+## Closed 2026-12-13
+
+### B-269
+
+**A kept owner session whose evening passed with its steps open stays on that past day**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P2 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-13: Health sweep 2026-12-13: every step closed with its PR merged on green CI and a green main run (see each step).
+
+| | |
+|---|---|
+| **Issue** | Owner 2026-12-08 in chat: "calendar, what happens if i plan tasks in a slot but then i can't do them and they pass?". src/forecast.ts places a kept step (settings.confirmed) on its kept day (sessionOn(fixed)) even when that day is past, so the Timeline shows it in a session that already ended and nothing says it was missed; steps not kept simply roll to the next evening when the forecast recomputes. |
+| **Reproduce** | Keep a session for yesterday with an owner step still open: the forecast and the calendar show the step on yesterday's session, with no missed mark and no offer to move it |
+| **Check** | B-269-T01: a test with a kept day in the past fails first; a kept session whose day passed with steps open is marked missed (words and icon, not colour alone) and its steps go back to the next free session unless the owner keeps them again; Italian and English; axe |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-13: Health sweep 2026-12-13: every step closed with its PR merged on green CI and a green main run (see each step). 2026-12-08: opened; first step B-269-T01.
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-08 |
+| Verification | Pending |
+| Reviewed | 2026-12-08 |
+
+</details>
+
+---
+
+### B-341
+
+**Misato's system message has 684 bytes left under its limit**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P2 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-13: Health sweep 2026-12-13: every step closed with its PR merged on green CI and a green main run (see each step).
+
+| | |
+|---|---|
+| **Issue** | Found 2026-12-12 by the fresh-context review of #1540: with F-191-T06's two tool docs Misato's system message is 23,892 of 24,576 bytes (WORKER_MAX_INFER_SYSTEM_BYTES, src/model.ts:150); one more tool doc breaks the P3 placement probe (test/orchestration-selection.test.ts:408) |
+| **Reproduce** | Add one card tool doc of about 700 bytes and run test/orchestration-selection.test.ts |
+| **Check** | A test committed failing first that keeps at least 2 KB of headroom; tool docs shortened or loaded only for the tools a request can use, or the limit raised with a measured reason |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-13: Health sweep 2026-12-13: every step closed with its PR merged on green CI and a green main run (see each step). 2026-12-12: opened; first step B-341-T01. 2026-12-13 (Queue A batch 51): Queue A batch 50 (PR #1559) found the same limit, closer: with github.land_pr and github.train_add the message has 36 bytes left, so those two tools got no planner doc (like kaji.run) and Misato is not told about them. Recorded here, not as a new record. Owner decision, in plain words: when NERV adds a tool, Misato reads a list of every tool in her instructions, and that list now fills the space she is given. Either she gets the tools grouped by subject (a short index, and a subject's details only when a request needs them), or her space grows (which costs a little more time and memory on each answer). Which do you prefer? Until then, a new tool comes without a planner doc. 2026-12-13: owner decision in chat, "3 a": the tools grouped by subject, so the list stays under the probe limit as it grows; not a raised limit. Written in B-341-T01. 2026-12-13 (Queue C batch 3, B-341-T01): Misato already got her tools grouped by subject in the planner (F-113-T02: one line per subject, `tools.read` for a subject's docs); the 24 KiB limit was felt only by the P3 placement probe test, which sent the full list. Measured with every tool listed: 8,395 bytes with the index alone, 16,440 with the two largest subjects (agency, reminders) read in full; the full list would be 24,300 of 24,576. Land and Add to train now have planner docs (subject agency); the probe test sends the grouped message; `test/misato-system-room.test.ts` (committed failing first) keeps 2 KB of room with no subject or any two subjects read (`MAX_FREE_SUBJECT_READS`), in Italian and English. A request that reads three or more subjects in full can still grow past it; not seen so far. 2026-12-13: B-341-T01 implemented in #1566 (CI and landing pending). 2026-12-13 (review of #1566): besides `tools.read`, src/tool-index.ts opens a subject whenever an earlier step used one of its tools, so a multi-step request touching three subjects opens all three without a read. The full list measures 24,300 of 24,576 bytes: still under the limit, with little room; the 2 KB headroom test covers two opened subjects.
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-12 |
+| Verification | Pending |
+| Reviewed | 2026-12-12 |
+
+</details>
+
+---
+
+### B-337
+
+**Summary areas table: a value sort orders areas inside each macro-area but not the macro-areas**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P2 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-13: Health sweep 2026-12-13: every step closed with its PR merged on green CI and a green main run (see each step).
+
+| | |
+|---|---|
+| **Issue** | Owner 2026-12-12 in chat, with screenshots of the areas table sorted by Forecast end: "bug is areas ordered macroareas not?": yes; web/src/summary-panel.ts areaRows (F-198-T05) sorts each macro-area's areas and keeps the macro-areas in their fixed order |
+| **Reproduce** | Summary, areas table, sort by Forecast end or Hours left: the macro-area subtotal rows stay in the same order whichever direction |
+| **Check** | Test committed failing first: a value sort orders the macro-area groups by their subtotal value, areas inside each group by theirs, both following the direction; macro-area rows with no date (–) go last |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-13: Health sweep 2026-12-13: every step closed with its PR merged on green CI and a green main run (see each step). 2026-12-12: opened; first step B-337-T01. 2026-12-12: B-337-T01 implemented in #1548 (Queue A batch 41).
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-12 |
+| Verification | Pending |
+| Reviewed | 2026-12-12 |
+
+</details>
+
+---
+
+### B-301
+
+**The old dashboard's version button: its accessible name leaves out its visible text**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P3 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-13: Health sweep 2026-12-13: every step closed with its PR merged on green CI and a green main run (see each step).
+
+| | |
+|---|---|
+| **Issue** | F-190-T01's axe pass per route found it on 2026-12-10: on /dashboard/ the #build button shows v1.1357 while its aria-label read 'Version 1.1357. Commit … · click to copy', so axe reports label-content-name-mismatch (serious, WCAG 2.5.3) and a voice user saying the visible text does not reach it. |
+| **Reproduce** | npm run build, then node --test test/axe-routes.browser.mjs: /dashboard/: label-content-name-mismatch (serious): #build. |
+| **Check** | test/axe-routes.browser.mjs passes on /dashboard/ with no label-content-name-mismatch; the aria-label starts with the visible text (test/dashboard.test.ts). |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-13: Health sweep 2026-12-13: every step closed with its PR merged on green CI and a green main run (see each step). 2026-12-10: B-301-T01 implemented in #1415 with F-190-T01's axe pass; opened the same day. PR / evidence: [#1415](https://github.com/voidbrain/nerv/pull/1415)
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-10 |
+| Verification | Pending |
+| Reviewed | 2026-12-10 |
+
+</details>
+
+---
+
+### F-187
+
+**Graph problems fold into a section, and each says what happens next**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P2 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-13: Health sweep 2026-12-13: every step closed with its PR merged on green CI and a green main run (see each step).
+
+| | |
+|---|---|
+| **Issue** | Owner 2026-12-08 in chat, about "Graph problems: unknown-reference (coordinator:F-033-T15 depends on unknown reference project-harness:F-126-T01) …": "1- this can be very big, put in expandable section. 2- happens many time, what am i supposed to do?". The Workshop lists every graph problem in full above the graph, and says neither the cause nor who acts. Today's cause: the index dropped every Harness step (coordinator:B-019), so each reference to one is unknown. |
+| **Reproduce** | Workshop with a repository whose record check fails in the index: the Graph problems list grows by one line per reference to it |
+| **Check** | F-187-T01: the problems sit in a collapsed bx-disclosure with their count; each kind says in plain words what it means and who acts (nothing for the owner when an agent or the index fixes it); a repository the index could not read is one line naming the repository and its file, not one line per reference; Italian and English; axe; phone width |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-13: Health sweep 2026-12-13: every step closed with its PR merged on green CI and a green main run (see each step). 2026-12-10: F-187-T01 implemented (Queue B batch 5). 2026-12-08: opened; first step F-187-T01.
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-08 |
+| Verification | Pending |
+| Reviewed | 2026-12-08 |
+
+</details>
+
+---
+
+### F-186
+
+**The owner's availability in the calendar: days and evenings off, holidays, a session left empty stays empty**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P2 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-13: Health sweep 2026-12-13: every step closed with its PR merged on green CI and a green main run (see each step).
+
+| | |
+|---|---|
+| **Issue** | Owner 2026-12-08 in chat: "i tried moving out the 30min planned for today, today was refilled again. should also mark day slot not available, already planned? should see formatted dates / names of week in week view, month view small squares? chrismas, weekends, etc?". src/forecast.ts gives the owner a 30-minute session every evening (SESSION_HOUR 19) and fills tonight's with the next owner step, so a step moved out of today is replaced at once; there is no way to say an evening is not available, and holidays and weekends are not distinguished. |
+| **Reproduce** | Timeline calendar: move today's owner step to another day; today's session is filled again with the next owner step |
+| **Check** | F-186-T01 design (owner picks); then Bricks bx-calendar marks days off and draws the month view as small day squares (weekday names are already F-170-T10); NERV stores availability, the forecast skips days off and keeps an emptied evening empty; Italian and English; axe; phone width |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-13: Health sweep 2026-12-13: every step closed with its PR merged on green CI and a green main run (see each step). 2026-12-10: F-186-T02 implemented (Queue B batch 5): availability stored with the forecast settings and used by the forecast; the calendar marks days off and holidays. 2026-12-10 (F-190-T01): the owner decided F-186-T01 (closed), so the Decision cue is No. 2026-12-08: opened; first step F-186-T01.
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-08 |
+| Verification | Pending |
+| Reviewed | 2026-12-08 |
+
+</details>
+
+---
+
+### B-298
+
+**Workshop hover flashes: moving between cards resets every card for a moment**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P2 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-13: Health sweep 2026-12-13: every step closed with its PR merged on green CI and a green main run (see each step).
+
+| | |
+|---|---|
+| **Issue** | Owner 2026-12-09: hovering a card selects it with its connected cards and dims the rest; moving to the next card passes through the gap, where everything returns to normal, then dims again: a flash. NERV's Workshop graph and list clear the highlight on mouseleave at once (focusedId.set(''), web/src/work-graph.ts); bricks bx-work-graph does the same (bricks:B-022) |
+| **Reproduce** | Workshop, Graph or List: move the pointer from one card to a neighbour |
+| **Check** | Browser test with a fake clock |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-13: Health sweep 2026-12-13: every step closed with its PR merged on green CI and a green main run (see each step). 2026-12-10: B-298-T01 implemented in #1433 (Queue A): the highlight stays 150 ms after leaving a card. 2026-12-09: opened; first step B-298-T01.
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-09 |
+| Verification | Pending |
+| Reviewed | 2026-12-09 |
+
+</details>
+
+---
+
+### B-349
+
+**Windows: the F-013 runtime-load test fails with EPERM removing its temp folder**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P3 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-13: Health sweep 2026-12-13: every step closed with its PR merged on green CI and a green main run (see each step).
+
+| | |
+|---|---|
+| **Issue** | test/runtime-load.test.ts:11 (F-013, 10,000 history rows) failed on Windows CI on #1559 (run 49034976639, job 150827733652) with EPERM removing its nerv-load-* temp folder: the test removes it with a plain rmSync, not the shared retrying helper B-076-T07 gave the bootstrap fixture |
+| **Reproduce** | Windows CI only; it does not reproduce on a Mac |
+| **Check** | test/runtime-load.test.ts removes its temp folder with removeDir from test/fixtures/teardown.ts; the next five Windows runs pass the file without a rerun |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-13: Health sweep 2026-12-13: every step closed with its PR merged on green CI and a green main run (see each step). 2026-12-12: opened; first step B-349-T01. 2026-12-13: B-349-T01 implemented in Queue A batch 53 (removeDir, as B-076-T07).
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-12 |
+| Verification | Pending |
+| Reviewed | 2026-12-12 |
+
+</details>
+
+---
+
+### B-344
+
+**Reconcile NERV to 🦺 Harness 13.1.1**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P2 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-13: Health sweep 2026-12-13: every step closed with its PR merged on green CI and a green main run (see each step).
+
+| | |
+|---|---|
+| **Issue** | NERV is on 🦺 Harness 13.0.0; 13.1.0 and 13.1.1 are out (merge-when-green: the lander's shared lock under both names, a single ready PR lands with the repository's others, joined PRs, exit 6 of a joined PR's watch never ends the run). Agent-speed release: reconciled at once, an exception to reconciling only when the template backlog is empty (Queue A batch 41). |
+| **Reproduce** | node tools/check-harness.mjs lists tools/merge-when-green.mjs and docs/agents/parallel-work.md to update from v13.1.1 |
+| **Check** | check-harness matches v13.1.1 except tools/verification.mjs, whose project JSDoc difference B-275-T02 owns; check:fast, npm test and the build pass; CI green. |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-13: Health sweep 2026-12-13: every step closed with its PR merged on green CI and a green main run (see each step). 2026-12-12: opened; first step B-344-T01. 2026-12-12: B-344-T01 implemented in #1548 (Queue A batch 41).
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-12 |
+| Verification | Pending |
+| Reviewed | 2026-12-12 |
+
+</details>
+
+---
+
+### B-284
+
+**The Now lane keeps finished steps: Now (9) has one open step**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P2 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-13: Health sweep 2026-12-13: every step closed with its PR merged on green CI and a green main run (see each step).
+
+| | |
+|---|---|
+| **Issue** | Owner 2026-12-09 ("Now (9) is it real?"): the Now pins in 🚦 Coordinator docs/solution-positions.json name 9 steps; 8 are done (nerv:B-221-T01 and T02, project-harness:F-127-T01 and nerv:F-164-T12 and F-181-T01 closed; coordinator:F-033-T30, nerv:F-164-T03 and F-164-T04 verified), only nerv:F-181-T03 is open. Nothing drops a pin when its step finishes, and the Workshop counts and lists them all. |
+| **Reproduce** | Open the Workshop's Arrange: Now (9) lists nerv:B-221-T01, closed. |
+| **Check** | B-284-T01: a failing test first; the Now lane counts and shows open steps only, and Arrange offers Remove the done pins as a draft (one reorder proposal to the Coordinator); a step that finishes leaves Now on the next reorder. |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-13: Health sweep 2026-12-13: every step closed with its PR merged on green CI and a green main run (see each step). 2026-12-10: B-284-T01 implemented in #1430 (Queue A): Now counts open steps only; Arrange removes the done pins as a draft. 2026-12-09: opened; first step B-284-T01.
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-09 |
+| Verification | Pending |
+| Reviewed | 2026-12-09 |
+
+</details>
+
+---
+
+### B-302
+
+**The old dashboard's blinking sortie badge fades its text below contrast**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P3 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-13: Health sweep 2026-12-13: every step closed with its PR merged on green CI and a green main run (see each step).
+
+| | |
+|---|---|
+| **Issue** | F-190-T01's axe pass per route found it on 2026-12-10: in the Eva theme the active sortie's phase badge (.badge.b-info.blink on /dashboard/) pulsed its opacity to 0.35, so its 9 px text fell to 1.73:1 against the panel (axe color-contrast, serious; AA asks 4.5:1). The style guide says never fade below text contrast. |
+| **Reproduce** | With an active sortie open the old /dashboard/ in the Eva theme and run axe while the badge is dim: node --test test/axe-routes.browser.mjs (fails at the dim phase). |
+| **Check** | The badge pulses its tint, never its text; test/axe-routes.browser.mjs passes on /dashboard/ with an active sortie, run three times. |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-13: Health sweep 2026-12-13: every step closed with its PR merged on green CI and a green main run (see each step). 2026-12-10: B-302-T01 implemented in #1415 with F-190-T01's axe pass; opened the same day. PR / evidence: [#1415](https://github.com/voidbrain/nerv/pull/1415)
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-10 |
+| Verification | Pending |
+| Reviewed | 2026-12-10 |
+
+</details>
+
+---
+
+### B-335
+
+**Reconcile NERV to 🦺 Harness 13.0.0**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P2 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-13: Health sweep 2026-12-13: every step closed with its PR merged on green CI and a green main run (see each step).
+
+| | |
+|---|---|
+| **Issue** | NERV is on 🦺 Harness 12.9.1; 13.0.0 is out (built backlog views are the default, one landing queue per repository, --expect, new.mjs --area, proposals blocks). Owner 2026-12-11 in chat: "Update NERV to 🦺 Harness 13.0.0" (an exception to reconciling only when the template backlog is empty). |
+| **Reproduce** | node tools/check-harness.mjs lists 17 copied files to update and 4 adapted files to reconcile by hand against v13.0.0. |
+| **Check** | check-harness matches v13.0.0 except tools/verification.mjs, whose project JSDoc difference B-275-T02 owns; check:fast, npm test and the build pass; CI green. |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-13: Health sweep 2026-12-13: every step closed with its PR merged on green CI and a green main run (see each step). 2026-12-13 (Queue C batch 5): T02 implemented in #1577: the 56 open steps without an area each take one; check:backlog warns on none. 2026-12-11: B-335-T01 implemented in #1529 (17 copied files from v13.0.0, three adapted backlog pages and CI's views step; built views were already on). B-335-T02 gives the 64 open steps without an area one. 2026-12-11: opened; first step B-335-T01. PR / evidence: [#1529](https://github.com/voidbrain/nerv/pull/1529)
 
 **Estimates:** No remaining effort.
 
