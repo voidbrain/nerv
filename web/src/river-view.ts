@@ -54,7 +54,7 @@ import { PlanColumn } from './plan-column.ts';
 import { PositionsDraft } from './positions-draft.ts';
 import { QueueForm } from './queue-form.ts';
 import { RunBlock } from './run-block.ts';
-import { laterRuns, queueLetter, runRows } from '../../src/queue-runs.ts';
+import { batchRunner, laterRuns, queueLetter, runRows } from '../../src/queue-runs.ts';
 
 const FOLD_KEY = 'nerv.river.folded';
 const ZOOMS: readonly PoolZoom[] = ['day', 'week', 'month', '3m', '6m', 'all'];
@@ -721,15 +721,26 @@ export class RiverView {
       '\u00a0',
     );
   }
-  /** Each queue's runner, from the Run block's rows (src/queue-runs.ts), the later queues numbered after the rest. */
-  private readonly runners = computed(
-    () =>
-      new Map(
-        runRows({ ...this.store.saved(), queues: this.settings().queues + this.extra() }, this.now)
-          .flatMap((r) => r.agents)
-          .flatMap((a) => (a.run ? [[a.queue, a.run.runner] as const] : [])),
-      ),
-  );
+  /**
+   * Each queue's runner, from the Run block's rows (src/queue-runs.ts), the later queues numbered after the rest;
+   * B-368: a running batch names the runner that actually ran it instead.
+   */
+  private readonly runners = computed(() => {
+    const set = new Map(
+      runRows({ ...this.store.saved(), queues: this.settings().queues + this.extra() }, this.now)
+        .flatMap((r) => r.agents)
+        .flatMap((a) => (a.run ? [[a.queue, a.run.runner as string] as const] : [])),
+    );
+    for (const b of this.plan().filter((x) => x.zone === 'running')) {
+      const ran = batchRunner(
+        b.steps.map((s) => s.id),
+        this.jobs(),
+        null,
+      );
+      if (ran) set.set(b.queue, ran);
+    }
+    return set;
+  });
   /** The queues the river draws: the queues in parallel, and the agents a what-if adds now (F-181-T21). */
   protected readonly queueNames = computed(() => this.namesFor(this.settings().queues + this.extra()));
   /** F-185-T10: the queues, then those set for a later time, their heads dashed with when they start. */
@@ -1163,7 +1174,8 @@ export class RiverView {
         waitsOnOwner: t.rvBandWaitsOnOwner,
         you: t.rvBandYou,
       },
-      status: { running: t.rvRunning, waiting: t.rvWaiting, done: t.rvDone, blocked: t.rvBlocked },
+      // B-368: a store batch with every step done or skipped reads Finished until its sweep.
+      status: { running: t.rvRunning, waiting: t.rvWaiting, done: t.rvFinished, blocked: t.rvBlocked },
       done: t.rvDone,
       hoursLeft: t.rvHoursLeft,
       landing: t.rvLanding,

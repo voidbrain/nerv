@@ -4,6 +4,7 @@
  * TypeScript.
  */
 import { CLOUD_MODELS } from './cloud-models.ts';
+import type { CodingJobSummary } from './coding-job-output.ts';
 
 /** The runners F-185-T03 names. */
 export const RUNNERS = ['claude', 'antigravity', 'codex', 'opencode-local'] as const;
@@ -183,4 +184,18 @@ export function runRows(settings: RunSettings, now: number): RunRow[] {
       agents: [{ queue: queues + i + 1, run }],
     })),
   ];
+}
+
+/**
+ * B-368-T01: the runner that ran a queue's batch, for its head: the agent it reported (`nerv queue N start`), else the
+ * newest NERV coding job on one of its steps; null with neither, and the head names the run + Queue set, if any.
+ */
+export function batchRunner(
+  steps: readonly string[],
+  jobs: readonly Pick<CodingJobSummary, 'repoId' | 'stepId' | 'agent' | 'started'>[],
+  reported: string | null,
+): string | null {
+  if (reported) return reported;
+  const ran = jobs.filter((j) => j.stepId && steps.includes(`${j.repoId}:${j.stepId}`));
+  return ran.sort((a, b) => b.started.localeCompare(a.started))[0]?.agent ?? null;
 }
