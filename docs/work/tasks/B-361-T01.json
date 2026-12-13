@@ -1,0 +1,37 @@
+{
+  "version": 1,
+  "id": "B-361-T01",
+  "parent": "B-361",
+  "title": "Failing browser test at 390 px, then the River fills the height on a phone",
+  "goal": "Failing browser test at 390 px, then the River fills the height on a phone",
+  "status": "planned",
+  "acceptance": [
+    "At 390 px the River fills the space below its toolbar to the bottom of the page and shows the chosen queue's past line, landing, now line, running batch and the flow as in mock2-390.png; a browser test at 390x844 and 390x1600 measures the River's height (at least the window minus the header) and finds the running batch visible; the side-by-side picture beside mock2-390.png in the step evidence"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "2 h agent",
+    "basis": "Estimated 2026-12-13 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-13",
+    "agentHours": 2
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "workshop-and-planning"
+  ]
+}

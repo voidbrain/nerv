@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "B-361",
+  "kind": "bug",
+  "title": "At 390 px the River collapses to a thin strip: past, run block and flow are not visible",
+  "priority": "P1",
+  "opened": "2026-12-13",
+  "reviewed": "2026-12-13"
+}
