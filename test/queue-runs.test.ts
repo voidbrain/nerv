@@ -11,6 +11,8 @@ import {
   RUNNERS,
   runnerModels,
   laterRuns,
+  MAX_QUEUES,
+  queueLetter,
   runRows,
 } from '../src/queue-runs.ts';
 import { messages } from '../web/src/i18n.ts';
@@ -140,5 +142,11 @@ describe('F-181-T17 the Run block rows', () => {
     const run = { runner: 'codex' as const, model: 'default', start: 'now' as const };
     assert.deepEqual(runRows({ queues: 1, runs: [run, run] }, AT), [{ start: 'now', agents: [{ queue: 1, run }] }]);
     assert.deepEqual(runRows({}, AT), [{ start: 'now', agents: [{ queue: 1, run: null }] }]);
+  });
+});
+
+describe('queueLetter', () => {
+  it('names queues by letter, as the river v2 mock does: A for the first, H for the eighth', () => {
+    assert.deepEqual([1, 2, 3, MAX_QUEUES].map(queueLetter), ['A', 'B', 'C', 'H']);
   });
 });

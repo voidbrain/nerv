@@ -17,8 +17,13 @@ import { AXE_SOURCE, axeRun } from './fixtures/axe.mjs';
 
 const RUN = 'https://github.com/voidbrain/alpha/actions/runs/7/job/8';
 const WORDS = {
-  en: { landing: 'Landing', train: 'Alpha · train #101', failed: 'check failed', landed: 'Alpha · train #99' },
-  it: { landing: 'Atterraggio', train: 'Alpha · treno #101', failed: 'controllo fallito', landed: 'Alpha · treno #99' },
+  en: { landing: 'Landing', train: 'Train #101', failed: 'check failed', landed: 'Train #99 · landed ' },
+  it: {
+    landing: 'Atterraggio',
+    train: 'Treno #101',
+    failed: 'controllo fallito',
+    landed: 'Treno #99 · atterrato alle ',
+  },
 };
 
 for (const language of /** @type {const} */ (['en', 'it'])) {
@@ -68,6 +73,8 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
               failed: [],
               landed: true,
               mergedAt: new Date(Date.now() - 3600_000).toISOString(),
+              startedAt: null,
+              prs: [7, 8].map((number) => ({ number, title: null, checks: 'passed', merged: true })),
             },
             {
               repo: 'alpha',
@@ -77,6 +84,8 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
               failed: [{ name: 'browser (it)', url: RUN }],
               landed: false,
               mergedAt: null,
+              startedAt: null,
+              prs: [11, 12].map((number) => ({ number, title: null, checks: 'failed', merged: false })),
             },
           ],
         }),

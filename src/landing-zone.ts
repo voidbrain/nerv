@@ -20,6 +20,17 @@ export interface LandingTrainView {
   failed: { name: string; url: string }[];
   landed: boolean;
   mergedAt: string | null;
+  /** When the train's PR was opened, the time it started landing. */
+  startedAt: string | null;
+  /** Each member PR, from the same list: its title and its own checks (null when the list does not hold it). */
+  prs: LandingMemberView[];
+}
+
+export interface LandingMemberView {
+  number: number;
+  title: string | null;
+  checks: LandingChecks | null;
+  merged: boolean;
 }
 
 export type LandingZoneView = { state: 'ready'; trains: LandingTrainView[] } | { state: 'failed'; reason: string };
@@ -35,6 +46,20 @@ const WORD = { passed: 'passed', pending: 'running', failed: 'failed', none: 'wa
 export function landingTrains(repo: string, list: unknown, now: number): LandingTrainView[] {
   if (!Array.isArray(list)) throw new Error('gh answered something that is not a list of pull requests');
   const trains: LandingTrainView[] = [];
+  const byNumber = new Map(
+    (list as Record<string, unknown>[]).flatMap((r) => (typeof r?.number === 'number' ? [[r.number, r] as const] : [])),
+  );
+  const member = (number: number): LandingMemberView => {
+    const raw = byNumber.get(number);
+    if (!raw) return { number, title: null, checks: null, merged: false };
+    const pr = parsePrState(repo, number, raw);
+    return {
+      number,
+      title: typeof raw.title === 'string' ? raw.title : null,
+      checks: WORD[pr.checks],
+      merged: pr.state === 'merged',
+    };
+  };
   for (const raw of list as Record<string, unknown>[]) {
     const branch = TRAIN.exec(String(raw?.headRefName ?? ''));
     if (!branch || typeof raw.number !== 'number') continue;
@@ -42,14 +67,17 @@ export function landingTrains(repo: string, list: unknown, now: number): Landing
     const mergedAt = typeof raw.mergedAt === 'string' ? raw.mergedAt : null;
     if (pr.state === 'closed' || (pr.state === 'merged' && !(mergedAt && now - Date.parse(mergedAt) < DAY_MS)))
       continue;
+    const members = branch[1]!.split('-').map(Number);
     trains.push({
       repo,
       number: raw.number,
-      members: branch[1]!.split('-').map(Number),
+      members,
       checks: WORD[pr.checks],
       failed: failedChecks(pr, raw),
       landed: pr.state === 'merged',
       mergedAt,
+      startedAt: typeof raw.createdAt === 'string' ? raw.createdAt : null,
+      prs: members.map(member),
     });
   }
   return trains.sort((a, b) => a.number - b.number);
@@ -96,7 +124,7 @@ export class LandingZoneReader {
           '--limit',
           '30',
           '--json',
-          `number,mergedAt,${PR_VIEW_FIELDS}`,
+          `number,title,createdAt,mergedAt,${PR_VIEW_FIELDS}`,
         ]);
         trains.push(...landingTrains(repo, JSON.parse(out), now));
       } catch (e) {

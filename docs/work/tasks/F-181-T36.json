@@ -1,0 +1,43 @@
+{
+  "version": 1,
+  "id": "F-181-T36",
+  "parent": "F-181",
+  "title": "Owner decision: which milestones the River's future draws",
+  "goal": "The future shows the key points the owner wants, not one milestone per feature",
+  "status": "planned",
+  "acceptance": [
+    "Found by F-181-T33 (Queue A batch 56) comparing the built River with docs/design/river-v2/mock2-1440.png: NERV draws a milestone for every area and feature whose open steps all land, so a pool of small features reads as a column of milestones; the mock shows a few key points (\"~18 Dec · area workshop-and-planning complete\", \"~8 Jan · River v2 complete\")",
+    "🧑 The owner picks the rule (for example areas, and features with at least N open steps, or features the owner marks); then the pool follows it, with a test"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.25 h agent",
+    "basis": "Estimated 2026-12-13 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-13",
+    "agentHours": 0.25
+  },
+  "category": "owner-check",
+  "prs": [
+    {
+      "pr": 1573,
+      "note": "Queue A batch 56"
+    }
+  ],
+  "areas": [
+    "workshop-and-planning"
+  ]
+}
