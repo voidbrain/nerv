@@ -96,11 +96,26 @@ export function writeReport(report,output){
  let parent=dirname(path);while(parent!==dirname(parent)){try{if(lstatSync(parent).isSymbolicLink())throw Error('Refusing symlink evidence parent');}catch(e){if(e.code!=='ENOENT')throw e;}parent=dirname(parent);}
  mkdirSync(dirname(path),{recursive:true,mode:0o700});writeFileSync(path,JSON.stringify(report,null,2)+'\n',{flag:'wx',mode:0o600});return path;
 }
+// B-350: a group past half its time budget fails, so a growing group is split before CI cuts it off.
+function budgetError(id,durationMs,groupTimeoutMs){const half=Math.floor(groupTimeoutMs/2);return durationMs>half?`Group ${id} exceeded 50% of time budget (${durationMs}ms > ${half}ms)`:null;}
+function checkGroupBudgets(report){
+ const limit=report?.limits?.groupTimeoutMs;
+ if(!Number.isSafeInteger(limit)||limit<=0||!Array.isArray(report?.results))throw Error('Invalid evaluation report budget limits');
+ for(const r of report.results){const error=typeof r?.durationMs==='number'?budgetError(r.id,r.durationMs,limit):null;if(error)throw Error(error);}
+}
 export async function run(args=[],{supervised=false}={}){
  const config=options(args),suite=readSuite();
- if(config.check)return {checked:true,id:suite.id,groups:suite.groups.length};
+ if(config.check){
+  if(config.output){
+   const report=JSON.parse(readFileSync(resolve(root,config.output),'utf8'));
+   checkGroupBudgets(report);
+   return {checked:true,id:suite.id,groups:suite.groups.length,reportGroups:report.results.length};
+  }
+  return {checked:true,id:suite.id,groups:suite.groups.length};
+ }
  const selected=config.only?suite.groups.filter(g=>g.id===config.only):suite.groups;
  if(!selected.length)throw Error('Unknown evaluation group');
+ const groupTimeoutMs=300000;
  const started=new Date().toISOString(),results=[],deadline=Date.now()+900000,revision=evidenceRevision(selected.some(g=>g.id.startsWith('browser')));
  for(let iteration=0;iteration<config.repeat;iteration++){
   // The seed controls group ordering; native integration clocks and real model sampling are not deterministic.
@@ -109,14 +124,17 @@ export async function run(args=[],{supervised=false}={}){
    if(Date.now()>=deadline){results.push({id:group.id,iteration:iteration+1,status:'not-run',counts:{tests:0,passed:0,failed:0,skipped:0},error:'Suite time budget exhausted'});continue;}
    process.stderr.write(`Evaluating ${group.id} (${iteration+1}/${config.repeat})\n`);
    const childEnv={...process.env,NERV_EVAL_SEED:String((config.seed+iteration)>>>0)};delete childEnv.NODE_TEST_CONTEXT;
-   const begin=performance.now();const child=await runProcess(['--test','--test-reporter=tap','--test-concurrency=1',...group.files],{timeoutMs:Math.min(300000,deadline-Date.now()),env:childEnv,supervised});
+   const begin=performance.now();const child=await runProcess(['--test','--test-reporter=tap','--test-concurrency=1',...group.files],{timeoutMs:Math.min(groupTimeoutMs,deadline-Date.now()),env:childEnv,supervised});
+   const durationMs=Math.round(performance.now()-begin);
+   const overBudget=child.error?null:budgetError(group.id,durationMs,groupTimeoutMs),effectiveError=child.error||overBudget;
    const output=(child.stdout||'')+'\n'+(child.stderr||'');const count=key=>Number(new RegExp('^# '+key+' (\\d+)','m').exec(output)?.[1]||0);
    if(child.status!==0)process.stderr.write(clean(output)+'\n');
-   results.push({id:group.id,iteration:iteration+1,families:group.families,files:group.files,status:!child.error&&child.status===0&&count('tests')>=group.minimumTests&&count('pass')>0&&count('fail')===0?'passed':'failed',counts:{tests:count('tests'),passed:count('pass'),failed:count('fail'),skipped:count('skipped')},durationMs:Math.round(performance.now()-begin),exitCode:child.status,error:child.error?clean(child.error):null,evidenceTruncated:output.length>24000,evidenceBytes:Buffer.byteLength(output),evidence:clean(output)});
+   if(overBudget)process.stderr.write(overBudget+'\n');
+   results.push({id:group.id,iteration:iteration+1,families:group.families,files:group.files,status:!effectiveError&&child.status===0&&count('tests')>=group.minimumTests&&count('pass')>0&&count('fail')===0?'passed':'failed',counts:{tests:count('tests'),passed:count('pass'),failed:count('fail'),skipped:count('skipped')},durationMs,exitCode:child.status,error:effectiveError?clean(effectiveError):null,evidenceTruncated:output.length>24000,evidenceBytes:Buffer.byteLength(output),evidence:clean(output)});
   }
  }
  const sourceStable=JSON.stringify(sourceInputs(root,revision.includesBuild))===JSON.stringify(revision.inputs);
- const report={schemaVersion:1,sourceStable,suite:suite.id,mode:'scripted-control-flow',started,finished:new Date().toISOString(),revision,node:process.version,platform:process.platform,seed:config.seed,repeat:config.repeat,limits:{suiteTimeoutMs:900000,groupTimeoutMs:300000,maxRepeat:10,groupConcurrency:1},results,selection:{groups:selected.map(g=>g.id),notRunGroups:suite.groups.filter(g=>!selected.some(s=>s.id===g.id)).map(g=>g.id)},complete:selected.length===suite.groups.length&&results.every(r=>r.status!=='not-run'&&!r.error),notCovered:suite.notCovered,passed:sourceStable&&results.every(r=>r.status==='passed'),note:'Scripted provider and fixture evidence does not establish real-model judgment, phone receipt or production promotion.'};
+ const report={schemaVersion:1,sourceStable,suite:suite.id,mode:'scripted-control-flow',started,finished:new Date().toISOString(),revision,node:process.version,platform:process.platform,seed:config.seed,repeat:config.repeat,limits:{suiteTimeoutMs:900000,groupTimeoutMs,maxRepeat:10,groupConcurrency:1},results,selection:{groups:selected.map(g=>g.id),notRunGroups:suite.groups.filter(g=>!selected.some(s=>s.id===g.id)).map(g=>g.id)},complete:selected.length===suite.groups.length&&results.every(r=>r.status!=='not-run'&&!r.error),notCovered:suite.notCovered,passed:sourceStable&&results.every(r=>r.status==='passed'),note:'Scripted provider and fixture evidence does not establish real-model judgment, phone receipt or production promotion.'};
  const path=writeReport(report,config.output);return {passed:report.passed,complete:report.complete,path,groups:results.length,tests:results.reduce((n,r)=>n+r.counts.tests,0)};
 }
 if(process.argv[1]&&resolve(process.argv[1])===fileURLToPath(import.meta.url)){

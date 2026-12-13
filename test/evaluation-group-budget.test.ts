@@ -67,3 +67,24 @@ test('browser suite groups keep every file once and split so each group runs in 
     }
   }
 });
+
+test('evaluation report guard refuses a report without a positive groupTimeoutMs or results', () => {
+  const dir = mkdtempSync(join(realpathSync(tmpdir()), 'nerv-eval-budget-'));
+  try {
+    for (const [name, report] of [
+      ['no-limit.json', { schemaVersion: 1, limits: {}, results: [] }],
+      ['zero-limit.json', { schemaVersion: 1, limits: { groupTimeoutMs: 0 }, results: [] }],
+      ['no-results.json', { schemaVersion: 1, limits: { groupTimeoutMs: 300_000 } }],
+    ] as const) {
+      const file = join(dir, name);
+      writeFileSync(file, JSON.stringify(report));
+      const result = spawnSync(process.execPath, ['tools/evaluate.mjs', '--check', `--out=${file}`], {
+        encoding: 'utf8',
+      });
+      assert.notEqual(result.status, 0, name);
+      assert.match(result.stderr, /Invalid evaluation report budget limits/, name);
+    }
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
