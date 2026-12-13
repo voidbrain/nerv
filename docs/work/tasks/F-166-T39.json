@@ -1,0 +1,41 @@
+{
+  "version": 1,
+  "id": "F-166-T39",
+  "parent": "F-166",
+  "title": "Summary areas table: forecast start, dates-only start and end with their own marks, coarser dates the farther away",
+  "goal": "The areas table says when each area starts and ends, as precisely as the forecast honestly can",
+  "status": "planned",
+  "acceptance": [
+    "Split from F-166-T30 by the owner's decision 2026-12-11 (\"the forecast-start column and the date formatter are split off into a step of their own\"); the acceptance is F-166-T30's: a Forecast start column (F-170-T23's wording); the start and end columns hold dates only, the steps to verify and an end that waits on the owner's session are marks of their own named in the cell's accessible name; one formatter in src/dates.ts beside startWhen says a date less precisely the farther it is (the day within the week, part of the month within about four weeks, then the month, then the quarter; a range in the coarser of its two precisions), the full date and the range in days in the tooltip and the screen-reader line, unit-tested at each boundary with a fixed clock, en and it",
+    "Assumption (cheap to undo, Queue C batch 5): the dates-only cells move here with the start column, since they are the same columns",
+    "Tests committed failing first; axe in every theme; en and it; STYLE-GUIDE Summary entry"
+  ],
+  "dependsOn": [
+    "F-166-T30"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "2.5 h agent",
+    "basis": "Estimated 2026-12-13 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-13",
+    "agentHours": 2.5
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "backlog-integration"
+  ]
+}
