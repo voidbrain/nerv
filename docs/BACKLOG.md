@@ -9,11 +9,11 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 | | Features | | Bugs | |
 |---|---:|---:|---:|---:|
 | | **Opened** | **Closed** | **Opened** | **Closed** |
-| **This week** | 29 | 8 | 120 | 81 |
+| **This week** | 29 | 8 | 121 | 81 |
 
 | Status | Features | Bugs |
 |---|---:|---:|
-| **Open** | 104 | 132 |
+| **Open** | 104 | 133 |
 | **Require Human 🧑** | 17 | 14 |
 
 ### Require Human 🧑
@@ -38,7 +38,7 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 <!-- recap:end -->
 
 <!-- totals:start -->
-**Remaining effort:** 925.25 h agent + 29.25 h owner across 728 open steps of 103 features and 131 other records. 182.5 h of actual effort recorded on 159 steps. Generated from the task files.
+**Remaining effort:** 926.25 h agent + 29.25 h owner across 729 open steps of 103 features and 132 other records. 182.5 h of actual effort recorded on 159 steps. Generated from the task files.
 <!-- totals:end -->
 
 ## Work items
@@ -3638,6 +3638,47 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Field | Value |
 |---|---|
 | PR / evidence | Steps: B-360-T01: [PR #1567](https://github.com/voidbrain/nerv/pull/1567) recorded. — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-13 |
+| Verification | Pending |
+| Reviewed | 2026-12-13 |
+
+</details>
+
+---
+
+### <a id="b-367"></a>[🐞 B-367](#top)
+
+**A start plan made with another Node than the service's is refused without saying which Node**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🔴 Open | 🔶 P2 | 🟢 Small | 1 h | — | — | 🤖 | — | — |
+
+💻 **→** Next: B-367-T01 — Failing test with another Node, then the blocker names both Node paths and the command to use (Planned).
+
+| | |
+|---|---|
+| **Issue** | 2026-12-13 ~19:00, recovering the update of B-364 after owner 'ok release': nodes lifecycle-inspect --action start, run with the shell's node (/opt/homebrew/bin/node v26.13.1), was blocked: 'Service or runtime ownership is unknown or belongs elsewhere.' and 'The definition must exactly match this profile, source and Node.' The service definition runs ~/.nvm/versions/node/v26.12.0/bin/node. The plan never named the two Node paths, so the service stayed stopped until it was started by hand from its definition (launchctl bootstrap). |
+| **Reproduce** | With the service stopped, run nodes lifecycle-inspect --action start with a Node whose path differs from the definition's first ProgramArguments item: the plan is blocked and names neither path |
+| **Check** | The blocked plan names the definition's Node path and the running CLI's Node path, and says to run the CLI with the definition's Node (the exact command); a unit test with a different execPath gets both paths in the blocker; the recovery list of an uncertain update says the same |
+
+**Steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
+|---|---|---|---|---|---|---|---|
+| 🟢 Small | <a id="b-367-t01"></a>B-367-T01 — Failing test with another Node, then the blocker names both Node paths and the command to use | — | 0 h | 1 h | Planned | updates-and-reliability | [PR #1582](https://github.com/voidbrain/nerv/pull/1582) recorded |
+| 🟢 Small | **Total** | — | 0 h (0 of 1 steps recorded) | 1 h | 0 of 1 completed | | |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/B-367.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: B-367-T01: [PR #1582](https://github.com/voidbrain/nerv/pull/1582) recorded. — |
 | Components | — |
 | Decisions | — |
 | Opened | 2026-12-13 |
