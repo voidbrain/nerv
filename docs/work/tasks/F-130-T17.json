@@ -40,7 +40,7 @@
   "effort": {
     "size": "small",
     "estimate": "0 remaining",
-    "basis": "Estimated 2026-11-25 (F-130-T15 inventory): the existing reminder and inbox code moves into two components with a keyed-row test. Not a measurement. Closed 2026-12-14 (closing sweep #99999): PRs #776, #1290 merged; the last landed as 09a8945b5, main CI run 48216254091 green on the first attempt; the code is in the live install (~/.nerv-app at 769bccdd5). No actual: a records sweep cannot tell when the step started.",
+    "basis": "Estimated 2026-11-25 (F-130-T15 inventory): the existing reminder and inbox code moves into two components with a keyed-row test. Not a measurement. Closed 2026-12-14 (closing sweep #1606): PRs #776, #1290 merged; the last landed as 09a8945b5, main CI run 48216254091 green on the first attempt; the code is in the live install (~/.nerv-app at 769bccdd5). No actual: a records sweep cannot tell when the step started.",
     "reviewed": "2026-12-14",
     "agentHours": 0,
     "baselineAgentHours": 2,
@@ -54,7 +54,7 @@
       "pr": 1290
     },
     {
-      "pr": 99999,
+      "pr": 1606,
       "note": "closing sweep"
     }
   ],

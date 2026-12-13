@@ -41,7 +41,7 @@
   "effort": {
     "size": "medium",
     "estimate": "0 remaining",
-    "basis": "Estimated 2026-11-25: reuses doctor-view; ports healthRowHtml, healthMetricRows, doctorRunHtml and the updater rows. Not a measurement. Implemented 2026-12-07. Closed 2026-12-14 (closing sweep #99999): PRs #1213 merged; the last landed as 8c1f5218f, main CI run 47811415063 green on the first attempt; the code is in the live install (~/.nerv-app at 769bccdd5). No actual: a records sweep cannot tell when the step started.",
+    "basis": "Estimated 2026-11-25: reuses doctor-view; ports healthRowHtml, healthMetricRows, doctorRunHtml and the updater rows. Not a measurement. Implemented 2026-12-07. Closed 2026-12-14 (closing sweep #1606): PRs #1213 merged; the last landed as 8c1f5218f, main CI run 47811415063 green on the first attempt; the code is in the live install (~/.nerv-app at 769bccdd5). No actual: a records sweep cannot tell when the step started.",
     "reviewed": "2026-12-14",
     "agentHours": 0,
     "baselineAgentHours": 3,
@@ -57,7 +57,7 @@
       "pr": 1213
     },
     {
-      "pr": 99999,
+      "pr": 1606,
       "note": "closing sweep"
     }
   ]

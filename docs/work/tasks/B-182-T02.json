@@ -38,7 +38,7 @@
   "effort": {
     "size": "small",
     "estimate": "0 remaining",
-    "basis": "Estimated 2026-11-27: 1 h agent. Implemented 2026-11-27. Closed 2026-12-14 (closing sweep #99999): PRs #879 merged; the last landed as dc67c85b6, main CI run 46005833940 green on the first attempt; its browser test now runs in the CI browser suite (B-221 closed 2026-12-08, test/browser-suite-coverage.test.ts) and main CI passed 40 runs in a row on the first attempt since 2026-12-12; the code is in the live install (~/.nerv-app at 769bccdd5). No actual: a records sweep cannot tell when the step started.",
+    "basis": "Estimated 2026-11-27: 1 h agent. Implemented 2026-11-27. Closed 2026-12-14 (closing sweep #1606): PRs #879 merged; the last landed as dc67c85b6, main CI run 46005833940 green on the first attempt; its browser test now runs in the CI browser suite (B-221 closed 2026-12-08, test/browser-suite-coverage.test.ts) and main CI passed 40 runs in a row on the first attempt since 2026-12-12; the code is in the live install (~/.nerv-app at 769bccdd5). No actual: a records sweep cannot tell when the step started.",
     "reviewed": "2026-12-14",
     "agentHours": 0,
     "baselineAgentHours": 1,
@@ -49,7 +49,7 @@
       "pr": 879
     },
     {
-      "pr": 99999,
+      "pr": 1606,
       "note": "closing sweep"
     }
   ],

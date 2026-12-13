@@ -41,7 +41,7 @@
   "effort": {
     "size": "medium",
     "estimate": "0 remaining",
-    "basis": "Estimated 2026-11-25: list and detail without the flow diagram. Not a measurement. Closed 2026-12-14 (closing sweep #99999): PRs #1297 merged; the last landed as 0f886d753, main CI run 48329609853 green on the first attempt; the code is in the live install (~/.nerv-app at 769bccdd5). No actual: a records sweep cannot tell when the step started.",
+    "basis": "Estimated 2026-11-25: list and detail without the flow diagram. Not a measurement. Closed 2026-12-14 (closing sweep #1606): PRs #1297 merged; the last landed as 0f886d753, main CI run 48329609853 green on the first attempt; the code is in the live install (~/.nerv-app at 769bccdd5). No actual: a records sweep cannot tell when the step started.",
     "reviewed": "2026-12-14",
     "agentHours": 0,
     "baselineAgentHours": 3,
@@ -52,7 +52,7 @@
       "pr": 1297
     },
     {
-      "pr": 99999,
+      "pr": 1606,
       "note": "closing sweep"
     }
   ],

@@ -12498,7 +12498,7 @@ Merged evidence: [PR #424](https://github.com/voidbrain/nerv/pull/424) delivered
 |:---:|---|---|---|
 | 🔵 | ◻️ P3 | Closed | 🟢 Small |
 
-💻 **→ Human action required: No**<br />Closed 2026-12-14: every step closed in closing sweep #99999 on merged PRs with green main CI on the first attempt; code in the live install.
+💻 **→ Human action required: No**<br />Closed 2026-12-14: every step closed in closing sweep #1606 on merged PRs with green main CI on the first attempt; code in the live install.
 
 | | |
 |---|---|
@@ -12509,7 +12509,7 @@ Merged evidence: [PR #424](https://github.com/voidbrain/nerv/pull/424) delivered
 <details>
 <summary>Next action, estimates and evidence</summary>
 
-**Next action / closure evidence:** Closed 2026-12-14: every step closed in closing sweep #99999 on merged PRs with green main CI on the first attempt; code in the live install. 2026-12-10: B-295-T01 implemented in #1429 (Queue A): the river names steps by project icon, name and ID through the shared refLabel. 2026-12-09: opened; first step B-295-T01.
+**Next action / closure evidence:** Closed 2026-12-14: every step closed in closing sweep #1606 on merged PRs with green main CI on the first attempt; code in the live install. 2026-12-10: B-295-T01 implemented in #1429 (Queue A): the river names steps by project icon, name and ID through the shared refLabel. 2026-12-09: opened; first step B-295-T01.
 
 **Estimates:** No remaining effort.
 
@@ -12534,7 +12534,7 @@ Merged evidence: [PR #424](https://github.com/voidbrain/nerv/pull/424) delivered
 |:---:|---|---|---|
 | 🔵 | ◻️ P2 | Closed | 🟢 Small |
 
-💻 **→ Human action required: No**<br />Closed 2026-12-14: every step closed in closing sweep #99999 on merged PRs with green main CI on the first attempt; code in the live install.
+💻 **→ Human action required: No**<br />Closed 2026-12-14: every step closed in closing sweep #1606 on merged PRs with green main CI on the first attempt; code in the live install.
 
 | | |
 |---|---|
@@ -12545,7 +12545,7 @@ Merged evidence: [PR #424](https://github.com/voidbrain/nerv/pull/424) delivered
 <details>
 <summary>Next action, estimates and evidence</summary>
 
-**Next action / closure evidence:** Closed 2026-12-14: every step closed in closing sweep #99999 on merged PRs with green main CI on the first attempt; code in the live install. 2026-12-11: owner, same evening: "Propose the fastest order is a button in timeline. i just wanted to keep the buttons at the top of the table since some are atop some below." added to B-327-T01 (all table controls in one bar on top). 2026-12-11: opened; first step B-327-T01.
+**Next action / closure evidence:** Closed 2026-12-14: every step closed in closing sweep #1606 on merged PRs with green main CI on the first attempt; code in the live install. 2026-12-11: owner, same evening: "Propose the fastest order is a button in timeline. i just wanted to keep the buttons at the top of the table since some are atop some below." added to B-327-T01 (all table controls in one bar on top). 2026-12-11: opened; first step B-327-T01.
 
 **Estimates:** No remaining effort.
 
@@ -12570,7 +12570,7 @@ Merged evidence: [PR #424](https://github.com/voidbrain/nerv/pull/424) delivered
 |:---:|---|---|---|
 | 🔵 | ◻️ P1 | Closed | 🟢 Small |
 
-💻 **→ Human action required: No**<br />Closed 2026-12-14: every step closed in closing sweep #99999 on merged PRs with green main CI on the first attempt; code in the live install.
+💻 **→ Human action required: No**<br />Closed 2026-12-14: every step closed in closing sweep #1606 on merged PRs with green main CI on the first attempt; code in the live install.
 
 | | |
 |---|---|
@@ -12581,7 +12581,7 @@ Merged evidence: [PR #424](https://github.com/voidbrain/nerv/pull/424) delivered
 <details>
 <summary>Next action, estimates and evidence</summary>
 
-**Next action / closure evidence:** Closed 2026-12-14: every step closed in closing sweep #99999 on merged PRs with green main CI on the first attempt; code in the live install. 2026-12-12: opened; first step B-339-T01.
+**Next action / closure evidence:** Closed 2026-12-14: every step closed in closing sweep #1606 on merged PRs with green main CI on the first attempt; code in the live install. 2026-12-12: opened; first step B-339-T01.
 
 **Estimates:** No remaining effort.
 
@@ -12606,7 +12606,7 @@ Merged evidence: [PR #424](https://github.com/voidbrain/nerv/pull/424) delivered
 |:---:|---|---|---|
 | 🔵 | ◻️ P1 | Closed | 🟢 Small |
 
-💻 **→ Human action required: No**<br />Closed 2026-12-14: every step closed in closing sweep #99999 on merged PRs with green main CI on the first attempt; code in the live install.
+💻 **→ Human action required: No**<br />Closed 2026-12-14: every step closed in closing sweep #1606 on merged PRs with green main CI on the first attempt; code in the live install.
 
 | | |
 |---|---|
@@ -12617,7 +12617,7 @@ Merged evidence: [PR #424](https://github.com/voidbrain/nerv/pull/424) delivered
 <details>
 <summary>Next action, estimates and evidence</summary>
 
-**Next action / closure evidence:** Closed 2026-12-14: every step closed in closing sweep #99999 on merged PRs with green main CI on the first attempt; code in the live install. 2026-12-12: opened; first step B-340-T01.
+**Next action / closure evidence:** Closed 2026-12-14: every step closed in closing sweep #1606 on merged PRs with green main CI on the first attempt; code in the live install. 2026-12-12: opened; first step B-340-T01.
 
 **Estimates:** No remaining effort.
 
@@ -12642,7 +12642,7 @@ Merged evidence: [PR #424](https://github.com/voidbrain/nerv/pull/424) delivered
 |:---:|---|---|---|
 | 🔵 | ◻️ P1 | Closed | 🟢 Small |
 
-💻 **→ Human action required: No**<br />Closed 2026-12-14: every step closed in closing sweep #99999 on merged PRs with green main CI on the first attempt; code in the live install.
+💻 **→ Human action required: No**<br />Closed 2026-12-14: every step closed in closing sweep #1606 on merged PRs with green main CI on the first attempt; code in the live install.
 
 | | |
 |---|---|
@@ -12653,7 +12653,7 @@ Merged evidence: [PR #424](https://github.com/voidbrain/nerv/pull/424) delivered
 <details>
 <summary>Next action, estimates and evidence</summary>
 
-**Next action / closure evidence:** Closed 2026-12-14: every step closed in closing sweep #99999 on merged PRs with green main CI on the first attempt; code in the live install. 2026-12-12: opened; first step B-342-T01. 2026-12-12: B-342-T01 implemented in #1548 (Queue A batch 41).
+**Next action / closure evidence:** Closed 2026-12-14: every step closed in closing sweep #1606 on merged PRs with green main CI on the first attempt; code in the live install. 2026-12-12: opened; first step B-342-T01. 2026-12-12: B-342-T01 implemented in #1548 (Queue A batch 41).
 
 **Estimates:** No remaining effort.
 
@@ -12678,7 +12678,7 @@ Merged evidence: [PR #424](https://github.com/voidbrain/nerv/pull/424) delivered
 |:---:|---|---|---|
 | 🔵 | ◻️ P2 | Closed | 🟢 Small |
 
-💻 **→ Human action required: No**<br />Closed 2026-12-14: every step closed in closing sweep #99999 on merged PRs with green main CI on the first attempt; code in the live install.
+💻 **→ Human action required: No**<br />Closed 2026-12-14: every step closed in closing sweep #1606 on merged PRs with green main CI on the first attempt; code in the live install.
 
 | | |
 |---|---|
@@ -12689,7 +12689,7 @@ Merged evidence: [PR #424](https://github.com/voidbrain/nerv/pull/424) delivered
 <details>
 <summary>Next action, estimates and evidence</summary>
 
-**Next action / closure evidence:** Closed 2026-12-14: every step closed in closing sweep #99999 on merged PRs with green main CI on the first attempt; code in the live install. 2026-12-12: opened; first step B-345-T01. 2026-12-13: B-345-T01 implemented (Queue A batch 45). Both flakes are races in the test, each reproduced every run by a harness committed first in test/workshop-river.browser.mjs. The first band's /fatti/: the page starts in English and takes NERV's saved language from the live feed's first doctor answer; the test opened the River before that answer (held back 1.5 s by the harness, the band read "done"). Focus back on the batch: at 1024 px the river beside the batch panel is under bx-river's phone width (339 px), so it draws one queue in tabs; after the switch to 1440 px bx-river learns its width through a ResizeObserver at the next frame, which a loaded machine (and CI) delivers late, so it redrew in columns after the panel closed and replaced the band that had just taken the focus (the harness holds the resize back until the panel closes). Fix: the test waits for the page's language before opening the River, and for the columns after the switch. The view itself keeps the focus whenever the window does not cross the phone width during the close.
+**Next action / closure evidence:** Closed 2026-12-14: every step closed in closing sweep #1606 on merged PRs with green main CI on the first attempt; code in the live install. 2026-12-12: opened; first step B-345-T01. 2026-12-13: B-345-T01 implemented (Queue A batch 45). Both flakes are races in the test, each reproduced every run by a harness committed first in test/workshop-river.browser.mjs. The first band's /fatti/: the page starts in English and takes NERV's saved language from the live feed's first doctor answer; the test opened the River before that answer (held back 1.5 s by the harness, the band read "done"). Focus back on the batch: at 1024 px the river beside the batch panel is under bx-river's phone width (339 px), so it draws one queue in tabs; after the switch to 1440 px bx-river learns its width through a ResizeObserver at the next frame, which a loaded machine (and CI) delivers late, so it redrew in columns after the panel closed and replaced the band that had just taken the focus (the harness holds the resize back until the panel closes). Fix: the test waits for the page's language before opening the River, and for the columns after the switch. The view itself keeps the focus whenever the window does not cross the phone width during the close.
 
 **Estimates:** No remaining effort.
 
@@ -12714,7 +12714,7 @@ Merged evidence: [PR #424](https://github.com/voidbrain/nerv/pull/424) delivered
 |:---:|---|---|---|
 | 🔵 | ◻️ P1 | Closed | 🟢 Small |
 
-💻 **→ Human action required: No**<br />Closed 2026-12-14: every step closed in closing sweep #99999 on merged PRs with green main CI on the first attempt; code in the live install.
+💻 **→ Human action required: No**<br />Closed 2026-12-14: every step closed in closing sweep #1606 on merged PRs with green main CI on the first attempt; code in the live install.
 
 | | |
 |---|---|
@@ -12725,7 +12725,7 @@ Merged evidence: [PR #424](https://github.com/voidbrain/nerv/pull/424) delivered
 <details>
 <summary>Next action, estimates and evidence</summary>
 
-**Next action / closure evidence:** Closed 2026-12-14: every step closed in closing sweep #99999 on merged PRs with green main CI on the first attempt; code in the live install. 2026-12-13: B-350-T01 implemented in #1566 (CI and landing pending). 2026-12-13 (Queue C batch 3, B-350-T01; Antigravity started it, Claude reviewed and finished it): CI evaluation reports on #1556 (run 49029065020) and #1563 (run 49048615912) measured all three browser groups above half of the 300 s group budget (`browser` 222.0 s for 43 files, `browser-workshop-a` 181.8 s for 45, `browser-workshop-b` 297.1 s for 71 on #1563; 700.9 s in all). Splitting only group B would leave `browser` and group A over 150 s, and five groups would average about 140 s, so the 159 files are spread over six groups (`browser` 18 files, `browser-workshop-a`..`e` 25–34 files, each file once; cheap to undo), with the group C–E steps beside A and B in `browser-extended` (`.github/workflows/ci.yml`, project only). `tools/evaluate.mjs` fails a group whose `durationMs` passes half of `groupTimeoutMs`, in a live run and on a saved report (`--check --out=<report>`). Test: `test/evaluation-group-budget.test.ts` (committed failing first). 2026-12-13: opened; first step B-350-T01. 2026-12-13 (review of #1566): the 50 % guard applies to every evaluation group, not only the browser ones: a non-browser group that passes 150 s on a slower machine fails too, which is intended (it is split before CI cuts it off). `--check --out` refuses a report with no groups or a run group without a numeric duration (failing test first). The two browser files in no group (test/sortable-order.browser.mjs, test/workshop-top.browser.mjs) are already tracked: test/browser-suite-coverage.test.ts AWAITING_FIX until 𖣂 NERV:B-256-T02 (B-194, B-197). 2026-12-13 (#1566 CI, run with the six groups): A 122 s, B 119 s, C 131 s, D 153 s (the new guard failed it, as intended), E not run. Five files moved from D to B and A to even them out. 2026-12-13 (seventh group, browser-workshop-f): on #1564's CI (run 49100296693) the groups took A 122 s, B 133 s, C 131 s, D 133 s, E 145 s, and #1568 (one more file in B) took B to 152.5 s, past the guard. Per-file times from that run's TAP `duration_ms` (plus about 0.63 s of start-up a file) moved 13 files into a new group F, balanced by time: from A workshop-summary-gaps, workshop-kanban-fit, workshop-dim; from B workshop-summary, workshop-step-panel, workshop-card-menu, workshop-filters; from C workshop-river; from D work-graph, card-ids; from E mobile-viewport, running-agents, workshop-river-folds. Expected CI time: A 113 s, B 103 s (room for #1568's file, about 20 s), C 112 s, D 113 s, E 111 s, F 113 s. The group F step sits beside A–E in `browser-extended` (`.github/workflows/ci.yml`, project only), with its Gauntlet system case (#1569).
+**Next action / closure evidence:** Closed 2026-12-14: every step closed in closing sweep #1606 on merged PRs with green main CI on the first attempt; code in the live install. 2026-12-13: B-350-T01 implemented in #1566 (CI and landing pending). 2026-12-13 (Queue C batch 3, B-350-T01; Antigravity started it, Claude reviewed and finished it): CI evaluation reports on #1556 (run 49029065020) and #1563 (run 49048615912) measured all three browser groups above half of the 300 s group budget (`browser` 222.0 s for 43 files, `browser-workshop-a` 181.8 s for 45, `browser-workshop-b` 297.1 s for 71 on #1563; 700.9 s in all). Splitting only group B would leave `browser` and group A over 150 s, and five groups would average about 140 s, so the 159 files are spread over six groups (`browser` 18 files, `browser-workshop-a`..`e` 25–34 files, each file once; cheap to undo), with the group C–E steps beside A and B in `browser-extended` (`.github/workflows/ci.yml`, project only). `tools/evaluate.mjs` fails a group whose `durationMs` passes half of `groupTimeoutMs`, in a live run and on a saved report (`--check --out=<report>`). Test: `test/evaluation-group-budget.test.ts` (committed failing first). 2026-12-13: opened; first step B-350-T01. 2026-12-13 (review of #1566): the 50 % guard applies to every evaluation group, not only the browser ones: a non-browser group that passes 150 s on a slower machine fails too, which is intended (it is split before CI cuts it off). `--check --out` refuses a report with no groups or a run group without a numeric duration (failing test first). The two browser files in no group (test/sortable-order.browser.mjs, test/workshop-top.browser.mjs) are already tracked: test/browser-suite-coverage.test.ts AWAITING_FIX until 𖣂 NERV:B-256-T02 (B-194, B-197). 2026-12-13 (#1566 CI, run with the six groups): A 122 s, B 119 s, C 131 s, D 153 s (the new guard failed it, as intended), E not run. Five files moved from D to B and A to even them out. 2026-12-13 (seventh group, browser-workshop-f): on #1564's CI (run 49100296693) the groups took A 122 s, B 133 s, C 131 s, D 133 s, E 145 s, and #1568 (one more file in B) took B to 152.5 s, past the guard. Per-file times from that run's TAP `duration_ms` (plus about 0.63 s of start-up a file) moved 13 files into a new group F, balanced by time: from A workshop-summary-gaps, workshop-kanban-fit, workshop-dim; from B workshop-summary, workshop-step-panel, workshop-card-menu, workshop-filters; from C workshop-river; from D work-graph, card-ids; from E mobile-viewport, running-agents, workshop-river-folds. Expected CI time: A 113 s, B 103 s (room for #1568's file, about 20 s), C 112 s, D 113 s, E 111 s, F 113 s. The group F step sits beside A–E in `browser-extended` (`.github/workflows/ci.yml`, project only), with its Gauntlet system case (#1569).
 
 **Estimates:** No remaining effort.
 
@@ -12750,7 +12750,7 @@ Merged evidence: [PR #424](https://github.com/voidbrain/nerv/pull/424) delivered
 |:---:|---|---|---|
 | 🔵 | ◻️ P2 | Closed | 🟢 Small |
 
-💻 **→ Human action required: No**<br />Closed 2026-12-14: every step closed in closing sweep #99999 on merged PRs with green main CI on the first attempt; code in the live install.
+💻 **→ Human action required: No**<br />Closed 2026-12-14: every step closed in closing sweep #1606 on merged PRs with green main CI on the first attempt; code in the live install.
 
 | | |
 |---|---|
@@ -12761,7 +12761,7 @@ Merged evidence: [PR #424](https://github.com/voidbrain/nerv/pull/424) delivered
 <details>
 <summary>Next action, estimates and evidence</summary>
 
-**Next action / closure evidence:** Closed 2026-12-14: every step closed in closing sweep #99999 on merged PRs with green main CI on the first attempt; code in the live install. 2026-12-13: opened; first step B-351-T01. 2026-12-13: B-351-T01 implemented (Queue A batch 55, branch queue-a/batch-55): the Zoom regroups the pool by its span (src/batch-river.ts riverPool: Day keeps today, tomorrow, each day, next week, later; Week by 7-day spans from today; Month by calendar month; 3 and 6 months by spans from this month; All in one group; no forecast start stays later), labels in en and it; test/workshop-river-fit.browser.mjs and test/batch-river.test.ts committed failing first.
+**Next action / closure evidence:** Closed 2026-12-14: every step closed in closing sweep #1606 on merged PRs with green main CI on the first attempt; code in the live install. 2026-12-13: opened; first step B-351-T01. 2026-12-13: B-351-T01 implemented (Queue A batch 55, branch queue-a/batch-55): the Zoom regroups the pool by its span (src/batch-river.ts riverPool: Day keeps today, tomorrow, each day, next week, later; Week by 7-day spans from today; Month by calendar month; 3 and 6 months by spans from this month; All in one group; no forecast start stays later), labels in en and it; test/workshop-river-fit.browser.mjs and test/batch-river.test.ts committed failing first.
 
 **Estimates:** No remaining effort.
 
@@ -12786,7 +12786,7 @@ Merged evidence: [PR #424](https://github.com/voidbrain/nerv/pull/424) delivered
 |:---:|---|---|---|
 | 🔵 | ◻️ P2 | Closed | 🟢 Small |
 
-💻 **→ Human action required: No**<br />Closed 2026-12-14: every step closed in closing sweep #99999 on merged PRs with green main CI on the first attempt; code in the live install.
+💻 **→ Human action required: No**<br />Closed 2026-12-14: every step closed in closing sweep #1606 on merged PRs with green main CI on the first attempt; code in the live install.
 
 | | |
 |---|---|
@@ -12797,7 +12797,7 @@ Merged evidence: [PR #424](https://github.com/voidbrain/nerv/pull/424) delivered
 <details>
 <summary>Next action, estimates and evidence</summary>
 
-**Next action / closure evidence:** Closed 2026-12-14: every step closed in closing sweep #99999 on merged PRs with green main CI on the first attempt; code in the live install. 2026-12-13: opened; first step B-353-T01. 2026-12-13: B-353-T01 implemented (Queue A batch 55): the Find field drops the page's base label and input margins; the toolbar is 37 px tall and the queue heads start under it (with B-352).
+**Next action / closure evidence:** Closed 2026-12-14: every step closed in closing sweep #1606 on merged PRs with green main CI on the first attempt; code in the live install. 2026-12-13: opened; first step B-353-T01. 2026-12-13: B-353-T01 implemented (Queue A batch 55): the Find field drops the page's base label and input margins; the toolbar is 37 px tall and the queue heads start under it (with B-352).
 
 **Estimates:** No remaining effort.
 
@@ -12822,7 +12822,7 @@ Merged evidence: [PR #424](https://github.com/voidbrain/nerv/pull/424) delivered
 |:---:|---|---|---|
 | 🔵 | ◻️ P2 | Closed | 🟢 Small |
 
-💻 **→ Human action required: No**<br />Closed 2026-12-14: every step closed in closing sweep #99999 on merged PRs with green main CI on the first attempt; code in the live install.
+💻 **→ Human action required: No**<br />Closed 2026-12-14: every step closed in closing sweep #1606 on merged PRs with green main CI on the first attempt; code in the live install.
 
 | | |
 |---|---|
@@ -12833,7 +12833,7 @@ Merged evidence: [PR #424](https://github.com/voidbrain/nerv/pull/424) delivered
 <details>
 <summary>Next action, estimates and evidence</summary>
 
-**Next action / closure evidence:** Closed 2026-12-14: every step closed in closing sweep #99999 on merged PRs with green main CI on the first attempt; code in the live install. 2026-12-13: opened; first step B-354-T01. 2026-12-13: B-354-T01 implemented (Queue A batch 55): beside the column the scroll area ends at the river's grid row (river bottom minus area top, less what bx-river draws under the area); narrower, the old room above the view's bottom.
+**Next action / closure evidence:** Closed 2026-12-14: every step closed in closing sweep #1606 on merged PRs with green main CI on the first attempt; code in the live install. 2026-12-13: opened; first step B-354-T01. 2026-12-13: B-354-T01 implemented (Queue A batch 55): beside the column the scroll area ends at the river's grid row (river bottom minus area top, less what bx-river draws under the area); narrower, the old room above the view's bottom.
 
 **Estimates:** No remaining effort.
 
@@ -12858,7 +12858,7 @@ Merged evidence: [PR #424](https://github.com/voidbrain/nerv/pull/424) delivered
 |:---:|---|---|---|
 | 🔵 | ◻️ P2 | Closed | 🟢 Small |
 
-💻 **→ Human action required: No**<br />Closed 2026-12-14: every step closed in closing sweep #99999 on merged PRs with green main CI on the first attempt; code in the live install.
+💻 **→ Human action required: No**<br />Closed 2026-12-14: every step closed in closing sweep #1606 on merged PRs with green main CI on the first attempt; code in the live install.
 
 | | |
 |---|---|
@@ -12869,7 +12869,7 @@ Merged evidence: [PR #424](https://github.com/voidbrain/nerv/pull/424) delivered
 <details>
 <summary>Next action, estimates and evidence</summary>
 
-**Next action / closure evidence:** Closed 2026-12-14: every step closed in closing sweep #99999 on merged PRs with green main CI on the first attempt; code in the live install. 2026-12-13: opened; first step B-355-T01. 2026-12-13: B-355-T01 implemented (Queue A batch 55): a MutationObserver on bx-river measures again when its queue tabs or what-if line come and go above the area; with B-354 the room no longer shrinks at each measure.
+**Next action / closure evidence:** Closed 2026-12-14: every step closed in closing sweep #1606 on merged PRs with green main CI on the first attempt; code in the live install. 2026-12-13: opened; first step B-355-T01. 2026-12-13: B-355-T01 implemented (Queue A batch 55): a MutationObserver on bx-river measures again when its queue tabs or what-if line come and go above the area; with B-354 the room no longer shrinks at each measure.
 
 **Estimates:** No remaining effort.
 
@@ -12894,7 +12894,7 @@ Merged evidence: [PR #424](https://github.com/voidbrain/nerv/pull/424) delivered
 |:---:|---|---|---|
 | 🔵 | ◻️ P1 | Closed | 🟢 Small |
 
-💻 **→ Human action required: No**<br />Closed 2026-12-14: every step closed in closing sweep #99999 on merged PRs with green main CI on the first attempt; code in the live install.
+💻 **→ Human action required: No**<br />Closed 2026-12-14: every step closed in closing sweep #1606 on merged PRs with green main CI on the first attempt; code in the live install.
 
 | | |
 |---|---|
@@ -12905,7 +12905,7 @@ Merged evidence: [PR #424](https://github.com/voidbrain/nerv/pull/424) delivered
 <details>
 <summary>Next action, estimates and evidence</summary>
 
-**Next action / closure evidence:** Closed 2026-12-14: every step closed in closing sweep #99999 on merged PRs with green main CI on the first attempt; code in the live install. 2026-12-13 (𖣂 nerv:B-363-T01, [PR #1591](https://github.com/voidbrain/nerv/pull/1591)): `test/test-timing-reporter.test.mjs` starts its spawned `node --test` runs in their own process group (`detached` on POSIX), stops the whole group (`process.kill(-pid, 'SIGKILL')`, or `taskkill /PID /T /F` on Windows) while waiting for the group to exit, and removes each temporary directory with retries. Test: `test/test-timing-reporter-cleanup.test.ts` (committed failing first: caught the two leftover `hung.test.mjs` processes on `main`). Usage measurement: job recorded in `tools/work-usage.mjs` (provider token counters unexposed in Antigravity CLI, coverage `unavailable`). 2026-12-13: opened; first step B-363-T01.
+**Next action / closure evidence:** Closed 2026-12-14: every step closed in closing sweep #1606 on merged PRs with green main CI on the first attempt; code in the live install. 2026-12-13 (𖣂 nerv:B-363-T01, [PR #1591](https://github.com/voidbrain/nerv/pull/1591)): `test/test-timing-reporter.test.mjs` starts its spawned `node --test` runs in their own process group (`detached` on POSIX), stops the whole group (`process.kill(-pid, 'SIGKILL')`, or `taskkill /PID /T /F` on Windows) while waiting for the group to exit, and removes each temporary directory with retries. Test: `test/test-timing-reporter-cleanup.test.ts` (committed failing first: caught the two leftover `hung.test.mjs` processes on `main`). Usage measurement: job recorded in `tools/work-usage.mjs` (provider token counters unexposed in Antigravity CLI, coverage `unavailable`). 2026-12-13: opened; first step B-363-T01.
 
 **Estimates:** No remaining effort.
 
@@ -12930,7 +12930,7 @@ Merged evidence: [PR #424](https://github.com/voidbrain/nerv/pull/424) delivered
 |:---:|---|---|---|
 | 🔵 | ◻️ P3 | Closed | 🟢 Small |
 
-💻 **→ Human action required: No**<br />Closed 2026-12-14: every step closed in closing sweep #99999 on merged PRs with green main CI on the first attempt; code in the live install.
+💻 **→ Human action required: No**<br />Closed 2026-12-14: every step closed in closing sweep #1606 on merged PRs with green main CI on the first attempt; code in the live install.
 
 | | |
 |---|---|
@@ -12941,7 +12941,7 @@ Merged evidence: [PR #424](https://github.com/voidbrain/nerv/pull/424) delivered
 <details>
 <summary>Next action, estimates and evidence</summary>
 
-**Next action / closure evidence:** Closed 2026-12-14: every step closed in closing sweep #99999 on merged PRs with green main CI on the first attempt; code in the live install. 2026-12-10: F-189-T01 implemented (Queue B batch 5). 2026-12-09: opened; first step F-189-T01.
+**Next action / closure evidence:** Closed 2026-12-14: every step closed in closing sweep #1606 on merged PRs with green main CI on the first attempt; code in the live install. 2026-12-10: F-189-T01 implemented (Queue B batch 5). 2026-12-09: opened; first step F-189-T01.
 
 **Estimates:** No remaining effort.
 
@@ -12966,7 +12966,7 @@ Merged evidence: [PR #424](https://github.com/voidbrain/nerv/pull/424) delivered
 |:---:|---|---|---|
 | 🔵 | ◻️ P2 | Closed | 🟢 Small |
 
-💻 **→ Human action required: No**<br />Closed 2026-12-14: every step closed in closing sweep #99999 on merged PRs with green main CI on the first attempt; code in the live install.
+💻 **→ Human action required: No**<br />Closed 2026-12-14: every step closed in closing sweep #1606 on merged PRs with green main CI on the first attempt; code in the live install.
 
 | | |
 |---|---|
@@ -12977,7 +12977,7 @@ Merged evidence: [PR #424](https://github.com/voidbrain/nerv/pull/424) delivered
 <details>
 <summary>Next action, estimates and evidence</summary>
 
-**Next action / closure evidence:** Closed 2026-12-14: every step closed in closing sweep #99999 on merged PRs with green main CI on the first attempt; code in the live install. 2026-12-12: opened; first step F-212-T01.
+**Next action / closure evidence:** Closed 2026-12-14: every step closed in closing sweep #1606 on merged PRs with green main CI on the first attempt; code in the live install. 2026-12-12: opened; first step F-212-T01.
 
 **Estimates:** No remaining effort.
 

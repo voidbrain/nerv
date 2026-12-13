@@ -31,7 +31,7 @@
   "effort": {
     "size": "small",
     "estimate": "0 remaining",
-    "basis": "Estimated 2026-12-04 at agent speed. Not a measurement. Closed 2026-12-14 (closing sweep #99999): PRs #1026, #1425 merged; the last landed as b49d77076, main CI run 48572822692 green on the first attempt; the code is in the live install (~/.nerv-app at 769bccdd5). No actual: a records sweep cannot tell when the step started.",
+    "basis": "Estimated 2026-12-04 at agent speed. Not a measurement. Closed 2026-12-14 (closing sweep #1606): PRs #1026, #1425 merged; the last landed as b49d77076, main CI run 48572822692 green on the first attempt; the code is in the live install (~/.nerv-app at 769bccdd5). No actual: a records sweep cannot tell when the step started.",
     "reviewed": "2026-12-14",
     "agentHours": 0,
     "baselineAgentHours": 1,
@@ -52,7 +52,7 @@
       "note": "implemented (Queue B, 2026-12-10)"
     },
     {
-      "pr": 99999,
+      "pr": 1606,
       "note": "closing sweep"
     }
   ],

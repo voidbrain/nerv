@@ -33,7 +33,7 @@
   "effort": {
     "size": "small",
     "estimate": "0 remaining",
-    "basis": "From coordinator:F-016-T03 proposal 2; Italian phrasings are part of every case set (owner 2026-11-26): each capability has Italian and English requests. Not a measurement. Closed 2026-12-14 (closing sweep #99999): PRs #1299 merged; the last landed as b18af3af5, main CI run 48220390496 green on the first attempt; the code is in the live install (~/.nerv-app at 769bccdd5). No actual: a records sweep cannot tell when the step started.",
+    "basis": "From coordinator:F-016-T03 proposal 2; Italian phrasings are part of every case set (owner 2026-11-26): each capability has Italian and English requests. Not a measurement. Closed 2026-12-14 (closing sweep #1606): PRs #1299 merged; the last landed as b18af3af5, main CI run 48220390496 green on the first attempt; the code is in the live install (~/.nerv-app at 769bccdd5). No actual: a records sweep cannot tell when the step started.",
     "reviewed": "2026-12-14",
     "agentHours": 0,
     "baselineAgentHours": 0.5,
@@ -47,7 +47,7 @@
       "pr": 1299
     },
     {
-      "pr": 99999,
+      "pr": 1606,
       "note": "closing sweep"
     }
   ]
