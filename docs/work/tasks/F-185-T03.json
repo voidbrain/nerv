@@ -53,6 +53,10 @@
     {
       "pr": 1577,
       "note": "skipped, Queue C batch 5"
+    },
+    {
+      "pr": 1588,
+      "note": "design reviewed, Queue 2"
     }
   ],
   "areas": [
