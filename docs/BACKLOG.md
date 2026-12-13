@@ -529,7 +529,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
 |---|---|---|---|---|---|---|---|
-| 🟢 Small | <a id="b-350-t01"></a>B-350-T01 — Split browser group B and guard each group's time budget | — | 0 h | 1 h | Implemented; verification pending | coding-agents | [PR #1563](https://github.com/voidbrain/nerv/pull/1563) recorded; the what-if test moved to group A; [PR #1566](https://github.com/voidbrain/nerv/pull/1566) implemented 2026-12-13: six browser groups and the 50 % budget guard; Antigravity started it, Claude finished it |
+| 🟢 Small | <a id="b-350-t01"></a>B-350-T01 — Split browser group B and guard each group's time budget | — | 0 h | 1 h | Implemented; verification pending | coding-agents | [PR #1563](https://github.com/voidbrain/nerv/pull/1563) recorded; the what-if test moved to group A; [PR #1566](https://github.com/voidbrain/nerv/pull/1566) implemented 2026-12-13: six browser groups and the 50 % budget guard; Antigravity started it, Claude finished it; [PR #1569](https://github.com/voidbrain/nerv/pull/1569) seventh group browser-workshop-f, 13 files moved by CI time; every group expected near 113 s (B 103 s) |
 | 🟢 Small | **Total** | — | 0 h (0 of 1 steps recorded) | 1 h | 0 of 1 completed | | |
 
 <details>
@@ -539,7 +539,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | Steps: B-350-T01: [PR #1563](https://github.com/voidbrain/nerv/pull/1563) recorded; the what-if test moved to group A; [PR #1566](https://github.com/voidbrain/nerv/pull/1566) implemented 2026-12-13: six browser groups and the 50 % budget guard; Antigravity started it, Claude finished it. — |
+| PR / evidence | Steps: B-350-T01: [PR #1563](https://github.com/voidbrain/nerv/pull/1563) recorded; the what-if test moved to group A; [PR #1566](https://github.com/voidbrain/nerv/pull/1566) implemented 2026-12-13: six browser groups and the 50 % budget guard; Antigravity started it, Claude finished it; [PR #1569](https://github.com/voidbrain/nerv/pull/1569) seventh group browser-workshop-f, 13 files moved by CI time; every group expected near 113 s (B 103 s). — |
 | Components | — |
 | Decisions | — |
 | Opened | 2026-12-13 |
