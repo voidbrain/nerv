@@ -9,11 +9,11 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 | | Features | | Bugs | |
 |---|---:|---:|---:|---:|
 | | **Opened** | **Closed** | **Opened** | **Closed** |
-| **This week** | 30 | 8 | 122 | 81 |
+| **This week** | 31 | 8 | 122 | 81 |
 
 | Status | Features | Bugs |
 |---|---:|---:|
-| **Open** | 105 | 134 |
+| **Open** | 106 | 134 |
 | **Require Human 🧑** | 17 | 14 |
 
 ### Require Human 🧑
@@ -38,7 +38,7 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 <!-- recap:end -->
 
 <!-- totals:start -->
-**Remaining effort:** 941 h agent + 29.25 h owner across 736 open steps of 104 features and 133 other records. 182.5 h of actual effort recorded on 159 steps. Generated from the task files.
+**Remaining effort:** 946 h agent + 29.25 h owner across 738 open steps of 105 features and 133 other records. 182.5 h of actual effort recorded on 159 steps. Generated from the task files.
 <!-- totals:end -->
 
 ## Work items
@@ -6751,6 +6751,48 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Opened | 2026-12-11 |
 | Verification | Pending |
 | Reviewed | 2026-12-11 |
+
+</details>
+
+---
+
+### <a id="f-214"></a>[✨ F-214](#top)
+
+**The Workshop loads open work first, done work in the background**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🔴 Open | 🔶 P2 | 🔴 Large | 5 h | `coordinator:B-030-T02` | — | 🤖 | — | — |
+
+💻 **→** Next: F-214-T01 — List every work&#95;graph reader and the part it needs (Planned).
+
+| | |
+|---|---|
+| **Issue** | Owner 2026-12-13 ~23:25, after the live index stopped answering (🚦 Coordinator:B-030): "split index in batches: open and closed, each split again to max 1000 items. default load open, async load closed anyway but this way can arrive a bit later." The live work_graph answer was 1734 nodes and 2.3 MB, 531 of them closed; 🚦 Coordinator:B-030-T02 makes work_graph answer open steps by default and done ones on request, in pages of at most 1000 with a cursor. |
+| **Reproduce** | src/runtime-tools.ts reads work_graph in one call; every Workshop view waits on the whole answer, done steps included |
+| **Check** | F-214-T01 lists every work_graph reader (River past zone, Graph, Done filters, Show done, agenda, forecast, charts) with the part it needs; F-214-T02 loads the open pages first and the done pages in the background, so views fill in as they arrive and no view loses data it shows |
+
+**Feature steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Depends on | Unlocks | Areas |
+|---|---|---|---|---|---|---|---|---|
+| 🟢 Small | <a id="f-214-t01"></a>F-214-T01 — List every work&#95;graph reader and the part it needs | — | 0 h | 1 h | Planned | — | [F-214-T02](#f-214-t02) | workshop-and-planning |
+| 🟡 Medium | <a id="f-214-t02"></a>F-214-T02 — Load open pages first, done pages in the background | — | 0 h | 4 h | Planned | [F-214-T01](#f-214-t01), `coordinator:B-030-T02` | — | workshop-and-planning |
+| 🔴 Large | **Total** | — | 0 h (0 of 2 steps recorded) | 5 h | 0 of 2 completed | | | |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/F-214.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-13 |
+| Verification | Pending |
+| Reviewed | 2026-12-13 |
 
 </details>
 
