@@ -1,9 +1,13 @@
 // F-191-T03: the river's Landing zone reads each repository's merge trains (train/<numbers> PRs) through gh: the
 // open ones land, the ones merged in the last day move to the past; each names its PRs, its checks in words and each
 // failed check with the link that opens its run. Neutral invented data.
-import { describe, it } from 'node:test';
+import { after, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { landingTrains, LandingZoneReader } from '../src/landing-zone.ts';
+import { spawn } from 'node:child_process';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { delimiter, join } from 'node:path';
+import { heldLanding, landingTrains, LandingZoneReader } from '../src/landing-zone.ts';
 
 const NOW = Date.parse('2026-12-12T22:00:00Z');
 const RUN = 'https://github.com/voidbrain/alpha/actions/runs/7/job/8';
@@ -161,4 +165,98 @@ describe('LandingZoneReader', () => {
       { state: 'failed', reason: "The solution's repositories cannot be read: the live index is down" },
     );
   });
+});
+
+// B-368-T02 (owner 2026-12-13, "i think i still dont see situation real time"): a lander running, whoever started it
+// (the main session's merge-when-green or NERV's own), shows in the Landing zone while it waits for checks, before any
+// train branch exists: its PRs come from the tool's lock (F-141-T01), their checks from the same gh list.
+describe('B-368-T02 a running lander in the Landing zone', () => {
+  const since = '2026-12-12T21:50:00.000Z';
+  it('draws the held PRs as one lander, its checks the worst of theirs; PRs on an open train are not drawn twice', () => {
+    const list = [
+      pr(31, 'feat/a', { title: 'Feature A' }),
+      pr(32, 'feat/b', {
+        statusCheckRollup: [{ name: 'lint', status: 'IN_PROGRESS', conclusion: null }],
+      }),
+    ];
+    const [lander] = landingTrains('alpha', list, NOW, { prs: [31, 32, 33], since });
+    assert.deepEqual(
+      { ...lander, prs: lander!.prs.map((p) => [p.number, p.title, p.checks]) },
+      {
+        repo: 'alpha',
+        number: null,
+        members: [31, 32, 33],
+        checks: 'running',
+        failed: [],
+        landed: false,
+        mergedAt: null,
+        startedAt: since,
+        prs: [
+          [31, 'Feature A', 'passed'],
+          [32, 'Train 32', 'running'],
+          [33, null, null],
+        ],
+      },
+    );
+    const trained = landingTrains('alpha', [pr(101, 'train/31-32')], NOW, { prs: [31, 32], since });
+    assert.deepEqual(
+      trained.map((t) => t.number),
+      [101],
+    );
+  });
+
+  it('reads the lock each time, outside the 5-minute cache of the gh list', async () => {
+    let held: { prs: number[]; since: string } | null = null;
+    const reader = new LandingZoneReader(
+      () => JSON.stringify([]),
+      () => NOW,
+      () => held,
+    );
+    const repos = { allowlist: () => ['alpha'], solution: async () => ['alpha'] };
+    const first = await reader.read(repos);
+    assert.deepEqual(first.state === 'ready' && first.trains, []);
+    held = { prs: [41], since };
+    const next = await reader.read(repos);
+    assert.deepEqual(next.state === 'ready' && next.trains.map((t) => [t.number, t.members]), [[null, [41]]]);
+  });
+
+  const skip = process.platform === 'win32' ? 'the fake gh is a shell script' : false;
+  it(
+    'across the join: the real merge-when-green holding alpha shows its PRs; once it ends, none',
+    { skip, timeout: 60_000 },
+    async () => {
+      const dir = mkdtempSync(join(tmpdir(), 'nerv-landing-lock-'));
+      after(() => rmSync(dir, { recursive: true, force: true }));
+      const bin = join(dir, 'bin');
+      mkdirSync(bin);
+      // gh never answers: the lander holds the repository and waits, as one waiting for checks does
+      writeFileSync(join(bin, 'gh'), '#!/bin/sh\nexec sleep 30\n');
+      chmodSync(join(bin, 'gh'), 0o755);
+      const env = {
+        ...process.env,
+        PATH: bin + delimiter + process.env.PATH,
+        XDG_CACHE_HOME: join(dir, 'cache'),
+        GH_REPO: 'voidbrain/alpha',
+      };
+      const lander = spawn(process.execPath, [join(process.cwd(), 'tools/merge-when-green.mjs'), '51', '52'], {
+        cwd: dir,
+        env,
+        detached: true,
+        stdio: 'ignore',
+      });
+      const ended = new Promise((done) => lander.once('exit', done));
+      try {
+        const lock = join(dir, 'cache', 'merge-when-green', 'voidbrain@alpha.lock');
+        for (let i = 0; i < 200 && !existsSync(lock); i++) await new Promise((done) => setTimeout(done, 50));
+        const hold = heldLanding('alpha', env);
+        assert.deepEqual(hold?.prs, [51, 52]);
+        assert.match(hold!.since, /^\d{4}-\d\d-\d\dT/);
+      } finally {
+        process.kill(-lander.pid!, 'SIGKILL');
+        await ended;
+      }
+      assert.equal(heldLanding('alpha', env), null);
+      assert.equal(heldLanding('beta', env), null);
+    },
+  );
 });
