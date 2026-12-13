@@ -363,7 +363,8 @@
         "test/workshop-river-folds.browser.mjs",
         "test/workshop-river-mock.browser.mjs",
         "test/workshop-mock.browser.mjs",
-        "test/timeline-step-cards.browser.mjs"
+        "test/timeline-step-cards.browser.mjs",
+        "test/workshop-runner.browser.mjs"
       ],
       "families": [
         "workshop-graph",
