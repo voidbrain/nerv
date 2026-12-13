@@ -1,0 +1,144 @@
+// F-185-T04 (docs/design/F-185-T04.md, items 5 and 8): the nervous side of a queue job. queue.startStep re-checks the
+// approved card and starts the step through the store's own CodingJobs (a fake agent through the runner hook); the
+// job's end turns its queue_jobs row ended or failed. The card goes through the real gate. Invented repository only.
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { after, describe, it } from 'node:test';
+import type { CodingJobAgentRunner } from '../src/coding-job.ts';
+import { EvaJobs } from '../src/eva-jobs.ts';
+import { QUEUE_PROMPT, stepPrompt, type StartBatchCard } from '../src/queue-start.ts';
+import { Store } from '../src/store.ts';
+
+const roots: string[] = [];
+after(() => roots.forEach((r) => rmSync(r, { recursive: true, force: true })));
+
+const A1 = 'alpha:F-001-T01';
+const A2 = 'alpha:F-001-T02';
+const A3 = 'alpha:F-001-T03';
+
+function setup(runners: Partial<Record<string, string>> = {}) {
+  const home = mkdtempSync(join(tmpdir(), 'nerv-queue-start-step-'));
+  roots.push(home);
+  const repo = join(home, 'repos', 'alpha');
+  mkdirSync(repo, { recursive: true });
+  execFileSync('git', ['init', '-q', '-b', 'main', repo]);
+  writeFileSync(join(repo, 'a.txt'), '1\n');
+  execFileSync('git', ['-C', repo, 'add', '.']);
+  execFileSync('git', ['-C', repo, '-c', 'user.email=t@example.invalid', '-c', 'user.name=t', 'commit', '-qm', 'a']);
+  writeFileSync(
+    join(home, 'config.json'),
+    JSON.stringify({
+      port: 4317,
+      language: 'en',
+      timeZone: 'Europe/Rome',
+      codingRepos: [{ id: 'alpha', localPath: repo, defaultBranch: 'main' }],
+    }),
+  );
+  const store = new Store(join(home, 'nerv.db'), undefined, { home });
+  const ran: { agent: string; model: string | undefined; prompt: string; worktree: string }[] = [];
+  const outcome = { fail: false };
+  store.codingAgentRunner =
+    (agent, model): CodingJobAgentRunner =>
+    async (worktree, prompt) => {
+      ran.push({ agent, model, prompt, worktree });
+      if (outcome.fail) throw new Error('invented agent crash');
+      return { testPassed: true, testSummary: 'invented: ok', tokens: 1, costUsd: 0 };
+    };
+  store.forecastSettings().save({ queues: 1 });
+  const q = store.queues();
+  const b = q.freeze(1, [A1, A2, A3]);
+  const card: StartBatchCard = {
+    queue: 1,
+    batch: b.batch,
+    frozen: b.frozen,
+    template: QUEUE_PROMPT,
+    steps: [
+      { step: A1, repo: 'alpha', runner: (runners[A1] as 'claude') ?? 'claude', model: 'default' },
+      { step: A2, repo: 'alpha', runner: (runners[A2] as 'claude') ?? 'codex', model: 'gpt-6-luna' },
+      { step: A3, repo: 'alpha', runner: (runners[A3] as 'claude') ?? 'antigravity', model: 'default' },
+    ],
+  };
+  const grant = q.grants.propose(1, b.batch, b.frozen, card.steps)!;
+  const sortieId = store.ledger.openSortie('owner', 'Queue A, batch 1', 'trusted');
+  const res = store.runAction(sortieId, { tool: 'queue.start_batch', args: { ...card }, stage: 'production' });
+  q.grants.setApproval(1, b.batch, grant.round, res.approvalId!);
+  const approval = res.approvalId!;
+  const approve = () => assert.equal(store.decide(approval, 'approve', 'owner').error, undefined);
+  const start = (step: string) => store.queueStartStep({ queue: 1, batch: b.batch, step, approval });
+  return { store, q, b, card, approval, approve, start, ran, outcome };
+}
+
+describe('F-185-T04 queue.startStep in the nervous process', () => {
+  it('refuses without an approved grant', () => {
+    const { start, q } = setup();
+    assert.throws(() => start(A1), /queue 1 has no approved card for batch 1/);
+    assert.equal(q.grants.jobs(1, 1).length, 0);
+  });
+
+  it('writes the running row and starts the job with the card’s runner and prompt; its end turns the row ended', async () => {
+    const { store, q, card, approve, start, ran } = setup();
+    approve();
+    const out = start(A1);
+    assert.equal(out.state, 'running');
+    const jobId = (out as { jobId: string }).jobId;
+    assert.match(jobId, /^f-001-t01-/);
+    assert.deepEqual(
+      q.grants.jobs(1, 1).map((j) => [j.step, j.jobId, j.runner, j.state, j.round]),
+      [[A1, jobId, 'claude', 'running', 1]],
+    );
+    assert.throws(() => start(A2), /queue 1 already runs alpha:F-001-T01/);
+    await store.codingJobs!.settled(jobId);
+    assert.equal(ran[0]!.agent, 'claude');
+    assert.equal(ran[0]!.model, undefined, '"default" passes no model');
+    assert.equal(ran[0]!.prompt, stepPrompt(card, card.steps[0]!));
+    assert.match(ran[0]!.prompt, /^Work on backlog step F-001-T01 in alpha \(queue 1, batch 1\): follow/);
+    assert.equal(q.grants.jobs(1, 1)[0]!.state, 'ended');
+    assert.throws(() => start(A1), /alpha:F-001-T01 was already tried under this card/);
+    // The second step, with its own runner and model.
+    const second = start(A2) as { jobId: string };
+    await store.codingJobs!.settled(second.jobId);
+    assert.deepEqual([ran[1]!.agent, ran[1]!.model], ['codex', 'gpt-6-luna']);
+  });
+
+  it('a job that fails turns its row failed with the reason', async () => {
+    const { store, q, approve, start, outcome } = setup();
+    approve();
+    outcome.fail = true;
+    const out = start(A1) as { jobId: string };
+    await store.codingJobs!.settled(out.jobId);
+    const row = q.grants.jobs(1, 1)[0]!;
+    assert.equal(row.state, 'failed');
+    assert.match(String(row.reason), /invented agent crash/);
+  });
+
+  it('a start that throws leaves a failed row with the reason', () => {
+    const { store, q, approve, start } = setup();
+    approve();
+    new EvaJobs(store.db).begin({ id: 'coding-owner-job', sortieId: 's-1', key: 'coding:alpha', hash: 'claude:' });
+    const out = start(A1);
+    assert.equal(out.state, 'failed');
+    assert.match((out as { reason: string }).reason, /held by EVA job coding-owner-job/);
+    const row = q.grants.jobs(1, 1)[0]!;
+    assert.equal(row.state, 'failed');
+    assert.equal(q.grants.running(1), undefined);
+  });
+
+  it('refuses a step with no headless adapter and a step no longer open', () => {
+    const { q, approve, start } = setup();
+    approve();
+    assert.throws(() => start(A3), /antigravity has no headless job adapter/);
+    q.progress(1, A2, { state: 'done', pr: 3 });
+    assert.throws(() => start(A2), /alpha:F-001-T02 is not open/);
+  });
+
+  it('refuses above the count', () => {
+    const { store, approve, start } = setup();
+    approve();
+    store.forecastSettings().save({ queues: 1 });
+    store.db.prepare('UPDATE forecast_settings SET settings = ?').run(JSON.stringify({}));
+    assert.throws(() => start(A1), /queue 1 is above the 0 queues/);
+  });
+});
