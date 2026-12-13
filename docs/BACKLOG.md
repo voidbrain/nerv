@@ -935,9 +935,9 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
 |---|---|---|---|---|---|:---:|:---:|:---:|
-| 🔴 Open | 🔺 P1 | 🟡 Medium | 1.5 h | — | — | 🤖 | — | — |
+| 🟡 Implemented | 🔺 P1 | 🟡 Medium | 1.5 h | — | — | 🤖 | — | — |
 
-💻 **→** Next: B-362-T01 — Failing test with more than 1 MB of process list, then the process read stays inside its bound (Planned).
+💻 **→** Next: B-362-T01 — Failing test with more than 1 MB of process list, then the process read stays inside its bound (Implemented; verification pending).
 
 | | |
 |---|---|
@@ -949,7 +949,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
 |---|---|---|---|---|---|---|---|
-| 🟡 Medium | <a id="b-362-t01"></a>B-362-T01 — Failing test with more than 1 MB of process list, then the process read stays inside its bound | — | 0 h | 1.5 h | Planned | updates-and-reliability | [PR #1576](https://github.com/voidbrain/nerv/pull/1576) recorded |
+| 🟡 Medium | <a id="b-362-t01"></a>B-362-T01 — Failing test with more than 1 MB of process list, then the process read stays inside its bound | — | 0 h | 1.5 h | Implemented; verification pending | updates-and-reliability | [PR #1576](https://github.com/voidbrain/nerv/pull/1576) recorded; [PR #1593](https://github.com/voidbrain/nerv/pull/1593) fix |
 | 🟡 Medium | **Total** | — | 0 h (0 of 1 steps recorded) | 1.5 h | 0 of 1 completed | | |
 
 <details>
@@ -959,7 +959,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | Steps: B-362-T01: [PR #1576](https://github.com/voidbrain/nerv/pull/1576) recorded. — |
+| PR / evidence | Steps: B-362-T01: [PR #1576](https://github.com/voidbrain/nerv/pull/1576) recorded; [PR #1593](https://github.com/voidbrain/nerv/pull/1593) fix. — |
 | Components | — |
 | Decisions | — |
 | Opened | 2026-12-13 |
@@ -976,9 +976,9 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
 |---|---|---|---|---|---|:---:|:---:|:---:|
-| 🔴 Open | 🔺 P1 | 🟡 Medium | 1.5 h | — | — | 🤖 | — | — |
+| 🟡 Implemented | 🔺 P1 | 🟡 Medium | 1.5 h | — | — | 🤖 | — | — |
 
-💻 **→** Next: B-364-T01 — Failing test with a slow-starting doctor, then the post-start check retries until a start-up deadline (Planned).
+💻 **→** Next: B-364-T01 — Failing test with a slow-starting doctor, then the post-start check retries until a start-up deadline (Implemented; verification pending).
 
 | | |
 |---|---|
@@ -990,7 +990,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
 |---|---|---|---|---|---|---|---|
-| 🟡 Medium | <a id="b-364-t01"></a>B-364-T01 — Failing test with a slow-starting doctor, then the post-start check retries until a start-up deadline | — | 0 h | 1.5 h | Planned | updates-and-reliability | [PR #1576](https://github.com/voidbrain/nerv/pull/1576) recorded |
+| 🟡 Medium | <a id="b-364-t01"></a>B-364-T01 — Failing test with a slow-starting doctor, then the post-start check retries until a start-up deadline | — | 0 h | 1.5 h | Implemented; verification pending | updates-and-reliability | [PR #1576](https://github.com/voidbrain/nerv/pull/1576) recorded; [PR #1593](https://github.com/voidbrain/nerv/pull/1593) fix |
 | 🟡 Medium | **Total** | — | 0 h (0 of 1 steps recorded) | 1.5 h | 0 of 1 completed | | |
 
 <details>
@@ -1000,7 +1000,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | Steps: B-364-T01: [PR #1576](https://github.com/voidbrain/nerv/pull/1576) recorded. — |
+| PR / evidence | Steps: B-364-T01: [PR #1576](https://github.com/voidbrain/nerv/pull/1576) recorded; [PR #1593](https://github.com/voidbrain/nerv/pull/1593) fix. — |
 | Components | — |
 | Decisions | — |
 | Opened | 2026-12-13 |

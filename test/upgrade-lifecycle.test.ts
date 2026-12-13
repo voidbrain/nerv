@@ -490,6 +490,7 @@ test(
         nervous: true,
         brain: false,
         failures: ['brain process did not answer ping'],
+        waitedMs: 0,
       }));
       const plan = await planService(f.host, 'update', NEXT);
       await assert.rejects(() => applyService(f.host, plan, plan.digest), /failed post-start health check/);

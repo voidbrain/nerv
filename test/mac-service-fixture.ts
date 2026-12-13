@@ -142,6 +142,7 @@ export function serviceFixture(directory = realpathSync(mkdtempSync(join(tmpdir(
             nervous: true,
             brain: true,
             failures: [],
+            waitedMs: 0,
           },
     backup: async (dest) => {
       const file = join(dest, 'database.sqlite');
