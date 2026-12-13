@@ -1,0 +1,47 @@
+{
+  "version": 1,
+  "id": "F-166-T41",
+  "parent": "F-166",
+  "title": "Summary areas table: dates-only start and end cells, the full dates on hover and for screen readers, the waits-on-you mark of its own",
+  "goal": "The rest of F-166-T39 once Bricks has a table text cell with a hint and marks",
+  "status": "planned",
+  "acceptance": [
+    "Split from F-166-T39 2026-12-13 (queue 2 batch 15, #1584): the Forecast start and Forecast end cells hold the coarse dates only; coarseWhen's full text (the full dates and the range in days) is the cell's tooltip and screen-reader line; an end that waits on the owner's session is a mark of its own named in the cell's accessible name, not text after the date (owner 2026-12-10, \"to verify and waits on your session on the dates columns\")",
+    "Waits on 🧱 Bricks:F-044-T05 (bricks#313): bx-data-table has no text cell with a hint or marks (string cells carry neither) and its release in NERV",
+    "Browser tests committed failing first; axe in every theme; en and it; STYLE-GUIDE Summary areas"
+  ],
+  "dependsOn": [
+    "F-166-T39",
+    "bricks:F-044-T05"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-13 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-13",
+    "agentHours": 1
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 1584,
+      "note": "recorded"
+    }
+  ],
+  "areas": [
+    "backlog-integration"
+  ]
+}

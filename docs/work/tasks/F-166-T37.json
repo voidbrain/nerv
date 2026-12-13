@@ -8,7 +8,8 @@
   "acceptance": [
     "Split from F-166-T33 on 2026-12-11 (Queue A batch 14): the Workshop and the Summary areas now share one saved Show done (web/src/workshop-views.ts, the live-index/views setting); Settings, the river and the calendar get a switch that reads and writes the same value",
     "Owner question (asked 2026-12-11): what should Show done off hide in the river (finished batches in the past zone, or done steps inside running batches) and in the calendar (past sessions and nights, or done steps inside them)? Until answered: the river and the calendar wait; Settings can be built",
-    "Italian and English; axe; browser tests committed failing first"
+    "Italian and English; axe; browser tests committed failing first",
+    "2026-12-13 (queue 2 batch 15, #1584): the Settings part is built: a Workshop block in Settings with the Workshop's one saved Show done (🧱 Bricks bx-toggle on the live-index/views value; test/settings-panel.browser.mjs, en and it, axe); STYLE-GUIDE Settings. Still open: the river and the calendar, which wait on the owner's 2026-12-11 question above."
   ],
   "dependsOn": [],
   "resources": [
@@ -36,6 +37,10 @@
     {
       "pr": 1479,
       "note": "batch 14"
+    },
+    {
+      "pr": 1584,
+      "note": "Settings part"
     }
   ],
   "areas": [
