@@ -1,0 +1,39 @@
+{
+  "version": 1,
+  "id": "F-185-T27",
+  "parent": "F-185",
+  "title": "Misato proposes a runner from evidence: a read tool over the runner suggestion",
+  "goal": "Misato's \"propose a runner for nerv:F-101-T01\" returns the same evidence-backed proposal as the Workshop's Suggest runner and becomes the solution.runner_pr card",
+  "status": "planned",
+  "acceptance": [
+    "A planner read tool returns the F-185-T03 suggestion (the F-155 coding pack evidence) for 1 to 50 steps; Misato turns it into a solution.runner_pr card the owner approves or denies; Italian and English Gauntlet cases"
+  ],
+  "dependsOn": [
+    "F-185-T03"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-13 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-13",
+    "agentHours": 1
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "workshop-and-planning"
+  ]
+}
