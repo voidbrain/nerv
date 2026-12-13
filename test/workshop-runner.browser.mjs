@@ -20,7 +20,8 @@ import { makeFakeCoordinator, writeSolutionHome } from './fixtures/solution-orde
 const AXE = axeRun('nerv-live-index-card');
 const NO_FINDINGS = { violations: [], undecided: [] };
 const click = (sel) => `document.querySelector(${JSON.stringify(sel)})?.click()`;
-const EVIDENCE = 'coding pack: coder:30b 0.90, 2026-12-10, F-155 table; one pack for every step until F-185-T25';
+const EVIDENCE =
+  'coding pack: coder:30b 0.90, 2026-12-10, pilot-choice table; the same for every step until steps carry a tier';
 
 for (const [language, words] of /** @type {const} */ ([
   [

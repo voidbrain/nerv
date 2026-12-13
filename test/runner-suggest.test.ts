@@ -38,7 +38,8 @@ describe('F-185-T03 a runner proposed from the coding pack', () => {
   it('a local model passing proposes opencode-local for every step, with the evidence line', () => {
     const out = suggestRunners(refs, { ...base, candidates: [local, claude], entries: runs('coder:30b', 9, 1) });
     assert.ok(out.ok);
-    const evidence = 'coding pack: coder:30b 0.90, 2026-12-10, F-155 table; one pack for every step until F-185-T25';
+    const evidence =
+      'coding pack: coder:30b 0.90, 2026-12-10, pilot-choice table; the same for every step until steps carry a tier';
     assert.deepEqual(out.runners, [
       { ref: 'alpha:F-001-T01', runner: 'opencode-local', evidence },
       { ref: 'alpha:F-001-T02', runner: 'opencode-local', evidence },
@@ -121,7 +122,7 @@ describe('F-185-T03 the join: HTTP -> Runtime.suggestRunners -> the Gauntlet led
           {
             ref: 'alpha:F-001-T01',
             runner: 'opencode-local',
-            evidence: `coding pack: coder:30b 1.00, ${finished.slice(0, 10)}, F-155 table; one pack for every step until F-185-T25`,
+            evidence: `coding pack: coder:30b 1.00, ${finished.slice(0, 10)}, pilot-choice table; the same for every step until steps carry a tier`,
           },
         ],
       });

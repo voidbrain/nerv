@@ -113,6 +113,6 @@ export function suggestRunners(
   const runner: Runner | null =
     choice.route === 'local' ? 'opencode-local' : /^claude/i.test(choice.model) ? 'claude' : null;
   if (!runner) return { ok: false, message: `${choice.model} passes the coding pack, but no runner runs it.` };
-  const evidence = `coding pack: ${choice.model} ${choice.passRate.toFixed(2)}, ${choice.finished.slice(0, 10)}, F-155 table; one pack for every step until F-185-T25`;
+  const evidence = `coding pack: ${choice.model} ${choice.passRate.toFixed(2)}, ${choice.finished.slice(0, 10)}, pilot-choice table; the same for every step until steps carry a tier`;
   return { ok: true, runners: refs.map((ref) => ({ ref, runner, evidence })) };
 }
