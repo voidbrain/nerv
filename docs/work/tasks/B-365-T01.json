@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "id": "B-365-T01",
+  "parent": "B-365",
+  "title": "Failing test first: a test never reads the real HOME's lifecycle journal; then the fix",
+  "goal": "Failing test first: a test never reads the real HOME's lifecycle journal; then the fix",
+  "status": "planned",
+  "acceptance": [
+    "A failing test first: a test run never reads the real home's lifecycle journal (tests point the lifecycle journal at their own temporary home, or the code takes it from NERV's home or an injected path); with an unresolved operation in the real journal, npm test passes"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "1.5 h agent",
+    "basis": "Estimated 2026-12-13 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-13",
+    "agentHours": 1.5
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 1578,
+      "note": "recorded"
+    }
+  ],
+  "areas": [
+    "ci-and-tests"
+  ]
+}
