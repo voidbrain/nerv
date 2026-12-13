@@ -21,8 +21,12 @@ for (const [language, words] of /** @type {const} */ ([
       tab: 'Summary',
       owner: 'waits on your session',
       verify: '1 to verify',
+      start: 'Forecast start',
+      end: 'Forecast end',
+      day: /^[A-Z][a-z]{2} \d{1,2} [A-Z][a-z]{2}$/,
       ui: 'UI & Bricks',
       ops: 'Ops, Security & Maintenance',
+      open: 'Open',
     },
   ],
   [
@@ -31,8 +35,12 @@ for (const [language, words] of /** @type {const} */ ([
       tab: 'Riepilogo',
       owner: 'attende una tua sessione',
       verify: '1 da verificare',
+      start: 'Inizio previsto',
+      end: 'Fine prevista',
+      day: /^[a-z]{3} \d{1,2} [a-z]{3}$/,
       ui: 'UI & Bricks',
       ops: 'Ops, Sicurezza & Manutenzione',
+      open: 'Apri',
     },
   ],
 ])) {
@@ -139,6 +147,18 @@ for (const [language, words] of /** @type {const} */ ([
           assert.ok(!texts[1].includes(words.verify), texts[1]);
           assert.ok(texts[3].includes(words.owner), texts[3]);
 
+          // F-166-T39 (owner 2026-12-10, "forecast start?", "the more you go, the less precise"): a Forecast start
+          // column before the end; a start this week reads as its day ("Sun 13 Dec"), coarser further away.
+          const heads = await evaluate(
+            `[...document.querySelectorAll('[data-testid="li-summary-areas"] thead th')].map((h) => h.textContent.trim())`,
+          );
+          const startAt = heads.findIndex((h) => h.startsWith(words.start));
+          assert.ok(startAt > 0 && heads[startAt + 1].startsWith(words.end), heads.join(' | '));
+          const startCell = await evaluate(
+            `[...${rows}.find((r) => r.innerText.includes('Invented core')).querySelectorAll('td, th')][${startAt}].innerText.trim()`,
+          );
+          assert.match(startCell, words.day);
+
           // The queues and hours a day it assumes, changed in place and saved as the Timeline's.
           assert.ok((await evaluate(basis)).includes(': 1 × 4 h = 4 h'), await evaluate(basis));
           await evaluate(
@@ -149,12 +169,33 @@ for (const [language, words] of /** @type {const} */ ([
             await new Promise((d) => setTimeout(d, 100));
           assert.equal(store.forecastSettings().get().queues, 2);
 
+          // F-166-T30 (owner 2026-12-10: "dont link the title, use button / link at end", "add a square with color /
+          // area theme"): the area's name is plain text after a square in the area's own colour (B-213's token), and
+          // an Open button ends the row.
+          const area = (name) => `${rows}.find((r) => r.innerText.includes('${name}'))`;
+          for (const name of ['Invented core', 'Invented docs']) {
+            const cell = `[...${area(name)}.querySelectorAll('td, th')].find((c) => c.innerText.includes('${name}'))`;
+            assert.equal(await evaluate(`!!${cell}.querySelector('button')`), false, `${name} is plain text`);
+            assert.match(await evaluate(`${cell}.querySelector('.area-square').style.background`), /var\(--/);
+            const last = `[...${area(name)}.querySelectorAll('td, th')].at(-1)`;
+            assert.equal(await evaluate(`${last}.querySelector('button')?.textContent.trim()`), words.open);
+          }
+          const colour = (name) => `getComputedStyle(${area(name)}.querySelector('.area-square')).backgroundColor`;
+          assert.notEqual(await evaluate(colour('Invented core')), await evaluate(colour('Invented docs')));
+
           await evaluate(AXE_SOURCE);
-          assert.deepEqual(
-            await evaluate(axeRun('[data-testid="li-summary-areas"]')),
-            { violations: [], undecided: [] },
-            'axe',
-          );
+          for (const theme of ['simple', 'eva'])
+            for (const mode of ['dark', 'light']) {
+              await evaluate(
+                `(() => { const s = document.querySelectorAll('nerv-dashboard select'); s[1].value = '${theme}'; s[1].dispatchEvent(new Event('change')); s[2].value = '${mode}'; s[2].dispatchEvent(new Event('change')); })()`,
+              );
+              await new Promise((done) => setTimeout(done, 150));
+              assert.deepEqual(
+                await evaluate(axeRun('[data-testid="li-summary-areas"]')),
+                { violations: [], undecided: [] },
+                `axe ${theme} · ${mode}`,
+              );
+            }
 
           // F-166-T33: Show done is the Workshop's one saved setting (off by default): it shows the finished area here.
           const shown = `fetch('/api/live-index/views', { headers: { authorization: 'Bearer ${token}' } }).then((r) => r.json()).then((v) => v.showDone)`;
@@ -189,8 +230,10 @@ for (const [language, words] of /** @type {const} */ ([
           const hidden = await evaluate(`${rows}.map((r) => r.innerText.replace(/\\s+/g, ' ').trim())`);
           assert.ok(hidden[0].startsWith(words.ops), hidden[0]);
 
-          // A row opens its area in the Workshop.
-          await evaluate(`${rows}.find((r) => r.innerText.includes('Invented docs')).querySelector('button').click()`);
+          // A row's Open button opens its area in the Workshop.
+          await evaluate(
+            `[...${rows}.find((r) => r.innerText.includes('Invented docs')).querySelectorAll('td, th')].at(-1).querySelector('button').click()`,
+          );
           await until(
             `document.querySelector('[data-area="alpha:docs"]')?.getAttribute('aria-pressed') === 'true'`,
             10000,

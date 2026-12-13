@@ -40,5 +40,8 @@
       "pr": 1480,
       "note": "Queue A batch 15"
     }
+  ],
+  "areas": [
+    "assistant-skills"
   ]
 }

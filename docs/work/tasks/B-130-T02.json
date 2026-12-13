@@ -34,5 +34,8 @@
     "ownerHours": 0
   },
   "category": "evaluation",
-  "prs": []
+  "prs": [],
+  "areas": [
+    "old-dashboard-migration"
+  ]
 }

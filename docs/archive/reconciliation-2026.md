@@ -896,3 +896,7 @@ Agent-speed release, reconciled at once (13.1.0 and 13.1.1 change only the lande
 ## 2026-12-12 — merge train #1560
 
 Merge train #1560: #1556, #1557, merged together from main and tested by one CI run; each PR keeps its own merge commit and its own record names.
+
+## 2026-12-13 — merge train #1580
+
+Merge train #1580: #1577, #1578, merged together from main and tested by one CI run; each PR keeps its own merge commit and its own record names.

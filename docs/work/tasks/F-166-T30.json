@@ -4,7 +4,7 @@
   "parent": "F-166",
   "title": "Summary areas table: colour square, plain title with an Open button at the end, forecast start, done areas hidden",
   "goal": "Summary areas table: colour square, plain title with an Open button at the end, forecast start, done areas hidden",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Owner 2026-12-10 in chat on the Summary tab: \"dont link the title, use button / link at end\", \"add a square with color / area theme\", \"forecast start?\", \"hide done\"",
     "Each row: a square in the area's colour (B-213's one colour per area) before its name, the name as plain text, then project, macro-area (F-198-T04), steps done of total, hours left, forecast start and forecast end (F-170-T23's wording), and an Open button at the end (bx-data-table actions cell, its name naming the area); closed areas hidden while Show done is off (F-166-T33's one setting)",
@@ -13,7 +13,8 @@
     "Browser tests committed failing first; axe in every theme; en and it; STYLE-GUIDE Summary entry",
     "2026-12-10 (queue 1, batch 12), skipped: the colour square needs a Bricks piece NERV's Bricks 0.20.0 lacks (a bx-data-table cell takes no colour; 🧱 bricks:F-042-T02 plans a chart tone, not an area colour slot), recorded as 🧱 bricks:F-044-T01 (bricks#230); the macro-area column is 𖣂 NERV:F-198-T04's, hiding done areas needs F-166-T33's one Show done setting, the waits-on-you mark is F-181-T12's, and the forecast start's wording is F-170-T23's, all still planned. The coarse-precision formatter in src/dates.ts and the plain name with Open at the end could go first; build them together with the square once F-044-T01 is released.",
     "2026-12-11 (Queue A batch 24), skipped for a decision: bx-data-table's area cell (Bricks 0.22.0) takes one of six Bricks colour slots (series-blue, series-green, series-orange, info, accent, text-muted), while B-213 gives each area one of NERV's six tokens (--blue, --eva01, --orange, --info, --eva03, --eva02); two of the slots (accent, text-muted) are also the table's sort colour and muted text. Question for the main session or the owner: map NERV's six area tokens onto those slots on the Summary table (override --bx-series-*, --bx-info, --bx-accent and --bx-text-muted there, which also recolours the sort mark and muted text), or ask Bricks for an area cell that takes a colour token? The rest of this step (Open at the end, forecast start, the coarse-precision formatter in src/dates.ts, dates-only cells with their own marks) is several hours on its own; consider splitting it from the square.",
-    "2026-12-11, owner decision in chat: \"small Bricks change ok\": the Summary table's colour squares use NERV's own area colours through a Bricks table cell that takes any colour token (a 🧱 Bricks step first), not by overriding Bricks' tokens; the forecast-start column and the date formatter are split off into a step of their own"
+    "2026-12-11, owner decision in chat: \"small Bricks change ok\": the Summary table's colour squares use NERV's own area colours through a Bricks table cell that takes any colour token (a 🧱 Bricks step first), not by overriding Bricks' tokens; the forecast-start column and the date formatter are split off into a step of their own",
+    "Implemented 2026-12-13 in #1577 (Queue C batch 5), the part the owner kept here on 2026-12-11: each area row has a square in the area's own colour (B-213's token through 🧱 Bricks 0.31.0's area cell colorToken, F-044-T02) before the area's name as plain text, and an Open / Apri button at the row's end that opens the area in the Workshop; done areas stay hidden while Show done is off (F-166-T33). Split off by the owner's decision: the Forecast start column, the coarser dates and the dates-only cells with their own marks are F-166-T39 (assumption, cheap to undo: the dates-only cells go with the start column). The Open button's name names only 'Open' until 🧱 Bricks:F-044-T04 (bricks#310) gives actions a name: F-166-T40. Test failing first: test/workshop-summary-areas.browser.mjs (en, it, axe in both themes and modes)."
   ],
   "dependsOn": [
     "bricks:F-044-T01",
@@ -67,6 +68,10 @@
     {
       "pr": 1497,
       "note": "owner 2026-12-11"
+    },
+    {
+      "pr": 1577,
+      "note": "implemented"
     }
   ],
   "areas": [

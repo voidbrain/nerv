@@ -53,5 +53,8 @@
       "kind": "distinct",
       "why": "B-315 makes the all-steps view itself fast; this step makes the default view load in pages"
     }
+  ],
+  "areas": [
+    "workshop-and-planning"
   ]
 }

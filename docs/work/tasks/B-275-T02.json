@@ -30,5 +30,8 @@
     "agentHours": 0.5
   },
   "category": "code",
-  "prs": []
+  "prs": [],
+  "areas": [
+    "ci-and-tests"
+  ]
 }

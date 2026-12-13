@@ -37,5 +37,8 @@
       "kind": "distinct",
       "why": "B-303 fixes the banner landmark while the old page lives; F-130-T28 ports or removes the demo the banner belongs to, and removing it ends B-303 too"
     }
+  ],
+  "areas": [
+    "old-dashboard-migration"
   ]
 }

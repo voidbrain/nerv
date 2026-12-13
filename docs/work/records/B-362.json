@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "B-362",
+  "kind": "bug",
+  "title": "nerv update fails with 'Lifecycle command output exceeded its bound' when the process list passes 1 MB",
+  "priority": "P1",
+  "opened": "2026-12-13",
+  "reviewed": "2026-12-13"
+}
