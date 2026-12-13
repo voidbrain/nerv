@@ -1,0 +1,37 @@
+{
+  "version": 1,
+  "id": "F-185-T28",
+  "parent": "F-185",
+  "title": "Suggest runner gives feedback, and is disabled when no evidence exists",
+  "goal": "Suggest runner gives feedback, and is disabled when no evidence exists",
+  "status": "planned",
+  "acceptance": [
+    "Owner 2026-12-14: \"Suggest runner … should have a feedback. its on right click, so maybe a loader and a check at least. think if something better\" and \"disable if already know there is no candidate\". Today it fails quietly into a status line away from the menu. Agreed shape: when the card menu opens, the suggestion is fetched in the background (cached evidence, so it is cheap); the item shows a loader, then reads 'Suggest: <runner> (<n>/<m> coding cases)'; one click posts the Orange card and the menu item turns into a check with 'Card posted · open' linking the approval; the step's card shows a 'runner pending ok' mark until decided. With no Gauntlet evidence for any runner the item is disabled with 'No Gauntlet runs yet' as its reason (and a link to run the coding pack). Errors show beside the item, never only in the status line. Italian and English; browser test in en and it; screenshot beside the Bricks menu pattern."
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "2 h agent",
+    "basis": "Estimated 2026-12-13 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-13",
+    "agentHours": 2
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "workshop-and-planning"
+  ]
+}
