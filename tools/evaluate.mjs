@@ -100,8 +100,12 @@ export function writeReport(report,output){
 function budgetError(id,durationMs,groupTimeoutMs){const half=Math.floor(groupTimeoutMs/2);return durationMs>half?`Group ${id} exceeded 50% of time budget (${durationMs}ms > ${half}ms)`:null;}
 function checkGroupBudgets(report){
  const limit=report?.limits?.groupTimeoutMs;
- if(!Number.isSafeInteger(limit)||limit<=0||!Array.isArray(report?.results))throw Error('Invalid evaluation report budget limits');
- for(const r of report.results){const error=typeof r?.durationMs==='number'?budgetError(r.id,r.durationMs,limit):null;if(error)throw Error(error);}
+ if(!Number.isSafeInteger(limit)||limit<=0||!Array.isArray(report?.results)||report.results.length===0)throw Error('Invalid evaluation report budget limits');
+ for(const r of report.results){
+  if(r?.status==='not-run')continue;
+  if(typeof r?.durationMs!=='number'||!Number.isFinite(r.durationMs))throw Error('Invalid evaluation report budget limits');
+  const error=budgetError(r.id,r.durationMs,limit);if(error)throw Error(error);
+ }
 }
 export async function run(args=[],{supervised=false}={}){
  const config=options(args),suite=readSuite();
