@@ -3,12 +3,13 @@ import assert from 'node:assert/strict';
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { generateKeyPairSync } from 'node:crypto';
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { chmodSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { serviceFixture } from './mac-service-fixture.ts';
 import {
   applyService,
+  command,
   macServiceAdapter,
   planService,
   serviceReceipt,
@@ -21,7 +22,17 @@ const supported = { skip: process.platform === 'win32' || process.getuid?.() ===
 const PREV = 'a'.repeat(40);
 const NEXT = 'b'.repeat(40);
 
-async function adapterFixture(doctorFor: (revision: string, callCount: number) => { status: number; body: unknown }) {
+/** B-362: 800 neutral leaked test processes with long arguments, more than 1 MB in all. */
+const LEAKED_PROCESSES = Array.from(
+  { length: 800 },
+  (_, i) =>
+    `${8000000 + i} 1 node /usr/local/bin/node /var/folders/neutral/T/nerv-timing-${i}/hung.test.mjs ${'x'.repeat(1400)}\n`,
+).join('');
+
+async function adapterFixture(
+  doctorFor: (revision: string, callCount: number) => { status: number; body: unknown },
+  options: { leakedProcesses?: boolean } = {},
+) {
   const f = serviceFixture();
   const c: ServiceContext = { ...f.host.context, node: join(f.directory, 'neutral-node') };
   writeFileSync(c.node, 'Neutral command-adapter executable metadata', { mode: 0o700 });
@@ -96,7 +107,11 @@ async function adapterFixture(doctorFor: (revision: string, callCount: number) =
       '\t}',
       '}',
     ].join('\n');
-  const run = async (program: string, args: string[]) => {
+  const psList = join(f.directory, 'ps-list.txt'),
+    fakePs = join(f.directory, 'fake-ps');
+  writeFileSync(fakePs, `#!/bin/sh\nexec /bin/cat '${psList}'\n`);
+  chmodSync(fakePs, 0o700);
+  const run = async (...[program, args, ...rest]: Parameters<typeof command>) => {
     if (program === 'git') {
       const op = args[2];
       if (op === 'checkout') revision = args.at(-1)!;
@@ -116,20 +131,20 @@ async function adapterFixture(doctorFor: (revision: string, callCount: number) =
       };
     }
     if (program === 'ps') {
-      return {
-        status: 0,
-        err: '',
-        out: registered
-          ? '9999999 1 node ' +
-            c.node +
-            ' ' +
-            join(c.source, 'src/cli.ts') +
-            ' serve\n9999998 9999999 node ' +
-            c.node +
-            ' ' +
-            join(c.source, 'src/nervous-process.ts')
-          : '',
-      };
+      const out = registered
+        ? '9999999 1 node ' +
+          c.node +
+          ' ' +
+          join(c.source, 'src/cli.ts') +
+          ' serve\n9999998 9999999 node ' +
+          c.node +
+          ' ' +
+          join(c.source, 'src/nervous-process.ts')
+        : '';
+      if (!options.leakedProcesses) return { status: 0, err: '', out };
+      // B-362: a real child printing the list through the production command runner and its output bound.
+      writeFileSync(psList, LEAKED_PROCESSES + out + '\n');
+      return command(fakePs, args, ...rest);
     }
     if (program === c.node) return { status: 0, err: '', out: 'v24.0.0\n' };
     if (program === 'npm' || program === 'tar') return { status: 0, err: '', out: '' };
@@ -191,6 +206,54 @@ test('F-005-T14: update records after-start health check in receipt when service
     assert.deepEqual(serviceReceipt(f.host, plan.digest), receipt);
   } finally {
     await f.close();
+  }
+});
+
+test('B-362: an update passes its process check when the process list is over 1 MB', supported, async () => {
+  assert.ok(Buffer.byteLength(LEAKED_PROCESSES) > 1048576);
+  const f = await adapterFixture(
+    (revision) => ({
+      status: 200,
+      body: {
+        base: { id: 'BASE-01' },
+        build: { commit: revision },
+        database: { quick_check: 'ok' },
+        processes: { nervous: 9999998, brain: 9999997, brainAlive: true },
+        models: { misato: 'neutral-local' },
+      },
+    }),
+    { leakedProcesses: true },
+  );
+  try {
+    const plan = await planService(f.host, 'update', NEXT);
+    assert.deepEqual(plan.blockers, []);
+    assert.deepEqual(plan.before.pids, []);
+    const receipt = await applyService(f.host, plan, plan.digest);
+    assert.equal(receipt.state, 'completed');
+    const after = await f.host.inspect();
+    assert.deepEqual(after.pids, [9999998, 9999999]);
+    assert.equal(after.runtime, 'owned');
+  } finally {
+    await f.close();
+  }
+});
+
+test('B-362: a lifecycle command past its output bound names the command', supported, async () => {
+  const f = serviceFixture();
+  try {
+    const noisy = join(f.directory, 'noisy');
+    writeFileSync(
+      noisy,
+      `#!/bin/sh\nexec ${JSON.stringify(process.execPath)} -e 'process.stdout.write("y".repeat(1100000))'\n`,
+    );
+    chmodSync(noisy, 0o700);
+    await assert.rejects(command(noisy, ['--neutral-flag']), (e: Error) => {
+      assert.match(e.message, /exceeded its bound/);
+      assert.ok(e.message.includes(noisy + ' --neutral-flag'), e.message);
+      return true;
+    });
+  } finally {
+    f.close();
   }
 });
 
