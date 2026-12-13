@@ -39,7 +39,8 @@ test('the probe body keeps the system message apart and every role case fits the
     items.filter((i) => probeRefusal(i.ask)).map((i) => i.id),
     [],
   );
-  assert.ok(items.some((i) => i.id.startsWith('misato:') && String(i.ask.system).length > 17_000));
+  // B-341: Misato's tools come grouped by subject, so her largest role case is about 9,700 characters, not 17,000+.
+  assert.ok(items.some((i) => i.id.startsWith('misato:') && String(i.ask.system).length > 8_000));
   assert.match(String(probeRefusal({ system: 's'.repeat(PROBE_SYSTEM_BYTES + 1), prompt: 'p' })), /system/);
   assert.match(String(probeRefusal({ prompt: 'é'.repeat(PROBE_PROMPT_BYTES / 2 + 1) })), /prompt/);
   assert.equal(probeRefusal({ system: 's'.repeat(PROBE_SYSTEM_BYTES), prompt: 'p'.repeat(PROBE_PROMPT_BYTES) }), null);

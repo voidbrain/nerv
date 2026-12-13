@@ -408,3 +408,29 @@ test('F-181-T14: a milestone sits under the group where its area or feature land
     ],
   );
 });
+
+// F-181-T28 (owner 2026-12-12, "river, future days and milestone expandable"): a milestone carries the pool steps it
+// waits on (its area's or feature's open steps in no batch), in Workshop order, so bx-river unfolds it into their chips.
+test('F-181-T28: a milestone carries the pool steps it waits on, in Workshop order; a batch step is not one', () => {
+  const now = new Date(2026, 11, 12, 20, 0).getTime();
+  const at = (days: number, hour: number) => new Date(2026, 11, 12 + days, hour, 0).getTime();
+  const nodes = [
+    node('B1', { placement: 1, area: 'river', parent: 'F-001' }),
+    node('P2', { placement: 3, area: 'river', parent: 'F-002' }),
+    node('P1', { placement: 2, area: 'river', parent: 'F-001' }),
+  ];
+  const items = [
+    { id: 'alpha:B1', start: at(0, 20), end: at(0, 22) },
+    { id: 'alpha:P1', start: at(0, 22), end: at(1, 1) },
+    { id: 'alpha:P2', start: at(0, 23), end: at(1, 2) },
+  ];
+  const pool = riverPool(nodes, [{ id: 'q1-b1', steps: [{ id: 'alpha:B1' }] }], items, now, []);
+  assert.deepEqual(
+    pool.milestones.map((m) => [m.id, m.steps]),
+    [
+      ['feature alpha:F-001', ['alpha:P1']],
+      ['area alpha:river', ['alpha:P1', 'alpha:P2']],
+      ['feature alpha:F-002', ['alpha:P2']],
+    ],
+  );
+});

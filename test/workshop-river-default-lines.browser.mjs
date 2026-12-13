@@ -1,8 +1,8 @@
 // @ts-check
-// F-181-T29 (owner 2026-12-13: "dep lines are very a problem. probably worth skipping them for building the river for
-// now", then "keep just the subsequent lines, skip dependencies for now"): on a fresh device the River draws the
-// order lines (one batch to the next in its queue) and no dependency line; the toolbar's dependency-lines switch is
-// enabled there and off, turns them on, and the choice stays after a reload. The Graph keeps its own default (on).
+// F-181-T29 (owner 2026-12-13: "keep just the subsequent lines, skip dependencies for now", then, with 🧱 Bricks'
+// side rails, "ok, go side rails then"): on a fresh device the River draws the order lines (one batch to the next in
+// its queue) and its dependency lines; the toolbar's dependency-lines switch is enabled there and on, turns them off,
+// and the choice stays after a reload. The Graph keeps its own default (on).
 // Italian and English. In Chrome (run `npm run build` first). Neutral invented data.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -46,7 +46,7 @@ const owner = (n, on = []) =>
   });
 
 for (const language of /** @type {const} */ (['en', 'it'])) {
-  test(`the River opens with its order lines and no dependency line (${language})`, { timeout: 180000 }, async () => {
+  test(`the River opens with its order lines and its dependency lines (${language})`, { timeout: 180000 }, async () => {
     const root = mkdtempSync(join(tmpdir(), 'nerv-river-default-web-'));
     const home = mkdtempSync(join(tmpdir(), 'nerv-river-default-home-'));
     cpSync(resolve('dist/web/browser'), root, { recursive: true });
@@ -101,15 +101,15 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         await until(`!!${deps}`, 15000);
         assert.equal(await evaluate(`${deps}.getAttribute('aria-checked')`), 'true', 'the Graph keeps its lines on');
         await river();
-        assert.equal(await evaluate(kinds), '["queue"]', 'only the order lines on a fresh device');
+        await until(`${kinds} === '["needs","queue"]'`, 15000);
         assert.equal(await evaluate(`${deps}.disabled`), false, 'the switch works on the River');
-        assert.equal(await evaluate(`${deps}.getAttribute('aria-checked')`), 'false', 'the switch shows them off');
+        assert.equal(await evaluate(`${deps}.getAttribute('aria-checked')`), 'true', 'the switch shows them on');
         await evaluate(`${deps}.click()`);
-        await until(`${kinds}.includes('needs')`, 15000);
+        await until(`${kinds} === '["queue"]'`, 15000);
         await page('Page.reload');
         await river();
-        await until(`${kinds}.includes('needs')`, 15000);
-        assert.equal(await evaluate(`${deps}.getAttribute('aria-checked')`), 'true', 'the choice is kept');
+        assert.equal(await evaluate(kinds), '["queue"]', 'switched off, only the order lines after a reload');
+        assert.equal(await evaluate(`${deps}.getAttribute('aria-checked')`), 'false', 'the choice is kept');
         assert.deepEqual(errors, [], 'no page errors');
       });
     } finally {
