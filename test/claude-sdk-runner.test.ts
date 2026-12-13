@@ -44,13 +44,39 @@ const success = (cost = 0.12) => ({
   },
 });
 
-function setup(opts: { key?: string | undefined; caps?: { jobUsd: number; dayUsd: number }; spent?: number } = {}) {
+/** The per-job token the fake credit hands out: what the SDK sees instead of the key. */
+const JOB_TOKEN = 'nerv-job-TESTTOKENTESTTOKENTESTTOKEN';
+
+/** A fake API-credit proxy: grants a token with the budget asked, reports the cost the proxy would have counted. */
+function fakeCredit(key: string | undefined, cost: number) {
+  const grants: { budgetUsd: number; revoked: boolean }[] = [];
+  return {
+    grants,
+    key: () => key,
+    grant: async (budgetUsd: number) => {
+      const g = { budgetUsd, revoked: false };
+      grants.push(g);
+      return {
+        baseUrl: 'http://127.0.0.1:9',
+        token: JOB_TOKEN,
+        usage: () => ({ tokens: 1160, costUsd: cost }),
+        revoke: () => void (g.revoked = true),
+      };
+    },
+  };
+}
+
+function setup(
+  opts: { key?: string | undefined; caps?: { jobUsd: number; dayUsd: number }; spent?: number; cost?: number } = {},
+) {
   const spend = new ApiCreditSpend(new DatabaseSync(':memory:'));
   if (opts.spent) spend.add('2026-12-13', opts.spent);
+  const credit = fakeCredit('key' in opts ? opts.key : FAKE_KEY, opts.cost ?? 0.12);
   return {
     spend,
+    credit,
     deps: {
-      apiKey: () => ('key' in opts ? opts.key : FAKE_KEY),
+      credit,
       caps: opts.caps ?? { jobUsd: 1, dayUsd: 5 },
       spend,
       today: () => '2026-12-13',
@@ -63,7 +89,7 @@ function setup(opts: { key?: string | undefined; caps?: { jobUsd: number; dayUsd
 describe('F-213-T02: a queue step on the Claude Agent SDK, billed to the API credit', () => {
   it('runs in the worktree with the chosen model, the key only in the SDK environment, the coding tools only', async () => {
     const sdk = fakeSdk(() => success());
-    const { deps } = setup();
+    const { deps, credit } = setup();
     const out = await createClaudeSdkRunner({ ...deps, model: 'claude-haiku-5-5', query: sdk.query })(
       '/tmp/wt',
       'Work on step X',
@@ -73,7 +99,10 @@ describe('F-213-T02: a queue step on the Claude Agent SDK, billed to the API cre
     assert.equal(prompt, 'Work on step X');
     assert.equal(options.cwd, '/tmp/wt');
     assert.equal(options.model, 'claude-haiku-5-5');
-    assert.equal(options.env?.ANTHROPIC_API_KEY, FAKE_KEY);
+    // The proxy holds the key: the SDK and its CLI get only the proxy's address and this job's token.
+    assert.equal(options.env?.ANTHROPIC_API_KEY, JOB_TOKEN);
+    assert.equal(options.env?.ANTHROPIC_BASE_URL, 'http://127.0.0.1:9');
+    assert.ok(!JSON.stringify(options).includes(FAKE_KEY));
     assert.equal(options.env?.NERV_TOKEN, undefined, "NERV's own secrets never reach the agent");
     assert.equal(options.env?.OTHER, undefined);
     // Review of #1587: the CLI strips Anthropic and cloud credentials from its tool subprocesses only with this set,
@@ -90,6 +119,7 @@ describe('F-213-T02: a queue step on the Claude Agent SDK, billed to the API cre
       tokens: 1160,
       costUsd: 0.12,
     });
+    assert.deepEqual(credit.grants, [{ budgetUsd: 1, revoked: true }], 'the token is revoked when the job ends');
   });
 
   it('defaults to Sonnet and refuses a model outside the pick list', async () => {
@@ -136,7 +166,7 @@ describe('F-213-T02: a queue step on the Claude Agent SDK, billed to the API cre
   });
 
   it('reserves the job budget for the day while it runs, then settles it to the cost', async () => {
-    const { deps, spend } = setup({ spent: 1 });
+    const { deps, spend } = setup({ spent: 1, cost: 0.4 });
     let during = -1;
     const query: SdkQuery = () =>
       (async function* () {
@@ -180,7 +210,7 @@ describe('F-213-T02: a queue step on the Claude Agent SDK, billed to the API cre
 
   it('records each job cost for the day', async () => {
     const sdk = fakeSdk(() => success(0.4));
-    const { deps, spend } = setup({ spent: 1 });
+    const { deps, spend } = setup({ spent: 1, cost: 0.4 });
     await createClaudeSdkRunner({ ...deps, query: sdk.query })('/tmp/wt', 'p', new AbortController().signal);
     assert.equal(spend.spentOn('2026-12-13'), 1.4);
   });
@@ -214,7 +244,7 @@ describe('F-213-T02: a queue step on the Claude Agent SDK, billed to the API cre
       session_id: 's1',
       modelUsage: {},
     }));
-    const { deps, spend } = setup();
+    const { deps, spend } = setup({ cost: 1.02 });
     const out = await createClaudeSdkRunner({ ...deps, query: sdk.query })(
       '/tmp/wt',
       'p',
@@ -238,8 +268,8 @@ describe('F-213-T02: a queue step on the Claude Agent SDK, billed to the API cre
 
   it('the key never reaches the live output or the summary, even when the agent prints it', async () => {
     const sdk = fakeSdk(
-      () => ({ ...success(), result: `done; key was ${FAKE_KEY}` }),
-      `echo ${FAKE_KEY} and ANTHROPIC_API_KEY=${FAKE_KEY}`,
+      () => ({ ...success(), result: `done; key was ${FAKE_KEY}, token ${JOB_TOKEN}` }),
+      `echo ${FAKE_KEY} and ANTHROPIC_API_KEY=${JOB_TOKEN}`,
     );
     const { deps } = setup();
     const chunks: string[] = [];
@@ -252,6 +282,7 @@ describe('F-213-T02: a queue step on the Claude Agent SDK, billed to the API cre
     assert.ok(chunks.join('').length > 0);
     assert.ok(!chunks.join('').includes(FAKE_KEY));
     assert.ok(!out.testSummary.includes(FAKE_KEY));
+    assert.ok(!chunks.join('').includes(JOB_TOKEN) && !out.testSummary.includes(JOB_TOKEN));
   });
 
   it('hides any slice of the key of 12 characters or more, whatever its prefix', async () => {
@@ -279,13 +310,14 @@ describe('F-213-T02: a queue step on the Claude Agent SDK, billed to the API cre
         throw new Error('aborted');
       })();
     };
-    const { deps, spend } = setup();
+    const { deps, spend, credit } = setup();
     const ac = new AbortController();
     const run = createClaudeSdkRunner({ ...deps, query })('/tmp/wt', 'p', ac.signal);
     ac.abort();
     await assert.rejects(run, /claude-sdk cancelled/);
     assert.equal(seen?.signal.aborted, true);
     assert.equal(spend.spentOn('2026-12-13'), 1, 'a cancelled job keeps its reservation');
+    assert.equal(credit.grants[0]?.revoked, true, 'a cancelled job loses its token');
   });
 });
 
@@ -405,7 +437,7 @@ describe('F-213-T02: a coding job on claude-sdk, end to end with a fake SDK', ()
         'a',
       ]);
       const sdk = fakeSdk(() => success(0.2), `key ${FAKE_KEY}`);
-      const { deps } = setup();
+      const { deps } = setup({ cost: 0.2 });
       const inbox: string[] = [];
       const jobs = new CodingJobs({
         db,
