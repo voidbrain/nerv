@@ -8,6 +8,7 @@ import { BaselineStore } from './forecast-baseline.ts';
 import { ForecastSettingsStore } from './forecast-settings-store.ts';
 import { LiveIndexCache } from './live-index-cache.ts';
 import { readWorkshopDoc, type WorkshopDoc } from './workshop-doc.ts';
+import { readFeatureMock, type FeatureMockView } from './feature-mock.ts';
 import type { CodingJobPrOpener } from './coding-job.ts';
 import type { BambuConnectLauncher, SlicerExecFn } from './slicer.ts';
 import type { BrowserAdapterDriver } from './browser-control.ts';
@@ -1119,6 +1120,10 @@ export class Store {
   /** F-164: a step's record Markdown for the task panel, from config.json `codingRepos`. */
   workshopDoc(repo: unknown, file: unknown): WorkshopDoc {
     return readWorkshopDoc(this.home ? (readConfig(this.home).codingRepos ?? []) : [], repo, file);
+  }
+  /** F-181-T34: a feature's approved mock beside its latest side-by-side screenshot, from config.json `codingRepos`. */
+  featureMock(repo: unknown, record: unknown): FeatureMockView {
+    return readFeatureMock(this.home ? (readConfig(this.home).codingRepos ?? []) : [], repo, record);
   }
   private indexCacheStore?: LiveIndexCache;
   /** F-196-T01: the last good answer of each index read, in this database. */
