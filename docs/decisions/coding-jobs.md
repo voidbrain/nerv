@@ -45,7 +45,9 @@ the key: a Bash command could spend what is left of the job's budget through the
 forwards a request body as it is, so such a command could also ask for the API's server tools (web search, web fetch,
 code execution, MCP servers), whose fees the token count does not include. The proxy forwards only `content-type`,
 `accept`, `anthropic-version`, `anthropic-beta` and `user-agent`, never follows a redirect, and stops the upstream call
-when the job hangs up. An edit through a symbolic link that leaves the worktree is denied. The real check is in test/api-credit-proxy.test.ts. A job can read what the owner's user can read when the
+when the job hangs up. An edit through a symbolic link that leaves the worktree is denied. On Linux the scrub makes the CLI run Bash in its own
+sandbox, which needs `bubblewrap` and `socat` installed; without them every Bash call fails with "Sandbox is required
+but failed to initialize" (CI, 2026-12-13). macOS needs nothing more. The real check is in test/api-credit-proxy.test.ts. A job can read what the owner's user can read when the
 owner's allow rules let its Bash run code; since 2026-12-13 those rules no longer allow `gh pr merge` or
 `node tools/merge-when-green.mjs`, so a job cannot merge. They still allow `git push origin v*` and `gh release create v*`,
 which a job may run.
