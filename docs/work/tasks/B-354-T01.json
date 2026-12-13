@@ -4,7 +4,7 @@
   "parent": "B-354",
   "title": "The River fills the height left and scrolls inside",
   "goal": "The River fills the height left and scrolls inside",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Browser test committed failing first (B-354): the scroll area ends inside the river within 4 px of its bottom, the river within 4 px of the view's bottom; en and it"
   ],

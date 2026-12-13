@@ -102,6 +102,8 @@ function storedFlag(key: string): boolean {
  * panel. Past batches wait on the batch reports (F-185-T05). F-181-T07: a queue's batch kept in NERV's queue state
  * runs as it is, its done steps counted; each band's genes take their step's area colour, a waiting one hatched; in the
  * side panel each step says what runs on it (F-164-T05), the one an agent or a claim runs marked running now.
+ * B-352: the Zoom and the Now button sit on the River's toolbar; bx-river's own tools row is hidden with ::ng-deep until
+ * 🧱 Bricks:B-054 gives the host an input for it (B-352-T02). B-353: the Find field drops the page's base label margins.
  */
 @Component({
   selector: 'nerv-river',
@@ -135,7 +137,7 @@ function storedFlag(key: string): boolean {
               </button>
             }
           </bx-toolbar-group>
-          <!-- B-352: the Zoom and the Now button on the River's one toolbar row (bx-river's own row is hidden). -->
+          <!-- The Zoom and the Now button on the River's one toolbar row (bx-river's own row is hidden). -->
           <bx-toolbar-group>
             <span class="rv-field rv-zoom"
               ><span aria-hidden="true">{{ t().rvZoom }}</span>
@@ -335,8 +337,8 @@ function storedFlag(key: string): boolean {
     .rv-river {
       min-inline-size: 0;
     }
-    /* B-352: bx-river's Zoom and Now row would take a row of its own under the toolbar (and grow when Now shows):
-       the River's toolbar holds them instead. Bricks has no input for it yet (🧱 Bricks:B-054). */
+    /* bx-river's Zoom and Now row would take a row of its own under the toolbar (and grow when Now shows):
+       the River's toolbar holds them instead. Bricks has no input for it yet (see the class comment). */
     .rv-river ::ng-deep .bx-rv-tools {
       display: none;
     }
@@ -369,7 +371,7 @@ function storedFlag(key: string): boolean {
       align-items: center;
       gap: var(--bx-space-2);
     }
-    /* B-353: the page's base label and input margins (20 px and 9 px) made the toolbar row 81 px tall. */
+    /* The page's base label and input margins (20 px and 9 px) made the toolbar row 81 px tall. */
     .rv-field {
       margin: 0;
       color: var(--muted);

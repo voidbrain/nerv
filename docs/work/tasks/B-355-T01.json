@@ -4,7 +4,7 @@
   "parent": "B-355",
   "title": "The River redraws at its full height after any resize",
   "goal": "The River redraws at its full height after any resize",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Browser test committed failing first (B-355): after 600, 1440, 800 and 1440 px the scroll area is as tall as when opened and the queued batch is inside it; en and it"
   ],
