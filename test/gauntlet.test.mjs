@@ -1118,7 +1118,8 @@ test(
         }
         const written = JSON.parse(readFileSync(ledger, 'utf8'));
         const recorded = written.entries;
-        assert.equal(recorded.length, win32 ? 109 : 113);
+        // B-350-T01: three more browser groups (browser-workshop-c..e) are system cases.
+        assert.equal(recorded.length, win32 ? 112 : 116);
         const scriptedEntries = recorded.filter((entry) => entry.pack === 'multi-step-agent');
         assert.equal(scriptedEntries.length, win32 ? 0 : 4);
         assert.ok(scriptedEntries.every((entry) => entry.status === 'passed' && entry.modelDigest === null));
@@ -1538,7 +1539,8 @@ test(
       assert.equal(runtimeChanged.pendingLines.length, 171);
       assert.ok(runtimeChanged.pendingLines.every((l) => l.endsWith('(runtime-changed)')));
       const scenarioChanged = await main(['pending', '--profile=' + profilePath, '--scenario-hash=' + '7'.repeat(64)]);
-      assert.equal(scenarioChanged.pendingLines.length, 188);
+      // B-350-T01: the three new browser system cases follow the scenario hash too (191).
+      assert.equal(scenarioChanged.pendingLines.length, 191);
       assert.ok(scenarioChanged.pendingLines.every((l) => l.endsWith('(scenario-changed)')));
       // Recording a system report via `ledger` binds NERV's systemSourceKey automatically.
       const reportPath = join(dir, 'sys-report.json');
