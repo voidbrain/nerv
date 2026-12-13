@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { it } from 'node:test';
-import { dayLabel, formatDate, startWhen } from '../src/dates.ts';
+import { coarseWhen, dayLabel, formatDate, startWhen } from '../src/dates.ts';
 
 const now = new Date('2026-12-05T10:00:00Z');
 const tz = 'Europe/Rome';
@@ -144,4 +144,54 @@ it('B-315: formatting the same kind of date again builds no new Intl.DateTimeFor
     Intl.DateTimeFormat = real;
   }
   assert.equal(built, 0, 'each formatter is built once and reused (the Graph formats a date for every card)');
+});
+
+// F-166-T39 (owner 2026-12-10, "the more you go, the less precise"): an area's forecast start and end said less
+// precisely the farther away: the day within the week, the part of the month within four weeks, then the month, then
+// the quarter; a range in the coarser of its two precisions. Same fixed clock: Wednesday 10 Dec 2031 in Rome.
+const coarse = (low: string, high = low, language: 'en' | 'it' = 'en') =>
+  coarseWhen(at(low), at(high), wed, language, { timeZone: tz }).short;
+
+it('F-166-T39: the day within the week, the part of the month within four weeks', () => {
+  assert.equal(coarse('2031-12-10T15:00:00Z'), 'Wed 10 Dec', 'today');
+  assert.equal(coarse('2031-12-16T15:00:00Z'), 'Tue 16 Dec', 'six days away');
+  assert.equal(coarse('2031-12-16T15:00:00Z', undefined, 'it'), 'mar 16 dic');
+  assert.equal(coarse('2031-12-17T15:00:00Z'), 'mid Dec', 'seven days away: days 11 to 20 are mid');
+  assert.equal(coarse('2031-12-21T15:00:00Z'), 'late Dec', 'from the 21st late');
+  assert.equal(coarse('2031-12-21T15:00:00Z', undefined, 'it'), 'fine dic');
+  assert.equal(coarse('2032-01-06T15:00:00Z'), 'early Jan', 'twenty-seven days away: days 1 to 10 are early');
+  assert.equal(coarse('2032-01-06T15:00:00Z', undefined, 'it'), 'inizio gen');
+  assert.equal(coarse('2031-12-17T15:00:00Z', undefined, 'it'), 'metà dic');
+});
+
+it('F-166-T39: the month within about three months, then the quarter', () => {
+  assert.equal(coarse('2032-01-07T15:00:00Z'), 'January', 'twenty-eight days away');
+  assert.equal(coarse('2032-01-07T15:00:00Z', undefined, 'it'), 'gennaio');
+  assert.equal(coarse('2032-03-09T15:00:00Z'), 'March', 'ninety days away');
+  assert.equal(coarse('2032-03-10T15:00:00Z'), 'Q1 2032', 'ninety-one days away');
+  assert.equal(coarse('2032-03-10T15:00:00Z', undefined, 'it'), 'T1 2032');
+  assert.equal(coarse('2032-07-01T15:00:00Z'), 'Q3 2032');
+});
+
+it('F-166-T39: a range in the coarser of its two precisions, one value when both read the same', () => {
+  assert.equal(coarse('2031-12-12T15:00:00Z', '2031-12-15T15:00:00Z'), 'Fri 12 Dec – Mon 15 Dec');
+  assert.equal(coarse('2031-12-12T15:00:00Z', '2031-12-22T15:00:00Z'), 'mid Dec – late Dec', 'the day turns coarse');
+  assert.equal(coarse('2031-12-23T15:00:00Z', '2032-01-05T15:00:00Z', 'it'), 'fine dic – inizio gen');
+  assert.equal(coarse('2031-12-17T15:00:00Z', '2031-12-19T15:00:00Z'), 'mid Dec', 'same part of the month');
+  assert.equal(coarse('2032-01-20T15:00:00Z', '2032-04-02T15:00:00Z'), 'Q1 2032 – Q2 2032');
+});
+
+it('F-166-T39: the full dates and the range in days for the tooltip and screen readers', () => {
+  assert.match(
+    coarseWhen(at('2031-12-17T15:00:00Z'), at('2031-12-17T15:00:00Z'), wed, 'en', { timeZone: tz }).full,
+    /^Wednesday,? 17 December 2031$/,
+  );
+  assert.match(
+    coarseWhen(at('2031-12-17T15:00:00Z'), at('2031-12-20T15:00:00Z'), wed, 'en', { timeZone: tz }).full,
+    /^Wednesday,? 17 December 2031 – Saturday,? 20 December 2031 \(4 days\)$/,
+  );
+  assert.match(
+    coarseWhen(at('2031-12-17T15:00:00Z'), at('2031-12-20T15:00:00Z'), wed, 'it', { timeZone: tz }).full,
+    /^mercoledì 17 dicembre 2031 – sabato 20 dicembre 2031 \(4 giorni\)$/,
+  );
 });

@@ -9,6 +9,7 @@
     "Card menu and Misato set the runner; a proposal names its evidence (F-155 measured pilots) and waits for the owner's OK; the choice writes the harness runner field (F-113) through a PR, never a NERV-only copy",
     "2026-12-08 (queue 2 batch 2): skipped, waits: (1) the proposal from evidence reads the pilot table the owner has not confirmed yet (F-155-T05, 🧑); (2) no NERV job yet writes a task JSON field (`runner`) in its owning repository through a PR behind the Orange card, as the reorder job does for the order file; that job is part of this step and needs its design (which repository's worktree, one PR per change or batched like the reorder)",
     "2026-12-13 (Queue C batch 5, #1577): skipped, not started. Both dependencies are closed now (F-155-T05 included), but point (2) of the 2026-12-08 note stands: there is no design for the NERV job that writes a step's runner field in its owning repository through a PR behind the Orange card (which repository's worktree; one PR per change or batched like the reorder). A service job that opens PRs in other repositories wants a short design note and its fresh-context review before a queue builds it. Until then F-185-T04's start cards use a default runner from config (owner 2026-12-12).",
+    "2026-12-13 (queue 2 batch 15, #1584): skipped, not started. Point (2) of the 2026-12-08 note stands: no design, and no fresh-context review, for the job that writes a step's runner field in its owning repository through a PR.",
     "2026-12-13 (Queue 2), design review: GO WITH CHANGES, 2026-12-13. docs/design/F-185-T03.md answers the 2026-12-08 question: one Orange `solution.runner_pr` card (`card: true`, so a high Sync Ratio never skips it) per choice, batched by picking several cards; one PR per repository touched, from a temporary worktree of that repository's origin/main (the notes job's path, shared as `stepFilePrs`), never the primary checkout, never merged; no SQLite change; a suggestion from the F-155 `coding` pack evidence is a card the owner approves or denies. The reviewer's one blocking change (`card: true`) is in the design with its test. Build not started: about 3 h against this step's 2 h (the suggestion is the extra hour), an effort increase for the owner before the build (escalation). Assumed, cheap to change: the title's \"gemini\" is the `antigravity` runner"
   ],
   "dependsOn": [
@@ -55,6 +56,8 @@
       "note": "skipped, Queue C batch 5"
     },
     {
+      "pr": 1584,
+      "note": "skipped, queue 2 batch 15",
       "pr": 1588,
       "note": "design reviewed, Queue 2"
     }

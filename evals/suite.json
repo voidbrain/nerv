@@ -299,7 +299,8 @@
         "test/workshop-area-chip.browser.mjs",
         "test/workshop-area-legend.browser.mjs",
         "test/workshop-area-pick.browser.mjs",
-        "test/workshop-baseline.browser.mjs"
+        "test/workshop-baseline.browser.mjs",
+        "test/sortable-order.browser.mjs"
       ],
       "families": [
         "workshop-turn",
