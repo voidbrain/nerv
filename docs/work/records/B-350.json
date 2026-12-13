@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "B-350",
+  "kind": "bug",
+  "title": "Browser group B runs at its 5-minute limit in CI",
+  "priority": "P1",
+  "opened": "2026-12-13",
+  "reviewed": "2026-12-13"
+}
