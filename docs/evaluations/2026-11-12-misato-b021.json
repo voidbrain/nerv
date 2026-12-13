@@ -138,7 +138,7 @@
       "test/mcp.test.ts": "3dcdb1447b7b1d700676145a08d2f7159da4a3d12ea3caba374b0c90ad0be5ee",
       "test/memory.test.ts": "d710036f30410555e0c24edc1bfb91908ab4e1e3d7cf458563382a2bae8ed41f",
       "test/misato.test.ts": "b7c0738c0aee01ee87cdb6106ee522c568b7f686038a3048c2aa5d65583ad17b",
-      "test/model-setup.test.ts": "b160660ccb3e189f4579b3ebc465ca578cda5976a961fb8d8147ff31737ad61",
+      "test/model-setup.test.ts": "b9999960ccb3e189f4579b3ebc465ca578cda5976a961fb8d8147ff31737ad61",
       "test/model-usage.test.ts": "10492874e9eb5f1dd4511bf586752c65079e2288870ec1c2eb455af0252f35c2",
       "test/model.test.ts": "e709d3e158ae342ef1ae7c9942bceb29750cb93beada5941bc7a70feebd704c9",
       "test/native-auth.test.ts": "33935e05a52c5a23332c4ec33dba98a375797521c6b9d77d7d93487f0657c2b3",
