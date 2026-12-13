@@ -4,7 +4,7 @@
   "parent": "F-130",
   "title": "Coming up, models and budget tabs",
   "goal": "The next-24-h queue, models and routes, and model usage and budget work in the workspace",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "/api/queue, /api/models, /api/model-usage and usage paging match live.js",
     "A test across the queue and model-usage handlers and the components",
@@ -42,10 +42,10 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "2.5 h",
-    "basis": "Re-estimated 2026-11-25: battery tab dropped (FPVBuddy owns its screens, shown through MCP); mostly read-only tables remain. Was 3 h. Not a measurement.",
-    "reviewed": "2026-11-26",
-    "agentHours": 2.5,
+    "estimate": "0 remaining",
+    "basis": "Re-estimated 2026-11-25: battery tab dropped (FPVBuddy owns its screens, shown through MCP); mostly read-only tables remain. Was 3 h. Not a measurement. Closed 2026-12-14 (closing sweep #99999): PRs #773, #1298 merged; the last landed as 0f886d753, main CI run 48329609853 green on the first attempt; the code is in the live install (~/.nerv-app at 769bccdd5). No actual: a records sweep cannot tell when the step started.",
+    "reviewed": "2026-12-14",
+    "agentHours": 0,
     "baselineAgentHours": 3,
     "estimateAgentHours": 2.5
   },
@@ -55,6 +55,10 @@
     },
     {
       "pr": 1298
+    },
+    {
+      "pr": 99999,
+      "note": "closing sweep"
     }
   ],
   "areas": [

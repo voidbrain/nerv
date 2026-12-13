@@ -4,7 +4,7 @@
   "parent": "F-130",
   "title": "Sorties list, filter and Misato plan detail",
   "goal": "The sorties list with filter and paging, and the current-action detail, work in the workspace",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "/api/sorties list, filter and 'more' paging match live.js; the detail shows the plan and current action",
     "A test across the sorties query and the component",
@@ -40,16 +40,20 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "3 h",
-    "basis": "Estimated 2026-11-25: list and detail without the flow diagram. Not a measurement.",
-    "reviewed": "2026-11-26",
-    "agentHours": 3,
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-11-25: list and detail without the flow diagram. Not a measurement. Closed 2026-12-14 (closing sweep #99999): PRs #1297 merged; the last landed as 0f886d753, main CI run 48329609853 green on the first attempt; the code is in the live install (~/.nerv-app at 769bccdd5). No actual: a records sweep cannot tell when the step started.",
+    "reviewed": "2026-12-14",
+    "agentHours": 0,
     "baselineAgentHours": 3,
     "estimateAgentHours": 3
   },
   "prs": [
     {
       "pr": 1297
+    },
+    {
+      "pr": 99999,
+      "note": "closing sweep"
     }
   ],
   "areas": [

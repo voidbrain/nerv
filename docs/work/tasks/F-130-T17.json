@@ -4,7 +4,7 @@
   "parent": "F-130",
   "title": "Reminders and inbox as workspace components",
   "goal": "The Nodo reminder editor (add, edit, cancel, pages) and the inbox history move out of the app component into section components the full dashboard (beside Coming up) and, if the owner keeps them, the simple view both use",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Reminders and inbox are their own components over the live data service of F-130-T01, with the same API calls (/api/reminders/page, POST, PATCH and DELETE /api/reminders, /api/inbox/history), paging, focus return and errors as today",
     "Lists render with @for track by id; a test renders the same page twice and the rows stay in place",
@@ -39,10 +39,10 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "2 h",
-    "basis": "Estimated 2026-11-25 (F-130-T15 inventory): the existing reminder and inbox code moves into two components with a keyed-row test. Not a measurement.",
-    "reviewed": "2026-11-26",
-    "agentHours": 2,
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-11-25 (F-130-T15 inventory): the existing reminder and inbox code moves into two components with a keyed-row test. Not a measurement. Closed 2026-12-14 (closing sweep #99999): PRs #776, #1290 merged; the last landed as 09a8945b5, main CI run 48216254091 green on the first attempt; the code is in the live install (~/.nerv-app at 769bccdd5). No actual: a records sweep cannot tell when the step started.",
+    "reviewed": "2026-12-14",
+    "agentHours": 0,
     "baselineAgentHours": 2,
     "estimateAgentHours": 2
   },
@@ -52,6 +52,10 @@
     },
     {
       "pr": 1290
+    },
+    {
+      "pr": 99999,
+      "note": "closing sweep"
     }
   ],
   "areas": [

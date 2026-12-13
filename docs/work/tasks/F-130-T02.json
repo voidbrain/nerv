@@ -4,7 +4,7 @@
   "parent": "F-130",
   "title": "Health section in Angular",
   "goal": "Health (doctor run, problems, health metrics, model-down and degraded banners, updater status) renders in the workspace with the same behaviour as live.js",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Doctor run, its result and chat line, /api/health/metrics rows, the degraded banner and updater status (/api/update/status, dismiss, apply) match live.js for the same API data",
     "A test across the API handler and the component checks the rows; the old Health panel links to the new one",
@@ -41,8 +41,8 @@
   "effort": {
     "size": "medium",
     "estimate": "0 remaining",
-    "basis": "Estimated 2026-11-25: reuses doctor-view; ports healthRowHtml, healthMetricRows, doctorRunHtml and the updater rows. Not a measurement. Implemented 2026-12-07.",
-    "reviewed": "2026-12-07",
+    "basis": "Estimated 2026-11-25: reuses doctor-view; ports healthRowHtml, healthMetricRows, doctorRunHtml and the updater rows. Not a measurement. Implemented 2026-12-07. Closed 2026-12-14 (closing sweep #99999): PRs #1213 merged; the last landed as 8c1f5218f, main CI run 47811415063 green on the first attempt; the code is in the live install (~/.nerv-app at 769bccdd5). No actual: a records sweep cannot tell when the step started.",
+    "reviewed": "2026-12-14",
     "agentHours": 0,
     "baselineAgentHours": 3,
     "estimateAgentHours": 3,
@@ -55,6 +55,10 @@
   "prs": [
     {
       "pr": 1213
+    },
+    {
+      "pr": 99999,
+      "note": "closing sweep"
     }
   ]
 }

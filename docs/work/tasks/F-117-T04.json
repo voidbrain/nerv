@@ -4,7 +4,7 @@
   "parent": "F-117",
   "title": "Docs and help for nerv update",
   "goal": "INSTALL and the service guide name nerv update as the way to update a base",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "cli-help lists nerv update and --check",
     "docs/INSTALL.md links the update guide; no backlog IDs in docs"
@@ -32,10 +32,10 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "0.5 h agent",
-    "basis": "Estimated 2026-11-23 at agent speed. Not a measurement.",
-    "reviewed": "2026-11-23",
-    "agentHours": 0.5,
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-11-23 at agent speed. Not a measurement. Closed 2026-12-14 (closing sweep #99999): PRs #1318 merged; the last landed as 8ac8d9608, main CI run 48254613397 green on the first attempt; the code is in the live install (~/.nerv-app at 769bccdd5). No actual: a records sweep cannot tell when the step started.",
+    "reviewed": "2026-12-14",
+    "agentHours": 0,
     "baselineAgentHours": 0.5,
     "estimateAgentHours": 0.5
   },
@@ -45,6 +45,10 @@
   "prs": [
     {
       "pr": 1318
+    },
+    {
+      "pr": 99999,
+      "note": "closing sweep"
     }
   ]
 }

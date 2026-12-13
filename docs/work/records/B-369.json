@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "B-369",
+  "kind": "bug",
+  "title": "Implemented steps whose evidence a sweep cannot check",
+  "priority": "P3",
+  "opened": "2026-12-13",
+  "reviewed": "2026-12-13"
+}

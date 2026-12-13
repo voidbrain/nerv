@@ -4,7 +4,7 @@
   "parent": "B-342",
   "title": "Read the ledger from the install, and say when it is missing",
   "goal": "Read the ledger from the install, and say when it is missing",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Test committed failing first: run from any folder, the command reads the install's ledger (NERV_GAUNTLET_LEDGER still overrides); a missing ledger is said in one line naming the path, never read as no candidates"
   ],
@@ -24,10 +24,10 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "0.75 h agent",
-    "basis": "Estimated 2026-12-12 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-12",
-    "agentHours": 0.75
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-12 at agent speed. Not a measurement. Closed 2026-12-14 (closing sweep #99999): PRs #1543, #1548 merged; the last landed as 3a94b8863, main CI run 48965065314 green on the first attempt; the code is in the live install (~/.nerv-app at 769bccdd5). No actual: a records sweep cannot tell when the step started.",
+    "reviewed": "2026-12-14",
+    "agentHours": 0
   },
   "category": "code",
   "prs": [
@@ -38,6 +38,10 @@
     {
       "pr": 1548,
       "note": "batch 41"
+    },
+    {
+      "pr": 99999,
+      "note": "closing sweep"
     }
   ],
   "areas": [

@@ -4,7 +4,7 @@
   "parent": "F-130",
   "title": "Push and the service worker move to the workspace",
   "goal": "Settings, Notifications subscribes through the workspace's worker, and a tap still posts the push receipt (F-004-T09), so reminders do not also go to Telegram",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Push key, subscribe and unsubscribe (/api/push/*) work from the workspace, asking permission only on a tap; a Safari tab without PushManager says so",
     "The workspace worker (ngsw plus a small push script, or an equivalent) posts /api/push/opened with the receipt on notificationclick and opens the workspace; a test covers the receipt",
@@ -47,8 +47,8 @@
   "effort": {
     "size": "medium",
     "estimate": "0 remaining",
-    "basis": "Estimated 2026-11-25: ngsw shows pushes but does not post the receipt, so it needs a worker script beside it; iOS limits uncertain. Not a measurement. Implemented 2026-12-07.",
-    "reviewed": "2026-12-07",
+    "basis": "Estimated 2026-11-25: ngsw shows pushes but does not post the receipt, so it needs a worker script beside it; iOS limits uncertain. Not a measurement. Implemented 2026-12-07. Closed 2026-12-14 (closing sweep #99999): PRs #1216 merged; the last landed as 0f886d753, main CI run 48329609853 green on the first attempt; the code is in the live install (~/.nerv-app at 769bccdd5). No actual: a records sweep cannot tell when the step started.",
+    "reviewed": "2026-12-14",
     "agentHours": 0,
     "baselineAgentHours": 4,
     "estimateAgentHours": 4,
@@ -61,6 +61,10 @@
   "prs": [
     {
       "pr": 1216
+    },
+    {
+      "pr": 99999,
+      "note": "closing sweep"
     }
   ]
 }

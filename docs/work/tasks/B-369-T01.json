@@ -1,0 +1,37 @@
+{
+  "version": 1,
+  "id": "B-369-T01",
+  "parent": "B-369",
+  "title": "Name the PR of each implemented step that has none, or reopen it; order F-191-T06's lines; add the check",
+  "goal": "Name the PR of each implemented step that has none, or reopen it; order F-191-T06's lines; add the check",
+  "status": "planned",
+  "acceptance": [
+    "Each listed step names the PR that implemented it (found from git log or the PR search) or goes back to planned with the reason; F-191-T06's acceptance says in order what was built and what is left; a check fails on an implemented step with no PR"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "1.5 h agent",
+    "basis": "Estimated 2026-12-13 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-13",
+    "agentHours": 1.5
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "ci-and-tests"
+  ]
+}

@@ -4,7 +4,7 @@
   "parent": "B-354",
   "title": "The River fills the height left and scrolls inside",
   "goal": "The River fills the height left and scrolls inside",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Browser test committed failing first (B-354): the scroll area ends inside the river within 4 px of its bottom, the river within 4 px of the view's bottom; en and it"
   ],
@@ -24,16 +24,20 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "1 h agent",
-    "basis": "Estimated 2026-12-13 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-13",
-    "agentHours": 1
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-13 at agent speed. Not a measurement. Closed 2026-12-14 (closing sweep #99999): PRs #1568 merged; the last landed as 5a4176e4c, main CI run 49119263276 green on the first attempt; the code is in the live install (~/.nerv-app at 769bccdd5). No actual: a records sweep cannot tell when the step started.",
+    "reviewed": "2026-12-14",
+    "agentHours": 0
   },
   "category": "code",
   "prs": [
     {
       "pr": 1568,
       "note": "batch 55"
+    },
+    {
+      "pr": 99999,
+      "note": "closing sweep"
     }
   ],
   "areas": [
