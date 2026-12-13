@@ -8,7 +8,8 @@
   "acceptance": [
     "Split from F-166-T33 on 2026-12-11 (Queue A batch 14): the Workshop and the Summary areas now share one saved Show done (web/src/workshop-views.ts, the live-index/views setting); Settings, the river and the calendar get a switch that reads and writes the same value",
     "Owner question (asked 2026-12-11): what should Show done off hide in the river (finished batches in the past zone, or done steps inside running batches) and in the calendar (past sessions and nights, or done steps inside them)? Until answered: the river and the calendar wait; Settings can be built",
-    "Italian and English; axe; browser tests committed failing first"
+    "Italian and English; axe; browser tests committed failing first",
+    "Owner answer 2026-12-13 in chat to the 2026-12-11 question: Show done off hides the done steps inside the batches still running (River) and the done steps inside sessions and nights (calendar); landed trains in Past and past sessions and nights stay. The river and calendar parts are now unblocked."
   ],
   "dependsOn": [],
   "resources": [
