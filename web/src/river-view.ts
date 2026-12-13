@@ -1,5 +1,6 @@
 import {
   afterNextRender,
+  afterRenderEffect,
   Component,
   computed,
   DestroyRef,
@@ -13,6 +14,7 @@ import {
 } from '@angular/core';
 import {
   BxRiver,
+  BxSelect,
   BxToggle,
   BxToolbar,
   BxToolbarGroup,
@@ -30,11 +32,12 @@ import {
   riverPlan,
   riverPool,
   type KeptStep,
+  type PoolZoom,
   type RiverFound,
   type RiverPlanBatch,
 } from '../../src/batch-river.ts';
 import type { CodingJobSummary } from '../../src/coding-job-output.ts';
-import { dayLabel, formatDate } from '../../src/dates.ts';
+import { dayLabel, formatDate, monthLabel } from '../../src/dates.ts';
 import { forecast, forecastSettings, isoDay, measuredSpeed, type Forecast } from '../../src/forecast.ts';
 import { whatIfMoves, type WhatIfMove, type WhatIfSide } from '../../src/river-what-if.ts';
 import type { LandingTrainView } from '../../src/landing-zone.ts';
@@ -54,6 +57,7 @@ import { RunBlock } from './run-block.ts';
 import { laterRuns } from '../../src/queue-runs.ts';
 
 const FOLD_KEY = 'nerv.river.folded';
+const ZOOMS: readonly PoolZoom[] = ['day', 'week', 'month', '3m', '6m', 'all'];
 /** F-181-T26: the plan column widened on this device. */
 const PLAN_WIDE_KEY = 'nerv.river.planWide';
 /** F-181-T28: the pool groups and milestones open on this device, by id (bx-river's openGroups). */
@@ -101,7 +105,7 @@ function storedFlag(key: string): boolean {
  */
 @Component({
   selector: 'nerv-river',
-  imports: [AssignMenu, BxRiver, BxToggle, BxToolbar, BxToolbarGroup, GroupPanel, PlanColumn, RunBlock],
+  imports: [AssignMenu, BxRiver, BxSelect, BxToggle, BxToolbar, BxToolbarGroup, GroupPanel, PlanColumn, RunBlock],
   host: {
     '(document:pointerdown)': 'pressAt($event)',
     '(document:pointercancel)': 'pressAt(null)',
@@ -131,6 +135,23 @@ function storedFlag(key: string): boolean {
               </button>
             }
           </bx-toolbar-group>
+          <!-- B-352: the Zoom and the Now button on the River's one toolbar row (bx-river's own row is hidden). -->
+          <bx-toolbar-group>
+            <span class="rv-field rv-zoom"
+              ><span aria-hidden="true">{{ t().rvZoom }}</span>
+              <bx-select
+                data-testid="rv-zoom"
+                [options]="zoomOptions()"
+                [ariaLabel]="t().rvZoom"
+                [value]="zoom()"
+                (valueChange)="setZoom($event)"
+            /></span>
+            @if (nowAway()) {
+              <button type="button" class="rv-btn rv-now" data-testid="rv-now" (click)="toNow()">
+                <span aria-hidden="true">↕</span> {{ t().rvToNow }}
+              </button>
+            }
+          </bx-toolbar-group>
         </bx-toolbar>
         <nerv-assign-menu [forecast]="forecast()" [nodes]="nodes()" [repos]="repos()" [today]="today" />
       </div>
@@ -149,6 +170,7 @@ function storedFlag(key: string): boolean {
         [labels]="labels()"
         [stacked]="shownNames()"
         [openGroups]="openGroups()"
+        [(zoom)]="zoom"
         (openGroupsChange)="keepOpenGroups($event)"
         [changes]="whatIfView().changes"
         [whatIf]="whatIfView().whatIf"
@@ -313,6 +335,15 @@ function storedFlag(key: string): boolean {
     .rv-river {
       min-inline-size: 0;
     }
+    /* B-352: bx-river's Zoom and Now row would take a row of its own under the toolbar (and grow when Now shows):
+       the River's toolbar holds them instead. Bricks has no input for it yet (🧱 Bricks:B-054). */
+    .rv-river ::ng-deep .bx-rv-tools {
+      display: none;
+    }
+    .rv-now {
+      color: var(--accent);
+      font-weight: 600;
+    }
     .rv-tools,
     .rv-found {
       grid-column: 1 / -1;
@@ -338,7 +369,9 @@ function storedFlag(key: string): boolean {
       align-items: center;
       gap: var(--bx-space-2);
     }
+    /* B-353: the page's base label and input margins (20 px and 9 px) made the toolbar row 81 px tall. */
     .rv-field {
+      margin: 0;
       color: var(--muted);
     }
     .rv-field input,
@@ -352,6 +385,7 @@ function storedFlag(key: string): boolean {
       font: inherit;
     }
     .rv-field input {
+      margin: 0;
       inline-size: 12rem;
       max-inline-size: 100%;
     }
@@ -423,20 +457,40 @@ export class RiverView {
 
   constructor() {
     afterNextRender(() => {
+      const media = matchMedia('(min-width: 900px)');
       let box = this.host.nativeElement.parentElement;
       while (box && !/auto|scroll/.test(getComputedStyle(box).overflowY)) box = box.parentElement;
       // F-181-T23: the river's scroll area gets the room left below its own top, which the max height bounds: bx-river's
       // tools (and its queue tabs on a narrower window) sit above it and its tab panel's padding below it, so the area
       // around the river never scrolls as well; its floor only keeps a sliver usable on a very short window. The column
       // beside it starts at the river's top and keeps its own floor, so its head and meta always show.
+      // B-355: what bx-river draws under its scroll area (a tab panel's padding) is read from the boxes between them, never
+      // from the river's own bottom: beside the column the grid row stretches the river, so its bottom minus the area's
+      // took the empty stretch for content and the room shrank at every measure, down to the floor after a resize.
+      const below = (area: Element, river: Element) => {
+        let sum = 0;
+        for (let e: Element | null = area; e && e !== river; e = e.parentElement) {
+          const s = getComputedStyle(e);
+          sum += parseFloat(s.paddingBottom) + parseFloat(s.borderBottomWidth) + parseFloat(s.marginBottom);
+        }
+        return (
+          sum - parseFloat(getComputedStyle(area).paddingBottom) - parseFloat(getComputedStyle(area).borderBottomWidth)
+        );
+      };
       const fit = () => {
         const river = this.host.nativeElement.querySelector('bx-river');
         const area = river?.querySelector('.bx-rv-scroll') ?? river;
         const height = box?.clientHeight ?? window.innerHeight;
         const top = (e: Element | null | undefined) =>
           e ? e.getBoundingClientRect().top - (box?.getBoundingClientRect().top ?? 0) + (box?.scrollTop ?? 0) : 0;
-        const below = river && area ? river.getBoundingClientRect().bottom - area.getBoundingClientRect().bottom : 0;
-        this.room.set(Math.max(96, Math.floor(height - top(area) - below) - 16));
+        const under = river && area && area !== river ? below(area, river) : 0;
+        // Beside the column (900 px and wider) the river fills the grid row: the area ends at the row's end. Narrower,
+        // the river follows its content: the area ends above the bottom of the area that scrolls the view.
+        const end =
+          river && area && media.matches
+            ? river.getBoundingClientRect().bottom - area.getBoundingClientRect().top
+            : height - top(area) - 16;
+        this.room.set(Math.max(96, Math.floor(end - under)));
         this.columnRoom.set(Math.max(160, Math.floor(height - top(river)) - 16));
       };
       const sizes = new ResizeObserver(fit);
@@ -445,15 +499,31 @@ export class RiverView {
       // with the lines above the river (the tools wrapping, a search answer), and bx-river, whose own tools and queue
       // tabs come and go with its width while the column beside it may keep the wrapper's height.
       for (const e of this.host.nativeElement.querySelectorAll('.rv-wrap, bx-river')) sizes.observe(e);
+      // B-355: bx-river swaps what sits above its scroll area (its queue tabs below its phone width, the what-if line)
+      // without changing its own size, which beside the column the grid row holds: the area moves, so measure again.
+      const swaps = new MutationObserver(fit);
+      const river = this.host.nativeElement.querySelector('bx-river');
+      if (river) swaps.observe(river, { childList: true });
       fit();
-      const media = matchMedia('(min-width: 900px)');
+      // B-352: a scroll of the river's area (scroll does not bubble: caught on the way down) may move the now line.
+      const scrolled = () => this.checkNow();
+      this.host.nativeElement.addEventListener('scroll', scrolled, true);
       const widen = () => this.wide.set(media.matches);
       media.addEventListener('change', widen);
       widen();
       this.destroyRef.onDestroy(() => {
         sizes.disconnect();
+        swaps.disconnect();
+        this.host.nativeElement.removeEventListener('scroll', scrolled, true);
         media.removeEventListener('change', widen);
       });
+    });
+    // B-352: new content or a new size may move the now line out of view, or back.
+    afterRenderEffect(() => {
+      this.batches();
+      this.pool();
+      this.room();
+      this.checkNow();
     });
     // The full-screen plan takes the focus when it opens.
     effect(() => this.planClose()?.nativeElement.focus());
@@ -756,8 +826,39 @@ export class RiverView {
    * its chips read with their project's name, as the bands' steps do (B-295), and open the step by its node id.
    */
   private readonly poolPlan = computed(() =>
-    riverPool(this.nodes(), this.plan(), this.forecast().items, this.now, this.positions().parked ?? []),
+    riverPool(this.nodes(), this.plan(), this.forecast().items, this.now, this.positions().parked ?? [], this.zoom()),
   );
+  /** B-351: bx-river's Zoom level; the pool groups by its span (src/batch-river.ts). */
+  protected readonly zoom = signal<PoolZoom>('day');
+  protected readonly zoomOptions = computed(() => {
+    const t = this.t();
+    const words: Record<PoolZoom, string> = {
+      day: t.rvDay,
+      week: t.rvWeek,
+      month: t.rvMonth,
+      '3m': t.rv3m,
+      '6m': t.rv6m,
+      all: t.rvAll,
+    };
+    return ZOOMS.map((z) => ({ value: z, label: words[z] }));
+  });
+  protected setZoom(value: string): void {
+    const zoom = ZOOMS.find((z) => z === value);
+    if (zoom) this.zoom.set(zoom);
+  }
+  /** B-352: the now line out of the river's view: the toolbar's Now button scrolls it back (bx-river's, F-033-T11). */
+  protected readonly nowAway = signal(false);
+  protected checkNow(): void {
+    const area = this.host.nativeElement.querySelector('bx-river .bx-rv-scroll');
+    const now = area?.querySelector('.bx-rv-now');
+    if (!area || !now) return;
+    const a = area.getBoundingClientRect();
+    const n = now.getBoundingClientRect();
+    this.nowAway.set(n.bottom < a.top || n.top > a.bottom);
+  }
+  protected toNow(): void {
+    this.host.nativeElement.querySelector('bx-river .bx-rv-now')?.scrollIntoView({ block: 'center' });
+  }
   /** The shown ID of every step (Alpha:F-001-T03, refName) back to its own: pool chips, Parked rows, band cards. */
   private readonly stepIds = computed(() => new Map(this.nodes().map((n) => [refName(this.repos(), n.id), n.id])));
   /** F-181-T24: bx-river's stepOpen, from a pool chip, a Parked row or a stacked band's step card (🧱 Bricks:B-041). */
@@ -779,13 +880,24 @@ export class RiverView {
             ? dayLabel(g.day!, lang)
             : g.bucket === 'next-week'
               ? t.rvPoolNextWeek
-              : t.rvPoolLater;
+              : g.bucket === 'week'
+                ? t.rvPoolWeek.replace('{day}', dayLabel(g.day!, lang))
+                : g.bucket === 'month'
+                  ? monthLabel(g.day!, lang)
+                  : g.bucket === 'months'
+                    ? t.rvPoolMonths
+                        .replace('{from}', monthLabel(g.day!, lang))
+                        .replace('{to}', monthLabel(g.until!, lang))
+                    : g.bucket === 'all'
+                      ? t.rvPoolAll
+                      : t.rvPoolLater;
     const byId = new Map(this.nodes().map((n) => [n.id, n]));
     return {
       groups: p.groups.map((g) => ({
         id: g.id,
         label: label(g),
-        ...(g.day === null ? {} : { day: dayLabel(g.day, lang) }),
+        // B-351: a day line over a day's group only; a week's or months' group names its span itself.
+        ...(g.day === null || g.until !== null ? {} : { day: dayLabel(g.day, lang) }),
         ...(g.folded ? { count: g.steps.length } : {}),
         steps: g.steps.map((s) => {
           const repoId = s.id.slice(0, s.id.indexOf(':'));
@@ -832,7 +944,7 @@ export class RiverView {
     const settings = { ...this.settings(), queues: this.settings().queues + this.extra() };
     const fc = forecast(this.nodes(), settings, measuredSpeed(this.nodes(), this.now), this.now);
     const plan = this.planFor(settings.queues, fc);
-    const pool = riverPool(this.nodes(), plan, fc.items, this.now, this.positions().parked ?? []);
+    const pool = riverPool(this.nodes(), plan, fc.items, this.now, this.positions().parked ?? [], this.zoom());
     return { fc, plan, pool };
   });
   /**
