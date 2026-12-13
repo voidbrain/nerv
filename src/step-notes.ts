@@ -12,7 +12,7 @@ export interface StepNote {
 }
 
 /** A step reference, `<repo>:<ID>-T<nn>` (records have no notes). */
-const STEP_REF = /^[a-z0-9][a-z0-9-]{0,63}:[A-Z]-\d{3,4}-T\d{2,3}$/;
+export const STEP_REF = /^[a-z0-9][a-z0-9-]{0,63}:[A-Z]-\d{3,4}-T\d{2,3}$/;
 const NOTE_MAX = 2000;
 
 /** A note body checked: a step reference and 1–2000 characters of text, trimmed. */

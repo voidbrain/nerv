@@ -797,6 +797,56 @@
         "tool": "work.agenda",
         "args": {}
       }
+    },
+    {
+      "id": "step-runner-it",
+      "scenario": "step-runner",
+      "language": "it",
+      "split": "regression",
+      "type": "action",
+      "read": [
+        "agency"
+      ],
+      "request": "metti nerv:F-101-T01 su codex",
+      "expected": {
+        "decision": "action",
+        "tool": "solution.runner_pr",
+        "args": {
+          "runners": [
+            {
+              "ref": "nerv:F-101-T01",
+              "runner": "codex"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "step-runner-en",
+      "scenario": "step-runner",
+      "language": "en",
+      "split": "holdout",
+      "type": "action",
+      "read": [
+        "agency"
+      ],
+      "request": "set nerv:F-101-T01 and nerv:F-101-T02 to claude",
+      "expected": {
+        "decision": "action",
+        "tool": "solution.runner_pr",
+        "args": {
+          "runners": [
+            {
+              "ref": "nerv:F-101-T01",
+              "runner": "claude"
+            },
+            {
+              "ref": "nerv:F-101-T02",
+              "runner": "claude"
+            }
+          ]
+        }
+      }
     }
   ]
 }
