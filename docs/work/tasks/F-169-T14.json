@@ -22,7 +22,7 @@
   "parent": "F-169",
   "title": "Search as a popover: results by kind, each opening the right page; projects as icon toggles",
   "goal": "Typing in the search opens a popover that lists what matches, grouped by kind, and each result takes you to the page where it belongs",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Owner 2026-12-07 in chat: \"change search: opens popover, records steps areas ideas are rows showing results, click will send to best appropriate page. id, title desc will be activable inside popover. this must work together with projects -> make it projects icons buttons toggle, to include / eclude them.\"",
     "Typing opens a popover under the search box (combobox pattern: arrows move, Enter opens, Escape closes, focus stays in the box). Inside: one row per kind (Records, Steps, Areas, Ideas), each listing its matches with the project icon, ID and title, the words marked, and a count with \"more\"",
@@ -48,6 +48,10 @@
     {
       "pr": 1372,
       "note": "batch 7"
+    },
+    {
+      "pr": 1608,
+      "note": "closing sweep"
     }
   ],
   "resources": [
@@ -60,10 +64,10 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "4 h agent",
-    "basis": "Estimated 2026-12-07 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-07",
-    "agentHours": 4,
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-07 at agent speed. Not a measurement. Closed 2026-12-14 (closing sweep #1608): PRs #1227, #1282, #1372 merged; the last landed as 0788827a7, main CI run 48384680655 green on the first attempt; the code is in the live install (~/.nerv-app at 769bccdd5). No actual: a records sweep cannot tell when the step started.",
+    "reviewed": "2026-12-14",
+    "agentHours": 0,
     "baselineAgentHours": 4,
     "estimateAgentHours": 4,
     "ownerHours": 0

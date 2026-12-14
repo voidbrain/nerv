@@ -11,11 +11,13 @@ import {
   openAreaEditPrs,
   openNewRecordPr,
   openNotesPrs,
+  openRunnerPrs,
   openPositionsPr,
   openReorderPr,
 } from './solution-order-job.ts';
 import { parseNewRecordRequest } from './new-record.ts';
 import { parseNotesPrRequest, type StepNoteStore } from './step-notes.ts';
+import { parseRunnerPrRequest } from './step-runner.ts';
 import type { GapDecisionStore } from './gap-decisions.ts';
 import type { FindingDecisionStore } from './finding-decisions.ts';
 import { parseAreaEditRequest } from './area-edit.ts';
@@ -202,6 +204,9 @@ export const builtinTools: Tool[] = [
   { name: 'solution.area_edit_pr', effect: 'write-external' },
   // F-169-T04: owner notes into their steps' records, one PR per repository, Orange like the reorder PR; never merges.
   { name: 'solution.notes_pr', effect: 'write-external' },
+  // F-185-T03: a step's runner into its task file, one PR per repository; always the owner's card, whatever the Sync
+  // Ratio (a runner hands work to an agent); never merges.
+  { name: 'solution.runner_pr', effect: 'write-external', card: true },
   // F-169-T07: a draft record from the Workshop search into the picked project, one PR, Orange; never merges.
   { name: 'solution.new_record_pr', effect: 'write-external' },
   // F-090-T07: starting a headless coding job is always the owner's card (Blue): it writes code and runs commands.
@@ -311,6 +316,7 @@ export const BUILTIN_TOOL_SUBJECTS: Readonly<Record<string, ToolSubject>> = {
   'solution.positions_pr': 'agency',
   'solution.area_edit_pr': 'agency',
   'solution.notes_pr': 'agency',
+  'solution.runner_pr': 'agency',
   'solution.new_record_pr': 'agency',
   'coding.start_job': 'agency',
   'coding.stop_job': 'agency',
@@ -679,6 +685,12 @@ const rawToolDocs: ToolDoc[] = [
     about:
       "Writes the owner's notes into their steps' task files as dated owner evidence behind Orange owner approval: one PR per repository, from temporary worktrees of origin; a committed note leaves NERV's draft; never merges.",
     args: '{"notes": [{"ref": "repo:ID-Tnn", "text": string, "updated": ISO date}]}',
+  },
+  {
+    name: 'solution.runner_pr',
+    effect: 'write-external',
+    about: "Sets or removes steps' runner (antigravity = Gemini) behind the owner's card; a PR per repo.",
+    args: '{"runners": [{"ref": "repo:ID-Tnn", "runner": "claude"|"antigravity"|"codex"|"opencode-local"|null}]}',
   },
   {
     name: 'solution.new_record_pr',
@@ -1618,6 +1630,12 @@ function executeRaw(
       }
       return out;
     }
+    case 'solution.runner_pr':
+      return openRunnerPrs({
+        checkout: solutionCheckout(backend),
+        ...parseRunnerPrRequest(args),
+        opener: backend.codingPrOpener,
+      });
     case 'solution.new_record_pr': {
       const request = parseNewRecordRequest(args);
       const out = openNewRecordPr({ checkout: solutionCheckout(backend), ...request, opener: backend.codingPrOpener });

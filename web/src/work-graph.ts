@@ -123,6 +123,7 @@ import type { StepBlock } from '../../src/workshop-runway.ts';
 import { blockText } from './runway-panel.ts';
 import { recapLine, stepRecap, type RecapWords, type StepRecap } from '../../src/step-recap.ts';
 import { formatDate, startWhen, type FormattedDate } from '../../src/dates.ts';
+import { RUNNERS } from '../../src/queue-runs.ts';
 import { back, EMPTY_HISTORY, forward, visit, type PanelHistory } from '../../src/panel-history.ts';
 import {
   forecast,
@@ -405,6 +406,9 @@ function readRiverLines(): boolean {
               }}</span>
             }
           </span>
+        }
+        @if (runnerState(); as rs) {
+          <span class="wg-pos-bar" data-testid="wg-runner-state" role="status">{{ rs }}</span>
         }
         <bx-draft-bar
           [compact]="true"
@@ -1135,13 +1139,16 @@ function readRiverLines(): boolean {
                   </span>
                   <span class="wg-node-title" aria-hidden="true" [attr.title]="p.node.title">@for (part of titleParts(p.node.title); track $index) {@if (part.mark) {<mark>{{ part.text }}</mark>} @else {{{ part.text }}}}@if (layoutChoice().kind === 'list' && rowRecap(p.node, p.width); as r) {<span class="wg-row-recap" data-testid="wg-row-recap"> · {{ r }}</span>}</span>
                   <!-- The wait before it and the slack on a line of their own, so the top line keeps the hours whole. -->
-                  @if (startsShort(p.node) || prereqShort(p.node) || slackShort(p.node) || cardWorking(p.node.id) || queues().has(p.node.id) || macroShort(p.node)) {
+                  @if (startsShort(p.node) || prereqShort(p.node) || slackShort(p.node) || cardWorking(p.node.id) || queues().has(p.node.id) || macroShort(p.node) || p.node.runner) {
                     <span class="wg-node-time" aria-hidden="true">
                       @if (macroShort(p.node); as m) {
                         <span class="wg-macro" data-testid="wg-macro" [attr.title]="macroFull(p.node)">{{ m }}</span>
                       }
                       @if (queues().get(p.node.id); as q) {
                         <span class="wg-queue" data-testid="wg-queue"><bx-icon name="runner" />{{ queueWord(q) }}</span>
+                      }
+                      @if (p.node.runner; as rn) {
+                        <span class="wg-queue" data-testid="wg-runner" [attr.title]="t().wgRunner + ': ' + rn">{{ rn }}</span>
                       }
                       @if (cardWorking(p.node.id); as w) {
                         <span class="wg-working" data-testid="wg-working" [attr.title]="workingFull(w)"
@@ -3037,13 +3044,27 @@ export class WorkGraphView {
   protected readonly menuPoint = signal<MenuPoint | null>(null);
   private pressTimer: ReturnType<typeof setTimeout> | undefined;
   private longPressed = false;
+  /** F-185-T03: Runner ▸ shows the runner list in the menu's place, the step's current runner ticked. */
+  protected readonly menuRunners = signal(false);
   protected readonly menuItems = computed((): MenuItem[] => {
     const id = this.menuFor();
     const t = this.t();
+    if (this.menuRunners()) {
+      const current = this.nodeById().get(id)?.runner ?? null;
+      const tick = (on: boolean, label: string) => (on ? `✓ ${label}` : label);
+      return [
+        ...RUNNERS.map((r) => ({ value: `runner:${r}`, label: tick(current === r, r) })),
+        { value: 'runner:', label: tick(current === null, t.wgMenuNoRunner) },
+      ];
+    }
     const pick = { value: 'pick', label: this.picked().includes(id) ? t.wgMenuDeselect : t.wgPick };
+    const runner = [
+      { value: 'runners', label: t.wgMenuRunner },
+      { value: 'suggest', label: t.wgMenuSuggestRunner },
+    ];
     const { queues = [], parked = [] } = this.positionsDraft.positions();
     // F-185-T02: a parked step leaves every queue and prioritising until it is unparked.
-    if (parked.includes(id)) return [pick, { value: 'unpark', label: t.wgMenuUnpark }];
+    if (parked.includes(id)) return [pick, { value: 'unpark', label: t.wgMenuUnpark }, ...runner];
     return [
       pick,
       { value: 'prioritise', label: t.wgMenuPrioritise },
@@ -3053,12 +3074,14 @@ export class WorkGraphView {
       ),
       { value: `queue:${queues.length}`, label: t.wgMenuQueueNew },
       { value: 'park', label: t.wgMenuPark },
+      ...runner,
     ];
   });
   private hasMenu(node: WorkGraphNode): boolean {
     return this.moveUsed() && node.state !== 'done';
   }
   private openMenu(id: string, anchor: HTMLElement | null, point: MenuPoint | null): void {
+    this.menuRunners.set(false);
     this.menuFor.set(id);
     this.menuAnchor.set(anchor);
     this.menuPoint.set(point);
@@ -3094,6 +3117,15 @@ export class WorkGraphView {
   }
   protected async onMenu(value: string): Promise<void> {
     const id = this.menuFor();
+    // F-185-T03: a runner choice applies to every picked step when this card is one of them.
+    const refs = this.picked().includes(id) ? [...this.picked()] : [id];
+    if (value === 'runners') {
+      this.menuRunners.set(true);
+      setTimeout(() => this.menuOpen.set(true));
+      return;
+    }
+    if (value.startsWith('runner:')) return this.setRunner(refs, value.slice(7) || null);
+    if (value === 'suggest') return this.suggestRunner(refs);
     if (value === 'pick') {
       this.picking.set(true);
       this.togglePick(id);
@@ -4048,6 +4080,57 @@ export class WorkGraphView {
       await this.readNotes();
     } catch (e) {
       this.noteCommit.set(`${t.wgNotesFailed} ${e instanceof Error ? e.message : ''}`);
+    }
+  }
+
+  /**
+   * F-185-T03: a runner for steps goes to their task files through one PR per repository, behind the owner's card
+   * (solution.runner_pr); nothing changes here until the index shows the merged runner.
+   */
+  protected readonly runnerState = signal('');
+  private async setRunner(refs: readonly string[], runner: string | null, evidence?: string): Promise<void> {
+    if (this.prWaits()) return void this.runnerState.set(this.prWaits());
+    const t = this.t();
+    const repos = [...new Set(refs.map((r) => r.split(':')[0]))];
+    const n = refs.length;
+    try {
+      const act = (await this.session.request('actions', {
+        method: 'POST',
+        body: JSON.stringify({
+          request: `Runner for ${n} step${n === 1 ? '' : 's'} in ${repos.join(' and ')}: ${runner ?? 'no runner'} (${repos.length} PR${repos.length === 1 ? '' : 's'})${evidence ? `. ${evidence}` : ''}`,
+          tool: 'solution.runner_pr',
+          args: { runners: refs.map((ref) => ({ ref, runner, ...(evidence ? { evidence } : {}) })) },
+          stage: 'production',
+        }),
+      })) as { outcome: string; reason?: string };
+      this.runnerState.set(
+        act.outcome === 'approval'
+          ? `${t.wgRunnerWaiting}${evidence ? ` ${evidence}` : ''}`
+          : `${t.wgRunnerFailed} ${act.reason ?? ''}`,
+      );
+    } catch (e) {
+      this.runnerState.set(`${t.wgRunnerFailed} ${e instanceof Error ? e.message : ''}`);
+    }
+  }
+  /** F-185-T03: Suggest runner asks the coding pack evidence (it writes nothing), then posts the owner's card. */
+  private async suggestRunner(refs: readonly string[]): Promise<void> {
+    const t = this.t();
+    try {
+      const r = (await this.session.request('live-index/runners/suggest', {
+        method: 'POST',
+        body: JSON.stringify({ refs }),
+      })) as
+        { ok: true; runners: { ref: string; runner: string; evidence: string }[] } | { ok: false; message: string };
+      if (!r.ok) return void this.runnerState.set(`${t.wgRunnerNone} ${r.message}`);
+      const todo = r.runners.filter((s) => this.nodeById().get(s.ref)?.runner !== s.runner);
+      if (!todo.length) return void this.runnerState.set(t.wgRunnerAlready);
+      await this.setRunner(
+        todo.map((s) => s.ref),
+        todo[0]!.runner,
+        todo[0]!.evidence,
+      );
+    } catch (e) {
+      this.runnerState.set(`${t.wgRunnerNone} ${e instanceof Error ? e.message : ''}`);
     }
   }
 

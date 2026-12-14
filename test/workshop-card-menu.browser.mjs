@@ -28,7 +28,7 @@ for (const [language, words] of /** @type {const} */ ([
     'en',
     {
       menu: 'Actions for F-001-T01',
-      items: ['Select', 'Prioritise this', 'Pin to Now', 'Add to new queue', 'Park'],
+      items: ['Select', 'Prioritise this', 'Pin to Now', 'Add to new queue', 'Park', 'Runner ▸', 'Suggest runner'],
       deselect: 'Deselect',
       unpark: 'Unpark',
     },
@@ -37,7 +37,15 @@ for (const [language, words] of /** @type {const} */ ([
     'it',
     {
       menu: 'Azioni per F-001-T01',
-      items: ['Seleziona', 'Dai priorità a questo', 'Fissa in Ora', 'Aggiungi a una nuova coda', 'Parcheggia'],
+      items: [
+        'Seleziona',
+        'Dai priorità a questo',
+        'Fissa in Ora',
+        'Aggiungi a una nuova coda',
+        'Parcheggia',
+        'Esecutore ▸',
+        'Proponi esecutore',
+      ],
       deselect: 'Deseleziona',
       unpark: 'Togli dal parcheggio',
     },
@@ -162,7 +170,8 @@ for (const [language, words] of /** @type {const} */ ([
           );
           await evaluate(`${more('alpha:F-002-T01')}.click()`);
           await until(`!!${menu} && ${inMenu}`, 10000);
-          assert.deepEqual(await evaluate(items), [words.items[0], words.unpark]);
+          // F-185-T03 (requirement changed: the menu also sets a runner, parked steps included).
+          assert.deepEqual(await evaluate(items), [words.items[0], words.unpark, ...words.items.slice(5)]);
           await evaluate(key('document.activeElement', 'Escape'));
           await until(`!${menu}`, 5000);
 

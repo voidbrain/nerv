@@ -80,30 +80,11 @@ function alignColumns(rows: readonly (readonly string[])[]): string[] {
   return cells.map((row) => row.map((cell, i) => (i < row.length - 1 ? cell.padEnd(widths[i]!) : cell)).join('  '));
 }
 
-export function runPilotChoice(input: PilotChoiceInputs): { text: string; applied: false } {
-  const roster = input.map.trim() ? undefined : input.pilots;
-  const mapped = input.map
-    .split(',')
-    .map((pair) => pair.trim())
-    .filter(Boolean)
-    .map((pair) => {
-      const [pilotId, pack] = pair.split(':');
-      if (!pilotId || !pack || !pair.includes(':'))
-        throw new Error(`Mapping "${pair}" must be pilot:pack pairs, e.g. reminders:reminders.`);
-      return { pilotId, pack };
-    });
-  const pilots = roster ? roster.flatMap((p) => (p.pack ? [{ pilotId: p.id, pack: p.pack }] : [])) : mapped;
-  if (!roster?.length && !pilots.length)
-    throw new Error(
-      'No pilot to propose for: add one with nerv pilots add, or give pilot:pack pairs (models pilot-choice map=...).',
-    );
-  const threshold = Number(input.threshold);
-  if (!Number.isFinite(threshold) || threshold <= 0 || threshold > 1)
-    throw new Error('threshold must be a fraction between 0 and 1, e.g. 0.9.');
-  const maxAgeDays = Number(input.maxAgeDays);
-  if (!Number.isInteger(maxAgeDays) || maxAgeDays < 1) throw new Error('max-age-days must be a positive integer.');
-  if (!Number.isFinite(Date.parse(input.now))) throw new Error('now must be an ISO date-time.');
-
+/**
+ * F-155-T02, F-185-T03: the selector's inputs: candidates from the Gauntlet profiles and the owner's price snapshots,
+ * and the ledger rows. A missing ledger is said, not read as empty.
+ */
+export function pilotChoiceEvidence(input: { ledgerPath?: string; profilesDir?: string; pricesPath?: string }) {
   let prices: Price[] = [];
   if (input.pricesPath && existsSync(input.pricesPath)) {
     try {
@@ -149,6 +130,34 @@ export function runPilotChoice(input: PilotChoiceInputs): { text: string; applie
 
   const rows = readLedgerRows(ledger, profiles);
   const entries = rows.map((r) => ({ pack: r.pack, status: r.status, finished: r.finished, modelDigest: r.model }));
+  return { candidates, rows, entries };
+}
+
+export function runPilotChoice(input: PilotChoiceInputs): { text: string; applied: false } {
+  const roster = input.map.trim() ? undefined : input.pilots;
+  const mapped = input.map
+    .split(',')
+    .map((pair) => pair.trim())
+    .filter(Boolean)
+    .map((pair) => {
+      const [pilotId, pack] = pair.split(':');
+      if (!pilotId || !pack || !pair.includes(':'))
+        throw new Error(`Mapping "${pair}" must be pilot:pack pairs, e.g. reminders:reminders.`);
+      return { pilotId, pack };
+    });
+  const pilots = roster ? roster.flatMap((p) => (p.pack ? [{ pilotId: p.id, pack: p.pack }] : [])) : mapped;
+  if (!roster?.length && !pilots.length)
+    throw new Error(
+      'No pilot to propose for: add one with nerv pilots add, or give pilot:pack pairs (models pilot-choice map=...).',
+    );
+  const threshold = Number(input.threshold);
+  if (!Number.isFinite(threshold) || threshold <= 0 || threshold > 1)
+    throw new Error('threshold must be a fraction between 0 and 1, e.g. 0.9.');
+  const maxAgeDays = Number(input.maxAgeDays);
+  if (!Number.isInteger(maxAgeDays) || maxAgeDays < 1) throw new Error('max-age-days must be a positive integer.');
+  if (!Number.isFinite(Date.parse(input.now))) throw new Error('now must be an ISO date-time.');
+
+  const { candidates, rows, entries } = pilotChoiceEvidence(input);
   const choices: PilotChoice[] = choosePilotModels({
     pilots,
     candidates: [...candidates.values()],
