@@ -158,6 +158,13 @@ export async function drainLive(home: string, reason: DrainReason, options: Drai
 }
 
 /**
+ * F-226-T03: the drain `nerv service move` and `kaji promote` take before they stop the service, told in the terminal
+ * while it waits.
+ */
+export const stopDrain = (home: string, options: DrainOptions = {}): Promise<Drained> =>
+  drainLive(home, 'stop', { onWait: (w) => console.error(drainingLine(w, 'stop')), ...options });
+
+/**
  * F-226-T02: a stop or uninstall of the service runs drained: it waits for the running coding jobs, with no new one
  * starting, and keeps the drain while it works; past the time bound or on a cancel it refuses with nothing stopped.
  * Other actions run as they are.

@@ -1,5 +1,11 @@
 import { isAbsolute, relative } from 'node:path';
-import type { ServiceHost, ServicePlan, ServiceReceipt } from './node-lifecycle-execution.ts';
+import {
+  AGENT_JOBS_RUNNING,
+  type ServiceHost,
+  type ServicePlan,
+  type ServiceReceipt,
+} from './node-lifecycle-execution.ts';
+import type { Drained } from './update-drain.ts';
 
 /**
  * F-117-T01: move the service from the checkout it runs from today into its own install folder, through the reviewed
@@ -19,6 +25,11 @@ export interface MoveDeps {
   apply: (host: ServiceHost, plan: ServicePlan, confirm: string) => Promise<ServiceReceipt>;
   /** The service answers after the move (dashboard health). */
   probe: () => Promise<boolean>;
+  /**
+   * F-226-T03: no new coding job starts and the running ones finish before the old service stops; held until the move
+   * ends. Without it a running job refuses the move.
+   */
+  drain?: () => Promise<Drained>;
   log?: (line: string) => void;
 }
 
@@ -80,17 +91,46 @@ export async function moveInstall(deps: MoveDeps): Promise<MoveResult> {
   const mustStop = before.registration !== 'absent' || before.runtime !== 'stopped';
   if (mustStop) {
     const stop = await deps.plan(oldHost, 'stop');
-    if (stop.blockers.length)
+    // F-226-T03: running coding jobs are waited for below, not refused.
+    const blockers = stop.blockers.filter((b) => !(deps.drain && b.startsWith(AGENT_JOBS_RUNNING)));
+    if (blockers.length)
       return result('refused', revision, [
-        ...stop.blockers,
+        ...blockers,
         'Nothing changed. If the service runs another revision than this checkout, restart it first (launchctl kickstart -k gui/$(id -u)/io.nerv.agent), then retry.',
       ]);
   }
 
+  // F-226-T03: drained before anything is prepared, so a drain that gives up changes nothing.
+  let release = () => {};
+  if (mustStop && deps.drain) {
+    const drain = await deps.drain();
+    if (!drain.ok) return result('refused', revision, [...drain.reasons, ...drain.recovery, 'Nothing changed.']);
+    release = drain.release;
+  }
+  try {
+    return await prepareAndSwitch(deps, revision, origin.out.trim(), mustStop, oldHost, say, result);
+  } finally {
+    try {
+      release();
+    } catch {
+      /* the drain goes stale with this process */
+    }
+  }
+}
+
+async function prepareAndSwitch(
+  deps: MoveDeps,
+  revision: string,
+  origin: string,
+  mustStop: boolean,
+  oldHost: ServiceHost,
+  say: (line: string) => void,
+  result: (outcome: MoveResult['outcome'], revision: string | null, reasons?: string[]) => MoveResult,
+): Promise<MoveResult> {
   // 1. Prepare the install folder at exactly the running revision. Nothing about the service changes yet.
   const prepare: [string, string, string[], string?][] = [
     ['clone', 'git', ['clone', '--no-hardlinks', '--no-checkout', '--quiet', deps.from, deps.to]],
-    ['origin', 'git', ['-C', deps.to, 'remote', 'set-url', 'origin', origin.out.trim()]],
+    ['origin', 'git', ['-C', deps.to, 'remote', 'set-url', 'origin', origin]],
     ['checkout', 'git', ['-C', deps.to, 'checkout', '--quiet', '--detach', revision]],
     ['dependencies', 'npm', ['ci', '--engine-strict', '--ignore-scripts'], deps.to],
     ['build', 'npm', ['run', 'build'], deps.to],
