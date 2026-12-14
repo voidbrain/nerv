@@ -61,6 +61,7 @@ function fakeCredit(key: string | undefined, cost: number) {
         baseUrl: 'http://127.0.0.1:9',
         token: JOB_TOKEN,
         usage: () => ({ tokens: 1160, costUsd: cost }),
+        idle: async () => {},
         revoke: () => void (g.revoked = true),
       };
     },
@@ -293,14 +294,14 @@ describe('F-213-T02: a queue step on the Claude Agent SDK, billed to the API cre
     assert.deepEqual(spend.usedOn('2026-12-13'), { settled: 0, held: 0 });
   });
 
-  it('B-387: the cap counts settled spend and live reservations, not those of a process that is gone', () => {
+  it('B-387: the cap counts settled spend, live reservations and in full those of a process that is gone', () => {
     const db = new DatabaseSync(':memory:');
     const spend = new ApiCreditSpend(db, (pid) => pid === process.pid);
     spend.add('2026-12-13', 1.25);
     spend.reserve('2026-12-13', 2);
     db.prepare('INSERT INTO api_credit_spend(day, usd, holder) VALUES(?, ?, ?)').run('2026-12-13', 20, 999_999_999);
-    assert.deepEqual(spend.usedOn('2026-12-13'), { settled: 1.25, held: 2 });
-    assert.equal(spend.spentOn('2026-12-13'), 3.25);
+    assert.deepEqual(spend.usedOn('2026-12-13'), { settled: 21.25, held: 2 });
+    assert.equal(spend.spentOn('2026-12-13'), 23.25);
   });
 
   it('B-387: a spend table from before keeps its rows as settled spend', () => {

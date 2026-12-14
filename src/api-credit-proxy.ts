@@ -59,6 +59,8 @@ export interface CreditGrant {
   baseUrl: string;
   token: string;
   usage(): { tokens: number; costUsd: number };
+  /** B-387: resolves once no request of the job is in flight, so its usage includes every request it made. */
+  idle(): Promise<void>;
   revoke(): void;
 }
 
@@ -66,6 +68,8 @@ interface Job {
   budgetUsd: number;
   tokens: number;
   costUsd: number;
+  inflight: number;
+  idle: (() => void)[];
 }
 
 const refuse = (res: ServerResponse, status: number, message: string) => {
@@ -90,12 +94,13 @@ export class ApiCreditProxy {
   async grant(budgetUsd: number): Promise<CreditGrant> {
     const port = await this.listen();
     const token = `nerv-job-${randomBytes(32).toString('base64url')}`;
-    const job: Job = { budgetUsd, tokens: 0, costUsd: 0 };
+    const job: Job = { budgetUsd, tokens: 0, costUsd: 0, inflight: 0, idle: [] };
     this.jobs.set(token, job);
     return {
       baseUrl: `http://127.0.0.1:${port}`,
       token,
       usage: () => ({ tokens: job.tokens, costUsd: Math.round(job.costUsd * 1e6) / 1e6 }),
+      idle: () => (job.inflight ? new Promise<void>((done) => job.idle.push(done)) : Promise.resolve()),
       revoke: () => void this.jobs.delete(token),
     };
   }
@@ -130,6 +135,16 @@ export class ApiCreditProxy {
     const header = req.headers['x-api-key'] ?? req.headers.authorization?.replace(/^Bearer /, '');
     const job = typeof header === 'string' ? this.jobs.get(header) : undefined;
     if (!job) return refuse(res, 401, 'this token is not a running job.');
+    job.inflight++;
+    try {
+      await this.forward(req, res, url, job);
+    } finally {
+      // Counted in forward's own finally, before this: a job that waits for idle sees every request's cost.
+      if (--job.inflight === 0) for (const done of job.idle.splice(0)) done();
+    }
+  }
+
+  private async forward(req: IncomingMessage, res: ServerResponse, url: URL, job: Job): Promise<void> {
     const chunks: Buffer[] = [];
     let size = 0;
     for await (const chunk of req as AsyncIterable<Buffer>) {

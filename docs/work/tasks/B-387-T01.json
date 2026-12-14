@@ -4,9 +4,10 @@
   "parent": "B-387",
   "title": "Refused jobs get their own state; reservations settle to real usage",
   "goal": "Refused jobs get their own state; reservations settle to real usage",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
-    "A job the cap refuses is stored in a distinct state (refused or not-started) that the job view, queues and reports do not read as completed; a job that ends without a result settles its reservation to its real usage (or zero when no usage is known), so the cap compares real spend; a refusal names settled spend and held reservations separately; tests for a refused job's state and for a timed-out job's settled reservation"
+    "A job the cap refuses is stored in a distinct state (refused or not-started) that the job view, queues and reports do not read as completed; a job that ends without a result settles its reservation to its real usage (or zero when no usage is known), so the cap compares real spend; a refusal names settled spend and held reservations separately; tests for a refused job's state and for a timed-out job's settled reservation",
+    "2026-12-14: implemented. A refused job ends not_started (job view, EVA receipt, inbox 'did not start'); every end settles the reservation to the proxy's count after its in-flight requests are counted (bounded wait of 15 s, else the whole reservation stays spent); the cap counts settled spend plus reservations whose process is alive, and a reservation whose process died mid-job counts in full (design review: its usage is unknown, so zero would let spend leave the cap); the refusal names spent and held separately. Tests: test/claude-sdk-runner.test.ts (B-387 cases), test/api-credit-proxy.test.ts (runner and proxy across the join)"
   ],
   "dependsOn": [],
   "resources": [
@@ -34,6 +35,10 @@
     {
       "pr": 1655,
       "note": "record"
+    },
+    {
+      "pr": 1668,
+      "note": "fix"
     }
   ],
   "areas": [

@@ -440,3 +440,56 @@ describe("B-385: a real claude-sdk job loads none of the owner's settings (bundl
     }
   });
 });
+
+describe('B-387: the runner and the proxy settle a job that ends without a result', () => {
+  it('a timed-out job settles to the cost of the request still in flight, counted by the proxy', async () => {
+    // A fake API that starts a reply with its usage and never finishes it.
+    const api = createServer((req, res) => {
+      req.resume();
+      res.writeHead(200, { 'content-type': 'text/event-stream' });
+      res.write(
+        'event: message_start\ndata: {"type":"message_start","message":{"usage":{"input_tokens":150000,"output_tokens":1}}}\n\n',
+      );
+    });
+    await new Promise<void>((r) => api.listen(0, '127.0.0.1', () => r()));
+    const proxy = new ApiCreditProxy({
+      key: () => FAKE_KEY,
+      upstream: `http://127.0.0.1:${(api.address() as AddressInfo).port}`,
+    });
+    const spend = new ApiCreditSpend(new DatabaseSync(':memory:'));
+    try {
+      await assert.rejects(
+        createClaudeSdkRunner({
+          credit: proxy,
+          caps: { jobUsd: 20, dayUsd: 50 },
+          spend,
+          today: () => '2026-12-14',
+          timeoutMs: 300,
+          query: ({ options }) =>
+            (async function* () {
+              const r = await fetch(`${options.env!.ANTHROPIC_BASE_URL}/v1/messages`, {
+                method: 'POST',
+                headers: { 'x-api-key': String(options.env!.ANTHROPIC_API_KEY), 'content-type': 'application/json' },
+                body: JSON.stringify({ model: 'claude-sonnet-5-5' }),
+                signal: options.abortController!.signal,
+              });
+              try {
+                for await (const _ of r.body as AsyncIterable<Uint8Array>);
+              } catch {
+                // aborted by the timeout
+              }
+              yield* [] as never[];
+            })(),
+        })('/tmp/wt', 'p', new AbortController().signal),
+        /timed out/,
+      );
+      const { settled, held } = spend.usedOn('2026-12-14');
+      assert.equal(held, 0);
+      assert.ok(settled > 0.29 && settled < 1, `settled ${settled}: the in-flight request's cost, not 0 or $20`);
+    } finally {
+      proxy.close();
+      api.closeAllConnections();
+      api.close();
+    }
+  });
+});
