@@ -1,0 +1,163 @@
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterEach, describe, it } from 'node:test';
+import { CodingJobs } from '../src/coding-job-runner.ts';
+import type { CodingJobAgentOutput } from '../src/coding-job.ts';
+import { Store } from '../src/store.ts';
+
+// F-224: a finished job with commits proposes its own coding.push_pr card (still the owner's approval to push).
+// Across the join: a fake agent commits in the real job worktree, CodingJobs ends the run, the Store makes the card.
+const dirs: string[] = [];
+const stores: Store[] = [];
+afterEach(() => {
+  for (const s of stores.splice(0)) s.close();
+  for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true });
+});
+
+const git = (cwd: string, ...args: string[]) =>
+  execFileSync('git', ['-C', cwd, '-c', 'user.email=t@example.invalid', '-c', 'user.name=t', ...args], {
+    encoding: 'utf8',
+  });
+
+type Step = (worktree: string) => CodingJobAgentOutput;
+const ok: CodingJobAgentOutput = { testPassed: true, testSummary: 'checks pass', tokens: 1, costUsd: 0 };
+const commit =
+  (message = 'add b') =>
+  (worktree: string) => {
+    writeFileSync(join(worktree, `b-${Math.random().toString(36).slice(2)}.txt`), 'b\n');
+    git(worktree, 'add', '.');
+    git(worktree, 'commit', '-qm', message);
+  };
+
+function setup(steps: Step[], dbPath?: string) {
+  const root = mkdtempSync(join(tmpdir(), 'nerv-job-pr-'));
+  dirs.push(root);
+  const repo = join(root, 'sample');
+  execFileSync('git', ['init', '-q', '-b', 'main', repo]);
+  writeFileSync(join(repo, 'a.txt'), '1\n');
+  git(repo, 'add', '.');
+  git(repo, 'commit', '-qm', 'a');
+  const store = new Store(dbPath ?? join(root, 'nerv.db'));
+  stores.push(store);
+  store.codingJobs = new CodingJobs({
+    db: store.db,
+    allowlist: () => [{ id: 'sample', localPath: repo, defaultBranch: 'main' }],
+    runnerFor: () => async (worktree) => steps.shift()!(worktree),
+    notify: () => {},
+    proposePr: (proposal) => store.proposeCodingPr(proposal),
+  });
+  const sortie = store.ledger.openSortie('owner', 'job', 'trusted');
+  const cards = () =>
+    store.db
+      .prepare(
+        "SELECT x.args AS args, a.decision AS decision FROM actions x JOIN approvals a ON a.action_id=x.id WHERE x.tool='coding.push_pr'",
+      )
+      .all()
+      .map((r) => ({ args: JSON.parse(String(r.args)) as Record<string, string>, decision: r.decision }));
+  const run = async (stepId?: string) => {
+    const { jobId } = store.codingJobs!.start(
+      { repoId: 'sample', agent: 'claude', prompt: 'work', ...(stepId ? { stepId } : {}) },
+      sortie,
+    );
+    await store.codingJobs!.settled(jobId);
+    return jobId;
+  };
+  return { store, sortie, cards, run, repo };
+}
+
+describe('F-224 a finished job proposes its own Open PR card', () => {
+  it('a completed job with commits and passing checks proposes one coding.push_pr card, waiting for the owner', async () => {
+    const { cards, run, repo } = setup([
+      (w) => {
+        commit()(w);
+        return ok;
+      },
+    ]);
+    const jobId = await run('F-001-T01');
+    const all = cards();
+    assert.equal(all.length, 1, 'one card');
+    assert.equal(all[0]!.decision, null, 'pending: nothing pushes before the owner approves');
+    assert.equal(all[0]!.args.branch, `coding/${jobId}`);
+    assert.equal(all[0]!.args.baseBranch, 'main');
+    assert.equal(all[0]!.args.title, `F-001-T01: coding job ${jobId}`);
+    assert.match(all[0]!.args.diffSummary, /b-.*\.txt/, 'the card shows the committed files');
+    assert.equal(git(repo, 'branch', '-r').trim(), '', 'no push happened');
+  });
+
+  it('a job with no commits proposes nothing', async () => {
+    const { cards, run } = setup([() => ok]);
+    await run();
+    assert.equal(cards().length, 0);
+  });
+
+  it('a failed job, or one whose agent reports a problem, proposes nothing', async () => {
+    const { cards, run } = setup([
+      (w) => {
+        commit()(w);
+        throw new Error('timed out after 1800000 ms');
+      },
+      (w) => {
+        commit()(w);
+        return { ...ok, testPassed: false, testSummary: 'tests fail' };
+      },
+    ]);
+    await run();
+    await run();
+    assert.equal(cards().length, 0);
+  });
+
+  it('a branch ending in a WIP commit from a stopped run proposes nothing, even after a follow-up ends', async () => {
+    const { store, sortie, cards, run } = setup([
+      (w) => {
+        commit('WIP: job timed out')(w);
+        throw new Error('timed out after 1800000 ms');
+      },
+      () => ok,
+    ]);
+    const jobId = await run();
+    const follow = store.codingJobs!.followUp({ jobId, prompt: 'go on' }, sortie);
+    await store.codingJobs!.settled(follow.runId);
+    assert.equal(cards().length, 0);
+  });
+
+  it('a follow-up run on the same job adds no second card', async () => {
+    const { store, sortie, cards, run } = setup([
+      (w) => {
+        commit()(w);
+        return ok;
+      },
+      (w) => {
+        commit('more')(w);
+        return ok;
+      },
+    ]);
+    const jobId = await run();
+    const follow = store.codingJobs!.followUp({ jobId, prompt: 'more' }, sortie);
+    await store.codingJobs!.settled(follow.runId);
+    assert.equal(cards().length, 1);
+  });
+
+  it('after a service restart the same job gets no second card', async () => {
+    const first = setup([
+      (w) => {
+        commit()(w);
+        return ok;
+      },
+    ]);
+    await first.run();
+    const [card] = first.cards();
+    const dbPath = join(dirs[0]!, 'nerv.db');
+    first.store.close();
+    stores.splice(stores.indexOf(first.store), 1);
+    const restarted = new Store(dbPath);
+    stores.push(restarted);
+    assert.equal(restarted.proposeCodingPr({ jobId: 'again', args: card!.args }), undefined, 'already proposed');
+    const count = restarted.db
+      .prepare("SELECT count(*) AS n FROM actions WHERE tool='coding.push_pr'")
+      .get() as { n: number };
+    assert.equal(Number(count.n), 1);
+  });
+});
