@@ -127,13 +127,25 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           'the saved choice stays',
         );
         const text = `document.querySelector('[data-testid="wg-timeline"]').innerText`;
-        await until(`${text}.includes('Invented step 3')`, 10000);
+        // F-170-T11 (deliberate change of this check): areas start folded and a bar shows the step ID on the left and
+        // the title on the bar; the queue moved to the bar's details and the Batches rows.
+        await until(`!!document.querySelector('nerv-timeline [data-gantt-group="core"]')`, 10000);
+        assert.match(await evaluate(text), /core[\s\S]*docs/);
+        await evaluate(
+          `(() => { const s = document.querySelector('[data-testid="tl-rows"]'); s.value = 'step'; s.dispatchEvent(new Event('change')); })()`,
+        );
+        await until(`${text}.includes('F-001-T03')`, 5000);
         const all = await evaluate(text);
-        for (const n of [1, 2, 3]) assert.match(all, new RegExp(`F-001-T0${n} · Invented step ${n} · Q1`), `step ${n}`);
-        assert.match(all, /core/);
-        assert.match(all, /docs/);
+        for (const n of [1, 2, 3]) {
+          assert.match(all, new RegExp(`F-001-T0${n}`), `step ${n}`);
+          // The title is the bar's own text (a placeholder when it does not fit) and the ID's tooltip.
+          assert.equal(
+            await evaluate(`[...document.querySelectorAll('nerv-timeline .bx-gantt-item-short')].find((e) => e.textContent.trim() === 'F-001-T0${n}')?.title`),
+            `Invented step ${n}`,
+          );
+        }
         // F-170-T14: every step the filters leave, without Expand all (it pages the list views, not the Timeline).
-        assert.match(all, /Invented step 12/, 'the Timeline is not cut to the 10-step window');
+        assert.match(all, /F-001-T012/, 'the Timeline is not cut to the 10-step window');
         // B-327 (owner 2026-12-11: "3 scrollbars?" and "keep the buttons at the top of the table"; this replaces the
         // forecast's own scroll box): one vertical scroll at 1440 and 390 px, the Gantt scrolling only sideways; the
         // Forecast title once; every control of the forecast in the Gantt's bar above the chart, none below it.
@@ -188,7 +200,10 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           `(() => { const s = document.querySelector('[data-testid="tl-queues"]'); s.value = '2'; s.dispatchEvent(new Event('change')); })()`,
         );
         await until(`!!document.querySelector('[data-testid="tl-whatif"]')`, 5000);
-        assert.match(await evaluate(text), /· Q2 ·/, 'a step moves to the second queue');
+        await evaluate(
+          `(() => { const s = document.querySelector('[data-testid="tl-rows"]'); s.value = 'queue'; s.dispatchEvent(new Event('change')); })()`,
+        );
+        await until(`${text}.includes(${JSON.stringify(language === 'it' ? 'Coda 2' : 'Queue 2')})`, 5000);
         await evaluate(`document.querySelector('[data-testid="tl-save"]').click()`);
         await until(`!document.querySelector('[data-testid="tl-whatif"]')`, 5000);
         // F-170-T10: saved in NERV's SQLite, not on this device.

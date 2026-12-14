@@ -1,4 +1,4 @@
-import { Component, computed, DestroyRef, effect, inject, input, output, signal } from '@angular/core';
+import { Component, computed, DestroyRef, effect, inject, input, linkedSignal, output, signal } from '@angular/core';
 import {
   BxCalendar,
   BxGantt,
@@ -22,9 +22,11 @@ import {
 import type { WorkGraphGoal, WorkGraphNode } from '../../src/live-index.ts';
 import { planVersusActual, type Baseline, type BaselineSummary, type GroupDrift } from '../../src/forecast-baseline.ts';
 import { BxDataTable, type TableCellActionEvent, type TableColumn, type TableRow } from '@voidbrain/bricks/patterns';
-import { repoMark, type RepoName } from '../../src/workshop-cards.ts';
+import { areaOrder, repoMark, type RepoName } from '../../src/workshop-cards.ts';
+import type { WorkshopArea } from '../../src/workshop-areas.ts';
+import { readTimelineRows, timelineBars, type TimelineRows } from '../../src/timeline-rows.ts';
 import { Session } from './session.ts';
-import { formatDate } from '../../src/dates.ts';
+import { dayLabel, formatDate } from '../../src/dates.ts';
 import { basisText, ForecastStore, plannedText } from './forecast-store.ts';
 import { Language } from './language.ts';
 import { calendarMarks } from '../../src/availability.ts';
@@ -47,6 +49,19 @@ function sessionTime(start: string, minutes: number): { start: string; end: stri
   const end = (h! * 60 + m! + minutes) % 1440;
   const pad = (n: number) => String(n).padStart(2, '0');
   return { start, end: `${pad(Math.floor(end / 60))}:${pad(end % 60)}` };
+}
+
+const VIEW_KEY = 'nerv.timeline.view';
+const ZOOMS: readonly GanttZoom[] = ['day', 'week', 'month', '3m', '6m', 'all'];
+/** F-170-T12: the saved zoom and rows; month and areas when none. */
+function readKept(): { zoom: GanttZoom; rows: TimelineRows } {
+  try {
+    const v = JSON.parse(localStorage.getItem(VIEW_KEY) ?? 'null') as { zoom?: unknown; rows?: unknown } | null;
+    const zoom = ZOOMS.find((z) => z === v?.zoom) ?? 'month';
+    return { zoom, rows: readTimelineRows(v?.rows) };
+  } catch {
+    return { zoom: 'month', rows: 'area' };
+  }
 }
 
 @Component({
@@ -78,8 +93,9 @@ function sessionTime(start: string, minutes: number): { start: string; end: stri
         <label
           >{{ t().wgMatrixRows }}
           <select data-testid="tl-rows" [value]="rowsBy()" (change)="onRows($event)">
-            <option value="area">{{ t().wgByArea }}</option>
-            <option value="queue">{{ t().wgFilterQueue }}</option>
+            <option value="step" [selected]="rowsBy() === 'step'">{{ t().tlRowsStep }}</option>
+            <option value="queue" [selected]="rowsBy() === 'queue'">{{ t().tlRowsQueue }}</option>
+            <option value="area" [selected]="rowsBy() === 'area'">{{ t().tlRowsArea }}</option>
           </select></label
         >
         <span class="meta" data-testid="tl-speed">{{ speedText() }}</span>
@@ -108,7 +124,14 @@ function sessionTime(start: string, minutes: number): { start: string; end: stri
           [emptyText]="t().tlEmpty"
           [endLabel]="t().tlEnds"
           [locale]="locale()"
-          [(zoom)]="zoom"
+          [areaOrder]="areaOrder()"
+          [(collapsed)]="collapsed"
+          [today]="today"
+          [(from)]="from"
+          [navLabels]="navLabels()"
+          [zoom]="zoom()"
+          (zoomChange)="onZoom($event)"
+          (itemSelect)="stepOpen.emit($event)"
         >
           <nerv-fastest-order
             bx-gantt-actions
@@ -285,6 +308,11 @@ function sessionTime(start: string, minutes: number): { start: string; end: stri
       --bx-ok: var(--ok);
       --bx-warn: var(--warn);
       --bx-danger: var(--danger);
+      /* F-170-T11: the area colours the bars take (bx-gantt's areaOrder), on the workspace's series tokens. */
+      --bx-series-blue: var(--blue);
+      --bx-series-green: var(--green);
+      --bx-series-orange: var(--orange);
+      --bx-info: var(--info);
     }
     .tl-group {
       max-block-size: 60vh;
@@ -396,6 +424,10 @@ export class TimelineView {
   readonly goal = input<WorkGraphGoal | null>(null);
   /** F-170-T21: the projects' icons and names, for Not scheduled's Project column. */
   readonly repos = input<readonly RepoName[]>([]);
+  /** F-170-T11: the solution's areas, for their display names. */
+  readonly areas = input<readonly WorkshopArea[]>([]);
+  /** F-170-T11: the Workshop's Expand all (true) or Collapse all (false). */
+  readonly expanded = input(false);
   /** F-181-T10: the coding jobs, so the group panel says what runs on each step (F-164-T05). */
   readonly jobs = input<readonly CodingJobSummary[]>([]);
   /** F-170-T21: a step's ID was pressed in Not scheduled: the Workshop opens its task panel. */
@@ -413,7 +445,28 @@ export class TimelineView {
   protected readonly t = this.lang.t;
   /** F-170-T09: the locale bx-gantt writes a folded area's end date in. */
   protected readonly locale = computed(() => (this.lang.lang() === 'it' ? 'it-IT' : 'en-GB'));
-  protected readonly zoom = signal<GanttZoom>('month');
+  /** F-170-T12: the zoom and the rows, kept on this device like the Workshop's other view settings. */
+  private readonly kept = readKept();
+  protected readonly zoom = signal<GanttZoom>(this.kept.zoom);
+  /** F-170-T12: the Day view opens on today; Previous, Today and Next move it a day. */
+  protected readonly from = signal<string | null>(this.kept.zoom === 'day' ? isoDay(Date.now()) : null);
+  protected onZoom(z: GanttZoom): void {
+    this.zoom.set(z);
+    this.from.set(z === 'day' ? isoDay(Date.now()) : null);
+    this.keep();
+  }
+  private keep(): void {
+    try {
+      localStorage.setItem(VIEW_KEY, JSON.stringify({ zoom: this.zoom(), rows: this.rowsBy() }));
+    } catch {
+      // storage off: the choice holds for this visit
+    }
+  }
+  protected readonly navLabels = computed(() => ({
+    previous: this.t().tlNavPrev,
+    today: this.t().tlNavToday,
+    next: this.t().tlNavNext,
+  }));
   private readonly now = Date.now();
 
   protected readonly speed = computed(() =>
@@ -440,46 +493,57 @@ export class TimelineView {
   protected readonly current = computed(() => forecast(this.nodes(), this.settings(), this.speed(), this.now));
   protected readonly whatIf = computed(() => forecast(this.nodes(), this.draft(), this.speed(), this.now));
 
+  /** F-170-T11: the bars: project icon and step ID on the left, the title on the bar, the rest in its details. */
   protected readonly items = computed<GanttItem[]>(() => {
     const t = this.t();
-    const f = this.changed() ? this.whatIf() : this.current();
-    // F-185-T06: by queue, a row per queue the forecast runs, the owner's sessions first and the night last.
-    const byQueue = this.rowsBy() === 'queue';
-    const groupOf = (i: (typeof f.items)[number]) =>
-      byQueue
-        ? i.lane === 'owner'
-          ? t.tlRowYou
-          : i.queue === -1
-            ? t.rvNight
-            : t.rvQueue.replace('{n}', String(i.queue))
-        : i.pinned
-          ? t.tlNow
-          : i.area;
-    const rank = (i: (typeof f.items)[number]) =>
-      byQueue ? (i.lane === 'owner' ? 0 : i.queue === -1 ? 1e6 : i.queue) : i.pinned ? -1 : (i.areaRank ?? 1e6);
-    return [...f.items]
-      .sort((a, b) => rank(a) - rank(b) || a.start - b.start)
-      .map((i) => {
-        const lo = this.day(i.end);
-        const hi = this.day(i.endHigh);
-        const lands = (i.atLeast ? t.tlAtLeast + ' ' : '') + (lo === hi ? lo : `${lo}–${hi}`);
-        const who = i.lane === 'owner' ? t.tlYou : i.queue === -1 ? t.tlNightQ : `Q${i.queue}`;
-        return {
-          id: i.id,
-          label: `${i.id} · ${i.title} · ${who} · ${lands}`,
-          group: groupOf(i),
-          start: isoDay(i.start),
-          end: isoDay(i.endHigh),
-          tone: i.lane === 'owner' ? 'warn' : i.critical ? 'danger' : i.atLeast ? 'neutral' : 'accent',
-        };
-      });
+    const lang = this.lang.lang() === 'it' ? 'it' : 'en';
+    const areas = this.areas();
+    return timelineBars({
+      forecast: this.changed() ? this.whatIf() : this.current(),
+      nodes: this.nodes(),
+      rows: this.rowsBy(),
+      words: {
+        steps: t.tlSteps,
+        now: t.tlNow,
+        you: t.tlRowYou,
+        night: t.rvNight,
+        queue: t.rvQueue,
+        youShort: t.tlYou,
+        nightShort: t.tlNightQ,
+        atLeast: t.tlAtLeast,
+        toVerify: t.tlToVerifyN,
+        closed: t.tlAreaClosed,
+        critical: t.wgSlackCritical,
+      },
+      areaTitle: (repo, area) => areas.find((a) => a.repo === repo && a.id === area)?.title ?? area,
+      icon: (repo) => this.repos().find((r) => r.id === repo)?.emoji ?? null,
+      when: (at) => {
+        const d = formatDate(new Date(at).toISOString(), lang);
+        return `${dayLabel(isoDay(at), lang)} ${d.time}`;
+      },
+      day: (d) => dayLabel(d, lang),
+    });
   });
+  /** F-170-T11: the work graph's area order, so bars and rows take their area's colour and pattern. */
+  protected readonly areaOrder = computed(() => areaOrder(this.allNodes()));
 
-  /** F-185-T06: the forecast's rows by area (the default) or by queue. */
-  protected readonly rowsBy = signal<'area' | 'queue'>('area');
+  /** F-170-T11: rows by step, by batch (queue) or by area (the default). */
+  protected readonly rowsBy = signal<TimelineRows>(this.kept.rows);
   protected onRows(e: Event): void {
-    this.rowsBy.set((e.target as HTMLSelectElement).value === 'queue' ? 'queue' : 'area');
+    this.rowsBy.set(readTimelineRows((e.target as HTMLSelectElement).value));
+    this.keep();
   }
+  /**
+   * F-170-T11 (owner 2026-12-07, "compact all areas"): by area every area starts folded to its summary bar; the
+   * Workshop's Expand all and Collapse all open and close them all, and an area's arrow opens it alone.
+   */
+  private readonly foldKey = computed(() =>
+    this.rowsBy() === 'area' && !this.expanded() ? [...new Set(this.items().map((i) => i.group))].join('\n') : '',
+  );
+  protected readonly collapsed = linkedSignal<string, ReadonlySet<string>>({
+    source: this.foldKey,
+    computation: (key) => new Set(key ? key.split('\n') : []),
+  });
 
   /** F-170-T09: the goal as a marker at its forecast landing. */
   protected readonly markers = computed<GanttMarker[]>(() => {

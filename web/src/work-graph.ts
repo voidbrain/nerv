@@ -637,6 +637,8 @@ function readRiverLines(): boolean {
           [allNodes]="graph().nodes"
           [goal]="graph().goal"
           [repos]="graph().repos"
+          [areas]="areaList()"
+          [expanded]="views().expanded"
           [jobs]="jobs()"
           (stepOpen)="openKeepingFocus($event)"
         />

@@ -4,12 +4,13 @@
   "parent": "F-170",
   "title": "Timeline: start times within the day and the Day view",
   "goal": "Each step starts when its queue frees up, not at 00:00, and the Day view shows the hours",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Owner 2026-12-07 (Timeline screenshot): \"all items of the day starts at 00. make a day view\"",
     "The forecast hands the Gantt instants: an agent step starts when its queue frees, your session at 19:00, a night run at 23:00",
     "The Day view opens on today with Previous, Today and Next; the selection is kept like the other view settings",
-    "Unit tests for the instants; browser test of the Day view"
+    "Unit tests for the instants; browser test of the Day view",
+    "2026-12-14 (Queue, agent): implemented with F-170-T11: the Gantt gets local instants (localInstant in src/timeline-rows.ts), so a step starts when its queue frees, a session at 19:00 and a night run at 23:00; the Day zoom opens on today with Previous, Today and Next in the page's words; the zoom and rows are kept on this device. Unit test of the instants (test/timeline-rows.test.ts) and the Day view in test/timeline-rows.browser.mjs (a bar starts within the day, the choice survives a reload)."
   ],
   "dependsOn": [
     "F-170-T11"

@@ -4,7 +4,7 @@
   "parent": "F-170",
   "title": "Timeline: the Gantt v2 rows, labels, area colours and Batches rows",
   "goal": "The Timeline reads like the other Workshop pages: project icon and step id on the left, the title on hover or click, area names and colours, rows by area or by batch",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Owner 2026-12-07 (Timeline screenshot): \"full titles on left takes space, items on right has id. use same as other pages, icon for project\"; \"rows can be batches\"; \"timeline per areas is fine\"; \"uses ids and not using colors / stripes defined yet\"",
     "Owner 2026-12-07: \"\\\"now\\\" items still ids … and should focus to item in page when clicked\": the Now group's rows use icon and short id like the rest; clicking or pressing Enter on a bar (bx-gantt `itemSelect`) selects that step on the page and opens its details, as a click on a card does",
@@ -15,7 +15,8 @@
     "Browser test in en and it; axe and text contrast",
     "2026-12-07: built on F-164-T12 (the one queue model, docs/entities.json, owner \"approve all\"); not a parallel copy",
     "Owner 2026-12-07 (\"list all project-category by priorities … list the closed ones too, orderd by closing order. show foreach … supposed starting date ending date (this is overall what timeline gantt should do. probably completetion % not included.). 2 queues.\"): area rows in the solution area order, the open ones with their forecast start and end (median and high) from the two queues and the owner's sessions, then the closed areas in the order they closed; no completion percentage on the bars",
-    "Owner 2026-12-08 (\"why n 5 starts at 7 when numbr 2 at 9??\"): an area row's start is its first step in the forecast, which runs the Workshop Now pins before area rank, and a step with 0 hours left (implemented, waiting for verification) counts as started. The row shows both: the work start (first step with hours left) and a mark for waiting verification, so a pin or a finished step does not read as the area starting early"
+    "Owner 2026-12-08 (\"why n 5 starts at 7 when numbr 2 at 9??\"): an area row's start is its first step in the forecast, which runs the Workshop Now pins before area rank, and a step with 0 hours left (implemented, waiting for verification) counts as started. The row shows both: the work start (first step with hours left) and a mark for waiting verification, so a pin or a finished step does not read as the area starting early",
+    "2026-12-14 (Queue, agent): implemented, tests failing first (test/timeline-rows.test.ts; test/timeline-rows.browser.mjs in en and it with axe and text contrast): src/timeline-rows.ts builds the bars (project icon and step ID on the left, title on the bar, queue, start, landing, hours and critical path in the details), Rows Steps / Batches / Areas kept on the device, area rows by display name and colour (bx-gantt areaOrder; the series tokens mapped to the workspace's), folded by default with Expand all and Collapse all, \"N to verify\" on an area whose merged steps draw no bar, closed areas last in closing order, a bar's click opens the step. Deliberate test changes: workshop-timeline, -scope and workshop-queues read the step ID and the folded areas instead of the old one-line label. Rows are keyed by area ID (bx-gantt colours a row by its key), so one area ID in two projects is one row. No approved Timeline mock exists; screenshots in en and it, light and dark, are in the PR for the owner's look. Bricks' own English words and the swatch on non-area rows: 🧱 Bricks:F-029-T12 (bricks#355)."
   ],
   "dependsOn": [
     "bricks:F-029-T06",
@@ -29,7 +30,10 @@
     "test/workshop-timeline.browser.mjs",
     "docs/STYLE-GUIDE.md",
     "docs/work/records/F-170.md",
-    "generated:backlog-views"
+    "generated:backlog-views",
+    "src/timeline-rows.ts",
+    "test/timeline-rows.test.ts",
+    "test/timeline-rows.browser.mjs"
   ],
   "capabilities": [
     "typescript",

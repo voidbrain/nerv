@@ -77,8 +77,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           await evaluate(`${q('[data-testid="wg-view-timeline"] button')}.click()`);
           await until(`!!${group('garden')} && !!${group('hall')}`, 10000);
 
-          // A folded area shows where it ends, in words of the page's language.
-          await evaluate(`${group('garden')}.click()`);
+          // A folded area shows where it ends, in words of the page's language (F-170-T11: areas start folded).
           await until(`!!${q('nerv-timeline bx-gantt [data-testid="bx-gantt-group-end"]')}`, 5000);
           const end = await evaluate(
             `${q('nerv-timeline bx-gantt [data-testid="bx-gantt-group-end"]')}.getAttribute('aria-label')`,
