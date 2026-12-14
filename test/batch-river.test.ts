@@ -2,7 +2,15 @@
 // after it, from the Workshop order, with their forecast start. Invented steps only.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { riverBlocks, riverFind, riverPast, riverPlan, riverPool, riverTimes } from '../src/batch-river.ts';
+import {
+  MILESTONE_FEATURE_STEPS,
+  riverBlocks,
+  riverFind,
+  riverPast,
+  riverPlan,
+  riverPool,
+  riverTimes,
+} from '../src/batch-river.ts';
 import type { WorkGraphNode } from '../src/live-index.ts';
 
 const node = (id: string, over: Partial<WorkGraphNode> = {}): WorkGraphNode => ({
@@ -398,13 +406,40 @@ test('F-181-T14: a milestone sits under the group where its area or feature land
   const pool = riverPool(nodes, [], items, now, []);
   assert.deepEqual(
     pool.milestones.map((m) => [m.id, m.kind, m.ref, m.at, m.group]),
+    // After the pool's last group: that group closes it. F-181-T44 (owner rule, F-181-T36): these one-step features
+    // draw no milestone any more.
+    [['area alpha:river', 'area', 'alpha:river', at(9, 12), 'day-2026-12-15']],
+  );
+});
+
+// F-181-T44 (owner rule, F-181-T36, 2026-12-14 option 1): the future draws a milestone for each area whose open steps
+// all land and for each feature with at least MILESTONE_FEATURE_STEPS (5) open steps; smaller features draw none.
+test('F-181-T44: milestones for areas and for features with at least 5 open steps; small features draw none', () => {
+  const now = new Date(2026, 11, 12, 20, 0).getTime();
+  const at = (days: number, hour: number) => new Date(2026, 11, 12 + days, hour, 0).getTime();
+  const big = ['G1', 'G2', 'G3', 'G4', 'G5'];
+  const nodes = [
+    node('S1', { placement: 1, area: 'river', parent: 'F-001' }),
+    node('S2', { placement: 2, area: 'river', parent: 'F-001' }),
+    node('S3', { placement: 3, parent: 'F-002' }),
+    // Four open steps and a done one: still a small feature.
+    ...['T1', 'T2', 'T3', 'T4'].map((id, i) => node(id, { placement: 4 + i, parent: 'F-003' })),
+    node('T5', { placement: 8, parent: 'F-003', state: 'done', status: 'closed' }),
+    ...big.map((id, i) => node(id, { placement: 10 + i, parent: 'F-009' })),
+  ];
+  const items = [
+    { id: 'alpha:S1', start: at(0, 21), end: at(0, 22) },
+    { id: 'alpha:S2', start: at(0, 22), end: at(1, 2) },
+    { id: 'alpha:S3', start: at(0, 22), end: at(1, 3) },
+    ...['T1', 'T2', 'T3', 'T4'].map((id, i) => ({ id: 'alpha:' + id, start: at(1, 9 + i), end: at(1, 10 + i) })),
+    ...big.map((id, i) => ({ id: 'alpha:' + id, start: at(3, 9 + i), end: at(3, 10 + i) })),
+  ];
+  assert.equal(MILESTONE_FEATURE_STEPS, 5);
+  assert.deepEqual(
+    riverPool(nodes, [], items, now, []).milestones.map((m) => [m.id, m.at]),
     [
-      // Tomorrow has no group: the next group down holds it.
-      ['feature alpha:F-001', 'feature', 'alpha:F-001', at(1, 2), 'day-2026-12-15'],
-      // After the pool's last group: that group closes it.
-      ['feature alpha:F-003', 'feature', 'alpha:F-003', at(5, 12), 'day-2026-12-15'],
-      ['area alpha:river', 'area', 'alpha:river', at(9, 12), 'day-2026-12-15'],
-      ['feature alpha:F-002', 'feature', 'alpha:F-002', at(9, 12), 'day-2026-12-15'],
+      ['area alpha:river', at(1, 2)],
+      ['feature alpha:F-009', at(3, 14)],
     ],
   );
 });
@@ -427,11 +462,8 @@ test('F-181-T28: a milestone carries the pool steps it waits on, in Workshop ord
   const pool = riverPool(nodes, [{ id: 'q1-b1', steps: [{ id: 'alpha:B1' }] }], items, now, []);
   assert.deepEqual(
     pool.milestones.map((m) => [m.id, m.steps]),
-    [
-      ['feature alpha:F-001', ['alpha:P1']],
-      ['area alpha:river', ['alpha:P1', 'alpha:P2']],
-      ['feature alpha:F-002', ['alpha:P2']],
-    ],
+    // F-181-T44 (owner rule, F-181-T36): the small features F-001 and F-002 draw no milestone.
+    [['area alpha:river', ['alpha:P1', 'alpha:P2']]],
   );
 });
 
