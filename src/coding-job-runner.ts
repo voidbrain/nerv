@@ -165,7 +165,7 @@ export class CodingJobs {
   approvePr(jobId: string): { jobId: string; approved: string } {
     const location = findCodingJob(this.deps.allowlist(), jobId);
     if (!location) throw new Error(`Coding job ${jobId} has no worktree on this base.`);
-    (this.deps.gh ?? defaultGh)(['pr', 'review', location.branch, '--approve'], location.worktreePath);
+    (this.deps.gh ?? defaultGh)(['pr', 'review', location.branch, '--approve'], location.repoPath);
     return { jobId, approved: location.branch };
   }
 

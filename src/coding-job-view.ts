@@ -1,4 +1,4 @@
-import { gitCommandEnv } from './coding-job.ts';
+import { gitCommandEnv, jobWorktreeGitEnv, repositoryGitEnv } from './coding-job.ts';
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync, realpathSync } from 'node:fs';
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
@@ -9,11 +9,13 @@ import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'nod
  * worktree's file tree. Nothing here writes to Git or GitHub.
  */
 
-/** Runs `gh` with these arguments in this directory and returns stdout; throws when gh fails. */
+/** Runs `gh` with these arguments in this repository checkout and returns stdout; throws when gh fails. */
 export type GhRunner = (args: string[], cwd: string) => string;
 
 export interface CodingJobLocation {
   jobId: string;
+  /** B-390: the repository's own checkout, where gh runs (never the job's worktree). */
+  repoPath: string;
   worktreePath: string;
   branch: string;
   baseBranch: string;
@@ -53,7 +55,13 @@ export function findCodingJob(
   for (const repo of repos) {
     const worktreePath = codingJobWorktree(repo.localPath, jobId);
     if (existsSync(worktreePath))
-      return { jobId, worktreePath, branch: `coding/${jobId}`, baseBranch: repo.defaultBranch };
+      return {
+        jobId,
+        repoPath: repo.localPath,
+        worktreePath,
+        branch: `coding/${jobId}`,
+        baseBranch: repo.defaultBranch,
+      };
   }
   return undefined;
 }
@@ -77,11 +85,18 @@ export const defaultGh: GhRunner = (args, cwd) =>
     encoding: 'utf8',
     stdio: ['ignore', 'pipe', 'pipe'],
     timeout: 30_000,
-    env: gitCommandEnv(),
+    // B-390: gh's own git calls name the checkout's Git folder outright, so a `commondir` a job planted is not followed.
+    env: repositoryGitEnv(cwd, gitCommandEnv()),
   });
 
-const gitOut = (cwd: string, args: string[]) =>
-  execFileSync('git', ['-C', cwd, ...args], { encoding: 'utf8', maxBuffer: 16 * 1024 * 1024 });
+/** B-390: git about the job never follows the Git folders the job could rewrite (`jobWorktreeGitEnv`). */
+const gitOut = (worktreePath: string, args: string[]) =>
+  execFileSync('git', args, {
+    cwd: worktreePath,
+    encoding: 'utf8',
+    maxBuffer: 16 * 1024 * 1024,
+    env: jobWorktreeGitEnv(worktreePath),
+  });
 
 const lines = (s: string) => s.split('\n').filter(Boolean);
 
@@ -95,11 +110,11 @@ interface GhPr {
 }
 
 export function readCodingJobView(loc: CodingJobLocation, gh: GhRunner = defaultGh): CodingJobView {
-  const { worktreePath, branch, baseBranch } = loc;
+  const { repoPath, worktreePath, branch, baseBranch } = loc;
   let pr: GhPr | null;
   try {
     pr = JSON.parse(
-      gh(['pr', 'view', branch, '--json', 'number,state,url,statusCheckRollup,reviews,comments'], worktreePath),
+      gh(['pr', 'view', branch, '--json', 'number,state,url,statusCheckRollup,reviews,comments'], repoPath),
     ) as GhPr;
   } catch {
     pr = null; // no PR yet, or gh unavailable

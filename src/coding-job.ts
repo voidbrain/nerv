@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, statSync } from 'node:fs';
+import { existsSync, lstatSync, mkdirSync, readFileSync, realpathSync, statSync } from 'node:fs';
 import { basename, delimiter, dirname, join, resolve } from 'node:path';
 
 export interface AllowedCodingRepo {
@@ -126,7 +126,7 @@ export function defaultPrOpener(
 }
 
 /** B-376: the repository a coding job's worktree belongs to, from its path (`<repo>.worktrees/job-<id>`). */
-function jobRepoPath(worktreePath: string): string {
+export function jobRepoPath(worktreePath: string): string {
   const parent = dirname(worktreePath);
   if (!basename(worktreePath).startsWith('job-') || !parent.endsWith('.worktrees'))
     throw new Error(`${worktreePath} is not a coding-job worktree; name the repository to push from.`);
@@ -140,7 +140,7 @@ function jobRepoPath(worktreePath: string): string {
  * the checkout's, and no fsmonitor runs. A repository that reads per-worktree config, which the job could write, is
  * refused.
  */
-function repositoryGitEnv(repoPath: string, base: NodeJS.ProcessEnv = gitCommandEnv()): NodeJS.ProcessEnv {
+export function repositoryGitEnv(repoPath: string, base: NodeJS.ProcessEnv = gitCommandEnv()): NodeJS.ProcessEnv {
   const gitDir = join(resolve(repoPath), '.git');
   if (!existsSync(gitDir) || !statSync(gitDir).isDirectory())
     throw new Error(`${repoPath} has no .git folder: NERV pushes only from a repository's own checkout.`);
@@ -153,22 +153,62 @@ function repositoryGitEnv(repoPath: string, base: NodeJS.ProcessEnv = gitCommand
     throw new Error(
       `${repoPath} sets extensions.worktreeConfig: a coding job could write the config git reads, so NERV does not push from it.`,
     );
-  // After the config NERV's environment already passes: no fsmonitor, and no recursion into a submodule the job's
-  // index names (git would run it with that submodule's own Git folder and config).
-  const count = Number(base.GIT_CONFIG_COUNT) || 0;
-  const safe = { 'core.fsmonitor': 'false', 'diff.ignoreSubmodules': 'all' };
-  const config = Object.entries(safe).flatMap(([key, value], i) => [
+  // No fsmonitor, and no recursion into a submodule the job's index names (git would run it with that submodule's own
+  // Git folder and config).
+  return withGitConfig(
+    { ...base, GIT_DIR: gitDir, GIT_COMMON_DIR: gitDir, GIT_WORK_TREE: resolve(repoPath) },
+    { 'core.fsmonitor': 'false', 'diff.ignoreSubmodules': 'all' },
+  );
+}
+
+/** Adds git config entries after the `GIT_CONFIG_*` ones the environment already passes. */
+function withGitConfig(env: NodeJS.ProcessEnv, entries: Record<string, string>): NodeJS.ProcessEnv {
+  const count = Number(env.GIT_CONFIG_COUNT) || 0;
+  const config = Object.entries(entries).flatMap(([key, value], i) => [
     [`GIT_CONFIG_KEY_${count + i}`, key],
     [`GIT_CONFIG_VALUE_${count + i}`, value],
   ]);
-  return {
-    ...base,
-    GIT_DIR: gitDir,
-    GIT_COMMON_DIR: gitDir,
-    GIT_WORK_TREE: resolve(repoPath),
-    GIT_CONFIG_COUNT: String(count + Object.keys(safe).length),
-    ...Object.fromEntries(config),
-  };
+  return { ...env, GIT_CONFIG_COUNT: String(count + Object.keys(entries).length), ...Object.fromEntries(config) };
+}
+
+/**
+ * B-390: a coding job's Git folders, from the job layout alone (never from a `.git` file or `commondir` the job could
+ * write): the repository's own `.git` folder and the job's admin folder in it, `worktrees/job-<id>`, real paths.
+ */
+export function jobGitDirs(worktreePath: string): { repoPath: string; common: string; admin: string; branch: string } {
+  const repoPath = jobRepoPath(resolve(worktreePath));
+  const dotGit = join(repoPath, '.git');
+  if (!lstatSync(dotGit, { throwIfNoEntry: false })?.isDirectory())
+    throw new Error(`${repoPath} has no .git folder: NERV runs git about a job only from a repository's own checkout.`);
+  const common = realpathSync(dotGit);
+  const admin = join(common, 'worktrees', basename(worktreePath));
+  return { repoPath, common, admin, branch: `coding/${basename(worktreePath).slice('job-'.length)}` };
+}
+
+/**
+ * B-390: the environment for git about a coding job's worktree (status, diff, ls-files, log), as on the push path
+ * (B-376): its Git folders are named outright, so a `.git` file or `commondir` the job wrote is not followed, and no
+ * fsmonitor, hook, signing or submodule runs. Run it with the worktree as the working directory.
+ */
+export function jobWorktreeGitEnv(worktreePath: string, base: NodeJS.ProcessEnv = gitCommandEnv()): NodeJS.ProcessEnv {
+  const { repoPath, admin } = jobGitDirs(worktreePath);
+  const gitdir = join(admin, 'gitdir');
+  if (
+    !lstatSync(admin, { throwIfNoEntry: false })?.isDirectory() ||
+    !existsSync(gitdir) ||
+    realpathSync(dirname(readFileSync(gitdir, 'utf8').trim())) !== realpathSync(worktreePath)
+  )
+    throw new Error(`${worktreePath} is not a worktree of ${repoPath}.`);
+  return withGitConfig(
+    { ...repositoryGitEnv(repoPath, base), GIT_DIR: admin, GIT_WORK_TREE: resolve(worktreePath) },
+    {
+      'core.hooksPath': '/dev/null',
+      'core.untrackedCache': 'false',
+      'commit.gpgSign': 'false',
+      'tag.gpgSign': 'false',
+      'log.showSignature': 'false',
+    },
+  );
 }
 
 /**
@@ -204,14 +244,16 @@ export function pushBranchAndOpenPr(
 }
 
 function summarizeWorktreeDiff(worktreePath: string): string {
-  const diffStat = execFileSync('git', ['-C', worktreePath, 'diff', '--stat'], {
-    stdio: ['ignore', 'pipe', 'ignore'],
-    encoding: 'utf8',
-  }).trim();
-  const untracked = execFileSync('git', ['-C', worktreePath, 'status', '--short'], {
-    stdio: ['ignore', 'pipe', 'ignore'],
-    encoding: 'utf8',
-  }).trim();
+  // B-390: git about the job never follows the Git folders the job could rewrite.
+  const run = (args: string[]) =>
+    execFileSync('git', args, {
+      cwd: worktreePath,
+      stdio: ['ignore', 'pipe', 'ignore'],
+      encoding: 'utf8',
+      env: jobWorktreeGitEnv(worktreePath),
+    }).trim();
+  const diffStat = run(['diff', '--stat']);
+  const untracked = run(['status', '--short']);
   return [diffStat, untracked].filter(Boolean).join('\n') || '(no changes)';
 }
 

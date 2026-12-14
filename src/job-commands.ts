@@ -1,6 +1,6 @@
-import { execFileSync } from 'node:child_process';
-import { existsSync, realpathSync } from 'node:fs';
-import { dirname, isAbsolute, join, relative, resolve } from 'node:path';
+import { jobGitDirs } from './coding-job.ts';
+import { existsSync, readdirSync, realpathSync } from 'node:fs';
+import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 
 /**
  * B-375: the commands a coding job's agent may run (docs/decisions/coding-jobs.md, "Commands a job may run"). One
@@ -172,21 +172,10 @@ export function jobDenyRead(env: NodeJS.ProcessEnv): string[] {
 
 export function jobSandbox(worktree: string, env: NodeJS.ProcessEnv = process.env) {
   const root = existsSync(worktree) ? realpathSync(worktree) : resolve(worktree);
-  const allowWrite = [root];
-  const denyWrite: string[] = [];
-  // A commit writes objects in the repository's common Git directory; its hooks and config stay out of reach.
-  try {
-    const common = realpathSync(
-      resolve(
-        root,
-        execFileSync('git', ['-C', root, 'rev-parse', '--git-common-dir'], { encoding: 'utf8', stdio: 'pipe' }).trim(),
-      ),
-    );
-    allowWrite.push(common);
-    denyWrite.push(join(common, 'hooks'), join(common, 'config'));
-  } catch {
-    // Not a Git worktree: the worktree alone.
-  }
+  // B-390: in the Git folder, only what a commit in this worktree writes.
+  const git = jobGitWrites(root);
+  const allowWrite = [root, ...(git?.allow ?? [])];
+  const denyWrite = git ? jobGitDenied(git) : [];
   return {
     enabled: true,
     failIfUnavailable: true,
@@ -195,6 +184,90 @@ export function jobSandbox(worktree: string, env: NodeJS.ProcessEnv = process.en
     network: { allowedDomains: [] as string[], strictAllowlist: true, allowLocalBinding: true },
     filesystem: { allowWrite, denyWrite, denyRead: jobDenyRead(env) },
   };
+}
+
+/**
+ * B-390: what `git add` and `git commit` in the job's own worktree write in the repository's Git folder: its objects,
+ * the job's index, HEAD and logs in its admin folder, and its own branch with that branch's log. Found from the
+ * coding-job layout, never by running git in a worktree the job may have written; outside that layout, nothing.
+ */
+function jobGitWrites(root: string): { common: string; admin: string; allow: string[] } | undefined {
+  let dirs: ReturnType<typeof jobGitDirs>;
+  try {
+    dirs = jobGitDirs(root);
+  } catch {
+    return undefined;
+  }
+  const { common, admin, branch } = dirs;
+  const ref = join(common, 'refs', 'heads', branch);
+  const allow = [
+    join(common, 'objects'),
+    ...['index', 'index.lock', 'HEAD', 'HEAD.lock', 'ORIG_HEAD', 'COMMIT_EDITMSG', 'logs'].map((f) => join(admin, f)),
+    ref,
+    `${ref}.lock`,
+    join(common, 'logs', 'refs', 'heads', branch),
+  ];
+  return { common, admin, allow };
+}
+
+/**
+ * Names git reads for config, code, another Git folder, object replacements or a command in progress: refused in the
+ * common Git folder, its `refs` and the job's admin folder even before they exist (a new name elsewhere is only data).
+ */
+const GIT_POINTERS = {
+  common: [
+    'commondir',
+    'config',
+    'config.worktree',
+    'hooks',
+    'info',
+    'modules',
+    'shallow',
+    'packed-refs',
+    'HEAD',
+    'index',
+  ]
+    .concat([
+      'FETCH_HEAD',
+      'MERGE_HEAD',
+      'MERGE_MSG',
+      'CHERRY_PICK_HEAD',
+      'REVERT_HEAD',
+      'rebase-merge',
+      'rebase-apply',
+    ])
+    .concat(['sequencer', 'remotes', 'branches']),
+  refs: ['replace', 'remotes', 'tags', 'notes', 'stash', 'bisect'],
+  admin: ['commondir', 'config', 'config.worktree', 'gitdir'],
+};
+
+/**
+ * B-390: Claude Code itself lets a command in a linked worktree write the repository's whole common Git folder (checked
+ * 2026-12-14), so allowing less is not enough: every entry of each folder on the way to an allowed path that is not on
+ * that way is refused, and so are the pointer files above when they do not exist yet. Denials win over allowances.
+ */
+function jobGitDenied(git: { common: string; admin: string; allow: string[] }): string[] {
+  const { common, admin, allow } = git;
+  const onTheWay = (p: string) => allow.some((a) => a === p || a.startsWith(p + sep));
+  const folders = new Set(allow.flatMap((a) => ancestorsWithin(common, a)));
+  const deny = new Set([
+    ...GIT_POINTERS.common.map((f) => join(common, f)),
+    ...GIT_POINTERS.refs.map((f) => join(common, 'refs', f)),
+    ...GIT_POINTERS.admin.map((f) => join(admin, f)),
+  ]);
+  for (const folder of folders)
+    for (const entry of existsSync(folder) ? readdirSync(folder) : []) {
+      const p = join(folder, entry);
+      if (!onTheWay(p)) deny.add(p);
+    }
+  return [...deny].filter((p) => !onTheWay(p));
+}
+
+/** The folders from `top` down to the parent of `path`. */
+function ancestorsWithin(top: string, path: string): string[] {
+  const out: string[] = [];
+  for (let d = dirname(path); d.startsWith(top); d = dirname(d)) out.push(d);
+  return out;
 }
 
 /** The `PreToolUse` decision for a Bash call, in the shape Claude Code reads from a hook. */
