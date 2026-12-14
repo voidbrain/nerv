@@ -1,0 +1,41 @@
+{
+  "version": 1,
+  "id": "F-218-T01",
+  "parent": "F-218",
+  "title": "Design note and review, then coding jobs read coding repositories from the solution manifest (or offer add this repository at B-228's Launch refusal)",
+  "goal": "Design note and review, then coding jobs read coding repositories from the solution manifest (or offer add this repository at B-228's Launch refusal)",
+  "status": "planned",
+  "acceptance": [
+    "A design note with a design review picks one (manifest as the source, or an add-this-repository offer at the refusal), keeping B-200's gate that refuses a repository outside the allowed set; then failing tests first and the change; Launch on a repository in the manifest starts or offers to add it",
+    "Starts after B-374-T01 and B-375-T01 (NERV#1620) land; a design note and a design review come before any code (owner ordering, 2026-12-14)"
+  ],
+  "dependsOn": [
+    "B-374-T01",
+    "B-375-T01"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "4 h agent",
+    "basis": "Estimated 2026-12-14 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-14",
+    "agentHours": 4
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "coding-agents"
+  ]
+}
