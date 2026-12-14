@@ -1,0 +1,37 @@
+{
+  "version": 1,
+  "id": "B-374-T01",
+  "parent": "B-374",
+  "title": "Failing test, then fetch the remote and start the job worktree from origin/<default>",
+  "goal": "Failing test, then fetch the remote and start the job worktree from origin/<default>",
+  "status": "planned",
+  "acceptance": [
+    "A job worktree starts from origin/<default> after a git fetch of that remote; a test with a stale local main proves it"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-14 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-14",
+    "agentHours": 1
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "coding-agents"
+  ]
+}

@@ -1,0 +1,37 @@
+{
+  "version": 1,
+  "id": "B-375-T01",
+  "parent": "B-375",
+  "title": "Design note and design review: a bounded command allowlist for jobs (tests, checks, git status/diff/add/commit in the worktree), then failing tests and the change",
+  "goal": "Design note and design review: a bounded command allowlist for jobs (tests, checks, git status/diff/add/commit in the worktree), then failing tests and the change",
+  "status": "planned",
+  "acceptance": [
+    "A claude-sdk job runs the repository's tests and checks and the step's named commands inside its worktree, with no push, no network beyond the proxy and no path outside the worktree; the prompt says who commits; tests for an allowed and a refused command"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "3 h agent",
+    "basis": "Estimated 2026-12-14 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-14",
+    "agentHours": 3
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "coding-agents"
+  ]
+}
