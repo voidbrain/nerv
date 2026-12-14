@@ -8,6 +8,7 @@
 import type { CodingJobSummary } from './coding-job-output.ts';
 import { isOwnersStep, type WorkGraphNode } from './live-index.ts';
 import type { UsageProvider } from './usage-allowance.ts';
+import { runRows, type RunSettings } from './queue-runs.ts';
 
 const DAY = 86_400_000;
 export const WEEK = 7 * DAY;
@@ -145,4 +146,45 @@ export class AllowanceBook {
     weeks.set(k, this.room(a, k).used + hours);
     this.used.set(a.provider, weeks);
   }
+}
+
+/**
+ * Each queue's agent by number: a day queue's + Queue run, else Claude (the queues run Claude sessions unless a run
+ * names another agent); a night queue's own runner; the what-if's choice over both.
+ */
+export function queueRunners(
+  settings: RunSettings,
+  nights: readonly { queue: number; runner: string }[],
+  now: number,
+  edits: Readonly<Record<number, string>>,
+): Record<number, string> {
+  const out: Record<number, string> = {};
+  for (const a of runRows(settings, now)[0]!.agents) out[a.queue] = a.run?.runner ?? 'claude';
+  for (const n of nights) out[n.queue] = n.runner;
+  return { ...out, ...edits };
+}
+
+/** The plan the forecast caps by: each queue's agent as its provider (none for a local model) and the upgrade. */
+export function allowancePlan(
+  runners: Readonly<Record<number, string>>,
+  providers: readonly ProviderAllowance[],
+  upgrade: PlanUpgrade | null,
+): AllowancePlan {
+  const queues: Record<number, string | null> = {};
+  for (const [q, runner] of Object.entries(runners)) queues[Number(q)] = providerOf(runner);
+  return { queues, providers, ...(upgrade ? { upgrade } : {}) };
+}
+
+/** "Claude: 20 h a week, 40% used", or "Codex: allowance unknown", in the page's words. */
+export function allowanceText(
+  a: ProviderAllowance,
+  t: Readonly<Record<'tlAllowance' | 'tlAllowanceUnknown', string>>,
+): string {
+  const p = a.provider.charAt(0).toUpperCase() + a.provider.slice(1);
+  return a.hours === null
+    ? t.tlAllowanceUnknown.replace('{p}', p)
+    : t.tlAllowance
+        .replace('{p}', p)
+        .replace('{h}', String(a.hours))
+        .replace('{u}', String(Math.round(a.used * 100)));
 }

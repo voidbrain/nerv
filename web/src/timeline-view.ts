@@ -38,6 +38,14 @@ import { NIGHT_FROM, NIGHT_TO } from '../../src/night-queue.ts';
 import { groupItems, nightGroup, sessionGroup, type StepGroup } from '../../src/step-groups.ts';
 import type { CodingJobSummary } from '../../src/coding-job-output.ts';
 import { workingMarker, type WorkingMarker } from '../../src/working-marker.ts';
+import {
+  allowancePlan,
+  allowanceText,
+  landedByProvider,
+  providerAllowances,
+  queueRunners,
+  type PlanUpgrade,
+} from '../../src/provider-allowance.ts';
 
 /**
  * F-170-T02: the Timeline view of the Workshop's Steps tab: the forecast of every shown open step as a bar (bx-gantt),
@@ -107,13 +115,82 @@ function readKept(): { zoom: GanttZoom; rows: TimelineRows } {
         {{ t().tlLast }} <b>{{ day(current().last) }}</b>
         @if (changed()) {
           · {{ t().tlWhatIf }} <b data-testid="tl-whatif">{{ day(whatIf().last) }}</b>
-          <button type="button" class="btn" data-testid="tl-save" (click)="save()">{{ t().tlSave }}</button>
+          @if (settingsChanged()) {
+            <button type="button" class="btn" data-testid="tl-save" (click)="save()">{{ t().tlSave }}</button>
+          }
           <button type="button" class="btn" (click)="reset()">{{ t().tlReset }}</button>
         }
         @if (store.unsaved()) {
           · <span data-testid="tl-unsaved">{{ t().tlUnsaved }}</span>
         }
       </p>
+      <!-- F-170-T25: each provider's weekly allowance, and the what-if: each queue's agent and a plan upgrade. -->
+      <details class="tl-sec" data-testid="tl-sec-providers">
+        <summary class="tl-h">{{ t().tlProviders }}</summary>
+        <p class="meta tl-allow" data-testid="tl-allowances">
+          @for (line of allowanceLines(); track line) {
+            <span data-testid="tl-allowance">{{ line }}</span>
+          } @empty {
+            {{ t().tlAllowanceNone }}
+          }
+        </p>
+        <p class="tl-bar">
+          @for (q of agentQueues(); track q.queue) {
+            <label
+              >{{ q.label }}
+              <select data-testid="tl-agent" [attr.data-queue]="q.queue" (change)="setAgent(q.queue, $event)">
+                @for (r of runners; track r) {
+                  <option [value]="r" [selected]="r === q.runner">{{ r }}</option>
+                }
+              </select></label
+            >
+          }
+        </p>
+        <p class="tl-bar">
+          <label
+            >{{ t().tlUpgrade }}
+            <select data-testid="tl-upgrade" (change)="setUpgrade({ provider: $any($event.target).value })">
+              <option value="" [selected]="!upgrade()">{{ t().tlUpgradeNone }}</option>
+              @for (a of allowances(); track a.provider) {
+                <option [value]="a.provider" [selected]="a.provider === upgrade()?.provider">{{ a.provider }}</option>
+              }
+            </select></label
+          >
+          @if (upgrade(); as u) {
+            <label
+              >{{ t().tlUpgradeFactor }}
+              <input
+                data-testid="tl-upgrade-factor"
+                type="number"
+                min="1.5"
+                max="20"
+                step="0.5"
+                [value]="u.factor"
+                (change)="setUpgrade({ factor: +$any($event.target).value })"
+            /></label>
+            <label
+              >{{ t().tlUpgradeFrom }}
+              <select data-testid="tl-upgrade-from" (change)="setUpgrade({ from: +$any($event.target).value })">
+                @for (w of upgradeWeeks(); track w.week) {
+                  <option [value]="w.week" [selected]="w.week === u.from">{{ w.label }}</option>
+                }
+              </select></label
+            >
+            <label
+              >{{ t().tlUpgradeWeeks }}
+              <input
+                data-testid="tl-upgrade-weeks"
+                type="number"
+                min="1"
+                max="12"
+                step="1"
+                [value]="u.weeks"
+                (change)="setUpgrade({ weeks: +$any($event.target).value })"
+            /></label>
+          }
+        </p>
+        <p class="meta">{{ t().tlAllowanceHint }}</p>
+      </details>
       <details class="tl-sec" data-testid="tl-sec-forecast" open>
         <summary class="tl-h">{{ t().tlLabel }}</summary>
         <!-- The section's title once (the Gantt draws none), every forecast control in the Gantt's bar, and the
@@ -419,6 +496,11 @@ function readKept(): { zoom: GanttZoom; rows: TimelineRows } {
       border: 1px solid var(--border);
       border-radius: 4px;
     }
+    .tl-allow {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px 12px;
+    }
     .tl-week legend {
       color: var(--muted);
     }
@@ -522,15 +604,74 @@ export class TimelineView {
   );
   /** F-170-T17: the saved settings, shared with Your turn. */
   protected readonly store = inject(ForecastStore);
-  protected readonly settings = computed(() => forecastSettings(this.speed(), this.store.saved()));
+  /**
+   * F-170-T25: each provider's weekly allowance: the agent hours its jobs landed in the last 7 days over the share of
+   * its week used; unknown with no landed work or no snapshot.
+   */
+  protected readonly allowances = computed(() =>
+    providerAllowances(this.store.usage(), landedByProvider(this.allNodes(), this.jobs(), this.now)),
+  );
+  protected readonly allowanceLines = computed(() => this.allowances().map((a) => allowanceText(a, this.t())));
+  /** F-170-T25: the what-if's agent per queue and plan upgrade; never saved (a queue's agent is its + Queue run's). */
+  private readonly agentEdits = signal<Readonly<Record<number, string>>>({});
+  protected readonly upgrade = signal<PlanUpgrade | null>(null);
+  private readonly saved = computed(() => forecastSettings(this.speed(), this.store.saved()));
+  private planFor(s: ForecastSettings, edits: Readonly<Record<number, string>>, upgrade: PlanUpgrade | null) {
+    return allowancePlan(queueRunners(s, s.nights ?? [], this.now, edits), this.allowances(), upgrade);
+  }
+  protected readonly settings = computed<ForecastSettings>(() => ({
+    ...this.saved(),
+    allowance: this.planFor(this.saved(), {}, null),
+  }));
   private readonly edits = signal<Partial<ForecastSettings>>({});
   /** The settings with the unsaved what-if edits. */
-  protected readonly draft = computed<ForecastSettings>(() => ({ ...this.settings(), ...this.edits() }));
+  protected readonly draft = computed<ForecastSettings>(() => {
+    const s = { ...this.saved(), ...this.edits() };
+    return { ...s, allowance: this.planFor(s, this.agentEdits(), this.upgrade()) };
+  });
+  /** F-170-T25: the day queues and the night queues, each with its agent in the what-if. */
+  protected readonly agentQueues = computed(() => {
+    const d = this.draft();
+    const runners = queueRunners(d, d.nights ?? [], this.now, this.agentEdits());
+    const night = new Set((d.nights ?? []).map((n) => n.queue));
+    return Object.keys(runners)
+      .map(Number)
+      .map((queue) => ({
+        queue,
+        runner: runners[queue]!,
+        label: (night.has(queue) ? this.t().tlAgentNight : this.t().tlNightQueue).replace('{q}', queueLetter(queue)),
+      }));
+  });
+  protected readonly upgradeWeeks = computed(() =>
+    Array.from({ length: 8 }, (_, week) => ({
+      week,
+      label:
+        week === 0
+          ? this.t().tlWeekThis
+          : week === 1
+            ? this.t().tlWeekNext
+            : this.t().tlWeekIn.replace('{n}', String(week)),
+    })),
+  );
+  protected setAgent(queue: number, e: Event): void {
+    const runner = (e.target as HTMLSelectElement).value;
+    const { [queue]: _, ...rest } = this.agentEdits();
+    const base = queueRunners(this.draft(), this.draft().nights ?? [], this.now, {});
+    this.agentEdits.set(base[queue] === runner ? rest : { ...rest, [queue]: runner });
+  }
+  protected setUpgrade(part: Partial<PlanUpgrade>): void {
+    if (part.provider === '') return this.upgrade.set(null);
+    const next = { ...(this.upgrade() ?? { provider: '', factor: 2, from: 0, weeks: 1 }), ...part };
+    if (next.provider && next.factor > 0 && next.weeks >= 1 && next.from >= 0) this.upgrade.set(next);
+  }
   /** F-185-T10: the queues in parallel to pick from, at least four, more when + Queue added them. */
   protected readonly queueChoices = computed(() =>
     Array.from({ length: Math.max(4, this.draft().queues) }, (_, i) => i + 1),
   );
-  protected readonly changed = computed(() => Object.keys(this.edits()).length > 0);
+  protected readonly settingsChanged = computed(() => Object.keys(this.edits()).length > 0);
+  protected readonly changed = computed(
+    () => this.settingsChanged() || Object.keys(this.agentEdits()).length > 0 || this.upgrade() !== null,
+  );
 
   protected readonly current = computed(() => forecast(this.nodes(), this.settings(), this.speed(), this.now));
   protected readonly whatIf = computed(() => forecast(this.nodes(), this.draft(), this.speed(), this.now));
@@ -836,6 +977,8 @@ export class TimelineView {
 
   protected reset(): void {
     this.edits.set({});
+    this.agentEdits.set({});
+    this.upgrade.set(null);
   }
 
   /** F-170-T04: the saved baselines, newest first, the chosen one (the newest by default) and its comparison. */

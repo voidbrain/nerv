@@ -14,6 +14,7 @@ import {
 } from '../../src/forecast.ts';
 import type { WorkGraphGoal, WorkGraphNode } from '../../src/live-index.ts';
 import type { NightPlan } from '../../src/night-queue.ts';
+import type { UsageProvider, UsageView } from '../../src/usage-allowance.ts';
 import { Session } from './session.ts';
 
 /** Where the settings lived on this device before F-170-T10: read once, moved to the service, then removed. */
@@ -50,6 +51,8 @@ export class ForecastStore {
   readonly landingHours = signal<number | null | undefined>(undefined);
   /** F-170-T31: each repository's own median (null: fewer than 4 weeks, it uses landingHours); undefined until read. */
   readonly landingRepos = signal<Readonly<Record<string, number | null>> | undefined>(undefined);
+  /** F-170-T25: each provider's allowance windows (GET /api/usage); none until read or with no snapshot. */
+  readonly usage = signal<readonly UsageProvider[]>([]);
 
   constructor() {
     void this.load();
@@ -71,6 +74,15 @@ export class ForecastStore {
       })
       .catch(() => this.landingHours.set(null));
     void this.loadNights();
+    void this.session
+      .request('usage')
+      .then((r) => {
+        const v = r as UsageView;
+        if (v.state === 'ready') this.usage.set(v.providers);
+      })
+      .catch(() => {
+        /* not read: every provider's allowance is unknown and nothing caps the forecast */
+      });
     try {
       const stored = (await this.session.request('live-index/forecast-settings')) as Partial<ForecastSettings>;
       const old = legacy();

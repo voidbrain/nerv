@@ -129,7 +129,7 @@ export function parseQueueRuns(value: unknown): QueueRun[] {
   return value.map(parseRun);
 }
 
-interface RunSettings {
+export interface RunSettings {
   queues?: number;
   runs?: readonly QueueRun[];
 }
