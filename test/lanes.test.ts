@@ -20,6 +20,8 @@ import type { OwnerAction } from '../src/runtime-api.ts';
  */
 
 const SONNET = SDK_MODELS[0];
+/** An invented local model name (F-223-T07). */
+const LOCAL = 'local-coder:7b';
 const CASPER = { seat: 'casper', vote: 'approve' as const, reason: 'Matches the request.', confidence: 1 };
 const git = (cwd: string, ...a: string[]) =>
   execFileSync('git', ['-C', cwd, '-c', 'user.email=t@example.invalid', '-c', 'user.name=t', ...a], {
@@ -110,13 +112,25 @@ function setup(opts: { commit?: boolean; cost?: number; fail?: boolean; dayUsd?:
   const store = new Store(join(home, 'nerv.db'), undefined, { home });
   const fake = fakeRunnerDeps(store, opts);
   const inbox: string[] = [];
+  const localRuns: string[] = [];
   const jobs = new CodingJobs({
     db: store.db,
     allowlist: () => [
       { id: 'alpha', localPath: alpha.local, defaultBranch: 'main' },
       { id: 'beta', localPath: beta.local, defaultBranch: 'main' },
     ],
-    runnerFor: (_agent, model, laneId) => {
+    runnerFor: (agent, model, laneId) => {
+      // F-223-T07: a fake local runner (opencode on a local model): no dollar meter, it commits or not.
+      if (agent === 'opencode')
+        return async (cwd: string) => {
+          localRuns.push(model ?? '');
+          if (opts.commit !== false) {
+            writeFileSync(join(cwd, 'work.txt'), 'done\n');
+            git(cwd, 'add', '.');
+            git(cwd, 'commit', '-qm', 'work');
+          }
+          return { testPassed: opts.fail !== true, testSummary: 'Local run.', tokens: 0, costUsd: 0 };
+        };
       const lane = laneId ? store.lanes.get(laneId) : undefined;
       return createClaudeSdkRunner({
         credit: fake.credit,
@@ -156,8 +170,10 @@ function setup(opts: { commit?: boolean; cost?: number; fail?: boolean; dayUsd?:
       ...(laneId ? { lane: laneId } : {}),
     });
   /** Proposes a lane, makes its card and approves it as a Telegram tap does (F-223-T09: the only way to turn it on). */
-  const lane = async (refs: string[], capUsd = 5) => {
-    const { card } = store.createLane({ refs, model: 'sonnet', capUsd });
+  const lane = async (refs: string[], capUsd = 5, local?: { jobs: number }) => {
+    const { card } = store.createLane(
+      local ? { refs, runner: 'opencode', model: LOCAL, jobs: local.jobs } : { refs, model: 'sonnet', capUsd },
+    );
     const proposed = await act({ request: 'approve lane', tool: 'lane.approve', args: card });
     assert.ok(proposed.approvalId, 'the lane has its card');
     store.decide(proposed.approvalId!, 'approve', 'telegram');
@@ -167,7 +183,7 @@ function setup(opts: { commit?: boolean; cost?: number; fail?: boolean; dayUsd?:
     store.close();
     rmSync(root, { recursive: true, force: true });
   };
-  return { store, alpha, beta, act, start, lane, inbox, budgets: fake.budgets, close };
+  return { store, alpha, beta, act, start, lane, inbox, localRuns, budgets: fake.budgets, close };
 }
 
 describe('F-223-T05: nerv lane propose refuses what a lane cannot be', () => {
@@ -655,6 +671,144 @@ describe('F-223-T09: only a Telegram tap turns a lane on (owner, 2026-12-14: "a 
       const proposed = await t.act({ request: 'approve lane', tool: 'lane.approve', args: card });
       t.store.decide(proposed.approvalId!, 'approve', 'telegram');
       assert.equal(t.store.lanes.get(String(card.laneId))?.state, 'active');
+    } finally {
+      t.close();
+    }
+  });
+});
+
+describe('F-223-T07: lanes for local runners, capped by a job count and time instead of dollars', () => {
+  const local = { agent: 'opencode', model: LOCAL };
+
+  it('a local lane needs a job count and no dollar cap; a dollar lane takes no job count; other runners are refused', () => {
+    const t = setup();
+    try {
+      const refs = ['alpha:F-001-T01', 'alpha:F-001-T02'];
+      const base = { refs, runner: 'opencode', model: LOCAL };
+      assert.throws(() => t.store.createLane(base), /needs a job count/);
+      for (const jobs of [0, -1, 1.5, Number.NaN])
+        assert.throws(() => t.store.createLane({ ...base, jobs }), /job count is a whole number from 1 to 2/);
+      assert.throws(() => t.store.createLane({ ...base, jobs: 3 }), /job count is a whole number from 1 to 2/);
+      assert.throws(() => t.store.createLane({ ...base, jobs: 1, capUsd: 2 }), /no dollar meter/);
+      assert.throws(() => t.store.createLane({ ...base, jobs: 1, model: 'not a model!' }), /local model/);
+      assert.throws(() => t.store.createLane({ refs, model: 'sonnet', capUsd: 2, jobs: 1 }), /capped in dollars/);
+      assert.throws(() => t.store.createLane({ refs, runner: 'claude', model: 'sonnet', capUsd: 2 }), /not claude/);
+      const { card } = t.store.createLane({ ...base, jobs: 1 });
+      assert.deepEqual(Object.keys(card), ['laneId', 'steps', 'runner', 'model', 'jobs', 'until']);
+      assert.equal(card.runner, 'opencode');
+      assert.equal(card.jobs, 1);
+    } finally {
+      t.close();
+    }
+  });
+
+  it('only a Telegram tap turns a local lane on', async () => {
+    const t = setup();
+    try {
+      const { card } = t.store.createLane({ refs: ['alpha:F-001-T01'], runner: 'opencode', model: LOCAL, jobs: 1 });
+      const proposed = await t.act({ request: 'approve lane', tool: 'lane.approve', args: card });
+      assert.ok(proposed.approvalId);
+      for (const source of ['cli', 'api', 'dashboard'] as const)
+        assert.throws(() => t.store.decide(proposed.approvalId!, 'approve', source), /only by a tap in Telegram/);
+      assert.equal(t.store.lanes.get(String(card.laneId))?.state, 'pending');
+      t.store.decide(proposed.approvalId!, 'approve', 'telegram');
+      assert.equal(t.store.lanes.get(String(card.laneId))?.state, 'active');
+    } finally {
+      t.close();
+    }
+  });
+
+  it('the lane starter runs local jobs without cards, one per repository, and stops at the job count', async () => {
+    const t = setup();
+    try {
+      const laneId = await t.lane(['alpha:F-001-T01', 'beta:F-002-T01', 'alpha:F-001-T02', 'alpha:F-001-T03'], 0, {
+        jobs: 3,
+      });
+      const outcomes: string[] = [];
+      const starter = new LaneStarter({
+        next: async () => t.store.laneStarts(),
+        act: async (action) => {
+          const r = await t.act(action);
+          outcomes.push(
+            `${String(action.args.repoId)}:${String(action.args.stepId)} ${String(action.args.agent)} ${r.outcome}`,
+          );
+          return r;
+        },
+      });
+      await starter.tick();
+      await starter.tick();
+      await starter.tick();
+      assert.deepEqual(outcomes.sort(), [
+        'alpha:F-001-T01 opencode grant',
+        'alpha:F-001-T02 opencode grant',
+        'beta:F-002-T01 opencode grant',
+      ]);
+      assert.deepEqual(t.localRuns, [LOCAL, LOCAL, LOCAL]);
+      assert.equal(t.store.approvals().filter((a) => a.card.tool === 'coding.start_job').length, 0, 'no card');
+      const lane = t.store.lanes.get(laneId)!;
+      assert.equal(lane.state, 'stopped');
+      assert.match(lane.stopReason!, /its job count \(3\) is reached/);
+      assert.equal(lane.refs[3]!.state, 'pending', 'the fourth step never starts');
+      assert.deepEqual(t.store.laneStarts(), []);
+      // No dollar meter: the API-credit ledger has no row for a local lane.
+      assert.equal((t.store.db.prepare('SELECT COUNT(*) AS n FROM api_credit_spend').get() as { n: number }).n, 0);
+    } finally {
+      t.close();
+    }
+  });
+
+  it('a local lane stops at expiry and after two failed jobs in a row', async () => {
+    const t = setup({ commit: false });
+    try {
+      const failing = await t.lane(['alpha:F-001-T01', 'alpha:F-001-T02', 'alpha:F-001-T03'], 0, { jobs: 3 });
+      await t.start(failing, 'alpha', 'F-001-T01', local);
+      assert.equal(t.store.lanes.get(failing)?.state, 'active', 'one failure does not stop it');
+      await t.start(failing, 'alpha', 'F-001-T02', local);
+      assert.match(t.store.lanes.get(failing)!.stopReason!, /two failed jobs in a row/);
+      const expiring = await t.lane(['beta:F-002-T01'], 0, { jobs: 1 });
+      t.store.db
+        .prepare('UPDATE lanes SET expires=? WHERE id=?')
+        .run(new Date(Date.now() - 1000).toISOString(), expiring);
+      const r = await t.start(expiring, 'beta', 'F-002-T01', local);
+      assert.equal(r.outcome, 'approval');
+      assert.equal(t.store.lanes.get(expiring)?.stopReason, 'it expired');
+    } finally {
+      t.close();
+    }
+  });
+
+  it('a lane never mixes runners or models: either way the step comes back as a card and the lane stops', async () => {
+    const t = setup();
+    try {
+      const localLane = await t.lane(['alpha:F-001-T01'], 0, { jobs: 1 });
+      const a = await t.start(localLane, 'alpha', 'F-001-T01');
+      assert.equal(a.outcome, 'approval');
+      assert.match(a.reason, /the runner is claude-sdk, not opencode/);
+      assert.equal(t.store.lanes.get(localLane)?.state, 'stopped');
+      const otherModel = await t.lane(['beta:F-002-T01'], 0, { jobs: 1 });
+      assert.match(
+        (await t.start(otherModel, 'beta', 'F-002-T01', { ...local, model: 'other:3b' })).reason,
+        /the model is/,
+      );
+      const dollarLane = await t.lane(['alpha:F-001-T02']);
+      const b = await t.start(dollarLane, 'alpha', 'F-001-T02', local);
+      assert.equal(b.outcome, 'approval');
+      assert.match(b.reason, /the runner is opencode, not claude-sdk/);
+      assert.deepEqual(t.localRuns, [], 'no local job ran');
+    } finally {
+      t.close();
+    }
+  });
+
+  it('push_pr is never covered by an active local lane', async () => {
+    const t = setup();
+    try {
+      const laneId = await t.lane(['alpha:F-001-T01', 'alpha:F-001-T02'], 0, { jobs: 2 });
+      const r = await t
+        .act({ request: 'push', tool: 'coding.push_pr', args: { jobId: 'job-1', title: 'Invented' }, lane: laneId })
+        .catch((e: Error) => ({ reason: e.message }));
+      assert.doesNotMatch(r.reason, /^covered by lane/);
+      assert.equal(t.store.lanes.get(laneId)?.refs[0]!.state, 'pending');
     } finally {
       t.close();
     }
