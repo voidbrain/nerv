@@ -595,7 +595,8 @@ export function laneNotice(lane: Lane, language: 'en' | 'it'): string {
     return it
       ? `La lane ${lane.id} è finita: ogni passo è partito e terminato.`
       : `Lane ${lane.id} is done: every step has started and ended.`;
-  const reason = lane.stopReason ?? '';
+  // A reason from cover() ends with its own full stop.
+  const reason = (lane.stopReason ?? '').replace(/\.$/, '');
   const why = it ? ITALIAN_REASONS.reduce((r, [re, to]) => r.replace(re, to), reason) : reason;
   const rest = unreached.length
     ? it

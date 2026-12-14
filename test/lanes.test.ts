@@ -903,6 +903,28 @@ describe('F-223-T10: the owner hears when a lane stops by itself', () => {
     }
   });
 
+  it('a lane stopped by a miss on its own next step ends its notice with one full stop', async () => {
+    const t = setup();
+    try {
+      const laneId = await t.lane(['alpha:F-001-T01', 'alpha:F-001-T02']);
+      await t.act(
+        {
+          request: 'start F-001-T01',
+          tool: 'coding.start_job',
+          args: codingJobArgs({ repoId: 'alpha', stepId: 'F-001-T01', agent: 'claude-sdk', model: SONNET }),
+          lane: laneId,
+        },
+        'tainted',
+      );
+      t.store.laneStarts();
+      const sent = notices(t.store);
+      assert.equal(sent.length, 1);
+      assert.match(sent[0]!, /tainted conversation\. Not reached: alpha:F-001-T01, alpha:F-001-T02\./);
+    } finally {
+      t.close();
+    }
+  });
+
   it('a lane the owner revoked sends no notice', async () => {
     const t = setup();
     try {
