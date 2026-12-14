@@ -46,6 +46,7 @@ import { checkUpdateAvailability } from './update-availability.ts';
 import { spawnSync } from 'node:child_process';
 
 import { join, resolve } from 'node:path';
+import { attackAlerts } from './attack-alerts.ts';
 
 import { chmodSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -738,8 +739,12 @@ try {
         let native: ReturnType<typeof makeServer> | undefined;
         let close: () => void = () => {};
         let updateControl: UpdateControl | undefined;
+        // F-172-T03: attack signals of the service's listeners reach the owner through the inbox, at most hourly each.
+        const attackAlert = attackAlerts((message) => void runtime.notice(message).catch(() => {}));
+        const onAttack = (detail: string) => attackAlert('local-request', detail);
         try {
           server = makeServer(runtime, () => readToken(home), {
+            onAttack,
             webRoot,
             ...config,
             onStop: () => close(),
@@ -769,6 +774,7 @@ try {
             nativeTLS && nativeAuth
               ? makeServer(runtime, () => readToken(home), {
                   ...config,
+                  onAttack,
                   tls: nativeTLS,
                   native: {
                     auth: nativeAuth,
@@ -951,6 +957,7 @@ try {
             key: own.privateKey,
             publicKey: own.publicKey,
             registry: runtime.kaji,
+            onAttack: (detail) => attackAlert('kaji-signature', detail),
             health: () => runtime.baseHealth(),
             onHealth: (id, h) => runtime.notePeerHealth(id, h),
             onReachable: (id, peers) => runtime.notePeerReachable(id, peers),

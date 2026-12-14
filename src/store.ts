@@ -106,6 +106,7 @@ import { StorePush } from './store-push.ts';
 import { StoreKajiOutbox } from './store-kaji-outbox.ts';
 import { StoreInbox, type BriefOptions } from './store-inbox.ts';
 import { StoreSorties } from './store-sorties.ts';
+import { attackAlerts } from './attack-alerts.ts';
 export { REMINDER_KINDS, normalizeReminderKind, type ReminderKind } from './reminder-time.ts';
 export type { PushSubscriptionRecord } from './push.ts';
 export type Reminder = {
@@ -836,6 +837,8 @@ export class Store {
   waitingQuestions(now = new Date()) {
     return this.inboxController.waitingQuestions(now);
   }
+  /** F-172-T03: attack alerts raised in this process, told to the owner through the inbox. */
+  private readonly attackAlert = attackAlerts((message) => void this.addBrief(message));
   private _sortiesController?: StoreSorties;
   private get sortiesController(): StoreSorties {
     return (this._sortiesController ??= new StoreSorties({
@@ -848,6 +851,7 @@ export class Store {
       instrumentality: this.instrumentality,
       syncWatch: (now) => this.watchController.syncWatch(now),
       watchIsQuiet: (now) => this.watchController.watchIsQuiet(now),
+      planted: (detail) => this.attackAlert('planted-instruction', detail),
     }));
   }
   agencyStatus(target?: string, live?: AgencySnapshot) {
