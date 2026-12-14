@@ -39,7 +39,7 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 <!-- recap:end -->
 
 <!-- totals:start -->
-**Remaining effort:** 883 h agent + 29.5 h owner across 671 open steps of 110 features and 128 other records. 178.5 h of actual effort recorded on 156 steps. Generated from the task files.
+**Remaining effort:** 883.5 h agent + 29.5 h owner across 672 open steps of 110 features and 128 other records. 178.5 h of actual effort recorded on 156 steps. Generated from the task files.
 <!-- totals:end -->
 
 ## Work items
@@ -5932,7 +5932,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
 |---|---|---|---|---|---|:---:|:---:|:---:|
-| 🔴 Open | 🔹 P3 | 🟣 Very large | 8.25 h agent + 0.5 h owner | [F-004-T10](#f-004-t10), `grover:F-005-T01` | [F-101-T09](#f-101-t09) | 🤖 | ⏳ 🧑‍🔧 | — |
+| 🔴 Open | 🔹 P3 | 🟣 Very large | 8.75 h agent + 0.5 h owner | [F-004-T10](#f-004-t10), `grover:F-005-T01` | [F-101-T09](#f-101-t09) | 🤖 | ⏳ 🧑‍🔧 | — |
 
 💻 **→** Next: F-122-T04 — Producer-neutral alert poller (alerts/1) (Planned).
 
@@ -5946,12 +5946,13 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Effort | Step | Estimate | Actual | Remaining | Status | Depends on | Unlocks | Areas | Who | PRs |
 |---|---|---|---|---|---|---|---|---|:---:|---|
-| 🟡 Medium | <a id="f-122-t04"></a>F-122-T04 — Producer-neutral alert poller (alerts/1) | — | 0 h | 4 h | Planned | — | [F-101-T09](#f-101-t09), [F-122-T02](#f-122-t02), [F-122-T05](#f-122-t05), [F-122-T06](#f-122-t06) | grover-alerts | 🤖 | [PR #1624](https://github.com/voidbrain/nerv/pull/1624) record |
+| 🟡 Medium | <a id="f-122-t04"></a>F-122-T04 — Producer-neutral alert poller (alerts/1) | — | 0 h | 4 h | Planned | — | [F-101-T09](#f-101-t09), [F-122-T02](#f-122-t02), [F-122-T05](#f-122-t05), [F-122-T06](#f-122-t06), [F-122-T07](#f-122-t07) | grover-alerts | 🤖 | [PR #1624](https://github.com/voidbrain/nerv/pull/1624) record |
 | 🟡 Medium | <a id="f-122-t02"></a>F-122-T02 — Deliver Grover alerts through NERV's channels | 2.25 h | 0 h | 2.25 h | Planned | [F-004-T10](#f-004-t10), [F-122-T04](#f-122-t04) | [F-101-T09](#f-101-t09), [F-122-T03](#f-122-t03) | grover-alerts | ⏳ 🤖 | [PR #775](https://github.com/voidbrain/nerv/pull/775) owner decisions recorded in the design; [PR #1451](https://github.com/voidbrain/nerv/pull/1451) re-estimate 2026-12-10 |
 | 🟢 Small | <a id="f-122-t03"></a>F-122-T03 — Owner check: a real Grover alert arrives | 0 h | 0 h | 0 h agent + 0.5 h owner | Planned | [F-122-T02](#f-122-t02), `grover:F-005-T01` | — | grover-alerts | ⏳ 🧑‍🔧 | [PR #802](https://github.com/voidbrain/nerv/pull/802) prerequisite |
 | 🟢 Small | <a id="f-122-t05"></a>F-122-T05 — Deliver an escalation once | — | 0 h | 1 h | Planned | [F-122-T04](#f-122-t04) | — | grover-alerts | ⏳ 🤖 | [PR #1624](https://github.com/voidbrain/nerv/pull/1624) record |
 | 🟢 Small | <a id="f-122-t06"></a>F-122-T06 — Silent clears | — | 0 h | 1 h | Planned | [F-122-T04](#f-122-t04) | — | grover-alerts | ⏳ 🤖 | [PR #1624](https://github.com/voidbrain/nerv/pull/1624) record |
-| 🟣 Very large | **Total** | 3.25 h (3 of 6 steps) | 0 h (0 of 6 steps recorded) | 8.25 h agent + 0.5 h owner | 1 of 6 completed | | | | | |
+| 🟢 Small | <a id="f-122-t07"></a>F-122-T07 — Read the probe kind from Grover's context.probeKind | — | 0 h | 0.5 h | Planned | [F-122-T04](#f-122-t04) | — | grover-alerts | ⏳ 🤖 | [PR #1649](https://github.com/voidbrain/nerv/pull/1649) record |
+| 🟣 Very large | **Total** | 3.25 h (3 of 7 steps) | 0 h (0 of 7 steps recorded) | 8.75 h agent + 0.5 h owner | 1 of 7 completed | | | | | |
 
 <details><summary>Done steps (1)</summary>
 
@@ -5968,7 +5969,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | Steps: F-122-T01: [PR #747](https://github.com/voidbrain/nerv/pull/747) design: docs/decisions/grover-alert-delivery.md · F-122-T02: [PR #775](https://github.com/voidbrain/nerv/pull/775) owner decisions recorded in the design; [PR #1451](https://github.com/voidbrain/nerv/pull/1451) re-estimate 2026-12-10 · F-122-T03: [PR #802](https://github.com/voidbrain/nerv/pull/802) prerequisite · F-122-T04: [PR #1624](https://github.com/voidbrain/nerv/pull/1624) record · F-122-T05: [PR #1624](https://github.com/voidbrain/nerv/pull/1624) record · F-122-T06: [PR #1624](https://github.com/voidbrain/nerv/pull/1624) record. — |
+| PR / evidence | Steps: F-122-T01: [PR #747](https://github.com/voidbrain/nerv/pull/747) design: docs/decisions/grover-alert-delivery.md · F-122-T02: [PR #775](https://github.com/voidbrain/nerv/pull/775) owner decisions recorded in the design; [PR #1451](https://github.com/voidbrain/nerv/pull/1451) re-estimate 2026-12-10 · F-122-T03: [PR #802](https://github.com/voidbrain/nerv/pull/802) prerequisite · F-122-T04: [PR #1624](https://github.com/voidbrain/nerv/pull/1624) record · F-122-T05: [PR #1624](https://github.com/voidbrain/nerv/pull/1624) record · F-122-T06: [PR #1624](https://github.com/voidbrain/nerv/pull/1624) record · F-122-T07: [PR #1649](https://github.com/voidbrain/nerv/pull/1649) record. — |
 | Components | — |
 | Decisions | — |
 | Opened | 2026-11-24 |
