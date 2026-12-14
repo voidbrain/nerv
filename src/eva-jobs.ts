@@ -61,11 +61,15 @@ export interface EvaDrain {
   readonly owner: number;
 }
 
+/** What a drain is for, as its notices and refusals name it. */
+export const drainFor = (reason: string): string =>
+  reason === 'stop' ? 'a service stop' : reason === 'uninstall' ? 'an uninstall' : 'an update';
+
 export class EvaDrainingError extends Error {
   readonly drain: EvaDrain;
   constructor(drain: EvaDrain, suffix = '') {
     super(
-      `NERV is draining for an ${drain.reason} since ${formatDate(drain.started, 'en').time}: no new coding job starts ` +
+      `NERV is draining for ${drainFor(drain.reason)} since ${formatDate(drain.started, 'en').time}: no new coding job starts ` +
         `until it ends (\`nerv update --cancel-drain\` cancels the drain).${suffix}`,
     );
     this.name = 'EvaDrainingError';
@@ -95,7 +99,9 @@ export function requestDrain(db: DatabaseSync, reason: string, now = new Date(),
   return transaction(db, () => {
     const held = activeDrain(db);
     if (held && held.owner !== owner)
-      throw new Error(`An update is already draining NERV (pid ${held.owner}); wait for it or cancel its drain.`);
+      throw new Error(
+        `NERV is already draining for ${drainFor(held.reason)} (pid ${held.owner}); wait for it or cancel its drain.`,
+      );
     db.prepare(
       "INSERT OR REPLACE INTO eva_drain(id,reason,started,owner,owner_started,phase) VALUES(1,?,?,?,?,'waiting')",
     ).run(reason, now.toISOString(), owner, processStarted(owner) ?? '');
@@ -117,16 +123,33 @@ export function clearDrain(db: DatabaseSync, owner?: number): boolean {
 }
 
 /**
+ * F-226-T02: the jobs marked running whose runner still runs; a runner left unrecorded (0) counts as running. A job
+ * whose runner stopped never finishes, so a drain does not wait for it (`nerv eva jobs` reconciles it).
+ */
+export function liveRunningJobs(db: DatabaseSync): { id: string; started: string }[] {
+  if (!db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='eva_jobs'").get()) return [];
+  return (
+    db
+      .prepare("SELECT id,started,runner,runner_started FROM eva_jobs WHERE state='running' ORDER BY started")
+      .all() as {
+      id: string;
+      started: string;
+      runner: number;
+      runner_started: string;
+    }[]
+  )
+    .filter((r) => r.runner === 0 || sameProcessRunning(r.runner, r.runner_started))
+    .map((r) => ({ id: r.id, started: r.started }));
+}
+
+/**
  * The wait is over when no job runs: read and marked in one write transaction, so a cancel lands either before (the
  * update stops) or after (it is refused). True when this owner's drain moved on to updating.
  */
 export function drainUpdating(db: DatabaseSync, owner = process.pid): 'updating' | 'jobs' | 'gone' {
   return transaction(db, () => {
     if (activeDrain(db)?.owner !== owner) return 'gone';
-    const jobs =
-      !!db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='eva_jobs'").get() &&
-      !!db.prepare("SELECT 1 FROM eva_jobs WHERE state='running' LIMIT 1").get();
-    if (jobs) return 'jobs';
+    if (liveRunningJobs(db).length) return 'jobs';
     db.prepare("UPDATE eva_drain SET phase='updating' WHERE owner=?").run(owner);
     return 'updating';
   });

@@ -1,0 +1,37 @@
+{
+  "version": 1,
+  "id": "F-226-T03",
+  "parent": "F-226",
+  "title": "nerv service move and kaji promote drain coding jobs before their stop, like nerv service stop",
+  "goal": "nerv service move and kaji promote drain coding jobs before their stop, like nerv service stop",
+  "status": "planned",
+  "acceptance": [
+    "nerv service move (install-move-cli) and kaji promote (coordinator-promote, raw service('stop')) stop the service through lifecycleDrained instead of being refused while a job runs (move) or stopping without checking running jobs (promote); kaji promote's drain is taken before the promotion marker exists; a test across each stop and the job gate"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-14 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-14",
+    "agentHours": 1
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "updates-and-reliability"
+  ]
+}
