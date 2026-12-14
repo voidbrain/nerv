@@ -100,7 +100,11 @@ that fails blocks the command.
    `~/.claude/.credentials.json`). **Loopback stays open** (`allowLocalBinding`): the repository's tests start servers
    on 127.0.0.1 and call them, and without it a job cannot run them (tried 2026-12-14: connections fail with EPERM).
    So a job's code can call any service on the base's loopback: NERV's API refuses it without the admin token, which
-   it cannot read; a service with no authentication of its own (Ollama) answers it. The owner's user settings merge into
+   it cannot read; any service without its own authentication answers it (Ollama, the Coordinator's MCP reads, an EVA
+   egress proxy while an EVA run is open, which forwards to its own allowlisted hosts). The read deny list is a fixed
+   set, not every secret: job code can read files it does not name (another repository's `.env`, `~/.npmrc`) and commit
+   them to its branch, so the diff on the `coding.push_pr` card is the last check before anything leaves the base.
+   Both are B-378. The owner's user settings merge into
    this sandbox: a `WebFetch(domain:…)` or `Edit(…)` allow rule, or a user `sandbox` block, would widen it, so the
    owner's user settings hold none. Checked with the real CLI
    (`test/api-credit-proxy.test.ts`, 2026-12-14, macOS): the job committed, its push was refused, its script could not
