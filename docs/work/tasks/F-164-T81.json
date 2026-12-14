@@ -4,14 +4,15 @@
   "parent": "F-164",
   "title": "A Queues section in the side column",
   "goal": "The side column fits without scrolling",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Split from F-164-T69 on 2026-12-05: queues and Parked come with F-164-T12",
     "Queues lists Queue 1, Queue 2, Parked and Not ranked with their step counts; a click filters the steps view to that queue",
     "A bx-disclosure fold like the other side column sections, with one line saying what it lists, kept on this device",
     "Italian and English; tests committed failing first",
     "2026-12-07: built on F-164-T12 (the one queue model, docs/entities.json, owner \"approve all\"); not a parallel copy",
-    "2026-12-08 (queue 2): since the F-164-T12 split, Parked membership in NERV is F-185-T02 and the queue filter in every view is F-185-T06; this step waits on both so it does not build a second queue filter"
+    "2026-12-08 (queue 2): since the F-164-T12 split, Parked membership in NERV is F-185-T02 and the queue filter in every view is F-185-T06; this step waits on both so it does not build a second queue filter",
+    "2026-12-14 (built): Queues sits between Done and Areas (docs/decisions/workshop-v2.md); one Bricks bx-list-row per queue in NERV's queue state, then Parked (the positions' Parked list, with its draft) and Not ranked (open steps whose record the solution order does not list, B-197's words), each with its open step count; a click sets the toolbar's Queue filter, which gains Parked and Not ranked, a second click clears it; folded by default so the side column still fits. Assumption, cheap to undo: Not ranked means outside the solution order, not 'in no queue' (the Queue filter's existing In no queue). Tests: test/workshop-filters.test.ts, test/workshop-queues-section.browser.mjs (en, it, axe, 390 px)."
   ],
   "dependsOn": [
     "F-164-T12",
@@ -59,5 +60,6 @@
     {
       "pr": 1269
     }
-  ]
+  ],
+  "category": "code"
 }

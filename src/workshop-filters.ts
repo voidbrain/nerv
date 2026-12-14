@@ -80,9 +80,42 @@ export function stepQueues(
   return out;
 }
 
-/** F-185-T06: the Queue filter keeps a step: '' keeps all, 'none' the steps in no queue, a number that queue's. */
-export function keepsQueue(pick: string, queue: number | undefined): boolean {
+/** F-164-T81: whether a step is parked (the positions' Parked list) or not ranked (the solution order leaves it out). */
+export interface QueueSides {
+  parked: boolean;
+  unranked: boolean;
+}
+
+/**
+ * F-185-T06: the Queue filter keeps a step: '' keeps all, 'none' the steps in no queue, a number that queue's.
+ * F-164-T81: 'parked' the parked steps, 'unranked' the steps the solution order does not place.
+ */
+export function keepsQueue(pick: string, queue: number | undefined, sides?: QueueSides): boolean {
+  if (pick === 'parked') return !!sides?.parked;
+  if (pick === 'unranked') return !!sides?.unranked;
   return !pick || (pick === 'none' ? queue === undefined : queue === Number(pick));
+}
+
+/** F-164-T81: the Queues section's counts: the open steps of each queue (in number order), parked and not ranked. */
+export function queueCounts(
+  steps: readonly ({ id: string; state: string } & QueueSides)[],
+  queues: ReadonlyMap<string, number>,
+): { queues: { queue: number; steps: number }[]; parked: number; unranked: number } {
+  const per = new Map<number, number>();
+  let parked = 0;
+  let unranked = 0;
+  for (const s of steps) {
+    if (s.state === 'done') continue;
+    const q = queues.get(s.id);
+    if (q !== undefined) per.set(q, (per.get(q) ?? 0) + 1);
+    if (s.parked) parked += 1;
+    if (s.unranked) unranked += 1;
+  }
+  return {
+    queues: [...per].sort(([a], [b]) => a - b).map(([queue, n]) => ({ queue, steps: n })),
+    parked,
+    unranked,
+  };
 }
 
 /** F-185-T06, F-198-T01: the graph with the steps `keep` leaves; lines through a removed step join its neighbours. */

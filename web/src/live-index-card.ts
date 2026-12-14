@@ -51,6 +51,7 @@ import {
   keepPrerequisites,
   movedItem,
   newlyRanked,
+  orderItemOf,
   unrankedRecords,
   placedIds,
   rankNodes,
@@ -66,6 +67,8 @@ import { ThemeService } from './theme.ts';
 import { Panel } from './ui.ts';
 import { WorkGraphView } from './work-graph.ts';
 import { AreasPanel } from './areas-panel.ts';
+import { QueuesPanel } from './queues-panel.ts';
+import { PositionsDraft } from './positions-draft.ts';
 import { PositionsArranger } from './positions-arranger.ts';
 import { RunwayPanel } from './runway-panel.ts';
 import { SummaryPanel } from './summary-panel.ts';
@@ -76,7 +79,14 @@ import type { CodingJobSummary } from '../../src/coding-job-output.ts';
 import type { LiveIndexRunwayView } from '../../src/workshop-runway.ts';
 import type { LiveIndexMergedView } from '../../src/workshop-merged.ts';
 import { areaHereCounts, doneLane, nowLane, pickAreas, type LiveIndexAreasView } from '../../src/workshop-areas.ts';
-import { filterOptions, keepsQueue, narrowGraph, stepQueues } from '../../src/workshop-filters.ts';
+import {
+  filterOptions,
+  keepsQueue,
+  narrowGraph,
+  queueCounts,
+  stepQueues,
+  type QueueSides,
+} from '../../src/workshop-filters.ts';
 import type { QueueBatch } from '../../src/queue-store.ts';
 import { MACRO_AREAS, macroAreaWords } from '../../src/live-index-charts.ts';
 import { ForecastStore } from './forecast-store.ts';
@@ -113,6 +123,7 @@ function readSideHidden(): boolean {
     Panel,
     WorkGraphView,
     AreasPanel,
+    QueuesPanel,
     PositionsArranger,
     RunwayPanel,
     SummaryPanel,
@@ -325,7 +336,9 @@ function readSideHidden(): boolean {
                 (hover)="hoverArea.set($event)"
                 (openStep)="workGraph()?.openKeepingFocus($event)"
                 (lightStep)="workGraph()?.light($event)"
-              />
+              >
+                <nerv-queues-panel [counts]="queueCounts()" [picked]="filterQueue()" (pick)="filterQueue.set($event)" />
+              </nerv-areas-panel>
               <nerv-positions-arranger
                 [nodes]="gr.graph.nodes"
                 [projects]="gr.graph.repos"
@@ -952,13 +965,14 @@ export class LiveIndexCard implements OnInit {
     const macro = this.filterMacro();
     if (!gr || (!off.length && !pick && !macro)) return gr;
     const queues = this.stepQueue();
+    const sides = this.queueSides();
     const graph = off.length ? { ...gr.graph, nodes: inProjects(gr.graph.nodes, off) } : gr.graph;
     if (!pick && !macro) return { ...gr, graph };
     return {
       ...gr,
       graph: narrowGraph(
         graph,
-        (n) => keepsQueue(pick, queues.get(n.id)) && (!macro || (n.macroArea ?? 'unmapped') === macro),
+        (n) => keepsQueue(pick, queues.get(n.id), sides(n)) && (!macro || (n.macroArea ?? 'unmapped') === macro),
       ),
     };
   });
@@ -1085,6 +1099,31 @@ export class LiveIndexCard implements OnInit {
   /** F-185-T06: each step's queue from NERV's queue state, and the Queue filter's pick ('' all, 'none', a number). */
   protected readonly stepQueue = signal<ReadonlyMap<string, number>>(new Map());
   protected readonly filterQueue = signal('');
+  /**
+   * F-164-T81: whether a step is parked (the positions, with their draft) or not ranked (its record is no item of the
+   * solution order; nothing reads as not ranked until the order is read).
+   */
+  private readonly positionsDraft = inject(PositionsDraft);
+  private readonly queueSides = computed(() => {
+    const parked = new Set(this.positionsDraft.positions().parked ?? []);
+    const items = this.orderView()?.state === 'ready' ? new Set(this.order()) : null;
+    return (n: { id: string; parent: string | null; repo: string }): QueueSides => ({
+      parked: parked.has(n.id),
+      unranked: !!items && orderItemOf(n, items) === null,
+    });
+  });
+  /** F-164-T81: the Queues section's counts, over the projects shown. */
+  protected readonly queueCounts = computed(() => {
+    const gr = this.graphReady();
+    if (!gr) return { queues: [], parked: 0, unranked: 0 };
+    const off = this.reposOff();
+    const sides = this.queueSides();
+    const nodes = off.length ? inProjects(gr.graph.nodes, off) : gr.graph.nodes;
+    return queueCounts(
+      nodes.map((n) => ({ id: n.id, state: n.state, ...sides(n) })),
+      this.stepQueue(),
+    );
+  });
   /** F-198-T01: the Macro-area filter's pick ('' all) and its options, the macro-areas the graph's steps carry. */
   protected readonly filterMacro = signal('');
   protected readonly macroOpts = computed(() => {
@@ -1102,6 +1141,9 @@ export class LiveIndexCard implements OnInit {
       { value: '', label: t.wgAll },
       ...queues.map((q) => ({ value: String(q), label: t.rvQueue.replace('{n}', String(q)) })),
       { value: 'none', label: t.wgQueueNone },
+      // F-164-T81: the Queues section's picks, so the filter shows what the section picked.
+      { value: 'parked', label: t.rvParked },
+      { value: 'unranked', label: t.wgNotRanked },
     ];
   });
   /** F-164-T64: the kinds of gap the longest chain does not count yet, the one whose list is open, and the words. */

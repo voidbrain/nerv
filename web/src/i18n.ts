@@ -1195,6 +1195,12 @@ export const messages = {
     wgAreasWhat:
       "Le aree della soluzione in ordine, con i passi fatti, aperti e le ore rimaste; passandoci sopra le altre si attenuano, un clic mostra solo i suoi passi, Maiusc+clic aggiunge un'area.",
     wgRunwayWhat: 'Per progetto, le ore che gli agenti possono lavorare prima di un blocco, e cosa lo sblocca.',
+    wgQueues: 'Code',
+    wgQueuesWhat:
+      'I passi aperti di ogni coda, i parcheggiati e quelli fuori ordine; un clic mostra solo quelli, un altro li mostra tutti.',
+    wgQueueSteps: '{n} passi',
+    wgQueueStepOne: '1 passo',
+    wgNotRanked: 'Non in ordine',
     wgNowEmpty: 'Niente fissato in Adesso.',
     wgDone: 'Fatti',
     wgDoneEmpty: 'Niente finito negli ultimi 7 giorni.',
@@ -2543,6 +2549,12 @@ export const messages = {
     wgAreasWhat:
       "The solution's areas in order, with their steps done, open and hours left; hovering one dims the others, a click shows only its steps, Shift-click adds an area.",
     wgRunwayWhat: 'Per project, the hours agents can work before a block, and what unblocks it.',
+    wgQueues: 'Queues',
+    wgQueuesWhat:
+      'The open steps of each queue, the parked ones and those the order leaves out; a click shows only them, another shows all.',
+    wgQueueSteps: '{n} steps',
+    wgQueueStepOne: '1 step',
+    wgNotRanked: 'Not ranked',
     wgNowEmpty: 'Nothing pinned in Now.',
     wgDone: 'Done',
     wgDoneEmpty: 'Nothing finished in the last 7 days.',
