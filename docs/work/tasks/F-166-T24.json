@@ -4,10 +4,11 @@
   "parent": "F-166",
   "title": "The project panel lists every review column, as a table",
   "goal": "The project panel lists every review column, as a table",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Owner 2026-12-08 in chat (screenshot of Projects compared, Bricks panel open): \"where are the details of all the fields after find skills? a table in the details would be better ordered\": the panel shows every review and check column of the row (Rule review, Behaviour checks, Usage measurement, Backlog up to date, CI on main, Flaky tests and the rest), not only up to Find skills",
-    "The panel is a table in the columns' order: name, what it checks, last, next, state, actions (Launch, Open result); Italian and English; axe; phone width; tests committed failing first"
+    "The panel is a table in the columns' order: name, what it checks, last, next, state, actions (Launch, Open result); Italian and English; axe; phone width; tests committed failing first",
+    "2026-12-14, implemented: the panel is a nested 🧱 Bricks bx-data-table of every procedure the project runs (reviews and checks) in the columns' order, with Launch and Open result as action cells; each review's result marks and findings follow under its name. Deliberate: the row the panel was opened from is no longer highlighted (bx-data-table has no row state); the actions' own accessible names wait on bricks:F-044-T04 (F-166-T42)"
   ],
   "dependsOn": [
     "F-166-T14"
@@ -42,6 +43,10 @@
     {
       "pr": 1451,
       "note": "re-estimate 2026-12-10"
+    },
+    {
+      "pr": 1673,
+      "note": "implemented"
     }
   ],
   "areas": [

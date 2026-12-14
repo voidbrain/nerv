@@ -1,0 +1,45 @@
+{
+  "version": 1,
+  "id": "F-166-T42",
+  "parent": "F-166",
+  "title": "The project panel's Launch and Open result buttons name their procedure and project",
+  "goal": "The project panel's Launch and Open result buttons name their procedure and project",
+  "status": "planned",
+  "acceptance": [
+    "Review of F-166-T24 (2026-12-14): the panel table's actions are Bricks action cells whose accessible name is the visible label only, so a screen reader hears several identical Launch buttons; before F-166-T24 each was named 'Launch · <procedure> · <project>'. With 🧱 Bricks:F-044-T04 (an action's accessible name apart from its label) each action is named again",
+    "Italian and English; axe; browser test committed failing first"
+  ],
+  "dependsOn": [
+    "bricks:F-044-T04"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.5 h agent",
+    "basis": "Estimated 2026-12-14 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-14",
+    "agentHours": 0.5
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 1673,
+      "note": "recorded"
+    }
+  ],
+  "areas": [
+    "workshop-and-planning"
+  ]
+}

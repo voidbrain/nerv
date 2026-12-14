@@ -393,6 +393,9 @@ describe('F-166-T11 each project names the Bricks version it depends on', () => 
     assert.equal('bricksVersion' in readHealthAnswer(project({})).projects[0], false, 'an index without it');
     for (const bad of [{ bricksVersion: 3 }, { latestBricks: ['0.1.0'] }])
       assert.throws(() => readHealthAnswer(project(bad)), Error);
+    // F-166-T25: the newest release served beside the projects is refused the same way.
+    for (const bad of [['0.1.0'], 3])
+      assert.throws(() => readHealthAnswer({ ...project({}), latestBricks: bad }), Error);
   });
   // F-166-T25 (owner 2026-12-08: "✓ if last, ✗ if old, - if not used"): a version as a mark.
   it('reads a version as latest, behind, not used, or unknown when the index does not say', () => {
