@@ -1,7 +1,7 @@
 # Lane approval (F-223)
 
 Status: accepted 2026-12-14. The owner answered the eleven questions in chat (F-223-T02): "1 ok; 2 Runner ok, but only api agents? future local?; 3 ok; 4 several; 5 frozen; 6 ok; 7 ok; 8 ok; 9 ok; 10 ok; 11 ok". Every recommendation
-below is adopted. Lanes for local runners come later as F-223-T07 (question 2).
+below is adopted. Lanes for local runners came as F-223-T07 (question 2; "Local lanes" below).
 
 Today every `coding.start_job` is Pattern Blue (`owner: true` in `src/executors.ts`; `src/policy.ts`: "Pattern Blue
 always needs the owner"), so a queue of ten API-credit steps is ten approval cards. A **lane** is one owner approval
@@ -14,7 +14,7 @@ stays as it is.
 |---|---|
 | Steps | An ordered, **frozen** list of `repo:STEP-ID` refs; its length is the lane's job count. The owner may pick them one by one or say "the next N steps of category `code` in Workshop order"; NERV resolves that to refs when the lane is **proposed**, stores the pending lane, and every approval channel approves that stored list (never resolved again when tapped). Each ref keeps the Git blob hashes of its task file and its record on `origin/<default>` at proposal. |
 | Repositories | Those named by the refs: one or several, each in the coding allowlist. |
-| Runner | `claude-sdk` only: the one runner whose cost NERV meters in dollars (`api_credit_spend`). |
+| Runner | `claude-sdk` (the one runner whose cost NERV meters in dollars, `api_credit_spend`) or, since F-223-T07, `opencode` on a local model ("Local lanes" below). One runner per lane: a start on another runner is a miss. |
 | Model | One of `SDK_MODELS` (Sonnet or Haiku), the same for every job of the lane, stored as the full model ID. Every name is turned into that ID before comparing: `sonnet`/`haiku` from the CLI, a queue's `default` and a start with no model (the runner's `SDK_MODELS[0]`). |
 | Dollar cap | Required, at most the day cap. The per-job cap (`jobUsd`) and the day cap still apply under it. |
 | Expiry | Required; default the end of the owner's local day, at most 24 h after approval. |
@@ -69,12 +69,27 @@ commit on its branch. One failure is shown on the lane; two in a row stop it.
   `coding.stop_job`, `solution.*_pr`, merging, nor any other Blue or Orange action.
 - **`coding.push_pr` stays its own card in v1.** Pushing publishes the job's work under the owner's name; the diff
   summary on that card is the owner's only look at what a job wrote before it leaves the machine.
-- Another runner (`claude`, `codex`, `opencode`): no dollar meter, so no cap to hold.
+- Another runner (`claude`, `codex`): no dollar meter and no local model, so no cap to hold. `opencode` only in a local lane (below).
 - A step added to the queue after approval, or a step whose task file or record changed since.
 - Raising its own cap, extending its expiry or adding steps: a change is a new lane, approved by the owner.
 - A start proposed from a tainted conversation, by the chat brain, the CLI or the Workshop: lanes cover only the
   lane starter's own starts. No model-callable tool creates, changes or extends a lane, and no CLI command approves
   one (below).
+
+## Local lanes (F-223-T07)
+
+Owner 2026-12-14 (question 2): "Runner ok, but only api agents? future local?". A lane may run `opencode` jobs on one
+local model instead of `claude-sdk`. A local model has no dollar meter, so a local lane is capped by a **job count**
+(`--jobs N`, required, a whole number from 1 to its number of steps) and its **expiry** (the same 24 h rule); it takes
+no dollar cap, and a `claude-sdk` lane takes no job count. Once it has started that many jobs it stops ("its job count
+(N) is reached"); its other steps stay unstarted. Every other rule holds unchanged: one runner and one model per lane,
+frozen refs and blob hashes, one job per repository at a time, the canonical prompt, two failed jobs in a row, revoke,
+only a Telegram tap turns it on, and `coding.push_pr` is never covered. Its card shows `runner`, `model` and `jobs`
+instead of `capUsd`.
+
+```
+nerv lane propose <repo:STEP>... --agent opencode --model <local-model> --jobs N [--until HH:MM]
+```
 
 ## Threat model
 

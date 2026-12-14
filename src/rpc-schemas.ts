@@ -91,12 +91,13 @@ export const methodSchemas = {
   'lanes.next': { type: 'object', additionalProperties: false },
   'lanes.propose': {
     type: 'object',
-    required: ['refs', 'model', 'capUsd'],
+    required: ['refs', 'model'],
     properties: {
       refs: { type: 'array', minItems: 1, maxItems: 30, items: { type: 'string', maxLength: 120 } },
       runner: { type: 'string', maxLength: 40 },
       model: { type: 'string', maxLength: 60 },
       capUsd: { type: 'number', exclusiveMinimum: 0 },
+      jobs: { type: 'integer', minimum: 1, maximum: 30 },
       until: { type: 'string', maxLength: 40 },
     },
     additionalProperties: false,

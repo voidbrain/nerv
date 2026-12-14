@@ -857,8 +857,8 @@ export const toolDocs: ToolDoc[] = rawToolDocs.map((doc) => {
 const UNLISTED_DESCRIPTORS: Record<string, { about: string; args: string }> = {
   'lane.approve': {
     about:
-      'Turns on a lane the owner proposed with nerv lane propose: its listed claude-sdk coding jobs start without a card each, inside its cap and expiry.',
-    args: '{"laneId": string, "steps": [repo:STEP-ID], "model": string, "capUsd": number, "until": ISO time}',
+      'Turns on a lane the owner proposed with nerv lane propose: its listed claude-sdk (or local opencode) coding jobs start without a card each, inside its dollar cap (or job count) and expiry.',
+    args: '{"laneId": string, "steps": [repo:STEP-ID], "runner"?: "opencode", "model": string, "capUsd"?: number, "jobs"?: number, "until": ISO time}',
   },
   'kaji.run': {
     about: "Runs one gated action on another of the owner's enrolled bases; live offers supply the available tools.",
@@ -1742,7 +1742,7 @@ function executeRaw(
       return started;
     }
     case 'lane.approve': {
-      only(args, ['laneId', 'steps', 'model', 'capUsd', 'until']);
+      only(args, ['laneId', 'steps', 'runner', 'model', 'capUsd', 'jobs', 'until']);
       if (!backend.lanes) throw new Error('Lanes are not available on this base.');
       if (context.ownerApproved !== true) throw new Error("A lane turns on only by the owner's approval.");
       const laneId = text(args, 'laneId');

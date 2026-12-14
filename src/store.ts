@@ -310,7 +310,7 @@ export class Store {
    * branch. Nothing runs until the owner approves its card in Telegram (F-223-T09).
    */
   createLane(
-    input: { refs: string[]; runner?: string; model: string; capUsd: number; until?: string },
+    input: { refs: string[]; runner?: string; model: string; capUsd?: number; jobs?: number; until?: string },
     now = new Date(),
   ) {
     if (!this.home) throw new Error('Lanes need NERV home.');
@@ -333,13 +333,16 @@ export class Store {
       const snap = stepSnapshot(entry.localPath, entry.defaultBranch, steps);
       for (const step of steps) blobs.set(`${repo}:${step}`, snap.blobs[step]!);
     }
-    const model = input.model === 'sonnet' ? SDK_MODELS[0] : input.model === 'haiku' ? SDK_MODELS[1] : input.model;
+    const sdk = (input.runner ?? 'claude-sdk') === 'claude-sdk';
+    const model =
+      sdk && input.model === 'sonnet' ? SDK_MODELS[0] : sdk && input.model === 'haiku' ? SDK_MODELS[1] : input.model;
     const lane = this.lanes.propose(
       {
         refs: parsed.map((r) => ({ ...r, blobs: blobs.get(`${r.repo}:${r.step}`) ?? {} })),
         ...(input.runner !== undefined ? { runner: input.runner } : {}),
         model,
-        capUsd: input.capUsd,
+        ...(input.capUsd !== undefined ? { capUsd: input.capUsd } : {}),
+        ...(input.jobs !== undefined ? { jobs: input.jobs } : {}),
         until,
       },
       { allowlist: repos.map((r) => r.id), dayUsd: (config.apiCredit ?? DEFAULT_API_CREDIT_CAPS).dayUsd },

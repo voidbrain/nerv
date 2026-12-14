@@ -157,7 +157,7 @@ process.on('message', (value: unknown) => {
       case 'lanes.propose':
         // F-223-T05: a pending lane; its card is proposed by the coordinator through the gate.
         return store.createLane(
-          params as { refs: string[]; runner?: string; model: string; capUsd: number; until?: string },
+          params as { refs: string[]; runner?: string; model: string; capUsd?: number; jobs?: number; until?: string },
         ).card;
       case 'coding.list':
         // F-090-T10: the newest coding jobs and their live output, read-only.

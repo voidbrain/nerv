@@ -8,7 +8,8 @@ import { laneFloor, SDK_MODELS } from './claude-sdk-runner.ts';
 /**
  * F-223-T03: a lane (docs/decisions/lane-approval.md). One owner approval covers a frozen, ordered list of claude-sdk
  * coding-job starts over one or several repositories, one job per repository at a time, on one model, inside a dollar
- * cap and an expiry. Only the lane starter's own `coding.start_job` proposals are covered; each is still its own ledger
+ * cap and an expiry. F-223-T07: a lane may instead run opencode jobs on one local model, with no dollar meter, capped by
+ * a job count and its expiry. Only the lane starter's own `coding.start_job` proposals are covered; each is still its own ledger
  * action, granted with "covered by lane <id>". Anything that does not match gives the owner's usual per-job card.
  */
 
@@ -29,12 +30,18 @@ export interface LaneRef {
   note?: string;
 }
 
+/** F-223-T07: `claude-sdk` is capped in dollars; `opencode` (a local model, no dollar meter) by a job count. */
+export type LaneRunner = 'claude-sdk' | 'opencode';
+
 export interface Lane {
   id: string;
   refs: LaneRef[];
-  runner: 'claude-sdk';
+  runner: LaneRunner;
   model: string;
+  /** The dollar cap of a claude-sdk lane; 0 for a local lane. */
   capUsd: number;
+  /** F-223-T07: the most jobs a local lane starts; null for a claude-sdk lane. */
+  maxJobs: number | null;
   /** The latest end the proposal asked for. */
   until: string;
   /** Set at approval: `until`, at most 24 h after the approval. */
@@ -60,6 +67,8 @@ export const LANE_MAX_FAILURES = 2;
 
 const STEP = /^[A-Z]-\d{3}-T\d{2}$/;
 const REPO = /^[a-z0-9][a-z0-9._-]{0,63}$/i;
+/** A local model name as opencode takes it (e.g. `name:tag`). */
+const LOCAL_MODEL = /^[a-z0-9][a-z0-9._:/-]{0,59}$/i;
 
 /** The step's task file and its record's two files: what the owner approved, by blob hash. */
 export function stepPaths(step: string): string[] {
@@ -103,9 +112,10 @@ export function stepSnapshot(
 interface Row {
   id: string;
   refs: string;
-  runner: 'claude-sdk';
+  runner: LaneRunner;
   model: string;
   cap_usd: number;
+  max_jobs: number | null;
   until: string;
   expires: string | null;
   state: LaneState;
@@ -122,6 +132,7 @@ const toLane = (r: Row): Lane => ({
   runner: r.runner,
   model: r.model,
   capUsd: r.cap_usd,
+  maxJobs: r.max_jobs,
   until: r.until,
   expires: r.expires,
   state: r.state,
@@ -156,8 +167,12 @@ export interface LaneStart {
   laneId: string;
   repoId: string;
   stepId: string;
+  runner: LaneRunner;
   model: string;
 }
+
+/** Jobs a lane has started (its refs past pending, except a step that came back as a card). */
+const startedCount = (lane: Lane) => lane.refs.filter((r) => r.state !== 'pending' && r.state !== 'carded').length;
 
 export class Lanes {
   private readonly db: DatabaseSync;
@@ -166,7 +181,10 @@ export class Lanes {
     db.exec(`CREATE TABLE IF NOT EXISTS lanes(id TEXT PRIMARY KEY, refs TEXT NOT NULL, runner TEXT NOT NULL,
       model TEXT NOT NULL, cap_usd REAL NOT NULL, until TEXT NOT NULL, expires TEXT, state TEXT NOT NULL,
       stop_reason TEXT, failures INTEGER NOT NULL DEFAULT 0, created TEXT NOT NULL, card INTEGER NOT NULL DEFAULT 0,
-      decided TEXT)`);
+      decided TEXT, max_jobs INTEGER)`);
+    // F-223-T07, additive: a lanes table made before local lanes gains the job count.
+    if (!(db.prepare('PRAGMA table_info(lanes)').all() as { name: string }[]).some((c) => c.name === 'max_jobs'))
+      db.exec('ALTER TABLE lanes ADD COLUMN max_jobs INTEGER');
   }
 
   get(id: string): Lane | undefined {
@@ -213,15 +231,20 @@ export class Lanes {
       refs: readonly { repo: string; step: string; blobs: Record<string, string | null> }[];
       runner?: string;
       model: string;
-      capUsd: number;
+      capUsd?: number;
+      /** F-223-T07: the job count of a local lane. */
+      jobs?: number;
       until: Date;
     },
     limits: { allowlist: readonly string[]; dayUsd: number },
     now = new Date(),
   ): Lane {
     const refs = input.refs;
-    if (input.runner !== undefined && input.runner !== 'claude-sdk')
-      throw new Error(`A lane runs claude-sdk jobs only (the one runner NERV meters in dollars), not ${input.runner}.`);
+    const runner = input.runner ?? 'claude-sdk';
+    if (runner !== 'claude-sdk' && runner !== 'opencode')
+      throw new Error(
+        `A lane runs claude-sdk jobs only (capped in dollars) or opencode jobs on a local model (capped by a job count), not ${runner}.`,
+      );
     if (!refs.length) throw new Error('A lane needs at least one step (repo:STEP-ID).');
     if (refs.length > LANE_MAX_REFS) throw new Error(`A lane holds at most ${LANE_MAX_REFS} steps.`);
     const seen = new Set<string>();
@@ -234,19 +257,34 @@ export class Lanes {
       if (!r.blobs[stepPaths(r.step)[0]!])
         throw new Error(`${r.repo}:${r.step} has no task file on its default branch.`);
     }
-    if (!(SDK_MODELS as readonly string[]).includes(input.model))
-      throw new Error(`A lane runs on ${SDK_MODELS.join(' or ')}.`);
-    if (!Number.isFinite(input.capUsd) || input.capUsd <= 0)
-      throw new Error('A lane needs a dollar cap above zero (--cap-usd).');
-    if (input.capUsd > limits.dayUsd)
-      throw new Error(`A lane's cap is at most the day cap ($${limits.dayUsd.toFixed(2)}).`);
+    let capUsd = 0;
+    let maxJobs: number | null = null;
+    if (runner === 'claude-sdk') {
+      if (!(SDK_MODELS as readonly string[]).includes(input.model))
+        throw new Error(`A lane runs on ${SDK_MODELS.join(' or ')}.`);
+      if (input.jobs !== undefined)
+        throw new Error('A claude-sdk lane is capped in dollars (--cap-usd), not by a job count.');
+      capUsd = input.capUsd ?? Number.NaN;
+      if (!Number.isFinite(capUsd) || capUsd <= 0) throw new Error('A lane needs a dollar cap above zero (--cap-usd).');
+      if (capUsd > limits.dayUsd)
+        throw new Error(`A lane's cap is at most the day cap ($${limits.dayUsd.toFixed(2)}).`);
+    } else {
+      if (!LOCAL_MODEL.test(input.model)) throw new Error('An opencode lane needs a local model name (--model).');
+      if (input.capUsd !== undefined)
+        throw new Error('An opencode lane has no dollar meter: give it a job count (--jobs), not --cap-usd.');
+      if (input.jobs === undefined) throw new Error('An opencode lane needs a job count (--jobs).');
+      if (!Number.isInteger(input.jobs) || input.jobs < 1 || input.jobs > refs.length)
+        throw new Error(`A lane's job count is a whole number from 1 to ${refs.length} (its steps).`);
+      maxJobs = input.jobs;
+    }
     if (!(input.until.getTime() > now.getTime())) throw new Error('The lane would end before it starts.');
     const lane: Lane = {
       id: `lane-${randomUUID().slice(0, 8)}`,
       refs: refs.map((r) => ({ repo: r.repo, step: r.step, blobs: { ...r.blobs }, state: 'pending' })),
-      runner: 'claude-sdk',
+      runner,
       model: input.model,
-      capUsd: Math.round(input.capUsd * 100) / 100,
+      capUsd: Math.round(capUsd * 100) / 100,
+      maxJobs,
       until: input.until.toISOString(),
       expires: null,
       state: 'pending',
@@ -257,8 +295,20 @@ export class Lanes {
       decided: null,
     };
     this.db
-      .prepare("INSERT INTO lanes VALUES(?,?,?,?,?,?,NULL,'pending',NULL,0,?,0,NULL)")
-      .run(lane.id, JSON.stringify(lane.refs), lane.runner, lane.model, lane.capUsd, lane.until, lane.created);
+      .prepare(
+        `INSERT INTO lanes(id, refs, runner, model, cap_usd, max_jobs, until, state, failures, created, card)
+         VALUES(?,?,?,?,?,?,?,'pending',0,?,0)`,
+      )
+      .run(
+        lane.id,
+        JSON.stringify(lane.refs),
+        lane.runner,
+        lane.model,
+        lane.capUsd,
+        lane.maxJobs,
+        lane.until,
+        lane.created,
+      );
     return lane;
   }
 
@@ -324,11 +374,15 @@ export class Lanes {
     this.save(lane);
   }
 
-  /** An active lane whose expiry passed stops. Returns whether it is still active. */
+  /** An active lane whose expiry passed, or whose job count is reached, stops. Returns whether it is still active. */
   private live(lane: Lane, now: Date): boolean {
     if (lane.state !== 'active') return false;
     if (lane.expires && Date.parse(lane.expires) <= now.getTime()) {
       this.stop(lane, 'it expired');
+      return false;
+    }
+    if (lane.maxJobs !== null && startedCount(lane) >= lane.maxJobs && lane.refs.some((r) => r.state === 'pending')) {
+      this.stop(lane, `its job count (${lane.maxJobs}) is reached`);
       return false;
     }
     return true;
@@ -359,7 +413,8 @@ export class Lanes {
       for (const repo of [...new Set(lane.refs.map((r) => r.repo))]) {
         if (lane.refs.some((r) => r.repo === repo && r.state === 'started') || busy(repo)) continue;
         const ref = lane.refs.find((r) => r.repo === repo && r.state === 'pending');
-        if (ref) starts.push({ laneId: lane.id, repoId: repo, stepId: ref.step, model: lane.model });
+        if (ref)
+          starts.push({ laneId: lane.id, repoId: repo, stepId: ref.step, runner: lane.runner, model: lane.model });
       }
     }
     return starts;
@@ -397,19 +452,20 @@ export class Lanes {
     };
     if (input.trust !== 'trusted') return stopWith('the start came from a tainted conversation.');
     if (!input.plainBlue) return stopWith('a seat did not approve it (Casper or a veto).');
-    if (input.args.agent !== 'claude-sdk')
-      return stopWith(`the runner is ${String(input.args.agent)}, not claude-sdk.`);
+    if (input.args.agent !== lane.runner)
+      return stopWith(`the runner is ${String(input.args.agent)}, not ${lane.runner}.`);
     if (input.args.model !== lane.model)
       return stopWith(`the model is ${String(input.args.model)}, not ${lane.model}.`);
-    const canonical = codingJobArgs({ repoId: repo, stepId: step, agent: 'claude-sdk', model: lane.model });
+    const canonical = codingJobArgs({ repoId: repo, stepId: step, agent: lane.runner, model: lane.model });
     if (input.args.prompt !== canonical.prompt) return stopWith("the prompt is not the step's own.");
     const snap = input.snapshot;
     if (!snap || input.args.startRef !== snap.commit) return stopWith('the start commit was not checked.');
     for (const [path, blob] of Object.entries(ref.blobs))
       if ((snap.blobs[path] ?? null) !== blob) return stopWith(`${path} changed since the owner approved the lane.`);
+    // A local lane has no dollar meter: its job count (checked in live()) and expiry cap it.
     const laneLeft = lane.capUsd - input.laneUsedUsd;
     const budget = Math.min(input.jobUsd, laneLeft, input.dayLeftUsd);
-    if (budget < laneFloor(input.jobUsd)) {
+    if (lane.runner === 'claude-sdk' && budget < laneFloor(input.jobUsd)) {
       ref.note = 'cap reached';
       this.stop(
         lane,
@@ -472,13 +528,10 @@ const iso = (d: Date) => d.toISOString();
 
 /** The lane.approve card's arguments: what the owner sees and approves. */
 export function laneCardArgs(lane: Lane): Record<string, unknown> {
-  return {
-    laneId: lane.id,
-    steps: lane.refs.map((r) => `${r.repo}:${r.step}`),
-    model: lane.model,
-    capUsd: lane.capUsd,
-    until: lane.until,
-  };
+  const steps = lane.refs.map((r) => `${r.repo}:${r.step}`);
+  return lane.runner === 'claude-sdk'
+    ? { laneId: lane.id, steps, model: lane.model, capUsd: lane.capUsd, until: lane.until }
+    : { laneId: lane.id, steps, runner: lane.runner, model: lane.model, jobs: lane.maxJobs, until: lane.until };
 }
 
 /** One line per lane for `nerv lane list` and the inbox. */
@@ -487,6 +540,9 @@ export function laneLine(lane: Lane, spentUsd: number): string {
   const refs = lane.refs.map((r) => `${r.repo}:${r.step} ${r.state}${r.note ? ` (${r.note})` : ''}`).join('; ');
   return (
     `${lane.id} ${lane.state}${lane.stopReason ? ` (${lane.stopReason})` : ''} · ${started} of ${lane.refs.length} started · ` +
-    `$${spentUsd.toFixed(2)} of $${lane.capUsd.toFixed(2)} · ${lane.model} · until ${lane.expires ?? lane.until}\n  ${refs}`
+    (lane.maxJobs !== null
+      ? `at most ${lane.maxJobs} jobs · ${lane.runner}`
+      : `$${spentUsd.toFixed(2)} of $${lane.capUsd.toFixed(2)}`) +
+    ` · ${lane.model} · until ${lane.expires ?? lane.until}\n  ${refs}`
   );
 }

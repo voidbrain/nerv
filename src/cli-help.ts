@@ -32,9 +32,9 @@ export const HELP_GROUPS: HelpGroup[] = [
       },
       {
         name: 'lane',
-        args: 'propose REPO:STEP-ID... --model sonnet|haiku --cap-usd N [--until HH:MM] | list | revoke ID',
+        args: 'propose REPO:STEP-ID... --model M (--cap-usd N | --agent opencode --jobs N) [--until HH:MM] | list | revoke ID',
         about:
-          'Propose a lane of claude-sdk jobs (it turns on only when you approve its card in Telegram), list lanes, or stop one',
+          'Propose a lane of claude-sdk jobs (dollar cap) or local opencode jobs (job count); it turns on only when you approve its card in Telegram. List lanes, or stop one',
       },
       { name: 'brief', about: 'The morning brief, now' },
       { name: 'chronicle', args: '[DAYS] [--eva]', about: 'What happened on this base' },

@@ -1654,15 +1654,18 @@ export function makeServer(
         }
         const b = await body(req);
         if (
-          Object.keys(b).some((k) => !['refs', 'runner', 'model', 'capUsd', 'until'].includes(k)) ||
+          Object.keys(b).some((k) => !['refs', 'runner', 'model', 'capUsd', 'jobs', 'until'].includes(k)) ||
           (b.runner !== undefined && typeof b.runner !== 'string') ||
           !Array.isArray(b.refs) ||
           b.refs.some((r) => typeof r !== 'string') ||
           typeof b.model !== 'string' ||
-          typeof b.capUsd !== 'number' ||
+          (b.capUsd !== undefined && typeof b.capUsd !== 'number') ||
+          (b.jobs !== undefined && typeof b.jobs !== 'number') ||
           (b.until !== undefined && typeof b.until !== 'string')
         )
-          throw new Error('A lane needs refs (repo:STEP-ID strings), model, capUsd and optionally until.');
+          throw new Error(
+            'A lane needs refs (repo:STEP-ID strings), model, capUsd (or jobs for an opencode lane) and optionally until.',
+          );
         req.setTimeout(MODEL_TIMEOUT_MS + 5000);
         reply(
           200,
@@ -1670,7 +1673,8 @@ export function makeServer(
             refs: b.refs as string[],
             ...(b.runner !== undefined ? { runner: b.runner as string } : {}),
             model: b.model,
-            capUsd: b.capUsd,
+            ...(b.capUsd !== undefined ? { capUsd: b.capUsd as number } : {}),
+            ...(b.jobs !== undefined ? { jobs: b.jobs as number } : {}),
             ...(b.until !== undefined ? { until: b.until as string } : {}),
           }),
         );

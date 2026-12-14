@@ -45,9 +45,9 @@ export class LaneStarter {
         this.inFlight.add(key);
         try {
           await this.deps.act({
-            request: `Lane ${s.laneId}: start ${s.stepId} in ${s.repoId} with claude-sdk`,
+            request: `Lane ${s.laneId}: start ${s.stepId} in ${s.repoId} with ${s.runner}`,
             tool: 'coding.start_job',
-            args: { ...codingJobArgs({ repoId: s.repoId, stepId: s.stepId, agent: 'claude-sdk', model: s.model }) },
+            args: { ...codingJobArgs({ repoId: s.repoId, stepId: s.stepId, agent: s.runner, model: s.model }) },
             stage: 'production',
             lane: s.laneId,
           });

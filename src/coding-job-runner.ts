@@ -124,8 +124,11 @@ export class CodingJobs {
       if (!(SDK_MODELS as readonly string[]).includes(input.model!))
         throw new Error(`A claude-sdk job runs on Sonnet or Haiku: ${SDK_MODELS.join(' or ')}.`);
     }
-    if (input.laneId !== undefined && (input.agent !== 'claude-sdk' || !input.startRef || !input.stepId))
-      throw new Error('A lane job runs on claude-sdk, for a step, from the commit its lane checked.');
+    if (
+      input.laneId !== undefined &&
+      ((input.agent !== 'claude-sdk' && input.agent !== 'opencode') || !input.startRef || !input.stepId)
+    )
+      throw new Error('A lane job runs on claude-sdk or opencode, for a step, from the commit its lane checked.');
     if (input.stepId !== undefined && !STEP_ID.test(input.stepId))
       throw new Error(
         'stepId must be a backlog step id: a letter, a dash, three digits, optionally -T and two digits.',

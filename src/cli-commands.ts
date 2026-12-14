@@ -1451,10 +1451,14 @@ export async function tryRunCliCommand(
       const cap = value('--cap-usd');
       const until = value('--until');
       const runner = value('--agent');
+      const jobs = value('--jobs');
       const config = readConfig(home);
-      const capUsd = Number(cap);
-      if (!refs.length || !model || !cap || !Number.isFinite(capUsd))
-        throw new Error('Usage: lane propose <repo:STEP-ID>... --model sonnet|haiku --cap-usd N [--until HH:MM]');
+      // F-223-T07: a local (opencode) lane gives a job count instead of a dollar cap; the service checks which.
+      if (!refs.length || !model || (cap === undefined) === (jobs === undefined))
+        throw new Error(
+          'Usage: lane propose <repo:STEP-ID>... --model sonnet|haiku --cap-usd N [--until HH:MM]\n' +
+            '   or: lane propose <repo:STEP-ID>... --agent opencode --model LOCAL-MODEL --jobs N [--until HH:MM]',
+        );
       let untilIso: string | undefined;
       if (until !== undefined) {
         if (!/^\d{2}:\d{2}$/.test(until)) throw new Error('--until is HH:MM, your local time today.');
@@ -1471,7 +1475,8 @@ export async function tryRunCliCommand(
           refs,
           ...(runner ? { runner } : {}),
           model,
-          capUsd,
+          ...(cap !== undefined ? { capUsd: Number(cap) } : {}),
+          ...(jobs !== undefined ? { jobs: Number(jobs) } : {}),
           ...(untilIso ? { until: untilIso } : {}),
         }),
       }).catch(() => {
@@ -1511,7 +1516,7 @@ export async function tryRunCliCommand(
       }
     } else
       throw new Error(
-        'Usage: lane propose <repo:STEP-ID>... --model M --cap-usd N [--until HH:MM] | lane list | lane revoke <id>',
+        'Usage: lane propose <repo:STEP-ID>... --model M (--cap-usd N | --agent opencode --jobs N) [--until HH:MM] | lane list | lane revoke <id>',
       );
   } else if (command === 'act') {
     // Through the running service, like ask: the gate, Casper and the executors live there.

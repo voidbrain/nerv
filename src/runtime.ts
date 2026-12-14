@@ -503,20 +503,25 @@ export class Runtime implements StoreApi {
     refs: string[];
     runner?: string;
     model: string;
-    capUsd: number;
+    capUsd?: number;
+    jobs?: number;
     until?: string;
   }): Promise<ActReply> {
     const card = (await this.nervous.call('lanes.propose', input)) as {
       laneId: string;
       steps: string[];
+      runner?: string;
       model: string;
-      capUsd: number;
+      capUsd?: number;
+      jobs?: number;
       until: string;
     };
+    // F-223-T07: a local lane is capped by its job count, not dollars.
+    const limit = card.jobs !== undefined ? `at most ${card.jobs} job(s)` : `up to $${card.capUsd!.toFixed(2)}`;
     return this.act({
       request:
-        `Approve lane ${card.laneId}: ${card.steps.length} claude-sdk job(s) on ${card.model}, one per repository at a ` +
-        `time, up to $${card.capUsd.toFixed(2)}, until ${card.until}: ${card.steps.join(', ')}`,
+        `Approve lane ${card.laneId}: ${card.steps.length} ${card.runner ?? 'claude-sdk'} step(s) on ${card.model}, one per ` +
+        `repository at a time, ${limit}, until ${card.until}: ${card.steps.join(', ')}`,
       tool: 'lane.approve',
       args: card,
     });

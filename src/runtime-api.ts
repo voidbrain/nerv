@@ -366,7 +366,8 @@ export interface StoreApi {
     refs: string[];
     runner?: string;
     model: string;
-    capUsd: number;
+    capUsd?: number;
+    jobs?: number;
     until?: string;
   }): Promise<ActReply>;
   chat?(
