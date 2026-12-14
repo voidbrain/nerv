@@ -116,7 +116,7 @@ function readKept(): { zoom: GanttZoom; rows: TimelineRows } {
           · <span data-testid="tl-unsaved">{{ t().tlUnsaved }}</span>
         }
       </p>
-      <!-- F-170-T25: each provider's weekly allowance, and the what-if: each queue's agent and a plan upgrade. -->
+      <!-- Each provider's weekly allowance, and the what-if: each queue's agent and a plan upgrade. -->
       <details class="tl-sec tl-prov" data-testid="tl-sec-providers">
         <summary class="tl-h">{{ t().tlProviders }}</summary>
         <p class="meta tl-allow" data-testid="tl-allowances">
@@ -215,7 +215,7 @@ function readKept(): { zoom: GanttZoom; rows: TimelineRows } {
       </details>
       <details class="tl-sec" data-testid="tl-sec-calendar" open>
       <summary class="tl-h">{{ t().tlCalendar }}</summary>
-      <!-- F-170-T15: night queues are numbered queues marked night, each with its runner, model and From/To. -->
+      <!-- Night queues are numbered queues marked night, each with its runner, model and From/To. -->
       <fieldset class="tl-week" data-testid="tl-nights">
         <legend>{{ t().tlNight }}</legend>
         @for (n of draft().nights ?? []; track n.queue) {
@@ -419,7 +419,7 @@ function readKept(): { zoom: GanttZoom; rows: TimelineRows } {
       --bx-ok: var(--ok);
       --bx-warn: var(--warn);
       --bx-danger: var(--danger);
-      /* F-170-T11: the area colours the bars take (bx-gantt's areaOrder), on the workspace's series tokens. */
+      /* The area colours the bars take (bx-gantt's areaOrder), on the workspace's series tokens. */
       --bx-series-blue: var(--blue);
       --bx-series-green: var(--green);
       --bx-series-orange: var(--orange);
@@ -488,7 +488,7 @@ function readKept(): { zoom: GanttZoom; rows: TimelineRows } {
       border: 1px solid var(--border);
       border-radius: 4px;
     }
-    /* F-170-T25: the what-if's fields in rows, each label over its field, without the page's label and input margins. */
+    /* The what-if's fields in rows, each label over its field, without the page's label and input margins. */
     .tl-prov label,
     .tl-prov label :is(select, input) {
       margin: 0;
