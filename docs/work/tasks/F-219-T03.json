@@ -33,7 +33,12 @@
     "agentHours": 1
   },
   "category": "evaluation",
-  "prs": [],
+  "prs": [
+    {
+      "pr": 1630,
+      "note": "recorded"
+    }
+  ],
   "areas": [
     "models-and-pilots"
   ]

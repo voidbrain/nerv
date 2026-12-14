@@ -3,7 +3,7 @@
   "id": "F-219-T02",
   "parent": "F-219",
   "title": "Side-by-side quality run of XERJ and FTS5 in Italian and English",
-  "goal": "Run the same questions against XERJ (BM25, hybrid and the facts model) and FTS5 on the T01 fixtures, with Italian and English cases from the Gauntlet search/memory pack, and record wrong answers, declines (UNKNOWN) and conflicts (CONFLICT).",
+  "goal": "Run the same questions against XERJ (BM25, hybrid and the facts model) and FTS5 on the T01 fixtures, with Italian and English cases from the Gauntlet search/memory pack, and record wrong answers, declines (UNKNOWN) and conflicts (CONFLICT). The pack is 🤖 Gauntlet:F-079-T01 (voidbrain/gauntlet-protocol#178).",
   "status": "planned",
   "acceptance": [
     "The same question set, Italian and English, runs against both engines on the T01 fixtures; the cases come from the Gauntlet search/memory pack (Gauntlet step named in this record's notes)",
@@ -13,8 +13,7 @@
     "F-219-T01"
   ],
   "resources": [
-    "AGENTS.md",
-    "🤖 Gauntlet:F-079-T01 (search-memory-v1 pack, voidbrain/gauntlet-protocol#178)"
+    "AGENTS.md"
   ],
   "capabilities": [
     "bounded-edit"
@@ -34,7 +33,12 @@
     "agentHours": 2
   },
   "category": "evaluation",
-  "prs": [],
+  "prs": [
+    {
+      "pr": 1630,
+      "note": "recorded"
+    }
+  ],
   "areas": [
     "models-and-pilots"
   ]
