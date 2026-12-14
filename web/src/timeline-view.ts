@@ -22,6 +22,7 @@ import {
 import type { WorkGraphGoal, WorkGraphNode } from '../../src/live-index.ts';
 import { planVersusActual, type Baseline, type BaselineSummary, type GroupDrift } from '../../src/forecast-baseline.ts';
 import { BxDataTable, type TableCellActionEvent, type TableColumn, type TableRow } from '@voidbrain/bricks/patterns';
+import { ownerFace, ownerKindWord } from '../../src/owner-kind.ts';
 import { repoMark, type RepoName } from '../../src/workshop-cards.ts';
 import { Session } from './session.ts';
 import { formatDate } from '../../src/dates.ts';
@@ -457,13 +458,20 @@ export class TimelineView {
           : i.area;
     const rank = (i: (typeof f.items)[number]) =>
       byQueue ? (i.lane === 'owner' ? 0 : i.queue === -1 ? 1e6 : i.queue) : i.pinned ? -1 : (i.areaRank ?? 1e6);
+    // F-178-T10: an owner step says its kind with its face (🧑‍🔧 to do, 🤔 to decide).
+    const kindOf = new Map(this.nodes().map((n) => [n.id, n.ownerKind]));
+    const you = (id: string) => {
+      const k = kindOf.get(id);
+      const word = ownerKindWord(k, t);
+      return word ? `${t.tlYou} ${ownerFace(k)} ${word}` : t.tlYou;
+    };
     return [...f.items]
       .sort((a, b) => rank(a) - rank(b) || a.start - b.start)
       .map((i) => {
         const lo = this.day(i.end);
         const hi = this.day(i.endHigh);
         const lands = (i.atLeast ? t.tlAtLeast + ' ' : '') + (lo === hi ? lo : `${lo}–${hi}`);
-        const who = i.lane === 'owner' ? t.tlYou : i.queue === -1 ? t.tlNightQ : `Q${i.queue}`;
+        const who = i.lane === 'owner' ? you(i.id) : i.queue === -1 ? t.tlNightQ : `Q${i.queue}`;
         return {
           id: i.id,
           label: `${i.id} · ${i.title} · ${who} · ${lands}`,

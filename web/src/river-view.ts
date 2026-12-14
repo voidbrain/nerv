@@ -64,6 +64,7 @@ import { QueueForm } from './queue-form.ts';
 import { RunBlock } from './run-block.ts';
 import { RiverTools } from './river-tools.ts';
 import { batchRunner, laterRuns, queueLetter, runLine, runRows } from '../../src/queue-runs.ts';
+import { ownerFace, ownerKindWord } from '../../src/owner-kind.ts';
 
 /** B-368-T02: how often the River reads its queues, their agents and the landers again. */
 const LIVE_EVERY_MS = 30_000;
@@ -978,6 +979,11 @@ export class RiverView {
     return formatDate(new Date(at).toISOString(), this.language()).time;
   }
   /** F-181-T40: a time today as its clock, a later one with its day too ("Tue 8 Dec 11:00"). */
+  /** F-178-T10: an owner step's face and its kind in words, "🧑‍🔧 to do", "🤔 to decide"; null for another kind. */
+  private ownerWords(kind: string | null): string | null {
+    const word = ownerKindWord(kind, this.t());
+    return word && `${ownerFace(kind)} ${word}`;
+  }
   private eta(at: number): string {
     const day = isoDay(at);
     return (day === isoDay(this.now) ? '' : dayLabel(day, this.language()) + ' ') + this.clock(at);
@@ -1054,6 +1060,8 @@ export class RiverView {
                 // F-181-T40 (the mock): kind and state, hours and the forecast's expected finish ("code · to do ·
                 // 1 h · ~01:00", its day named when not today); an owner step with no kind is an owner check.
                 const kind = s.category ?? (s.owner ? 'owner-check' : null);
+                // F-178-T10: an owner step says its kind with its face (🧑‍🔧 to do, 🤔 to decide).
+                const face = s.owner ? this.ownerWords(s.ownerKind) : null;
                 const end = this.forecast().items.find((i) => i.id === s.id)?.end;
                 return {
                   id: refName(repos, s.id),
@@ -1069,7 +1077,7 @@ export class RiverView {
                     areaStyle: area,
                     // The owner's marks (owner 2026-12-10) in words on the card: an agent step waiting on one.
                     meta: [
-                      ...(kind ? [kinds[kind].toLocaleLowerCase(this.language())] : []),
+                      ...(face ? [face] : kind ? [kinds[kind].toLocaleLowerCase(this.language())] : []),
                       active.get(b.id) === s.id ? t.rvActive : t.rvBandTodo,
                       ...(!s.owner && s.waitsOnOwner ? [t.rvBandWaitsOnOwner] : []),
                       ...(s.hours === null ? [] : [s.hours + ' h']),
@@ -1232,6 +1240,8 @@ export class RiverView {
         ...(g.folded ? { count: g.steps.length } : {}),
         steps: g.steps.map((s) => {
           const repoId = s.id.slice(0, s.id.indexOf(':'));
+          // F-178-T10: an owner step says its kind with its face beside its hours (🧑‍🔧 to do, 🤔 to decide).
+          const face = s.owner ? this.ownerWords(s.ownerKind) : null;
           return {
             id: refName(repos, s.id),
             title: s.title,
@@ -1239,7 +1249,7 @@ export class RiverView {
             projectLabel: repoMark(repos, repoId).name,
             area: s.area,
             areaStyle: workGraphAreaStyle(s.area, this.areas()),
-            meta: s.hours === null ? undefined : s.hours + ' h',
+            meta: [...(face ? [face] : []), ...(s.hours === null ? [] : [s.hours + ' h'])].join(' · ') || undefined,
             owner: s.owner,
             dependsOn: this.dependencyLines() ? s.dependsOn.map((d) => refName(repos, d)) : [],
           };
