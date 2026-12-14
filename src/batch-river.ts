@@ -195,6 +195,47 @@ export function riverPlan(
   return plan;
 }
 
+/** F-181-T43: when a step of the River starts and ends (ms). */
+export interface RiverStepTime {
+  start: number;
+  end: number;
+}
+
+/**
+ * F-181-T43: the River's times for each queue with a running batch, so its cards, notes and time rail agree with the
+ * batches it draws: from `now`, the step its agent runs (`active`, by batch id) first, ending at now plus its hours,
+ * then the batch's other open steps in its order, each after the one before, then the queue's later batches the same
+ * way, each starting where the one before ends. Within the queue's run: a step that would start at or after the run's
+ * end (`ends`, by queue) gets no time, nor anything after it. A queue with no running batch is left to the forecast.
+ */
+export function riverTimes(
+  plan: readonly RiverPlanBatch[],
+  active: ReadonlyMap<string, string>,
+  now: number,
+  ends: ReadonlyMap<number, number> = new Map(),
+): { steps: Map<string, RiverStepTime>; starts: Map<string, number> } {
+  const steps = new Map<string, RiverStepTime>();
+  const starts = new Map<string, number>();
+  const timed = new Set(plan.filter((b) => b.zone === 'running').map((b) => b.queue));
+  for (const queue of timed) {
+    const end = ends.get(queue) ?? Infinity;
+    let at = now;
+    for (const b of plan.filter((x) => x.queue === queue).sort((x, y) => x.round - y.round)) {
+      const open = b.steps.filter((s) => !s.done);
+      const first = open.find((s) => s.id === active.get(b.id));
+      if (at >= end) break;
+      if (b.zone !== 'running') starts.set(b.id, at);
+      for (const s of first ? [first, ...open.filter((x) => x !== first)] : open) {
+        if (at >= end) break;
+        const until = at + (s.hours ?? 0) * 3_600_000;
+        steps.set(s.id, { start: at, end: until });
+        at = until;
+      }
+    }
+  }
+  return { steps, starts };
+}
+
 /** The distinct blocks open steps reach, in the Workshop order: the blockers on the river's road. */
 export function riverBlocks(nodes: readonly WorkGraphNode[]): StepBlock[] {
   const seen = new Map<string, StepBlock>();
