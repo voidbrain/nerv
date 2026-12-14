@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "id": "B-386-T02",
+  "parent": "B-386",
+  "title": "The job rules say browser and e2e tests run in CI only, so a job does not try them",
+  "goal": "The job rules say browser and e2e tests run in CI only, so a job does not try them",
+  "status": "implemented",
+  "acceptance": [
+    "JOB_RULES tells a job that browser/e2e tests run in CI only and not to run them; a test for the text"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.25 h agent",
+    "basis": "Estimated 2026-12-14 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-14",
+    "agentHours": 0.25
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 1648,
+      "note": "fix: the job rules say browser tests run in CI only"
+    }
+  ],
+  "areas": [
+    "coding-agents"
+  ]
+}

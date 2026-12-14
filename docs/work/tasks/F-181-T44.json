@@ -4,7 +4,7 @@
   "parent": "F-181",
   "title": "The River's future draws areas that complete and features with at least 5 open steps (owner rule, F-181-T36)",
   "goal": "The River's future draws areas that complete and features with at least 5 open steps (owner rule, F-181-T36)",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "The future pool draws a milestone for each area whose open steps all land and for each feature with at least 5 open steps when its last one lands; smaller features draw none; the threshold is one named constant; a test with a pool of small features, one big feature and one area"
   ],
@@ -33,6 +33,10 @@
   "prs": [
     {
       "pr": 1619,
+      "note": "recorded"
+    },
+    {
+      "pr": 1625,
       "note": "recorded"
     }
   ],

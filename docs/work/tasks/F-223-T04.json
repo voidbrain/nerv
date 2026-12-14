@@ -1,0 +1,46 @@
+{
+  "version": 1,
+  "id": "F-223-T04",
+  "parent": "F-223",
+  "title": "Approve a lane on the Blue card and at the Workshop queue head",
+  "goal": "The owner approves, sees and revokes a lane from the Blue card and the queue head",
+  "status": "planned",
+  "acceptance": [
+    "A coding.start_job Blue card offers Approve this job or Approve a lane (the queue's next steps on this repo, runner and model prefilled, a dollar cap and/or job count to set); the Workshop queue head offers the same; both built from Bricks parts (a new part starts in Bricks)",
+    "The Blue card history shows covered by lane <id> for each job the lane started; an active lane shows its steps done and left, its spend against the cap, and Revoke; when a lane stops the reason shows and per-job cards return",
+    "Browser check of the card and the queue head against the design note, screenshot in the PR"
+  ],
+  "dependsOn": [
+    "F-223-T02"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "3 h agent",
+    "basis": "Estimated 2026-12-14 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-14",
+    "agentHours": 3
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 1645,
+      "note": "recorded"
+    }
+  ],
+  "areas": [
+    "coding-agents"
+  ]
+}
