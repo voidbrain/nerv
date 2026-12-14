@@ -296,3 +296,18 @@ test('F-226-T03 review: a job whose runner stopped, which the drain does not wai
     h.done();
   }
 });
+
+test('F-226-T03 review: a move that rolls back keeps the drain through the rollback and releases it after', async () => {
+  const h = jobHome();
+  try {
+    h.jobs.finish('running-job', 'completed');
+    const during: string[] = [];
+    const { deps } = fakes({ failAt: 'new install', onApply: (key) => during.push(`${key} ${!!activeDrain(h.db)}`) });
+    const r = await moveInstall({ ...deps, drain: () => stopDrain(h.home) });
+    assert.equal(r.outcome, 'rolled-back', JSON.stringify(r));
+    assert.ok(during.length > 3 && during.every((d) => d.endsWith(' true')), during.join(', '));
+    assert.equal(activeDrain(h.db), undefined);
+  } finally {
+    h.done();
+  }
+});

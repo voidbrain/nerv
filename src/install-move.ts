@@ -108,6 +108,13 @@ export async function moveInstall(deps: MoveDeps): Promise<MoveResult> {
     release = drain.release;
   }
   try {
+    // The drain does not wait for a job whose runner stopped, which still refuses the stop: refuse before preparing.
+    const drained = mustStop && deps.drain ? await deps.plan(oldHost, 'stop') : undefined;
+    if (drained?.blockers.length)
+      return result('refused', revision, [
+        ...drained.blockers,
+        'Nothing changed. `nerv eva jobs` marks a job whose runner stopped as interrupted.',
+      ]);
     return await prepareAndSwitch(deps, revision, origin.out.trim(), mustStop, oldHost, say, result);
   } finally {
     try {
