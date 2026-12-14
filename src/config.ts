@@ -49,6 +49,8 @@ export interface Config {
   kaji?: { root: string; rootBinding?: true; offers?: string[]; seats?: Record<string, 'shadow' | 'veto' | 'off'> };
   /** F-090-T07: repositories a coding job may run in (each in its own worktree). */
   codingRepos?: { id: string; localPath: string; defaultBranch: string }[];
+  /** F-228-T03: npm packages (`name@1.2.3`) a coding job may get without the owner's tap. */
+  codingPackages?: string[];
   /** F-213-T02: cost caps of claude-sdk jobs on the owner's Console API credit (default DEFAULT_API_CREDIT_CAPS). */
   apiCredit?: ApiCreditCaps;
   pilots?: Pilot[];
@@ -271,6 +273,15 @@ export function readConfig(home: string): Config {
         'Invalid codingRepos: a list of {"id": short lowercase name, "localPath": absolute path, "defaultBranch": "main"} with unique ids.',
       );
     config.codingRepos = list.map((r) => ({ id: r.id, localPath: r.localPath, defaultBranch: r.defaultBranch }));
+  }
+  if ('codingPackages' in raw) {
+    const list = raw.codingPackages;
+    const ok = (p: unknown) =>
+      typeof p === 'string' &&
+      /^(@[a-z0-9-~][a-z0-9-._~]*\/)?[a-z0-9-~][a-z0-9-._~]*@\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$/.test(p);
+    if (!Array.isArray(list) || !list.every(ok))
+      throw new Error('Invalid codingPackages: a list of npm packages at an exact version, like "left-pad@1.3.0".');
+    config.codingPackages = [...list] as string[];
   }
   if ('apiCredit' in raw) config.apiCredit = validateApiCredit(raw.apiCredit);
   if ('brief' in raw) {

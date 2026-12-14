@@ -13,6 +13,8 @@ import { defaultGh, findCodingJob, type GhRunner } from './coding-job-view.ts';
 import { JobOutput, type CodingJobSummary, type OutputRead } from './coding-job-output.ts';
 export type { CodingJobSummary } from './coding-job-output.ts';
 import { NEEDS_ATTENTION, type SessionLimitResumes } from './session-limit-resume.ts';
+import { gatePackage, parsePackageRequest, readKnownPackages, type PackageRequest } from './package-request.ts';
+import { installApprovedPackage, type InstallInput, type InstallOutcome } from './package-install.ts';
 
 /**
  * F-090-T07: a coding job started from NERV (docs/decisions/coding-jobs.md). The tool `coding.start_job` only reaches
@@ -38,7 +40,14 @@ export interface CodingJobDeps {
   gh?: GhRunner;
   /** F-090-T14: the F-090-T04 resume path a job stopped at its usage limit is handed to, once. */
   sessionLimits?: SessionLimitResumes;
+  /** F-228-T03: `name@version` packages the owner pre-approves besides those his other repositories use. */
+  packageAllowlist?: () => readonly string[];
+  /** F-228-T04: the install outside the sandbox (tests point it at a registry on loopback). */
+  installPackage?: (input: InstallInput) => Promise<InstallOutcome>;
 }
+
+/** F-228: how many times one job is restarted after a package install. */
+const MAX_PACKAGE_RESTARTS = 3;
 
 /**
  * F-090-T14: OpenCode talks to Ollama directly, so the brain's per-model budget never sees its calls. A job on a local
@@ -62,6 +71,7 @@ export class CodingJobs {
   private readonly controllers = new Map<string, AbortController>();
   private readonly recent = new Map<string, { summary: CodingJobSummary; output: JobOutput }>();
   private readonly deps: CodingJobDeps;
+  private readonly packageRestarts = new Map<string, number>();
   constructor(deps: CodingJobDeps) {
     this.deps = deps;
     this.jobs = new EvaJobs(deps.db);
@@ -173,7 +183,10 @@ export class CodingJobs {
     return [...this.recent.values()].some((r) => r.summary.worktreeJob === jobId && r.summary.state === 'running');
   }
 
-  private launch(input: CodingJobStart & { jobId: string; runId: string }, sortieId: string): void {
+  private launch(
+    input: CodingJobStart & { jobId: string; runId: string; basePrompt?: string },
+    sortieId: string,
+  ): void {
     const { jobId, runId } = input;
     const repo = this.deps.allowlist().find((r) => r.id === input.repoId)!;
     this.jobs.begin({
@@ -218,8 +231,13 @@ export class CodingJobs {
       this.deps.runnerFor(input.agent, input.model),
       { onOutput: (chunk) => output.append(chunk), signal: controller.signal },
     ).then(
-      (res) => {
+      async (res) => {
         freeLease();
+        // F-228: a job that asked for a package: the gate, then the install, while the repository lock is held.
+        const asked =
+          res.status === 'completed' && !res.limit ? parsePackageRequest(res.testResult.summary) : undefined;
+        const pkg = asked && 'error' in asked ? undefined : asked;
+        const installed = pkg ? await this.packageFor(input, res, pkg) : undefined;
         ended(res.limit ? 'failed' : res.status);
         const limited = this.handOff(runId, res);
         if (limited) {
@@ -232,6 +250,38 @@ export class CodingJobs {
           res.status === 'completed' ? 'completed' : res.status === 'cancelled' ? 'cancelled' : 'failed',
           res.testResult.summary,
         );
+        if (asked && 'error' in asked) {
+          this.deps.notify(`Coding job ${runId} (${repo.id}) made a package request NERV cannot read: ${asked.error}.`);
+          return res;
+        }
+        if (pkg && installed) {
+          const id = `${pkg.name}@${pkg.version}`;
+          if (!installed.ok) {
+            this.deps.notify(
+              installed.owner
+                ? `Coding job ${runId} (${repo.id}) asks for ${id} (${pkg.why}): it needs your approval: ${installed.why}.`
+                : `Coding job ${runId} (${repo.id}) asked for ${id} (${pkg.why}); the install stopped: ${installed.why}.`,
+            );
+            return res;
+          }
+          const basePrompt = input.basePrompt ?? input.prompt;
+          const restartId = `${jobId}-p${randomUUID().slice(0, 4)}`;
+          this.launch(
+            {
+              ...input,
+              basePrompt,
+              prompt:
+                `${basePrompt}\n\nNERV installed ${id} for this step: commit ${installed.commit.slice(0, 12)} on this ` +
+                'branch changes package.json and package-lock.json. Run npm ci --offline, then continue the step.',
+              runId: restartId,
+            },
+            sortieId,
+          );
+          this.deps.notify(
+            `Coding job ${runId} (${repo.id}) asked for ${id} (${pkg.why}): pre-approved, installed on ${res.branch} and restarted as ${restartId}.`,
+          );
+          return res;
+        }
         this.deps.notify(
           `Coding job ${runId} (${repo.id}, ${input.agent}${input.model ? ' ' + input.model : ''}${input.agent === 'claude-sdk' ? ', API credit' : ''}) ${res.status}: ` +
             `${res.testResult.passed ? 'agent reports success' : 'agent reports a problem'}; branch ${res.branch}; ` +
@@ -249,6 +299,40 @@ export class CodingJobs {
       },
     );
     this.runs.set(runId, run);
+  }
+
+  /**
+   * F-228-T03, T04: the gate for the requested package, then the install outside the sandbox. The gate sees only the
+   * package, the owner's other repositories and his allowlist: no lane or job approval covers an unknown package.
+   */
+  private async packageFor(
+    input: CodingJobStart & { jobId: string },
+    res: CodingJobResult,
+    pkg: PackageRequest,
+  ): Promise<InstallOutcome> {
+    const id = `${pkg.name}@${pkg.version}`;
+    try {
+      const repos = this.deps.allowlist();
+      const repo = repos.find((r) => r.id === input.repoId)!;
+      const known = readKnownPackages(repos, repo.id);
+      const allow = this.deps.packageAllowlist?.() ?? [];
+      const first = gatePackage(pkg, known, allow);
+      if (first.decision !== 'pre-approved') return { ok: false, why: first.why, owner: [id] };
+      const restarts = this.packageRestarts.get(input.jobId) ?? 0;
+      if (restarts >= MAX_PACKAGE_RESTARTS)
+        return { ok: false, why: `the job was already restarted ${restarts} times for packages` };
+      const out = await (this.deps.installPackage ?? installApprovedPackage)({
+        repoPath: repo.localPath,
+        worktreePath: res.worktreePath,
+        branch: res.branch,
+        request: pkg,
+        gate: (p) => gatePackage(p, known, allow),
+      });
+      if (out.ok) this.packageRestarts.set(input.jobId, restarts + 1);
+      return out;
+    } catch (e) {
+      return { ok: false, why: e instanceof Error ? e.message : String(e) };
+    }
   }
 
   /** F-090-T10: the newest jobs, newest first. */

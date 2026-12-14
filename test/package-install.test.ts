@@ -88,7 +88,13 @@ const entry = (name: string, version: string, sri = integrity.get(`${name}@${ver
 });
 const lockOf = (name: string, packages: Record<string, object> = {}, root: object = {}) =>
   JSON.stringify(
-    { name, version: '1.0.0', lockfileVersion: 3, requires: true, packages: { '': { name, version: '1.0.0', ...root }, ...packages } },
+    {
+      name,
+      version: '1.0.0',
+      lockfileVersion: 3,
+      requires: true,
+      packages: { '': { name, version: '1.0.0', ...root }, ...packages },
+    },
     null,
     2,
   ) + '\n';
@@ -99,7 +105,7 @@ const git = (repo: string, ...args: string[]) =>
   }).trim();
 
 /** The job's repository and its worktree on coding/<id>, the way a coding job leaves it. */
-function jobRepo(pkg: object = {}, lock = lockOf('sample')) {
+function jobRepo(pkg: object = {}, lock = lockOf('sample', {}, { hasInstallScript: true })) {
   const root = temp('nerv-f228-job-');
   const repo = join(root, 'sample');
   execFileSync('git', ['init', '-q', '-b', 'main', repo]);
@@ -107,7 +113,10 @@ function jobRepo(pkg: object = {}, lock = lockOf('sample')) {
     postinstall: `node -e "require('fs').writeFileSync(${JSON.stringify(marker('root'))},'ran')"`,
     prepare: `node -e "require('fs').writeFileSync(${JSON.stringify(marker('root'))},'ran')"`,
   };
-  writeFileSync(join(repo, 'package.json'), JSON.stringify({ name: 'sample', version: '1.0.0', scripts, ...pkg }, null, 2) + '\n');
+  writeFileSync(
+    join(repo, 'package.json'),
+    JSON.stringify({ name: 'sample', version: '1.0.0', scripts, ...pkg }, null, 2) + '\n',
+  );
   writeFileSync(join(repo, 'package-lock.json'), lock);
   writeFileSync(join(repo, 'a.txt'), '1\n');
   git(repo, 'add', '.');
@@ -131,7 +140,8 @@ function worktree(repo: string, root: string, id = 'f-001-t01-abcd') {
 }
 
 const noMarkers = () => {
-  for (const n of ['root', 'tiny-date', 'tiny-util', 'stranger']) assert.ok(!existsSync(marker(n)), `${n} ran a script`);
+  for (const n of ['root', 'tiny-date', 'tiny-util', 'stranger'])
+    assert.ok(!existsSync(marker(n)), `${n} ran a script`);
 };
 
 describe('F-228-T04 install outside the sandbox', { skip }, () => {
@@ -151,7 +161,10 @@ describe('F-228-T04 install outside the sandbox', { skip }, () => {
     });
     assert.equal(out.ok, true, JSON.stringify(out));
     noMarkers();
-    assert.deepEqual(git(repo, 'diff', '--name-only', 'main', branch).split('\n'), ['package-lock.json', 'package.json']);
+    assert.deepEqual(git(repo, 'diff', '--name-only', 'main', branch).split('\n'), [
+      'package-lock.json',
+      'package.json',
+    ]);
     const pkg = JSON.parse(git(repo, 'show', `${branch}:package.json`));
     assert.equal(pkg.dependencies['tiny-date'], '1.2.3', 'saved at the exact version');
     const lock = JSON.parse(git(repo, 'show', `${branch}:package-lock.json`));
@@ -211,7 +224,7 @@ describe('F-228-T04 install outside the sandbox', { skip }, () => {
     };
     const { root, repo } = jobRepo(
       { dependencies: { 'tiny-util': '1.0.0' } },
-      lockOf('sample', stale, { dependencies: { 'tiny-util': '1.0.0' } }),
+      lockOf('sample', stale, { hasInstallScript: true, dependencies: { 'tiny-util': '1.0.0' } }),
     );
     const { wt, branch } = worktree(repo, root);
     const known = knownPackages([lockOf('other', { ...entry('tiny-date', '1.2.3'), ...entry('tiny-util', '1.0.0') })]);
@@ -281,7 +294,12 @@ describe('F-228 join: job, request, gate, install, restart', { skip }, () => {
             costUsd: 0,
           };
         const pkg = JSON.parse(readFileSync(join(wt, 'package.json'), 'utf8'));
-        return { testPassed: true, testSummary: `deps: ${Object.keys(pkg.dependencies ?? {}).join(',')}`, tokens: 1, costUsd: 0 };
+        return {
+          testPassed: true,
+          testSummary: `deps: ${Object.keys(pkg.dependencies ?? {}).join(',')}`,
+          tokens: 1,
+          costUsd: 0,
+        };
       },
       notify: (m) => inbox.push(m),
       installPackage: (o) => installApprovedPackage({ ...o, registry, cache }),
@@ -292,7 +310,10 @@ describe('F-228 join: job, request, gate, install, restart', { skip }, () => {
 
   it('a pre-approved request installs, commits on the job branch and restarts the job, which then finishes', async () => {
     const { repo, jobs, sortie, prompts, inbox } = setup('tiny-date');
-    const { jobId } = jobs.start({ repoId: 'sample', agent: 'claude', prompt: 'Add dates', stepId: 'F-001-T01' }, sortie);
+    const { jobId } = jobs.start(
+      { repoId: 'sample', agent: 'claude', prompt: 'Add dates', stepId: 'F-001-T01' },
+      sortie,
+    );
     await jobs.settled(jobId);
     const restarted = jobs.list().find((j) => j.jobId !== jobId)!;
     assert.ok(restarted, JSON.stringify(inbox));

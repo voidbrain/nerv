@@ -12,6 +12,7 @@ import {
   readKnownPackages,
 } from '../src/package-request.ts';
 import { JOB_RULES } from '../src/job-commands.ts';
+import { readConfig } from '../src/config.ts';
 
 const dirs: string[] = [];
 afterEach(() => {
@@ -140,12 +141,24 @@ describe('F-228-T03 the gate', () => {
       writeFileSync(join(repo, 'a.txt'), 'a\n');
       if (text !== undefined) writeFileSync(join(repo, 'package-lock.json'), text);
       execFileSync('git', ['-C', repo, 'add', '.']);
-      execFileSync('git', ['-C', repo, '-c', 'user.email=t@example.invalid', '-c', 'user.name=t', 'commit', '-qm', 'a']);
+      execFileSync('git', [
+        '-C',
+        repo,
+        '-c',
+        'user.email=t@example.invalid',
+        '-c',
+        'user.name=t',
+        'commit',
+        '-qm',
+        'a',
+      ]);
       // An uncommitted lockfile in the owner's checkout is not what the default branch uses.
       if (dirty) writeFileSync(join(repo, 'package-lock.json'), dirty);
       return { id, localPath: repo, defaultBranch: 'main' };
     };
-    const entry = (v: string) => ({ 'node_modules/tiny-date': { version: v, resolved: reg('tiny-date', v), integrity: INTEGRITY } });
+    const entry = (v: string) => ({
+      'node_modules/tiny-date': { version: v, resolved: reg('tiny-date', v), integrity: INTEGRITY },
+    });
     const repos = [
       mk('job', lock(entry('9.9.9'))),
       mk('other', lock(entry('1.2.3')), lock(entry('5.5.5'))),
@@ -155,5 +168,27 @@ describe('F-228-T03 the gate', () => {
     assert.equal(gatePackage({ name: 'tiny-date', version: '1.2.3' }, k, []).decision, 'pre-approved');
     assert.equal(gatePackage({ name: 'tiny-date', version: '9.9.9' }, k, []).decision, 'owner');
     assert.equal(gatePackage({ name: 'tiny-date', version: '5.5.5' }, k, []).decision, 'owner');
+  });
+});
+
+describe('F-228-T03 config codingPackages', () => {
+  it('takes npm packages at an exact version and refuses ranges, tags and other shapes', () => {
+    const home = mkdtempSync(join(tmpdir(), 'nerv-packages-config-'));
+    dirs.push(home);
+    const base = {
+      port: 4317,
+      language: 'en',
+      timeZone: 'Europe/Rome',
+      models: { local: { baseUrl: 'http://127.0.0.1:11434/v1', model: 'm' } },
+      base: { id: 'NERV-01', name: 'NERV-01' },
+    };
+    const write = (codingPackages: unknown) =>
+      writeFileSync(join(home, 'config.json'), JSON.stringify({ ...base, codingPackages }));
+    write(['left-pad@1.3.0', '@scope/kit@2.0.0-rc.1']);
+    assert.deepEqual(readConfig(home).codingPackages, ['left-pad@1.3.0', '@scope/kit@2.0.0-rc.1']);
+    for (const bad of [['left-pad@^1.3.0'], ['left-pad'], ['left-pad@latest'], 'left-pad@1.3.0', [1]]) {
+      write(bad);
+      assert.throws(() => readConfig(home), /codingPackages/, JSON.stringify(bad));
+    }
   });
 });

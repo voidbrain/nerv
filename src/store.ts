@@ -257,6 +257,7 @@ export class Store {
           )
           .run(randomUUID(), message, new Date().toISOString()),
       sessionLimits: this.sessionLimits,
+      packageAllowlist: () => readConfig(home).codingPackages ?? [],
     });
     return this.codingJobsValue;
   }
