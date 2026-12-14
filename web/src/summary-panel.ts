@@ -1897,7 +1897,7 @@ export class SummaryPanel {
         hint: this.procedureHint(c.kind),
       })),
       // F-166-T38: a column per harness opt-in, its name and what it does on hover.
-      ...(this.rows().some((r) => r.harnessOptIns !== undefined)
+      ...(this.rows().some((r) => r.harnessOptIns)
         ? optInColumns.map((k) => ({ id: `o:${k}`, label: this.optName(k), sortable: true, hint: this.optHelp(k) }))
         : []),
     ];

@@ -133,18 +133,18 @@ export const optInColumns = [
 export type OptIn = (typeof optInColumns)[number];
 export type OptInState = 'on' | 'off' | 'absent';
 
-/** F-166-T38: the opt-ins NERV knows; one the index does not name is absent, a value other than on, off or absent refused. */
+/**
+ * F-166-T38: the opt-ins NERV knows; one the index does not name, or names with a state NERV does not know, reads absent
+ * (an optional column never takes the Summary down); anything but an object is refused.
+ */
 const readOptIns = (v: unknown): Record<OptIn, OptInState> | null => {
   if (v === null) return null;
-  if (!v || typeof v !== 'object') throw new Error('the index sent malformed opt-ins');
+  if (!v || typeof v !== 'object' || Array.isArray(v)) throw new Error('the index sent malformed opt-ins');
   const o = v as Record<string, unknown>;
-  return Object.fromEntries(
-    optInColumns.map((k) => {
-      const state = o[k] ?? 'absent';
-      if (state !== 'on' && state !== 'off' && state !== 'absent') throw new Error('the index sent a malformed opt-in');
-      return [k, state];
-    }),
-  ) as Record<OptIn, OptInState>;
+  return Object.fromEntries(optInColumns.map((k) => [k, o[k] === 'on' || o[k] === 'off' ? o[k] : 'absent'])) as Record<
+    OptIn,
+    OptInState
+  >;
 };
 
 /** A version string the index may send, or null; refuses anything else. */
@@ -237,11 +237,16 @@ export function readHealthAnswer(value: unknown): {
         if (!y || typeof y.kind !== 'string' || !REPO.test(y.kind))
           throw new Error('the index sent a malformed review');
         const result = y.result ?? null;
-        const sentence = y.guideSentence ?? null;
-        if (sentence !== null && typeof sentence !== 'string') throw new Error('the index sent a malformed guide');
-        // F-166-T32: a guide outside docs/ is not linked (the page reads documents under docs/ only).
+        // F-166-T32: a guide is linked only as a Markdown file under docs/ (what the page can read); a sentence that is
+        // not text is left out. Neither takes the Summary down.
+        const sentence = typeof y.guideSentence === 'string' ? y.guideSentence : null;
         const guide =
-          typeof y.guide === 'string' && RESULT.test(y.guide) && !y.guide.split('/').includes('..') ? y.guide : null;
+          typeof y.guide === 'string' &&
+          RESULT.test(y.guide) &&
+          y.guide.endsWith('.md') &&
+          !y.guide.split('/').includes('..')
+            ? y.guide
+            : null;
         if (result !== null && (typeof result !== 'string' || !RESULT.test(result) || result.split('/').includes('..')))
           throw new Error('the index sent a malformed result path');
         return {

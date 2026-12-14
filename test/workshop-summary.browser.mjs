@@ -521,6 +521,12 @@ for (const [language, words] of /** @type {const} */ ([
           1,
           'Open guide where the index names a guide',
         );
+        await evaluate(
+          `[...${procs}.querySelectorAll('button.action')].find((b) => b.textContent.trim() === ${JSON.stringify(words.guide)}).click()`,
+        );
+        await until(`document.querySelector('dialog[open]')?.textContent.includes('docs/agents/audit.md')`, 10000);
+        await evaluate(`document.querySelector('dialog[open] [data-testid="li-summary-doc-close"]').click()`);
+        await until(`!document.querySelector('dialog[open]')`, 10000);
         assert.ok(
           (await evaluate(`${procs}.querySelector('[data-state="overdue"]')?.textContent ?? ''`)).includes(
             words.overdue,

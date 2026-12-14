@@ -437,7 +437,9 @@ describe("F-166-T32 each review names its guide and the guide's first sentence",
     assert.equal('guide' in w, false, 'a guide outside docs/ is not linked');
     assert.equal(w.guideSentence, null);
     assert.equal('guide' in readHealthAnswer(answer({})).projects[0].reviews[0], false, 'an index without it');
-    assert.throws(() => readHealthAnswer(answer({ guideSentence: 7 })), Error);
+    // Design review of #1673's follow-up (2026-12-14): an optional guide never takes the Summary down.
+    assert.equal(readHealthAnswer(answer({ guideSentence: 7 })).projects[0].reviews[0].guideSentence, null);
+    assert.equal('guide' in readHealthAnswer(answer({ guide: 'docs/x.json' })).projects[0].reviews[0], false);
   });
   it("finds a solution check's guide among the solution repository's reviews", () => {
     const health = readHealthAnswer({
@@ -492,14 +494,16 @@ describe("F-166-T38 each project's harness opt-ins", () => {
     version: 1,
     projects: [{ repo: 'alpha', harnessVersion: null, lastAudit: null, reviews: [], harnessOptIns: optIns }],
   });
-  it('reads on, off and absent per opt-in, absent for one the index does not name, and refuses other values', () => {
+  it('reads on, off and absent per opt-in, absent for one the index does not name or names oddly', () => {
     const p = readHealthAnswer(answer({ builtViews: 'on', estimates: 'off', unknownFlag: 'on' })).projects[0];
     assert.equal(p.harnessOptIns?.builtViews, 'on');
     assert.equal(p.harnessOptIns?.estimates, 'off');
     assert.equal(p.harnessOptIns?.entities, 'absent', 'not named: not adopted');
     assert.equal('unknownFlag' in (p.harnessOptIns ?? {}), false, 'only the opt-ins NERV knows');
     assert.equal(readHealthAnswer(answer(null)).projects[0].harnessOptIns, null, 'a cache from before it');
-    assert.throws(() => readHealthAnswer(answer({ builtViews: 'yes' })), Error);
+    // Design review (2026-12-14): a state NERV does not know reads absent rather than failing the whole Summary.
+    assert.equal(readHealthAnswer(answer({ builtViews: 'partial' })).projects[0].harnessOptIns?.builtViews, 'absent');
+    for (const bad of [[], 'on', 3]) assert.throws(() => readHealthAnswer(answer(bad)), Error);
   });
   it("lists the opt-ins in the coordinator's order", () => {
     assert.deepEqual(optInColumns, [
