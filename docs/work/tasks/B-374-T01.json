@@ -4,7 +4,7 @@
   "parent": "B-374",
   "title": "Failing test, then fetch the remote and start the job worktree from origin/<default>",
   "goal": "Failing test, then fetch the remote and start the job worktree from origin/<default>",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "A job worktree starts from origin/<default> after a git fetch of that remote; a test with a stale local main proves it"
   ],
@@ -34,6 +34,10 @@
     {
       "pr": 1618,
       "note": "recorded"
+    },
+    {
+      "pr": 1620,
+      "note": "built: fetch origin, start the job worktree from origin/<default>"
     }
   ],
   "areas": [

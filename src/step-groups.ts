@@ -78,7 +78,10 @@ function atTime(day: string, hour: number, minute = 0): number {
 }
 
 /** An owner session, at its kept time (F-170-T30) or the evening's; its id is the calendar's. */
-export function sessionGroup(s: ForecastSession, nodes: readonly WorkGraphNode[]): StepGroup {
+export function sessionGroup(
+  s: ForecastSession,
+  nodes: readonly WorkGraphNode[],
+): Extract<StepGroup, { kind: 'session' }> {
   const [h, m] = s.time ? s.time.split(':').map(Number) : [SESSION_HOUR, 0];
   return {
     kind: 'session',
@@ -92,7 +95,7 @@ export function sessionGroup(s: ForecastSession, nodes: readonly WorkGraphNode[]
 }
 
 /** A night run, from the night hour; its id is the calendar's. */
-export function nightGroup(n: ForecastNight, nodes: readonly WorkGraphNode[]): StepGroup {
+export function nightGroup(n: ForecastNight, nodes: readonly WorkGraphNode[]): Extract<StepGroup, { kind: 'night' }> {
   return {
     kind: 'night',
     id: 'night-' + n.day,
@@ -101,6 +104,19 @@ export function nightGroup(n: ForecastNight, nodes: readonly WorkGraphNode[]): S
     hours: n.hours,
     steps: stepsOf(n.items, nodes),
   };
+}
+
+/**
+ * F-181-T38 (the approved mock's Planned panel, "1 of 3 h", "3 h free"): the hours a slot holds out of its length: a
+ * night's work out of the night queue's hours (`nightHours`), a session's steps out of its minutes.
+ */
+export function slotFill(
+  g: Extract<StepGroup, { kind: 'session' | 'night' }>,
+  nightHours: number,
+): { filled: number; of: number } {
+  if (g.kind === 'night') return { filled: g.hours, of: nightHours };
+  const filled = g.steps.reduce((sum, s) => sum + (s.hours ?? 0), 0);
+  return { filled: Math.round(filled * 100) / 100, of: g.minutes / 60 };
 }
 
 /** F-170-T16: a step's card in a session or night (🧱 Bricks CalendarItem): project icon, title, hours, one line. */
