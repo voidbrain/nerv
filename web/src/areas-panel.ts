@@ -87,7 +87,7 @@ import { sectionOpen, setSectionOpen, type SideSection } from './side-sections.t
           </ol>
         </bx-disclosure>
       </div>
-      <!-- F-164-T81: the Queues section sits between Done and Areas (docs/decisions/workshop-v2.md). -->
+      <!-- The Queues section sits between Done and Areas (docs/decisions/workshop-v2.md). -->
       <ng-content select="nerv-queues-panel" />
       <div data-testid="wg-sec-areas">
       <bx-disclosure [summary]="t().wgAreas" [open]="opened().areas" (openChange)="setOpen('areas', $event)">
