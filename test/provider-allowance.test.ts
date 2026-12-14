@@ -7,6 +7,7 @@ import type { WorkGraphNode } from '../src/live-index.ts';
 import type { UsageProvider } from '../src/usage-allowance.ts';
 import {
   allowancePlan,
+  upgradeWith,
   allowanceText,
   landedByProvider,
   providerAllowances,
@@ -115,8 +116,9 @@ test("F-170-T25: the last 7 days' landed agent hours count for the provider of t
     job('H', 'claude', '2030-01-06T08:00:00Z'),
   ];
   // A: the newest job (claude) counts its 3 actual hours; B its 5-hour estimate; C codex; D API credit, F a local model,
-  // G no job, E older than 7 days and H the owner's: none.
-  assert.deepEqual(landedByProvider(nodes, jobs, now), { claude: 8, codex: 2 });
+  // G no NERV job: Claude, the agent an unnamed queue runs (most steps land from sessions outside NERV); E older than
+  // 7 days and H the owner's: none.
+  assert.deepEqual(landedByProvider(nodes, jobs, now), { claude: 14, codex: 2 });
 });
 
 test("F-170-T25: a provider's allowance is its landed hours over the week's share used, else 'allowance unknown'", () => {
@@ -129,6 +131,7 @@ test("F-170-T25: a provider's allowance is its landed hours over the week's shar
       usage('gemini', [week(0, resets)]),
     ],
     { claude: 8, antigravity: 3, gemini: 2 },
+    now,
   );
   assert.deepEqual(a, [
     { provider: 'claude', hours: 20, used: 0.4, resetsAt: resets },
@@ -238,4 +241,34 @@ test('F-170-T25: an allowance in words, English and Italian, or unknown', () => 
   assert.equal(allowanceText(a, en), 'Claude: 20 h a week, 40% used');
   assert.equal(allowanceText(a, it), 'Claude: 20 h a settimana, 40% usato');
   assert.equal(allowanceText({ ...a, provider: 'codex', hours: null }, en), 'Codex: allowance unknown');
+});
+
+test('F-170-T25: a snapshot whose week already reset counts from the next reset, with nothing used yet', () => {
+  const past = now - 13 * DAY;
+  const [a] = providerAllowances([usage('claude', [week(60, past)])], { claude: 6 }, now);
+  // 13 days after the snapshot's reset, the week resets again in a day and this week's share is not known: none used.
+  assert.deepEqual(a, { provider: 'claude', hours: 10, used: 0, resetsAt: past + 14 * DAY });
+});
+
+test("F-170-T25: a queue the plan does not name runs Claude: an owner's queue past the set is capped too", () => {
+  const plan = { ...claudeWeek(10, 0.5), queues: {} };
+  assert.deepEqual(starts(plan), starts(claudeWeek(10, 0.5)));
+});
+
+test('F-170-T25: the what-if keeps only the queues that exist', () => {
+  assert.deepEqual(queueRunners({ queues: 1 }, [], now, { 3: 'codex' }), { 1: 'claude' });
+});
+
+test("F-170-T25: a plan upgrade stays in its fields' ranges: × 1.5 to 20, from week 0 to 7, 1 to 12 whole weeks", () => {
+  const base = { provider: 'claude', factor: 2, from: 0, weeks: 1 };
+  assert.deepEqual(upgradeWith(null, { provider: 'claude' }), base);
+  assert.equal(upgradeWith(base, { provider: '' }), null);
+  assert.deepEqual(upgradeWith(base, { factor: 0 }), { ...base, factor: 1.5 });
+  assert.deepEqual(upgradeWith(base, { factor: 99 }), { ...base, factor: 20 });
+  assert.deepEqual(upgradeWith(base, { factor: Number.NaN }), base);
+  assert.deepEqual(upgradeWith(base, { weeks: 2.6 }), { ...base, weeks: 3 });
+  assert.deepEqual(upgradeWith(base, { weeks: 40 }), { ...base, weeks: 12 });
+  assert.deepEqual(upgradeWith(base, { from: -1 }), base);
+  assert.deepEqual(upgradeWith(base, { from: 9 }), { ...base, from: 7 });
+  assert.equal(upgradeWith(null, { factor: 3 }), null);
 });
