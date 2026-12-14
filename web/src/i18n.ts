@@ -1280,6 +1280,8 @@ export const messages = {
     wgPanelResize: 'Ridimensiona il pannello (frecce su e giù)',
     wgHours: 'h',
     wgLoading: 'Lettura del grafo del lavoro…',
+    wgDoneLoading: 'Lettura dei passi fatti…',
+    wgDoneFailed: 'I passi fatti non si leggono: possono mancare o essere vecchi.',
     mdlTitle: 'Modelli',
     mdlTitleEva: 'MAGI · modelli',
     mdlHint:
@@ -2593,6 +2595,8 @@ export const messages = {
     wgPanelResize: 'Resize the panel (Up and Down arrows)',
     wgHours: 'h',
     wgLoading: 'Reading the work graph…',
+    wgDoneLoading: 'Reading the done steps…',
+    wgDoneFailed: 'The done steps could not be read: some may be missing or out of date.',
     mdlTitle: 'Models',
     mdlTitleEva: 'MAGI · models',
     mdlHint: 'Choose which model each role and pilot uses. Filter by name or category, sort A–Z or strongest first.',

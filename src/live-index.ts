@@ -206,6 +206,9 @@ export interface WorkGraphEdge {
   crossRepo: boolean;
   /** F-164-T60: a line the Workshop draws through hidden steps (dashed); never from the index. */
   bridged?: boolean;
+  /** F-214-T02 (coordinator:B-030-T02): on a part's page, whether the prerequisite is done, and then its title. */
+  met?: boolean;
+  title?: string;
 }
 
 export interface WorkGraphProblem {
@@ -300,6 +303,8 @@ export type LiveIndexGraphView =
       snapshot: string | null;
       unknown: { repo: string; reason: string }[];
       graph: WorkGraphData;
+      /** F-214-T02: the part read: open or done steps, or all of them (also an index that does not serve parts). */
+      part?: 'open' | 'done' | 'all';
     }
   | { state: 'not-set-up'; commands: string[] }
   | { state: 'off' }
@@ -397,7 +402,13 @@ export function readWorkGraphAnswer(value: unknown): {
       }),
     edges: rawEdges
       .filter((e) => e && typeof e.from === 'string' && typeof e.to === 'string')
-      .map((e) => ({ from: text(e.from, 120), to: text(e.to, 120), crossRepo: Boolean(e.crossRepo) })),
+      .map((e) => ({
+        from: text(e.from, 120),
+        to: text(e.to, 120),
+        crossRepo: Boolean(e.crossRepo),
+        ...(typeof e.met === 'boolean' ? { met: e.met } : {}),
+        ...(e.met === true && typeof e.title === 'string' ? { title: text(e.title, 300) } : {}),
+      })),
     repos: readRepoNames(a.repos),
     records: readRecords(a.records),
     sourceProblems: (Array.isArray(a.sourceProblems) ? (a.sourceProblems as Record<string, unknown>[]) : [])
@@ -449,6 +460,79 @@ export function readWorkGraphAnswer(value: unknown): {
         }
       : null,
   };
+}
+
+/**
+ * F-214-T02: the pages of work_graph's parts (coordinator:B-030-T02) as one graph: each node and edge once, the nodes
+ * by id as the whole answer orders them (so a part drawn first keeps its order), a done step's edges from its
+ * prerequisites (the done part sends none), the records of the page that has them; the rest is computed on the whole graph and the same on every page, so it comes from the first.
+ */
+export function mergeWorkGraphParts(parts: readonly WorkGraphData[]): WorkGraphData {
+  const [first] = parts;
+  if (!first) throw new Error('no work graph part to merge');
+  const nodes = new Map<string, WorkGraphNode>();
+  const edges = new Map<string, WorkGraphEdge>();
+  for (const p of parts) {
+    for (const n of p.nodes) if (!nodes.has(n.id)) nodes.set(n.id, n);
+    for (const e of p.edges) if (!edges.has(`${e.from}\u0000${e.to}`)) edges.set(`${e.from}\u0000${e.to}`, e);
+  }
+  // The done part's pages carry no edges: a done step's edges come back from its prerequisites, as the whole answer.
+  for (const n of nodes.values()) {
+    if (n.state !== 'done') continue;
+    for (const from of n.dependsOn) {
+      const pre = nodes.get(from);
+      if (pre && !edges.has(`${from}\u0000${n.id}`))
+        edges.set(`${from}\u0000${n.id}`, { from, to: n.id, crossRepo: pre.repo !== n.repo });
+    }
+  }
+  return {
+    ...first,
+    nodes: [...nodes.values()].sort((a, b) => a.id.localeCompare(b.id)),
+    edges: [...edges.values()],
+    records: parts.find((p) => p.records.length)?.records ?? [],
+  };
+}
+
+/**
+ * F-214-T02: a freshly read open part with the done steps already drawn, kept until the done part is read again, so a
+ * refresh never empties what shows done work; a step now open is the open part's.
+ */
+export function keepDoneNodes(open: WorkGraphData, drawn: WorkGraphData | null): WorkGraphData {
+  const done = (drawn?.nodes ?? []).filter((n) => n.state === 'done');
+  return done.length ? mergeWorkGraphParts([open, { ...open, nodes: done, edges: [], records: [] }]) : open;
+}
+
+/** F-214-T02: a done prerequisite the open part names only by its met edge, until the done part arrives. */
+export interface MetPrerequisite {
+  id: string;
+  title: string;
+  state: 'done';
+  status: 'done';
+  ownerKind: null;
+  dependsOn: string[];
+  block: null;
+  closedOn: null;
+  notBefore: null;
+}
+
+/** F-214-T02: the done prerequisites the graph's met edges name and its nodes do not hold yet, by id. */
+export function metPrerequisites(graph: Pick<WorkGraphData, 'nodes' | 'edges'>): Map<string, MetPrerequisite> {
+  const held = new Set(graph.nodes.map((n) => n.id));
+  const out = new Map<string, MetPrerequisite>();
+  for (const e of graph.edges)
+    if (e.met && !held.has(e.from) && !out.has(e.from))
+      out.set(e.from, {
+        id: e.from,
+        title: e.title ?? '',
+        state: 'done',
+        status: 'done',
+        ownerKind: null,
+        dependsOn: [],
+        block: null,
+        closedOn: null,
+        notBefore: null,
+      });
+  return out;
 }
 
 /** F-164-T14: a record's Markdown or a step's JSON from the coordinator's `record_document` (coordinator:F-031). */

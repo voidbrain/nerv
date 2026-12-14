@@ -357,6 +357,7 @@
         "test/workshop-filters.browser.mjs",
         "test/workshop-river.browser.mjs",
         "test/work-graph.browser.mjs",
+        "test/work-graph-parts.browser.mjs",
         "test/card-ids.browser.mjs",
         "test/mobile-viewport.browser.mjs",
         "test/running-agents.browser.mjs",

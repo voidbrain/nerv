@@ -4,7 +4,7 @@
   "parent": "F-214",
   "title": "Load open pages first, done pages in the background",
   "goal": "Load open pages first, done pages in the background",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "The live-index client reads work_graph's open part page by page (cursor), renders, then reads the done part in the background; views that show done work (River past zone, Show done, Done filters) fill in when it arrives and say it is loading meanwhile",
     "Tests across the client and a view, with an invented answer over 1000 nodes in pages: open views render before any done page is read; nothing shown today is missing once all pages arrived"
@@ -34,7 +34,11 @@
     "agentHours": 4
   },
   "category": "code",
-  "prs": [],
+  "prs": [
+    {
+      "pr": 1610
+    }
+  ],
   "areas": [
     "workshop-and-planning"
   ]
