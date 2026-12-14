@@ -1,6 +1,7 @@
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync } from 'node:fs';
 import { delimiter, dirname, join, resolve } from 'node:path';
+import type { AgentUsage } from './coding-usage.ts';
 
 export interface AllowedCodingRepo {
   id: string;
@@ -21,6 +22,8 @@ export interface CodingJobAgentOutput {
   costUsd: number;
   /** F-090-T14: the agent stopped at its usage or session limit (Claude). */
   limit?: { sessionId: string; resetAt: number };
+  /** F-166-T27: the usage deltas the agent reported, for the work-usage store; absent or empty when none. */
+  usage?: AgentUsage[];
 }
 
 export type CodingJobAgentRunner = (
@@ -46,6 +49,8 @@ export interface CodingJobResult {
     costUsd: number;
   };
   limit?: { sessionId: string; resetAt: number };
+  /** F-166-T27: the usage deltas the agent reported. */
+  usage?: AgentUsage[];
 }
 
 export interface CodingJobPushRequest {
@@ -276,6 +281,7 @@ export async function runCodingJobInWorktree(
         diffSummary: summarizeWorktreeDiff(worktreePath),
         testResult: { passed: false, summary: 'Cancelled before completion' },
         spend: { tokens: out.tokens, costUsd: out.costUsd },
+        ...(out.usage ? { usage: out.usage } : {}),
       };
     }
     return {
@@ -287,6 +293,7 @@ export async function runCodingJobInWorktree(
       testResult: { passed: out.testPassed, summary: out.testSummary },
       spend: { tokens: out.tokens, costUsd: out.costUsd },
       ...(out.limit ? { limit: out.limit } : {}),
+      ...(out.usage ? { usage: out.usage } : {}),
     };
   } catch (err) {
     if (controller.signal.aborted) {

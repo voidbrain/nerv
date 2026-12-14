@@ -4,7 +4,7 @@
   "parent": "F-166",
   "title": "NERV's coding jobs record their token counts in the work-usage store",
   "goal": "Tokens per session has numbers for jobs NERV runs",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Owner 2026-12-08 in chat (\"2a\"): NERV records the token counts of the agent jobs it runs itself (the EVA runner sees the usage when a job ends), not the Harness launch import",
     "A failing test first: a finished coding job run by NERV writes its input and output token counts to the work-usage store in the shape F-166-T21 reads (privately: never in git, never sent); a job whose agent reports no usage records nothing rather than a zero",
@@ -14,7 +14,8 @@
     "2026-12-13 (Queue C batch 5, #1577): skipped, not started. docs/design/F-166-T27.md still lists its questions for the review, and no review is recorded. A second writer of the private work-usage store is a privacy change, which the queue rules send to that review first.",
     "2026-12-13 (queue 2 batch 15, #1584): skipped, not started. The fresh-context design review of docs/design/F-166-T27.md (a second writer of the private work-usage store) is still not recorded.",
     "2026-12-14: design review recorded in docs/design/F-166-T27.md (go with changes: delta import with no --format, activity coding, Codex turns as a list, one store path, crash recovery; run the tool as a child process). 🧑 Owner decides before the build: does Tokens per session count only review jobs, or also build (coding) jobs?",
-    "Owner 2026-12-14 in chat: \"build jobs too\": Tokens per session counts build (coding) jobs and review jobs, shown split by activity; F-166-T21 reader widens in the same change and F-166-T22 checks it. Design review: branch docs/f166-t27-design-review (go with changes)."
+    "Owner 2026-12-14 in chat: \"build jobs too\": Tokens per session counts build (coding) jobs and review jobs, shown split by activity; F-166-T21 reader widens in the same change and F-166-T22 checks it. Design review: branch docs/f166-t27-design-review (go with changes).",
+    "2026-12-14: implemented on branch feat/f166-t27-coding-usage (PR freeze: no PR yet). src/coding-usage.ts runs tools/work-usage.mjs as a child process: start (activity coding, item and task from the step), one validated delta import per agent usage report (no --format, source nerv-coding-job, eventId <run id>:<n>: Claude one, Codex one per turn, claude-sdk from its result), finish (done, failed, interrupted; coverage complete, partial or unavailable); --store from workUsageStore, the resolver src/server.ts uses; a run a restart left open (SQLite coding_usage_jobs) is finished interrupted with coverage unavailable; every store error is logged and never changes the job. F-166-T21's reader now counts build (coding) jobs too, each row with its activity; the Adoption line keeps the overall average for its state and adds the averages per activity, for example \"(review 1400 → 1000; build 4000 → 3000)\" (assumption: review and build jobs together decide worked or worse). Tests failing first: test/coding-usage.test.ts (real tool against an invented store); test/review-tokens.test.ts and the parse expectations in test/coding-agents.test.ts and test/claude-sdk-runner.test.ts changed deliberately (owner 2026-12-14 and the usage field). F-166-T22 checks it live."
   ],
   "dependsOn": [
     "F-166-T21"

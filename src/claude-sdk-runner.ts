@@ -2,7 +2,7 @@ import type { DatabaseSync } from 'node:sqlite';
 import { existsSync, realpathSync } from 'node:fs';
 import { dirname, isAbsolute, relative, resolve } from 'node:path';
 import { query as sdkQuery, type Options, type SDKMessage } from '@anthropic-ai/claude-agent-sdk';
-import { scrubAgentEnv } from './coding-agents.ts';
+import { claudeUsage, scrubAgentEnv } from './coding-agents.ts';
 import { gitCommandEnv, toolDirs, type CodingJobAgentRunner } from './coding-job.ts';
 import { redactOutput } from './coding-job-output.ts';
 import { JOB_RULES, jobCommandVerdict, jobHookOutput, jobSandbox } from './job-commands.ts';
@@ -246,10 +246,17 @@ export function createClaudeSdkRunner(options: ClaudeSdkRunnerOptions): CodingJo
           testSummary: `Stopped: the job reached its API-credit cap of ${usd(budget)} (spent ${usd(costUsd)}).`,
           tokens,
           costUsd,
+          usage: claudeUsage(result.usage),
         };
       const text =
         result.subtype === 'success' ? result.result : `claude-sdk ${result.subtype}: ${result.errors.join('; ')}`;
-      return { testPassed: !result.is_error, testSummary: tail(hide(text)), tokens, costUsd };
+      return {
+        testPassed: !result.is_error,
+        testSummary: tail(hide(text)),
+        tokens,
+        costUsd,
+        usage: claudeUsage(result.usage),
+      };
     } catch (err) {
       if (stopped) throw new Error(`claude-sdk ${stopped}`);
       throw new Error(hide(`claude-sdk could not run: ${err instanceof Error ? err.message : String(err)}`));

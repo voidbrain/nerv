@@ -71,7 +71,12 @@ describe('F-166-T27 coding jobs record their token counts in the work-usage stor
       JSON.stringify({
         type: 'result',
         result: 'ok',
-        usage: { input_tokens: 300, output_tokens: 300, cache_read_input_tokens: 1000, cache_creation_input_tokens: 200 },
+        usage: {
+          input_tokens: 300,
+          output_tokens: 300,
+          cache_read_input_tokens: 1000,
+          cache_creation_input_tokens: 200,
+        },
       }),
     );
     assert.deepEqual(claude.usage, [claudeUsage]);
@@ -94,7 +99,10 @@ describe('F-166-T27 coding jobs record their token counts in the work-usage stor
 
   it('a finished job writes its job (activity coding), its usage events and a complete finished row', async () => {
     const usageStore = temp('nerv-usage-store-');
-    const codexTurns = [claudeUsage, { ...claudeUsage, inputTokens: 100, outputTokens: 50 }];
+    const codexTurns = [
+      claudeUsage,
+      { ...claudeUsage, inputTokens: 100, outputTokens: 50, cacheReadTokens: 0, cacheWriteTokens: 0 },
+    ];
     const { store, notes, logs, sortie } = setup(
       { testPassed: true, testSummary: 'ok', tokens: 9, costUsd: 0, usage: codexTurns },
       usageStore,
@@ -189,7 +197,10 @@ describe('F-166-T27 coding jobs record their token counts in the work-usage stor
     try {
       const first = new CodingUsageLedger({ db, store: usageStore, log: () => {} });
       await first.start('job-left1', { repository: 'sample', agent: 'claude' });
-      assert.deepEqual(readAll(join(usageStore, 'jobs'), (f) => f.endsWith('.finished.json')), []);
+      assert.deepEqual(
+        readAll(join(usageStore, 'jobs'), (f) => f.endsWith('.finished.json')),
+        [],
+      );
       const after = new CodingUsageLedger({ db, store: usageStore, log: () => {} });
       await after.recovered;
       const [finished] = readAll(join(usageStore, 'jobs'), (f) => f.endsWith('.finished.json'));

@@ -117,7 +117,17 @@ describe('F-090-T06 coding agent adapters', () => {
         usage: { input_tokens: 100, output_tokens: 20, cache_read_input_tokens: 5 },
       }),
     );
-    assert.deepEqual(out, { ok: true, text: 'Done: 3 tests pass', tokens: 125, costUsd: 0.42, sessionId: 's-1' });
+    // F-166-T27: the usage delta for the work-usage store comes with the result (input includes the cache counts).
+    assert.deepEqual(out, {
+      ok: true,
+      text: 'Done: 3 tests pass',
+      tokens: 125,
+      costUsd: 0.42,
+      sessionId: 's-1',
+      usage: [
+        { inputTokens: 105, outputTokens: 20, cacheReadTokens: 5, cacheWriteTokens: null, reasoningTokens: null },
+      ],
+    });
     assert.equal(
       parseAgentOutput('claude', JSON.stringify({ type: 'result', is_error: true, result: 'limit' })).ok,
       false,
@@ -132,7 +142,18 @@ describe('F-090-T06 coding agent adapters', () => {
       { type: 'turn.completed', usage: { input_tokens: 7, output_tokens: 3 } },
     ];
     const out = parseAgentOutput('codex', lines.map((l) => JSON.stringify(l)).join('\n') + '\nnot json\n');
-    assert.deepEqual(out, { ok: true, text: 'final answer', tokens: 25, costUsd: null, sessionId: null });
+    // F-166-T27: one usage delta per turn for the work-usage store.
+    assert.deepEqual(out, {
+      ok: true,
+      text: 'final answer',
+      tokens: 25,
+      costUsd: null,
+      sessionId: null,
+      usage: [
+        { inputTokens: 10, outputTokens: 5, cacheReadTokens: null, cacheWriteTokens: null, reasoningTokens: null },
+        { inputTokens: 7, outputTokens: 3, cacheReadTokens: null, cacheWriteTokens: null, reasoningTokens: null },
+      ],
+    });
   });
 
   it('keeps OpenCode text as the result, local cost 0', () => {
@@ -142,6 +163,7 @@ describe('F-090-T06 coding agent adapters', () => {
       tokens: 0,
       costUsd: 0,
       sessionId: null,
+      usage: [],
     });
   });
 
@@ -179,7 +201,15 @@ describe('F-090-T06 coding agent adapters', () => {
         env: { PATH: process.env.PATH ?? '', HOME: '/h', NERV_SECRET: 'no' },
       });
       const out = await run(fake.work, 'fix it', new AbortController().signal);
-      assert.deepEqual(out, { testPassed: true, testSummary: 'ok', tokens: 7, costUsd: 0.1 });
+      assert.deepEqual(out, {
+        testPassed: true,
+        testSummary: 'ok',
+        tokens: 7,
+        costUsd: 0.1,
+        usage: [
+          { inputTokens: 3, outputTokens: 4, cacheReadTokens: null, cacheWriteTokens: null, reasoningTokens: null },
+        ],
+      });
       const rec = fake.recorded();
       assert.equal(rec.cwd, (await import('node:fs')).realpathSync(fake.work));
       assert.equal(rec.argv[1], 'fix it');

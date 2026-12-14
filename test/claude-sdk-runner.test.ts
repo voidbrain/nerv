@@ -120,6 +120,8 @@ describe('F-213-T02: a queue step on the Claude Agent SDK, billed to the API cre
       testSummary: 'Committed the change.',
       tokens: 1160,
       costUsd: 0.12,
+      // F-166-T27: the result's usage delta for the work-usage store; this invented result reports none.
+      usage: [],
     });
     assert.deepEqual(credit.grants, [{ budgetUsd: 1, revoked: true }], 'the token is revoked when the job ends');
   });

@@ -54,6 +54,7 @@ import { createAgentRunner } from './coding-agents.ts';
 import { ApiCreditSpend, createClaudeSdkRunner, readApiCreditKey } from './claude-sdk-runner.ts';
 import { ApiCreditProxy } from './api-credit-proxy.ts';
 import { Lander } from './lander.ts';
+import { CodingUsageLedger, workUsageStore } from './coding-usage.ts';
 import { CodingJobs, type CodingPrProposal } from './coding-job-runner.ts';
 import { randomUUID } from 'node:crypto';
 import { GmailClient } from './gmail.ts';
@@ -252,6 +253,8 @@ export class Store {
               ...(model ? { model } : {}),
             })
           : createAgentRunner(agent, { timeoutMs: 30 * 60_000, maxBudgetUsd: 2, ...(model ? { model } : {}) }),
+      // F-166-T27: the store the server reads (workUsageStore); a store error is logged, never the job's.
+      usage: new CodingUsageLedger({ db: this.db, store: workUsageStore(), log: (m) => console.error(m) }),
       notify: (message) =>
         this.db
           .prepare(

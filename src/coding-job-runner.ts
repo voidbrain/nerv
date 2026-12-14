@@ -8,6 +8,7 @@ import {
   type CodingJobAgentRunner,
   type CodingJobResult,
 } from './coding-job.ts';
+import type { CodingUsageLedger } from './coding-usage.ts';
 import { EvaJobs } from './eva-jobs.ts';
 import { SDK_MODELS } from './claude-sdk-runner.ts';
 import { defaultGh, findCodingJob, type GhRunner } from './coding-job-view.ts';
@@ -47,7 +48,16 @@ export interface CodingJobDeps {
   sessionLimits?: SessionLimitResumes;
   /** F-224: makes the job's Open PR card (once per job); absent, the owner opens it from the job view. */
   proposePr?: (proposal: CodingPrProposal) => void;
+  /** F-166-T27: records each run's token counts in the private work-usage store; absent, nothing is recorded. */
+  usage?: CodingUsageLedger;
 }
+
+const PROVIDER: Record<CodingJobAgent, string> = {
+  claude: 'anthropic',
+  'claude-sdk': 'anthropic',
+  codex: 'openai',
+  opencode: 'ollama',
+};
 
 /**
  * F-090-T14: OpenCode talks to Ollama directly, so the brain's per-model budget never sees its calls. A job on a local
@@ -216,6 +226,18 @@ export class CodingJobs {
       this.recent.delete(old);
     const controller = new AbortController();
     this.controllers.set(runId, controller);
+    void this.deps.usage?.start(runId, {
+      repository: repo.id,
+      agent: input.agent,
+      ...(input.stepId ? { stepId: input.stepId } : {}),
+      ...(input.model ? { model: input.model } : {}),
+    });
+    // F-166-T27: the store write never decides the job's result (the ledger logs and goes on).
+    const record = (outcome: 'done' | 'failed' | 'interrupted', res?: CodingJobResult) =>
+      this.deps.usage?.finish(runId, outcome, res?.usage, {
+        provider: PROVIDER[input.agent],
+        model: input.model ?? null,
+      });
     const ended = (state: CodingJobSummary['state']) => {
       summary.state = state;
       output.end();
@@ -227,13 +249,18 @@ export class CodingJobs {
       this.deps.runnerFor(input.agent, input.model),
       { onOutput: (chunk) => output.append(chunk), signal: controller.signal },
     ).then(
-      (res) => {
+      async (res) => {
         freeLease();
         ended(res.limit ? 'failed' : res.status);
+        const recorded = record(
+          res.limit || res.status === 'cancelled' ? 'interrupted' : res.status === 'completed' ? 'done' : 'failed',
+          res,
+        );
         const limited = this.handOff(runId, res);
         if (limited) {
           this.jobs.finish(`coding-${runId}`, 'failed', 'usage limit');
           this.deps.notify(limited);
+          await recorded;
           return res;
         }
         this.jobs.finish(
@@ -247,14 +274,17 @@ export class CodingJobs {
             `${res.spend.tokens} tokens${res.spend.costUsd ? `, $${res.spend.costUsd.toFixed(2)}` : ''}. ${res.testResult.summary.slice(0, 300)}`,
         );
         this.proposePr(repo, jobId, input.stepId, res);
+        await recorded;
         return res;
       },
-      (err: unknown) => {
+      async (err: unknown) => {
         freeLease();
         ended('failed');
+        const recorded = record('failed');
         const why = err instanceof Error ? err.message : String(err);
         this.jobs.finish(`coding-${runId}`, 'failed', why);
         this.deps.notify(`Coding job ${runId} (${repo.id}, ${input.agent}) could not run: ${why.slice(0, 300)}`);
+        await recorded;
         return undefined;
       },
     );

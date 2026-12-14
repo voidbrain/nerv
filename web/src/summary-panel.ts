@@ -1668,7 +1668,11 @@ export class SummaryPanel {
     if (e.state === 'waiting') return `${t.smEffect} (${what}): ${t.smEffectWaiting}`;
     if (e.state === 'not measured') return `${t.smEffect} (${what}): ${t.smEffectNotMeasured}`;
     const word = e.state === 'worked' ? t.smEffectWorked : e.state === 'worse' ? t.smEffectWorse : t.smEffectSame;
-    return `${t.smEffect} (${what}): ${word}, ${e.before} → ${e.after}`;
+    // F-166-T27: tokens split by activity, review and build jobs (owner 2026-12-14).
+    const split = (e.byActivity ?? [])
+      .map((a) => `${a.activity === 'review' ? t.smActivityReview : t.smActivityCoding} ${a.before} → ${a.after}`)
+      .join('; ');
+    return `${t.smEffect} (${what}): ${word}, ${e.before} → ${e.after}${split ? ` (${split})` : ''}`;
   }
 
   /** Saves the mark on the open result's run and closes the dialog; a refusal is said in the dialog. */

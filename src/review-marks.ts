@@ -126,13 +126,23 @@ export function resultsToCheck(
 }
 
 export type AdoptionEffect =
-  | { state: 'worked' | 'no change' | 'worse'; before: number; after: number }
+  | {
+      state: 'worked' | 'no change' | 'worse';
+      before: number;
+      after: number;
+      /** F-166-T27: tokens only, the same averages per activity counted on both sides. */
+      byActivity?: { activity: ReviewJobTokens['activity']; before: number; after: number }[];
+    }
   | { state: 'waiting' }
   | { state: 'not measured'; why: 'findings' | 'skills' | 'tokens' };
 
-/** F-166-T21: one review job's counted tokens (input plus output), from the private work-usage store. */
+/** F-166-T27 (owner 2026-12-14): Tokens per session counts review and build (coding) jobs, shown split by activity. */
+export const TOKEN_ACTIVITIES = ['review', 'coding'] as const;
+
+/** F-166-T21: one review or build job's counted tokens (input plus output), from the private work-usage store. */
 export interface ReviewJobTokens {
   repo: string;
+  activity: (typeof TOKEN_ACTIVITIES)[number];
   started: string;
   tokens: number;
 }
@@ -141,7 +151,8 @@ export interface ReviewJobTokens {
  * F-166-T12: what an accepted result changed, measured at the review's next run: findings still open (fewer worked),
  * or the named skill used (1) or not (0). F-166-T21: tokens compare the average per review job of that repository in
  * the accepted run (after the run before it, up to its day) with the next run's (after the accepted day, up to the
- * next run's day); not measured while either side has no counted job. Null for a decline, a mark with no measure or
+ * next run's day); not measured while either side has no counted job. F-166-T27: review and build jobs together decide
+ * the state; byActivity splits the averages by activity. Null for a decline, a mark with no measure or
  * no runs.
  */
 export function adoptionEffect(
@@ -156,16 +167,26 @@ export function adoptionEffect(
   if (!next) return { state: 'waiting' };
   let before: number, after: number;
   if (m.measure === 'tokens') {
-    const average = (from: string, to: string): number | null => {
+    const average = (from: string, to: string, activity?: string): number | null => {
       const jobs = tokens.filter(
-        (j) => j.repo === m.repo && j.started.slice(0, 10) > from && j.started.slice(0, 10) <= to,
+        (j) =>
+          j.repo === m.repo &&
+          (!activity || j.activity === activity) &&
+          j.started.slice(0, 10) > from &&
+          j.started.slice(0, 10) <= to,
       );
       return jobs.length ? Math.round(jobs.reduce((n, j) => n + j.tokens, 0) / jobs.length) : null;
     };
-    const [b, a] = [average(previous?.date ?? '', run.date), average(run.date, next.date)];
+    const sides = (activity?: string) =>
+      [average(previous?.date ?? '', run.date, activity), average(run.date, next.date, activity)] as const;
+    const [b, a] = sides();
     if (b === null || a === null) return { state: 'not measured', why: 'tokens' };
     [before, after] = [b, a];
-    return { state: after < before ? 'worked' : after === before ? 'no change' : 'worse', before, after };
+    const byActivity = TOKEN_ACTIVITIES.flatMap((activity) => {
+      const [x, y] = sides(activity);
+      return x === null || y === null ? [] : [{ activity, before: x, after: y }];
+    });
+    return { state: after < before ? 'worked' : after === before ? 'no change' : 'worse', before, after, byActivity };
   }
   if (m.measure === 'findings') {
     if (run.openFindings === null || next.openFindings === null) return { state: 'not measured', why: 'findings' };

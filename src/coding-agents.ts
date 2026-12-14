@@ -1,5 +1,6 @@
 import { spawn } from 'node:child_process';
 import { gitCommandEnv, toolDirs, type CodingJobAgentRunner } from './coding-job.ts';
+import type { AgentUsage } from './coding-usage.ts';
 import { JOB_RULES, jobCliSettings } from './job-commands.ts';
 
 /**
@@ -30,6 +31,8 @@ export interface AgentResult {
   sessionId: string | null;
   /** F-090-T14: the agent stopped at its usage or session limit; when it resets (epoch ms). */
   limitResetAt?: number;
+  /** F-166-T27: each usage delta the agent reported (Claude one, Codex one per turn); empty when it reported none. */
+  usage: AgentUsage[];
 }
 
 /** F-090-T14: a Claude usage or session limit in an agent's text, with its reset time when the text gives one. */
@@ -70,6 +73,27 @@ export function buildAgentCommand(kind: CodingAgentKind, input: AgentCommandInpu
 }
 
 const num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v : 0);
+const known = (v: unknown) => (Number.isSafeInteger(v) && (v as number) >= 0 ? (v as number) : null);
+
+/** F-166-T27: Claude's usage object (CLI result, Agent SDK result) as one delta, input with its cache counts. */
+export function claudeUsage(raw: unknown): AgentUsage[] {
+  const u = (raw ?? {}) as Record<string, unknown>;
+  const [input, read, write] = [
+    known(u.input_tokens),
+    known(u.cache_read_input_tokens),
+    known(u.cache_creation_input_tokens),
+  ];
+  if (input === null && known(u.output_tokens) === null) return [];
+  return [
+    {
+      inputTokens: input === null ? null : input + (read ?? 0) + (write ?? 0),
+      outputTokens: known(u.output_tokens),
+      cacheReadTokens: read,
+      cacheWriteTokens: write,
+      reasoningTokens: null,
+    },
+  ];
+}
 
 export function parseAgentOutput(kind: CodingAgentKind, stdout: string): AgentResult {
   if (kind === 'claude') {
@@ -86,6 +110,7 @@ export function parseAgentOutput(kind: CodingAgentKind, stdout: string): AgentRe
       tokens,
       costUsd: typeof j.total_cost_usd === 'number' ? j.total_cost_usd : null,
       sessionId: typeof j.session_id === 'string' ? j.session_id : null,
+      usage: claudeUsage(j.usage),
       ...(j.is_error === true && typeof j.result === 'string' && limitResetOf(j.result) !== undefined
         ? { limitResetAt: limitResetOf(j.result)! }
         : {}),
@@ -94,6 +119,7 @@ export function parseAgentOutput(kind: CodingAgentKind, stdout: string): AgentRe
   if (kind === 'codex') {
     let text = '';
     let tokens = 0;
+    const turns: AgentUsage[] = [];
     for (const line of stdout.split('\n')) {
       let event: Record<string, unknown>;
       try {
@@ -107,11 +133,18 @@ export function parseAgentOutput(kind: CodingAgentKind, stdout: string): AgentRe
       if (event.type === 'turn.completed') {
         const usage = (event.usage ?? {}) as Record<string, unknown>;
         tokens += num(usage.input_tokens) + num(usage.output_tokens);
+        turns.push({
+          inputTokens: known(usage.input_tokens),
+          outputTokens: known(usage.output_tokens),
+          cacheReadTokens: known(usage.cached_input_tokens),
+          cacheWriteTokens: null,
+          reasoningTokens: known(usage.reasoning_output_tokens),
+        });
       }
     }
-    return { ok: true, text, tokens, costUsd: null, sessionId: null };
+    return { ok: true, text, tokens, costUsd: null, sessionId: null, usage: turns };
   }
-  return { ok: true, text: stdout.trim(), tokens: 0, costUsd: 0, sessionId: null };
+  return { ok: true, text: stdout.trim(), tokens: 0, costUsd: 0, sessionId: null, usage: [] };
 }
 
 const ENV_ALLOWLIST = ['PATH', 'HOME', 'LANG', 'LC_ALL', 'TERM', 'TMPDIR', 'USER', 'SHELL'];
@@ -209,6 +242,7 @@ export function createAgentRunner(
                 testSummary: tail(r.text),
                 tokens: r.tokens,
                 costUsd: r.costUsd ?? 0,
+                usage: r.usage,
                 limit: { sessionId: r.sessionId, resetAt: r.limitResetAt },
               });
           } catch {
@@ -230,6 +264,7 @@ export function createAgentRunner(
             testSummary: tail(result.text),
             tokens: result.tokens,
             costUsd: result.costUsd ?? 0,
+            usage: result.usage,
             ...(result.limitResetAt !== undefined && result.sessionId
               ? { limit: { sessionId: result.sessionId, resetAt: result.limitResetAt } }
               : {}),
