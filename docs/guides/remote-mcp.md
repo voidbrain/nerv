@@ -27,7 +27,7 @@ nerv tools token hub          # paste the token at the hidden prompt, then Enter
 nerv tools token hub status   # hub token: set
 ```
 
-- The token goes to NERV's private key store (`seat-keys/` in NERV's home, readable only by you), never to `config.json`, Git or a log; `status` says only whether it is set.
+- The token goes to NERV's private key store (`mcp-tokens/` in NERV's home, readable only by you), never to `config.json`, Git or a log; `status` says only whether it is set. `nerv tools remove hub` deletes it with the server.
 - It is sent only to the host it was set for: a server added again at another host has no token until you set one there.
 - Without one, `nerv tools`, `nerv modules` and `nerv doctor` say `<host> needs a token (HTTP 401): set it with nerv tools token hub`; with one the server refuses, they say so and name the same command. Run it again with the new token; the running service uses it at its next call.
 

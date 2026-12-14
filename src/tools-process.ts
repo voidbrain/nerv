@@ -1,7 +1,7 @@
 import { dispatchRpc, MAX_FRAME_BYTES, MAX_TOOL_REPLY_BYTES, READY } from './rpc.ts';
 import { readConfig } from './config.ts';
 import { fingerprint, type McpConnection, type McpServer, type McpTool } from './mcp.ts';
-import { connectWithToken } from './mcp-token.ts';
+import { connectWithToken, mcpTokenStamp } from './mcp-token.ts';
 import { formatChangedGrantError } from './tools-regrant.ts';
 // Tools boundary (F-021): the only process that runs MCP servers (outside code). The coordinator asks it to list a
 // server's tools or call one already granted and gated; it never decides whether a call is allowed, and it holds no
@@ -27,12 +27,12 @@ const client = (id: string): McpConnection => {
     forget(id);
     throw new Error(`${id} is off: nerv modules on ${id}`);
   }
-  // A server whose command, arguments or URL changed in config.json is restarted, never kept on its old definition.
-  const spec = JSON.stringify(s);
+  // A server whose command, arguments or URL changed in config.json is restarted, never kept on its old definition;
+  // F-229: so is one whose token was set again (its file's time, never the token, is part of the key).
+  const spec = JSON.stringify(s) + mcpTokenStamp(home!, s);
   if (specs.get(id) !== spec) forget(id);
   let c = clients.get(id);
   if (!c) {
-    // F-229: a url server's token is read at each new connection; a refused one retires it, so a new token is used next.
     c = connectWithToken(home!, s);
     clients.set(id, c);
     specs.set(id, spec);

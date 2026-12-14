@@ -93,7 +93,7 @@ import {
 import { localClock } from './brief.ts';
 import { setModuleOn, type ModuleRow } from './modules.ts';
 import { regrantChangedTools, type RegrantResult } from './tools-regrant.ts';
-import { connect as connectMcp } from './mcp.ts';
+import { connectWithToken } from './mcp-token.ts';
 import type {
   LiveIndexGraphQuery,
   LiveIndexGraphView,
@@ -753,7 +753,7 @@ export class Runtime implements StoreApi {
     const res = await regrantChangedTools({
       home: this.home,
       listTools: async (srv) => {
-        const c = connectMcp(srv);
+        const c = connectWithToken(this.home!, srv);
         try {
           return await c.listTools();
         } finally {

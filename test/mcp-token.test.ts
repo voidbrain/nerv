@@ -6,10 +6,11 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createServer, type IncomingMessage, type Server } from 'node:http';
 import { execFile } from 'node:child_process';
-import { mkdtempSync, readFileSync, readdirSync, rmSync, statSync } from 'node:fs';
+import { chmodSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { McpHttpClient } from '../src/mcp.ts';
+import { mcpTokenStamp } from '../src/mcp-token.ts';
 
 const TOKEN = 'invented-hub-token-0123456789abcdefABCDEF';
 const TOOLS = [
@@ -149,8 +150,9 @@ test(
 
       // Kept outside config.json, readable only by the owner.
       assert.ok(!readFileSync(join(home, 'config.json'), 'utf8').includes(TOKEN));
-      const [file] = readdirSync(join(home, 'seat-keys'));
-      assert.equal(statSync(join(home, 'seat-keys', file!)).mode & 0o777, 0o600);
+      const [file] = readdirSync(join(home, 'mcp-tokens'));
+      const tokenFile = join(home, 'mcp-tokens', file!);
+      assert.equal(statSync(tokenFile).mode & 0o777, 0o600);
 
       assert.match(seen(await cli('tools')).stdout, /grover · http:\/\/127\.0\.0\.1:\d+\/mcp · 1 tool\(s\)/);
       // The service's tools process (Grover reads, the alert poller, doctor) reads the same token.
@@ -162,11 +164,39 @@ test(
         { server: 'grover', tools: [{ ...TOOLS[0], fingerprint: listed[0]!.tools![0]!.fingerprint }] },
       ]);
 
+      // The dashboard's regrant (the service, not the CLI) sends it too.
+      assert.equal((await cli('tools', 'grant', 'grover/grover_alerts')).status, 0);
+      const { Runtime } = await import('../src/runtime.ts');
+      const r = new Runtime(join(home, 'nerv.sqlite'), undefined, home);
+      try {
+        await r.ready();
+        assert.deepEqual((await r.regrantTools()).errors, []);
+      } finally {
+        await r.close();
+      }
+
+      // A token set again: the service's tools process opens a new connection for it (the file's time is the key).
+      const before = mcpTokenStamp(home, { id: 'grover', url: hub.url });
+      await new Promise((d) => setTimeout(d, 20));
+      seen(await run('src/cli.ts', ['tools', 'token', 'grover', '--stdin'], `${TOKEN}\n`));
+      assert.notEqual(mcpTokenStamp(home, { id: 'grover', url: hub.url }), before);
+
+      // A token file others can read: modules lists the server with the fix, never stops.
+      chmodSync(tokenFile, 0o644);
+      const modules = seen(await cli('modules'));
+      assert.equal(modules.status, 0, modules.stderr);
+      assert.match(seen(await cli('tools')).stdout, /The token file for grover must be private: chmod 600 /);
+      chmodSync(tokenFile, 0o600);
+
       // Re-pointed at another host, the server has no token there: it is never sent to the new host.
       assert.equal((await cli('tools', 'add', 'grover', `http://localhost:${hub.port}/mcp`)).status, 0);
       hub.auth.length = 0;
       assert.match(seen(await cli('tools')).stdout, /localhost:\d+ needs a token/);
       assert.ok(hub.auth.every((a) => a === undefined));
+
+      // Removing the server removes every token kept for it.
+      assert.match((await cli('tools', 'remove', 'grover')).stdout, /removed, with its grants and token/);
+      assert.deepEqual(readdirSync(join(home, 'mcp-tokens')), []);
 
       // A command server takes no token.
       assert.equal((await cli('tools', 'add', 'files', 'node', '-e', '0')).status, 0);

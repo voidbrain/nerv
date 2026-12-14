@@ -100,7 +100,7 @@ import {
 } from './config.ts';
 import { STAGES, addPilot, describePilots, setPilotFlag, updatePilot, type EvaClass, type Stage } from './pilots.ts';
 import { DEFAULT_UPDATE_SCHEDULE, defaultAutoUpdatePolicy } from './update-policy.ts';
-import { connectWithToken, mcpTokenStatus, writeMcpToken } from './mcp-token.ts';
+import { connectWithToken, mcpTokenStatus, removeMcpTokens, writeMcpToken } from './mcp-token.ts';
 import {
   fingerprint as toolFingerprint,
   grantRefusal,
@@ -1086,7 +1086,8 @@ export async function tryRunCliCommand(
         mcp: tools.mcp.filter((x) => x.id !== target),
         grants: tools.grants.filter((g) => g.server !== target),
       });
-      console.log(`MCP server ${target} removed, with its grants.`);
+      removeMcpTokens(home, target);
+      console.log(`MCP server ${target} removed, with its grants and token.`);
     } else if (sub === 'regrant') {
       if (target) throw new Error(usage);
       const res = await regrantChangedTools({
@@ -1146,14 +1147,15 @@ export async function tryRunCliCommand(
       const listing: ServerListing = [];
       for (const s of config.tools?.mcp ?? []) {
         if (s.off) continue;
-        const c = connectWithToken(home, s);
+        let c: ReturnType<typeof connectWithToken> | undefined;
         try {
+          c = connectWithToken(home, s);
           await c.listTools();
           listing.push({ server: s.id });
         } catch (e) {
           listing.push({ server: s.id, error: e instanceof Error ? e.message : 'could not list its tools' });
         } finally {
-          c.close();
+          c?.close();
         }
       }
       for (const m of listModules(config, builtinPackRegistry, listing)) {
