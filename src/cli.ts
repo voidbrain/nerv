@@ -3,6 +3,8 @@ import { createStatusReader } from './service-status.ts';
 import { decideApproval } from './coding-job-start.ts';
 import { offersOn } from './modules.ts';
 import { phoneBaseFor, tryRunCliCommand } from './cli-commands.ts';
+import { servedHostNames } from './host-check.ts';
+import { tailnetBase } from './pairing-qr.ts';
 import { createAgentRunner } from './coding-agents.ts';
 import { runKajiCommand, runKajiPromoteCommand } from './cli-kaji.ts';
 import { startSnapshots } from './snapshots.ts';
@@ -738,8 +740,14 @@ try {
         let native: ReturnType<typeof makeServer> | undefined;
         let close: () => void = () => {};
         let updateControl: UpdateControl | undefined;
+        // B-287: the names the listeners answer besides loopback: config phone.url and this machine's tailnet name.
+        const hostNames = servedHostNames({
+          configured: () => readConfig(home).phone?.url,
+          tailnet: () => tailnetBase(config.port),
+        });
         try {
           server = makeServer(runtime, () => readToken(home), {
+            hostNames,
             webRoot,
             ...config,
             onStop: () => close(),
@@ -769,6 +777,7 @@ try {
             nativeTLS && nativeAuth
               ? makeServer(runtime, () => readToken(home), {
                   ...config,
+                  hostNames,
                   tls: nativeTLS,
                   native: {
                     auth: nativeAuth,
