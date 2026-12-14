@@ -1,0 +1,37 @@
+{
+  "version": 1,
+  "id": "B-377-T01",
+  "parent": "B-377",
+  "title": "Failing test, then a read hook that keeps Read, Glob and Grep in the worktree",
+  "goal": "Failing test, then a read hook that keeps Read, Glob and Grep in the worktree",
+  "status": "planned",
+  "acceptance": [
+    "A claude-sdk or claude CLI job reads only inside its worktree whatever the owner's user allow rules say; a test for a refused read outside"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "1.5 h agent",
+    "basis": "Estimated 2026-12-14 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-14",
+    "agentHours": 1.5
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "coding-agents"
+  ]
+}

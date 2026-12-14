@@ -4,10 +4,11 @@
   "parent": "F-181",
   "title": "River: a one-line Run summary at the top of the right column while a batch panel takes it",
   "goal": "The owner still sees the runs and queues in parallel while a batch is open",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Owner 2026-12-13 in chat, \"2 ok\" to: while a batch panel takes the River's right column, a one-line Run summary stays at its top (runs and queues in parallel, opens the Run block). Answers batch 52's question on F-181-T17",
-    "The line says the runs and the queues in parallel in words; a click or Enter opens the Run block (the plan column) in place of the batch panel; Italian and English; axe; unit and browser tests committed failing first"
+    "The line says the runs and the queues in parallel in words; a click or Enter opens the Run block (the plan column) in place of the batch panel; Italian and English; axe; unit and browser tests committed failing first",
+    "2026-12-14 (#1628): \"Run · 2 queues in parallel · Start 1 agent at tomorrow 01:00 · Queue C\" on top of the column while a batch panel is open; test/workshop-river-panels.browser.mjs (en, it, axe). Not verified on the owner's live River."
   ],
   "dependsOn": [
     "F-181-T17"
@@ -37,6 +38,10 @@
     {
       "pr": 1563,
       "note": "batch 53"
+    },
+    {
+      "pr": 1628,
+      "note": "built: runLine over the batch panel; a click or Enter opens the Run panel and focuses it"
     }
   ],
   "areas": [
