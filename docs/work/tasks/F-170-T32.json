@@ -39,7 +39,12 @@
     "agentHours": 2
   },
   "category": "code",
-  "prs": [],
+  "prs": [
+    {
+      "pr": 1658,
+      "note": "waits on Bricks:F-029-T05 and F-170-T32"
+    }
+  ],
   "areas": [
     "workshop-and-planning"
   ]
