@@ -144,6 +144,9 @@ test(
           await evaluate(`document.querySelector('[data-testid="wg-river"] [data-batch-id="q1-b1"] button').click()`);
           await until(`!!document.querySelector('[data-testid="rv-panel"] bx-step-card')`, 10000);
           await check('River group panel', 'body');
+          // F-181-T35: the River draws no Workshop toolbar; Steps in the panel head leads back to it.
+          await evaluate(click('[data-testid="rv-back"]'));
+          await until(`!!document.querySelector('[data-testid="wg-view-timeline"] button')`, 10000);
           await evaluate(view('timeline'));
           await until(`!!document.querySelector('nerv-timeline bx-calendar')`, 10000);
           await check('Timeline', 'body');

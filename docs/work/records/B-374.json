@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "B-374",
+  "kind": "bug",
+  "title": "A coding job starts from the local checkout's main, not origin/main",
+  "priority": "P1",
+  "opened": "2026-12-14",
+  "reviewed": "2026-12-14"
+}
