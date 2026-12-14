@@ -45,10 +45,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         await fixture.open(b);
         // Queue A, Queue B and the later Queue C: each head has its ⋯, named for its queue.
         assert.equal(await evaluate(`${river}.querySelectorAll('.bx-rv-head .bx-rv-more').length`), 3);
-        assert.equal(
-          await evaluate(`${more(0)}.getAttribute('aria-label').replace(/\\u00a0/g, ' ')`),
-          w.more,
-        );
+        assert.equal(await evaluate(`${more(0)}.getAttribute('aria-label').replace(/\\u00a0/g, ' ')`), w.more);
 
         // A queue running now, stacked as cards: Unstack folds it to its ticks, as the head's Stack does.
         await evaluate(`${more(0)}.click()`);

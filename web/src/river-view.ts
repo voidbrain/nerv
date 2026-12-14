@@ -58,10 +58,12 @@ import { GroupPanel } from './group-panel.ts';
 import { AssignMenu } from './assign-menu.ts';
 import { PlanColumn } from './plan-column.ts';
 import { PositionsDraft } from './positions-draft.ts';
+import { ChatOpen } from './chat-open.ts';
+import { QueueMenu, type QueueAction } from './queue-menu.ts';
 import { QueueForm } from './queue-form.ts';
 import { RunBlock } from './run-block.ts';
 import { RiverTools } from './river-tools.ts';
-import { batchRunner, laterRuns, queueLetter, runRows } from '../../src/queue-runs.ts';
+import { batchRunner, laterRuns, queueLetter, removeLaterRun, runRows } from '../../src/queue-runs.ts';
 
 /** B-368-T02: how often the River reads its queues, their agents and the landers again. */
 const LIVE_EVERY_MS = 30_000;
@@ -128,6 +130,7 @@ function storedFlag(key: string): boolean {
     GroupPanel,
     PlanColumn,
     QueueForm,
+    QueueMenu,
     RunBlock,
   ],
   host: {
@@ -230,6 +233,7 @@ function storedFlag(key: string): boolean {
         <ng-container [ngTemplateOutlet]="tools" />
       }
       <nerv-assign-menu [forecast]="forecast()" [nodes]="nodes()" [repos]="repos()" [today]="today" />
+      <nerv-queue-menu (chosen)="queueAction($event)" />
       <p class="rv-found" data-testid="rv-found" aria-live="polite">{{ found() }}</p>
       <bx-river
         class="rv-river"
@@ -257,6 +261,8 @@ function storedFlag(key: string): boolean {
         (discard)="discardWhatIf()"
         [(selected)]="selected"
         (stackToggle)="stackToggle($event)"
+        [queueMenus]="true"
+        (queueMenu)="openQueueMenu($event.id, $event.x, $event.y)"
         (stepOpen)="openPoolStep($event)"
         (stepMenu)="assign()?.openAt($event.id, $event.x, $event.y)"
       />
@@ -1028,6 +1034,22 @@ export class RiverView {
     const now = this.folded();
     this.keepFolds(now.includes(q) ? now.filter((x) => x !== q) : [...now, q]);
   }
+  /** F-181-T39: the queue head's ⋯ menu; a queue past the queues in parallel is set for later. */
+  private readonly queueMenu = viewChild(QueueMenu);
+  private readonly chat = inject(ChatOpen);
+  protected openQueueMenu(name: string, x: number, y: number): void {
+    const later = !this.queueNames().includes(name);
+    this.queueMenu()?.openAt(name, later ? 'later' : this.shownNames().includes(name) ? 'stacked' : 'folded', x, y);
+  }
+  protected queueAction({ queue, action }: { queue: string; action: QueueAction }): void {
+    if (action === 'stack') this.stackToggle(queue);
+    else if (action === 'ask') this.chat.open.set(true);
+    else {
+      const index = this.riverQueues().findIndex((q) => (typeof q === 'string' ? q : q.name) === queue);
+      const later = index - this.queueNames().length;
+      if (later >= 0) this.store.keep(removeLaterRun(this.store.saved(), this.now, later));
+    }
+  }
   protected showAll(on: boolean): void {
     this.keepFolds(on ? [] : this.queueNames().map((_, i) => i + 1));
   }
@@ -1304,6 +1326,8 @@ export class RiverView {
       zoom: t.rvZoom,
       zoomLevels: { day: t.rvDay, week: t.rvWeek, month: t.rvMonth, '3m': t.rv3m, '6m': t.rv6m, all: t.rvAll },
       stack: t.rvStack,
+      // F-181-T39: each queue head's ⋯ is named for its queue ("Actions for Queue A").
+      more: t.rvQueueMore,
       now: t.rvToNow,
       // F-181-T08: each dependency line's name (🧱 Bricks 0.25.0, B-040).
       lineFrom: t.rvLineFrom,
