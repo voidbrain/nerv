@@ -1,0 +1,37 @@
+{
+  "version": 1,
+  "id": "B-387-T01",
+  "parent": "B-387",
+  "title": "Refused jobs get their own state; reservations settle to real usage",
+  "goal": "Refused jobs get their own state; reservations settle to real usage",
+  "status": "planned",
+  "acceptance": [
+    "A job the cap refuses is stored in a distinct state (refused or not-started) that the job view, queues and reports do not read as completed; a job that ends without a result settles its reservation to its real usage (or zero when no usage is known), so the cap compares real spend; tests for a refused job's state and for a timed-out job's settled reservation"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "1.5 h agent",
+    "basis": "Estimated 2026-12-14 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-14",
+    "agentHours": 1.5
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "coding-agents"
+  ]
+}
