@@ -37,7 +37,12 @@
     "agentHours": 1
   },
   "category": "code",
-  "prs": [],
+  "prs": [
+    {
+      "pr": 1607,
+      "note": "owner decision: SARIF filter before upload"
+    }
+  ],
   "areas": [
     "security"
   ]
