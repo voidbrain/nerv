@@ -1,5 +1,8 @@
 import { executeManualUpdate, type ManualUpdateDeps, type ManualUpdateResult } from './manual-update.ts';
-import { applyService, command, planService, type ServiceHost } from './node-lifecycle-execution.ts';
+import { existsSync } from 'node:fs';
+import { join } from 'node:path';
+import { applyService, command, journal, planService, type ServiceHost } from './node-lifecycle-execution.ts';
+import { SERVICE_STOPPED } from './service.ts';
 import { releaseUnresolvedStop, unresolvedStop } from './lifecycle-unresolved-stop.ts';
 import { enteredLines, readEntered } from './update-notes.ts';
 import {
@@ -154,10 +157,37 @@ async function releaseStopLines(
   };
 }
 
+/**
+ * F-117-T03 review: a service the owner stopped stays stopped: `nerv service stop` leaves a marker in the data home,
+ * and a lifecycle stop (completed or released) that is the last lifecycle operation counts the same. Only a service
+ * meant to run (its last operation an install, start or update, or none recorded) is started again.
+ */
+function stoppedOnPurpose(host: ServiceHost): boolean {
+  if (existsSync(join(host.context.home, SERVICE_STOPPED))) return true;
+  let db;
+  try {
+    db = journal(host.context);
+    const last = db
+      ?.prepare(
+        "SELECT json_extract(plan,'$.action') AS action FROM operations ORDER BY json_extract(receipt,'$.fence') DESC LIMIT 1",
+      )
+      .get() as { action?: string } | undefined;
+    return last?.action === 'stop';
+  } catch {
+    return false;
+  } finally {
+    db?.close();
+  }
+}
 /** F-117-T03: start a defined but unloaded service through the lifecycle; undefined when there is nothing to repair. */
 async function repairUnloaded(deps: NervUpdateDeps): Promise<{ ok: boolean; lines: string[] } | undefined> {
   const now = await deps.host.inspect();
   if (now.definition !== 'owned' || now.registration !== 'absent' || now.runtime !== 'stopped') return undefined;
+  if (stoppedOnPurpose(deps.host))
+    return {
+      ok: true,
+      lines: ['The service is stopped on purpose (its last stop); start it with nerv service start when you want it.'],
+    };
   const plan = await (deps.plan ?? planService)(deps.host, 'start');
   if (plan.blockers.length)
     return {
