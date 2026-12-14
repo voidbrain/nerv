@@ -36,8 +36,10 @@ import {
   riverPast,
   riverPlan,
   riverPool,
+  riverTimes,
   type KeptStep,
   type PastBatchInput,
+  type RiverStepTime,
   type PoolZoom,
   type RiverFound,
   type RiverPlanBatch,
@@ -913,17 +915,23 @@ export class RiverView {
   }
   /**
    * F-181-T33 (the mock): a band's line under its steps (🧱 Bricks 0.32.0, F-033-T21): a running batch's step now and
-   * its next step with the forecast's start ("Alpha:F-001-T04 now · Alpha:F-001-T05 ~00:40"); a batch that waits on
-   * others names them ("waits on A·1").
+   * its next step with its start ("Alpha:F-001-T04 now · Alpha:F-001-T05 ~00:40"; F-181-T43: the batch's own times);
+   * a batch that waits on others names them ("waits on A·1").
    */
-  private note(b: RiverPlanBatch, plan: readonly RiverPlanBatch[]): { note?: string } {
+  private note(
+    b: RiverPlanBatch,
+    plan: readonly RiverPlanBatch[],
+    times: ReadonlyMap<string, RiverStepTime>,
+  ): { note?: string } {
     const t = this.t();
     const repos = this.repos();
     if (b.zone === 'running') {
       const now = this.activeStep().get(b.id);
       const open = b.steps.filter((s) => !s.done && s.id !== now);
       const next = open[0];
-      const at = next ? this.forecast().items.find((i) => i.id === next.id)?.start : undefined;
+      const at = next
+        ? (times.get(next.id)?.start ?? this.forecast().items.find((i) => i.id === next.id)?.start)
+        : undefined;
       const parts = [
         ...(now ? [t.rvRunStepNow.replace('{step}', refName(repos, now))] : []),
         ...(next && at !== undefined && at !== null
@@ -972,7 +980,21 @@ export class RiverView {
       }),
     }));
   });
+  /**
+   * F-181-T43: each queue's run end (a run + Queue set until a time), by queue: the River times a queue's steps only
+   * within it.
+   */
+  private readonly runEnds = computed(
+    () =>
+      new Map(
+        runRows({ ...this.store.saved(), queues: this.settings().queues }, this.now)
+          .flatMap((r) => r.agents)
+          .flatMap((a) => (a.run?.until && 'at' in a.run.until ? [[a.queue, a.run.until.at] as const] : [])),
+      ),
+  );
   private toBatches(plan: readonly RiverPlanBatch[]): RiverBatch[] {
+    // F-181-T43: a queue with a running batch is timed from now in its batches' order; the others keep the forecast's.
+    const times = riverTimes(plan, this.activeStep(), this.now, this.runEnds());
     const t = this.t();
     const repos = this.repos();
     const active = this.activeStep();
@@ -984,12 +1006,12 @@ export class RiverView {
       const folded = this.folded().includes(b.queue);
       // B-330, F-181-T33 (the mock): a running batch's start is since when it runs, a planned one's its forecast start;
       // the time rail and the band's head say it (🧱 Bricks 0.32.0, F-033-T20).
-      const start = b.since ?? b.start;
+      const start = b.since ?? times.starts.get(b.id) ?? b.start;
       return {
         id: b.id,
         label: this.label(b),
         ...(start === null ? {} : { start, time: this.clock(start), day: dayLabel(isoDay(start), this.language()) }),
-        ...this.note(b, plan),
+        ...this.note(b, plan, times.steps),
         queue: this.queueNames()[b.queue - 1]!,
         zone: b.zone,
         done: b.done,
@@ -1014,9 +1036,10 @@ export class RiverView {
                 const area = workGraphAreaStyle(s.area, this.areas());
                 const repoId = s.id.slice(0, s.id.indexOf(':'));
                 // F-181-T40 (the mock): kind and state, hours and the forecast's expected finish ("code · to do ·
-                // 1 h · ~01:00", its day named when not today); an owner step with no kind is an owner check.
+                // 1 h · ~01:00", its day named when not today); an owner step with no kind is an owner check. F-181-T43:
+                // the finish is the batch's own time when its queue runs, else the forecast's.
                 const kind = s.category ?? (s.owner ? 'owner-check' : null);
-                const end = this.forecast().items.find((i) => i.id === s.id)?.end;
+                const end = times.steps.get(s.id)?.end ?? this.forecast().items.find((i) => i.id === s.id)?.end;
                 return {
                   id: refName(repos, s.id),
                   area,
