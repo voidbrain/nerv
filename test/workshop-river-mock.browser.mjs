@@ -5,7 +5,8 @@
 // (· Steps ▸ River, Find a step, Zoom, Stack all, Now, + Queue; no Workshop toolbar, no side column); 2 the past, one
 // line per landed train; 3 the Landing zone's cells; 4 the queue heads under the now line, the runner muted; 5 the
 // running batch's one-line head, its note and its step ticks; 6 the time rail; 7 the pool's flow; 8 the Run block;
-// 9 the calendar's head row and legend; 10 a stacked card's kind, state, hours and expected finish (F-181-T40).
+// 9 the calendar's head row and legend; 10 a stacked card's kind, state, hours and expected finish (F-181-T40);
+// 11 the running card's finish at now plus its hours, before the next card's (F-181-T43).
 // Italian and English; axe clean. In Chrome (run `npm run build` first). Neutral invented data.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -213,6 +214,21 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           assert.match(cards['Alpha:F-001-T12']?.[0] ?? '', w.cardDocs, JSON.stringify(cards));
           assert.match(cards['Alpha:F-001-T14']?.[0] ?? '', w.cardNow, JSON.stringify(cards));
           assert.ok(cards['Alpha:F-001-T12']?.[1], `the card's edge takes its area's colour: ${JSON.stringify(cards)}`);
+          // Zone 11 (F-181-T43): the times follow NERV's batch: the running step ends at now plus its hours, today,
+          // and the batch's next step (its first other open step) ends after it.
+          const minutes = (/** @type {string} */ meta) => {
+            const m = /· ~(\d\d):(\d\d)$/.exec(meta);
+            return m ? Number(m[1]) * 60 + Number(m[2]) : NaN;
+          };
+          const nowMin = await evaluate(
+            `(() => { const d = new Date(); return d.getHours() * 60 + d.getMinutes(); })()`,
+          );
+          const running = minutes(cards['Alpha:F-001-T14']?.[0] ?? '');
+          const next = minutes(cards['Alpha:F-001-T11']?.[0] ?? '');
+          assert.ok(
+            running > nowMin && running < next,
+            `now ${nowMin}, running ends ${running}, next ${next}: ${JSON.stringify(cards)}`,
+          );
 
           // Zone 7: the pool as a flow of rows (Flow pressed, List a click away), Blocked and Parked closing it.
           assert.equal(
