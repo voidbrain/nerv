@@ -1,7 +1,7 @@
 {
   "version": 1,
-  "id": "B-369-T01",
-  "parent": "B-369",
+  "id": "B-371-T01",
+  "parent": "B-371",
   "title": "Copy the changed files from v13.2.0, carry the adapted diffs, move the stamp",
   "goal": "Copy the changed files from v13.2.0, carry the adapted diffs, move the stamp",
   "status": "implemented",

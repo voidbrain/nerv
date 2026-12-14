@@ -117,7 +117,7 @@
       "kind": "tool",
       "disposition": "implemented",
       "target": "tools/work-items.mjs",
-      "evidence": "2026-12-14 (B-369-T01): Harness reconcile v13.1.1 -> v13.2.0: copied files byte-identical to the v13.2.0 tag (check-harness), template diffs carried into the adapted backlog pages, CI's work-items check gets GH_TOKEN (B-167). No project rule changed; no new friction evidence."
+      "evidence": "2026-12-14 (B-371-T01): Harness reconcile v13.1.1 -> v13.2.0: copied files byte-identical to the v13.2.0 tag (check-harness), template diffs carried into the adapted backlog pages, CI's work-items check gets GH_TOKEN (B-167). No project rule changed; no new friction evidence."
     }
   ]
 }

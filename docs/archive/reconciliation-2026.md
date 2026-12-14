@@ -918,4 +918,4 @@ F-203, added 2026-12-10 from a branch cut before the migration, was still a lega
 
 ## 2026-12-14 — 🦺 Harness 13.2.0 reconcile
 
-Owner-instructed ecosystem reconcile (coordinator:B-030-T03 waits on its tar fix). B-369-T01: 13.1.1 → 13.2.0, ten copied files from the tag (backlog-index, check-backlog, check-freshness, merge-when-green, new, work-items, work-usage, backlog-views.yml, parallel-work, session-start); template diffs carried into BACKLOG-RULES, backlog/records and backlog/feature-plans; CI's work-items check step gets GH_TOKEN (B-167). Not reconciled: tools/verification.mjs (B-275-T02). No new friction sample.
+Owner-instructed ecosystem reconcile (coordinator:B-030-T03 waits on its tar fix). B-371-T01: 13.1.1 → 13.2.0, ten copied files from the tag (backlog-index, check-backlog, check-freshness, merge-when-green, new, work-items, work-usage, backlog-views.yml, parallel-work, session-start); template diffs carried into BACKLOG-RULES, backlog/records and backlog/feature-plans; CI's work-items check step gets GH_TOKEN (B-167). Not reconciled: tools/verification.mjs (B-275-T02). No new friction sample.
