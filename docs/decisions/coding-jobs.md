@@ -20,6 +20,37 @@ All three use the owner's existing command-line logins on the base; NERV stores 
 | Claude Code | `claude -p <prompt> --output-format json --permission-mode acceptEdits --max-budget-usd <limit> [--model M]` | the JSON result: final text, `total_cost_usd`, token usage, session id (for resume, F-090-T04) |
 | Codex | `codex exec --json -C <worktree> --sandbox workspace-write [-m M] <prompt>` | the JSON event stream: final message, token counts; cost is not reported (recorded as unknown) |
 | OpenCode | `opencode run --model ollama/<model> <prompt>` (OpenCode is not installed on NERV-01 on 2026-12-02: a missing binary is a named setup error) | final text; tokens from Ollama, cost 0 (local) |
+| claude-sdk (F-213-T02) | the Claude Agent SDK (`@anthropic-ai/claude-agent-sdk`) in the worktree: tools Read, Edit, Write, Glob, Grep, Bash; edits inside the worktree allowed, any other call the owner's own allow rules do not allow denied (the default mode, which `CLAUDE_CODE_SUBPROCESS_ENV_SCRUB` forces); the owner's user settings only, never the repository's; model `claude-sonnet-5-5` (default) or `claude-haiku-5-5` | the result message's final text; tokens and cost as the API-credit proxy counted them from the API's replies; billed to the owner's Console API credit |
+
+claude-sdk is the one exception to "NERV stores no keys": the owner's Console API key, set with `nerv job key` at a
+hidden prompt, lives in NERV's private key store (`seat-keys/api-credit`, mode 600) and stays in NERV's process;
+`nerv job key status` says only whether it is set. Owner decision 2026-12-13 ("1 proxy", review of #1587): each job
+reaches the API through the API-credit proxy (`src/api-credit-proxy.ts`) on 127.0.0.1 at a port the system picks,
+with a random token of its own that works only while the job runs and is revoked when it ends or is cancelled. The
+SDK and its CLI get only `ANTHROPIC_BASE_URL` and that token. The proxy forwards `POST /v1/messages` and
+`/v1/messages/count_tokens` only, for Sonnet 5.5 and Haiku 5.5 only, swaps in the real key, counts the job's tokens
+and cost from the replies (Sonnet $2/$10, cache reads $0.10, Haiku $0.10/$0.50 and $0.50/$2.50 above 100K input
+tokens, cache writes 1.25 times input, 2 times for the 1-hour cache; per million tokens) and refuses the job's
+requests once that cost reaches its budget. The credit covers the Agent SDK but not the Claude
+Code CLI (2026-12-13). Each job stops at `apiCredit.jobUsd` and no job starts past `apiCredit.dayUsd` for the owner's
+day (config.json; default $1 and $5), with the reason in words. A job reserves its budget for the day when it starts
+and settles to the proxy's count; a job with no result (cancel, timeout, SDK error) keeps the reservation unless the
+proxy counted more. The SDK's `maxBudgetUsd` and the proxy both check the budget before a model call and count after
+it, so a job can pass its cap by the cost of the calls it has in flight (one, unless it makes several at once). A stream
+cut before its last event counts only the output tokens reported so far.
+
+`CLAUDE_CODE_SUBPROCESS_ENV_SCRUB=1` removes the job's token from the environment of the agent's Bash, hooks and MCP
+servers. `ps eww` on the CLI process still shows the token (2026-12-13, bundled CLI against a local fake API), never
+the key: a Bash command could spend what is left of the job's budget through the proxy while the job runs. The proxy
+forwards a request body as it is, so such a command could also ask for the API's server tools (web search, web fetch,
+code execution, MCP servers), whose fees the token count does not include. The proxy forwards only `content-type`,
+`accept`, `anthropic-version`, `anthropic-beta` and `user-agent`, never follows a redirect, and stops the upstream call
+when the job hangs up. An edit through a symbolic link that leaves the worktree is denied. On Linux the scrub makes the CLI run Bash in its own
+sandbox, which needs `bubblewrap` and `socat` installed; without them every Bash call fails with "Sandbox is required
+but failed to initialize" (CI, 2026-12-13). macOS needs nothing more. The real check is in test/api-credit-proxy.test.ts. A job can read what the owner's user can read when the
+owner's allow rules let its Bash run code; since 2026-12-13 those rules no longer allow `gh pr merge` or
+`node tools/merge-when-green.mjs`, so a job cannot merge. They still allow `git push origin v*` and `gh release create v*`,
+which a job may run.
 
 `--permission-mode acceptEdits` (Claude) and `--sandbox workspace-write` (Codex) let the agent edit files in the
 worktree but keep shell and network actions under the agent's own guard; `bypassPermissions` and
@@ -48,7 +79,7 @@ worktree but keep shell and network actions under the agent's own guard; `bypass
 
 ## Start
 
-- CLI: `nerv job start <repo> <step-id> --agent claude|codex|opencode [--model M]`.
+- CLI: `nerv job start <repo> <step-id> --agent claude|claude-sdk|codex|opencode [--model M]`.
 - Chat (Italian and English): "fai F-153-T06 con opencode", "start F-153-T06 with codex". Both create the same
   approval card; an ambiguous phrase asks.
 - **The service runs every job** (F-090-T08). Approving inside a CLI process would run the agent in that process and
