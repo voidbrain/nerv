@@ -234,3 +234,8 @@ export function runLine(
     ...rows.filter((r) => r.start !== 'now').map((r) => runRowSummary(r, w, when)),
   ].join(' · ');
 }
+
+/** F-181-T30: what a run row asks Misato about: the row and each of its agents, the chat's About line. */
+export function runAbout(summary: string, agents: readonly string[]): string {
+  return `${summary}: ${agents.join('; ')}`;
+}

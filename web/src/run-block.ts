@@ -1,7 +1,7 @@
 import { Component, computed, inject, input, output, signal } from '@angular/core';
 import { BxButton, BxCard, BxDisclosure, BxIconButton, BxMenu, type MenuItem } from '@voidbrain/bricks/components';
 import { formatDate, nearWhen } from '../../src/dates.ts';
-import { queueLetter, runRows, runRowSummary, type RunAgent } from '../../src/queue-runs.ts';
+import { queueLetter, runAbout, runRows, runRowSummary, type RunAgent } from '../../src/queue-runs.ts';
 import { ChatOpen } from './chat-open.ts';
 import { ForecastStore } from './forecast-store.ts';
 import { Language } from './language.ts';
@@ -29,11 +29,10 @@ import { QueueForm } from './queue-form.ts';
                 <li class="rb-agent" data-testid="rv-run-agent" [attr.title]="a">{{ a }}</li>
               }
             </ul>
-            @if (row.key === 0) {
-              <button type="button" class="rb-ask" data-testid="rv-ask" (click)="chat.open.set(true)">
-                {{ t().rvAskMisato }}
-              </button>
-            }
+            <!-- F-181-T30: each row asks Misato about its agents; no code page link until the page exists. -->
+            <button type="button" class="rb-ask" data-testid="rv-ask" (click)="ask(row.about)">
+              {{ t().rvAskMisato }}
+            </button>
           </bx-disclosure>
           @if (row.key === 0) {
             <!-- The row's ⋯ sets the queues in parallel (the Timeline's one setting): the mock has no select. -->
@@ -187,16 +186,24 @@ export class RunBlock {
 
   protected readonly rows = computed(() => {
     const t = this.t();
-    return runRows({ ...this.store.saved(), queues: this.queues() }, this.now()).map((row, i) => ({
-      key: i,
-      summary: runRowSummary(
-        row,
-        { now: t.rvRunNow, nowOne: t.rvRunNowOne, later: t.rvRunLater, queue: t.rvQueue },
-        (at) => nearWhen(at, this.now(), this.lang.lang() === 'it' ? 'it' : 'en'),
-      ),
-      agents: row.agents.map((a) => this.agent(a)),
-    }));
+    return runRows({ ...this.store.saved(), queues: this.queues() }, this.now())
+      .map((row, i) => ({
+        key: i,
+        summary: runRowSummary(
+          row,
+          { now: t.rvRunNow, nowOne: t.rvRunNowOne, later: t.rvRunLater, queue: t.rvQueue },
+          (at) => nearWhen(at, this.now(), this.lang.lang() === 'it' ? 'it' : 'en'),
+        ),
+        agents: row.agents.map((a) => this.agent(a)),
+      }))
+      .map((r) => ({ ...r, about: runAbout(r.summary, r.agents) }));
   });
+
+  /** F-181-T30: opens the Workshop's chat with Misato, the row's agents as its About line. */
+  protected ask(about: string): void {
+    this.chat.about.set(about);
+    this.chat.open.set(true);
+  }
 
   /** F-181-T09: the queue count is the Timeline's setting: changing it here re-plans both. */
   protected setQueues(value: string): void {
