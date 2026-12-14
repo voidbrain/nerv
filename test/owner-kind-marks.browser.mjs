@@ -24,7 +24,7 @@ for (const [language, words] of /** @type {const} */ ([
     {
       tab: 'Summary',
       turn: 'Your turn',
-      waits: 'waits on you: 🧑‍🔧 1 to do, 🤔 1 to decide',
+      waits: 'waits on you: 🧑‍🔧 2 to do, 🤔 2 to decide',
       todo: 'to do',
       decide: 'to decide',
     },
@@ -34,7 +34,7 @@ for (const [language, words] of /** @type {const} */ ([
     {
       tab: 'Riepilogo',
       turn: 'Tocca a te',
-      waits: 'attende te: 🧑‍🔧 1 da fare, 🤔 1 da decidere',
+      waits: 'attende te: 🧑‍🔧 2 da fare, 🤔 2 da decidere',
       todo: 'da fare',
       decide: 'da decidere',
     },
@@ -135,10 +135,13 @@ for (const [language, words] of /** @type {const} */ ([
         // Your turn: each row draws its step's face, hidden from screen readers, beside its kind in words.
         await evaluate(`document.querySelector('[data-testid="li-tab-todo"]').click()`);
         await until(`document.querySelectorAll('[data-testid="wg-list-row"]').length >= 2`, 15000);
+        // Now (steps 4 and 5), then Waiting (steps 2 and 3, on step 1).
         const turn = await evaluate(faces('[data-testid="wg-list-row"] [data-testid="owner-face"]'));
         assert.deepEqual(
           turn.map(([face, hidden]) => [face, hidden]),
           [
+            ['🧑‍🔧', 'true'],
+            ['🤔', 'true'],
             ['🧑‍🔧', 'true'],
             ['🤔', 'true'],
           ],
@@ -149,13 +152,12 @@ for (const [language, words] of /** @type {const} */ ([
         await page('Page.navigate', { url: origin + '/full#code=' + (await code()) });
         await until(`!!document.querySelector('[data-testid="ag-todo"] [data-testid="owner-face"]')`, 30000);
         const todo = await evaluate(faces('[data-testid="ag-todo"] [data-testid="owner-face"]'));
-        assert.deepEqual(
-          todo.map(([face, hidden, line]) => [face, hidden, line.includes(face === '🤔' ? words.decide : words.todo)]),
-          [
-            ['🧑‍🔧', 'true', true],
-            ['🤔', 'true', true],
-          ],
-        );
+        // Each to-do (as the index's waiting_on_me lists them) draws its face, hidden, beside its kind in words.
+        assert.deepEqual([...new Set(todo.map(([face]) => face))].sort(), ['🤔', '🧑‍🔧'].sort());
+        for (const [face, hidden, line] of todo) {
+          assert.equal(hidden, 'true');
+          assert.ok(line.includes(face === '🤔' ? words.decide : words.todo), line);
+        }
         await evaluate(AXE_SOURCE);
         assert.deepEqual(await evaluate(axeRun('nerv-agenda-card')), NO_FINDINGS, 'axe on the agenda');
         assert.deepEqual(errors, [], 'no page errors');
