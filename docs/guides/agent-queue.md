@@ -26,5 +26,7 @@ The server reads `NERV_HOME`, else `~/.nerv`; add `"--home", "<path>"` when the 
 
 - `queue_batch`: the queue's latest batch, as `nerv queue N --json` prints it, with the wait for open PRs.
 - `queue_progress`: `step` (`repository:ID` of this batch), `state` (`done`, `skipped` or `open`), optional `pr` and `note` (one line, at most 500 characters; required for `skipped`).
+- `queue_progress` with `step: "sweep"`: the closing sweep once every step is done or skipped, with `nerv queue N sweep`'s rules: `done` names its PRs in `note`, `skipped` says why, no `pr`.
+- `queue_report`: `text`, the batch report (1 to 8000 characters, with the headings Landed, Failed, Waiting on the owner and Next batch), as `nerv queue N report` takes it. Unlike the command it does not ask the service to freeze the next batch; `nerv queue N` then says "Next batch not frozen" until `nerv queue N next` asks for it.
 
 Refused input comes back as a tool error with the reason. The queue is fixed when the server starts; freezing a batch, changing its steps or another queue's progress stay with the owner and `nerv queue`. Each call opens the database after NERV's start-up checks run again, so an update or promotion that starts during the session refuses the next call. Queue progress is the agent reporting on its own work: like `nerv queue`, it does not go through the Ledger.
