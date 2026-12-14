@@ -343,7 +343,12 @@ export class Ledger {
           ...(p.laneSnapshot ? { snapshot: p.laneSnapshot } : {}),
         }) ?? { covered: false, reason: `Not covered by lane ${p.lane}: lanes are not available here.` };
         if (cover.covered) Object.assign(result, { outcome: 'grant', reason: cover.reason });
-        else if (result.outcome === 'approval') result.reason = `${cover.reason} ${result.reason}`;
+        else {
+          if (result.outcome === 'approval') result.reason = `${cover.reason} ${result.reason}`;
+          // The card the owner decides is an ordinary start: no lane cap, no lane spend, no fixed commit.
+          const { laneId: _lane, startRef: _ref, ...args } = p.args;
+          p = { ...p, args };
+        }
       }
       if (result.outcome === 'reject' && !result.blocked && sortie.rejects + 1 > this.policy.maxRejects)
         Object.assign(result, {

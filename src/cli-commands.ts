@@ -1491,7 +1491,8 @@ export async function tryRunCliCommand(
       );
       console.log(JSON.stringify(reply, null, 2));
     } else if (sub === 'list' || sub === 'revoke') {
-      const db = new DatabaseSync(databasePath(home));
+      // B-126: wait for the service's transaction instead of failing with "database is locked".
+      const db = new DatabaseSync(databasePath(home), { timeout: 5000 });
       try {
         const lanes = new Lanes(db);
         const spend = new ApiCreditSpend(db);

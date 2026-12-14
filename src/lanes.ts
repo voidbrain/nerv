@@ -67,15 +67,23 @@ export function stepPaths(step: string): string[] {
   return [`docs/work/tasks/${step}.json`, `docs/work/records/${parent}.json`, `docs/work/records/${parent}.md`];
 }
 
+/** The service's process waits on these git calls: a stalled fetch must not hold it. */
+const GIT_TIMEOUT_MS = 30_000;
+
 /** Fetches `origin/<default>` once and reads the step files' blob hashes at that one commit. */
 export function stepSnapshot(
   repoPath: string,
   defaultBranch: string,
   steps: readonly string[],
 ): { commit: string; blobs: Record<string, Record<string, string | null>> } {
-  const ref = freshDefaultRef(repoPath, defaultBranch);
+  const ref = freshDefaultRef(repoPath, defaultBranch, GIT_TIMEOUT_MS);
   const git = (...a: string[]) =>
-    execFileSync('git', ['-C', repoPath, ...a], { encoding: 'utf8', stdio: 'pipe', env: gitCommandEnv() }).trim();
+    execFileSync('git', ['-C', repoPath, ...a], {
+      encoding: 'utf8',
+      stdio: 'pipe',
+      env: gitCommandEnv(),
+      timeout: GIT_TIMEOUT_MS,
+    }).trim();
   const commit = git('rev-parse', '--verify', `${ref}^{commit}`);
   const blobs: Record<string, Record<string, string | null>> = {};
   for (const step of steps) {
@@ -172,9 +180,18 @@ export class Lanes {
     );
   }
 
+  /**
+   * Writes the lane back. A lane another process stopped or rejected meanwhile (`nerv lane revoke`) stays so: its state
+   * and reason are never overwritten here.
+   */
   private save(lane: Lane): void {
     this.db
-      .prepare('UPDATE lanes SET refs=?, expires=?, state=?, stop_reason=?, failures=?, card=?, decided=? WHERE id=?')
+      .prepare(
+        `UPDATE lanes SET refs=?, expires=?,
+           state=CASE WHEN state IN ('stopped','rejected') THEN state ELSE ? END,
+           stop_reason=CASE WHEN state IN ('stopped','rejected') THEN stop_reason ELSE ? END,
+           failures=?, card=?, decided=? WHERE id=?`,
+      )
       .run(
         JSON.stringify(lane.refs),
         lane.expires,
@@ -282,10 +299,23 @@ export class Lanes {
 
   /** Stops new starts at once; a running job finishes. */
   revoke(id: string): Lane {
-    const lane = this.get(id);
-    if (!lane) throw new Error(`No lane ${id}.`);
-    if (lane.state === 'pending' || lane.state === 'active') this.stop(lane, 'revoked by the owner');
+    if (!this.get(id)) throw new Error(`No lane ${id}.`);
+    // One statement: a revoke from another process never rewrites the lane's refs.
+    this.db
+      .prepare("UPDATE lanes SET state='stopped', stop_reason=? WHERE id=? AND state IN ('pending','active')")
+      .run('revoked by the owner', id);
     return this.get(id)!;
+  }
+
+  /** A covered start that could not begin because another job held its repository: the step waits for its turn. */
+  unclaim(laneId: string, repo: string, step: string): void {
+    const lane = this.get(laneId);
+    const ref = lane?.refs.find((r) => r.repo === repo && r.step === step && r.state === 'started' && !r.jobId);
+    if (!lane || !ref) return;
+    ref.state = 'pending';
+    delete ref.startRef;
+    delete ref.claimed;
+    this.save(lane);
   }
 
   private stop(lane: Lane, reason: string): void {

@@ -321,6 +321,8 @@ describe('F-223-T03: an active lane covers its own next starts and nothing else'
         const lane2 = await t2.lane(['alpha:F-001-T01']);
         const tainted = await t2.act({ request: 'x', tool: 'coding.start_job', args, lane: lane2 }, 'tainted');
         assert.notEqual(tainted.outcome, 'grant');
+        assert.doesNotMatch(tainted.reason, /^covered by lane/);
+        assert.equal(t2.store.lanes.get(lane2)?.state, 'stopped', 'its own next step from a tainted sortie stops it');
       } finally {
         t2.close();
       }
@@ -559,6 +561,71 @@ describe('F-223-T06: a lane job lost to a service stop does not hold its reposit
       assert.equal(after.refs[0]!.state, 'failed');
       assert.match(after.refs[0]!.note!, /interrupted/);
       assert.equal(after.failures, 1);
+    } finally {
+      t.close();
+    }
+  });
+});
+
+describe('F-223-T03: design review fixes', () => {
+  it('the per-job card a lane miss gives is an ordinary start: no lane id, no fixed commit', async () => {
+    const t = setup();
+    try {
+      const laneId = await t.lane(['alpha:F-001-T01']);
+      const r = await t.start(laneId, 'alpha', 'F-001-T01', { model: SDK_MODELS[1] });
+      assert.equal(r.outcome, 'approval');
+      const card = t.store.approvals().find((a) => a.id === r.approvalId)!.card;
+      assert.equal('laneId' in card.args, false);
+      assert.equal('startRef' in card.args, false);
+    } finally {
+      t.close();
+    }
+  });
+
+  it('a revoke from another process is never overwritten by the service writing the lane back', async () => {
+    const t = setup();
+    try {
+      const laneId = await t.lane(['alpha:F-001-T01', 'alpha:F-001-T02']);
+      const lane = t.store.lanes.get(laneId)!;
+      lane.refs[0]!.state = 'started';
+      (t.store.lanes as unknown as { save(x: unknown): void }).save(lane);
+      new Lanes(t.store.db).revoke(laneId);
+      t.store.lanes.ended(laneId, 'alpha', 'F-001-T01', true, '');
+      const after = t.store.lanes.get(laneId)!;
+      assert.equal(after.state, 'stopped');
+      assert.equal(after.stopReason, 'revoked by the owner');
+      assert.equal(after.refs[0]!.state, 'succeeded');
+    } finally {
+      t.close();
+    }
+  });
+
+  it('a covered start refused because another job holds the repository waits for its turn, not a failure', async () => {
+    const t = setup();
+    try {
+      const laneId = await t.lane(['alpha:F-001-T01']);
+      t.store.db
+        .prepare("INSERT INTO eva_jobs VALUES('coding-manual-1','s','coding:alpha','h','running',?,NULL,NULL,?,'')")
+        .run(new Date().toISOString(), process.pid);
+      await t.start(laneId, 'alpha', 'F-001-T01');
+      const lane = t.store.lanes.get(laneId)!;
+      assert.equal(lane.refs[0]!.state, 'pending');
+      assert.equal(lane.failures, 0);
+      assert.equal(lane.state, 'active');
+    } finally {
+      t.close();
+    }
+  });
+
+  it('a Telegram tap on a lane card after the lane was revoked turns nothing on', async () => {
+    const t = setup();
+    try {
+      const { card } = t.store.createLane({ refs: ['alpha:F-001-T01'], model: 'sonnet', capUsd: 2 });
+      const proposed = await t.act({ request: 'approve lane', tool: 'lane.approve', args: card });
+      t.store.lanes.revoke(String(card.laneId));
+      const decided = t.store.decide(proposed.approvalId!, 'approve', 'telegram') as { error?: string };
+      assert.match(String(decided.error), /stopped|not the lane/);
+      assert.equal(t.store.lanes.get(String(card.laneId))?.state, 'stopped');
     } finally {
       t.close();
     }

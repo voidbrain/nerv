@@ -1,0 +1,39 @@
+{
+  "version": 1,
+  "id": "F-223-T09",
+  "parent": "F-223",
+  "title": "Owner: how a lane approval is kept from an agent with a shell",
+  "goal": "The owner decides which channel alone may turn a lane on, given that a shell with the admin token can mint a dashboard session",
+  "status": "planned",
+  "acceptance": [
+    "🧑 The owner picks one: (a) Telegram only turns a lane on (a verified tap; the dashboard shows the card but cannot approve it); (b) dashboard sessions minted with the admin token in the last N minutes cannot approve a lane; (c) keep today's rule (dashboard or Telegram) and accept the limit written in docs/decisions/lane-approval.md. The answer and its date go in F-223's Notes; a code step follows for (a) or (b). Found by the F-223-T03 build review, 2026-12-14"
+  ],
+  "dependsOn": [
+    "F-223-T03"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.1 h owner",
+    "basis": "Estimated 2026-12-14. Not a measurement.",
+    "reviewed": "2026-12-14",
+    "agentHours": 0
+  },
+  "category": "owner-check",
+  "prs": [],
+  "areas": [
+    "coding-agents"
+  ]
+}

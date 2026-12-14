@@ -215,12 +215,16 @@ export function admitCodingRoute(repoPath: string, prompt: string, route: Coding
  * B-374: the configured checkout's local default branch is never pulled, so a job starts from the remote's: fetch
  * `origin`, then `origin/<default>`. A repository with no `origin` has nothing newer to start from.
  */
-export function freshDefaultRef(repoPath: string, defaultBranch: string): string {
-  const remotes = execFileSync('git', ['-C', repoPath, 'remote'], { encoding: 'utf8', stdio: 'pipe' }).split('\n');
+export function freshDefaultRef(repoPath: string, defaultBranch: string, timeoutMs?: number): string {
+  const bound = timeoutMs ? { timeout: timeoutMs } : {};
+  const remotes = execFileSync('git', ['-C', repoPath, 'remote'], { encoding: 'utf8', stdio: 'pipe', ...bound }).split(
+    '\n',
+  );
   if (!remotes.includes('origin')) return defaultBranch;
   execFileSync('git', ['-C', repoPath, 'fetch', '--quiet', 'origin', defaultBranch], {
     stdio: 'pipe',
     env: gitCommandEnv(),
+    ...bound,
   });
   return `origin/${defaultBranch}`;
 }

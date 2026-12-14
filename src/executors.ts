@@ -1723,8 +1723,11 @@ function executeRaw(
             context.sortieId!,
           );
         } catch (e) {
-          // F-223-T03: a covered start that could not begin counts as a failed lane job.
-          if (laneId)
+          // F-223-T03: a covered start that could not begin counts as a failed lane job, unless another job held the
+          // repository: then the step waits for its turn.
+          if (laneId && e instanceof Error && e.name === 'EvaLockedError')
+            backend.lanes?.unclaim(laneId, text(args, 'repoId'), text(args, 'stepId'));
+          else if (laneId)
             backend.lanes?.ended(
               laneId,
               text(args, 'repoId'),
