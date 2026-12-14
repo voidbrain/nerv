@@ -199,4 +199,31 @@ describe('F-224 a finished job proposes its own Open PR card', () => {
     assert.match(notes.at(-1)!, /Open PR card could not be proposed \(This base is on standby\.\)/);
     assert.equal(store.codingJobs!.list()[0]!.state, 'completed');
   });
+
+  it('the automatic card waits 24 hours (owner, 2026-12-14: "cards 24h"); the job view\'s button keeps the usual TTL', async () => {
+    const { store, sortie, run } = setup([
+      (w) => {
+        commit()(w);
+        return ok;
+      },
+    ]);
+    const before = Date.now();
+    await run();
+    const auto = store.db
+      .prepare(
+        "SELECT a.expires AS expires FROM approvals a JOIN actions x ON x.id=a.action_id WHERE x.tool='coding.push_pr'",
+      )
+      .get() as { expires: string };
+    const left = Date.parse(auto.expires) - before;
+    assert.ok(left > 23.9 * 3_600_000 && left <= 24 * 3_600_000 + 60_000, `about 24 h, got ${left} ms`);
+    const manual = store.runAction(sortie, {
+      tool: 'coding.push_pr',
+      stage: 'production',
+      args: { worktreePath: '/x', branch: 'coding/other', baseBranch: 'main', title: 't', diffSummary: 'd' },
+    });
+    const row = store.db.prepare('SELECT expires FROM approvals WHERE id=?').get(manual.approvalId!) as {
+      expires: string;
+    };
+    assert.ok(Date.parse(row.expires) - before <= 3_600_000 + 60_000, 'the button card keeps 1 h');
+  });
 });
