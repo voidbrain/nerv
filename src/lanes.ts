@@ -269,7 +269,9 @@ export class Lanes {
       if (capUsd > limits.dayUsd)
         throw new Error(`A lane's cap is at most the day cap ($${limits.dayUsd.toFixed(2)}).`);
     } else {
-      if (!LOCAL_MODEL.test(input.model)) throw new Error('An opencode lane needs a local model name (--model).');
+      // An Ollama `-cloud` tag runs remotely, where nothing meters it: never a local lane (design review).
+      if (!LOCAL_MODEL.test(input.model) || /cloud/i.test(input.model))
+        throw new Error('An opencode lane needs a local model name (--model).');
       if (input.capUsd !== undefined)
         throw new Error('An opencode lane has no dollar meter: give it a job count (--jobs), not --cap-usd.');
       if (input.jobs === undefined) throw new Error('An opencode lane needs a job count (--jobs).');
