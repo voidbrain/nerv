@@ -18,6 +18,19 @@ nerv tools
 - Adding a server again under the same id replaces it and drops its old grants.
 - `nerv tools` lists each tool with what the server says about it (`read-only`, `destructive`) and whether it is granted.
 
+### A server that asks for a token
+
+Some servers want a token on every call, sent as an `Authorization: Bearer` header (Grover's hub does since its B-031: make one on the hub with `npm run hub -- token nerv --read-only`). Give it to NERV once:
+
+```bash
+nerv tools token hub          # paste the token at the hidden prompt, then Enter
+nerv tools token hub status   # hub token: set
+```
+
+- The token goes to NERV's private key store (`seat-keys/` in NERV's home, readable only by you), never to `config.json`, Git or a log; `status` says only whether it is set.
+- It is sent only to the host it was set for: a server added again at another host has no token until you set one there.
+- Without one, `nerv tools`, `nerv modules` and `nerv doctor` say `<host> needs a token (HTTP 401): set it with nerv tools token hub`; with one the server refuses, they say so and name the same command. Run it again with the new token; the running service uses it at its next call.
+
 ## 2. Grant tools, each with an effect class
 
 No tool is offered to Misato until you grant it. The effect class you choose decides how the gate treats each call:

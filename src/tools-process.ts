@@ -1,6 +1,7 @@
 import { dispatchRpc, MAX_FRAME_BYTES, MAX_TOOL_REPLY_BYTES, READY } from './rpc.ts';
 import { readConfig } from './config.ts';
-import { connect, fingerprint, type McpConnection, type McpServer, type McpTool } from './mcp.ts';
+import { fingerprint, type McpConnection, type McpServer, type McpTool } from './mcp.ts';
+import { connectWithToken } from './mcp-token.ts';
 import { formatChangedGrantError } from './tools-regrant.ts';
 // Tools boundary (F-021): the only process that runs MCP servers (outside code). The coordinator asks it to list a
 // server's tools or call one already granted and gated; it never decides whether a call is allowed, and it holds no
@@ -31,7 +32,8 @@ const client = (id: string): McpConnection => {
   if (specs.get(id) !== spec) forget(id);
   let c = clients.get(id);
   if (!c) {
-    c = connect(s);
+    // F-229: a url server's token is read at each new connection; a refused one retires it, so a new token is used next.
+    c = connectWithToken(home!, s);
     clients.set(id, c);
     specs.set(id, spec);
   }
