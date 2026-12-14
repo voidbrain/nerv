@@ -42,6 +42,14 @@ const USAGE_START = {
 /** 1000 x $2 + 500 x $10 + 2000 x $0.10 + 100 x $2.50, per million tokens. */
 const COST = 0.00745;
 
+/**
+ * B-375: a job's Bash runs in Claude Code's sandbox. On macOS that is Seatbelt. On Linux its seccomp layer needs nested
+ * user namespaces, which GitHub's Ubuntu runner refuses ("apply-seccomp: … caller must provide CAP_SYS_ADMIN", run
+ * 49240249462), so there every job command fails closed and these real-CLI checks run on macOS only.
+ */
+const REAL_SANDBOX_SKIP =
+  process.platform === 'darwin' ? false : 'the job sandbox runs these real-CLI checks on macOS only (see above)';
+
 let toolIds = 0;
 
 /** `ps eww` of the CLI whose CLAUDE_PID the job's look wrote to `dump`. */
@@ -249,7 +257,7 @@ describe('F-213-T02: the API-credit proxy keeps the key in NERV', () => {
 describe('F-213-T02: a real claude-sdk job never holds the real key (bundled CLI, fake local API)', () => {
   it(
     'its Bash sees neither the key in env nor in ps eww of the CLI, and the job cost is counted by the proxy',
-    { skip: process.platform === 'win32', timeout: 90_000 },
+    { skip: REAL_SANDBOX_SKIP, timeout: 90_000 },
     async () => {
       const root = mkdtempSync(join(tmpdir(), 'nerv-sdk-real-'));
       const worktree = join(root, 'wt');
@@ -323,7 +331,7 @@ describe('F-213-T02: a real claude-sdk job never holds the real key (bundled CLI
 describe('B-375: a real claude-sdk job runs listed commands in the sandbox (bundled CLI, fake local API)', () => {
   it(
     'commits in its worktree; a push is refused and its code cannot write outside the worktree or into Git hooks',
-    { skip: process.platform === 'win32', timeout: 120_000 },
+    { skip: REAL_SANDBOX_SKIP, timeout: 120_000 },
     async () => {
       const root = mkdtempSync(join(tmpdir(), 'nerv-sdk-sandbox-'));
       const repo = join(root, 'repo');

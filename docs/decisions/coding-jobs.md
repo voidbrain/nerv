@@ -109,7 +109,8 @@ that fails blocks the command.
    owner's user settings hold none. Checked with the real CLI
    (`test/api-credit-proxy.test.ts`, 2026-12-14, macOS): the job committed, its push was refused, its script could not
    write outside the worktree or into the Git hooks, and `ps` was refused. Linux needs `bubblewrap` and `socat`
-   (below). The real test also checks that the job's code cannot read NERV's token or an SSH key. Not yet checked in a
+   (below), and nested user namespaces for its seccomp layer: GitHub's Ubuntu runner refuses them, so there every
+   job command fails closed and the real-CLI checks run on macOS only (2026-12-14, run 49240249462). The real test also checks that the job's code cannot read NERV's token or an SSH key. Not yet checked in a
    real job: `npm ci --offline` and a full `npm test` inside the sandbox.
 
 Read, Glob and Grep outside the worktree still follow the owner's allow rules: B-377. Codex keeps
