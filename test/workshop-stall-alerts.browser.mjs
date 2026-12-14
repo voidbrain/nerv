@@ -121,6 +121,14 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           { violations: [], undecided: [] },
           'axe 1440',
         );
+        // Light as well as dark: the alert maps the workspace's tokens, never Bricks' light defaults on a dark page.
+        await page('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: 'light' }] });
+        assert.deepEqual(
+          await evaluate(axeRun('[data-testid="wg-stalls"]')),
+          { violations: [], undecided: [] },
+          'axe 1440 light',
+        );
+        await page('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: 'dark' }] });
 
         // The phone at 320 px: the lines wrap, no sideways scroll, axe clean.
         await page(...size(320));

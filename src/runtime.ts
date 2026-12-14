@@ -158,8 +158,8 @@ import { LiveIndexCache } from './live-index-cache.ts';
 import { LandingZoneReader, type LandingZoneView } from './landing-zone.ts';
 import { PrStateReader, type PrStateView } from './pr-state.ts';
 import { QueueStore, type QueueNext, type ServedQueueBatch } from './queue-store.ts';
-import { scanStalls } from './stall-notices.ts';
-import { checkStalls, readStallInput, StallLedger } from './stall-watch.ts';
+import { scanStalls, type StallsView } from './stall-notices.ts';
+import { checkStalls, readStallInput, StallLedger, stallsView } from './stall-watch.ts';
 import { ReviewMarkStore } from './review-marks.ts';
 import { parseNewRecordRequest } from './new-record.ts';
 import { readWorkshopDoc, workshopDocText, type WorkshopDoc } from './workshop-doc.ts';
@@ -1695,6 +1695,12 @@ export class Runtime implements StoreApi {
       timeZone,
       now,
     });
+  }
+  /** F-191-T16: the stalls said, for Your turn, in the page's language. */
+  stalls(language: 'en' | 'it', now = new Date()): StallsView {
+    this.orderDrafts();
+    const ledger = (this.stallLedger ??= new StallLedger(this.healthDb!));
+    return stallsView(ledger, language, { now, timeZone: this.scheduleSettings().timeZone });
   }
   /** F-191-T01: the stall check every 5 minutes, one at a time. */
   startStallWatch(everyMs = 5 * 60_000) {

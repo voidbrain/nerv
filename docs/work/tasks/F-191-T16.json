@@ -4,10 +4,11 @@
   "parent": "F-191",
   "title": "Your turn lists the stall notices: what waits and since when, gone when it clears",
   "goal": "Your turn lists the stall notices: what waits and since when, gone when it clears",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Split from F-191-T01 (2026-12-14): the stalls F-191-T01 says (src/stall-watch.ts, StallLedger.open(): those raised) are read through a GET route and listed at the top of the Workshop's Your turn tab, one line each with what waits and since when, in the page's language (en and it, the same words as the push); a stall that clears leaves the list on the next read",
-    "Drawn by bricks bx-alert (warn tone, announce none), which NERV's Bricks already has; no new Bricks part. Browser test en and it with axe at 1440 and 320 px committed failing first; screenshots in the PR for the owner"
+    "Drawn by bricks bx-alert (warn tone, announce none), which NERV's Bricks already has; no new Bricks part. Browser test en and it with axe at 1440 and 320 px committed failing first; screenshots in the PR for the owner",
+    "2026-12-14, implemented: GET /api/stalls?language=en|it (src/server.ts, Runtime.stalls) answers the stalls said (src/stall-watch.ts stallsView: raised only, so one held in quiet hours or not yet due is not listed), each as the push's line; web/src/stall-alerts.ts lists them at the top of Your turn, one Bricks bx-alert each (warn, announce none), reread on open, language change and every minute; a stall the check clears leaves the list on the next read. Tests committed failing first: test/stall-watch.test.ts (stallsView; Runtime to the route across the join) and test/workshop-stall-alerts.browser.mjs (en and it, 1440 and 320 px, axe dark and light)."
   ],
   "dependsOn": [
     "F-191-T01"
@@ -40,6 +41,10 @@
     {
       "pr": 1672,
       "note": "recorded"
+    },
+    {
+      "pr": 0,
+      "note": "implemented"
     }
   ],
   "areas": [

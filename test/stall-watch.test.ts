@@ -393,13 +393,13 @@ describe('Your turn reads the stalls said (F-191-T16)', () => {
       // The lander notice is due after 30 min, the idle one after 2 h: only what was said is listed.
       await run(at(30));
       assert.deepEqual(stallsView(ledger, 'en', { now: at(30), timeZone: 'UTC' }), {
-        stalls: [{ key: 'no-lander:beta', line: 'beta: 2 green PRs wait for a lander since today 09:00 (#7, #9).' }],
+        stalls: [{ key: 'no-lander:beta', line: 'Beta: 2 green PRs wait for a lander since today 09:00 (#7, #9).' }],
       });
       await run(at(120));
       assert.deepEqual(stallsView(ledger, 'it', { now: at(120), timeZone: 'UTC' }), {
         stalls: [
           { key: 'idle', line: 'Nessun agente al lavoro da oggi 09:00: 1 passo pronto aspetta (alpha:S01).' },
-          { key: 'no-lander:beta', line: 'beta: 2 PR verdi aspettano un lander da oggi 09:00 (#7, #9).' },
+          { key: 'no-lander:beta', line: 'Beta: 2 PR verdi aspettano un lander da oggi 09:00 (#7, #9).' },
         ],
       });
     } finally {
