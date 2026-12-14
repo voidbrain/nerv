@@ -8,7 +8,9 @@
   "acceptance": [
     "A browser test committed failing first at 1440, 1024 and 390 px: with a step panel open, the chat popover and the panel never overlap (the popover opens beside the panel, or the panel's own Ask Misato opens the chat inside the panel), the floating button stays reachable, focus order panel then chat; Italian and English; axe"
   ],
-  "dependsOn": [],
+  "dependsOn": [
+    "bricks:F-006-T24"
+  ],
   "resources": [
     "AGENTS.md"
   ],
