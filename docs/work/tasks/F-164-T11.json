@@ -48,6 +48,7 @@
     "baselineAgentHours": 3,
     "estimateAgentHours": 2.75
   },
+  "category": "code",
   "areas": [
     "workshop-and-planning"
   ],

@@ -39,6 +39,7 @@
     "ownerHours": 0.25,
     "ownerKind": "procedure"
   },
+  "category": "owner-check",
   "ownerLink": "docs/acceptance/f062-t07-restore-drill.md",
   "prs": [],
   "areas": [

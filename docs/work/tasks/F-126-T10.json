@@ -41,6 +41,7 @@
     "baselineAgentHours": 3,
     "estimateAgentHours": 3
   },
+  "category": "code",
   "areas": [
     "models-and-pilots"
   ],

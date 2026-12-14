@@ -38,6 +38,7 @@
     "estimateAgentHours": 1,
     "ownerHours": 0
   },
+  "category": "code",
   "dependsOn": [],
   "privacy": "Neutral fixtures and invented data only; no secrets, tokens or personal data in Git.",
   "escalation": [

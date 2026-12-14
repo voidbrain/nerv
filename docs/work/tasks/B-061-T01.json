@@ -42,5 +42,6 @@
     "estimateAgentHours": 0.5
   },
   "prs": [{ "pr": 412, "note": "retry colliding 4-char sortie prefixes and list distinguishing candidates on explain" }],
-  "review": "CI run 43622417765 passed all 5 jobs before merge."
+  "review": "CI run 43622417765 passed all 5 jobs before merge.",
+  "category": "code"
 }

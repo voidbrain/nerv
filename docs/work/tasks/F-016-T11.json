@@ -43,6 +43,7 @@
     "baselineAgentHours": 1,
     "estimateAgentHours": 0.25
   },
+  "category": "code",
   "areas": [
     "multi-node"
   ]

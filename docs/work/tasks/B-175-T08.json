@@ -40,5 +40,6 @@
     "agentHours": 0,
     "baselineAgentHours": 0.0,
     "estimateAgentHours": 0.0
-  }
+  },
+  "category": "code"
 }

@@ -47,5 +47,6 @@
     "estimateAgentHours": 0.5
   },
   "prs": [{ "pr": 411, "note": "Windows timing headroom and Chrome startup timeout" }],
-  "review": "CI run 43622889287 passed all 5 jobs; follow-up root-cause fix moved to B-066."
+  "review": "CI run 43622889287 passed all 5 jobs; follow-up root-cause fix moved to B-066.",
+  "category": "code"
 }

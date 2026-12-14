@@ -1021,7 +1021,8 @@
     "estimation": {
       "since": "2026-12-10"
     },
-    "repository": "voidbrain/nerv"
+    "repository": "voidbrain/nerv",
+    "categoryRequired": true
   },
   "workUsage": {
     "enabled": true,

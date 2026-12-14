@@ -32,6 +32,7 @@
     "baselineAgentHours": 0.25,
     "estimateAgentHours": 0.25
   },
+  "category": "code",
   "dependsOn": [],
   "privacy": "Neutral fixtures and invented data only; no secrets, tokens or personal data in Git.",
   "escalation": [

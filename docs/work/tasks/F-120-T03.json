@@ -46,6 +46,7 @@
     "ownerHours": 0,
     "ownerKind": "decision"
   },
+  "category": "owner-check",
   "ownerLink": "docs/evaluations/gauntlet.md#domain-packs-0100-and-0110-f-120-t03",
   "prs": [
     {

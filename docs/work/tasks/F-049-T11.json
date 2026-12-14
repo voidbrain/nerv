@@ -46,5 +46,6 @@
     "agentHours": 0,
     "ownerKind": "decision"
   },
+  "category": "owner-check",
   "ownerLink": "docs/decisions/eva-runner.md#per-job-enforcement-boundaries-supported-hosts"
 }

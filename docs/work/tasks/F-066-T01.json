@@ -41,5 +41,6 @@
     "estimateAgentHours": 0.25
   },
   "prs": [{ "pr": 394, "note": "live credential rotation and age-only diagnostics" }],
-  "review": "Complete deterministic CI passed on Linux validation, Windows and native macOS before merge."
+  "review": "Complete deterministic CI passed on Linux validation, Windows and native macOS before merge.",
+  "category": "code"
 }

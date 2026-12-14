@@ -38,6 +38,7 @@
     "baselineAgentHours": 1.5,
     "estimateAgentHours": 1.25
   },
+  "category": "code",
   "dependsOn": [
     "F-178-T01"
   ],

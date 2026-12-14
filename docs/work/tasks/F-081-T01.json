@@ -34,5 +34,6 @@
     "agentHours": 0,
     "ownerKind": "procedure"
   },
+  "category": "owner-check",
   "ownerLink": "docs/acceptance/companion-live-checks.md#part-a"
 }

@@ -59,6 +59,7 @@
     "baselineAgentHours": 4,
     "estimateAgentHours": 2.75
   },
+  "category": "code",
   "areas": [
     "old-dashboard-migration"
   ],

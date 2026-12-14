@@ -41,5 +41,6 @@
       "pr": 866,
       "note": "records the owner check; merged on green CI"
     }
-  ]
+  ],
+  "category": "owner-check"
 }

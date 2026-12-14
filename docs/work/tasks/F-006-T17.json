@@ -44,5 +44,6 @@
     "agentHours": 0,
     "ownerKind": "decision"
   },
+  "category": "code",
   "ownerLink": "docs/decisions/placement-campaign.md"
 }

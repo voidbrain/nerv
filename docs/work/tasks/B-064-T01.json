@@ -41,5 +41,6 @@
     "estimateAgentHours": 0.5
   },
   "prs": [{ "pr": 413, "note": "name missing data home and unsupported platforms in nodes lifecycle-inspect" }],
-  "review": "CI run 43622666273 passed all 5 jobs before merge."
+  "review": "CI run 43622666273 passed all 5 jobs before merge.",
+  "category": "code"
 }

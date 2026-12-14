@@ -51,5 +51,6 @@
     "baselineAgentHours": 2.5,
     "actualAgentHours": 1.5,
     "actualSource": "stated"
-  }
+  },
+  "category": "evaluation"
 }

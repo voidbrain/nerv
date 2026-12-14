@@ -45,6 +45,7 @@
     "agentHours": 0,
     "ownerKind": "procedure"
   },
+  "category": "night-run",
   "ownerLink": "docs/acceptance/f007-t05-voice-corpus-procedure.md",
   "areas": [
     "voice"

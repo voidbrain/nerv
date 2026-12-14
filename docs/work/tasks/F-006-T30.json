@@ -41,6 +41,7 @@
     "ownerHours": 0,
     "ownerKind": "procedure"
   },
+  "category": "owner-check",
   "prs": [
     {
       "pr": 738

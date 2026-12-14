@@ -37,6 +37,7 @@
     "ownerHours": 0.25,
     "ownerKind": "procedure"
   },
+  "category": "owner-check",
   "areas": [
     "companion-and-phone"
   ]

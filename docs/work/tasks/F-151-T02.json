@@ -38,6 +38,7 @@
     "ownerHours": 0,
     "ownerKind": "decision"
   },
+  "category": "owner-check",
   "ownerLink": "docs/design/chronicle-eva-voice.md",
   "prs": [
     {

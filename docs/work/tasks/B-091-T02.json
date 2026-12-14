@@ -39,5 +39,6 @@
     "baselineAgentHours": 0,
     "estimateAgentHours": 0
   },
+  "category": "owner-check",
   "ownerLink": "docs/acceptance/b091-tabgha-fenced-stop.md"
 }

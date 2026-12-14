@@ -43,6 +43,7 @@
     "estimateAgentHours": 3,
     "ownerHours": 0
   },
+  "category": "code",
   "dependsOn": [
     "F-166-T14",
     "coordinator:F-033-T33"

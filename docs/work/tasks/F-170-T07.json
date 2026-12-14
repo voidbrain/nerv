@@ -48,6 +48,7 @@
     "actualAgentHours": 1,
     "actualSource": "stated"
   },
+  "category": "code",
   "areas": [
     "workshop-and-planning"
   ],

@@ -36,6 +36,7 @@
     "estimateAgentHours": 0,
     "ownerKind": "procedure"
   },
+  "category": "owner-check",
   "areas": [
     "old-dashboard-migration"
   ],

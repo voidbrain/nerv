@@ -37,5 +37,6 @@
     "ownerHours": 0,
     "ownerKind": "decision"
   },
-  "ownerLink": "docs/decisions/tainted-mcp-reads.md"
+  "ownerLink": "docs/decisions/tainted-mcp-reads.md",
+  "category": "owner-check"
 }

@@ -35,6 +35,7 @@
     "agentHours": 0,
     "ownerKind": "procedure"
   },
+  "category": "owner-check",
   "ownerLink": "docs/acceptance/f004-t06-phone-push-procedure.md#tap-recorded-retest-b-170-t06",
   "areas": [
     "companion-and-phone"

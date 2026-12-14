@@ -43,6 +43,7 @@
     "days": 0,
     "baselineDays": 0
   },
+  "category": "code",
   "areas": [
     "old-dashboard-migration"
   ]

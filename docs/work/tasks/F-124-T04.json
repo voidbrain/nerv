@@ -43,6 +43,7 @@
     "baselineAgentHours": 6,
     "estimateAgentHours": 6
   },
+  "category": "code",
   "areas": [
     "companion-and-phone"
   ]

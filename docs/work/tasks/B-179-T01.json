@@ -32,6 +32,7 @@
     "actualAgentHours": 0.25,
     "actualSource": "stated"
   },
+  "category": "code",
   "dependsOn": [],
   "privacy": "Neutral fixtures and invented data only; no secrets, tokens or personal data in Git.",
   "escalation": [

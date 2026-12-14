@@ -37,6 +37,7 @@
     "baselineAgentHours": 0.5,
     "estimateAgentHours": 0.5
   },
+  "category": "docs",
   "prs": [
     {
       "pr": 835

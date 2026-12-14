@@ -44,6 +44,7 @@
     "estimateAgentHours": 1,
     "ownerHours": 0
   },
+  "category": "code",
   "areas": [
     "assistant-skills"
   ],

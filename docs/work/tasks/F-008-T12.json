@@ -39,6 +39,7 @@
     "estimateAgentHours": 0.25,
     "ownerHours": 0
   },
+  "category": "docs",
   "prs": [
     {
       "pr": 802,

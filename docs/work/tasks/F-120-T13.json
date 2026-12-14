@@ -36,6 +36,7 @@
     "baselineAgentHours": 0,
     "estimateAgentHours": 0
   },
+  "category": "owner-check",
   "ownerLink": "docs/acceptance/f120-t09-planner-first-run.md",
   "prs": [
     {

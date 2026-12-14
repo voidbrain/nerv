@@ -39,6 +39,7 @@
     "baselineAgentHours": 3,
     "estimateAgentHours": 3
   },
+  "category": "code",
   "dependsOn": [
     "F-164-T48"
   ],

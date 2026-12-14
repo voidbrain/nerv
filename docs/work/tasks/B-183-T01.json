@@ -36,6 +36,7 @@
     "baselineAgentHours": 0.75,
     "estimateAgentHours": 0.75
   },
+  "category": "code",
   "dependsOn": [],
   "privacy": "Neutral invented endpoints and user agents only; the base's store was read, never changed, and none of it is in Git.",
   "escalation": [

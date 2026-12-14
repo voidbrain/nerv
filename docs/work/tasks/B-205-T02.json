@@ -44,6 +44,7 @@
     "ownerHours": 0,
     "ownerKind": "procedure"
   },
+  "category": "owner-check",
   "areas": [
     "ci-and-tests"
   ],

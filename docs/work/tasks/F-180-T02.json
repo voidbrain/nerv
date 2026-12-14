@@ -35,6 +35,7 @@
     "ownerHours": 0,
     "ownerKind": "decision"
   },
+  "category": "owner-check",
   "dependsOn": [
     "F-180-T01"
   ],

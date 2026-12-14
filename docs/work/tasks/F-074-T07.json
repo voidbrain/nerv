@@ -44,5 +44,6 @@
     "estimate": "0 remaining",
     "basis": "Owner decision 2026-11-11: harness and Gauntlet are reused by future projects, so the comparison moves upstream (Gauntlet F-010, about 1.5 days; harness F-052, about 1 day) and NERV only adopts it. Estimate, not a measurement. Closed 2026-11-11 after PR #272 merged with CI 43023793222 green on all five jobs (plan, validate, windows, native-macos, full-suite).",
     "reviewed": "2026-11-11"
-  }
+  },
+  "category": "code"
 }

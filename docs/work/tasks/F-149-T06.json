@@ -38,6 +38,7 @@
     "estimateAgentHours": 1.5,
     "ownerHours": 0
   },
+  "category": "code",
   "dependsOn": [
     "coordinator:F-029-T01"
   ],

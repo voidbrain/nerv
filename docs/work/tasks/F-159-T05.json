@@ -43,6 +43,7 @@
     "ownerHours": 0.25,
     "ownerKind": "procedure"
   },
+  "category": "owner-check",
   "ownerLink": "docs/acceptance/f159-modules-2026-11-27.md",
   "areas": [
     "assistant-skills"

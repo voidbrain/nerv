@@ -42,6 +42,7 @@
     "ownerHours": 0.25,
     "ownerKind": "procedure"
   },
+  "category": "owner-check",
   "areas": [
     "grover-alerts"
   ]

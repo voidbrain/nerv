@@ -36,6 +36,7 @@
     "actualAgentHours": 0.25,
     "actualSource": "measured"
   },
+  "category": "code",
   "prs": [
     {
       "pr": 906,

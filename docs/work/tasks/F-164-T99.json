@@ -43,6 +43,7 @@
     "reviewed": "2026-12-07",
     "agentHours": 2
   },
+  "category": "code",
   "prs": [
     {
       "pr": 1234

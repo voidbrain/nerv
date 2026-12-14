@@ -42,6 +42,7 @@
     "baselineAgentHours": 1.25,
     "estimateAgentHours": 1.25
   },
+  "category": "code",
   "prs": [
     {
       "pr": 916,

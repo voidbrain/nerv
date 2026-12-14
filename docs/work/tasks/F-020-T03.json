@@ -42,5 +42,6 @@
     "estimateAgentHours": 0.25,
     "actualAgentHours": 0.25,
     "actualSource": "measured"
-  }
+  },
+  "category": "code"
 }

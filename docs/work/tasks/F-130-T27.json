@@ -36,6 +36,7 @@
     "ownerHours": 0,
     "ownerKind": "decision"
   },
+  "category": "owner-check",
   "areas": [
     "old-dashboard-migration"
   ],

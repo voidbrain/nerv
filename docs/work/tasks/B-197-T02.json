@@ -44,6 +44,7 @@
     "baselineAgentHours": 1,
     "estimateAgentHours": 1
   },
+  "category": "code",
   "dependsOn": [
     "B-197-T01"
   ],

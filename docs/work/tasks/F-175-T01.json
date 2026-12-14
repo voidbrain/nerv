@@ -51,6 +51,7 @@
     "estimateAgentHours": 4,
     "ownerHours": 0
   },
+  "category": "code",
   "areas": [
     "workshop-and-planning"
   ],
