@@ -19,6 +19,9 @@ export interface Review {
   result?: string;
   /** F-166-T12: each run, oldest first, when the index sends them (coordinator:F-033-T32). */
   runs?: ReviewRun[];
+  /** F-166-T32: the review's guide in its repository (under docs/) and its first sentence (coordinator:F-033-T36). */
+  guide?: string;
+  guideSentence?: string | null;
 }
 
 /** One run of a review: its day, result, the skills it recorded and the records still naming it; null when unknown. */
@@ -111,7 +114,38 @@ export interface ProjectHealth {
   latestBricks?: string | null;
   /** F-166-T25: the newest release of the harness template the project follows (absent when the index does not say). */
   latestHarness?: string | null;
+  /** F-166-T38: each harness opt-in (coordinator:F-033-T35); null for a cache from before it, absent when not served. */
+  harnessOptIns?: Record<OptIn, OptInState> | null;
 }
+
+/** F-166-T38: the harness opt-ins project_health names, in its order. */
+export const optInColumns = [
+  'builtViews',
+  'jsonRecords',
+  'axePerRoute',
+  'entities',
+  'auditEnforced',
+  'coverageEnforced',
+  'pinnedCiActions',
+  'workOrder',
+  'estimates',
+] as const;
+export type OptIn = (typeof optInColumns)[number];
+export type OptInState = 'on' | 'off' | 'absent';
+
+/** F-166-T38: the opt-ins NERV knows; one the index does not name is absent, a value other than on, off or absent refused. */
+const readOptIns = (v: unknown): Record<OptIn, OptInState> | null => {
+  if (v === null) return null;
+  if (!v || typeof v !== 'object') throw new Error('the index sent malformed opt-ins');
+  const o = v as Record<string, unknown>;
+  return Object.fromEntries(
+    optInColumns.map((k) => {
+      const state = o[k] ?? 'absent';
+      if (state !== 'on' && state !== 'off' && state !== 'absent') throw new Error('the index sent a malformed opt-in');
+      return [k, state];
+    }),
+  ) as Record<OptIn, OptInState>;
+};
 
 /** A version string the index may send, or null; refuses anything else. */
 const versionOrNull = (v: unknown): string | null => {
@@ -145,7 +179,7 @@ export function versionMark(version: string | null | undefined, latest: string |
 }
 
 export type LiveIndexHealthView =
-  | { state: 'ready'; projects: ProjectHealth[]; solution?: Activity[] }
+  | { state: 'ready'; projects: ProjectHealth[]; solution?: Activity[]; solutionRepo?: string }
   | { state: 'not-set-up'; commands: string[] }
   | { state: 'failed'; reason: string };
 
@@ -172,7 +206,11 @@ const readActivity = (v: unknown): Activity => {
 };
 
 /** Parses a `project_health` structured answer; refuses anything outside the contract shape. */
-export function readHealthAnswer(value: unknown): { projects: ProjectHealth[]; solution?: Activity[] } {
+export function readHealthAnswer(value: unknown): {
+  projects: ProjectHealth[];
+  solution?: Activity[];
+  solutionRepo?: string;
+} {
   const a = value as Record<string, unknown> | null;
   if (!a || typeof a !== 'object' || typeof a.version !== 'number' || !Array.isArray(a.projects))
     throw new Error('not a project_health answer');
@@ -190,6 +228,7 @@ export function readHealthAnswer(value: unknown): { projects: ProjectHealth[]; s
       ...latestBricks,
       ...('latestBricks' in x ? { latestBricks: versionOrNull(x.latestBricks) } : {}),
       ...('latestRelease' in x ? { latestHarness: versionOrNull(x.latestRelease) } : {}),
+      ...('harnessOptIns' in x ? { harnessOptIns: readOptIns(x.harnessOptIns) } : {}),
       repo: x.repo,
       harnessVersion: x.harnessVersion === null ? null : String(x.harnessVersion).slice(0, 40),
       lastAudit: dayOrNull(x.lastAudit),
@@ -198,10 +237,17 @@ export function readHealthAnswer(value: unknown): { projects: ProjectHealth[]; s
         if (!y || typeof y.kind !== 'string' || !REPO.test(y.kind))
           throw new Error('the index sent a malformed review');
         const result = y.result ?? null;
+        const sentence = y.guideSentence ?? null;
+        if (sentence !== null && typeof sentence !== 'string') throw new Error('the index sent a malformed guide');
+        // F-166-T32: a guide outside docs/ is not linked (the page reads documents under docs/ only).
+        const guide =
+          typeof y.guide === 'string' && RESULT.test(y.guide) && !y.guide.split('/').includes('..') ? y.guide : null;
         if (result !== null && (typeof result !== 'string' || !RESULT.test(result) || result.split('/').includes('..')))
           throw new Error('the index sent a malformed result path');
         return {
           ...(result ? { result } : {}),
+          ...(guide ? { guide } : {}),
+          ...('guideSentence' in y ? { guideSentence: sentence === null ? null : sentence.slice(0, 300) } : {}),
           ...(Array.isArray(y.runs) ? { runs: y.runs.map(readRun) } : {}),
           kind: y.kind,
           last: dayOrNull(y.last),
@@ -212,8 +258,30 @@ export function readHealthAnswer(value: unknown): { projects: ProjectHealth[]; s
       }),
     };
   });
-  const solution = (a.solution as Record<string, unknown> | null | undefined)?.activities;
-  return { projects, ...(Array.isArray(solution) ? { solution: solution.map(readActivity) } : {}) };
+  const row = a.solution as Record<string, unknown> | null | undefined;
+  const solution = row?.activities;
+  return {
+    projects,
+    ...(Array.isArray(solution) ? { solution: solution.map(readActivity) } : {}),
+    // F-166-T32: the repository the solution checks come from, whose reviews name their guides.
+    ...(typeof row?.repo === 'string' && REPO.test(row.repo) ? { solutionRepo: row.repo } : {}),
+  };
+}
+
+/** F-166-T32: the solution check `cross-project-audit` is the coordinator's `cross-project` review. */
+const SOLUTION_REVIEW: Record<string, string> = { 'cross-project-audit': 'cross-project' };
+
+/** F-166-T32: a solution-wide check's guide and first sentence, from the solution repository's review of that kind. */
+export function solutionGuide(
+  projects: readonly ProjectHealth[],
+  solutionRepo: string | undefined,
+  kind: string,
+): { repo: string; guide: string; sentence: string | null } | null {
+  const want = Object.hasOwn(SOLUTION_REVIEW, kind) ? SOLUTION_REVIEW[kind] : kind;
+  const review = projects.find((p) => p.repo === solutionRepo)?.reviews.find((r) => r.kind === want);
+  return solutionRepo && review?.guide
+    ? { repo: solutionRepo, guide: review.guide, sentence: review.guideSentence ?? null }
+    : null;
 }
 
 /** F-166-T07: one procedure column of the project table: a review or activity kind, shared when every project runs it. */
