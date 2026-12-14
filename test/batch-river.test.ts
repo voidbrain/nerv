@@ -398,14 +398,9 @@ test('F-181-T14: a milestone sits under the group where its area or feature land
   const pool = riverPool(nodes, [], items, now, []);
   assert.deepEqual(
     pool.milestones.map((m) => [m.id, m.kind, m.ref, m.at, m.group]),
-    [
-      // Tomorrow has no group: the next group down holds it.
-      ['feature alpha:F-001', 'feature', 'alpha:F-001', at(1, 2), 'day-2026-12-15'],
-      // After the pool's last group: that group closes it.
-      ['feature alpha:F-003', 'feature', 'alpha:F-003', at(5, 12), 'day-2026-12-15'],
-      ['area alpha:river', 'area', 'alpha:river', at(9, 12), 'day-2026-12-15'],
-      ['feature alpha:F-002', 'feature', 'alpha:F-002', at(9, 12), 'day-2026-12-15'],
-    ],
+    // After the pool's last group: that group closes it. F-181-T44 (owner rule, F-181-T36): these one-step features
+    // draw no milestone any more.
+    [['area alpha:river', 'area', 'alpha:river', at(9, 12), 'day-2026-12-15']],
   );
 });
 
@@ -459,11 +454,8 @@ test('F-181-T28: a milestone carries the pool steps it waits on, in Workshop ord
   const pool = riverPool(nodes, [{ id: 'q1-b1', steps: [{ id: 'alpha:B1' }] }], items, now, []);
   assert.deepEqual(
     pool.milestones.map((m) => [m.id, m.steps]),
-    [
-      ['feature alpha:F-001', ['alpha:P1']],
-      ['area alpha:river', ['alpha:P1', 'alpha:P2']],
-      ['feature alpha:F-002', ['alpha:P2']],
-    ],
+    // F-181-T44 (owner rule, F-181-T36): the small features F-001 and F-002 draw no milestone.
+    [['area alpha:river', ['alpha:P1', 'alpha:P2']]],
   );
 });
 
