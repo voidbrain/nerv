@@ -372,6 +372,9 @@ export async function applyService(
         // B-286-T01: the children it started since the plan are stopped too, as its own.
         for (const pid of new Set([...p.before.pids, ...current.pids]))
           recorded.set(pid, (await own(pid)) ? await identity(pid) : undefined);
+        // B-290-T01: kept with the receipt, so a release tells a reused pid from the process it planned to stop.
+        receipt!.planned = [...recorded].map(([pid, id]) => ({ pid, ...(id ? { identity: id } : {}) }));
+        save();
         if (current.registration === 'owned') await host.command('unregister', p);
         await waitFor(async () => {
           const next = await host.inspect();

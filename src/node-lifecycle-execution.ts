@@ -150,6 +150,8 @@ export interface ServiceReceipt {
   health?: ServiceHealthCheck;
   recovery?: string[];
   restoredBackup?: { digest: string; schema: number; revision: string };
+  /** B-290-T01: a stop's processes, each with its identity (start time and arguments) when it was read before the stop. */
+  planned?: { pid: number; identity?: string }[];
 }
 /** Trusted adapter injection is for tests; no manifest or CLI input can select an adapter or command text. */
 export interface ServiceHost {
