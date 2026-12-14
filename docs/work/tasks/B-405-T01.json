@@ -1,0 +1,37 @@
+{
+  "version": 1,
+  "id": "B-405-T01",
+  "parent": "B-405",
+  "title": "Failing test: the new dashboard under Eva matches the old dashboard's corners, type scale and spacing; then fix the Eva tokens in Bricks first (eva.css), NERV only where it overrides",
+  "goal": "Failing test: the new dashboard under Eva matches the old dashboard's corners, type scale and spacing; then fix the Eva tokens in Bricks first (eva.css), NERV only where it overrides",
+  "status": "planned",
+  "acceptance": [
+    "A browser test, committed failing first, compares the computed styles (border-radius, font-size, font-family, line-height, padding, border) of matching parts in the old and the new dashboard under Eva, orange, dark and light, and they match; screenshots of both side by side at 1440 px match for the owner; Simple is unchanged (its tests unchanged and passing)."
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "3 h agent",
+    "basis": "Estimated 2026-12-14 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-14",
+    "agentHours": 3
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "old-dashboard-migration"
+  ]
+}
