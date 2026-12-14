@@ -883,7 +883,9 @@ export class Runtime implements StoreApi {
         now: new Date().toISOString(),
       });
     } catch (e) {
-      return { ok: false, message: e instanceof Error ? e.message : String(e) };
+      const message = e instanceof Error ? e.message : String(e);
+      // F-185-T28: an install with no ledger yet has no Gauntlet runs: the menu item says so, disabled.
+      return /^No Gauntlet ledger at /.test(message) ? { ok: false, message, noRuns: true } : { ok: false, message };
     }
   }
   /** F-169-T07: checks a new record's project against its origin before the Orange card. */

@@ -28,7 +28,17 @@ for (const [language, words] of /** @type {const} */ ([
     'en',
     {
       menu: 'Actions for F-001-T01',
-      items: ['Select', 'Prioritise this', 'Pin to Now', 'Add to new queue', 'Park', 'Runner ▸', 'Suggest runner'],
+      // F-185-T28 (requirement changed: Suggest runner reads its evidence when the menu opens; none here).
+      items: [
+        'Select',
+        'Prioritise this',
+        'Pin to Now',
+        'Add to new queue',
+        'Park',
+        'Runner ▸',
+        'Suggest runner · No Gauntlet runs yet',
+        'Run the coding pack ↗',
+      ],
       deselect: 'Deselect',
       unpark: 'Unpark',
     },
@@ -44,7 +54,8 @@ for (const [language, words] of /** @type {const} */ ([
         'Aggiungi a una nuova coda',
         'Parcheggia',
         'Esecutore ▸',
-        'Proponi esecutore',
+        'Proponi esecutore · Ancora nessuna prova Gauntlet',
+        'Esegui il pack coding ↗',
       ],
       deselect: 'Deseleziona',
       unpark: 'Togli dal parcheggio',
@@ -82,6 +93,7 @@ for (const [language, words] of /** @type {const} */ ([
         liveIndexPositions: () => showPositionsFromOrigin({ checkout: fake.checkout }),
         proposePositions: (input) =>
           proposePositionsFromOrigin({ checkout: fake.checkout, ...parsePositionsRequest(input) }),
+        suggestRunners: async () => ({ ok: false, message: 'No Gauntlet runs yet on the coding pack.', noRuns: true }),
         act: (action) => {
           const sortieId = store.ledger.openSortie('owner', action.request.slice(0, 500), 'trusted');
           return store.runAction(sortieId, {
@@ -123,6 +135,7 @@ for (const [language, words] of /** @type {const} */ ([
           await evaluate(`${more('alpha:F-001-T01')}.focus(); ${more('alpha:F-001-T01')}.click()`);
           await until(`!!${menu} && ${inMenu}`, 10000);
           assert.equal(await evaluate(`${menu}.getAttribute('aria-label')`), words.menu);
+          await until(`${items}.length === ${words.items.length}`, 10000);
           assert.deepEqual(await evaluate(items), words.items);
           await evaluate(AXE_SOURCE);
           assert.deepEqual(await evaluate(AXE), NO_FINDINGS, 'axe with the menu open');
@@ -171,6 +184,7 @@ for (const [language, words] of /** @type {const} */ ([
           await evaluate(`${more('alpha:F-002-T01')}.click()`);
           await until(`!!${menu} && ${inMenu}`, 10000);
           // F-185-T03 (requirement changed: the menu also sets a runner, parked steps included).
+          await until(`${items}.length === ${words.items.length - 3}`, 10000);
           assert.deepEqual(await evaluate(items), [words.items[0], words.unpark, ...words.items.slice(5)]);
           await evaluate(key('document.activeElement', 'Escape'));
           await until(`!${menu}`, 5000);
