@@ -32,6 +32,7 @@ import {
   advanceRemoteOrder,
   fakeLiveIndexOrder,
   makeFakeCoordinator,
+  makeFakeSolution,
   ORDER_TEXT,
   orderJson,
   remoteHasBranch,
@@ -752,6 +753,156 @@ describe('B-197-T02 records ranked with "Add to the end" go to the coordinator j
         server.close(() => done());
         server.closeAllConnections();
       });
+      store.close();
+    }
+  });
+});
+
+describe('F-185-T03 the join: HTTP -> Orange card -> runner job -> one PR per repository', () => {
+  const roots: string[] = [];
+  after(() => {
+    while (roots.length) rmSync(roots.pop()!, { recursive: true, force: true });
+  });
+  const setUp = () => {
+    const fake = makeFakeSolution({ beta: true });
+    roots.push(fake.root);
+    const home = writeSolutionHome(fake.root, fake.coordinator.dir);
+    const store = new Store(':memory:', undefined, { home });
+    const opened: { title: string; body: string }[] = [];
+    store.codingPrOpener = ({ title, body }) => {
+      opened.push({ title, body });
+      return `https://github.com/example/pr/${opened.length}`;
+    };
+    const ask = (runners: unknown[]) =>
+      store.runAction(store.ledger.openSortie('owner', 'runner', 'trusted'), {
+        tool: 'solution.runner_pr',
+        args: { runners },
+        stage: 'production',
+      }) as {
+        outcome: string;
+        approvalId?: string;
+      };
+    const show = (remote: string, branch: string, id: string) =>
+      JSON.parse(
+        execFileSync('git', ['-C', remote, 'show', `${branch}:docs/work/tasks/${id}.json`], { encoding: 'utf8' }),
+      ) as Record<string, unknown>;
+    return { fake, store, opened, ask, show };
+  };
+
+  it('waits for the card, then opens one PR per repository from temporary worktrees, never the working copy', async () => {
+    const { fake, store, opened, show } = setUp();
+    Object.assign(store, {
+      act: (action: OwnerAction) => {
+        const id = store.ledger.openSortie('owner', action.request.slice(0, 500), 'trusted');
+        return store.runAction(id, { tool: action.tool, args: action.args, stage: action.stage ?? 'production' });
+      },
+    });
+    const token = 'r'.repeat(32);
+    const server = makeServer(store, token, { language: 'en', timeZone: 'Europe/Rome' });
+    await new Promise<void>((done) => server.listen(0, '127.0.0.1', () => done()));
+    const origin = `http://127.0.0.1:${(server.address() as import('node:net').AddressInfo).port}`;
+    const call = async (path: string, body: unknown) =>
+      (await (
+        await fetch(origin + path, {
+          method: 'POST',
+          headers: { authorization: 'Bearer ' + token, 'content-type': 'application/json' },
+          body: JSON.stringify(body),
+        })
+      ).json()) as Record<string, unknown>;
+    const branchOf = (dir: string) =>
+      execFileSync('git', ['-C', dir, 'branch', '--show-current'], { encoding: 'utf8' });
+    try {
+      const act = await call('/api/actions', {
+        request: 'docs(F-001-T01, F-002-T01): runner from the NERV Workshop',
+        tool: 'solution.runner_pr',
+        args: {
+          runners: [
+            { ref: 'alpha:F-001-T01', runner: 'codex', evidence: 'coding pack: coder:30b 0.90, 2026-12-10' },
+            { ref: 'beta:F-002-T01', runner: 'claude' },
+          ],
+        },
+        stage: 'production',
+      });
+      assert.deepEqual([act.outcome, act.pattern], ['approval', 'orange']);
+      assert.equal(opened.length, 0, 'nothing is pushed before the owner approves');
+      const result = (await call(`/api/approvals/${String(act.approvalId)}`, { decision: 'approve' })).result as {
+        prUrls: string[];
+        branch: string;
+      };
+      assert.deepEqual(result.prUrls, ['https://github.com/example/pr/1', 'https://github.com/example/pr/2']);
+      assert.match(result.branch, /^runner\/\d+$/);
+      assert.equal(show(fake.alpha.remote, result.branch, 'F-001-T01').runner, 'codex');
+      assert.equal(show(fake.beta!.remote, result.branch, 'F-002-T01').runner, 'claude');
+      assert.deepEqual(
+        opened.map((o) => o.title),
+        ['docs(F-001-T01): runner from the NERV Workshop', 'docs(F-002-T01): runner from the NERV Workshop'],
+      );
+      assert.match(opened[0]!.body, /alpha:F-001-T01: no runner -> codex \(coding pack: coder:30b 0\.90, 2026-12-10\)/);
+      assert.match(opened[1]!.body, /beta:F-002-T01: agent -> claude/);
+      // The primary checkouts keep their branch and files; the temporary worktrees are gone; the coordinator is untouched.
+      for (const dir of [fake.alpha.dir, fake.beta!.dir]) {
+        assert.equal(branchOf(dir).trim(), 'main');
+        assert.equal(execFileSync('git', ['-C', dir, 'status', '--porcelain'], { encoding: 'utf8' }), '');
+        assert.equal(
+          execFileSync('git', ['-C', dir, 'worktree', 'list'], { encoding: 'utf8' }).trim().split('\n').length,
+          1,
+        );
+      }
+      assert.doesNotMatch(readFileSync(join(fake.alpha.dir, 'docs/work/tasks/F-001-T01.json'), 'utf8'), /runner/);
+      assert.equal(remoteHasBranch(fake.coordinator.remote, result.branch), false);
+    } finally {
+      await new Promise<void>((done) => {
+        server.close(() => done());
+        server.closeAllConnections();
+      });
+      store.close();
+    }
+  });
+
+  it('refuses a closed step, an unchanged runner and an owner step before any PR', () => {
+    const { store, opened, ask } = setUp();
+    try {
+      for (const [runners, why] of [
+        [
+          [
+            { ref: 'alpha:F-001-T01', runner: 'codex' },
+            { ref: 'beta:F-002-T02', runner: 'codex' },
+          ],
+          /closed steps keep/,
+        ],
+        [
+          [
+            { ref: 'alpha:F-001-T01', runner: 'codex' },
+            { ref: 'beta:F-002-T03', runner: 'claude' },
+          ],
+          /by hand/,
+        ],
+        [[{ ref: 'alpha:F-001-T01', runner: null }], /already without a runner/],
+        [[{ ref: 'beta:F-009-T01', runner: 'codex' }], /beta has no step F-009-T01 on main/],
+      ] as const) {
+        const out = store.decide(String(ask([...runners]).approvalId), 'approve') as { error?: string };
+        assert.match(String(out.error), why);
+      }
+      assert.equal(opened.length, 0);
+    } finally {
+      store.close();
+    }
+  });
+
+  it('a failure in the second repository names the PR already opened', () => {
+    const { store, ask } = setUp();
+    store.codingPrOpener = ({ title }) => {
+      if (title.includes('F-002')) throw new Error('gh is down');
+      return 'https://github.com/example/pr/1';
+    };
+    try {
+      const act = ask([
+        { ref: 'alpha:F-001-T01', runner: 'codex' },
+        { ref: 'beta:F-002-T01', runner: 'codex' },
+      ]);
+      const out = store.decide(String(act.approvalId), 'approve') as { error?: string };
+      assert.match(String(out.error), /gh is down \(beta\)\. Already opened: https:\/\/github\.com\/example\/pr\/1\./);
+    } finally {
       store.close();
     }
   });

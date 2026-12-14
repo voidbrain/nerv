@@ -174,6 +174,7 @@ export interface StoreApi {
   /** F-160-T01: the coordinator's work graph, read through the `work_graph` read grant. */
   liveIndexGraph?(
     query?: import('./live-index.ts').LiveIndexGraphQuery,
+    part?: 'open' | 'done',
   ): Promise<import('./live-index.ts').LiveIndexGraphView>;
   /** F-164-T14: a record or step of any repository, read through the `record_document` read grant and rendered. */
   liveIndexRecord?(ref: unknown): Promise<import('./live-index.ts').LiveIndexRecordView>;
@@ -233,6 +234,10 @@ export interface StoreApi {
   explainGap?(input: unknown): Promise<import('./step-explain.ts').ExplainAnswer>;
   /** F-169-T04: checks owner notes against their repositories' origin before the Orange card. */
   proposeNotes?(input: unknown): Promise<{ ok: true; title: string; repos: string[] } | { ok: false; message: string }>;
+  /** F-185-T03: a runner proposed for steps from the Gauntlet coding pack; writes nothing. */
+  suggestRunners?(
+    input: unknown,
+  ): Promise<{ ok: true; runners: import('./step-runner.ts').RunnerSuggestion[] } | { ok: false; message: string }>;
   /** F-169-T07: checks a new record's project against its origin before the Orange card. */
   proposeNewRecord?(input: unknown): Promise<{ ok: true; id: string; title: string } | { ok: false; message: string }>;
   /** F-164-T27: checks an area edit with the coordinator's area-edit job against origin. */

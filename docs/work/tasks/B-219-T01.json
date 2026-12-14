@@ -4,7 +4,7 @@
   "parent": "B-219",
   "title": "Find and fix the evaluation page contrast flake under axe",
   "goal": "Green code passes CI the first time",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "The evaluation page's Hebrew \"Victory\" text: settle whether axe measured it mid-transition (disable motion in the browser test or wait for the end) or its contrast is really low (fix the token), with a test that fails before the fix",
     "20 consecutive green CI runs of the Angular bilingual browser acceptance step recorded as evidence"
@@ -28,10 +28,10 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "2 h agent",
-    "basis": "Estimated 2026-12-04 at agent speed. Not a measurement.",
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-04 at agent speed. Not a measurement. Closed 2026-12-13 (health sweep): PRs #1044, #1326 merged with every check green; #1326 landed as df8a9d8f0, main CI run(s) 48274400059,48274400047,48274399897 green; acceptance automated.",
     "reviewed": "2026-12-04",
-    "agentHours": 2,
+    "agentHours": 0,
     "baselineAgentHours": 2,
     "estimateAgentHours": 2,
     "ownerHours": 0

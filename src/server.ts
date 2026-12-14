@@ -640,8 +640,9 @@ export function makeServer(
         }
         reply(200, await fromIndex('status', '', () => store.liveIndex!()));
       } else if (req.method === 'GET' && path === '/api/live-index/graph') {
-        const allowed = new Set(['repo', 'lane', 'area', 'target']);
+        const allowed = new Set(['repo', 'lane', 'area', 'target', 'part']);
         const query: import('./live-index.ts').LiveIndexGraphQuery = {};
+        let part: 'open' | 'done' | undefined;
         const label = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/;
         const ref = /^[a-z][a-z0-9-]*:[A-Z]+-\d+(?:-T\d+)?$/;
         for (const [k, v] of url.searchParams.entries()) {
@@ -650,7 +651,14 @@ export function makeServer(
             return;
           }
           if (!v) continue;
-          if (k === 'target') {
+          if (k === 'part') {
+            // F-214-T02: the open or the done steps alone; without it, every step.
+            if (v !== 'open' && v !== 'done') {
+              reply(400, { error: 'part must be open or done.' });
+              return;
+            }
+            part = v;
+          } else if (k === 'target') {
             if (!ref.test(v)) {
               reply(400, { error: 'target must be repo:ID.' });
               return;
@@ -670,8 +678,8 @@ export function makeServer(
         }
         reply(
           200,
-          await fromIndex('graph', JSON.stringify(query, Object.keys(query).sort()), () =>
-            store.liveIndexGraph!(query),
+          await fromIndex('graph', JSON.stringify({ ...query, part }, [...Object.keys(query), 'part'].sort()), () =>
+            store.liveIndexGraph!(query, part),
           ),
         );
       } else if (req.method === 'GET' && path === '/api/live-index/areas') {
@@ -968,6 +976,13 @@ export function makeServer(
           return;
         }
         reply(200, await store.proposeNotes(await body(req, 120000)));
+      } else if (req.method === 'POST' && path === '/api/live-index/runners/suggest') {
+        // F-185-T03: a runner proposed from the Gauntlet coding pack; it writes nothing, the owner's card does.
+        if (!store.suggestRunners) {
+          reply(404, { error: 'Runner suggestions unavailable.' });
+          return;
+        }
+        reply(200, await store.suggestRunners(await body(req, 8000)));
       } else if (req.method === 'POST' && path === '/api/live-index/records/propose') {
         const waits = waitsForIndex();
         if (waits) {
