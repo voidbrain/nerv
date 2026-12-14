@@ -1,0 +1,40 @@
+{
+  "version": 1,
+  "id": "F-181-T43",
+  "parent": "F-181",
+  "title": "River times follow NERV's batches: a running step ends at now plus its hours, its batch's next steps after it",
+  "goal": "The River's step times and ETAs agree with the batches it draws",
+  "status": "planned",
+  "acceptance": [
+    "Found 2026-12-14 by F-181-T40 (Queue A batch 58): the cards' expected finish comes from the Workshop forecast (src/forecast.ts), which plans every open step by Workshop order over the queues and hours per day and knows nothing of NERV's kept batches: on the mock fixture B·1's running step reads \"code · running now · 1 h · ~Tue 8 Dec 17:00\" at Mon 7 Dec 11:00 and its first to-do steps \"~Tue 8 Dec 11:00\", before the running one ends. The mock reads \"runs now 1.5 h · ~00:00\" at 22:30",
+    "The forecast (or the River's own pass over it, plain TypeScript in src/) places a kept batch's steps in its queue in the batch's order from now: the running step ends at now plus its remaining hours, each next step after the one before, within the queue's run window; the band notes, the cards and the time rail use the same times; unit tests first; the mock suite asserts the running card's finish is after now and before the next card's, en and it"
+  ],
+  "dependsOn": [
+    "F-181-T40"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "2.5 h agent",
+    "basis": "Estimated 2026-12-14 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-14",
+    "agentHours": 2.5
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "workshop-and-planning"
+  ]
+}
