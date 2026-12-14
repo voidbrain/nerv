@@ -4,7 +4,7 @@
   "parent": "B-355",
   "title": "The River redraws at its full height after any resize",
   "goal": "The River redraws at its full height after any resize",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Browser test committed failing first (B-355): after 600, 1440, 800 and 1440 px the scroll area is as tall as when opened and the queued batch is inside it; en and it"
   ],
@@ -24,16 +24,20 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "1 h agent",
-    "basis": "Estimated 2026-12-13 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-13",
-    "agentHours": 1
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-13 at agent speed. Not a measurement. Closed 2026-12-14 (closing sweep #1606): PRs #1568 merged; the last landed as 5a4176e4c, main CI run 49119263276 green on the first attempt; the code is in the live install (~/.nerv-app at 769bccdd5). No actual: a records sweep cannot tell when the step started.",
+    "reviewed": "2026-12-14",
+    "agentHours": 0
   },
   "category": "code",
   "prs": [
     {
       "pr": 1568,
       "note": "batch 55"
+    },
+    {
+      "pr": 1606,
+      "note": "closing sweep"
     }
   ],
   "areas": [
