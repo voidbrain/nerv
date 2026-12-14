@@ -119,7 +119,10 @@ for (const [language, words] of /** @type {const} */ ([
         assert.deepEqual(await evaluate(AXE), { violations: [], undecided: [] }, 'axe');
 
         // Accept the newest run, measured by a skill used: it shows after the next run.
-        await evaluate(`document.querySelector('[data-testid="li-summary-open-result"]').click()`);
+        // F-166-T24: Open result is an action in the panel table's Actions column.
+        await evaluate(
+          `[...document.querySelectorAll('[data-testid="li-summary-procedures"] button.action')].find((b) => /^(Open result|Apri risultato)$/.test(b.textContent.trim())).click()`,
+        );
         const select = `document.querySelector('dialog[open] [data-testid="li-summary-measure"] select')`;
         await until(`!!${select}`, 10000);
         await evaluate(`${select}.value = 'skill'; ${select}.dispatchEvent(new Event('change'))`);

@@ -39,13 +39,14 @@ for (const [language, words] of /** @type {const} */ ([
       tab: 'Summary',
       overdue: 'overdue',
       open: 'Open steps',
+      runway: 'Agent runway',
       kind: 'Keep the rules working',
       audit: 'Health check',
       lastAudit: 'Last audit',
       help: "Whether the project's rules and checks still catch what they should",
       gap: 'Gap review',
       behind: 'behind',
-      noBricks: 'none',
+      latest: 'latest',
       gapHelp: 'What one project lacks that the others have',
       models: 'Suitable models',
       notServed: 'not served yet',
@@ -65,13 +66,14 @@ for (const [language, words] of /** @type {const} */ ([
       tab: 'Riepilogo',
       overdue: 'in ritardo',
       open: 'Passi aperti',
+      runway: 'Autonomia degli agenti',
       kind: 'Regole in ordine',
       audit: 'Controllo generale',
       lastAudit: 'Ultimo audit',
       help: 'Se regole e controlli del progetto colgono ancora ciò che devono',
       gap: 'Revisione delle lacune',
       behind: 'indietro',
-      noBricks: 'nessuna',
+      latest: 'l’ultima',
       gapHelp: 'Cosa manca a un progetto che gli altri hanno',
       models: 'Modelli adatti',
       notServed: 'non ancora fornito',
@@ -143,6 +145,7 @@ for (const [language, words] of /** @type {const} */ ([
           {
             repo: 'alpha',
             harnessVersion: '11.1.0',
+            latestHarness: '12.0.0',
             bricksVersion: '0.9.2',
             latestBricks: '0.10.0',
             lastAudit: '2026-12-02',
@@ -244,7 +247,30 @@ for (const [language, words] of /** @type {const} */ ([
         // F-166-T11: the Bricks version beside the harness version, marked when behind the newest release
         assert.ok(heads.includes('Bricks'), `a Bricks column: ${heads}`);
         assert.ok(alpha.includes(`0.9.2 · ${words.behind} 0.10.0`), `alpha is behind: ${alpha}`);
-        assert.ok((await evaluate(`${row('Beta')}.textContent`)).includes(words.noBricks), 'beta uses no Bricks');
+        // F-166-T25 (owner 2026-12-08: "✓ if last, ✗ if old, - if not used"; "^0.14.1 dont break"): Harness and Bricks
+        // as marks with the version on hover and for screen readers; "–" for a project that does not use it.
+        const cellOf = (repo, head) =>
+          `${row(repo)}.children[[...${table}.querySelectorAll('th')].findIndex((h) => h.textContent.includes(${JSON.stringify(head)}))]`;
+        assert.deepEqual(
+          await evaluate(
+            `[${cellOf('Alpha', 'Harness')}.querySelector('[data-state]')?.dataset.state, ${cellOf('Alpha', 'Harness')}.querySelector('[data-state]')?.title]`,
+          ),
+          ['overdue', `11.1.0 · ${words.behind} 12.0.0`],
+          'an older harness reads ✗ with its version on hover',
+        );
+        assert.equal(
+          await evaluate(`${cellOf('Alpha', 'Bricks')}.querySelector('[data-state]')?.dataset.state`),
+          'overdue',
+        );
+        assert.deepEqual(
+          await evaluate(
+            `[${cellOf('Beta', 'Harness')}.textContent.trim(), ${cellOf('Beta', 'Bricks')}.textContent.trim()]`,
+          ),
+          ['–', '–'],
+          'beta uses neither',
+        );
+        // "openbando at least 0 h": a project the runway does not name has 0 h of agent runway, never a blank cell.
+        assert.equal(await evaluate(`${cellOf('Beta', words.runway)}.textContent.trim()`), '0 h');
         const solution = await evaluate(
           `document.querySelector('[data-testid="li-summary-solution"]').textContent.replace(/\\s+/g, ' ')`,
         );
@@ -422,14 +448,26 @@ for (const [language, words] of /** @type {const} */ ([
           /\d{4}-\d{2}-\d{2}/,
           'the reviews show no ISO date',
         );
-        assert.match(
-          await evaluate(`${card('alpha')}.querySelector('time')?.getAttribute('title') ?? ''`),
-          words.december,
-          'the full date on hover',
+        // F-166-T24 (owner 2026-12-08: "where are the details of all the fields after find skills? a table in the
+        // details would be better ordered"): every procedure of the row, activities too, as a table in the columns'
+        // order: name, what it checks, last, next, state, actions.
+        const procs = `${card('alpha')}.querySelector('[data-testid="li-summary-procedures"]')`;
+        const procHeads = await evaluate(`[...${procs}.querySelectorAll('th')].map((h) => h.textContent.trim())`);
+        const projectHeads = heads.map((h) => h.replace(/ \*$/, ''));
+        assert.equal(procHeads.length, 6, `six columns: ${procHeads}`);
+        const names = await evaluate(
+          `[...${procs}.querySelectorAll('tbody tr')].map((r) => r.querySelector('td').textContent.trim())`,
         );
-        assert.equal(
-          await evaluate(`${card('alpha')}.querySelector('.overdue .flag')?.textContent.trim()`),
-          words.overdue,
+        assert.deepEqual(
+          names,
+          projectHeads.filter((h) => names.includes(h)),
+          `in the columns' order: ${names} / ${projectHeads}`,
+        );
+        assert.equal(names.length, 3, `audit, maintenance and the CI activity: ${names}`);
+        assert.ok(
+          (await evaluate(`${procs}.querySelector('[data-state="overdue"]')?.textContent ?? ''`)).includes(
+            words.overdue,
+          ),
           'an overdue review is said in words',
         );
         await evaluate(AXE_SOURCE);

@@ -156,16 +156,21 @@ for (const [language, words] of /** @type {const} */ ([
         for (const part of ['🅰️ Alpha', words.kind]) assert.ok(alpha.includes(part), `${part} in "${alpha}"`);
         // F-166-T15 (deliberate, owner 2026-12-05): the next date as NERV writes it, not ISO
         assert.match(alpha, /\b27 (Nov|nov)/, alpha);
-        assert.equal(
-          await evaluate(`${card('alpha')}.querySelector('.overdue .flag')?.textContent.trim()`),
-          words.overdue,
+        // F-166-T24 (deliberate, owner 2026-12-08): the panel is a table; an overdue review is its mark, said in words.
+        assert.ok(
+          (
+            await evaluate(
+              `${card('alpha')}.querySelector('[data-testid="li-summary-procedures"] [data-state="overdue"]')?.textContent ?? ''`,
+            )
+          ).includes(words.overdue),
           'an overdue review is said in words',
         );
         const mark = `${card('alpha')}.querySelector('[data-testid="li-summary-mark"]')`;
         assert.equal(await evaluate(`${mark}?.textContent.trim()`), words.toCheck, 'a result reads To check');
         const count = `document.querySelector('[data-testid="li-summary-to-check"]')?.textContent.trim()`;
         assert.equal(await evaluate(count), words.count);
-        const buttons = `${card('alpha')}.querySelectorAll('[data-testid="li-summary-open-result"]')`;
+        // F-166-T24: Open result is an action in the panel table's Actions column.
+        const buttons = `[...${card('alpha')}.querySelectorAll('[data-testid="li-summary-procedures"] button.action')].filter((b) => b.textContent.trim() === ${JSON.stringify(words.result)})`;
         assert.equal(await evaluate(`${buttons}.length`), 1, 'only the review with a result has the button');
         assert.equal(await evaluate(`${buttons}[0].textContent.trim()`), words.result);
         await evaluate(`${buttons}[0].click()`);
@@ -204,11 +209,7 @@ for (const [language, words] of /** @type {const} */ ([
           `!document.querySelector('dialog[open]') && !document.querySelector('[data-testid="li-summary-doc"]')`,
           10000,
         );
-        assert.equal(
-          await evaluate(`document.activeElement?.getAttribute('data-testid')`),
-          'li-summary-open-result',
-          'focus returns to the opener',
-        );
+        assert.equal(await evaluate(`document.activeElement === ${buttons}[0]`), true, 'focus returns to the opener');
         await evaluate(`${buttons}[0].click()`);
         const close = `document.querySelector('dialog[open] [data-testid="li-summary-doc-close"]')`;
         await until(`!!${close}`, 10000);
