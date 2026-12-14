@@ -133,7 +133,7 @@ import {
   measuredSpeed,
   ownerSessions,
   SESSION_HOUR,
-  startTimes,
+  sureToStart,
 } from '../../src/forecast.ts';
 
 /**
@@ -4537,7 +4537,14 @@ export class WorkGraphView {
     const now = Date.now();
     const speed = measuredSpeed(nodes, now, this.forecastStore.queuesRan(), this.forecastStore.landingHours());
     const settings = forecastSettings(speed, this.forecastStore.saved());
-    return { now, queues: settings.queues, starts: startTimes(nodes, settings, speed, now) };
+    const f = forecast(nodes, settings, speed, now);
+    return { now, queues: settings.queues, forecast: f, starts: new Map(f.items.map((i) => [i.id, i.start])) };
+  });
+  /** F-170-T29: the Ready steps sure to start (next in a queue free now, today's hours cover them): "starts now". */
+  private readonly sure = computed(() => {
+    const { now, queues, forecast: f } = this.startOf();
+    const running = new Set([...this.working().keys()].filter((id) => this.cardWorking(id)));
+    return sureToStart(f, queues, running, now);
   });
   /** F-170-T23, F-170-T22: the queue count behind the forecast start is a plan until the real queues drive it. */
   protected readonly startsPlan = computed(() => this.t().wgStartsPlan.replace('{n}', String(this.startOf().queues)));
@@ -4547,6 +4554,7 @@ export class WorkGraphView {
     this.language.lang();
     this.startOf();
     this.working();
+    this.sure();
     return new Map<string, StartWords | null>();
   });
   /** F-170-T23: the forecast start in words (running for a step an agent works on); null when done, to verify or not forecast. */
@@ -4564,8 +4572,10 @@ export class WorkGraphView {
     const at = starts.get(n.id);
     const s = startsAfter(n);
     if (!s || at === undefined) return null;
-    // F-164-T59 (owner 2026-12-05), F-170-T29 (owner 2026-12-10, "ready in that case"): a Ready step, which may wait
-    // for long, reads "ready"; its forecast start stays in the tooltip and the screen-reader line.
+    // F-170-T29 (owner 2026-12-10): a Ready step sure to start reads "starts now"; F-164-T59, "ready in that case": one
+    // that may wait for long reads "ready", its forecast start kept in the tooltip and the screen-reader line.
+    if (s.now && this.sure().has(n.id))
+      return { ...startWhen(now, now, lang), iso: new Date(now).toISOString() };
     if (s.now)
       return {
         short: this.t().wgStartsNow,

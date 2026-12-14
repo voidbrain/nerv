@@ -16,7 +16,6 @@ import {
   openPrWork,
   ownerSessions,
   SESSION_HOUR,
-  startTimes,
   sureToStart,
   type AreaForecast,
 } from '../src/forecast.ts';
@@ -70,6 +69,9 @@ const node = (id: string, over: Partial<WorkGraphNode> = {}): WorkGraphNode => (
 });
 
 const flat = { hoursPerDay: null, medianRatio: 1, highRatio: 1.5, samples: 0 };
+// F-164-T37, F-170-T23: when each open step can start, from the forecast the Timeline draws (as the cards read it).
+const startTimes = (...args: Parameters<typeof forecast>) =>
+  new Map(forecast(...args).items.map((i) => [i.id, i.start]));
 
 test('F-170-T02: steps follow the committed order; one queue runs them one after the other at its daily hours', () => {
   const nodes = [node('B', { placement: 2 }), node('A', { placement: 1 }), node('D', { state: 'done', placement: 0 })];

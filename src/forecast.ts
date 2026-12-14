@@ -367,16 +367,22 @@ export function forecast(
 }
 
 /**
- * F-164-T37, F-170-T23: when each open step can start, from the same forecast as the Timeline: its queue, the steps
- * ahead of it in the order and its prerequisites, not its prerequisites alone.
+ * F-170-T29 (owner 2026-12-10, "sure it's starting? starts now"): the steps sure to start: each is next in an agent
+ * queue free now (the steps agents run take queues first, wherever they sit in the order) and that queue's hours left
+ * today cover it (it lands before midnight, local time), with a known estimate. Every other step may wait.
  */
-export function startTimes(
-  nodes: readonly WorkGraphNode[],
-  settings: ForecastSettings,
-  speed: Speed,
-  now: number,
-): Map<string, number> {
-  return new Map(forecast(nodes, settings, speed, now).items.map((i) => [i.id, i.start]));
+export function sureToStart(f: Forecast, queues: number, running: ReadonlySet<string>, now: number): Set<string> {
+  const midnight = new Date(now);
+  midnight.setHours(24, 0, 0, 0);
+  let free = Math.max(1, queues) - f.items.filter((i) => running.has(i.id)).length;
+  const out = new Set<string>();
+  for (const i of f.items) {
+    if (free <= 0) break;
+    if (running.has(i.id) || i.lane !== 'agent' || i.queue < 1 || i.start > now) continue;
+    free--;
+    if (!i.atLeast && i.end <= midnight.getTime()) out.add(i.id);
+  }
+  return out;
 }
 
 /** F-170-T17: the forecast's settings: one queue at the measured speed (or the stated assumption), then what is saved. */
