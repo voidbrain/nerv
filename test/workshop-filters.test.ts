@@ -9,6 +9,7 @@ import {
   filterOptions,
   keepsQueue,
   narrowGraph,
+  queueCounts,
   readHiddenCategories,
   stepQueues,
 } from '../src/workshop-filters.ts';
@@ -82,6 +83,57 @@ it('keeps a step for a queue pick: all, one queue, or the steps in no queue', ()
   assert.equal(keepsQueue('2', undefined), false);
   assert.equal(keepsQueue('none', undefined), true);
   assert.equal(keepsQueue('none', 1), false);
+});
+
+// F-164-T81: the side column's Queues section picks Parked or Not ranked too; a click filters the views like the
+// Queue filter. Not ranked: open work the solution order does not place (B-197's words).
+it('keeps the parked or the not ranked steps for those picks', () => {
+  const plain = { parked: false, unranked: false };
+  assert.equal(keepsQueue('parked', undefined, { parked: true, unranked: false }), true);
+  assert.equal(keepsQueue('parked', undefined, plain), false);
+  assert.equal(keepsQueue('unranked', undefined, { parked: false, unranked: true }), true);
+  assert.equal(keepsQueue('unranked', 1, plain), false);
+  assert.equal(keepsQueue('1', 1, plain), true, 'a queue pick ignores the rest');
+});
+
+it('counts the open steps of each queue, the parked and the not ranked ones', () => {
+  const s = (id: string, extra: Partial<{ state: string; parked: boolean; unranked: boolean }> = {}) => ({
+    id,
+    state: 'available',
+    parked: false,
+    unranked: false,
+    ...extra,
+  });
+  const queues = new Map([
+    ['a:1', 2],
+    ['a:2', 1],
+    ['a:3', 1],
+    ['a:4', 1],
+  ]);
+  assert.deepEqual(
+    queueCounts(
+      [
+        s('a:1'),
+        s('a:2'),
+        s('a:3', { state: 'done' }),
+        s('a:5', { parked: true }),
+        s('a:6', { unranked: true }),
+        s('a:7', { unranked: true }),
+        s('a:8', { state: 'done', unranked: true }),
+      ],
+      queues,
+    ),
+    {
+      queues: [
+        { queue: 1, steps: 1 },
+        { queue: 2, steps: 1 },
+      ],
+      parked: 1,
+      unranked: 2,
+    },
+    'done steps and steps outside the graph do not count; queues in number order',
+  );
+  assert.deepEqual(queueCounts([], new Map()), { queues: [], parked: 0, unranked: 0 });
 });
 
 it('narrows a graph to the kept steps, joining the lines through the others', () => {
