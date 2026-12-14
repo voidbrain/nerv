@@ -171,3 +171,86 @@ test('F-138-T02: Gmail invalid_grant tells the owner once, naming the reconnect 
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test('F-138-T02 review: one stale device refused while another accepts is no auth failure, and never loops', async () => {
+  const dir = home();
+  const store = new Store(':memory:', undefined, { home: dir });
+  let pushed = 0;
+  store.pushFetch = (async (url: string | URL | Request) => {
+    pushed++;
+    return String(url).endsWith('/stale')
+      ? new Response(JSON.stringify({ reason: 'BadJwtToken' }), { status: 403 })
+      : new Response(null, { status: 201 });
+  }) as typeof fetch;
+  const messages = () => store.inboxPage(0, 20).items.map((i) => i.message);
+  try {
+    for (const name of ['stale', 'fresh']) {
+      const device = createECDH('prime256v1');
+      device.generateKeys();
+      store.savePushSubscription({
+        endpoint: `https://push.example.test/${name}`,
+        p256dh: device.getPublicKey().toString('base64url'),
+        auth: randomBytes(16).toString('base64url'),
+      });
+    }
+    store.addBrief('First invented note.');
+    await until(() => pushed >= 2);
+    store.addBrief('Second invented note.');
+    await until(() => pushed >= 4);
+    await new Promise((d) => setTimeout(d, 300));
+    assert.equal(pushed, 4, 'no notice-driven push loop');
+    assert.ok(!messages().some((m) => /Web Push key was refused/.test(m)));
+  } finally {
+    store.close();
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('F-138-T02 review: a 403 without a JWT reason is not the key refused', async () => {
+  const dir = home();
+  const store = new Store(':memory:', undefined, { home: dir });
+  let pushed = 0;
+  store.pushFetch = (async () => {
+    pushed++;
+    return new Response('the key does not match this subscription', { status: 403 });
+  }) as typeof fetch;
+  try {
+    const device = createECDH('prime256v1');
+    device.generateKeys();
+    store.savePushSubscription({
+      endpoint: 'https://push.example.test/device-1',
+      p256dh: device.getPublicKey().toString('base64url'),
+      auth: randomBytes(16).toString('base64url'),
+    });
+    store.addBrief('First invented note.');
+    await until(() => pushed >= 1);
+    await new Promise((d) => setTimeout(d, 100));
+    assert.ok(!store.inboxPage(0, 20).items.some((i) => /Web Push key was refused/.test(i.message)));
+  } finally {
+    store.close();
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('F-138-T02 review: a flapping credential tells the owner at most once an hour', () => {
+  const dir = home();
+  const notices: string[] = [];
+  let now = Date.parse('2026-12-14T10:00:00.000Z');
+  const auth = authFailures(
+    join(dir, AUTH_FAILURES_FILE),
+    (m) => notices.push(m),
+    () => now,
+  );
+  try {
+    for (let i = 0; i < 5; i++) {
+      auth.failed('telegram', 'HTTP 401');
+      auth.succeeded('telegram');
+    }
+    assert.equal(notices.length, 1);
+    now += 60 * 60_000;
+    auth.failed('telegram', 'HTTP 401');
+    assert.equal(notices.length, 2);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
