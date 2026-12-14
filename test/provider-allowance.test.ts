@@ -5,7 +5,14 @@ import assert from 'node:assert/strict';
 import { forecast } from '../src/forecast.ts';
 import type { WorkGraphNode } from '../src/live-index.ts';
 import type { UsageProvider } from '../src/usage-allowance.ts';
-import { landedByProvider, providerAllowances, type AllowancePlan } from '../src/provider-allowance.ts';
+import {
+  allowancePlan,
+  allowanceText,
+  landedByProvider,
+  providerAllowances,
+  queueRunners,
+  type AllowancePlan,
+} from '../src/provider-allowance.ts';
 
 const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
@@ -196,4 +203,39 @@ test('F-170-T25: a night queue on a cloud provider uses its allowance; moved to 
   // 12 h, 3 used: the night's 2 h and A's 4 h leave 3 h, so B's 4 h wait for the reset; on a local model B fits.
   assert.equal(run({ 1: 'claude', 2: 'claude' }), now + 2 * DAY);
   assert.equal(run({ 1: 'claude', 2: null }), now + 12 * HOUR);
+});
+
+test("F-170-T25: each queue's agent: a + Queue run's runner, else Claude; a night queue's own runner; the what-if's choice", () => {
+  const runs = [{ runner: 'codex' as const, model: 'default', start: 'now' as const }];
+  const nights = [{ queue: 5, runner: 'opencode-local' as const }];
+  assert.deepEqual(queueRunners({ queues: 2, runs }, nights, now, {}), {
+    1: 'claude',
+    2: 'codex',
+    5: 'opencode-local',
+  });
+  assert.deepEqual(queueRunners({ queues: 2, runs }, nights, now, { 1: 'antigravity', 5: 'claude' }), {
+    1: 'antigravity',
+    2: 'codex',
+    5: 'claude',
+  });
+});
+
+test('F-170-T25: the plan names each queue by its provider, a local model by none, and keeps the upgrade', () => {
+  const providers = claudeWeek(10, 0.5).providers;
+  const upgrade = { provider: 'claude', factor: 2, from: 0, weeks: 1 };
+  assert.deepEqual(allowancePlan({ 1: 'claude', 2: 'opencode-local' }, providers, upgrade), {
+    queues: { 1: 'claude', 2: null },
+    providers,
+    upgrade,
+  });
+  assert.equal('upgrade' in allowancePlan({}, providers, null), false);
+});
+
+test('F-170-T25: an allowance in words, English and Italian, or unknown', () => {
+  const en = { tlAllowance: '{p}: {h} h a week, {u}% used', tlAllowanceUnknown: '{p}: allowance unknown' };
+  const it = { tlAllowance: '{p}: {h} h a settimana, {u}% usato', tlAllowanceUnknown: '{p}: quota sconosciuta' };
+  const a = { provider: 'claude', hours: 20, used: 0.4, resetsAt: now };
+  assert.equal(allowanceText(a, en), 'Claude: 20 h a week, 40% used');
+  assert.equal(allowanceText(a, it), 'Claude: 20 h a settimana, 40% usato');
+  assert.equal(allowanceText({ ...a, provider: 'codex', hours: null }, en), 'Codex: allowance unknown');
 });
