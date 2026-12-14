@@ -1,8 +1,11 @@
-import { Component, computed, inject, input, model, output, signal } from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
+import { Component, computed, inject, input, linkedSignal, model, output, signal } from '@angular/core';
 import {
   BxCalendar,
+  BxCard,
   BxIconButton,
   BxStepCard,
+  BxTag,
   BxToggle,
   type CalendarNightSlot,
   type CalendarSession,
@@ -14,7 +17,7 @@ import { dayLabel, formatDate } from '../../src/dates.ts';
 import { stepHours, type Forecast } from '../../src/forecast.ts';
 import type { WorkGraphNode } from '../../src/live-index.ts';
 import { unplannedSteps } from '../../src/river-assign.ts';
-import { nightGroup, sessionGroup, type StepGroup } from '../../src/step-groups.ts';
+import { nightGroup, sessionGroup, slotFill, type StepGroup } from '../../src/step-groups.ts';
 import type { WorkingMarker } from '../../src/working-marker.ts';
 import { refName, repoMark, type RepoName } from '../../src/workshop-cards.ts';
 import { ForecastStore } from './forecast-store.ts';
@@ -27,15 +30,41 @@ type SlotGroup = Extract<StepGroup, { kind: 'session' | 'night' }>;
  * F-181-T13: the river's plan column: one 🧱 Bricks bx-calendar in its day-cell look (planner; Week and Month), with
  * Nights and Me toggles (both on), so a night run and an owner session sit side by side in a day; a picked day lists
  * its slots under the calendar, and Planned lists every slot, each kept or planned in words. A slot opens the F-181-T10
- * group panel in the column, and Back returns. F-181-T26: framed like the batch panel, the calendar fixed at the top and
- * only the sections scrolling, the day's zone always there, slots as bx-step-card rows, a widen toggle. F-181-T15:
+ * group panel in the column, and Back returns. F-181-T38 (the approved mock): three 🧱 Bricks bx-cards, the calendar
+ * with today picked, Planned (slot cards with their steps as chips) and Unplanned. The cards' quiet head and the slot
+ * card's height are interim CSS in river-view.ts until 🧱 Bricks:F-033-T29 (bricks#343). F-181-T26: framed like the
+ * batch panel, the calendar fixed at the top and only the sections scrolling, the day's zone always there, slots as bx-step-card rows, a widen toggle. F-181-T15:
  * Unplanned lists the owner's steps with no kept session, one line each; a card drags to a day or a session on the
  * calendar, and its right-click, context-menu key or Shift+F10 (a long press on a phone) asks for Assign to….
  */
 @Component({
   selector: 'nerv-plan-column',
-  imports: [BxCalendar, BxIconButton, BxStepCard, BxToggle, GroupPanel],
+  imports: [BxCalendar, BxCard, BxIconButton, BxStepCard, BxTag, BxToggle, GroupPanel, NgTemplateOutlet],
   template: `
+    <ng-template #slotBody let-v>
+      <span class="rp-slot-head"
+        ><span class="rp-slot-title">{{ v.title }}</span> <span class="rp-slot-meta">· {{ v.meta }}</span></span
+      >
+      <span class="rp-chips">
+        @for (c of v.chips; track $index) {
+          <bx-tag>{{ c }}</bx-tag>
+        } @empty {
+          <span class="rp-drop">{{ t().rpDrop }}</span>
+        }
+      </span>
+    </ng-template>
+    <ng-template #slotCard let-v>
+      <bx-step-card
+        data-testid="rv-slot"
+        size="full"
+        [item]="v.item"
+        [bodyTemplate]="slotBody"
+        [bodyContext]="v"
+        (open)="openId.set(v.id)"
+        (dragover)="$event.preventDefault()"
+        (drop)="dropOn($event, v)"
+      />
+    </ng-template>
     @if (openGroup(); as g) {
       <nerv-group-panel
         [group]="g"
@@ -46,20 +75,9 @@ type SlotGroup = Extract<StepGroup, { kind: 'session' | 'night' }>;
         (closed)="openId.set(null)"
       />
     } @else {
-      <section class="rp-frame" data-testid="rv-plan-frame" aria-labelledby="rp-title">
-        <div class="rp-top">
-          <h2 class="rp-title" id="rp-title">{{ t().rpPlan }}</h2>
-          @if (canWiden()) {
-            <bx-icon-button
-              data-testid="rv-plan-wide"
-              kind="toggle"
-              size="sm"
-              [icon]="wide() ? 'chevron-right' : 'chevron-left'"
-              [label]="t().rpWiden"
-              [(on)]="wide"
-            />
-          }
-        </div>
+      <!-- The approved mock: the calendar, Planned and Unplanned are three Bricks cards; the calendar's
+           card, with the picked day's slots, stays put while Planned and Unplanned scroll under it. -->
+      <bx-card class="rp-cal" data-testid="rv-plan-frame">
         <bx-calendar
           [label]="t().rpCalendar"
           [anchorDate]="today()"
@@ -87,92 +105,86 @@ type SlotGroup = Extract<StepGroup, { kind: 'session' | 'night' }>;
             <bx-toggle data-testid="rv-plan-show-me" [checked]="me()" (checkedChange)="me.set($event)">{{
               t().rpMe
             }}</bx-toggle>
+            @if (canWiden()) {
+              <bx-icon-button
+                data-testid="rv-plan-wide"
+                kind="toggle"
+                size="sm"
+                [icon]="wide() ? 'chevron-right' : 'chevron-left'"
+                [label]="t().rpWiden"
+                [(on)]="wide"
+              />
+            }
           </div>
         </bx-calendar>
-        <!-- Only the sections scroll; the day's zone is always there, so picking a day moves nothing. -->
-        <div class="rp-scroll" data-testid="rv-plan-scroll">
-          <section class="rp-zone" data-testid="rv-plan-day" aria-labelledby="rp-day">
-            @if (day(); as d) {
+        <!-- The day's zone is always there, so picking a day moves nothing; today is picked on open. -->
+        <section class="rp-zone" data-testid="rv-plan-day" aria-labelledby="rp-day">
+          @if (day(); as d) {
+            <div class="rp-zone-head">
               <h3 class="rp-head" id="rp-day">{{ dayLabel(d) }}</h3>
-              @for (g of dayGroups(); track g.id) {
-                <bx-step-card data-testid="rv-slot" size="row" [item]="slotItem(g)" (open)="openId.set(g.id)" />
-              } @empty {
-                <p class="rp-none">{{ t().rpNone }}</p>
-              }
-            } @else {
-              <h3 class="rp-head" id="rp-day">{{ t().rpDay }}</h3>
-              <p class="rp-none">{{ t().rpPickDay }}</p>
-            }
-          </section>
-          <section class="rp-zone" data-testid="rv-plan-planned" aria-labelledby="rp-planned">
-            <h3 class="rp-head" id="rp-planned">{{ t().rpPlanned }}</h3>
-            @for (g of shown(); track g.id) {
-              <bx-step-card data-testid="rv-slot" size="row" [item]="slotItem(g)" (open)="openId.set(g.id)" />
+              <span class="rp-meta">{{ t().rpPickedDay }}</span>
+            </div>
+            @for (v of daySlots(); track v.id) {
+              <ng-container [ngTemplateOutlet]="slotCard" [ngTemplateOutletContext]="{ $implicit: v }" />
             } @empty {
               <p class="rp-none">{{ t().rpNone }}</p>
             }
-          </section>
-          <section class="rp-zone" data-testid="rv-plan-unplanned" aria-labelledby="rp-unplanned">
-            <h3 class="rp-head" id="rp-unplanned">{{ t().rpUnplanned }}</h3>
-            @for (s of unplanned(); track s.id; let first = $first) {
-              @if (first) {
-                <p class="rp-none">{{ t().rpUnplannedHint }}</p>
-              }
-              <bx-step-card
-                data-testid="rv-unplanned"
-                size="block"
-                [draggable]="true"
-                [item]="s.item"
-                (open)="stepOpen.emit(s.id)"
-                (cardDragStart)="drag($event, s.id)"
-                (contextmenu)="menuAt($event, s.id)"
-                (cardKey)="menuKey($event, s.id)"
-              />
-            } @empty {
-              <p class="rp-none">{{ t().rpNothingToPlace }}</p>
-            }
-          </section>
-        </div>
-      </section>
+          } @else {
+            <h3 class="rp-head" id="rp-day">{{ t().rpDay }}</h3>
+            <p class="rp-none">{{ t().rpPickDay }}</p>
+          }
+        </section>
+      </bx-card>
+      <div class="rp-scroll" data-testid="rv-plan-scroll">
+        <bx-card data-testid="rv-plan-planned" headingId="rp-planned" [heading]="t().rpPlanned">
+          <span bx-card-meta class="rp-meta">{{ slotCount() }}</span>
+          @for (v of plannedSlots(); track v.id) {
+            <ng-container [ngTemplateOutlet]="slotCard" [ngTemplateOutletContext]="{ $implicit: v }" />
+          } @empty {
+            <p class="rp-none">{{ t().rpNone }}</p>
+          }
+        </bx-card>
+        <bx-card data-testid="rv-plan-unplanned" headingId="rp-unplanned" [heading]="t().rpUnplanned">
+          <span bx-card-meta class="rp-meta">{{ t().rpToPlace.replace('{n}', '' + unplanned().length) }}</span>
+          @for (s of unplanned(); track s.id) {
+            <bx-step-card
+              data-testid="rv-unplanned"
+              size="block"
+              [draggable]="true"
+              [item]="s.item"
+              (open)="stepOpen.emit(s.id)"
+              (cardDragStart)="drag($event, s.id)"
+              (contextmenu)="menuAt($event, s.id)"
+              (cardKey)="menuKey($event, s.id)"
+            />
+          } @empty {
+            <p class="rp-none">{{ t().rpNothingToPlace }}</p>
+          }
+          <p class="rp-none rp-hint">{{ t().rpUnplannedHint }}</p>
+        </bx-card>
+      </div>
     }
   `,
   styles: `
     :host {
       display: flex;
       flex-direction: column;
+      gap: var(--bx-space-3);
       min-inline-size: 0;
       min-block-size: 0;
     }
-    /* The batch panel's frame (bx-group-panel's border, radius and padding), on the workspace tokens. */
-    .rp-frame {
-      display: flex;
-      flex-direction: column;
-      gap: var(--bx-space-3);
-      min-block-size: 0;
-      box-sizing: border-box;
-      padding: var(--bx-space-3);
-      border: var(--bx-line-width) solid var(--border);
-      border-radius: var(--bx-radius);
-      background: var(--panel);
-    }
-    .rp-top {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: var(--bx-space-2);
-    }
-    .rp-title {
-      margin: 0;
-      font-size: var(--bx-font-size-lg);
+    bx-card {
+      flex: none;
     }
     .rp-toggles {
       display: flex;
       flex-wrap: wrap;
+      align-items: center;
       gap: var(--bx-space-3);
     }
     .rp-scroll {
-      display: grid;
-      align-content: start;
+      display: flex;
+      flex-direction: column;
       gap: var(--bx-space-3);
       flex: 1 1 auto;
       min-block-size: 0;
@@ -184,14 +196,44 @@ type SlotGroup = Extract<StepGroup, { kind: 'session' | 'night' }>;
       gap: var(--bx-space-1);
       min-inline-size: 0;
     }
+    .rp-zone-head {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: var(--bx-space-2);
+    }
     .rp-head {
       margin: 0;
       font-size: 0.85rem;
+    }
+    .rp-meta,
+    .rp-none,
+    .rp-slot-meta,
+    .rp-drop {
       color: var(--muted);
     }
     .rp-none {
       margin: 0;
-      color: var(--muted);
+    }
+    .rp-meta {
+      font-size: 0.75rem;
+    }
+    .rp-hint {
+      font-size: 0.8rem;
+    }
+    /* A slot card (the mock): its head on one line, its steps as chips under it, or "Drop steps here". */
+    .rp-slot-head {
+      display: block;
+      text-align: start;
+    }
+    .rp-slot-title {
+      font-weight: 600;
+    }
+    .rp-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--bx-space-1);
+      margin-block-start: var(--bx-space-1);
     }
   `,
 })
@@ -204,6 +246,8 @@ export class PlanColumn {
   readonly today = input.required<string>();
   /** The night runs' model, shown on their chips. */
   readonly model = input('');
+  /** F-181-T38: the night queue's hours, what a night holds ("1 of 3 h"). */
+  readonly nightHours = input(0);
   /** F-181-T26: beside the river the column can widen; full screen it cannot. */
   readonly canWiden = input(false);
   /** F-181-T26: the column widened (the river keeps it on this device). */
@@ -220,15 +264,16 @@ export class PlanColumn {
   private readonly language = computed(() => (this.lang.lang() === 'it' ? 'it' : 'en'));
   protected readonly nights = signal(true);
   protected readonly me = signal(true);
-  protected readonly day = signal<string | null>(null);
+  /** F-181-T38 (the mock): today is picked on open; a second click on it clears it. */
+  protected readonly day = linkedSignal<string | null>(() => this.today());
   protected readonly openId = signal<string | null>(null);
 
   private readonly groups = computed<SlotGroup[]>(() => {
     const f = this.forecast();
     const nodes = this.nodes();
-    return [...f.sessions.map((s) => sessionGroup(s, nodes)), ...f.nights.map((n) => nightGroup(n, nodes))]
-      .filter((g): g is SlotGroup => g.kind !== 'batch')
-      .sort((a, b) => a.start - b.start);
+    return [...f.sessions.map((s) => sessionGroup(s, nodes)), ...f.nights.map((n) => nightGroup(n, nodes))].sort(
+      (a, b) => a.start - b.start,
+    );
   });
   /** The slots the toggles show. */
   protected readonly shown = computed(() =>
@@ -313,16 +358,46 @@ export class PlanColumn {
   protected dayLabel(day: string): string {
     return dayLabel(day, this.language());
   }
-  /** F-181-T26: a slot as a step-card row: "Thu 11 Dec 23:00", "Night run", "3 h · planned", whole and wrapped. */
-  protected slotItem(g: SlotGroup): StepCardItem {
+  /**
+   * F-181-T38 (the approved mock): a slot as a card: "Night run Mon 7 Dec 23:00 · planned · 1 of 3 h" in Planned,
+   * "Night run 23:00–02:00 · …" under the picked day, its steps as chips ("F-001-T04 · 1 h").
+   */
+  private slotView(g: SlotGroup, withDay: boolean) {
     const t = this.t();
-    const at = formatDate(new Date(g.start).toISOString(), this.language());
-    const length = g.kind === 'session' ? t.gpMinutes.replace('{n}', String(g.minutes)) : `${g.hours} h`;
+    const lang = this.language();
+    const at = formatDate(new Date(g.start).toISOString(), lang);
+    const fill = slotFill(g, this.nightHours());
+    const end = formatDate(new Date(g.start + fill.of * 3_600_000).toISOString(), lang).time;
+    const kind = g.kind === 'session' ? t.gpSession : t.gpNight;
+    const title = withDay ? `${kind} ${dayLabel(g.day, lang)} ${at.time}` : `${kind} ${at.time}–${end}`;
     const state = this.stateOf(g) === 'kept' ? t.rpKept : t.rpPlannedSlot;
+    const length =
+      g.kind === 'session'
+        ? t.gpMinutes.replace('{n}', String(g.minutes))
+        : g.steps.length
+          ? t.rpFill.replace('{filled}', String(fill.filled)).replace('{of}', String(fill.of))
+          : t.rpFree.replace('{n}', String(fill.of));
+    const meta = `${state} · ${length}`;
     return {
-      id: `${at.short} ${at.time}`,
-      title: g.kind === 'session' ? t.gpSession : t.gpNight,
-      meta: `${length} · ${state}`,
+      id: g.id,
+      day: g.day,
+      title,
+      meta,
+      item: { id: title, title: meta } satisfies StepCardItem,
+      chips: g.steps.map((s) => `${refName(this.repos(), s.id)}${s.hours === null ? '' : ` · ${s.hours} h`}`),
     };
+  }
+  protected readonly plannedSlots = computed(() => this.shown().map((g) => this.slotView(g, true)));
+  protected readonly daySlots = computed(() => this.dayGroups().map((g) => this.slotView(g, false)));
+  protected readonly slotCount = computed(() => {
+    const n = this.shown().length;
+    return n === 1 ? this.t().rpSlotsOne : this.t().rpSlots.replace('{n}', String(n));
+  });
+  /** F-181-T38: a step dropped on a slot card is kept in that slot, as on the calendar. */
+  protected dropOn(e: DragEvent, v: { id: string; day: string }): void {
+    const stepId = e.dataTransfer?.getData('text/plain');
+    if (!stepId) return;
+    e.preventDefault();
+    this.assignDrop.emit({ stepId, date: v.day, slot: v.id });
   }
 }

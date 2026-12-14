@@ -4,10 +4,11 @@
   "parent": "F-181",
   "title": "Run block: each run row links to ask Misato about its agents and to the code page",
   "goal": "The links of F-181-T17 that wait on pieces NERV lacks, in an open run row",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Split from F-181-T17 (Queue A batch 52, 2026-12-13), which built the Run block: an open run row links to ask Misato about its agents, once the Workshop chat can open with a question already filled in, and to the code page once it exists; until then neither link is drawn. + Queue's start after a step stays with F-185-T24",
-    "Italian and English; axe; one line each, the full text as the title; browser tests committed failing first"
+    "Italian and English; axe; one line each, the full text as the title; browser tests committed failing first",
+    "2026-12-14 (#1628): every Run row has Ask Misato; it opens the Workshop chat with the row and its agents as the About line (bx-chat cannot open with a question typed in, so the About context carries it). The code page link is not drawn: NERV has no code page yet. test/workshop-river-panels.browser.mjs (en, it, axe). Not verified on the owner's live River."
   ],
   "dependsOn": [
     "F-181-T17"
@@ -37,6 +38,10 @@
     {
       "pr": 1562,
       "note": "batch 52"
+    },
+    {
+      "pr": 1628,
+      "note": "built: Ask Misato on every run row, the row's agents as the chat's About line"
     }
   ],
   "areas": [
