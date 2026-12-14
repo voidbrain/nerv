@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, statSync } from 'node:fs';
 import { delimiter, dirname, join, resolve } from 'node:path';
 
 export interface AllowedCodingRepo {
@@ -164,8 +164,12 @@ export function pushBranchAndOpenPr(
 }
 
 function summarizeWorktreeDiff(repoPath: string, worktreePath: string): string {
-  const run = worktreeGit(repoPath, worktreePath);
-  return [run('diff', '--stat'), run('status', '--short')].filter(Boolean).join('\n') || '(no changes)';
+  try {
+    const run = worktreeGit(repoPath, worktreePath);
+    return [run('diff', '--stat'), run('status', '--short')].filter(Boolean).join('\n') || '(no changes)';
+  } catch (e) {
+    return `(no diff summary: ${e instanceof Error ? e.message.split('\n')[0] : String(e)})`;
+  }
 }
 
 /** F-128-T01: the model route a coding job would run on: its context window, and its token counter when it has one. */
@@ -232,13 +236,22 @@ function freshDefaultRef(repoPath: string, defaultBranch: string): string {
 /**
  * B-383: git in a job's worktree after the agent ran. The worktree's files are the agent's, its `.git` file and its admin
  * folder's `commondir` too (the sandbox lets a job write there): git is pointed at the repository's own Git folders, not
- * at what they name, no hook, fsmonitor or signing runs, and only PATH and HOME come from NERV's environment.
+ * at what they name, no hook, fsmonitor or signing runs, and only PATH and HOME come from NERV's environment. As B-376's
+ * push path (#1661): the common folder is the checkout's `.git` folder itself, never found through git, which would
+ * follow a `commondir` the job planted there; a repository that reads per-worktree config, which the job could write,
+ * is refused, and git does not recurse into a submodule the job wrote into the index.
  */
 function worktreeGit(repoPath: string, worktreePath: string): (...args: string[]) => string {
-  const common = resolve(
-    repoPath,
-    execFileSync('git', ['-C', repoPath, 'rev-parse', '--git-common-dir'], { encoding: 'utf8', stdio: 'pipe' }).trim(),
-  );
+  const common = join(resolve(repoPath), '.git');
+  if (!existsSync(common) || !statSync(common).isDirectory())
+    throw new Error(`${repoPath} has no .git folder, so its Git folder cannot be named`);
+  const worktreeConfig = execFileSync(
+    'git',
+    ['config', '--file', join(common, 'config'), '--type=bool', '--default=false', 'extensions.worktreeConfig'],
+    { encoding: 'utf8', stdio: 'pipe' },
+  ).trim();
+  if (worktreeConfig === 'true')
+    throw new Error(`${repoPath} sets extensions.worktreeConfig, which the job could write`);
   const gitDir = join(common, 'worktrees', worktreePath.split(/[\\/]/).pop()!);
   const { PATH, HOME } = gitCommandEnv();
   const env = { PATH, HOME, GIT_DIR: gitDir, GIT_COMMON_DIR: common, GIT_WORK_TREE: worktreePath };
@@ -246,6 +259,7 @@ function worktreeGit(repoPath: string, worktreePath: string): (...args: string[]
     'core.hooksPath=/dev/null',
     'core.fsmonitor=false',
     'core.untrackedCache=false',
+    'diff.ignoreSubmodules=all',
     'commit.gpgsign=false',
   ];
   return (...args) =>
