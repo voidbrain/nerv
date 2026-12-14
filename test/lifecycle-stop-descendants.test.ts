@@ -14,6 +14,7 @@ import {
 import { nervUpdate } from '../src/nerv-update.ts';
 import { processAlive } from '../src/node-lifecycle-apply.ts';
 import { releaseUnresolvedStop } from '../src/lifecycle-unresolved-stop.ts';
+import { exitWithOwner } from './fixtures/exit-with-owner.mjs';
 
 // B-270: a descendant still exiting when the service leaves launchd made the stop fail at once, left the operation
 // uncertain and fenced every later update until a hand-made lifecycle-release. Real processes, fixture service manager.
@@ -21,7 +22,8 @@ const supported = { skip: process.platform === 'win32' || process.getuid?.() ===
 const A = 'a'.repeat(40);
 const B = 'b'.repeat(40);
 
-const child = (code: string): ChildProcess => spawn(process.execPath, ['-e', code], { stdio: 'ignore' });
+const child = (code: string): ChildProcess =>
+  spawn(process.execPath, ['-e', exitWithOwner() + code], { stdio: 'ignore' });
 const exited = (c: ChildProcess) =>
   new Promise<NodeJS.Signals | null>((done) => c.once('exit', (_code, signal) => done(signal)));
 const alive = (pid: number) => {
@@ -42,7 +44,7 @@ const end = (pids: number[]) => {
 };
 /** A child that writes `mark` when it gets SIGTERM, then exits (`exit`) or keeps running. */
 const onTerm = (mark: string, exit: boolean, life = 'setInterval(() => {}, 1000)') =>
-  `process.on('SIGTERM', () => { require('node:fs').writeFileSync(${JSON.stringify(mark)}, 'term');${exit ? ' process.exit(0);' : ''} }); ${life}`;
+  `process.on('SIGTERM', () => { require('node:fs').writeFileSync(${JSON.stringify(mark)}, 'term');${exit ? ' process.exit(0);' : ''} }); ${life}; ${exitWithOwner()}`;
 
 /**
  * A process tree like a service's: a detached root (its own process group, as launchd starts a service) whose children
@@ -50,6 +52,7 @@ const onTerm = (mark: string, exit: boolean, life = 'setInterval(() => {}, 1000)
  */
 async function tree(children: { code: string; detached?: boolean }[]): Promise<{ root: number; pids: number[] }> {
   const script =
+    exitWithOwner() +
     "const { spawn } = require('node:child_process');" +
     `const pids = ${JSON.stringify(children)}.map((c) => spawn(process.execPath, ['-e', c.code], { stdio: 'ignore', detached: !!c.detached }).pid);` +
     "process.stdout.write(JSON.stringify(pids) + '\\n'); setInterval(() => {}, 1000);";
