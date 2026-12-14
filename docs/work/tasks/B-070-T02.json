@@ -38,6 +38,7 @@
     "actualAgentHours": 0.25,
     "actualSource": "stated"
   },
+  "category": "docs",
   "prs": [
     {
       "pr": 523,
