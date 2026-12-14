@@ -4,12 +4,21 @@
 // Neutral invented data.
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, mkdirSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { DatabaseSync } from 'node:sqlite';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Store } from '../src/store.ts';
 import type { StallScan } from '../src/stall-notices.ts';
-import { checkStalls, greenPrs, landCards, landerHeld, StallLedger } from '../src/stall-watch.ts';
+import {
+  checkStalls,
+  greenPrs,
+  landCards,
+  landerHeld,
+  readStallInput,
+  StallLedger,
+  type StallSources,
+} from '../src/stall-watch.ts';
 
 const T0 = new Date('2026-12-14T09:00:00Z');
 const at = (min: number) => new Date(T0.getTime() + min * 60_000);
@@ -115,7 +124,7 @@ describe('the readers (F-191-T01)', () => {
     ...over,
   });
 
-  it('greenPrs keeps the green PRs that are not merge trains, and throws when gh fails', () => {
+  it('greenPrs keeps the green PRs that are not merge trains, and throws when gh fails', async () => {
     let args: string[] = [];
     const list = [
       pr(1),
@@ -126,15 +135,15 @@ describe('the readers (F-191-T01)', () => {
       pr(6),
     ];
     assert.deepEqual(
-      greenPrs('alpha', (a) => {
+      await greenPrs('alpha', (a) => {
         args = a;
         return JSON.stringify(list);
       }),
       [1, 6],
     );
     assert.deepEqual(args.slice(0, 4), ['pr', 'list', '--repo', 'voidbrain/alpha']);
-    assert.throws(() => greenPrs('alpha', () => 'nope'));
-    assert.throws(() =>
+    await assert.rejects(greenPrs('alpha', () => 'nope'));
+    await assert.rejects(
       greenPrs('alpha', () => {
         throw new Error('gh failed');
       }),
@@ -162,7 +171,7 @@ describe('the readers (F-191-T01)', () => {
     try {
       const sortie = store.ledger.openSortie('owner', 'Neutral landing', 'trusted');
       const propose = (tool: string, pr: number) =>
-        store.ledger.propose(sortie, { tool, args: { repo: 'alpha', pr, head: 'a'.repeat(40) }, stage: 'prototype' });
+        store.ledger.propose(sortie, { tool, args: { repo: 'alpha', pr, head: 'a'.repeat(40) }, stage: 'production' });
       propose('github.land_pr', 7);
       propose('github.train_add', 8);
       propose('github.update_branch', 9);
@@ -174,4 +183,98 @@ describe('the readers (F-191-T01)', () => {
       store.close();
     }
   });
+});
+
+describe('readStallInput (F-191-T01)', () => {
+  type Graph = Awaited<ReturnType<StallSources['graph']>>;
+  const graph = { state: 'ready', graph: { repos: [{ id: 'alpha' }, { id: 'beta' }], nodes: [] } } as unknown as Graph;
+  const sources = (store: Store, over: Partial<StallSources> = {}): StallSources => ({
+    db: store.db,
+    graph: async () => graph,
+    jobs: async () => [],
+    health: async () => ({ state: 'ready', projects: [] }),
+    queueAgents: () => [],
+    settings: () => ({}),
+    allowlist: () => ['alpha', 'gamma'],
+    green: async () => [3],
+    lockDir: mkdtempSync(join(tmpdir(), 'nerv-no-locks-')),
+    alive: () => false,
+    ...over,
+  });
+
+  it('reads green PRs only in solution repositories of the allowlist; NERV landings hold their repository', async () => {
+    const store = new Store(':memory:');
+    try {
+      const input = await readStallInput(sources(store), new Date(), 'UTC');
+      assert.deepEqual([...input.green], [['alpha', [3]]]);
+      assert.deepEqual([...input.landers], []);
+      assert.deepEqual(input.nodes, []);
+      store.db.exec(
+        "CREATE TABLE IF NOT EXISTS landings(repo TEXT, state TEXT); INSERT INTO landings VALUES('alpha','waiting')",
+      );
+      assert.deepEqual([...(await readStallInput(sources(store), new Date(), 'UTC')).landers], ['alpha']);
+    } finally {
+      store.close();
+    }
+  });
+
+  it('a source that fails is unread, never an empty answer', async () => {
+    const store = new Store(':memory:');
+    try {
+      const fail = async () => {
+        throw new Error('down');
+      };
+      const noJobs = await readStallInput(sources(store, { jobs: fail }), new Date(), 'UTC');
+      assert.equal(noJobs.nodes, null, 'without the jobs, idle cannot be told');
+      const noGraph = await readStallInput(sources(store, { graph: fail }), new Date(), 'UTC');
+      assert.equal(noGraph.nodes, null);
+      const noGh = await readStallInput(sources(store, { green: fail }), new Date(), 'UTC');
+      assert.deepEqual([...noGh.green], [['alpha', null]]);
+      const noHealth = await readStallInput(sources(store, { health: fail }), new Date(), 'UTC');
+      assert.equal(noHealth.health, null);
+    } finally {
+      store.close();
+    }
+  });
+});
+
+describe('Runtime.checkStalls (F-191-T01)', () => {
+  it(
+    'the service reads its sources and writes one owner notice into the inbox once a stall is due',
+    { timeout: 30_000 },
+    async () => {
+      const { Runtime } = await import('../src/runtime.ts');
+      const home = mkdtempSync(join(tmpdir(), 'nerv-stalls-'));
+      writeFileSync(
+        join(home, 'config.json'),
+        JSON.stringify({
+          timeZone: 'UTC',
+          models: { local: { baseUrl: 'http://127.0.0.1:9', model: 'm' }, roles: { misato: { route: 'local' } } },
+        }),
+      );
+      const r = new Runtime(join(home, 'nerv.sqlite'), undefined, home);
+      await r.ready();
+      type Graph = Awaited<ReturnType<typeof r.liveIndexGraph>>;
+      const step = { id: 'alpha:S01', kind: 'step', state: 'available', status: 'planned', prs: [], claim: null };
+      r.liveIndexGraph = async () =>
+        ({ state: 'ready', graph: { repos: [{ id: 'alpha' }], nodes: [step] } }) as unknown as Graph;
+      r.codingJobList = async () => [];
+      r.liveIndexHealth = async () => ({ state: 'ready', projects: [] });
+      try {
+        assert.deepEqual(await r.checkStalls(T0), []);
+        assert.deepEqual(await r.checkStalls(at(120)), ['idle']);
+        assert.deepEqual(await r.checkStalls(at(125)), []);
+        const db = new DatabaseSync(join(home, 'nerv.sqlite'));
+        const rows = db.prepare("SELECT message FROM deliveries WHERE kind='brief'").all() as { message: string }[];
+        db.close();
+        assert.deepEqual(
+          rows.map((x) => x.message),
+          ['Nothing is moving:\n• No agent running since today 09:00: 1 ready step waits (alpha:S01).'],
+        );
+      } finally {
+        await r.close();
+        rmSync(home, { recursive: true, force: true });
+      }
+    },
+  );
 });

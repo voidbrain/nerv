@@ -158,6 +158,8 @@ import { LiveIndexCache } from './live-index-cache.ts';
 import { LandingZoneReader, type LandingZoneView } from './landing-zone.ts';
 import { PrStateReader, type PrStateView } from './pr-state.ts';
 import { QueueStore, type QueueNext, type ServedQueueBatch } from './queue-store.ts';
+import { scanStalls } from './stall-notices.ts';
+import { checkStalls, readStallInput, StallLedger } from './stall-watch.ts';
 import { ReviewMarkStore } from './review-marks.ts';
 import { parseNewRecordRequest } from './new-record.ts';
 import { readWorkshopDoc, workshopDocText, type WorkshopDoc } from './workshop-doc.ts';
@@ -1667,6 +1669,45 @@ export class Runtime implements StoreApi {
     const q = (this.queueStore ??= new QueueStore(this.healthDb!));
     return readQueueNext({ home: this.home, toolsProcess: () => this.toolsProcess() }, q, queue);
   }
+  private stallLedger?: StallLedger;
+  private stallTimer?: NodeJS.Timeout;
+  /** F-191-T01: one check for stalled work; each stall due goes to the owner once, together (src/stall-watch.ts). */
+  checkStalls(now = new Date()): Promise<string[]> {
+    this.orderDrafts();
+    const db = this.healthDb!;
+    const timeZone = this.scheduleSettings().timeZone;
+    const sources = {
+      db,
+      graph: () => this.liveIndexGraph(),
+      jobs: () => this.codingJobList(),
+      health: () => this.liveIndexHealth(),
+      queueAgents: () => this.queueBatches().flatMap((b) => (b.agent ? [b.agent] : [])),
+      settings: () => this.forecastSettings().get(),
+      allowlist: () => (this.home ? (readConfig(this.home).codingRepos ?? []) : []).map((r) => r.id),
+    };
+    return checkStalls({
+      ledger: (this.stallLedger ??= new StallLedger(db)),
+      scan: async () => scanStalls(await readStallInput(sources, now, timeZone)),
+      notify: (message) => this.notice(message),
+      language: ownerLanguage(this.home),
+      timeZone,
+      now,
+    });
+  }
+  /** F-191-T01: the stall check every 5 minutes, one at a time. */
+  startStallWatch(everyMs = 5 * 60_000) {
+    let busy = false;
+    const tick = () => {
+      if (busy) return;
+      busy = true;
+      void this.checkStalls()
+        .catch((e) => console.error(`Stall check failed: ${e instanceof Error ? e.message : String(e)}`))
+        .finally(() => {
+          busy = false;
+        });
+    };
+    this.stallTimer ??= setInterval(tick, everyMs);
+  }
   private baselineStore?: BaselineStore;
   /** F-170-T04: the forecast's saved baselines, on the same connection as the order draft. */
   baselines(): BaselineStore {
@@ -1691,6 +1732,9 @@ export class Runtime implements StoreApi {
   /** B-118: the child processes are always stopped (bounded by ProcessClient.close), even when a step before throws. */
   async close() {
     try {
+      if (this.stallTimer) clearInterval(this.stallTimer);
+      this.stallTimer = undefined;
+      this.stallLedger = undefined;
       this.healthDb?.close();
       this.healthDb = undefined;
       this.orderDraftStore = undefined;

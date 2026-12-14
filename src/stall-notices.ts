@@ -1,0 +1,208 @@
+/**
+ * F-191-T01 (owner 2026-12-09: "an alert 'no agent running / available, ... xx not executed / since'"): what stalls
+ * unseen, the pure parts. Four stalls: ready agent steps with no agent running (said after 2 h, in the day), green PRs
+ * with no lander (30 min), a queue set for a time, or the night queue, that did not start (15 min), and an overdue
+ * procedure (at once). Each names what waits and since when; the ledger (src/stall-watch.ts) says each once and drops
+ * it when it no longer holds. Jobs a queue or a lane starts are NERV coding jobs: one running is an agent running.
+ * Plain TypeScript.
+ */
+import { localClock } from './brief.ts';
+import type { CodingJobSummary } from './coding-job-output.ts';
+import { formatDate, nearWhen, type DateLanguage } from './dates.ts';
+import type { ForecastSettings } from './forecast.ts';
+import { NIGHT_HOUR } from './forecast.ts';
+import { agentCanStart, inProgress, liveClaim, type WorkGraphNode } from './live-index.ts';
+import { awaitsVerification } from './queues.ts';
+import { projectName } from './running-agents.ts';
+import type { ProjectHealth } from './workshop-health.ts';
+
+export type StallKind = 'idle' | 'no-lander' | 'queue' | 'overdue';
+
+export interface Stall {
+  key: string;
+  kind: StallKind;
+  /** When it began, when the evidence says (a queue's start, a review's due day); else the ledger's first sight. */
+  since?: string;
+  /** What waits: step ids, PR numbers ("#12"), a review's kind. */
+  what: string[];
+  repo?: string;
+  /** A queue stall of the night queue. */
+  night?: boolean;
+}
+
+export interface StallInput {
+  now: Date;
+  timeZone: string;
+  /** The work graph; null when it cannot be read. */
+  nodes: readonly WorkGraphNode[] | null;
+  jobs: readonly Pick<CodingJobSummary, 'state' | 'started'>[];
+  /** The agents outside NERV's runner that said they run a queue's batch (`nerv queue N start`). */
+  queueAgents: readonly { since: string; ended: string | null }[];
+  /** Each repository's green PRs that are not merge trains; null when gh could not read them. */
+  green: ReadonlyMap<string, readonly number[] | null>;
+  /** The repositories a lander holds now (its lock), or NERV's own landings wait or run in. */
+  landers: ReadonlySet<string>;
+  /** "repo#pr" of each PR whose Land or Add to train card waits on the owner: already said there. */
+  landCards: ReadonlySet<string>;
+  settings: Pick<ForecastSettings, 'night' | 'runs'>;
+  /** Each project's reviews and activities; null when the index cannot be read. */
+  health: readonly ProjectHealth[] | null;
+}
+
+export interface StallScan {
+  stalls: Stall[];
+  /** Key prefixes whose source could not be read: their notices stay as they are. */
+  unread: string[];
+}
+
+const MIN = 60_000;
+const HOUR = 60 * MIN;
+/** How long each stall lasts before it is said. */
+export const STALL_AFTER_MS: Record<StallKind, number> = {
+  idle: 2 * HOUR,
+  'no-lander': 30 * MIN,
+  queue: 15 * MIN,
+  overdue: 0,
+};
+/** The day, for the idle notice: from 08:00 to the night queue's 23:00, local time. */
+export const DAY_FROM_HOUR = 8;
+/** A queue agent that said it started this long ago and never ended is not taken as running. */
+const QUEUE_AGENT_STALE_MS = 12 * HOUR;
+/** A queue set for a time with no end is late for this long, then nothing more is said. */
+const QUEUE_LATE_FOR_MS = 12 * HOUR;
+
+/** The stalls that hold now, and the sources that could not be read. */
+export function scanStalls(input: StallInput): StallScan {
+  const { now } = input;
+  const stalls: Stall[] = [];
+  const unread: string[] = [];
+  const t = now.getTime();
+  const nodes = input.nodes ?? [];
+  // When an agent started: jobs, queue agents and claims; a queue is started by any of them after its time.
+  const starts = [
+    ...input.jobs.map((j) => j.started),
+    ...input.queueAgents.map((a) => a.since),
+    ...nodes.flatMap((n) => (n.claim?.since ? [n.claim.since] : [])),
+  ].map((s) => Date.parse(s));
+
+  const queues: Stall[] = [];
+  const late = (start: number, end: number) => t >= start && t < end && !starts.some((s) => s >= start);
+  for (const run of input.settings.runs ?? []) {
+    if (run.start === 'now') continue;
+    const end = run.until && 'at' in run.until ? run.until.at : run.start + QUEUE_LATE_FOR_MS;
+    if (late(run.start, end))
+      queues.push({ key: `queue:${run.start}`, kind: 'queue', since: new Date(run.start).toISOString(), what: [] });
+  }
+  const night = input.settings.night;
+  if (night && night.hours > 0) {
+    const clock = localClock(now, input.timeZone);
+    const intoMinute = t % MIN;
+    const fromNight = clock.minutes - NIGHT_HOUR * 60;
+    // Tonight's 23:00, or last night's while its hours run past midnight.
+    const back = fromNight >= 0 ? fromNight : clock.minutes + (24 - NIGHT_HOUR) * 60;
+    const start = t - back * MIN - intoMinute;
+    const day = localClock(new Date(start), input.timeZone).date;
+    if (late(start, start + night.hours * HOUR))
+      queues.push({
+        key: `night:${day}`,
+        kind: 'queue',
+        night: true,
+        since: new Date(start).toISOString(),
+        what: [],
+      });
+  }
+
+  if (input.nodes === null) unread.push('idle');
+  else if (!queues.length) {
+    // A late queue says it alone: no idle notice beside it. A running job means no idle notice at all, so the steps
+    // jobs run need not be told apart here.
+    const ready = nodes
+      .filter((n) => n.kind === 'step' && agentCanStart(n) && !awaitsVerification(n) && !inProgress(n, new Set(), now))
+      .sort((a, b) => (a.placement ?? Infinity) - (b.placement ?? Infinity) || a.id.localeCompare(b.id));
+    const agentRuns =
+      input.jobs.some((j) => j.state === 'running') ||
+      input.queueAgents.some((a) => a.ended === null && t - Date.parse(a.since) < QUEUE_AGENT_STALE_MS) ||
+      nodes.some((n) => liveClaim(n.claim, now));
+    if (ready.length && !agentRuns) stalls.push({ key: 'idle', kind: 'idle', what: ready.map((n) => n.id) });
+  }
+
+  for (const [repo, prs] of [...input.green].sort(([a], [b]) => a.localeCompare(b))) {
+    if (prs === null) {
+      unread.push(`no-lander:${repo}`);
+      continue;
+    }
+    const waiting = prs.filter((pr) => !input.landCards.has(`${repo}#${pr}`)).sort((a, b) => a - b);
+    if (waiting.length && !input.landers.has(repo))
+      stalls.push({ key: `no-lander:${repo}`, kind: 'no-lander', repo, what: waiting.map((pr) => `#${pr}`) });
+  }
+
+  stalls.push(...queues);
+
+  if (input.health === null) unread.push('overdue:');
+  else
+    for (const p of input.health) {
+      const overdue = [
+        ...p.reviews.filter((r) => r.overdue).map((r) => ({ kind: r.kind, since: r.due })),
+        ...(p.activities ?? []).filter((a) => a.state === 'overdue').map((a) => ({ kind: a.kind, since: a.next })),
+      ];
+      for (const o of overdue)
+        stalls.push({
+          key: `overdue:${p.repo}:${o.kind}`,
+          kind: 'overdue',
+          repo: p.repo,
+          ...(o.since ? { since: o.since } : {}),
+          what: [o.kind],
+        });
+    }
+  return { stalls, unread };
+}
+
+/** Whether a stall that began at `since` is said now: after its time, and the idle notice only in the day. */
+export function isDue(kind: StallKind, since: string, now: Date, timeZone: string): boolean {
+  if (now.getTime() - Date.parse(since) < STALL_AFTER_MS[kind]) return false;
+  if (kind !== 'idle') return true;
+  const minutes = localClock(now, timeZone).minutes;
+  return minutes >= DAY_FROM_HOUR * 60 && minutes < NIGHT_HOUR * 60;
+}
+
+const SHOWN = 3;
+const list = (what: readonly string[], language: DateLanguage) =>
+  what.length <= SHOWN
+    ? what.join(', ')
+    : `${what.slice(0, SHOWN).join(', ')} ${language === 'it' ? `e altri ${what.length - SHOWN}` : `and ${what.length - SHOWN} more`}`;
+
+/** One stall in a line, naming what waits and since when. */
+export function stallLine(
+  stall: Stall & { since: string },
+  language: DateLanguage,
+  { now, timeZone }: { now: Date; timeZone: string },
+): string {
+  const it = language === 'it';
+  const when = /^\d{4}-\d{2}-\d{2}$/.test(stall.since)
+    ? formatDate(stall.since, language, { now, timeZone }).short
+    : nearWhen(Date.parse(stall.since), now.getTime(), language, { timeZone });
+  const n = stall.what.length;
+  const what = list(stall.what, language);
+  const project = projectName(stall.repo ?? '');
+  switch (stall.kind) {
+    case 'idle':
+      return it
+        ? `Nessun agente al lavoro da ${when}: ${n} ${n === 1 ? 'passo pronto aspetta' : 'passi pronti aspettano'} (${what}).`
+        : `No agent running since ${when}: ${n} ready ${n === 1 ? 'step waits' : 'steps wait'} (${what}).`;
+    case 'no-lander':
+      return it
+        ? `${project}: ${n} ${n === 1 ? 'PR verde aspetta' : 'PR verdi aspettano'} un lander da ${when} (${what}).`
+        : `${project}: ${n} green ${n === 1 ? 'PR waits' : 'PRs wait'} for a lander since ${when} (${what}).`;
+    case 'queue':
+      if (stall.night)
+        return it ? `La coda notturna di ${when} non è partita.` : `The night queue of ${when} did not start.`;
+      return it ? `La coda prevista per ${when} non è partita.` : `The queue set for ${when} did not start.`;
+    case 'overdue':
+      return it ? `${project}: ${what} in ritardo dal ${when}.` : `${project}: ${what} overdue since ${when}.`;
+  }
+}
+
+/** Every stall said in one check, in one message: one push. */
+export function stallMessage(lines: readonly string[], language: DateLanguage): string {
+  return [language === 'it' ? 'Niente si muove:' : 'Nothing is moving:', ...lines.map((l) => `• ${l}`)].join('\n');
+}
