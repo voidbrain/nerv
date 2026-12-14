@@ -306,3 +306,49 @@ test(
     }
   },
 );
+
+test(
+  'B-290-T01: release compares each planned pid by the identity recorded before the stop; a pid now another process counts as gone',
+  supported,
+  async () => {
+    const f = serviceFixture();
+    const s = await tree([{ code: 'setInterval(() => {}, 1000)' }]);
+    const reused = s.pids[0]!;
+    try {
+      await running(f);
+      f.setPids([s.root, reused], s.root);
+      const stop = await planService(f.host, 'stop'),
+        path = join(f.directory, 'stop.json');
+      writeFileSync(path, JSON.stringify(stop));
+      // The stop runs in another process (its handler then exits). The planned child reads as the recorded process
+      // before the stop and as another one at the signal (pid reuse), so it is not signalled and the stop fails.
+      const code =
+        'const {serviceFixture}=await import(' +
+        JSON.stringify(new URL('./mac-service-fixture.ts', import.meta.url).href) +
+        ');const {applyService}=await import(' +
+        JSON.stringify(new URL('../src/node-lifecycle-execution.ts', import.meta.url).href) +
+        ");const {readFileSync}=await import('node:fs');const f=serviceFixture(" +
+        JSON.stringify(f.directory) +
+        ');let reads=0;f.host.identity=async(pid)=>pid===process.pid?"neutral-handler":pid===' +
+        reused +
+        '?(reads++?"another process":"the recorded process"):pid===' +
+        s.root +
+        '?"the service root":undefined;const p=JSON.parse(readFileSync(' +
+        JSON.stringify(path) +
+        ",'utf8'));await applyService(f.host,p,p.digest);";
+      assert.throws(
+        () => execFileSync(process.execPath, ['--input-type=module', '-e', code], { stdio: 'pipe' }),
+        /A selected descendant remains alive/,
+      );
+      const failed = serviceReceipt(f.host, stop.digest) as ServiceReceipt;
+      assert.equal(failed.state, 'uncertain');
+      assert.equal(alive(reused), true, 'the pid still runs, now as another process');
+      // Here the pid's identity is the real one, not the one recorded: it is another process, so the stop releases.
+      const released = await releaseUnresolvedStop(f.host, failed.fence);
+      assert.equal(released.state, 'released');
+    } finally {
+      end([s.root, ...s.pids]);
+      f.close();
+    }
+  },
+);
