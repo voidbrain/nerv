@@ -33,7 +33,12 @@
     "agentHours": 2
   },
   "category": "docs",
-  "prs": [],
+  "prs": [
+    {
+      "pr": 1645,
+      "note": "recorded"
+    }
+  ],
   "areas": [
     "security"
   ]
