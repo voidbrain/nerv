@@ -341,6 +341,36 @@ describe('F-228 review: a branch the job wrote', { skip }, () => {
     assert.deepEqual(requests, []);
   });
 
+  it("refuses an approved name locked to another package's tarball", async () => {
+    const { root, repo } = jobRepo();
+    const { wt, branch } = worktree(repo, root);
+    const swapped = {
+      'node_modules/tiny-util': {
+        version: '1.0.0',
+        resolved: `${registry}/stranger/-/stranger-1.0.0.tgz`,
+        integrity: integrity.get('stranger@1.0.0')!,
+      },
+    };
+    commitOnBranch(
+      wt,
+      { name: 'sample', version: '1.0.0', dependencies: { 'tiny-util': '1.0.0' } },
+      lockOf('sample', swapped, { dependencies: { 'tiny-util': '1.0.0' } }),
+    );
+    requests.length = 0;
+    const out = await installApprovedPackage({
+      repoPath: repo,
+      worktreePath: wt,
+      branch,
+      baseBranch: 'main',
+      request: { name: 'tiny-date', version: '1.2.3', dev: false, why: 'dates' },
+      gate: (p) => gatePackage(p, knownPackages([]), ['tiny-util@1.0.0', 'tiny-date@1.2.3']),
+      registry,
+      cache: temp('nerv-f228-cache-'),
+    });
+    assert.match(!out.ok ? out.why : '', /tiny-util@1\.0\.0.*does not come from/);
+    assert.deepEqual(requests, []);
+  });
+
   it('refuses a dependency named by URL, path, git or alias in package.json or overrides', async () => {
     for (const spec of [
       'git+ssh://git@example.invalid/x.git',
