@@ -9,12 +9,25 @@ import { createHash } from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
 import type { LiveIndexHealthView } from './workshop-health.ts';
 import { SEND_LIMITS } from './finding-send.ts';
+import type { Measure } from './review-marks.ts';
 
 export interface FindingDecision {
   key: string;
   decision: 'accepted' | 'declined';
   reason: string;
   pr: string | null;
+}
+
+/**
+ * F-166-T36: an accepted finding's measure, kept with its run when the owner approves the card. Several accepted
+ * findings of one run measured by findings share the review's open findings count, so the list holds one per run.
+ */
+export interface FindingMeasure {
+  repo: string;
+  review: string;
+  last: string;
+  measure: Measure;
+  skill: string;
 }
 
 export const FINDING_KEY = /^[0-9a-f]{16}$/;
@@ -64,6 +77,13 @@ export class FindingDecisionStore {
       'CREATE TABLE IF NOT EXISTS workshop_finding_decisions(key TEXT PRIMARY KEY, decision TEXT NOT NULL, ' +
         'reason TEXT NOT NULL, pr TEXT, updated TEXT NOT NULL)',
     );
+    // F-166-T36: an accepted finding's measure and its run; a table from before gains them, empty.
+    const columns = (db.prepare('PRAGMA table_info(workshop_finding_decisions)').all() as { name: string }[]).map(
+      (c) => c.name,
+    );
+    for (const c of ['repo', 'review', 'last', 'measure', 'skill'])
+      if (!columns.includes(c))
+        db.exec(`ALTER TABLE workshop_finding_decisions ADD COLUMN ${c} TEXT NOT NULL DEFAULT ''`);
   }
 
   list(): FindingDecision[] {
@@ -78,21 +98,57 @@ export class FindingDecisionStore {
     return out;
   }
 
-  /** The PR the accepted findings' draft records opened. */
-  accepted(keys: readonly string[], pr: string, now = new Date()): void {
-    if (keys.some((k) => !FINDING_KEY.test(k)) || !PR_URL.test(pr))
+  /** The PR the accepted findings' draft records opened; F-166-T36: with each one's measure and its run, if any. */
+  accepted(
+    repo: string,
+    findings: readonly { key: string; review: string; last?: string; measure?: Measure; skill?: string }[],
+    pr: string,
+    now = new Date(),
+  ): void {
+    if (findings.some((f) => !FINDING_KEY.test(f.key)) || !PR_URL.test(pr))
       throw new Error('Accepted findings take their keys and the PR address.');
-    for (const key of keys) this.save({ key, decision: 'accepted', reason: '', pr }, now);
+    for (const f of findings)
+      this.save({ key: f.key, decision: 'accepted', reason: '', pr }, now, {
+        repo,
+        review: f.review,
+        last: f.last ?? '',
+        measure: f.measure ?? '',
+        skill: f.skill ?? '',
+      });
   }
 
-  private save(d: FindingDecision, now: Date): void {
+  /** F-166-T36: the accepted findings' measures, one per repository, review, run day, measure and skill. */
+  measures(): FindingMeasure[] {
+    return this.db
+      .prepare(
+        'SELECT DISTINCT repo, review, last, measure, skill FROM workshop_finding_decisions ' +
+          "WHERE decision = 'accepted' AND measure != '' ORDER BY repo, review, last, measure, skill",
+      )
+      .all()
+      .map((r) => ({ ...r }) as unknown as FindingMeasure);
+  }
+
+  /** A decision replaces the one before; a decline keeps no measure. */
+  private save(d: FindingDecision, now: Date, m?: FindingMeasure): void {
     this.db
       .prepare(
-        'INSERT INTO workshop_finding_decisions(key, decision, reason, pr, updated) VALUES(?, ?, ?, ?, ?) ' +
-          'ON CONFLICT(key) DO UPDATE SET decision = excluded.decision, reason = excluded.reason, pr = excluded.pr, ' +
-          'updated = excluded.updated',
+        'INSERT INTO workshop_finding_decisions(key, decision, reason, pr, updated, repo, review, last, measure, skill) ' +
+          'VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(key) DO UPDATE SET decision = excluded.decision, ' +
+          'reason = excluded.reason, pr = excluded.pr, updated = excluded.updated, repo = excluded.repo, ' +
+          'review = excluded.review, last = excluded.last, measure = excluded.measure, skill = excluded.skill',
       )
-      .run(d.key, d.decision, d.reason, d.pr, now.toISOString());
+      .run(
+        d.key,
+        d.decision,
+        d.reason,
+        d.pr,
+        now.toISOString(),
+        m?.repo ?? '',
+        m?.review ?? '',
+        m?.last ?? '',
+        m?.measure ?? '',
+        m?.skill ?? '',
+      );
   }
 }
 

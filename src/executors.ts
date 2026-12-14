@@ -1641,12 +1641,8 @@ function executeRaw(
       const out = openNewRecordPr({ checkout: solutionCheckout(backend), ...request, opener: backend.codingPrOpener });
       // F-166-T17: an accepted Gap review proposal keeps its PR, so its row shows it.
       if (request.gap) backend.gapDecisions?.().accepted(request.gap.key, out.prUrl);
-      // F-166-T18: the accepted findings keep the PR, so each shows it.
-      if (request.findings)
-        backend.findingDecisions?.().accepted(
-          request.findings.map((f) => f.key),
-          out.prUrl,
-        );
+      // F-166-T18: the accepted findings keep the PR, so each shows it; F-166-T36: and the measure the card showed.
+      if (request.findings) backend.findingDecisions?.().accepted(request.repo, request.findings, out.prUrl);
       return out;
     }
     case 'coding.stop_job': {
