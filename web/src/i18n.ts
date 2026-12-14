@@ -519,6 +519,14 @@ export const messages = {
     smWhatItChecks: 'Cosa controlla',
     smNextRun: 'Prossima',
     smState: 'Stato',
+    smOpenGuide: 'Apri guida',
+    smOptInOn: 'adottato',
+    smOptInOff: 'spento',
+    smOptInAbsent: 'non adottato',
+    smOptIns:
+      'builtViews:Viste generate|jsonRecords:Record JSON|axePerRoute:Axe per pagina|entities:Entità|auditEnforced:Audit obbligatorio|coverageEnforced:Copertura obbligatoria|pinnedCiActions:Azioni CI fissate|workOrder:Ordine del lavoro|estimates:Stime',
+    smOptInsHelp:
+      "builtViews:Le viste del backlog generate dai record|jsonRecords:Record e passi come file JSON|axePerRoute:Un controllo axe per ogni pagina dell'app|entities:Un registro delle entità del progetto (docs/entities.json)|auditEnforced:La CI fallisce quando l'audit è scaduto|coverageEnforced:La CI fallisce sotto la soglia di copertura|pinnedCiActions:Le azioni della CI fissate a un commit|workOrder:Un ordine del lavoro tenuto nel backlog|estimates:Ogni passo porta una stima in ore",
     smActions: 'Azioni',
     smAuditHint: "Il giorno dell'ultimo audit",
     smEvery: 'ogni {n} giorni',
@@ -1874,6 +1882,14 @@ export const messages = {
     smWhatItChecks: 'What it checks',
     smNextRun: 'Next',
     smState: 'State',
+    smOpenGuide: 'Open guide',
+    smOptInOn: 'adopted',
+    smOptInOff: 'turned off',
+    smOptInAbsent: 'not adopted',
+    smOptIns:
+      'builtViews:Built views|jsonRecords:JSON records|axePerRoute:Axe per route|entities:Entities|auditEnforced:Audit enforced|coverageEnforced:Coverage enforced|pinnedCiActions:Pinned CI actions|workOrder:Work order|estimates:Estimates',
+    smOptInsHelp:
+      'builtViews:Backlog views built from the records|jsonRecords:Records and steps as JSON files|axePerRoute:An axe check for every route of the app|entities:A registry of the project’s entities (docs/entities.json)|auditEnforced:CI fails when the audit is overdue|coverageEnforced:CI fails under the coverage threshold|pinnedCiActions:CI actions pinned to a commit|workOrder:A work order kept in the backlog|estimates:Every step carries an hour estimate',
     smActions: 'Actions',
     smAuditHint: 'The day of the last audit',
     smEvery: 'every {n} days',

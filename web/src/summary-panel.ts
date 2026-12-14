@@ -49,6 +49,9 @@ import {
   procedureColumns,
   projectProcedures,
   versionMark,
+  optInColumns,
+  solutionGuide,
+  type OptIn,
   reviewJob,
   summaryRows,
   type Activity,
@@ -610,8 +613,19 @@ export const underDialog = (html: string): string =>
           <h3 class="name">{{ kindName(a.kind) }}</h3>
           <ul class="reviews" [attr.aria-label]="kindName(a.kind)">
             <li [class.overdue]="a.state === 'overdue'">
-              @if (kindHelp(a.kind); as help) {
+              @if (checkGuide(a.kind)?.sentence || kindHelp(a.kind); as help) {
                 <span class="help">{{ help }}</span>
+              }
+              @if (checkGuide(a.kind); as g) {
+                <button
+                  type="button"
+                  class="open"
+                  data-testid="li-summary-check-guide"
+                  [attr.aria-label]="t().smOpenGuide + ' · ' + kindName(a.kind)"
+                  (click)="openResult(g.repo, g.guide, null, $event)"
+                >
+                  {{ t().smOpenGuide }}
+                </button>
               }
               @if (!a.served) {
                 <span>{{ t().smNotServed }}</span>
@@ -1882,8 +1896,21 @@ export class SummaryPanel {
         sortable: true,
         hint: this.procedureHint(c.kind),
       })),
+      // F-166-T38: a column per harness opt-in, its name and what it does on hover.
+      ...(this.rows().some((r) => r.harnessOptIns !== undefined)
+        ? optInColumns.map((k) => ({ id: `o:${k}`, label: this.optName(k), sortable: true, hint: this.optHelp(k) }))
+        : []),
     ];
   });
+
+  private readonly optNames = computed(() => SummaryPanel.pairs(this.t().smOptIns));
+  private readonly optHelps = computed(() => SummaryPanel.pairs(this.t().smOptInsHelp));
+  private optName(k: OptIn): string {
+    return this.optNames().get(k) ?? k;
+  }
+  private optHelp(k: OptIn): string {
+    return this.optHelps().get(k) ?? this.optName(k);
+  }
 
   protected readonly projectRows = computed((): TableRow[] =>
     this.rows().map((r) => {
@@ -1901,6 +1928,16 @@ export class SummaryPanel {
         cells[`p:${c.kind}`] = cell
           ? { kind: 'mark', state: SummaryPanel.mark(cell.state), label: this.stateText(cell.state, cell.last) }
           : '–';
+      }
+      // F-166-T38: adopted ✓, turned off or not named •, ? when the index does not serve the opt-ins.
+      const t = this.t();
+      for (const k of optInColumns) {
+        const state = r.harnessOptIns?.[k];
+        cells[`o:${k}`] = !state
+          ? { kind: 'mark', state: 'unknown', label: t.smNotServed }
+          : state === 'on'
+            ? { kind: 'mark', state: 'fine', label: t.smOptInOn }
+            : { kind: 'mark', state: 'due', label: state === 'off' ? t.smOptInOff : t.smOptInAbsent };
       }
       // The versions sort by their own words, not by the mark's glyph.
       const sort = { harness: r.harnessVersion ?? '', bricks: r.bricksVersion ?? '' };
@@ -1934,12 +1971,14 @@ export class SummaryPanel {
               ? [{ id: 'launch', label: t.smLaunch }]
               : []),
             ...(review?.result?.endsWith('.md') ? [{ id: 'result', label: t.smOpenResult }] : []),
+            ...(review?.guide ? [{ id: 'guide', label: t.smOpenGuide }] : []),
           ];
           return {
             id: p.kind,
             cells: {
               name: this.kindName(p.kind),
-              what: this.kindHelp(p.kind) || '–',
+              // F-166-T32: the guide's first sentence, read from the project, else NERV's own line.
+              what: review?.guideSentence || this.kindHelp(p.kind) || '–',
               last: p.last ? this.day(p.last).short : t.smNever,
               next: p.next ? `${this.day(p.next).short} · ${this.day(p.next, true).relative}` : '–',
               state: { kind: 'mark', state: SummaryPanel.mark(p.state), label: this.stateText(p.state, p.last) },
@@ -1959,6 +1998,7 @@ export class SummaryPanel {
     if (e.actionId === 'launch') void this.launch(repo, e.rowId);
     const review = this.rowOf(repo)?.reviews.find((v) => v.kind === e.rowId);
     if (e.actionId === 'result' && review?.result) void this.openResult(repo, review.result, review.last, null);
+    if (e.actionId === 'guide' && review?.guide) void this.openResult(repo, review.guide, null, null);
   }
 
   /** F-166-T16: the solution-wide check whose panel is open. */
@@ -1972,6 +2012,11 @@ export class SummaryPanel {
     const missing = { kind: 'suitable-models', last: null, next: null, evidence: null, served: false };
     return [...served, { ...missing, state: 'unknown' as const }];
   });
+  /** F-166-T32: a solution check's guide, from the solution repository's review of that kind. */
+  protected checkGuide(kind: string) {
+    const v = this.view();
+    return v?.state === 'ready' ? solutionGuide(v.projects, v.solutionRepo, kind) : null;
+  }
   protected checkOf(kind: string) {
     return this.checks().find((a) => a.kind === kind) ?? null;
   }
