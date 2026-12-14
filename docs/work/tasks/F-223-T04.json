@@ -1,7 +1,7 @@
 {
   "version": 1,
-  "id": "F-222-T04",
-  "parent": "F-222",
+  "id": "F-223-T04",
+  "parent": "F-223",
   "title": "Approve a lane on the Blue card and at the Workshop queue head",
   "goal": "The owner approves, sees and revokes a lane from the Blue card and the queue head",
   "status": "planned",
@@ -11,7 +11,7 @@
     "Browser check of the card and the queue head against the design note, screenshot in the PR"
   ],
   "dependsOn": [
-    "F-222-T02"
+    "F-223-T02"
   ],
   "resources": [
     "AGENTS.md"

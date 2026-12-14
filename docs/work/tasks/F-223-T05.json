@@ -1,7 +1,7 @@
 {
   "version": 1,
-  "id": "F-222-T05",
-  "parent": "F-222",
+  "id": "F-223-T05",
+  "parent": "F-223",
   "title": "CLI: nerv lane approve, list and revoke",
   "goal": "The owner manages lanes from the terminal with the same rules as the UI",
   "status": "planned",
@@ -10,7 +10,7 @@
     "Tests: a missing cap, an unknown repo, runner or model, and an empty step list are refused with the reason; revoke of an unknown id says so"
   ],
   "dependsOn": [
-    "F-222-T02"
+    "F-223-T02"
   ],
   "resources": [
     "AGENTS.md"

@@ -1,15 +1,15 @@
 {
   "version": 1,
-  "id": "F-222-T02",
-  "parent": "F-222",
+  "id": "F-223-T02",
+  "parent": "F-223",
   "title": "Owner: review and approve the lane approval design",
   "goal": "The owner approves, changes or declines the lane design before any code",
   "status": "planned",
   "acceptance": [
-    "The owner reads docs/decisions/lane-approval.md (from F-222-T01) and answers in chat ok, changes or no; the answer and its date go in the note and in F-222's Notes; F-222-T03 to F-222-T05 start only after an ok"
+    "The owner reads docs/decisions/lane-approval.md (from F-223-T01) and answers in chat ok, changes or no; the answer and its date go in the note and in F-223's Notes; F-223-T03 to F-223-T05 start only after an ok"
   ],
   "dependsOn": [
-    "F-222-T01"
+    "F-223-T01"
   ],
   "resources": [
     "AGENTS.md"
