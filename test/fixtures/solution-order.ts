@@ -124,9 +124,10 @@ export function fakeLiveIndexOrder(checkout: string): SolutionOrderView {
 /**
  * F-164-T27: a fake solution for the area-edit job: the coordinator (manifest with the project's path, the area order,
  * the fake tools/area-edit.mjs) and one project, `alpha`, with its area list and two tagged steps; each repository has
- * a bare `origin`. The caller removes `root` when done.
+ * a bare `origin`. The caller removes `root` when done. F-185-T03: with `beta`, a second project with a step on a
+ * runner outside the runner list, a closed step and an owner step.
  */
-export function makeFakeSolution() {
+export function makeFakeSolution({ beta = false }: { beta?: boolean } = {}) {
   const root = mkdtempSync(join(tmpdir(), 'nerv-area-edit-'));
   const repo = (name: string, files: Record<string, string>) => {
     const dir = join(root, name);
@@ -147,7 +148,10 @@ export function makeFakeSolution() {
   };
   const json = (v: unknown) => JSON.stringify(v, null, 2) + '\n';
   const coordinator = repo('coordinator', {
-    '.solution.json': json({ id: 'solution', repositories: [{ id: 'alpha', path: '../alpha' }] }),
+    '.solution.json': json({
+      id: 'solution',
+      repositories: [{ id: 'alpha', path: '../alpha' }, ...(beta ? [{ id: 'beta', path: '../beta' }] : [])],
+    }),
     'docs/solution-areas.json': json({ items: [{ ref: 'alpha:core' }, { ref: 'alpha:docs' }] }),
     'tools/area-edit.mjs': readFileSync(fileURLToPath(new URL('./area-edit-job.mjs', import.meta.url)), 'utf8'),
   });
@@ -156,5 +160,12 @@ export function makeFakeSolution() {
     'docs/work/tasks/F-001-T01.json': json({ id: 'F-001-T01', status: 'planned', areas: ['core'] }),
     'docs/work/tasks/F-001-T02.json': json({ id: 'F-001-T02', status: 'planned', areas: ['docs'] }),
   });
-  return { root, coordinator, alpha };
+  const second = beta
+    ? repo('beta', {
+        'docs/work/tasks/F-002-T01.json': json({ id: 'F-002-T01', status: 'planned', runner: 'agent' }),
+        'docs/work/tasks/F-002-T02.json': json({ id: 'F-002-T02', status: 'closed' }),
+        'docs/work/tasks/F-002-T03.json': json({ id: 'F-002-T03', status: 'planned', runner: 'owner' }),
+      })
+    : undefined;
+  return { root, coordinator, alpha, beta: second };
 }
