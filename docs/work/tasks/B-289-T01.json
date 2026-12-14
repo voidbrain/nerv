@@ -6,8 +6,7 @@
   "goal": "Refuse a stop plan while a foreground NERV server runs outside the service",
   "status": "implemented",
   "acceptance": [
-    "B-289-T01: a stop, update or uninstall plan refuses at plan time while a foreground root outside the service manager's tree runs, naming its pid and folder and saying to stop it first; nothing is stopped; a test committed failing first",
-    "2026-12-14: B-289-T01 implemented on branch feat/f-185-t28-suggest-feedback (Queue N3, PR pending, PR freeze): failing test committed first (test/lifecycle-foreground-root.test.ts). serviceProcesses now returns the manager's tree as the service's pids and, while the manager reports a pid, lists NERV roots outside it apart with their folder (lsof cwd, /proc on Linux); the macOS and Linux observations carry them as foreground, and a stop, update or uninstall plan refuses at plan time naming each pid and folder ('Stop it first … nothing was stopped'). With no manager pid the B-122 foreground message stays as it was."
+    "B-289-T01: a stop, update or uninstall plan refuses at plan time while a foreground root outside the service manager's tree runs, naming its pid and folder and saying to stop it first; nothing is stopped; a test committed failing first"
   ],
   "dependsOn": [
     "B-270-T01"

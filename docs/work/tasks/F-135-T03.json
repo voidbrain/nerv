@@ -7,8 +7,7 @@
   "status": "implemented",
   "acceptance": [
     "A test blocks the main base's scheduler or brain and shows heartbeats stop within the limit (failing first if they keep going)",
-    "The heartbeat reports liveness of the part that delivers reminders, not only of the socket",
-    "2026-12-14: F-135-T03 implemented on branch feat/f-185-t28-suggest-feedback (Queue N3, PR pending, PR freeze): failing join test committed first (test/main-watcher.test.ts, 'F-135-T03: a main base whose reminder delivery hangs…': the main kept answering, no notice). KajiLink takes an alive check: while the part that delivers reminders does not answer, the base sends no heartbeat and answers none with 503, so its watcher hears a hung main as silent (one notice past the limit, one when it is back). The service wires it to Runtime.deliveryAlive: the nervous process answers runtime.ping within 5 s and its scheduler finished a tick in the last minute (the ping now carries the last tick time). A hang of the brain alone is not covered (it does not deliver reminders)."
+    "The heartbeat reports liveness of the part that delivers reminders, not only of the socket"
   ],
   "dependsOn": [
     "F-135-T02"

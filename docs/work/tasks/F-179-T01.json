@@ -8,8 +8,7 @@
   "acceptance": [
     "Owner 2026-12-05 in chat: \"possible to add 'release notes' when nerv update? to know what entered?\"",
     "Owner correction 2026-12-05: \"nerv update dont approve\": an update has no approval card. The lifecycle update reads the first-parent merges between the installed commit and the new one (git, no network beyond the fetch it already does) and lists each PR number, title and the backlog IDs it names, newest first: printed when the update ends, and kept in the chronicle so the dashboard shows it later (long lists folded after 10)",
-    "Words for an empty or unreadable range, never an empty card; Italian and English; tests on a fixture repository committed failing first",
-    "2026-12-14: F-179-T01 implemented on branch feat/f-185-t28-suggest-feedback (Queue N3, PR pending, PR freeze): tests on a fixture repository committed failing first (test/update-notes.test.ts; afterwards only two fixture defects were fixed: the fake host's context paths and a full Store schema for the chronicle, no expectation changed). src/update-notes.ts reads the first-parent merges installed..new with git log in the install folder (merge and squash subjects; PR number, title, the B-/F- IDs it names), newest first; nerv update prints them when it ends (config language, English or Italian), the result carries them, the restarted service's inbox report adds them, and a nerv.updated milestone keeps them in the chronicle (newest ten numbers, then 'and N more'). Empty and unreadable ranges have their own words. Note: a merge-train PR shows as the train PR only (first-parent)."
+    "Words for an empty or unreadable range, never an empty card; Italian and English; tests on a fixture repository committed failing first"
   ],
   "resources": [
     "src/**",

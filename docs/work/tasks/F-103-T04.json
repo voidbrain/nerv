@@ -4,10 +4,9 @@
   "parent": "F-103",
   "title": "24-hour baseline with both bases",
   "goal": "The owner runs both bases for a day and reads the baseline",
-  "status": "keep",
+  "status": "planned",
   "acceptance": [
-    "Baseline numbers recorded in the record",
-    "2026-12-14 (Queue N3): F-103-T04 skipped: the baseline is a day of samples from the live service on both bases (the main and the second base running 24 h); an agent queue does not read the live service, so this waits for that run and its numbers."
+    "Baseline numbers recorded in the record"
   ],
   "dependsOn": [
     "F-103-T03",
