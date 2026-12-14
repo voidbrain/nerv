@@ -134,8 +134,8 @@ shape is refused and the inbox says why. Only a run that completed is read.
 
 **The gate.** It sees the package, the root lockfile of every other `codingRepos` repository as it landed (the
 commit `origin` names for the default branch, through `ls-remote`, read through objects that each hash to their name:
-a job can move a local ref or swap an object, B-392; a checkout without that commit, or an unreadable lockfile, adds
-nothing) and config `codingPackages` (`name@1.2.3`). Known at that version, or listed: pre-approved. A changed version
+a job can move a local ref or swap an object, B-392; each repository is fetched first, owner 2026-12-14: "fetch
+first", 30 s timeout; a failed fetch or an unreadable lockfile adds nothing, so the owner decides) and config `codingPackages` (`name@1.2.3`). Known at that version, or listed: pre-approved. A changed version
 or an unknown package: the owner's (the inbox says so; the Telegram card is F-228-T05). Known at that version with
 another registry integrity: refused. The gate takes no lane or job: nothing but the owner covers an unknown package.
 

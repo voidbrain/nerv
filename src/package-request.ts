@@ -168,21 +168,34 @@ export function landedFile(repoPath: string, branch: string, file: string): stri
   return undefined;
 }
 
+const FETCH_TIMEOUT_MS = 30_000;
+
 /**
  * What the owner's other repositories use: the root lockfile each one's origin has on its default branch (what
  * landed: not the checkout's uncommitted state, nor a local ref a job could move). The job's own repository is left
- * out: its branch is what asks. A checkout that has not fetched what origin has adds nothing.
+ * out: its branch is what asks. Each is fetched first, so a stale checkout still counts.
  */
 export function readKnownPackages(
   repos: readonly { id: string; localPath: string; defaultBranch: string }[],
   exceptId: string,
 ): KnownPackages {
-  return knownPackages(
-    repos
-      .filter((r) => r.id !== exceptId)
-      .map((r) => landedFile(r.localPath, r.defaultBranch, 'package-lock.json'))
-      .filter((t): t is string => t !== undefined),
-  );
+  const texts: string[] = [];
+  for (const r of repos) {
+    if (r.id === exceptId) continue;
+    // Owner 2026-12-14: "fetch first". A fetch that fails or times out counts nothing: the owner decides.
+    try {
+      execFileSync('git', [...GIT_GUARD, '-C', resolve(r.localPath), 'fetch', '--quiet', 'origin', r.defaultBranch], {
+        stdio: 'ignore',
+        env: gitCommandEnv(),
+        timeout: FETCH_TIMEOUT_MS,
+      });
+    } catch {
+      continue;
+    }
+    const text = landedFile(r.localPath, r.defaultBranch, 'package-lock.json');
+    if (text !== undefined) texts.push(text);
+  }
+  return knownPackages(texts);
 }
 
 export type GateVerdict = { decision: 'pre-approved' | 'owner' | 'refused'; why: string };

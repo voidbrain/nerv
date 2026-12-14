@@ -192,6 +192,44 @@ describe('F-228-T03 the gate', () => {
     assert.equal(gatePackage({ name: 'tiny-date', version: '6.6.6' }, k, []).decision, 'owner');
   });
 
+  it('fetches origin first, so a stale checkout still counts; a failed fetch counts nothing (owner 2026-12-14: "fetch first")', () => {
+    const root = mkdtempSync(join(tmpdir(), 'nerv-known-fetch-'));
+    dirs.push(root);
+    const g = (repo: string, ...a: string[]) =>
+      execFileSync('git', ['-C', repo, '-c', 'user.email=t@example.invalid', '-c', 'user.name=t', ...a], {
+        encoding: 'utf8',
+      }).trim();
+    const entry = {
+      'node_modules/tiny-date': { version: '1.2.3', resolved: reg('tiny-date', '1.2.3'), integrity: INTEGRITY },
+    };
+    const bare = join(root, 'other.git');
+    execFileSync('git', ['init', '-q', '--bare', '-b', 'main', bare]);
+    const pusher = join(root, 'pusher');
+    execFileSync('git', ['init', '-q', '-b', 'main', pusher]);
+    writeFileSync(join(pusher, 'package-lock.json'), lock({}));
+    g(pusher, 'add', '.');
+    g(pusher, 'commit', '-qm', 'a');
+    g(pusher, 'remote', 'add', 'origin', bare);
+    g(pusher, 'push', '-q', 'origin', 'main');
+    const checkout = join(root, 'other');
+    execFileSync('git', ['clone', '-q', bare, checkout]);
+    // Origin moves on; the owner's checkout has not fetched it.
+    writeFileSync(join(pusher, 'package-lock.json'), lock(entry));
+    g(pusher, 'commit', '-qam', 'b');
+    g(pusher, 'push', '-q', 'origin', 'main');
+    const repos = [{ id: 'other', localPath: checkout, defaultBranch: 'main' }];
+    assert.equal(
+      gatePackage({ name: 'tiny-date', version: '1.2.3' }, readKnownPackages(repos, 'job'), []).decision,
+      'pre-approved',
+    );
+    // An origin that cannot be fetched: nothing known from it, so the owner decides.
+    const broken = join(root, 'broken');
+    execFileSync('git', ['clone', '-q', bare, broken]);
+    g(broken, 'remote', 'set-url', 'origin', join(root, 'missing.git'));
+    const k = readKnownPackages([{ id: 'broken', localPath: broken, defaultBranch: 'main' }], 'job');
+    assert.equal(gatePackage({ name: 'tiny-date', version: '1.2.3' }, k, []).decision, 'owner');
+  });
+
   it('reads nothing from a landed file whose object does not match its name', () => {
     const root = mkdtempSync(join(tmpdir(), 'nerv-known-swap-'));
     dirs.push(root);
