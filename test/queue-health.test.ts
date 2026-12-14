@@ -66,7 +66,10 @@ test('a limit with no reset, or a reset already past, is stuck rather than retri
 });
 
 test('a crash or timeout is retried once in a fresh session; the second makes the queue stuck with the log tail', () => {
-  assert.deepEqual(afterRunFailure({ cause: 'crash', resetAt: null }, 1, 'x', NOW), { do: 'retry', freshSession: true });
+  assert.deepEqual(afterRunFailure({ cause: 'crash', resetAt: null }, 1, 'x', NOW), {
+    do: 'retry',
+    freshSession: true,
+  });
   assert.deepEqual(afterRunFailure({ cause: 'timeout', resetAt: null }, 1, 'x', NOW), {
     do: 'retry',
     freshSession: true,
@@ -95,7 +98,9 @@ test("quotaResetAt reads the provider's full window's reset from the usage data,
   assert.equal(quotaResetAt('claude', snaps, NOW), '2026-12-16T00:00:00.000Z');
   assert.equal(quotaResetAt('codex', snaps, NOW), null);
   assert.equal(quotaResetAt('opencode', snaps, NOW), null);
-  const past = [snap('claude', [{ bucket: 's', usedPercent: 100, windowMinutes: 300, resetsAt: '2026-12-14T09:00:00Z' }])];
+  const past = [
+    snap('claude', [{ bucket: 's', usedPercent: 100, windowMinutes: 300, resetsAt: '2026-12-14T09:00:00Z' }]),
+  ];
   assert.equal(quotaResetAt('claude', past, NOW), null);
 });
 

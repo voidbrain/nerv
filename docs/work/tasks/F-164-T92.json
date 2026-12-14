@@ -20,8 +20,8 @@
   ],
   "id": "F-164-T92",
   "parent": "F-164",
-  "title": "A queue that cannot run: start errors, quotas and limits, said plainly and handled",
-  "goal": "When an agent cannot start or must stop (missing tool, sign-in, quota, rate limit, crash), its queue says why, waits or retries sensibly, and tells you only when you are needed",
+  "title": "Queue state and failure causes in src/: Running, Waiting, Paused, Stuck or Idle, and why an agent cannot run",
+  "goal": "Plain TypeScript that names a queue's state and turns a runner's error into a cause (missing runner, signed out, bad config, quota, rate limit, crash, timeout) with the reason in plain words, the retry-once rule and the wait until a quota's reset",
   "status": "planned",
   "acceptance": [
     "Owner 2026-12-07 in chat: \"handle eventual errors / cant start for agents problems /quotas, etc\"",
@@ -31,11 +31,11 @@
     "Crash or timeout mid-step: the work so far stays on its branch, the step is retried once in a fresh session, and a second failure makes the queue Stuck with the log's last lines",
     "Night runs follow the same rules; nothing retries in a loop",
     "Tests: unit tests for each case (fake runner); a join test from runner error to queue state to inbox message",
+    "2026-12-14: narrowed to part a (Owner 2026-12-14 in chat: \"ok split T92 T93\"): the state, the causes, the retry and wait rules in src/ with unit tests (fake runner). The supervisor wiring and inbox message are F-221-T01, the runner switch offer F-221-T02",
     "2026-12-08 (queue 2): queues do not start agents yet (F-185-T04, after F-185-T01's queue state), so a queue has no run to fail; this step waits on F-185-T04"
   ],
   "dependsOn": [
-    "F-164-T12",
-    "F-185-T04"
+    "F-164-T12"
   ],
   "prs": [
     {
@@ -57,12 +57,12 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "2 h agent",
-    "basis": "Estimated 2026-12-07 at agent speed. Not a measurement. Re-estimated 2026-12-10 from 3 h to 2 h by the calibration (node tools/work-items.mjs calibrate: 30 steps closed since 2026-11-26, median actual/baseline 0.75): feature build steps of 3 h or more such as F-005-T15 (0.17x), F-164-T82 (0.5x) and F-164-T41 (0.83x) took less.",
-    "reviewed": "2026-12-10",
-    "agentHours": 2,
+    "estimate": "1.5 h agent",
+    "basis": "Estimated 2026-12-07 at agent speed. Not a measurement. Re-estimated 2026-12-10 from 3 h to 2 h by the calibration (node tools/work-items.mjs calibrate: 30 steps closed since 2026-11-26, median actual/baseline 0.75): feature build steps of 3 h or more such as F-005-T15 (0.17x), F-164-T82 (0.5x) and F-164-T41 (0.83x) took less. 2026-12-14: 1.5 h after the split (part a only).",
+    "reviewed": "2026-12-14",
+    "agentHours": 1.5,
     "baselineAgentHours": 3,
-    "estimateAgentHours": 2,
+    "estimateAgentHours": 1.5,
     "ownerHours": 0
   }
 }

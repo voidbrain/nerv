@@ -1,0 +1,201 @@
+/**
+ * F-164-T92: a queue's state (Running, Waiting, Paused, Stuck or Idle) and why its agent cannot run, in plain words
+ * (English and Italian), with what the queue does next: stop and tell the owner once, wait for a provider's reset,
+ * or retry once in a fresh session. Plain TypeScript, no framework; the queue supervisor (F-221-T01) applies it.
+ */
+import type { AllowanceSnapshot } from './usage-allowance.ts';
+
+export type QueueState = 'running' | 'waiting' | 'paused' | 'stuck' | 'idle';
+export type RunFailureCause =
+  'runner-missing' | 'signed-out' | 'bad-config' | 'quota' | 'rate-limit' | 'crash' | 'timeout';
+export interface Words {
+  en: string;
+  it: string;
+}
+export interface RunFailureText {
+  reason: string;
+  fix: string;
+}
+export interface RunFailure {
+  cause: RunFailureCause;
+  /** When the provider's limit resets (ISO time), for a quota or rate limit that says so. */
+  resetAt: string | null;
+  en: RunFailureText;
+  it: RunFailureText;
+}
+export type FailureAction =
+  | { do: 'stuck'; stepBack: boolean; notify: true; logTail: string | null }
+  | { do: 'wait'; until: string }
+  | { do: 'retry'; freshSession: true };
+
+/** The lines of a failed run's log kept on a Stuck queue. */
+const LOG_TAIL_LINES = 10;
+
+const SIGN_IN: Record<string, string> = { claude: 'claude /login', codex: 'codex login' };
+
+const KINDS: readonly { cause: RunFailureCause; test: RegExp }[] = [
+  { cause: 'runner-missing', test: /is not installed or not on PATH|ENOENT/i },
+  {
+    cause: 'signed-out',
+    test: /not logged in|please run \/login|invalid api key|authentication_error|unauthori[sz]ed|\b401\b|codex login/i,
+  },
+  { cause: 'rate-limit', test: /rate.?limit|\b429\b|too many requests|overloaded/i },
+  { cause: 'quota', test: /usage limit|session limit|quota|credit balance/i },
+  { cause: 'timeout', test: /timed out after/i },
+  {
+    cause: 'bad-config',
+    test: /could not start|needs a local model|unknown model|invalid model|no headless job adapter|not in codingRepos/i,
+  },
+];
+
+function texts(
+  cause: RunFailureCause,
+  runner: string,
+  resetAt: string | null,
+): { en: RunFailureText; it: RunFailureText } {
+  const at = resetAt ?? 'its reset';
+  const atIt = resetAt ?? 'il ripristino';
+  switch (cause) {
+    case 'runner-missing':
+      return {
+        en: {
+          reason: `${runner} is not installed on this Mac, or NERV cannot find it.`,
+          fix: `Install ${runner}, check that “${runner} --version” works in Terminal, then press Resume.`,
+        },
+        it: {
+          reason: `${runner} non è installato su questo Mac, o NERV non lo trova.`,
+          fix: `Installa ${runner}, controlla che “${runner} --version” funzioni nel Terminale, poi premi Riprendi.`,
+        },
+      };
+    case 'signed-out': {
+      const cmd = SIGN_IN[runner] ?? `${runner} login`;
+      return {
+        en: { reason: `${runner} is signed out.`, fix: `Run “${cmd}” in Terminal, then press Resume.` },
+        it: {
+          reason: `${runner} non ha un accesso attivo.`,
+          fix: `Esegui “${cmd}” nel Terminale, poi premi Riprendi.`,
+        },
+      };
+    }
+    case 'bad-config':
+      return {
+        en: {
+          reason: `${runner} could not start with this queue's settings.`,
+          fix: "Check the queue's runner and model on the Timeline, then press Resume.",
+        },
+        it: {
+          reason: `${runner} non è partito con le impostazioni di questa coda.`,
+          fix: 'Controlla agente e modello della coda nella Timeline, poi premi Riprendi.',
+        },
+      };
+    case 'quota':
+      return {
+        en: { reason: `${runner} reached its usage limit.`, fix: `Nothing to do: the queue resumes at ${at}.` },
+        it: {
+          reason: `${runner} ha raggiunto il limite di utilizzo.`,
+          fix: `Niente da fare: la coda riparte a ${atIt}.`,
+        },
+      };
+    case 'rate-limit':
+      return {
+        en: {
+          reason: `${runner} is asked to slow down by its provider.`,
+          fix: `Nothing to do: the queue resumes at ${at}.`,
+        },
+        it: {
+          reason: `Il fornitore chiede a ${runner} di rallentare.`,
+          fix: `Niente da fare: la coda riparte a ${atIt}.`,
+        },
+      };
+    case 'timeout':
+      return {
+        en: { reason: `${runner} ran out of time on the step.`, fix: 'Read the log’s last lines, then press Resume.' },
+        it: {
+          reason: `${runner} ha finito il tempo sul passo.`,
+          fix: 'Leggi le ultime righe del log, poi premi Riprendi.',
+        },
+      };
+    case 'crash':
+      return {
+        en: { reason: `${runner} stopped with an error.`, fix: 'Read the log’s last lines, then press Resume.' },
+        it: {
+          reason: `${runner} si è fermato con un errore.`,
+          fix: 'Leggi le ultime righe del log, poi premi Riprendi.',
+        },
+      };
+  }
+}
+
+/** Why a runner's run failed, from its error text; `limitResetAt` (epoch ms) is the reset the runner reported. */
+export function classifyRunFailure(runner: string, error: string, limitResetAt?: number): RunFailure {
+  const cause =
+    limitResetAt !== undefined ? 'quota' : (KINDS.find((k) => k.test.test(error))?.cause ?? ('crash' as const));
+  const resetAt = limitResetAt !== undefined ? new Date(limitResetAt).toISOString() : null;
+  return { cause, resetAt, ...texts(cause, runner, resetAt) };
+}
+
+/**
+ * What the queue does after a failed run. `attempt` counts this step's runs in a row (1 for the first). Cannot start:
+ * Stuck, the step back to Ready, one message. A limit: wait for its reset, telling no one; without a reset still ahead,
+ * Stuck. A crash or timeout: one retry in a fresh session, then Stuck with the log's last lines. Nothing loops.
+ */
+export function afterRunFailure(
+  failure: Pick<RunFailure, 'cause' | 'resetAt'>,
+  attempt: number,
+  log: string,
+  now: number,
+): FailureAction {
+  switch (failure.cause) {
+    case 'runner-missing':
+    case 'signed-out':
+    case 'bad-config':
+      return { do: 'stuck', stepBack: true, notify: true, logTail: null };
+    case 'quota':
+    case 'rate-limit':
+      return failure.resetAt !== null && Date.parse(failure.resetAt) > now
+        ? { do: 'wait', until: failure.resetAt }
+        : { do: 'stuck', stepBack: true, notify: true, logTail: null };
+    case 'crash':
+    case 'timeout':
+      return attempt < 2
+        ? { do: 'retry', freshSession: true }
+        : { do: 'stuck', stepBack: false, notify: true, logTail: log.split('\n').slice(-LOG_TAIL_LINES).join('\n') };
+  }
+}
+
+/** When a provider's full window resets, from the usage data behind the header's usage bar (F-170-T06); the latest
+ *  when several windows are full, null when none is full or its reset is unknown or past. */
+export function quotaResetAt(provider: string, snapshots: readonly AllowanceSnapshot[], now: number): string | null {
+  const resets = snapshots
+    .filter((s) => s.provider === provider)
+    .flatMap((s) => s.buckets)
+    .filter((b) => b.usedPercent >= 100 && b.resetsAt !== null && Date.parse(b.resetsAt) > now)
+    .map((b) => Date.parse(b.resetsAt as string));
+  return resets.length ? new Date(Math.max(...resets)).toISOString() : null;
+}
+
+export interface QueueStateInput {
+  paused: boolean;
+  stuck: RunFailure | null;
+  running: boolean;
+  /** A start time or a provider's reset (`until`), or the steps it waits on (`on`). */
+  waits: { until: string } | { on: readonly string[] } | null;
+  openSteps: number;
+}
+
+/** A queue's one state and its reason in words; Paused wins, then Stuck, Running, Waiting, Idle. */
+export function queueState(q: QueueStateInput): { state: QueueState; reason: Words | null } {
+  if (q.paused) return { state: 'paused', reason: { en: 'Paused by you.', it: 'In pausa, da te.' } };
+  if (q.stuck) return { state: 'stuck', reason: { en: q.stuck.en.reason, it: q.stuck.it.reason } };
+  if (q.running) return { state: 'running', reason: null };
+  if (q.waits && 'until' in q.waits)
+    return {
+      state: 'waiting',
+      reason: { en: `Waits until ${q.waits.until}.`, it: `Attende fino a ${q.waits.until}.` },
+    };
+  if (q.waits && q.waits.on.length) {
+    const on = q.waits.on.join(', ');
+    return { state: 'waiting', reason: { en: `Waits on ${on}.`, it: `Attende ${on}.` } };
+  }
+  return { state: 'idle', reason: null };
+}
