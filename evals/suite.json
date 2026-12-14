@@ -133,19 +133,7 @@
         "test/evaluation.browser.mjs",
         "test/pwa.browser.mjs",
         "test/browser-click.browser.mjs",
-        "test/diyfpv-read.browser.mjs",
-        "test/updater-status.browser.mjs",
-        "test/doctor-run.browser.mjs",
-        "test/dashboard-shell.browser.mjs",
-        "test/reminders-inbox.browser.mjs",
-        "test/live-index.browser.mjs",
-        "test/modules.browser.mjs",
-        "test/models-panel.browser.mjs",
-        "test/combobox-popover.browser.mjs",
-        "test/language-control.browser.mjs",
-        "test/simple-page-language.browser.mjs",
-        "test/push-opened.browser.mjs",
-        "test/health-diagnostics.browser.mjs"
+        "test/diyfpv-read.browser.mjs"
       ],
       "families": [
         "dashboard-operator",
@@ -372,6 +360,29 @@
         "workshop-river",
         "workshop-areas",
         "dashboard-operator",
+        "accessibility"
+      ],
+      "minimumTests": 2
+    },
+    {
+      "id": "browser-workshop-g",
+      "files": [
+        "test/dashboard-shell.browser.mjs",
+        "test/updater-status.browser.mjs",
+        "test/modules.browser.mjs",
+        "test/models-panel.browser.mjs",
+        "test/doctor-run.browser.mjs",
+        "test/language-control.browser.mjs",
+        "test/live-index.browser.mjs",
+        "test/push-opened.browser.mjs",
+        "test/combobox-popover.browser.mjs",
+        "test/simple-page-language.browser.mjs",
+        "test/health-diagnostics.browser.mjs",
+        "test/reminders-inbox.browser.mjs"
+      ],
+      "families": [
+        "dashboard-operator",
+        "waiting-state",
         "accessibility"
       ],
       "minimumTests": 2
