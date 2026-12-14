@@ -61,7 +61,7 @@ const offenders = (scope, tokens) => `(() => {
  * draws the tip inverted (background --bx-text, text --bx-surface), so a component map that misses --bx-surface fails.
  */
 const tipOffenders = (scope) => `(async () => {
-  const rgba = (c) => { const m = c.match(/[\d.]+/g) ?? ['0', '0', '0', '0']; return [+m[0], +m[1], +m[2], m[3] === undefined ? 1 : +m[3]]; };
+  const rgba = (c) => { const m = c.match(/[\\d.]+/g) ?? ['0', '0', '0', '0']; return [+m[0], +m[1], +m[2], m[3] === undefined ? 1 : +m[3]]; };
   const lum = ([r, g, b]) => { const f = (v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }; return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b); };
   const buttons = [...document.querySelectorAll(${JSON.stringify(scope)} + ' bx-icon-button')].filter((b) => b.getClientRects().length);
   const out = [];
