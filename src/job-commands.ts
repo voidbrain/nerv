@@ -196,6 +196,10 @@ export function jobSandbox(worktree: string, env: NodeJS.ProcessEnv = process.en
 function jobGitWrites(root: string): { common: string; admin: string; branch: string; allow: string[] } | undefined {
   if (!existsSync(join(root, '.git'))) return undefined;
   const { common, admin, branch } = jobGitDirs(root);
+  // Claude Code allows a linked worktree's Git folder from its `.git` file, which the job can rewrite between runs.
+  const named = /^gitdir: (.+)$/m.exec(readFileSync(join(root, '.git'), 'utf8'))?.[1];
+  if (!named || !existsSync(resolve(root, named)) || realpathSync(resolve(root, named)) !== admin)
+    throw new Error(`${root}/.git file does not name its own admin folder ${admin}: the job may have rewritten it.`);
   const ref = join(common, 'refs', 'heads', branch);
   const log = join(common, 'logs', 'refs', 'heads', branch);
   // A packed branch has no folder for its loose file, and the sandbox lets the job write the file but not make the

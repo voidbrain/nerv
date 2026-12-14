@@ -102,7 +102,8 @@ that fails blocks the command.
    a linked worktree write the whole common Git folder (checked 2026-12-14), so NERV denies every other entry of each
    folder on the way, as it stands when the job starts, and the names git follows even before they exist (`commondir`,
    `config`, `config.worktree`, `gitdir`, `hooks`, `info`, `modules`, `packed-refs`, `refs/replace`, a rebase or merge
-   in progress), and the loose file of every ref kept only in `packed-refs`. A linked worktree outside the job layout
+   in progress), and the loose file of every ref kept only in `packed-refs`. A linked worktree outside the job layout,
+   or one whose `.git` file no longer names its own admin folder (Claude Code allows the Git folder that file names),
    gets no sandbox at all. Left (B-392): `objects/` is shared, so a job can swap an object's content; a ref made
    while the job runs is not denied; an owner-configured filter or diff driver still runs when a `.gitattributes`
    the job wrote names it; reads: everything but NERV's data home (`NERV_HOME`, `~/.nerv`, `~/.nodo`, `~/.nerv-app`,
