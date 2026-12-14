@@ -647,3 +647,24 @@ test("F-170-T32: the join: a draft's area order, through orderAfterPositions, is
   );
   assert.equal(f.items[0]!.start, now, 'the area moved first in the draft runs first');
 });
+
+test("F-170-T32: owner's queues add no room for the other steps; one with no open step runs nothing", () => {
+  const nodes = [
+    node('A', { placement: 1 }),
+    node('B', { placement: 2 }),
+    node('C', { placement: 3 }),
+    node('X', { placement: 4, state: 'done' }),
+  ];
+  const queueOf = (f: ReturnType<typeof forecast>) => f.items.map((i) => [i.id, i.queue]);
+  const done = forecast(nodes, { queues: 1, hoursPerDay: 8 }, flat, now, { queues: [['alpha:X'], []] });
+  assert.deepEqual(queueOf(done), [
+    ['alpha:A', 1],
+    ['alpha:B', 1],
+    ['alpha:C', 1],
+  ]);
+  const dragged = forecast(nodes, { queues: 1, hoursPerDay: 8 }, flat, now, { queues: [[], ['alpha:C']] });
+  const by = Object.fromEntries(dragged.items.map((i) => [i.id, i]));
+  assert.equal(by['alpha:C']!.queue, 2, 'C runs on the row it was dragged to');
+  assert.equal(by['alpha:B']!.queue, 1, 'B, in no owner queue, stays within the queues set');
+  assert.equal(by['alpha:B']!.start, by['alpha:A']!.end);
+});
