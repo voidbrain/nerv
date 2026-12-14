@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { it } from 'node:test';
-import { coarseWhen, dayLabel, formatDate, startWhen } from '../src/dates.ts';
+import { coarseWhen, dayLabel, formatDate, nearWhen, startWhen } from '../src/dates.ts';
 
 const now = new Date('2026-12-05T10:00:00Z');
 const tz = 'Europe/Rome';
@@ -194,4 +194,18 @@ it('F-166-T39: the full dates and the range in days for the tooltip and screen r
     coarseWhen(at('2031-12-17T15:00:00Z'), at('2031-12-20T15:00:00Z'), wed, 'it', { timeZone: tz }).full,
     /^mercoledì 17 dicembre 2031 – sabato 20 dicembre 2031 \(4 giorni\)$/,
   );
+});
+
+// F-181-T38 (the approved mock's Run panel, "Start 1 agent at tomorrow 01:00"): a time today or tomorrow says the day in
+// words, a later one its date; always the 24 h time.
+it('F-181-T38: nearWhen says today and tomorrow in words, a later day as its date', () => {
+  const now = Date.UTC(2026, 11, 7, 10, 0);
+  const at = (days: number, h: number, m = 0) => Date.UTC(2026, 11, 7 + days, h, m);
+  const tz = { timeZone: 'UTC' };
+  assert.equal(nearWhen(at(0, 22, 30), now, 'en', tz), 'today 22:30');
+  assert.equal(nearWhen(at(1, 1), now, 'en', tz), 'tomorrow 01:00');
+  assert.equal(nearWhen(at(3, 7), now, 'en', tz), '10 Dec 07:00');
+  assert.equal(nearWhen(at(0, 22, 30), now, 'it', tz), 'oggi 22:30');
+  assert.equal(nearWhen(at(1, 1), now, 'it', tz), 'domani 01:00');
+  assert.equal(nearWhen(at(3, 7), now, 'it', tz), '10 dic 07:00');
 });
