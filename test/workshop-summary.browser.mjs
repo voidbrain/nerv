@@ -46,6 +46,11 @@ for (const [language, words] of /** @type {const} */ ([
       gap: 'Gap review',
       behind: 'behind',
       noBricks: 'none',
+      builtViews: 'Built views',
+      builtViewsHelp: 'Builds the backlog views from the JSON records',
+      estimates: 'Estimates',
+      adopted: 'Adopted',
+      notAdopted: 'Not adopted',
       gapHelp: 'What one project lacks that the others have',
       models: 'Suitable models',
       notServed: 'not served yet',
@@ -72,6 +77,11 @@ for (const [language, words] of /** @type {const} */ ([
       gap: 'Revisione delle lacune',
       behind: 'indietro',
       noBricks: 'nessuna',
+      builtViews: 'Viste generate',
+      builtViewsHelp: 'Genera le viste del backlog dalle schede JSON',
+      estimates: 'Stime',
+      adopted: 'Adottato',
+      notAdopted: 'Non adottato',
       gapHelp: 'Cosa manca a un progetto che gli altri hanno',
       models: 'Modelli adatti',
       notServed: 'non ancora fornito',
@@ -145,6 +155,8 @@ for (const [language, words] of /** @type {const} */ ([
             harnessVersion: '11.1.0',
             bricksVersion: '0.9.2',
             latestBricks: '0.10.0',
+            // F-166-T38: two opt-ins on, one off, one absent, the rest not named (coordinator:F-033-T35)
+            harnessOptIns: { builtViews: 'on', jsonRecords: 'on', auditEnforced: 'off', estimates: 'absent' },
             lastAudit: '2026-12-02',
             reviews: [
               { kind: 'audit', last: '2026-12-02', days: 7, due: '2026-12-09', overdue: false },
@@ -245,6 +257,25 @@ for (const [language, words] of /** @type {const} */ ([
         assert.ok(heads.includes('Bricks'), `a Bricks column: ${heads}`);
         assert.ok(alpha.includes(`0.9.2 · ${words.behind} 0.10.0`), `alpha is behind: ${alpha}`);
         assert.ok((await evaluate(`${row('Beta')}.textContent`)).includes(words.noBricks), 'beta uses no Bricks');
+        // F-166-T38: a column per harness opt-in, a mark when adopted, named with what it does on hover; one off,
+        // absent or missing reads Not adopted, never blank; a project the index names none for reads –.
+        assert.ok(heads.includes(words.builtViews) && heads.includes(words.estimates), `opt-in columns: ${heads}`);
+        assert.ok(
+          (
+            await evaluate(
+              `[...${table}.querySelectorAll('th')].find((h) => h.textContent.includes(${JSON.stringify(words.builtViews)}))?.querySelector('[title]')?.getAttribute('title') ?? ''`,
+            )
+          ).includes(words.builtViewsHelp),
+          'the opt-in header says what it does',
+        );
+        const optIn = await evaluate(
+          `(() => { const b = [...${row('Alpha')}.querySelectorAll('button[data-state]')].find((m) => (m.title ?? '').startsWith(${JSON.stringify(words.builtViews)})); return b ? { state: b.dataset.state, title: b.title, said: b.querySelector('.sr-only')?.textContent.trim() } : null; })()`,
+        );
+        assert.equal(optIn?.state, 'fine', `built views adopted: ${JSON.stringify(optIn)}`);
+        assert.ok(optIn.title.includes(words.builtViewsHelp), `name and what it does on hover: ${optIn.title}`);
+        assert.equal(optIn.said, words.adopted, 'adopted in words for screen readers');
+        assert.equal(alpha.split(words.notAdopted).length - 1, 7, `seven opt-ins not adopted: ${alpha}`);
+        assert.ok(!(await evaluate(`${row('Beta')}.textContent`)).includes(words.notAdopted), 'beta is not served');
         const solution = await evaluate(
           `document.querySelector('[data-testid="li-summary-solution"]').textContent.replace(/\\s+/g, ' ')`,
         );

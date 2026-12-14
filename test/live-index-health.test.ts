@@ -14,6 +14,8 @@ import { ProcessClient } from '../src/process-client.ts';
 import { readLiveIndexHealth } from '../src/runtime-tools.ts';
 import {
   bricksBehind,
+  HARNESS_OPT_INS,
+  optInAdopted,
   procedureCell,
   procedureColumns,
   readHealthAnswer,
@@ -333,5 +335,41 @@ describe('F-166-T11 each project names the Bricks version it depends on', () => 
     assert.equal(bricksBehind('~1.2.3', '1.2.0'), false);
     assert.equal(bricksBehind(null, '0.10.0'), false, 'a project without Bricks is not behind');
     assert.equal(bricksBehind('0.9.2', null), false, 'unknown newest release');
+  });
+});
+
+describe('F-166-T38 each project names its harness opt-ins (coordinator:F-033-T35)', () => {
+  const project = (more: Record<string, unknown>) => ({
+    version: 1,
+    projects: [{ repo: 'alpha', harnessVersion: null, lastAudit: null, reviews: [], ...more }],
+  });
+  it('reads on, off and absent per opt-in, keeps a missing one out, and refuses malformed ones', () => {
+    const p = readHealthAnswer(
+      project({ harnessOptIns: { builtViews: 'on', jsonRecords: 'off', entities: 'absent', laterOptIn: 'on' } }),
+    ).projects[0];
+    assert.deepEqual(p.harnessOptIns, { builtViews: 'on', jsonRecords: 'off', entities: 'absent' });
+    assert.equal(optInAdopted(p, 'builtViews'), true);
+    assert.equal(optInAdopted(p, 'jsonRecords'), false, 'off is not adopted');
+    assert.equal(optInAdopted(p, 'entities'), false, 'absent is not adopted');
+    assert.equal(optInAdopted(p, 'estimates'), false, 'a missing one is not adopted');
+    assert.equal(readHealthAnswer(project({ harnessOptIns: null })).projects[0].harnessOptIns, null);
+    const old = readHealthAnswer(project({})).projects[0];
+    assert.equal('harnessOptIns' in old, false, 'an index without it');
+    assert.equal(optInAdopted(old, 'builtViews'), null, 'unknown when the index does not serve them');
+    for (const bad of [{ harnessOptIns: 'on' }, { harnessOptIns: { builtViews: true } }, { harnessOptIns: [] }])
+      assert.throws(() => readHealthAnswer(project(bad)), Error);
+  });
+  it('lists the opt-ins in the order the Projects table shows them', () => {
+    assert.deepEqual(HARNESS_OPT_INS, [
+      'builtViews',
+      'jsonRecords',
+      'axePerRoute',
+      'entities',
+      'auditEnforced',
+      'coverageEnforced',
+      'pinnedCiActions',
+      'workOrder',
+      'estimates',
+    ]);
   });
 });
