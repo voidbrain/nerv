@@ -1,0 +1,48 @@
+{
+  "version": 1,
+  "id": "B-370-T01",
+  "parent": "B-370",
+  "title": "Name the PR of each implemented step that has none, or reopen it; fix F-191-T06's order; add the check",
+  "goal": "Every implemented step names the PR a sweep can verify",
+  "status": "planned",
+  "acceptance": [
+    "Each of the 41 implemented steps listed in B-370 names the PR that implemented it in prs (from git log or the PR search), or goes back to planned with the reason",
+    "F-191-T06's acceptance lines read in order: what was built and what is left",
+    "check:work (or check:backlog) fails on an implemented step with an empty prs list; test committed failing first"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "docs/work/tasks/**",
+    "tools/**",
+    "test/**",
+    "docs/work/records/B-370.md"
+  ],
+  "capabilities": [
+    "javascript",
+    "testing"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "1.5 h agent",
+    "basis": "Estimated 2026-12-14 at agent speed: a lookup per step and one check with its test. Not a measurement.",
+    "reviewed": "2026-12-14",
+    "agentHours": 1.5
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 1606,
+      "note": "recorded by the closing sweep"
+    }
+  ],
+  "areas": [
+    "ci-and-tests"
+  ]
+}

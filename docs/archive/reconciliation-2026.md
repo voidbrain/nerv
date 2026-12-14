@@ -923,3 +923,7 @@ Owner-instructed ecosystem reconcile (coordinator:B-030-T03 waits on its tar fix
 ## 2026-12-14 — merge train #1611
 
 Merge train #1611: #1608, #1609, merged together from main and tested by one CI run; each PR keeps its own merge commit and its own record names.
+
+## 2026-12-14 — merge train #1615
+
+Merge train #1615: #1596, #1587, #1603, merged together from main and tested by one CI run; each PR keeps its own merge commit and its own record names.

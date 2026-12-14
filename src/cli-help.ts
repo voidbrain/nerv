@@ -26,8 +26,9 @@ export const HELP_GROUPS: HelpGroup[] = [
       { name: 'act', args: '"request" TOOL [JSON]', about: 'Propose one tool action through the gate' },
       {
         name: 'job',
-        args: 'start REPO STEP-ID --agent claude|codex|opencode [--model M]',
-        about: 'Propose a coding job on one step; it runs in the service after your approval',
+        args: 'start REPO STEP-ID --agent claude|claude-sdk|codex|opencode [--model M] | key [status]',
+        about:
+          'Propose a coding job on one step (it runs in the service after your approval); key sets the API-credit key claude-sdk uses',
       },
       { name: 'brief', about: 'The morning brief, now' },
       { name: 'chronicle', args: '[DAYS] [--eva]', about: 'What happened on this base' },

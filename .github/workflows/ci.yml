@@ -77,9 +77,11 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
-      - name: Install Linux EVA sandbox (bubblewrap)
+      # bubblewrap for the EVA sandbox; socat too for the Claude Code CLI's Bash sandbox, which a claude-sdk job's
+      # subprocess scrub requires on Linux (F-213-T02, test/api-credit-proxy.test.ts).
+      - name: Install Linux sandboxes (bubblewrap, socat)
         if: needs.plan.outputs.full == 'true' || needs.plan.outputs.unit == 'true'
-        run: sudo apt-get update -qq && sudo apt-get install -y -qq bubblewrap
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq bubblewrap socat
       - name: Source-owned records, tasks and model profiles (before every step that reads the ledger)
         # B-167: gh lists the open PRs, so a record or step ID another open PR adds is refused (public repositories; a
         # private one needs pull-requests: read, else the comparison is skipped)

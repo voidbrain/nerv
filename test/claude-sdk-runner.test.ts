@@ -1,0 +1,515 @@
+import assert from 'node:assert/strict';
+import { DatabaseSync } from 'node:sqlite';
+import { describe, it } from 'node:test';
+import {
+  ApiCreditSpend,
+  createClaudeSdkRunner,
+  SDK_MODELS,
+  SDK_TOOLS,
+  type SdkQuery,
+} from '../src/claude-sdk-runner.ts';
+import { validateApiCredit } from '../src/config.ts';
+
+/** An invented key: never a real one, never sent anywhere (the SDK below is a fake). */
+const FAKE_KEY = 'sk-ant-api03-FAKEFAKEFAKEFAKEFAKEFAKEFAKE0000';
+
+type Call = Parameters<SdkQuery>[0];
+
+/** A fake Agent SDK: records what it was given, says something, then ends with the result `result` builds. */
+function fakeSdk(result: (call: Call) => Record<string, unknown>, said = 'Working on it.') {
+  const calls: Call[] = [];
+  const query: SdkQuery = (call) => {
+    calls.push(call);
+    return (async function* () {
+      yield { type: 'assistant', message: { content: [{ type: 'text', text: said }] } } as never;
+      yield { type: 'result', ...result(call) } as never;
+    })();
+  };
+  return { query, calls };
+}
+
+const success = (cost = 0.12) => ({
+  subtype: 'success',
+  is_error: false,
+  result: 'Committed the change.',
+  total_cost_usd: cost,
+  session_id: 's1',
+  modelUsage: {
+    'claude-sonnet-5-5': {
+      inputTokens: 100,
+      outputTokens: 50,
+      cacheReadInputTokens: 1000,
+      cacheCreationInputTokens: 10,
+    },
+  },
+});
+
+/** The per-job token the fake credit hands out: what the SDK sees instead of the key. */
+const JOB_TOKEN = 'nerv-job-TESTTOKENTESTTOKENTESTTOKEN';
+
+/** A fake API-credit proxy: grants a token with the budget asked, reports the cost the proxy would have counted. */
+function fakeCredit(key: string | undefined, cost: number) {
+  const grants: { budgetUsd: number; revoked: boolean }[] = [];
+  return {
+    grants,
+    key: () => key,
+    grant: async (budgetUsd: number) => {
+      const g = { budgetUsd, revoked: false };
+      grants.push(g);
+      return {
+        baseUrl: 'http://127.0.0.1:9',
+        token: JOB_TOKEN,
+        usage: () => ({ tokens: 1160, costUsd: cost }),
+        revoke: () => void (g.revoked = true),
+      };
+    },
+  };
+}
+
+function setup(
+  opts: { key?: string | undefined; caps?: { jobUsd: number; dayUsd: number }; spent?: number; cost?: number } = {},
+) {
+  const spend = new ApiCreditSpend(new DatabaseSync(':memory:'));
+  if (opts.spent) spend.add('2026-12-13', opts.spent);
+  const credit = fakeCredit('key' in opts ? opts.key : FAKE_KEY, opts.cost ?? 0.12);
+  return {
+    spend,
+    credit,
+    deps: {
+      credit,
+      caps: opts.caps ?? { jobUsd: 1, dayUsd: 5 },
+      spend,
+      today: () => '2026-12-13',
+      timeoutMs: 10_000,
+      env: { PATH: '/usr/bin', HOME: '/home/owner', NERV_TOKEN: 'nerv-secret-token-000000000000', OTHER: 'x' },
+    },
+  };
+}
+
+describe('F-213-T02: a queue step on the Claude Agent SDK, billed to the API credit', () => {
+  it('runs in the worktree with the chosen model, the key only in the SDK environment, the coding tools only', async () => {
+    const sdk = fakeSdk(() => success());
+    const { deps, credit } = setup();
+    const out = await createClaudeSdkRunner({ ...deps, model: 'claude-haiku-5-5', query: sdk.query })(
+      '/tmp/wt',
+      'Work on step X',
+      new AbortController().signal,
+    );
+    const { prompt, options } = sdk.calls[0]!;
+    assert.equal(prompt, 'Work on step X');
+    assert.equal(options.cwd, '/tmp/wt');
+    assert.equal(options.model, 'claude-haiku-5-5');
+    // The proxy holds the key: the SDK and its CLI get only the proxy's address and this job's token.
+    assert.equal(options.env?.ANTHROPIC_API_KEY, JOB_TOKEN);
+    assert.equal(options.env?.ANTHROPIC_BASE_URL, 'http://127.0.0.1:9');
+    assert.ok(!JSON.stringify(options).includes(FAKE_KEY));
+    assert.equal(options.env?.NERV_TOKEN, undefined, "NERV's own secrets never reach the agent");
+    assert.equal(options.env?.OTHER, undefined);
+    // Review of #1587: the CLI strips Anthropic and cloud credentials from its tool subprocesses only with this set,
+    // and then runs in the default mode whatever is asked, so edits are allowed by canUseTool inside the worktree.
+    assert.equal(options.env?.CLAUDE_CODE_SUBPROCESS_ENV_SCRUB, '1');
+    assert.equal(options.permissionMode, 'default');
+    // The repository's own settings (hooks, MCP servers, allow rules) are not loaded: a step cannot widen its limits.
+    assert.deepEqual(options.settingSources, ['user']);
+    assert.deepEqual(options.tools, SDK_TOOLS);
+    assert.equal(options.maxBudgetUsd, 1);
+    assert.deepEqual(out, {
+      testPassed: true,
+      testSummary: 'Committed the change.',
+      tokens: 1160,
+      costUsd: 0.12,
+    });
+    assert.deepEqual(credit.grants, [{ budgetUsd: 1, revoked: true }], 'the token is revoked when the job ends');
+  });
+
+  it('defaults to Sonnet and refuses a model outside the pick list', async () => {
+    const sdk = fakeSdk(() => success());
+    const { deps } = setup();
+    await createClaudeSdkRunner({ ...deps, query: sdk.query })('/tmp/wt', 'p', new AbortController().signal);
+    assert.equal(sdk.calls[0]!.options.model, 'claude-sonnet-5-5');
+    assert.deepEqual([...SDK_MODELS], ['claude-sonnet-5-5', 'claude-haiku-5-5']);
+    assert.throws(
+      () => createClaudeSdkRunner({ ...deps, model: 'claude-opus-5-5', query: sdk.query }),
+      /Sonnet or Haiku/,
+    );
+  });
+
+  it('denies every tool call the permission mode does not already allow', async () => {
+    const sdk = fakeSdk(() => success());
+    const { deps } = setup();
+    await createClaudeSdkRunner({ ...deps, query: sdk.query })('/tmp/wt', 'p', new AbortController().signal);
+    const decision = await sdk.calls[0]!.options.canUseTool!('WebFetch', {}, {
+      signal: new AbortController().signal,
+      toolUseID: 't',
+      requestId: 'r',
+    } as never);
+    assert.equal(decision?.behavior, 'deny');
+  });
+
+  it('allows edits inside the worktree only; reads, commands and the rest go to the permission rules, else denied', async () => {
+    const sdk = fakeSdk(() => success());
+    const { deps } = setup();
+    await createClaudeSdkRunner({ ...deps, query: sdk.query })('/tmp/wt', 'p', new AbortController().signal);
+    const ask = (tool: string, input: Record<string, unknown>) =>
+      sdk.calls[0]!.options.canUseTool!(tool, input, {
+        signal: new AbortController().signal,
+        toolUseID: 't',
+        requestId: 'r',
+      } as never);
+    assert.equal((await ask('Edit', { file_path: '/tmp/wt/src/a.ts' }))?.behavior, 'allow');
+    assert.equal((await ask('Write', { file_path: 'docs/b.md' }))?.behavior, 'allow');
+    assert.equal((await ask('Edit', { file_path: '/tmp/wt/../elsewhere/a.ts' }))?.behavior, 'deny');
+    assert.equal((await ask('Write', { file_path: '/tmp/wt-other/a.ts' }))?.behavior, 'deny');
+    assert.equal((await ask('Edit', {}))?.behavior, 'deny');
+    assert.equal((await ask('Bash', { command: 'env' }))?.behavior, 'deny');
+    assert.equal((await ask('Read', { file_path: '/home/owner/.nerv/seat-keys/api-credit' }))?.behavior, 'deny');
+  });
+
+  it('denies an edit through a symbolic link that leaves the worktree', async () => {
+    const { mkdtempSync, mkdirSync, symlinkSync, rmSync } = await import('node:fs');
+    const { tmpdir } = await import('node:os');
+    const { join } = await import('node:path');
+    const root = mkdtempSync(join(tmpdir(), 'nerv-sdk-link-'));
+    try {
+      const wt = join(root, 'wt');
+      mkdirSync(join(wt, 'src'), { recursive: true });
+      symlinkSync(root, join(wt, 'up'));
+      const sdk = fakeSdk(() => success());
+      const { deps } = setup();
+      await createClaudeSdkRunner({ ...deps, query: sdk.query })(wt, 'p', new AbortController().signal);
+      const ask = (input: Record<string, unknown>) =>
+        sdk.calls[0]!.options.canUseTool!('Write', input, {
+          signal: new AbortController().signal,
+          toolUseID: 't',
+          requestId: 'r',
+        } as never);
+      assert.equal((await ask({ file_path: join(wt, 'src', 'new.ts') }))?.behavior, 'allow');
+      assert.equal((await ask({ file_path: join(wt, 'up', 'pwned.txt') }))?.behavior, 'deny');
+      assert.equal((await ask({ file_path: 'up/deeper/pwned.txt' }))?.behavior, 'deny');
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it('gives the reservation back when the proxy cannot grant a token', async () => {
+    const { deps, spend } = setup({ spent: 1 });
+    const credit = { ...deps.credit, grant: async () => Promise.reject(new Error('port in use')) };
+    await assert.rejects(
+      createClaudeSdkRunner({ ...deps, credit, query: fakeSdk(() => success()).query })(
+        '/tmp/wt',
+        'p',
+        new AbortController().signal,
+      ),
+      /port in use/,
+    );
+    assert.equal(spend.spentOn('2026-12-13'), 1);
+  });
+
+  it('reserves the job budget for the day while it runs, then settles it to the cost', async () => {
+    const { deps, spend } = setup({ spent: 1, cost: 0.4 });
+    let during = -1;
+    const query: SdkQuery = () =>
+      (async function* () {
+        during = spend.spentOn('2026-12-13');
+        yield { type: 'result', ...success(0.4) } as never;
+      })();
+    await createClaudeSdkRunner({ ...deps, query })('/tmp/wt', 'p', new AbortController().signal);
+    assert.equal(during, 2);
+    assert.equal(spend.spentOn('2026-12-13'), 1.4);
+  });
+
+  it('keeps the reservation when no result arrives (cancel, timeout, SDK error)', async () => {
+    const { deps, spend } = setup();
+    const query: SdkQuery = () =>
+      (async function* () {
+        yield* [] as never[];
+        throw new Error('network down');
+      })();
+    await assert.rejects(createClaudeSdkRunner({ ...deps, query })('/tmp/wt', 'p', new AbortController().signal));
+    assert.equal(spend.spentOn('2026-12-13'), 1);
+  });
+
+  it('two jobs started together share what is left of the day, never both the same', async () => {
+    const { deps } = setup({ spent: 4.5 });
+    const budgets: number[] = [];
+    const query: SdkQuery = ({ options }) =>
+      (async function* () {
+        budgets.push(options.maxBudgetUsd!);
+        await new Promise((r) => setTimeout(r, 20));
+        yield { type: 'result', ...success(0.1) } as never;
+      })();
+    const run = createClaudeSdkRunner({ ...deps, query });
+    const [a, b] = await Promise.all([
+      run('/tmp/wt1', 'p', new AbortController().signal),
+      run('/tmp/wt2', 'p', new AbortController().signal),
+    ]);
+    assert.deepEqual(budgets, [0.5]);
+    assert.equal(a.testPassed, true);
+    assert.match(b.testSummary, /daily API-credit cap of \$5\.00 is reached/);
+  });
+
+  it('records each job cost for the day', async () => {
+    const sdk = fakeSdk(() => success(0.4));
+    const { deps, spend } = setup({ spent: 1, cost: 0.4 });
+    await createClaudeSdkRunner({ ...deps, query: sdk.query })('/tmp/wt', 'p', new AbortController().signal);
+    assert.equal(spend.spentOn('2026-12-13'), 1.4);
+  });
+
+  it('gives the job only what is left of the day cap', async () => {
+    const sdk = fakeSdk(() => success());
+    const { deps } = setup({ spent: 4.7, caps: { jobUsd: 1, dayUsd: 5 } });
+    await createClaudeSdkRunner({ ...deps, query: sdk.query })('/tmp/wt', 'p', new AbortController().signal);
+    assert.ok(Math.abs(sdk.calls[0]!.options.maxBudgetUsd! - 0.3) < 1e-9);
+  });
+
+  it('stops before starting when the day cap is reached, with the reason in words', async () => {
+    const sdk = fakeSdk(() => success());
+    const { deps } = setup({ spent: 5 });
+    const out = await createClaudeSdkRunner({ ...deps, query: sdk.query })(
+      '/tmp/wt',
+      'p',
+      new AbortController().signal,
+    );
+    assert.equal(sdk.calls.length, 0);
+    assert.equal(out.testPassed, false);
+    assert.match(out.testSummary, /daily API-credit cap of \$5\.00 is reached \(\$5\.00 spent today\)/);
+  });
+
+  it('a job stopped at its cap says so in words and keeps its cost', async () => {
+    const sdk = fakeSdk(() => ({
+      subtype: 'error_max_budget_usd',
+      is_error: true,
+      errors: [],
+      total_cost_usd: 1.02,
+      session_id: 's1',
+      modelUsage: {},
+    }));
+    const { deps, spend } = setup({ cost: 1.02 });
+    const out = await createClaudeSdkRunner({ ...deps, query: sdk.query })(
+      '/tmp/wt',
+      'p',
+      new AbortController().signal,
+    );
+    assert.equal(out.testPassed, false);
+    assert.match(out.testSummary, /Stopped: the job reached its API-credit cap of \$1\.00 \(spent \$1\.02\)/);
+    assert.equal(out.costUsd, 1.02);
+    assert.equal(spend.spentOn('2026-12-13'), 1.02);
+  });
+
+  it('with no key set it starts nothing and names the command that sets it', async () => {
+    const sdk = fakeSdk(() => success());
+    const { deps } = setup({ key: undefined });
+    await assert.rejects(
+      createClaudeSdkRunner({ ...deps, query: sdk.query })('/tmp/wt', 'p', new AbortController().signal),
+      /setup: no API-credit key: run nerv job key/,
+    );
+    assert.equal(sdk.calls.length, 0);
+  });
+
+  it('the key never reaches the live output or the summary, even when the agent prints it', async () => {
+    const sdk = fakeSdk(
+      () => ({ ...success(), result: `done; key was ${FAKE_KEY}, token ${JOB_TOKEN}` }),
+      `echo ${FAKE_KEY} and ANTHROPIC_API_KEY=${JOB_TOKEN}`,
+    );
+    const { deps } = setup();
+    const chunks: string[] = [];
+    const out = await createClaudeSdkRunner({ ...deps, query: sdk.query })(
+      '/tmp/wt',
+      'p',
+      new AbortController().signal,
+      (c) => chunks.push(c),
+    );
+    assert.ok(chunks.join('').length > 0);
+    assert.ok(!chunks.join('').includes(FAKE_KEY));
+    assert.ok(!out.testSummary.includes(FAKE_KEY));
+    assert.ok(!chunks.join('').includes(JOB_TOKEN) && !out.testSummary.includes(JOB_TOKEN));
+  });
+
+  it('hides any slice of the key of 12 characters or more, whatever its prefix', async () => {
+    const slice = FAKE_KEY.slice(14, 30);
+    const sdk = fakeSdk(() => ({ ...success(), result: `tail ${FAKE_KEY.slice(-12)}` }), `part ${slice} end`);
+    const { deps } = setup();
+    const chunks: string[] = [];
+    const out = await createClaudeSdkRunner({ ...deps, query: sdk.query })(
+      '/tmp/wt',
+      'p',
+      new AbortController().signal,
+      (c) => chunks.push(c),
+    );
+    assert.equal(chunks.join(''), 'part [redacted] end\n');
+    assert.equal(out.testSummary, 'tail [redacted]');
+  });
+
+  it('cancel aborts the SDK run', async () => {
+    let seen: AbortController | undefined;
+    const query: SdkQuery = ({ options }) => {
+      seen = options.abortController;
+      return (async function* () {
+        await new Promise((r) => setTimeout(r, 20));
+        yield* [] as never[];
+        throw new Error('aborted');
+      })();
+    };
+    const { deps, spend, credit } = setup();
+    const ac = new AbortController();
+    const run = createClaudeSdkRunner({ ...deps, query })('/tmp/wt', 'p', ac.signal);
+    ac.abort();
+    await assert.rejects(run, /claude-sdk cancelled/);
+    assert.equal(seen?.signal.aborted, true);
+    assert.equal(spend.spentOn('2026-12-13'), 1, 'a cancelled job keeps its reservation');
+    assert.equal(credit.grants[0]?.revoked, true, 'a cancelled job loses its token');
+  });
+});
+
+describe('F-213-T02: apiCredit caps in config.json', () => {
+  it('reads small positive caps', () => {
+    assert.deepEqual(validateApiCredit({ jobUsd: 2, dayUsd: 10 }), { jobUsd: 2, dayUsd: 10 });
+  });
+  for (const bad of [
+    null,
+    [],
+    { jobUsd: 0, dayUsd: 5 },
+    { jobUsd: 1 },
+    { jobUsd: 6, dayUsd: 5 },
+    { jobUsd: 1, dayUsd: 5, x: 1 },
+    { jobUsd: '1', dayUsd: 5 },
+    { jobUsd: 1, dayUsd: 1000 },
+  ])
+    it(`refuses ${JSON.stringify(bad)}`, () => assert.throws(() => validateApiCredit(bad), /Invalid apiCredit/));
+});
+
+describe('F-213-T02: the API-credit key and the agent name', () => {
+  it("is kept in NERV's private key store and its status says only whether it is set", async () => {
+    const { mkdtempSync, statSync, readdirSync, rmSync } = await import('node:fs');
+    const { tmpdir } = await import('node:os');
+    const { join } = await import('node:path');
+    const { apiCreditKeyStatus, readApiCreditKey, writeApiCreditKey } = await import('../src/claude-sdk-runner.ts');
+    const home = mkdtempSync(join(tmpdir(), 'nerv-api-credit-'));
+    try {
+      assert.equal(apiCreditKeyStatus(home), 'API-credit key: not set');
+      writeApiCreditKey(home, FAKE_KEY);
+      assert.equal(readApiCreditKey(home), FAKE_KEY);
+      assert.equal(apiCreditKeyStatus(home), 'API-credit key: set');
+      assert.ok(!apiCreditKeyStatus(home).includes(FAKE_KEY.slice(0, 12)));
+      const file = join(home, 'seat-keys', readdirSync(join(home, 'seat-keys'))[0]!);
+      assert.throws(() => writeApiCreditKey(home, 'short'), /does not look like an API key/);
+      // POSIX modes only: Windows has no owner, group and other bits (as test/seat-pool.test.ts).
+      if (process.platform !== 'win32') {
+        assert.equal(statSync(file).mode & 0o077, 0, 'readable only by the owner');
+        // A folder or file left readable by others is made private again before the key is written.
+        const { chmodSync } = await import('node:fs');
+        chmodSync(join(home, 'seat-keys'), 0o755);
+        chmodSync(file, 0o644);
+        writeApiCreditKey(home, FAKE_KEY);
+        assert.equal(statSync(join(home, 'seat-keys')).mode & 0o777, 0o700);
+        assert.equal(statSync(file).mode & 0o777, 0o600);
+      }
+    } finally {
+      rmSync(home, { recursive: true, force: true });
+    }
+  });
+
+  it('nerv job key reads the key at a hidden prompt and never prints it; job key status says only set or not', async () => {
+    const { mkdtempSync, rmSync } = await import('node:fs');
+    const { tmpdir } = await import('node:os');
+    const { join } = await import('node:path');
+    const { tryRunCliCommand } = await import('../src/cli-commands.ts');
+    const { readApiCreditKey } = await import('../src/claude-sdk-runner.ts');
+    const home = mkdtempSync(join(tmpdir(), 'nerv-api-credit-cli-'));
+    const printed: string[] = [];
+    const log = console.log;
+    console.log = (...a: unknown[]) => void printed.push(a.join(' '));
+    const prompts: string[] = [];
+    const ctx = {
+      readSecret: async (prompt: string) => (prompts.push(prompt), FAKE_KEY),
+      openPage: () => Promise.reject(new Error('not used')),
+      reloadIfRunning: () => Promise.reject(new Error('not used')),
+      flag: () => undefined,
+    };
+    try {
+      assert.equal(await tryRunCliCommand('job', ['key', 'status'], home, ctx), true);
+      assert.equal(await tryRunCliCommand('job', ['key'], home, ctx), true);
+      assert.equal(await tryRunCliCommand('job', ['key', 'status'], home, ctx), true);
+    } finally {
+      console.log = log;
+    }
+    try {
+      assert.equal(prompts.length, 1);
+      assert.match(prompts[0]!, /not shown/);
+      assert.equal(readApiCreditKey(home), FAKE_KEY);
+      assert.equal(printed[0], 'API-credit key: not set');
+      assert.equal(printed.at(-1), 'API-credit key: set');
+      assert.ok(!printed.join('\n').includes(FAKE_KEY.slice(0, 12)));
+    } finally {
+      rmSync(home, { recursive: true, force: true });
+    }
+  });
+
+  it('a chat request "with claude-sdk" names the SDK agent, not the Claude CLI', async () => {
+    const { parseCodingJobRequest } = await import('../src/coding-job-start.ts');
+    const r = parseCodingJobRequest('start F-213-T02 in nerv with claude-sdk model claude-haiku-5-5', ['nerv']);
+    assert.equal(r?.kind, 'start');
+    assert.equal(r?.kind === 'start' && r.args.agent, 'claude-sdk');
+    assert.equal(r?.kind === 'start' && r.args.model, 'claude-haiku-5-5');
+  });
+});
+
+describe('F-213-T02: a coding job on claude-sdk, end to end with a fake SDK', () => {
+  it('names its model and the API-credit billing, runs in its worktree and keeps the key out of its output', async () => {
+    const { execFileSync } = await import('node:child_process');
+    const { mkdtempSync, rmSync, writeFileSync } = await import('node:fs');
+    const { tmpdir } = await import('node:os');
+    const { join } = await import('node:path');
+    const { CodingJobs } = await import('../src/coding-job-runner.ts');
+    const root = mkdtempSync(join(tmpdir(), 'nerv-sdk-job-'));
+    const db = new DatabaseSync(':memory:');
+    try {
+      const repo = join(root, 'sample');
+      execFileSync('git', ['init', '-q', '-b', 'main', repo]);
+      writeFileSync(join(repo, 'a.txt'), '1\n');
+      execFileSync('git', ['-C', repo, 'add', '.']);
+      execFileSync('git', [
+        '-C',
+        repo,
+        '-c',
+        'user.email=t@example.invalid',
+        '-c',
+        'user.name=t',
+        'commit',
+        '-qm',
+        'a',
+      ]);
+      const sdk = fakeSdk(() => success(0.2), `key ${FAKE_KEY}`);
+      const { deps } = setup({ cost: 0.2 });
+      const inbox: string[] = [];
+      const jobs = new CodingJobs({
+        db,
+        allowlist: () => [{ id: 'sample', localPath: repo, defaultBranch: 'main' }],
+        runnerFor: (agent, model) => {
+          assert.equal(agent, 'claude-sdk');
+          return createClaudeSdkRunner({ ...deps, ...(model ? { model } : {}), query: sdk.query });
+        },
+        notify: (m) => inbox.push(m),
+      });
+      assert.throws(
+        () => jobs.start({ repoId: 'sample', agent: 'claude-sdk', prompt: 'p', model: 'claude-opus-5-5' }, 's1'),
+        /Sonnet or Haiku/,
+      );
+      const { jobId } = jobs.start({ repoId: 'sample', agent: 'claude-sdk', prompt: 'Work on F-001-T01' }, 's1');
+      await jobs.settled(jobId);
+      const [summary] = jobs.list();
+      assert.equal(summary!.model, 'claude-sonnet-5-5');
+      assert.equal(summary!.billing, 'api-credit');
+      assert.equal(summary!.state, 'completed');
+      assert.match(sdk.calls[0]!.options.cwd!, /sample\.worktrees/);
+      assert.match(inbox[0]!, /claude-sdk claude-sonnet-5-5, API credit\) completed/);
+      assert.match(inbox[0]!, /\$0\.20/);
+      const out = jobs.output(jobId, 0)!;
+      assert.ok(!JSON.stringify(out).includes(FAKE_KEY));
+      assert.ok(!inbox.join('').includes(FAKE_KEY));
+    } finally {
+      db.close();
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+});

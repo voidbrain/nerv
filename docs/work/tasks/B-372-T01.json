@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "id": "B-372-T01",
+  "parent": "B-372",
+  "title": "Pin the Timeline what-if test's clock with the shared fixture",
+  "goal": "Pin the Timeline what-if test's clock with the shared fixture",
+  "status": "implemented",
+  "acceptance": [
+    "The test uses test/fixtures/clock.mjs (pinClock, Monday 7 Dec 2026 10:00 UTC) in the page and the server and passes with the machine clock at any time, with the same assertions."
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-14 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-14",
+    "agentHours": 1
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 1612,
+      "note": "fix"
+    }
+  ],
+  "areas": [
+    "workshop-and-planning"
+  ]
+}

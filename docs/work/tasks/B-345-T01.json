@@ -4,7 +4,7 @@
   "parent": "B-345",
   "title": "Find and fix the cause of the two River suite flakes",
   "goal": "Find and fix the cause of the two River suite flakes",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Failing first: the two flakes reproduced and their cause named; then 20 runs in a row of test/workshop-river.browser.mjs alone pass in en and it"
   ],
@@ -24,10 +24,10 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "1.5 h agent",
-    "basis": "Estimated 2026-12-12 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-12",
-    "agentHours": 1.5
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-12 at agent speed. Not a measurement. Closed 2026-12-14 (closing sweep #1606): PRs #1548, #1554 merged; the last landed as cc76a5e34, main CI run 48979938142 green on the first attempt; the code is in the live install (~/.nerv-app at 769bccdd5). No actual: a records sweep cannot tell when the step started.",
+    "reviewed": "2026-12-14",
+    "agentHours": 0
   },
   "category": "code",
   "prs": [
@@ -38,6 +38,10 @@
     {
       "pr": 1554,
       "note": "batch 45"
+    },
+    {
+      "pr": 1606,
+      "note": "closing sweep"
     }
   ],
   "areas": [

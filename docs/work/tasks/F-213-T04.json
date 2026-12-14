@@ -1,0 +1,37 @@
+{
+  "version": 1,
+  "id": "F-213-T04",
+  "parent": "F-213",
+  "title": "claude-sdk in the Workshop's Runner list and in queue runs",
+  "goal": "claude-sdk in the Workshop's Runner list and in queue runs",
+  "status": "planned",
+  "acceptance": [
+    "Owner 2026-12-14: \"but no claude api runner?\". claude-sdk is in RUNNERS (src/queue-runs.ts): Runner ▸ offers it, Suggest runner can name it, and a queue (F-185-T04) starts a claude-sdk job through the F-213 proxy with its cost caps; a test across Runner ▸ → runner PR → queue start."
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-13 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-13",
+    "agentHours": 1
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "coding-agents"
+  ]
+}

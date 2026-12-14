@@ -110,6 +110,21 @@ gh api --paginate 'repos/voidbrain/nerv/code-scanning/alerts?state=open&per_page
 
 Expected: each `PATCH` prints the alert's JSON with `"state": "dismissed"`; the last command prints `0`. An alert you judge real instead: leave it open and reopen B-152-T01 with its number.
 
+<a id="codeql-alert-triage-b305"></a>**Alert triage, second round** (B-305-T01, 2026-12-13, main `31994971c`). 60 alerts were open. Alert 69 (`js/stack-trace-exposure`, `src/server.ts:195`) traced through the SARIF code flow: its source is the `String(e)` fallback of the two `catch` blocks in `src/solution-order-job.ts` (`proposeNotesFromOrigin` and the new-record proposal) whose results the solution-order routes reply with. `String(e)` only runs for a thrown non-Error, which carries no stack, so no defect was confirmed; the fallback now says `unexpected error`, which closes the alert on the next scan. The other 59 are the shape B-152 dismissed, in browser tests and their axe fixture:
+
+| Alerts | Rule | Location | Dismiss as | Reason |
+|---|---|---|---|---|
+| 70, 71, 72, 73, 74, 75, 77, 78, 79, 80, 82, 84, 87, 88, 89, 90, 91, 92, 93, 94, 95, 96, 97, 98, 99, 100, 101, 102, 103, 107, 108, 109, 110, 111, 112, 113, 114, 115, 116, 120, 121, 122, 125, 126, 127, 128, 129, 130, 131, 132, 133, 134, 135, 136, 137, 138, 139, 140, 141 | `js/bad-code-sanitization` | `test/coming-up.browser.mjs`, `test/comms-panel.browser.mjs`, `test/fixtures/axe.mjs`, `test/lifecycle-stop-descendants.test.ts`, `test/needs-panel.browser.mjs`, `test/plan-column-panel.browser.mjs`, `test/sorties-panel.browser.mjs`, `test/summary-retry.browser.mjs`, `test/work-graph.browser.mjs`, `test/workshop-chat-theme.browser.mjs`, `test/workshop-chat.browser.mjs`, `test/workshop-filters.browser.mjs`, `test/workshop-header.browser.mjs`, `test/workshop-keep-time.browser.mjs`, `test/workshop-mock.browser.mjs`, `test/workshop-new-record.browser.mjs`, `test/workshop-river-fit.browser.mjs`, `test/workshop-river-lines.browser.mjs`, `test/workshop-river-queue-form.browser.mjs`, `test/workshop-river.browser.mjs`, `test/workshop-search-id-hit.browser.mjs`, `test/workshop-search-popover.browser.mjs`, `test/workshop-search.browser.mjs`, `test/workshop-summary-findings.browser.mjs`, `test/workshop-summary-gaps.browser.mjs`, `test/workshop-summary-launch.browser.mjs`, `test/workshop-summary.browser.mjs`, `test/workshop-table-lines.browser.mjs`, `test/workshop-timeline-scope.browser.mjs`, `test/workshop-timeline.browser.mjs`, `test/workshop-treemap.browser.mjs`, `test/workshop-turn-sessions.browser.mjs` | used in tests | Test-only: JSON.stringify of a selector, label or fixture value the test defines, spliced into an expression the test evaluates in its own headless page; no outside input. |
+
+**Owner procedure** (B-305), on any machine with `gh` signed in as a repository admin: paste the block below.
+
+```bash
+for a in 70 71 72 73 74 75 77 78 79 80 82 84 87 88 89 90 91 92 93 94 95 96 97 98 99 100 101 102 103 107 108 109 110 111 112 113 114 115 116 120 121 122 125 126 127 128 129 130 131 132 133 134 135 136 137 138 139 140 141; do gh api -X PATCH repos/voidbrain/nerv/code-scanning/alerts/$a -f state=dismissed -f dismissed_reason="used in tests" -f dismissed_comment="Test-only: JSON.stringify of a selector, label or fixture value the test defines, spliced into an expression the test evaluates in its own headless page; no outside input." --jq '"\(.number) \(.state)"'; done
+gh api --paginate 'repos/voidbrain/nerv/code-scanning/alerts?state=open&per_page=100' --jq length
+```
+
+Expected: 59 lines `<number> dismissed`; the last command prints `0` once the scan after the B-305 PR has closed alert 69 (until then `1`). Proposal to stop test-only alerts piling up again (owner decides, B-305): a CodeQL `query-filters` entry in `codeql.yml` that excludes `js/bad-code-sanitization` for `test/**` only, so `src/` keeps the rule.
+
 ## Gauntlet adoption
 
 Protocol/pack/adapter changes run `node --test test/gauntlet.test.mjs` plus manifest/index drift validation and `gauntlet:plan`; actual native joins are selected explicitly. The pinned package/lockfile is a dependency risk and therefore requests complete deterministic CI. No check above launches real-model qualification, downloads or repeated stress campaigns. See [commands and costs](evaluations/gauntlet.md).
