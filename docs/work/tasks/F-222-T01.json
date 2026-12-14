@@ -35,6 +35,10 @@
     {
       "pr": 1642,
       "note": "Harness v14.2.0 reconcile"
+    },
+    {
+      "pr": 1677,
+      "note": "#1642 folded into #1677 (one PR for the Harness chain)"
     }
   ],
   "areas": [
