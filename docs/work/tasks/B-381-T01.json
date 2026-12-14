@@ -1,0 +1,41 @@
+{
+  "version": 1,
+  "id": "B-381-T01",
+  "parent": "B-381",
+  "title": "Keep the view tabs and the view picker in River mode; drop the crumb",
+  "goal": "Keep the view tabs and the view picker in River mode; drop the crumb",
+  "status": "implemented",
+  "acceptance": [
+    "A browser test in River mode (en and it, 1440 and 390): the view tablist and the view picker are visible, River is pressed, and picking another view from them works; axe clean."
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "3 h agent",
+    "basis": "Estimated 2026-12-14 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-14",
+    "agentHours": 3
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 1632
+    }
+  ],
+  "areas": [
+    "workshop-and-planning"
+  ]
+}
