@@ -4,7 +4,7 @@
   "parent": "B-398",
   "title": "Failing axe check, then the tooltip tokens mapped",
   "goal": "Failing axe check, then the tooltip tokens mapped",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "B-398-T01: an axe contrast check committed failing first on a shown card tooltip in dark and light; the fix maps the surface token"
   ],

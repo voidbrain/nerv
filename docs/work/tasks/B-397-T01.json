@@ -4,7 +4,7 @@
   "parent": "B-397",
   "title": "Failing layout test, then gutter lines set apart from the rows",
   "goal": "Failing layout test, then gutter lines set apart from the rows",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "B-397-T01: a layout test committed failing first keeps every gutter lane clearly apart from the rows' edge; a real screenshot shows lines, not borders"
   ],

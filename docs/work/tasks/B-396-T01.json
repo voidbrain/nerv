@@ -4,7 +4,7 @@
   "parent": "B-396",
   "title": "Failing browser test, then the checkbox inside its card",
   "goal": "Failing browser test, then the checkbox inside its card",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "B-396-T01: a browser test committed failing first finds every pick checkbox inside its card; the fix"
   ],
