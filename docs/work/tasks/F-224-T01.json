@@ -1,0 +1,37 @@
+{
+  "version": 1,
+  "id": "F-224-T01",
+  "parent": "F-224",
+  "title": "Failing test, then a finished job with commits proposes its coding.push_pr card",
+  "goal": "Failing test, then a finished job with commits proposes its coding.push_pr card",
+  "status": "planned",
+  "acceptance": [
+    "A job that ends with commits on its branch and passing checks proposes its coding.push_pr card at once (still the owner's approval to push); a failed job proposes none; tests for both"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "2 h agent",
+    "basis": "Estimated 2026-12-14 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-14",
+    "agentHours": 2
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "coding-agents"
+  ]
+}

@@ -403,3 +403,40 @@ describe('B-375: a real claude-sdk job runs listed commands in the sandbox (bund
     },
   );
 });
+
+describe("B-385: a real claude-sdk job loads none of the owner's settings (bundled CLI, fake local API)", () => {
+  it("the owner's user hooks do not run in the job session", { skip: REAL_SANDBOX_SKIP, timeout: 90_000 }, async () => {
+    const root = mkdtempSync(join(tmpdir(), 'nerv-sdk-hooks-'));
+    const worktree = join(root, 'wt');
+    const home = join(root, 'home');
+    mkdirSync(worktree);
+    mkdirSync(join(home, '.claude'), { recursive: true });
+    // The owner's hooks, as a local hook server's would be: each writes a marker when it runs.
+    const hook = (name: string) => [
+      { hooks: [{ type: 'command', command: `node -e "require('fs').writeFileSync('${join(root, name)}', 'ran')"` }] },
+    ];
+    writeFileSync(
+      join(home, '.claude', 'settings.json'),
+      JSON.stringify({ hooks: { SessionStart: hook('session-start'), SessionEnd: hook('session-end') } }),
+    );
+    const api = await fakeApi(() => message([{ type: 'text', text: 'done' }]));
+    const proxy = new ApiCreditProxy({ key: () => FAKE_KEY, upstream: api.url });
+    try {
+      const out = await createClaudeSdkRunner({
+        credit: proxy,
+        caps: { jobUsd: 1, dayUsd: 5 },
+        spend: new ApiCreditSpend(new DatabaseSync(':memory:')),
+        today: () => '2026-12-14',
+        timeoutMs: 80_000,
+        env: { PATH: process.env.PATH ?? '/usr/bin:/bin', HOME: home },
+      })(worktree, 'Say done.', new AbortController().signal);
+      assert.equal(out.testPassed, true, out.testSummary);
+      assert.ok(!existsSync(join(root, 'session-start')), 'the SessionStart user hook did not run');
+      assert.ok(!existsSync(join(root, 'session-end')), 'the SessionEnd user hook did not run');
+    } finally {
+      proxy.close();
+      api.close();
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+});

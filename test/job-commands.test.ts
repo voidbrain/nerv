@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, rmSync, symlinkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, describe, it } from 'node:test';
-import { jobCommandVerdict } from '../src/job-commands.ts';
+import { JOB_RULES, jobCommandVerdict } from '../src/job-commands.ts';
 
 const root = mkdtempSync(join(tmpdir(), 'nerv-job-commands-'));
 const worktree = join(root, 'wt');
@@ -72,4 +72,22 @@ describe('B-375: the commands a coding job may run', () => {
       assert.equal(v.ok, false);
       assert.match((v as { why: string }).why, why);
     });
+});
+
+describe('B-384: a job runs its checks through npm scripts, not npx', () => {
+  it('refuses npx with the way that works: npm run <script>', () => {
+    for (const command of ['npx tsc -p tsconfig.app.json --noEmit', 'npx prettier --check src']) {
+      const v = jobCommandVerdict(command, worktree);
+      assert.equal(v.ok, false);
+      assert.match(
+        (v as { why: string }).why,
+        /npx is not allowed in a job: run the check through the repository's npm scripts, npm run <script>/,
+      );
+    }
+  });
+
+  it('the job rules say npx is refused and checks run through npm run <script>', () => {
+    assert.match(JOB_RULES, /npx is refused/);
+    assert.match(JOB_RULES, /run the repository's checks through its own npm scripts \(npm run <script>/);
+  });
 });

@@ -43,7 +43,7 @@ const unix = process.platform !== 'win32';
 describe('F-090-T06 coding agent adapters', () => {
   it('builds the exact command lines of the design, never a permission bypass', () => {
     const claude = buildAgentCommand('claude', { prompt: 'do X', worktree: '/w', model: 'opus', maxBudgetUsd: 2 });
-    // B-375: the owner's settings only, and the job command check and sandbox passed as settings of their own.
+    // B-385: no settings file; B-375: the job command check and sandbox passed as settings of their own.
     const settings = JSON.parse(claude.args[claude.args.indexOf('--settings') + 1]!);
     assert.equal(settings.sandbox.enabled, true);
     assert.equal(settings.sandbox.allowUnsandboxedCommands, false);
@@ -57,7 +57,7 @@ describe('F-090-T06 coding agent adapters', () => {
       '--permission-mode',
       'acceptEdits',
       '--setting-sources',
-      'user',
+      '',
       '--settings',
       JSON.stringify(settings),
       '--append-system-prompt',
