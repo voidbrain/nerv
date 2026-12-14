@@ -3100,6 +3100,8 @@ export class WorkGraphView {
   private openMenu(id: string, anchor: HTMLElement | null, point: MenuPoint | null): void {
     this.menuRunners.set(false);
     this.menuFor.set(id);
+    const active = document.activeElement;
+    this.menuOpener = active instanceof HTMLElement && active !== document.body ? active : anchor;
     void this.fetchSuggestion(this.menuRefs());
     this.menuAnchor.set(anchor);
     this.menuPoint.set(point);
@@ -4162,6 +4164,8 @@ export class WorkGraphView {
    */
   protected readonly suggestion = signal<SuggestState>({ state: 'loading' });
   private suggestFor = '';
+  /** What had focus when the menu opened: a redrawn menu gives focus back to it, as bx-menu does. */
+  private menuOpener: HTMLElement | null = null;
   private async fetchSuggestion(refs: readonly string[]): Promise<void> {
     const key = refs.join(',');
     this.suggestFor = key;
@@ -4178,7 +4182,23 @@ export class WorkGraphView {
     } catch (e) {
       next = { state: 'error', message: e instanceof Error ? e.message : String(e) };
     }
-    if (this.suggestFor === key) this.suggestion.set(next);
+    if (this.suggestFor === key) this.settleSuggestion(next);
+  }
+  /**
+   * bx-menu places itself once, when it opens: an item that grows while it is open could draw past the screen's edge.
+   * So a settled suggestion redraws the open menu in place, focus kept on what opened it (until Bricks re-places it).
+   */
+  private settleSuggestion(next: SuggestState): void {
+    this.suggestion.set(next);
+    if (!this.menuOpen() || this.menuRunners()) return;
+    this.menuOpen.set(false);
+    afterNextRender(
+      () => {
+        this.menuOpener?.focus();
+        this.menuOpen.set(true);
+      },
+      { injector: this.injector },
+    );
   }
   private async postSuggestion(): Promise<void> {
     const s = this.suggestion();
@@ -4188,7 +4208,7 @@ export class WorkGraphView {
     setTimeout(() => this.menuOpen.set(true));
     const posted = await this.setRunner(s.refs, s.runner, s.evidence);
     if (this.suggestFor !== key) return;
-    this.suggestion.set(posted ? { state: 'posted' } : { state: 'error', message: this.runnerState() });
+    this.settleSuggestion(posted ? { state: 'posted' } : { state: 'error', message: this.runnerState() });
   }
 
   /** F-185-T28: the steps whose runner card waits on the owner; their cards say so until it is decided. */

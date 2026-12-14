@@ -140,7 +140,7 @@ for (const [language, words] of /** @type {const} */ ([
     const state = `(document.querySelector('[data-testid="wg-runner-state"]')?.textContent ?? '')`;
     const disabled = `[...document.querySelectorAll('[role="menu"] [role="menuitem"][aria-disabled]')].map((i) => i.textContent.trim())`;
     const pending = (id) =>
-      `document.querySelector('.wg-node-box[data-node-id="${id}"] [data-testid="wg-runner-pending"]')?.textContent.trim() ?? null`;
+      `(document.querySelector('.wg-node-box[data-node-id="${id}"] [data-testid="wg-runner-pending"]')?.textContent.trim() ?? null)`;
     const shots = process.env.NERV_SHOTS;
     /** @param {(method: string, params?: object) => Promise<any>} page @param {string} name */
     const shot = async (page, name) => {
