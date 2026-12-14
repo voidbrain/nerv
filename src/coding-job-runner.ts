@@ -237,7 +237,7 @@ export class CodingJobs {
         const asked =
           res.status === 'completed' && !res.limit ? parsePackageRequest(res.testResult.summary) : undefined;
         const pkg = asked && 'error' in asked ? undefined : asked;
-        const installed = pkg ? await this.packageFor(input, res, pkg) : undefined;
+        const installed = pkg ? await this.packageFor(input, res, pkg, controller.signal) : undefined;
         ended(res.limit ? 'failed' : res.status);
         const limited = this.handOff(runId, res);
         if (limited) {
@@ -266,17 +266,24 @@ export class CodingJobs {
           }
           const basePrompt = input.basePrompt ?? input.prompt;
           const restartId = `${jobId}-p${randomUUID().slice(0, 4)}`;
-          this.launch(
-            {
-              ...input,
-              basePrompt,
-              prompt:
-                `${basePrompt}\n\nNERV installed ${id} for this step: commit ${installed.commit.slice(0, 12)} on this ` +
-                'branch changes package.json and package-lock.json. Run npm ci --offline, then continue the step.',
-              runId: restartId,
-            },
-            sortieId,
-          );
+          try {
+            this.launch(
+              {
+                ...input,
+                basePrompt,
+                prompt:
+                  `${basePrompt}\n\nNERV installed ${id} for this step: commit ${installed.commit.slice(0, 12)} on ` +
+                  'this branch changes package.json and package-lock.json. Run npm ci --offline, then continue the step.',
+                runId: restartId,
+              },
+              sortieId,
+            );
+          } catch (e) {
+            this.deps.notify(
+              `Coding job ${runId} (${repo.id}): ${id} is installed on ${res.branch}, but the job could not restart: ${e instanceof Error ? e.message : String(e)}`,
+            );
+            return res;
+          }
           this.deps.notify(
             `Coding job ${runId} (${repo.id}) asked for ${id} (${pkg.why}): pre-approved, installed on ${res.branch} and restarted as ${restartId}.`,
           );
@@ -309,6 +316,7 @@ export class CodingJobs {
     input: CodingJobStart & { jobId: string },
     res: CodingJobResult,
     pkg: PackageRequest,
+    signal: AbortSignal,
   ): Promise<InstallOutcome> {
     const id = `${pkg.name}@${pkg.version}`;
     try {
@@ -325,9 +333,12 @@ export class CodingJobs {
         repoPath: repo.localPath,
         worktreePath: res.worktreePath,
         branch: res.branch,
+        baseBranch: repo.defaultBranch,
         request: pkg,
         gate: (p) => gatePackage(p, known, allow),
+        signal,
       });
+      if (signal.aborted) return { ok: false, why: 'the job was stopped during the install' };
       if (out.ok) this.packageRestarts.set(input.jobId, restarts + 1);
       return out;
     } catch (e) {

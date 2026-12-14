@@ -1,5 +1,6 @@
 import { execFileSync } from 'node:child_process';
 import { resolve } from 'node:path';
+import { gitCommandEnv } from './coding-job.ts';
 
 /**
  * F-228-T03: a coding job that needs an npm package stops with a structured request instead of installing it (a job
@@ -116,30 +117,72 @@ export function knownPackages(lockTexts: readonly string[]): KnownPackages {
   return known;
 }
 
+/** Git options for every read NERV does in a repository a job touched: no fsmonitor, no automatic maintenance. */
+export const GIT_GUARD = ['-c', 'core.fsmonitor=false', '-c', 'maintenance.auto=false', '-c', 'gc.auto=0'];
+
+const MAX = 64 * 1024 * 1024;
+const gitOut = (repo: string, args: string[], input?: Buffer) =>
+  execFileSync('git', [...GIT_GUARD, '-C', repo, ...args], {
+    stdio: [input ? 'pipe' : 'ignore', 'pipe', 'ignore'],
+    maxBuffer: MAX,
+    env: gitCommandEnv(),
+    ...(input ? { input } : {}),
+  });
+
+/** An object whose content hashes to its name: a swapped loose file or pack (B-392) reads as missing. */
+function verifiedObject(repo: string, type: 'commit' | 'tree' | 'blob', name: string): Buffer {
+  const raw = gitOut(repo, ['cat-file', type, name]);
+  if (gitOut(repo, ['hash-object', '-t', type, '--stdin'], raw).toString().trim() !== name)
+    throw new Error(`${name} does not match its content`);
+  return raw;
+}
+
 /**
- * What the owner's other repositories use: the root lockfile on each one's default branch (what landed, not an
- * uncommitted change in the checkout). The job's own repository is left out: its branch is what asks.
+ * A root file as it landed: the commit `origin` names for the branch (not the local ref, which a job can move), read
+ * through objects that each hash to their name. Undefined when it cannot be read that way.
+ */
+export function landedFile(repoPath: string, branch: string, file: string): string | undefined {
+  const repo = resolve(repoPath);
+  try {
+    const head =
+      gitOut(repo, ['ls-remote', 'origin', `refs/heads/${branch}`])
+        .toString()
+        .split(/\s/)[0] ?? '';
+    if (!/^([0-9a-f]{40}|[0-9a-f]{64})$/.test(head)) return undefined;
+    const tree = /^tree ([0-9a-f]+)$/m.exec(verifiedObject(repo, 'commit', head).toString('utf8'))?.[1];
+    if (!tree) return undefined;
+    const raw = verifiedObject(repo, 'tree', tree);
+    const size = head.length / 2;
+    for (let i = 0; i < raw.length;) {
+      const space = raw.indexOf(0x20, i);
+      const nul = raw.indexOf(0, space);
+      const mode = raw.subarray(i, space).toString();
+      const name = raw.subarray(space + 1, nul).toString('utf8');
+      const id = raw.subarray(nul + 1, nul + 1 + size).toString('hex');
+      i = nul + 1 + size;
+      if (name === file) return mode === '100644' ? verifiedObject(repo, 'blob', id).toString('utf8') : undefined;
+    }
+  } catch {
+    // No origin, no such branch, an object missing or not matching its name.
+  }
+  return undefined;
+}
+
+/**
+ * What the owner's other repositories use: the root lockfile each one's origin has on its default branch (what
+ * landed: not the checkout's uncommitted state, nor a local ref a job could move). The job's own repository is left
+ * out: its branch is what asks. A checkout that has not fetched what origin has adds nothing.
  */
 export function readKnownPackages(
   repos: readonly { id: string; localPath: string; defaultBranch: string }[],
   exceptId: string,
 ): KnownPackages {
-  const texts: string[] = [];
-  for (const r of repos) {
-    if (r.id === exceptId) continue;
-    try {
-      texts.push(
-        execFileSync('git', ['-C', resolve(r.localPath), 'show', `${r.defaultBranch}:package-lock.json`], {
-          encoding: 'utf8',
-          stdio: ['ignore', 'pipe', 'ignore'],
-          maxBuffer: 64 * 1024 * 1024,
-        }),
-      );
-    } catch {
-      // No lockfile on that branch, or no such repository: nothing known from it.
-    }
-  }
-  return knownPackages(texts);
+  return knownPackages(
+    repos
+      .filter((r) => r.id !== exceptId)
+      .map((r) => landedFile(r.localPath, r.defaultBranch, 'package-lock.json'))
+      .filter((t): t is string => t !== undefined),
+  );
 }
 
 export type GateVerdict = { decision: 'pre-approved' | 'owner' | 'refused'; why: string };
