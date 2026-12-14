@@ -794,6 +794,8 @@ export class RiverView {
     forecast(this.nodes(), this.settings(), measuredSpeed(this.nodes(), this.now), this.now),
   );
   private readonly plan = computed(() => this.planFor(this.settings().queues, this.forecast()));
+  /** The forecast's items by step, for the cards' and notes' times. */
+  private readonly forecastById = computed(() => new Map(this.forecast().items.map((i) => [i.id, i])));
   private planFor(queues: number, fc: Forecast): RiverPlanBatch[] {
     return riverPlan(this.nodes(), {
       queues,
@@ -929,9 +931,7 @@ export class RiverView {
       const now = this.activeStep().get(b.id);
       const open = b.steps.filter((s) => !s.done && s.id !== now);
       const next = open[0];
-      const at = next
-        ? (times.get(next.id)?.start ?? this.forecast().items.find((i) => i.id === next.id)?.start)
-        : undefined;
+      const at = next ? (times.get(next.id)?.start ?? this.forecastById().get(next.id)?.start) : undefined;
       const parts = [
         ...(now ? [t.rvRunStepNow.replace('{step}', refName(repos, now))] : []),
         ...(next && at !== undefined && at !== null
@@ -1039,7 +1039,7 @@ export class RiverView {
                 // 1 h · ~01:00", its day named when not today); an owner step with no kind is an owner check. F-181-T43:
                 // the finish is the batch's own time when its queue runs, else the forecast's.
                 const kind = s.category ?? (s.owner ? 'owner-check' : null);
-                const end = times.steps.get(s.id)?.end ?? this.forecast().items.find((i) => i.id === s.id)?.end;
+                const end = times.steps.get(s.id)?.end ?? this.forecastById().get(s.id)?.end;
                 return {
                   id: refName(repos, s.id),
                   area,
