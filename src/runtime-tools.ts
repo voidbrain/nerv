@@ -16,6 +16,7 @@ import { readMergedAnswer, type LiveIndexMergedView } from './workshop-merged.ts
 import { landingByRepo, readLandingAnswer, type LiveIndexLandingView } from './workshop-landing.ts';
 import { readHealthAnswer, type LiveIndexHealthView } from './workshop-health.ts';
 import { readGapAnswer, type LiveIndexGapsView } from './workshop-gaps.ts';
+import { bomCheckInbox } from './blueprints-bom.ts';
 import { isHttpServer, toolName, type McpTool } from './mcp.ts';
 import {
   readLiveIndexAnswer,
@@ -213,7 +214,7 @@ export async function callGrantedMcp(options: {
 }): Promise<{ text?: string; error?: string }> {
   const t0 = performance.now();
   const { granted } = options;
-  const out = (await options
+  let out = (await options
     .toolsProcess()
     .call(
       'tools.call',
@@ -223,7 +224,17 @@ export async function callGrantedMcp(options: {
     .catch((e) => ({ error: e instanceof Error ? e.message : 'The tools process did not answer.' }))) as {
     text?: string;
     error?: string;
+    structured?: unknown;
   };
+  // F-159-T07: Blueprints' bom_check returns the text of one inbox item; NERV delivers it before the action finishes.
+  const inbox = out.error ? undefined : bomCheckInbox(granted, out.structured);
+  if (inbox)
+    out = await options.nervous.call('inbox.brief', { message: inbox }).then(
+      () => out,
+      (e: unknown) => ({
+        error: `${granted.tool} answered, but its inbox item could not be written: ${e instanceof Error ? e.message : 'no reason given'}`,
+      }),
+    );
   const finished = options.nervous.call('actions.finished', {
     sortieId: options.sortieId,
     actionId: options.actionId,
