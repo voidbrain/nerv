@@ -9,7 +9,9 @@ import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { OWNER_SOURCE, Store } from '../src/store.ts';
 import { activeDrain, clearDrain, EvaDrainingError, EvaJobs, requestDrain } from '../src/eva-jobs.ts';
-import { lifecycleDrained } from '../src/update-drain.ts';
+import { applyDrained, lifecycleDrained } from '../src/update-drain.ts';
+import { PROMOTION_MARKER_FILE } from '../src/coordinator-promote.ts';
+import { spawnSync } from 'node:child_process';
 import { serviceCommand } from '../src/service.ts';
 import {
   applyService,
@@ -272,6 +274,66 @@ describe('F-226-T02: nerv service stop drains', () => {
       });
       assert.deepEqual(calls, ['status draining=false jobs=1', 'stop draining=true jobs=0']);
       assert.equal(activeDrain(l.db), undefined);
+    } finally {
+      l.done();
+    }
+  });
+});
+
+/** The pid of a process that has exited. */
+function deadPid(): number {
+  const r = spawnSync(process.execPath, ['-e', 'process.stdout.write(String(process.pid))'], { encoding: 'utf8' });
+  return Number(r.stdout);
+}
+
+describe('F-226-T02 review: what a drain does not wait for', () => {
+  it(
+    'a job whose runner has stopped never finishes, so nerv service stop does not wait for it',
+    supported,
+    async () => {
+      const l = lifecycle();
+      try {
+        l.db
+          .prepare(
+            "INSERT INTO eva_jobs(id,sortie_id,lock_key,hash,state,started,runner,runner_started) VALUES('orphan','s','coding:nerv','h','running',?,?,'')",
+          )
+          .run(new Date().toISOString(), deadPid());
+        let stopped = false;
+        await serviceCommand('stop', l.f.host.context.home, () => void (stopped = true), {
+          sleep: async () => assert.fail('no wait for a job nobody runs'),
+        });
+        assert.equal(stopped, true);
+      } finally {
+        l.done();
+      }
+    },
+  );
+
+  it('nerv service stop during an unfinished promotion opens no database', supported, async () => {
+    const l = lifecycle();
+    try {
+      l.jobs.begin({ id: 'running-job', sortieId: 's', key: 'coding:nerv', hash: 'h' });
+      writeFileSync(join(l.f.host.context.home, PROMOTION_MARKER_FILE), '{}');
+      let draining: boolean | undefined;
+      await serviceCommand('stop', l.f.host.context.home, () => void (draining = !!activeDrain(l.db)), {
+        sleep: async () => assert.fail('no drain mid-promotion'),
+      });
+      assert.equal(draining, false);
+    } finally {
+      l.done();
+    }
+  });
+
+  it('applying a stop plan again returns its receipt without a drain', supported, async () => {
+    const l = lifecycle();
+    try {
+      await installed(l.f);
+      const plan = await planService(l.f.host, 'stop');
+      const first = await applyDrained(l.f.host, plan, plan.digest);
+      assert.equal(first.state, 'completed');
+      l.jobs.begin({ id: 'running-job', sortieId: 's', key: 'coding:nerv', hash: 'h' });
+      const again = await applyDrained(l.f.host, plan, plan.digest, { sleep: async () => assert.fail('no wait') });
+      assert.deepEqual(again, first);
     } finally {
       l.done();
     }
