@@ -261,3 +261,48 @@ test(
     }
   },
 );
+
+test(
+  'B-286-T01: a child the service starts or ends between preview and apply does not refuse the stop; a new child is stopped too',
+  supported,
+  async () => {
+    const f = serviceFixture();
+    const mark = (name: string) => join(f.directory, name);
+    const s = await tree([{ code: onTerm(mark('ends'), true) }, { code: onTerm(mark('later'), true) }]);
+    const [ends, later] = s.pids as [number, number];
+    try {
+      await running(f);
+      f.setPids([s.root, ends], s.root);
+      const stop = await planService(f.host, 'stop');
+      assert.deepEqual(stop.blockers, []);
+      // Between preview and apply one child ends and another starts (a tools process, a model call).
+      f.setPids([s.root, later], s.root);
+      assert.equal((await applyService(f.host, stop, stop.digest)).state, 'completed');
+      assert.equal(readFileSync(mark('later'), 'utf8'), 'term', 'the child started after the plan was stopped too');
+      assert.equal(alive(later), false);
+    } finally {
+      end([s.root, ...s.pids]);
+      f.close();
+    }
+  },
+);
+
+test(
+  'B-286-T01: another service process (a restart between preview and apply) still refuses the stop',
+  supported,
+  async () => {
+    const f = serviceFixture();
+    const first = await tree([]);
+    const second = await tree([]);
+    try {
+      await running(f);
+      f.setPids([first.root], first.root);
+      const stop = await planService(f.host, 'stop');
+      f.setPids([second.root], second.root);
+      await assert.rejects(applyService(f.host, stop, stop.digest), /Service evidence changed; make a fresh plan/);
+    } finally {
+      end([first.root, second.root]);
+      f.close();
+    }
+  },
+);
