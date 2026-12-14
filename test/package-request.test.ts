@@ -1,0 +1,159 @@
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterEach, describe, it } from 'node:test';
+import {
+  gatePackage,
+  knownPackages,
+  lockEntries,
+  parsePackageRequest,
+  readKnownPackages,
+} from '../src/package-request.ts';
+import { JOB_RULES } from '../src/job-commands.ts';
+
+const dirs: string[] = [];
+afterEach(() => {
+  for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true });
+});
+
+const lock = (packages: Record<string, object>) =>
+  JSON.stringify({ name: 'x', lockfileVersion: 3, requires: true, packages: { '': { name: 'x' }, ...packages } });
+const INTEGRITY = 'sha512-' + 'a'.repeat(86) + '==';
+const OTHER = 'sha512-' + 'b'.repeat(86) + '==';
+const reg = (name: string, v: string) => `https://registry.npmjs.org/${name}/-/${name.split('/').pop()}-${v}.tgz`;
+
+describe('F-228-T03 package request', () => {
+  it('reads the last request line of the agent output, with name, exact version, dev and why', () => {
+    const text = [
+      'I need a date library.',
+      'NERV-PACKAGE-REQUEST {"name":"left-pad","version":"1.0.0","why":"old line"}',
+      'NERV-PACKAGE-REQUEST {"name":"@scope/date-kit","version":"2.1.0-rc.1","dev":true,"why":"parse ISO dates"}',
+    ].join('\n');
+    assert.deepEqual(parsePackageRequest(text), {
+      name: '@scope/date-kit',
+      version: '2.1.0-rc.1',
+      dev: true,
+      why: 'parse ISO dates',
+    });
+    assert.equal(parsePackageRequest('all done, checks pass'), undefined);
+  });
+
+  it('refuses a range, a tag, a URL, a bad name, extra keys and a missing why', () => {
+    const bad = [
+      '{"name":"left-pad","version":"^1.0.0","why":"w"}',
+      '{"name":"left-pad","version":"latest","why":"w"}',
+      '{"name":"left-pad","version":"git+https://example.invalid/x.git","why":"w"}',
+      '{"name":"../evil","version":"1.0.0","why":"w"}',
+      '{"name":"Left-Pad","version":"1.0.0","why":"w"}',
+      '{"name":"left-pad","version":"1.0.0","why":"w","registry":"http://example.invalid"}',
+      '{"name":"left-pad","version":"1.0.0"}',
+      '{"name":"left-pad","version":"1.0.0","why":"w","dev":"yes"}',
+      'not json',
+    ];
+    for (const b of bad) {
+      const r = parsePackageRequest(`NERV-PACKAGE-REQUEST ${b}`);
+      assert.ok(r && 'error' in r, `refused: ${b}`);
+    }
+  });
+
+  it('keeps the why to one short line', () => {
+    const r = parsePackageRequest(
+      `NERV-PACKAGE-REQUEST {"name":"a","version":"1.0.0","why":"${'x'.repeat(400)}\\u0007\\nmore"}`,
+    );
+    assert.ok(r && !('error' in r));
+    assert.ok(r.why.length <= 200);
+    assert.doesNotMatch(r.why, /[\u0000-\u001f]/);
+  });
+
+  it('tells the job how to ask, and that it must not edit package.json itself', () => {
+    assert.match(JOB_RULES, /NERV-PACKAGE-REQUEST/);
+    assert.match(JOB_RULES, /exact version/);
+  });
+});
+
+describe('F-228-T03 the gate', () => {
+  const known = knownPackages([
+    lock({
+      'node_modules/@voidbrain/bricks': {
+        version: '0.33.0',
+        resolved: reg('@voidbrain/bricks', '0.33.0'),
+        integrity: INTEGRITY,
+      },
+      'packages/app/node_modules/tiny-date': {
+        version: '1.2.3',
+        resolved: reg('tiny-date', '1.2.3'),
+        integrity: INTEGRITY,
+      },
+      'packages/app': { name: 'app', version: '0.0.0' },
+      'node_modules/app': { resolved: 'packages/app', link: true },
+    }),
+  ]);
+
+  it('pre-approves a package used at that exact version in another repository, nested ones too', () => {
+    assert.equal(gatePackage({ name: '@voidbrain/bricks', version: '0.33.0' }, known, []).decision, 'pre-approved');
+    assert.equal(gatePackage({ name: 'tiny-date', version: '1.2.3' }, known, []).decision, 'pre-approved');
+    assert.equal(
+      gatePackage({ name: 'tiny-date', version: '1.2.3', integrity: INTEGRITY }, known, []).decision,
+      'pre-approved',
+    );
+  });
+
+  it('pre-approves a package on the allowlist', () => {
+    const v = gatePackage({ name: 'left-pad', version: '1.3.0' }, known, ['left-pad@1.3.0']);
+    assert.equal(v.decision, 'pre-approved');
+    assert.match(v.why, /allowlist/);
+  });
+
+  it('sends an unknown package to the owner', () => {
+    const v = gatePackage({ name: 'left-pad', version: '1.3.0' }, known, ['left-pad@1.2.0']);
+    assert.equal(v.decision, 'owner');
+    assert.match(v.why, /not used/);
+  });
+
+  it('sends a changed version to the owner, naming the version in use', () => {
+    const v = gatePackage({ name: '@voidbrain/bricks', version: '0.34.0' }, known, []);
+    assert.equal(v.decision, 'owner');
+    assert.match(v.why, /0\.33\.0/);
+  });
+
+  it('refuses a known name and version whose integrity differs from the one in use', () => {
+    const v = gatePackage({ name: 'tiny-date', version: '1.2.3', integrity: OTHER }, known, []);
+    assert.equal(v.decision, 'refused');
+    assert.match(v.why, /integrity/);
+  });
+
+  it('counts nothing from an unreadable lockfile, so its packages go to the owner', () => {
+    assert.throws(() => lockEntries('{"lockfileVersion":1,"dependencies":{}}'), /lockfile/);
+    assert.throws(() => lockEntries('not json'), /lockfile/);
+    const k = knownPackages(['not json', lock({})]);
+    assert.equal(gatePackage({ name: 'tiny-date', version: '1.2.3' }, k, []).decision, 'owner');
+  });
+
+  it("reads the other repositories' lockfiles from their default branch, never the job's own repository", () => {
+    const root = mkdtempSync(join(tmpdir(), 'nerv-known-'));
+    dirs.push(root);
+    const mk = (id: string, text: string | undefined, dirty?: string) => {
+      const repo = join(root, id);
+      execFileSync('git', ['init', '-q', '-b', 'main', repo]);
+      writeFileSync(join(repo, 'a.txt'), 'a\n');
+      if (text !== undefined) writeFileSync(join(repo, 'package-lock.json'), text);
+      execFileSync('git', ['-C', repo, 'add', '.']);
+      execFileSync('git', ['-C', repo, '-c', 'user.email=t@example.invalid', '-c', 'user.name=t', 'commit', '-qm', 'a']);
+      // An uncommitted lockfile in the owner's checkout is not what the default branch uses.
+      if (dirty) writeFileSync(join(repo, 'package-lock.json'), dirty);
+      return { id, localPath: repo, defaultBranch: 'main' };
+    };
+    const entry = (v: string) => ({ 'node_modules/tiny-date': { version: v, resolved: reg('tiny-date', v), integrity: INTEGRITY } });
+    const repos = [
+      mk('job', lock(entry('9.9.9'))),
+      mk('other', lock(entry('1.2.3')), lock(entry('5.5.5'))),
+      mk('nolock', undefined),
+    ];
+    const k = readKnownPackages(repos, 'job');
+    assert.equal(gatePackage({ name: 'tiny-date', version: '1.2.3' }, k, []).decision, 'pre-approved');
+    assert.equal(gatePackage({ name: 'tiny-date', version: '9.9.9' }, k, []).decision, 'owner');
+    assert.equal(gatePackage({ name: 'tiny-date', version: '5.5.5' }, k, []).decision, 'owner');
+  });
+});

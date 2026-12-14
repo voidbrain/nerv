@@ -1,0 +1,320 @@
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { createServer, type Server } from 'node:http';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { after, afterEach, before, describe, it } from 'node:test';
+import { CodingJobs } from '../src/coding-job-runner.ts';
+import { installApprovedPackage } from '../src/package-install.ts';
+import { gatePackage, knownPackages } from '../src/package-request.ts';
+import { Store } from '../src/store.ts';
+
+/**
+ * F-228-T04: a real npm against a registry on loopback. Every fixture package has install scripts that write a marker:
+ * the marker must never appear. Windows runs npm through a shell; coding jobs run on macOS and Linux.
+ */
+const skip = process.platform === 'win32';
+
+const dirs: string[] = [];
+const stores: Store[] = [];
+afterEach(() => {
+  for (const s of stores.splice(0)) s.close();
+  for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true });
+});
+const temp = (p: string) => {
+  const d = mkdtempSync(join(tmpdir(), p));
+  dirs.push(d);
+  return d;
+};
+
+let server: Server;
+let registry = '';
+let fixtures = '';
+const marker = (name: string) => join(fixtures, `ran-${name}`);
+const tarballs = new Map<string, Buffer>();
+const packuments = new Map<string, object>();
+const integrity = new Map<string, string>();
+
+function addPackage(name: string, version: string, dependencies: Record<string, string> = {}) {
+  const dir = join(fixtures, `${name}-${version}`);
+  mkdirSync(dir, { recursive: true });
+  const write = `node -e "require('fs').writeFileSync(${JSON.stringify(marker(name))},'ran')"`;
+  const scripts = { preinstall: write, install: write, postinstall: write };
+  writeFileSync(join(dir, 'package.json'), JSON.stringify({ name, version, dependencies, scripts }));
+  writeFileSync(join(dir, 'index.js'), 'module.exports = 1;\n');
+  const file = execFileSync('npm', ['pack', '--ignore-scripts', '--silent', '--pack-destination', fixtures], {
+    cwd: dir,
+    encoding: 'utf8',
+  }).trim();
+  const tgz = readFileSync(join(fixtures, file));
+  const url = `${registry}/${name}/-/${name}-${version}.tgz`;
+  tarballs.set(new URL(url).pathname, tgz);
+  const sri = 'sha512-' + createHash('sha512').update(tgz).digest('base64');
+  integrity.set(`${name}@${version}`, sri);
+  const dist = { tarball: url, integrity: sri, shasum: createHash('sha1').update(tgz).digest('hex') };
+  packuments.set(`/${name}`, {
+    name,
+    'dist-tags': { latest: version },
+    versions: { [version]: { name, version, dependencies, scripts, dist } },
+  });
+}
+
+before(async () => {
+  if (skip) return;
+  fixtures = mkdtempSync(join(tmpdir(), 'nerv-f228-registry-'));
+  server = createServer((req, res) => {
+    const path = decodeURIComponent((req.url ?? '').split('?')[0]!);
+    const tgz = tarballs.get(path);
+    const doc = packuments.get(path);
+    if (tgz) res.writeHead(200, { 'content-type': 'application/octet-stream' }).end(tgz);
+    else if (doc) res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify(doc));
+    else res.writeHead(404).end('{}');
+  });
+  await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
+  registry = `http://127.0.0.1:${(server.address() as { port: number }).port}`;
+  addPackage('tiny-util', '1.0.0');
+  addPackage('tiny-date', '1.2.3', { 'tiny-util': '1.0.0' });
+  addPackage('stranger', '1.0.0', { 'tiny-util': '1.0.0' });
+});
+after(() => {
+  server?.close();
+  if (fixtures) rmSync(fixtures, { recursive: true, force: true });
+});
+
+const entry = (name: string, version: string, sri = integrity.get(`${name}@${version}`)!) => ({
+  [`node_modules/${name}`]: { version, resolved: `${registry}/${name}/-/${name}-${version}.tgz`, integrity: sri },
+});
+const lockOf = (name: string, packages: Record<string, object> = {}, root: object = {}) =>
+  JSON.stringify(
+    { name, version: '1.0.0', lockfileVersion: 3, requires: true, packages: { '': { name, version: '1.0.0', ...root }, ...packages } },
+    null,
+    2,
+  ) + '\n';
+
+const git = (repo: string, ...args: string[]) =>
+  execFileSync('git', ['-C', repo, '-c', 'user.email=t@example.invalid', '-c', 'user.name=t', ...args], {
+    encoding: 'utf8',
+  }).trim();
+
+/** The job's repository and its worktree on coding/<id>, the way a coding job leaves it. */
+function jobRepo(pkg: object = {}, lock = lockOf('sample')) {
+  const root = temp('nerv-f228-job-');
+  const repo = join(root, 'sample');
+  execFileSync('git', ['init', '-q', '-b', 'main', repo]);
+  const scripts = {
+    postinstall: `node -e "require('fs').writeFileSync(${JSON.stringify(marker('root'))},'ran')"`,
+    prepare: `node -e "require('fs').writeFileSync(${JSON.stringify(marker('root'))},'ran')"`,
+  };
+  writeFileSync(join(repo, 'package.json'), JSON.stringify({ name: 'sample', version: '1.0.0', scripts, ...pkg }, null, 2) + '\n');
+  writeFileSync(join(repo, 'package-lock.json'), lock);
+  writeFileSync(join(repo, 'a.txt'), '1\n');
+  git(repo, 'add', '.');
+  git(repo, 'commit', '-qm', 'init');
+  return { root, repo };
+}
+
+function otherRepo(root: string, lock: string) {
+  const repo = join(root, 'other');
+  execFileSync('git', ['init', '-q', '-b', 'main', repo]);
+  writeFileSync(join(repo, 'package-lock.json'), lock);
+  git(repo, 'add', '.');
+  git(repo, 'commit', '-qm', 'init');
+  return repo;
+}
+
+function worktree(repo: string, root: string, id = 'f-001-t01-abcd') {
+  const wt = join(root, 'sample.worktrees', `job-${id}`);
+  git(repo, 'worktree', 'add', '-q', '-b', `coding/${id}`, wt, 'main');
+  return { wt, branch: `coding/${id}` };
+}
+
+const noMarkers = () => {
+  for (const n of ['root', 'tiny-date', 'tiny-util', 'stranger']) assert.ok(!existsSync(marker(n)), `${n} ran a script`);
+};
+
+describe('F-228-T04 install outside the sandbox', { skip }, () => {
+  it('installs an approved package with --ignore-scripts and commits only package.json and the lockfile', async () => {
+    const { root, repo } = jobRepo();
+    const { wt, branch } = worktree(repo, root);
+    writeFileSync(join(wt, 'work.txt'), 'the job was here\n');
+    const known = knownPackages([lockOf('other', { ...entry('tiny-date', '1.2.3'), ...entry('tiny-util', '1.0.0') })]);
+    const out = await installApprovedPackage({
+      repoPath: repo,
+      worktreePath: wt,
+      branch,
+      request: { name: 'tiny-date', version: '1.2.3', dev: false, why: 'dates' },
+      gate: (p) => gatePackage(p, known, []),
+      registry,
+      cache: temp('nerv-f228-cache-'),
+    });
+    assert.equal(out.ok, true, JSON.stringify(out));
+    noMarkers();
+    assert.deepEqual(git(repo, 'diff', '--name-only', 'main', branch).split('\n'), ['package-lock.json', 'package.json']);
+    const pkg = JSON.parse(git(repo, 'show', `${branch}:package.json`));
+    assert.equal(pkg.dependencies['tiny-date'], '1.2.3', 'saved at the exact version');
+    const lock = JSON.parse(git(repo, 'show', `${branch}:package-lock.json`));
+    assert.equal(lock.packages['node_modules/tiny-date'].integrity, integrity.get('tiny-date@1.2.3'));
+    assert.match(git(wt, 'status', '--porcelain'), /^\?\? work\.txt$/, 'the job file stays the job’s, uncommitted');
+    assert.ok(!existsSync(join(wt, 'node_modules')), 'nothing is installed in the worktree');
+  });
+
+  it('sends an unknown dependency of an approved package to the owner and commits nothing', async () => {
+    const { root, repo } = jobRepo();
+    const { wt, branch } = worktree(repo, root);
+    const known = knownPackages([lockOf('other', entry('tiny-date', '1.2.3'))]);
+    const out = await installApprovedPackage({
+      repoPath: repo,
+      worktreePath: wt,
+      branch,
+      request: { name: 'tiny-date', version: '1.2.3', dev: true, why: 'dates' },
+      gate: (p) => gatePackage(p, known, []),
+      registry,
+      cache: temp('nerv-f228-cache-'),
+    });
+    assert.equal(out.ok, false);
+    assert.deepEqual(!out.ok && out.owner, ['tiny-util@1.0.0']);
+    assert.equal(git(repo, 'rev-parse', branch), git(repo, 'rev-parse', 'main'));
+    noMarkers();
+  });
+
+  it('stops on an integrity that differs from the one another repository uses', async () => {
+    const { root, repo } = jobRepo();
+    const { wt, branch } = worktree(repo, root);
+    const forged = 'sha512-' + 'c'.repeat(86) + '==';
+    const known = knownPackages([
+      lockOf('other', { ...entry('tiny-date', '1.2.3', forged), ...entry('tiny-util', '1.0.0') }),
+    ]);
+    const out = await installApprovedPackage({
+      repoPath: repo,
+      worktreePath: wt,
+      branch,
+      request: { name: 'tiny-date', version: '1.2.3', dev: false, why: 'dates' },
+      gate: (p) => gatePackage(p, known, []),
+      registry,
+      cache: temp('nerv-f228-cache-'),
+    });
+    assert.equal(out.ok, false);
+    assert.match(!out.ok ? out.why : '', /integrity/);
+    assert.equal(git(repo, 'rev-parse', branch), git(repo, 'rev-parse', 'main'));
+  });
+
+  it('stops when the lockfile changes beyond the named package', async () => {
+    // The branch's package.json wants tiny-util 1.0.0 but its lockfile holds 0.9.0: npm would move it.
+    const stale = {
+      'node_modules/tiny-util': {
+        version: '0.9.0',
+        resolved: `${registry}/tiny-util/-/tiny-util-0.9.0.tgz`,
+        integrity: 'sha512-' + 'd'.repeat(86) + '==',
+      },
+    };
+    const { root, repo } = jobRepo(
+      { dependencies: { 'tiny-util': '1.0.0' } },
+      lockOf('sample', stale, { dependencies: { 'tiny-util': '1.0.0' } }),
+    );
+    const { wt, branch } = worktree(repo, root);
+    const known = knownPackages([lockOf('other', { ...entry('tiny-date', '1.2.3'), ...entry('tiny-util', '1.0.0') })]);
+    const out = await installApprovedPackage({
+      repoPath: repo,
+      worktreePath: wt,
+      branch,
+      request: { name: 'tiny-date', version: '1.2.3', dev: false, why: 'dates' },
+      gate: (p) => gatePackage(p, known, []),
+      registry,
+      cache: temp('nerv-f228-cache-'),
+    });
+    assert.equal(out.ok, false);
+    assert.match(!out.ok ? out.why : '', /beyond/);
+    assert.equal(git(repo, 'rev-parse', branch), git(repo, 'rev-parse', 'main'));
+  });
+
+  it('refuses a workspace repository, a package already listed and a worktree file that is a link', async () => {
+    const known = knownPackages([lockOf('other', { ...entry('tiny-date', '1.2.3'), ...entry('tiny-util', '1.0.0') })]);
+    const run = (repo: string, wt: string, branch: string) =>
+      installApprovedPackage({
+        repoPath: repo,
+        worktreePath: wt,
+        branch,
+        request: { name: 'tiny-date', version: '1.2.3', dev: false, why: 'dates' },
+        gate: (p) => gatePackage(p, known, []),
+        registry,
+        cache: temp('nerv-f228-cache-'),
+      });
+    const ws = jobRepo({ workspaces: ['packages/*'] });
+    const a = worktree(ws.repo, ws.root);
+    assert.match(JSON.stringify(await run(ws.repo, a.wt, a.branch)), /workspaces/);
+    const listed = jobRepo({ devDependencies: { 'tiny-date': '1.0.0' } });
+    const b = worktree(listed.repo, listed.root);
+    assert.match(JSON.stringify(await run(listed.repo, b.wt, b.branch)), /already/);
+    const linked = jobRepo();
+    const c = worktree(linked.repo, linked.root);
+    rmSync(join(c.wt, 'package.json'));
+    execFileSync('ln', ['-s', join(linked.root, 'elsewhere.json'), join(c.wt, 'package.json')]);
+    assert.match(JSON.stringify(await run(linked.repo, c.wt, c.branch)), /not a plain file/);
+    assert.ok(!existsSync(join(linked.root, 'elsewhere.json')), 'nothing written through the link');
+  });
+});
+
+describe('F-228 join: job, request, gate, install, restart', { skip }, () => {
+  const setup = (requested: string) => {
+    const { root, repo } = jobRepo();
+    const other = otherRepo(root, lockOf('other', { ...entry('tiny-date', '1.2.3'), ...entry('tiny-util', '1.0.0') }));
+    const store = new Store(join(root, 'nerv.db'));
+    stores.push(store);
+    const prompts: string[] = [];
+    const inbox: string[] = [];
+    const cache = temp('nerv-f228-cache-');
+    const jobs = new CodingJobs({
+      db: store.db,
+      allowlist: () => [
+        { id: 'sample', localPath: repo, defaultBranch: 'main' },
+        { id: 'other', localPath: other, defaultBranch: 'main' },
+      ],
+      runnerFor: () => async (wt, prompt) => {
+        prompts.push(prompt);
+        if (prompts.length === 1)
+          return {
+            testPassed: false,
+            testSummary: `I need a package.\nNERV-PACKAGE-REQUEST {"name":"${requested}","version":"1.2.3","why":"parse dates"}`,
+            tokens: 1,
+            costUsd: 0,
+          };
+        const pkg = JSON.parse(readFileSync(join(wt, 'package.json'), 'utf8'));
+        return { testPassed: true, testSummary: `deps: ${Object.keys(pkg.dependencies ?? {}).join(',')}`, tokens: 1, costUsd: 0 };
+      },
+      notify: (m) => inbox.push(m),
+      installPackage: (o) => installApprovedPackage({ ...o, registry, cache }),
+    });
+    const sortie = store.ledger.openSortie('owner', 'x', 'trusted');
+    return { repo, jobs, sortie, prompts, inbox };
+  };
+
+  it('a pre-approved request installs, commits on the job branch and restarts the job, which then finishes', async () => {
+    const { repo, jobs, sortie, prompts, inbox } = setup('tiny-date');
+    const { jobId } = jobs.start({ repoId: 'sample', agent: 'claude', prompt: 'Add dates', stepId: 'F-001-T01' }, sortie);
+    await jobs.settled(jobId);
+    const restarted = jobs.list().find((j) => j.jobId !== jobId)!;
+    assert.ok(restarted, JSON.stringify(inbox));
+    assert.equal(restarted.worktreeJob, jobId);
+    await jobs.settled(restarted.jobId);
+    assert.equal(prompts.length, 2);
+    assert.match(prompts[1]!, /^Add dates/);
+    assert.match(prompts[1]!, /installed tiny-date@1\.2\.3/);
+    const branch = `coding/${jobId}`;
+    assert.equal(JSON.parse(git(repo, 'show', `${branch}:package.json`)).dependencies['tiny-date'], '1.2.3');
+    assert.match(inbox[0]!, /tiny-date@1\.2\.3.*installed.*restarted/);
+    assert.match(inbox[1]!, /completed.*deps: tiny-date/);
+    noMarkers();
+  });
+
+  it('an unknown request goes to the owner: no install, no restart', async () => {
+    const { repo, jobs, sortie, prompts, inbox } = setup('stranger');
+    const { jobId } = jobs.start({ repoId: 'sample', agent: 'claude', prompt: 'Add dates' }, sortie);
+    await jobs.settled(jobId);
+    assert.equal(prompts.length, 1);
+    assert.equal(jobs.list().length, 1);
+    assert.equal(git(repo, 'rev-parse', `coding/${jobId}`), git(repo, 'rev-parse', 'main'));
+    assert.match(inbox.join('\n'), /stranger@1\.2\.3.*needs your approval/);
+  });
+});
