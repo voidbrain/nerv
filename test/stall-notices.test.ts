@@ -63,6 +63,7 @@ const input = (over: Partial<StallInput> = {}): StallInput => ({
   ...over,
 });
 const keys = (i: StallInput) => scanStalls(i).stalls.map((s) => s.key);
+const queueKeys = (i: StallInput) => keys(i).filter((k) => k !== 'idle');
 
 describe('scanStalls (F-191-T01)', () => {
   it('ready agent steps with no agent running are one idle stall naming them in order', () => {
@@ -105,7 +106,26 @@ describe('scanStalls (F-191-T01)', () => {
   it('an unreadable work graph leaves the idle notice as it is', () => {
     const scan = scanStalls(input({ nodes: null }));
     assert.deepEqual(scan.stalls, []);
-    assert.ok(scan.unread.includes('idle'));
+    assert.deepEqual(scan.unread, ['idle', 'queue:', 'night:']);
+  });
+
+  it('without the work graph no queue is said late: a job or claim it cannot see may have started it', () => {
+    const start = Date.parse('2026-12-14T14:00:00Z');
+    const settings = {
+      runs: [{ runner: 'claude' as const, model: 'default', start }],
+      night: { hours: 6, model: 'm' },
+    };
+    assert.deepEqual(keys(input({ nodes: null, settings })), []);
+  });
+
+  it('a queue with no ready agent step to run is not late', () => {
+    const start = Date.parse('2026-12-14T14:00:00Z');
+    const settings = { runs: [{ runner: 'claude' as const, model: 'default', start }] };
+    assert.deepEqual(keys(input({ nodes: [node('LOCK', { state: 'locked' })], settings })), []);
+  });
+
+  it('green PRs that could not be listed at all leave every no-lander notice as it is', () => {
+    assert.deepEqual(scanStalls(input({ green: null })).unread, ['no-lander:']);
   });
 
   it('green PRs with no lander are one stall per repository; a lander, a train lock or a Land card clears them', () => {
@@ -122,25 +142,25 @@ describe('scanStalls (F-191-T01)', () => {
   it('a later queue run that did not start is a stall from its start time, until a job starts or its time is over', () => {
     const start = Date.parse('2026-12-14T14:00:00Z');
     const settings = { runs: [{ runner: 'claude' as const, model: 'default', start }] };
-    const stalls = scanStalls(input({ nodes: [], settings })).stalls;
+    const stalls = scanStalls(input({ settings })).stalls.filter((s) => s.kind === 'queue');
     assert.deepEqual(stalls, [{ key: `queue:${start}`, kind: 'queue', since: '2026-12-14T14:00:00.000Z', what: [] }]);
     // A job started since then (or a queue agent) is the run starting.
     const jobs = [{ state: 'completed' as const, started: '2026-12-14T14:05:00Z' }];
-    assert.deepEqual(keys(input({ nodes: [], settings, jobs })), []);
+    assert.deepEqual(queueKeys(input({ settings, jobs })), []);
     // A job started before the run's time is not.
     const before = [{ state: 'completed' as const, started: '2026-12-14T13:00:00Z' }];
-    assert.deepEqual(keys(input({ nodes: [], settings, jobs: before })), [`queue:${start}`]);
+    assert.deepEqual(queueKeys(input({ settings, jobs: before })), [`queue:${start}`]);
     // Its time over (until, else 12 h): nothing to say any more. A run still to come is not late.
     const over = { runs: [{ ...settings.runs[0]!, until: { at: start + 30 * 60_000 } }] };
-    assert.deepEqual(keys(input({ nodes: [], settings: over })), []);
+    assert.deepEqual(queueKeys(input({ settings: over })), []);
     const later = { runs: [{ ...settings.runs[0]!, start: start + 2 * 3_600_000 }] };
-    assert.deepEqual(keys(input({ nodes: [], settings: later })), []);
+    assert.deepEqual(queueKeys(input({ settings: later })), []);
   });
 
   it('the night queue that did not start at 23:00 is a stall during its hours', () => {
     const settings = { night: { hours: 6, model: 'default' } };
     const at = (iso: string, over: Partial<StallInput> = {}) =>
-      scanStalls(input({ now: new Date(iso), nodes: [], settings, ...over })).stalls;
+      scanStalls(input({ now: new Date(iso), settings, ...over })).stalls.filter((s) => s.kind === 'queue');
     assert.deepEqual(at('2026-12-14T23:30:00Z'), [
       { key: 'night:2026-12-14', kind: 'queue', night: true, since: '2026-12-14T23:00:00.000Z', what: [] },
     ]);

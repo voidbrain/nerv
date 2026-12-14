@@ -109,6 +109,31 @@ describe('checkStalls through the ledger to the inbox (F-191-T01)', () => {
   });
 });
 
+describe('StallLedger.sync (F-191-T01)', () => {
+  it('an unread key keeps only that key; an unread prefix keeps the keys under it', () => {
+    const store = new Store(':memory:');
+    try {
+      const ledger = new StallLedger(store.db);
+      const now = new Date();
+      const stall = (key: string) => ({ key, kind: 'no-lander' as const, what: ['#1'] });
+      ledger.sync({ stalls: [stall('no-lander:nerv'), stall('no-lander:nerv-x')], unread: [] }, now);
+      ledger.sync({ stalls: [], unread: ['no-lander:nerv'] }, now);
+      assert.deepEqual(
+        ledger.open().map((r) => r.key),
+        ['no-lander:nerv'],
+      );
+      ledger.sync({ stalls: [stall('no-lander:nerv-x')], unread: [] }, now);
+      ledger.sync({ stalls: [], unread: ['no-lander:'] }, now);
+      assert.deepEqual(
+        ledger.open().map((r) => r.key),
+        ['no-lander:nerv-x'],
+      );
+    } finally {
+      store.close();
+    }
+  });
+});
+
 describe('the readers (F-191-T01)', () => {
   const ok = { __typename: 'CheckRun', name: 'check', status: 'COMPLETED', conclusion: 'SUCCESS' };
   const pr = (number: number, over: Record<string, unknown> = {}) => ({
@@ -159,6 +184,8 @@ describe('the readers (F-191-T01)', () => {
     assert.equal(landerHeld('alpha', dir, alive), false, 'a lock left by a process that ended');
     writeFileSync(join(dir, 'voidbrain-alpha.lock'), JSON.stringify({ pid: 41 }));
     assert.equal(landerHeld('alpha', dir, alive), true);
+    writeFileSync(join(dir, 'voidbrain@gamma.lock'), JSON.stringify({ pid: 41 }));
+    assert.equal(landerHeld('Gamma', dir, alive), true, 'the tool lowercases the repository in the lock name');
     writeFileSync(join(dir, 'voidbrain@beta.lock'), 'not json');
     assert.equal(
       landerHeld('beta', dir, () => true),
@@ -178,6 +205,9 @@ describe('the readers (F-191-T01)', () => {
       const decided = propose('github.land_pr', 10);
       store.decide(decided.approvalId!, 'reject', 'api');
       assert.deepEqual([...landCards(store.db, new Date())].sort(), ['alpha#7', 'alpha#8']);
+      // A card that cannot be read is skipped, never a failed check.
+      store.db.exec("UPDATE approvals SET card='not json' WHERE action_id=(SELECT action_id FROM approvals LIMIT 1)");
+      assert.equal(landCards(store.db, new Date()).size, 1);
       assert.deepEqual([...landCards(store.db, new Date(Date.now() + 86_400_000))], [], 'expired cards wait no more');
     } finally {
       store.close();
@@ -213,6 +243,13 @@ describe('readStallInput (F-191-T01)', () => {
         "CREATE TABLE IF NOT EXISTS landings(repo TEXT, state TEXT); INSERT INTO landings VALUES('alpha','waiting')",
       );
       assert.deepEqual([...(await readStallInput(sources(store), new Date(), 'UTC')).landers], ['alpha']);
+      // A landing NERV reported not landed has told the owner already: that PR is not said again.
+      store.db.exec(
+        'DROP TABLE landings; CREATE TABLE landings(id INTEGER PRIMARY KEY, repo TEXT, pr INTEGER, state TEXT); ' +
+          "INSERT INTO landings(repo,pr,state) VALUES('alpha',3,'merged'),('alpha',3,'failed'),('alpha',4,'failed'),('alpha',4,'waiting')",
+      );
+      const said = await readStallInput(sources(store), new Date(), 'UTC');
+      assert.deepEqual([...said.landCards], ['alpha#3']);
     } finally {
       store.close();
     }
@@ -228,6 +265,7 @@ describe('readStallInput (F-191-T01)', () => {
       assert.equal(noJobs.nodes, null, 'without the jobs, idle cannot be told');
       const noGraph = await readStallInput(sources(store, { graph: fail }), new Date(), 'UTC');
       assert.equal(noGraph.nodes, null);
+      assert.equal(noGraph.green, null, 'no graph: the repositories are unknown, every no-lander notice stays');
       const noGh = await readStallInput(sources(store, { green: fail }), new Date(), 'UTC');
       assert.deepEqual([...noGh.green], [['alpha', null]]);
       const noHealth = await readStallInput(sources(store, { health: fail }), new Date(), 'UTC');
