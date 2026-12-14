@@ -18,6 +18,7 @@ import { NODE_FLAGS } from './process-client.ts';
 import { readConfig, readToken } from './config.ts';
 import { serviceSource } from './install-source.ts';
 import { lifecycleDrained, type DrainOptions } from './update-drain.ts';
+import { PROMOTION_MARKER_FILE } from './coordinator-promote.ts';
 const label = 'io.nerv.agent',
   unit = 'nerv.service';
 const unixServicePath = posix.join;
@@ -176,6 +177,8 @@ export async function serviceCommand(
   run: (action: string, home: string) => void = service,
   options: DrainOptions = {},
 ): Promise<void> {
+  // F-016-T17: mid-promotion no command opens the store (the swap may leave no nerv.sqlite), so the stop runs as is.
+  if (existsSync(join(home, PROMOTION_MARKER_FILE))) return run(action, home);
   await lifecycleDrained(home, action, async () => run(action, home), options);
 }
 export function service(action: string, home: string): void {

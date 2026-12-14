@@ -1,9 +1,17 @@
 import { existsSync } from 'node:fs';
-import { DatabaseSync } from 'node:sqlite';
+import type { DatabaseSync } from 'node:sqlite';
 import { CODING_JOB_TIMEOUT_MS } from './coding-job-runner.ts';
 import { databasePath } from './config.ts';
 import { formatDate } from './dates.ts';
-import { activeDrain, clearDrain, drainFor, drainUpdating, requestDrain } from './eva-jobs.ts';
+import { activeDrain, clearDrain, drainFor, drainUpdating, liveRunningJobs, requestDrain } from './eva-jobs.ts';
+import {
+  applyService,
+  liveDatabase,
+  serviceReceipt,
+  type ServiceHost,
+  type ServicePlan,
+  type ServiceReceipt,
+} from './node-lifecycle-execution.ts';
 
 /**
  * F-226: the updater drains NERV instead of refusing while coding jobs run (owner 2026-12-14). It takes the drain, so
@@ -49,15 +57,6 @@ export const drainUntil = (since: number, started: string[]): string =>
   new Date(
     Math.min(since, Math.max(...started.map((s) => Date.parse(s)))) + CODING_JOB_TIMEOUT_MS + DRAIN_GRACE_MS,
   ).toISOString();
-
-/** The jobs still marked running; a database where no job ever ran has no table yet. */
-export function runningJobs(db: DatabaseSync): { id: string; started: string }[] {
-  if (!db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='eva_jobs'").get()) return [];
-  return db.prepare("SELECT id,started FROM eva_jobs WHERE state='running' ORDER BY started").all() as {
-    id: string;
-    started: string;
-  }[];
-}
 
 /** Opens the live database for each read or write and closes it at once: the update stops and backs up that file. */
 function using<T>(open: () => DatabaseSync, work: (db: DatabaseSync) => T): T {
@@ -118,7 +117,7 @@ async function wait(
   for (;;) {
     const state = using(open, (db) => ({
       mine: activeDrain(db)?.owner === process.pid,
-      jobs: runningJobs(db),
+      jobs: liveRunningJobs(db),
     }));
     if (!state.mine) return cancelled(reason);
     if (!state.jobs.length) {
@@ -155,8 +154,7 @@ async function wait(
 export async function drainLive(home: string, reason: DrainReason, options: DrainOptions = {}): Promise<Drained> {
   const path = databasePath(home);
   if (!existsSync(path)) return { ok: true, release: () => {} };
-  // As liveDatabase (node-lifecycle-execution.ts) opens it for writing; that module imports service.ts, which drains.
-  return drainForUpdate({ open: () => new DatabaseSync(path, { timeout: 5000 }), reason, ...options });
+  return drainForUpdate({ open: () => liveDatabase(path, false), reason, ...options });
 }
 
 /**
@@ -185,4 +183,15 @@ export async function lifecycleDrained<T>(
       /* the drain goes stale with this process */
     }
   }
+}
+
+/** `nodes lifecycle-apply`: drained for a stop or uninstall; a plan already applied returns its receipt at once. */
+export async function applyDrained(
+  host: ServiceHost,
+  plan: ServicePlan,
+  confirm: string,
+  options: DrainOptions = {},
+): Promise<ServiceReceipt> {
+  if (serviceReceipt(host, plan.digest).state !== 'absent') return applyService(host, plan, confirm);
+  return lifecycleDrained(host.context.home, plan.action, () => applyService(host, plan, confirm), options);
 }

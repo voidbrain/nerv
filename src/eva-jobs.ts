@@ -123,16 +123,33 @@ export function clearDrain(db: DatabaseSync, owner?: number): boolean {
 }
 
 /**
+ * F-226-T02: the jobs marked running whose runner still runs; a runner left unrecorded (0) counts as running. A job
+ * whose runner stopped never finishes, so a drain does not wait for it (`nerv eva jobs` reconciles it).
+ */
+export function liveRunningJobs(db: DatabaseSync): { id: string; started: string }[] {
+  if (!db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='eva_jobs'").get()) return [];
+  return (
+    db
+      .prepare("SELECT id,started,runner,runner_started FROM eva_jobs WHERE state='running' ORDER BY started")
+      .all() as {
+      id: string;
+      started: string;
+      runner: number;
+      runner_started: string;
+    }[]
+  )
+    .filter((r) => r.runner === 0 || sameProcessRunning(r.runner, r.runner_started))
+    .map((r) => ({ id: r.id, started: r.started }));
+}
+
+/**
  * The wait is over when no job runs: read and marked in one write transaction, so a cancel lands either before (the
  * update stops) or after (it is refused). True when this owner's drain moved on to updating.
  */
 export function drainUpdating(db: DatabaseSync, owner = process.pid): 'updating' | 'jobs' | 'gone' {
   return transaction(db, () => {
     if (activeDrain(db)?.owner !== owner) return 'gone';
-    const jobs =
-      !!db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='eva_jobs'").get() &&
-      !!db.prepare("SELECT 1 FROM eva_jobs WHERE state='running' LIMIT 1").get();
-    if (jobs) return 'jobs';
+    if (liveRunningJobs(db).length) return 'jobs';
     db.prepare("UPDATE eva_drain SET phase='updating' WHERE owner=?").run(owner);
     return 'updating';
   });

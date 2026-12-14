@@ -1,6 +1,6 @@
 import { writeUpdaterResult } from './updater-result.ts';
 import { markUpdaterFailed, markUpdaterRunning, markUpdaterStep, withUpdaterSteps } from './updater-status.ts';
-import { drainingLine, lifecycleDrained } from './update-drain.ts';
+import { applyDrained, drainingLine, lifecycleDrained } from './update-drain.ts';
 import type { ManualUpdateResult } from './manual-update.ts';
 import { executeManualUpdate } from './manual-update.ts';
 import { lifecycleGit, outsideUpdaterDeps } from './nerv-update.ts';
@@ -32,7 +32,6 @@ import {
   macServiceHost,
   windowsServiceHost,
   planService,
-  applyService,
   planOf,
   serviceReceipt,
   releaseObservedService,
@@ -169,8 +168,7 @@ export async function nodesCommand(args: string[], runner: CommandRunner = runNo
       const action = required('action') as 'install' | 'start' | 'stop' | 'update' | 'uninstall';
       result = await lifecycleDrained(home, action, () => planService(host, action, values.get('revision')));
     } else if (command === 'lifecycle-apply') {
-      const plan = planOf(parseNodeInput(file(required('plan'))), host);
-      result = await lifecycleDrained(home, plan.action, () => applyService(host, plan, required('confirm')));
+      result = await applyDrained(host, planOf(parseNodeInput(file(required('plan'))), host), required('confirm'));
     } else if (command === 'lifecycle-status') result = serviceReceipt(host, required('digest'));
     else if (command === 'lifecycle-recover')
       result = await recoverServiceUpdate(

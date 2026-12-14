@@ -2,11 +2,11 @@
   "version": 1,
   "id": "F-226-T03",
   "parent": "F-226",
-  "title": "nerv service move drains coding jobs before its stop, like nerv service stop",
-  "goal": "nerv service move drains coding jobs before its stop, like nerv service stop",
+  "title": "nerv service move and kaji promote drain coding jobs before their stop, like nerv service stop",
+  "goal": "nerv service move and kaji promote drain coding jobs before their stop, like nerv service stop",
   "status": "planned",
   "acceptance": [
-    "nerv service move stops the old service through lifecycleDrained (no new coding job starts, the running ones finish, the drain is held through the stop) instead of being refused while a job runs; a test across the move's stop and the job gate"
+    "nerv service move (install-move-cli) and kaji promote (coordinator-promote, raw service('stop')) stop the service through lifecycleDrained instead of being refused while a job runs (move) or stopping without checking running jobs (promote); kaji promote's drain is taken before the promotion marker exists; a test across each stop and the job gate"
   ],
   "dependsOn": [],
   "resources": [
