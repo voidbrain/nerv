@@ -39,5 +39,12 @@
   ],
   "areas": [
     "backlog-integration"
+  ],
+  "relates": [
+    {
+      "step": "B-380-T01",
+      "kind": "distinct",
+      "why": "B-380-T01 reconciles Harness 14.0.0 -> 14.1.0; F-222-T01 the next release, 14.1.0 -> 14.2.0, on top of it"
+    }
   ]
 }
