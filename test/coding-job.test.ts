@@ -477,6 +477,38 @@ describe('B-312 a branch pushed for a PR that is not opened is deleted from the 
   });
 });
 
+// B-389-T01: a Codex or OpenCode job is not sandboxed like a Claude one: it could plant a program in the repository's
+// shared Git config that NERV's own git commands on its branch then run. NERV puts the config back before any of them.
+describe('B-389 a job cannot leave a change in the shared Git config for NERV to run', () => {
+  it(
+    'a planted core.fsmonitor program does not run in NERV and the config is put back',
+    { skip: process.platform === 'win32' },
+    async () => {
+      const repoPath = makeRepo();
+      const marker = join(repoPath, '..', 'planted-ran');
+      const script = join(repoPath, '..', 'planted.sh');
+      writeFileSync(script, `#!/bin/sh\ntouch '${marker}'\n`, 'utf8');
+      chmodSync(script, 0o755);
+      const config = join(repoPath, '.git', 'config');
+      const before = readFileSync(config, 'utf8');
+      const job = await runCodingJobInWorktree(
+        { repoId: 'sample', jobId: 'b389', prompt: 'Bump value' },
+        [{ id: 'sample', localPath: repoPath, defaultBranch: 'main' }],
+        async (worktreePath) => {
+          // As an unsandboxed agent can: the shared config, not the worktree's own.
+          execFileSync('git', ['-C', worktreePath, 'config', 'core.fsmonitor', script], { stdio: 'pipe' });
+          writeFileSync(join(worktreePath, 'index.ts'), 'export const value = 8;\n', 'utf8');
+          return { testPassed: true, testSummary: '1/1 passed', tokens: 1, costUsd: 0 };
+        },
+      );
+      assert.equal(existsSync(marker), false, 'the planted program never ran in NERV');
+      assert.equal(readFileSync(config, 'utf8'), before, 'the shared config is as it was before the job');
+      assert.equal(job.testResult.passed, false, 'the job fails');
+      assert.match(job.testResult.summary, /Git config/);
+    },
+  );
+});
+
 describe('F-091-T01 harness job template', () => {
   it('refuses untagged or branch template references before creating a worktree', async () => {
     const repoPath = makeRepo();
