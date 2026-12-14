@@ -1,5 +1,5 @@
 import { executeManualUpdate, type ManualUpdateDeps, type ManualUpdateResult } from './manual-update.ts';
-import { command, type ServiceHost } from './node-lifecycle-execution.ts';
+import { applyService, command, planService, type ServiceHost } from './node-lifecycle-execution.ts';
 import { releaseUnresolvedStop, unresolvedStop } from './lifecycle-unresolved-stop.ts';
 import { enteredLines, readEntered } from './update-notes.ts';
 import {
@@ -154,6 +154,34 @@ async function releaseStopLines(
   };
 }
 
+/** F-117-T03: start a defined but unloaded service through the lifecycle; undefined when there is nothing to repair. */
+async function repairUnloaded(deps: NervUpdateDeps): Promise<{ ok: boolean; lines: string[] } | undefined> {
+  const now = await deps.host.inspect();
+  if (now.definition !== 'owned' || now.registration !== 'absent' || now.runtime !== 'stopped') return undefined;
+  const plan = await (deps.plan ?? planService)(deps.host, 'start');
+  if (plan.blockers.length)
+    return {
+      ok: false,
+      lines: ['The service is defined but not loaded, and it cannot start:', ...plan.blockers.map((b) => `  - ${b}`)],
+    };
+  const receipt = await (deps.applyPlan ?? applyService)(deps.host, plan, plan.digest);
+  if (receipt.state !== 'completed')
+    return {
+      ok: false,
+      lines: [
+        `The service is defined but not loaded; starting it ended ${receipt.state}.`,
+        ...(receipt.recovery ?? []).map((x) => `  - ${x}`),
+      ],
+    };
+  return {
+    ok: true,
+    lines: [
+      ...(now.stale ? ["dist/web was older than the install folder's commit; rebuilt it."] : []),
+      'The service was defined but not loaded; started it and checked its health.',
+    ],
+  };
+}
+
 /** `nerv update --check` reports and changes nothing; `nerv update` updates a behind base to origin/main. */
 export async function nervUpdate(
   deps: NervUpdateDeps,
@@ -165,6 +193,11 @@ export async function nervUpdate(
   const status = await updateStatus(deps);
   const lines = [...held.released, ...statusLines(source, status)];
   const behind = status.availability.status === 'update-available' && status.behind !== 0;
+  // F-117-T03: an up-to-date base whose service is defined but not loaded is started (a stale build rebuilt first).
+  if (!options.check && !behind && status.availability.status === 'up-to-date') {
+    const repaired = await repairUnloaded(deps);
+    if (repaired) return { ok: repaired.ok, lines: [...lines, ...repaired.lines] };
+  }
   if (held.released.length && !behind) lines.push('The service stays stopped: start it with nerv service start.');
   if (options.check || !behind)
     return { ok: status.availability.status === 'up-to-date' || (behind ? status.behind !== null : true), lines };

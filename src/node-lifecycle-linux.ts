@@ -24,6 +24,7 @@ import {
   type ServiceObservation,
   liveDatabase,
   runningAgentJobs,
+  staleBuild,
 } from './node-lifecycle-execution.ts';
 import { macServiceAdapter } from './node-lifecycle-mac.ts';
 import { serviceSource } from './install-source.ts';
@@ -192,6 +193,7 @@ export function linuxServiceAdapter(
         pending,
         ...(agentJobs.length ? { agentJobs } : {}),
         built: existsSync(join(context.source, 'dist/web/browser/index.html')),
+        ...((await staleBuild(context.source, git)) ? { stale: true } : {}),
         prerequisites,
       };
     },

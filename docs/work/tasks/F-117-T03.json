@@ -4,11 +4,12 @@
   "parent": "F-117",
   "title": "nerv update repairs a stale build or an unloaded service",
   "goal": "An up-to-date base whose dist/web is older than the checkout, or whose service is not loaded, is rebuilt and loaded",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "A stale dist/web is rebuilt before the service starts",
     "A defined but unloaded service is loaded and started instead of reported as already loaded",
-    "Stop waits until launchd has released the service before start"
+    "Stop waits until launchd has released the service before start",
+    "2026-12-14: F-117-T03 implemented on branch feat/f-185-t28-suggest-feedback (Queue N3, PR pending, PR freeze): failing tests committed first (test/update-repair.test.ts). nerv update on an up-to-date base whose service is defined but not loaded (definition owned, registration absent, runtime stopped) plans and applies a lifecycle start instead of only saying up to date; the macOS and Linux observations mark a dist/web whose index.html is older than HEAD's commit time as stale (assumption, cheap to change: commit time against the build's mtime, no build stamp exists), and a start with a stale build runs the build step before it registers the service. Stop waiting for launchd: the lifecycle stop already waits until the manager reports the service absent before an update or start goes on (waitFor in the stop step, covered by test/lifecycle-stop-descendants.test.ts); the bare 'nerv service stop' command is not part of this step. Left: the owner's run (F-117-T05)."
   ],
   "dependsOn": [
     "F-117-T02"

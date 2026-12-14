@@ -79,6 +79,8 @@ export interface ServiceObservation {
   prerequisites?: ServicePrerequisites;
   /** B-367-T01: the definition runs another Node than this command: both paths and the command to run instead. */
   nodeMismatch?: NodeMismatch;
+  /** F-117-T03: dist/web is older than the checkout's commit (pulled without a rebuild): a start rebuilds it. */
+  stale?: boolean;
   /** B-289-T01: NERV servers running in the foreground outside the service manager's tree, each with its folder. */
   foreground?: ForegroundRoot[];
 }
@@ -793,6 +795,19 @@ export async function serviceProcesses(
   const foreground: ForegroundRoot[] = [];
   for (const pid of outside) foreground.push({ pid, folder: await processFolder(run, pid) });
   return { pids: [...service].sort((a, b) => a - b), foreground };
+}
+/**
+ * F-117-T03: dist/web was built before the checkout's commit (a pull without a rebuild): its index.html is older than
+ * HEAD's commit time. No build, or a time that cannot be read, is not stale (the missing build has its own blocker).
+ */
+export async function staleBuild(source: string, git: (args: string[]) => Promise<string>): Promise<boolean> {
+  try {
+    const built = statSync(join(source, 'dist/web/browser/index.html')).mtimeMs;
+    const committed = Number(await git(['log', '-1', '--format=%ct', 'HEAD'])) * 1000;
+    return Number.isFinite(committed) && committed > 0 && built < committed;
+  } catch {
+    return false;
+  }
 }
 export interface ForegroundRoot {
   pid: number;

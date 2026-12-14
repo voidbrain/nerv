@@ -58,6 +58,7 @@ import {
   runningAgentJobs,
   definitionNodeMismatch,
   type NodeMismatch,
+  staleBuild,
 } from './node-lifecycle-execution.ts';
 import { serviceSource } from './install-source.ts';
 
@@ -216,6 +217,7 @@ export function macServiceAdapter(
         pending,
         ...(agentJobs.length ? { agentJobs } : {}),
         built: existsSync(join(context.source, 'dist/web/browser/index.html')),
+        ...((await staleBuild(context.source, git)) ? { stale: true } : {}),
         prerequisites,
         ...(nodeMismatch ? { nodeMismatch } : {}),
       };

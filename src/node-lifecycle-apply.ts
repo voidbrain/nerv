@@ -463,6 +463,8 @@ export async function applyService(
       }
       for (const command of ['checkout', 'dependencies', 'build'] as const) await source(command);
     }
+    // F-117-T03: a dist/web older than the checkout is rebuilt before the service starts.
+    if (p.action === 'start' && p.before.stale) await step('build', () => host.command('build', p));
     if (['install', 'start', 'update'].includes(p.action))
       await step('start', async () => {
         const current = await inspectOwned(false);
