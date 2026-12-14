@@ -150,3 +150,47 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
     }
   });
 }
+
+// F-181-T32 (owner 2026-12-13, "2 ok"): while a batch panel takes the right column, a one-line Run summary stays at
+// its top, the runs and the queues in parallel in words; a click (a button: Enter too) opens the Run panel in place
+// of the batch panel and gives it the focus.
+const LINE = {
+  en: 'Run · 2 queues in parallel · Start 1 agent at tomorrow 01:00 · Queue C',
+  it: 'Esecuzione · 2 code in parallelo · Avvia 1 agente alle domani 01:00 · Coda C',
+};
+for (const language of /** @type {const} */ (['en', 'it'])) {
+  test(
+    `a one-line Run summary tops the batch panel and opens the Run panel (${language})`,
+    { timeout: 180000 },
+    async () => {
+      const fixture = await riverMock({ language, clock: CLOCK });
+      try {
+        await browser(async (b) => {
+          const { evaluate, until } = b;
+          await fixture.open(b);
+          await evaluate(`document.querySelector('[data-testid="wg-river"] [data-batch-id="q1-b1"] button').click()`);
+          await until(`!!document.querySelector('[data-testid="rv-panel"]')`, 5000);
+          const line = `document.querySelector('[data-testid="rv-run-line"]')`;
+          assert.equal(await evaluate(`${line}.tagName`), 'BUTTON');
+          assert.equal(await evaluate(`${line}.textContent.trim()`), LINE[language]);
+          assert.ok(
+            await evaluate(
+              `${line}.getBoundingClientRect().bottom <= document.querySelector('[data-testid="rv-panel"]').getBoundingClientRect().top`,
+            ),
+            'the line sits above the batch panel',
+          );
+          await evaluate(AXE_SOURCE);
+          assert.deepEqual(await evaluate(axeRun('[data-testid="rv-run-line"]')), { violations: [], undecided: [] });
+          await evaluate(`${line}.click()`);
+          await until(
+            `!document.querySelector('[data-testid="rv-panel"]') && !!document.querySelector('[data-testid="rv-run"]')`,
+            5000,
+          );
+          await until(`!!document.activeElement?.closest('[data-testid="rv-run"]')`, 5000);
+        });
+      } finally {
+        fixture.close();
+      }
+    },
+  );
+}

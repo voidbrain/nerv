@@ -16,6 +16,7 @@ import {
   runRows,
   batchRunner,
   runRowSummary,
+  runLine,
 } from '../src/queue-runs.ts';
 import { messages } from '../web/src/i18n.ts';
 
@@ -184,5 +185,32 @@ describe('F-181-T38 run row summary', () => {
       ['Run 2 agents', 'Start 1 agent at tomorrow 01:00 · Queue C'],
     );
     assert.equal(runRowSummary(runRows({ queues: 1 }, AT)[0]!, words, when), 'Run 1 agent');
+  });
+});
+
+// F-181-T32 (owner 2026-12-13, "2 ok"): while a batch panel takes the right column, one line keeps the runs and the
+// queues in parallel in words: "Run · 2 queues in parallel · Start 1 agent at tomorrow 01:00 · Queue C".
+describe('F-181-T32 run line', () => {
+  const words = (lang: 'en' | 'it') => {
+    const w = messages[lang];
+    return {
+      now: w.rvRunNow,
+      nowOne: w.rvRunNowOne,
+      later: w.rvRunLater,
+      queue: w.rvQueue,
+      title: w.rvRun,
+      queues: w.rvRunQueues,
+      queuesOne: w.rvRunQueuesOne,
+    };
+  };
+  const when = () => 'tomorrow 01:00';
+  it('says the queues in parallel, then each later run', () => {
+    const rows = runRows({ queues: 2, runs: [{ runner: 'claude', model: 'default', start: AT + 3_600_000 }] }, AT);
+    assert.equal(
+      runLine(rows, words('en'), when),
+      'Run · 2 queues in parallel · Start 1 agent at tomorrow 01:00 · Queue C',
+    );
+    assert.equal(runLine(runRows({ queues: 1 }, AT), words('en'), when), 'Run · 1 queue');
+    assert.equal(runLine(runRows({ queues: 3 }, AT), words('it'), when), 'Esecuzione · 3 code in parallelo');
   });
 });
