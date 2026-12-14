@@ -971,6 +971,8 @@ export interface ExecuteContext {
   /** F-171-T04: the agenda the service read for work.agenda (GET /api/agenda's answer). */
   agenda?: unknown;
   ownerApproved?: boolean;
+  /** B-379: the request's time, for tools that compare dates (pantry); the clock when absent. */
+  now?: Date;
 }
 export function hasExecutor(tool: string): boolean {
   return builtinTools.some((t) => t.name === tool);
@@ -1493,7 +1495,7 @@ function executeRaw(
     case 'pantry.purchase': {
       only(args, ['phrase', 'item', 'purchasedAt']);
       if (!backend.pantry) throw new Error('Pantry store is not available.');
-      const when = args.purchasedAt === undefined ? new Date() : new Date(text(args, 'purchasedAt'));
+      const when = args.purchasedAt === undefined ? (context.now ?? new Date()) : new Date(text(args, 'purchasedAt'));
       if (Number.isNaN(when.getTime())) throw new Error('Invalid purchasedAt timestamp.');
       if (args.phrase !== undefined) {
         const res = backend.pantry.applyChatPhrase(text(args, 'phrase'), when);
@@ -1505,7 +1507,7 @@ function executeRaw(
     case 'pantry.shelf_life': {
       only(args, ['item', 'days']);
       if (!backend.pantry) throw new Error('Pantry store is not available.');
-      return backend.pantry.confirmShelfLife(text(args, 'item'), Number(args.days));
+      return backend.pantry.confirmShelfLife(text(args, 'item'), Number(args.days), context.now);
     }
     case 'pantry.check': {
       only(args, ['item', 'documentId']);
@@ -1514,9 +1516,9 @@ function executeRaw(
         if (!backend.documents) throw new Error('Saved documents are not available here.');
         const doc = backend.documents.get(text(args, 'documentId'));
         if (!doc) return { found: false, warnings: [] };
-        return { found: true, document: doc, warnings: backend.pantry.recallDocumentWarnings(doc) };
+        return { found: true, document: doc, warnings: backend.pantry.recallDocumentWarnings(doc, context.now) };
       }
-      return backend.pantry.checkIngredient(text(args, 'item'));
+      return backend.pantry.checkIngredient(text(args, 'item'), context.now);
     }
     case 'gmail.search': {
       only(args, ['query', 'maxResults']);
