@@ -222,11 +222,14 @@ function schedule(
   now: number,
   landingMs: (repos: ReadonlySet<string>) => number,
   queueOf: ReadonlyMap<string, number>,
-  ownerQueues: number,
 ): Map<string, Slot> {
   const out = new Map<string, Slot>();
-  // F-170-T32: every owner's queue runs, even past the queues set.
-  const free = Array.from({ length: Math.max(1, settings.queues, ownerQueues) }, () => ({ at: now, atLeast: false }));
+  // F-170-T32: an owner's queue with an open step runs, even past the queues set; the other steps stay within the set.
+  const set = Math.max(1, settings.queues);
+  const free = Array.from({ length: Math.max(set, ...[...queueOf.values()].map((q) => q + 1)) }, () => ({
+    at: now,
+    atLeast: false,
+  }));
   // F-170-T24: steps each queue ran (the night queue at -1); after every BATCH_STEPS its batch lands first.
   // F-170-T31: in the landing time of the repositories its steps belong to.
   const ran = new Map<number, number>();
@@ -285,7 +288,7 @@ function schedule(
     const kept = queueOf.get(n.id);
     let q = kept ?? 0;
     if (kept === undefined)
-      for (let i = 1; i < free.length; i++) if (Math.max(free[i]!.at, ready) < Math.max(free[q]!.at, ready)) q = i;
+      for (let i = 1; i < set; i++) if (Math.max(free[i]!.at, ready) < Math.max(free[q]!.at, ready)) q = i;
     const start = Math.max(free[q]!.at, ready);
     const end = start + (hours ?? 0) * ratio * msPerHour;
     const night = settings.night;
@@ -335,7 +338,7 @@ export function forecast(
   const openById = new Map(placed.map((n) => [n.id, n]));
   (plan.queues ?? []).forEach((queue, q) => {
     const members = queue.filter((id) => openById.has(id));
-    members.forEach((id) => queueOf.set(id, q));
+    members.filter((id) => !isOwnersStep(openById.get(id)!)).forEach((id) => queueOf.set(id, q));
     const slots = placed.flatMap((n, i) => (members.includes(n.id) ? [i] : []));
     slots.forEach((slot, k) => (placed[slot] = openById.get(members[k]!)!));
   });
@@ -359,9 +362,8 @@ export function forecast(
   // repository with fewer than 4 weeks of merges, or none served, takes the all-repositories median.
   const landingMs = (repos: ReadonlySet<string>) =>
     Math.max(0, ...[...repos].map((r) => speed.landingRepos?.[r] ?? speed.landingHours ?? 0)) * 3_600_000;
-  const ownerQueues = plan.queues?.length ?? 0;
-  const low = schedule(open, settings, speed.medianRatio, now, landingMs, queueOf, ownerQueues);
-  const high = schedule(open, settings, speed.highRatio, now, landingMs, queueOf, ownerQueues);
+  const low = schedule(open, settings, speed.medianRatio, now, landingMs, queueOf);
+  const high = schedule(open, settings, speed.highRatio, now, landingMs, queueOf);
   const items = open.map((n): ForecastItem => {
     const l = low.get(n.id)!;
     return {

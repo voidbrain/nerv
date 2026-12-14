@@ -4,12 +4,13 @@
   "parent": "F-170",
   "title": "Timeline forecast follows a draft's area order and the owner's queues",
   "goal": "A positions draft's area order and queue membership change the forecast, so dragging an area row or a step into another Batches row (F-170-T13) redraws the Gantt",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Found 2026-12-14 while starting F-170-T13: orderAfterPositions (src/workshop-positions.ts) follows a draft's Now pins and area positions but not its areaOrder, so an area moved in a draft does not move its steps in the order the forecast reads",
     "src/forecast.ts gives each agent step the first free queue; the Batches rows are those computed queues, not the owner's queues (positions.queues, F-185-T02), so a step dragged into another Batches row or a batch row moved first has nothing in the forecast to change",
     "Owner decision 2026-12-14, in chat: \"keep it\": a step dragged into another Batches row stays on that queue from then on (it runs on that queue, in that queue's order); the forecast reads a draft's area order; steps in no owner queue get the first free queue as today",
-    "Tests failing first in test/forecast.test.ts and test/workshop-positions.test.ts"
+    "Tests failing first in test/forecast.test.ts and test/workshop-positions.test.ts",
+    "2026-12-14 (agent): implemented in #1663, tests failing first: orderAfterPositions takes a draft area order (steps after Now area by area in it, as the coordinator places them; an unnamed area keeps its place after); forecast takes an optional plan, the order to walk and the owner's queues (positions.queues, also written by F-164-T13's bulk move, #1659): a step in an owner's queue runs on it in its order, never on the night queue; an owner's queue with an open step runs even past the queues set; the rest take the first free of the queues set, so a dragged step adds no room for them. Assumption, cheap to undo: owner queues inside the queues set are not reserved, so a step in no owner queue may take one when it is the first free. The blocker-inside-a-queue test is a regression guard (it passed before). Follow-up for F-170-T13: sureToStart and the River's planFor count settings.queues, so an owner's queue past it needs counting there when the views pass the plan. The views pass the draft to the forecast in F-170-T13"
   ],
   "dependsOn": [
     "F-170-T11"
@@ -43,6 +44,10 @@
     {
       "pr": 1650,
       "note": "recorded (folded from #1658)"
+    },
+    {
+      "pr": 1663,
+      "note": "implemented"
     }
   ],
   "areas": [
