@@ -240,7 +240,9 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           );
           // The fold's marker after its words, as the mock's "8 steps ▸".
           assert.equal(
-            await evaluate(`${river}.querySelector('[data-batch-id="q1-b2"] .bx-bb-stack summary').lastElementChild.classList.contains('chevron')`),
+            await evaluate(
+              `${river}.querySelector('[data-batch-id="q1-b2"] .bx-bb-stack summary').lastElementChild.classList.contains('chevron')`,
+            ),
             true,
           );
           // Zone 11 (F-181-T43): the times follow NERV's batch: the running step ends at now plus its hours, today,

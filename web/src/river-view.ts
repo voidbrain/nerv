@@ -33,7 +33,6 @@ import {
 } from '@voidbrain/bricks/components';
 import {
   riverBlocks,
-  kindEdge,
   riverFind,
   riverPast,
   riverPlan,
@@ -1099,16 +1098,18 @@ export class RiverView {
         // F-181-T45 (owner 2026-12-14, mock2-1440.png): every step with its state and its card; a folded band draws
         // the ticks, a stacked one (🧱 Bricks:F-033-T30) folds the done cards into "✓ N done" and shows the next ones
         // on two lines: ID and title, then kind and state on the left, hours and finish on the right, edged in its
-        // kind's colour.
+        // area's colour and pattern (owner 2026-12-14, "try area", B-213; the kind is in the words).
         steps: b.steps.map((s) => {
           const repoId = s.id.slice(0, s.id.indexOf(':'));
           const kind = s.category ?? (s.owner ? 'owner-check' : null);
           const now = active.get(b.id) === s.id;
           const end = times.steps.get(s.id)?.end ?? this.forecastById().get(s.id)?.end;
+          const area = workGraphAreaStyle(s.area, this.areas());
           return {
             id: refName(repos, s.id),
-            area: workGraphAreaStyle(s.area, this.areas()),
-            category: { area: kind ?? 'none', colorSlot: kindEdge(kind), pattern: 'solid' as const },
+            area,
+            // bx-batch-band edges a card in its step's category style: the area's (🧱 Bricks:F-033-T30).
+            category: area,
             waiting: s.waiting,
             state: s.done ? ('done' as const) : now ? ('running' as const) : ('todo' as const),
             owner: s.owner,
@@ -1502,10 +1503,11 @@ export class RiverView {
         hours: t.rvPoolHours,
       },
       // B-368: a store batch with every step done or skipped reads Finished until its sweep.
-      status: { running: t.rvRunning, waiting: t.rvWaiting, done: t.rvFinished, blocked: t.rvBlocked },
+      status: { running: t.rvBandRunning, waiting: t.rvWaiting, done: t.rvFinished, blocked: t.rvBlocked },
       // F-181-T45 (mock2-1440.png): the head's count without a word, "6/10 · 5 h left".
       done: '',
-      hoursLeft: t.rvHoursLeft,
+      // F-181-T45 (mock2-1440.png, "5 h left"): the band's short words, so its head fits a 240 px column.
+      hoursLeft: t.rvBandHoursLeft,
       landing: t.rvLanding,
       // F-181-T21: the what-if's summary line and the A/B split (🧱 Bricks F-033-T12).
       whatIf: t.rvWhatIf,

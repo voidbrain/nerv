@@ -49,7 +49,7 @@ const WORDS = {
     widen: 'Widen the plan',
     stackAll: 'Stack all',
     plannedInfo: 'A plan, set here or in the Timeline: the running agents do not read it yet.',
-    kept: /1\/10 · [\s\S]*9 h left \(estimate\)/,
+    kept: /1\/10 · [\s\S]*9 h left/,
     plannedBand: /0\/10 · /,
     runningBand: 'Running',
     since: 'since',
@@ -85,7 +85,7 @@ const WORDS = {
     toNow: /Adesso$/,
     stackAll: 'Impila tutto',
     plannedInfo: 'Un piano, impostato qui o nella Timeline: gli agenti in esecuzione non lo leggono ancora.',
-    kept: /1\/10 · [\s\S]*9 h rimaste \(stima\)/,
+    kept: /1\/10 · [\s\S]*9 h(?! left)/,
     plannedBand: /0\/10 · /,
     runningBand: 'In corso',
     since: 'avviato',
@@ -215,10 +215,11 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           await evaluate(`${button('wg-view-river')}.click()`);
           await until(`!!${river}?.querySelector('bx-river bx-batch-band')`, 10000);
           // F-181-T06: the bands speak the page's language (bx-river passes the band words, 🧱 Bricks F-033-T04).
-          // F-181-T45 (deliberate change, mock2-1440.png): the count has no word ("0/10"); the band's other words do.
+          // F-181-T45 (deliberate change, mock2-1440.png): the count has no word ("0/10"); the status and step words do. The
+          // Italian hours word is "h" alone, so the head fits a 240 px column (owner 2026-12-14, "head on one line").
           assert.match(
-            await evaluate(`${river}.querySelector('bx-batch-band').textContent`),
-            language === 'it' ? /h rimaste/ : /h left/,
+            await evaluate(`[...${river}.querySelectorAll('bx-batch-band')].map((b) => b.textContent).join(' ')`),
+            language === 'it' ? /in attesa[\s\S]*10 passi/ : /waiting[\s\S]*10 steps/,
           );
 
           // One column per queue, the running batches, the queued one and the step a later batch takes.

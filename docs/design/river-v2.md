@@ -256,9 +256,9 @@ Owner 2026-12-14 in chat on NERV#1681: the step cards "are really not the same" 
 | # | Difference | State |
 |---|---|---|
 | 1 | Two-line card: the icons, the ID in bold and the title cut on line 1; kind and state left, hours and finish right on line 2 | matches |
-| 2 | The edge by kind: code blue, docs green, an owner check violet | matches. It goes against B-213 ("card panel color is area"); this is an owner question in the PR |
+| 2 | The card edge | owner 2026-12-14, "try area": the area's colour and pattern (B-213); the kind stays in the words. Shown in the pictures for the owner to judge |
 | 3 | The running band and its step now outlined in orange; a waiting band dashed | matches |
-| 4 | Band head on one line, "✓ N done" folding the done steps, no bar and no now · next line on a stacked band | partly. The fold, the missing bar and the missing line match. At a 240 px column the head is cut after the count ("11:00 · 0/10 …"): the Stack toggle (new, owner 2026-12-14), "Running" capitalised and "h left (estimate)" take the room. The fold's marker comes before "✓ 3 done", where the mock puts ▸ after it. A folded band keeps its bar (owner 2026-12-11) |
+| 4 | Band head on one line, "✓ N done ▸" folding the done steps, no bar and no now · next line on a stacked band | matches: the head is whole at 240 px (the Stack toggle is a handle on the frame's bottom edge; the band says "running" and "h left"), and the fold's marker follows its words. A folded band keeps its bar (owner 2026-12-11 and 2026-12-14, "keep progress bar") |
 | 5 | Times "~13:00" today, "~Tue 00:00" this week, the date later | matches |
 | 6 | Queue head | changed by the owner on 2026-12-14: no Stack on the head; each band has its own toggle and Stack all stays. "↑ lands with the next train" is small, muted and right-aligned under the head, which matches |
 | 7 | 🧑 before an owner check's ID | matches (Bricks' face icon, as on the ticks) |

@@ -8,31 +8,6 @@ import { awaitsVerification, BATCH_SIZE, freezeBatch, nextInQueue } from './queu
 import { isoDay } from './forecast.ts';
 import type { StepBlock } from './workshop-runway.ts';
 
-/**
- * F-181-T45 (owner 2026-12-14, mock2-1440.png): a River card's edge colour by its kind: code blue, docs green, an owner
- * check violet; never the accent, which outlines the step now. A Bricks colour slot (🧱 Bricks:F-033-T30).
- */
-export function kindEdge(
-  kind: StepCategory | null,
-): 'series-blue' | 'series-green' | 'series-violet' | 'series-orange' | 'info' | 'text-muted' {
-  switch (kind) {
-    case 'code':
-      return 'series-blue';
-    case 'docs':
-      return 'series-green';
-    case 'owner-check':
-    case 'purchase':
-    case 'hardware':
-      return 'series-violet';
-    case 'research':
-      return 'info';
-    case 'evaluation':
-      return 'series-orange';
-    default:
-      return 'text-muted';
-  }
-}
-
 export interface RiverPlanStep {
   id: string;
   title: string;
