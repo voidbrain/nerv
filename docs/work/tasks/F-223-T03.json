@@ -45,6 +45,10 @@
     {
       "pr": 1662,
       "note": "waits for B-387-T01: owner answer 9"
+    },
+    {
+      "pr": 1674,
+      "note": "lane grant"
     }
   ],
   "areas": [
