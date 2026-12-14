@@ -39,10 +39,6 @@
     {
       "pr": 1439,
       "note": "implemented (Queue B, 2026-12-10): work in open PRs; landing time is F-170-T24"
-    },
-    {
-      "pr": 1646,
-      "note": "recorded"
     }
   ],
   "areas": [
