@@ -4,7 +4,7 @@
   "parent": "B-390",
   "title": "Failing tests, then the job view, approve card and job sandbox stop following git pointers the job wrote",
   "goal": "Failing tests, then the job view, approve card and job sandbox stop following git pointers the job wrote",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Opening the job view, approving its PR and starting the next job run no git config, hook or fsmonitor the job wrote; a test per path proves it"
   ],

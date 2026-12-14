@@ -64,7 +64,7 @@ or commit.
 it and the agent never pushes: NERV pushes the branch and opens the PR only through the approved `coding.push_pr` card.
 The two Claude runners give the agent these rules with the system prompt (`JOB_RULES`); the task prompt stays as it is
 (F-128-T01). A job fetches `origin` first and starts from `origin/<default>` (B-374); when the fetch fails the job
-fails before the agent starts, never from a stale branch. The push and `gh pr create` never run in the job's worktree (B-376): the job can write its files, its `.git` file and the common Git folder except `config` and `hooks`. They run in the repository's own checkout with its Git folder named outright (`GIT_DIR`/`GIT_COMMON_DIR`, so a planted `commondir` is ignored) and no fsmonitor, so the pre-push hook and the push guard it runs are the checkout's, on the default branch. A repository with `extensions.worktreeConfig` is refused, since the job could write the config it reads, and so is a checkout whose `.git` is a file (a linked worktree), whose Git folder could not be named without following it; `diff.ignoreSubmodules=all` keeps git from running a submodule the job wrote into the index. The job view and the approve card still run git and gh in the worktree, and a planted `commondir` still reaches NERV's other git commands in the checkout: B-390.
+fails before the agent starts, never from a stale branch. The push and `gh pr create` never run in the job's worktree (B-376): the job can write its files and its `.git` file, and a commit writes in the common Git folder. They run in the repository's own checkout with its Git folder named outright (`GIT_DIR`/`GIT_COMMON_DIR`, so a planted `commondir` is ignored) and no fsmonitor, so the pre-push hook and the push guard it runs are the checkout's, on the default branch. A repository with `extensions.worktreeConfig` is refused, since the job could write the config it reads, and so is a checkout whose `.git` is a file (a linked worktree), whose Git folder could not be named without following it; `diff.ignoreSubmodules=all` keeps git from running a submodule the job wrote into the index. Every other git call about a job (the diff summary, the job view's diff and file list) names the job's Git folders the same way (`jobWorktreeGitEnv`: `GIT_DIR` is `<repo>/.git/worktrees/job-<id>`, found from the layout and checked against its `gitdir`) with no hooks, fsmonitor, untracked cache or signing; `gh` for the job view and the approve card runs in the checkout (B-390).
 
 **Two layers, the same in both Claude runners.** A `claude-sdk` job gets them as SDK options (a `PreToolUse` hook and
 `sandbox`); a `claude` CLI job as `--settings` (the same check as a `PreToolUse` command hook, `src/job-command-hook.ts`,
@@ -96,8 +96,14 @@ that fails blocks the command.
      refused with the way that works, `npm run <script>`, and the job rules say so (B-384).
 2. **Claude Code's sandbox** confines what those commands run, since the agent writes the tests and scripts it runs:
    `enabled`, `failIfUnavailable` (no sandbox, no job), `allowUnsandboxedCommands: false`; network: no domain allowed
-   (`strictAllowlist`); writes: the worktree and the repository's Git directory (a commit writes objects there), never
-   its `hooks/` or `config`; reads: everything but NERV's data home (`NERV_HOME`, `~/.nerv`, `~/.nodo`, `~/.nerv-app`,
+   (`strictAllowlist`); writes: the worktree and, in the repository's Git folder, only what `git add`
+   and `git commit` there write (B-390): `objects/`, the job's own `index`, `HEAD`, `ORIG_HEAD`, `COMMIT_EDITMSG` and
+   `logs/` in `worktrees/job-<id>/`, and its branch `refs/heads/coding/<id>` with its log. Claude Code by itself lets
+   a linked worktree write the whole common Git folder (checked 2026-12-14), so NERV denies every other entry of each
+   folder on the way, as it stands when the job starts, and the names git follows even before they exist (`commondir`,
+   `config`, `config.worktree`, `gitdir`, `hooks`, `info`, `modules`, `packed-refs`, `refs/replace`, a rebase or merge
+   in progress); a new name elsewhere there (another branch, a file in the job's own admin folder) is data git does
+   not run; reads: everything but NERV's data home (`NERV_HOME`, `~/.nerv`, `~/.nodo`, `~/.nerv-app`,
    `~/.nerv-lifecycle`) and the owner's credentials (`~/.ssh`, `~/.gnupg`, `~/.aws`, `~/.config/gh`, `~/.netrc`,
    `~/.claude/.credentials.json`). **Loopback stays open** (`allowLocalBinding`): the repository's tests start servers
    on 127.0.0.1 and call them, and without it a job cannot run them (tried 2026-12-14: connections fail with EPERM).
@@ -110,7 +116,7 @@ that fails blocks the command.
    allow rules and `sandbox` blocks cannot widen it; only managed policy settings, which every source list still
    reads, could (this machine has none, 2026-12-14). Checked with the real CLI
    (`test/api-credit-proxy.test.ts`, 2026-12-14, macOS): the job committed, its push was refused, its script could not
-   write outside the worktree or into the Git hooks, and `ps` was refused. Linux needs `bubblewrap` and `socat`
+   write outside the worktree or into the Git hooks, and `ps` was refused; its code could not write `commondir`, `config.worktree`, `gitdir`, another worktree's admin folder, `refs/heads/main`, `packed-refs` or `refs/replace`, and its commit still landed (B-390). Linux needs `bubblewrap` and `socat`
    (below), and nested user namespaces for its seccomp layer: GitHub's Ubuntu runner refuses them, so there every
    job command fails closed and the real-CLI checks run on macOS only (2026-12-14, run 49240249462). The real test also checks that the job's code cannot read NERV's token or an SSH key. Not yet checked in a
    real job: `npm ci --offline` and a full `npm test` inside the sandbox.
