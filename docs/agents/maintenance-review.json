@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "reviewed": "2026-12-14T04:38:08.290Z",
+  "reviewed": "2026-12-14T22:19:34.908Z",
   "policy": "af85c38c81546d4af6d1b980dbb55a5b88738b208135324af5ccde5b852c1ee8",
   "inputs": {
     "AGENTS.md": "cfb4b600febbb94b3930a58ddb1e58541b4d6a19f57ab8ebc19088c6c30539ae",
@@ -14,7 +14,7 @@
     "docs/agents/maintenance.md": "79aa7907fb54f3ef001b8a823dd9fadc560f32c6d6a686aa4b02c25a3b7928d4",
     "docs/agents/mcp.md": "7bafc3ad6eb4d137f7f1be21847680d337c41671c710d9c24605eccb46f1d86d",
     "docs/agents/parallel-work-plans.md": "d171d89ec5431668ff770e5fcb0098ad518da6289a0d12a56aafdae60930d567",
-    "docs/agents/parallel-work.md": "44487187aeaeebf8677db8beeda3fc236d020d5ca13d4e717497680a69be02d3",
+    "docs/agents/parallel-work.md": "687a98f90161ad6e5142849c5e36c9fedf9752c58a399eb1c4b6038971db2243",
     "docs/agents/procedures.md": "97bd21552f434c4557de4ac23cda28d9c11d09699e7da93430c2e6dde8b70891",
     "docs/agents/prompt-caching.md": "3b8962bd4f2f713d5730e999e65338ebdd90347ee09dffbd9c8da98e2405a21e",
     "docs/agents/rule-review.md": "e6e554032dcf934aed5ffc609aa1c1e4bf43a46a9da598562c6c8374bafe09cd",
@@ -95,6 +95,12 @@
     }
   },
   "outcomes": [
+    {
+      "kind": "rule",
+      "disposition": "implemented",
+      "target": "docs/agents/angular.md",
+      "evidence": "2026-12-14 (F-178-T11): project lines in docs/agents/angular.md (the Bricks interims only go down, native controls count; test/bricks-first.test.ts holds them to docs/bricks-interims.json) and docs/agents/parallel-work.md (each Queue A batch carries an interim replacement); test committed failing first"
+    },
     {
       "kind": "tool",
       "disposition": "implemented",

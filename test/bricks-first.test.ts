@@ -69,8 +69,15 @@ function webSources(dir = 'web/src'): Map<string, string> {
 
 test('F-178-T02: a hand-built role fails and names the Bricks part; a listed interim passes', () => {
   const files = new Map([['web/src/tabs.ts', '<div role="tablist"><button role="tab">A</button></div>']]);
-  assert.deepEqual(unlisted(files, ''), ['web/src/tabs.ts hand-builds a tablist: use bx-tabs from @voidbrain/bricks']);
-  assert.deepEqual(unlisted(files, '- interim: `web/src/tabs.ts` tablist -> bx-tabs, F-000-T01'), []);
+  // F-178-T11: the hand-built tab's native button counts too (changed deliberately: native controls are roles now).
+  assert.deepEqual(unlisted(files, ''), [
+    'web/src/tabs.ts hand-builds a tablist: use bx-tabs from @voidbrain/bricks',
+    'web/src/tabs.ts hand-builds a button: use bx-button or bx-icon-button from @voidbrain/bricks',
+  ]);
+  const listed = ['tablist -> bx-tabs', 'button -> bx-button'].map(
+    (r) => `- interim: \`web/src/tabs.ts\` ${r}, F-000-T01`,
+  );
+  assert.deepEqual(unlisted(files, listed.join('\n')), []);
   assert.deepEqual(unlisted(new Map([['web/src/ok.ts', '<bx-tabs label="A" />']]), ''), []);
 });
 

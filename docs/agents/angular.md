@@ -32,6 +32,7 @@ You are an expert in TypeScript, Angular, and scalable web application developme
 
 - Keep components small and focused on a single responsibility
 - Before a new component or view, search the shared UI library and this project's parts, and reuse or extend them, in the library first; a local copy needs a recorded reason (AGENTS.md, "Adding things")
+- NERV: `test/bricks-first.test.ts` (F-178-T02, F-178-T11) fails on a hand-built role Bricks provides, native select, input, textarea, button and table included, unless `docs/work/records/F-178.md` lists it as an interim; the interims only go down: their count is held to `docs/bricks-interims.json`, which a removal lowers in the same change, and a new one needs the owner's decision quoted on its line. Until NERV adopts 🦺 Harness 14.1's `conventions.uiRoles` baseline (which needs the role map Bricks ships). <!-- project -->
 - A component that draws what another component already draws, or grows past one responsibility, is a finding of the audit's code area: reuse the shared one (the design system first) or split it
 - One version of each thing: an optional `docs/entities.json` gives each shared concept its `file` and the `names` that define it (its own and known copies); `check:conventions` reports a listed name defined in any other source file. An entity without them checks nothing. It is a text match: a local of a listed name in any scope is reported too, so list specific names (isOwnersStep, not Step)
 - Use `input()` and `output()` functions instead of decorators
