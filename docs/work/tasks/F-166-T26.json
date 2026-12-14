@@ -7,10 +7,12 @@
   "status": "planned",
   "acceptance": [
     "Owner 2026-12-08 in chat (screenshot of Projects compared, Bricks panel open): \"can also use icons for table headers and 'Keep the rules working / Whether the project's rules and checks still catch what they should' on hover (align center - as ✓ and ✗)\": each review column heads with an icon; its name and what it checks show on hover and focus and are the head's accessible name; mark columns are centred",
-    "Bricks first: an icon head in bx-data-table is built in Bricks if the column hint does not already cover it; Italian and English; axe; phone width"
+    "Bricks first: an icon head in bx-data-table is built in Bricks if the column hint does not already cover it; Italian and English; axe; phone width",
+    "2026-12-14: waits on 🧱 Bricks:F-044-T06 (bricks#365): bx-data-table has a label and hint per column but no icon head and no centred alignment, so the icon heads are built in Bricks first and NERV takes them with the release that carries them"
   ],
   "dependsOn": [
-    "F-166-T14"
+    "F-166-T14",
+    "bricks:F-044-T06"
   ],
   "resources": [
     "AGENTS.md"
