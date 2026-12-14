@@ -143,11 +143,25 @@ export function pushBranchAndOpenPr(
     encoding: 'utf8',
     env: gitCommandEnv(),
   });
-  const prUrl = opener({ worktreePath, branch, baseBranch, remote, title, body }).trim();
-  if (!prUrl) {
-    throw new Error('PR opener did not return a pull request URL.');
+  try {
+    const prUrl = opener({ worktreePath, branch, baseBranch, remote, title, body }).trim();
+    if (!prUrl) {
+      throw new Error('PR opener did not return a pull request URL.');
+    }
+    return { branch, remote, prUrl };
+  } catch (e) {
+    // B-312: no PR names the pushed branch: delete it from the remote too, then report the opener's error.
+    try {
+      execFileSync('git', ['-C', worktreePath, 'push', remote, '--delete', branch], {
+        stdio: ['ignore', 'pipe', 'pipe'],
+        encoding: 'utf8',
+        env: gitCommandEnv(),
+      });
+    } catch {
+      // The opener's error is the one to report; a branch left behind is what happened before.
+    }
+    throw e;
   }
-  return { branch, remote, prUrl };
 }
 
 function summarizeWorktreeDiff(worktreePath: string): string {
