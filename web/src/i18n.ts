@@ -921,6 +921,7 @@ export const messages = {
     rpPlannedSlot: 'pianificata',
     rpBack: 'Indietro',
     rpUnplanned: 'Da pianificare',
+    rpLists: 'Pianificati e da pianificare',
     rpUnplannedHint:
       'Trascina un passo su un giorno o una sessione, o aprine il menu (clic destro, Maiusc+F10): Assegna a…',
     rpNothingToPlace: 'Niente da pianificare',
@@ -2270,6 +2271,7 @@ export const messages = {
     rpPlannedSlot: 'planned',
     rpBack: 'Back',
     rpUnplanned: 'Unplanned',
+    rpLists: 'Planned and unplanned',
     rpUnplannedHint: 'Drag a step to a day or a session, or open its menu (right-click, Shift+F10): Assign to…',
     rpNothingToPlace: 'Nothing to place',
     rpPickedDay: 'clicked day',

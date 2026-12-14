@@ -135,7 +135,8 @@ type SlotGroup = Extract<StepGroup, { kind: 'session' | 'night' }>;
           }
         </section>
       </bx-card>
-      <div class="rp-scroll" data-testid="rv-plan-scroll">
+      <!-- B-348: the area scrolls when it overflows, so it is in the tab order and named, even with nothing focusable in it. -->
+      <div class="rp-scroll" data-testid="rv-plan-scroll" role="region" tabindex="0" [attr.aria-label]="t().rpLists">
         <bx-card data-testid="rv-plan-planned" headingId="rp-planned" [heading]="t().rpPlanned">
           <span bx-card-meta class="rp-meta">{{ slotCount() }}</span>
           @for (v of plannedSlots(); track v.id) {
@@ -190,6 +191,10 @@ type SlotGroup = Extract<StepGroup, { kind: 'session' | 'night' }>;
       min-block-size: 0;
       overflow-y: auto;
       overscroll-behavior: contain;
+    }
+    .rp-scroll:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
     }
     .rp-zone {
       display: grid;

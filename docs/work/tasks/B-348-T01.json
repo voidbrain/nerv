@@ -4,7 +4,7 @@
   "parent": "B-348",
   "title": "Plan column scroll area reachable by keyboard (axe scrollable-region-focusable), failing test first",
   "goal": "Plan column scroll area reachable by keyboard (axe scrollable-region-focusable), failing test first",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "A browser test committed failing first: the plan column's scroll area passes axe at 1440 x 900 px in en and it with content that overflows and nothing focusable in it"
   ],
