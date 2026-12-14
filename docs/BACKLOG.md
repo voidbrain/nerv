@@ -39,7 +39,7 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 <!-- recap:end -->
 
 <!-- totals:start -->
-**Remaining effort:** 796.5 h agent + 29.25 h owner across 619 open steps of 101 features and 114 other records. 178.5 h of actual effort recorded on 156 steps. Generated from the task files.
+**Remaining effort:** 794.5 h agent + 29.25 h owner across 620 open steps of 101 features and 114 other records. 178.5 h of actual effort recorded on 156 steps. Generated from the task files.
 <!-- totals:end -->
 
 ## Work items
@@ -1192,7 +1192,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
 |---|---|---|---|---|---|:---:|:---:|:---:|
-| 🔴 Open | 🔺 P1 | 🔴 Large | 4.75 h | — | — | 🤖 | — | — |
+| 🔴 Open | 🔺 P1 | 🔴 Large | 5.75 h | — | — | 🤖 | — | — |
 
 💻 **→** Next: F-213-T01 — Owner: add the API key and a Console spend limit (copy-paste commands and expected result) (Planned).
 
@@ -1207,9 +1207,10 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Effort | Step | Estimate | Actual | Remaining | Status | Depends on | Unlocks | Areas | PRs |
 |---|---|---|---|---|---|---|---|---|---|
 | 🟢 Small | <a id="f-213-t01"></a>F-213-T01 — Owner: add the API key and a Console spend limit (copy-paste commands and expected result) | — | 0 h | 0.25 h | Planned | — | [F-213-T02](#f-213-t02), [F-213-T03](#f-213-t03) | coding-agents | [PR #1583](https://github.com/voidbrain/nerv/pull/1583) recorded |
-| 🟡 Medium | <a id="f-213-t02"></a>F-213-T02 — A queue runs on an API-key Claude agent with a chosen model | — | 0 h | 3 h | Planned | [F-213-T01](#f-213-t01) | — | coding-agents | [PR #1583](https://github.com/voidbrain/nerv/pull/1583) recorded |
+| 🟢 Small | <a id="f-213-t04"></a>F-213-T04 — claude-sdk in the Workshop's Runner list and in queue runs | — | 0 h | 1 h | Planned | — | — | coding-agents | — |
+| 🟡 Medium | <a id="f-213-t02"></a>F-213-T02 — A queue step runs on the Claude Agent SDK with the API key and a chosen model | — | 0 h | 3 h | Planned | [F-213-T01](#f-213-t01) | — | coding-agents | [PR #1583](https://github.com/voidbrain/nerv/pull/1583) recorded; [PR #1587](https://github.com/voidbrain/nerv/pull/1587) built: claude-sdk runner, key, caps |
 | 🟡 Medium | <a id="f-213-t03"></a>F-213-T03 — A Gauntlet run against the real Claude API, cost recorded | — | 0 h | 1.5 h | Planned | [F-213-T01](#f-213-t01) | — | coding-agents | [PR #1583](https://github.com/voidbrain/nerv/pull/1583) recorded |
-| 🔴 Large | **Total** | — | 0 h (0 of 3 steps recorded) | 4.75 h | 0 of 3 completed | | | | |
+| 🔴 Large | **Total** | — | 0 h (0 of 4 steps recorded) | 5.75 h | 0 of 4 completed | | | | |
 
 <details>
 <summary>Next action, estimates and evidence</summary>
@@ -1218,7 +1219,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | Steps: F-213-T01: [PR #1583](https://github.com/voidbrain/nerv/pull/1583) recorded · F-213-T02: [PR #1583](https://github.com/voidbrain/nerv/pull/1583) recorded · F-213-T03: [PR #1583](https://github.com/voidbrain/nerv/pull/1583) recorded. — |
+| PR / evidence | Steps: F-213-T01: [PR #1583](https://github.com/voidbrain/nerv/pull/1583) recorded · F-213-T02: [PR #1583](https://github.com/voidbrain/nerv/pull/1583) recorded; [PR #1587](https://github.com/voidbrain/nerv/pull/1587) built: claude-sdk runner, key, caps · F-213-T03: [PR #1583](https://github.com/voidbrain/nerv/pull/1583) recorded. — |
 | Components | — |
 | Decisions | — |
 | Opened | 2026-12-13 |
@@ -2847,6 +2848,47 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 ---
 
+### <a id="b-273"></a>[🐞 B-273](#top)
+
+**CLI tests depend on the developer's real NERV service: every command checks ~/.nerv-lifecycle whatever data folder it is given**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🟡 Implemented | 🔶 P2 | 🟢 Small | 0 h | — | — | 🤖 | — | — |
+
+💻 **→** Next: B-273-T01 — CLI tests never read the developer's real lifecycle journal (Implemented; verification pending).
+
+| | |
+|---|---|
+| **Issue** | Queue 2 report 2026-12-08: 14 tests that run the CLI failed once on this Mac with "Lifecycle operation is unresolved" while the owner's installed service was stuck after nerv update (B-270); they passed once it was released. src/cli.ts calls guardLocalService for nearly every command, and guardLocalService (src/node-lifecycle-execution.ts) reads join(homedir(), '.nerv-lifecycle') and the real service host, ignoring the data folder the command was given, so a test run reads the developer's live service journal |
+| **Reproduce** | With an unresolved operation in the real ~/.nerv-lifecycle journal, run npm test: CLI tests with a temporary data folder fail with 'Lifecycle operation is unresolved; inspect its receipt before startup.' |
+| **Check** | B-273-T01: a failing test first: a CLI command given a temporary data folder, with an unresolved operation in a fake user home, still runs; the guard reads the lifecycle area of the service the command would act on (or the test fixture sets an isolated user home), and the installed service keeps its guard |
+
+**Steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
+|---|---|---|---|---|---|---|---|
+| 🟢 Small | <a id="b-273-t01"></a>B-273-T01 — CLI tests never read the developer's real lifecycle journal | — | 0 h | 0 h | Implemented; verification pending | ci-and-tests | [PR #1283](https://github.com/voidbrain/nerv/pull/1283); [PR #1354](https://github.com/voidbrain/nerv/pull/1354) recorded; [PR #1366](https://github.com/voidbrain/nerv/pull/1366) recorded; [PR #1603](https://github.com/voidbrain/nerv/pull/1603) fix (B-365) |
+| 🟢 Small | **Total** | — | 0 h (0 of 1 steps recorded) | 0 h | 0 of 1 completed | | |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/B-273.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: B-273-T01: [PR #1283](https://github.com/voidbrain/nerv/pull/1283); [PR #1354](https://github.com/voidbrain/nerv/pull/1354) recorded; [PR #1366](https://github.com/voidbrain/nerv/pull/1366) recorded; [PR #1603](https://github.com/voidbrain/nerv/pull/1603) fix (B-365). — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-08 |
+| Verification | Pending |
+| Reviewed | 2026-12-08 |
+
+</details>
+
+---
+
 ### <a id="b-293"></a>[🐞 B-293](#top)
 
 **Batch river: a blocked band's words are dark red on its red ground, unreadable in the dark theme**
@@ -3214,6 +3256,47 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Field | Value |
 |---|---|
 | PR / evidence | Steps: B-360-T01: [PR #1567](https://github.com/voidbrain/nerv/pull/1567) recorded. — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-13 |
+| Verification | Pending |
+| Reviewed | 2026-12-13 |
+
+</details>
+
+---
+
+### <a id="b-365"></a>[🐞 B-365](#top)
+
+**Tests read the real HOME's lifecycle journal, so an unresolved lifecycle operation on the Mac fails 36 unrelated tests**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🟡 Implemented | 🔶 P2 | 🟢 Small | 0 h | — | — | 🤖 | — | — |
+
+💻 **→** Next: B-365-T01 — Failing test first: a test never reads the real HOME's lifecycle journal; then the fix (Implemented; verification pending).
+
+| | |
+|---|---|
+| **Issue** | 2026-12-13 (Queue C batch 5): npm test failed 36 tests in 29 files (every CLI test, and two River browser tests) with 'Lifecycle operation is unresolved; inspect its receipt before startup.': src/node-lifecycle-execution.ts reads the service journal under the real home (join(homedir(), '.nerv-lifecycle')), so tests that start the CLI or the server read the live Mac's journal, and an unresolved operation of the live service fails them |
+| **Reproduce** | With ~/.nerv-lifecycle holding an unresolved operation, run npm test: the CLI tests fail; the same 29 files pass 309/309 with HOME set to an empty temporary folder |
+| **Check** | A failing test first: a test run never reads the real home's lifecycle journal (tests point the lifecycle journal at their own temporary home, or the code takes it from NERV's home or an injected path); with an unresolved operation in the real journal, npm test passes |
+
+**Steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
+|---|---|---|---|---|---|---|---|
+| 🟢 Small | <a id="b-365-t01"></a>B-365-T01 — Failing test first: a test never reads the real HOME's lifecycle journal; then the fix | — | 0 h | 0 h | Implemented; verification pending | ci-and-tests | [PR #1578](https://github.com/voidbrain/nerv/pull/1578) recorded; [PR #1603](https://github.com/voidbrain/nerv/pull/1603) fix |
+| 🟢 Small | **Total** | — | 0 h (0 of 1 steps recorded) | 0 h | 0 of 1 completed | | |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/B-365.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: B-365-T01: [PR #1578](https://github.com/voidbrain/nerv/pull/1578) recorded; [PR #1603](https://github.com/voidbrain/nerv/pull/1603) fix. — |
 | Components | — |
 | Decisions | — |
 | Opened | 2026-12-13 |
@@ -3867,47 +3950,6 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 ---
 
-### <a id="b-273"></a>[🐞 B-273](#top)
-
-**CLI tests depend on the developer's real NERV service: every command checks ~/.nerv-lifecycle whatever data folder it is given**
-
-| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
-|---|---|---|---|---|---|:---:|:---:|:---:|
-| 🔴 Open | 🔶 P2 | 🟡 Medium | 1.5 h | — | — | 🤖 | — | — |
-
-💻 **→** Next: B-273-T01 — CLI tests never read the developer's real lifecycle journal (Planned).
-
-| | |
-|---|---|
-| **Issue** | Queue 2 report 2026-12-08: 14 tests that run the CLI failed once on this Mac with "Lifecycle operation is unresolved" while the owner's installed service was stuck after nerv update (B-270); they passed once it was released. src/cli.ts calls guardLocalService for nearly every command, and guardLocalService (src/node-lifecycle-execution.ts) reads join(homedir(), '.nerv-lifecycle') and the real service host, ignoring the data folder the command was given, so a test run reads the developer's live service journal |
-| **Reproduce** | With an unresolved operation in the real ~/.nerv-lifecycle journal, run npm test: CLI tests with a temporary data folder fail with 'Lifecycle operation is unresolved; inspect its receipt before startup.' |
-| **Check** | B-273-T01: a failing test first: a CLI command given a temporary data folder, with an unresolved operation in a fake user home, still runs; the guard reads the lifecycle area of the service the command would act on (or the test fixture sets an isolated user home), and the installed service keeps its guard |
-
-**Steps**
-
-| Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
-|---|---|---|---|---|---|---|---|
-| 🟡 Medium | <a id="b-273-t01"></a>B-273-T01 — CLI tests never read the developer's real lifecycle journal | — | 0 h | 1.5 h | Planned | ci-and-tests | [PR #1283](https://github.com/voidbrain/nerv/pull/1283); [PR #1354](https://github.com/voidbrain/nerv/pull/1354) recorded; [PR #1366](https://github.com/voidbrain/nerv/pull/1366) recorded |
-| 🟡 Medium | **Total** | — | 0 h (0 of 1 steps recorded) | 1.5 h | 0 of 1 completed | | |
-
-<details>
-<summary>Next action, estimates and evidence</summary>
-
-[Full notes & evidence](work/records/B-273.md)
-
-| Field | Value |
-|---|---|
-| PR / evidence | Steps: B-273-T01: [PR #1283](https://github.com/voidbrain/nerv/pull/1283); [PR #1354](https://github.com/voidbrain/nerv/pull/1354) recorded; [PR #1366](https://github.com/voidbrain/nerv/pull/1366) recorded. — |
-| Components | — |
-| Decisions | — |
-| Opened | 2026-12-08 |
-| Verification | Pending |
-| Reviewed | 2026-12-08 |
-
-</details>
-
----
-
 ### <a id="b-274"></a>[🐞 B-274](#top)
 
 **The pilot-table owner check cannot run: it names nerv models pilots, and the real command needs a pilot-to-pack map nobody gave**
@@ -4170,9 +4212,9 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
 |---|---|---|---|---|---|:---:|:---:|:---:|
-| 🔴 Open | 🔶 P2 | 🟡 Medium | 2 h | — | — | 🤖 | — | — |
+| 🟡 Implemented | 🔶 P2 | 🟡 Medium | 2 h | — | — | 🤖 | — | — |
 
-💻 **→** Next: B-305-T01 — Triage the 29 CodeQL alerts opened since 2026-12-05: trace the stack-trace exposure, list the test-only ones for dismissal (Planned).
+💻 **→** Next: B-305-T01 — Triage the 29 CodeQL alerts opened since 2026-12-05: trace the stack-trace exposure, list the test-only ones for dismissal (Implemented; verification pending).
 
 | | |
 |---|---|
@@ -4184,7 +4226,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
 |---|---|---|---|---|---|---|---|
-| 🟡 Medium | <a id="b-305-t01"></a>B-305-T01 — Triage the 29 CodeQL alerts opened since 2026-12-05: trace the stack-trace exposure, list the test-only ones for dismissal | — | 0 h | 2 h | Planned | security | [PR #1424](https://github.com/voidbrain/nerv/pull/1424) recorded |
+| 🟡 Medium | <a id="b-305-t01"></a>B-305-T01 — Triage the 29 CodeQL alerts opened since 2026-12-05: trace the stack-trace exposure, list the test-only ones for dismissal | — | 0 h | 2 h | Implemented; verification pending | security | [PR #1424](https://github.com/voidbrain/nerv/pull/1424) recorded |
 | 🟡 Medium | **Total** | — | 0 h (0 of 1 steps recorded) | 2 h | 0 of 1 completed | | |
 
 <details>
@@ -4401,47 +4443,6 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Field | Value |
 |---|---|
 | PR / evidence | Steps: B-356-T01: [PR #1568](https://github.com/voidbrain/nerv/pull/1568) recorded. — |
-| Components | — |
-| Decisions | — |
-| Opened | 2026-12-13 |
-| Verification | Pending |
-| Reviewed | 2026-12-13 |
-
-</details>
-
----
-
-### <a id="b-365"></a>[🐞 B-365](#top)
-
-**Tests read the real HOME's lifecycle journal, so an unresolved lifecycle operation on the Mac fails 36 unrelated tests**
-
-| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
-|---|---|---|---|---|---|:---:|:---:|:---:|
-| 🔴 Open | 🔶 P2 | 🟡 Medium | 1.5 h | — | — | 🤖 | — | — |
-
-💻 **→** Next: B-365-T01 — Failing test first: a test never reads the real HOME's lifecycle journal; then the fix (Planned).
-
-| | |
-|---|---|
-| **Issue** | 2026-12-13 (Queue C batch 5): npm test failed 36 tests in 29 files (every CLI test, and two River browser tests) with 'Lifecycle operation is unresolved; inspect its receipt before startup.': src/node-lifecycle-execution.ts reads the service journal under the real home (join(homedir(), '.nerv-lifecycle')), so tests that start the CLI or the server read the live Mac's journal, and an unresolved operation of the live service fails them |
-| **Reproduce** | With ~/.nerv-lifecycle holding an unresolved operation, run npm test: the CLI tests fail; the same 29 files pass 309/309 with HOME set to an empty temporary folder |
-| **Check** | A failing test first: a test run never reads the real home's lifecycle journal (tests point the lifecycle journal at their own temporary home, or the code takes it from NERV's home or an injected path); with an unresolved operation in the real journal, npm test passes |
-
-**Steps**
-
-| Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
-|---|---|---|---|---|---|---|---|
-| 🟡 Medium | <a id="b-365-t01"></a>B-365-T01 — Failing test first: a test never reads the real HOME's lifecycle journal; then the fix | — | 0 h | 1.5 h | Planned | ci-and-tests | [PR #1578](https://github.com/voidbrain/nerv/pull/1578) recorded |
-| 🟡 Medium | **Total** | — | 0 h (0 of 1 steps recorded) | 1.5 h | 0 of 1 completed | | |
-
-<details>
-<summary>Next action, estimates and evidence</summary>
-
-[Full notes & evidence](work/records/B-365.md)
-
-| Field | Value |
-|---|---|
-| PR / evidence | Steps: B-365-T01: [PR #1578](https://github.com/voidbrain/nerv/pull/1578) recorded. — |
 | Components | — |
 | Decisions | — |
 | Opened | 2026-12-13 |

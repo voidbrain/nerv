@@ -7,6 +7,11 @@ import { gitCommandEnv, toolDirs, type CodingJobAgentRunner } from './coding-job
  * reads the result back. The agents use the owner's own command-line logins; no permission-bypass flag is ever built.
  */
 export type CodingAgentKind = 'claude' | 'codex' | 'opencode';
+/** F-213-T02: the agents a coding job may name; `claude-sdk` runs on the Agent SDK and the API credit. */
+export const CODING_AGENTS = ['claude', 'claude-sdk', 'codex', 'opencode'] as const;
+export type CodingJobAgent = (typeof CODING_AGENTS)[number];
+export const isCodingAgent = (name: string): name is CodingJobAgent =>
+  (CODING_AGENTS as readonly string[]).includes(name);
 
 export interface AgentCommandInput {
   prompt: string;
