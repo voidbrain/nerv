@@ -4,7 +4,7 @@
   "parent": "F-166",
   "title": "The project icon in the Projects table opens its panel",
   "goal": "The project icon in the Projects table opens its panel",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "After 🧱 Bricks F-006-T16 is released and adopted: a click (or Enter) on the project icon opens the same panel in place as a mark does (F-166-T14), Escape closes it and focus returns to the icon; the browser test opens it from the icon; drop the ::ng-deep .scroll workaround once 🧱 Bricks B-011 is released",
     "2026-12-09, implemented (Queue A batch 7): with Bricks 0.18.0 (F-006-T16) the Projects table's first-column icon is a button on its expandable rows, so a click or Enter opens the project's panel in place (no review highlighted), Escape closes it and focus returns to the icon. The ::ng-deep .scroll workaround is removed: Bricks B-011-T01 gives .scroll position: relative itself. Test: test/workshop-summary.browser.mjs \"F-166-T23\" (opens from the icon, aria-expanded, Escape, focus back on the icon); the phone width checks pass without the workaround"
@@ -29,10 +29,10 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "0.5 h agent",
-    "basis": "Estimated 2026-12-08 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-08",
-    "agentHours": 0.5
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-08 at agent speed. Not a measurement. Closed 2026-12-14 (closing sweep #1608): PRs #1261, #1373 merged; the last landed as 6298a3b8c, main CI run 48411188200 green on the first attempt; the code is in the live install (~/.nerv-app at 769bccdd5). No actual: a records sweep cannot tell when the step started.",
+    "reviewed": "2026-12-14",
+    "agentHours": 0
   },
   "category": "code",
   "prs": [
@@ -42,6 +42,10 @@
     {
       "pr": 1373,
       "note": "batch 7"
+    },
+    {
+      "pr": 1608,
+      "note": "closing sweep"
     }
   ],
   "areas": [
