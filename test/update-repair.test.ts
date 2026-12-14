@@ -169,3 +169,61 @@ test(
     }
   },
 );
+
+const upToDate = async (args: string[]) => {
+  const ok = (out = '') => ({ status: 0, out, err: '' });
+  if (args[0] === 'rev-parse') return ok(A);
+  if (args[0] === 'ls-remote') return ok(`${A}\trefs/heads/main`);
+  if (args[0] === 'cat-file') return ok();
+  throw Error('unexpected git ' + args.join(' '));
+};
+
+test(
+  'F-117-T03 review: nerv update never starts a service its last lifecycle stop stopped on purpose',
+  supported,
+  async () => {
+    const f = serviceFixture();
+    try {
+      const install = await planService(f.host, 'install');
+      await applyService(f.host, install, install.digest);
+      const stop = await planService(f.host, 'stop');
+      await applyService(f.host, stop, stop.digest);
+      const report = await nervUpdate({ host: f.host, git: upToDate }, { check: false });
+      assert.equal((await f.host.inspect()).registration, 'absent', 'still stopped');
+      assert.match(report.lines.join('\n'), /stopped on purpose/);
+    } finally {
+      f.close();
+    }
+  },
+);
+
+test('F-117-T03 review: nerv update never starts a service nerv service stop stopped', async () => {
+  const home = mkdtempSync(join(tmpdir(), 'nerv-f117-home-'));
+  try {
+    writeFileSync(join(home, 'service-stopped'), new Date().toISOString() + '\n');
+    const host = {
+      context: { userHome: home, home, source: join(home, 'app') },
+      inspect: async () => ({ definition: 'owned', registration: 'absent', runtime: 'stopped', pids: [] }),
+    } as unknown as ServiceHost;
+    const order: string[] = [];
+    const report = await nervUpdate(
+      {
+        host,
+        git: upToDate,
+        plan: async (_h, action) => {
+          order.push('plan ' + action);
+          return { action, blockers: [], digest: 'd'.repeat(64) } as unknown as ServicePlan;
+        },
+        applyPlan: async (_h, p) => {
+          order.push('apply ' + p.action);
+          return { state: 'completed', digest: 'd'.repeat(64) } as unknown as ServiceReceipt;
+        },
+      },
+      { check: false },
+    );
+    assert.deepEqual(order, []);
+    assert.match(report.lines.join('\n'), /stopped on purpose/);
+  } finally {
+    rmSync(home, { recursive: true, force: true });
+  }
+});
