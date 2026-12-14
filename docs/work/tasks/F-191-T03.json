@@ -4,7 +4,7 @@
   "parent": "F-191",
   "title": "Trains and landings in the river: a Landing zone with each train, its PRs and its checks as they run",
   "goal": "Trains and landings in the river: a Landing zone with each train, its PRs and its checks as they run",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Owner 2026-12-09 in chat: \"will i see trains landing?\": today trains run only from the main session's scripts and NERV shows none",
     "The batch river gains a Landing zone between Running and Past: each merge train (a train/* branch, project-harness F-136-T02's tool) or single landing PR as a band naming its PRs (project icon and name, ID, title), each CI job by name with its state in words (queued, running, passed, failed, rerun, cancelled with no runner), the reruns so far and the expected merge time; a merged train moves to Past with its batch steps; a failed check says which test and opens the run",
@@ -33,10 +33,10 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "2 h agent",
-    "basis": "Estimated 2026-12-09 at agent speed. Not a measurement. Re-estimated 2026-12-10 from 3 h to 2 h by the calibration (node tools/work-items.mjs calibrate: 30 steps closed since 2026-11-26, median actual/baseline 0.75): feature build steps of 3 h or more such as F-005-T15 (0.17x), F-164-T82 (0.5x) and F-164-T41 (0.83x) took less.",
-    "reviewed": "2026-12-10",
-    "agentHours": 2,
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-09 at agent speed. Not a measurement. Re-estimated 2026-12-10 from 3 h to 2 h by the calibration (node tools/work-items.mjs calibrate: 30 steps closed since 2026-11-26, median actual/baseline 0.75): feature build steps of 3 h or more such as F-005-T15 (0.17x), F-164-T82 (0.5x) and F-164-T41 (0.83x) took less. Closed 2026-12-14 (closing sweep #1608): PRs #1401, #1451, #1498, #1559 merged; the last landed as 305c132e9, main CI run 49040492423 green on the first attempt; the code is in the live install (~/.nerv-app at 769bccdd5). No actual: a records sweep cannot tell when the step started.",
+    "reviewed": "2026-12-14",
+    "agentHours": 0,
     "baselineAgentHours": 3,
     "estimateAgentHours": 2
   },
@@ -57,6 +57,10 @@
     {
       "pr": 1559,
       "note": "Queue A batch 50"
+    },
+    {
+      "pr": 1608,
+      "note": "closing sweep"
     }
   ],
   "areas": [

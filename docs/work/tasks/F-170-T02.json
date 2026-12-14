@@ -4,7 +4,7 @@
   "parent": "F-170",
   "title": "Forecast and timeline view",
   "goal": "The owner sees what lands this week and when a goal is reached",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "A Gantt-style timeline and a week view in the Workshop; each item's forecast start and end; goals and milestones as markers; recomputed when the order or speed changes",
     "Owner 2026-12-03: zoom levels week, month, 3 months, 6 months and the whole project (every queued item to the last forecast date), plus per-project and all-projects scope",
@@ -43,8 +43,8 @@
   "effort": {
     "size": "medium",
     "estimate": "0 remaining",
-    "basis": "Estimated 2026-12-03 at agent speed. Not a measurement. Re-estimated 2026-12-03: +1 h for step bars and area rows. Re-estimated 2026-12-03: +0.5 h, settings and what-if. Re-estimated 2026-12-03: +0.5 h, provider what-if. First version implemented 2026-12-07 (owner: \"claude should be working to deliver the calendar asap\", \"a first version ?\"); the rest is F-170-T09.",
-    "reviewed": "2026-12-07",
+    "basis": "Estimated 2026-12-03 at agent speed. Not a measurement. Re-estimated 2026-12-03: +1 h for step bars and area rows. Re-estimated 2026-12-03: +0.5 h, settings and what-if. Re-estimated 2026-12-03: +0.5 h, provider what-if. First version implemented 2026-12-07 (owner: \"claude should be working to deliver the calendar asap\", \"a first version ?\"); the rest is F-170-T09. Closed 2026-12-14 (closing sweep #1608): PRs #1218 merged; the last landed as f5b5df2a9, main CI run 47798915946 green on the first attempt; the code is in the live install (~/.nerv-app at 769bccdd5). No actual: a records sweep cannot tell when the step started.",
+    "reviewed": "2026-12-14",
     "agentHours": 0,
     "baselineAgentHours": 2.5,
     "estimateAgentHours": 4.5,
@@ -54,6 +54,10 @@
   "prs": [
     {
       "pr": 1218
+    },
+    {
+      "pr": 1608,
+      "note": "closing sweep"
     }
   ],
   "areas": [
