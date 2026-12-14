@@ -10,6 +10,7 @@ import {
   statSync,
   writeFileSync,
 } from 'node:fs';
+import { execFileSync } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { isAbsolute, join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -63,10 +64,29 @@ if (!angularMajor)
     'Angular default checks skipped: install locked dependencies to determine the workspace version. Other convention checks still run.',
   );
 const ts = createRequire(join(root, 'package.json'))('typescript');
+// B-176: what git ignores (a local build's output under a source folder) is not the project's code: the walks skip it.
+// Ignored folders are listed once, with a trailing slash. Outside a git checkout nothing is skipped.
+let ignoredPaths = [];
+try {
+  ignoredPaths = execFileSync(
+    'git',
+    ['-C', root, 'ls-files', '--others', '--ignored', '--exclude-standard', '--directory', '-z'],
+    { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] },
+  )
+    .split('\0')
+    .filter(Boolean);
+} catch {
+  /* not a git checkout */
+}
+const ignored = (path) => {
+  const rel = relative(root, path).split(sep).join('/');
+  return ignoredPaths.some((p) => (p.endsWith('/') ? `${rel}/`.startsWith(p) : rel === p));
+};
 const walk = (dir, out = []) => {
   if (!existsSync(dir)) return out;
   for (const name of readdirSync(dir)) {
     const path = join(dir, name);
+    if (ignored(path)) continue;
     if (statSync(path).isDirectory()) walk(path, out);
     else if (/\.(ts|html|mjs)$/.test(name)) out.push(path);
   }
@@ -367,6 +387,7 @@ if (ui.roles !== undefined) {
                 /\.(css|scss|ts|html)$/.test(f) &&
                 !f.endsWith('.spec.ts') &&
                 !/\/(testing|node_modules)\//.test(fromRoot(f)) &&
+                !ignored(f) &&
                 statSync(f).isFile(),
             )
         : [],
