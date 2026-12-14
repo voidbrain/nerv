@@ -1,0 +1,39 @@
+{
+  "version": 1,
+  "id": "B-387-T02",
+  "parent": "B-387",
+  "title": "A refused job leaves no worktree and offers no PR or follow-up actions",
+  "goal": "A job the day cap refuses leaves no worktree or branch behind, and its job card offers neither Open the PR nor Ask for changes",
+  "status": "planned",
+  "acceptance": [
+    "The cap check runs before the worktree and branch are created (src/coding-job.ts creates them first, so every refusal leaves a coding/<id> worktree); the coding jobs card hides Open the PR and Ask for changes for a not_started job; a test for each. Found by the B-387-T01 design review, 2026-12-14"
+  ],
+  "dependsOn": [
+    "B-387-T01"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-14 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-14",
+    "agentHours": 1
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "coding-agents"
+  ]
+}
