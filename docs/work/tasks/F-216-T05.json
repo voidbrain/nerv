@@ -1,0 +1,50 @@
+{
+  "version": 1,
+  "id": "F-216-T05",
+  "parent": "F-216",
+  "title": "The River's running step opens its job; the Dashboard card becomes a summary",
+  "goal": "Reach a job from where the owner sees it running",
+  "status": "planned",
+  "acceptance": [
+    "Owner 2026-12-13 ~23:55 (\"ok job panel\") and ~23:58 (timeline details)",
+    "A running step in the River shows the compact tick strip (bricks:F-058-T02) and opens its job panel on /coding on click; a step whose job NERV did not start shows no strip",
+    "The Dashboard's coding jobs card shrinks to a summary (\"3 jobs running\", with waiting and failed counts in words) linking to /coding, as docs/decisions/web-terminals.md section 1 says; the full card's code, state and tests are removed, not left behind",
+    "Coordinated with F-185-T21 (the views while agents run): this step lands after it and keeps its queue count views",
+    "A browser test across the River, the Dashboard and /coding committed failing first; Italian and English; axe; 390 px"
+  ],
+  "dependsOn": [
+    "F-216-T03",
+    "F-185-T21",
+    "bricks:F-058-T02"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "2 h agent",
+    "basis": "Estimated 2026-12-13 at agent speed: a link and strip on the River step, a smaller card and removal of the old one. Not a measurement.",
+    "reviewed": "2026-12-13",
+    "agentHours": 2
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 1601,
+      "note": "recorded"
+    }
+  ],
+  "areas": [
+    "coding-agents"
+  ]
+}

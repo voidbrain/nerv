@@ -13,7 +13,7 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 
 | Status | Features | Bugs |
 |---|---:|---:|
-| **Open** | 102 | 115 |
+| **Open** | 103 | 115 |
 | **Require Human 🧑** | 19 | 15 |
 
 ### Require Human 🧑
@@ -39,7 +39,7 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 <!-- recap:end -->
 
 <!-- totals:start -->
-**Remaining effort:** 794.5 h agent + 29.25 h owner across 620 open steps of 101 features and 114 other records. 178.5 h of actual effort recorded on 156 steps. Generated from the task files.
+**Remaining effort:** 808 h agent + 29.25 h owner across 625 open steps of 102 features and 114 other records. 178.5 h of actual effort recorded on 156 steps. Generated from the task files.
 <!-- totals:end -->
 
 ## Work items
@@ -329,6 +329,50 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Opened | 2026-11-01 |
 | Verification | Pending |
 | Reviewed | 2026-11-26 |
+
+</details>
+
+---
+
+### <a id="f-213"></a>[✨ F-213](#top)
+
+**Spend the owner's 100 dollar Claude API credit on NERV's real API tests and a cheap-model queue before 23 Dec**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🔴 Open | 🔺 P1 | 🔴 Large | 5.75 h | — | [F-216-T01](#f-216-t01) | 🤖 | — | — |
+
+💻 **→** Next: F-213-T01 — Owner: add the API key and a Console spend limit (copy-paste commands and expected result) (Planned).
+
+| | |
+|---|---|
+| **Issue** | Owner 2026-12-13 in chat: 'i have claude API credit (Max) 100$ ... can be used for work? for testing apis too?' then 'credit must be used before 23 dec'. Recommended and recorded: keep Max for the main sessions; use the credit where NERV itself needs the API (Gauntlet runs and the EVA runner on Claude against the real API) and for a Sonnet or Haiku queue of mechanical work. The key is a secret the owner adds; no agent sees it. |
+| **Reproduce** | Today no NERV path uses the owner's API credit; it expires unused on 2026-12-23 |
+| **Check** | The owner has added the key (NERV's keystore or the shell profile, never a repository) and set a Console spend limit; NERV's EVA runner can run a queue on an API-key Claude agent with a chosen model (Sonnet or Haiku for mechanical work); a Gauntlet run against the real API is recorded with its cost; the credit's use is reported before 2026-12-23 (spent, what it bought) |
+
+**Feature steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Depends on | Unlocks | Areas | PRs |
+|---|---|---|---|---|---|---|---|---|---|
+| 🟢 Small | <a id="f-213-t01"></a>F-213-T01 — Owner: add the API key and a Console spend limit (copy-paste commands and expected result) | — | 0 h | 0.25 h | Planned | — | [F-213-T02](#f-213-t02), [F-213-T03](#f-213-t03) | coding-agents | [PR #1583](https://github.com/voidbrain/nerv/pull/1583) recorded |
+| 🟢 Small | <a id="f-213-t04"></a>F-213-T04 — claude-sdk in the Workshop's Runner list and in queue runs | — | 0 h | 1 h | Planned | — | — | coding-agents | — |
+| 🟡 Medium | <a id="f-213-t02"></a>F-213-T02 — A queue step runs on the Claude Agent SDK with the API key and a chosen model | — | 0 h | 3 h | Planned | [F-213-T01](#f-213-t01) | [F-216-T01](#f-216-t01) | coding-agents | [PR #1583](https://github.com/voidbrain/nerv/pull/1583) recorded; [PR #1587](https://github.com/voidbrain/nerv/pull/1587) built: claude-sdk runner, key, caps |
+| 🟡 Medium | <a id="f-213-t03"></a>F-213-T03 — A Gauntlet run against the real Claude API, cost recorded | — | 0 h | 1.5 h | Planned | [F-213-T01](#f-213-t01) | — | coding-agents | [PR #1583](https://github.com/voidbrain/nerv/pull/1583) recorded |
+| 🔴 Large | **Total** | — | 0 h (0 of 4 steps recorded) | 5.75 h | 0 of 4 completed | | | | |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/F-213.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: F-213-T01: [PR #1583](https://github.com/voidbrain/nerv/pull/1583) recorded · F-213-T02: [PR #1583](https://github.com/voidbrain/nerv/pull/1583) recorded; [PR #1587](https://github.com/voidbrain/nerv/pull/1587) built: claude-sdk runner, key, caps · F-213-T03: [PR #1583](https://github.com/voidbrain/nerv/pull/1583) recorded. — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-13 |
+| Verification | Pending |
+| Reviewed | 2026-12-13 |
 
 </details>
 
@@ -1186,50 +1230,6 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 ---
 
-### <a id="f-213"></a>[✨ F-213](#top)
-
-**Spend the owner's 100 dollar Claude API credit on NERV's real API tests and a cheap-model queue before 23 Dec**
-
-| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
-|---|---|---|---|---|---|:---:|:---:|:---:|
-| 🔴 Open | 🔺 P1 | 🔴 Large | 5.75 h | — | — | 🤖 | — | — |
-
-💻 **→** Next: F-213-T01 — Owner: add the API key and a Console spend limit (copy-paste commands and expected result) (Planned).
-
-| | |
-|---|---|
-| **Issue** | Owner 2026-12-13 in chat: 'i have claude API credit (Max) 100$ ... can be used for work? for testing apis too?' then 'credit must be used before 23 dec'. Recommended and recorded: keep Max for the main sessions; use the credit where NERV itself needs the API (Gauntlet runs and the EVA runner on Claude against the real API) and for a Sonnet or Haiku queue of mechanical work. The key is a secret the owner adds; no agent sees it. |
-| **Reproduce** | Today no NERV path uses the owner's API credit; it expires unused on 2026-12-23 |
-| **Check** | The owner has added the key (NERV's keystore or the shell profile, never a repository) and set a Console spend limit; NERV's EVA runner can run a queue on an API-key Claude agent with a chosen model (Sonnet or Haiku for mechanical work); a Gauntlet run against the real API is recorded with its cost; the credit's use is reported before 2026-12-23 (spent, what it bought) |
-
-**Feature steps**
-
-| Effort | Step | Estimate | Actual | Remaining | Status | Depends on | Unlocks | Areas | PRs |
-|---|---|---|---|---|---|---|---|---|---|
-| 🟢 Small | <a id="f-213-t01"></a>F-213-T01 — Owner: add the API key and a Console spend limit (copy-paste commands and expected result) | — | 0 h | 0.25 h | Planned | — | [F-213-T02](#f-213-t02), [F-213-T03](#f-213-t03) | coding-agents | [PR #1583](https://github.com/voidbrain/nerv/pull/1583) recorded |
-| 🟢 Small | <a id="f-213-t04"></a>F-213-T04 — claude-sdk in the Workshop's Runner list and in queue runs | — | 0 h | 1 h | Planned | — | — | coding-agents | — |
-| 🟡 Medium | <a id="f-213-t02"></a>F-213-T02 — A queue step runs on the Claude Agent SDK with the API key and a chosen model | — | 0 h | 3 h | Planned | [F-213-T01](#f-213-t01) | — | coding-agents | [PR #1583](https://github.com/voidbrain/nerv/pull/1583) recorded; [PR #1587](https://github.com/voidbrain/nerv/pull/1587) built: claude-sdk runner, key, caps |
-| 🟡 Medium | <a id="f-213-t03"></a>F-213-T03 — A Gauntlet run against the real Claude API, cost recorded | — | 0 h | 1.5 h | Planned | [F-213-T01](#f-213-t01) | — | coding-agents | [PR #1583](https://github.com/voidbrain/nerv/pull/1583) recorded |
-| 🔴 Large | **Total** | — | 0 h (0 of 4 steps recorded) | 5.75 h | 0 of 4 completed | | | | |
-
-<details>
-<summary>Next action, estimates and evidence</summary>
-
-[Full notes & evidence](work/records/F-213.md)
-
-| Field | Value |
-|---|---|
-| PR / evidence | Steps: F-213-T01: [PR #1583](https://github.com/voidbrain/nerv/pull/1583) recorded · F-213-T02: [PR #1583](https://github.com/voidbrain/nerv/pull/1583) recorded; [PR #1587](https://github.com/voidbrain/nerv/pull/1587) built: claude-sdk runner, key, caps · F-213-T03: [PR #1583](https://github.com/voidbrain/nerv/pull/1583) recorded. — |
-| Components | — |
-| Decisions | — |
-| Opened | 2026-12-13 |
-| Verification | Pending |
-| Reviewed | 2026-12-13 |
-
-</details>
-
----
-
 ### <a id="f-006"></a>[✨ F-006](#top)
 
 **Orchestrate agents and models across nodes**
@@ -1426,7 +1426,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
 |---|---|---|---|---|---|:---:|:---:|:---:|
-| 🔴 Open | 🔶 P2 | 🟣 Very large | 56 h | `coordinator:F-040-T01`, `coordinator:F-040-T03`, `bricks:F-033-T14` | [F-164-T63](#f-164-t63), [F-164-T81](#f-164-t81), [F-164-T92](#f-164-t92), [F-181-T17](#f-181-t17) | 🤖 | — | — |
+| 🔴 Open | 🔶 P2 | 🟣 Very large | 56 h | `coordinator:F-040-T01`, `coordinator:F-040-T03`, `bricks:F-033-T14` | [F-164-T63](#f-164-t63), [F-164-T81](#f-164-t81), [F-164-T92](#f-164-t92), [F-181-T17](#f-181-t17), [F-216-T05](#f-216-t05) | 🤖 | — | — |
 
 💻 **→** Next: F-185-T03 — Assignment: claude, codex, gemini or opencode-local, or a runner proposed from evidence that waits for the owner's OK (Implemented; verification pending).
 
@@ -1459,7 +1459,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | 🟢 Small | <a id="f-185-t18"></a>F-185-T18 — Parked steps in the views: dependents show 'waits on X, parked', and Park and Move to queue N in the river's batch panel | — | 0 h | 1 h | Planned | [F-185-T02](#f-185-t02) | — | workshop-and-planning | [PR #1503](https://github.com/voidbrain/nerv/pull/1503) batch 9 |
 | 🟡 Medium | <a id="f-185-t19"></a>F-185-T19 — The river shows a skipped step's reason and where it went; Your turn flags a step skipped twice | — | 0 h | 2 h | Planned | [F-185-T16](#f-185-t16), `bricks:F-033-T14` | — | workshop-and-planning | [PR #1504](https://github.com/voidbrain/nerv/pull/1504) Queue A batch 28 |
 | 🟡 Medium | <a id="f-185-t20"></a>F-185-T20 — Queue jobs: the queue's MCP server in the claude and codex job configuration (part b of docs/design/F-185-T04.md) | — | 0 h | 2 h | Planned | [F-185-T04](#f-185-t04) | [F-185-T21](#f-185-t21) | coding-agents | [PR #1540](https://github.com/voidbrain/nerv/pull/1540) recorded (owner split) |
-| 🟡 Medium | <a id="f-185-t21"></a>F-185-T21 — Queue jobs: the views and changing the queue count while agents run (part c of docs/design/F-185-T04.md) | — | 0 h | 1.5 h | Planned | [F-185-T20](#f-185-t20) | — | coding-agents | [PR #1540](https://github.com/voidbrain/nerv/pull/1540) recorded (owner split) |
+| 🟡 Medium | <a id="f-185-t21"></a>F-185-T21 — Queue jobs: the views and changing the queue count while agents run (part c of docs/design/F-185-T04.md) | — | 0 h | 1.5 h | Planned | [F-185-T20](#f-185-t20) | [F-216-T05](#f-216-t05) | coding-agents | [PR #1540](https://github.com/voidbrain/nerv/pull/1540) recorded (owner split) |
 | 🔴 Large | <a id="f-185-t24"></a>F-185-T24 — Queues added with + Queue, the rest: the queue menu, Misato in chat, the calendar lanes, after a step and until a step | — | 0 h | 5 h | Planned | [F-185-T10](#f-185-t10) | [F-185-T25](#f-185-t25) | workshop-and-planning | [PR #1557](https://github.com/voidbrain/nerv/pull/1557) batch 49; [PR #1561](https://github.com/voidbrain/nerv/pull/1561) Queue A batch 51; [PR #1562](https://github.com/voidbrain/nerv/pull/1562) batch 52; [PR #1563](https://github.com/voidbrain/nerv/pull/1563) batch 53 |
 | 🔴 Large | <a id="f-185-t25"></a>F-185-T25 — A model tier on every step: shown as bars, a batch runs on its highest tier, mapped to the queue agent's model, raised once on failure | — | 0 h | 6 h | Planned | [F-185-T24](#f-185-t24) | — | coding-agents | [PR #1561](https://github.com/voidbrain/nerv/pull/1561) Queue A batch 51; [PR #1562](https://github.com/voidbrain/nerv/pull/1562) batch 52; [PR #1563](https://github.com/voidbrain/nerv/pull/1563) batch 53 |
 | 🟡 Medium | <a id="f-185-t26"></a>F-185-T26 — A queue takes the steps the owner names: do this, then the Workshop order | — | 0 h | 3 h | Planned | [F-185-T10](#f-185-t10) | — | coding-agents | [PR #1565](https://github.com/voidbrain/nerv/pull/1565) recorded; [PR #1583](https://github.com/voidbrain/nerv/pull/1583) recorded |
@@ -6236,6 +6236,51 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Opened | 2026-12-09 |
 | Verification | Pending |
 | Reviewed | 2026-12-09 |
+
+</details>
+
+---
+
+### <a id="f-216"></a>[✨ F-216](#top)
+
+**Job panel on the Coding page: a coding job as a structured timeline of agent actions**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🔴 Open | 🔶 P2 | 🟣 Very large | 13.5 h | [F-213-T02](#f-213-t02), [F-185-T21](#f-185-t21), `bricks:F-058-T02` | — | ⏳ | — | — |
+
+💻 **→** Next: F-216-T01 — Typed job event model, parsed from Claude Code stream-json and Agent SDK messages, stored per job, bounded and redacted (Planned).
+
+| | |
+|---|---|
+| **Issue** | Owner 2026-12-13 ~23:55 (via the coordinator): 'ok job panel'. Running and finished coding jobs get a job panel on the Coding page (/coding, NERV:F-174-T01's design; NERV's pages are Simple, Dashboard, Workshop and Coding); clicking a running step in the River opens its job there; the Dashboard's coding jobs card shrinks to a summary ('3 jobs running') that links to the panel. The panel: a header (step, repo, agent, model, state, start time and duration, cost and tokens for API jobs); a structured timeline of actions instead of the raw text waterfall (one row per action: read a file, edited a file, ran a command, ran tests with N passed and M failed, opened PR #..., each with an icon, its result and its time; failed tests and errors highlighted; runs of the same kind folded); tabs Changes (diff, changed files, rendered docs, file tree) and PR (checks, review comments, Open PR), from src/coding-job-view.ts (CodingJobView) and src/coding-job-output.ts (CodingJobSummary); the raw output one click away. Owner details ~23:58: vertical, newest at the bottom with auto-scroll that stops when the owner scrolls up, 390 px; a tick strip coloured by result in the panel header and on the River's running step, a tick jumps to its row; one icon per action kind with a label and tooltip; rows open to their details (command and output tail, failing test names and messages, an edit's diff hunk, a search's files); expand all and collapse all; errors and failed tests start open. Events come from each runner's own stream: Claude Code --output-format stream-json and the Agent SDK messages for claude-sdk (NERV#1587, F-213-T02); codex, antigravity and opencode-local show raw text until parsed. |
+| **Reproduce** | On main 624677897: the Dashboard's coding jobs card (web/src/coding-jobs-card.ts, F-090-T12) shows the job's raw output as text; there is no /coding route (web/src/app.ts has '', 'full' and 'workshop'); nothing parses a runner's event stream into actions. |
+| **Check** | A running and a finished Claude Code job and a claude-sdk job each open on /coding as the header, the action timeline (Bricks F-058), Changes and PR tabs and the raw output a click away; codex, antigravity and opencode-local jobs show the raw output with 'actions not parsed for this runner'; events stored per job, bounded and redacted; live while running; the River's running step links to it with a tick strip; the Dashboard card is a summary that links there; Italian and English; axe; 390 px; a screenshot compared with the approved design. |
+
+**Feature steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Depends on | Unlocks | Areas | PRs |
+|---|---|---|---|---|---|---|---|---|---|
+| 🟡 Medium | <a id="f-216-t01"></a>F-216-T01 — Typed job event model, parsed from Claude Code stream-json and Agent SDK messages, stored per job, bounded and redacted | — | 0 h | 3 h | Planned | [F-213-T02](#f-213-t02) | [F-216-T02](#f-216-t02) | coding-agents | [PR #1601](https://github.com/voidbrain/nerv/pull/1601) recorded |
+| 🟡 Medium | <a id="f-216-t02"></a>F-216-T02 — Job events served to the web, live | — | 0 h | 2 h | Planned | [F-216-T01](#f-216-t01) | [F-216-T03](#f-216-t03) | coding-agents | [PR #1601](https://github.com/voidbrain/nerv/pull/1601) recorded |
+| 🔴 Large | <a id="f-216-t03"></a>F-216-T03 — The job panel on /coding: header, action timeline on Bricks, raw output a click away | — | 0 h | 4.5 h | Planned | [F-216-T02](#f-216-t02), `bricks:F-058-T02` | [F-216-T04](#f-216-t04), [F-216-T05](#f-216-t05) | coding-agents | [PR #1601](https://github.com/voidbrain/nerv/pull/1601) recorded |
+| 🟡 Medium | <a id="f-216-t04"></a>F-216-T04 — Changes and PR tabs in the job panel | — | 0 h | 2 h | Planned | [F-216-T03](#f-216-t03) | — | coding-agents | [PR #1601](https://github.com/voidbrain/nerv/pull/1601) recorded |
+| 🟡 Medium | <a id="f-216-t05"></a>F-216-T05 — The River's running step opens its job; the Dashboard card becomes a summary | — | 0 h | 2 h | Planned | [F-216-T03](#f-216-t03), [F-185-T21](#f-185-t21), `bricks:F-058-T02` | — | coding-agents | [PR #1601](https://github.com/voidbrain/nerv/pull/1601) recorded |
+| 🟣 Very large | **Total** | — | 0 h (0 of 5 steps recorded) | 13.5 h | 0 of 5 completed | | | | |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/F-216.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: F-216-T01: [PR #1601](https://github.com/voidbrain/nerv/pull/1601) recorded · F-216-T02: [PR #1601](https://github.com/voidbrain/nerv/pull/1601) recorded · F-216-T03: [PR #1601](https://github.com/voidbrain/nerv/pull/1601) recorded · F-216-T04: [PR #1601](https://github.com/voidbrain/nerv/pull/1601) recorded · F-216-T05: [PR #1601](https://github.com/voidbrain/nerv/pull/1601) recorded. — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-13 |
+| Verification | Pending |
+| Reviewed | 2026-12-13 |
 
 </details>
 
