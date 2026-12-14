@@ -213,3 +213,28 @@ Zone by zone (mock → built):
 | 11. Planned | differs | One line per slot; the mock draws each slot as a card with its steps and "Drop steps here": F-181-T38. |
 | 12. Unplanned | differs | Steps with Assign to… as built, inside the one plan frame under the fold of a 1036 px window; the mock gives it its own panel: F-181-T38. |
 | 390 px | matches, one gap | The River fills the window below its toolbar (B-361; a browser test at 390 × 844 and 390 × 1600), the toolbar is one row (Find, Zoom, ↓ Now, Plan, ⋯ holding Stack all, the lines switch and + Queue; 🧱 bx-toolbar-overflow, F-006-T22), queue tabs, past, Landing, now line, bands and flow. Differs: the page header above the panel takes about 200 px, Find a step narrows to fit the Italian words and the Zoom label is left to the select's name. |
+
+## Built against the mock (2026-12-14)
+
+𖣂 NERV:F-181-T40, Queue A batch 58, on 🧱 Bricks 0.33.0, the same fixture and window sizes (1440 × 1036, 390 × 844), Queue A folded and Queue B stacked.
+
+![The River as built, 1440 px, 2026-12-14](river-v2/built-2026-12-14-1440.png)
+
+![The River as built, 390 px, 2026-12-14](river-v2/built-2026-12-14-390.png)
+
+Changed: each stacked card's second line says its kind, state, hours and expected finish ("code · to do · 1 h · ~Tue 8 Dec 11:00"; an owner step with no kind "owner check"), and its edge takes its area's colour (F-181-T40). Differences left, mock → built:
+
+| Zone | What is left | Step |
+|---|---|---|
+| Stacked running batch | The mock folds the done steps into "✓ 6 done ▸" first and shows only the next four cards; built lists every open step, so B·1's ten cards fill the window | F-181-T41 after 🧱 Bricks:F-033-T26 |
+| Next waiting batch, day lines | Built draws each later batch at its time, the day line ("Tue 8 Dec") on the rail and "waits on A·1", but under B·1's cards, below the fold; the mock's waiting B·8 is one line "8 steps ▸ · 16 h" | F-181-T41 after 🧱 Bricks:F-033-T26 |
+| Not in a batch yet | Flow or List, ETA rows and milestones are built (zone 8, 2026-12-13) but start below the fold for the same reason | F-181-T41 |
+| Cards | The mock's card is two lines (ID and title, then kind and state left, hours and ETA right); built is three lines (ID, title, one meta line) | 🧱 Bricks:F-033-T26 |
+| Card times | The finish comes from the Workshop forecast, which ignores NERV's batches: B·1's running step reads ~Tue 8 Dec 17:00 at Mon 11:00 | F-181-T43 |
+| Landing | The mock's compact box with "1 of 3 merged" at the zone head's right; built: a badge, a meter line, the chips on a third line; "about 22:40" has no source | F-181-T42 after 🧱 Bricks:F-033-T27 |
+| Calendar | The mock's week starts today (Thu → Wed) and today is picked with its slots under "clicked day"; built starts today (Mon in this fixture) but picks no day ("Pick a day") | F-181-T38 |
+| Run, Planned, Unplanned | The mock's separate panels | F-181-T38 |
+| Day cells | Night and session side by side | 🧱 Bricks:F-033-T25 |
+| Queue heads | ⋯ menu | F-181-T39 |
+| Milestones | Which are key points | F-181-T36 (owner) |
+| 390 px | As on 2026-12-13: the page header takes about 200 px above the panel | — |

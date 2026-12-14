@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "F-224",
+  "kind": "feature",
+  "title": "A finished job proposes its own Open PR card",
+  "priority": "P2",
+  "opened": "2026-12-14",
+  "reviewed": "2026-12-14"
+}
