@@ -87,8 +87,8 @@ function foreignSpec(pkg: Record<string, unknown>): string | undefined {
 }
 
 /**
- * Every lockfile entry that is not exactly as it landed: from the registry with a sha512 integrity, and through the
- * gate. A refusal stops; packages the owner has to decide are listed.
+ * Every lockfile entry that is not exactly as it landed: its own registry tarball (the URL npm gives that name and
+ * version, so an approved name cannot lock another package's code) with a sha512 integrity, and through the gate. A refusal stops; packages the owner has to decide are listed.
  */
 function checkLock(
   text: string,
@@ -107,7 +107,7 @@ function checkLock(
       e.inBundle ||
       typeof e.version !== 'string' ||
       typeof e.resolved !== 'string' ||
-      !e.resolved.startsWith(registry + '/') ||
+      e.resolved !== `${registry}/${name}/-/${name.split('/').pop()}-${e.version}.tgz` ||
       typeof e.integrity !== 'string' ||
       !e.integrity.startsWith('sha512-')
     )

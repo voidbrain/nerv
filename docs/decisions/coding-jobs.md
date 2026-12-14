@@ -142,7 +142,8 @@ another registry integrity: refused. The gate takes no lane or job: nothing but 
 **The install** (F-228-T04, `src/package-install.ts`), while the job's repository lock is still held; a stop
 cancels it. The job wrote its branch, so before npm runs: every dependency in package.json and `overrides` is a
 registry version or range (no URL, path, git, `npm:` alias or GitHub shorthand), and every lockfile entry not exactly
-as it landed on origin's default branch comes from the registry with a sha512 integrity and passes the gate itself
+as it landed on origin's default branch is its own registry tarball (the URL npm gives that name and version, so an
+approved name cannot lock another package's code) with a sha512 integrity and passes the gate itself
 (found by the design review: otherwise npm, outside the sandbox, would fetch any URL the job locked, a channel out of
 a no-network job). Then the branch's package.json and lockfile go into a fresh temporary folder (no `.npmrc` or
 `node_modules`); npm runs there with `--ignore-scripts` (and `npm_config_ignore_scripts`), empty user and global
