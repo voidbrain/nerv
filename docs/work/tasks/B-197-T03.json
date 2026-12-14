@@ -4,10 +4,11 @@
   "parent": "B-197",
   "title": "Verify in CI: the folded Not ranked stack, Add to the end and Commit order with added records",
   "goal": "Verify in CI: the folded Not ranked stack, Add to the end and Commit order with added records",
-  "status": "planned",
+  "status": "closed",
   "acceptance": [
     "Once B-256-T02 puts test/sortable-order.browser.mjs in the CI browser suite, its B-197 cases pass on main CI; then the implemented steps close with that run as evidence",
-    "Read-only: the CI run and the test names are the evidence"
+    "Read-only: the CI run and the test names are the evidence",
+    "2026-12-14, done (closing sweep): B-256 put test/sortable-order.browser.mjs in the CI browser suite (group browser-workshop-d); its B-197 cases passed in CI run 49340681657 (PR head 104eed9ad; web/ unchanged against main 2f188efbe); B-197-T01 and B-197-T02 close on it"
   ],
   "dependsOn": [
     "B-197-T01",
@@ -29,10 +30,10 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "0.25 h agent",
-    "basis": "Estimated 2026-12-10 in the closing sweep F-195-T02. Not a measurement.",
-    "reviewed": "2026-12-10",
-    "agentHours": 0.25
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-10 in the closing sweep F-195-T02. Not a measurement. Closed 2026-12-14 (closing sweep): evidence in the last acceptance line. No actual: a records sweep cannot tell when the step started.",
+    "reviewed": "2026-12-14",
+    "agentHours": 0
   },
   "category": "research",
   "prs": [],

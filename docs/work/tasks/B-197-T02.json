@@ -4,13 +4,14 @@
   "parent": "B-197",
   "title": "Commit order sends records ranked with Add to the end to the Coordinator as added",
   "goal": "Commit order passes the newly ranked records to the Coordinator's reorder job as --added (coordinator:F-025-T05), so a new record opens the reorder PR behind the Orange card like a move; the needs-the-Coordinator-update message is gone",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Tests committed first fail without the fix: added refs parsed and validated, a from: null move read, --added passed only when records are added",
     "Join test across NERV and a fake Coordinator job: HTTP propose with added, Orange card, approval, PR branch carries the new record at its place",
     "Browser test: Add to the end, Commit order, the approval card, PR; no needs-the-Coordinator-update message in either language",
     "2026-12-06, kept implemented (verify sweep): its browser test is not in the CI browser suite (evals/suite.json; B-221-T02), so the UI check ran only locally",
-    "2026-12-10, kept implemented (𖣂 NERV:F-195-T02): #945 merged with every check green; test/sortable-order.browser.mjs, the test for this step, is not in the CI browser suite yet (test/browser-suite-coverage.test.ts AWAITING_FIX, until B-256-T02 makes the draft bar Bricks), so the UI check ran only locally; the check moves to B-197-T03"
+    "2026-12-10, kept implemented (𖣂 NERV:F-195-T02): #945 merged with every check green; test/sortable-order.browser.mjs, the test for this step, is not in the CI browser suite yet (test/browser-suite-coverage.test.ts AWAITING_FIX, until B-256-T02 makes the draft bar Bricks), so the UI check ran only locally; the check moves to B-197-T03",
+    "2026-12-14, closed (closing sweep): Add to the end, Commit order with the approval card and PR, and no needs-the-Coordinator message are asserted in test/sortable-order.browser.mjs, now in the CI browser suite (group browser-workshop-d), green in CI run 49340681657; see B-197-T01"
   ],
   "resources": [
     "src/solution-order.ts",
@@ -37,9 +38,9 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "0 h remaining",
-    "basis": "Estimated 2026-12-03 at agent speed: one optional argument through parse, job call, card and PR body, with tests. Not a measurement.",
-    "reviewed": "2026-12-03",
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-03 at agent speed: one optional argument through parse, job call, card and PR body, with tests. Not a measurement. Closed 2026-12-14 (closing sweep): evidence in the last acceptance line. No actual: a records sweep cannot tell when the step started.",
+    "reviewed": "2026-12-14",
     "agentHours": 0,
     "baselineAgentHours": 1,
     "estimateAgentHours": 1
