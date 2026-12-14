@@ -428,6 +428,55 @@ describe('B-196 gh is found from a service PATH without Homebrew, and a missing 
   });
 });
 
+// B-312-T01: three reorder branches stayed on the coordinator with no PR: the job pushed, the opener failed, and only
+// the local branch was removed. When the PR is not opened, the pushed branch is deleted from the remote too.
+describe('B-312 a branch pushed for a PR that is not opened is deleted from the remote', () => {
+  const setup = async (jobId: string) => {
+    const { repoPath, remotePath } = makeRepoWithBareRemote();
+    const job = await runCodingJobInWorktree(
+      { repoId: 'sample', jobId, prompt: 'Bump value' },
+      [{ id: 'sample', localPath: repoPath, defaultBranch: 'main' }],
+      async (worktreePath) => {
+        writeFileSync(join(worktreePath, 'index.ts'), 'export const value = 7;\n', 'utf8');
+        execFileSync('git', ['-C', worktreePath, 'add', '.'], { stdio: 'pipe' });
+        execFileSync('git', ['-C', worktreePath, 'commit', '-m', 'bump value'], { stdio: 'pipe' });
+        return { testPassed: true, testSummary: '1/1 passed', tokens: 1, costUsd: 0 };
+      },
+    );
+    const onRemote = () =>
+      execFileSync('git', ['-C', remotePath, 'branch', '--list', job.branch], { encoding: 'utf8' }).trim() !== '';
+    const request = { worktreePath: job.worktreePath, branch: job.branch, baseBranch: 'main', title: 'Bump value' };
+    return { onRemote, request };
+  };
+
+  it('an opener that throws: the error reaches the caller and the branch is gone from the remote', async () => {
+    const { onRemote, request } = await setup('b312a');
+    assert.throws(
+      () =>
+        pushBranchAndOpenPr(request, () => {
+          throw new Error('invented opener failure');
+        }),
+      /invented opener failure/,
+    );
+    assert.equal(onRemote(), false);
+  });
+
+  it('an opener that returns no URL: refused, and the branch is gone from the remote', async () => {
+    const { onRemote, request } = await setup('b312b');
+    assert.throws(() => pushBranchAndOpenPr(request, () => ''), /did not return a pull request URL/);
+    assert.equal(onRemote(), false);
+  });
+
+  it('an opened PR keeps its branch', async () => {
+    const { onRemote, request } = await setup('b312c');
+    assert.equal(
+      pushBranchAndOpenPr(request, () => 'https://example.invalid/pull/1').prUrl,
+      'https://example.invalid/pull/1',
+    );
+    assert.equal(onRemote(), true);
+  });
+});
+
 describe('F-091-T01 harness job template', () => {
   it('refuses untagged or branch template references before creating a worktree', async () => {
     const repoPath = makeRepo();
