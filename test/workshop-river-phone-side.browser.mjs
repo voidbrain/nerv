@@ -1,7 +1,7 @@
 // @ts-check
 // F-181-T19 (found in the river v2 review's 390 px screenshot, docs/design/river-v2.md): on a phone the Workshop's
 // side sections (Now, Done, Areas, Arrange, Agent runway) came before the river, about one screen of scrolling. While
-// the river shows they are not drawn (F-181-T35: the River has the panel's width) and Steps in the River's head leads
+// the river shows they are not drawn (F-181-T35: the River has the panel's width) and the view picker (B-381) leads
 // back to the step view with them. No horizontal scroll at 390 px; Italian and English; axe clean. In Chrome (run
 // `npm run build` first). Neutral invented data.
 import { test } from 'node:test';
@@ -77,7 +77,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         await until(`!!document.querySelector('[data-testid="wg-view-river"] button')`, 10000);
         await evaluate(`document.querySelector('[data-testid="wg-view-river"] button').click()`);
         await until(`!!document.querySelector('[data-testid="wg-river"] bx-river')`, 10000);
-        // F-181-T35 (the mock): the River draws no side column and no toggle; Steps in its head leads back.
+        // F-181-T35 (the mock): the River draws no side column and no toggle; the view picker leads back (B-381).
         await until(`!${toggle}`, 5000);
         assert.equal(await evaluate(side), false, 'the side sections are not drawn while the river shows');
         const riverTop = await evaluate(
@@ -90,10 +90,10 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           violations: [],
           undecided: [],
         });
-        // Steps brings the step view back with its side sections.
-        await evaluate(`document.querySelector('[data-testid="rv-back"]').click()`);
+        // The Graph brings the step view back with its side sections.
+        await evaluate(`document.querySelector('[data-testid="wg-view-graph"] button').click()`);
         await until(`${toggle}?.getAttribute('aria-expanded') === 'true'`, 5000);
-        assert.equal(await evaluate(side), true, 'Steps brings the side sections back');
+        assert.equal(await evaluate(side), true, 'the Graph brings the side sections back');
         assert.equal(await evaluate(`${toggle}.getAttribute('aria-label')`), w.hide);
         assert.equal(await evaluate(`document.documentElement.scrollWidth <= 391`), true, 'no horizontal scroll');
         assert.deepEqual(errors, [], 'no page errors');

@@ -1,7 +1,8 @@
 // @ts-check
 // F-170-T20: the Timeline's Fastest order in Chrome (run `npm run build` first), across the panel and the coordinator's
-// reorder job: everything with the area order free to move puts the area with the longest chain first, saves it as
-// the positions draft, shows the days each area gains, and Confirm ends as the reorder PR behind the Orange card.
+// reorder job: everything with the area order free to move puts the area with the longest chain first, pins each
+// area's chain head in Now (F-170-T28), saves it as the positions draft, shows the days each area gains, and Confirm
+// ends as the reorder PR behind the Orange card.
 // Italian and English; axe clean. Neutral invented data.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -19,8 +20,18 @@ import { makeFakeCoordinator, writeSolutionHome } from './fixtures/solution-orde
 
 const PR_URL = 'https://github.com/example/solution/pull/9';
 const WORDS = {
-  en: { title: 'Fastest order', sooner: 'days sooner', draft: /Draft saved/ },
-  it: { title: 'Ordine più rapido', sooner: 'giorni prima', draft: /Bozza salvata/ },
+  en: {
+    title: 'Fastest order',
+    sooner: 'days sooner',
+    draft: /Draft saved/,
+    pins: 'Pins in Now: F-002-T01, F-001-T01.',
+  },
+  it: {
+    title: 'Ordine più rapido',
+    sooner: 'giorni prima',
+    draft: /Bozza salvata/,
+    pins: 'Fissa in Adesso: F-002-T01, F-001-T01.',
+  },
 };
 const q = (sel) => `document.querySelector(${JSON.stringify(sel)})`;
 
@@ -102,14 +113,17 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           await evaluate(`${q('[data-testid="ff-move-areas"]')}.click()`);
           await evaluate(`${q('[data-testid="ff-run"]')}.click()`);
           await until(`!!${q('[data-testid="ff-gains"]')}`, 30000);
-          assert.match(await evaluate(`${q('[data-testid="ff-status"]')}.textContent`), WORDS[language].draft);
+          const status = await evaluate(`${q('[data-testid="ff-status"]')}.textContent`);
+          assert.match(status, WORDS[language].draft);
+          // F-170-T28: the head of each area's longest chain is pinned in Now, the longest chain first.
+          assert.ok(status.includes(WORDS[language].pins), status);
           assert.match(
             await evaluate(`${q('[data-testid="ff-gains"]')}.innerText`),
             new RegExp(WORDS[language].sooner),
           );
           // The proposal is the Workshop's positions draft: the area with the longest chain first.
           await until(
-            `fetch('/api/live-index/positions/draft', { headers: { authorization: 'Bearer ${token}' } }).then((r) => r.json()).then((d) => d.draft?.request.areaOrder.join() === 'alpha:docs,alpha:core,beta:core')`,
+            `fetch('/api/live-index/positions/draft', { headers: { authorization: 'Bearer ${token}' } }).then((r) => r.json()).then((d) => d.draft?.request.areaOrder.join() === 'alpha:docs,alpha:core,beta:core' && d.draft.request.positions.now.join() === 'alpha:F-002-T01,alpha:F-001-T01')`,
             10000,
           );
 
