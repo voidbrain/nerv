@@ -1,0 +1,46 @@
+{
+  "version": 1,
+  "id": "F-170-T32",
+  "parent": "F-170",
+  "title": "Timeline forecast follows a draft's area order and the owner's queues",
+  "goal": "A positions draft's area order and queue membership change the forecast, so dragging an area row or a step into another Batches row (F-170-T13) redraws the Gantt",
+  "status": "planned",
+  "acceptance": [
+    "Found 2026-12-14 while starting F-170-T13: orderAfterPositions (src/workshop-positions.ts) follows a draft's Now pins and area positions but not its areaOrder, so an area moved in a draft does not move its steps in the order the forecast reads",
+    "src/forecast.ts gives each agent step the first free queue; the Batches rows are those computed queues, not the owner's queues (positions.queues, F-185-T02), so a step dragged into another Batches row or a batch row moved first has nothing in the forecast to change",
+    "The forecast reads a draft's area order; a step in an owner's queue runs on that queue, in that queue's order, the others as today (or as the owner decides: question in F-170-T13's notes)",
+    "Tests failing first in test/forecast.test.ts and test/workshop-positions.test.ts"
+  ],
+  "dependsOn": [
+    "F-170-T11"
+  ],
+  "resources": [
+    "src/forecast.ts",
+    "src/workshop-positions.ts",
+    "test/forecast.test.ts",
+    "test/workshop-positions.test.ts",
+    "docs/work/records/F-170.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "2 h agent",
+    "basis": "Estimated 2026-12-14 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-14",
+    "agentHours": 2
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "workshop-and-planning"
+  ]
+}
