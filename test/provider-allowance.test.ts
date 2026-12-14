@@ -1,0 +1,199 @@
+// F-170-T25: each provider's weekly allowance in agent hours and the cap it puts on the forecast (owner 2026-12-14,
+// "T25 ok"). Invented steps, jobs and snapshots only.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { forecast } from '../src/forecast.ts';
+import type { WorkGraphNode } from '../src/live-index.ts';
+import type { UsageProvider } from '../src/usage-allowance.ts';
+import { landedByProvider, providerAllowances, type AllowancePlan } from '../src/provider-allowance.ts';
+
+const HOUR = 3_600_000;
+const DAY = 24 * HOUR;
+const now = new Date(2030, 0, 7, 9, 0).getTime();
+
+const node = (id: string, over: Partial<WorkGraphNode> = {}): WorkGraphNode => ({
+  id: 'alpha:' + id,
+  repo: 'alpha',
+  stepId: id,
+  parent: null,
+  kind: 'step',
+  title: 'Step ' + id,
+  lane: 'agent',
+  runner: null,
+  areas: [],
+  area: 'misc',
+  areaRank: null,
+  pinned: false,
+  block: null,
+  placement: null,
+  ownerKind: null,
+  remainingHours: null,
+  agentHours: 4,
+  ownerHours: null,
+  estimate: 4,
+  estimateMissing: false,
+  actualHours: null,
+  status: 'planned',
+  state: 'available',
+  source: { repo: 'alpha', file: null, commit: null, url: null },
+  slack: null,
+  earliestStart: null,
+  earliestStartAtLeast: false,
+  implementedOn: null,
+  closedOn: null,
+  notBefore: null,
+  prs: [],
+  category: null,
+  agentReady: null,
+  claim: null,
+  onCriticalPath: false,
+  dependsOn: [],
+  unlocks: [],
+  mustFollow: [],
+  mustPrecede: [],
+  ...over,
+});
+
+const flat = { hoursPerDay: null, medianRatio: 1, highRatio: 1, samples: 0 };
+const job = (step: string, agent: string, started: string, billing?: 'api-credit') => ({
+  repoId: 'alpha',
+  stepId: step,
+  agent,
+  started,
+  ...(billing ? { billing } : {}),
+});
+const landed = (id: string, daysAgo: number, actualHours: number | null, agentHours = 4) =>
+  node(id, {
+    state: 'done',
+    status: 'closed',
+    closedOn: new Date(now - daysAgo * DAY).toISOString(),
+    actualHours,
+    agentHours,
+  });
+const week = (usedPercent: number, resetsAt: number | null) => ({
+  bucket: 'week',
+  letter: 'W',
+  windowMinutes: 10080,
+  usedPercent,
+  expectedPercent: null,
+  tone: 'ok' as const,
+  resetsAt: resetsAt === null ? null : new Date(resetsAt).toISOString(),
+});
+const usage = (provider: string, windows: UsageProvider['windows']): UsageProvider => ({
+  provider,
+  observedAt: new Date(now).toISOString(),
+  ageMinutes: 0,
+  windows,
+});
+
+test("F-170-T25: the last 7 days' landed agent hours count for the provider of the newest job on each step", () => {
+  const nodes = [
+    landed('A', 1, 3),
+    landed('B', 2, null, 5),
+    landed('C', 3, 2),
+    landed('D', 3, 7),
+    landed('E', 8, 9),
+    landed('F', 1, 4),
+    landed('G', 1, 6),
+    node('H', { closedOn: new Date(now - DAY).toISOString(), lane: 'owner', ownerHours: 1 }),
+  ];
+  const jobs = [
+    job('A', 'codex', '2030-01-05T08:00:00Z'),
+    job('A', 'claude', '2030-01-06T08:00:00Z'),
+    job('B', 'claude', '2030-01-05T08:00:00Z'),
+    job('C', 'codex', '2030-01-04T08:00:00Z'),
+    job('D', 'claude-sdk', '2030-01-04T08:00:00Z', 'api-credit'),
+    job('E', 'claude', '2029-12-30T08:00:00Z'),
+    job('F', 'opencode', '2030-01-06T08:00:00Z'),
+    job('H', 'claude', '2030-01-06T08:00:00Z'),
+  ];
+  // A: the newest job (claude) counts its 3 actual hours; B its 5-hour estimate; C codex; D API credit, F a local model,
+  // G no job, E older than 7 days and H the owner's: none.
+  assert.deepEqual(landedByProvider(nodes, jobs, now), { claude: 8, codex: 2 });
+});
+
+test("F-170-T25: a provider's allowance is its landed hours over the week's share used, else 'allowance unknown'", () => {
+  const resets = now + 2 * DAY;
+  const a = providerAllowances(
+    [
+      usage('claude', [week(40, resets)]),
+      usage('codex', [week(10, resets)]),
+      usage('antigravity', [{ ...week(30, resets), bucket: 'session', letter: 'S', windowMinutes: 300 }]),
+      usage('gemini', [week(0, resets)]),
+    ],
+    { claude: 8, antigravity: 3, gemini: 2 },
+  );
+  assert.deepEqual(a, [
+    { provider: 'claude', hours: 20, used: 0.4, resetsAt: resets },
+    // No landed work, no weekly window, nothing used this week: unknown.
+    { provider: 'codex', hours: null, used: 0.1, resetsAt: resets },
+    { provider: 'antigravity', hours: null, used: 0, resetsAt: null },
+    { provider: 'gemini', hours: null, used: 0, resetsAt: resets },
+  ]);
+});
+
+const two = [node('A', { placement: 1 }), node('B', { placement: 2 })];
+const claudeWeek = (hours: number | null, used: number): AllowancePlan => ({
+  queues: { 1: 'claude' },
+  providers: [{ provider: 'claude', hours, used, resetsAt: now + 2 * DAY }],
+});
+const starts = (allowance?: AllowancePlan, extra: object = {}) =>
+  forecast(two, { queues: 1, hoursPerDay: 8, ...(allowance ? { allowance } : {}), ...extra }, flat, now).items.map(
+    (i) => [i.id.slice(6), (i.start - now) / HOUR],
+  );
+
+test('F-170-T25: a week whose allowance runs out moves the next step to the week after; hours a day stay', () => {
+  // 10 h a week, half used: A's 4 h fit (5 + 4), B's would make 13: it starts when the week resets, two days on.
+  assert.deepEqual(starts(claudeWeek(10, 0.5)), [
+    ['A', 0],
+    ['B', 48],
+  ]);
+  // Without an allowance, or with room for both, B follows A at 8 h a day (4 h of work is half a day).
+  assert.deepEqual(starts(), [
+    ['A', 0],
+    ['B', 12],
+  ]);
+  assert.deepEqual(starts(claudeWeek(20, 0.5)), starts());
+});
+
+test("F-170-T25: 'allowance unknown' and a local model keep today's speed", () => {
+  assert.deepEqual(starts(claudeWeek(null, 0.5)), starts());
+  assert.deepEqual(starts({ ...claudeWeek(10, 0.5), queues: { 1: null } }), starts());
+});
+
+test('F-170-T25: what-if: switching the queue to another provider, or a plan upgrade for chosen weeks', () => {
+  const both: AllowancePlan = {
+    queues: { 1: 'codex' },
+    providers: [...claudeWeek(10, 0.5).providers, { provider: 'codex', hours: 40, used: 0.1, resetsAt: now + DAY }],
+  };
+  assert.deepEqual(starts(both), starts());
+  // Twice the allowance this week: B fits; an upgrade from next week on leaves this week as it was.
+  const up = (from: number) => ({ ...claudeWeek(10, 0.5), upgrade: { provider: 'claude', factor: 2, from, weeks: 1 } });
+  assert.deepEqual(starts(up(0)), starts());
+  assert.deepEqual(starts(up(1)), starts(claudeWeek(10, 0.5)));
+});
+
+test('F-170-T25: a night queue on a cloud provider uses its allowance; moved to a local model it leaves it to the day', () => {
+  const nights = [
+    {
+      queue: 2,
+      runner: 'claude' as const,
+      model: 'default',
+      from: '23:00',
+      to: '05:00',
+      batch: null,
+      drafts: ['alpha:N'],
+    },
+  ];
+  const nodes = [...two, node('N', { placement: 3, agentHours: 2 })];
+  const run = (queues: AllowancePlan['queues']) =>
+    forecast(
+      nodes,
+      { queues: 1, hoursPerDay: 8, nights, allowance: { ...claudeWeek(12, 0.25), queues } },
+      flat,
+      now,
+    ).items.find((i) => i.id === 'alpha:B')!.start;
+  // 12 h, 3 used: the night's 2 h and A's 4 h leave 3 h, so B's 4 h wait for the reset; on a local model B fits.
+  assert.equal(run({ 1: 'claude', 2: 'claude' }), now + 2 * DAY);
+  assert.equal(run({ 1: 'claude', 2: null }), now + 12 * HOUR);
+});
