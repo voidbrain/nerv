@@ -5,6 +5,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { after, test } from 'node:test';
+import { fileURLToPath } from 'node:url';
 import { bomCheckInbox, BLUEPRINTS_SERVER } from '../src/blueprints-bom.ts';
 import { McpClient } from '../src/mcp.ts';
 import type { ProcessClient } from '../src/process-client.ts';
@@ -13,7 +14,7 @@ import { callGrantedMcp } from '../src/runtime-tools.ts';
 const CONTRACT = JSON.parse(
   readFileSync(new URL('fixtures/blueprints-bom-check-answer.json', import.meta.url), 'utf8'),
 ) as { inbox: string };
-const FAKE = new URL('fixtures/fake-blueprints-mcp.mjs', import.meta.url).pathname;
+const FAKE = fileURLToPath(new URL('fixtures/fake-blueprints-mcp.mjs', import.meta.url));
 
 const clients: McpClient[] = [];
 after(() => clients.forEach((c) => c.close()));
