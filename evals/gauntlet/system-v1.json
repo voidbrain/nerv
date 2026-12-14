@@ -232,11 +232,6 @@
         "test/pwa.browser.mjs",
         "test/browser-click.browser.mjs",
         "test/diyfpv-read.browser.mjs",
-        "test/updater-status.browser.mjs",
-        "test/doctor-run.browser.mjs",
-        "test/dashboard-shell.browser.mjs",
-        "test/live-index.browser.mjs",
-        "test/health-diagnostics.browser.mjs",
         "test/fixtures/browser.mjs"
       ]
     },
@@ -412,6 +407,11 @@
         "src/",
         "shared/",
         "web/",
+        "test/updater-status.browser.mjs",
+        "test/doctor-run.browser.mjs",
+        "test/dashboard-shell.browser.mjs",
+        "test/live-index.browser.mjs",
+        "test/health-diagnostics.browser.mjs",
         "test/fixtures/browser.mjs"
       ]
     },
