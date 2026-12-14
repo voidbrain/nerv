@@ -302,7 +302,9 @@ export class CodingJobsCard {
         ? t.cjCompleted
         : state === 'cancelled'
           ? t.cjCancelled
-          : t.cjFailed;
+          : state === 'not_started'
+            ? t.cjNotStarted
+            : t.cjFailed;
   }
 
   /** F-090-T12: an action is proposed to the service; the owner's card decides it ("Waiting for you"). */

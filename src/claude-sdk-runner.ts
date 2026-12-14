@@ -41,26 +41,66 @@ export function apiCreditKeyStatus(home: string): string {
 }
 
 /**
- * Each API-credit job's cost by the owner's local day, for the day cap. A job reserves its whole budget when it starts
- * and settles to its reported cost when it ends; without a result (cancel, timeout, SDK error) the reservation stays.
+ * Each API-credit job's cost by the owner's local day, for the day cap. A job holds a reservation of its budget while it
+ * runs and settles it to the proxy's count of its real usage on every end: a result, a cancel, a timeout or an error
+ * (B-387). The cap counts settled spend plus the reservations of jobs still running: a reservation left by a process
+ * that is gone holds nothing.
  */
 export class ApiCreditSpend {
   private readonly db: DatabaseSync;
-  constructor(db: DatabaseSync) {
+  private readonly alive: (pid: number) => boolean;
+  constructor(db: DatabaseSync, alive: (pid: number) => boolean = pidAlive) {
     this.db = db;
+    this.alive = alive;
     db.exec('CREATE TABLE IF NOT EXISTS api_credit_spend(day TEXT NOT NULL, usd REAL NOT NULL)');
+    const columns = (db.prepare('PRAGMA table_info(api_credit_spend)').all() as { name: string }[]).map((c) => c.name);
+    // B-387: rows from before held the reservation as spend; they stay settled.
+    if (!columns.includes('holder')) db.exec('ALTER TABLE api_credit_spend ADD COLUMN holder INTEGER');
   }
+  /** Settled spend (a cost already known). */
   add(day: string, usd: number): number {
     return Number(this.db.prepare('INSERT INTO api_credit_spend(day, usd) VALUES(?, ?)').run(day, usd).lastInsertRowid);
   }
-  settle(id: number, usd: number): void {
-    this.db.prepare('UPDATE api_credit_spend SET usd = ? WHERE rowid = ?').run(usd, id);
+  /** A running job's reservation, held by this process until it settles. */
+  reserve(day: string, usd: number): number {
+    return Number(
+      this.db.prepare('INSERT INTO api_credit_spend(day, usd, holder) VALUES(?, ?, ?)').run(day, usd, process.pid)
+        .lastInsertRowid,
+    );
   }
-  spentOn(day: string): number {
-    const row = this.db.prepare('SELECT COALESCE(SUM(usd), 0) AS usd FROM api_credit_spend WHERE day = ?').get(day) as {
-      usd: number;
+  settle(id: number, usd: number): void {
+    this.db.prepare('UPDATE api_credit_spend SET usd = ?, holder = NULL WHERE rowid = ?').run(usd, id);
+  }
+  /** The day's settled spend, and the reservations of jobs still running. */
+  usedOn(day: string): { settled: number; held: number } {
+    const settled = this.db
+      .prepare('SELECT COALESCE(SUM(usd), 0) AS usd FROM api_credit_spend WHERE day = ? AND holder IS NULL')
+      .get(day) as { usd: number };
+    const held = this.db
+      .prepare('SELECT holder, usd FROM api_credit_spend WHERE day = ? AND holder IS NOT NULL')
+      .all(day) as { holder: number; usd: number }[];
+    return {
+      settled: round(Number(settled.usd)),
+      held: round(held.filter((r) => this.alive(Number(r.holder))).reduce((sum, r) => sum + Number(r.usd), 0)),
     };
-    return Math.round(Number(row.usd) * 1e6) / 1e6;
+  }
+  /** What counts against the day cap: settled spend plus live reservations. */
+  spentOn(day: string): number {
+    const { settled, held } = this.usedOn(day);
+    return round(settled + held);
+  }
+}
+
+const round = (n: number) => Math.round(n * 1e6) / 1e6;
+
+function pidAlive(pid: number): boolean {
+  if (pid === process.pid) return true;
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (e) {
+    // EPERM: the process exists under another user; counting it errs on the side of the cap.
+    return (e as NodeJS.ErrnoException).code === 'EPERM';
   }
 }
 
@@ -139,18 +179,21 @@ export function createClaudeSdkRunner(options: ClaudeSdkRunnerOptions): CodingJo
     const key = options.credit.key();
     if (!key) throw new Error('setup: no API-credit key: run nerv job key (it asks for the key without showing it)');
     const day = options.today();
-    const spent = options.spend.spentOn(day);
-    const left = options.caps.dayUsd - spent;
+    const used = options.spend.usedOn(day);
+    const left = round(options.caps.dayUsd - used.settled - used.held);
     if (left <= 0)
       return {
+        notStarted: true,
         testPassed: false,
-        testSummary: `Not started: the daily API-credit cap of ${usd(options.caps.dayUsd)} is reached (${usd(spent)} spent today).`,
+        testSummary:
+          `Not started: the daily API-credit cap of ${usd(options.caps.dayUsd)} is reached ` +
+          `(${usd(used.settled)} spent today, ${usd(used.held)} held by running jobs).`,
         tokens: 0,
         costUsd: 0,
       };
     const budget = Math.min(options.caps.jobUsd, left);
     // Reserved before the run, so a job started meanwhile sees it; settled to the cost when the result arrives.
-    const reservation = options.spend.add(day, budget);
+    const reservation = options.spend.reserve(day, budget);
     let grant: CreditGrant;
     try {
       grant = await options.credit.grant(budget);
@@ -221,8 +264,9 @@ export function createClaudeSdkRunner(options: ClaudeSdkRunnerOptions): CodingJo
           },
           // B-375: the code a command runs (tests and scripts the agent wrote) is confined as well.
           sandbox: jobSandbox(worktree, env),
-          // The owner's own settings only: the repository's hooks, MCP servers and allow rules are not loaded.
-          settingSources: ['user'],
+          // B-385: no settings file: neither the repository's hooks, MCP servers and allow rules nor the owner's own
+          // (their hooks ran in the job session and one failed it). The rules a job needs are the options above.
+          settingSources: [],
           systemPrompt: { type: 'preset', preset: 'claude_code', append: JOB_RULES },
           maxBudgetUsd: budget,
           abortController,
@@ -254,8 +298,8 @@ export function createClaudeSdkRunner(options: ClaudeSdkRunnerOptions): CodingJo
       throw new Error(hide(`claude-sdk could not run: ${err instanceof Error ? err.message : String(err)}`));
     } finally {
       grant.revoke();
-      // Without a result the reservation stays, unless the proxy already counted more.
-      if (!settled) options.spend.settle(reservation, Math.max(budget, grant.usage().costUsd));
+      // B-387: without a result (cancel, timeout, error) the reservation settles to what the proxy counted.
+      if (!settled) options.spend.settle(reservation, grant.usage().costUsd);
       clearTimeout(timer);
       signal.removeEventListener('abort', onAbort);
     }

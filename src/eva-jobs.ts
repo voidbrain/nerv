@@ -10,7 +10,7 @@ import type { Eva03JobResult, Eva03LedgerEvent } from './eva-runner.ts';
  * found still running after a restart, keeps its lock until the owner reconciles it; a replay of a job ID never runs.
  */
 export type EvaReceiptState =
-  'running' | 'completed' | 'failed' | 'timed_out' | 'cancelled' | 'uncertain' | 'reconciled';
+  'running' | 'completed' | 'failed' | 'timed_out' | 'cancelled' | 'not_started' | 'uncertain' | 'reconciled';
 
 export interface EvaReceipt {
   readonly id: string;

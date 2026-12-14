@@ -227,11 +227,12 @@ export class CodingJobs {
           this.deps.notify(limited);
           return res;
         }
-        this.jobs.finish(
-          `coding-${runId}`,
-          res.status === 'completed' ? 'completed' : res.status === 'cancelled' ? 'cancelled' : 'failed',
-          res.testResult.summary,
-        );
+        this.jobs.finish(`coding-${runId}`, res.status, res.testResult.summary);
+        // B-387: a refused job never ran; it does not read as a completed one.
+        if (res.status === 'not_started') {
+          this.deps.notify(`Coding job ${runId} (${repo.id}, ${input.agent}) did not start. ${res.testResult.summary}`);
+          return res;
+        }
         this.deps.notify(
           `Coding job ${runId} (${repo.id}, ${input.agent}${input.model ? ' ' + input.model : ''}${input.agent === 'claude-sdk' ? ', API credit' : ''}) ${res.status}: ` +
             `${res.testResult.passed ? 'agent reports success' : 'agent reports a problem'}; branch ${res.branch}; ` +
