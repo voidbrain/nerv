@@ -58,5 +58,12 @@
   ],
   "areas": [
     "workshop-and-planning"
+  ],
+  "relates": [
+    {
+      "step": "F-217-T02",
+      "kind": "distinct",
+      "why": "Same filter, different page: River and Backlog each compute their own forecast, so each needs its own failing test and change."
+    }
   ]
 }
