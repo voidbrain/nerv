@@ -334,10 +334,16 @@ function zoomBucket(now: number, t: number | null, zoom: PoolZoom): Bucket {
 }
 
 /**
+ * F-181-T44 (owner rule, F-181-T36): the open steps a feature needs before the future draws its milestone.
+ */
+export const MILESTONE_FEATURE_STEPS = 5;
+
+/**
  * F-181-T14 (river v2, docs/design/river-v2.md, second pass): the river's pool under the queues: the open steps in no
  * batch of `plan` (owner steps too; not blocked, awaiting verification or `parked`), in Workshop order under estimate
- * labels from their forecast start, each with the batches and pool steps it needs; and the milestones (an area or a
- * feature whose open steps all land) under the group where the forecast places their last landing.
+ * labels from their forecast start, each with the batches and pool steps it needs; and the milestones (an area whose
+ * open steps all land, or a feature with at least MILESTONE_FEATURE_STEPS open steps) under the group where the
+ * forecast places their last landing.
  */
 export function riverPool(
   nodes: readonly WorkGraphNode[],
@@ -393,12 +399,23 @@ export function riverPool(
   }
   const ordered = [...groups.values()].sort((a, b) => a.rank - b.rank);
   const ends = new Map<string, { kind: 'area' | 'feature'; ref: string; at: number; steps: string[] }>();
+  const openSteps = new Map<string, number>();
+  for (const n of nodes)
+    if (n.kind === 'step' && n.state !== 'done' && n.parent !== null) {
+      const ref = `${n.repo}:${n.parent}`;
+      openSteps.set(ref, (openSteps.get(ref) ?? 0) + 1);
+    }
   for (const n of nodes) {
     const i = item.get(n.id);
     if (!i || n.kind !== 'step' || n.state === 'done') continue;
     const refs: ['area' | 'feature', string | null][] = [
       ['area', n.area === 'misc' ? null : `${n.repo}:${n.area}`],
-      ['feature', n.parent === null ? null : `${n.repo}:${n.parent}`],
+      [
+        'feature',
+        n.parent === null || (openSteps.get(`${n.repo}:${n.parent}`) ?? 0) < MILESTONE_FEATURE_STEPS
+          ? null
+          : `${n.repo}:${n.parent}`,
+      ],
     ];
     for (const [kind, ref] of refs) {
       if (ref === null) continue;
