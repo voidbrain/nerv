@@ -685,7 +685,7 @@ export const messages = {
       'Propone un ordine che finisce prima l’obiettivo scelto: le catene più lunghe prima, mai un passo prima di un suo prerequisito. È una bozza: nulla cambia fino a Conferma.',
     ffDraft:
       'Bozza salvata: l’obiettivo arriva {days} giorni prima. Conferma invia la proposta di riordino; Scarta torna all’ordine di prima.',
-    ffPins: 'Aggiunge in Adesso: {steps}.',
+    ffPins: 'Fissa in Adesso: {steps}.',
     ffNoPositions: 'Le posizioni non si leggono ora: riprova più tardi.',
     ffGains: 'Giorni guadagnati per area',
     ffColArea: 'Area',
