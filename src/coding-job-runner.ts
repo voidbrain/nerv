@@ -262,7 +262,7 @@ export class CodingJobs {
   }
 
   /**
-   * F-224: a job that completed with passing checks and commits of its own proposes its Open PR card. A failed,
+   * F-224: a job that completed, whose agent reports success, with commits of its own proposes its Open PR card. A failed,
    * cancelled or limited run proposes none, and neither does a branch whose newest commit is NERV's WIP commit of a
    * stopped run (B-383): the owner opens that one from the job view if they want it.
    */

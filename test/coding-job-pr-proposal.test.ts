@@ -40,13 +40,14 @@ function setup(steps: Step[], dbPath?: string) {
   writeFileSync(join(repo, 'a.txt'), '1\n');
   git(repo, 'add', '.');
   git(repo, 'commit', '-qm', 'a');
+  const notes: string[] = [];
   const store = new Store(dbPath ?? join(root, 'nerv.db'));
   stores.push(store);
   store.codingJobs = new CodingJobs({
     db: store.db,
     allowlist: () => [{ id: 'sample', localPath: repo, defaultBranch: 'main' }],
     runnerFor: () => async (worktree) => steps.shift()!(worktree),
-    notify: () => {},
+    notify: (line) => notes.push(line),
     proposePr: (proposal) => store.proposeCodingPr(proposal),
   });
   const sortie = store.ledger.openSortie('owner', 'job', 'trusted');
@@ -65,7 +66,7 @@ function setup(steps: Step[], dbPath?: string) {
     await store.codingJobs!.settled(jobId);
     return jobId;
   };
-  return { store, sortie, cards, run, repo };
+  return { store, sortie, cards, run, repo, notes };
 }
 
 describe('F-224 a finished job proposes its own Open PR card', () => {
@@ -159,5 +160,43 @@ describe('F-224 a finished job proposes its own Open PR card', () => {
       n: number;
     };
     assert.equal(Number(count.n), 1);
+  });
+
+  it('after the owner rejects the card, the next finished run proposes again', async () => {
+    const { store, sortie, cards, run } = setup([
+      (w) => {
+        commit()(w);
+        return ok;
+      },
+      (w) => {
+        commit('fix')(w);
+        return ok;
+      },
+    ]);
+    const jobId = await run();
+    const id = store.db.prepare('SELECT id FROM approvals WHERE decision IS NULL').get() as { id: string };
+    store.decide(id.id, 'reject', 'owner');
+    const follow = store.codingJobs!.followUp({ jobId, prompt: 'fix' }, sortie);
+    await store.codingJobs!.settled(follow.runId);
+    assert.deepEqual(
+      cards().map((c) => c.decision),
+      ['reject', null],
+    );
+  });
+
+  it('a card that cannot be made tells the owner, and the job still ends', async () => {
+    const { store, cards, run, notes } = setup([
+      (w) => {
+        commit()(w);
+        return ok;
+      },
+    ]);
+    store.proposeCodingPr = () => {
+      throw new Error('This base is on standby.');
+    };
+    await run();
+    assert.equal(cards().length, 0);
+    assert.match(notes.at(-1)!, /Open PR card could not be proposed \(This base is on standby\.\)/);
+    assert.equal(store.codingJobs!.list()[0]!.state, 'completed');
   });
 });

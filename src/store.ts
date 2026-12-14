@@ -262,19 +262,26 @@ export class Store {
     return this.codingJobsValue;
   }
   /**
-   * F-224: a finished job's Open PR card, through the same gate as the job view's button: Orange with no Casper verdict,
-   * so it always waits for the owner. One card per job branch, read from the ledger so a restart adds none. Returns the
-   * card's approval id, or undefined when the branch already has one.
+   * F-224: a finished job's Open PR card, through the same gate as the job view's button; `coding.push_pr` is a card
+   * tool, so it always waits for the owner. One live card per job branch, read from the ledger so a follow-up or a
+   * restart adds none while one waits or was approved; after a rejected or expired card the next finished run proposes
+   * again. Returns the card's approval id, or undefined when the branch already has one.
    */
   proposeCodingPr(proposal: CodingPrProposal): string | undefined {
     const { args } = proposal;
     const proposed = this.db
       .prepare(
-        "SELECT 1 FROM actions WHERE tool='coding.push_pr' AND json_extract(args,'$.branch')=? AND json_extract(args,'$.worktreePath')=? LIMIT 1",
+        "SELECT 1 FROM actions x JOIN approvals a ON a.action_id=x.id WHERE x.tool='coding.push_pr' AND (a.decision IS NULL OR a.decision='approve') AND json_extract(x.args,'$.branch')=? AND json_extract(x.args,'$.worktreePath')=? LIMIT 1",
       )
       .get(args.branch, args.worktreePath);
     if (proposed) return undefined;
-    const sortieId = this.ledger.openSortie(OWNER_SOURCE, `Open PR for coding job ${proposal.jobId}`, 'trusted');
+    // Before the sortie opens: on a standby base nothing is left behind.
+    this.assertActiveCoordinator();
+    const sortieId = this.ledger.openSortie(
+      OWNER_SOURCE,
+      `NERV proposes: Open PR for coding job ${proposal.jobId}`,
+      'trusted',
+    );
     const result = this.runAction(sortieId, { tool: 'coding.push_pr', stage: 'production', args: { ...args } });
     if (result.outcome !== 'approval' || !result.approvalId)
       throw new Error(`the gate answered ${result.outcome}: ${result.reason}`);

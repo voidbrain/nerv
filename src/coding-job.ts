@@ -437,7 +437,7 @@ export interface JobBranchCommits {
 
 /**
  * F-224: the commits a job's branch holds beyond its base. Git runs in the repository's own checkout, never in the job
- * worktree whose `.git` file the agent can rewrite (B-376), with only PATH and HOME from NERV's environment.
+ * worktree whose `.git` file the agent can rewrite (B-383), with only PATH and HOME from NERV's environment.
  */
 export function jobBranchCommits(repo: AllowedCodingRepo, branch: string): JobBranchCommits {
   const repoPath = resolve(repo.localPath);
@@ -455,7 +455,8 @@ export function jobBranchCommits(repo: AllowedCodingRepo, branch: string): JobBr
   return {
     base,
     count: Number(run(['rev-list', '--count', `${base}..${ref}`])),
-    tip: run(['log', '-1', '--format=%s', ref]),
+    // for-each-ref, not log: log honours log.showSignature and gpg.program from the shared config a job can write.
+    tip: run(['for-each-ref', '--format=%(subject)', ref]),
     stat: run(['diff', '--stat', `${base}...${ref}`]),
   };
 }
