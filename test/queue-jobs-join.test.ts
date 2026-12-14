@@ -71,119 +71,134 @@ async function until<T>(what: string, read: () => T | undefined | Promise<T | un
   }
 }
 
-describe('F-185-T04 the join: settings save → card → approve → a fake agent in the nervous process', () => {
-  const roots: string[] = [];
-  after(() => roots.forEach((r) => rmSync(r, { recursive: true, force: true })));
+// codingRepos takes only POSIX absolute paths (src/config.ts), so coding jobs, and these tests, run on macOS and Linux only.
+describe(
+  'F-185-T04 the join: settings save → card → approve → a fake agent in the nervous process',
+  { skip: process.platform === 'win32' },
+  () => {
+    const roots: string[] = [];
+    after(() => roots.forEach((r) => rmSync(r, { recursive: true, force: true })));
 
-  it('one card, its approval starts the first step, the job end starts the next', { timeout: 120_000 }, async () => {
-    const home = mkdtempSync(join(tmpdir(), 'nerv-queue-jobs-join-'));
-    roots.push(home);
-    const repo = join(home, 'repos', 'alpha');
-    mkdirSync(repo, { recursive: true });
-    execFileSync('git', ['init', '-q', '-b', 'main', repo]);
-    writeFileSync(join(repo, 'a.txt'), '1\n');
-    execFileSync('git', ['-C', repo, 'add', '.']);
-    execFileSync('git', ['-C', repo, '-c', 'user.email=t@example.invalid', '-c', 'user.name=t', 'commit', '-qm', 'a']);
-    const index = await fakeIndex();
-    const url = `http://127.0.0.1:${(index.address() as AddressInfo).port}/mcp`;
-    writeFileSync(
-      join(home, 'config.json'),
-      JSON.stringify({
-        port: 4317,
-        language: 'en',
-        timeZone: 'Europe/Rome',
-        codingRepos: [{ id: 'alpha', localPath: repo, defaultBranch: 'main' }],
-        tools: {
-          mcp: [{ id: 'coordinator', url }],
-          grants: [
-            {
-              server: 'coordinator',
-              tool: 'work_graph',
-              effect: 'read',
-              eva: '00',
-              fingerprint: fingerprint(tool('work_graph')),
-            },
-          ],
-        },
-      }),
-    );
-    // Queue 1's batch, frozen as `nerv queue 1 freeze` would.
-    const seed = new DatabaseSync(databasePath(home));
-    new QueueStore(seed).freeze(1, [A1, A2]);
-    seed.close();
-    const log = join(home, 'agents.log');
-    // The open PR count is faked: the test never runs gh.
-    const runtime = new Runtime(databasePath(home), undefined, home, {
-      codingAgentLog: log,
-      openPrs: () => ({ open: 0 }),
-    });
-    const token = 'j'.repeat(32);
-    const api = makeServer(runtime, token, { language: 'en', timeZone: 'Europe/Rome' });
-    const call = async (method: string, path: string, body?: unknown) => {
-      const r = await fetch(`http://127.0.0.1:${(api.address() as AddressInfo).port}${path}`, {
-        method,
-        headers: { authorization: 'Bearer ' + token, 'content-type': 'application/json' },
-        ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-      });
-      const json = (await r.json()) as unknown;
-      assert.equal(r.status, 200, `${method} ${path}: ${JSON.stringify(json)}`);
-      return json;
-    };
-    type Card = { id: string; card: { tool: string; args: StartBatchCard } };
-    const startCards = async () =>
-      ((await call('GET', '/api/approvals?limit=5')) as Card[]).filter((a) => a.card.tool === 'queue.start_batch');
-    try {
-      await runtime.ready();
-      await new Promise<void>((done) => api.listen(0, '127.0.0.1', () => done()));
-      runtime.startQueueSupervisor(300);
-      await call('PUT', '/api/live-index/forecast-settings', { queues: 1 });
-      const cards = await until('the start card', async () => {
-        const list = await startCards();
-        return list.length ? list : undefined;
-      });
-      await new Promise((r) => setTimeout(r, 1000));
-      assert.equal((await startCards()).length, 1, 'one card per queue per batch');
-      const card = cards[0]!.card.args;
-      assert.deepEqual(
-        card.steps.map((s) => [s.step, s.runner]),
-        [
-          [A1, 'claude'],
-          [A2, 'claude'],
-        ],
+    it('one card, its approval starts the first step, the job end starts the next', { timeout: 120_000 }, async () => {
+      const home = mkdtempSync(join(tmpdir(), 'nerv-queue-jobs-join-'));
+      roots.push(home);
+      const repo = join(home, 'repos', 'alpha');
+      mkdirSync(repo, { recursive: true });
+      execFileSync('git', ['init', '-q', '-b', 'main', repo]);
+      writeFileSync(join(repo, 'a.txt'), '1\n');
+      execFileSync('git', ['-C', repo, 'add', '.']);
+      execFileSync('git', [
+        '-C',
+        repo,
+        '-c',
+        'user.email=t@example.invalid',
+        '-c',
+        'user.name=t',
+        'commit',
+        '-qm',
+        'a',
+      ]);
+      const index = await fakeIndex();
+      const url = `http://127.0.0.1:${(index.address() as AddressInfo).port}/mcp`;
+      writeFileSync(
+        join(home, 'config.json'),
+        JSON.stringify({
+          port: 4317,
+          language: 'en',
+          timeZone: 'Europe/Rome',
+          codingRepos: [{ id: 'alpha', localPath: repo, defaultBranch: 'main' }],
+          tools: {
+            mcp: [{ id: 'coordinator', url }],
+            grants: [
+              {
+                server: 'coordinator',
+                tool: 'work_graph',
+                effect: 'read',
+                eva: '00',
+                fingerprint: fingerprint(tool('work_graph')),
+              },
+            ],
+          },
+        }),
       );
-      const decided = (await call('POST', `/api/approvals/${cards[0]!.id}`, { decision: 'approve' })) as {
-        error?: string;
+      // Queue 1's batch, frozen as `nerv queue 1 freeze` would.
+      const seed = new DatabaseSync(databasePath(home));
+      new QueueStore(seed).freeze(1, [A1, A2]);
+      seed.close();
+      const log = join(home, 'agents.log');
+      // The open PR count is faked: the test never runs gh.
+      const runtime = new Runtime(databasePath(home), undefined, home, {
+        codingAgentLog: log,
+        openPrs: () => ({ open: 0 }),
+      });
+      const token = 'j'.repeat(32);
+      const api = makeServer(runtime, token, { language: 'en', timeZone: 'Europe/Rome' });
+      const call = async (method: string, path: string, body?: unknown) => {
+        const r = await fetch(`http://127.0.0.1:${(api.address() as AddressInfo).port}${path}`, {
+          method,
+          headers: { authorization: 'Bearer ' + token, 'content-type': 'application/json' },
+          ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+        });
+        const json = (await r.json()) as unknown;
+        assert.equal(r.status, 200, `${method} ${path}: ${JSON.stringify(json)}`);
+        return json;
       };
-      assert.equal(decided.error, undefined);
-      const lines = () =>
-        existsSync(log)
-          ? readFileSync(log, 'utf8')
-              .trim()
-              .split('\n')
-              .map((l) => JSON.parse(l) as { agent: string; worktree: string; prompt: string })
-          : [];
-      const first = await until('the first fake agent', () => lines()[0]);
-      assert.equal(first.agent, 'claude');
-      assert.equal(first.prompt, stepPrompt(card, card.steps[0]!));
-      assert.match(first.worktree, /alpha\.worktrees\/job-f-001-t01-/);
-      // The fake agent ended at once; the nervous process wrote the end, so a later tick starts the second step.
-      const second = await until('the second fake agent', () => lines()[1]);
-      assert.equal(second.prompt, stepPrompt(card, card.steps[1]!));
-      const db = new DatabaseSync(databasePath(home));
-      const jobs = db.prepare('SELECT step, state FROM queue_jobs ORDER BY started').all() as {
-        step: string;
-        state: string;
-      }[];
-      db.close();
-      assert.deepEqual(
-        jobs.map((j) => j.step),
-        [A1, A2],
-      );
-      assert.equal(jobs[0]!.state, 'ended');
-    } finally {
-      await new Promise<void>((done) => api.close(() => done()));
-      await runtime.close();
-      await new Promise<void>((done) => index.close(() => done()));
-    }
-  });
-});
+      type Card = { id: string; card: { tool: string; args: StartBatchCard } };
+      const startCards = async () =>
+        ((await call('GET', '/api/approvals?limit=5')) as Card[]).filter((a) => a.card.tool === 'queue.start_batch');
+      try {
+        await runtime.ready();
+        await new Promise<void>((done) => api.listen(0, '127.0.0.1', () => done()));
+        runtime.startQueueSupervisor(300);
+        await call('PUT', '/api/live-index/forecast-settings', { queues: 1 });
+        const cards = await until('the start card', async () => {
+          const list = await startCards();
+          return list.length ? list : undefined;
+        });
+        await new Promise((r) => setTimeout(r, 1000));
+        assert.equal((await startCards()).length, 1, 'one card per queue per batch');
+        const card = cards[0]!.card.args;
+        assert.deepEqual(
+          card.steps.map((s) => [s.step, s.runner]),
+          [
+            [A1, 'claude'],
+            [A2, 'claude'],
+          ],
+        );
+        const decided = (await call('POST', `/api/approvals/${cards[0]!.id}`, { decision: 'approve' })) as {
+          error?: string;
+        };
+        assert.equal(decided.error, undefined);
+        const lines = () =>
+          existsSync(log)
+            ? readFileSync(log, 'utf8')
+                .trim()
+                .split('\n')
+                .map((l) => JSON.parse(l) as { agent: string; worktree: string; prompt: string })
+            : [];
+        const first = await until('the first fake agent', () => lines()[0]);
+        assert.equal(first.agent, 'claude');
+        assert.equal(first.prompt, stepPrompt(card, card.steps[0]!));
+        assert.match(first.worktree, /alpha\.worktrees\/job-f-001-t01-/);
+        // The fake agent ended at once; the nervous process wrote the end, so a later tick starts the second step.
+        const second = await until('the second fake agent', () => lines()[1]);
+        assert.equal(second.prompt, stepPrompt(card, card.steps[1]!));
+        const db = new DatabaseSync(databasePath(home));
+        const jobs = db.prepare('SELECT step, state FROM queue_jobs ORDER BY started').all() as {
+          step: string;
+          state: string;
+        }[];
+        db.close();
+        assert.deepEqual(
+          jobs.map((j) => j.step),
+          [A1, A2],
+        );
+        assert.equal(jobs[0]!.state, 'ended');
+      } finally {
+        await new Promise<void>((done) => api.close(() => done()));
+        await runtime.close();
+        await new Promise<void>((done) => index.close(() => done()));
+      }
+    });
+  },
+);

@@ -71,7 +71,8 @@ function setup(runners: Partial<Record<string, string>> = {}) {
   return { store, q, b, card, approval, approve, start, ran, outcome };
 }
 
-describe('F-185-T04 queue.startStep in the nervous process', () => {
+// codingRepos takes only POSIX absolute paths (src/config.ts), so coding jobs, and these tests, run on macOS and Linux only.
+describe('F-185-T04 queue.startStep in the nervous process', { skip: process.platform === 'win32' }, () => {
   it('refuses without an approved grant', () => {
     const { start, q } = setup();
     assert.throws(() => start(A1), /queue 1 has no approved card for batch 1/);

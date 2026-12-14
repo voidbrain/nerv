@@ -12,7 +12,12 @@ import { QUEUE_PROMPT, type StartBatchCard } from '../src/queue-start.ts';
 import { Store } from '../src/store.ts';
 
 const roots: string[] = [];
-after(() => roots.forEach((r) => rmSync(r, { recursive: true, force: true })));
+const stores: Store[] = [];
+// Windows cannot remove a folder whose database is still open: close each store first.
+after(() => {
+  stores.forEach((s) => s.close());
+  roots.forEach((r) => rmSync(r, { recursive: true, force: true }));
+});
 
 const STEPS = ['alpha:F-001-T01', 'alpha:F-001-T02'];
 
@@ -20,6 +25,7 @@ function setup(queues = 2, queue = 1) {
   const root = mkdtempSync(join(tmpdir(), 'nerv-queue-start-batch-'));
   roots.push(root);
   const store = new Store(join(root, 'nerv.db'));
+  stores.push(store);
   store.forecastSettings().save({ queues });
   const q = store.queues();
   const b = q.freeze(queue, STEPS);
