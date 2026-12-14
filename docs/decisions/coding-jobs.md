@@ -63,7 +63,8 @@ or commit.
 **Who commits.** The agent commits its change on the job branch (as "What a job is" above says). NERV never commits for
 it and the agent never pushes: NERV pushes the branch and opens the PR only through the approved `coding.push_pr` card.
 The two Claude runners give the agent these rules with the system prompt (`JOB_RULES`); the task prompt stays as it is
-(F-128-T01). That push runs the repository's pre-push hook from the job's worktree with NERV's environment: B-376.
+(F-128-T01). A job fetches `origin` first and starts from `origin/<default>` (B-374); when the fetch fails the job
+fails before the agent starts, never from a stale branch. That push runs the repository's pre-push hook from the job's worktree with NERV's environment: B-376.
 
 **Two layers, the same in both Claude runners.** A `claude-sdk` job gets them as SDK options (a `PreToolUse` hook and
 `sandbox`); a `claude` CLI job as `--settings` (the same check as a `PreToolUse` command hook, `src/job-command-hook.ts`,
@@ -93,11 +94,19 @@ that fails blocks the command.
      `checkout`, git global options; `gh`, `curl`, `wget`, `ssh`, `npx`, `npm install`, `cd`, any shell.
 2. **Claude Code's sandbox** confines what those commands run, since the agent writes the tests and scripts it runs:
    `enabled`, `failIfUnavailable` (no sandbox, no job), `allowUnsandboxedCommands: false`; network: no domain allowed
-   (`strictAllowlist`), loopback binds allowed for tests; writes: the worktree and the repository's Git directory (a
-   commit writes objects there), never its `hooks/` or `config`. Checked with the real CLI
+   (`strictAllowlist`); writes: the worktree and the repository's Git directory (a commit writes objects there), never
+   its `hooks/` or `config`; reads: everything but NERV's data home (`NERV_HOME`, `~/.nerv`, `~/.nodo`, `~/.nerv-app`,
+   `~/.nerv-lifecycle`) and the owner's credentials (`~/.ssh`, `~/.gnupg`, `~/.aws`, `~/.config/gh`, `~/.netrc`,
+   `~/.claude/.credentials.json`). **Loopback stays open** (`allowLocalBinding`): the repository's tests start servers
+   on 127.0.0.1 and call them, and without it a job cannot run them (tried 2026-12-14: connections fail with EPERM).
+   So a job's code can call any service on the base's loopback: NERV's API refuses it without the admin token, which
+   it cannot read; a service with no authentication of its own (Ollama) answers it. The owner's user settings merge into
+   this sandbox: a `WebFetch(domain:…)` or `Edit(…)` allow rule, or a user `sandbox` block, would widen it, so the
+   owner's user settings hold none. Checked with the real CLI
    (`test/api-credit-proxy.test.ts`, 2026-12-14, macOS): the job committed, its push was refused, its script could not
    write outside the worktree or into the Git hooks, and `ps` was refused. Linux needs `bubblewrap` and `socat`
-   (below). Not yet checked in a real job: `npm ci --offline` and a full `npm test` inside the sandbox.
+   (below). The real test also checks that the job's code cannot read NERV's token or an SSH key. Not yet checked in a
+   real job: `npm ci --offline` and a full `npm test` inside the sandbox.
 
 Read, Glob and Grep outside the worktree still follow the owner's allow rules: B-377. Codex keeps
 `--sandbox workspace-write`; OpenCode is unchanged.
