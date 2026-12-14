@@ -20,6 +20,7 @@ import {
   type AreaForecast,
 } from '../src/forecast.ts';
 import type { WorkGraphNode } from '../src/live-index.ts';
+import { orderAfterPositions } from '../src/workshop-positions.ts';
 
 const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
@@ -585,4 +586,64 @@ test('F-170-T29: a step is sure to start only when next in a queue free now whos
   // A step with no estimate is never sure.
   const unknown = forecast([node('U', { estimateMissing: true })], { queues: 1, hoursPerDay: 24 }, flat, now);
   assert.deepEqual([...sureToStart(unknown, 1, new Set(), now)], []);
+});
+
+test("F-170-T32: a step in an owner's queue runs on that queue, in that queue's order; the rest take the first free queue", () => {
+  const nodes = ['A', 'B', 'C', 'D'].map((id, i) => node(id, { placement: i + 1 }));
+  const plain = forecast(nodes, { queues: 2, hoursPerDay: 8 }, flat, now);
+  assert.deepEqual(
+    plain.items.map((i) => [i.id, i.queue]),
+    [
+      ['alpha:A', 1],
+      ['alpha:B', 2],
+      ['alpha:C', 1],
+      ['alpha:D', 2],
+    ],
+    'with no owner queues, as before',
+  );
+  // The owner keeps A on the first Batches row and dragged D, then C, into the second: they run there, D first.
+  const f = forecast(nodes, { queues: 2, hoursPerDay: 8 }, flat, now, {
+    queues: [['alpha:A'], ['alpha:D', 'alpha:C']],
+  });
+  const by = Object.fromEntries(f.items.map((i) => [i.id, i]));
+  assert.equal(by['alpha:A']!.queue, 1);
+  assert.equal(by['alpha:B']!.queue, 2, 'B is in no owner queue: it takes the first free queue, as before');
+  assert.equal(by['alpha:B']!.start, now);
+  assert.equal(by['alpha:D']!.queue, 2);
+  assert.equal(by['alpha:C']!.queue, 2);
+  assert.equal(by['alpha:D']!.start, by['alpha:B']!.end, "D runs before C, in its queue's order");
+  assert.equal(by['alpha:C']!.start, by['alpha:D']!.end);
+});
+
+test("F-170-T32: an owner's queue past the queues set still runs, and the night queue never takes its steps", () => {
+  const nodes = [node('A', { placement: 1 }), node('B', { placement: 2 })];
+  const f = forecast(nodes, { queues: 1, hoursPerDay: 1, night: { hours: 8, model: 'm' } }, flat, now, {
+    queues: [['alpha:A'], ['alpha:B']],
+  });
+  const by = Object.fromEntries(f.items.map((i) => [i.id, i]));
+  assert.equal(by['alpha:A']!.queue, 1);
+  assert.equal(by['alpha:B']!.queue, 2, "the owner's second queue runs even with one queue set");
+  assert.equal(by['alpha:B']!.start, now);
+});
+
+test("F-170-T32: an owner's queue order never starts a step before its blocker", () => {
+  const nodes = [node('A', { placement: 1 }), node('B', { placement: 2, dependsOn: ['alpha:A'] })];
+  const f = forecast(nodes, { queues: 1, hoursPerDay: 8 }, flat, now, { queues: [['alpha:B', 'alpha:A']] });
+  const by = Object.fromEntries(f.items.map((i) => [i.id, i]));
+  assert.equal(by['alpha:A']!.start, now);
+  assert.equal(by['alpha:B']!.start, by['alpha:A']!.end);
+});
+
+test("F-170-T32: the join: a draft's area order, through orderAfterPositions, is the order the forecast walks", () => {
+  const nodes = [node('A', { placement: 1, area: 'core' }), node('B', { placement: 2, area: 'docs' })];
+  const order = orderAfterPositions(['alpha:A', 'alpha:B'], nodes, { now: [], areas: {} }, [
+    'alpha:docs',
+    'alpha:core',
+  ]);
+  const f = forecast(nodes, { queues: 1, hoursPerDay: 8 }, flat, now, { order });
+  assert.deepEqual(
+    f.items.map((i) => i.id),
+    ['alpha:B', 'alpha:A'],
+  );
+  assert.equal(f.items[0]!.start, now, 'the area moved first in the draft runs first');
 });
