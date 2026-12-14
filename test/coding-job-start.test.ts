@@ -49,7 +49,7 @@ describe('F-090-T08 chat phrases become the same coding.start_job card', () => {
     assert.match(noRepo?.kind === 'ask' ? noRepo.question : '', /repository|repo/i);
     const noAgent = start('start F-153-T06 in nerv');
     assert.equal(noAgent?.kind, 'ask');
-    assert.match(noAgent?.kind === 'ask' ? noAgent.question : '', /claude, codex or opencode/);
+    assert.match(noAgent?.kind === 'ask' ? noAgent.question : '', /claude, claude-sdk, codex or opencode/);
     const noModel = start('fai F-153-T06 su nerv con opencode');
     assert.equal(noModel?.kind, 'ask');
     assert.match(noModel?.kind === 'ask' ? noModel.question : '', /modello locale/);

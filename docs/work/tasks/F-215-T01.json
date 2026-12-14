@@ -1,0 +1,48 @@
+{
+  "version": 1,
+  "id": "F-215-T01",
+  "parent": "F-215",
+  "title": "Read host usage in src/: CPU, GPU, memory, disk, with tests",
+  "goal": "One validated usage sample for this host, cheap enough to read every few seconds",
+  "status": "planned",
+  "acceptance": [
+    "src/host-usage.ts (plain TypeScript, no framework): readHostUsage() returns one sample {cpu, gpu, memory, disks, at}; a value it cannot read is null with a reason, never 0",
+    "CPU: os.loadavg() (1, 5, 15 min) and per-core % from the difference of two os.cpus() times readings (user+nice+sys+irq over the total), kept from the previous call so no extra wait",
+    "GPU, macOS Apple Silicon without sudo: `ioreg -r -d 1 -w 0 -c IOAccelerator`, PerformanceStatistics 'Device Utilization %', 'Renderer Utilization %', 'Tiler Utilization %' and 'In use system memory' (unified memory the GPU holds; probed 2026-12-13 on the owner's M3 Pro: present, about 60 ms a run). `sudo powermetrics --samplers gpu_power -i 1000 -n 1` gives GPU active residency, frequency and power but needs root: not used, and the panel says so; Linux bases without a known GPU report null with 'no GPU'",
+    "Memory: os.totalmem(); on macOS used from `vm_stat` pages (active + wired + compressed, page size from its header), pressure from `sysctl -n kern.memorystatus_vm_pressure_level` (1 normal, 2 warn, 4 critical) and swap from `sysctl -n vm.swapusage`; on Linux /proc/meminfo (MemTotal, MemAvailable, SwapTotal, SwapFree) and /proc/pressure/memory when present",
+    "Disk: each mounted local volume (macOS: `/` plus the volumes under /Volumes that are not read-only system snapshots; Linux: /proc/mounts without pseudo file systems) with fs.statfsSync size, free and available bytes, as src/snapshots.ts already does for its path",
+    "Cost: os calls are microseconds; each sample spawns ioreg, vm_stat and two sysctl reads (about 60–100 ms of child processes on the Mac), so one sample is cached for 2 s and shared by every caller, the commands run with execFile and a 2 s timeout, and nothing samples while no one asks; GET /api/host-usage returns this host's sample",
+    "Tests with recorded fixture outputs of ioreg, vm_stat, sysctl and /proc files (invented numbers): parsing, a missing or failing command gives null with its reason, the 2 s cache, and the route's schema"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "2 h agent",
+    "basis": "Estimated 2026-12-13 at agent speed: four parsers with fixtures and one route; the commands were probed on the owner's Mac. Not a measurement.",
+    "reviewed": "2026-12-13",
+    "agentHours": 2
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 1599,
+      "note": "recorded"
+    }
+  ],
+  "areas": [
+    "multi-node"
+  ]
+}
