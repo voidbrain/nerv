@@ -385,6 +385,7 @@ export class RuntimeApprovals {
             ...(extras.length ? { extras } : {}),
             ...(agency ? { agency } : {}),
             ...(agenda ? { agenda } : {}),
+            ...(action.lane && !worker ? { lane: action.lane } : {}),
           },
           gateCallTimeoutMs(action.tool),
         ),

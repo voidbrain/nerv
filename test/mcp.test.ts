@@ -16,7 +16,12 @@ const server = (id = 'notes', v2 = false): McpStdioServer => ({
 test("NERV's own tools expose stable versioned descriptors in the tool registry (F-021)", () => {
   assert.equal(builtinToolDescriptors.length, builtinTools.length);
   // B-341: Misato gets her tools grouped by subject, so Land and Add to train (F-191-T07) have planner docs too
-  assert.equal(builtinToolDescriptors.length, toolDocs.length + 1, 'kaji.run is not in the planner docs');
+  // F-223-T03: lane.approve is not either: only `nerv lane propose` makes its card.
+  assert.equal(
+    builtinToolDescriptors.length,
+    toolDocs.length + 2,
+    'kaji.run and lane.approve are not in the planner docs',
+  );
   assert.ok(builtinToolDescriptors.every((tool) => tool.source === 'nerv'));
   assert.ok(builtinToolDescriptors.every((tool) => /^[0-9a-f]{16}$/.test(tool.version)));
   assert.equal(new Set(builtinToolDescriptors.map((tool) => tool.name)).size, builtinToolDescriptors.length);

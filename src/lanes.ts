@@ -1,0 +1,439 @@
+import type { DatabaseSync } from 'node:sqlite';
+import { execFileSync } from 'node:child_process';
+import { randomUUID } from 'node:crypto';
+import { codingJobArgs } from './coding-job-start.ts';
+import { freshDefaultRef, gitCommandEnv } from './coding-job.ts';
+import { laneFloor, SDK_MODELS } from './claude-sdk-runner.ts';
+
+/**
+ * F-223-T03: a lane (docs/decisions/lane-approval.md). One owner approval covers a frozen, ordered list of claude-sdk
+ * coding-job starts over one or several repositories, one job per repository at a time, on one model, inside a dollar
+ * cap and an expiry. Only the lane starter's own `coding.start_job` proposals are covered; each is still its own ledger
+ * action, granted with "covered by lane <id>". Anything that does not match gives the owner's usual per-job card.
+ */
+
+export type LaneState = 'pending' | 'active' | 'stopped' | 'done' | 'rejected';
+export type RefState = 'pending' | 'started' | 'succeeded' | 'failed' | 'carded';
+
+export interface LaneRef {
+  repo: string;
+  step: string;
+  /** Git blob hashes of the step's task file and record at proposal (null: the file did not exist). */
+  blobs: Record<string, string | null>;
+  state: RefState;
+  /** The commit the job's worktree starts at (checked against `blobs`). */
+  startRef?: string;
+  jobId?: string;
+  note?: string;
+}
+
+export interface Lane {
+  id: string;
+  refs: LaneRef[];
+  runner: 'claude-sdk';
+  model: string;
+  capUsd: number;
+  /** The latest end the proposal asked for. */
+  until: string;
+  /** Set at approval: `until`, at most 24 h after the approval. */
+  expires: string | null;
+  state: LaneState;
+  stopReason: string | null;
+  /** Failed jobs in a row (two stop the lane). */
+  failures: number;
+  created: string;
+  /** Its one approval card was asked for. */
+  card: boolean;
+  decided: string | null;
+}
+
+/** Most steps in one lane. */
+export const LANE_MAX_REFS = 30;
+/** Longest a lane lives after the owner approves it. */
+export const LANE_MAX_MS = 24 * 3_600_000;
+/** Failed jobs in a row that stop a lane (owner 2026-12-14, answer 3). */
+export const LANE_MAX_FAILURES = 2;
+
+const STEP = /^[A-Z]-\d{3}-T\d{2}$/;
+const REPO = /^[a-z0-9][a-z0-9._-]{0,63}$/i;
+
+/** The step's task file and its record's two files: what the owner approved, by blob hash. */
+export function stepPaths(step: string): string[] {
+  const parent = step.slice(0, 5);
+  return [`docs/work/tasks/${step}.json`, `docs/work/records/${parent}.json`, `docs/work/records/${parent}.md`];
+}
+
+/** Fetches `origin/<default>` once and reads the step files' blob hashes at that one commit. */
+export function stepSnapshot(
+  repoPath: string,
+  defaultBranch: string,
+  steps: readonly string[],
+): { commit: string; blobs: Record<string, Record<string, string | null>> } {
+  const ref = freshDefaultRef(repoPath, defaultBranch);
+  const git = (...a: string[]) =>
+    execFileSync('git', ['-C', repoPath, ...a], { encoding: 'utf8', stdio: 'pipe', env: gitCommandEnv() }).trim();
+  const commit = git('rev-parse', '--verify', `${ref}^{commit}`);
+  const blobs: Record<string, Record<string, string | null>> = {};
+  for (const step of steps) {
+    const paths = stepPaths(step);
+    const found = new Map<string, string>();
+    for (const line of git('ls-tree', commit, '--', ...paths)
+      .split('\n')
+      .filter(Boolean)) {
+      const m = /^\d+ blob ([0-9a-f]+)\t(.+)$/.exec(line);
+      if (m) found.set(m[2]!, m[1]!);
+    }
+    blobs[step] = Object.fromEntries(paths.map((p) => [p, found.get(p) ?? null]));
+  }
+  return { commit, blobs };
+}
+
+interface Row {
+  id: string;
+  refs: string;
+  runner: 'claude-sdk';
+  model: string;
+  cap_usd: number;
+  until: string;
+  expires: string | null;
+  state: LaneState;
+  stop_reason: string | null;
+  failures: number;
+  created: string;
+  card: number;
+  decided: string | null;
+}
+
+const toLane = (r: Row): Lane => ({
+  id: r.id,
+  refs: JSON.parse(r.refs) as LaneRef[],
+  runner: r.runner,
+  model: r.model,
+  capUsd: r.cap_usd,
+  until: r.until,
+  expires: r.expires,
+  state: r.state,
+  stopReason: r.stop_reason,
+  failures: r.failures,
+  created: r.created,
+  card: r.card === 1,
+  decided: r.decided,
+});
+
+/** What the gate asks of a lane for one proposal. */
+export interface LaneCoverInput {
+  laneId: string;
+  tool: string;
+  args: Record<string, unknown>;
+  trust: 'trusted' | 'tainted';
+  /** The ballot left only Pattern Blue's own "the owner decides": no veto, Casper approved. */
+  plainBlue: boolean;
+  /** The commit the store resolved and the step files' blob hashes at it. */
+  snapshot?: { commit: string; blobs: Record<string, string | null> };
+  /** The lane's spend so far (settled plus held reservations), all days. */
+  laneUsedUsd: number;
+  /** The day cap left and the per-job cap. */
+  dayLeftUsd: number;
+  jobUsd: number;
+}
+
+export type LaneCover = { covered: true; reason: string } | { covered: false; reason: string };
+
+/** The next start the lane starter proposes for one repository of an active lane. */
+export interface LaneStart {
+  laneId: string;
+  repoId: string;
+  stepId: string;
+  model: string;
+}
+
+export class Lanes {
+  private readonly db: DatabaseSync;
+  constructor(db: DatabaseSync) {
+    this.db = db;
+    db.exec(`CREATE TABLE IF NOT EXISTS lanes(id TEXT PRIMARY KEY, refs TEXT NOT NULL, runner TEXT NOT NULL,
+      model TEXT NOT NULL, cap_usd REAL NOT NULL, until TEXT NOT NULL, expires TEXT, state TEXT NOT NULL,
+      stop_reason TEXT, failures INTEGER NOT NULL DEFAULT 0, created TEXT NOT NULL, card INTEGER NOT NULL DEFAULT 0,
+      decided TEXT)`);
+  }
+
+  get(id: string): Lane | undefined {
+    const row = this.db.prepare('SELECT * FROM lanes WHERE id=?').get(id) as Row | undefined;
+    return row && toLane(row);
+  }
+
+  list(limit = 20): Lane[] {
+    return (this.db.prepare('SELECT * FROM lanes ORDER BY created DESC LIMIT ?').all(limit) as unknown as Row[]).map(
+      toLane,
+    );
+  }
+
+  private save(lane: Lane): void {
+    this.db
+      .prepare('UPDATE lanes SET refs=?, expires=?, state=?, stop_reason=?, failures=?, card=?, decided=? WHERE id=?')
+      .run(
+        JSON.stringify(lane.refs),
+        lane.expires,
+        lane.state,
+        lane.stopReason,
+        lane.failures,
+        lane.card ? 1 : 0,
+        lane.decided,
+        lane.id,
+      );
+  }
+
+  /**
+   * A pending lane: nothing runs until the owner approves its card in the dashboard or Telegram. The refs are frozen
+   * here with their blob hashes; `allowlist` and `dayUsd` are the owner's config.
+   */
+  propose(
+    input: {
+      refs: readonly { repo: string; step: string; blobs: Record<string, string | null> }[];
+      runner?: string;
+      model: string;
+      capUsd: number;
+      until: Date;
+    },
+    limits: { allowlist: readonly string[]; dayUsd: number },
+    now = new Date(),
+  ): Lane {
+    const refs = input.refs;
+    if (input.runner !== undefined && input.runner !== 'claude-sdk')
+      throw new Error(`A lane runs claude-sdk jobs only (the one runner NERV meters in dollars), not ${input.runner}.`);
+    if (!refs.length) throw new Error('A lane needs at least one step (repo:STEP-ID).');
+    if (refs.length > LANE_MAX_REFS) throw new Error(`A lane holds at most ${LANE_MAX_REFS} steps.`);
+    const seen = new Set<string>();
+    for (const r of refs) {
+      if (!REPO.test(r.repo) || !STEP.test(r.step)) throw new Error(`"${r.repo}:${r.step}" is not repo:STEP-ID.`);
+      if (!limits.allowlist.includes(r.repo))
+        throw new Error(`Repository "${r.repo}" is not in codingRepos in config.json.`);
+      if (seen.has(`${r.repo}:${r.step}`)) throw new Error(`${r.repo}:${r.step} is listed twice.`);
+      seen.add(`${r.repo}:${r.step}`);
+      if (!r.blobs[stepPaths(r.step)[0]!])
+        throw new Error(`${r.repo}:${r.step} has no task file on its default branch.`);
+    }
+    if (!(SDK_MODELS as readonly string[]).includes(input.model))
+      throw new Error(`A lane runs on ${SDK_MODELS.join(' or ')}.`);
+    if (!Number.isFinite(input.capUsd) || input.capUsd <= 0)
+      throw new Error('A lane needs a dollar cap above zero (--cap-usd).');
+    if (input.capUsd > limits.dayUsd)
+      throw new Error(`A lane's cap is at most the day cap ($${limits.dayUsd.toFixed(2)}).`);
+    if (!(input.until.getTime() > now.getTime())) throw new Error('The lane would end before it starts.');
+    const lane: Lane = {
+      id: `lane-${randomUUID().slice(0, 8)}`,
+      refs: refs.map((r) => ({ repo: r.repo, step: r.step, blobs: { ...r.blobs }, state: 'pending' })),
+      runner: 'claude-sdk',
+      model: input.model,
+      capUsd: Math.round(input.capUsd * 100) / 100,
+      until: input.until.toISOString(),
+      expires: null,
+      state: 'pending',
+      stopReason: null,
+      failures: 0,
+      created: now.toISOString(),
+      card: false,
+      decided: null,
+    };
+    this.db
+      .prepare("INSERT INTO lanes VALUES(?,?,?,?,?,?,NULL,'pending',NULL,0,?,0,NULL)")
+      .run(lane.id, JSON.stringify(lane.refs), lane.runner, lane.model, lane.capUsd, lane.until, lane.created);
+    return lane;
+  }
+
+  /** The lane's one approval card; a second card for the same lane is refused. */
+  claimCard(id: string): Lane {
+    const lane = this.get(id);
+    if (!lane) throw new Error(`No lane ${id}.`);
+    if (lane.state !== 'pending') throw new Error(`Lane ${id} is ${lane.state}.`);
+    if (lane.card) throw new Error(`Lane ${id} already has its approval card.`);
+    lane.card = true;
+    this.save(lane);
+    return lane;
+  }
+
+  /** The owner approved the lane's card: it is active until `until`, at most 24 h from now. */
+  approve(id: string, now = new Date()): Lane {
+    const lane = this.get(id);
+    if (!lane) throw new Error(`No lane ${id}.`);
+    if (lane.state !== 'pending') throw new Error(`Lane ${id} is ${lane.state}; only a pending lane is approved.`);
+    if (Date.parse(lane.until) <= now.getTime()) {
+      Object.assign(lane, { state: 'stopped', stopReason: 'it expired before it was approved', decided: iso(now) });
+      this.save(lane);
+      throw new Error(`Lane ${id} expired before it was approved.`);
+    }
+    lane.state = 'active';
+    lane.decided = iso(now);
+    lane.expires = new Date(Math.min(Date.parse(lane.until), now.getTime() + LANE_MAX_MS)).toISOString();
+    this.save(lane);
+    return lane;
+  }
+
+  reject(id: string, now = new Date()): void {
+    const lane = this.get(id);
+    if (lane?.state !== 'pending') return;
+    Object.assign(lane, { state: 'rejected', stopReason: 'the owner rejected it', decided: iso(now) });
+    this.save(lane);
+  }
+
+  /** Stops new starts at once; a running job finishes. */
+  revoke(id: string): Lane {
+    const lane = this.get(id);
+    if (!lane) throw new Error(`No lane ${id}.`);
+    if (lane.state === 'pending' || lane.state === 'active') this.stop(lane, 'revoked by the owner');
+    return this.get(id)!;
+  }
+
+  private stop(lane: Lane, reason: string): void {
+    lane.state = 'stopped';
+    lane.stopReason = reason;
+    this.save(lane);
+  }
+
+  /** An active lane whose expiry passed stops. Returns whether it is still active. */
+  private live(lane: Lane, now: Date): boolean {
+    if (lane.state !== 'active') return false;
+    if (lane.expires && Date.parse(lane.expires) <= now.getTime()) {
+      this.stop(lane, 'it expired');
+      return false;
+    }
+    return true;
+  }
+
+  /**
+   * F-223-T06: the next start of each repository of each active lane whose previous lane job has ended. Expired lanes
+   * stop here; a lane whose every ref has started is done. `busy` names repositories another job holds.
+   */
+  next(now = new Date(), busy: (repo: string) => boolean = () => false): LaneStart[] {
+    const starts: LaneStart[] = [];
+    for (const lane of (this.db.prepare("SELECT * FROM lanes WHERE state='active'").all() as unknown as Row[]).map(
+      toLane,
+    )) {
+      if (!this.live(lane, now)) continue;
+      if (lane.refs.every((r) => r.state !== 'pending')) {
+        if (lane.refs.every((r) => r.state !== 'started')) {
+          lane.state = 'done';
+          this.save(lane);
+        }
+        continue;
+      }
+      for (const repo of [...new Set(lane.refs.map((r) => r.repo))]) {
+        if (lane.refs.some((r) => r.repo === repo && r.state === 'started') || busy(repo)) continue;
+        const ref = lane.refs.find((r) => r.repo === repo && r.state === 'pending');
+        if (ref) starts.push({ laneId: lane.id, repoId: repo, stepId: ref.step, model: lane.model });
+      }
+    }
+    return starts;
+  }
+
+  /**
+   * The gate's question, inside the ledger's transaction: does this lane cover this proposal? A cover marks the ref
+   * started. A miss on the lane's own next ref stops the lane (that step comes back as the owner's card); any other
+   * miss leaves the lane as it was.
+   */
+  cover(input: LaneCoverInput, now = new Date()): LaneCover {
+    const miss = (reason: string): LaneCover => ({
+      covered: false,
+      reason: `Not covered by lane ${input.laneId}: ${reason}`,
+    });
+    const lane = this.get(input.laneId);
+    if (!lane) return miss('no such lane.');
+    if (input.tool !== 'coding.start_job') return miss(`a lane covers only coding.start_job, not ${input.tool}.`);
+    if (!this.live(lane, now))
+      return miss(`the lane is ${lane.state}${lane.stopReason ? ` (${lane.stopReason})` : ''}.`);
+    const repo = String(input.args.repoId ?? '');
+    const step = String(input.args.stepId ?? '');
+    const ref = lane.refs.find((r) => r.repo === repo && r.step === step);
+    if (!ref) return miss(`${repo}:${step} is not one of its steps.`);
+    const next = lane.refs.find((r) => r.repo === repo && r.state === 'pending');
+    if (ref !== next) return miss(`${repo}:${step} is not the lane's next step in ${repo}.`);
+    if (lane.refs.some((r) => r.repo === repo && r.state === 'started'))
+      return miss(`a job of the lane is still running in ${repo}.`);
+    // From here the miss is about the lane's own next step: the lane stops and the step comes back as a card.
+    const stopWith = (reason: string): LaneCover => {
+      ref.state = 'carded';
+      ref.note = reason;
+      this.stop(lane, `${repo}:${step}: ${reason}`);
+      return miss(reason);
+    };
+    if (input.trust !== 'trusted') return stopWith('the start came from a tainted conversation.');
+    if (!input.plainBlue) return stopWith('a seat did not approve it (Casper or a veto).');
+    if (input.args.agent !== 'claude-sdk')
+      return stopWith(`the runner is ${String(input.args.agent)}, not claude-sdk.`);
+    if (input.args.model !== lane.model)
+      return stopWith(`the model is ${String(input.args.model)}, not ${lane.model}.`);
+    const canonical = codingJobArgs({ repoId: repo, stepId: step, agent: 'claude-sdk', model: lane.model });
+    if (input.args.prompt !== canonical.prompt) return stopWith("the prompt is not the step's own.");
+    const snap = input.snapshot;
+    if (!snap || input.args.startRef !== snap.commit) return stopWith('the start commit was not checked.');
+    for (const [path, blob] of Object.entries(ref.blobs))
+      if ((snap.blobs[path] ?? null) !== blob) return stopWith(`${path} changed since the owner approved the lane.`);
+    const laneLeft = lane.capUsd - input.laneUsedUsd;
+    const budget = Math.min(input.jobUsd, laneLeft, input.dayLeftUsd);
+    if (budget < laneFloor(input.jobUsd)) {
+      ref.note = 'cap reached';
+      this.stop(
+        lane,
+        `its cap is reached ($${input.laneUsedUsd.toFixed(2)} of $${lane.capUsd.toFixed(2)}, $${Math.max(0, input.dayLeftUsd).toFixed(2)} left today)`,
+      );
+      return miss('its cap is reached.');
+    }
+    ref.state = 'started';
+    ref.startRef = snap.commit;
+    this.save(lane);
+    return { covered: true, reason: `covered by lane ${lane.id}` };
+  }
+
+  /** The job a covered start began. */
+  bindJob(laneId: string, repo: string, step: string, jobId: string): void {
+    const lane = this.get(laneId);
+    const ref = lane?.refs.find((r) => r.repo === repo && r.step === step && r.state === 'started');
+    if (!lane || !ref) return;
+    ref.jobId = jobId;
+    this.save(lane);
+  }
+
+  /**
+   * A lane job ended. `ok`: completed, the agent reported success, and its branch has a commit. Two failures in a row
+   * stop the lane; a success resets the count.
+   */
+  ended(laneId: string, repo: string, step: string, ok: boolean, why: string): Lane | undefined {
+    const lane = this.get(laneId);
+    const ref = lane?.refs.find((r) => r.repo === repo && r.step === step && r.state === 'started');
+    if (!lane || !ref) return lane;
+    ref.state = ok ? 'succeeded' : 'failed';
+    if (!ok) ref.note = why.slice(0, 200);
+    lane.failures = ok ? 0 : lane.failures + 1;
+    if (lane.failures >= LANE_MAX_FAILURES && (lane.state === 'active' || lane.state === 'done')) {
+      const failed = lane.refs.filter((r) => r.state === 'failed').slice(-LANE_MAX_FAILURES);
+      lane.state = 'stopped';
+      lane.stopReason = `two failed jobs in a row (${failed.map((r) => `${r.repo}:${r.step}`).join(', ')})`;
+    } else if (lane.state === 'active' && lane.refs.every((r) => r.state !== 'pending' && r.state !== 'started'))
+      lane.state = 'done';
+    this.save(lane);
+    return lane;
+  }
+}
+
+const iso = (d: Date) => d.toISOString();
+
+/** The lane.approve card's arguments: what the owner sees and approves. */
+export function laneCardArgs(lane: Lane): Record<string, unknown> {
+  return {
+    laneId: lane.id,
+    steps: lane.refs.map((r) => `${r.repo}:${r.step}`),
+    model: lane.model,
+    capUsd: lane.capUsd,
+    until: lane.until,
+  };
+}
+
+/** One line per lane for `nerv lane list` and the inbox. */
+export function laneLine(lane: Lane, spentUsd: number): string {
+  const started = lane.refs.filter((r) => r.state !== 'pending').length;
+  const refs = lane.refs.map((r) => `${r.repo}:${r.step} ${r.state}${r.note ? ` (${r.note})` : ''}`).join('; ');
+  return (
+    `${lane.id} ${lane.state}${lane.stopReason ? ` (${lane.stopReason})` : ''} · ${started} of ${lane.refs.length} started · ` +
+    `$${spentUsd.toFixed(2)} of $${lane.capUsd.toFixed(2)} · ${lane.model} · until ${lane.expires ?? lane.until}\n  ${refs}`
+  );
+}

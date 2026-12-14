@@ -175,6 +175,8 @@ import {
 } from './health-samples.ts';
 import type { BaseLinkMetrics } from './link-load.ts';
 import type { PendingRemotePrint, PrintPartReply } from './print-job.ts';
+import { LaneStarter } from './lane-starter.ts';
+import type { LaneStart } from './lanes.ts';
 export class Runtime implements StoreApi {
   readonly nervous: ProcessClient;
   readonly brain: ProcessClient;
@@ -484,6 +486,40 @@ export class Runtime implements StoreApi {
           .catch(() => undefined);
       throw e;
     }
+  }
+  private laneStarter?: LaneStarter;
+  /** F-223-T06: the lane starter: while a lane is active, its next steps are proposed through the gate. */
+  startLaneStarter(everyMs = 15_000): void {
+    (this.laneStarter ??= new LaneStarter({
+      next: async () => (await this.nervous.call('lanes.next', {})) as LaneStart[],
+      act: (action) => this.act(action),
+    })).start(everyMs);
+  }
+  /**
+   * F-223-T05: `nerv lane propose`: a pending lane and its one approval card. The card goes through the gate (Casper)
+   * like any Blue action; only the owner's tap in the dashboard or Telegram approves it.
+   */
+  async proposeLane(input: {
+    refs: string[];
+    runner?: string;
+    model: string;
+    capUsd: number;
+    until?: string;
+  }): Promise<ActReply> {
+    const card = (await this.nervous.call('lanes.propose', input)) as {
+      laneId: string;
+      steps: string[];
+      model: string;
+      capUsd: number;
+      until: string;
+    };
+    return this.act({
+      request:
+        `Approve lane ${card.laneId}: ${card.steps.length} claude-sdk job(s) on ${card.model}, one per repository at a ` +
+        `time, up to $${card.capUsd.toFixed(2)}, until ${card.until}: ${card.steps.join(', ')}`,
+      tool: 'lane.approve',
+      args: card,
+    });
   }
   /** Veto-only extra seats attached by action class (F-025-T01); new seats start in shadow unless `shadow: false`. */
   private readonly startedAt = new Date();
@@ -1690,6 +1726,7 @@ export class Runtime implements StoreApi {
   }
   /** B-118: the child processes are always stopped (bounded by ProcessClient.close), even when a step before throws. */
   async close() {
+    this.laneStarter?.stop();
     try {
       this.healthDb?.close();
       this.healthDb = undefined;

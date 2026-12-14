@@ -62,17 +62,32 @@ export class ApiCreditSpend {
         // Another process added it meanwhile.
         if (!/duplicate column/i.test(String(e))) throw e;
       }
+    // F-223-T03: a lane job's row names its lane, so the lane's cap counts it.
+    if (!columns.includes('lane_id'))
+      try {
+        db.exec('ALTER TABLE api_credit_spend ADD COLUMN lane_id TEXT');
+      } catch (e) {
+        if (!/duplicate column/i.test(String(e))) throw e;
+      }
   }
   /** Settled spend (a cost already known). */
   add(day: string, usd: number): number {
     return Number(this.db.prepare('INSERT INTO api_credit_spend(day, usd) VALUES(?, ?)').run(day, usd).lastInsertRowid);
   }
   /** A running job's reservation, held by this process until it settles. */
-  reserve(day: string, usd: number): number {
+  reserve(day: string, usd: number, laneId?: string): number {
     return Number(
-      this.db.prepare('INSERT INTO api_credit_spend(day, usd, holder) VALUES(?, ?, ?)').run(day, usd, process.pid)
-        .lastInsertRowid,
+      this.db
+        .prepare('INSERT INTO api_credit_spend(day, usd, holder, lane_id) VALUES(?, ?, ?, ?)')
+        .run(day, usd, process.pid, laneId ?? null).lastInsertRowid,
     );
+  }
+  /** F-223-T03: a lane's spend over all days: settled cost plus held reservations, each counted in full. */
+  laneUsed(laneId: string): number {
+    const row = this.db
+      .prepare('SELECT COALESCE(SUM(usd), 0) AS usd FROM api_credit_spend WHERE lane_id = ?')
+      .get(laneId) as { usd: number };
+    return round(Number(row.usd));
   }
   settle(id: number, usd: number): void {
     this.db.prepare('UPDATE api_credit_spend SET usd = ?, holder = NULL WHERE rowid = ?').run(usd, id);
@@ -114,6 +129,9 @@ function pidAlive(pid: number): boolean {
   }
 }
 
+/** F-223-T03: the least budget worth starting a lane job with: min(jobUsd, $0.50). */
+export const laneFloor = (jobUsd: number) => Math.min(jobUsd, 0.5);
+
 /** The API-credit proxy as the runner uses it (tests pass a fake). */
 export interface ApiCredit {
   key: () => string | undefined;
@@ -128,6 +146,8 @@ export interface ClaudeSdkRunnerOptions {
   /** The owner's local day, YYYY-MM-DD. */
   today: () => string;
   timeoutMs: number;
+  /** F-223-T03: a lane job: its reservation names the lane and its budget stays inside the lane's cap. */
+  lane?: { id: string; capUsd: number };
   env?: NodeJS.ProcessEnv;
   /** Tests pass a fake SDK. */
   query?: SdkQuery;
@@ -204,9 +224,21 @@ export function createClaudeSdkRunner(options: ClaudeSdkRunnerOptions): CodingJo
         tokens: 0,
         costUsd: 0,
       };
-    const budget = Math.min(options.caps.jobUsd, left);
+    const lane = options.lane;
+    const laneUsed = lane ? options.spend.laneUsed(lane.id) : 0;
+    const laneLeft = lane ? round(lane.capUsd - laneUsed) : Infinity;
+    // F-223-T03: a lane job starts only with at least the floor left in its lane.
+    if (lane && laneLeft < laneFloor(options.caps.jobUsd))
+      return {
+        notStarted: true,
+        testPassed: false,
+        testSummary: `Not started: lane ${lane.id} reached its cap of ${usd(lane.capUsd)} (${usd(laneUsed)} used).`,
+        tokens: 0,
+        costUsd: 0,
+      };
+    const budget = Math.min(options.caps.jobUsd, left, laneLeft);
     // Reserved before the run, so a job started meanwhile sees it; settled to the cost when the result arrives.
-    const reservation = options.spend.reserve(day, budget);
+    const reservation = options.spend.reserve(day, budget, lane?.id);
     let grant: CreditGrant;
     try {
       grant = await options.credit.grant(budget);

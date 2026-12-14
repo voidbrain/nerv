@@ -158,6 +158,8 @@ export interface OwnerAction {
   args: Record<string, unknown>;
   stage?: Stage;
   earlier?: { request: string; reply?: string }[];
+  /** F-223-T06: set only by the lane starter, never from a request body: the gate may cover this start by the lane. */
+  lane?: string;
 }
 
 export type ActReply = ActResult & { casperError?: string };
@@ -359,6 +361,14 @@ export interface StoreApi {
     | { decision: string; result?: unknown; error?: string }
     | Promise<{ decision: string; result?: unknown; error?: string }>;
   act?(action: OwnerAction): Promise<ActReply>;
+  /** F-223-T05: a pending lane and its approval card. */
+  proposeLane?(input: {
+    refs: string[];
+    runner?: string;
+    model: string;
+    capUsd: number;
+    until?: string;
+  }): Promise<ActReply>;
   chat?(
     message: string,
     conversation?: string,

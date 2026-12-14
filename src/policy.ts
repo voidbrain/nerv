@@ -341,6 +341,8 @@ export function isolationRefusalReply(language: 'it' | 'en', tool: string, sameR
     : `I did not use ${tool}: a tool result already entered this conversation, so for safety NERV runs no further outside tools in it. Start a new conversation (in the dashboard chat: "New conversation") and ask again, or write here again after a pause of 30 minutes.`;
 }
 /** Extra seats are veto-only: their approvals never count, shadow seats are logged and ignored. */
+/** The reason a Pattern Blue action waits for the owner when nothing else stops it (F-223-T03: a lane may cover it). */
+export const BLUE_REASON = 'Pattern Blue always needs the owner.';
 /** Unregistered tools (no Tool) are treated as irreversible, so Pattern Blue. */
 export function ballot(
   action: Action,
@@ -390,7 +392,7 @@ export function ballot(
   if (veto) return { ...base, outcome: 'reject', reason: `${veto.seat}: ${veto.reason}` };
   if (needsCasper && (!casper || casper.vote !== 'approve'))
     return { ...base, outcome: 'approval', reason: 'Casper (intent) verdict unavailable; the owner decides.' };
-  if (pattern === 'blue') return { ...base, outcome: 'approval', reason: 'Pattern Blue always needs the owner.' };
+  if (pattern === 'blue') return { ...base, outcome: 'approval', reason: BLUE_REASON };
   if (tool?.card) return { ...base, outcome: 'approval', reason: 'Every call of this tool waits for the owner.' };
   if (value < policy.syncThreshold)
     return { ...base, outcome: 'approval', reason: `Sync Ratio ${value}% below ${policy.syncThreshold}%.` };

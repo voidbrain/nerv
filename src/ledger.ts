@@ -6,6 +6,7 @@ import type { DatabaseSync } from 'node:sqlite';
 import { createHash, randomUUID } from 'node:crypto';
 import {
   ballot,
+  BLUE_REASON,
   canLeaveMachine,
   defaultPolicy,
   patternOf,
@@ -50,7 +51,20 @@ export interface Proposal {
   cost?: number;
   casper?: Verdict;
   extras?: Verdict[];
+  /** F-223-T03: the lane the lane starter proposes this start for; set only in-process, never from a request body. */
+  lane?: string;
+  /** F-223-T03: the commit the store checked and the step files' blob hashes at it. */
+  laneSnapshot?: { commit: string; blobs: Record<string, string | null> };
 }
+/** F-223-T03: the gate's lane question, answered inside the proposal's transaction (Store wires the lanes). */
+export type LaneCoverHook = (input: {
+  laneId: string;
+  tool: string;
+  args: Record<string, unknown>;
+  trust: Trust;
+  plainBlue: boolean;
+  snapshot?: { commit: string; blobs: Record<string, string | null> };
+}) => { covered: boolean; reason: string };
 export interface Card {
   sortieId: string;
   actionId: string;
@@ -127,6 +141,8 @@ export class Ledger {
   readonly policy: Policy;
   readonly grantTtlMs: number;
   readonly approvalTtlMs: number;
+  /** F-223-T03: set by the Store; without it no proposal is ever covered by a lane. */
+  laneCover?: LaneCoverHook;
   /** Granted MCP tools (F-021), refreshed from config by the scheduler before each preview and action. */
   private external = new Map<string, Tool>();
   setExternal(tools: Tool[]): void {
@@ -314,6 +330,20 @@ export class Ledger {
           result.verdicts.push({ seat: 'balthasar', vote: 'reject', reason: 'Proactive action budget exhausted.' });
           Object.assign(result, { outcome: 'reject', blocked: 'budget', reason: 'Proactive action budget exhausted.' });
         }
+      }
+      // F-223-T03: a start from the lane starter: covered only when Pattern Blue's own "the owner decides" is all that
+      // stands (no veto, Casper approved) and the lane matches; any miss keeps the card and names the miss on it.
+      if (p.lane) {
+        const cover = this.laneCover?.({
+          laneId: p.lane,
+          tool: p.tool,
+          args: p.args,
+          trust: sortie.trust,
+          plainBlue: result.outcome === 'approval' && result.pattern === 'blue' && result.reason === BLUE_REASON,
+          ...(p.laneSnapshot ? { snapshot: p.laneSnapshot } : {}),
+        }) ?? { covered: false, reason: `Not covered by lane ${p.lane}: lanes are not available here.` };
+        if (cover.covered) Object.assign(result, { outcome: 'grant', reason: cover.reason });
+        else if (result.outcome === 'approval') result.reason = `${cover.reason} ${result.reason}`;
       }
       if (result.outcome === 'reject' && !result.blocked && sortie.rejects + 1 > this.policy.maxRejects)
         Object.assign(result, {

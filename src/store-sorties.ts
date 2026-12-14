@@ -252,7 +252,18 @@ export class StoreSorties {
         }
       }
     }
+    // F-223-T03: a lane turns on only by the owner's tap in the dashboard or Telegram; a shell (the CLI, the admin API)
+    // may reject it, never approve it.
+    const laneCard = this.host.db
+      .prepare(
+        "SELECT x.args FROM approvals a JOIN actions x ON x.id=a.action_id WHERE a.id=? AND x.tool='lane.approve'",
+      )
+      .get(id) as { args: string } | undefined;
+    if (laneCard && decision !== 'reject' && source !== 'dashboard' && source !== 'telegram')
+      throw new Error('A lane is approved only in the dashboard or Telegram.');
     const applied = this.host.ledger.decide(id, decision, source);
+    if (laneCard && applied.decision === 'reject')
+      this.host.store.lanes.reject(String((JSON.parse(laneCard.args) as { laneId?: unknown }).laneId ?? ''));
     const action = applied.grantId ? this.host.ledger.grantAction(applied.grantId) : undefined;
     if (applied.grantId && action && !action.used && hasExecutor(action.tool)) {
       const outcome = this.run(action.sortieId, action.actionId, applied.grantId, action.tool, action.args, {

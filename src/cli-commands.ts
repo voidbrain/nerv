@@ -7,7 +7,10 @@ import { assertRootMigrationReady } from './root-migration.ts';
 import { guardLocalService } from './node-lifecycle-execution.ts';
 import { codingJobArgs } from './coding-job-start.ts';
 import { isCodingAgent } from './coding-agents.ts';
-import { apiCreditKeyStatus, writeApiCreditKey } from './claude-sdk-runner.ts';
+import { ApiCreditSpend, apiCreditKeyStatus, writeApiCreditKey } from './claude-sdk-runner.ts';
+import { laneLine, Lanes } from './lanes.ts';
+import { localDay } from './chronicle.ts';
+import { localDayTimeToUtc } from './reminder-time.ts';
 import {
   GMAIL_NOT_CONNECTED,
   connectGmail,
@@ -1435,6 +1438,80 @@ export async function tryRunCliCommand(
     const value = (await response.json()) as { error?: string };
     if (!response.ok) throw new Error(value.error ?? 'The job could not be proposed.');
     console.log(JSON.stringify(value, null, 2));
+  } else if (command === 'lane') {
+    // F-223-T05: proposes a lane (the owner's tap in the dashboard or Telegram turns it on), lists and revokes lanes.
+    const [sub, ...rest] = args;
+    if (sub === 'propose') {
+      const value = (name: string) => {
+        const i = rest.indexOf(name);
+        return i >= 0 ? rest[i + 1] : rest.find((a) => a.startsWith(`${name}=`))?.slice(name.length + 1);
+      };
+      const refs = rest.filter((a, i) => !a.startsWith('--') && !rest[i - 1]?.startsWith('--'));
+      const model = value('--model');
+      const cap = value('--cap-usd');
+      const until = value('--until');
+      const runner = value('--agent');
+      const config = readConfig(home);
+      const capUsd = Number(cap);
+      if (!refs.length || !model || !cap || !Number.isFinite(capUsd))
+        throw new Error('Usage: lane propose <repo:STEP-ID>... --model sonnet|haiku --cap-usd N [--until HH:MM]');
+      let untilIso: string | undefined;
+      if (until !== undefined) {
+        if (!/^\d{2}:\d{2}$/.test(until)) throw new Error('--until is HH:MM, your local time today.');
+        untilIso = localDayTimeToUtc(
+          localDay(new Date().toISOString(), config.timeZone),
+          until,
+          config.timeZone,
+        ).toISOString();
+      }
+      const response = await fetch(`http://127.0.0.1:${config.port}/api/lanes`, {
+        method: 'POST',
+        headers: { authorization: `Bearer ${readToken(home)}`, 'content-type': 'application/json' },
+        body: JSON.stringify({
+          refs,
+          ...(runner ? { runner } : {}),
+          model,
+          capUsd,
+          ...(untilIso ? { until: untilIso } : {}),
+        }),
+      }).catch(() => {
+        throw new Error('NERV Agency is not running: start it with serve or service start.');
+      });
+      const reply = (await response.json()) as {
+        error?: string;
+        approvalId?: string;
+        outcome?: string;
+        reason?: string;
+      };
+      if (!response.ok) throw new Error(reply.error ?? 'The lane could not be proposed.');
+      console.log(
+        reply.approvalId
+          ? 'Lane proposed. It turns on only when you approve its card in the dashboard or Telegram.'
+          : `The lane's card was not made: ${reply.reason ?? reply.outcome ?? 'no reason given'}.`,
+      );
+      console.log(JSON.stringify(reply, null, 2));
+    } else if (sub === 'list' || sub === 'revoke') {
+      const db = new DatabaseSync(databasePath(home));
+      try {
+        const lanes = new Lanes(db);
+        const spend = new ApiCreditSpend(db);
+        if (sub === 'list') {
+          const all = lanes.list();
+          if (!all.length) console.log('No lanes.');
+          for (const lane of all) console.log(laneLine(lane, spend.laneUsed(lane.id)));
+        } else {
+          const id = rest[0];
+          if (!id) throw new Error('Usage: lane revoke <lane-id>');
+          const lane = lanes.revoke(id);
+          console.log(`${laneLine(lane, spend.laneUsed(lane.id))}\nNo new job starts; a running job finishes.`);
+        }
+      } finally {
+        db.close();
+      }
+    } else
+      throw new Error(
+        'Usage: lane propose <repo:STEP-ID>... --model M --cap-usd N [--until HH:MM] | lane list | lane revoke <id>',
+      );
   } else if (command === 'act') {
     // Through the running service, like ask: the gate, Casper and the executors live there.
     const [request, tool, json] = args;

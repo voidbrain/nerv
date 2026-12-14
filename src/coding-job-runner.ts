@@ -26,12 +26,28 @@ export interface CodingJobStart {
   prompt: string;
   model?: string;
   stepId?: string;
+  /** F-223-T03: the lane that covered this start, and the commit its checks were made at (the worktree starts there). */
+  laneId?: string;
+  startRef?: string;
+}
+
+/** F-223-T03: how a job ended, for its lane. */
+export interface CodingJobEnd {
+  runId: string;
+  repoId: string;
+  stepId: string | null;
+  laneId?: string;
+  startRef?: string;
+  result?: CodingJobResult;
+  error?: string;
 }
 
 export interface CodingJobDeps {
   db: DatabaseSync;
   allowlist: () => readonly AllowedCodingRepo[];
-  runnerFor: (agent: CodingJobAgent, model?: string) => CodingJobAgentRunner;
+  runnerFor: (agent: CodingJobAgent, model?: string, laneId?: string) => CodingJobAgentRunner;
+  /** F-223-T03: every end of a job, after its receipt is closed (the lane counts it). */
+  onEnded?: (end: CodingJobEnd) => void;
   /** Writes one line to the owner's inbox. */
   notify: (message: string) => void;
   /** F-090-T12: runs `gh` for the job's PR (tests pass a fake); the owner's login, read and review only. */
@@ -108,6 +124,8 @@ export class CodingJobs {
       if (!(SDK_MODELS as readonly string[]).includes(input.model!))
         throw new Error(`A claude-sdk job runs on Sonnet or Haiku: ${SDK_MODELS.join(' or ')}.`);
     }
+    if (input.laneId !== undefined && (input.agent !== 'claude-sdk' || !input.startRef || !input.stepId))
+      throw new Error('A lane job runs on claude-sdk, for a step, from the commit its lane checked.');
     if (input.stepId !== undefined && !STEP_ID.test(input.stepId))
       throw new Error(
         'stepId must be a backlog step id: a letter, a dash, three digits, optionally -T and two digits.',
@@ -212,11 +230,24 @@ export class CodingJobs {
       output.end();
       this.controllers.delete(runId);
     };
+    const end = (outcome: { result?: CodingJobResult; error?: string }) =>
+      this.deps.onEnded?.({
+        runId,
+        repoId: repo.id,
+        stepId: input.stepId ?? null,
+        ...(input.laneId ? { laneId: input.laneId } : {}),
+        ...(input.startRef ? { startRef: input.startRef } : {}),
+        ...outcome,
+      });
     const run = runCodingJobInWorktree(
       { repoId: repo.id, jobId, prompt: input.prompt },
       this.deps.allowlist(),
-      this.deps.runnerFor(input.agent, input.model),
-      { onOutput: (chunk) => output.append(chunk), signal: controller.signal },
+      this.deps.runnerFor(input.agent, input.model, input.laneId),
+      {
+        onOutput: (chunk) => output.append(chunk),
+        signal: controller.signal,
+        ...(input.startRef ? { startRef: input.startRef } : {}),
+      },
     ).then(
       (res) => {
         freeLease();
@@ -225,19 +256,20 @@ export class CodingJobs {
         if (limited) {
           this.jobs.finish(`coding-${runId}`, 'failed', 'usage limit');
           this.deps.notify(limited);
+          end({ result: res });
           return res;
         }
         this.jobs.finish(`coding-${runId}`, res.status, res.testResult.summary);
         // B-387: a refused job never ran; it does not read as a completed one.
-        if (res.status === 'not_started') {
+        if (res.status === 'not_started')
           this.deps.notify(`Coding job ${runId} (${repo.id}, ${input.agent}) did not start. ${res.testResult.summary}`);
-          return res;
-        }
-        this.deps.notify(
-          `Coding job ${runId} (${repo.id}, ${input.agent}${input.model ? ' ' + input.model : ''}${input.agent === 'claude-sdk' ? ', API credit' : ''}) ${res.status}: ` +
-            `${res.testResult.passed ? 'agent reports success' : 'agent reports a problem'}; branch ${res.branch}; ` +
-            `${res.spend.tokens} tokens${res.spend.costUsd ? `, $${res.spend.costUsd.toFixed(2)}` : ''}. ${res.testResult.summary.slice(0, 300)}`,
-        );
+        else
+          this.deps.notify(
+            `Coding job ${runId} (${repo.id}, ${input.agent}${input.model ? ' ' + input.model : ''}${input.agent === 'claude-sdk' ? ', API credit' : ''}${input.laneId ? `, lane ${input.laneId}` : ''}) ${res.status}: ` +
+              `${res.testResult.passed ? 'agent reports success' : 'agent reports a problem'}; branch ${res.branch}; ` +
+              `${res.spend.tokens} tokens${res.spend.costUsd ? `, $${res.spend.costUsd.toFixed(2)}` : ''}. ${res.testResult.summary.slice(0, 300)}`,
+          );
+        end({ result: res });
         return res;
       },
       (err: unknown) => {
@@ -246,6 +278,7 @@ export class CodingJobs {
         const why = err instanceof Error ? err.message : String(err);
         this.jobs.finish(`coding-${runId}`, 'failed', why);
         this.deps.notify(`Coding job ${runId} (${repo.id}, ${input.agent}) could not run: ${why.slice(0, 300)}`);
+        end({ error: why });
         return undefined;
       },
     );
