@@ -1,0 +1,148 @@
+/**
+ * F-170-T25: each provider's weekly allowance in agent hours, and the cap it puts on the forecast (owner 2026-12-08,
+ * "2 ok"; 2026-12-14, "T25 ok"). A provider's allowance is the agent hours its jobs landed in the last 7 days divided by
+ * the share of its week used (the usage snapshot behind the header's rings). Each queue names its agent, so a queue's
+ * hours count against that agent's provider; a week whose allowance runs out moves the next step to the week after. A
+ * provider with no landed work or no weekly window reads "allowance unknown" and puts no cap. Plain TypeScript, no I/O.
+ */
+import type { CodingJobSummary } from './coding-job-output.ts';
+import { isOwnersStep, type WorkGraphNode } from './live-index.ts';
+import type { UsageProvider } from './usage-allowance.ts';
+
+const DAY = 86_400_000;
+export const WEEK = 7 * DAY;
+/** The weekly window of a usage snapshot, in minutes. */
+const WEEK_MINUTES = 10_080;
+/** Runners whose models run on this machine: no provider, no allowance. */
+const LOCAL = new Set(['opencode', 'opencode-local']);
+
+/** The provider a job's or a queue's agent counts against; null for a local model or a job billed to API credit. */
+export function providerOf(agent: string, billing?: string): string | null {
+  return LOCAL.has(agent) || billing ? null : agent;
+}
+
+/**
+ * Agent hours landed in the last 7 days by provider: each agent step closed or implemented then counts its actual
+ * hours (else its estimate) for the agent of the newest coding job on it; a step no job ran counts for none.
+ */
+export function landedByProvider(
+  nodes: readonly WorkGraphNode[],
+  jobs: readonly Pick<CodingJobSummary, 'repoId' | 'stepId' | 'agent' | 'billing' | 'started'>[],
+  now: number,
+): Record<string, number> {
+  const newest = new Map<string, (typeof jobs)[number]>();
+  for (const j of jobs) {
+    if (!j.stepId) continue;
+    const key = `${j.repoId}:${j.stepId}`;
+    if ((newest.get(key)?.started ?? '') < j.started) newest.set(key, j);
+  }
+  const out: Record<string, number> = {};
+  for (const n of nodes) {
+    if (n.kind !== 'step' || isOwnersStep(n)) continue;
+    const landed = Date.parse(n.closedOn ?? n.implementedOn ?? '');
+    if (!Number.isFinite(landed) || landed < now - WEEK || landed > now) continue;
+    const job = newest.get(n.id);
+    const provider = job ? providerOf(job.agent, job.billing) : null;
+    if (provider) out[provider] = Math.round(((out[provider] ?? 0) + (n.actualHours ?? n.agentHours ?? 0)) * 10) / 10;
+  }
+  return out;
+}
+
+export interface ProviderAllowance {
+  provider: string;
+  /** Agent hours a week; null: allowance unknown (no landed work, no weekly window or nothing used yet). */
+  hours: number | null;
+  /** The share of this week used, 0 to 1. */
+  used: number;
+  /** When this week resets (epoch ms); null when the snapshot does not say. */
+  resetsAt: number | null;
+}
+
+/** Each snapshot provider's allowance from its weekly window and the hours its jobs landed in 7 days. */
+export function providerAllowances(
+  usage: readonly UsageProvider[],
+  landed: Readonly<Record<string, number>>,
+): ProviderAllowance[] {
+  return usage.map((p) => {
+    const week = p.windows.find((w) => w.windowMinutes === WEEK_MINUTES);
+    const used = (week?.usedPercent ?? 0) / 100;
+    const resetsAt = week?.resetsAt ? Date.parse(week.resetsAt) : null;
+    const hours = landed[p.provider] ?? 0;
+    return {
+      provider: p.provider,
+      hours: week && resetsAt !== null && used > 0 && hours > 0 ? Math.round((hours / used) * 10) / 10 : null,
+      used,
+      resetsAt,
+    };
+  });
+}
+
+/** A temporary plan upgrade: the provider's allowance times `factor` for `weeks` weeks from week `from` (0: this one). */
+export interface PlanUpgrade {
+  provider: string;
+  factor: number;
+  from: number;
+  weeks: number;
+}
+
+/** What the forecast caps by: the provider of each queue (by number, day and night alike) and each allowance. */
+export interface AllowancePlan {
+  /** A queue's provider; null for a local model; a queue not named here puts no cap. */
+  queues: Readonly<Record<number, string | null>>;
+  providers: readonly ProviderAllowance[];
+  upgrade?: PlanUpgrade;
+}
+
+/** The weekly hours booked per provider while the forecast walks the steps; one per schedule run. */
+export class AllowanceBook {
+  private readonly used = new Map<string, Map<number, number>>();
+  private readonly plan: AllowancePlan | undefined;
+  constructor(plan: AllowancePlan | undefined) {
+    this.plan = plan;
+  }
+
+  private cap(queue: number) {
+    const provider = this.plan?.queues[queue];
+    const a = provider ? this.plan!.providers.find((p) => p.provider === provider) : undefined;
+    return a && a.hours !== null && a.resetsAt !== null
+      ? (a as ProviderAllowance & { hours: number; resetsAt: number })
+      : null;
+  }
+
+  /** Week 0 ends at the reset; week k starts k - 1 weeks after it. */
+  private static week(t: number, resetsAt: number): number {
+    return t < resetsAt ? 0 : Math.floor((t - resetsAt) / WEEK) + 1;
+  }
+
+  private room(a: ProviderAllowance & { hours: number }, k: number): { left: number; used: number } {
+    const u = this.plan!.upgrade;
+    const factor = u && u.provider === a.provider && k >= u.from && k < u.from + u.weeks ? u.factor : 1;
+    const used = this.used.get(a.provider)?.get(k) ?? (k === 0 ? a.used * a.hours : 0);
+    return { left: a.hours * factor - used, used };
+  }
+
+  /**
+   * The earliest start at or after `t` whose week still has room for `hours` on this queue's provider: a week already
+   * used up moves it to the start of the next week with room. An empty week takes a step larger than its allowance.
+   */
+  start(queue: number, t: number, hours: number): number {
+    const a = this.cap(queue);
+    if (!a) return t;
+    for (let k = AllowanceBook.week(t, a.resetsAt); k < 520; k++) {
+      const r = this.room(a, k);
+      if (r.used <= 0 || hours <= r.left)
+        return k === AllowanceBook.week(t, a.resetsAt) ? t : a.resetsAt + (k - 1) * WEEK;
+    }
+    return t;
+  }
+
+  /** Counts `hours` against the week of `t` on this queue's provider. */
+  book(queue: number, t: number, hours: number): void {
+    const a = this.cap(queue);
+    if (!a) return;
+    const k = AllowanceBook.week(t, a.resetsAt);
+    const weeks = this.used.get(a.provider) ?? new Map<number, number>();
+    weeks.set(k, this.room(a, k).used + hours);
+    this.used.set(a.provider, weeks);
+  }
+}

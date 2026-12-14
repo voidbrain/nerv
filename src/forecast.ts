@@ -10,6 +10,7 @@ import type { WorkshopArea } from './workshop-areas.ts';
 import { sessionAllowed } from './availability.ts';
 import type { QueueRun } from './queue-runs.ts';
 import { nightAfter, nightAt, nightLength, packNights, type NightPlan } from './night-queue.ts';
+import { AllowanceBook, type AllowancePlan } from './provider-allowance.ts';
 
 const DAY = 86_400_000;
 /** The owner's evening session (owner decision 2, F-170-T08): starts at 19:00 local time, 30 minutes long. */
@@ -43,6 +44,11 @@ export interface ForecastSettings {
   emptied?: readonly string[];
   /** F-185-T10: the queues added with their runner, model, start and length. */
   runs?: readonly QueueRun[];
+  /**
+   * F-170-T25: each queue's provider and each provider's weekly allowance, read beside the settings and never saved
+   * with them: a week whose allowance runs out moves the queue's next step to the week after.
+   */
+  allowance?: AllowancePlan;
 }
 
 /** F-170-T32: a positions draft as the forecast reads it (owner 2026-12-14, "keep it"). */
@@ -225,6 +231,7 @@ function schedule(
   };
   const sessionUsed = new Map<number, number>();
   const msPerHour = DAY / Math.max(0.1, settings.hoursPerDay);
+  const book = new AllowanceBook(settings.allowance);
   // F-170-T15: first each night queue's confirmed batch, from the night running now, then its drafts, from the next
   // night not started, each in the first night with room for its hours (as Confirm batch packs them).
   const byId = new Map(open.map((n) => [n.id, n]));
@@ -240,6 +247,7 @@ function schedule(
         used,
       ).forEach((p, i) => {
         const n = byId.get(p.step)!;
+        book.book(plan.queue, p.start, (hours[i] ?? 0) * ratio);
         out.set(p.step, {
           start: p.start,
           end: p.start + (hours[i] ?? 0) * ratio * 3_600_000,
@@ -298,11 +306,14 @@ function schedule(
     }
     // F-170-T32: a step in an owner's queue stays on it; the rest take the first free queue.
     const kept = queueOf.get(n.id);
+    // F-170-T25: a queue's start waits for a week with room in its provider's allowance.
+    const work = (hours ?? 0) * ratio;
+    const startOn = (i: number) => book.start(i + 1, Math.max(free[i]!.at, ready), work);
     let q = kept ?? 0;
-    if (kept === undefined)
-      for (let i = 1; i < set; i++) if (Math.max(free[i]!.at, ready) < Math.max(free[q]!.at, ready)) q = i;
-    const start = Math.max(free[q]!.at, ready);
-    const end = start + (hours ?? 0) * ratio * msPerHour;
+    if (kept === undefined) for (let i = 1; i < set; i++) if (startOn(i) < startOn(q)) q = i;
+    const start = startOn(q);
+    book.book(q + 1, start, work);
+    const end = start + work * msPerHour;
     const less = atLeast || unknown || free[q]!.atLeast;
     free[q] = { at: end + landed(q, n.repo), atLeast: less };
     out.set(n.id, { start, end, queue: q + 1, atLeast: less });
