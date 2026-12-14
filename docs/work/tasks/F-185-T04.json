@@ -15,7 +15,8 @@
     "2026-12-12 (Queue A batch 38), skipped, not started: F-185-T08 is closed now, so only the design review is left before the build. Starting and stopping coding agents from the service is a process-launch and lifecycle change, which the queue rules send to a fresh-context design review first; none is recorded yet. Needed before a queue builds it: a design-reviewer pass over where the queue count lives (one setting with the Timeline's Queues in parallel), what starts an agent (a queue with a ready batch), how a lower count drains a queue after its current step, and how the river, the Timeline and the agents panel learn the store's state at once; its finding written in the step.",
     "Owner 2026-12-12 in chat on the three questions: \"split, per batch, default runner i think\": the build is split in three steps (this one part a, 3 h; F-185-T20 part b; F-185-T21 part c); one start card per queue per batch, not per step job; until F-185-T03 picks runners, the card shows and uses a default runner from config",
     "2026-12-13 (Queue C batch 5, #1577): skipped, not started. The owner's 2026-12-12 answers change the reviewed design: one start card per queue per batch instead of one per step job, so the review's required changes 2 and 3 (no duplicate cards, the re-check at approval) must be restated for a batch card, and the card shows a default runner from config. docs/design/F-185-T04.md is not updated for either yet. Starting coding agents from the service is lifecycle code, which the queue rules keep for its own session with the review (2026-12-10 note). Next: update the design for the batch card, get it re-reviewed, then build part a in its own PR.",
-    "2026-12-13 (queue 2 batch 15, #1584): skipped, not started. docs/design/F-185-T04.md is still not updated for the owner's per-batch start card and default runner, nor re-reviewed."
+    "2026-12-13 (queue 2 batch 15, #1584): skipped, not started. docs/design/F-185-T04.md is still not updated for the owner's per-batch start card and default runner, nor re-reviewed.",
+    "2026-12-13 (Queue 2), design review: GO WITH CHANGES, 2026-12-13. docs/design/F-185-T04.md updated for the owner's 2026-12-12 answers: one Blue `queue.start_batch` card per queue per batch, listing each step, its runner and the fixed per-step prompt; the runner is the step's `runner` from the live index, else the queue's + Queue runner, else `config.json` `queueRunner` (default claude); the 2026-12-12 review's changes 2 and 3 restated for a batch card (`queue_grants` keyed by queue and batch, inserted before the card; re-check at approval and before every step). The re-review's four blocking changes are in the design: jobs start through one nervous RPC `queue.startStep` (CodingJobs lives in the nervous process), recovery at nervous start, nervous writes a job's end, the prompt on the card, and the tightened no-duplicate and expiry rules. New tables `queue_grants` and `queue_jobs` (CREATE IF NOT EXISTS, no migration). Build not started: the reviewer puts part a at 5–6 h, the design at 5 h, against this step's 3 h: an effort increase for the owner before the build (escalation). Parts b (F-185-T20, 2 h) and c (F-185-T21, 1.5 h) unchanged"
   ],
   "dependsOn": [
     "F-185-T01",
@@ -36,12 +37,12 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "3 h agent",
-    "basis": "Estimated 2026-12-08 at agent speed. Not a measurement. Re-estimated 2026-12-10 from 4 h to 2.75 h by the calibration (node tools/work-items.mjs calibrate: 30 steps closed since 2026-11-26, median actual/baseline 0.75): feature build steps of 3 h or more such as F-005-T15 (0.17x), F-164-T82 (0.5x) and F-164-T41 (0.83x) took less.",
-    "reviewed": "2026-12-12",
-    "agentHours": 3,
+    "estimate": "5 h agent",
+    "basis": "Estimated 2026-12-08 at agent speed. Not a measurement. Re-estimated 2026-12-10 from 4 h to 2.75 h by the calibration (node tools/work-items.mjs calibrate: 30 steps closed since 2026-11-26, median actual/baseline 0.75): feature build steps of 3 h or more such as F-005-T15 (0.17x), F-164-T82 (0.5x) and F-164-T41 (0.83x) took less. Re-estimated 2026-12-13 from 3 h to 5 h after the re-reviewed design (docs/design/F-185-T04.md, #1588): jobs start through a nervous RPC queue.startStep, EVA recovery at nervous start, one card per queue per batch, queue_grants and queue_jobs tables; owner \"ok estimates\" 2026-12-13.",
+    "reviewed": "2026-12-13",
+    "agentHours": 5,
     "baselineAgentHours": 4,
-    "estimateAgentHours": 3
+    "estimateAgentHours": 5
   },
   "category": "code",
   "prs": [
@@ -77,8 +78,12 @@
       "note": "skipped, Queue C batch 5"
     },
     {
-      "pr": 1584,
-      "note": "skipped, queue 2 batch 15"
+      "pr": 1588,
+      "note": "design reviewed, Queue 2"
+    },
+    {
+      "pr": 1595,
+      "note": "re-estimated"
     }
   ],
   "areas": [

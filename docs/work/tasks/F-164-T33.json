@@ -4,7 +4,7 @@
   "parent": "F-164",
   "title": "Hover and focus in the tree highlight the same as in the matrix",
   "goal": "Hover shows what the owner asks about",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Owner 2026-12-03 in chat (\"maybe hover can visully distinguish blockers and blocked? ... worth a switcher for area connected? ... tree?\", then \"record all\")",
     "Tree rows react to hover and focus like matrix cards: the chosen highlight (F-164-T32) with the needs and waits styles (F-164-T19); rows outside it dim within text contrast",
@@ -41,10 +41,10 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "1 h agent",
-    "basis": "Estimated 2026-12-03 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-03",
-    "agentHours": 1,
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-03 at agent speed. Not a measurement. Closed 2026-12-14 (closing sweep #1609): PRs #994, #1015 merged; the last landed as e099f64cf, main CI run 47339446776 green on the first attempt; its browser test now runs in the CI browser suite (B-221 closed 2026-12-08, test/browser-suite-coverage.test.ts) and main CI passed 40 runs in a row on the first attempt since 2026-12-12; the code is in the live install (~/.nerv-app at 769bccdd5). No actual: a records sweep cannot tell when the step started.",
+    "reviewed": "2026-12-14",
+    "agentHours": 0,
     "baselineAgentHours": 1,
     "estimateAgentHours": 1
   },
@@ -59,6 +59,10 @@
     {
       "pr": 1015,
       "note": "tree highlight"
+    },
+    {
+      "pr": 1609,
+      "note": "closing sweep"
     }
   ]
 }

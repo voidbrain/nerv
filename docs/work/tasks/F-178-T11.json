@@ -43,9 +43,13 @@
     {
       "pr": 1530,
       "note": "recorded"
+    },
+    {
+      "pr": 1595,
+      "note": "area fixed"
     }
   ],
   "areas": [
-    "frontend"
+    "old-dashboard-migration"
   ]
 }

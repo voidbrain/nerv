@@ -45,6 +45,7 @@ import { dayLabel, formatDate, monthLabel } from '../../src/dates.ts';
 import { forecast, forecastSettings, isoDay, measuredSpeed, type Forecast } from '../../src/forecast.ts';
 import { whatIfMoves, type WhatIfMove, type WhatIfSide } from '../../src/river-what-if.ts';
 import type { LandingTrainView } from '../../src/landing-zone.ts';
+import type { QueueAgent } from '../../src/queue-store.ts';
 import type { WorkGraphNode } from '../../src/live-index.ts';
 import { batchGroup } from '../../src/step-groups.ts';
 import { workingMarker, type WorkingMarker } from '../../src/working-marker.ts';
@@ -60,8 +61,10 @@ import { PositionsDraft } from './positions-draft.ts';
 import { QueueForm } from './queue-form.ts';
 import { RunBlock } from './run-block.ts';
 import { RiverTools } from './river-tools.ts';
-import { laterRuns, queueLetter, runRows } from '../../src/queue-runs.ts';
+import { batchRunner, laterRuns, queueLetter, runRows } from '../../src/queue-runs.ts';
 
+/** B-368-T02: how often the River reads its queues, their agents and the landers again. */
+const LIVE_EVERY_MS = 30_000;
 const FOLD_KEY = 'nerv.river.folded';
 const ZOOMS: readonly PoolZoom[] = ['day', 'week', 'month', '3m', '6m', 'all'];
 /** F-181-T26: the plan column widened on this device. */
@@ -557,6 +560,8 @@ export class RiverView {
   private readonly kept = signal<ReadonlyMap<number, readonly KeptStep[]>>(new Map());
   /** B-330: each store batch's frozen time (ms), by queue. */
   private readonly frozenAt = signal<ReadonlyMap<number, number>>(new Map());
+  /** B-368-T02: the agent outside NERV's runner on each store batch (`nerv queue N start`), by queue. */
+  private readonly agents = signal<ReadonlyMap<number, QueueAgent>>(new Map());
 
   /**
    * F-181-T11: the room left in the area that scrolls the river (the Workshop view, else the window) below the river's own
@@ -661,12 +666,22 @@ export class RiverView {
     });
     // The full-screen plan takes the focus when it opens.
     effect(() => this.planClose()?.nativeElement.focus());
+    this.readLive();
+    // B-368-T02: the queues, their agents and the landers change while the page is open: read again every 30 s.
+    const live = setInterval(() => this.readLive(), LIVE_EVERY_MS);
+    this.destroyRef.onDestroy(() => clearInterval(live));
+  }
+
+  private readLive(): void {
     void this.session
       .request('live-index/queue-batches')
       .then((r) => {
-        const batches = (r as { batches?: { queue: number; frozen: string; steps: KeptStep[] }[] }).batches ?? [];
+        const batches =
+          (r as { batches?: { queue: number; frozen: string; steps: KeptStep[]; agent?: QueueAgent | null }[] })
+            .batches ?? [];
         this.kept.set(new Map(batches.map((b) => [b.queue, b.steps])));
         this.frozenAt.set(new Map(batches.map((b) => [b.queue, Date.parse(b.frozen)])));
+        this.agents.set(new Map(batches.flatMap((b) => (b.agent ? [[b.queue, b.agent] as const] : []))));
       })
       .catch(() => {
         /* not read: every queue's batch is frozen from the order, as before */
@@ -691,7 +706,10 @@ export class RiverView {
       const { mark, name } = repoMark(this.repos(), x.repo);
       // A failed check is the train's: its name follows the train's, and each PR opens that run (the meter counts PRs).
       const run = x.failed.find((c) => c.url)?.url;
-      const train = t.rvTrain.replace('{project}', several ? name : '').replace('{n}', String(x.number));
+      // B-368-T02: a lander still waiting for its PRs' checks has no train PR yet.
+      const train = (x.number === null ? t.rvLander : t.rvTrain.replace('{n}', String(x.number)))
+        .replace('{project}', several ? name : '')
+        .trim();
       const head =
         x.landed && x.mergedAt
           ? t.rvTrainLanded.replace('{train}', train).replace('{time}', time(x.mergedAt))
@@ -699,7 +717,7 @@ export class RiverView {
             ? t.rvTrainStarted.replace('{train}', train).replace('{time}', time(x.startedAt))
             : train;
       return {
-        id: `${x.repo}#${x.number}`,
+        id: `${x.repo}#${x.number ?? 'lander'}`,
         label: x.failed.length ? `${head} · ${x.failed.map((c) => c.name).join(', ')}` : head,
         state: x.checks,
         // The mock's cells: project icon, "NERV#1473", the PR's title and its own checks in words (🧱 Bricks 0.31.0).
@@ -775,14 +793,20 @@ export class RiverView {
     }
     return out;
   });
-  /** F-181-T07: each running batch's step an agent's job or claim runs, else none. */
+  /**
+   * F-181-T07: each running batch's step an agent's job or claim runs, else none; B-368-T02: first the step its agent
+   * outside NERV said it runs, until it ends.
+   */
   protected readonly activeStep = computed(() => {
     const working = this.working();
+    const agents = this.agents();
     return new Map(
       this.plan()
         .filter((b) => b.zone === 'running')
         .flatMap((b) => {
-          const s = b.steps.find((x) => !x.done && (working.get(x.id)?.source ?? 'pr') !== 'pr');
+          const a = agents.get(b.queue);
+          const said = a && !a.ended ? b.steps.find((x) => !x.done && x.id === a.step) : undefined;
+          const s = said ?? b.steps.find((x) => !x.done && (working.get(x.id)?.source ?? 'pr') !== 'pr');
           return s ? [[b.id, s.id] as const] : [];
         }),
     );
@@ -806,15 +830,26 @@ export class RiverView {
   private queueName(queue: number): string {
     return this.t().rvQueue.replace('{n}', queueLetter(queue)).replace(/ /g, '\u00a0');
   }
-  /** Each queue's runner, from the Run block's rows (src/queue-runs.ts), the later queues numbered after the rest. */
-  private readonly runners = computed(
-    () =>
-      new Map(
-        runRows({ ...this.store.saved(), queues: this.settings().queues + this.extra() }, this.now)
-          .flatMap((r) => r.agents)
-          .flatMap((a) => (a.run ? [[a.queue, a.run.runner] as const] : [])),
-      ),
-  );
+  /**
+   * Each queue's runner, from the Run block's rows (src/queue-runs.ts), the later queues numbered after the rest;
+   * B-368: a running batch names the runner that actually ran it instead.
+   */
+  private readonly runners = computed(() => {
+    const set = new Map(
+      runRows({ ...this.store.saved(), queues: this.settings().queues + this.extra() }, this.now)
+        .flatMap((r) => r.agents)
+        .flatMap((a) => (a.run ? [[a.queue, a.run.runner as string] as const] : [])),
+    );
+    for (const b of this.plan().filter((x) => x.zone === 'running')) {
+      const ran = batchRunner(
+        b.steps.map((s) => s.id),
+        this.jobs(),
+        this.agents().get(b.queue)?.runner ?? null,
+      );
+      if (ran) set.set(b.queue, ran);
+    }
+    return set;
+  });
   /** The queues the river draws: the queues in parallel, and the agents a what-if adds now (F-181-T21). */
   protected readonly queueNames = computed(() => this.namesFor(this.settings().queues + this.extra()));
   /** F-185-T10: the queues, then those set for a later time, their heads dashed with when they start. */
@@ -1285,7 +1320,8 @@ export class RiverView {
         waitsOnOwner: t.rvBandWaitsOnOwner,
         you: t.rvBandYou,
       },
-      status: { running: t.rvRunning, waiting: t.rvWaiting, done: t.rvDone, blocked: t.rvBlocked },
+      // B-368: a store batch with every step done or skipped reads Finished until its sweep.
+      status: { running: t.rvRunning, waiting: t.rvWaiting, done: t.rvFinished, blocked: t.rvBlocked },
       done: t.rvDone,
       hoursLeft: t.rvHoursLeft,
       landing: t.rvLanding,

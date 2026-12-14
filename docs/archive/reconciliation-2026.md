@@ -900,3 +900,22 @@ Merge train #1560: #1556, #1557, merged together from main and tested by one CI 
 ## 2026-12-13 — merge train #1580
 
 Merge train #1580: #1577, #1578, merged together from main and tested by one CI run; each PR keeps its own merge commit and its own record names.
+
+## 2026-12-13 — merge train #1592
+
+Merge train #1592: #1588, #1590, merged together from main and tested by one CI run; each PR keeps its own merge commit and its own record names.
+## 2026-12-13 — main `5458610`
+
+Health sweep #1594: PRs #1112–#1586 (212) merged with no failing check; 31 implemented steps closed on green main CI, 12 records archived. Harness reconcile not done here.
+
+[#1594](https://github.com/voidbrain/nerv/pull/1594), records only, solution health sweep of 2026-12-13 on main `5458610`: the CI of every PR merged since the previous entry was read (none failed); PRs named by no record until this entry, all records-only sweeps, reconciles, releases or dependency bumps: #1416 (css-what bump).
+
+Closed, each with its PRs and the green main run of its last PR's landing commit on the step: B-163-T01, B-163-T02, B-177-T04, B-219-T01, B-256-T01, B-269-T01, B-284-T01, B-298-T01, B-301-T01, B-302-T01, B-335-T02, B-337-T01, B-341-T01, B-344-T01, B-349-T01, F-128-T01, F-144-T05, F-151-T05, F-151-T07, F-164-T37, F-165-T01, F-166-T16, F-169-T15, F-170-T17, F-170-T20, F-170-T21, F-186-T02, F-187-T01, F-196-T04, F-198-T04, F-201-T03. Archived: B-269, B-284, B-298, B-301, B-302, B-335, B-337, B-341, B-344, B-349, F-186, F-187.
+
+Kept implemented: 30 with an owner, live or device check; 135 held by their own notes (a look, mock comparison, later release, skipped part or pending item); 41 with no PR recorded; 22 needing judgement (F-130 dashboard migration, F-172, design steps); 6 under a P1 record (fresh-context review first); 20 named by another open record; F-170-T04 (unlocks an owner step with no copy-paste page); B-219-T02, F-110-T04, F-164-T65, F-166-T23, F-166-T28 (a check on their PR did not pass); B-271-T01, B-292-T02, B-307-T01, B-310-T01, F-196-T01 to F-196-T03, B-296-T02, B-296-T03, F-170-T19 (the main run of their landing commit did not pass); F-151-T03, F-151-T04 (no main run found for #858).
+
+F-203, added 2026-12-10 from a branch cut before the migration, was still a legacy Markdown record: work-items migrate converted it (the built view is unchanged but for the empty Components and Decisions rows); 🦺 project-harness:B-164 asks check:work to refuse such a record.
+
+## 2026-12-14 — merge train #1611
+
+Merge train #1611: #1608, #1609, merged together from main and tested by one CI run; each PR keeps its own merge commit and its own record names.

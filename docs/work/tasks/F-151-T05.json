@@ -4,7 +4,7 @@
   "parent": "F-151",
   "title": "Schedule the writing in the night window, never beside another model run",
   "goal": "The service writes yesterday's missing Eva entries once a night, after Instrumentality, never in owner hours",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "A failing test (committed first) with a fake clock and fake model: nothing is written inside owner hours or while another night model run (Instrumentality or a Gauntlet run) is active; in the night window the missing days are written one at a time; a second pass the same night writes nothing; a failure leaves the template stored and does not stop the next night",
     "The window and order reuse the settings Instrumentality already reads; no new setting unless the join shows one is needed (then it goes to the owner)",
@@ -39,10 +39,10 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "1.5 h",
-    "basis": "Estimated 2026-11-26: one scheduled job on the pattern of the nightly consolidation, with the clock and the queue under test. Not a measurement.",
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-11-26: one scheduled job on the pattern of the nightly consolidation, with the clock and the queue under test. Not a measurement. Closed 2026-12-13 (health sweep): PRs #858, #1206 merged with every check green; #1206 landed as 20a7e1498, main CI run(s) 47704589377,47704589282,47704589307 green; acceptance automated.",
     "reviewed": "2026-11-26",
-    "agentHours": 1.5,
+    "agentHours": 0,
     "baselineAgentHours": 1.5,
     "estimateAgentHours": 1.5
   },

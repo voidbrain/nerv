@@ -10,9 +10,13 @@
     "Found on 2026-12-11: the section is the Timeline calendar list of F-170-T10 (web/src/timeline-view.ts, tl-cal-paste); the Today card of F-171-T02 (web/src/agenda-card.ts) prints the same \"To paste:\" lines",
     "Each owner step keeps its paste text inside its own item: an expandable \"To paste\" section on its row (Your turn, the calendar session, the Today card) and the same blocks in the step details; one code block per command or chat text with a copy button (🧱 Bricks:F-047, Bricks first), the project icon and name before the ID (as elsewhere), the title formatted as on the cards; the separate \"To paste in each session\" section goes with its helpers and tests (no dead code)",
     "Browser test committed failing first (the copy button puts exactly the block text on the clipboard); axe; Italian and English; the 320 px phone keeps each block inside the screen (it scrolls sideways inside the block, not the page)",
-    "Searched 2026-12-11: no open step covers it (F-170-T10 built the list; F-164-T52 the Your turn tab; F-178 has no copy block step)"
+    "Searched 2026-12-11: no open step covers it (F-170-T10 built the list; F-164-T52 the Your turn tab; F-178 has no copy block step)",
+    "2026-12-13: bricks:F-047-T01 met (externalMet): closed and released in bricks 0.25.0; NERV pins ^0.31.0 (2026-12-13 gap review proposal 5, coordinator:F-039-T03, accepted by the owner in chat (\"accept all\"))"
   ],
   "dependsOn": [
+    "bricks:F-047-T01"
+  ],
+  "externalMet": [
     "bricks:F-047-T01"
   ],
   "resources": [
@@ -43,6 +47,10 @@
     {
       "pr": 1518,
       "note": "owner UI feedback 2026-12-11"
+    },
+    {
+      "pr": 1598,
+      "note": "2026-12-13 gap review proposal 5"
     }
   ],
   "areas": [
