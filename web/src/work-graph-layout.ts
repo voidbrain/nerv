@@ -119,8 +119,8 @@ export function layoutSituationTree(
 /** B-238: a row's top line and each line of its title. */
 const LINE_H = 18;
 const ROW_PAD = 6;
-/** B-400: a List row on a touch screen is tall enough for its top line and a 44 px button row below it. */
-export const ROW_MIN_COARSE = 80;
+/** B-400: a List row on a touch screen keeps a band under its text for its 44 px buttons, and a line more for the top line that wraps in a narrow row. */
+export const ROW_BAND_COARSE = 68;
 /** The title's widest average letter, so the estimate never leaves a title cut; F-169-T13 fits the recap with it. */
 export const TITLE_CHAR_W = 7.5;
 const ROW_GAP_LIST = 12;
@@ -140,7 +140,7 @@ const TURN = 4;
  * into the dependent's, with small rounded corners; lines that overlap take their own lanes, like a git graph.
  * Neighbouring rows join with one short straight line through the gap between them. No flow lines: the row order is
  * the flow. B-395: `controls` is the room a row keeps on its right for its buttons; the title wraps in what is left.
- * B-400: `minHeight` keeps a row tall enough for 44 px buttons on a touch screen.
+ * B-400: `band` is room added under a row's text for 44 px buttons on a touch screen.
  */
 export function layoutList(
   nodes: readonly WorkGraphNode[],
@@ -148,7 +148,7 @@ export function layoutList(
   order: readonly string[],
   width: number,
   controls = 0,
-  minHeight = 0,
+  band = 0,
 ): WorkGraphLayout {
   if (!nodes.length) return { width: 320, height: 120, nodes: [], edges: [], heads: [], recaps: [] };
   const queue = queued(nodes, order);
@@ -158,7 +158,7 @@ export function layoutList(
   const titleLines = (title: string) => Math.max(1, Math.ceil((title.length * TITLE_CHAR_W) / (rowW - 24 - controls)));
   let y = PAD;
   const placed: PlacedNode[] = queue.map((node, i) => {
-    const height = Math.max(minHeight, ROW_PAD * 2 + LINE_H * (1 + titleLines(node.title)));
+    const height = ROW_PAD * 2 + LINE_H * (1 + titleLines(node.title)) + band;
     const p = { node, rank: i + 1, x: PAD, y, width: rowW, height };
     y += height + ROW_GAP_LIST;
     return p;

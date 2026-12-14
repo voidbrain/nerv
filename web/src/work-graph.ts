@@ -57,7 +57,7 @@ import {
   layoutSituationTree,
   layoutTreemap,
   TITLE_CHAR_W,
-  ROW_MIN_COARSE,
+  ROW_BAND_COARSE,
   treemapColourKey,
   type TreemapColour,
   type TreemapSize,
@@ -3205,14 +3205,14 @@ export class WorkGraphView {
   protected readonly moveUsed = computed(
     () => this.mode() === 'tree' || (this.mode() === 'graph' && this.layoutChoice().kind !== 'treemap'),
   );
-  /** B-400: a touch screen (coarse pointer): Bricks grows each small icon button to 44 px, so the List's rows make room. */
+  /** B-400: a touch screen (coarse pointer): Bricks grows each small icon button to 44 px, so a List row keeps a band under its text for them. */
   private readonly coarse = signal(typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches);
   protected readonly listCoarse = computed(() => this.coarse() && this.layoutChoice().kind === 'list');
   /** A card's move group: three buttons and two gaps (24 px each, 44 px on a touch screen), and 6 px from the edge. */
   protected readonly moveW = computed(() => (this.listCoarse() ? 146 : 86));
   /** B-395, B-396: the room a List row keeps on its right for its move and menu buttons, and its checkbox in Select. */
   protected readonly listControls = computed(() =>
-    this.moveUsed() ? this.moveW() + 4 + (this.picking() ? 50 : 0) : 0,
+    this.moveUsed() && !this.listCoarse() ? this.moveW() + 4 + (this.picking() ? 50 : 0) : 0,
   );
   /** F-164-T39: the picked areas ("repo:area"): only their cards show, each with its place in its area. */
   readonly areas = input<readonly string[]>([]);
@@ -3425,7 +3425,7 @@ export class WorkGraphView {
         this.order(),
         Math.max(280, this.wrapWidth() - 12),
         this.listControls(),
-        this.listCoarse() ? ROW_MIN_COARSE : 0,
+        this.listCoarse() ? ROW_BAND_COARSE : 0,
       );
     if (c.kind === 'matrix')
       return layoutMatrix(
