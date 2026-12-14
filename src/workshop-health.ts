@@ -109,6 +109,45 @@ export interface ProjectHealth {
   /** F-166-T11: the `@voidbrain/bricks` version the project depends on (null: no Bricks), and the newest release. */
   bricksVersion?: string | null;
   latestBricks?: string | null;
+  /** F-166-T38: each harness opt-in the index names (coordinator:F-033-T35); null for an index cache from before it. */
+  harnessOptIns?: Partial<Record<HarnessOptIn, OptInState>> | null;
+}
+
+/** F-166-T38: the harness opt-ins `project_health` reads from each project's .harness.json, in the table's order. */
+export const HARNESS_OPT_INS = [
+  'builtViews',
+  'jsonRecords',
+  'axePerRoute',
+  'entities',
+  'auditEnforced',
+  'coverageEnforced',
+  'pinnedCiActions',
+  'workOrder',
+  'estimates',
+] as const;
+export type HarnessOptIn = (typeof HARNESS_OPT_INS)[number];
+const OPT_IN_STATES = ['on', 'off', 'absent'] as const;
+type OptInState = (typeof OPT_IN_STATES)[number];
+
+/** The opt-ins the index sent; an opt-in NERV does not know yet is left out, a malformed state refused. */
+const readOptIns = (v: unknown): Partial<Record<HarnessOptIn, OptInState>> | null => {
+  if (v === null) return null;
+  if (!v || typeof v !== 'object' || Array.isArray(v)) throw new Error('the index sent malformed harness opt-ins');
+  const x = v as Record<string, unknown>;
+  const out: Partial<Record<HarnessOptIn, OptInState>> = {};
+  for (const key of HARNESS_OPT_INS) {
+    if (!(key in x)) continue;
+    const state = OPT_IN_STATES.find((s) => s === x[key]);
+    if (!state) throw new Error('the index sent a malformed harness opt-in');
+    out[key] = state;
+  }
+  return out;
+};
+
+/** F-166-T38: true when the project adopted the opt-in; off, absent or missing is false; null when not served. */
+export function optInAdopted(p: ProjectHealth, key: HarnessOptIn): boolean | null {
+  if (!p.harnessOptIns) return null;
+  return p.harnessOptIns[key] === 'on';
 }
 
 /** A version string the index may send, or null; refuses anything else. */
@@ -173,6 +212,7 @@ export function readHealthAnswer(value: unknown): { projects: ProjectHealth[]; s
       ...(Array.isArray(x.activities) ? { activities: x.activities.map(readActivity) } : {}),
       ...('bricksVersion' in x ? { bricksVersion: versionOrNull(x.bricksVersion) } : {}),
       ...('latestBricks' in x ? { latestBricks: versionOrNull(x.latestBricks) } : {}),
+      ...('harnessOptIns' in x ? { harnessOptIns: readOptIns(x.harnessOptIns) } : {}),
       repo: x.repo,
       harnessVersion: x.harnessVersion === null ? null : String(x.harnessVersion).slice(0, 40),
       lastAudit: dayOrNull(x.lastAudit),

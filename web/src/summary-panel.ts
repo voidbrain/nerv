@@ -56,6 +56,9 @@ import {
   type Review,
   latestFindings,
   type Finding,
+  HARNESS_OPT_INS,
+  optInAdopted,
+  type HarnessOptIn,
 } from '../../src/workshop-health.ts';
 import {
   adoptionEffect,
@@ -1881,8 +1884,21 @@ export class SummaryPanel {
         sortable: true,
         hint: this.procedureHint(c.kind),
       })),
+      ...HARNESS_OPT_INS.map((k) => ({
+        id: `o:${k}`,
+        label: this.optIns().get(k) ?? k,
+        sortable: true,
+        hint: this.optInHint(k),
+      })),
     ];
   });
+
+  /** F-166-T38: each harness opt-in's name and what it does, from the language's words. */
+  private readonly optIns = computed(() => SummaryPanel.pairs(this.t().smOptIns));
+  private readonly optInsHelp = computed(() => SummaryPanel.pairs(this.t().smOptInsHelp));
+  private optInHint(k: HarnessOptIn): string {
+    return `${this.optIns().get(k) ?? k}: ${this.optInsHelp().get(k) ?? ''}`;
+  }
 
   protected readonly projectRows = computed((): TableRow[] =>
     this.rows().map((r) => {
@@ -1900,6 +1916,21 @@ export class SummaryPanel {
         cells[`p:${c.kind}`] = cell
           ? { kind: 'mark', state: SummaryPanel.mark(cell.state), label: this.stateText(cell.state, cell.last) }
           : '–';
+      }
+      // F-166-T38: an adopted opt-in is a mark named with what it does on hover; any other reads Not adopted.
+      for (const k of HARNESS_OPT_INS) {
+        const adopted = optInAdopted(r, k);
+        cells[`o:${k}`] =
+          adopted === null
+            ? '–'
+            : adopted
+              ? {
+                  kind: 'mark',
+                  state: 'fine',
+                  label: this.t().smAdopted,
+                  hint: `${this.optInHint(k)} · ${this.t().smAdopted}`,
+                }
+              : this.t().smNotAdopted;
       }
       return { id: r.repo, cells, expandable: true };
     }),

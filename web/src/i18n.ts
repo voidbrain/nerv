@@ -523,6 +523,12 @@ export const messages = {
     smSolution: 'Tutta la soluzione',
     smProcedure: 'Procedura',
     smNoBricks: 'nessuna',
+    smOptIns:
+      'builtViews:Viste generate|jsonRecords:Schede JSON|axePerRoute:Axe per pagina|entities:Entità|auditEnforced:Audit obbligatorio|coverageEnforced:Copertura obbligatoria|pinnedCiActions:Azioni CI fissate|workOrder:Ordine del lavoro|estimates:Stime',
+    smOptInsHelp:
+      'builtViews:Genera le viste del backlog dalle schede JSON|jsonRecords:Tiene schede e passi in file JSON|axePerRoute:Controlla l’accessibilità con axe su ogni pagina|entities:Elenca le entità del progetto in docs/entities.json|auditEnforced:I controlli falliscono quando l’audit è scaduto|coverageEnforced:I controlli falliscono sotto la soglia di copertura|pinnedCiActions:Fissa ogni azione della CI a un commit|workOrder:Tiene un ordine dei passi da seguire|estimates:Stima le ore di ogni passo',
+    smAdopted: 'Adottato',
+    smNotAdopted: 'Non adottato',
     smBehind: 'indietro',
     smToCheckCount: 'Da controllare: {n}',
     smToCheck: 'Da controllare',
@@ -1874,6 +1880,12 @@ export const messages = {
     smSolution: 'Whole solution',
     smProcedure: 'Procedure',
     smNoBricks: 'none',
+    smOptIns:
+      'builtViews:Built views|jsonRecords:JSON records|axePerRoute:Axe per route|entities:Entities|auditEnforced:Audit enforced|coverageEnforced:Coverage enforced|pinnedCiActions:Pinned CI actions|workOrder:Work order|estimates:Estimates',
+    smOptInsHelp:
+      'builtViews:Builds the backlog views from the JSON records|jsonRecords:Keeps records and steps in JSON files|axePerRoute:Checks accessibility with axe on every route|entities:Lists the project’s entities in docs/entities.json|auditEnforced:Checks fail when the audit is overdue|coverageEnforced:Checks fail below the coverage threshold|pinnedCiActions:Pins every CI action to a commit|workOrder:Keeps an order of the steps to follow|estimates:Estimates the hours of each step',
+    smAdopted: 'Adopted',
+    smNotAdopted: 'Not adopted',
     smBehind: 'behind',
     smToCheckCount: 'To check: {n}',
     smToCheck: 'To check',

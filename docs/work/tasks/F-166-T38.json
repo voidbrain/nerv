@@ -4,11 +4,12 @@
   "parent": "F-166",
   "title": "Projects: a column per harness opt-in, read from each project's .harness.json through the live index",
   "goal": "Projects: a column per harness opt-in, read from each project's .harness.json through the live index",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Split from F-166-T33 on 2026-12-11 (Queue A batch 14): Projects gains a column per harness opt-in (built views, JSON records, axe per route, entities, audit enforced, coverage enforced, pinned CI actions, work order and estimates) as marks with the name and what it does on hover; a missing one reads Not adopted, never blank (relates to F-166-T25 and F-166-T26)",
     "Needs the live index to serve the opt-ins: 🚦 Coordinator's project_health reads .harness.json for the version and reviews only (src/health.mjs), so a Coordinator step comes first (to record in the Coordinator's backlog: project_health gains each project's opt-ins)",
-    "Italian and English; axe; browser tests committed failing first"
+    "Italian and English; axe; browser tests committed failing first",
+    "2026-12-14, implemented on branch agent/f-166-t38 (PR freeze: the main session opens the PR): Projects gains nine opt-in columns after the procedures, read from project_health harnessOptIns (coordinator:F-033-T35, live); an adopted one is a ✓ mark whose hover names it and what it does, off, absent or missing reads Not adopted, and a project the index serves none for reads –; Italian and English. Tests committed failing first: test/live-index-health.test.ts (readHealthAnswer, optInAdopted) and test/workshop-summary.browser.mjs (columns, header hint, mark, Not adopted; axe already runs on the table). Unit test and build green locally; the browser test not run locally: /private/tmp/nerv-heavy-test.lock is a stray file (since 09:09), so the mkdir lock cannot be taken; CI runs it"
   ],
   "dependsOn": [
     "coordinator:F-033-T35"
@@ -28,10 +29,10 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "1.5 h agent",
+    "estimate": "0.25 h remaining (PR, CI)",
     "basis": "Estimated 2026-12-11 at agent speed. Not a measurement.",
     "reviewed": "2026-12-11",
-    "agentHours": 1.5
+    "agentHours": 0.25
   },
   "category": "code",
   "prs": [
