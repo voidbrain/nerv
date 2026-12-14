@@ -155,12 +155,12 @@ function setup(opts: { commit?: boolean; cost?: number; fail?: boolean; dayUsd?:
       args: { ...codingJobArgs({ repoId, stepId, agent: 'claude-sdk', model: SONNET }), ...over },
       ...(laneId ? { lane: laneId } : {}),
     });
-  /** Proposes a lane, makes its card and approves it as the dashboard does. */
+  /** Proposes a lane, makes its card and approves it as a Telegram tap does (F-223-T09: the only way to turn it on). */
   const lane = async (refs: string[], capUsd = 5) => {
     const { card } = store.createLane({ refs, model: 'sonnet', capUsd });
     const proposed = await act({ request: 'approve lane', tool: 'lane.approve', args: card });
     assert.ok(proposed.approvalId, 'the lane has its card');
-    store.decide(proposed.approvalId!, 'approve', 'dashboard');
+    store.decide(proposed.approvalId!, 'approve', 'telegram');
     return String(card.laneId);
   };
   const close = () => {
@@ -206,8 +206,9 @@ describe('F-223-T05: nerv lane propose refuses what a lane cannot be', () => {
         t.act({ request: 'again', tool: 'lane.approve', args: card }),
         /already has its approval card/,
       );
-      assert.throws(() => t.store.decide(proposed.approvalId!, 'approve', 'cli'), /only in the dashboard or Telegram/);
-      assert.throws(() => t.store.decide(proposed.approvalId!, 'approve', 'api'), /only in the dashboard or Telegram/);
+      // F-223-T09 (owner, 2026-12-14, "a for now, Telegram"): only a Telegram tap turns a lane on.
+      for (const source of ['cli', 'api', 'dashboard'] as const)
+        assert.throws(() => t.store.decide(proposed.approvalId!, 'approve', source), /only by a tap in Telegram/);
       assert.equal(t.store.lanes.get(laneId)?.state, 'pending');
       t.store.decide(proposed.approvalId!, 'approve', 'telegram');
       const lane = t.store.lanes.get(laneId)!;
@@ -626,6 +627,34 @@ describe('F-223-T03: design review fixes', () => {
       const decided = t.store.decide(proposed.approvalId!, 'approve', 'telegram') as { error?: string };
       assert.match(String(decided.error), /stopped|not the lane/);
       assert.equal(t.store.lanes.get(String(card.laneId))?.state, 'stopped');
+    } finally {
+      t.close();
+    }
+  });
+});
+
+describe('F-223-T09: only a Telegram tap turns a lane on (owner, 2026-12-14: "a for now, Telegram")', () => {
+  it('a dashboard approval of a lane card is refused and leaves it pending; the dashboard may still reject', async () => {
+    const t = setup();
+    try {
+      const { card } = t.store.createLane({ refs: ['alpha:F-001-T01'], model: 'sonnet', capUsd: 2 });
+      const proposed = await t.act({ request: 'approve lane', tool: 'lane.approve', args: card });
+      assert.throws(() => t.store.decide(proposed.approvalId!, 'approve', 'dashboard'), /only by a tap in Telegram/);
+      assert.equal(t.store.lanes.get(String(card.laneId))?.state, 'pending');
+      t.store.decide(proposed.approvalId!, 'reject', 'dashboard');
+      assert.equal(t.store.lanes.get(String(card.laneId))?.state, 'rejected');
+    } finally {
+      t.close();
+    }
+  });
+
+  it('a Telegram approval turns the lane on', async () => {
+    const t = setup();
+    try {
+      const { card } = t.store.createLane({ refs: ['alpha:F-001-T01'], model: 'sonnet', capUsd: 2 });
+      const proposed = await t.act({ request: 'approve lane', tool: 'lane.approve', args: card });
+      t.store.decide(proposed.approvalId!, 'approve', 'telegram');
+      assert.equal(t.store.lanes.get(String(card.laneId))?.state, 'active');
     } finally {
       t.close();
     }
