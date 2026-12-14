@@ -4,7 +4,7 @@
   "parent": "B-375",
   "title": "Design note and design review: a bounded command allowlist for jobs (tests, checks, git status/diff/add/commit in the worktree), then failing tests and the change",
   "goal": "Design note and design review: a bounded command allowlist for jobs (tests, checks, git status/diff/add/commit in the worktree), then failing tests and the change",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "A claude-sdk job runs the repository's tests and checks and the step's named commands inside its worktree, with no push, no network beyond the proxy and no path outside the worktree; the prompt says who commits; tests for an allowed and a refused command"
   ],
@@ -34,6 +34,10 @@
     {
       "pr": 1618,
       "note": "recorded"
+    },
+    {
+      "pr": 1620,
+      "note": "built: job command list and Claude Code sandbox for both Claude runners"
     }
   ],
   "areas": [

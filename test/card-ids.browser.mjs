@@ -42,7 +42,9 @@ test(
     const { snapshot, unknown, ...graph } = readWorkGraphAnswer({
       version: 1,
       nodes: [
-        { ...step('coordinator:F-035-T03', LONG), earliestStart: 0, slack: 10 },
+        // F-170-T29 (deliberate): 8 h at the assumed 4 h a day cannot land today, so this Ready step may wait and reads
+        // "ready" at any hour; one sure to start would read "starts now" (test/forecast.test.ts, fixed clock).
+        { ...step('coordinator:F-035-T03', LONG), remainingHours: 8, earliestStart: 0, slack: 10 },
         {
           ...step('gamma-project:F-104-T12', 'Short'),
           state: 'locked',
