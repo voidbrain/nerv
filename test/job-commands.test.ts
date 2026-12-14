@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, rmSync, symlinkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, describe, it } from 'node:test';
-import { jobCommandVerdict } from '../src/job-commands.ts';
+import { JOB_RULES, jobCommandVerdict } from '../src/job-commands.ts';
 
 const root = mkdtempSync(join(tmpdir(), 'nerv-job-commands-'));
 const worktree = join(root, 'wt');
@@ -63,7 +63,7 @@ describe('B-375: the commands a coding job may run', () => {
     ['npm ci', /npm runs only/],
     ['git commit -m "$(cat /etc/passwd)"', /one simple command/],
     ['cat ~/.ssh/id_rsa', /one simple command/],
-    ['npx something', /not on/],
+    ['npx something', /npx is not allowed/], // B-384: the refusal names npm run <script>
     ['sh -c "git push"', /not on/],
     ['git add src/*.ts', /one simple command/],
   ] as const)
@@ -72,4 +72,26 @@ describe('B-375: the commands a coding job may run', () => {
       assert.equal(v.ok, false);
       assert.match((v as { why: string }).why, why);
     });
+});
+
+describe('B-384: a job runs its checks through npm scripts, not npx', () => {
+  it('refuses npx with the way that works: npm run <script>', () => {
+    for (const command of ['npx tsc -p tsconfig.app.json --noEmit', 'npx prettier --check src']) {
+      const v = jobCommandVerdict(command, worktree);
+      assert.equal(v.ok, false);
+      assert.match(
+        (v as { why: string }).why,
+        /npx is not allowed in a job: run the check through the repository's npm scripts, npm run <script>/,
+      );
+    }
+  });
+
+  it('the job rules say npx is refused and checks run through npm run <script>', () => {
+    assert.match(JOB_RULES, /npx is refused/);
+    assert.match(JOB_RULES, /run the repository's checks through its own npm scripts \(npm run <script>/);
+  });
+
+  it('B-386: the job rules say browser and e2e tests run in CI only (owner decision 2026-12-14)', () => {
+    assert.match(JOB_RULES, /Browser and e2e tests run in CI only: do not run them in a job/);
+  });
 });

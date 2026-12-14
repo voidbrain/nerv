@@ -48,6 +48,7 @@ import { whatIfMoves, type WhatIfMove, type WhatIfSide } from '../../src/river-w
 import type { LandingTrainView } from '../../src/landing-zone.ts';
 import type { QueueAgent } from '../../src/queue-store.ts';
 import type { WorkGraphNode } from '../../src/live-index.ts';
+import { stepCategoryWords } from '../../src/live-index-charts.ts';
 import { batchGroup } from '../../src/step-groups.ts';
 import { workingMarker, type WorkingMarker } from '../../src/working-marker.ts';
 import { areaOrder, refLabel, refName, repoMark, type RepoName } from '../../src/workshop-cards.ts';
@@ -976,6 +977,11 @@ export class RiverView {
   private clock(at: number): string {
     return formatDate(new Date(at).toISOString(), this.language()).time;
   }
+  /** F-181-T40: a time today as its clock, a later one with its day too ("Tue 8 Dec 11:00"). */
+  private eta(at: number): string {
+    const day = isoDay(at);
+    return (day === isoDay(this.now) ? '' : dayLabel(day, this.language()) + ' ') + this.clock(at);
+  }
   /**
    * F-181-T33 (the mock): a band's line under its steps (🧱 Bricks 0.32.0, F-033-T21): a running batch's step now and
    * its next step with the forecast's start ("Alpha:F-001-T04 now · Alpha:F-001-T05 ~00:40"); a batch that waits on
@@ -1009,6 +1015,7 @@ export class RiverView {
     const repos = this.repos();
     const active = this.activeStep();
     const landing = this.trains().some((x) => !x.landed);
+    const kinds = stepCategoryWords(t);
     return plan.map((b) => {
       // F-181-T33 (the mock): a folded queue draws one icon per step (done, running now, to do, the owner's, a
       // "you" mark on an agent step that waits on one); a stacked queue lists its open steps as cards (B-338).
@@ -1044,9 +1051,15 @@ export class RiverView {
               .map((s) => {
                 const area = workGraphAreaStyle(s.area, this.areas());
                 const repoId = s.id.slice(0, s.id.indexOf(':'));
+                // F-181-T40 (the mock): kind and state, hours and the forecast's expected finish ("code · to do ·
+                // 1 h · ~01:00", its day named when not today); an owner step with no kind is an owner check.
+                const kind = s.category ?? (s.owner ? 'owner-check' : null);
+                const end = this.forecast().items.find((i) => i.id === s.id)?.end;
                 return {
                   id: refName(repos, s.id),
                   area,
+                  // bx-batch-band edges a card in its step's category style: the area's colour.
+                  category: area,
                   waiting: s.waiting,
                   card: {
                     id: refName(repos, s.id),
@@ -1054,11 +1067,13 @@ export class RiverView {
                     projectMark: repos.find((r) => r.id === repoId)?.emoji ?? undefined,
                     projectLabel: repoMark(repos, repoId).name,
                     areaStyle: area,
-                    // The owner's marks (owner 2026-12-10) in words on the card: the owner's step, an agent step
-                    // waiting on one.
+                    // The owner's marks (owner 2026-12-10) in words on the card: an agent step waiting on one.
                     meta: [
-                      active.get(b.id) === s.id ? t.rvActive : s.hours === null ? '—' : s.hours + ' h',
-                      ...(s.owner ? [t.rvBandOwner] : s.waitsOnOwner ? [t.rvBandWaitsOnOwner] : []),
+                      ...(kind ? [kinds[kind].toLocaleLowerCase(this.language())] : []),
+                      active.get(b.id) === s.id ? t.rvActive : t.rvBandTodo,
+                      ...(!s.owner && s.waitsOnOwner ? [t.rvBandWaitsOnOwner] : []),
+                      ...(s.hours === null ? [] : [s.hours + ' h']),
+                      ...(end === undefined ? [] : ['~' + this.eta(end)]),
                     ].join(' · '),
                   },
                 };

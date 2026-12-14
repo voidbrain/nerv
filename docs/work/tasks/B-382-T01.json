@@ -1,0 +1,43 @@
+{
+  "version": 1,
+  "id": "B-382-T01",
+  "parent": "B-382",
+  "title": "Failing check for fixtures left by a killed test run, then each fixture exits with its test process",
+  "goal": "Failing check for fixtures left by a killed test run, then each fixture exits with its test process",
+  "status": "implemented",
+  "acceptance": [
+    "test/test-fixture-orphans.test.ts, committed failing first, kills each suite's run mid-test and finds no fixture process left; each fixture exits on its own once the test process that started it is gone; the affected suites run twice leave nothing in ps",
+    "Implemented 2026-12-14 (#1641): test/test-fixture-orphans.test.ts committed failing first (a224f7569); test/fixtures/exit-with-owner.ts gives every fixture of test/test-timing-reporter.test.mjs and test/lifecycle-stop-descendants.test.ts an unref'd watch that exits it once its test process is gone."
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-14 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-14",
+    "agentHours": 1.5
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 1641,
+      "note": "implemented"
+    }
+  ],
+  "areas": [
+    "ci-and-tests"
+  ]
+}

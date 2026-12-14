@@ -110,8 +110,9 @@ describe('F-213-T02: a queue step on the Claude Agent SDK, billed to the API cre
     // and then runs in the default mode whatever is asked, so edits are allowed by canUseTool inside the worktree.
     assert.equal(options.env?.CLAUDE_CODE_SUBPROCESS_ENV_SCRUB, '1');
     assert.equal(options.permissionMode, 'default');
-    // The repository's own settings (hooks, MCP servers, allow rules) are not loaded: a step cannot widen its limits.
-    assert.deepEqual(options.settingSources, ['user']);
+    // B-385: no settings file is loaded, neither the repository's (a step cannot widen its limits) nor the owner's (their
+    // hooks, plugins and MCP servers are not the job's, and a failing user hook ended job coding-f-104-t02-ff022e81).
+    assert.deepEqual(options.settingSources, []);
     assert.deepEqual(options.tools, SDK_TOOLS);
     assert.equal(options.maxBudgetUsd, 1);
     assert.deepEqual(out, {
