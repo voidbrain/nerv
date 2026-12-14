@@ -55,12 +55,16 @@ export class StallAlerts {
     inject(DestroyRef).onDestroy(() => clearInterval(timer));
   }
 
+  private latest = 0;
+  /** Only the latest read is shown: an older answer (a timer's, before a language change) arriving last is dropped. */
   private async load(language: string): Promise<void> {
+    const read = ++this.latest;
+    let stalls: StallsView['stalls'] = [];
     try {
-      const view = (await this.session.request('stalls?language=' + language)) as StallsView;
-      this.stalls.set(view.stalls);
+      stalls = ((await this.session.request('stalls?language=' + language)) as StallsView).stalls;
     } catch {
-      this.stalls.set([]);
+      /* unreadable: Your turn stays as it was, with no list */
     }
+    if (read === this.latest) this.stalls.set(stalls);
   }
 }
