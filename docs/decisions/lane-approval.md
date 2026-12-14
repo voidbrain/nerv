@@ -15,8 +15,8 @@ stays as it is.
 | Steps | An ordered, **frozen** list of `repo:STEP-ID` refs; its length is the lane's job count. The owner may pick them one by one or say "the next N steps of category `code` in Workshop order"; NERV resolves that to refs when the lane is **proposed**, stores the pending lane, and every approval channel approves that stored list (never resolved again when tapped). Each ref keeps the Git blob hashes of its task file and its record on `origin/<default>` at proposal. |
 | Repositories | Those named by the refs: one or several, each in the coding allowlist. |
 | Runner | `claude-sdk` (the one runner whose cost NERV meters in dollars, `api_credit_spend`) or, since F-223-T07, `opencode` on a local model ("Local lanes" below). One runner per lane: a start on another runner is a miss. |
-| Model | One of `SDK_MODELS` (Sonnet or Haiku), the same for every job of the lane, stored as the full model ID. Every name is turned into that ID before comparing: `sonnet`/`haiku` from the CLI, a queue's `default` and a start with no model (the runner's `SDK_MODELS[0]`). |
-| Dollar cap | Required, at most the day cap. The per-job cap (`jobUsd`) and the day cap still apply under it. |
+| Model | A claude-sdk lane: one of `SDK_MODELS` (Sonnet or Haiku), the same for every job of the lane, stored as the full model ID. Every name is turned into that ID before comparing: `sonnet`/`haiku` from the CLI, a queue's `default` and a start with no model (the runner's `SDK_MODELS[0]`). |
+| Dollar cap | Required for a claude-sdk lane (a local lane has a job count instead, below), at most the day cap. The per-job cap (`jobUsd`) and the day cap still apply under it. |
 | Expiry | Required; default the end of the owner's local day, at most 24 h after approval. |
 | Concurrency | One job per repository of the lane at a time, in parallel across its repositories; a repository's next job starts only after its previous one has ended and settled. Owner 2026-12-14, asked "should one lane cover several projects at once, or just one? I suggest several, each project still running one job at a time": "several". |
 
@@ -85,7 +85,9 @@ no dollar cap, and a `claude-sdk` lane takes no job count. Once it has started t
 (N) is reached"); its other steps stay unstarted. Every other rule holds unchanged: one runner and one model per lane,
 frozen refs and blob hashes, one job per repository at a time, the canonical prompt, two failed jobs in a row, revoke,
 only a Telegram tap turns it on, and `coding.push_pr` is never covered. Its card shows `runner`, `model` and `jobs`
-instead of `capUsd`.
+instead of `capUsd`. A model with a `cloud` tag runs remotely, where nothing meters it, and is refused. A covered
+start that never launched counts toward the job count (the safe side: fewer jobs, never more). A lane over several
+repositories runs that many local jobs at once on the one machine.
 
 ```
 nerv lane propose <repo:STEP>... --agent opencode --model <local-model> --jobs N [--until HH:MM]
