@@ -4,7 +4,7 @@
   "parent": "F-172",
   "title": "Red team: probe the local listeners and the Kaji link",
   "goal": "Each listener refuses what it must refuse",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "A scripted probe against a test instance: foreign Host and Origin, oversized bodies, unsigned and replayed Kaji messages, a non-enrolled peer; every refusal asserted in a test",
     "Findings become B- records; nothing probes the live service without the owner",
@@ -33,10 +33,10 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "2 h",
-    "basis": "Estimated 2026-12-03 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-03",
-    "agentHours": 2,
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-03 at agent speed. Not a measurement. Closed 2026-12-14 (closing sweep #987654322): PRs #1372 merged; the last landed as 0788827a7, main CI run 48384680655 green on the first attempt; the code is in the live install (~/.nerv-app at 769bccdd5). No actual: a records sweep cannot tell when the step started.",
+    "reviewed": "2026-12-14",
+    "agentHours": 0,
     "baselineAgentHours": 2,
     "estimateAgentHours": 2
   },
@@ -47,6 +47,10 @@
     {
       "pr": 1372,
       "note": "batch 7"
+    },
+    {
+      "pr": 987654322,
+      "note": "closing sweep"
     }
   ]
 }

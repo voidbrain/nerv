@@ -4,7 +4,7 @@
   "parent": "F-181",
   "title": "A feature's record panel shows its approved mock beside the latest built screenshot",
   "goal": "The owner sees at a glance whether a feature matches the mock they approved",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Owner 2026-12-13 ('ok mock rule', with 🦺 Harness:F-145): the record panel of a feature whose record names a mock (Harness F-145 field) shows the mock and the latest side-by-side screenshot from its steps' evidence, each with its date; when they differ or no screenshot exists yet, the record reads 'does not match the mock yet' in words, and the feature is never shown as done while that is so; the River v2 record (F-181) names docs/design/river-v2/mock2-1440.png and mock2-390.png as its mock",
     "Italian and English; axe; unit and browser tests committed failing first",
@@ -28,10 +28,10 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "2.5 h agent",
-    "basis": "Estimated 2026-12-13 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-13",
-    "agentHours": 2.5
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-13 at agent speed. Not a measurement. Closed 2026-12-14 (closing sweep #987654322): PRs #1571, #1575 merged; the last landed as 4ee0e566d, main CI run 49126503649 green on the first attempt; the code is in the live install (~/.nerv-app at 769bccdd5). No actual: a records sweep cannot tell when the step started.",
+    "reviewed": "2026-12-14",
+    "agentHours": 0
   },
   "category": "code",
   "prs": [
@@ -42,6 +42,10 @@
     {
       "pr": 1575,
       "note": "implemented; not landed"
+    },
+    {
+      "pr": 987654322,
+      "note": "closing sweep"
     }
   ],
   "areas": [

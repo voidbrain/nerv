@@ -4,7 +4,7 @@
   "parent": "F-166",
   "title": "Projects table: icons, state marks and a panel in place with dates and actions",
   "goal": "The table reads at a glance and acts where you click",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Owner 2026-12-05 in chat: \"too dense. you can use just icons for projects, name on hover. avoid Yo/ur/s\"; \"a green check if ... done and in time, x if due. details on hover (on click?)\"; \"a tooltip on columns to explain?\"; \"i need to click on project on table to go down to repeat part of the info to have next date and view and launch\"",
     "As summary-v2: the project as its icon (name on hover and for screen readers); numbers stay numbers; each procedure cell a mark ✓ fine, • due, ✗ overdue, ? unknown (with its word for screen readers, never colour alone); every header explains on hover and focus what it checks and how often; a legend line; no word broken; fits 1440 px; Last audit and Audit are one column",
@@ -33,8 +33,8 @@
   "effort": {
     "size": "small",
     "estimate": "0 remaining",
-    "basis": "Estimated 2026-12-05 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-08",
+    "basis": "Estimated 2026-12-05 at agent speed. Not a measurement. Closed 2026-12-14 (closing sweep #987654322): PRs #1261 merged; the last landed as 65d817acc, main CI run 48112442990 green on the first attempt; the code is in the live install (~/.nerv-app at 769bccdd5). No actual: a records sweep cannot tell when the step started.",
+    "reviewed": "2026-12-14",
     "agentHours": 0,
     "baselineAgentHours": 2.5,
     "estimateAgentHours": 2.5,
@@ -51,6 +51,10 @@
   "prs": [
     {
       "pr": 1261
+    },
+    {
+      "pr": 987654322,
+      "note": "closing sweep"
     }
   ],
   "areas": [

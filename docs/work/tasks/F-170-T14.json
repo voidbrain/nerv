@@ -4,7 +4,7 @@
   "parent": "F-170",
   "title": "Timeline: every filtered step, collapsible sections, the forecast in its own scroll box",
   "goal": "The Timeline shows every step the filters leave, its sections collapse, and the forecast scrolls inside a box so Sessions and nights stay near",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Owner 2026-12-07 (screenshot): \"internal scroll. if expand all is selected, Sessions and nights are km away. expandable sections. what is expand all doing? expanding time range instead of areas?\"; and \"Not scheduled (0) … how to use?\"",
     "Cause: the Timeline drew the Workshop's 10-step window (`shown().visible`): Expand all turned the window off and drew all 552 steps; with the window on, the owner's steps were outside the 10, so Not scheduled read 0 and no session showed",
@@ -41,9 +41,9 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "1 h agent",
-    "basis": "Estimated 2026-12-07 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-07",
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-07 at agent speed. Not a measurement. Closed 2026-12-14 (closing sweep #987654322): PRs #1226 merged; the last landed as 50f19de1a, main CI run 47823685950 green on the first attempt; the code is in the live install (~/.nerv-app at 769bccdd5). No actual: a records sweep cannot tell when the step started.",
+    "reviewed": "2026-12-14",
     "agentHours": 0,
     "baselineAgentHours": 1,
     "estimateAgentHours": 1,
@@ -55,6 +55,10 @@
   "prs": [
     {
       "pr": 1226
+    },
+    {
+      "pr": 987654322,
+      "note": "closing sweep"
     }
   ]
 }

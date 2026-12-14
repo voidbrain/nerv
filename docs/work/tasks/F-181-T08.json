@@ -4,7 +4,7 @@
   "parent": "F-181",
   "title": "Batch river: dependency lines always on, across queues and to the steps outside the river",
   "goal": "Batch river: dependency lines between queues, and what a batch waits on outside the river",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Owner 2026-12-09 in chat: \"will see lines connecting queues and all of the rest of tasks?\"; today bx-river draws needs and waits lines (riverLinks) only for the selected batch, and only to other batches",
     "Recommended and assumed (cheap to change): thin lines between batches whose steps depend on each other, across queue columns, always on, the selected batch's lines highlighted; a step outside every batch is not drawn as a line: the batch shows a chip \"waits on N steps not in a queue\" that lists them and opens each in the task panel",
@@ -34,10 +34,10 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "2 h agent",
-    "basis": "Estimated 2026-12-09 at agent speed. Not a measurement. Re-estimated 2026-12-10 from 3 h to 2 h by the calibration (node tools/work-items.mjs calibrate: 30 steps closed since 2026-11-26, median actual/baseline 0.75): feature build steps of 3 h or more such as F-005-T15 (0.17x), F-164-T82 (0.5x) and F-164-T41 (0.83x) took less.",
-    "reviewed": "2026-12-10",
-    "agentHours": 2,
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-09 at agent speed. Not a measurement. Re-estimated 2026-12-10 from 3 h to 2 h by the calibration (node tools/work-items.mjs calibrate: 30 steps closed since 2026-11-26, median actual/baseline 0.75): feature build steps of 3 h or more such as F-005-T15 (0.17x), F-164-T82 (0.5x) and F-164-T41 (0.83x) took less. Closed 2026-12-14 (closing sweep #987654322): PRs #1393, #1395, #1451, #1516, #1535 merged; the last landed as 4f9891d36, main CI run 48912909462 green on the first attempt; the code is in the live install (~/.nerv-app at 769bccdd5). No actual: a records sweep cannot tell when the step started.",
+    "reviewed": "2026-12-14",
+    "agentHours": 0,
     "estimateAgentHours": 2,
     "baselineAgentHours": 3
   },
@@ -62,6 +62,10 @@
     {
       "pr": 1535,
       "note": "Queue A batch 37"
+    },
+    {
+      "pr": 987654322,
+      "note": "closing sweep"
     }
   ],
   "areas": [

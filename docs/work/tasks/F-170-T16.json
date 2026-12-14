@@ -4,7 +4,7 @@
   "parent": "F-170",
   "title": "Calendar cards: project, title, duration, description, more on click",
   "goal": "Sessions and nights list their steps as cards that read at a glance and open for the rest",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Owner 2026-12-07: \"card format, project, title, duration, desc, more on click...\"",
     "Each step in a session or night is a card: project icon, title, hours, one line of description; click or Enter opens the step (its record, dependencies, PR) as the Workshop's side panel does",
@@ -46,10 +46,10 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "1.5 h agent",
-    "basis": "Estimated 2026-12-07 at agent speed. Not a measurement. Re-estimated 2026-12-10 from 2 h to 1.5 h by the calibration (node tools/work-items.mjs calibrate: 30 steps closed since 2026-11-26, median actual/baseline 0.75): feature build steps of 1.5–2.5 h such as F-166-T21 (0.5x), F-156-T01 (0.57x), F-170-T07 (0.67x) and F-089-T04 (0.75x) took less.",
-    "reviewed": "2026-12-10",
-    "agentHours": 1.5,
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-07 at agent speed. Not a measurement. Re-estimated 2026-12-10 from 2 h to 1.5 h by the calibration (node tools/work-items.mjs calibrate: 30 steps closed since 2026-11-26, median actual/baseline 0.75): feature build steps of 1.5–2.5 h such as F-166-T21 (0.5x), F-156-T01 (0.57x), F-170-T07 (0.67x) and F-089-T04 (0.75x) took less. Closed 2026-12-14 (closing sweep #987654322): PRs #1226, #1229, #1386, #1399, #1451, #1479, #1577 merged; the last landed as f57295758, main CI run 49141690883 green on the first attempt; the code is in the live install (~/.nerv-app at 769bccdd5). No actual: a records sweep cannot tell when the step started.",
+    "reviewed": "2026-12-14",
+    "agentHours": 0,
     "baselineAgentHours": 2,
     "estimateAgentHours": 1.5,
     "ownerHours": 0
@@ -83,6 +83,10 @@
     {
       "pr": 1577,
       "note": "implemented"
+    },
+    {
+      "pr": 987654322,
+      "note": "closing sweep"
     }
   ]
 }

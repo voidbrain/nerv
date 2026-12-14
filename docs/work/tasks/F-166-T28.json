@@ -4,7 +4,7 @@
   "parent": "F-166",
   "title": "Summary: one table of the areas with their progress and forecast end",
   "goal": "Summary: one table of the areas with their progress and forecast end",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Owner 2026-12-09 in chat: \"do we plan a table with areas, % and estimated ending? i would put in summary\"",
     "The Summary shows one table of the solution areas in the Workshop order: area, steps done of all (and %), hours left, and the forecast end (low–high) from the same forecast as the Timeline (src/forecast.ts), with the queues the owner set; an area whose end waits on an owner session says so",
@@ -29,10 +29,10 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "3 h agent",
-    "basis": "Estimated 2026-12-09 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-09",
-    "agentHours": 3
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-09 at agent speed. Not a measurement. Closed 2026-12-14 (closing sweep #987654322): PRs #1350, #1359, #1368 merged; the last landed as 6298a3b8c, main CI run 48411188200 green on the first attempt; the code is in the live install (~/.nerv-app at 769bccdd5). No actual: a records sweep cannot tell when the step started.",
+    "reviewed": "2026-12-14",
+    "agentHours": 0
   },
   "category": "code",
   "prs": [
@@ -46,6 +46,10 @@
     {
       "pr": 1368,
       "note": "batch 6"
+    },
+    {
+      "pr": 987654322,
+      "note": "closing sweep"
     }
   ],
   "areas": [

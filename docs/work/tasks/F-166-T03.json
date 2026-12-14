@@ -4,7 +4,7 @@
   "parent": "F-166",
   "title": "Launch a procedure as a coding job",
   "goal": "An overdue procedure starts from one button",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "\"Launch\" proposes a coding.start_job (F-090-T07) with the procedure's prompt in that repository, behind the Blue card; the result lands in the inbox and the row updates",
     "2026-12-05, implemented: each review on the Summary tab with a known procedure (audit, maintenance, token in rule-review.md, architecture, skills) shows Launch, which posts a coding.start_job proposal (Claude, a prompt that names the procedure, commits on the job's branch and stops, no push) to /api/actions, so the approval card decides; the row then says the card waits, or why it was refused (a repository outside codingRepos is refused before the card). The job's result reaches the inbox as every coding job's does; the row's dates change when the index reads the merged result. Tests: test/review-launch.test.ts and test/workshop-summary-launch.browser.mjs (Italian and English, the proposal that reaches the gate, axe), committed failing first",
@@ -37,10 +37,10 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "2 h agent",
-    "basis": "Estimated 2026-12-02 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-02",
-    "agentHours": 2,
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-02 at agent speed. Not a measurement. Closed 2026-12-14 (closing sweep #987654322): PRs #929, #1062 merged; the last landed as 9247c8a58, main CI run 47503045656 green on the first attempt; its browser test now runs in the CI browser suite (B-221 closed 2026-12-08, test/browser-suite-coverage.test.ts) and main CI passed 40 runs in a row on the first attempt since 2026-12-12; the code is in the live install (~/.nerv-app at 769bccdd5). No actual: a records sweep cannot tell when the step started.",
+    "reviewed": "2026-12-14",
+    "agentHours": 0,
     "baselineAgentHours": 2,
     "estimateAgentHours": 2
   },
@@ -52,6 +52,10 @@
     {
       "pr": 1062,
       "note": "implemented"
+    },
+    {
+      "pr": 987654322,
+      "note": "closing sweep"
     }
   ],
   "areas": [

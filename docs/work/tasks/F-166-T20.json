@@ -4,7 +4,7 @@
   "parent": "F-166",
   "title": "The Gap review table on Bricks' bx-data-table",
   "goal": "The Gap review uses the same table as the rest of the Summary",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "F-166-T17 built the Gap review as a plain table, since bx-data-table held only text cells; once 🧱 Bricks:F-006-T15 is released it moves onto bx-data-table (icon, link and action cells), keeping the filter, Accept, Decline with a reason, the PR link and its tests",
     "Italian and English; axe; phone width",
@@ -29,8 +29,8 @@
   "effort": {
     "size": "small",
     "estimate": "0 remaining",
-    "basis": "Estimated 2026-12-05 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-08",
+    "basis": "Estimated 2026-12-05 at agent speed. Not a measurement. Closed 2026-12-14 (closing sweep #987654322): PRs #1272 merged; the last landed as 0ea2ab782, main CI run 48143677619 green on the first attempt; the code is in the live install (~/.nerv-app at 769bccdd5). No actual: a records sweep cannot tell when the step started.",
+    "reviewed": "2026-12-14",
     "agentHours": 0,
     "baselineAgentHours": 1,
     "estimateAgentHours": 1
@@ -46,6 +46,10 @@
   "prs": [
     {
       "pr": 1272
+    },
+    {
+      "pr": 987654322,
+      "note": "closing sweep"
     }
   ],
   "areas": [

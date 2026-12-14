@@ -4,7 +4,7 @@
   "parent": "F-166",
   "title": "Summary tab: Open result for each review",
   "goal": "Each review row on the Summary tab opens the document its last run wrote, inside NERV",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Split from F-166-T02 on 2026-12-05: the owner's 2026-12-03 request (\"each procedure and audit row shows last run, result document, next run … and buttons Open result and Launch\"); the coordinator serves the result path in coordinator:F-033-T16",
     "Each review with a result shows Open result, which renders the document inside NERV (the task panel's document view); none when the index names no result; Italian and English; tests committed failing first",
@@ -38,15 +38,19 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "1 h",
-    "basis": "Estimated 2026-12-05 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-05",
-    "agentHours": 1
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-05 at agent speed. Not a measurement. Closed 2026-12-14 (closing sweep #987654322): PRs #1059 merged; the last landed as 78eaa2ede, main CI run 47500230365 green on the first attempt; its browser test now runs in the CI browser suite (B-221 closed 2026-12-08, test/browser-suite-coverage.test.ts) and main CI passed 40 runs in a row on the first attempt since 2026-12-12; the code is in the live install (~/.nerv-app at 769bccdd5). No actual: a records sweep cannot tell when the step started.",
+    "reviewed": "2026-12-14",
+    "agentHours": 0
   },
   "prs": [
     {
       "pr": 1059,
       "note": "implemented"
+    },
+    {
+      "pr": 987654322,
+      "note": "closing sweep"
     }
   ],
   "areas": [
