@@ -164,7 +164,7 @@ function readKept(): { zoom: GanttZoom; rows: TimelineRows } {
           <label
             >{{ t().tlNightQueueLabel }}
             <select data-testid="tl-night-q" (change)="nightQueue.set(+$any($event.target).value)">
-              @for (q of queueNumbers; track q) {
+              @for (q of queueNumbers(); track q) {
                 <option [value]="q" [selected]="q === nightQueue()">{{ letter(q) }}</option>
               }
             </select></label
@@ -189,6 +189,7 @@ function readKept(): { zoom: GanttZoom; rows: TimelineRows } {
             >{{ t().tlNightFrom }}
             <input
               data-testid="tl-night-from"
+              class="wide"
               type="time"
               [value]="nightFrom()"
               (change)="nightFrom.set($any($event.target).value)"
@@ -197,6 +198,7 @@ function readKept(): { zoom: GanttZoom; rows: TimelineRows } {
             >{{ t().tlNightTo }}
             <input
               data-testid="tl-night-to"
+              class="wide"
               type="time"
               [value]="nightTo()"
               (change)="nightTo.set($any($event.target).value)"
@@ -788,7 +790,10 @@ export class TimelineView {
   }
 
   /** F-170-T15: the night queue form: which queue, its runner, a model from that runner's list, From and To. */
-  protected readonly queueNumbers = Array.from({ length: MAX_QUEUES }, (_, i) => i + 1);
+  // Only queues past the day queues set: a day queue's number never doubles as a night queue's.
+  protected readonly queueNumbers = computed(() =>
+    Array.from({ length: MAX_QUEUES }, (_, i) => i + 1).filter((q) => q > this.draft().queues),
+  );
   protected readonly runners = RUNNERS;
   protected readonly letter = queueLetter;
   protected readonly nightQueue = signal(MAX_QUEUES);

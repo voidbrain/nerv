@@ -71,7 +71,9 @@ export function nightAfter(n: Pick<NightQueue, 'from'>, at: number): number {
 /** The night running at `at`, or the next one. */
 export function nightAt(n: Pick<NightQueue, 'from' | 'to'>, at: number): number {
   const before = startOn(at, n.from, startOn(at, n.from) > at ? -1 : 0);
-  return before + nightLength(n) * 3_600_000 > at ? before : nightAfter(n, at);
+  // The end on the wall clock (the next morning when To is at or before From), so a DST night ends at its To.
+  const end = startOn(before, n.to, minutes(n.to) > minutes(n.from) ? 0 : 1);
+  return end > at ? before : nightAfter(n, at);
 }
 
 export interface NightPlace {

@@ -4,7 +4,7 @@
  * batch holds comes from src/queues.ts; this module only keeps them. Plain TypeScript.
  */
 import type { DatabaseSync } from 'node:sqlite';
-import { agentCanStart, type WorkGraphNode } from './live-index.ts';
+import { agentCanStart, isOwnersStep, type WorkGraphNode } from './live-index.ts';
 import {
   BATCH_SIZE,
   awaitsVerification,
@@ -226,9 +226,15 @@ export class QueueStore {
     const drafts = this.drafts(queue);
     if (!drafts.length) throw new Error(`night queue ${queue} has no drafts to confirm.`);
     const node = new Map(nodes.map((x) => [x.id, x]));
+    // An open agent step only: one the live index no longer has open, or the owner's, stays a draft and never runs.
+    const runnable = drafts.filter((id) => {
+      const x = node.get(id);
+      return !!x && x.state !== 'done' && !isOwnersStep(x);
+    });
+    if (!runnable.length) throw new Error(`night queue ${queue} has no open agent step among its drafts.`);
     const first = nightAfter(n, now.getTime());
     const placed = packNights(
-      drafts.map((id) => ({ id, hours: node.has(id) ? stepHours(node.get(id)!) : null })),
+      runnable.map((id) => ({ id, hours: stepHours(node.get(id)!) })),
       n,
       first,
     );
@@ -236,10 +242,7 @@ export class QueueStore {
       .filter((p) => p.night === first)
       .map((p) => p.step)
       .slice(0, BATCH_SIZE);
-    const batch = this.freeze(queue, steps, now);
-    const drop = this.db.prepare('DELETE FROM queue_drafts WHERE queue = ? AND step = ?');
-    for (const s of steps) drop.run(queue, s);
-    return batch;
+    return this.freeze(queue, steps, now);
   }
 
   /** The closing of the queue's latest batch (or of `batch`); null when that batch was frozen before closings. */
@@ -352,6 +355,9 @@ export class QueueStore {
         "INSERT INTO queue_steps(queue, batch, position, step, state) VALUES(?, ?, ?, ?, 'open')",
       );
       steps.forEach((step, i) => add.run(queue, batch, i, step));
+      // F-170-T15: a frozen step is no longer a night draft (Confirm batch, or a queue that froze it by hand).
+      const undraft = this.db.prepare('DELETE FROM queue_drafts WHERE step = ?');
+      steps.forEach((step) => undraft.run(step));
       this.ensureClosing(queue, batch);
       this.db.exec('COMMIT');
     } catch (e) {

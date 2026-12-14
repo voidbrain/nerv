@@ -249,7 +249,13 @@ function schedule(
         });
       });
     };
-    place(plan.batch?.steps ?? [], nightAt(plan, now), false);
+    // A batch confirmed while a night ran is for the next one (Confirm packs from the next night not started).
+    const frozen = Date.parse(plan.batch?.frozen ?? '');
+    place(
+      plan.batch?.steps ?? [],
+      Math.max(nightAt(plan, now), Number.isFinite(frozen) ? nightAfter(plan, frozen) : 0),
+      false,
+    );
     place(plan.drafts, nightAfter(plan, now), true);
   }
   for (const n of open) {
