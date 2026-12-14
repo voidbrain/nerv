@@ -177,6 +177,7 @@ import {
 } from './health-samples.ts';
 import type { BaseLinkMetrics } from './link-load.ts';
 import type { PendingRemotePrint, PrintPartReply } from './print-job.ts';
+import { warmWhenFree, type WarmOutcome } from './model-warmup.ts';
 export class Runtime implements StoreApi {
   readonly nervous: ProcessClient;
   readonly brain: ProcessClient;
@@ -1352,11 +1353,14 @@ export class Runtime implements StoreApi {
       )) as Fact | null,
     history: async (id: string) => (await this.nervous.call('memory.history', { id })) as unknown[],
   };
-  /** F-144-T03: the brain loads the local model now (skipped when resident or busy); the outcome goes to the log only,
+  /** F-144-T03: the brain loads the local model now (skipped when resident, busy or during an image run); the outcome goes to the log only,
    and a failure never reaches the caller. */
   async warmModel(moment: string): Promise<void> {
     try {
-      const { outcome } = (await this.brain.call('model.warm', {}, 200_000)) as { outcome: string };
+      // F-144-T06: held by an image run, it tries again when the run ends (at most 30 minutes).
+      const outcome = await warmWhenFree(
+        async () => ((await this.brain.call('model.warm', {}, 200_000)) as { outcome: WarmOutcome }).outcome,
+      );
       console.error(`Local model warm-up (${moment}): ${outcome}.`);
     } catch {
       console.error(`Local model warm-up (${moment}): the brain did not answer.`);
