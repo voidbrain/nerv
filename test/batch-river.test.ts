@@ -2,7 +2,7 @@
 // after it, from the Workshop order, with their forecast start. Invented steps only.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { riverBlocks, riverFind, riverPast, riverPlan, riverPool } from '../src/batch-river.ts';
+import { riverBlocks, riverFind, riverPast, riverPlan, riverPool, riverTimes } from '../src/batch-river.ts';
 import type { WorkGraphNode } from '../src/live-index.ts';
 
 const node = (id: string, over: Partial<WorkGraphNode> = {}): WorkGraphNode => ({
@@ -583,4 +583,56 @@ test('F-181-T31: each past batch goes under the landed train that carried most o
     { id: 'alpha:F-004-T02', state: 'skipped' },
   ]);
   assert.equal(past[0]!.ended, Date.parse('2030-01-07T09:00:00.000Z'));
+});
+
+test("F-181-T43: a kept batch's steps follow from now in its order: the running step ends at now plus its hours, the next after it", () => {
+  const H = 3_600_000;
+  const now = Date.parse('2030-01-07T22:30:00Z');
+  const nodes = [
+    node('S00', { placement: 0, remainingHours: 1 }),
+    node('S01', { placement: 1, remainingHours: 1.5 }),
+    node('S02', { placement: 2, remainingHours: 1 }),
+    node('S03', { placement: 3, remainingHours: null, agentHours: 0.5 }),
+    node('S04', { placement: 4, remainingHours: 2 }),
+    node('S05', { placement: 5, remainingHours: 3 }),
+    node('S06', { placement: 6, remainingHours: 1 }),
+  ];
+  const kept = (ids: string[]) => ids.map((s) => ({ step: 'alpha:' + s, state: s === 'S00' ? 'done' : 'open' }));
+  // Queue 1 keeps S00 (done) to S03; its next batch takes the rest.
+  const current = new Map([[1, kept(['S00', 'S01', 'S02', 'S03'])]]);
+  const plan = riverPlan(nodes, { queues: 1, rounds: 2, current });
+  // The agent runs S02 now: it goes first, then S01 and S03 in the batch's order; the next batch of queue 1 after them.
+  const times = riverTimes(plan, new Map([['q1-b1', 'alpha:S02']]), now);
+  const at = (id: string) => {
+    const t = times.steps.get('alpha:' + id);
+    return t && [(t.start - now) / H, (t.end - now) / H];
+  };
+  assert.deepEqual(at('S02'), [0, 1]);
+  assert.deepEqual(at('S01'), [1, 2.5]);
+  assert.deepEqual(at('S03'), [2.5, 3]);
+  assert.equal(at('S00'), undefined, 'a done step has no time');
+  const next = plan.find((b) => b.queue === 1 && b.round === 2);
+  assert.ok(next, 'queue 1 has a next batch');
+  assert.equal(times.starts.get(next.id), now + 3 * H);
+  assert.deepEqual(at(next.steps[0]!.id.split(':')[1]!), [3, 3 + next.steps[0]!.hours!]);
+  // A queue with no kept batch is not timed here: the forecast's times stay.
+  const two = riverPlan(nodes, { queues: 2, rounds: 2, current });
+  const twoTimes = riverTimes(two, new Map(), now);
+  assert.ok(two.some((x) => x.queue === 2));
+  for (const b of two.filter((x) => x.queue === 2)) {
+    assert.equal(twoTimes.starts.has(b.id), false);
+    for (const s of b.steps) assert.equal(twoTimes.steps.has(s.id), false);
+  }
+  // No step running yet: the first open step starts now.
+  assert.deepEqual(
+    [riverTimes(plan, new Map(), now).steps.get('alpha:S01')].map((t) => t && [(t.start - now) / H, (t.end - now) / H]),
+    [[0, 1.5]],
+  );
+  // Within the queue's run: a step that would start at or after its end gets no time, nor does anything after it.
+  const ended = riverTimes(plan, new Map([['q1-b1', 'alpha:S02']]), now, new Map([[1, now + 2.5 * H]]));
+  assert.deepEqual(
+    ['S02', 'S01', 'S03'].map((s) => ended.steps.has('alpha:' + s)),
+    [true, true, false],
+  );
+  assert.equal(ended.starts.has(next.id), false);
 });
