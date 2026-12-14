@@ -290,6 +290,18 @@ describe('F-166-T18 the findings of a review run', () => {
     assert.deepEqual(store.measures(), [
       { repo: 'alpha', review: 'audit', last: '2026-12-01', measure: 'findings', skill: '' },
     ]);
+    // A second card naming a measured finding with no measure keeps the measure; a decline clears it.
+    store.accepted(
+      'alpha',
+      [
+        { key: a!, review: 'audit' },
+        { key: b!, review: 'audit' },
+      ],
+      pr,
+    );
+    assert.deepEqual(store.measures(), [
+      { repo: 'alpha', review: 'audit', last: '2026-12-01', measure: 'findings', skill: '' },
+    ]);
     store.decline({ declines: [{ key: a! }, { key: b! }] });
     assert.deepEqual(store.measures(), []);
     assert.equal(store.list().length, 4, 'the row from before is kept');

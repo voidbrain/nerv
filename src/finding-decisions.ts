@@ -128,14 +128,18 @@ export class FindingDecisionStore {
       .map((r) => ({ ...r }) as unknown as FindingMeasure);
   }
 
-  /** A decision replaces the one before; a decline keeps no measure. */
+  /** A decision replaces the one before; an accept with no measure keeps an earlier one, a decline keeps none. */
   private save(d: FindingDecision, now: Date, m?: FindingMeasure): void {
     this.db
       .prepare(
         'INSERT INTO workshop_finding_decisions(key, decision, reason, pr, updated, repo, review, last, measure, skill) ' +
           'VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(key) DO UPDATE SET decision = excluded.decision, ' +
           'reason = excluded.reason, pr = excluded.pr, updated = excluded.updated, repo = excluded.repo, ' +
-          'review = excluded.review, last = excluded.last, measure = excluded.measure, skill = excluded.skill',
+          // An accept with no measure keeps the measure of an earlier accept; a decline clears it.
+          "review = CASE WHEN excluded.decision = 'accepted' AND excluded.measure = '' THEN review ELSE excluded.review END, " +
+          "last = CASE WHEN excluded.decision = 'accepted' AND excluded.measure = '' THEN last ELSE excluded.last END, " +
+          "skill = CASE WHEN excluded.decision = 'accepted' AND excluded.measure = '' THEN skill ELSE excluded.skill END, " +
+          "measure = CASE WHEN excluded.decision = 'accepted' AND excluded.measure = '' THEN measure ELSE excluded.measure END",
       )
       .run(
         d.key,

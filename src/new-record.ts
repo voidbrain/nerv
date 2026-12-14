@@ -78,7 +78,7 @@ function parseFindings(value: unknown): AcceptedFinding[] {
   return value.map((f: unknown) => {
     const x = f as Record<string, unknown> | null;
     if (!x || typeof x !== 'object' || Object.keys(x).some((k) => !ITEM_KEYS.includes(k)))
-      throw bad('items take key, review, text, evidence and, measured, measure, skill and last');
+      throw bad('items take key, review, text, evidence and optionally measure, skill and last');
     if (typeof x.key !== 'string' || !FINDING_KEY.test(x.key)) throw bad('items name a finding by its key');
     if (typeof x.review !== 'string' || !REPO.test(x.review)) throw bad('items name their review');
     const text = typeof x.text === 'string' ? x.text.trim().replace(/\s+/g, ' ') : '';
