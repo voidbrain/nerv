@@ -63,7 +63,7 @@ describe('B-375: the commands a coding job may run', () => {
     ['npm ci', /npm runs only/],
     ['git commit -m "$(cat /etc/passwd)"', /one simple command/],
     ['cat ~/.ssh/id_rsa', /one simple command/],
-    ['npx something', /not on/],
+    ['npx something', /npx is not allowed/], // B-384: the refusal names npm run <script>
     ['sh -c "git push"', /not on/],
     ['git add src/*.ts', /one simple command/],
   ] as const)

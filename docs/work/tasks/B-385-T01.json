@@ -4,7 +4,7 @@
   "parent": "B-385",
   "title": "Failing tests, then both Claude runners load no settings file",
   "goal": "Failing tests, then both Claude runners load no settings file",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "A Claude job loads no settings file: the owner's user hooks do not run in a job session (unit tests for both runners, a real-CLI test on macOS)"
   ],

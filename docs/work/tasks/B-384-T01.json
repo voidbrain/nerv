@@ -4,7 +4,7 @@
   "parent": "B-384",
   "title": "Failing tests, then the npx hint in the refusal and the job rules",
   "goal": "Failing tests, then the npx hint in the refusal and the job rules",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "The job rules say npx is refused and checks run through npm run <script>; a refused npx command answers with that hint; tests for both"
   ],
