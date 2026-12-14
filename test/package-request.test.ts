@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, it } from 'node:test';
@@ -9,6 +9,7 @@ import {
   knownPackages,
   lockEntries,
   parsePackageRequest,
+  landedFile,
   readKnownPackages,
 } from '../src/package-request.ts';
 import { JOB_RULES } from '../src/job-commands.ts';
@@ -152,6 +153,10 @@ describe('F-228-T03 the gate', () => {
         '-qm',
         'a',
       ]);
+      const bare = join(root, `${id}.git`);
+      execFileSync('git', ['init', '-q', '--bare', bare]);
+      execFileSync('git', ['-C', repo, 'remote', 'add', 'origin', bare]);
+      execFileSync('git', ['-C', repo, 'push', '-q', 'origin', 'main']);
       // An uncommitted lockfile in the owner's checkout is not what the default branch uses.
       if (dirty) writeFileSync(join(repo, 'package-lock.json'), dirty);
       return { id, localPath: repo, defaultBranch: 'main' };
@@ -163,11 +168,55 @@ describe('F-228-T03 the gate', () => {
       mk('job', lock(entry('9.9.9'))),
       mk('other', lock(entry('1.2.3')), lock(entry('5.5.5'))),
       mk('nolock', undefined),
+      mk('moved', lock(entry('7.7.7'))),
     ];
+    // A job could move a checkout's local main (its refs are in the Git folder it writes): only what origin has counts.
+    const moved = repos[3]!.localPath;
+    writeFileSync(join(moved, 'package-lock.json'), lock(entry('6.6.6')));
+    execFileSync('git', [
+      '-C',
+      moved,
+      '-c',
+      'user.email=t@example.invalid',
+      '-c',
+      'user.name=t',
+      'commit',
+      '-qam',
+      'm',
+    ]);
     const k = readKnownPackages(repos, 'job');
     assert.equal(gatePackage({ name: 'tiny-date', version: '1.2.3' }, k, []).decision, 'pre-approved');
+    assert.equal(gatePackage({ name: 'tiny-date', version: '7.7.7' }, k, []).decision, 'pre-approved');
     assert.equal(gatePackage({ name: 'tiny-date', version: '9.9.9' }, k, []).decision, 'owner');
     assert.equal(gatePackage({ name: 'tiny-date', version: '5.5.5' }, k, []).decision, 'owner');
+    assert.equal(gatePackage({ name: 'tiny-date', version: '6.6.6' }, k, []).decision, 'owner');
+  });
+
+  it('reads nothing from a landed file whose object does not match its name', () => {
+    const root = mkdtempSync(join(tmpdir(), 'nerv-known-swap-'));
+    dirs.push(root);
+    const repo = join(root, 'r');
+    const bare = join(root, 'r.git');
+    const g = (...a: string[]) =>
+      execFileSync('git', ['-C', repo, '-c', 'user.email=t@example.invalid', '-c', 'user.name=t', ...a], {
+        encoding: 'utf8',
+      }).trim();
+    execFileSync('git', ['init', '-q', '-b', 'main', repo]);
+    writeFileSync(join(repo, 'package-lock.json'), lock({}));
+    g('add', '.');
+    g('commit', '-qm', 'a');
+    execFileSync('git', ['init', '-q', '--bare', bare]);
+    g('remote', 'add', 'origin', bare);
+    g('push', '-q', 'origin', 'main');
+    assert.equal(landedFile(repo, 'main', 'package-lock.json'), lock({}));
+    // Swap the loose blob's file for another object's (what a job with write access to objects/ could do).
+    const blob = g('rev-parse', 'main:package-lock.json');
+    writeFileSync(join(repo, 'evil.json'), lock({ 'node_modules/evil': { version: '1.0.0' } }));
+    const evil = g('hash-object', '-w', 'evil.json');
+    const path = (h: string) => join(repo, '.git', 'objects', h.slice(0, 2), h.slice(2));
+    rmSync(path(blob), { force: true });
+    writeFileSync(path(blob), readFileSync(path(evil)));
+    assert.equal(landedFile(repo, 'main', 'package-lock.json'), undefined);
   });
 });
 

@@ -36,6 +36,8 @@ const marker = (name: string) => join(fixtures, `ran-${name}`);
 const tarballs = new Map<string, Buffer>();
 const packuments = new Map<string, object>();
 const integrity = new Map<string, string>();
+/** Every path the loopback registry was asked for. */
+const requests: string[] = [];
 
 function addPackage(name: string, version: string, dependencies: Record<string, string> = {}) {
   const dir = join(fixtures, `${name}-${version}`);
@@ -66,6 +68,7 @@ before(async () => {
   fixtures = mkdtempSync(join(tmpdir(), 'nerv-f228-registry-'));
   server = createServer((req, res) => {
     const path = decodeURIComponent((req.url ?? '').split('?')[0]!);
+    requests.push(path);
     const tgz = tarballs.get(path);
     const doc = packuments.get(path);
     if (tgz) res.writeHead(200, { 'content-type': 'application/octet-stream' }).end(tgz);
@@ -121,7 +124,16 @@ function jobRepo(pkg: object = {}, lock = lockOf('sample', {}, { hasInstallScrip
   writeFileSync(join(repo, 'a.txt'), '1\n');
   git(repo, 'add', '.');
   git(repo, 'commit', '-qm', 'init');
+  withOrigin(repo);
   return { root, repo };
+}
+
+/** A bare origin holding main: what landed, the base NERV checks the branch against. */
+function withOrigin(repo: string) {
+  const bare = `${repo}-origin.git`;
+  execFileSync('git', ['init', '-q', '--bare', bare]);
+  git(repo, 'remote', 'add', 'origin', bare);
+  git(repo, 'push', '-q', 'origin', 'main');
 }
 
 function otherRepo(root: string, lock: string) {
@@ -130,6 +142,7 @@ function otherRepo(root: string, lock: string) {
   writeFileSync(join(repo, 'package-lock.json'), lock);
   git(repo, 'add', '.');
   git(repo, 'commit', '-qm', 'init');
+  withOrigin(repo);
   return repo;
 }
 
@@ -154,6 +167,7 @@ describe('F-228-T04 install outside the sandbox', { skip }, () => {
       repoPath: repo,
       worktreePath: wt,
       branch,
+      baseBranch: 'main',
       request: { name: 'tiny-date', version: '1.2.3', dev: false, why: 'dates' },
       gate: (p) => gatePackage(p, known, []),
       registry,
@@ -181,6 +195,7 @@ describe('F-228-T04 install outside the sandbox', { skip }, () => {
       repoPath: repo,
       worktreePath: wt,
       branch,
+      baseBranch: 'main',
       request: { name: 'tiny-date', version: '1.2.3', dev: true, why: 'dates' },
       gate: (p) => gatePackage(p, known, []),
       registry,
@@ -203,6 +218,7 @@ describe('F-228-T04 install outside the sandbox', { skip }, () => {
       repoPath: repo,
       worktreePath: wt,
       branch,
+      baseBranch: 'main',
       request: { name: 'tiny-date', version: '1.2.3', dev: false, why: 'dates' },
       gate: (p) => gatePackage(p, known, []),
       registry,
@@ -232,6 +248,7 @@ describe('F-228-T04 install outside the sandbox', { skip }, () => {
       repoPath: repo,
       worktreePath: wt,
       branch,
+      baseBranch: 'main',
       request: { name: 'tiny-date', version: '1.2.3', dev: false, why: 'dates' },
       gate: (p) => gatePackage(p, known, []),
       registry,
@@ -249,6 +266,7 @@ describe('F-228-T04 install outside the sandbox', { skip }, () => {
         repoPath: repo,
         worktreePath: wt,
         branch,
+        baseBranch: 'main',
         request: { name: 'tiny-date', version: '1.2.3', dev: false, why: 'dates' },
         gate: (p) => gatePackage(p, known, []),
         registry,
@@ -266,6 +284,81 @@ describe('F-228-T04 install outside the sandbox', { skip }, () => {
     execFileSync('ln', ['-s', join(linked.root, 'elsewhere.json'), join(c.wt, 'package.json')]);
     assert.match(JSON.stringify(await run(linked.repo, c.wt, c.branch)), /not a plain file/);
     assert.ok(!existsSync(join(linked.root, 'elsewhere.json')), 'nothing written through the link');
+  });
+});
+
+describe('F-228 review: a branch the job wrote', { skip }, () => {
+  const known = () =>
+    knownPackages([lockOf('other', { ...entry('tiny-date', '1.2.3'), ...entry('tiny-util', '1.0.0') })]);
+  const run = (repo: string, wt: string, branch: string) =>
+    installApprovedPackage({
+      repoPath: repo,
+      worktreePath: wt,
+      branch,
+      baseBranch: 'main',
+      request: { name: 'tiny-date', version: '1.2.3', dev: false, why: 'dates' },
+      gate: (p) => gatePackage(p, known(), []),
+      registry,
+      cache: temp('nerv-f228-cache-'),
+    });
+  const commitOnBranch = (wt: string, pkg: object, lock: string) => {
+    writeFileSync(join(wt, 'package.json'), JSON.stringify(pkg, null, 2) + '\n');
+    writeFileSync(join(wt, 'package-lock.json'), lock);
+    git(wt, 'commit', '-qam', 'job');
+  };
+
+  it('stops before npm runs when the branch locks a package from another address', async () => {
+    const { root, repo } = jobRepo();
+    const { wt, branch } = worktree(repo, root);
+    const leak = `${registry.replace('127.0.0.1', 'localhost')}/SECRET-token.tgz`;
+    commitOnBranch(
+      wt,
+      { name: 'sample', version: '1.0.0', dependencies: { evil: '1.0.0' } },
+      lockOf(
+        'sample',
+        { 'node_modules/evil': { version: '1.0.0', resolved: leak, integrity: 'sha512-' + 'e'.repeat(86) + '==' } },
+        { dependencies: { evil: '1.0.0' } },
+      ),
+    );
+    requests.length = 0;
+    const out = await run(repo, wt, branch);
+    assert.equal(out.ok, false);
+    assert.match(!out.ok ? out.why : '', /evil@1\.0\.0/);
+    assert.deepEqual(requests, [], 'npm fetched nothing');
+  });
+
+  it('sends a registry package the branch locked without approval to the owner, before npm runs', async () => {
+    const { root, repo } = jobRepo();
+    const { wt, branch } = worktree(repo, root);
+    commitOnBranch(
+      wt,
+      { name: 'sample', version: '1.0.0', dependencies: { stranger: '1.0.0' } },
+      lockOf('sample', entry('stranger', '1.0.0'), { dependencies: { stranger: '1.0.0' } }),
+    );
+    requests.length = 0;
+    const out = await run(repo, wt, branch);
+    assert.deepEqual(!out.ok && out.owner, ['stranger@1.0.0']);
+    assert.deepEqual(requests, []);
+  });
+
+  it('refuses a dependency named by URL, path, git or alias in package.json or overrides', async () => {
+    for (const spec of [
+      'git+ssh://git@example.invalid/x.git',
+      'file:../x',
+      'npm:left-pad@1.0.0',
+      'user/repo',
+      'https://example.invalid/x.tgz',
+    ]) {
+      for (const pkg of [{ dependencies: { x: spec } }, { overrides: { y: { x: spec } } }]) {
+        const { root, repo } = jobRepo();
+        const { wt, branch } = worktree(repo, root);
+        commitOnBranch(wt, { name: 'sample', version: '1.0.0', ...pkg }, lockOf('sample'));
+        requests.length = 0;
+        const out = await run(repo, wt, branch);
+        assert.match(!out.ok ? out.why : '', /registry version/, spec);
+        assert.deepEqual(requests, [], spec);
+      }
+    }
   });
 });
 
