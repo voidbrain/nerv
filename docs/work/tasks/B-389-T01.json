@@ -1,7 +1,7 @@
 {
   "version": 1,
-  "id": "B-388-T01",
-  "parent": "B-388",
+  "id": "B-389-T01",
+  "parent": "B-389",
   "title": "Failing tests, then the job view, approve card and job sandbox stop following git pointers the job wrote",
   "goal": "Failing tests, then the job view, approve card and job sandbox stop following git pointers the job wrote",
   "status": "planned",
