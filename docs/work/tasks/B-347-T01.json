@@ -4,7 +4,7 @@
   "parent": "B-347",
   "title": "Pin the session-cards test's clock to a fixed Monday morning",
   "goal": "Pin the session-cards test's clock to a fixed Monday morning",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "The test pins the page's clock to a fixed Monday morning and passes on any day and hour, with the same >= 2 cards and layout assertions."
   ],
