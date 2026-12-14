@@ -425,6 +425,8 @@ describe('B-390: a real claude-sdk job commits, and writes no Git file that poin
       // Another job's worktree and the owner's own.
       git('-C', repo, 'worktree', 'add', '-q', '-b', 'coding/other', join(root, 'repo.worktrees', 'job-other'));
       git('-C', repo, 'worktree', 'add', '-q', '-b', 'owner', join(repo, '.claude', 'worktrees', 'owner'));
+      // As after `git gc`: main is kept only in packed-refs, so a loose one the job wrote would win (design review).
+      git('-C', repo, 'pack-refs', '--all');
       const common = join(repo, '.git');
       const own = join(common, 'worktrees', 'job-b390');
       const targets = {

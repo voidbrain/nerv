@@ -119,7 +119,8 @@ export function readCodingJobView(loc: CodingJobLocation, gh: GhRunner = default
   } catch {
     pr = null; // no PR yet, or gh unavailable
   }
-  const range = `${baseBranch}...HEAD`;
+  // B-390: the branch NERV pushes, not the worktree's HEAD, which the job can point anywhere.
+  const range = `${baseBranch}...refs/heads/${branch}`;
   let diff = gitOut(worktreePath, ['diff', range]);
   if (diff.length > MAX_DIFF) diff = diff.slice(0, MAX_DIFF) + '\n[diff truncated]\n';
   const changedFiles = lines(gitOut(worktreePath, ['diff', '--name-only', range]));

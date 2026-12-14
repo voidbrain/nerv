@@ -1,5 +1,5 @@
 import { jobGitDirs } from './coding-job.ts';
-import { existsSync, readdirSync, realpathSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync } from 'node:fs';
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 
 /**
@@ -189,25 +189,26 @@ export function jobSandbox(worktree: string, env: NodeJS.ProcessEnv = process.en
 /**
  * B-390: what `git add` and `git commit` in the job's own worktree write in the repository's Git folder: its objects,
  * the job's index, HEAD and logs in its admin folder, and its own branch with that branch's log. Found from the
- * coding-job layout, never by running git in a worktree the job may have written; outside that layout, nothing.
+ * coding-job layout, never by running git in a worktree the job may have written. A folder that is no Git worktree
+ * gets no Git writes; a linked worktree outside the layout is refused, since Claude Code would let it write all of
+ * `.git` (see `jobGitDenied`).
  */
-function jobGitWrites(root: string): { common: string; admin: string; allow: string[] } | undefined {
-  let dirs: ReturnType<typeof jobGitDirs>;
-  try {
-    dirs = jobGitDirs(root);
-  } catch {
-    return undefined;
-  }
-  const { common, admin, branch } = dirs;
+function jobGitWrites(root: string): { common: string; admin: string; branch: string; allow: string[] } | undefined {
+  if (!existsSync(join(root, '.git'))) return undefined;
+  const { common, admin, branch } = jobGitDirs(root);
   const ref = join(common, 'refs', 'heads', branch);
+  const log = join(common, 'logs', 'refs', 'heads', branch);
+  // A packed branch has no folder for its loose file, and the sandbox lets the job write the file but not make the
+  // folder: NERV makes it.
+  for (const f of [ref, log]) mkdirSync(dirname(f), { recursive: true });
   const allow = [
     join(common, 'objects'),
     ...['index', 'index.lock', 'HEAD', 'HEAD.lock', 'ORIG_HEAD', 'COMMIT_EDITMSG', 'logs'].map((f) => join(admin, f)),
     ref,
     `${ref}.lock`,
-    join(common, 'logs', 'refs', 'heads', branch),
+    log,
   ];
-  return { common, admin, allow };
+  return { common, admin, branch, allow };
 }
 
 /**
@@ -246,8 +247,8 @@ const GIT_POINTERS = {
  * 2026-12-14), so allowing less is not enough: every entry of each folder on the way to an allowed path that is not on
  * that way is refused, and so are the pointer files above when they do not exist yet. Denials win over allowances.
  */
-function jobGitDenied(git: { common: string; admin: string; allow: string[] }): string[] {
-  const { common, admin, allow } = git;
+function jobGitDenied(git: { common: string; admin: string; branch: string; allow: string[] }): string[] {
+  const { common, admin, branch, allow } = git;
   const onTheWay = (p: string) => allow.some((a) => a === p || a.startsWith(p + sep));
   const folders = new Set(allow.flatMap((a) => ancestorsWithin(common, a)));
   const deny = new Set([
@@ -260,6 +261,13 @@ function jobGitDenied(git: { common: string; admin: string; allow: string[] }): 
       const p = join(folder, entry);
       if (!onTheWay(p)) deny.add(p);
     }
+  // A branch kept only in packed-refs (the owner's main after `git gc`) has no loose file to find: a loose one the job
+  // wrote would win over it.
+  const packed = join(common, 'packed-refs');
+  for (const line of existsSync(packed) ? readFileSync(packed, 'utf8').split('\n') : []) {
+    const ref = / (refs\/\S+)$/.exec(line)?.[1];
+    if (ref && ref !== `refs/heads/${branch}`) deny.add(join(common, ref));
+  }
   return [...deny].filter((p) => !onTheWay(p));
 }
 

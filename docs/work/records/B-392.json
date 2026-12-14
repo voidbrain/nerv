@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "B-392",
+  "kind": "bug",
+  "title": "A coding job can still change shared Git data: swap objects, and write refs made while it runs",
+  "priority": "P2",
+  "opened": "2026-12-14",
+  "reviewed": "2026-12-14"
+}
