@@ -41,6 +41,14 @@ export interface ForecastSettings {
   runs?: readonly QueueRun[];
 }
 
+/** F-170-T32: a positions draft as the forecast reads it (owner 2026-12-14, "keep it"). */
+export interface ForecastPlan {
+  /** The order to walk, such as orderAfterPositions with a draft's area order; the placement when absent. */
+  order?: readonly string[];
+  /** The owner's queues (positions.queues, F-185-T02): a step in one runs on that queue, in that queue's order. */
+  queues?: readonly (readonly string[])[];
+}
+
 /** F-170-T03: night runs start at 23:00 local time. */
 export const NIGHT_HOUR = 23;
 
@@ -213,9 +221,12 @@ function schedule(
   ratio: number,
   now: number,
   landingMs: (repos: ReadonlySet<string>) => number,
+  queueOf: ReadonlyMap<string, number>,
+  ownerQueues: number,
 ): Map<string, Slot> {
   const out = new Map<string, Slot>();
-  const free = Array.from({ length: Math.max(1, settings.queues) }, () => ({ at: now, atLeast: false }));
+  // F-170-T32: every owner's queue runs, even past the queues set.
+  const free = Array.from({ length: Math.max(1, settings.queues, ownerQueues) }, () => ({ at: now, atLeast: false }));
   // F-170-T24: steps each queue ran (the night queue at -1); after every BATCH_STEPS its batch lands first.
   // F-170-T31: in the landing time of the repositories its steps belong to.
   const ran = new Map<number, number>();
@@ -270,12 +281,15 @@ function schedule(
       });
       continue;
     }
-    let q = 0;
-    for (let i = 1; i < free.length; i++) if (Math.max(free[i]!.at, ready) < Math.max(free[q]!.at, ready)) q = i;
+    // F-170-T32: a step in an owner's queue stays on it; the rest take the first free queue.
+    const kept = queueOf.get(n.id);
+    let q = kept ?? 0;
+    if (kept === undefined)
+      for (let i = 1; i < free.length; i++) if (Math.max(free[i]!.at, ready) < Math.max(free[q]!.at, ready)) q = i;
     const start = Math.max(free[q]!.at, ready);
     const end = start + (hours ?? 0) * ratio * msPerHour;
     const night = settings.night;
-    if (night && night.hours > 0) {
+    if (night && night.hours > 0 && kept === undefined) {
       // The night queue takes the step only when it lands it sooner; it never takes the owner's steps.
       const trial = new Map(nightUsed);
       const run = nightRun(Math.max(nightFree, ready), (hours ?? 0) * ratio, night.hours, trial);
@@ -295,17 +309,36 @@ function schedule(
   return out;
 }
 
-/** The forecast of every open step, in the committed order (placement; unplaced steps last, by id), blockers first. */
+/**
+ * The forecast of every open step, in the committed order (placement; unplaced steps last, by id), blockers first.
+ * F-170-T32: a plan's order replaces the placement (steps it does not name after, in theirs), and the steps of each
+ * owner's queue take the places they hold in that order, in the queue's order.
+ */
 export function forecast(
   nodes: readonly WorkGraphNode[],
   settings: ForecastSettings,
   speed: Speed,
   now: number,
+  plan: ForecastPlan = {},
 ): Forecast {
+  const at = new Map(plan.order?.map((id, i) => [id, i]));
   const placed = nodes
     // F-170-T23: an implemented step has no work left (work_graph's rule, F-166-T34), so it is not scheduled.
     .filter((n) => n.kind === 'step' && n.state !== 'done' && n.status !== 'implemented')
-    .sort((a, b) => (a.placement ?? Infinity) - (b.placement ?? Infinity) || a.id.localeCompare(b.id));
+    .sort(
+      (a, b) =>
+        (at.get(a.id) ?? at.size) - (at.get(b.id) ?? at.size) ||
+        (a.placement ?? Infinity) - (b.placement ?? Infinity) ||
+        a.id.localeCompare(b.id),
+    );
+  const queueOf = new Map<string, number>();
+  const openById = new Map(placed.map((n) => [n.id, n]));
+  (plan.queues ?? []).forEach((queue, q) => {
+    const members = queue.filter((id) => openById.has(id));
+    members.forEach((id) => queueOf.set(id, q));
+    const slots = placed.flatMap((n, i) => (members.includes(n.id) ? [i] : []));
+    slots.forEach((slot, k) => (placed[slot] = openById.get(members[k]!)!));
+  });
   // B-282: a blocker placed after what waits on it takes that step's place (its own blockers before it), so no step is
   // scheduled before its blocker; the rest keeps the committed order.
   const byId = new Map(placed.map((n, i) => [n.id, { n, i }]));
@@ -326,8 +359,9 @@ export function forecast(
   // repository with fewer than 4 weeks of merges, or none served, takes the all-repositories median.
   const landingMs = (repos: ReadonlySet<string>) =>
     Math.max(0, ...[...repos].map((r) => speed.landingRepos?.[r] ?? speed.landingHours ?? 0)) * 3_600_000;
-  const low = schedule(open, settings, speed.medianRatio, now, landingMs);
-  const high = schedule(open, settings, speed.highRatio, now, landingMs);
+  const ownerQueues = plan.queues?.length ?? 0;
+  const low = schedule(open, settings, speed.medianRatio, now, landingMs, queueOf, ownerQueues);
+  const high = schedule(open, settings, speed.highRatio, now, landingMs, queueOf, ownerQueues);
   const items = open.map((n): ForecastItem => {
     const l = low.get(n.id)!;
     return {
