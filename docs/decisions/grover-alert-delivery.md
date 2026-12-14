@@ -2,6 +2,8 @@
 
 Assessment date: 2026-11-25. Baseline: NERV main `e05aae22`, with the remote MCP registry of F-123-T01 (PR #746, open when this was written); Grover main `b62a29b`. Scope: F-122-T01 design. F-122-T02 builds it; F-122-T03 is the owner's check on the rig. Nothing here is implemented yet. Owner decisions 2026-11-25 (see [Owner decisions](#owner-decisions)) settle the four questions the design left open; Grover main `db0a4c9` was read for the alert kinds and levels.
 
+Implemented 2026-12-14 (F-122-T04 to T06), producer-neutral as 🚦 Coordinator SOLUTION.md's "Alert contract" asks: config.json `"alerts": {"producers": [{"server": "grover", "tool": "grover_alerts", "pollSeconds": 60}]}` (one entry per registered server, any producer) instead of the `grover` entry below; the ledger is `alert_episodes` and `alert_reads` (src/store-alerts.ts) keyed by instance rather than `grover_alerts` and `grover_poll`; inbox kinds `alert` and `alert_inbox` (a clear with `announceClear: false`). Quiet hours, the first-poll listing and the unreachable messages are F-122-T02.
+
 ## What Grover offers
 
 Grover's hub keeps the list of things that need the owner (`apps/hub/src/alerts.ts`) in its own SQLite table and publishes it in three places: its dashboard, `GET /api/alerts` and the MCP tool `grover_alerts` on `/mcp` (streamable HTTP, stateless, on the tailnet). The tool takes no arguments, is annotated read-only and answers with the alerts that are **open now**, newest first:

@@ -32,6 +32,7 @@ import { validateBrowserConfig, type BrowserConfig } from './browser-control.ts'
 import { validateAppWorkflowConfig, type AppWorkflowConfig } from './app-workflow.ts';
 import { validateSolutionConfig, type SolutionConfig } from './solution-order-job.ts';
 import { validateVapidSubject } from './push.ts';
+import { validateAlertsConfig, type AlertsConfig } from './alerts.ts';
 import { isLoopbackBase, pairingBase } from './pairing-address.ts';
 /** telegram.chatId: the one private chat (the owner's) the Aoba bot answers; set by `telegram link`. */
 export interface Config {
@@ -75,6 +76,8 @@ export interface Config {
   phone?: { url: string };
   /** F-110-T04: how long a Telegram route check counts as fresh, in seconds (default 90). */
   channelFreshSeconds?: number;
+  /** F-122-T04: the alert producers NERV reads (registered MCP servers and their granted alerts tool). */
+  alerts?: AlertsConfig;
   /** F-185-T11: a queue takes no new step while its repository has more open PRs than this (default 10). */
   queueOpenPrLimit?: number;
 }
@@ -169,6 +172,7 @@ export function readConfig(home: string): Config {
   if ('appWorkflow' in raw) config.appWorkflow = validateAppWorkflowConfig(raw.appWorkflow);
   if ('solution' in raw) config.solution = validateSolutionConfig(raw.solution);
   if ('phone' in raw) config.phone = validatePhone(raw.phone);
+  if ('alerts' in raw) config.alerts = validateAlertsConfig(raw.alerts);
   if ('channelFreshSeconds' in raw) config.channelFreshSeconds = validateChannelFresh(raw.channelFreshSeconds);
   if ('queueOpenPrLimit' in raw) {
     const limit = (raw as Record<string, unknown>).queueOpenPrLimit;

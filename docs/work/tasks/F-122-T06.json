@@ -4,10 +4,11 @@
   "parent": "F-122",
   "title": "Silent clears",
   "goal": "A clear the owner caused is recorded without pushing a message",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Proposal 5 of 🚦 Coordinator:F-018-T03 (docs/proposals/alert-contract-side-changes.md), accepted (the owner's yes on 5, so FPVBuddy's clears stay quiet). Owner 2026-12-14 in 🚦 Coordinator:F-018-T03: \"alert-contract ok\" (to \"ok alerts = all the recommendations, with yes on 4 and 5\"). Issue: a clear the owner caused (storing a battery) would still push a message.",
-    "Check: announceClear: false records the clear in the inbox only, without push or Telegram; test on a fake producer"
+    "Check: announceClear: false records the clear in the inbox only, without push or Telegram; test on a fake producer",
+    "2026-12-14: implemented: announceClear false writes the clear as an alert_inbox item, never queued for push and skipped by Telegram; tests in test/alerts.test.ts and the join test (the battery clear reaches neither the push nor the Telegram fake)"
   ],
   "dependsOn": [
     "F-122-T04"

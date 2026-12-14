@@ -41,6 +41,7 @@ import {
   type ReplicationBatch,
 } from './coordinator-replication.ts';
 import { transaction } from './sqlite-transaction.ts';
+import { StoreAlerts } from './store-alerts.ts';
 import {
   DeliveryChannels,
   type DeliveryChannel,
@@ -135,7 +136,7 @@ export interface InboxEntry {
   created: string;
   /** B-149: when the owner first saw it in the app; null until then. */
   read_at?: string | null;
-  kind: 'reminder' | 'brief' | 'approval';
+  kind: 'reminder' | 'brief' | 'approval' | 'alert' | 'alert_inbox';
   approval?: { id: string; expires: string; pending: boolean };
 }
 export interface InboxPage {
@@ -196,6 +197,7 @@ export class Store {
   readonly watch: Watch;
   readonly memory: Memory;
   readonly deliveryChannels: DeliveryChannels;
+  private readonly alertLedger: StoreAlerts;
   readonly circuits: IncidentCircuitStore;
   private readonly fpv: FpvStoreSlice;
   readonly resumeIntents: ResumeIntentStore;
@@ -434,6 +436,10 @@ export class Store {
     );
     // F-124-T01, additive: per-channel delivery state (Telegram, push) of each inbox item.
     this.deliveryChannels = new DeliveryChannels(this.db);
+    // F-122-T04: the alert ledger (episodes and reads), created at open so a standby holds the replicated tables.
+    this.alertLedger = new StoreAlerts(this.db, (deliveryId, now) =>
+      this.pushController.queuePushFirst(deliveryId, now),
+    );
     this.db.exec(RESUME_INTENT_SCHEMA);
     this.db.exec(SESSION_LIMIT_SCHEMA);
     this.db.exec(LISTS_SCHEMA);
@@ -784,7 +790,34 @@ export class Store {
       );
     return delivery;
   }
-  /** F-133: pushes brief-kind inbox items queued for the phone first. */
+  /**
+   * F-122-T04: one read of an alert producer, diffed against the ledger. New alert items queued for the phone are pushed
+   * once the write is committed, as briefs are; a dispatch that cannot run leaves them to the Telegram fallback at once.
+   */
+  ingestAlerts(instance: string, read: { text: string } | { error: string }, language: 'it' | 'en', now = new Date()) {
+    this.assertActiveCoordinator();
+    const result = this.alertLedger.ingest(instance, read, language, now);
+    const queued = result.delivered.filter((d) => this.deliveryChannels.pushFirst(d.id)).map((d) => d.id);
+    if (queued.length)
+      setImmediate(
+        () =>
+          void this.dispatchPushBriefs(queued).catch((error: unknown) => {
+            const reason = error instanceof Error ? error.message.slice(0, 120) : 'push dispatch failed';
+            for (const id of queued)
+              try {
+                this.deliveryChannels.record(id, 'push', 'failed', new Date(), reason);
+              } catch {
+                // closed store: the item waits for the fallback deadline after the restart
+              }
+          }),
+      );
+    return result;
+  }
+  /** F-122-T04: each alert producer's last successful read and current failure. */
+  alertReads() {
+    return this.alertLedger.reads();
+  }
+  /** F-133, F-122-T04: pushes brief- and alert-kind inbox items queued for the phone first. */
   async dispatchPushBriefs(deliveryIds: string[]): Promise<void> {
     this.assertActiveCoordinator();
     return this.pushController.dispatchPushBriefs(deliveryIds);

@@ -186,6 +186,20 @@ export function formatBriefPushPayload(
   };
 }
 
+/**
+ * F-122-T04: an alert's push: the delivery line's label (`Grover · tent-a`, `FPVBuddy cleared after 2 h`) as the title
+ * and the producer's message, whole (at most 300 characters), as the body; the same one-off receipt as a brief's.
+ */
+export function formatAlertPushPayload(delivery: { id: string; message: string }, receipt?: string) {
+  const payload = formatBriefPushPayload(delivery, receipt);
+  const split = delivery.message.indexOf(': ');
+  if (split > 0) {
+    payload.notification.title = cut(delivery.message.slice(0, split), BRIEF_PUSH_TITLE_MAX);
+    payload.notification.body = cut(delivery.message.slice(split + 2), 300);
+  }
+  return payload;
+}
+
 export async function sendWebPush(
   subscription: PushSubscriptionRecord,
   payload: string | object,

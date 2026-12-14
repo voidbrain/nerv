@@ -2,6 +2,7 @@ import type { DatabaseSync } from 'node:sqlite';
 import { transaction } from './sqlite-transaction.ts';
 import {
   formatBriefPushPayload,
+  formatAlertPushPayload,
   formatReminderPushPayload,
   generateVapidKeys,
   sendWebPush,
@@ -143,19 +144,20 @@ export class StorePush {
     );
   }
 
-  /** F-133: brief-kind inbox items queued for the phone first (`queuePushFirst`), pushed like reminders. */
+  /** F-133, F-122-T04: brief- and alert-kind inbox items queued for the phone first (`queuePushFirst`), pushed like reminders. */
   async dispatchPushBriefs(deliveryIds: string[]): Promise<void> {
     if (deliveryIds.length === 0) return;
     await this.pushQueued(
       deliveryIds.map((id) => {
         const delivery = this.host.db
           .prepare(
-            "SELECT d.id, d.message FROM deliveries d JOIN delivery_channels p ON p.delivery_id=d.id AND p.channel='push' WHERE d.id=? AND d.kind='brief'",
+            "SELECT d.id, d.kind, d.message FROM deliveries d JOIN delivery_channels p ON p.delivery_id=d.id AND p.channel='push' WHERE d.id=? AND d.kind IN ('brief','alert')",
           )
-          .get(id) as { id: string; message: string } | undefined;
+          .get(id) as { id: string; kind: string; message: string } | undefined;
         return {
           deliveryId: delivery?.id,
-          payload: (receipt?: string) => formatBriefPushPayload(delivery!, receipt),
+          payload: (receipt?: string) =>
+            (delivery!.kind === 'alert' ? formatAlertPushPayload : formatBriefPushPayload)(delivery!, receipt),
         };
       }),
     );

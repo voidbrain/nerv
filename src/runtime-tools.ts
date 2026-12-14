@@ -239,7 +239,12 @@ export async function callGrantedMcp(options: {
  * F-159: every module with on/off, reachable and tools, for the dashboard. Only servers that are on are listed (so
  * asked); a tools process that does not answer leaves reachability unknown, never "unreachable".
  */
-export async function readModules(options: { home?: string; toolsProcess: () => ProcessClient }): Promise<ModuleRow[]> {
+export async function readModules(options: {
+  home?: string;
+  toolsProcess: () => ProcessClient;
+  /** F-122-T04: each alert producer's last successful read, shown on its module. */
+  alertReads?: () => Promise<{ instance: string; okAt: string | null }[]>;
+}): Promise<ModuleRow[]> {
   const config = options.home ? readConfig(options.home) : undefined;
   if (!config) return [];
   const listing = (config.tools?.mcp ?? []).some((s) => !s.off)
@@ -248,7 +253,8 @@ export async function readModules(options: { home?: string; toolsProcess: () => 
         .call('tools.list', {}, 30_000)
         .catch(() => undefined)) as ServerListing | undefined)
     : [];
-  return listModules(config, builtinPackRegistry, listing);
+  const reads = config.alerts ? await options.alertReads?.().catch(() => []) : [];
+  return listModules(config, builtinPackRegistry, listing, reads);
 }
 
 /** F-147: the server id and address the live index is registered under (`nerv tools add`). */

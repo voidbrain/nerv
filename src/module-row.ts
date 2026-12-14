@@ -14,4 +14,6 @@ export interface ModuleRow {
   tools: number;
   packs: string[];
   servers: string[];
+  /** F-122-T04: when NERV last read its alerts successfully (an alert producer only). */
+  alertsReadAt?: string;
 }

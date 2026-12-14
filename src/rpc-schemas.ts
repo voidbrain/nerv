@@ -337,6 +337,18 @@ export const methodSchemas = {
     additionalProperties: false,
   },
   'inbox.lastBrief': empty,
+  'alerts.ingest': {
+    type: 'object',
+    required: ['instance', 'language'],
+    properties: {
+      instance: { type: 'string', pattern: '^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$' },
+      text: { type: 'string', maxLength: 65536 },
+      error: { type: 'string', minLength: 1, maxLength: 1000 },
+      language: { enum: ['it', 'en'] },
+    },
+    additionalProperties: false,
+  },
+  'alerts.reads': empty,
   'approvals.expired': {
     type: 'object',
     required: ['since'],

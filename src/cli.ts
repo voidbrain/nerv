@@ -689,6 +689,7 @@ try {
         }, sentBefore);
         runtime.startWatch();
         runtime.startRouteLog();
+        runtime.startAlerts();
         // B-162-T02: the service logs rotate in place past LOG_MAX_BYTES: at start and every hour.
         const rotate = () => {
           try {

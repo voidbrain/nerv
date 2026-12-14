@@ -23,7 +23,12 @@ const both = (a: boolean | null, b: boolean | null) =>
   a === false || b === false ? false : a === null || b === null ? null : true;
 
 /** Every module, packs first in registry order, then MCP servers in config order. */
-export function listModules(config: Config, registry: PackRegistry, listing?: ServerListing): ModuleRow[] {
+export function listModules(
+  config: Config,
+  registry: PackRegistry,
+  listing?: ServerListing,
+  alertReads: { instance: string; okAt: string | null }[] = [],
+): ModuleRow[] {
   const rows = new Map<string, ModuleRow>();
   for (const pack of registry.list()) {
     const as = PACK_MODULE[pack.id] ?? { id: pack.id, name: pack.name };
@@ -40,6 +45,7 @@ export function listModules(config: Config, registry: PackRegistry, listing?: Se
     const listed = s.off ? undefined : listing?.find((l) => l.server === s.id);
     const reachable = s.off || !listed ? null : listed.error === undefined;
     const granted = (config.tools?.grants ?? []).filter((g) => g.server === s.id).length;
+    const readAt = alertReads.find((r) => r.instance === s.id)?.okAt;
     const row = rows.get(s.id) ?? {
       id: s.id,
       name: s.id.charAt(0).toUpperCase() + s.id.slice(1),
@@ -56,6 +62,7 @@ export function listModules(config: Config, registry: PackRegistry, listing?: Se
       ...(listed?.error !== undefined ? { why: listed.error } : {}),
       tools: row.tools + granted,
       servers: [...row.servers, s.id],
+      ...(readAt ? { alertsReadAt: readAt } : {}),
     });
   }
   return [...rows.values()];

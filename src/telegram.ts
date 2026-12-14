@@ -322,6 +322,9 @@ export interface RemoteDecide {
   pendingApprovalIds?(baseId: string, ids: string[]): Promise<string[]>;
   decide(baseId: string, approvalId: string, decision: 'approve' | 'reject'): Promise<string>;
 }
+/** A brief or an alert keeps its own text on Telegram; any other inbox item reads as a reminder. */
+const plainKind = (kind: string) => kind === 'brief' || kind === 'alert';
+
 export class TelegramChannel {
   readonly api: TelegramApi;
   readonly store: StoreApi;
@@ -1035,14 +1038,15 @@ export class TelegramChannel {
         const page = await this.store.inboxPage(at.sequence, 5, at.id);
         // Checkpoint after every message: a stop or crash resends at most the one in flight.
         for (const item of page.items) {
-          // F-004-T09, F-133: a reminder or brief queued for the phone first is Telegram's only as the fallback, below.
+          // F-004-T09, F-133, F-122-T04: a reminder, brief or alert queued for the phone first is Telegram's only as the
+          // fallback, below. An alert_inbox item (a clear the owner caused, F-122-T06) stays in the inbox.
           const pushFirst =
-            (item.kind === 'reminder' || item.kind === 'brief') &&
+            (item.kind === 'reminder' || item.kind === 'brief' || item.kind === 'alert') &&
             !!this.store.pushFallback &&
             !!(await this.store.deliveryState?.(item.id))?.push;
-          if (item.kind !== 'approval' && !pushFirst) {
+          if (item.kind !== 'approval' && item.kind !== 'alert_inbox' && !pushFirst) {
             try {
-              await this.out(item.kind === 'brief' ? item.message : `⏰ ${item.message}`);
+              await this.out(plainKind(item.kind) ? item.message : `⏰ ${item.message}`);
             } catch (e) {
               await this.recordDelivery(item.id, 'failed', e instanceof Error ? e.message : 'send failed');
               throw e;
@@ -1080,7 +1084,7 @@ export class TelegramChannel {
       let failed = false;
       for (const item of due) {
         try {
-          await this.out(item.kind === 'brief' ? item.message : `⏰ ${item.message}`);
+          await this.out(plainKind(item.kind) ? item.message : `⏰ ${item.message}`);
           await this.recordDelivery(item.id, 'sent');
         } catch (e) {
           failed = true;

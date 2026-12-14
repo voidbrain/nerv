@@ -258,6 +258,14 @@ process.on('message', (value: unknown) => {
         });
       case 'inbox.lastBrief':
         return store.lastBrief();
+      case 'alerts.ingest':
+        return store.ingestAlerts(
+          params.instance as string,
+          typeof params.text === 'string' ? { text: params.text } : { error: (params.error as string) ?? 'no answer' },
+          params.language as 'it' | 'en',
+        );
+      case 'alerts.reads':
+        return store.alertReads();
       case 'approvals.expired':
         return store.expiredApprovals(params.since as string);
       case 'approvals.pendingIds':

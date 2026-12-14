@@ -94,6 +94,7 @@ import { localClock } from './brief.ts';
 import { setModuleOn, type ModuleRow } from './modules.ts';
 import { regrantChangedTools, type RegrantResult } from './tools-regrant.ts';
 import { connect as connectMcp } from './mcp.ts';
+import { AlertPoller, readGrantedAlerts } from './alert-poller.ts';
 import type {
   LiveIndexGraphQuery,
   LiveIndexGraphView,
@@ -737,9 +738,27 @@ export class Runtime implements StoreApi {
       );
     return this.toolsClient;
   }
+  private alertPoller?: AlertPoller;
+  /** F-122-T04: reads each configured alert producer at its interval and hands every read to the ledger. */
+  startAlerts(everyMs = 5_000): void {
+    const home = this.home;
+    if (!home || this.alertPoller) return;
+    this.alertPoller = new AlertPoller({
+      producers: () => readConfig(home).alerts?.producers ?? [],
+      read: (p) =>
+        readGrantedAlerts(p, { externalTools: () => this.externalTools(), toolsProcess: () => this.toolsProcess() }),
+      ingest: (server, read) =>
+        this.nervous.call('alerts.ingest', { instance: server, ...read, language: readConfig(home).language }),
+    });
+    this.alertPoller.start(everyMs);
+  }
   /** F-147: the coordinator's live index for the dashboard card, through the read grants and the tools process. */
   modules(): Promise<ModuleRow[]> {
-    return readModules({ home: this.home, toolsProcess: () => this.toolsProcess() });
+    return readModules({
+      home: this.home,
+      toolsProcess: () => this.toolsProcess(),
+      alertReads: async () => (await this.nervous.call('alerts.reads')) as { instance: string; okAt: string | null }[],
+    });
   }
   async setModule(id: string, on: boolean): Promise<ModuleRow[]> {
     if (!this.home) throw new Error('No NERV home: modules live in its config.json.');
@@ -1699,6 +1718,7 @@ export class Runtime implements StoreApi {
       this.reviewMarkStore = undefined;
       this.workshopViewStore = undefined;
       this.requestQueue.close();
+      this.alertPoller?.stop();
       this.instrumentalityController.stopTimers();
       this.peersController.stopTimers();
       this.approvalsController.stopTimers();

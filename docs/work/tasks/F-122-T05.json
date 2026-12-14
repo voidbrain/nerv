@@ -4,10 +4,11 @@
   "parent": "F-122",
   "title": "Deliver an escalation once",
   "goal": "An alert that gets worse on an open episode reaches the owner once more",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Proposal 4 of 🚦 Coordinator:F-018-T03 (docs/proposals/alert-contract-side-changes.md), accepted (the owner's yes on 4). Owner 2026-12-14 in 🚦 Coordinator:F-018-T03: \"alert-contract ok\" (to \"ok alerts = all the recommendations, with yes on 4 and 5\"). Issue: a refused feed followed by a stopped one under Grover's feed:<pot> stays silent after the first message.",
-    "Check: a level rising from warn to bad on an open episode is delivered once (…:escalated), a falling level is not; test on a fake producer"
+    "Check: a level rising from warn to bad on an open episode is delivered once (…:escalated), a falling level is not; test on a fake producer",
+    "2026-12-14: implemented in src/store-alerts.ts: warn to bad on an open episode delivers one 'worse' / 'peggiorato' line (id <instance>:<key>:<since>:escalated), a falling level none; test in test/alerts.test.ts on Grover's feed:<pot>"
   ],
   "dependsOn": [
     "F-122-T04"
