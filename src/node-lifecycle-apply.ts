@@ -52,6 +52,7 @@ import {
   type ServicePlan,
   type ServiceReceipt,
   liveDatabase,
+  withDefinitionNode,
 } from './node-lifecycle-execution.ts';
 
 const inspectHint = (p: ServicePlan): string =>
@@ -60,6 +61,9 @@ const inspectHint = (p: ServicePlan): string =>
     : p.kind === 'linux-service'
       ? 'Inspect and stop the user service before anything else (systemctl --user status nerv.service; systemctl --user disable --now nerv.service), and confirm no descendant process remains.'
       : `Inspect and stop the service before anything else (launchctl print gui/${p.context.uid}/io.nerv.agent; launchctl bootout gui/${p.context.uid}/io.nerv.agent), and confirm no descendant process remains.`;
+/** B-367-T01: the fresh start plan, run with the service definition's Node (the plan's), as the exact command. */
+const freshStart = (p: ServicePlan) =>
+  `Inspect and apply a fresh start plan with the service's Node: ${withDefinitionNode(p.context.node, p.context.source, ['nodes', 'lifecycle-inspect', '--action', 'start', '--out', 'PLAN.json'])}, then nodes lifecycle-apply.`;
 const manualRecoverySteps = (p: ServicePlan, forwardOnly = false): string[] =>
   p.action === 'update'
     ? forwardOnly
@@ -69,14 +73,14 @@ const manualRecoverySteps = (p: ServicePlan, forwardOnly = false): string[] =>
           'If dependencies failed or node_modules is missing, run npm ci --ignore-scripts in the checkout as it is so the CLI can load; do not start the service from it.',
           `Check out the previous revision (${p.before.revision}) by hand and run npm ci --ignore-scripts && npm run build (do not start the service yet).`,
           `Restore the verified operation backup and release the held operation with nodes lifecycle-recover --receipt FILE --evidence FILE --confirm-backup-restore ${p.digest} (refused while the service or any descendant remains).`,
-          'Inspect and apply a fresh start plan (nodes lifecycle-inspect --action start, then nodes lifecycle-apply).',
+          freshStart(p),
         ]
       : [
           inspectHint(p),
           'If dependencies failed or node_modules is missing, run npm ci --ignore-scripts in the checkout as it is so the CLI can load; do not start the service from it.',
           'Release the held operation with nodes lifecycle-release --receipt FILE --evidence FILE (refused while the service or any descendant remains).',
           `Check out the previous revision (${p.before.revision}) by hand and run npm ci --ignore-scripts && npm run build.`,
-          'Inspect and apply a fresh start plan (nodes lifecycle-inspect --action start, then nodes lifecycle-apply).',
+          freshStart(p),
         ]
     : [
         inspectHint(p),

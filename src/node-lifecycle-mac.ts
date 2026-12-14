@@ -56,6 +56,8 @@ import {
   type ServiceObservation,
   liveDatabase,
   runningAgentJobs,
+  definitionNodeMismatch,
+  type NodeMismatch,
 } from './node-lifecycle-execution.ts';
 import { serviceSource } from './install-source.ts';
 
@@ -148,6 +150,14 @@ export function macServiceAdapter(
                 return 'foreign';
               }
             })();
+      // B-367-T01: a definition for another Node says which, and the command to run with it.
+      let nodeMismatch: NodeMismatch | undefined;
+      if (currentKind === 'foreign')
+        try {
+          nodeMismatch = definitionNodeMismatch(readFileSync(current, 'utf8'), context, process.argv.slice(2));
+        } catch {
+          nodeMismatch = undefined;
+        }
       const manager = await registration('io.nerv.agent'),
         legacyManager = await registration('io.nodo.agent');
       let registered: 'absent' | 'owned' | 'foreign' = 'absent';
@@ -206,6 +216,7 @@ export function macServiceAdapter(
         ...(agentJobs.length ? { agentJobs } : {}),
         built: existsSync(join(context.source, 'dist/web/browser/index.html')),
         prerequisites,
+        ...(nodeMismatch ? { nodeMismatch } : {}),
       };
     },
     health: async (p) => {

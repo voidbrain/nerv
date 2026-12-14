@@ -76,6 +76,38 @@ export interface ServiceObservation {
   agentJobs?: string[];
   built: boolean;
   prerequisites?: ServicePrerequisites;
+  /** B-367-T01: the definition runs another Node than this command: both paths and the command to run instead. */
+  nodeMismatch?: NodeMismatch;
+}
+export interface NodeMismatch {
+  definition: string;
+  cli: string;
+  command: string;
+}
+const shellQuote = (s: string) => `'${s.replace(/'/g, `'\\''`)}'`;
+/** B-367-T01: the CLI run with the definition's Node, its flags and the install's cli.ts, then `args`. */
+export function withDefinitionNode(node: string, source: string, args: readonly string[]): string {
+  return [shellQuote(node), ...NODE_FLAGS, shellQuote(join(source, 'src/cli.ts')), ...args].join(' ');
+}
+/**
+ * B-367-T01: the Node a macOS definition runs (its first ProgramArguments item) when it is not this command's Node;
+ * undefined when it is the same or cannot be read.
+ */
+export function definitionNodeMismatch(
+  plist: string,
+  c: ServiceContext,
+  args: readonly string[],
+): NodeMismatch | undefined {
+  const raw = plist.match(/<key>ProgramArguments<\/key>\s*<array>\s*<string>([^<]*)<\/string>/)?.[1];
+  if (!raw) return;
+  const node = raw
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"')
+    .replace(/&apos;/g, "'")
+    .replace(/&amp;/g, '&');
+  if (node === c.node) return;
+  return { definition: node, cli: c.node, command: withDefinitionNode(node, c.source, args) };
 }
 export interface ServicePlan {
   version: 1;
@@ -407,7 +439,11 @@ export function blockers(action: Action, o: ServiceObservation, next?: string): 
   if (o.pending) out.push('Reconcile pending or uncertain work first.');
   if (o.agentJobs?.length && ['stop', 'update', 'uninstall'].includes(action)) out.push(agentJobsRunning(o.agentJobs));
   if (!o.built && action !== 'uninstall') out.push('Build the selected source first.');
-  if (o.definition === 'foreign' || o.registration === 'foreign') out.push(OWNERSHIP_UNKNOWN);
+  if (o.nodeMismatch)
+    out.push(
+      `The service definition runs Node ${o.nodeMismatch.definition}, but this command runs Node ${o.nodeMismatch.cli}. Run it with the definition's Node: ${o.nodeMismatch.command}`,
+    );
+  if ((o.definition === 'foreign' && !o.nodeMismatch) || o.registration === 'foreign') out.push(OWNERSHIP_UNKNOWN);
   else if (o.runtime === 'unknown')
     out.push(
       o.registration === 'absent' && o.pids.length
@@ -418,7 +454,7 @@ export function blockers(action: Action, o: ServiceObservation, next?: string): 
     );
   if (action === 'install' && (o.definition !== 'absent' || o.registration !== 'absent' || o.runtime !== 'stopped'))
     out.push('Install requires absent definition/registration and stopped runtime.');
-  if (action !== 'install' && o.definition !== 'owned')
+  if (action !== 'install' && o.definition !== 'owned' && !o.nodeMismatch)
     out.push('The definition must exactly match this profile, source and Node.');
   if (['start', 'update', 'uninstall'].includes(action) && (o.registration !== 'absent' || o.runtime !== 'stopped'))
     out.push('Stop the selected service and descendants first.');
