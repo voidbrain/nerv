@@ -4,7 +4,7 @@
   "parent": "B-311",
   "title": "The forecast starts a step no earlier than its not-before date",
   "goal": "The forecast starts a step no earlier than its not-before date",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "B-311-T01: a failing test first in test/forecast.test.ts: a step with notBefore ahead starts no earlier than that day (at the session hour the forecast uses), the steps after it in its queue are not held back by it, and the areas forecast ends no earlier than that day; then the fix in src/forecast.ts."
   ],
@@ -34,6 +34,10 @@
     {
       "pr": 1448,
       "note": "recorded"
+    },
+    {
+      "pr": 0,
+      "note": "implemented; started by a NERV API job"
     }
   ],
   "areas": [
