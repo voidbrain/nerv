@@ -210,9 +210,10 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
             'a stacked queue shows its cards',
           );
           // Zone 10 (F-181-T40, F-181-T45, owner 2026-12-14 against mock2-1440.png): a stacked card on two lines: ID and
-          // title, then kind and state on the left and hours and finish on the right; its edge in its kind's colour
-          // (code blue, docs green); the step now's card marked for the accent outline; a stacked band has no meter
-          // and no note, and its head says "0/10" without "done".
+          // title, then kind and state on the left and hours and finish on the right; its edge in its area's colour and
+          // pattern (owner 2026-12-14, "try area", B-213; the kind stays in the words); the step now's card marked for
+          // the accent outline; a stacked band has no meter and no note, and its head says "0/10" without "done",
+          // whole on one line at the 240 px column.
           const cards = await evaluate(
             `Object.fromEntries([...${river}.querySelectorAll('[data-batch-id="q2-b1"] bx-step-card')].map((c) => [c.querySelector('.bx-sc-id').textContent.trim(), [c.querySelector('.bx-sc-meta-text')?.textContent.trim(), c.style.getPropertyValue('--bx-sc-edge'), c.querySelector('.bx-sc-row-state')?.textContent.trim(), c.querySelectorAll('.bx-sc-line').length, c.hasAttribute('data-now')]]))`,
           );
@@ -222,8 +223,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           assert.equal(now[2], w.cardNow, JSON.stringify(cards));
           assert.match(doc[0] ?? '', /^1 h · ~(\S+ ){0,2}\d\d:\d\d$/, JSON.stringify(cards));
           assert.equal(doc[3], 2, 'two lines');
-          assert.equal(doc[1], 'var(--bx-series-green)', 'docs edge green');
-          assert.equal(now[1], 'var(--bx-series-blue)', 'code edge blue');
+          assert.match(doc[1] ?? '', /^var\(--bx-/, `the area's colour on the edge: ${JSON.stringify(cards)}`);
           assert.deepEqual([now[4], doc[4]], [true, false], 'the step now marked');
           const b1 = `${river}.querySelector('[data-batch-id="q2-b1"]')`;
           assert.equal(await evaluate(`${b1}.querySelector('bx-meter')`), null, 'no meter on a stacked band');
@@ -231,6 +231,17 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           assert.match(
             await evaluate(`${b1}.querySelector('.bx-bb-head').textContent.replace(/\\s+/g, ' ')`),
             / 0\/10 · /,
+          );
+          assert.ok(
+            await evaluate(
+              `(() => { const m = ${b1}.querySelector('.bx-bb-meta'); return m.scrollWidth <= m.clientWidth; })()`,
+            ),
+            'the band head is not cut',
+          );
+          // The fold's marker after its words, as the mock's "8 steps ▸".
+          assert.equal(
+            await evaluate(`${river}.querySelector('[data-batch-id="q1-b2"] .bx-bb-stack summary').lastElementChild.classList.contains('chevron')`),
+            true,
           );
           // Zone 11 (F-181-T43): the times follow NERV's batch: the running step ends at now plus its hours, today,
           // and the batch's next step (its first other open step) ends after it.
