@@ -1,0 +1,40 @@
+{
+  "version": 1,
+  "id": "F-178-T14",
+  "parent": "F-178",
+  "title": "Step cards, part c: the Treemap tiles as bx-step-card box",
+  "goal": "Step cards, part c: the Treemap tiles as bx-step-card box",
+  "status": "planned",
+  "acceptance": [
+    "Split from F-178-T07 (part c, 2026-12-14): every Treemap tile draws its step as bx-step-card size box, with the area colour switch and legend unchanged",
+    "Browser tests on each place, committed failing first; axe; en and it; NERV's own step markup and its CSS for these places go (no dead code)"
+  ],
+  "dependsOn": [
+    "F-178-T07"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-14 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-14",
+    "agentHours": 1
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "old-dashboard-migration"
+  ]
+}

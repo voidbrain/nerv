@@ -92,7 +92,7 @@ Tables: every table in NERV is `bx-data-table` (Backlog, Summary, the Timeline's
 
 ## Proposed merges, for the owner to pick
 
-1. **One step card**: every row of section 1 draws `bx-step-card` in its size, and `bx-gantt`, `bx-calendar`, `bx-river` and `bx-search-popover` draw it inside (planned as F-178-T07).
+1. **One step card**: every row of section 1 draws `bx-step-card` in its size, and `bx-gantt`, `bx-calendar`, `bx-river` and `bx-search-popover` draw it inside (planned as F-178-T07, split 2026-12-14 into F-178-T12 to F-178-T16).
 2. **One panel shell**: `nerv-panel` and the simple page's cards become `bx-card` (planned as F-178-T08).
 3. **One step group**: a Bricks group part (a heading, a count, a fold and step cards) for session, night, Your turn group, area and record; batch stays `bx-batch-band`, the Kanban column stays a grid cell.
 4. **One side panel**: a Bricks side-panel part for the task panel and the river side panel (the task panel as a Bricks part is F-178-T04).
