@@ -37,6 +37,9 @@ for (const [language, words] of /** @type {const} */ ([
     'en',
     {
       tab: 'Summary',
+      builtViews: 'Built views',
+      notAdopted: 'not adopted',
+      guide: 'Open guide',
       overdue: 'overdue',
       open: 'Open steps',
       runway: 'Agent runway',
@@ -47,7 +50,6 @@ for (const [language, words] of /** @type {const} */ ([
       gap: 'Gap review',
       behind: 'behind',
       latest: 'latest',
-      gapHelp: 'What one project lacks that the others have',
       models: 'Suitable models',
       notServed: 'not served yet',
       dec2: /\b2 Dec\b/,
@@ -64,6 +66,9 @@ for (const [language, words] of /** @type {const} */ ([
     'it',
     {
       tab: 'Riepilogo',
+      builtViews: 'Viste generate',
+      notAdopted: 'non adottato',
+      guide: 'Apri guida',
       overdue: 'in ritardo',
       open: 'Passi aperti',
       runway: 'Autonomia degli agenti',
@@ -74,7 +79,6 @@ for (const [language, words] of /** @type {const} */ ([
       gap: 'Revisione delle lacune',
       behind: 'indietro',
       latest: 'l’ultima',
-      gapHelp: 'Cosa manca a un progetto che gli altri hanno',
       models: 'Modelli adatti',
       notServed: 'non ancora fornito',
       dec2: /\b2 dic\b/,
@@ -146,11 +150,30 @@ for (const [language, words] of /** @type {const} */ ([
             repo: 'alpha',
             harnessVersion: '11.1.0',
             latestHarness: '12.0.0',
+            harnessOptIns: {
+              builtViews: 'on',
+              jsonRecords: 'absent',
+              axePerRoute: 'absent',
+              entities: 'absent',
+              auditEnforced: 'absent',
+              coverageEnforced: 'absent',
+              pinnedCiActions: 'absent',
+              workOrder: 'absent',
+              estimates: 'off',
+            },
             bricksVersion: '0.9.2',
             latestBricks: '0.10.0',
             lastAudit: '2026-12-02',
             reviews: [
-              { kind: 'audit', last: '2026-12-02', days: 7, due: '2026-12-09', overdue: false },
+              {
+                kind: 'audit',
+                last: '2026-12-02',
+                days: 7,
+                due: '2026-12-09',
+                overdue: false,
+                guide: 'docs/agents/audit.md',
+                guideSentence: 'Invented guide sentence.',
+              },
               { kind: 'maintenance', last: '2026-11-20', days: 7, due: '2026-11-27', overdue: true },
             ],
             activities: [
@@ -163,9 +186,21 @@ for (const [language, words] of /** @type {const} */ ([
             bricksVersion: null,
             latestBricks: '0.10.0',
             lastAudit: null,
-            reviews: [{ kind: 'audit', last: null, days: 7, due: null, overdue: true }],
+            reviews: [
+              { kind: 'audit', last: null, days: 7, due: null, overdue: true },
+              {
+                kind: 'gap-review',
+                last: null,
+                days: 7,
+                due: null,
+                overdue: true,
+                guide: 'docs/agents/gap-review.md',
+                guideSentence: 'Invented gap sentence.',
+              },
+            ],
           },
         ],
+        solutionRepo: 'beta',
         solution: [{ kind: 'gap-review', last: '2026-12-05', next: null, state: 'due', evidence: null, gaps: 2 }],
       }),
     });
@@ -271,6 +306,16 @@ for (const [language, words] of /** @type {const} */ ([
         );
         // "openbando at least 0 h": a project the runway does not name has 0 h of agent runway, never a blank cell.
         assert.equal(await evaluate(`${cellOf('Beta', words.runway)}.textContent.trim()`), '0 h');
+        // F-166-T38: a column per harness opt-in, as marks: on ✓, off •, not named "not adopted", never blank; a
+        // project whose index row does not serve them reads ?.
+        assert.ok(heads.includes(words.builtViews), `an opt-in column: ${heads}`);
+        const optIn = (repo) => `${cellOf(repo, words.builtViews)}.querySelector('[data-state]')`;
+        assert.equal(await evaluate(`${optIn('Alpha')}?.dataset.state`), 'fine');
+        assert.equal(await evaluate(`${optIn('Beta')}?.dataset.state`), 'unknown');
+        assert.ok(
+          (await evaluate(`${row('Alpha')}.textContent`)).includes(words.notAdopted),
+          'an opt-in the project does not name reads not adopted',
+        );
         const solution = await evaluate(
           `document.querySelector('[data-testid="li-summary-solution"]').textContent.replace(/\\s+/g, ' ')`,
         );
@@ -464,6 +509,18 @@ for (const [language, words] of /** @type {const} */ ([
           `in the columns' order: ${names} / ${projectHeads}`,
         );
         assert.equal(names.length, 3, `audit, maintenance and the CI activity: ${names}`);
+        // F-166-T32: a review's line is its guide's first sentence, and Open guide reads the guide in the dialog.
+        assert.ok(
+          (await evaluate(`${procs}.textContent`)).includes('Invented guide sentence.'),
+          'the guide sentence explains the review',
+        );
+        assert.equal(
+          await evaluate(
+            `[...${procs}.querySelectorAll('button.action')].filter((b) => b.textContent.trim() === ${JSON.stringify(words.guide)}).length`,
+          ),
+          1,
+          'Open guide where the index names a guide',
+        );
         assert.ok(
           (await evaluate(`${procs}.querySelector('[data-state="overdue"]')?.textContent ?? ''`)).includes(
             words.overdue,
@@ -517,7 +574,12 @@ for (const [language, words] of /** @type {const} */ ([
           'the panel opens in place under its row',
         );
         const said = await evaluate(`${check}.textContent.replace(/\\s+/g, ' ')`);
-        assert.ok(said.includes(words.gapHelp) && said.includes('2'), said);
+        assert.ok(said.includes('Invented gap sentence.') && said.includes('2'), said);
+        // F-166-T32: the solution check's guide, from the solution repository's review of that kind.
+        assert.equal(
+          await evaluate(`${check}.querySelector('[data-testid="li-summary-check-guide"]')?.textContent.trim()`),
+          words.guide,
+        );
         assert.match(
           await evaluate(`${check}.querySelector('time [aria-hidden="true"]')?.textContent ?? ''`),
           words.dec5,
