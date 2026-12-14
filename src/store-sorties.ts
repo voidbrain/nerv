@@ -12,6 +12,7 @@ import { transaction } from './sqlite-transaction.ts';
 import { OWNER_SOURCE, type ActResult, type DecideResult, type RunOutcome, type Store } from './store.ts';
 import type { Watch } from './watch.ts';
 import type { WorkerJobs, WorkerLease } from './worker-jobs.ts';
+import { plantedInstruction } from './attack-alerts.ts';
 
 export interface StoreSortiesHost {
   readonly store: Store;
@@ -23,7 +24,12 @@ export interface StoreSortiesHost {
   readonly instrumentality: InstrumentalityRuns;
   syncWatch(now?: Date): unknown;
   watchIsQuiet(now?: Date): boolean;
+  /** F-172-T03: outside content carrying an instruction for the agent raises an owner alert. */
+  readonly planted?: (detail: string) => void;
 }
+
+/** F-172-T03: the tools whose result is outside content the agent reads (a page, a screen, mail). */
+const OUTSIDE_READS = new Set(['browser.click', 'desktop.replay', 'gmail.search', 'gmail.read']);
 
 /**
  * Approval delivery, action gating/execution, worker lease fencing, expiry, and sortie/event queries
@@ -492,6 +498,13 @@ export class StoreSorties {
   ): RunOutcome {
     let outcome = ranOutcome;
     const durationMs = Math.max(0, Math.round(performance.now() - execT0));
+    // Review of F-172-T03: an alert that fails (the inbox write) never breaks the action it was raised in.
+    try {
+      if ('result' in outcome && OUTSIDE_READS.has(tool) && plantedInstruction(outcome.result))
+        this.host.planted?.(`${tool} in ${sortieId}`);
+    } catch (e) {
+      console.error(`Attack alert failed: ${e instanceof Error ? e.message : String(e)}`);
+    }
     // F-089-T06: page text is data from outside: the sortie is tainted from here on.
     if ('result' in outcome && tool === 'browser.click') this.host.ledger.intake(sortieId, 'tool:' + tool, 'tainted');
     // F-092-T05: a replay reads the front window's text back; screen text is data from outside.
