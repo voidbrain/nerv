@@ -220,17 +220,14 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
             { violations: [], undecided: [] },
             'axe River toolbar',
           );
-          // F-181-T35 (the mock): on the River its row is the only toolbar, in the panel head; Steps there leads back.
+          // F-181-T35: the River's row is in the panel head, after the view tabs; B-381 (owner, 2026-12-14): the
+          // Workshop toolbar keeps only its view picker there, which leads back.
           assert.equal(
-            await evaluate(`!!document.querySelector('[data-testid="wg-bar"]')`),
-            false,
-            'no Workshop toolbar',
+            await evaluate(`document.querySelectorAll('[data-testid="wg-bar"] bx-toolbar-group').length`),
+            1,
+            'only the view picker',
           );
-          assert.ok(
-            await evaluate(`!!document.querySelector('[data-testid="li-river-head"] [data-testid="rv-tools"]')`),
-          );
-          await evaluate(`document.querySelector('[data-testid="rv-back"]').click()`);
-          await until(`!!${button('wg-view-graph')}`, 5000);
+          assert.ok(await evaluate(`!!document.querySelector('.view-tabs-wrap.river-head [data-testid="rv-tools"]')`));
           await evaluate(`${button('wg-view-graph')}.click()`);
           await until(`${button('wg-view-graph')}.getAttribute('aria-pressed') === 'true'`, 5000);
 

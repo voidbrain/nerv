@@ -1,0 +1,45 @@
+{
+  "version": 1,
+  "id": "F-223-T05",
+  "parent": "F-223",
+  "title": "CLI: nerv lane approve, list and revoke",
+  "goal": "The owner manages lanes from the terminal with the same rules as the UI",
+  "status": "planned",
+  "acceptance": [
+    "nerv lane approve <repo> <step-id>... --agent A --model M (--cap-usd N and/or --jobs N) creates a lane through the service API; nerv lane list shows each lane's steps done and left, spend, cap and state; nerv lane revoke <id> stops it at once",
+    "Tests: a missing cap, an unknown repo, runner or model, and an empty step list are refused with the reason; revoke of an unknown id says so"
+  ],
+  "dependsOn": [
+    "F-223-T02"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "2 h agent",
+    "basis": "Estimated 2026-12-14 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-14",
+    "agentHours": 2
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 1645,
+      "note": "recorded"
+    }
+  ],
+  "areas": [
+    "coding-agents"
+  ]
+}

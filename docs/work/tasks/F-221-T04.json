@@ -1,0 +1,54 @@
+{
+  "version": 1,
+  "id": "F-221-T04",
+  "parent": "F-221",
+  "title": "Pause, Stop and Resume on the batch river and on a running card in the Workshop graph",
+  "goal": "Pause, Stop and Resume on the batch river and on a running card in the Workshop graph",
+  "status": "planned",
+  "acceptance": [
+    "The same three buttons as F-221-T03, one source of state; browser test en and it, axe, 390 px",
+    "Starts after #1633 (F-164-T81, F-164-T63) and the River PRs (#1625, #1626, #1628) land, which edit the same files",
+    "2026-12-14: split from F-164-T92 / F-164-T93 (Owner 2026-12-14 in chat: \"ok split T92 T93\"), part c of F-164-T93"
+  ],
+  "dependsOn": [
+    "F-221-T03",
+    "F-164-T81"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-14 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-14",
+    "agentHours": 1
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 1636,
+      "note": "split recorded"
+    }
+  ],
+  "areas": [
+    "workshop-and-planning"
+  ],
+  "relates": [
+    {
+      "step": "F-221-T03",
+      "kind": "distinct",
+      "why": "F-221-T03 puts the buttons on the Timeline rows, its night lane and the header; F-221-T04 on the batch River and the Workshop graph running card, other pages and files"
+    }
+  ]
+}

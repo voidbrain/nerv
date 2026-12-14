@@ -221,8 +221,9 @@ export function createClaudeSdkRunner(options: ClaudeSdkRunnerOptions): CodingJo
           },
           // B-375: the code a command runs (tests and scripts the agent wrote) is confined as well.
           sandbox: jobSandbox(worktree, env),
-          // The owner's own settings only: the repository's hooks, MCP servers and allow rules are not loaded.
-          settingSources: ['user'],
+          // B-385: no settings file: neither the repository's hooks, MCP servers and allow rules nor the owner's own
+          // (their hooks ran in the job session and one failed it). The rules a job needs are the options above.
+          settingSources: [],
           systemPrompt: { type: 'preset', preset: 'claude_code', append: JOB_RULES },
           maxBudgetUsd: budget,
           abortController,
