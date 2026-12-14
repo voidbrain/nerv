@@ -4,9 +4,10 @@
   "parent": "F-223",
   "title": "Owner: how a lane approval is kept from an agent with a shell",
   "goal": "The owner decides which channel alone may turn a lane on, given that a shell with the admin token can mint a dashboard session",
-  "status": "planned",
+  "status": "closed",
   "acceptance": [
-    "🧑 The owner picks one: (a) Telegram only turns a lane on (a verified tap; the dashboard shows the card but cannot approve it); (b) dashboard sessions minted with the admin token in the last N minutes cannot approve a lane; (c) keep today's rule (dashboard or Telegram) and accept the limit written in docs/decisions/lane-approval.md. The answer and its date go in F-223's Notes; a code step follows for (a) or (b). Found by the F-223-T03 build review, 2026-12-14"
+    "🧑 The owner picks one: (a) Telegram only turns a lane on (a verified tap; the dashboard shows the card but cannot approve it); (b) dashboard sessions minted with the admin token in the last N minutes cannot approve a lane; (c) keep today's rule (dashboard or Telegram) and accept the limit written in docs/decisions/lane-approval.md. The answer and its date go in F-223's Notes; a code step follows for (a) or (b). Found by the F-223-T03 build review, 2026-12-14",
+    "Owner 2026-12-14 in chat: \"a for now, Telegram\". Only a Telegram tap turns a lane on; the dashboard, the CLI and the admin API may only reject or revoke it (src/store-sorties.ts). \"For now\": the owner may revisit it. Tests: test/lanes.test.ts, F-223-T09 cases"
   ],
   "dependsOn": [
     "F-223-T03"

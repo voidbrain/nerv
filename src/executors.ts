@@ -221,7 +221,7 @@ export const builtinTools: Tool[] = [
   { name: 'coding.followup_job', effect: 'write-local', owner: true },
   { name: 'coding.approve_pr', effect: 'write-external', owner: true },
   // F-223-T03: a lane's one approval card, proposed only by `nerv lane propose` (UNLISTED_DESCRIPTORS: Misato is not
-  // told of it); approving it is the owner's tap in the dashboard or Telegram, never the CLI or the admin API.
+  // told of it); approving it is the owner's tap in Telegram only (F-223-T09), never the dashboard, the CLI or the admin API.
   { name: 'lane.approve', effect: 'write-local', owner: true },
   // F-087-T03: opening Bambu Connect on the owner's desktop. Owner decision 2026-11-24 (F-121): always the owner's
   // card (Blue), whatever Casper or the Scrolls say.

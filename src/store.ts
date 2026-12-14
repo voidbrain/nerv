@@ -307,7 +307,7 @@ export class Store {
   }
   /**
    * F-223-T05: `nerv lane propose`: a pending lane, frozen with its steps' blob hashes on each repository's default
-   * branch. Nothing runs until the owner approves its card in the dashboard or Telegram.
+   * branch. Nothing runs until the owner approves its card in Telegram (F-223-T09).
    */
   createLane(
     input: { refs: string[]; runner?: string; model: string; capUsd: number; until?: string },

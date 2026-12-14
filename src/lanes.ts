@@ -205,7 +205,7 @@ export class Lanes {
   }
 
   /**
-   * A pending lane: nothing runs until the owner approves its card in the dashboard or Telegram. The refs are frozen
+   * A pending lane: nothing runs until the owner approves its card in Telegram (F-223-T09). The refs are frozen
    * here with their blob hashes; `allowlist` and `dayUsd` are the owner's config.
    */
   propose(

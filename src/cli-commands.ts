@@ -1439,7 +1439,7 @@ export async function tryRunCliCommand(
     if (!response.ok) throw new Error(value.error ?? 'The job could not be proposed.');
     console.log(JSON.stringify(value, null, 2));
   } else if (command === 'lane') {
-    // F-223-T05: proposes a lane (the owner's tap in the dashboard or Telegram turns it on), lists and revokes lanes.
+    // F-223-T05: proposes a lane (only a Telegram tap turns it on (F-223-T09)), lists and revokes lanes.
     const [sub, ...rest] = args;
     if (sub === 'propose') {
       const value = (name: string) => {
@@ -1486,7 +1486,7 @@ export async function tryRunCliCommand(
       if (!response.ok) throw new Error(reply.error ?? 'The lane could not be proposed.');
       console.log(
         reply.approvalId
-          ? 'Lane proposed. It turns on only when you approve its card in the dashboard or Telegram.'
+          ? 'Lane proposed. It turns on only when you approve its card in Telegram (the dashboard can only reject it).'
           : `The lane's card was not made: ${reply.reason ?? reply.outcome ?? 'no reason given'}.`,
       );
       console.log(JSON.stringify(reply, null, 2));

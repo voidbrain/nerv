@@ -497,7 +497,7 @@ export class Runtime implements StoreApi {
   }
   /**
    * F-223-T05: `nerv lane propose`: a pending lane and its one approval card. The card goes through the gate (Casper)
-   * like any Blue action; only the owner's tap in the dashboard or Telegram approves it.
+   * like any Blue action; only the owner's tap in Telegram approves it (F-223-T09).
    */
   async proposeLane(input: {
     refs: string[];
