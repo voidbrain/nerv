@@ -520,8 +520,11 @@ const dropTrain = async ({ branch, train }) => {
 };
 const committedViews = () => {
   try {
-    const w = JSON.parse(readFileSync('.harness.json', 'utf8')).workItems;
-    return Boolean(w?.enabled) && w.views === 'committed'; // F-140-T01: unset means built
+    const stamp = JSON.parse(readFileSync('.harness.json', 'utf8')),
+      w = stamp.workItems;
+    // F-140-T02: as solution.mjs reads it: unset means built from a 13 stamp, committed below it
+    const views = w?.views ?? (Number(String(stamp.version).split('.')[0]) >= 13 ? 'built' : 'committed');
+    return Boolean(w?.enabled) && views === 'committed';
   } catch {
     return false; // no settings: no views to rebuild
   }
