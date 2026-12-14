@@ -4,4 +4,6 @@ import { Service, signal } from '@angular/core';
 @Service()
 export class ChatOpen {
   readonly open = signal(false);
+  /** F-181-T30: what the chat is asked about when it opens (a run row's agents), its About line. */
+  readonly about = signal('');
 }
