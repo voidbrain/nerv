@@ -8,7 +8,7 @@
   "acceptance": [
     "Found 2026-12-14 while starting F-170-T13: orderAfterPositions (src/workshop-positions.ts) follows a draft's Now pins and area positions but not its areaOrder, so an area moved in a draft does not move its steps in the order the forecast reads",
     "src/forecast.ts gives each agent step the first free queue; the Batches rows are those computed queues, not the owner's queues (positions.queues, F-185-T02), so a step dragged into another Batches row or a batch row moved first has nothing in the forecast to change",
-    "The forecast reads a draft's area order; a step in an owner's queue runs on that queue, in that queue's order, the others as today (or as the owner decides: question in F-170-T13's notes)",
+    "Owner decision 2026-12-14, in chat: \"keep it\": a step dragged into another Batches row stays on that queue from then on (it runs on that queue, in that queue's order); the forecast reads a draft's area order; steps in no owner queue get the first free queue as today",
     "Tests failing first in test/forecast.test.ts and test/workshop-positions.test.ts"
   ],
   "dependsOn": [
@@ -41,8 +41,8 @@
   "category": "code",
   "prs": [
     {
-      "pr": 1658,
-      "note": "waits on Bricks:F-029-T05 and F-170-T32"
+      "pr": 1650,
+      "note": "recorded (folded from #1658)"
     }
   ],
   "areas": [
