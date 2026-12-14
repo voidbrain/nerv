@@ -55,6 +55,10 @@
     {
       "pr": 941,
       "note": "found by the closing sweep"
+    },
+    {
+      "pr": 1699,
+      "note": "closing sweep"
     }
   ],
   "areas": [
