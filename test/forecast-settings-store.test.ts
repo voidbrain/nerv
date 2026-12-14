@@ -19,6 +19,9 @@ const good = {
   weeklyOff: [0, 6],
   holidays: { '2030-01-06': false, '2030-01-11': true },
   emptied: ['2030-01-07'],
+  // F-170-T25: each queue's provider (null: none named) and a plan upgrade for chosen weeks.
+  providers: ['claude', null, 'local'],
+  upgrade: { provider: 'claude', factor: 4, from: '2030-01-13', weeks: 2 },
 };
 
 describe('F-170-T10 forecast settings', () => {
@@ -26,6 +29,7 @@ describe('F-170-T10 forecast settings', () => {
     assert.deepEqual(parseForecastSettings(good), good);
     assert.deepEqual(parseForecastSettings({}), {});
     assert.deepEqual(parseForecastSettings({ night: null }), { night: null });
+    assert.deepEqual(parseForecastSettings({ upgrade: null }), { upgrade: null });
     for (const bad of [
       null,
       [],
@@ -52,6 +56,15 @@ describe('F-170-T10 forecast settings', () => {
       { weeklyOff: [1, 1] },
       { holidays: { '2030-01-06': 1 } },
       { emptied: ['soon'] },
+      { providers: ['gemini'] },
+      { providers: 'claude' },
+      { providers: Array(9).fill('claude') },
+      { upgrade: { provider: 'claude', factor: 1, from: '2030-01-13', weeks: 2 } },
+      { upgrade: { provider: 'claude', factor: 4, from: 'soon', weeks: 2 } },
+      { upgrade: { provider: 'claude', factor: 4, from: '2030-01-13', weeks: 0 } },
+      { upgrade: { provider: 'claude', factor: 4, from: '2030-01-13', weeks: 1.5 } },
+      { upgrade: { provider: 'other', factor: 4, from: '2030-01-13', weeks: 2 } },
+      { upgrade: { provider: 'claude', factor: 4, from: '2030-01-13', weeks: 2, extra: 1 } },
     ])
       assert.throws(() => parseForecastSettings(bad), Error, JSON.stringify(bad));
   });

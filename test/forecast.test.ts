@@ -615,3 +615,59 @@ test('F-170-T29: a step is sure to start only when next in a queue free now whos
   const unknown = forecast([node('U', { estimateMissing: true })], { queues: 1, hoursPerDay: 24 }, flat, now);
   assert.deepEqual([...sureToStart(unknown, 1, new Set(), now)], []);
 });
+
+// F-170-T25 (owner 2026-12-14): each queue names its provider; a provider's weekly allowance in agent hours replaces
+// hours a day; a provider with no landed work keeps today's speed; a plan upgrade raises the allowance for chosen weeks.
+const known = { ...flat, allowances: { claude: { landed: 28, used: 40, weekHours: 70 } } };
+
+test("F-170-T25: a queue's provider allowance replaces hours a day, shared by the queues on that provider", () => {
+  const one = forecast([node('A', { placement: 1 })], { queues: 1, hoursPerDay: 2, providers: ['claude'] }, known, now);
+  assert.equal(one.items[0]!.end, now + (4 / 10) * DAY, '70 h a week is 10 h a day, not the 2 set');
+  const two = forecast(
+    [node('A', { placement: 1 }), node('B', { placement: 2 })],
+    { queues: 2, hoursPerDay: 2, providers: ['claude', 'claude'] },
+    known,
+    now,
+  );
+  assert.deepEqual(
+    two.items.map((i) => i.end),
+    [now + (4 / 5) * DAY, now + (4 / 5) * DAY],
+    'two queues on one allowance get 5 h a day each',
+  );
+});
+
+test('F-170-T25: a provider with no allowance known, or a queue with none named, keeps today speed', () => {
+  for (const providers of [['codex'], [null], []] as const) {
+    const f = forecast([node('A', { placement: 1 })], { queues: 1, hoursPerDay: 8, providers }, known, now);
+    assert.equal(f.items[0]!.end, now + DAY / 2, JSON.stringify(providers));
+  }
+});
+
+test('F-170-T25: a plan upgrade multiplies the allowance for the chosen weeks only', () => {
+  const f = forecast(
+    [node('A', { placement: 1, agentHours: 40, estimate: 40 })],
+    {
+      queues: 1,
+      hoursPerDay: 2,
+      providers: ['claude'],
+      upgrade: { provider: 'claude', factor: 2, from: '2030-01-08', weeks: 1 },
+    },
+    known,
+    now,
+  );
+  const midnight = new Date(2030, 0, 8).getTime();
+  // 09:00 to midnight at 10 h a day is 6.25 h; the 33.75 h left run at 20 h a day.
+  assert.equal(f.items[0]!.end, midnight + (33.75 / 20) * DAY);
+  const other = forecast(
+    [node('A', { placement: 1 })],
+    {
+      queues: 1,
+      hoursPerDay: 2,
+      providers: ['claude'],
+      upgrade: { provider: 'codex', factor: 2, from: '2030-01-07', weeks: 1 },
+    },
+    known,
+    now,
+  );
+  assert.equal(other.items[0]!.end, now + (4 / 10) * DAY, "another provider's upgrade changes nothing");
+});
