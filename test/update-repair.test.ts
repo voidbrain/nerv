@@ -3,6 +3,8 @@
 // starts. Fixture service manager and fake git; nothing real runs. Neutral invented paths.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { mkdirSync, mkdtempSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { serviceFixture } from './mac-service-fixture.ts';
 import {
@@ -75,3 +77,52 @@ test('F-117-T03: nerv update on an up-to-date base starts a defined but unloaded
   assert.deepEqual(order, ['plan start', 'apply start']);
   assert.match(report.lines.join('\n'), /defined but not loaded; started it/);
 });
+
+test('F-117-T03 review: a build is stale only when its stamp names another commit; no stamp is unknown, not stale', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'nerv-f117-'));
+  try {
+    const head = 'c'.repeat(40);
+    const git = async () => head;
+    mkdirSync(join(dir, 'dist/web/browser'), { recursive: true });
+    writeFileSync(join(dir, 'dist/web/browser/index.html'), '<html></html>');
+    // An old build file and a commit "in the future" (clock skew): no stamp, so not stale.
+    utimesSync(join(dir, 'dist/web/browser/index.html'), new Date(0), new Date(0));
+    assert.equal(await staleBuild(dir, async () => String(Math.floor(Date.now() / 1000) + 3600)), false);
+    assert.equal(await staleBuild(dir, git), false, 'no stamp: unknown, not stale');
+    writeFileSync(join(dir, 'dist/web/build-commit'), head + '\n');
+    assert.equal(await staleBuild(dir, git), false, 'built from HEAD');
+    // The checkout moved (forward or back) away from the commit the build was made from.
+    writeFileSync(join(dir, 'dist/web/build-commit'), 'd'.repeat(40) + '\n');
+    assert.equal(await staleBuild(dir, git), true);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test(
+  'F-117-T03 review: a stale build that fails to rebuild still starts the service on the old one, and says so',
+  supported,
+  async () => {
+    const f = serviceFixture();
+    try {
+      const install = await planService(f.host, 'install');
+      await applyService(f.host, install, install.digest);
+      const stop = await planService(f.host, 'stop');
+      await applyService(f.host, stop, stop.digest);
+      (f.controls as Record<string, unknown>).stale = true;
+      f.setBeforeCommand((step) => {
+        if (step === 'build') throw Error('npm run build failed');
+      });
+      const start = await planService(f.host, 'start');
+      const done = await applyService(f.host, start, start.digest);
+      assert.equal(done.state, 'completed');
+      assert.equal((await f.host.inspect()).registration, 'owned');
+      assert.ok(
+        (done as { warnings?: string[] }).warnings?.some((w) => /rebuild failed.*older build/i.test(w)),
+        JSON.stringify(done),
+      );
+    } finally {
+      f.close();
+    }
+  },
+);
