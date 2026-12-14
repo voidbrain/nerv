@@ -1,9 +1,9 @@
 {
   "schemaVersion": 1,
-  "reviewed": "2026-12-14T15:22:04.287Z",
+  "reviewed": "2026-12-14T21:41:05.314Z",
   "policy": "56639743e78e09f9aadfc1fb403fd3f7a491215ec5fa9d4189bdf9104ec44744",
   "inputs": {
-    "AGENTS.md": "cfb4b600febbb94b3930a58ddb1e58541b4d6a19f57ab8ebc19088c6c30539ae",
+    "AGENTS.md": "f2280de380e6bbb9116baa24c598934f8efeb6a345da85542b2073a7dc4f3fa3",
     "docs/BACKLOG-RULES.md": "58d037d729c7524342401ae002507298647060693f8449a4f6341ab949228aeb",
     "docs/agents/architecture-review.md": "510f31a98b5d3baf8ea2a86609588c81d67b55c49918f70e9aeb05c9d9b9af5b",
     "docs/agents/areas.md": "19890dcd2fb04557fcb9b9bb1df4dcbd2e584736e53a5989908bb822ef020d1c",
@@ -128,6 +128,12 @@
       "disposition": "no-change",
       "target": "tools/work-items.mjs",
       "evidence": "F-227-T01: Harness 14.2.0 -> 14.2.1 copied tools/work-items.mjs (work:pr refuses a record ID unless --all-steps), tools/verification.mjs (JSDoc) and docs/agents/pull-requests.md byte for byte; no project rule changes."
+    },
+    {
+      "kind": "rule",
+      "disposition": "implemented",
+      "target": "AGENTS.md",
+      "evidence": "F-231-T01: Harness 14.3.0 reconciled: the push-guard line names the adapter refusals of an unbriefed agent, a PR updated from main and a merge outside the lander (Harness B-179, #542); tools/guard.mjs and tools/new.mjs copied from the tag."
     }
   ]
 }
