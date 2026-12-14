@@ -13,6 +13,27 @@ import { readWorkGraphAnswer } from '../src/live-index.ts';
 import { browser } from './fixtures/browser.mjs';
 import { AXE_SOURCE, axeRun, textContrast } from './fixtures/axe.mjs';
 
+// B-372: the CI failure's moment, Monday 14 Dec 2026 00:26 UTC (job 151302272613): the page and the server read it.
+const shift = Date.parse('2026-12-14T00:26:00Z') - Date.now();
+const shiftClock = (/** @type {number} */ by) => {
+  const RealDate = Date;
+  // @ts-expect-error: Date() called as a function is left alone
+  globalThis.Date = class extends RealDate {
+    /** @param {any[]} a */
+    constructor(...a) {
+      // @ts-ignore: the same arguments Date takes
+      if (a.length === 0) super(RealDate.now() + by);
+      // @ts-ignore: the same arguments Date takes
+      else super(...a);
+    }
+    static now() {
+      return RealDate.now() + by;
+    }
+  };
+};
+shiftClock(shift);
+const CLOCK = `(${shiftClock.toString()})(${shift});`;
+
 const UNSCHEDULED = {
   en: {
     heads: ['Project', 'Step', 'Title', 'Hours', 'Proposed', 'Session'],
@@ -87,6 +108,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
     const button = (id) => `document.querySelector('[data-testid="${id}"] button')`;
     try {
       await browser(async ({ page, evaluate, until, errors }) => {
+        await page('Page.addScriptToEvaluateOnNewDocument', { source: CLOCK });
         const login = await (
           await fetch(origin + '/api/session/codes', {
             method: 'POST',
