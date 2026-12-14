@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, relative } from 'node:path';
 import { after, describe, it } from 'node:test';
@@ -193,6 +193,34 @@ describe("B-390: a job's sandbox writes no Git file that points git elsewhere", 
       ]);
       execFileSync('git', ['-C', repo, 'worktree', 'add', '-q', '-b', 'x', join(base, 'elsewhere')], { stdio: 'pipe' });
       assert.throws(() => jobSandbox(join(base, 'elsewhere'), {}), /coding-job worktree/);
+    } finally {
+      rmSync(base, { recursive: true, force: true });
+    }
+  });
+
+  it('refuses a worktree whose .git file the job pointed at another Git folder', () => {
+    const base = realpathSync(mkdtempSync(join(tmpdir(), 'nerv-job-sandbox-')));
+    try {
+      const repo = join(base, 'repo');
+      execFileSync('git', ['init', '-q', '-b', 'main', repo]);
+      execFileSync('git', [
+        '-C',
+        repo,
+        '-c',
+        'user.email=t@example.invalid',
+        '-c',
+        'user.name=t',
+        'commit',
+        '-q',
+        '--allow-empty',
+        '-m',
+        'init',
+      ]);
+      const job = join(base, 'repo.worktrees', 'job-b390');
+      execFileSync('git', ['-C', repo, 'worktree', 'add', '-q', '-b', 'coding/b390', job], { stdio: 'pipe' });
+      execFileSync('git', ['init', '-q', join(base, 'other')]);
+      writeFileSync(join(job, '.git'), `gitdir: ${join(base, 'other', '.git')}\n`);
+      assert.throws(() => jobSandbox(job, {}), /\.git file/);
     } finally {
       rmSync(base, { recursive: true, force: true });
     }
