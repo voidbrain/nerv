@@ -1,0 +1,181 @@
+# Lane approval (F-223)
+
+Status: proposed 2026-12-14 (F-223-T01); waits for the owner's answers (F-223-T02). No code until then.
+
+Today every `coding.start_job` is Pattern Blue (`owner: true` in `src/executors.ts`; `src/policy.ts`: "Pattern Blue
+always needs the owner"), so a queue of ten API-credit steps is ten approval cards. A **lane** is one owner approval
+that covers a fixed list of those starts, inside a dollar cap and a time limit. Everything else about Pattern Blue
+stays as it is.
+
+## What a lane is
+
+| Field | Rule |
+|---|---|
+| Steps | An ordered, **frozen** list of `repo:STEP-ID` refs; its length is the lane's job count. The owner may pick them one by one or say "the next N steps of category `code` in Workshop order"; NERV resolves that to refs when the lane is **proposed**, stores the pending lane, and every approval channel approves that stored list (never resolved again when tapped). Each ref keeps the Git blob hashes of its task file and its record on `origin/<default>` at proposal. |
+| Repositories | Those named by the refs: one or several, each in the coding allowlist. |
+| Runner | `claude-sdk` only: the one runner whose cost NERV meters in dollars (`api_credit_spend`). |
+| Model | One of `SDK_MODELS` (Sonnet or Haiku), the same for every job of the lane, stored as the full model ID. Every name is turned into that ID before comparing: `sonnet`/`haiku` from the CLI, a queue's `default` and a start with no model (the runner's `SDK_MODELS[0]`). |
+| Dollar cap | Required, at most the day cap. The per-job cap (`jobUsd`) and the day cap still apply under it. |
+| Expiry | Required; default the end of the owner's local day, at most 24 h after approval. |
+| Concurrency | One job of a lane runs at a time; the next starts only after the previous one has ended and settled. |
+
+A lane is stored in SQLite (`lanes`: id, refs with blob hashes, runner, model, cap, expiry, state, stop reason,
+created and decided by). Approving it is itself a ledger entry.
+
+**Each job is still its own action.** No queue starts jobs in the service today (agents run queues through
+`queue_batch` and `queue_progress`; `coding.start_job` comes only from the CLI, chat and Workshop health). So the lane
+proposes its own starts: a **lane starter** in the service (F-223-T06) proposes `coding.start_job` for the lane's next
+ref, with source `lane:<id>` and `trust: trusted`, once the previous job has ended and settled. The gate checks it
+against the lane and grants it with the reason `covered by lane <id>` instead of making a card. The ledger entry, the
+job row and the Blue card history name the lane. The job's arguments are those of `codingJobArgs` for that step: the
+fixed "work on backlog step …" prompt, never free text. A start from anywhere else (chat, CLI, Workshop) is never
+covered and never touches a lane: it gets its card as today.
+
+## When a lane covers a start, and when it stops
+
+The gate grants a `coding.start_job` from a lane only when **all** hold; any miss gives the usual per-job card, with
+the miss named on it:
+
+1. The action is `coding.start_job` from source `lane:<id>`, `trust` is `trusted`, and no MAGI seat vetoes it
+   (Casper's intent check still runs).
+2. Its `repoId:stepId` is the lane's **next** ref not yet started; the agent is `claude-sdk`; the model is the lane's.
+3. Its prompt equals `codingJobArgs(...)` for that step.
+4. The gate fetches once and resolves one commit of `origin/<default>`; at that commit the step's task file and record
+   have the blob hashes stored with the lane. The job's worktree starts at exactly that commit (`startRef`), not at a
+   second fetch, so nothing pushed between the check and the start runs unchecked.
+5. The lane is active, not expired, has no job running, and its remaining cap is at least the per-job floor (below).
+
+The lane **stops** (state `stopped`, reason in words, per-job cards return) when:
+
+- its own next ref cannot be covered (a changed task file or record, the repo left the allowlist); that step gets
+  its per-job card. Only the lane's own starts can stop it; an unrelated start elsewhere never does;
+- its cap is reached, or the cap left is below the per-job floor;
+- it expires;
+- two of its jobs in a row end failed (see below);
+- the owner revokes it (CLI, Telegram, the dashboard);
+- every ref has been started (state `done`).
+
+A stopped lane never restarts: the owner approves a new one.
+
+**A failed job** is one that ended `failed`, timed out, stopped by its cost cap, refused by the day cap, or ended with no
+commit on its branch. One failure is shown on the lane; two in a row stop it.
+
+## What a lane can never cover
+
+- Any action other than `coding.start_job`: not `coding.push_pr`, `coding.approve_pr`, `coding.followup_job`,
+  `coding.stop_job`, `solution.*_pr`, merging, nor any other Blue or Orange action.
+- **`coding.push_pr` stays its own card in v1.** Pushing publishes the job's work under the owner's name; the diff
+  summary on that card is the owner's only look at what a job wrote before it leaves the machine.
+- Another runner (`claude`, `codex`, `opencode`): no dollar meter, so no cap to hold.
+- A step added to the queue after approval, or a step whose task file or record changed since.
+- Raising its own cap, extending its expiry or adding steps: a change is a new lane, approved by the owner.
+- A start proposed from a tainted conversation, by the chat brain, the CLI or the Workshop: lanes cover only the
+  lane starter's own starts. No model-callable tool creates, changes or extends a lane, and no CLI command approves
+  one (below).
+
+## Threat model
+
+| Threat | What could happen | Defence |
+|---|---|---|
+| Prompt injection in step text | A task file or record (written by an agent's PR) tells the job to push, spend, or edit other repos. | The job runs under the existing job sandbox: worktree only, the job command list (no `git push`, no `gh`), no web, no subagents (`docs/decisions/coding-jobs.md`, B-375). A lane adds no capability a single approved job lacks. The frozen refs and the task-file and record hashes, checked at the commit the job starts from, keep a step's own text as it was when the owner approved. Other files the job reads (AGENTS.md, code) can change between jobs through merged PRs; that is the same exposure as a per-job approval, where the card does not show them either. |
+| Injection reaching the lane itself | A model or tainted input asks for a lane, or a start with a different prompt. | No tool creates lanes; tainted starts and non-canonical prompts fall back to cards (conditions 1 and 3). |
+| Cost runaway | Jobs keep starting and spend the credit. | Cap and expiry required; one job at a time; per-job cap and day cap still apply; two failures in a row stop it; the lane cannot raise its cap. |
+| Spend counted wrong (B-387) | Today a job reserves `min(jobUsd, cap − spent)` and a job that ends without a result keeps its whole reservation; a cap-refused job is stored as `completed`. | The lane counts its jobs' rows in `api_credit_spend` (settled cost plus held reservations): a held reservation counts against the lane, so the error is on the safe side (the lane stops early, never late). A cap refusal counts as a failed job, read from the job's own state. **F-223-T03 depends on B-387-T01**, so a refused job is not read as a success. |
+| Stale or lost approval | A lane outlives the owner's intent. | Expiry at most 24 h; revoke from any channel stops new starts at once. A Telegram tap on a lane that is no longer pending does nothing and says so. |
+| An agent approving its own lane | An agent with a shell on the base runs `nerv lane approve` and answers `y`. | The CLI only **proposes** a lane (a pending lane and its card); the owner approves it in the dashboard or Telegram. `nerv approve <id>` already lets a shell approve a single card; a lane would turn that into N jobs, so lanes do not use it (F-223-T05 refuses a lane id there). |
+| Race between two starts or a revoke | Two starts, or a start and a revoke, reach the lane at once. | Matching and marking the ref as started is one SQLite transaction that also reads the lane's state; a second start sees the lane busy, a start after the revoke sees it stopped. |
+| Confused approval | The owner approves without seeing what is covered. | The card lists every ref with its title, the runner, model, cap and expiry; nothing is filled in after approval. |
+
+**Dollar accounting.** `api_credit_spend` gains a `lane_id` column (null for jobs outside a lane). Before a lane job
+starts: lane spent = the sum of its rows; its budget = `min(jobUsd, laneCap − laneSpent, dayCap − daySpent)`. If that
+budget is below the floor (`min(jobUsd, $0.50)`) the lane stops with "cap reached". After each job the row settles as
+today.
+
+## Approval UI
+
+Built from Bricks parts (F-223-T04 records a Bricks step for any new part).
+
+**Blue card of a `coding.start_job`** (dashboard): two buttons, *Approve this job* and *Approve a lane…*. The second
+opens the lane form, prefilled: this card's step as the first ref, then the next steps in Workshop order on the same
+repo (a number field, default 5, or ticked refs), model, cap (default: the day cap left), expiry (default: end of day).
+Approving the lane approves this card too, as the lane's first job.
+
+**Workshop queue head**: the same *Approve a lane…* form for the queue's next steps.
+
+**Active lane** (approvals view and queue head): `Lane <id> · 3 of 5 started · $1.80 of $10.00 · until 23:59` with each
+ref's state and *Revoke*. **Stopped**: the reason in words ("stopped: two failed jobs in a row (F-…-T02, F-…-T03)");
+per-job cards return.
+
+**Telegram**: a `coding.start_job` card keeps *✅ Approve once* and *❌ Reject*, and adds *Approve lane (5 steps,
+$10, today)*, which approves a pending lane stored when the card was sent, its refs spelled out on the message; a
+lane proposed from the CLI arrives as its own card with *Approve lane* and *Reject*; changing them needs the dashboard or
+CLI. An approved lane sends one message ("Lane <id> active: 5 steps, $10, until 23:59") with a *Revoke* button; its
+jobs send no cards; a stop sends one message with the reason.
+
+## CLI
+
+```
+nerv lane propose <repo:STEP>... --model sonnet|haiku --cap-usd N [--until HH:MM]
+nerv lane propose --next N --category code --model haiku --cap-usd N   # resolved and printed, then proposed
+nerv lane list                      # id, state, refs started/left, spent/cap, expiry, stop reason
+nerv lane revoke <id>               # stops new starts at once; the running job finishes
+```
+
+The CLI proposes; it never approves. The proposal becomes a lane card in the dashboard and Telegram, and only the
+owner's tap there makes it active (see "An agent approving its own lane"). Revoking needs no approval: it only takes
+power away. (F-223-T05's title says `approve`; it becomes `propose` if the owner agrees, question 10.)
+
+## Tests F-223-T03 needs
+
+Policy and store (plain TypeScript, `test/`):
+
+1. A matching start is granted with `covered by lane <id>`, has its own ledger entry, and marks the ref started.
+2. Each miss gives the per-job card with its reason: a step not in the list; a step out of order; another repo;
+   runner `claude`, `codex`, `opencode`; another model; a non-canonical prompt; a changed task-file blob hash;
+   `trust: tainted`; a Casper reject or missing verdict.
+3. Each stop: cap reached; budget below the floor; expiry (clock injected); two failed jobs in a row (and one failure
+   not stopping it); revoke; all refs started gives `done`.
+4. `coding.push_pr`, `coding.followup_job`, `coding.approve_pr` and a non-coding Blue action are never granted by an
+   active lane.
+5. A second start while a lane job runs gets a card (one job at a time); two concurrent starts claim the ref once; a
+   revoke racing a start leaves the ref unstarted.
+8. A start with no model, with a queue's `default`, or with `sonnet` matches a lane stored with the full model ID.
+9. A record edited on `origin` after approval brings back the card; the worktree starts at the exact commit the gate
+   checked, even when `origin` moves between the check and the start.
+10. A lane that expires while its job runs lets that job finish and starts no other; a lane that crosses midnight
+    counts the new day's cap.
+11. A start from chat, the CLI or the Workshop is never covered and leaves every lane as it was.
+12. A lane proposed from the CLI stays pending until a dashboard or Telegram approval; `nerv approve` refuses a lane;
+    a Telegram tap on a lane no longer pending does nothing.
+6. Spend: a held reservation of a timed-out lane job counts against the lane; a cap-refused job counts as a failed job
+   and is not a success; lane budget is the minimum of job, lane and day caps.
+7. A lane cannot be created, extended or widened through any executor tool (catalog check).
+
+Across the join (service): the lane starter runs a three-step lane with a fake SDK; the first two run without
+cards, a step edited on `origin` after approval brings back the card, and the ledger and job view name the lane.
+
+## Questions for the owner
+
+1. **May a lane also cover `coding.push_pr`?** Recommendation: **no** for now. Each PR keeps its card with the diff
+   summary; the jobs still run without you, and you approve the pushes in one sitting. Revisit after a week of lanes.
+2. **Only `claude-sdk`, or also the subscription `claude` runner?** Recommendation: **`claude-sdk` only**; the others
+   have no dollar meter to cap.
+3. **Stop after two failed jobs in a row, or after one?** The F-223 record says one; today's request said two.
+   Recommendation: **two**, with "no commit" counted as a failure. (A change to the record's Check.)
+4. **May a lane span several repositories?** The F-223 record says one repository; today's request said a set.
+   Recommendation: **yes**, as an ordered list of `repo:STEP` refs, still one job at a time. (A change to the record's
+   Check.)
+5. **"Next N steps in Workshop order": fixed when you approve, or live?** Recommendation: **fixed** when you approve,
+   shown on the card; a live list would let a step added later by an agent's PR run without your look.
+6. **Should a lane step whose task file changed after approval come back to you?** Recommendation: **yes**, per-job
+   card for that step and the lane stops.
+7. **Longest expiry?** Recommendation: **24 h**, default end of your day.
+8. **Revoke: stop the running job too, or let it finish?** Recommendation: **let it finish**; stopping it is the
+   existing *Stop job* card.
+9. **Wait for B-387-T01 (spend and refused-job state) before building lanes?** Recommendation: **yes**: it is small,
+   and without it a cap-refused job looks finished and could count as a success.
+10. **Should only your tap in the dashboard or Telegram turn a lane on, with the CLI only proposing it?**
+    Recommendation: **yes**: an agent with a shell could otherwise answer the CLI's `y` itself and approve many paid
+    jobs at once.
+11. **Add the lane starter (F-223-T06, about 2 h), since no queue starts jobs in the service today?** Recommendation:
+    **yes**; without it a lane has nothing to cover.

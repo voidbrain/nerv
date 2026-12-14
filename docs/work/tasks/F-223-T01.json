@@ -4,7 +4,7 @@
   "parent": "F-223",
   "title": "Design note: lane approval and its threat model",
   "goal": "An owner-reviewable design for approving a lane of coding jobs once, with its threat model",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "docs/decisions/lane-approval.md: what a lane is (one repository, an ordered list of step IDs, one runner and model, a dollar cap and/or a job count) and that each job of the lane still starts as its own action, logged as one, shown on the Blue card history as \"covered by lane <id>\"",
     "Threat model: what a lane may never cover (any Pattern Blue action other than coding.start_job, a step not in the list, another repo, runner or model, pushing to main or merging, raising its own cap); how it stops and returns to per-job approval (a step outside the list, a different repo, runner or model, the cap reached, a failed job, the owner revoking it); nothing else about Pattern Blue changes",
@@ -37,6 +37,10 @@
     {
       "pr": 1645,
       "note": "recorded"
+    },
+    {
+      "pr": 0,
+      "note": "design note docs/decisions/lane-approval.md"
     }
   ],
   "areas": [
