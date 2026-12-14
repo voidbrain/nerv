@@ -2267,28 +2267,47 @@ const PR_PLACEHOLDER = /(?<!["“`'])\bthis PR\b(?!["”`'])/gi;
 const REPOSITORY = /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/;
 const prLinkText = (repository, number) => `[#${number}](https://github.com/${repository}/pull/${number})`;
 // `stale`: numbers an earlier run on this branch wrote but never opened; their links become the new one.
-export function nameRecordPr(root, config, ids, number, repository, stale = []) {
+// B-175: a record ID of a JSON record names every open step, so it needs `allSteps`; a step ID (F-164-T11) names that step.
+export function nameRecordPr(root, config, ids, number, repository, stale = [], { allSteps = false } = {}) {
   if (!Number.isSafeInteger(number) || number < 1) throw Error('A PR number is a positive integer');
   if (!repository || !REPOSITORY.test(repository)) throw Error('Repository is owner/name');
   const link = prLinkText(repository, number);
   const changed = [];
+  const pending = [];
+  const nameSteps = (steps) => {
+    for (const step of steps) {
+      const prs = (step.prs ?? []).filter((p) => p.pr === number || !stale.includes(p.pr));
+      if (!prs.some((p) => p.pr === number)) prs.push({ pr: number, note: 'recorded' });
+      if (JSON.stringify(prs) === JSON.stringify(step.prs ?? [])) continue;
+      const path = `${config.tasks}/${step.id}.json`;
+      const task = readJSON(local(root, path));
+      pending.push({ path, text: JSON.stringify({ ...task, prs }, null, 2) + '\n' });
+    }
+  };
   for (const id of ids) {
-    if (!/^[BF]-\d{3}$/.test(id)) throw Error(`Name records as B-049 or F-091, not ${id}`);
-    const file = local(root, `${config.records}/${id}.md`);
-    if (!existsSync(file)) throw Error(`No active record ${id} in ${config.records}`);
+    const named = /^([BF]-\d{3})(-T\d{2,})?$/.exec(id);
+    if (!named) throw Error(`Name records as B-049 or F-091, or a step as F-091-T01, not ${id}`);
+    const [, recordId, stepSuffix] = named;
+    const file = local(root, `${config.records}/${recordId}.md`);
+    if (!existsSync(file)) throw Error(`No active record ${recordId} in ${config.records}`);
+    const isJson = existsSync(local(root, `${config.records}/${recordId}.json`));
+    if (stepSuffix) {
+      if (!isJson) throw Error(`${recordId} keeps no steps: name the record, not ${id}`);
+      const step = taskCatalog(root, config).tasks.find((t) => t.id === id);
+      if (!step) throw Error(`No step ${id} in ${config.tasks}`);
+      if (step.status === 'closed') throw Error(`${id} is closed: name an open step`);
+      nameSteps([step]);
+      continue;
+    }
     // B-159: a record kept as JSON and prose has no PR / evidence row; its open steps name the PR in their prs
-    if (existsSync(local(root, `${config.records}/${id}.json`))) {
+    if (isJson) {
       const steps = taskCatalog(root, config).tasks.filter((t) => t.parent === id && t.status !== 'closed');
       if (!steps.length) throw Error(`${id}: no open step to name the PR in`);
-      for (const step of steps) {
-        const prs = (step.prs ?? []).filter((p) => p.pr === number || !stale.includes(p.pr));
-        if (!prs.some((p) => p.pr === number)) prs.push({ pr: number, note: 'recorded' });
-        if (JSON.stringify(prs) === JSON.stringify(step.prs ?? [])) continue;
-        const path = `${config.tasks}/${step.id}.json`;
-        const task = readJSON(local(root, path));
-        writeFileSync(local(root, path), JSON.stringify({ ...task, prs }, null, 2) + '\n');
-        changed.push(path);
-      }
+      if (!allSteps)
+        throw Error(
+          `${id} is kept as steps: name the step this PR implements (for example ${steps[0].id}), or pass --all-steps to name all ${steps.length} open step${steps.length === 1 ? '' : 's'} of ${id}`,
+        );
+      nameSteps(steps);
       continue;
     }
     const before = readFileSync(file, 'utf8');
@@ -2302,10 +2321,12 @@ export function nameRecordPr(root, config, ids, number, repository, stale = []) 
     value = parts.filter((part, i) => part !== link || parts.indexOf(link) === i).join('; ');
     if (!new RegExp(`#${number}\\b`).test(value)) value = value === '—' || value === '' ? link : `${value}; ${link}`;
     text = text.replace(row[0], () => `| PR / evidence | ${value} |`);
-    if (text !== before) {
-      writeFileSync(file, text);
-      changed.push(`${config.records}/${id}.md`);
-    }
+    if (text !== before) pending.push({ path: `${config.records}/${id}.md`, text });
+  }
+  // B-175: nothing is written until every ID passed, so a refused call leaves the tree as it was.
+  for (const { path, text } of pending) {
+    writeFileSync(local(root, path), text);
+    if (!changed.includes(path)) changed.push(path);
   }
   return { link, changed };
 }
@@ -2440,6 +2461,7 @@ export async function openPr(
     git = (args) => run(root, 'git', args),
     env = process.env,
     trailers: given = [],
+    allSteps = false,
   } = {},
 ) {
   // B-053: the commits this makes end with the project's attribution lines: --trailer, else HARNESS_COMMIT_TRAILER
@@ -2450,7 +2472,9 @@ export async function openPr(
   const bad = explicit.find((line) => !/^[A-Za-z][A-Za-z0-9-]*: \S.*$/.test(line));
   if (bad !== undefined) throw Error(`Not a commit trailer ("Key: value"): ${bad}`);
   if (!ids.length)
-    throw Error('Name the records this PR touches: work-items.mjs pr F-091[,B-049] -- <gh pr create options>');
+    throw Error(
+      'Name the records this PR touches: work-items.mjs pr F-091[,B-049] or F-091-T01 -- <gh pr create options>',
+    );
   const foreign = ghArgs.find((a) => FOREIGN_PR_OPTION.test(a));
   if (foreign)
     throw Error(`The PR opens from the current branch and repository, with its URL printed: drop ${foreign}`);
@@ -2487,7 +2511,7 @@ export async function openPr(
     return true;
   };
   const predicted = nextNumber(root, repository, gh);
-  const { changed } = nameRecordPr(root, config, ids, predicted, repository, stale);
+  const { changed } = nameRecordPr(root, config, ids, predicted, repository, stale, { allSteps });
   commit(changed, `docs(${label}): name PR #${predicted}`);
   git(['push', '-u', 'origin', branch]);
   const url = gh(['pr', 'create', '--head', branch, ...ghArgs])
@@ -2498,7 +2522,7 @@ export async function openPr(
   if (!actual) throw Error(`The PR may have opened, but its number is not in gh's output (${url}): check the records`);
   if (actual === predicted) return { number: actual, url, predicted, followUp: false, trailers: trailers.length };
   // Something took the predicted number: rename it in the records and push once more.
-  const renamed = nameRecordPr(root, config, ids, actual, repository, [predicted]).changed;
+  const renamed = nameRecordPr(root, config, ids, actual, repository, [predicted], { allSteps }).changed;
   if (commit(renamed, `docs(${label}): the PR is #${actual}, not #${predicted}`)) git(['push']);
   return { number: actual, url, predicted, followUp: true, trailers: trailers.length };
 }
@@ -2513,11 +2537,12 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
       const before = dash < 0 ? extra : extra.slice(0, dash);
       if (before.includes('--trailer')) throw Error('Write --trailer="Key: value", with "=" (review of B-053)');
       const trailers = before.filter((a) => a.startsWith('--trailer=')).map((a) => a.slice('--trailer='.length));
+      const allSteps = before.includes('--all-steps');
       const ids = before
-        .filter((a) => !a.startsWith('--trailer='))
+        .filter((a) => !a.startsWith('--trailer=') && a !== '--all-steps')
         .flatMap((a) => a.split(','))
         .filter(Boolean);
-      const done = await openPr(root, config, ids, dash < 0 ? [] : extra.slice(dash + 1), { trailers });
+      const done = await openPr(root, config, ids, dash < 0 ? [] : extra.slice(dash + 1), { trailers, allSteps });
       console.log(
         done.followUp
           ? `Opened ${done.url}. #${done.predicted} was taken meanwhile: the records now name #${done.number} in a follow-up commit.`
@@ -2593,7 +2618,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
         !['migrate', 'build', 'check', 'tasks', 'calibrate', 'next'].includes(command)
       )
         throw Error(
-          'Use work-items.mjs migrate|build|check|tasks|calibrate|next [--limit=N] | categories [--out=<file>] | close <ID> --evidence=… [--release=vX.Y.Z] | pr <ID>[,<ID>] [--trailer="Key: value"] -- <gh pr create options> | publish [--prepare | --ledger=<file>]',
+          'Use work-items.mjs migrate|build|check|tasks|calibrate|next [--limit=N] | categories [--out=<file>] | close <ID> --evidence=… [--release=vX.Y.Z] | pr <ID>[,<ID>] [--all-steps] [--trailer="Key: value"] -- <gh pr create options> | publish [--prepare | --ledger=<file>]',
         );
       const root = process.cwd(),
         config = settings(root);
