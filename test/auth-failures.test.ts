@@ -32,6 +32,7 @@ test('F-138-T02: a Telegram 401 tells the owner once per streak, never the token
   const dir = home();
   const notices: string[] = [];
   let refused = true;
+  let now = Date.parse('2026-12-14T10:00:00.000Z');
   const { server, url } = await listen((res) =>
     refused
       ? json(res, 401, { ok: false, error_code: 401, description: 'Unauthorized' })
@@ -40,7 +41,11 @@ test('F-138-T02: a Telegram 401 tells the owner once per streak, never the token
   const api = new TelegramApi(
     TOKEN,
     url,
-    authFailures(join(dir, AUTH_FAILURES_FILE), (m) => notices.push(m)),
+    authFailures(
+      join(dir, AUTH_FAILURES_FILE),
+      (m) => notices.push(m),
+      () => now,
+    ),
   );
   try {
     await assert.rejects(api.call('getMe', {}));
@@ -56,8 +61,15 @@ test('F-138-T02: a Telegram 401 tells the owner once per streak, never the token
     refused = false;
     await api.call('getMe', {});
     refused = true;
+    // Review of F-138-T02 (deliberate): a new streak tells again, but not within the hour of the last notice.
     await assert.rejects(api.call('getMe', {}));
-    assert.equal(notices.length, 2, 'a success ends the streak; the next failure tells again');
+    assert.equal(notices.length, 1, 'no second notice within the hour');
+    refused = false;
+    await api.call('getMe', {});
+    refused = true;
+    now += 60 * 60_000;
+    await assert.rejects(api.call('getMe', {}));
+    assert.equal(notices.length, 2, 'a success ends the streak; the next failure an hour on tells again');
   } finally {
     server.close();
     rmSync(dir, { recursive: true, force: true });
@@ -94,7 +106,8 @@ test('F-138-T02: a cloud 401 is a refused credential, and the brain tells the se
   try {
     await until(() => seen.length === 4);
     assert.deepEqual(seen, [false, false, true, false], 'only the cloud reports count');
-    assert.equal(notices.length, 2);
+    // Review of F-138-T02 (deliberate): the second streak falls within the hour of the first notice.
+    assert.equal(notices.length, 1);
     assert.match(notices[0]!, /cloud API key was refused \(HTTP 401\).*nerv credentials rotate cloud/);
   } finally {
     await brain.close();
@@ -139,6 +152,7 @@ test('F-138-T02: Gmail invalid_grant tells the owner once, naming the reconnect 
   const dir = home();
   const notices: string[] = [];
   let revoked = true;
+  let now = Date.parse('2026-12-14T10:00:00.000Z');
   const fetchFn = (async () =>
     revoked
       ? new Response(JSON.stringify({ error: 'invalid_grant' }), { status: 400 })
@@ -155,8 +169,12 @@ test('F-138-T02: Gmail invalid_grant tells the owner once, naming the reconnect 
       scopes: ['https://www.googleapis.com/auth/gmail.readonly'],
     }),
     fetchFn,
-    Date.now,
-    authFailures(join(dir, AUTH_FAILURES_FILE), (m) => notices.push(m)),
+    () => now,
+    authFailures(
+      join(dir, AUTH_FAILURES_FILE),
+      (m) => notices.push(m),
+      () => now,
+    ),
   );
   try {
     await assert.rejects(source.accessToken(), /revoked or has expired/);
@@ -165,6 +183,7 @@ test('F-138-T02: Gmail invalid_grant tells the owner once, naming the reconnect 
     revoked = false;
     await source.accessToken();
     revoked = true;
+    now += 60 * 60_000; // past the cached token and the hour since the last notice
     await assert.rejects(source.accessToken());
     assert.equal(notices.length, 2);
   } finally {

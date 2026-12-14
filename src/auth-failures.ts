@@ -3,12 +3,14 @@
 // (Telegram in the service, push and Gmail in the store, the cloud key in the brain through the service). The first
 // failure of a streak tells the owner once, naming the credential and how to replace it; a later success ends the
 // streak silently, and the next failure tells them again. Never a value, prefix or hash of a credential.
-import { readFileSync, writeFileSync } from 'node:fs';
+import { readFileSync, renameSync, writeFileSync } from 'node:fs';
 
 export const AUTH_FAILURES_FILE = 'auth-failures.json';
 
-export const AUTH_CREDENTIALS = ['telegram', 'cloud', 'web-push', 'gmail'] as const;
-export type AuthCredential = (typeof AUTH_CREDENTIALS)[number];
+export type AuthCredential = 'telegram' | 'cloud' | 'web-push' | 'gmail';
+
+/** A credential that flaps (refused, accepted, refused) tells the owner at most once in this window. */
+const NOTICE_GAP_MS = 60 * 60_000;
 
 const WORDS: Record<AuthCredential, { label: string; fix: string }> = {
   telegram: { label: 'The Telegram bot token', fix: 'nerv credentials rotate telegram' },
@@ -18,7 +20,7 @@ const WORDS: Record<AuthCredential, { label: string; fix: string }> = {
   gmail: { label: 'The Gmail connection', fix: 'nerv gmail connect' },
 };
 
-type AuthState = Partial<Record<AuthCredential, { failing: boolean; last: string; why: string }>>;
+type AuthState = Partial<Record<AuthCredential, { failing: boolean; last: string; why: string; told?: string }>>;
 
 const read = (file: string): AuthState => {
   try {
@@ -30,16 +32,27 @@ const read = (file: string): AuthState => {
 
 export type AuthFailures = ReturnType<typeof authFailures>;
 
-export function authFailures(file: string, notify: (message: string) => void) {
-  const write = (all: AuthState) => writeFileSync(file, JSON.stringify(all), { mode: 0o600 });
+export function authFailures(file: string, notify: (message: string) => void, clock: () => number = Date.now) {
+  // Written whole and renamed into place: a reader in another process never sees half a file.
+  const write = (all: AuthState) => {
+    const temporary = `${file}.${process.pid}.tmp`;
+    writeFileSync(temporary, JSON.stringify(all), { mode: 0o600 });
+    renameSync(temporary, file);
+  };
   return {
     /** `why` is the service's answer (a status, an error code), never the request or the credential. */
-    failed(credential: AuthCredential, why: string, at = new Date()) {
+    failed(credential: AuthCredential, why: string) {
       const all = read(file);
       const was = all[credential];
+      const now = clock();
       const reason = why.replace(/[^\x20-\x7e]/g, ' ').slice(0, 120);
-      write({ ...all, [credential]: { failing: true, last: at.toISOString(), why: reason } });
-      if (!was?.failing) {
+      const tell = !was?.failing && !(was?.told && now - Date.parse(was.told) < NOTICE_GAP_MS);
+      const told = tell ? new Date(now).toISOString() : was?.told;
+      write({
+        ...all,
+        [credential]: { failing: true, last: new Date(now).toISOString(), why: reason, ...(told ? { told } : {}) },
+      });
+      if (tell) {
         const w = WORDS[credential];
         notify(`${w.label} was refused (${reason}). Replace it: ${w.fix}.`);
       }
