@@ -195,8 +195,9 @@ export const builtinTools: Tool[] = [
   { name: 'fpv.import_build', effect: 'write-local' },
   { name: 'fpv.add_doc', effect: 'write-local' },
   { name: 'fpv.wiring_answer', effect: 'read' },
-  // F-084-T03: pushing a coding-job branch and opening a PR is Orange behind owner approval.
-  { name: 'coding.push_pr', effect: 'write-external' },
+  // F-084-T03: pushing a coding-job branch and opening a PR is Orange behind owner approval; F-224: every call waits
+  // for the owner's card, so NERV's own proposal of it can never be granted by a Casper verdict.
+  { name: 'coding.push_pr', effect: 'write-external', card: true },
   // F-150: the solution-order reorder PR is Orange behind owner approval, like coding.push_pr; it never merges.
   { name: 'solution.reorder_pr', effect: 'write-external' },
   // F-164-T26: the positions and area order PR, Orange like the reorder PR; it never merges.
