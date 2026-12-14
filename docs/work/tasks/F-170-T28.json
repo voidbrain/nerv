@@ -4,9 +4,10 @@
   "parent": "F-170",
   "title": "Fastest order also pins the heads of the goal's longest chains in Now",
   "goal": "Fastest order also pins the heads of the goal's longest chains in Now",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
-    "Owner 2026-12-10 (on F-170-T20's question \"should it also pin the first steps of the goal's longest chains in Now?\"): \"dunno, yes?\". When the owner lets the order move, Fastest order also pins in Now the first open step of each of the goal's longest chains (owner steps on them first), so the proposal can reach the mixed order that ended 29 Jan in the 2026-12-09 measure; the draft shows the pins it adds and the days gained per area; Confirm sends the pins with the reorder proposal; tests on a fixed graph"
+    "Owner 2026-12-10 (on F-170-T20's question \"should it also pin the first steps of the goal's longest chains in Now?\"): \"dunno, yes?\". When the owner lets the order move, Fastest order also pins in Now the first open step of each of the goal's longest chains (owner steps on them first), so the proposal can reach the mixed order that ended 29 Jan in the 2026-12-09 measure; the draft shows the pins it adds and the days gained per area; Confirm sends the pins with the reorder proposal; tests on a fixed graph",
+    "2026-12-14, implemented: when \"Let the area order move\" is ticked, fastestOrder (src/fastest-order.ts) also pins in Now, after the kept pins, the first open step of each area's longest chain (the owner's steps first); the draft status lists the pins it adds (the days gained per area table is unchanged); Confirm sends them as part of the positions. Assumption: one chain head per area in the goal. Test: test/fastest-order.test.ts (fixed graph); the F-170-T20 record-goal test now expects the added pin, a deliberate change. Not checked: the browser test and a real Timeline screenshot."
   ],
   "dependsOn": [
     "F-170-T20"
@@ -26,10 +27,11 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "3 h agent",
+    "estimate": "0 remaining",
     "basis": "Estimated 2026-12-10 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-10",
-    "agentHours": 3
+    "reviewed": "2026-12-14",
+    "agentHours": 0,
+    "baselineAgentHours": 3
   },
   "category": "code",
   "prs": [
