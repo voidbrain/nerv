@@ -116,7 +116,8 @@ that fails blocks the command.
    real job: `npm ci --offline` and a full `npm test` inside the sandbox.
    **No browser runs in the sandbox** (probed 2026-12-14): Chromium and Firefox must register a Mach service
    (`bootstrap_check_in`), which the sandbox refuses and no sandbox setting allows, so a job's `npm run e2e` fails at
-   the browser's launch; how a job's browser tests run is the owner's decision in B-386.
+   the browser's launch. Owner decision 2026-12-14 (B-386): browser tests stay in CI only, and the job rules
+   tell a job not to run them.
 
 Read, Glob and Grep outside the worktree: B-377 (since B-385 no owner allow rule reaches a job). Codex keeps
 `--sandbox workspace-write`; OpenCode is unchanged.
