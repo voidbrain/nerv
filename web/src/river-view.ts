@@ -7,6 +7,7 @@ import {
   effect,
   ElementRef,
   inject,
+  Injector,
   input,
   model,
   output,
@@ -41,7 +42,7 @@ import {
   type RiverPlanBatch,
 } from '../../src/batch-river.ts';
 import type { CodingJobSummary } from '../../src/coding-job-output.ts';
-import { dayLabel, formatDate, monthLabel } from '../../src/dates.ts';
+import { dayLabel, formatDate, monthLabel, nearWhen } from '../../src/dates.ts';
 import { forecast, forecastSettings, isoDay, measuredSpeed, type Forecast } from '../../src/forecast.ts';
 import { whatIfMoves, type WhatIfMove, type WhatIfSide } from '../../src/river-what-if.ts';
 import type { LandingTrainView } from '../../src/landing-zone.ts';
@@ -61,7 +62,7 @@ import { PositionsDraft } from './positions-draft.ts';
 import { QueueForm } from './queue-form.ts';
 import { RunBlock } from './run-block.ts';
 import { RiverTools } from './river-tools.ts';
-import { batchRunner, laterRuns, queueLetter, runRows } from '../../src/queue-runs.ts';
+import { batchRunner, laterRuns, queueLetter, runLine, runRows } from '../../src/queue-runs.ts';
 
 /** B-368-T02: how often the River reads its queues, their agents and the landers again. */
 const LIVE_EVERY_MS = 30_000;
@@ -307,17 +308,27 @@ function storedFlag(key: string): boolean {
           />
         </div>
       } @else if (picked(); as g) {
-        <nerv-group-panel
-          class="rv-panel"
-          data-testid="rv-panel"
-          [style.max-block-size.px]="wide() ? null : columnRoom()"
-          [group]="g"
-          [repos]="repos()"
-          [working]="working()"
-          [active]="activeStep().get(g.id) ?? null"
-          (stepOpen)="stepOpen.emit($event)"
-          (closed)="closePanel()"
-        />
+        <!-- F-181-T32 (owner 2026-12-13): the Run summary stays on top of the column while a batch panel takes it. -->
+        <div class="rv-panel" [style.max-block-size.px]="wide() ? null : columnRoom()">
+          <button
+            type="button"
+            class="rv-btn rv-run-line"
+            data-testid="rv-run-line"
+            [attr.title]="runLine() + ' · ' + t().rvRunLineOpen"
+            (click)="openRun()"
+          >
+            {{ runLine() }}
+          </button>
+          <nerv-group-panel
+            data-testid="rv-panel"
+            [group]="g"
+            [repos]="repos()"
+            [working]="working()"
+            [active]="activeStep().get(g.id) ?? null"
+            (stepOpen)="stepOpen.emit($event)"
+            (closed)="closePanel()"
+          />
+        </div>
       }
     </div>
   `,
@@ -565,6 +576,22 @@ function storedFlag(key: string): boolean {
       align-self: start;
       position: sticky;
       top: 0;
+      display: flex;
+      flex-direction: column;
+      gap: var(--bx-space-2);
+      min-inline-size: 0;
+    }
+    .rv-panel nerv-group-panel {
+      flex: 1 1 auto;
+      min-block-size: 0;
+    }
+    /* One line: the runs in words, cut with an ellipsis (the whole line in the title). */
+    .rv-run-line {
+      flex: none;
+      overflow: hidden;
+      white-space: nowrap;
+      text-overflow: ellipsis;
+      text-align: start;
     }
   `,
 })
@@ -769,6 +796,36 @@ export class RiverView {
    * the end of a pan of the river, nor while the task panel or the chat has the page) and gives the focus back to the
    * batch that opened it.
    */
+  /** F-181-T32: the runs and the queues in parallel in one line, over the batch panel. */
+  protected readonly runLine = computed(() => {
+    const t = this.t();
+    const lang = this.lang.lang() === 'it' ? 'it' : 'en';
+    return runLine(
+      runRows({ ...this.store.saved(), queues: this.settings().queues }, this.now),
+      {
+        now: t.rvRunNow,
+        nowOne: t.rvRunNowOne,
+        later: t.rvRunLater,
+        queue: t.rvQueue,
+        title: t.rvRun,
+        queues: t.rvRunQueues,
+        queuesOne: t.rvRunQueuesOne,
+      },
+      (at) => nearWhen(at, this.now, lang),
+    );
+  });
+  /** F-181-T32: the Run summary opens the Run panel in place of the batch panel (full screen on a phone). */
+  protected openRun(): void {
+    if (!this.wide()) {
+      this.planOpen.set(true);
+      return;
+    }
+    this.selected.set(null);
+    afterNextRender(
+      () => this.host.nativeElement.querySelector<HTMLElement>('[data-testid="rv-run-row"] summary')?.focus(),
+      { injector: this.injector },
+    );
+  }
   protected closePanel(): void {
     const id = this.selected();
     if (id === null) return;
@@ -1072,6 +1129,7 @@ export class RiverView {
       .replace('{day}', start === null ? '' : dayLabel(isoDay(start), this.language()));
   });
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly injector = inject(Injector);
   protected find(e: Event): void {
     e.preventDefault();
     const query = String(new FormData(e.target as HTMLFormElement).get('q') ?? '').trim();

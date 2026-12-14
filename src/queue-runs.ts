@@ -217,3 +217,20 @@ export function runRowSummary(row: RunRow, w: RunRowWords, when: (at: number) =>
   const queues = row.agents.map((a) => w.queue.replace('{n}', queueLetter(a.queue))).join(', ');
   return `${w.later.replace('{when}', when(row.start))} · ${queues}`;
 }
+
+/**
+ * F-181-T32 (owner 2026-12-13): the Run summary that stays over a batch panel: the queues in parallel, then each
+ * later run, in one line ("Run · 2 queues in parallel · Start 1 agent at tomorrow 01:00 · Queue C").
+ */
+export function runLine(
+  rows: readonly RunRow[],
+  w: RunRowWords & { title: string; queues: string; queuesOne: string },
+  when: (at: number) => string,
+): string {
+  const n = rows[0]?.agents.length ?? 0;
+  return [
+    w.title,
+    n === 1 ? w.queuesOne : w.queues.replace('{n}', String(n)),
+    ...rows.filter((r) => r.start !== 'now').map((r) => runRowSummary(r, w, when)),
+  ].join(' · ');
+}
