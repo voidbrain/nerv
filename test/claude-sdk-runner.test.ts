@@ -165,6 +165,45 @@ describe('F-213-T02: a queue step on the Claude Agent SDK, billed to the API cre
     assert.equal((await ask('Read', { file_path: '/home/owner/.nerv/seat-keys/api-credit' }))?.behavior, 'deny');
   });
 
+  it('B-375: every Bash call passes the job command check before the permission rules, inside the sandbox', async () => {
+    const sdk = fakeSdk(() => success());
+    const { deps } = setup();
+    await createClaudeSdkRunner({ ...deps, query: sdk.query })('/tmp/wt', 'p', new AbortController().signal);
+    const { options } = sdk.calls[0]!;
+    const matcher = options.hooks?.PreToolUse?.[0];
+    assert.equal(matcher?.matcher, 'Bash');
+    assert.equal(matcher?.onFailure, 'block', 'a hook that fails blocks the command');
+    const decide = async (command: string) => {
+      const out = (await matcher!.hooks[0]!(
+        { hook_event_name: 'PreToolUse', tool_name: 'Bash', tool_input: { command } } as never,
+        't',
+        { signal: new AbortController().signal },
+      )) as { hookSpecificOutput?: { permissionDecision?: string; permissionDecisionReason?: string } };
+      return out.hookSpecificOutput;
+    };
+    assert.equal((await decide('npm test'))?.permissionDecision, 'allow');
+    assert.equal((await decide('git commit -m "Fix it"'))?.permissionDecision, 'allow');
+    const push = await decide('git push origin v1.0.0');
+    assert.equal(push?.permissionDecision, 'deny', "the owner's allow rule for git push origin v* does not reach a job");
+    assert.match(push?.permissionDecisionReason ?? '', /NERV pushes/);
+    for (const refused of ['curl https://example.invalid', 'cd ..', 'npm test && git push', 'node a.mjs /etc/hosts'])
+      assert.equal((await decide(refused))?.permissionDecision, 'deny', refused);
+    const ask = (command: string) =>
+      options.canUseTool!('Bash', { command }, {
+        signal: new AbortController().signal,
+        toolUseID: 't',
+        requestId: 'r',
+      } as never);
+    assert.equal((await ask('npm test'))?.behavior, 'allow');
+    assert.equal((await ask('git push'))?.behavior, 'deny');
+    // The code a command runs is confined too: no network but loopback, no command outside the sandbox.
+    assert.equal(options.sandbox?.enabled, true);
+    assert.equal(options.sandbox?.failIfUnavailable, true);
+    assert.equal(options.sandbox?.allowUnsandboxedCommands, false);
+    assert.deepEqual(options.sandbox?.network?.allowedDomains, []);
+    assert.equal(options.sandbox?.network?.allowLocalBinding, true);
+  });
+
   it('denies an edit through a symbolic link that leaves the worktree', async () => {
     const { mkdtempSync, mkdirSync, symlinkSync, rmSync } = await import('node:fs');
     const { tmpdir } = await import('node:os');
