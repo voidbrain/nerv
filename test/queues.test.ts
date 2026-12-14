@@ -67,6 +67,47 @@ test('F-164-T12: a batch freezes the next ten ready agent steps in the committed
   assert.deepEqual(ids(second), ['S00', 'U1', 'U2']);
 });
 
+// F-185-T23 (owner 2026-12-12, "ok fixes"): a batch of 5 or 6 unrelated steps ran out of context and its estimates ran
+// 1.5 to 3 times over. The freeze groups steps of the first one's record or area, caps the batch by calibrated agent
+// hours instead of a count alone, and a step with an owner part goes alone.
+test("F-185-T23: a batch takes the first step's record and area, in order, up to the calibrated hours", () => {
+  const nodes = [
+    node('A1', { placement: 1, area: 'river', parent: 'F-1', agentHours: 2 }),
+    node('B1', { placement: 2, area: 'chat', parent: 'F-2', agentHours: 1 }),
+    node('A2', { placement: 3, area: 'river', parent: 'F-3', agentHours: 2 }),
+    node('C1', { placement: 4, area: 'docs', parent: 'F-1', agentHours: 1 }),
+    node('A3', { placement: 5, area: 'river', parent: 'F-4', agentHours: 2 }),
+  ];
+  // With a 6-hour cap at a ratio of 1.5: A1 (3 h), A2 (3 h); C1 shares A1's record but would pass the cap.
+  assert.deepEqual(ids(freezeBatch(nodes, { taken: new Set(), hours: 6, ratio: 1.5 })), ['A1', 'A2']);
+  // A larger cap: the whole river area and A1's record, never the unrelated chat step.
+  assert.deepEqual(ids(freezeBatch(nodes, { taken: new Set(), hours: 20, ratio: 1 })), ['A1', 'A2', 'C1', 'A3']);
+  // The next batch starts from the next step in order: the chat step.
+  assert.deepEqual(
+    ids(freezeBatch(nodes, { taken: new Set(['alpha:A1', 'alpha:A2', 'alpha:A3', 'alpha:C1']), hours: 6 })),
+    ['B1'],
+  );
+  // A first step over the cap still runs, alone.
+  const big = [
+    node('BIG', { placement: 1, area: 'river', agentHours: 9 }),
+    node('A9', { placement: 2, area: 'river' }),
+  ];
+  assert.deepEqual(ids(freezeBatch(big, { taken: new Set(), hours: 6 })), ['BIG']);
+});
+
+test("F-185-T23: a step that needs the owner's answer or a review goes alone, first when it is first", () => {
+  const nodes = [
+    node('GATE', { placement: 1, area: 'river', ownerKind: 'decision', agentReady: true, agentHours: 1 }),
+    node('A1', { placement: 2, area: 'river', agentHours: 1 }),
+    node('A2', { placement: 3, area: 'river', agentHours: 1 }),
+  ];
+  assert.deepEqual(ids(freezeBatch(nodes, { taken: new Set(), hours: 6 })), ['GATE']);
+  assert.deepEqual(ids(freezeBatch(nodes, { taken: new Set(['alpha:GATE']), hours: 6 })), ['A1', 'A2']);
+  // Not first: it waits for a batch of its own.
+  const later = [nodes[1]!, nodes[0]!, nodes[2]!].map((n, i) => ({ ...n, placement: i + 1 }));
+  assert.deepEqual(ids(freezeBatch(later, { taken: new Set(), hours: 6 })), ['A1', 'A2']);
+});
+
 test('F-164-T12: the next step of a queue is the first of its batch that can start', () => {
   const nodes = [
     node('A', { placement: 1, state: 'done' }),
