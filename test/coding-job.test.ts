@@ -119,6 +119,36 @@ const makeRepoWithBareRemote = () => {
   return { root, repoPath, remotePath };
 };
 
+describe('B-374: a job starts from the remote default branch, not a stale local one', () => {
+  it('fetches origin and starts the worktree from origin/main when the local main is behind', async () => {
+    const { root, repoPath, remotePath } = makeRepoWithBareRemote();
+    // Another clone moves origin/main ahead; the configured checkout's local main is never pulled.
+    const other = join(root, 'other');
+    execFileSync('git', ['clone', '-q', '-b', 'main', remotePath, other], { stdio: 'pipe' });
+    execFileSync('git', ['-C', other, 'config', 'user.email', 'test@example.invalid'], { stdio: 'pipe' });
+    execFileSync('git', ['-C', other, 'config', 'user.name', 'Test'], { stdio: 'pipe' });
+    writeFileSync(join(other, 'index.ts'), 'export const value = 9;\n', 'utf8');
+    execFileSync('git', ['-C', other, 'commit', '-qam', 'ahead'], { stdio: 'pipe' });
+    execFileSync('git', ['-C', other, 'push', '-q', 'origin', 'main'], { stdio: 'pipe' });
+    const remoteHead = execFileSync('git', ['-C', other, 'rev-parse', 'HEAD'], { encoding: 'utf8' }).trim();
+    const localHead = execFileSync('git', ['-C', repoPath, 'rev-parse', 'main'], { encoding: 'utf8' }).trim();
+    assert.notEqual(localHead, remoteHead);
+
+    let seen = '';
+    const result = await runCodingJobInWorktree(
+      { repoId: 'sample', jobId: 'stale', prompt: 'x' },
+      [{ id: 'sample', localPath: repoPath, defaultBranch: 'main' }],
+      async (worktreePath) => {
+        seen = execFileSync('git', ['-C', worktreePath, 'rev-parse', 'HEAD'], { encoding: 'utf8' }).trim();
+        return { testPassed: true, testSummary: 'ok', tokens: 0, costUsd: 0 };
+      },
+    );
+    assert.equal(result.status, 'completed');
+    assert.equal(seen, remoteHead);
+    assert.equal(execFileSync('git', ['-C', repoPath, 'rev-parse', 'main'], { encoding: 'utf8' }).trim(), localHead);
+  });
+});
+
 describe('F-084-T03 push and open the PR behind approval', () => {
   it('shows an Orange approval card with diff summary and never pushes on expiry or rejection', async () => {
     const { root, repoPath, remotePath } = makeRepoWithBareRemote();

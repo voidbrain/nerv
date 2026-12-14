@@ -1256,7 +1256,13 @@ export class SummaryPanel {
   private readonly forecastStore = inject(ForecastStore);
   private readonly now = Date.now();
   private readonly speed = computed(() =>
-    measuredSpeed(this.nodes(), this.now, this.forecastStore.queuesRan(), this.forecastStore.landingHours()),
+    measuredSpeed(
+      this.nodes(),
+      this.now,
+      this.forecastStore.queuesRan(),
+      this.forecastStore.landingHours(),
+      this.forecastStore.landingRepos(),
+    ),
   );
   /** The Timeline's saved settings, so the ends match the Timeline and the Calendar. */
   protected readonly settings = computed(() => forecastSettings(this.speed(), this.forecastStore.saved()));

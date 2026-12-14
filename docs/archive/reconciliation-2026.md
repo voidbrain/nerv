@@ -939,3 +939,6 @@ Merge train #1635: #1624, #1621, #1627, merged together from main and tested by 
 ## 2026-12-14 — step categories (🦺 Harness:F-127-T03)
 
 [#1640](https://github.com/voidbrain/nerv/pull/1640), records only: every step names its category, from `work-items.mjs categories` and the owner's answer of 2026-12-14 (only the rows without a proposal named); `workItems.categoryRequired: true` records the project as migrated. 371 open steps: 289 code, 61 owner-check, 10 docs, 10 evaluation, 1 night-run. 904 verified and closed steps: 807 code, 64 owner-check, 23 evaluation, 10 docs.
+## 2026-12-14 — merge train #1638
+
+Merge train #1638: #1620, #1623, #1630, merged together from main and tested by one CI run; each PR keeps its own merge commit and its own record names.

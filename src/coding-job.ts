@@ -210,6 +210,20 @@ export function admitCodingRoute(repoPath: string, prompt: string, route: Coding
 }
 
 /**
+ * B-374: the configured checkout's local default branch is never pulled, so a job starts from the remote's: fetch
+ * `origin`, then `origin/<default>`. A repository with no `origin` has nothing newer to start from.
+ */
+function freshDefaultRef(repoPath: string, defaultBranch: string): string {
+  const remotes = execFileSync('git', ['-C', repoPath, 'remote'], { encoding: 'utf8', stdio: 'pipe' }).split('\n');
+  if (!remotes.includes('origin')) return defaultBranch;
+  execFileSync('git', ['-C', repoPath, 'fetch', '--quiet', 'origin', defaultBranch], {
+    stdio: 'pipe',
+    env: gitCommandEnv(),
+  });
+  return `origin/${defaultBranch}`;
+}
+
+/**
  * Runs a coding-agent change inside a fresh git worktree branched from the repository's default branch,
  * keeping the primary checkout untouched, reporting diff/test/spend, and leaving the worktree for inspection
  * if cancelled (F-084-T02).
@@ -235,9 +249,9 @@ export async function runCodingJobInWorktree(
   mkdirSync(worktreesDir, { recursive: true });
   const worktreePath = join(worktreesDir, `job-${safeJobId}`);
   const branch = `coding/${safeJobId}`;
-  const startRef = options.startRef ?? repo.defaultBranch;
 
   if (!existsSync(worktreePath)) {
+    const startRef = options.startRef ?? freshDefaultRef(repoPath, repo.defaultBranch);
     execFileSync('git', ['-C', repoPath, 'worktree', 'add', '-b', branch, worktreePath, startRef], {
       stdio: 'pipe',
       env: gitCommandEnv(),

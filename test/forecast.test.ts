@@ -16,7 +16,7 @@ import {
   openPrWork,
   ownerSessions,
   SESSION_HOUR,
-  startTimes,
+  sureToStart,
   type AreaForecast,
 } from '../src/forecast.ts';
 import type { WorkGraphNode } from '../src/live-index.ts';
@@ -69,6 +69,9 @@ const node = (id: string, over: Partial<WorkGraphNode> = {}): WorkGraphNode => (
 });
 
 const flat = { hoursPerDay: null, medianRatio: 1, highRatio: 1.5, samples: 0 };
+// F-164-T37, F-170-T23: when each open step can start, from the forecast the Timeline draws (as the cards read it).
+const startTimes = (...args: Parameters<typeof forecast>) =>
+  new Map(forecast(...args).items.map((i) => [i.id, i.start]));
 
 test('F-170-T02: steps follow the committed order; one queue runs them one after the other at its daily hours', () => {
   const nodes = [node('B', { placement: 2 }), node('A', { placement: 1 }), node('D', { state: 'done', placement: 0 })];
@@ -562,4 +565,24 @@ test('B-337-T01: a value sort orders the macro-areas by their subtotal and the a
     ['agents-models gamma:y gamma:x', 'ops-security alpha:docs', 'ui-bricks beta:core alpha:core'],
     'the Order column descending',
   );
+});
+
+test('F-170-T29: a step is sure to start only when next in a queue free now whose hours left today cover it', () => {
+  // now is 09:00: 15 h left today. At 24 h a day, A (4 h) is next in the free queue and lands at 13:00: sure.
+  // B waits behind A, so it may wait: it stays "ready".
+  const nodes = [node('A', { placement: 1 }), node('B', { placement: 2 })];
+  const fast = forecast(nodes, { queues: 1, hoursPerDay: 24 }, flat, now);
+  assert.deepEqual([...sureToStart(fast, 1, new Set(), now)], ['alpha:A']);
+  // Two queues: both are next in a free queue.
+  const two = forecast(nodes, { queues: 2, hoursPerDay: 24 }, flat, now);
+  assert.deepEqual([...sureToStart(two, 2, new Set(), now)], ['alpha:A', 'alpha:B']);
+  // At 4 h a day A needs the whole day and more: the queue's hours left today do not cover it.
+  const slow = forecast(nodes, { queues: 1, hoursPerDay: 4 }, flat, now);
+  assert.deepEqual([...sureToStart(slow, 1, new Set(), now)], [], 'it may wait until tomorrow');
+  // A step an agent runs takes the one queue, wherever it sits in the order: nothing else is sure to start.
+  const running = forecast([...nodes, node('R', { placement: 3 })], { queues: 1, hoursPerDay: 24 }, flat, now);
+  assert.deepEqual([...sureToStart(running, 1, new Set(['alpha:R']), now)], [], 'the queue is busy');
+  // A step with no estimate is never sure.
+  const unknown = forecast([node('U', { estimateMissing: true })], { queues: 1, hoursPerDay: 24 }, flat, now);
+  assert.deepEqual([...sureToStart(unknown, 1, new Set(), now)], []);
 });
