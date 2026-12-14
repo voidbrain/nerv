@@ -2,10 +2,11 @@
 // F-164-T81 and F-164-T63, in Chrome (run `npm run build` first): the side column's Queues section lists each queue,
 // Parked and Not ranked with their step counts, and a click filters the steps view to one of them through the one
 // Queue filter; Generate queue N fills a new queue from the order as a draft "not yet committed", each choice saying
-// why. Italian and English; axe clean; no sideways scroll at phone width. Neutral invented data.
+// why. Italian and English; axe clean; no sideways scroll at phone width. Neutral invented data. With NERV_SHOTS set
+// to a folder, it saves a screenshot per language, width and colour mode there (for the PR).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { cpSync, mkdtempSync, rmSync } from 'node:fs';
+import { cpSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { Store } from '../src/store.ts';
@@ -168,6 +169,21 @@ for (const [language, words] of /** @type {const} */ ([
 
         await evaluate(AXE_SOURCE);
         assert.deepEqual(await evaluate(AXE), NO_FINDINGS, 'axe with the Queues section');
+        const shots = async (/** @type {number} */ width) => {
+          for (const mode of process.env.NERV_SHOTS ? ['light', 'dark'] : []) {
+            await page('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: mode }] });
+            await evaluate(
+              `document.querySelector('[data-testid="wg-sec-queues"]').scrollIntoView({ block: 'start' })`,
+            );
+            const shot = await page('Page.captureScreenshot', { format: 'png' });
+            writeFileSync(
+              join(String(process.env.NERV_SHOTS), `queues-${language}-${width}-${mode}.png`),
+              shot.data,
+              'base64',
+            );
+          }
+        };
+        await shots(1440);
 
         // Phone width: no sideways scroll.
         await page('Emulation.setDeviceMetricsOverride', {
@@ -177,6 +193,7 @@ for (const [language, words] of /** @type {const} */ ([
           mobile: true,
         });
         await until(`document.documentElement.scrollWidth <= 390`, 10000);
+        await shots(390);
         assert.deepEqual(errors, [], 'no page errors');
       });
     } finally {
