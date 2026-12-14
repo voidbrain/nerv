@@ -4,7 +4,7 @@
   "parent": "B-379",
   "title": "Give pantry.check a now the test fixes, then the test passes on any date",
   "goal": "Give pantry.check a now the test fixes, then the test passes on any date",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "The pantry test passes on any date: the check takes a fixed now in the test"
   ],
@@ -30,7 +30,12 @@
     "agentHours": 0.5
   },
   "category": "code",
-  "prs": [],
+  "prs": [
+    {
+      "pr": 1629,
+      "note": "fix"
+    }
+  ],
   "areas": [
     "ci-and-tests"
   ]
