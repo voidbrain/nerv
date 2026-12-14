@@ -11,7 +11,7 @@ import { makeServer } from '../src/server.ts';
 import { fingerprint } from '../src/mcp.ts';
 import { ProcessClient } from '../src/process-client.ts';
 import { readLiveIndexLanding } from '../src/runtime-tools.ts';
-import { readLandingAnswer } from '../src/workshop-landing.ts';
+import { landingByRepo, readLandingAnswer } from '../src/workshop-landing.ts';
 import { BATCH_STEPS, forecast, landingText, measuredSpeed } from '../src/forecast.ts';
 import type { WorkGraphNode } from '../src/live-index.ts';
 import { messages } from '../web/src/i18n.ts';
@@ -119,6 +119,60 @@ describe('F-170-T24 the forecast adds the landing time after each batch', () => 
   });
 });
 
+describe('F-170-T31 each repository its own measured landing time', () => {
+  const flat = { hoursPerDay: null, medianRatio: 1, highRatio: 1, samples: 0 };
+  const settings = { queues: 1, hoursPerDay: 24 };
+  const inRepo = (repo: string, n: number): WorkGraphNode => ({ ...step(n), id: `${repo}:${step(n).stepId}`, repo });
+  const startOf = (f: ReturnType<typeof forecast>, id: string) => f.items.find((i) => i.id === id)!.start;
+
+  it('a repository with 4 weeks of merges or more has its own median; one with fewer has none (it uses all)', () => {
+    const gamma = {
+      from: {},
+      weekly: {
+        '2026-11-16': { leadHours: 1 },
+        '2026-11-23': { leadHours: 5 },
+        '2026-11-30': { leadHours: 3 },
+        '2026-12-07': { leadHours: 0.5 },
+        '2026-12-14': { prs: 2 },
+      },
+    };
+    assert.deepEqual(landingByRepo({ ...ANSWER, repos: { ...ANSWER.repos, gamma } }), {
+      alpha: null,
+      beta: null,
+      gamma: 2,
+    });
+    assert.throws(() => landingByRepo({ repos: { alpha: {} } }), /trend_stats/);
+  });
+
+  it("after a batch, the forecast adds its repository's landing time, the longest when it spans several", () => {
+    const alpha = Array.from({ length: 12 }, (_, i) => inRepo('alpha', i + 1));
+    const own = forecast(alpha, settings, { ...flat, landingHours: 2, landingRepos: { alpha: 0.5 } }, now);
+    assert.equal(startOf(own, alpha[10]!.id), now + 10.5 * HOUR, "alpha's own 0.5 h, not all repositories' 2 h");
+    const few = forecast(alpha, settings, { ...flat, landingHours: 2, landingRepos: { alpha: null } }, now);
+    assert.equal(startOf(few, alpha[10]!.id), now + 12 * HOUR, 'fewer than 4 weeks: all repositories, 2 h');
+    const mixed = [...alpha.slice(0, 9), inRepo('gamma', 10), alpha[10]!];
+    const both = forecast(mixed, settings, { ...flat, landingHours: 2, landingRepos: { alpha: 0.5, gamma: 1 } }, now);
+    assert.equal(startOf(both, alpha[10]!.id), now + 11 * HOUR, 'the longest of alpha and gamma');
+  });
+
+  it('the measured speed carries the figures per repository only when they were asked for', () => {
+    assert.equal('landingRepos' in measuredSpeed([], now, 1, 2), false);
+    assert.deepEqual(measuredSpeed([], now, 1, 2, { alpha: 0.5 }).landingRepos, { alpha: 0.5 });
+  });
+
+  it("the basis line names each repository's figure and says which use all repositories, in English and Italian", () => {
+    const speed = { ...flat, landingHours: 2, landingRepos: { alpha: 0.5, beta: null } };
+    assert.equal(
+      landingText(speed, messages.en),
+      'landing after each batch of 10 steps, the longest of its repositories (median PR open to merge): alpha 0.5 h, beta 2 h (all repositories: fewer than 4 weeks of merges), others 2 h',
+    );
+    assert.equal(
+      landingText(speed, messages.it),
+      'rilascio dopo ogni lotto di 10 passi, il più lungo dei suoi repository (mediana delle PR da aperte a unite): alpha 0.5 h, beta 2 h (tutti i repository: meno di 4 settimane di unioni), altri 2 h',
+    );
+  });
+});
+
 const TOOL = {
   name: 'trend_stats',
   description: 'Weekly trends per repository.',
@@ -202,7 +256,11 @@ describe('F-170-T24 the join: the forecast reads the landing time through trend_
   it('answers the median lead hours', async () => {
     const { get, close } = await setup(true);
     try {
-      assert.deepEqual(await get(), { status: 200, data: { state: 'ready', hours: 2 } });
+      // F-170-T31 (deliberate): the answer adds each repository's own figure, null with fewer than 4 weeks of merges.
+      assert.deepEqual(await get(), {
+        status: 200,
+        data: { state: 'ready', hours: 2, repos: { alpha: null, beta: null } },
+      });
     } finally {
       await close();
     }
