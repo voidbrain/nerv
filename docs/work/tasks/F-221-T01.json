@@ -1,0 +1,45 @@
+{
+  "version": 1,
+  "id": "F-221-T01",
+  "parent": "F-221",
+  "title": "Queue failures wired into the supervisor: step back to Ready, one inbox message with the fix, a fresh-session retry, Stuck with the log's last lines",
+  "goal": "Queue failures wired into the supervisor: step back to Ready, one inbox message with the fix, a fresh-session retry, Stuck with the log's last lines",
+  "status": "planned",
+  "acceptance": [
+    "Wire F-164-T92's queue state and failure causes into the QueueSupervisor (F-185-T04)",
+    "Cannot start (runner missing, signed out, bad config): the queue is Stuck, its step goes back to Ready untouched, and the inbox gets one message with the fix to paste",
+    "Quota or rate limit: the queue waits until the provider's reset and then resumes on its own",
+    "Crash or timeout mid-step: the work so far stays on its branch, the step is retried once in a fresh session, and a second failure makes the queue Stuck with the log's last lines; night runs follow the same rules, nothing retries in a loop",
+    "Tests: a join test from runner error to queue state to inbox message",
+    "2026-12-14: split from F-164-T92 (Owner 2026-12-14 in chat: \"ok split T92 T93\"), part b; starts after F-185-T04 (#1602) lands"
+  ],
+  "dependsOn": [
+    "F-164-T92",
+    "F-185-T04"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "2 h agent",
+    "basis": "Estimated 2026-12-14 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-14",
+    "agentHours": 2
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "workshop-and-planning"
+  ]
+}

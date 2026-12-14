@@ -1,0 +1,41 @@
+{
+  "version": 1,
+  "id": "F-221-T05",
+  "parent": "F-221",
+  "title": "Pause, Stop and Resume in the agents panel",
+  "goal": "Pause, Stop and Resume in the agents panel",
+  "status": "planned",
+  "acceptance": [
+    "The same three buttons in the agents panel, one source of state; browser test en and it, axe, 390 px",
+    "2026-12-14: split from F-164-T92 / F-164-T93 (Owner 2026-12-14 in chat: \"ok split T92 T93\"), part d of F-164-T93"
+  ],
+  "dependsOn": [
+    "F-221-T03",
+    "F-174-T07"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-14 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-14",
+    "agentHours": 1
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "workshop-and-planning"
+  ]
+}

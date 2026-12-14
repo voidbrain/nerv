@@ -1,0 +1,41 @@
+{
+  "version": 1,
+  "id": "F-221-T03",
+  "parent": "F-221",
+  "title": "Pause, Stop and Resume buttons on the Timeline's queue rows, its calendar's night lane, and Pause all in the header",
+  "goal": "Pause, Stop and Resume buttons on the Timeline's queue rows, its calendar's night lane, and Pause all in the header",
+  "status": "planned",
+  "acceptance": [
+    "Bricks icon buttons with names; Stop asks once to confirm in a bx-dialog; the header's Pause all agents (with Resume all) pauses every queue",
+    "Browser test: pause from the Timeline and see Paused; en and it, axe, 390 px",
+    "2026-12-14: split from F-164-T92 / F-164-T93 (Owner 2026-12-14 in chat: \"ok split T92 T93\"), part b of F-164-T93"
+  ],
+  "dependsOn": [
+    "F-164-T93"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "2 h agent",
+    "basis": "Estimated 2026-12-14 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-14",
+    "agentHours": 2
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "workshop-and-planning"
+  ]
+}

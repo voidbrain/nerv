@@ -1,0 +1,40 @@
+{
+  "version": 1,
+  "id": "F-221-T02",
+  "parent": "F-221",
+  "title": "A queue held by a quota or rate limit offers another runner with room, never switching silently",
+  "goal": "A queue held by a quota or rate limit offers another runner with room, never switching silently",
+  "status": "planned",
+  "acceptance": [
+    "If another runner with room is allowed for that queue, the queue offers the switch (a card) instead of switching silently; unit tests with a fake runner",
+    "2026-12-14: split from F-164-T92 / F-164-T93 (Owner 2026-12-14 in chat: \"ok split T92 T93\"), part c of F-164-T92"
+  ],
+  "dependsOn": [
+    "F-221-T01"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-14 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-14",
+    "agentHours": 1
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "workshop-and-planning"
+  ]
+}

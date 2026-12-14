@@ -20,8 +20,8 @@
   ],
   "id": "F-164-T93",
   "parent": "F-164",
-  "title": "Pause, Stop and Resume for each queue and agent, wherever the flows show",
-  "goal": "You can pause or stop any queue or agent from the page you are on: the Timeline and its calendar, the batch river, the Workshop graph and the agents panel",
+  "title": "Pause, Stop and Resume stored per queue, with Pause all, and obeyed by the queue supervisor",
+  "goal": "One stored control per queue (and Pause all) that the supervisor obeys and every page reads, so a button anywhere acts on the same state",
   "status": "planned",
   "acceptance": [
     "Owner 2026-12-07 in chat: \"also a stop / pause? in the flows pages (calendar? river? graph?)\"",
@@ -30,11 +30,12 @@
     "Every page shows the same state at once (one source: the queues' state in NERV's store)",
     "Browser test: pause from the Timeline, see Paused in the panel and the graph; stop from the panel; en and it, axe",
     "Owner 2026-12-09 in chat (\"header yes, longinus no\"): the header also has one \"Pause all agents\" button (with Resume all), the same Pause for every queue at once; the Spear of Longinus stays the emergency stop of one Misato sortie and does not stop coding agents",
-    "2026-12-09: the owner asked again from the batch river (\"stop whole queue already planned? stop agents yes i think\"): this step is that answer, the river included"
+    "2026-12-09: the owner asked again from the batch river (\"stop whole queue already planned? stop agents yes i think\"): this step is that answer, the river included",
+    "2026-12-14: narrowed to part a (Owner 2026-12-14 in chat: \"ok split T92 T93\"): the stored controls, their API and the supervisor obeying them (Pause finishes the step, Stop ends the job keeping its branch, a paused night run does not start). Buttons: Timeline, night lane and header F-221-T03; river and Workshop graph F-221-T04; agents panel F-221-T05"
   ],
   "dependsOn": [
     "F-164-T12",
-    "F-164-T92"
+    "F-221-T01"
   ],
   "prs": [
     {
@@ -50,18 +51,16 @@
     }
   ],
   "resources": [
-    "web/src/timeline-view.ts",
-    "web/src/work-graph.ts",
-    "web/src/i18n.ts",
-    "test/queues-controls.browser.mjs",
+    "src/queue-store.ts",
+    "test/queue-controls.test.ts",
     "docs/work/records/F-164.md",
     "generated:backlog-views"
   ],
   "effort": {
     "size": "medium",
     "estimate": "2 h agent",
-    "basis": "Estimated 2026-12-07 at agent speed. Not a measurement. Re-estimated 2026-12-10 from 3 h to 2 h by the calibration (node tools/work-items.mjs calibrate: 30 steps closed since 2026-11-26, median actual/baseline 0.75): feature build steps of 3 h or more such as F-005-T15 (0.17x), F-164-T82 (0.5x) and F-164-T41 (0.83x) took less.",
-    "reviewed": "2026-12-10",
+    "basis": "Estimated 2026-12-07 at agent speed. Not a measurement. Re-estimated 2026-12-10 from 3 h to 2 h by the calibration (node tools/work-items.mjs calibrate: 30 steps closed since 2026-11-26, median actual/baseline 0.75): feature build steps of 3 h or more such as F-005-T15 (0.17x), F-164-T82 (0.5x) and F-164-T41 (0.83x) took less. 2026-12-14: 2 h kept for part a after the split.",
+    "reviewed": "2026-12-14",
     "agentHours": 2,
     "baselineAgentHours": 3,
     "estimateAgentHours": 2,
