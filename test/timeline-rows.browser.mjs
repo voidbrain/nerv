@@ -80,7 +80,10 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         );
         // Areas start folded: one summary bar per area, its colour swatch, no step rows.
         await until(`!!${q(`${gantt} [data-gantt-group="core"]`)}`, 10000);
-        assert.equal(await evaluate(`${q(`${gantt} [data-gantt-group="core"]`)}.getAttribute('aria-expanded')`), 'false');
+        assert.equal(
+          await evaluate(`${q(`${gantt} [data-gantt-group="core"]`)}.getAttribute('aria-expanded')`),
+          'false',
+        );
         assert.equal(await evaluate(`document.querySelectorAll('${gantt} [data-testid="bx-gantt-swatch"]').length`), 2);
         assert.equal(await evaluate(`document.querySelectorAll('${gantt} [data-testid="bx-gantt-bar"]').length`), 0);
         // Expand all opens every area; a bar's row shows the project icon and the step ID.
@@ -95,7 +98,9 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         // A bar's click opens that step's panel.
         await evaluate(`${q(`${gantt} [data-testid="bx-gantt-bar"]`)}.click()`);
         await until(`${q('[data-testid="wg-detail"]')}?.innerText.includes('Invented step 3')`, 5000);
-        await evaluate(`document.activeElement?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))`);
+        await evaluate(
+          `document.activeElement?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))`,
+        );
 
         // Batches: one row per queue; Day view: today, Previous, Today and Next in the page's words.
         await evaluate(rows('queue'));
@@ -103,7 +108,9 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         await evaluate(`${q(`${gantt} [data-gantt-zoom="day"]`)}.click()`);
         await until(`${q(`${gantt} [data-gantt-zoom="day"]`)}.getAttribute('aria-pressed') === 'true'`, 5000);
         assert.deepEqual(
-          await evaluate(`[...document.querySelectorAll('${gantt} [data-gantt-nav]')].map((b) => b.textContent.trim())`),
+          await evaluate(
+            `[...document.querySelectorAll('${gantt} [data-gantt-nav]')].map((b) => b.textContent.trim())`,
+          ),
           words.nav,
         );
         // The first step starts at the pinned clock's time, not at 00:00: its bar sits right of the day's start.

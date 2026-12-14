@@ -97,10 +97,7 @@ test('rows by step, by batch and by area (F-170-T11)', () => {
   assert.deepEqual([...new Set(queue.map((b) => b.groupLabel))], ['You', 'Queue 1', 'Queue 2']);
   const area = bars(nodes, 'area');
   // The Now pins first, then the areas in the solution order, by their display name, never the slug.
-  assert.deepEqual(
-    [...new Set(area.map((b) => b.groupLabel))],
-    ['Now', 'Core work', 'Documents'],
-  );
+  assert.deepEqual([...new Set(area.map((b) => b.groupLabel))], ['Now', 'Core work', 'Documents']);
   assert.deepEqual([...new Set(area.map((b) => b.group))], ['now', 'core', 'docs']);
 });
 
@@ -148,9 +145,7 @@ test('bars start at their instant: a queue when it frees, your session at 19:00,
     node('F-001-T02', { placement: 2, agentHours: 2 }),
     node('F-001-T03', { placement: 3, ownerKind: 'check', ownerHours: 0.5, agentHours: 0, lane: 'owner' }),
   ];
-  const at = new Map(
-    bars(nodes, 'step', { queues: 1, hoursPerDay: 24 }).map((b) => [b.short, [b.start, b.end]]),
-  );
+  const at = new Map(bars(nodes, 'step', { queues: 1, hoursPerDay: 24 }).map((b) => [b.short, [b.start, b.end]]));
   assert.deepEqual(at.get('F-001-T01'), ['2030-01-07T09:00', '2030-01-07T13:00']);
   assert.deepEqual(at.get('F-001-T02'), ['2030-01-07T13:00', '2030-01-07T15:00'], 'when Q1 frees');
   assert.deepEqual(at.get('F-001-T03'), ['2030-01-07T19:00', '2030-01-07T19:30'], 'the owner session');

@@ -140,7 +140,9 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           assert.match(all, new RegExp(`F-001-T0${n}`), `step ${n}`);
           // The title is the bar's own text (a placeholder when it does not fit) and the ID's tooltip.
           assert.equal(
-            await evaluate(`[...document.querySelectorAll('nerv-timeline .bx-gantt-item-short')].find((e) => e.textContent.trim() === 'F-001-T0${n}')?.title`),
+            await evaluate(
+              `[...document.querySelectorAll('nerv-timeline .bx-gantt-item-short')].find((e) => e.textContent.trim() === 'F-001-T0${n}')?.title`,
+            ),
             `Invented step ${n}`,
           );
         }
