@@ -140,7 +140,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         for (let i = 0; i < 50 && !s.runs; i++) s = await new Promise((r) => setTimeout(r, 100)).then(saved);
         assert.deepEqual(s.runs, [{ runner: 'claude', model: 'claude-opus-5-5', start: 'now', until: { steps: 10 } }]);
         assert.equal(s.queues, 2, 'one queue more than the default one');
-        await until(`${q('[data-testid="rv-queues"]')}.value === '2'`, 5000);
+        await until(`${q('[data-testid="rv-queues"]')}.dataset.queues === '2'`, 5000);
         // F-181-T17: the Run block on top of the right column holds Queues in parallel, one row per run, "Planned" in
         // one word with the sentence behind its info button; the river toolbar no longer has the select.
         const run = '[data-testid="rv-run"]';
