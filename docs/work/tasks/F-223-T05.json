@@ -2,12 +2,12 @@
   "version": 1,
   "id": "F-223-T05",
   "parent": "F-223",
-  "title": "CLI: nerv lane approve, list and revoke",
-  "goal": "The owner manages lanes from the terminal with the same rules as the UI",
+  "title": "CLI: nerv lane propose, list and revoke",
+  "goal": "The owner proposes, lists and revokes lanes from the terminal; only a dashboard or Telegram tap turns a lane on",
   "status": "planned",
   "acceptance": [
-    "nerv lane approve <repo> <step-id>... --agent A --model M (--cap-usd N and/or --jobs N) creates a lane through the service API; nerv lane list shows each lane's steps done and left, spend, cap and state; nerv lane revoke <id> stops it at once",
-    "Tests: a missing cap, an unknown repo, runner or model, and an empty step list are refused with the reason; revoke of an unknown id says so"
+    "nerv lane propose <repo:STEP>... --model M --cap-usd N [--until HH:MM] (or --next N --category code) stores a pending lane and sends its approval card; it never approves; nerv approve refuses a lane id; nerv lane list shows each lane's steps started and left, spend, cap, expiry and state; nerv lane revoke <id> stops new starts at once (owner, 2026-12-14, answer 10 in #1662)",
+    "Tests: a missing cap, an unknown repo or model, a runner other than claude-sdk and an empty step list are refused with the reason; a proposed lane stays pending until approved; revoke of an unknown id says so"
   ],
   "dependsOn": [
     "F-223-T02"
@@ -37,6 +37,10 @@
     {
       "pr": 1645,
       "note": "recorded"
+    },
+    {
+      "pr": 1662,
+      "note": "propose, not approve: owner answer 10"
     }
   ],
   "areas": [

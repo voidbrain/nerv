@@ -1,6 +1,7 @@
 # Lane approval (F-223)
 
-Status: proposed 2026-12-14 (F-223-T01); waits for the owner's answers (F-223-T02). No code until then.
+Status: accepted 2026-12-14. The owner answered the eleven questions in chat (F-223-T02): "1 ok; 2 Runner ok, but only api agents? future local?; 3 ok; 4 several; 5 frozen; 6 ok; 7 ok; 8 ok; 9 ok; 10 ok; 11 ok". Every recommendation
+below is adopted. Lanes for local runners come later as F-223-T07 (question 2).
 
 Today every `coding.start_job` is Pattern Blue (`owner: true` in `src/executors.ts`; `src/policy.ts`: "Pattern Blue
 always needs the owner"), so a queue of ten API-credit steps is ten approval cards. A **lane** is one owner approval
@@ -154,12 +155,13 @@ Policy and store (plain TypeScript, `test/`):
 Across the join (service): the lane starter runs a three-step lane with a fake SDK; the first two run without
 cards, a step edited on `origin` after approval brings back the card, and the ledger and job view name the lane.
 
-## Questions for the owner
+## Owner questions (answered 2026-12-14: every recommendation adopted)
 
 1. **May a lane also cover `coding.push_pr`?** Recommendation: **no** for now. Each PR keeps its card with the diff
    summary; the jobs still run without you, and you approve the pushes in one sitting. Revisit after a week of lanes.
 2. **Only `claude-sdk`, or also the subscription `claude` runner?** Recommendation: **`claude-sdk` only**; the others
-   have no dollar meter to cap.
+   have no dollar meter to cap. Owner: "Runner ok, but only api agents? future local?". So `claude-sdk` only for now;
+   F-223-T07 adds lanes for local runners, capped by a job count and a time limit instead of dollars, after F-223-T03.
 3. **Stop after two failed jobs in a row, or after one?** The F-223 record says one; today's request said two.
    Recommendation: **two**, with "no commit" counted as a failure. (A change to the record's Check.)
 4. **May a lane span several repositories?** The F-223 record says one repository; today's request said a set.

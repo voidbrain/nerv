@@ -1,0 +1,45 @@
+{
+  "version": 1,
+  "id": "F-223-T07",
+  "parent": "F-223",
+  "title": "Lanes for local runners: capped by job count and time",
+  "goal": "A lane can cover coding jobs on a local runner (no dollar meter), capped by a job count and a time limit instead of dollars",
+  "status": "planned",
+  "acceptance": [
+    "A lane on a local runner (opencode on a local model) needs a job count and an expiry instead of a dollar cap; every other lane rule of docs/decisions/lane-approval.md holds (owner, 2026-12-14: \"future local?\" in #1662)",
+    "Tests: a local lane without a job count is refused; it stops at its job count, at expiry and after two failed jobs in a row; a lane never mixes runners"
+  ],
+  "dependsOn": [
+    "F-223-T03"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "2 h agent",
+    "basis": "Estimated 2026-12-14 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-14",
+    "agentHours": 2
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 1662,
+      "note": "recorded from the owner's answer 2 on F-223-T02"
+    }
+  ],
+  "areas": [
+    "coding-agents"
+  ]
+}

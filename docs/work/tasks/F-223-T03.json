@@ -8,7 +8,8 @@
   "acceptance": [
     "A lane grant in src/ (plain TypeScript): id, repository, ordered step IDs, runner, model, dollar cap and/or job count, created by the owner, revocable; stored in SQLite",
     "In the policy gate a coding.start_job whose repo, next listed step, runner and model match an active lane is approved as covered by lane <id>; it is still its own action and its own ledger entry; no other tool or Pattern Blue action is affected",
-    "Refusal tests: a step outside the list or out of order, another repo, runner or model, the cap reached (dollars counted from api_credit_spend, or jobs), a failed job of the lane, a revoked lane, and a non-coding Blue action each fall back to the owner's per-job card, with the reason in words"
+    "Refusal tests: a step outside the list or out of order, another repo, runner or model, the cap reached (dollars counted from api_credit_spend, or jobs), a failed job of the lane, a revoked lane, and a non-coding Blue action each fall back to the owner's per-job card, with the reason in words",
+    "Starts only after B-387-T01 (refused-job state, settled reservations) has landed (owner answer 9, 2026-12-14, #1662); B-387 is recorded in #1655, so it becomes a dependsOn once that lands"
   ],
   "dependsOn": [
     "F-223-T02"
@@ -38,6 +39,10 @@
     {
       "pr": 1645,
       "note": "recorded"
+    },
+    {
+      "pr": 1662,
+      "note": "waits for B-387-T01: owner answer 9"
     }
   ],
   "areas": [
