@@ -3,11 +3,11 @@
  * `coding.start_job` approval card. The service runs the job: a job approved inside a CLI process would run there and
  * die when the command exits, so the CLI asks the service to create the card and to decide it; it never runs an agent.
  */
-import type { CodingAgentKind } from './coding-agents.ts';
+import type { CodingJobAgent } from './coding-agents.ts';
 
 export type CodingJobArgs = {
   repoId: string;
-  agent: CodingAgentKind;
+  agent: CodingJobAgent;
   prompt: string;
   stepId: string;
   model?: string;
@@ -17,7 +17,7 @@ export type CodingJobArgs = {
 export function codingJobArgs(input: {
   repoId: string;
   stepId: string;
-  agent: CodingAgentKind;
+  agent: CodingJobAgent;
   model?: string;
 }): CodingJobArgs {
   return {
@@ -38,7 +38,7 @@ export type CodingJobRequest =
 const STEP = /\b(?:([a-z][a-z0-9-]*):)?([A-Z]-\d{3}-T\d{2})\b/g;
 const VERB_IT = /\b(fai|esegui|avvia|lavora\s+su|fammi|parti\s+con)\b/i;
 const VERB_EN = /\b(start|do|run|work\s+on)\b/i;
-const AGENT = /\b(?:con|with|using|usa(?:ndo)?)\s+(claude|codex|opencode)\b/i;
+const AGENT = /\b(?:con|with|using|usa(?:ndo)?)\s+(claude-sdk|claude|codex|opencode)\b/i;
 const MODEL = /\b(?:modello|model)\s+([A-Za-z0-9._:/-]+)/i;
 
 /**
@@ -80,8 +80,11 @@ export function parseCodingJobRequest(
       `Which repository? I can use: ${repos.join(', ')}.`,
     );
   if (!agentMatch)
-    return ask(`Con quale agente: claude, codex o opencode?`, `With which agent: claude, codex or opencode?`);
-  const agent = agentMatch[1]!.toLowerCase() as CodingAgentKind;
+    return ask(
+      `Con quale agente: claude, claude-sdk, codex o opencode?`,
+      `With which agent: claude, claude-sdk, codex or opencode?`,
+    );
+  const agent = agentMatch[1]!.toLowerCase() as CodingJobAgent;
   const model = MODEL.exec(text)?.[1] ?? (agent === 'opencode' ? localModel : undefined);
   if (agent === 'opencode' && !model)
     return ask(
