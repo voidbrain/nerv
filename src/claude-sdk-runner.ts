@@ -43,8 +43,8 @@ export function apiCreditKeyStatus(home: string): string {
 /**
  * Each API-credit job's cost by the owner's local day, for the day cap. A job holds a reservation of its budget while it
  * runs and settles it to the proxy's count of its real usage on every end: a result, a cancel, a timeout or an error
- * (B-387). The cap counts settled spend plus the reservations of jobs still running: a reservation left by a process
- * that is gone holds nothing.
+ * (B-387). The cap counts settled spend plus the reservations of jobs still running; a reservation left by a process
+ * that is gone counts as spent in full.
  */
 export class ApiCreditSpend {
   private readonly db: DatabaseSync;
@@ -55,7 +55,13 @@ export class ApiCreditSpend {
     db.exec('CREATE TABLE IF NOT EXISTS api_credit_spend(day TEXT NOT NULL, usd REAL NOT NULL)');
     const columns = (db.prepare('PRAGMA table_info(api_credit_spend)').all() as { name: string }[]).map((c) => c.name);
     // B-387: rows from before held the reservation as spend; they stay settled.
-    if (!columns.includes('holder')) db.exec('ALTER TABLE api_credit_spend ADD COLUMN holder INTEGER');
+    if (!columns.includes('holder'))
+      try {
+        db.exec('ALTER TABLE api_credit_spend ADD COLUMN holder INTEGER');
+      } catch (e) {
+        // Another process added it meanwhile.
+        if (!/duplicate column/i.test(String(e))) throw e;
+      }
   }
   /** Settled spend (a cost already known). */
   add(day: string, usd: number): number {
@@ -71,18 +77,21 @@ export class ApiCreditSpend {
   settle(id: number, usd: number): void {
     this.db.prepare('UPDATE api_credit_spend SET usd = ?, holder = NULL WHERE rowid = ?').run(usd, id);
   }
-  /** The day's settled spend, and the reservations of jobs still running. */
+  /**
+   * The day's settled spend, and the reservations of jobs still running. A reservation whose process is gone (a crash
+   * or restart mid-job: every end in a running process settles) has no known usage, so it counts as spent in full.
+   */
   usedOn(day: string): { settled: number; held: number } {
-    const settled = this.db
-      .prepare('SELECT COALESCE(SUM(usd), 0) AS usd FROM api_credit_spend WHERE day = ? AND holder IS NULL')
-      .get(day) as { usd: number };
-    const held = this.db
-      .prepare('SELECT holder, usd FROM api_credit_spend WHERE day = ? AND holder IS NOT NULL')
-      .all(day) as { holder: number; usd: number }[];
-    return {
-      settled: round(Number(settled.usd)),
-      held: round(held.filter((r) => this.alive(Number(r.holder))).reduce((sum, r) => sum + Number(r.usd), 0)),
-    };
+    const rows = this.db.prepare('SELECT holder, usd FROM api_credit_spend WHERE day = ?').all(day) as {
+      holder: number | null;
+      usd: number;
+    }[];
+    let settled = 0;
+    let held = 0;
+    for (const r of rows)
+      if (r.holder !== null && this.alive(Number(r.holder))) held += Number(r.usd);
+      else settled += Number(r.usd);
+    return { settled: round(settled), held: round(held) };
   }
   /** What counts against the day cap: settled spend plus live reservations. */
   spentOn(day: string): number {
@@ -99,7 +108,8 @@ function pidAlive(pid: number): boolean {
     process.kill(pid, 0);
     return true;
   } catch (e) {
-    // EPERM: the process exists under another user; counting it errs on the side of the cap.
+    // EPERM: the process exists under another user. A pid reused by another process keeps its row held, not settled:
+    // the cap counts it either way.
     return (e as NodeJS.ErrnoException).code === 'EPERM';
   }
 }
@@ -122,6 +132,9 @@ export interface ClaudeSdkRunnerOptions {
   /** Tests pass a fake SDK. */
   query?: SdkQuery;
 }
+
+/** How long a job that ended without a result waits for its last requests to be counted. */
+const IDLE_WAIT_MS = 15_000;
 
 const usd = (n: number) => `$${n.toFixed(2)}`;
 
@@ -298,8 +311,16 @@ export function createClaudeSdkRunner(options: ClaudeSdkRunnerOptions): CodingJo
       throw new Error(hide(`claude-sdk could not run: ${err instanceof Error ? err.message : String(err)}`));
     } finally {
       grant.revoke();
-      // B-387: without a result (cancel, timeout, error) the reservation settles to what the proxy counted.
-      if (!settled) options.spend.settle(reservation, grant.usage().costUsd);
+      // B-387: without a result (cancel, timeout, error) the reservation settles to what the proxy counted, once the
+      // requests still in flight are counted; if they do not end in time, the whole reservation stays spent.
+      if (!settled) {
+        const idle = await Promise.race([
+          grant.idle().then(() => true),
+          new Promise<false>((done) => setTimeout(() => done(false), IDLE_WAIT_MS).unref()),
+        ]);
+        const counted = grant.usage().costUsd;
+        options.spend.settle(reservation, idle ? counted : Math.max(budget, counted));
+      }
       clearTimeout(timer);
       signal.removeEventListener('abort', onAbort);
     }
