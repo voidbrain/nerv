@@ -121,6 +121,8 @@ describe('F-008-T10: resistance health advice', () => {
         capacityMah: 1300,
         purchaseDate: '2026-01-01',
         initialResistanceMohm: [2.0, 2.0, 2.0, 2.0, 2.0, 2.0],
+        // B-379: a fixed baseline time; the clock's would sort after the 2027-01-01 reading from that day on.
+        recordedAt: '2026-01-01T10:00:00Z',
       });
       store.batteries.recordResistance(created.id, [2.1, 2.1, 4.2, 2.1, 2.1, 2.1], '2027-01-01T10:00:00Z');
       const reports = store.batteries.healthAdvice(created.id, 'it');

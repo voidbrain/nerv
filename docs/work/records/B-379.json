@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "B-379",
+  "kind": "bug",
+  "title": "The F-083-T05 pantry test fails since 2026-12-14: pantry.check reads the clock",
+  "priority": "P1",
+  "opened": "2026-12-14",
+  "reviewed": "2026-12-14"
+}
