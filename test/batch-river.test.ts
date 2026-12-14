@@ -540,3 +540,15 @@ test('B-368: a store batch with every step done or skipped reads finished before
   const open = new Map([[1, [...finished.get(1)!.slice(0, 2), { step: 'alpha:D', state: 'open' }]]]);
   assert.equal(riverPlan(nodes, { queues: 1, current: open })[0]!.status, 'running');
 });
+
+test("F-181-T40: a batch's step carries its kind of work, null when the index gives none", () => {
+  const nodes = [node('C', { placement: 0, category: 'docs' }), node('N', { placement: 1 })];
+  const [b1] = riverPlan(nodes, { queues: 1 });
+  assert.deepEqual(
+    b1!.steps.map((s) => [s.id, s.category]),
+    [
+      ['alpha:C', 'docs'],
+      ['alpha:N', null],
+    ],
+  );
+});
