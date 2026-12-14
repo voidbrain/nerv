@@ -1,0 +1,110 @@
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterEach, describe, it } from 'node:test';
+import { DatabaseSync } from 'node:sqlite';
+import { ApiCreditSpend, createClaudeSdkRunner, type SdkQuery } from '../src/claude-sdk-runner.ts';
+import { CodingJobs } from '../src/coding-job-runner.ts';
+import { EvaJobs } from '../src/eva-jobs.ts';
+
+const dirs: string[] = [];
+const dbs: DatabaseSync[] = [];
+afterEach(() => {
+  for (const db of dbs.splice(0)) db.close();
+  for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true });
+});
+
+const git = (repo: string, ...args: string[]) =>
+  execFileSync('git', ['-C', repo, ...args], { encoding: 'utf8' }).trim();
+
+function makeRepo() {
+  const root = mkdtempSync(join(tmpdir(), 'nerv-b383-'));
+  dirs.push(root);
+  const repo = join(root, 'sample');
+  execFileSync('git', ['init', '-q', '-b', 'main', repo]);
+  git(repo, 'config', 'user.email', 't@example.invalid');
+  git(repo, 'config', 'user.name', 't');
+  writeFileSync(join(repo, 'a.txt'), '1\n');
+  git(repo, 'add', '.');
+  git(repo, 'commit', '-qm', 'a');
+  return repo;
+}
+
+/** An invented key and token: the SDK below is a fake and calls nothing. */
+const FAKE_KEY = 'sk-ant-api03-FAKEFAKEFAKEFAKEFAKEFAKEFAKE0000';
+
+describe('B-383: a claude-sdk job that times out keeps its work and its real cost', () => {
+  it('commits the work in progress on the job branch, names it in the detail and records the counted cost', async () => {
+    const repo = makeRepo();
+    const db = new DatabaseSync(':memory:');
+    dbs.push(db);
+    // A fake Agent SDK that edits a file in the worktree, then never ends until the runner aborts it.
+    const query: SdkQuery = ({ options }) =>
+      (async function* () {
+        writeFileSync(join(options.cwd!, 'a.txt'), '2\n');
+        writeFileSync(join(options.cwd!, 'new.txt'), 'half done\n');
+        await new Promise((r) => options.abortController!.signal.addEventListener('abort', r, { once: true }));
+        yield* [] as never[];
+        throw new Error('aborted');
+      })();
+    const credit = {
+      key: () => FAKE_KEY,
+      grant: async () => ({
+        baseUrl: 'http://127.0.0.1:9',
+        token: 'nerv-job-TESTTOKENTESTTOKENTESTTOKEN',
+        // What the proxy counted from the API's replies before the timeout.
+        usage: () => ({ tokens: 4321, costUsd: 0.3 }),
+        revoke: () => {},
+      }),
+    };
+    const messages: string[] = [];
+    const jobs = new CodingJobs({
+      db,
+      allowlist: () => [{ id: 'sample', localPath: repo, defaultBranch: 'main' }],
+      runnerFor: () =>
+        createClaudeSdkRunner({
+          credit,
+          caps: { jobUsd: 1, dayUsd: 5 },
+          spend: new ApiCreditSpend(db),
+          today: () => '2026-12-14',
+          timeoutMs: 50,
+          query,
+        }),
+      notify: (m) => messages.push(m),
+    });
+    const { jobId } = jobs.start(
+      { repoId: 'sample', agent: 'claude-sdk', prompt: 'Bump a.txt', stepId: 'B-383-T01' },
+      's1',
+    );
+    const res = await jobs.settled(jobId);
+    assert.equal(res?.status, 'failed');
+    const { worktreePath, branch } = res!;
+
+    // The work is committed on the job branch: nothing is left only in the worktree.
+    assert.equal(git(worktreePath, 'status', '--porcelain'), '');
+    assert.equal(git(worktreePath, 'log', '-1', '--format=%s'), 'WIP: job timed out');
+    assert.equal(git(worktreePath, 'show', `${branch}:a.txt`), '2');
+    assert.equal(git(worktreePath, 'show', `${branch}:new.txt`), 'half done');
+
+    // The job's detail (nerv eva jobs) names the timeout, the branch, the worktree, the counted cost and the reservation.
+    const detail = new EvaJobs(db).list().find((r) => r.id === `coding-${jobId}`)?.detail ?? '';
+    assert.match(detail, /timed out after 50 ms/);
+    assert.ok(detail.includes(branch), detail);
+    assert.ok(detail.includes(worktreePath), detail);
+    assert.match(detail, /WIP: job timed out/);
+    assert.match(detail, /\$0\.30 counted/);
+    assert.match(detail, /\$1\.00 reservation .*unsettled/);
+    // The job view shows the same at the end of the job's output, and the inbox line carries the cost.
+    assert.ok(jobs.output(jobId, 0)!.text.includes(detail), 'the job view ends with the outcome');
+    assert.match(messages.at(-1)!, /4321 tokens, \$0\.30/);
+
+    // The spend table keeps the reservation for the day cap and records the counted cost beside it, unsettled.
+    const rows = db.prepare('SELECT usd, counted_usd, settled FROM api_credit_spend').all();
+    assert.deepEqual(
+      rows.map((r) => ({ ...r })),
+      [{ usd: 1, counted_usd: 0.3, settled: 0 }],
+    );
+  });
+});
