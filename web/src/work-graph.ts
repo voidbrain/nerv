@@ -287,8 +287,9 @@ function readRiverLines(): boolean {
     <div class="wg-root" [attr.data-skin]="skin()" [class.panel-open]="!!selectedNode()">
       @if (todo()) {
         <p class="wg-bar wg-todo-count" data-testid="wg-todo-count">{{ todoCount() }}</p>
-      } @else if (mode() !== 'river') {
-      <!-- The mock: the River has one toolbar row, its own, in the panel head; Steps there leads back. -->
+      } @else {
+      <!-- The owner (2026-12-14, over the mock): the River keeps the view picker; its other tools are in the panel
+           head, so the Workshop's other groups are left out there. -->
       <bx-toolbar class="wg-bar" data-testid="wg-bar" [label]="t().wgToolbar">
         <bx-toolbar-group data-testid="wg-pages" [label]="t().wgLayout">
           @for (v of viewPicks; track v.id) {
@@ -304,6 +305,7 @@ function readRiverLines(): boolean {
             />
           }
         </bx-toolbar-group>
+        @if (mode() !== 'river') {
         <bx-toolbar-group [label]="t().wgViews">
           <bx-icon-button size="sm" data-testid="wg-collapse-all" icon="collapse-all" [label]="t().wgCollapseAll" (pressed)="collapseAll()" />
           <bx-icon-button size="sm" data-testid="wg-expand-all" icon="expand-all" [label]="t().wgExpandAll" (pressed)="setViews({ expanded: true })" />
@@ -474,6 +476,7 @@ function readRiverLines(): boolean {
           </button>
         }
         </bx-toolbar-group>
+        }
       </bx-toolbar>
       }
 
@@ -3381,16 +3384,7 @@ export class WorkGraphView {
     if (id === 'timeline' || id === 'river' || id === 'backlog') return this.mode() === id;
     return this.mode() === 'graph' && this.layoutChoice().kind === (id === 'graph' ? 'tree' : id);
   }
-  /** F-181-T35: the view picked before the River, where the panel head's Steps leads back. */
-  private beforeRiver: 'graph' | 'tree' | 'timeline' | 'backlog' = 'graph';
-  /** F-181-T35: the panel head's Steps: from the River back to the view picked before it. */
-  showSteps(): void {
-    this.graphMode.set(this.beforeRiver);
-    this.viewChange.emit(this.graphMode());
-  }
   protected pickView(id: (typeof this.viewPicks)[number]['id']): void {
-    const was = this.graphMode();
-    if (was !== 'river') this.beforeRiver = was;
     this.graphMode.set(id === 'tree' || id === 'timeline' || id === 'river' || id === 'backlog' ? id : 'graph');
     if (id !== 'graph') this.zoom.set(1); // F-205-T03: the zoom is the Graph's; Kanban and List lay out at normal size
     this.viewChange.emit(this.graphMode());
