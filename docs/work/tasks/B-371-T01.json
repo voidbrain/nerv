@@ -4,10 +4,11 @@
   "parent": "B-371",
   "title": "Copy the changed files from v13.2.0, carry the adapted diffs, move the stamp",
   "goal": "Copy the changed files from v13.2.0, carry the adapted diffs, move the stamp",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "check-harness matches v13.2.0 except tools/verification.mjs (B-275-T02); CI's work-items check step has GH_TOKEN; checks and CI green",
-    "2026-12-14, implemented: 13.1.1 -> 13.2.0; check-harness matches v13.2.0 except tools/verification.mjs (project JSDoc, B-275-T02). Copied from the tag: backlog-index.mjs, check-backlog.mjs, check-freshness.mjs, merge-when-green.mjs, new.mjs, work-items.mjs, work-usage.mjs, backlog-views.yml, parallel-work.md, session-start.md; template diffs carried into BACKLOG-RULES.md, backlog/records.md, backlog/feature-plans.md; CI's work-items check step gets GH_TOKEN (B-167)"
+    "2026-12-14, implemented: 13.1.1 -> 13.2.0; check-harness matches v13.2.0 except tools/verification.mjs (project JSDoc, B-275-T02). Copied from the tag: backlog-index.mjs, check-backlog.mjs, check-freshness.mjs, merge-when-green.mjs, new.mjs, work-items.mjs, work-usage.mjs, backlog-views.yml, parallel-work.md, session-start.md; template diffs carried into BACKLOG-RULES.md, backlog/records.md, backlog/feature-plans.md; CI's work-items check step gets GH_TOKEN (B-167)",
+    "2026-12-14, closed (closing sweep): #1604 merged with every PR check green and no rerun or failed run on the final head; the PRs' files are still on main (0 test and 6 source files); main CI green on its first attempt in each of the last 30 runs since 2026-12-13 20:06"
   ],
   "dependsOn": [],
   "resources": [
@@ -25,10 +26,10 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "0.5 h agent",
-    "basis": "Estimated 2026-12-13 at agent speed. Not a measurement.",
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-13 at agent speed. Not a measurement. Closed 2026-12-14.",
     "reviewed": "2026-12-13",
-    "agentHours": 0.5
+    "agentHours": 0
   },
   "category": "code",
   "prs": [

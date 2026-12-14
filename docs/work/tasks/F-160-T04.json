@@ -10,7 +10,8 @@
     "Only the Eva theme gets the skin; Simple keeps the plain look; every colour is a var(--…) token and the AA contrast test still passes on all combinations; no new literal colour",
     "docs/STYLE-GUIDE.md describes the skin; the page docs/acceptance/f160-work-graph.md holds the exact owner steps for T05",
     "Browser test: the three states in Eva dark and light, Simple unchanged, axe, reduced motion",
-    "2026-12-06, kept implemented (verify sweep): needs the owner's check"
+    "2026-12-06, kept implemented (verify sweep): needs the owner's check",
+    "2026-12-14, kept implemented (closing sweep): CI needed a rerun or had a failed run on #901 (flake history, not proof); earlier sweep kept it: kept implemented (verify sweep): needs the owner's check"
   ],
   "dependsOn": [
     "F-160-T02"

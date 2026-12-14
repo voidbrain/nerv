@@ -4,9 +4,10 @@
   "parent": "B-374",
   "title": "Failing test, then fetch the remote and start the job worktree from origin/<default>",
   "goal": "Failing test, then fetch the remote and start the job worktree from origin/<default>",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
-    "A job worktree starts from origin/<default> after a git fetch of that remote; a test with a stale local main proves it"
+    "A job worktree starts from origin/<default> after a git fetch of that remote; a test with a stale local main proves it",
+    "2026-12-14, closed (closing sweep): #1618, #1620 merged with every PR check green and no rerun or failed run on the final head; the PRs' files are still on main (5 test and 6 source files); main CI green on its first attempt in each of the last 30 runs since 2026-12-13 20:06"
   ],
   "dependsOn": [],
   "resources": [
@@ -24,10 +25,10 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "1 h agent",
-    "basis": "Estimated 2026-12-14 at agent speed. Not a measurement.",
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-14 at agent speed. Not a measurement. Closed 2026-12-14.",
     "reviewed": "2026-12-14",
-    "agentHours": 1
+    "agentHours": 0
   },
   "category": "code",
   "prs": [

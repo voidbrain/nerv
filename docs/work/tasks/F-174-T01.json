@@ -11,7 +11,8 @@
     "Owner 2026-12-04 in chat: live coding gets its own page (\"live code yes\"), beside Home (/), Dashboard (/full) and Workshop (/workshop); inbox and devices get no page of their own (\"inbox, devices no\"). The design names the route and what moves there from the Dashboard's coding jobs card (the job list, the job view of docs/decisions/coding-jobs.md stage 2, the terminals)",
     "Owner 2026-12-04 (\"ok, for now\"): 🏗️ Blueprints, 🚁 FPVBuddy and 🪴 Grover get no NERV page: NERV shows them in chat with cards that link to each project's own app, as coordinator docs/DOMAINS.md says. NERV's pages are Home, Dashboard, Workshop and Coding",
     "Owner 2026-12-09 in chat (\"node-pty ok\"): terminals run on node-pty in a separate terminal-host process. Still open: a signed-in click or an approval card; the live terminal unredacted; a dragged Mac file found by name, size and date",
-    "Owner 2026-12-09 in chat (\"terminals id say yes\"): the signed-in click opens a terminal (no approval card); the live terminal stays unredacted while everything shown elsewhere is redacted; a file dragged from the Mac is found on the base by name, size and date"
+    "Owner 2026-12-09 in chat (\"terminals id say yes\"): the signed-in click opens a terminal (no approval card); the live terminal stays unredacted while everything shown elsewhere is redacted; a file dragged from the Mac is found on the base by name, size and date",
+    "2026-12-14, kept implemented (closing sweep): acceptance names an owner, visual, device or live check: phone; manual: needs a live or visual check, or is a sweep/record step with open work"
   ],
   "dependsOn": [],
   "resources": [

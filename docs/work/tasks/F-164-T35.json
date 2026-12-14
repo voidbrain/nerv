@@ -10,7 +10,8 @@
     "Each card and the step panel show the hours of unfinished work on the step's longest chain of prerequisites (its earliest start) and the forecast date it can start (F-170 capacity, weekends counted); a Ready step reads \"can start now\"",
     "Slack stays in the step panel; Italian and English; axe clean; tests committed failing first",
     "Built 2026-12-04, split stated in the PR: the hours come from the live index (coordinator:F-033-T12, `earliestStart`, landed first), counted on the whole graph; a card reads \"now\" or \"after 6 h\" (\"after ≥6 h\" when a prerequisite has no estimate), the panel the sentence. The forecast start date waits on F-170's forecast and moved to F-164-T37",
-    "2026-12-06, kept implemented (verify sweep): needs a live service, model or index check"
+    "2026-12-06, kept implemented (verify sweep): needs a live service, model or index check",
+    "2026-12-14, kept implemented (closing sweep): acceptance names an owner, visual, device or live check: live index; earlier sweep kept it: kept implemented (verify sweep): needs a live service, model or index check"
   ],
   "dependsOn": [
     "coordinator:F-033-T12"

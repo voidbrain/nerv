@@ -4,9 +4,10 @@
   "parent": "B-365",
   "title": "Failing test first: a test never reads the real HOME's lifecycle journal; then the fix",
   "goal": "Failing test first: a test never reads the real HOME's lifecycle journal; then the fix",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
-    "A failing test first: a test run never reads the real home's lifecycle journal (tests point the lifecycle journal at their own temporary home, or the code takes it from NERV's home or an injected path); with an unresolved operation in the real journal, npm test passes"
+    "A failing test first: a test run never reads the real home's lifecycle journal (tests point the lifecycle journal at their own temporary home, or the code takes it from NERV's home or an injected path); with an unresolved operation in the real journal, npm test passes",
+    "2026-12-14, closed (closing sweep): #1578, #1603 merged with every PR check green and no rerun or failed run on the final head; the PRs' files are still on main (1 test and 2 source files); main CI green on its first attempt in each of the last 30 runs since 2026-12-13 20:06"
   ],
   "dependsOn": [],
   "resources": [
@@ -25,7 +26,7 @@
   "effort": {
     "size": "medium",
     "estimate": "0 remaining",
-    "basis": "Estimated 2026-12-13 at agent speed. Not a measurement. 2026-12-14: implemented in #1603; closes on merge with green CI.",
+    "basis": "Estimated 2026-12-13 at agent speed. Not a measurement. 2026-12-14: implemented in #1603; closes on merge with green CI. Closed 2026-12-14.",
     "reviewed": "2026-12-13",
     "agentHours": 0
   },

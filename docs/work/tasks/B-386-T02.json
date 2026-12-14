@@ -4,9 +4,10 @@
   "parent": "B-386",
   "title": "The job rules say browser and e2e tests run in CI only, so a job does not try them",
   "goal": "The job rules say browser and e2e tests run in CI only, so a job does not try them",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
-    "JOB_RULES tells a job that browser/e2e tests run in CI only and not to run them; a test for the text"
+    "JOB_RULES tells a job that browser/e2e tests run in CI only and not to run them; a test for the text",
+    "2026-12-14, closed (closing sweep): #1648 merged with every PR check green and no rerun or failed run on the final head; the PRs' files are still on main (4 test and 3 source files); main CI green on its first attempt in each of the last 30 runs since 2026-12-13 20:06"
   ],
   "dependsOn": [],
   "resources": [
@@ -24,10 +25,10 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "0.25 h agent",
-    "basis": "Estimated 2026-12-14 at agent speed. Not a measurement.",
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-14 at agent speed. Not a measurement. Closed 2026-12-14.",
     "reviewed": "2026-12-14",
-    "agentHours": 0.25
+    "agentHours": 0
   },
   "category": "code",
   "prs": [
