@@ -39,8 +39,8 @@
       "note": "recorded"
     },
     {
-      "pr": 0,
-      "note": "design note docs/decisions/lane-approval.md"
+      "pr": 1662,
+      "note": "implemented: design note docs/decisions/lane-approval.md"
     }
   ],
   "areas": [
