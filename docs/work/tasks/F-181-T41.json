@@ -39,6 +39,10 @@
     {
       "pr": 1614,
       "note": "Queue A batch 58"
+    },
+    {
+      "pr": 1692,
+      "note": "implemented, draft until Bricks releases bricks#382"
     }
   ],
   "areas": [

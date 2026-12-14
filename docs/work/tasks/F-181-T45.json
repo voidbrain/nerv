@@ -4,7 +4,7 @@
   "parent": "F-181",
   "title": "River as the mock, second look: two-line cards edged by kind, running outlines, the owner face, short times; a Stack per band; one now label",
   "goal": "The River's bands and cards match the approved mock docs/design/river-v2/mock2-1440.png, with the owner's 2026-12-14 changes",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Owner 2026-12-14 in chat on NERV#1681's River: the step cards 'are really not the same' as the approved mock docs/design/river-v2/mock2-1440.png: three lines, not two; every edge blue (mock: code blue, docs green, owner check violet); no orange outline on the running card and band; a progress bar and a 'now · next' line on a stacked band; '~Tue 8 Dec 11:00' (mock '~00:00'); no face on an owner check. Also on the live River: 'in river stack expands all the cards in the column. remove col stack, add button each card. stack all is ok.'; 'now is doubled' (the rail's 18:11 twice); 'all the void ticks are still work in progress?'",
     "On 🧱 Bricks:F-033-T30, F-033-T31 and B-061 (bricks#382, next release after the owner's OK): every band step carries its state and a card (done ones fold into '✓ N done'); card line 2 is kind and state left, hours and finish right ('~HH:MM' today, '~Tue 00:00' this week, else the date: src/dates.ts cardWhen); the edge by kind (src/batch-river.ts kindEdge); the owner face; the head count '6/10'; folds kept per batch id (nerv.river.foldedBatches), Stack all unchanged, no Stack in the queue menu; unit tests first; browser tests en and it, axe clean; screenshots at 1440 dark and light beside mock2-1440.png"
@@ -33,7 +33,12 @@
     "agentHours": 3
   },
   "category": "code",
-  "prs": [],
+  "prs": [
+    {
+      "pr": 1692,
+      "note": "implemented, draft until Bricks releases bricks#382"
+    }
+  ],
   "areas": [
     "workshop-and-planning"
   ]
