@@ -3,6 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { openProposalsOf } from '../src/live-index.ts';
+import { proposalDocTarget } from '../web/src/work-graph-layout.ts';
 
 const proposal = (over: Record<string, unknown> = {}) => ({
   id: 'P1',
@@ -58,4 +59,16 @@ test('at most 40 proposals, titles at most 300 characters and details at most 4,
   );
   assert.equal(many.length, 40);
   assert.ok(many.every((p) => p.title.length <= 300 && (p.detail ?? '').length <= 4000));
+});
+
+test("Inspect more opens a proposal's document: a docs/ path in the panel, a web address outside, else nothing", () => {
+  const from = 'docs/work/records/F-001.md';
+  assert.deepEqual(proposalDocTarget(from, 'docs/reviews/coherence.md#proposals'), {
+    inside: 'docs/reviews/coherence.md',
+  });
+  assert.deepEqual(proposalDocTarget(from, '../../reviews/coherence.md'), { inside: 'docs/reviews/coherence.md' });
+  assert.deepEqual(proposalDocTarget(from, 'https://example.com/r'), { outside: 'https://example.com/r' });
+  assert.equal(proposalDocTarget(from, 'javascript:alert(1)'), null);
+  assert.equal(proposalDocTarget(from, '../../../../etc/passwd.md'), null);
+  assert.equal(proposalDocTarget(from, null), null);
 });
