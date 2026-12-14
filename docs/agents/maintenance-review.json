@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
-  "reviewed": "2026-12-13T23:40:12.532Z",
+  "reviewed": "2026-12-14T04:38:08.290Z",
   "policy": "af85c38c81546d4af6d1b980dbb55a5b88738b208135324af5ccde5b852c1ee8",
   "inputs": {
-    "AGENTS.md": "cc6f125b3fd28fd781ceda38020c38d5d94f70066edd42f90edcc846ae04fd04",
+    "AGENTS.md": "cfb4b600febbb94b3930a58ddb1e58541b4d6a19f57ab8ebc19088c6c30539ae",
     "docs/BACKLOG-RULES.md": "f17da0be4569fb724bba1df1460767e4e922e123f3e142435c7c94ccf9377bf1",
     "docs/agents/architecture-review.md": "510f31a98b5d3baf8ea2a86609588c81d67b55c49918f70e9aeb05c9d9b9af5b",
     "docs/agents/areas.md": "19890dcd2fb04557fcb9b9bb1df4dcbd2e584736e53a5989908bb822ef020d1c",
-    "docs/agents/audit.md": "8c070e6d0751f32b6371004552d320e77c82815726a8ad47d7ee26f59c5a0d8e",
+    "docs/agents/audit.md": "ac47fa8263c12ff7c741c13b50100ee54bff43696a432fc48c98d501428fdfeb",
     "docs/agents/behaviour-checks.md": "83e85b2aac7707839d4577dcca5394f41091222ccd6e2f36a2d779b74581b2ec",
     "docs/agents/change-impact.md": "dc1c473e274f76bd70a87ff57bbc53fc75dc75a35d121cf67baf163a2fd2e975",
     "docs/agents/coverage-guide.md": "3d539eb8beedfa101a5e47d9973cdf85dce197436fab2ab096f760e12d208106",
@@ -36,10 +36,10 @@
     "docs/backlog/ownership.md": "17680a87035d9324bcbeaf4d8f1fd6292ce2619fd9c791e2e9f7800108ed233a",
     "docs/backlog/records.md": "dad8a8564c11a213644fc2d89ce466fde7d456711785e4f619267c8bbdd82d67",
     "docs/backlog/review.md": "9f492461b0b4162000926ccbefe01d8c43572bf9ad000bfbf7bbfbb5e7f61244",
-    "docs/backlog/steps.md": "13f566ae19e049bd1858719ca686ebcc5f23b55f99fbbe8e1520a9baf15b61ea",
+    "docs/backlog/steps.md": "a008d373685f8233b440d009290f4405addae7695e65cc23065d446ab93ba2e0",
     "tools/task-claims.mjs": "31ca11a11fbc489fe041f5afb59b330d7855d3519098002707f14628e22715f7",
     "tools/usage-launch.mjs": "51dea30282a89f7efa8fa0291679447d8f25a1b4b2aeb805173db603d093d6f5",
-    "tools/work-items.mjs": "fa58614aaad23070c0be8a8806dc48297e79353ff4d4c6fe55eb89d2b6687b74",
+    "tools/work-items.mjs": "9f7286104a272f40537e5cdd334d5f1dfe86c267318beb79978e897c6751198a",
     "tools/work-usage.mjs": "54c813415605b36b50628d00f121cc8598d113cb6e08434215a4a6c98d6d8385"
   },
   "measurements": {
@@ -98,26 +98,14 @@
     {
       "kind": "tool",
       "disposition": "implemented",
-      "target": "tools/merge-when-green.mjs",
-      "evidence": "Reconciled from project-harness v13.0.0 to v13.1.1: copied merge-when-green.mjs (lock under both <owner>@<repo> and the older <owner>-<repo> name, a single ready PR lands with the repository's others, joined PRs never set the exit, a joined PR's watch exit 6 never ends the run) (B-344-T01)"
-    },
-    {
-      "kind": "rule",
-      "disposition": "implemented",
-      "target": "docs/agents/parallel-work.md",
-      "evidence": "Copied parallel-work.md from v13.1.1 (the lock names and joined PRs); no adapted file changed in 13.1.x (B-344-T01)"
+      "target": "tools/archive-recap.mjs",
+      "evidence": "2026-12-14 (B-373-T01): Harness reconcile v13.2.0 -> v14.0.0 (13.2.1 included): copied files byte-identical to the v14.0.0 tag (check-harness), template diffs carried into the adapted pages, CI runs check:archive-recap (F-135-T01); no interleaved archive block"
     },
     {
       "kind": "tool",
       "disposition": "backlog",
       "target": "B-275",
       "evidence": "tools/verification.mjs still differs from its template copy by B-155-T03's JSDoc: B-275-T02, unchanged by this reconcile"
-    },
-    {
-      "kind": "tool",
-      "disposition": "implemented",
-      "target": "tools/work-items.mjs",
-      "evidence": "2026-12-14 (B-371-T01): Harness reconcile v13.1.1 -> v13.2.0: copied files byte-identical to the v13.2.0 tag (check-harness), template diffs carried into the adapted backlog pages, CI's work-items check gets GH_TOKEN (B-167). No project rule changed; no new friction evidence."
     }
   ]
 }

@@ -26,6 +26,20 @@ export const TASK_CATEGORIES = Object.freeze([
   'purchase',
   'hardware',
 ]);
+/** F-138-T01: what a step changes that a trend chart marks on the day it closes. */
+export const MARK_KINDS = Object.freeze(['rule', 'format', 'process', 'release', 'tool']);
+/** F-138-T01: a step's marks, { kind, label }: one of MARK_KINDS and a one-line label without "|". */
+export const validMarks = (m) =>
+  m !== null &&
+  typeof m === 'object' &&
+  !Array.isArray(m) &&
+  Object.keys(m).sort().join() === 'kind,label' &&
+  MARK_KINDS.includes(m.kind) &&
+  typeof m.label === 'string' &&
+  m.label.trim() !== '' &&
+  m.label === m.label.trim() &&
+  m.label.length <= 120 &&
+  !/[\r\n\u2028\u2029|]/.test(m.label);
 // F-095-T01: a step of another repository, `<repo>:<STEP-ID>`, where <repo> is a solution manifest ID. This repository
 // never resolves it: it is an external prerequisite that waits until the step records it in `externalMet`.
 export const EXTERNAL_STEP = /^([a-z][a-z0-9-]*):([BF]-\d{3}-T\d{2})$/;
@@ -1589,6 +1603,7 @@ export function taskCatalog(root, config) {
       'runner',
       'areas',
       'category',
+      'marks',
       'relates',
       'notBefore',
       'proposals', // F-137-T01: <path>.md#<anchor>, validated by check:backlog
@@ -1662,6 +1677,10 @@ export function taskCatalog(root, config) {
       throw Error(`Invalid category (one of ${TASK_CATEGORIES.join(', ')}): ${file}`);
     if (config.categoryRequired && t.category === undefined && !['verified', 'closed'].includes(t.status))
       throw Error(`${t.id}: a step names its category (workItems.categoryRequired): ${file}`);
+    if (t.marks !== undefined && !validMarks(t.marks))
+      throw Error(
+        `Invalid marks ({ kind: one of ${MARK_KINDS.join(', ')}, label: one line, 120 characters at most }): ${file}`,
+      );
     // F-129-T01: how this step relates to another that looks alike (check:overlap): overlaps, supersedes, contradicts or
     // distinct, with why; the other step is one of this repository or <repo>:<STEP-ID>.
     if (
@@ -1878,7 +1897,7 @@ function assertViewsNamed(root) {
   const stamp = readJSON(join(root, '.harness.json'));
   if (stamp.workItems.views === undefined && Number(String(stamp.version).split('.')[0]) < 13)
     throw Error(
-      `workItems.views is unset but .harness.json names ${stamp.version}: coordinators read that as committed views and fail on the ledger git ignores; set "views": "built" in workItems`,
+      `workItems.views is unset but .harness.json names ${stamp.version}: coordinators read that as committed views and fail on the ledger git ignores; set "views": "built" in workItems, or "views": "committed" with a viewsReason to keep committing the ledger, or reconcile, moving .harness.json's version to 13 or later, where unset means built`,
     );
 }
 // F-096-T04: the readers of docs/BACKLOG.md (check-backlog, check-freshness, the dependency, queue and maintenance
@@ -2121,10 +2140,10 @@ export async function closeRecord(
   if (config.featurePlans && !existsSync(tasksDir))
     throw Error(`${id}: featurePlans is on but ${config.tasks} is missing`);
   // Git keeps no empty folder: a project without task files (featurePlans off) has no tasks folder on a fresh clone.
-  const steps = (existsSync(tasksDir) ? readdirSync(tasksDir) : [])
+  const allSteps = (existsSync(tasksDir) ? readdirSync(tasksDir) : [])
     .filter((f) => f.endsWith('.json'))
-    .map((f) => ({ file: join(tasksDir, f), task: readJSON(join(tasksDir, f)) }))
-    .filter(({ task }) => task.parent === id);
+    .map((f) => ({ file: join(tasksDir, f), task: readJSON(join(tasksDir, f)) }));
+  const steps = allSteps.filter(({ task }) => task.parent === id);
   const open = steps.filter(({ task }) => !CLOSE_READY.has(task.status)).map(({ task }) => task.id);
   if (open.length) throw Error(`${id} has steps that are not done: ${open.join(', ')}`);
 
@@ -2160,12 +2179,13 @@ export async function closeRecord(
   if (archive.includes('<!-- archive-recap:start -->') && existsSync(fileURLToPath(recapTool)))
     archive = (await import(recapTool.href)).archiveRecap(archive);
 
-  // B-165: a step's ownerLink to the record page follows the record into the archive, closed steps included
+  // B-165: a step's ownerLink to the record page follows the record into the archive, closed steps included;
+  // B-171: so does a step of another record that links to it
   const recordRel = `${config.records}/${id}.md`;
   const ownerLink = (link) =>
     typeof link === 'string' && link.split('#')[0] === recordRel ? `${archiveRel}#${id.toLowerCase()}` : link;
-  for (const { file, task } of steps) {
-    if (task.status === 'closed') {
+  for (const { file, task } of allSteps) {
+    if (task.parent !== id || task.status === 'closed') {
       if (ownerLink(task.ownerLink) !== task.ownerLink)
         writeFileSync(file, JSON.stringify({ ...task, ownerLink: ownerLink(task.ownerLink) }, null, 2) + '\n');
       continue;
@@ -2187,6 +2207,42 @@ export async function closeRecord(
     throw Error(`${id} is archived, but the ledger did not rebuild: fix it and run npm run work:build (${e.message})`);
   }
   return { id, archive: archiveRel, steps: steps.map(({ task }) => task.id), day };
+}
+// F-127-T02: the one-time migration's proposal (nerv docs/decisions/workshop-v2.md §1, "Migration, once"): a category
+// for every step without one, open and closed alike (owner 2026-12-09), from what is there. A step two rules fit, or
+// none, is not guessed: its row says why, for an agent to propose and the owner to confirm. Never writes a step.
+const DOC_PATH = /(^|\/)docs?\/|\.md$/i;
+export function proposeCategories(tasks) {
+  return tasks
+    .filter((t) => t.category === undefined)
+    .map((t) => {
+      const fits = [];
+      if (t.runner === 'owner') fits.push(['owner-check', 'runner owner']);
+      else if (t.effort?.ownerKind) fits.push(['owner-check', `owner step (${t.effort.ownerKind})`]);
+      if (t.runner === 'night') fits.push(['night-run', 'runner night']);
+      const evaluation =
+        (t.capabilities ?? []).find((c) => /evaluat/i.test(c)) ??
+        /\b(evaluate|evaluation|campaign)\b/i.exec(t.title)?.[0];
+      if (evaluation) fits.push(['evaluation', `evaluation: ${evaluation}`]);
+      if (!fits.length) {
+        // AGENTS.md, new.mjs's placeholder resource, says nothing about the work
+        const res = (t.resources ?? []).filter((r) => r !== 'AGENTS.md');
+        const links = res.filter((r) => /^https?:\/\//.test(r)),
+          docs = res.filter((r) => !links.includes(r) && DOC_PATH.test(r)),
+          code = res.filter((r) => !links.includes(r) && !DOC_PATH.test(r));
+        // the decision's docs rule is for a docs-only list; any source path makes it code (review of #498)
+        if (code.length) fits.push(['code', `source paths: ${code.join(', ')}`]);
+        else if (docs.length) fits.push(['docs', `documentation paths only: ${docs.join(', ')}`]);
+        else if (links.length) fits.push(['research', `links only: ${links.join(', ')}`]);
+      }
+      const reason =
+        fits.length === 1
+          ? fits[0][1]
+          : fits.length
+            ? `${fits.map((f) => f[0]).join(' and ')} both fit: propose one`
+            : 'nothing to go on (no runner, owner work, evaluation or resources): propose one';
+      return { id: t.id, status: t.status, category: fits.length === 1 ? fits[0][0] : null, reason };
+    });
 }
 // F-094: name the PR in its records before it exists, so opening a PR needs no follow-up commit. GitHub numbers
 // issues, pull requests and discussions from one sequence, so the next PR is usually the newest of the three plus one
@@ -2485,6 +2541,20 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
               : `The views of ${done.source} are already on ${VIEWS_BRANCH}: nothing to publish.`,
         );
       }
+    } else if (command === 'categories') {
+      const root = process.cwd(),
+        config = settings(root);
+      if (!config) throw Error('Work items not adopted');
+      const out = /^--out=(.+)$/.exec(extra[0] ?? '--out=category-proposal.md')?.[1];
+      if (!out || extra.length > 1) throw Error('Use work-items.mjs categories [--out=<file>]');
+      const rows = proposeCategories(taskCatalog(root, config).tasks);
+      writeFileSync(
+        local(root, out),
+        `# Category proposal\n\nGenerated ${localDate(Date.now())} by \`work-items.mjs categories\` (F-127-T02). The steps are not changed: set each step's \`category\` from this list in the migration PR; a row without one needs an agent's proposal and the owner's confirmation.\n\n| Step | Status | Proposed | Reason |\n|---|---|---|---|\n${rows.map((r) => `| ${r.id} | ${r.status} | ${r.category ?? '—'} | ${r.reason.replace(/\\/g, '\\\\').replace(/\|/g, '\\|')} |`).join('\n')}\n`,
+      );
+      console.log(
+        `Wrote ${out}: ${rows.length} step(s) without a category, ${rows.filter((r) => !r.category).length} to decide.`,
+      );
     } else if (command === 'close') {
       const root = process.cwd(),
         config = settings(root);
@@ -2508,7 +2578,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
         !['migrate', 'build', 'check', 'tasks', 'calibrate', 'next'].includes(command)
       )
         throw Error(
-          'Use work-items.mjs migrate|build|check|tasks|calibrate|next [--limit=N] | close <ID> --evidence=… [--release=vX.Y.Z] | pr <ID>[,<ID>] [--trailer="Key: value"] -- <gh pr create options> | publish [--prepare | --ledger=<file>]',
+          'Use work-items.mjs migrate|build|check|tasks|calibrate|next [--limit=N] | categories [--out=<file>] | close <ID> --evidence=… [--release=vX.Y.Z] | pr <ID>[,<ID>] [--trailer="Key: value"] -- <gh pr create options> | publish [--prepare | --ledger=<file>]',
         );
       const root = process.cwd(),
         config = settings(root);

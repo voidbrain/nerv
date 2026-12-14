@@ -88,6 +88,27 @@
 - **Live views** (B-145): render once, then update only the values that changed (`setText`, `setAttr`, `patchHTML` in `dashboard.js`); lists are keyed rows (`data-key` or `id`): add, remove, move or patch a row, never rebuild the list; no innerHTML on a polled section after its first render. Markup built from data is escaped with `esc`. New UI goes in the Angular workspace (F-130), not the dashboard.
 - **Module-owned cards** (F-159): a card that belongs to a module (an MCP server or a built-in pack: the live index card, the FPV battery cards) renders inside `@if (modules.shown('<id>'))` (`web/src/modules-panel.ts`), so an off module's card is never created and never polls. The Modules panel uses native checkboxes with `role="switch"` and states the result in words (On / Off, Eva: Connected / Ejected).
 
+## UI families
+
+<!-- harness: a project with UI. One row per family of drawn things: a step or item, a group of them, a panel, a side panel or dialog, a table, a chart, a status mark. Name the one shared part that draws it (the shared library's part first, else this project's), its sizes or variants, and any project-local exception with its reason (also in the work's record). The audit's code area reads this list; a shared library keeps its own list, which consuming projects point at. A project without UI deletes this section. -->
+
+The Angular workspace (`web/src`) draws these with 🧱 Bricks parts where Bricks has one; Bricks keeps the solution's family list, and F-178 holds the inventory of local copies.
+
+| Family | Shared part | Sizes or variants | Local exceptions (reason) |
+|---|---|---|---|
+| Step or item | Bricks `bx-step-card` (in `bx-work-graph` and `bx-river`) | `row` | — |
+| Panel | `nerv-panel` (`web/src/ui.ts`, titled section) | — | Local until its Bricks component replaces `ui.ts` (F-130-T20) |
+| Select or combobox | `nerv-combobox` (`web/src/combobox.ts`) | — | Local copy of `bx-combobox`, swapped in F-130-T25 |
+| Mock compare | `web/src/mock-compare.ts` | — | Local until Bricks ships `bx-mock-compare` (F-178) |
+| Group of steps | Bricks `bx-group-panel` | — | — |
+| Collapsible section | Bricks `bx-disclosure` | — | — |
+| Dialog or popup | Bricks `bx-dialog`, `bx-menu` | — | — |
+| Table | Bricks `bx-data-table` | — | — |
+| Chart and plan | Bricks `bx-stacked-bar-chart`, `bx-donut-chart`, `bx-gantt`, `bx-calendar` | — | — |
+| Status mark and meter | Bricks `bx-badge`, `bx-meter`, `bx-ring-meter`, `bx-stat` | — | — |
+| Toolbar | Bricks `bx-toolbar`, `bx-icon-button` | `sm` | — |
+| Legacy dashboard | its own markup (`dashboard.js`) | — | Kept as is: new UI goes in the Angular workspace (F-130) |
+
 ## Detailed component specifications
 
 For MAGI/Sephirot lore rules, CRT brightness/noise tuning, Map/Midori/Battery/Pilots/History/Search UI details, and native macOS companion preview rules, see [Dashboard and Native UI Specifications](design/dashboard-and-native-ui.md).

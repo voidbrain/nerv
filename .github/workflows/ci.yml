@@ -158,6 +158,8 @@ jobs:
         run: npm run check:pr-record
       - name: No merge conflict markers (B-089)
         run: npm run check:conflicts
+      - name: Archive blocks and closure index (F-135, B-160)
+        run: npm run check:archive-recap
       - run: npm run check:recap
       # F-125-T02: check:recap has just written this week's recap into the fresh build; later checks rebuild without it.
       - name: Which backlog views
