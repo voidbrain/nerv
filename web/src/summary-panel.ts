@@ -461,8 +461,8 @@ export const underDialog = (html: string): string =>
                 (cellAction)="panelAction(r.repo, $event)"
               />
             </div>
-            @for (v of r.reviews; track v.kind) {
-              @if (launched().get(r.repo + ':' + v.kind); as said) {
+            @for (p of panelRows().get(r.repo) ?? []; track p.id) {
+              @if (launched().get(r.repo + ':' + p.id); as said) {
                 <p class="meta" role="status" data-testid="li-summary-launched">{{ said }}</p>
               }
             }
