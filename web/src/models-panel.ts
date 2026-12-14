@@ -9,7 +9,8 @@ import {
 import { Language } from './language.ts';
 import { RequestError, Session } from './session.ts';
 import { ThemeService } from './theme.ts';
-import { Combobox, Panel, type ComboboxOption, type ComboboxSort } from './ui.ts';
+import { BxCombobox, type ComboboxOption, type ComboboxSort } from '@voidbrain/bricks/components';
+import { Panel } from './ui.ts';
 
 interface PilotRow {
   readonly id: string;
@@ -38,9 +39,13 @@ function modelHint(model: CatalogueModel, cloudOffLabel?: string, priceText?: st
  * Uses the grouped, filterable, sortable combobox over GET /api/models/catalogue, PUT /api/models,
  * and PATCH /api/pilots/:id/model (same validation as `nerv models set` and `nerv pilots`).
  */
+/** F-130-T25: bx-combobox keeps its groups in the order the options come; by name, so they read A-Z as before. */
+const byName = <T extends { name: string }>(models: readonly T[]): T[] =>
+  [...models].sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }));
+
 @Component({
   selector: 'nerv-models-panel',
-  imports: [Panel, Combobox],
+  imports: [Panel, BxCombobox],
   template: `
     @if (available()) {
       <nerv-panel [heading]="eva() ? t().mdlTitleEva : t().mdlTitle" headingId="dash-models">
@@ -64,54 +69,60 @@ function modelHint(model: CatalogueModel, cloudOffLabel?: string, priceText?: st
               <h3>{{ t().mdlRoles }}</h3>
               <div class="menus">
                 <div class="menu-row" data-role="misato">
-                  <nerv-combobox
-                    [label]="t().mdlMisato"
+                  <label class="cb-label" for="mdl-misato">{{ t().mdlMisato }}</label>
+                  <bx-combobox
+                    inputId="mdl-misato"
+                    [listboxLabel]="t().mdlMisato"
                     [options]="misatoOptions()"
-                    [(value)]="misatoSelected"
+                    [value]="misatoSelected()"
+                    (valueChange)="misatoSelected.set($event); setMisato($event)"
                     [(sort)]="sort"
                     [disabled]="busy() !== ''"
                     [placeholder]="t().mdlFilterPlaceholder"
                     [emptyText]="t().mdlEmpty"
                     [sortLabel]="t().mdlSortLabel"
+                    [sortGivenLabel]="t().mdlSortGiven"
                     [sortAlphaLabel]="t().mdlSortAlpha"
                     [sortRankLabel]="t().mdlSortStrongest"
-                    [clearLabel]="t().mdlClearFilter"
-                    (chosen)="setMisato($event)"
                   />
                   @if (misatoParamsText(); as params) {
                     <p class="meta role-params">{{ params }}</p>
                   }
                 </div>
                 <div class="menu-row" data-role="casper">
-                  <nerv-combobox
-                    [label]="t().mdlCasper"
+                  <label class="cb-label" for="mdl-casper">{{ t().mdlCasper }}</label>
+                  <bx-combobox
+                    inputId="mdl-casper"
+                    [listboxLabel]="t().mdlCasper"
                     [options]="casperOptions()"
-                    [(value)]="casperSelected"
+                    [value]="casperSelected()"
+                    (valueChange)="casperSelected.set($event); setCasper($event)"
                     [(sort)]="sort"
                     [disabled]="busy() !== ''"
                     [placeholder]="t().mdlFilterPlaceholder"
                     [emptyText]="t().mdlEmpty"
                     [sortLabel]="t().mdlSortLabel"
+                    [sortGivenLabel]="t().mdlSortGiven"
                     [sortAlphaLabel]="t().mdlSortAlpha"
                     [sortRankLabel]="t().mdlSortStrongest"
-                    [clearLabel]="t().mdlClearFilter"
-                    (chosen)="setCasper($event)"
                   />
                 </div>
                 <div class="menu-row" data-role="consultant">
-                  <nerv-combobox
-                    [label]="t().mdlConsultant"
+                  <label class="cb-label" for="mdl-consultant">{{ t().mdlConsultant }}</label>
+                  <bx-combobox
+                    inputId="mdl-consultant"
+                    [listboxLabel]="t().mdlConsultant"
                     [options]="consultantOptions()"
-                    [(value)]="consultantSelected"
+                    [value]="consultantSelected()"
+                    (valueChange)="consultantSelected.set($event); setConsultant($event)"
                     [(sort)]="sort"
                     [disabled]="busy() !== ''"
                     [placeholder]="t().mdlFilterPlaceholder"
                     [emptyText]="t().mdlEmpty"
                     [sortLabel]="t().mdlSortLabel"
+                    [sortGivenLabel]="t().mdlSortGiven"
                     [sortAlphaLabel]="t().mdlSortAlpha"
                     [sortRankLabel]="t().mdlSortStrongest"
-                    [clearLabel]="t().mdlClearFilter"
-                    (chosen)="setConsultant($event)"
                   />
                   @if (consultantParamsText(); as params) {
                     <p class="meta role-params">{{ params }}</p>
@@ -125,21 +136,22 @@ function modelHint(model: CatalogueModel, cloudOffLabel?: string, priceText?: st
                 <div class="menus">
                   @for (p of pilots(); track p.id) {
                     <div class="menu-row" [attr.data-pilot]="p.id">
-                      <nerv-combobox
-                        [label]="pilotLabel(p)"
-                        [options]="pilotOptionsFor(p.model)"
-                        [value]="pilotSelected()[p.id] ?? p.model"
-                        (valueChange)="onPilotLocalValue(p.id, $event)"
-                        [(sort)]="sort"
-                        [disabled]="busy() !== ''"
-                        [placeholder]="t().mdlFilterPlaceholder"
-                        [emptyText]="t().mdlEmpty"
-                        [sortLabel]="t().mdlSortLabel"
-                        [sortAlphaLabel]="t().mdlSortAlpha"
-                        [sortRankLabel]="t().mdlSortStrongest"
-                        [clearLabel]="t().mdlClearFilter"
-                        (chosen)="setPilotModel(p.id, $event)"
-                      />
+                      <label class="cb-label" [attr.for]="'mdl-pilot-' + p.id">{{ pilotLabel(p) }}</label>
+                  <bx-combobox
+                    [inputId]="'mdl-pilot-' + p.id"
+                    [listboxLabel]="pilotLabel(p)"
+                    [options]="pilotOptionsFor(p.model)"
+                    [value]="pilotSelected()[p.id] ?? p.model"
+                    (valueChange)="onPilotLocalValue(p.id, $event); setPilotModel(p.id, $event)"
+                    [(sort)]="sort"
+                    [disabled]="busy() !== ''"
+                    [placeholder]="t().mdlFilterPlaceholder"
+                    [emptyText]="t().mdlEmpty"
+                    [sortLabel]="t().mdlSortLabel"
+                    [sortGivenLabel]="t().mdlSortGiven"
+                    [sortAlphaLabel]="t().mdlSortAlpha"
+                    [sortRankLabel]="t().mdlSortStrongest"
+                  />
                     </div>
                   }
                 </div>
@@ -196,7 +208,18 @@ function modelHint(model: CatalogueModel, cloudOffLabel?: string, priceText?: st
       min-width: 0;
     }
     .menu-row {
+      /* the open list up to 70% of the window (as Bricks' other popovers), not 180 px: the role models with their hints stay in view */
+      --bx-listbox-max-height: 70vh;
+      display: grid;
+      gap: 4px;
       min-width: 0;
+    }
+    .cb-label {
+      margin: 0;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text);
+      overflow-wrap: anywhere;
     }
     .role-params {
       margin: 4px 0 0;
@@ -269,7 +292,7 @@ export class ModelsPanel {
   protected readonly localOptions = computed<ComboboxOption[]>(() => {
     const cat = this.catalogue();
     if (!cat) return [];
-    return cat.models
+    return byName(cat.models)
       .filter((m) => m.route === 'local')
       .map((m) => ({
         value: m.name,
@@ -285,7 +308,7 @@ export class ModelsPanel {
     const cat = this.catalogue();
     if (!cat) return [];
     const t = this.t();
-    return cat.models.map((m) => {
+    return byName(cat.models).map((m) => {
       const isCloud = m.route === 'cloud';
       const cloudOff = isCloud && !cat.cloud.enabled;
       return {

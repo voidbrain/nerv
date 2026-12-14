@@ -4,11 +4,12 @@
   "parent": "F-130",
   "title": "Swap the workspace combobox (nerv-combobox) for bricks bx-combobox",
   "goal": "nerv-panel, nerv-combobox and nerv-sortable-list render through bx-card, bx-combobox and bx-sortable-list from @voidbrain/bricks, and the local copies are removed (the work graph moved to F-130-T21 on 2026-12-03)",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Split from F-130-T20 on 2026-12-09 (Queue A, batch 1). Tried: the four models-panel comboboxes as bx-combobox with a visible label and the workspace tokens mapped. Two gaps: bx-combobox opens on focus with no active option (NERV's B-186 test needs one, so Enter picks at once), which waits on 🧱 bricks:F-006-T20; and the models-panel and combobox-popover browser tests read NERV's own markup (.group-head, .popup), so their selectors move to Bricks' markup",
     "Every nerv-combobox becomes bx-combobox with a visible label; (chosen) becomes (valueChange); the clear-filter word goes if Bricks has no clear button; the workspace tokens are mapped so Simple and Eva look as before, or the owner accepts the visible change",
-    "web/src/combobox.ts and its re-export from web/src/ui.ts are removed with no dead code; the models-panel and combobox-popover browser tests and axe pass with selectors changed only"
+    "web/src/combobox.ts and its re-export from web/src/ui.ts are removed with no dead code; the models-panel and combobox-popover browser tests and axe pass with selectors changed only",
+    "2026-12-14 (Queue N6): implemented on branch feat/f166-t27-coding-usage (PR freeze: no PR yet). 🧱 Bricks:F-006-T20 ships in @voidbrain/bricks 0.33.0 (an option is active as soon as the list opens). The Models panel's four comboboxes (Misato, Casper, the consultant and each pilot) are bx-combobox, each with a visible <label for> beside it and its listbox named by it; (chosen) became (valueChange); Bricks has no clear button, so the clear-filter words went (mdlClearFilter), and its sort bar adds Default (mdlSortGiven, Default / Predefinito) before A–Z and Strongest; the workspace tokens come from the one Bricks token map (B-299-T02). web/src/combobox.ts and its re-export from web/src/ui.ts are removed; its four F-178 interim lines go and docs/bricks-interims.json drops to 62. Browser tests: selectors only (.opt-label -> [role=option] .label, .group-head -> .group-heading, the Strongest button is the third sort button now)."
   ],
   "dependsOn": [
     "bricks:F-006-T20"

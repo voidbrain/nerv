@@ -185,7 +185,7 @@ test(
         );
         // Enter picks whichever option is active (groups order the flat list, so read it, don't assume it).
         const activeLabel = await evaluate(
-          `document.getElementById(document.querySelector('${MISATO} input').getAttribute('aria-activedescendant'))?.querySelector('.opt-label')?.textContent.trim()`,
+          `document.getElementById(document.querySelector('${MISATO} input').getAttribute('aria-activedescendant'))?.querySelector('[role="option"] .label')?.textContent.trim()`,
         );
         assert.ok(activeLabel && activeLabel !== 'aurora:12b', 'ArrowDown left the preselected option');
         await evaluate(key(`${MISATO} input`, 'Enter'));
