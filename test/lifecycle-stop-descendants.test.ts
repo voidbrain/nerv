@@ -352,3 +352,28 @@ test(
     }
   },
 );
+
+test(
+  "B-286-T01 review: a detached child started between preview and apply is not the service's: the stop completes and leaves it",
+  supported,
+  async () => {
+    const f = serviceFixture();
+    const mark = (name: string) => join(f.directory, name);
+    // Its own process group (setsid), as an EVA job's sandbox gets.
+    const s = await tree([{ code: onTerm(mark('detached'), false), detached: true }]);
+    const detached = s.pids[0]!;
+    try {
+      await running(f);
+      f.setPids([s.root], s.root);
+      const stop = await planService(f.host, 'stop');
+      assert.deepEqual(stop.blockers, []);
+      f.setPids([s.root, detached], s.root);
+      assert.equal((await applyService(f.host, stop, stop.digest)).state, 'completed');
+      assert.equal(existsSync(mark('detached')), false, 'the detached child got no signal');
+      assert.equal(alive(detached), true);
+    } finally {
+      end([s.root, ...s.pids]);
+      f.close();
+    }
+  },
+);
