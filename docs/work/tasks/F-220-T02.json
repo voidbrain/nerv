@@ -1,0 +1,43 @@
+{
+  "version": 1,
+  "id": "F-220-T02",
+  "parent": "F-220",
+  "title": "Proposals in the panel: Postpone and Re-evaluate",
+  "goal": "The owner postpones a proposal to a date or reopens its inspection from the panel",
+  "status": "planned",
+  "acceptance": [
+    "Owner 2026-12-14 (\"ok split T11\"), step (c) of the split of F-164-T11: Postpone until a date, and the item returns in Your turn on that date; Re-evaluate reopens the inspection; a proposal without a decision stays visible"
+  ],
+  "dependsOn": [
+    "F-220-T01",
+    "F-164-T11",
+    "project-harness:F-137-T01",
+    "project-harness:F-137-T02",
+    "coordinator:F-042-T01"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "2 h agent",
+    "basis": "Estimated 2026-12-14 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-14",
+    "agentHours": 2
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "workshop-and-planning"
+  ]
+}

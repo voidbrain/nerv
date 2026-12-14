@@ -2,16 +2,14 @@
   "version": 1,
   "id": "F-164-T11",
   "parent": "F-164",
-  "title": "Proposals in the panel: Accept, Decline, Inspect more",
-  "goal": "The owner decides review and evaluation proposals in one place, recorded in the owning repository",
+  "title": "Proposals in the panel: list and read, Inspect more",
+  "goal": "The owner sees every open review and evaluation proposal of a step in the Workshop panel and can read more about it",
   "status": "planned",
   "acceptance": [
-    "A structured `proposals` block for every project through a harness release (hand-off to the harness)",
-    "Accept and Decline (reason optional) sent as one PR per panel to the owning repository behind the Orange card, the owner's words as evidence; Inspect more only reads",
-    "Owner 2026-12-03 (\"record all, dont move. not urgent\"): besides Accept, Decline and Inspect more, Postpone until a date (the item returns in Your turn on that date) and Re-evaluate (reopens the inspection); a finding or proposal without a decision stays visible",
-    "Owner 2026-12-09 (\"questions to answer in a step should be easy to find, clear and doable from inside the details\"): an owner step (🧑 Decision) lists its questions in the task panel, one per line in plain words, each linking to what it decides on (the proposals page or the record) with the recommended answer; the owner answers each one there (Accept, Decline, Postpone), and the answers go to the owning repository as above",
-    "2026-12-09: waits on 🦺 project-harness:F-137-T02 (structured proposals file and release, project-harness#443): today proposals are prose in audit reports, with no ID, state or answer, so the panel has nothing to list. The approval path for the answers already exists (one PR per repository behind the Orange card, as for owner notes, F-169-T04); no separate card design is needed. Earlier queue notes that said \"needs an Orange card design\" were wrong",
-    "2026-12-09, correcting the line above: the format is the one already decided in docs/decisions/workshop-v2.md §7 (a ```proposals block and a task proposals field, check:backlog validating them), not a new file. What was missing was the steps to build it: 🦺 project-harness:F-137-T01/T02 (block, check, procedures writing it, release; rewritten in project-harness#444) and 🚦 coordinator:F-042-T01 (serve each step's open proposals, coordinator#313). This step waits on both"
+    "Narrowed 2026-12-14 (owner \"ok split T11\"): this step is (a) list and read. The Workshop panel lists each step's open proposals (from 🚦 coordinator:F-042-T01's served proposals and the docs/decisions/workshop-v2.md §7 `proposals` block), with Inspect more (read only); a proposal without a decision stays visible",
+    "Accept and Decline (reason optional, one PR per panel to the owning repository behind the Orange card, the owner's words as evidence, with the owner-step question list of 2026-12-09) moved to F-220-T01; Postpone until a date and Re-evaluate moved to F-220-T02",
+    "A structured `proposals` block for every project through a harness release (hand-off to the harness): see 🦺 project-harness:F-137-T01/T02, which this step waits on",
+    "Earlier acceptance lines, kept as history (before the split): Owner 2026-12-09 (\"questions to answer in a step should be easy to find, clear and doable from inside the details\"): an owner step (🧑 Decision) lists its questions in the task panel, one per line in plain words, each linking to what it deci | 2026-12-09: waits on 🦺 project-harness:F-137-T02 (structured proposals file and release, project-harness#443): today proposals are prose in audit reports, with no ID, state or answer, so the panel has nothing to list. The approval path for  | 2026-12-09, correcting the line above: the format is the one already decided in docs/decisions/workshop-v2.md §7 (a ```proposals block and a task proposals field, check:backlog validating them), not a new file. What was missing was the step"
   ],
   "dependsOn": [
     "F-164-T10",
@@ -41,12 +39,12 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "2.75 h agent",
-    "basis": "Estimated 2026-12-02 at agent speed. Not a measurement. Re-estimated 2026-12-03: +1 h, Postpone and Re-evaluate. Re-estimated 2026-12-10 from 4 h to 2.75 h by the calibration (node tools/work-items.mjs calibrate: 30 steps closed since 2026-11-26, median actual/baseline 0.75): feature build steps of 3 h or more such as F-005-T15 (0.17x), F-164-T82 (0.5x) and F-164-T41 (0.83x) took less.",
-    "reviewed": "2026-12-10",
-    "agentHours": 2.75,
-    "baselineAgentHours": 3,
-    "estimateAgentHours": 2.75
+    "estimate": "2.5 h agent",
+    "basis": "Estimated 2026-12-02 at agent speed. Not a measurement. Re-estimated 2026-12-03: +1 h, Postpone and Re-evaluate. Re-estimated 2026-12-10 from 4 h to 2.75 h by the calibration (node tools/work-items.mjs calibrate: 30 steps closed since 2026-11-26, median actual/baseline 0.75): feature build steps of 3 h or more such as F-005-T15 (0.17x), F-164-T82 (0.5x) and F-164-T41 (0.83x) took less. Re-estimated 2026-12-14: split into T11 (a), F-220-T01 (b), F-220-T02 (c), 2.5 h, 2.5 h and 2 h; owner \"ok split T11\".",
+    "reviewed": "2026-12-14",
+    "agentHours": 2.5,
+    "baselineAgentHours": 2.5,
+    "estimateAgentHours": 2.5
   },
   "areas": [
     "workshop-and-planning"
