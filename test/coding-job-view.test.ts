@@ -327,4 +327,13 @@ describe('B-390: the job view and the approve card run no git config, hook or fs
     }
     assert.deepEqual(ran(root), []);
   });
+
+  it('diffs the branch NERV pushes, not a HEAD the job moved', () => {
+    const { repoPath, worktree, jobId } = makeJob();
+    // The job points its admin HEAD at the base commit: a clean diff, while coding/<id> keeps the change.
+    git(worktree, 'checkout', '-q', '--detach', 'main');
+    const v = view(repoPath, jobId);
+    assert.match(v.diff, /\+export const value = 2;/);
+    assert.deepEqual(v.changedFiles, ['docs/notes.md', 'index.ts']);
+  });
 });

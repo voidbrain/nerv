@@ -152,4 +152,49 @@ describe("B-390: a job's sandbox writes no Git file that points git elsewhere", 
       rmSync(base, { recursive: true, force: true });
     }
   });
+
+  it("refuses the loose file of a branch kept only in packed-refs (the owner's main after git gc)", () => {
+    const base = realpathSync(mkdtempSync(join(tmpdir(), 'nerv-job-sandbox-')));
+    try {
+      const repo = join(base, 'repo');
+      const git = (...args: string[]) => execFileSync('git', ['-C', repo, ...args], { stdio: 'pipe' });
+      execFileSync('git', ['init', '-q', '-b', 'main', repo]);
+      git('-c', 'user.email=t@example.invalid', '-c', 'user.name=t', 'commit', '-q', '--allow-empty', '-m', 'init');
+      git('branch', 'keep');
+      const job = join(base, 'repo.worktrees', 'job-b390');
+      git('worktree', 'add', '-q', '-b', 'coding/b390', job);
+      git('pack-refs', '--all');
+      const { denyWrite } = jobSandbox(job, {}).filesystem;
+      const heads = join(repo, '.git', 'refs', 'heads');
+      for (const ref of ['main', 'keep']) assert.ok(denyWrite.includes(join(heads, ref)), `${ref} is refused`);
+      assert.ok(!denyWrite.includes(join(heads, 'coding', 'b390')), "the job's own branch stays writable");
+    } finally {
+      rmSync(base, { recursive: true, force: true });
+    }
+  });
+
+  it('refuses to sandbox a linked worktree outside the coding-job layout', () => {
+    const base = realpathSync(mkdtempSync(join(tmpdir(), 'nerv-job-sandbox-')));
+    try {
+      const repo = join(base, 'repo');
+      execFileSync('git', ['init', '-q', '-b', 'main', repo]);
+      execFileSync('git', [
+        '-C',
+        repo,
+        '-c',
+        'user.email=t@example.invalid',
+        '-c',
+        'user.name=t',
+        'commit',
+        '-q',
+        '--allow-empty',
+        '-m',
+        'init',
+      ]);
+      execFileSync('git', ['-C', repo, 'worktree', 'add', '-q', '-b', 'x', join(base, 'elsewhere')], { stdio: 'pipe' });
+      assert.throws(() => jobSandbox(join(base, 'elsewhere'), {}), /coding-job worktree/);
+    } finally {
+      rmSync(base, { recursive: true, force: true });
+    }
+  });
 });
