@@ -351,6 +351,11 @@ function storedFlag(key: string): boolean {
       .rv-wrap:has(.rv-panel, .rv-plan) {
         grid-template-columns: minmax(0, 1fr) 320px;
       }
+      /* The plan column has the mock's width (mock2-1440.png: about 400 px), so its calendar's Week | Month, Nights and
+         Me keep to one row whatever the system font. */
+      .rv-wrap:has(.rv-plan) {
+        grid-template-columns: minmax(0, 1fr) 400px;
+      }
       .rv-wrap:has(.rv-plan-wide) {
         grid-template-columns: minmax(0, 1fr) 480px;
       }
