@@ -265,10 +265,35 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         for (let i = 0; i < 50 && !store.forecastSettings().get().confirmed; i++)
           await new Promise((d) => setTimeout(d, 100));
         assert.equal(Object.keys(store.forecastSettings().get().confirmed ?? {}).length, 1);
-        // Night runs on: the calendar shows a night with its model.
-        await evaluate(`document.querySelector('[data-testid="tl-night"]').click()`);
-        await until(`!!document.querySelector('[data-testid="tl-night-model"]')`, 5000);
-        await until(`document.querySelector('nerv-timeline bx-calendar').innerText.includes('local')`, 5000);
+        // F-170-T15: a queue marked night with a runner, a model from its list and From/To: the calendar shows its
+        // night with that model, the queue state keeps it, and Back to day removes it.
+        const pick = (testid, value) =>
+          evaluate(
+            `(() => { const e = document.querySelector('[data-testid="${testid}"]'); e.value = ${JSON.stringify(value)}; e.dispatchEvent(new Event('change')); })()`,
+          );
+        await pick('tl-night-runner', 'codex');
+        await until(
+          `[...document.querySelectorAll('[data-testid="tl-night-model"] option')].some((o) => o.value === 'gpt-6-luna')`,
+          5000,
+        );
+        await pick('tl-night-model', 'gpt-6-luna');
+        await pick('tl-night-from', '22:00');
+        await evaluate(`document.querySelector('[data-testid="tl-night-save"]').click()`);
+        await until(`!!document.querySelector('[data-testid="tl-night-queue"]')`, 5000);
+        assert.deepEqual(store.queues().night(8), {
+          queue: 8,
+          runner: 'codex',
+          model: 'gpt-6-luna',
+          from: '22:00',
+          to: '05:00',
+        });
+        await until(`document.querySelector('nerv-timeline bx-calendar').innerText.includes('gpt-6-luna')`, 5000);
+        assert.match(
+          await evaluate(`document.querySelector('[data-testid="tl-night-queue"]').innerText`),
+          language === 'it'
+            ? /Coda H · codex · gpt-6-luna · 22:00–05:00/
+            : /Queue H · codex · gpt-6-luna · 22:00–05:00/,
+        );
 
         await evaluate(AXE_SOURCE);
         // axe cannot decide the gantt's ticks (covered by the bars) nor the group arrow glyph; textContrast measures them.
@@ -279,6 +304,9 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           axeRun('nerv-timeline', { '.bx-gantt-tick': MEASURED, 'button[data-gantt-group]': MEASURED }),
         );
         assert.deepEqual(ax, { violations: [], undecided: [] }, 'axe');
+        await evaluate(`document.querySelector('[data-testid="tl-night-remove"]').click()`);
+        await until(`!document.querySelector('[data-testid="tl-night-queue"]')`, 5000);
+        assert.equal(store.queues().night(8), null);
         assert.deepEqual(errors, [], 'no page errors');
       });
     } finally {

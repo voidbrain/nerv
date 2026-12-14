@@ -74,7 +74,7 @@ test('the River opens within twice the Timeline time (en)', { timeout: 300000 },
   cpSync(resolve('dist/web/browser'), root, { recursive: true });
   const { snapshot, unknown, ...graph } = readWorkGraphAnswer(index());
   const store = new Store(databasePath(home), undefined, { home });
-  store.forecastSettings().save({ queues: 2, hoursPerDay: 4, night: { hours: 3, model: 'local' } });
+  store.forecastSettings().save({ queues: 2, hoursPerDay: 4 });
   Object.assign(store, {
     liveIndexGraph: () => ({ state: 'ready', screen: 'http://127.0.0.1/', snapshot, unknown, graph }),
   });

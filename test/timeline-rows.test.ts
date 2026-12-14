@@ -1,7 +1,7 @@
 // F-170-T11, F-170-T12: the Timeline's Gantt bars from the forecast. Invented steps only.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { forecast } from '../src/forecast.ts';
+import { forecast, type ForecastSettings } from '../src/forecast.ts';
 import type { WorkGraphNode } from '../src/live-index.ts';
 import { localInstant, readTimelineRows, timelineBars, type TimelineRows } from '../src/timeline-rows.ts';
 
@@ -62,7 +62,11 @@ const words = {
   closed: 'closed',
   critical: 'critical path',
 };
-const bars = (nodes: WorkGraphNode[], rows: TimelineRows, settings = { queues: 2, hoursPerDay: 24 }) =>
+const bars = (
+  nodes: WorkGraphNode[],
+  rows: TimelineRows,
+  settings: ForecastSettings = { queues: 2, hoursPerDay: 24 },
+) =>
   timelineBars({
     forecast: forecast(nodes, settings, speed, now),
     nodes,
@@ -149,11 +153,22 @@ test('bars start at their instant: a queue when it frees, your session at 19:00,
   assert.deepEqual(at.get('F-001-T01'), ['2030-01-07T09:00', '2030-01-07T13:00']);
   assert.deepEqual(at.get('F-001-T02'), ['2030-01-07T13:00', '2030-01-07T15:00'], 'when Q1 frees');
   assert.deepEqual(at.get('F-001-T03'), ['2030-01-07T19:00', '2030-01-07T19:30'], 'the owner session');
+  // F-170-T15: a night runs only its night queue's steps (here a draft), from that queue's From hour.
   const night = bars([node('F-001-T01', { agentHours: 4 })], 'step', {
     queues: 1,
     hoursPerDay: 1,
-    night: { hours: 6, model: 'local' },
-  } as never);
+    nights: [
+      {
+        queue: 3,
+        runner: 'claude',
+        model: 'default',
+        from: '23:00',
+        to: '05:00',
+        batch: null,
+        drafts: [node('F-001-T01').id],
+      },
+    ],
+  });
   assert.equal(night[0]!.start, '2030-01-07T23:00', 'the night run');
 });
 

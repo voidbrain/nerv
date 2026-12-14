@@ -28,7 +28,20 @@ const f: Forecast = {
     { day: '2026-01-05', items: ['a:T2'], minutes: 15, confirmed: true },
     { day: '2026-01-06', time: '09:00', items: ['a:T3'], minutes: 15, confirmed: false },
   ],
-  nights: [{ day: '2026-01-05', items: ['a:T1'], hours: 1 }],
+  nights: [
+    {
+      queue: 3,
+      day: '2026-01-05',
+      start: 0,
+      from: '23:00',
+      to: '05:00',
+      length: 6,
+      model: 'default',
+      items: ['a:T1'],
+      drafts: [],
+      hours: 1,
+    },
+  ],
   last: null,
 };
 
@@ -51,6 +64,6 @@ test('a drop on a session places the step at its day and time; a night or an unk
     day: '2026-01-06',
     time: '09:00',
   });
-  assert.equal(slotPlace(f, 'night-2026-01-05'), null);
+  assert.equal(slotPlace(f, 'night-3-2026-01-05'), null);
   assert.equal(slotPlace(f, 'session-2030-01-01'), null);
 });

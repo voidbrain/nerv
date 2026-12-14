@@ -75,7 +75,6 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
       store.forecastSettings().save({
         queues: 2,
         hoursPerDay: 4,
-        night: { hours: 3, model: 'local' },
         runs: [{ runner: 'opencode-local', model: 'default', start: 'now' }],
       });
       Object.assign(store, {

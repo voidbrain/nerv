@@ -161,26 +161,76 @@ test('F-170-T02: speed and ratios are measured from the graph, with a stated fal
   assert.equal(s.samples, 10);
 });
 
-test('F-170-T03: the night queue takes a step only when it lands sooner, never an owner step; nights list what they run', () => {
+// F-170-T15 replaces F-170-T03's night rule (a step went to the night when it landed sooner there): owner 2026-12-09,
+// "a night lists the steps of the night queue's real batch, not a forecast", and 2026-12-13, drafts by Run at night.
+test('F-170-T15: a night runs only its night queue batch and drafts, packed by hours; no other step goes to a night', () => {
   const nodes = [
-    node('A', { placement: 1, agentHours: 4 }),
-    node('B', { placement: 2, agentHours: 4 }),
-    node('O', { placement: 3, ownerKind: 'check', agentHours: 0, ownerHours: 0.5 }),
+    node('A', { placement: 1, agentHours: 3 }),
+    node('B', { placement: 2, agentHours: 2 }),
+    node('C', { placement: 3, agentHours: 1 }),
+    node('D', { placement: 4, agentHours: 5 }),
+    node('E', { placement: 5, agentHours: 1, dependsOn: ['alpha:A'] }),
   ];
-  // One slow day queue (2 h a day) against a 6-hour night from 23:00.
-  const f = forecast(nodes, { queues: 1, hoursPerDay: 2, night: { hours: 6, model: 'local' } }, flat, now);
+  const night = { queue: 3, runner: 'claude' as const, model: 'default', from: '23:00', to: '03:00' };
+  const f = forecast(
+    nodes,
+    {
+      queues: 1,
+      hoursPerDay: 2,
+      nights: [
+        { ...night, batch: { frozen: '2030-01-07T08:00:00.000Z', steps: ['alpha:A'] }, drafts: ['alpha:B', 'alpha:C'] },
+      ],
+    },
+    flat,
+    now,
+  );
   const by = Object.fromEntries(f.items.map((i) => [i.id, i]));
-  assert.equal(by['alpha:A']!.queue, -1, 'A runs tonight: 23:00 to 03:00 beats two days');
-  assert.equal(by['alpha:A']!.start, new Date(2030, 0, 7, 23).getTime());
-  assert.equal(by['alpha:B']!.queue, -1, 'B too: 2 h left tonight and 2 h tomorrow night beat two days');
-  assert.equal(by['alpha:B']!.end, new Date(2030, 0, 9, 1).getTime());
-  assert.equal(by['alpha:O']!.queue, 0, 'an owner step never goes to the night');
-  assert.deepEqual(f.nights, [
-    { day: '2030-01-07', items: ['alpha:A', 'alpha:B'], hours: 6 },
-    { day: '2030-01-08', items: ['alpha:B'], hours: 2 },
-  ]);
-  // Off, nothing runs at night.
-  assert.deepEqual(forecast(nodes, { queues: 1, hoursPerDay: 2, night: null }, flat, now).nights, []);
+  const tonight = new Date(2030, 0, 7, 23).getTime();
+  const tomorrow = new Date(2030, 0, 8, 23).getTime();
+  assert.deepEqual([by['alpha:A']!.queue, by['alpha:A']!.night, by['alpha:A']!.draft], [-1, 3, undefined]);
+  assert.equal(by['alpha:A']!.start, tonight);
+  // B (2 h) does not fit the hour A leaves tonight: the next night; C (1 h) fills tonight.
+  assert.deepEqual([by['alpha:B']!.start, by['alpha:B']!.draft], [tomorrow, true]);
+  assert.equal(by['alpha:C']!.start, tonight + 3 * 3_600_000);
+  // D is in no night queue: a day queue, even when a night would land it sooner. E waits for A's night.
+  assert.equal(by['alpha:D']!.queue, 1);
+  assert.equal(by['alpha:E']!.start, Math.max(by['alpha:A']!.end, by['alpha:D']!.end));
+  assert.deepEqual(
+    f.nights,
+    [
+      {
+        ...night,
+        runner: undefined,
+        day: '2030-01-07',
+        start: tonight,
+        length: 4,
+        items: ['alpha:A', 'alpha:C'],
+        drafts: ['alpha:C'],
+        hours: 4,
+      },
+      {
+        ...night,
+        runner: undefined,
+        day: '2030-01-08',
+        start: tomorrow,
+        length: 4,
+        items: ['alpha:B'],
+        drafts: ['alpha:B'],
+        hours: 2,
+      },
+    ].map(({ runner: _, ...n }) => n),
+  );
+  // A night queue with nothing in it still shows tonight, its hours free; no night queue, no night.
+  assert.deepEqual(
+    forecast(
+      nodes,
+      { queues: 1, hoursPerDay: 2, nights: [{ ...night, batch: null, drafts: [] }] },
+      flat,
+      now,
+    ).nights.map((n) => [n.queue, n.day, n.hours, n.length]),
+    [[3, '2030-01-07', 0, 4]],
+  );
+  assert.deepEqual(forecast(nodes, { queues: 1, hoursPerDay: 2 }, flat, now).nights, []);
 });
 
 test('F-170-T03: a session the owner confirmed keeps its day; the rest are proposed', () => {
@@ -615,9 +665,9 @@ test("F-170-T32: a step in an owner's queue runs on that queue, in that queue's 
   assert.equal(by['alpha:C']!.start, by['alpha:D']!.end);
 });
 
-test("F-170-T32: an owner's queue past the queues set still runs, and the night queue never takes its steps", () => {
+test("F-170-T32: an owner's queue past the queues set still runs", () => {
   const nodes = [node('A', { placement: 1 }), node('B', { placement: 2 })];
-  const f = forecast(nodes, { queues: 1, hoursPerDay: 1, night: { hours: 8, model: 'm' } }, flat, now, {
+  const f = forecast(nodes, { queues: 1, hoursPerDay: 1 }, flat, now, {
     queues: [['alpha:A'], ['alpha:B']],
   });
   const by = Object.fromEntries(f.items.map((i) => [i.id, i]));
