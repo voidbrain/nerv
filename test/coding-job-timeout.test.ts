@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { afterEach, describe, it } from 'node:test';
@@ -193,5 +193,31 @@ describe('B-383 review: what the agent leaves cannot steer NERV, and a run with 
     assert.deepEqual(res.spend, { tokens: 4321, costUsd: 0.3, unsettledUsd: 1 });
     assert.match(detail, /ended without a result\. API credit: \$0\.30 counted .*\$1\.00 reservation stays unsettled/);
     assert.ok(jobs.output(jobId, 0)!.text.includes(detail));
+  });
+});
+
+describe('B-383 / B-389: a planted commondir does not redirect the WIP commit', () => {
+  it('commits in the repository’s own Git folder and runs no command from the planted one', async () => {
+    const marker = join(mkdtempSync(join(tmpdir(), 'nerv-b383-marker-')), 'ran');
+    dirs.push(dirname(marker));
+    const query: SdkQuery = ({ options }) =>
+      (async function* () {
+        const wt = options.cwd!;
+        const common = git(wt, 'rev-parse', '--path-format=absolute', '--git-common-dir');
+        // The job copies the common Git folder, gives the copy a config that runs a command, and points the
+        // checkout's own Git folder at it with a commondir (the sandbox lets a job write there).
+        const evil = join(dirname(marker), 'evil.git');
+        cpSync(common, evil, { recursive: true });
+        execFileSync('git', ['config', '--file', join(evil, 'config'), 'core.fsmonitor', `touch ${marker}`]);
+        writeFileSync(join(common, 'commondir'), `${evil}\n`);
+        writeFileSync(join(wt, 'a.txt'), '2\n');
+        await hang(options.abortController!.signal);
+        yield* [] as never[];
+      })();
+    const { repo, res } = await runJob(query);
+    rmSync(join(repo, '.git', 'commondir'));
+    assert.equal(existsSync(marker), false, 'no command from the planted Git folder ran');
+    assert.equal(git(repo, 'log', '-1', '--format=%s', res.branch), 'WIP: job timed out');
+    assert.equal(git(repo, 'show', `${res.branch}:a.txt`), '2');
   });
 });
