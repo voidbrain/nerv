@@ -1,0 +1,41 @@
+{
+  "version": 1,
+  "id": "F-170-T36",
+  "parent": "F-170",
+  "title": "Areas take their defined colours: the Timeline, the Workshop and the Summary read them",
+  "goal": "Every view colours an area by the colour its project defined, not by its place in the order",
+  "status": "planned",
+  "acceptance": [
+    "Follows F-170-T35's answer. The live index carries each area's defined colour; web/src/workshop-cards.ts areaTokens reads it (a token name; an area with none keeps today's generated colour, which the area panel marks as not defined); the Timeline's area rows (F-170-T11), the work graph, the river and the Summary's areas table (F-166-T30) all read the same function",
+    "If bx-gantt or the other Bricks parts cannot take a defined token for a row, a Bricks step comes first (bricks F-029-T04 colorSlot only today); bx-data-table already takes colorToken (F-044-T02)",
+    "Tests committed failing first: an area with a defined colour keeps it when the solution area order changes; across the join the Timeline row and the Summary row show the same token; Italian and English; browser screenshot of Gauntlet's Timeline rows for the owner (no approved mock)"
+  ],
+  "dependsOn": [
+    "F-170-T11",
+    "F-170-T35"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "2 h agent",
+    "basis": "Estimated 2026-12-14 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-14",
+    "agentHours": 2
+  },
+  "category": "code",
+  "areas": [
+    "workshop-and-planning"
+  ]
+}
