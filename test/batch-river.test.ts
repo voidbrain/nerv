@@ -636,3 +636,15 @@ test("F-181-T43: a kept batch's steps follow from now in its order: the running 
   );
   assert.equal(ended.starts.has(next.id), false);
 });
+
+test("F-181-T40: a batch's step carries its kind of work, null when the index gives none", () => {
+  const nodes = [node('C', { placement: 0, category: 'docs' }), node('N', { placement: 1 })];
+  const [b1] = riverPlan(nodes, { queues: 1 });
+  assert.deepEqual(
+    b1!.steps.map((s) => [s.id, s.category]),
+    [
+      ['alpha:C', 'docs'],
+      ['alpha:N', null],
+    ],
+  );
+});

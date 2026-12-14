@@ -33,6 +33,7 @@ export async function riverMock({ language, clock, past }) {
     areas: ['core'],
     area: 'core',
     remainingHours: 1,
+    category: n === 12 ? 'docs' : n === 6 ? null : 'code',
     dependsOn: [],
     placement: n,
     source: { file: `docs/work/tasks/${id(n)}.json`, url: null },
