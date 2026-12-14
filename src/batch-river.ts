@@ -3,7 +3,7 @@
  * the Workshop order as src/queues.ts freezes it (F-164-T12), runs; the batches its refill would make after it come
  * next, each taking the steps the earlier batches finish. Plain TypeScript, no I/O.
  */
-import { agentCanStart, isOwnersStep, type WorkGraphNode } from './live-index.ts';
+import { agentCanStart, isOwnersStep, type StepCategory, type WorkGraphNode } from './live-index.ts';
 import { awaitsVerification, BATCH_SIZE, freezeBatch, nextInQueue } from './queues.ts';
 import { isoDay } from './forecast.ts';
 import type { StepBlock } from './workshop-runway.ts';
@@ -25,6 +25,8 @@ export interface RiverPlanStep {
   owner: boolean;
   /** F-181-T16: an agent step with an open owner step among its prerequisites: it waits on the owner. */
   waitsOnOwner: boolean;
+  /** F-181-T40: its kind of work (code, docs, owner check…), said on its card; null when the index gives none. */
+  category: StepCategory | null;
 }
 
 export interface RiverPlanBatch {
@@ -174,6 +176,7 @@ export function riverPlan(
               const p = byId.get(d);
               return !!p && isOwnersStep(p) && !isDone(p);
             }),
+          category: n.category,
         })),
         done: own.filter((n) => isDone(n)).length,
         hoursLeft: Math.round(open.reduce((sum, n) => sum + (hoursOf(n) ?? 0), 0) * 10) / 10,
