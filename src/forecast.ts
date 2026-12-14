@@ -240,21 +240,29 @@ function schedule(
     const place = (ids: readonly string[], first: number, draft: boolean) => {
       const steps = ids.filter((id) => byId.has(id) && !out.has(id) && !isOwnersStep(byId.get(id)!));
       const hours = steps.map((id) => stepHours(byId.get(id)!));
-      packNights(
-        steps.map((id, i) => ({ id, hours: hours[i]! })),
-        plan,
-        first,
-        used,
-      ).forEach((p, i) => {
-        const n = byId.get(p.step)!;
-        book.book(plan.queue, p.start, (hours[i] ?? 0) * ratio);
-        out.set(p.step, {
-          start: p.start,
-          end: p.start + (hours[i] ?? 0) * ratio * 3_600_000,
-          queue: -1,
-          atLeast: hours[i] === null || n.estimateMissing,
-          night: { queue: plan.queue, at: p.night, draft },
-        });
+      // F-170-T25 (owner 2026-12-14, "delay nights too"): a step whose week has no allowance left goes to the first
+      // night after its provider's reset.
+      steps.forEach((id, i) => {
+        const work = (hours[i] ?? 0) * ratio;
+        for (let from = first; ;) {
+          const probe = new Map(used);
+          const [p] = packNights([{ id, hours: hours[i]! }], plan, from, probe);
+          const ok = book.start(plan.queue, p!.start, work);
+          if (ok > p!.start) {
+            from = nightAfter(plan, ok);
+            continue;
+          }
+          probe.forEach((h, night) => used.set(night, h));
+          book.book(plan.queue, p!.start, work);
+          out.set(id, {
+            start: p!.start,
+            end: p!.start + work * 3_600_000,
+            queue: -1,
+            atLeast: hours[i] === null || byId.get(id)!.estimateMissing,
+            night: { queue: plan.queue, at: p!.night, draft },
+          });
+          break;
+        }
       });
     };
     // A batch confirmed while a night ran is for the next one (Confirm packs from the next night not started).
