@@ -101,7 +101,11 @@ describe('F-226: the job start gate', () => {
       requestDrain(f.store.db, 'update');
       assert.throws(() => f.store.decide(card.approvalId!, 'approve', 'owner'), /draining for an update.*pending/s);
       assert.equal(f.store.ledger.pendingApprovals().length, 1, 'the card is neither refused nor used');
-      f.store.decide(card.approvalId!, 'reject', 'owner');
+      f.store.db.prepare('UPDATE approvals SET expires=? WHERE id=?').run('2000-01-01T00:00:00.000Z', card.approvalId!);
+      assert.doesNotThrow(
+        () => f.store.decide(card.approvalId!, 'approve', 'owner'),
+        'an expired card is not reported as draining',
+      );
       assert.equal(f.store.ledger.pendingApprovals().length, 0);
     } finally {
       f.done();
@@ -270,6 +274,79 @@ describe('F-226: the join, nerv update across the lifecycle and the job start ga
       assert.ok(!life.order.some((o) => o.startsWith('apply')));
       assert.equal(f.jobs.receipt('stuck-job')!.state, 'running', 'running agent work is never killed');
       assert.equal(activeDrain(f.store.db), undefined);
+    } finally {
+      f.done();
+    }
+  });
+
+  it('a cancel once the wait is over is refused: the drain is held through the stop and the update', async () => {
+    const f = fixture();
+    try {
+      const life = lifecycle(f.dbPath);
+      const cancels: boolean[] = [];
+      const apply = life.applyPlan;
+      life.applyPlan = async (h, p) => {
+        cancels.push(clearDrain(f.store.db));
+        assert.ok(activeDrain(f.store.db), 'still draining during ' + p.action);
+        return apply(h, p);
+      };
+      const result = await executeManualUpdate(
+        updateDeps(f, life, () => drainForUpdate({ open: f.open, sleep: async () => {} })),
+        { revision: REV },
+      );
+      assert.equal(result.outcome, 'completed');
+      assert.deepEqual(cancels, [false, false]);
+      assert.equal(activeDrain(f.store.db), undefined);
+    } finally {
+      f.done();
+    }
+  });
+
+  it('a release that fails keeps the update result', async () => {
+    const f = fixture();
+    try {
+      const life = lifecycle(f.dbPath);
+      const result = await executeManualUpdate(
+        updateDeps(f, life, async () => ({
+          ok: true,
+          release: () => {
+            throw new Error('database is locked');
+          },
+        })),
+        { revision: REV },
+      );
+      assert.equal(result.outcome, 'completed');
+    } finally {
+      f.done();
+    }
+  });
+
+  it('the bound is fixed when the drain starts: jobs a service without the gate keeps starting do not move it', async () => {
+    const f = fixture();
+    try {
+      const s = f.sortie();
+      const start = new Date('2026-12-14T10:00:00.000Z');
+      let clock = start.getTime();
+      let n = 0;
+      const life = lifecycle(f.dbPath);
+      const result = await executeManualUpdate(
+        updateDeps(f, life, () =>
+          drainForUpdate({
+            open: f.open,
+            now: () => new Date(clock),
+            sleep: async () => {
+              clock += 10 * 60_000;
+              // An older service ignores the drain: a new job begins at every poll (written straight to the table).
+              f.store.db
+                .prepare("INSERT INTO eva_jobs(id,sortie_id,lock_key,hash,state,started) VALUES(?,?,?,?,'running',?)")
+                .run(`job-${++n}`, s, `coding:r${n}`, 'h', new Date(clock).toISOString());
+            },
+          }),
+        ),
+        { revision: REV },
+      );
+      assert.equal(result.outcome, 'refused');
+      assert.ok(clock <= start.getTime() + CODING_JOB_TIMEOUT_MS + DRAIN_GRACE_MS + 10 * 60_000, String(clock));
     } finally {
       f.done();
     }
