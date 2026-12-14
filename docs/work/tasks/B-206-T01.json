@@ -4,7 +4,7 @@
   "parent": "B-206",
   "title": "Drop placeholder the size of the dragged row; rows behind stop blinking",
   "goal": "The owner sees where the row lands, with no flashing",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Owner 2026-12-04: \"object behind blinks. what about creating projection of \\\"to be dropped\\\" obj for its volume?\"",
     "A placeholder with the dragged row height and the STYLE-GUIDE drop tokens sits at the drop position; the other rows move only when the target slot changes, not on every pointer move; reduced motion respected",
@@ -39,10 +39,10 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "1.5 h agent",
-    "basis": "Estimated 2026-12-04 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-04",
-    "agentHours": 1.5,
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-04 at agent speed. Not a measurement. Closed 2026-12-14 (closing sweep #1606): PRs #1001, #1004 merged; the last landed as ee87d26e2, main CI run 47302023593 green on the first attempt; its browser test now runs in the CI browser suite (B-221 closed 2026-12-08, test/browser-suite-coverage.test.ts) and main CI passed 40 runs in a row on the first attempt since 2026-12-12; the code is in the live install (~/.nerv-app at 769bccdd5). No actual: a records sweep cannot tell when the step started.",
+    "reviewed": "2026-12-14",
+    "agentHours": 0,
     "baselineAgentHours": 1.5,
     "estimateAgentHours": 1.5
   },
@@ -57,6 +57,10 @@
     {
       "pr": 1004,
       "note": "Implemented"
+    },
+    {
+      "pr": 1606,
+      "note": "closing sweep"
     }
   ]
 }

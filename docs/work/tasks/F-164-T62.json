@@ -4,7 +4,7 @@
   "parent": "F-164",
   "title": "Workshop filters: Project, Lane, Area and Goal with type-to-search, descriptions included",
   "goal": "Find a project, area or goal by typing",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Owner 2026-12-04 in chat, on the Project, Lane, Area and Goal dropdowns: \"search in the dropdowns\"; \"search in the dropdowns also in description?\"",
     "The four filters use bx-combobox (bricks:F-018-T02, type-to-filter) instead of plain selects; each option carries its description as the hint (an area's scope, a goal's title, a project's label) and typing matches it too (bricks:F-018-T03)",
@@ -41,10 +41,10 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "1 h agent",
-    "basis": "Estimated 2026-12-04 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-04",
-    "agentHours": 1,
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-04 at agent speed. Not a measurement. Closed 2026-12-14 (closing sweep #1609): PRs #1045 merged; the last landed as 877972fdb, main CI run 47418559400 green on the first attempt; its browser test now runs in the CI browser suite (B-221 closed 2026-12-08, test/browser-suite-coverage.test.ts) and main CI passed 40 runs in a row on the first attempt since 2026-12-12; the code is in the live install (~/.nerv-app at 769bccdd5). No actual: a records sweep cannot tell when the step started.",
+    "reviewed": "2026-12-14",
+    "agentHours": 0,
     "baselineAgentHours": 1,
     "estimateAgentHours": 1,
     "ownerHours": 0
@@ -56,6 +56,10 @@
     {
       "pr": 1045,
       "note": "recorded"
+    },
+    {
+      "pr": 1609,
+      "note": "closing sweep"
     }
   ]
 }
