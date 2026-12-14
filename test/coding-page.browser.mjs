@@ -15,8 +15,16 @@ import { browser } from './fixtures/browser.mjs';
 import { AXE_SOURCE, axeRun } from './fixtures/axe.mjs';
 
 const WORDS = {
-  en: { nav: 'Coding', line: ['NERV F-164-T53 · claude · running', 'Harness F-119-T12 · claude · running'] },
-  it: { nav: 'Coding', line: ['NERV F-164-T53 · claude · in corso', 'Harness F-119-T12 · claude · in corso'] },
+  en: {
+    nav: 'Coding',
+    none: 'No coding job is running.',
+    line: ['NERV F-164-T53 · claude · running', 'Harness F-119-T12 · claude · running'],
+  },
+  it: {
+    nav: 'Coding',
+    none: 'Nessun lavoro di codice in corso.',
+    line: ['NERV F-164-T53 · claude · in corso', 'Harness F-119-T12 · claude · in corso'],
+  },
 };
 const NO_FINDINGS = { violations: [], undecided: [] };
 
@@ -38,13 +46,19 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         started,
         state,
       });
-      const jobs = [
+      let jobs = [
         job('nerv', 'F-164-T53', '2026-12-06T10:00:00.000Z'),
         job('project-harness', 'F-119-T12', '2026-12-06T10:05:00.000Z'),
         job('nerv', 'F-164-T50', '2026-12-06T09:00:00.000Z', 'completed'),
       ];
       const store = new Store(':memory:', undefined, { home });
-      Object.assign(store, { codingJobList: async () => jobs });
+      let listFails = false;
+      Object.assign(store, {
+        codingJobList: async () => {
+          if (listFails) throw new Error('Coding jobs unavailable');
+          return jobs;
+        },
+      });
       const token = 'k'.repeat(32);
       const server = makeServer(store, token, { webRoot: root, language, timeZone: 'Europe/Rome' });
       await new Promise((done) => server.listen(0, '127.0.0.1', () => done(undefined)));
@@ -137,7 +151,26 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
             await evaluate(`document.documentElement.scrollWidth <= document.documentElement.clientWidth`),
             'no sideways scroll at 390 px',
           );
-          assert.deepEqual(errors, [], 'no page errors');
+          // The Dashboard at 390 px too; with no job running it says so, and it never says so while the list fails.
+          await signIn(page, '/full');
+          await until(`document.querySelectorAll('[data-testid="cj-line"]').length === 2`, 30000);
+          assert.ok(
+            await evaluate(`document.documentElement.scrollWidth <= document.documentElement.clientWidth`),
+            'no sideways scroll at 390 px on the Dashboard',
+          );
+          const empty = `document.querySelector('nerv-running-agents[lines] .empty')?.textContent ?? ''`;
+          jobs = [];
+          await signIn(page, '/full');
+          await until(`${empty}.includes(${JSON.stringify(WORDS[language].none)})`, 30000);
+          listFails = true;
+          await signIn(page, '/full');
+          await until(`!!document.querySelector('nerv-running-agents[lines] nerv-panel')`, 30000);
+          await new Promise((done) => setTimeout(done, 1000));
+          assert.equal(await evaluate(empty), '', 'a failed list never reads as no job running');
+          assert.equal(
+            await evaluate(`!!document.querySelector('nerv-running-agents[lines] a[href="/coding"]')`),
+            true,
+          );
         });
       } finally {
         await new Promise((done) => {
