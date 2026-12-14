@@ -100,7 +100,13 @@ import {
   stepCategoryWords,
   type MacroAreaKey,
 } from '../../src/live-index-charts.ts';
-import { OWNER_CATEGORIES, STEP_CATEGORIES, type ProposalView, type StepCategory } from '../../src/live-index.ts';
+import {
+  OWNER_CATEGORIES,
+  STEP_CATEGORIES,
+  type LiveIndexProposalsView,
+  type ProposalView,
+  type StepCategory,
+} from '../../src/live-index.ts';
 import { bridgeHidden, readHiddenCategories } from '../../src/workshop-filters.ts';
 import {
   BxDraftBar,
@@ -4259,6 +4265,7 @@ export class WorkGraphView {
     this.proposals.set([]);
     this.featureMock.set(null);
     void this.readStepFields(id);
+    void this.readProposals(id);
     void this.readMock(id, node.repo, node.parent);
     this.nodeSelect.emit(id);
     const { repo, file } = recordDocOf(node);
@@ -4274,12 +4281,10 @@ export class WorkGraphView {
         state: string;
         ownerLink?: string | null;
         acceptance?: string[];
-        proposals?: ProposalView[];
       };
       if (this.selectedId() !== id || r.state !== 'ready') return;
       if (r.ownerLink) this.ownerLink.set(r.ownerLink);
       this.acceptance.set(Array.isArray(r.acceptance) ? r.acceptance : []);
-      this.proposals.set(Array.isArray(r.proposals) ? r.proposals : []);
     } catch {
       /* No step fields: the panel shows the record alone. */
     }
@@ -4301,6 +4306,16 @@ export class WorkGraphView {
   protected readonly acceptance = signal<string[]>([]);
   /** F-164-T11: the selected step's open proposals, each with Inspect more. */
   protected readonly proposals = signal<ProposalView[]>([]);
+  private async readProposals(id: string): Promise<void> {
+    try {
+      const r = (await this.session.request(
+        `live-index/proposals?${new URLSearchParams({ ref: id }).toString()}`,
+      )) as LiveIndexProposalsView;
+      if (this.selectedId() === id && r.state === 'ready') this.proposals.set(r.proposals);
+    } catch {
+      /* No proposals: the panel shows the step alone. */
+    }
+  }
   protected readonly proposalDocTarget = proposalDocTarget;
   /** F-164-T10: a PR's page, from the step's GitHub source. */
   protected prUrl(node: WorkGraphNode, pr: number): string | null {

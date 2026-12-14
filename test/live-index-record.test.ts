@@ -11,7 +11,7 @@ import { Store } from '../src/store.ts';
 import { makeServer } from '../src/server.ts';
 import { fingerprint } from '../src/mcp.ts';
 import { ProcessClient } from '../src/process-client.ts';
-import { readLiveIndexRecord } from '../src/runtime-tools.ts';
+import { readLiveIndexProposals, readLiveIndexRecord } from '../src/runtime-tools.ts';
 import { readRecordDocumentAnswer } from '../src/live-index.ts';
 
 const STR = { type: 'string' };
@@ -120,6 +120,10 @@ function fakeIndex(): Promise<Server> {
       if (m.method === 'tools/list') return json({ tools: [TOOL, LOOKUP] });
       const ref = String(m.params.arguments?.ref);
       if (m.params.name === 'record_lookup') {
+        if (ref === 'beta:F-002-T02')
+          return res
+            .setHeader('content-type', 'application/json')
+            .end(JSON.stringify({ jsonrpc: '2.0', id: m.id, error: { code: -32000, message: 'index failed' } }));
         const l = { version: 1, ref, item: { kind: 'step', proposals: PROPOSALS[ref] ?? [] }, steps: [] };
         return json({ content: [{ type: 'text', text: JSON.stringify(l) }], structuredContent: l });
       }
@@ -195,13 +199,14 @@ describe('F-164-T14 the join: the task panel reads any repository through record
     const tools = new ProcessClient(new URL('../src/tools-process.ts', import.meta.url), [home], 'tools', 30_000);
     const store = Object.assign(new Store(':memory:', undefined, { home }), {
       liveIndexRecord: (ref: unknown) => readLiveIndexRecord({ home, toolsProcess: () => tools }, ref),
+      liveIndexProposals: (ref: unknown) => readLiveIndexProposals({ home, toolsProcess: () => tools }, ref),
     });
     const token = 'r'.repeat(32);
     const api = makeServer(store, token, { language: 'en', timeZone: 'Europe/Rome' });
     await new Promise<void>((done) => api.listen(0, '127.0.0.1', () => done()));
     const origin = `http://127.0.0.1:${(api.address() as import('node:net').AddressInfo).port}`;
-    const get = async (query: string) => {
-      const res = await fetch(`${origin}/api/live-index/record?${query}`, {
+    const get = async (query: string, route = 'record') => {
+      const res = await fetch(`${origin}/api/live-index/${route}?${query}`, {
         headers: { authorization: 'Bearer ' + token },
       });
       return { status: res.status, data: (await res.json()) as Record<string, unknown> };
@@ -271,10 +276,11 @@ describe('F-164-T14 the join: the task panel reads any repository through record
     }
   });
 
-  it("F-164-T11: passes on a step's open proposals from record_lookup, the detail rendered and sanitised", async () => {
+  it("F-164-T11: serves a step's open proposals from record_lookup, the detail rendered and sanitised", async () => {
     const { get, close } = await setup(true, true);
     try {
-      const step = await get('ref=beta:F-002-T01');
+      const step = await get('ref=beta:F-002-T01', 'proposals');
+      assert.equal(step.data.state, 'ready');
       const list = step.data.proposals as { id: string; title: string; detailHtml: string | null; doc: string }[];
       assert.deepEqual(
         list.map((p) => p.id),
@@ -285,18 +291,39 @@ describe('F-164-T14 the join: the task panel reads any repository through record
       assert.match(String(list[0]!.detailHtml), /<strong>short<\/strong>/);
       assert.doesNotMatch(String(list[0]!.detailHtml), /<script/);
       assert.equal(list[0]!.doc, 'reviews/invented.md#proposals');
-      assert.deepEqual((await get('ref=beta:F-002')).data.proposals, [], 'none for an item without proposals');
+      assert.deepEqual(
+        (await get('ref=beta:F-002', 'proposals')).data.proposals,
+        [],
+        'none for an item without proposals',
+      );
+      assert.equal((await get('ref=../etc', 'proposals')).status, 400);
+      assert.equal((await get('ref=beta:F-002&x=1', 'proposals')).status, 400);
+      assert.equal((await get('ref=beta:F-002-T01')).data.proposals, undefined, 'the record view never waits on them');
     } finally {
       await close();
     }
   });
 
-  it('F-164-T11: without the record_lookup grant the record still shows, with no proposals', async () => {
+  it('F-164-T11: without the record_lookup grant the proposals name the grant command; the record still shows', async () => {
     const { get, close } = await setup(true);
     try {
-      const step = await get('ref=beta:F-002-T01');
-      assert.equal(step.data.state, 'ready');
-      assert.deepEqual(step.data.proposals, []);
+      const p = await get('ref=beta:F-002-T01', 'proposals');
+      assert.equal(p.data.state, 'missing');
+      assert.match(String(p.data.reason), /nerv tools grant coordinator\/record_lookup/);
+      assert.equal((await get('ref=beta:F-002-T01')).data.state, 'ready');
+    } finally {
+      await close();
+    }
+  });
+
+  it('F-164-T11: a failed record_lookup is marked failed, never served as no proposals; the record still shows', async () => {
+    const { get, close } = await setup(true, true);
+    try {
+      const p = await get('ref=beta:F-002-T02', 'proposals');
+      assert.notEqual(p.data.state, 'ready');
+      assert.equal(p.data.failed, true);
+      assert.equal(p.data.proposals, undefined);
+      assert.equal((await get('ref=beta:F-002-T02')).data.state, 'ready');
     } finally {
       await close();
     }

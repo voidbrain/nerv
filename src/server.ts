@@ -884,6 +884,15 @@ export function makeServer(
         }
         const ref = url.searchParams.get('ref');
         reply(200, await fromIndex('record', ref ?? '', () => store.liveIndexRecord!(ref)));
+      } else if (req.method === 'GET' && path === '/api/live-index/proposals') {
+        // F-164-T11: a step's open proposals, through the index's record_lookup read grant.
+        if ([...url.searchParams.keys()].some((k) => k !== 'ref')) throw new Error('Unknown proposals query.');
+        if (!store.liveIndexProposals) {
+          reply(404, { error: 'Proposals unavailable.' });
+          return;
+        }
+        const ref = url.searchParams.get('ref');
+        reply(200, await fromIndex('proposals', ref ?? '', () => store.liveIndexProposals!(ref)));
       } else if (req.method === 'GET' && path === '/api/live-index/search') {
         // F-169-T01: the Work across projects search box, through the index's search read grant.
         if ([...url.searchParams.keys()].some((k) => !['q', 'kinds', 'fields'].includes(k)))

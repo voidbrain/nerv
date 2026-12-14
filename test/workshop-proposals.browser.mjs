@@ -70,8 +70,8 @@ for (const [language, words] of /** @type {const} */ ([
           ownerLink: null,
           nextAction: null,
           acceptance: [],
-          proposals: ref.includes('-T') ? PROPOSALS : [],
         }),
+        liveIndexProposals: (ref) => ({ state: 'ready', proposals: ref.includes('-T') ? PROPOSALS : [] }),
         workshopDoc: (repo, file) => {
           docs.push(`${repo}:${file}`);
           return { state: 'ready', html: '<h1>Invented review</h1>', truncated: false };

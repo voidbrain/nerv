@@ -557,8 +557,6 @@ export type LiveIndexRecordView =
       nextAction: { day: string | null; text: string } | null;
       /** F-164-T10: a step's acceptance list, for the panel's checklist; empty for a record. */
       acceptance?: string[];
-      /** F-164-T11: the item's open proposals (record_lookup), the detail rendered and sanitised; none without the grant. */
-      proposals?: ProposalView[];
     }
   /** F-196-T01: `failed` when the index did not answer, so the service serves its last good copy. */
   | { state: 'missing'; reason: string; failed?: true };
@@ -603,6 +601,9 @@ export interface OpenProposal {
 }
 /** F-164-T11: an open proposal for the task panel, its detail rendered. */
 export type ProposalView = Omit<OpenProposal, 'detail'> & { detailHtml: string | null };
+/** F-164-T11: a step's open proposals, or why they cannot be read (`failed`: the service answers its last good copy). */
+export type LiveIndexProposalsView =
+  { state: 'ready'; proposals: ProposalView[] } | { state: 'missing'; reason: string; failed?: true };
 
 /**
  * F-164-T11: the open proposals in a record_lookup answer (coordinator:F-042-T01): at most 40; one with a field of the

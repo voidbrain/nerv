@@ -80,6 +80,7 @@ import {
   readLiveIndexHealth,
   readLiveIndexGaps,
   readLiveIndexRecord,
+  readLiveIndexProposals,
   liveIndexRecordDocument,
   readLiveIndexSearch,
   readModules,
@@ -98,6 +99,7 @@ import type {
   LiveIndexGraphQuery,
   LiveIndexGraphView,
   LiveIndexRecordView,
+  LiveIndexProposalsView,
   LiveIndexSearchView,
   LiveIndexView,
 } from './live-index.ts';
@@ -773,6 +775,10 @@ export class Runtime implements StoreApi {
   }
   liveIndexRecord(ref: unknown): Promise<LiveIndexRecordView> {
     return readLiveIndexRecord({ home: this.home, toolsProcess: () => this.toolsProcess() }, ref);
+  }
+  /** F-164-T11: a step's open proposals, from the live index. */
+  liveIndexProposals(ref: unknown): Promise<LiveIndexProposalsView> {
+    return readLiveIndexProposals({ home: this.home, toolsProcess: () => this.toolsProcess() }, ref);
   }
   /** F-164-T25: the solution's areas in order with progress, from the live index. */
   liveIndexAreas(): Promise<LiveIndexAreasView> {

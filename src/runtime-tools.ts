@@ -26,7 +26,7 @@ import {
   SEARCH_KINDS,
   acceptanceOf,
   openProposalsOf,
-  type OpenProposal,
+  type LiveIndexProposalsView,
   ownerLinkOf,
   readWorkGraphAnswer,
   mergeWorkGraphParts,
@@ -587,7 +587,7 @@ export async function readLiveIndexRecord(
   options: { home?: string; toolsProcess: () => ProcessClient },
   ref: unknown,
 ): Promise<LiveIndexRecordView> {
-  const [doc, proposals] = await Promise.all([liveIndexRecordDocument(options, ref), liveIndexProposals(options, ref)]);
+  const doc = await liveIndexRecordDocument(options, ref);
   if ('reason' in doc) return { state: 'missing', reason: doc.reason, ...(doc.failed ? { failed: true } : {}) };
   const markdown = doc.format === 'json' ? '```json\n' + doc.text + '\n```\n' : doc.text;
   return {
@@ -597,28 +597,48 @@ export async function readLiveIndexRecord(
     ownerLink: doc.format === 'json' ? ownerLinkOf(doc.text) : null,
     nextAction: doc.format === 'markdown' ? nextActionOf(doc.text) : null,
     acceptance: doc.format === 'json' ? acceptanceOf(doc.text) : [],
-    proposals: proposals.map(({ detail, ...p }) => ({ ...p, detailHtml: detail ? renderMarkdown(detail) : null })),
   };
 }
 
-/** F-164-T11: an item's open proposals through `record_lookup` (coordinator:F-042-T01); none without its read grant. */
-async function liveIndexProposals(
+/**
+ * F-164-T11: a step's open proposals through `record_lookup` (coordinator:F-042-T01), apart from its record so the
+ * record never waits on them; the detail rendered and sanitised. A failed call is marked `failed`, so the service
+ * answers its last good copy.
+ */
+export async function readLiveIndexProposals(
   options: { home?: string; toolsProcess: () => ProcessClient },
   ref: unknown,
-): Promise<OpenProposal[]> {
-  if (typeof ref !== 'string' || !RECORD_REF.test(ref)) return [];
+): Promise<LiveIndexProposalsView> {
+  if (typeof ref !== 'string' || !RECORD_REF.test(ref)) throw new Error('ref must be repo:ID, a record or a step.');
   const tools = options.home ? readConfig(options.home).tools : undefined;
+  const server = tools?.mcp.find((s) => s.id === LIVE_INDEX_SERVER);
   const grant = (tools?.grants ?? []).find((g) => g.server === LIVE_INDEX_SERVER && g.tool === 'record_lookup');
-  if (!grant || grant.effect !== 'read') return [];
+  if (!server || server.off || !isHttpServer(server))
+    return { state: 'missing', reason: 'the live index is not set up on this Mac' };
+  if (!grant || grant.effect !== 'read')
+    return {
+      state: 'missing',
+      reason: `NERV may not read proposals yet: run nerv tools grant ${LIVE_INDEX_SERVER}/record_lookup`,
+    };
   const out = (await options
     .toolsProcess()
     .call(
       'tools.call',
       { server: LIVE_INDEX_SERVER, tool: 'record_lookup', args: { ref }, fingerprint: grant.fingerprint },
-      20_000,
+      10_000,
     )
-    .catch(() => ({}))) as { structured?: unknown };
-  return openProposalsOf(out.structured);
+    .catch((e: unknown) => ({ error: e instanceof Error ? e.message : 'The tools process did not answer.' }))) as {
+    error?: string;
+    structured?: unknown;
+  };
+  if (out.error) return { state: 'missing', reason: out.error.slice(0, 300), failed: true };
+  return {
+    state: 'ready',
+    proposals: openProposalsOf(out.structured).map(({ detail, ...p }) => ({
+      ...p,
+      detailHtml: detail ? renderMarkdown(detail) : null,
+    })),
+  };
 }
 
 /**
