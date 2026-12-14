@@ -75,8 +75,7 @@ test(
             '3',
             `river, ${pass}`,
           );
-          // F-181-T35: the River's head leads back to the step views, whose toolbar picks the Timeline.
-          await evaluate(`document.querySelector('[data-testid="rv-back"]').click()`);
+          // B-381: the River keeps the view picker, which picks the Timeline.
           await until(`!!document.querySelector('[data-testid="wg-view-timeline"] button')`, 5000);
           await evaluate(view('timeline'));
           await until(
