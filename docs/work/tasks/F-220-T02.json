@@ -36,7 +36,12 @@
     "agentHours": 2
   },
   "category": "code",
-  "prs": [],
+  "prs": [
+    {
+      "pr": 1634,
+      "note": "recorded (split from F-164-T11)"
+    }
+  ],
   "areas": [
     "workshop-and-planning"
   ]
