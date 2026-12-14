@@ -564,7 +564,7 @@ export const underDialog = (html: string): string =>
                                 />
                               }
                               @if (draftOf(f.key)?.decision === 'accepted') {
-                                <!-- F-166-T36: how this finding's adoption is measured at the next run, on the card. -->
+                                <!-- How this finding's adoption is measured at the next run, on the card. -->
                                 <bx-select
                                   class="finding-reason"
                                   data-testid="li-summary-finding-measure"
@@ -695,7 +695,7 @@ export const underDialog = (html: string): string =>
               [value]="markNote()"
               (valueChange)="markNote.set($event)"
             />
-            <!-- F-166-T36: one mark per result, whatever was decided on its findings. -->
+            <!-- One mark per result, whatever was decided on its findings. -->
             <button type="button" class="open" data-testid="li-summary-evaluate" (click)="evaluate()">
               {{ t().smMarkEvaluated }}
             </button>
