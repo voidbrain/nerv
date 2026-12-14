@@ -31,7 +31,10 @@
   },
   "category": "code",
   "prs": [
-    1697
+    {
+      "pr": 1697,
+      "note": "recorded"
+    }
   ],
   "areas": [
     "workshop-and-planning"
