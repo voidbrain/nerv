@@ -9,11 +9,11 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 | | Features | | Bugs | |
 |---|---:|---:|---:|---:|
 | | **Opened** | **Closed** | **Opened** | **Closed** |
-| **This week** | 0 | 2 | 6 | 12 |
+| **This week** | 0 | 2 | 7 | 12 |
 
 | Status | Features | Bugs |
 |---|---:|---:|
-| **Open** | 104 | 119 |
+| **Open** | 104 | 120 |
 | **Require Human 🧑** | 19 | 15 |
 
 ### Require Human 🧑
@@ -39,7 +39,7 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 <!-- recap:end -->
 
 <!-- totals:start -->
-**Remaining effort:** 819.5 h agent + 29.25 h owner across 633 open steps of 103 features and 118 other records. 178.5 h of actual effort recorded on 156 steps. Generated from the task files.
+**Remaining effort:** 820 h agent + 29.25 h owner across 634 open steps of 103 features and 119 other records. 178.5 h of actual effort recorded on 156 steps. Generated from the task files.
 <!-- totals:end -->
 
 ## Work items
@@ -634,6 +634,47 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Field | Value |
 |---|---|
 | PR / evidence | Steps: B-374-T01: [PR #1618](https://github.com/voidbrain/nerv/pull/1618) recorded. — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-14 |
+| Verification | Pending |
+| Reviewed | 2026-12-14 |
+
+</details>
+
+---
+
+### <a id="b-379"></a>[🐞 B-379](#top)
+
+**The F-083-T05 pantry test fails since 2026-12-14: pantry.check reads the clock**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🟡 Implemented | 🔺 P1 | 🟢 Small | 0.5 h | — | — | 🤖 | — | — |
+
+💻 **→** Next: B-379-T01 — Give pantry.check a now the test fixes, then the test passes on any date (Implemented; verification pending).
+
+| | |
+|---|---|
+| **Issue** | test/pantry.test.ts:54 buys yeast on 2026-11-14 with a 30-day shelf life and expects pantry.check to say fresh; pantry.check uses the current time, so from 2026-12-14 it says might-be-expired and CI fails on every branch (seen on #1620, run 49240249462, Linux and Windows). |
+| **Reproduce** | node --test test/pantry.test.ts on or after 2026-12-14 |
+| **Check** | The pantry test passes on any date: the check takes a fixed now in the test |
+
+**Steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
+|---|---|---|---|---|---|---|---|
+| 🟢 Small | <a id="b-379-t01"></a>B-379-T01 — Give pantry.check a now the test fixes, then the test passes on any date | — | 0 h | 0.5 h | Implemented; verification pending | ci-and-tests | [PR #1629](https://github.com/voidbrain/nerv/pull/1629) fix |
+| 🟢 Small | **Total** | — | 0 h (0 of 1 steps recorded) | 0.5 h | 0 of 1 completed | | |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/B-379.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: B-379-T01: [PR #1629](https://github.com/voidbrain/nerv/pull/1629) fix. — |
 | Components | — |
 | Decisions | — |
 | Opened | 2026-12-14 |
