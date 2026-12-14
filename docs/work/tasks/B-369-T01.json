@@ -4,7 +4,7 @@
   "parent": "B-369",
   "title": "Measure each browser suite on CI, then split or speed up the slowest, as B-350 did for group B",
   "goal": "Measure each browser suite on CI, then split or speed up the slowest, as B-350 did for group B",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "The browser group runs under ~120 s on CI across 5 runs, with the per-group guard kept."
   ],
@@ -34,6 +34,10 @@
     {
       "pr": 1613,
       "note": "recorded"
+    },
+    {
+      "pr": 1616,
+      "note": "browser group split: 12 dashboard files into browser-workshop-g (browser-extended); CI times pending"
     }
   ],
   "areas": [
