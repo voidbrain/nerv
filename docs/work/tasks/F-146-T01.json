@@ -4,7 +4,7 @@
   "parent": "F-146",
   "title": "Weather source decision: what NERV has, a free source, where it is called",
   "goal": "One free, keyless forecast source is chosen and its limits are written down before any code",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Owner decision 2026-11-26 in chat: \"y\" to the skills panel and pre-flight skill plan (earlier: \"pre flight check, ok\", real data).",
     "Found on 2026-11-26 while planning: NERV has no weather source (no weather code in src; only test strings), and Grover and Hobo expose none. The step checks and records: which free source (candidates: Open-Meteo, no key, free for non-commercial use; MET Norway; both read at the time of the step, with their terms, rate limits and attribution rules) gives wind, gusts, rain probability and temperature for a point and a day; where the call lives (a NERV read tool such as weather.forecast, or an MCP server) and why",
@@ -32,10 +32,10 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "0.75 h",
-    "basis": "Estimated 2026-11-26: reading two providers' terms and writing one page. Not a measurement.",
-    "reviewed": "2026-11-26",
-    "agentHours": 0.75,
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-11-26: reading two providers' terms and writing one page. Not a measurement. Closed 2026-12-14 (closing sweep #1609): PRs #1334 merged; the last landed as 31a5148c9, main CI run 48242194055 green on the first attempt; the code is in the live install (~/.nerv-app at 769bccdd5). No actual: a records sweep cannot tell when the step started.",
+    "reviewed": "2026-12-14",
+    "agentHours": 0,
     "baselineAgentHours": 0.75,
     "estimateAgentHours": 0.75
   },
@@ -45,6 +45,10 @@
   "prs": [
     {
       "pr": 1334
+    },
+    {
+      "pr": 1609,
+      "note": "closing sweep"
     }
   ]
 }
