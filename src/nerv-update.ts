@@ -1,6 +1,7 @@
 import { executeManualUpdate, type ManualUpdateDeps, type ManualUpdateResult } from './manual-update.ts';
 import { command, type ServiceHost } from './node-lifecycle-execution.ts';
 import { releaseUnresolvedStop, unresolvedStop } from './lifecycle-unresolved-stop.ts';
+import { enteredLines, readEntered } from './update-notes.ts';
 import {
   checkUpdateAvailability,
   gitTimeoutMessage,
@@ -25,6 +26,8 @@ export interface NervUpdateDeps {
   /** Leaves the result for the restarted service to report in the inbox (B-108-T02). */
   writeResult?: (result: ManualUpdateResult) => void;
   channel?: string;
+  /** F-179-T01: the language of what entered; English by default. */
+  language?: 'en' | 'it';
 }
 
 export interface NervUpdateReport {
@@ -173,6 +176,17 @@ export async function nervUpdate(
     revision: target,
     channel: status.availability.channel,
   });
+  // F-179-T01: what entered, from the installed commit to the new one, printed and left with the result.
+  if (result.outcome === 'completed' && status.availability.installedRevision)
+    result.entered = await readEntered(deps.git, source, status.availability.installedRevision, target);
   deps.writeResult?.(result);
-  return { ok: result.outcome === 'completed', lines: [...lines, ...outcomeLines(source, result)], result };
+  return {
+    ok: result.outcome === 'completed',
+    lines: [
+      ...lines,
+      ...outcomeLines(source, result),
+      ...(result.entered ? enteredLines(result.entered, deps.language ?? 'en') : []),
+    ],
+    result,
+  };
 }

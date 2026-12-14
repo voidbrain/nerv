@@ -4,6 +4,7 @@ import { macServiceHost } from './node-lifecycle-mac.ts';
 import { windowsServiceHost } from './node-lifecycle-windows.ts';
 import { lifecycleGit, nervUpdate } from './nerv-update.ts';
 import { writeUpdaterResult } from './updater-result.ts';
+import { readConfig } from './config.ts';
 
 const USAGE = 'Usage: nerv update [--check | --release-stop FENCE]';
 
@@ -35,6 +36,7 @@ export async function updateCommand(args: string[], home: string): Promise<void>
       host,
       git: lifecycleGit,
       writeResult: (result) => writeUpdaterResult(home, result),
+      language: readConfig(home).language === 'it' ? 'it' : 'en',
     },
     options,
   );

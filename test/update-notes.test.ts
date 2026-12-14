@@ -11,7 +11,8 @@ import { DatabaseSync } from 'node:sqlite';
 import { describe, it } from 'node:test';
 import { enteredLines, readEntered, type UpdateEntered } from '../src/update-notes.ts';
 import { lifecycleGit, nervUpdate } from '../src/nerv-update.ts';
-import { MILESTONE_SCHEMA, recordUpdate } from '../src/milestones.ts';
+import { recordUpdate } from '../src/milestones.ts';
+import { Store } from '../src/store.ts';
 import { chronicleDays, composeChronicle, gatherMilestones } from '../src/chronicle.ts';
 import { reportUpdaterResult, writeUpdaterResult } from '../src/updater-result.ts';
 import type { ManualUpdateResult } from '../src/manual-update.ts';
@@ -123,7 +124,10 @@ describe('F-179-T01 what entered with an update', () => {
       if (args[0] === 'log') return ok(log);
       throw Error('unexpected git ' + args.join(' '));
     };
-    const host = { context: { source: '/neutral/.nerv-app' }, inspect: async () => ({}) } as unknown as ServiceHost;
+    const host = {
+      context: { userHome: '/neutral', home: '/neutral/.nerv', source: '/neutral/.nerv-app' },
+      inspect: async () => ({ registration: 'owned', runtime: 'owned' }),
+    } as unknown as ServiceHost;
     const order: string[] = [];
     const written: ManualUpdateResult[] = [];
     const report = await nervUpdate(
@@ -156,9 +160,7 @@ describe('F-179-T01 what entered with an update', () => {
   it('the restarted service reports it in the inbox and keeps it in the chronicle', async () => {
     const home = mkdtempSync(join(tmpdir(), 'nerv-f179-home-'));
     try {
-      const db = new DatabaseSync(join(home, 'nerv.sqlite'));
-      db.exec(MILESTONE_SCHEMA);
-      db.close();
+      new Store(join(home, 'nerv.sqlite')).close();
       const entered: UpdateEntered = {
         from: 'a'.repeat(40),
         to: 'b'.repeat(40),
