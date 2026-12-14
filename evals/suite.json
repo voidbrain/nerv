@@ -351,6 +351,7 @@
         "test/running-agents.browser.mjs",
         "test/workshop-river-folds.browser.mjs",
         "test/workshop-river-mock.browser.mjs",
+        "test/workshop-river-tabs.browser.mjs",
         "test/workshop-river-phone-height.browser.mjs",
         "test/workshop-mock.browser.mjs",
         "test/timeline-step-cards.browser.mjs",
