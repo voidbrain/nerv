@@ -12,6 +12,7 @@ import {
   realpathSync,
   statSync,
   writeFileSync,
+  readlinkSync,
 } from 'node:fs';
 import { dirname, isAbsolute, join, resolve } from 'node:path';
 import { homedir } from 'node:os';
@@ -78,6 +79,8 @@ export interface ServiceObservation {
   prerequisites?: ServicePrerequisites;
   /** B-367-T01: the definition runs another Node than this command: both paths and the command to run instead. */
   nodeMismatch?: NodeMismatch;
+  /** B-289-T01: NERV servers running in the foreground outside the service manager's tree, each with its folder. */
+  foreground?: ForegroundRoot[];
 }
 export interface NodeMismatch {
   definition: string;
@@ -438,6 +441,10 @@ export function blockers(action: Action, o: ServiceObservation, next?: string): 
   if (o.legacy) out.push('Legacy service ownership requires a separate review.');
   if (o.pending) out.push('Reconcile pending or uncertain work first.');
   if (o.agentJobs?.length && ['stop', 'update', 'uninstall'].includes(action)) out.push(agentJobsRunning(o.agentJobs));
+  if (o.foreground?.length && ['stop', 'update', 'uninstall'].includes(action))
+    out.push(
+      `A NERV server runs in the foreground outside the service (${o.foreground.map((f) => `pid ${f.pid} in ${f.folder}`).join('; ')}). Stop it first (Ctrl-C in its terminal), then plan again; nothing was stopped.`,
+    );
   if (!o.built && action !== 'uninstall') out.push('Build the selected source first.');
   if (o.nodeMismatch)
     out.push(
@@ -748,8 +755,13 @@ const foregroundEntry = (comm: string | undefined, args: string | undefined) =>
  * The service's processes: NERV's own entries run by node, the manager's pid, and all their descendants. Every other
  * process keeps only its pid and parent as the list is read, so the read stays inside the command's bound whatever the
  * number of processes and the length of their arguments (B-362: 768 leaked test processes passed 1 MB).
+ * B-289-T01: while the manager reports a pid, a NERV root outside its tree (a `node src/cli.ts serve` in another
+ * folder) is not the service's: it is listed apart, with its folder, and the stop never waits for it.
  */
-export async function serviceProcesses(run: typeof command, managerPid: number): Promise<number[]> {
+export async function serviceProcesses(
+  run: typeof command,
+  managerPid: number,
+): Promise<{ pids: number[]; foreground: ForegroundRoot[] }> {
   const ps = await run('ps', ['-axo', 'pid=,ppid=,comm=,args='], undefined, undefined, undefined, (line) => {
     const m = ROW.exec(line);
     return !m ? '' : foregroundEntry(m[3], m[4]) ? line : m[1] + ' ' + m[2];
@@ -759,18 +771,51 @@ export async function serviceProcesses(run: typeof command, managerPid: number):
     const m = ROW.exec(line);
     return m ? [{ pid: Number(m[1]), parent: Number(m[2]), root: foregroundEntry(m[3], m[4]) }] : [];
   });
-  const ids = new Set(rows.filter((r) => r.root).map((r) => r.pid));
-  if (managerPid) ids.add(managerPid);
-  let changed = true;
-  while (changed) {
-    changed = false;
-    for (const r of rows)
-      if (ids.has(r.parent) && !ids.has(r.pid)) {
-        ids.add(r.pid);
-        changed = true;
-      }
+  const tree = (roots: Iterable<number>) => {
+    const ids = new Set(roots);
+    let changed = true;
+    while (changed) {
+      changed = false;
+      for (const r of rows)
+        if (ids.has(r.parent) && !ids.has(r.pid)) {
+          ids.add(r.pid);
+          changed = true;
+        }
+    }
+    return ids;
+  };
+  const roots = rows.filter((r) => r.root).map((r) => r.pid);
+  if (!managerPid) return { pids: [...tree(roots)].sort((a, b) => a - b), foreground: [] };
+  const service = tree([managerPid]);
+  const outside = roots.filter((pid) => !service.has(pid) && !roots.some((o) => o !== pid && tree([o]).has(pid)));
+  const foreground: ForegroundRoot[] = [];
+  for (const pid of outside) foreground.push({ pid, folder: await processFolder(run, pid) });
+  return { pids: [...service].sort((a, b) => a - b), foreground };
+}
+export interface ForegroundRoot {
+  pid: number;
+  folder: string;
+}
+/** A process's working folder: lsof, or /proc on Linux; 'an unknown folder' when neither answers. */
+async function processFolder(run: typeof command, pid: number): Promise<string> {
+  try {
+    const r = await run('lsof', ['-a', '-d', 'cwd', '-p', String(pid), '-Fn']);
+    const folder =
+      r.status === 0
+        ? r.out
+            .split('\n')
+            .find((l) => l.startsWith('n'))
+            ?.slice(1)
+        : undefined;
+    if (folder) return folder;
+  } catch {
+    /* try /proc */
   }
-  return [...ids].sort((a, b) => a - b);
+  try {
+    return readlinkSync(`/proc/${pid}/cwd`);
+  } catch {
+    return 'an unknown folder';
+  }
 }
 /** Public keys follow baseKey's mode644 convention; private credentials and matching key identity remain mandatory. */
 export function serviceProfileIdentity(c: ServiceContext): string {

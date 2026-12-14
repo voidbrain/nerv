@@ -140,7 +140,7 @@ export function linuxServiceAdapter(
         const rawPid = Number(systemdField(manager.out, 'MainPID'));
         managerPid = Number.isSafeInteger(rawPid) && rawPid > 0 ? rawPid : 0;
       }
-      const pids = await serviceProcesses(run, managerPid);
+      const { pids, foreground } = await serviceProcesses(run, managerPid);
       let runtime: ServiceObservation['runtime'] = pids.length ? 'unknown' : 'stopped';
       let unanswered: ServiceObservation['doctor'];
       const answer = await probeDoctor(config.port, token, doctor);
@@ -184,6 +184,7 @@ export function linuxServiceAdapter(
         runtime,
         ...(unanswered ? { doctor: unanswered } : {}),
         pids,
+        ...(foreground.length ? { foreground } : {}),
         ...(managerPid ? { servicePid: managerPid } : {}),
         session,
         clean: (await git(['status', '--porcelain'])) === '',

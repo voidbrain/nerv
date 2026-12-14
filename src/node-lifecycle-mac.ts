@@ -166,7 +166,7 @@ export function macServiceAdapter(
         registered = macRegistrationMatches(manager.out, context) ? 'owned' : 'foreign';
         managerPid = Number(manager.out.match(/^\s*pid = (\d+)$/m)?.[1]) || 0;
       }
-      const pids = await serviceProcesses(run, managerPid);
+      const { pids, foreground } = await serviceProcesses(run, managerPid);
       let runtime: ServiceObservation['runtime'] = pids.length ? 'unknown' : 'stopped';
       let unanswered: ServiceObservation['doctor'];
       const answer = await probeDoctor(config.port, token, doctor);
@@ -208,6 +208,7 @@ export function macServiceAdapter(
         runtime,
         ...(unanswered ? { doctor: unanswered } : {}),
         pids,
+        ...(foreground.length ? { foreground } : {}),
         ...(managerPid ? { servicePid: managerPid } : {}),
         session,
         clean: (await git(['status', '--porcelain'])) === '',
