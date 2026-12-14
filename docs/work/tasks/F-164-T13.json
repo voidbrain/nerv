@@ -2,9 +2,9 @@
   "version": 1,
   "id": "F-164-T13",
   "parent": "F-164",
-  "title": "Bulk edit a selection, lasso selection and Shift-click ranges on the graph",
-  "goal": "The owner selects several steps by lasso, Shift-click range or checkbox and changes their state, area, queue or parked flag in one go, through the order draft and one batched PR",
-  "status": "planned",
+  "title": "Bulk edit a selection and Shift-click ranges on the Workshop",
+  "goal": "The owner selects several steps by Shift-click range or checkbox and changes their queue or parked flag in one go, through the order draft and one batched PR",
+  "status": "implemented",
   "acceptance": [
     "Dragging on empty graph space draws a rubber-band rectangle that selects the cards it touches (Shift adds to the selection); Shift-click selects the range between the last selected card and the clicked one in queue order; keyboard and screen-reader users keep the checkbox and Select mode",
     "With a selection, one bulk action changes state, area, queue or parks/unparks all selected steps; every change saves at once in the NERV draft and is committed with the others as one batched PR behind the Orange card, never one PR per step",
@@ -13,11 +13,11 @@
     "Owner 2026-12-04 in chat: \"shift click areas will multiselect tasks?\": with one or more areas picked (F-164-T39), Select their steps puts every open step of those areas into the selection, with the total hours shown, ready for a bulk action",
     "2026-12-08 (queue 2): the lasso and Ctrl/Cmd-click and Shift-click need bx-work-graph support (it emits only a checkbox toggle, and a click on empty stage clears focus); Bricks first: recorded 🧱 Bricks F-017-T15 (bricks#173), which this step waits on",
     "2026-12-09 (Queue B batch 6), skipped: bricks:F-017-T15 shipped in 0.18.0, but the Workshop's Graph, Kanban, Tree and List are still drawn by NERV's own stage in web/src/work-graph.ts (the Prioritise checkbox is a NERV label over each card), not by bx-work-graph, so its lasso, Ctrl/Cmd-click and Shift-click outputs do not reach the Workshop; F-164-T48 moves the Workshop to bx-work-graph and moves the Prioritise checkbox to the card's own selection, so this step now depends on it. The bulk actions on queue and Parked also build on Queue A's F-185 queue state (F-185-T02 Parked). Nothing changed in code",
-    "2026-12-14, part a in #1659 (stays planned): Select mode's checkbox takes Shift for the range from the last picked step in queue order (only cards with a checkbox); the bar shows the count, agent and owner hours and the forecast finish; Change selected (bx-menu) moves every picked step to queue N or a new queue, parks or unparks them in one positions draft (one batched PR); Change state and Change area are refused with a reason in Italian and English; Select their steps adds the picked areas' open steps. Logic in src/workshop-selection.ts (test/workshop-selection.test.ts), browser test test/workshop-bulk-select.browser.mjs (en and it, axe, 320 px). Still open, after F-164-T48: the lasso and Ctrl/Cmd-click (and Shift-click on the card itself) through bx-work-graph's lassoSelect and selectionToggle, routed to the same functions. Assumption, cheap to undo: kept in this step rather than split (F-164 has no step IDs left); owner asked in #1659"
+    "2026-12-14, part a in #1659: Select mode's checkbox takes Shift for the range from the last picked step in queue order (only cards with a checkbox); the bar shows the count, agent and owner hours and the forecast finish; Change selected (bx-menu) moves every picked step to queue N or a new queue, parks or unparks them in one positions draft (one batched PR); Change state and Change area are refused with a reason in Italian and English; Select their steps adds the picked areas' open steps. Logic in src/workshop-selection.ts (test/workshop-selection.test.ts), browser test test/workshop-bulk-select.browser.mjs (en and it, axe, 320 px). Moved to F-225-T01: the lasso and Ctrl/Cmd-click (and Shift-click on the card itself) through bx-work-graph's lassoSelect and selectionToggle, routed to the same functions. Assumption, cheap to undo: kept in this step rather than split (F-164 has no step IDs left); owner asked in #1659",
+    "2026-12-14, owner in chat: \"move in new: lasso and Ctrl-click split into a new step after T48. if not yet done pause this, possibly not needed\". Narrowed to what #1659 built (Shift-click ranges, the selection bar, Change selected); the lasso and Ctrl/Cmd-click moved to F-225-T01 (paused). Implemented with #1659"
   ],
   "dependsOn": [
     "F-164-T04",
-    "bricks:F-017-T15",
     "F-164-T48"
   ],
   "resources": [

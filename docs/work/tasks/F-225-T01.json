@@ -1,0 +1,46 @@
+{
+  "version": 1,
+  "id": "F-225-T01",
+  "parent": "F-225",
+  "title": "Workshop selection: lasso and Ctrl/Cmd-click",
+  "goal": "Workshop selection: lasso and Ctrl/Cmd-click",
+  "status": "planned",
+  "acceptance": [
+    "After F-164-T48, a lasso on empty graph space and a Ctrl/Cmd-click select cards and feed the same selection bar and bulk actions as Shift-click; browser test, axe, en and it."
+  ],
+  "dependsOn": [
+    "F-164-T48"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "3 h agent",
+    "basis": "Estimated 2026-12-14 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-14",
+    "agentHours": 3
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "workshop-and-planning"
+  ],
+  "relates": [
+    {
+      "step": "F-164-T13",
+      "kind": "distinct",
+      "why": "F-164-T13 keeps Shift-click ranges, the selection bar and Change selected (PR #1659); this step adds the lasso and Ctrl/Cmd-click on top, after F-164-T48. Bricks F-017-T15 already has the lasso (bx-work-graph lassoSelect, selectionToggle); NERV only wires it"
+    }
+  ]
+}

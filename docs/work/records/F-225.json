@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "id": "F-225",
+  "kind": "feature",
+  "title": "Workshop selection: lasso and Ctrl/Cmd-click",
+  "priority": "P3",
+  "opened": "2026-12-14",
+  "reviewed": "2026-12-14",
+  "hold": {
+    "state": "Blocked",
+    "why": "owner 2026-12-14: possibly not needed; revisit after F-164-T48"
+  }
+}
