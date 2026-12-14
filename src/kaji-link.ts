@@ -248,6 +248,11 @@ export class KajiLink {
     onChannel?: (baseId: string, channel: HeardChannel | null) => void;
     health?: () => Promise<BaseHealth>;
     onHealth?: (baseId: string, health: HeardHealth) => void;
+    /**
+     * F-135-T03: whether the part that delivers reminders (the scheduler) answers. While it does not, this base sends
+     * no heartbeat and answers none, so a hung main base goes silent to its watcher, as a stopped one does.
+     */
+    alive?: () => Promise<boolean>;
     onRelay?: (from: string, relay: Relay) => Promise<boolean>;
     onChat?: (from: string, message: string, conversation?: string) => Promise<DispatchedReply>;
     offers?: () => string[];
@@ -300,6 +305,7 @@ export class KajiLink {
     this.channel = options.channel;
     this.onChannel = options.onChannel;
     this.health = options.health;
+    this.alive = options.alive;
     this.onHealth = options.onHealth;
     this.onReachable = options.onReachable;
     this.onRelay = options.onRelay;
@@ -424,6 +430,8 @@ export class KajiLink {
   private readonly onSortie:
     ((from: string, sortieId: string) => Promise<{ sortie: unknown; events: unknown[] } | null>) | undefined;
   private readonly health: (() => Promise<BaseHealth>) | undefined;
+  private readonly alive: (() => Promise<boolean>) | undefined;
+  private deliveryDown = false;
   private readonly onHealth: ((baseId: string, health: HeardHealth) => void) | undefined;
   private readonly onReachable: ((baseId: string, peers: string[]) => void) | undefined;
   /** F-107-T02: enrolled peer base IDs this base currently reaches. */
@@ -617,6 +625,11 @@ export class KajiLink {
       );
       fromBase = from;
       if (req.method === 'POST' && req.url === '/kaji/heartbeat') {
+        // F-135-T03: a base whose reminder delivery hangs answers no heartbeat: its watcher hears it as silent.
+        if (this.alive && !(await this.alive())) {
+          reply(503, { error: 'reminder delivery not answering' });
+          return;
+        }
         const hb = JSON.parse(body) as {
           seen?: Record<string, string>;
           health?: unknown;
@@ -1352,6 +1365,16 @@ export class KajiLink {
   async heartbeat(): Promise<void> {
     const me = await this.me();
     if (!me) return;
+    const delivering = !this.alive || (await this.alive());
+    if (delivering === this.deliveryDown) {
+      this.deliveryDown = !delivering;
+      this.log(
+        delivering
+          ? 'Kaji: reminder delivery answers again; heartbeats resume.'
+          : 'Kaji: reminder delivery is not answering; no heartbeat is sent or answered.',
+      );
+    }
+    if (!delivering) return;
     const bases = await this.bases();
     const main = this.watcher ? await this.port.main?.() : undefined;
     await this.port.seen({ [this.baseId]: new Date().toISOString() });

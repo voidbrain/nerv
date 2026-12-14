@@ -56,6 +56,8 @@ store.desktop = liveDesktopControl();
 store.lander?.resume();
 // F-016-T16: a standby, fenced or lease-expired base runs no coordinator tick (the authority check refuses it),
 // quietly; worker-scoped expiry still runs.
+// F-135-T03: when the scheduler last finished a tick; the ping reports it, and the Kaji heartbeat stops when it is old.
+let lastTick = Date.now();
 const schedule = () => {
   try {
     store.tick();
@@ -63,6 +65,7 @@ const schedule = () => {
     if (!(e instanceof CoordinatorAuthorityError)) throw e;
   }
   store.expire();
+  lastTick = Date.now();
 };
 await step('first scheduler tick');
 schedule();
@@ -164,7 +167,7 @@ process.on('message', (value: unknown) => {
       case 'usage.page':
         return store.usage.page(params.before as number | undefined, params.limit as number | undefined);
       case 'runtime.ping':
-        return { role: 'nervous', pid: process.pid };
+        return { role: 'nervous', pid: process.pid, tick: lastTick };
       case 'runtime.doctor':
         return store.serviceDoctor();
       case 'reminders.list': {
