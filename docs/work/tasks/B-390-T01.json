@@ -30,7 +30,12 @@
     "agentHours": 3
   },
   "category": "code",
-  "prs": [],
+  "prs": [
+    {
+      "pr": 1667,
+      "note": "fix: git about a job names its Git folders outright; the job sandbox writes only its own index, HEAD, logs, branch and objects"
+    }
+  ],
   "areas": [
     "coding-agents"
   ]
