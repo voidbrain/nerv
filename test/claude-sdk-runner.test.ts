@@ -214,6 +214,29 @@ describe('F-213-T02: a queue step on the Claude Agent SDK, billed to the API cre
     assert.equal(options.sandbox?.network?.allowLocalBinding, true);
   });
 
+  // B-377-T01: whatever allow rules exist, a job reads only inside its worktree: a PreToolUse hook for Read, Glob, Grep.
+  it('B-377: Read, Glob and Grep outside the worktree are refused by a hook before any allow rule', async () => {
+    const sdk = fakeSdk(() => success());
+    const { deps } = setup();
+    await createClaudeSdkRunner({ ...deps, query: sdk.query })('/tmp/wt', 'p', new AbortController().signal);
+    const matcher = sdk.calls[0]!.options.hooks?.PreToolUse?.find((m) => m.matcher === 'Read|Glob|Grep');
+    assert.ok(matcher, 'a hook for Read, Glob and Grep');
+    assert.equal(matcher.onFailure, 'block');
+    const decide = async (tool_name: string, tool_input: Record<string, unknown>) =>
+      (
+        (await matcher.hooks[0]!({ hook_event_name: 'PreToolUse', tool_name, tool_input } as never, 't', {
+          signal: new AbortController().signal,
+        })) as { hookSpecificOutput?: { permissionDecision?: string } }
+      ).hookSpecificOutput?.permissionDecision;
+    assert.equal(await decide('Read', { file_path: '/tmp/wt/src/a.ts' }), 'allow');
+    assert.equal(await decide('Read', { file_path: '/home/owner/.npmrc' }), 'deny');
+    assert.equal(await decide('Glob', { pattern: 'src/**/*.ts' }), 'allow');
+    assert.equal(await decide('Glob', { pattern: '~/**/.env' }), 'deny');
+    assert.equal(await decide('Glob', { pattern: '*.ts', path: '/home/owner' }), 'deny');
+    assert.equal(await decide('Grep', { pattern: 'key', path: '/tmp/wt/src' }), 'allow');
+    assert.equal(await decide('Grep', { pattern: 'key', glob: '../**' }), 'deny');
+  });
+
   it('denies an edit through a symbolic link that leaves the worktree', async () => {
     const { mkdtempSync, mkdirSync, symlinkSync, rmSync } = await import('node:fs');
     const { tmpdir } = await import('node:os');
