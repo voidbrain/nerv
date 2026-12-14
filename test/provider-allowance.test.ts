@@ -272,3 +272,33 @@ test("F-170-T25: a plan upgrade stays in its fields' ranges: × 1.5 to 20, from 
   assert.deepEqual(upgradeWith(base, { from: 9 }), { ...base, from: 7 });
   assert.equal(upgradeWith(null, { factor: 3 }), null);
 });
+
+test('F-170-T25: an exhausted week delays a night step to the first night after the reset (owner: "delay nights too")', () => {
+  const plan = (drafts: string[]) => [
+    { queue: 2, runner: 'claude' as const, model: 'default', from: '23:00', to: '05:00', batch: null, drafts },
+  ];
+  const nodes = [node('N', { agentHours: 2 }), node('M', { agentHours: 2 })];
+  const nights = (allowance: AllowancePlan) =>
+    forecast(
+      nodes,
+      { queues: 1, hoursPerDay: 8, nights: plan(['alpha:N', 'alpha:M']), allowance },
+      flat,
+      now,
+    ).items.map((i) => [i.id.slice(6), new Date(i.start).toString()]);
+  const reset = now + 2 * DAY; // Wednesday 09:00
+  const at = (y: number, m: number, d: number, h: number) => new Date(y, m, d, h).toString();
+  // 10 h a week, 7 used: N's 2 h fit tonight; M's would make 11 and waits for the night after Wednesday's reset.
+  const week = {
+    queues: { 1: 'claude', 2: 'claude' },
+    providers: [{ provider: 'claude', hours: 10, used: 0.7, resetsAt: reset }],
+  };
+  assert.deepEqual(nights(week), [
+    ['N', at(2030, 0, 7, 23)],
+    ['M', at(2030, 0, 9, 23)],
+  ]);
+  // With room, both share tonight.
+  assert.deepEqual(nights({ ...week, providers: [{ ...week.providers[0]!, used: 0 }] }), [
+    ['N', at(2030, 0, 7, 23)],
+    ['M', new Date(new Date(2030, 0, 7, 23).getTime() + 2 * HOUR).toString()],
+  ]);
+});
