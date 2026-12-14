@@ -4,7 +4,7 @@
   "parent": "B-372",
   "title": "Pin the Timeline what-if test's clock with the shared fixture",
   "goal": "Pin the Timeline what-if test's clock with the shared fixture",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "The test uses test/fixtures/clock.mjs (pinClock, Monday 7 Dec 2026 10:00 UTC) in the page and the server and passes with the machine clock at any time, with the same assertions."
   ],

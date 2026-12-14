@@ -12,27 +12,11 @@ import { makeServer } from '../src/server.ts';
 import { readWorkGraphAnswer } from '../src/live-index.ts';
 import { browser } from './fixtures/browser.mjs';
 import { AXE_SOURCE, axeRun, textContrast } from './fixtures/axe.mjs';
+import { pinClock } from './fixtures/clock.mjs';
 
-// B-372: the CI failure's moment, Monday 14 Dec 2026 00:26 UTC (job 151302272613): the page and the server read it.
-const shift = Date.parse('2026-12-14T00:26:00Z') - Date.now();
-const shiftClock = (/** @type {number} */ by) => {
-  const RealDate = Date;
-  // @ts-expect-error: Date() called as a function is left alone
-  globalThis.Date = class extends RealDate {
-    /** @param {any[]} a */
-    constructor(...a) {
-      // @ts-ignore: the same arguments Date takes
-      if (a.length === 0) super(RealDate.now() + by);
-      // @ts-ignore: the same arguments Date takes
-      else super(...a);
-    }
-    static now() {
-      return RealDate.now() + by;
-    }
-  };
-};
-shiftClock(shift);
-const CLOCK = `(${shiftClock.toString()})(${shift});`;
+// B-372: one fixed clock (a Monday morning) for this process, the server in it and the page. On the real clock, on a
+// Monday from 00:00 to 05:00 the night queue's work went to the night begun on Sunday, outside the week view.
+const CLOCK = pinClock();
 
 const UNSCHEDULED = {
   en: {
