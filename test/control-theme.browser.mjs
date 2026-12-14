@@ -55,6 +55,31 @@ const offenders = (scope, tokens) => `(() => {
   return [...new Set(out)];
 })()`;
 
+/**
+ * B-299-T02 (owner screenshot 2026-12-12: the Workshop toolbar's "Timeline" tooltip light on light in a dark theme):
+ * every visible bx-icon-button's tooltip, shown as a hover shows it, has text and background at 4.5:1 or more. Bricks
+ * draws the tip inverted (background --bx-text, text --bx-surface), so a component map that misses --bx-surface fails.
+ */
+const tipOffenders = (scope) => `(async () => {
+  const rgba = (c) => { const m = c.match(/[\d.]+/g) ?? ['0', '0', '0', '0']; return [+m[0], +m[1], +m[2], m[3] === undefined ? 1 : +m[3]]; };
+  const lum = ([r, g, b]) => { const f = (v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }; return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b); };
+  const buttons = [...document.querySelectorAll(${JSON.stringify(scope)} + ' bx-icon-button')].filter((b) => b.getClientRects().length);
+  const out = [];
+  for (const b of buttons) {
+    b.dispatchEvent(new MouseEvent('mouseenter'));
+    await new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0)));
+    const tip = b.querySelector('[role="tooltip"]');
+    if (tip && !tip.hidden) {
+      const cs = getComputedStyle(tip), [bg, fg] = [rgba(cs.backgroundColor), rgba(cs.color)];
+      const [hi, lo] = [lum(bg), lum(fg)].sort((x, y) => y - x);
+      const ratio = (hi + 0.05) / (lo + 0.05);
+      if (ratio < 4.5) out.push('tooltip "' + tip.textContent.trim() + '": text ' + cs.color + ' on ' + cs.backgroundColor + ' (' + ratio.toFixed(2) + ':1)');
+    }
+    b.dispatchEvent(new MouseEvent('mouseleave'));
+  }
+  return [...new Set(out)];
+})()`;
+
 test(
   'in every theme and accent in dark mode, no control is drawn lighter than its panel',
   { timeout: 600000 },
@@ -126,6 +151,7 @@ test(
         })()`);
           const check = async (where, scope) => {
             for (const o of await evaluate(offenders(scope, tokens))) found.push(`${look$} · ${where}: ${o}`);
+            for (const o of await evaluate(tipOffenders(scope))) found.push(`${look$} · ${where}: ${o}`);
           };
           await evaluate(`localStorage.setItem('nerv.workspace.theme', ${JSON.stringify(JSON.stringify(look))})`);
           await page('Page.navigate', { url: origin + '/workshop' });
