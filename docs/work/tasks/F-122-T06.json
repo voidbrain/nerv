@@ -33,7 +33,12 @@
     "agentHours": 1
   },
   "category": "code",
-  "prs": [],
+  "prs": [
+    {
+      "pr": 1624,
+      "note": "record"
+    }
+  ],
   "areas": [
     "grover-alerts"
   ]
