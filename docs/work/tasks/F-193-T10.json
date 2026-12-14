@@ -1,0 +1,38 @@
+{
+  "version": 1,
+  "id": "F-193-T10",
+  "parent": "F-193",
+  "title": "Trial: split one code step between Claude and a local coder",
+  "goal": "Trial: split one code step between Claude and a local coder",
+  "status": "planned",
+  "acceptance": [
+    "Owner 2026-12-15 in chat, on local models for Workshop steps: \"cant be split? cons?\". On 3 small, already-specified NERV steps: Claude (the claude runner) reads the record and writes the plan and the failing test; a local coder (opencode-local, qwen3-coder:30b or the F-126-T14 winner) writes the code until that test passes, NERV running the checks; Claude reviews the diff. Real model runs: owner OK given 2026-12-15 only for F-126-T14, so this trial asks first.",
+    "Report per step: passed or not, retries, wall time, Claude tokens used compared with a plain claude run of a similar step, and what the review found; a recommendation (use the split for small steps, or not)"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "3 h agent",
+    "basis": "Estimated 2026-12-14 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-14",
+    "agentHours": 3
+  },
+  "category": "evaluation",
+  "prs": [],
+  "areas": [
+    "models-and-pilots"
+  ]
+}
