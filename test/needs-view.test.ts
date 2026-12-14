@@ -198,3 +198,20 @@ test('F-130-T05: the strip counts what needs you, what ended while you were away
   assert.match(busy[2]!.value, /^26 nov \d\d:15$/, 'another day shows its day');
   assert.equal(glanceTiles(glance({ health: 'issue' }), 'en')[3]!.detail, 'a process is down');
 });
+
+test('F-223-T04: a lane card keeps Approve, disabled, with the reason "Approve in Telegram"; other cards unchanged', () => {
+  // Owner 2026-12-14: "disable or hide, but keep it" (only a Telegram tap turns a lane on, F-223-T09).
+  for (const [language, words] of [
+    ['en', 'Approve in Telegram'],
+    ['it', 'Approva su Telegram'],
+  ] as const) {
+    const [lane, other] = needCards(
+      [approval({ id: 'A-lane', tool: 'lane.approve' }), approval({ id: 'A-other', tool: 'reminders.add' })],
+      [],
+      language,
+    );
+    assert.ok(lane?.kind === 'single' && other?.kind === 'single');
+    assert.equal(lane.approveOnlyIn, words);
+    assert.equal(other.approveOnlyIn, null);
+  }
+});
