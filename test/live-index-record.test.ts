@@ -21,6 +21,39 @@ const TOOL = {
   inputSchema: { type: 'object', properties: { ref: STR }, required: ['ref'] },
   annotations: { readOnlyHint: true, destructiveHint: false },
 };
+// F-164-T11: the step's proposals come from record_lookup (coordinator:F-042-T01).
+const LOOKUP = {
+  name: 'record_lookup',
+  description: 'A record or step by repo:ID, with its proposals.',
+  inputSchema: { type: 'object', properties: { ref: STR }, required: ['ref'] },
+  annotations: { readOnlyHint: true, destructiveHint: false },
+};
+const PROPOSALS: Record<string, unknown[]> = {
+  'beta:F-002-T01': [
+    {
+      id: 'C1',
+      title: 'Invented open proposal',
+      detail: 'A **short** detail <script>alert(1)</script>',
+      doc: 'reviews/invented.md#proposals',
+      status: 'open',
+      decided: null,
+      until: null,
+      evidence: null,
+      file: 'docs/work/records/F-002.md',
+    },
+    {
+      id: 'C2',
+      title: 'Invented accepted proposal',
+      detail: null,
+      doc: null,
+      status: 'accepted',
+      decided: '2026-12-01',
+      until: null,
+      evidence: 'ok',
+      file: 'docs/work/records/F-002.md',
+    },
+  ],
+};
 const source = (repo: string, file: string) => ({
   repo,
   file,
@@ -84,8 +117,12 @@ function fakeIndex(): Promise<Server> {
       const json = (result: unknown) =>
         res.setHeader('content-type', 'application/json').end(JSON.stringify({ jsonrpc: '2.0', id: m.id, result }));
       if (m.method === 'initialize') return json({ protocolVersion: '2025-06-18', capabilities: { tools: {} } });
-      if (m.method === 'tools/list') return json({ tools: [TOOL] });
+      if (m.method === 'tools/list') return json({ tools: [TOOL, LOOKUP] });
       const ref = String(m.params.arguments?.ref);
+      if (m.params.name === 'record_lookup') {
+        const l = { version: 1, ref, item: { kind: 'step', proposals: PROPOSALS[ref] ?? [] }, steps: [] };
+        return json({ content: [{ type: 'text', text: JSON.stringify(l) }], structuredContent: l });
+      }
       const a = { version: 1, snapshot: new Date().toISOString(), unknown: [], ref, document: DOCS[ref] ?? null };
       json({ content: [{ type: 'text', text: JSON.stringify(a) }], structuredContent: a });
     });
@@ -119,7 +156,7 @@ describe('F-164-T14 the join: the task panel reads any repository through record
   const roots: string[] = [];
   after(() => roots.forEach((r) => rmSync(r, { recursive: true, force: true })));
 
-  async function setup(granted: boolean) {
+  async function setup(granted: boolean, lookup = false) {
     const home = mkdtempSync(join(tmpdir(), 'nerv-recdoc-'));
     roots.push(home);
     const index = await fakeIndex();
@@ -139,6 +176,17 @@ describe('F-164-T14 the join: the task panel reads any repository through record
                   eva: '00',
                   fingerprint: fingerprint(TOOL),
                 },
+                ...(lookup
+                  ? [
+                      {
+                        server: 'coordinator',
+                        tool: 'record_lookup',
+                        effect: 'read',
+                        eva: '00',
+                        fingerprint: fingerprint(LOOKUP),
+                      },
+                    ]
+                  : []),
               ]
             : [],
         },
@@ -218,6 +266,37 @@ describe('F-164-T14 the join: the task panel reads any repository through record
       });
       assert.equal((await get('ref=beta:F-002')).data.nextAction, null);
       assert.equal((await get('ref=beta:F-002-T01')).data.nextAction, null);
+    } finally {
+      await close();
+    }
+  });
+
+  it("F-164-T11: passes on a step's open proposals from record_lookup, the detail rendered and sanitised", async () => {
+    const { get, close } = await setup(true, true);
+    try {
+      const step = await get('ref=beta:F-002-T01');
+      const list = step.data.proposals as { id: string; title: string; detailHtml: string | null; doc: string }[];
+      assert.deepEqual(
+        list.map((p) => p.id),
+        ['C1'],
+        'only the open one',
+      );
+      assert.equal(list[0]!.title, 'Invented open proposal');
+      assert.match(String(list[0]!.detailHtml), /<strong>short<\/strong>/);
+      assert.doesNotMatch(String(list[0]!.detailHtml), /<script/);
+      assert.equal(list[0]!.doc, 'reviews/invented.md#proposals');
+      assert.deepEqual((await get('ref=beta:F-002')).data.proposals, [], 'none for an item without proposals');
+    } finally {
+      await close();
+    }
+  });
+
+  it('F-164-T11: without the record_lookup grant the record still shows, with no proposals', async () => {
+    const { get, close } = await setup(true);
+    try {
+      const step = await get('ref=beta:F-002-T01');
+      assert.equal(step.data.state, 'ready');
+      assert.deepEqual(step.data.proposals, []);
     } finally {
       await close();
     }
