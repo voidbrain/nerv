@@ -113,6 +113,21 @@ export function nearWhen(at: number, now: number, language: DateLanguage, option
   return `${day} ${d.time}`;
 }
 
+/**
+ * F-181-T45 (owner 2026-12-14, the River's cards against mock2-1440.png): a finish as its time today ("23:30"), its
+ * weekday and time within the week ("Tue 00:00"), else its date ("14 Dec 07:00").
+ */
+export function cardWhen(at: number, now: number, language: DateLanguage, options: { timeZone?: string } = {}): string {
+  const d = formatDate(new Date(at).toISOString(), language, { now: new Date(now), timeZone: options.timeZone });
+  const days = dayNumber(new Date(at), options.timeZone) - dayNumber(new Date(now), options.timeZone);
+  if (days === 0) return d.time;
+  if (days > 0 && days < 7) {
+    const weekday = dateTimeFormat(LOCALE[language], { timeZone: options.timeZone, weekday: 'short' }).format(at);
+    return `${weekday.replace('.', '')} ${d.time}`;
+  }
+  return `${d.short} ${d.time}`;
+}
+
 /** F-181-T05: a calendar day (YYYY-MM-DD) as its weekday, day and month: "Thu 10 Dec", "gio 10 dic". */
 export function dayLabel(day: string, language: DateLanguage): string {
   const [y, m, d] = day.split('-').map(Number);

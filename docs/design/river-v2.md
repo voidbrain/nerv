@@ -240,3 +240,27 @@ Changed: each stacked card's second line says its kind, state, hours and expecte
 | Queue heads | ⋯ menu | F-181-T39 |
 | Milestones | Which are key points | F-181-T36 (owner) |
 | 390 px | As on 2026-12-13: the page header takes about 200 px above the panel | — |
+
+## Second look against the mock (2026-12-14, F-181-T45)
+
+Owner 2026-12-14 in chat on NERV#1681: the step cards "are really not the same" as mock2-1440.png. Also on the live River: "remove col stack, add button each card. stack all is ok", "now is doubled", and "all the void ticks are still work in progress?". Rendered on the mock suite's fixture at 1440 × 1036 on 🧱 Bricks:F-033-T30, F-033-T31 and B-061 (bricks#382, a local build until the next release). Queue A's band is folded in the first picture and stacked in the second.
+
+![Mock beside the build, dark](river-v2/side-by-side-2026-12-14-dark-1440.png)
+
+![Mock beside the build, light](river-v2/side-by-side-2026-12-14-light-1440.png)
+
+![The River as built, dark, both bands stacked](river-v2/built-2026-12-14-second-look-dark-1440.png)
+
+![The River as built, light, both bands stacked](river-v2/built-2026-12-14-second-look-light-1440.png)
+
+| # | Difference | State |
+|---|---|---|
+| 1 | Two-line card: the icons, the ID in bold and the title cut on line 1; kind and state left, hours and finish right on line 2 | matches |
+| 2 | The edge by kind: code blue, docs green, an owner check violet | matches. It goes against B-213 ("card panel color is area"); this is an owner question in the PR |
+| 3 | The running band and its step now outlined in orange; a waiting band dashed | matches |
+| 4 | Band head on one line, "✓ N done" folding the done steps, no bar and no now · next line on a stacked band | partly. The fold, the missing bar and the missing line match. At a 240 px column the head is cut after the count ("11:00 · 0/10 …"): the Stack toggle (new, owner 2026-12-14), "Running" capitalised and "h left (estimate)" take the room. The fold's marker comes before "✓ 3 done", where the mock puts ▸ after it. A folded band keeps its bar (owner 2026-12-11) |
+| 5 | Times "~13:00" today, "~Tue 00:00" this week, the date later | matches |
+| 6 | Queue head | changed by the owner on 2026-12-14: no Stack on the head; each band has its own toggle and Stack all stays. "↑ lands with the next train" is small, muted and right-aligned under the head, which matches |
+| 7 | 🧑 before an owner check's ID | matches (Bricks' face icon, as on the ticks) |
+| — | The doubled now label | fixed in 🧱 Bricks:B-061 |
+| — | Ticks | ✓ done and the ringed dot for the step now are framed; a step to do is a bare empty circle, as the mock's A·14 |

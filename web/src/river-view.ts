@@ -33,6 +33,7 @@ import {
 } from '@voidbrain/bricks/components';
 import {
   riverBlocks,
+  kindEdge,
   riverFind,
   riverPast,
   riverPlan,
@@ -46,7 +47,7 @@ import {
   type RiverPlanBatch,
 } from '../../src/batch-river.ts';
 import type { CodingJobSummary } from '../../src/coding-job-output.ts';
-import { dayLabel, formatDate, monthLabel, nearWhen } from '../../src/dates.ts';
+import { cardWhen, dayLabel, formatDate, monthLabel, nearWhen } from '../../src/dates.ts';
 import { forecast, forecastSettings, isoDay, measuredSpeed, type Forecast } from '../../src/forecast.ts';
 import { whatIfMoves, type WhatIfMove, type WhatIfSide } from '../../src/river-what-if.ts';
 import type { LandingTrainView } from '../../src/landing-zone.ts';
@@ -73,7 +74,7 @@ import { batchRunner, laterRuns, queueLetter, removeLaterRun, runLine, runRows }
 
 /** B-368-T02: how often the River reads its queues, their agents and the landers again. */
 const LIVE_EVERY_MS = 30_000;
-const FOLD_KEY = 'nerv.river.folded';
+const FOLD_KEY = 'nerv.river.foldedBatches';
 const ZOOMS: readonly PoolZoom[] = ['day', 'week', 'month', '3m', '6m', 'all'];
 /** F-181-T26: the plan column widened on this device. */
 const PLAN_WIDE_KEY = 'nerv.river.planWide';
@@ -90,13 +91,14 @@ function storedOpenGroups(): string[] | null {
   }
 }
 
-/** B-338: the queues folded to their counts on this device, by number. */
-function storedFolds(): number[] {
+/** F-181-T45 (owner 2026-12-14, a Stack per band): the batches folded to their ticks on this device, by id. */
+function storedFolds(): string[] {
   try {
-    // The queues stacked as cards before B-338 made the cards the default: that choice no longer applies.
+    // The queues stacked as cards before B-338, and the queues folded before F-181-T45: those choices no longer apply.
     localStorage.removeItem('nerv.river.stacked');
+    localStorage.removeItem('nerv.river.folded');
     const v = JSON.parse(localStorage.getItem(FOLD_KEY) ?? '[]') as unknown;
-    return Array.isArray(v) ? v.filter((q): q is number => Number.isInteger(q) && q > 0) : [];
+    return Array.isArray(v) ? v.filter((q): q is string => typeof q === 'string') : [];
   } catch {
     return [];
   }
@@ -256,7 +258,7 @@ function storedFlag(key: string): boolean {
         [milestones]="pool().milestones"
         [parked]="pool().parked"
         [labels]="labels()"
-        [stacked]="shownNames()"
+        [stacked]="shownIds()"
         [openGroups]="openGroups()"
         [(zoom)]="zoom"
         (openGroupsChange)="keepOpenGroups($event)"
@@ -992,11 +994,6 @@ export class RiverView {
   private clock(at: number): string {
     return formatDate(new Date(at).toISOString(), this.language()).time;
   }
-  /** F-181-T40: a time today as its clock, a later one with its day too ("Tue 8 Dec 11:00"). */
-  private eta(at: number): string {
-    const day = isoDay(at);
-    return (day === isoDay(this.now) ? '' : dayLabel(day, this.language()) + ' ') + this.clock(at);
-  }
   /**
    * F-181-T33 (the mock): a band's line under its steps (🧱 Bricks 0.32.0, F-033-T21): a running batch's step now and
    * its next step with its start ("Alpha:F-001-T04 now · Alpha:F-001-T05 ~00:40"; F-181-T43: the batch's own times);
@@ -1085,7 +1082,6 @@ export class RiverView {
     return plan.map((b) => {
       // F-181-T33 (the mock): a folded queue draws one icon per step (done, running now, to do, the owner's, a
       // "you" mark on an agent step that waits on one); a stacked queue lists its open steps as cards (B-338).
-      const folded = this.folded().includes(b.queue);
       // B-330, F-181-T33 (the mock): a running batch's start is since when it runs, a planned one's its forecast start;
       // the time rail and the band's head say it (🧱 Bricks 0.32.0, F-033-T20).
       const start = b.since ?? times.starts.get(b.id) ?? b.start;
@@ -1100,51 +1096,41 @@ export class RiverView {
         total: b.steps.length,
         hoursLeft: b.hoursLeft,
         status: b.status,
-        steps: folded
-          ? b.steps.map((s) => ({
+        // F-181-T45 (owner 2026-12-14, mock2-1440.png): every step with its state and its card; a folded band draws
+        // the ticks, a stacked one (🧱 Bricks:F-033-T30) folds the done cards into "✓ N done" and shows the next ones
+        // on two lines: ID and title, then kind and state on the left, hours and finish on the right, edged in its
+        // kind's colour.
+        steps: b.steps.map((s) => {
+          const repoId = s.id.slice(0, s.id.indexOf(':'));
+          const kind = s.category ?? (s.owner ? 'owner-check' : null);
+          const now = active.get(b.id) === s.id;
+          const end = times.steps.get(s.id)?.end ?? this.forecastById().get(s.id)?.end;
+          return {
+            id: refName(repos, s.id),
+            area: workGraphAreaStyle(s.area, this.areas()),
+            category: { area: kind ?? 'none', colorSlot: kindEdge(kind), pattern: 'solid' as const },
+            waiting: s.waiting,
+            state: s.done ? ('done' as const) : now ? ('running' as const) : ('todo' as const),
+            owner: s.owner,
+            waitsOnOwner: !s.owner && s.waitsOnOwner,
+            card: {
               id: refName(repos, s.id),
-              area: workGraphAreaStyle(s.area, this.areas()),
-              waiting: s.waiting,
-              state: s.done ? ('done' as const) : active.get(b.id) === s.id ? ('running' as const) : ('todo' as const),
+              title: s.title,
+              projectMark: repos.find((r) => r.id === repoId)?.emoji ?? undefined,
+              projectLabel: repoMark(repos, repoId).name,
               owner: s.owner,
-              waitsOnOwner: !s.owner && s.waitsOnOwner,
-            }))
-          : // B-338: each open step as a full card (project, ID with its project's name, B-295, title), never a bare
-            // icon row: Bricks draws one icon per step for any step with a state, so none is given; the done steps are
-            // counted on the band's meter line.
-            b.steps
-              .filter((s) => !s.done)
-              .map((s) => {
-                const area = workGraphAreaStyle(s.area, this.areas());
-                const repoId = s.id.slice(0, s.id.indexOf(':'));
-                // F-181-T40 (the mock): kind and state, hours and the forecast's expected finish ("code · to do ·
-                // 1 h · ~01:00", its day named when not today); an owner step with no kind is an owner check. F-181-T43:
-                // the finish is the batch's own time when its queue runs, else the forecast's.
-                const kind = s.category ?? (s.owner ? 'owner-check' : null);
-                const end = times.steps.get(s.id)?.end ?? this.forecastById().get(s.id)?.end;
-                return {
-                  id: refName(repos, s.id),
-                  area,
-                  // bx-batch-band edges a card in its step's category style: the area's colour.
-                  category: area,
-                  waiting: s.waiting,
-                  card: {
-                    id: refName(repos, s.id),
-                    title: s.title,
-                    projectMark: repos.find((r) => r.id === repoId)?.emoji ?? undefined,
-                    projectLabel: repoMark(repos, repoId).name,
-                    areaStyle: area,
-                    // The owner's marks (owner 2026-12-10) in words on the card: an agent step waiting on one.
-                    meta: [
-                      ...(kind ? [kinds[kind].toLocaleLowerCase(this.language())] : []),
-                      active.get(b.id) === s.id ? t.rvActive : t.rvBandTodo,
-                      ...(!s.owner && s.waitsOnOwner ? [t.rvBandWaitsOnOwner] : []),
-                      ...(s.hours === null ? [] : [s.hours + ' h']),
-                      ...(end === undefined ? [] : ['~' + this.eta(end)]),
-                    ].join(' · '),
-                  },
-                };
-              }),
+              stateWord: [
+                ...(kind ? [kinds[kind].toLocaleLowerCase(this.language())] : []),
+                s.done ? t.rvBandDone : now ? t.rvActive : t.rvBandTodo,
+                ...(!s.owner && s.waitsOnOwner && !s.done ? [t.rvBandWaitsOnOwner] : []),
+              ].join(' · '),
+              meta: [
+                ...(s.hours === null ? [] : [s.hours + ' h']),
+                ...(end === undefined || s.done ? [] : ['~' + cardWhen(end, this.now, this.language())]),
+              ].join(' · '),
+            },
+          };
+        }),
         dependsOn: this.dependencyLines() ? b.dependsOn : [],
         // F-181-T33: a running batch lands with the next train, said while a train lands (🧱 Bricks 0.31.0).
         ...(b.zone === 'running' && landing ? { lands: t.rvLands } : {}),
@@ -1155,9 +1141,14 @@ export class RiverView {
    * B-338: the queues folded to their counts (their numbers), kept on this device; every other queue shows its steps as
    * cards (bx-river's stacked look), and All steps shows every queue's.
    */
-  private readonly folded = signal<readonly number[]>(storedFolds());
-  protected readonly shownNames = computed(() => this.queueNames().filter((_, i) => !this.folded().includes(i + 1)));
-  protected readonly shownAll = computed(() => this.shownNames().length === this.queueNames().length);
+  private readonly folded = signal<readonly string[]>(storedFolds());
+  /** F-181-T45: the bands shown stacked: every band but the folded ones. */
+  protected readonly shownIds = computed(() =>
+    this.plan()
+      .map((b) => b.id)
+      .filter((id) => !this.folded().includes(id)),
+  );
+  protected readonly shownAll = computed(() => this.plan().every((b) => !this.folded().includes(b.id)));
   /** B-338: whether a batch of NERV's queue store runs; else the river says why Running is empty. */
   protected readonly running = computed(() => this.plan().some((b) => b.zone === 'running'));
   protected keepPlanWide(on: boolean): void {
@@ -1178,30 +1169,28 @@ export class RiverView {
       /* Private mode: the choice lasts this page. */
     }
   }
-  private keepFolds(queues: readonly number[]): void {
-    this.folded.set(queues);
+  private keepFolds(ids: readonly string[]): void {
+    this.folded.set(ids);
     try {
-      localStorage.setItem(FOLD_KEY, JSON.stringify(queues));
+      localStorage.setItem(FOLD_KEY, JSON.stringify(ids));
     } catch {
       /* Private mode: the choice lasts this page. */
     }
   }
-  protected stackToggle(name: string): void {
-    const q = this.queueNames().indexOf(name) + 1;
-    if (!q) return;
+  /** F-181-T45 (owner 2026-12-14, "add button each card"): a band's own Stack toggle, with its batch id. */
+  protected stackToggle(id: string): void {
     const now = this.folded();
-    this.keepFolds(now.includes(q) ? now.filter((x) => x !== q) : [...now, q]);
+    this.keepFolds(now.includes(id) ? now.filter((x) => x !== id) : [...now, id]);
   }
   /** F-181-T39: the queue head's ⋯ menu; a queue past the queues in parallel is set for later. */
   private readonly queueMenu = viewChild(QueueMenu);
   private readonly chat = inject(ChatOpen);
   protected openQueueMenu(name: string, x: number, y: number): void {
     const later = !this.queueNames().includes(name);
-    this.queueMenu()?.openAt(name, later ? 'later' : this.shownNames().includes(name) ? 'stacked' : 'folded', x, y);
+    this.queueMenu()?.openAt(name, later ? 'later' : 'running', x, y);
   }
   protected queueAction({ queue, action }: { queue: string; action: QueueAction }): void {
-    if (action === 'stack') this.stackToggle(queue);
-    else if (action === 'ask') this.chat.open.set(true);
+    if (action === 'ask') this.chat.open.set(true);
     else {
       const index = this.riverQueues().findIndex((q) => (typeof q === 'string' ? q : q.name) === queue);
       const later = index - this.queueNames().length;
@@ -1209,7 +1198,7 @@ export class RiverView {
     }
   }
   protected showAll(on: boolean): void {
-    this.keepFolds(on ? [] : this.queueNames().map((_, i) => i + 1));
+    this.keepFolds(on ? [] : this.plan().map((b) => b.id));
   }
   /** F-181-T09: the last search and where it found the step, null before any. */
   private readonly search = signal<{ query: string; at: RiverFound | null } | null>(null);
@@ -1507,10 +1496,15 @@ export class RiverView {
         owner: t.rvBandOwner,
         waitsOnOwner: t.rvBandWaitsOnOwner,
         you: t.rvBandYou,
+        // F-181-T45 (🧱 Bricks:F-033-T26): a stacked band's "+ 2 more" and a queued one's "8 steps · 16 h".
+        more: t.rvBandMore,
+        stepCount: t.rvPoolSteps,
+        hours: t.rvPoolHours,
       },
       // B-368: a store batch with every step done or skipped reads Finished until its sweep.
       status: { running: t.rvRunning, waiting: t.rvWaiting, done: t.rvFinished, blocked: t.rvBlocked },
-      done: t.rvDone,
+      // F-181-T45 (mock2-1440.png): the head's count without a word, "6/10 · 5 h left".
+      done: '',
       hoursLeft: t.rvHoursLeft,
       landing: t.rvLanding,
       // F-181-T21: the what-if's summary line and the A/B split (🧱 Bricks F-033-T12).

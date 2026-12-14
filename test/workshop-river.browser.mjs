@@ -43,15 +43,14 @@ const WORDS = {
     day: 'Day',
     zooms: ['Day', 'Week', 'Month', '3 months', '6 months', 'All'],
     toNow: /Now$/,
-    stack: 'Stack Queue B',
     lineFrom: 'Line from',
     lineTo: 'to',
     pickDay: /^Pick a day to see its sessions and nights\.$/m,
     widen: 'Widen the plan',
     stackAll: 'Stack all',
     plannedInfo: 'A plan, set here or in the Timeline: the running agents do not read it yet.',
-    kept: /1\/10 done[\s\S]*9 h left \(estimate\)/,
-    plannedBand: /0\/10 done/,
+    kept: /1\/10 · [\s\S]*9 h left \(estimate\)/,
+    plannedBand: /0\/10 · /,
     runningBand: 'Running',
     since: 'since',
     claimed: /claimed · \d\d:\d\d/,
@@ -84,11 +83,10 @@ const WORDS = {
     day: 'Giorno',
     zooms: ['Giorno', 'Settimana', 'Mese', '3 mesi', '6 mesi', 'Tutto'],
     toNow: /Adesso$/,
-    stack: 'Impila Coda B',
     stackAll: 'Impila tutto',
     plannedInfo: 'Un piano, impostato qui o nella Timeline: gli agenti in esecuzione non lo leggono ancora.',
-    kept: /1\/10 fatti[\s\S]*9 h rimaste \(stima\)/,
-    plannedBand: /0\/10 fatti/,
+    kept: /1\/10 · [\s\S]*9 h rimaste \(stima\)/,
+    plannedBand: /0\/10 · /,
     runningBand: 'In corso',
     since: 'avviato',
     claimed: /preso · \d\d:\d\d/,
@@ -217,19 +215,21 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           await evaluate(`${button('wg-view-river')}.click()`);
           await until(`!!${river}?.querySelector('bx-river bx-batch-band')`, 10000);
           // F-181-T06: the bands speak the page's language (bx-river passes the band words, 🧱 Bricks F-033-T04).
+          // F-181-T45 (deliberate change, mock2-1440.png): the count has no word ("0/10"); the band's other words do.
           assert.match(
             await evaluate(`${river}.querySelector('bx-batch-band').textContent`),
-            language === 'it' ? /fatti/ : /done/,
+            language === 'it' ? /h rimaste/ : /h left/,
           );
 
           // One column per queue, the running batches, the queued one and the step a later batch takes.
-          // Bricks 0.23.0 (F-033-T11): each head holds the queue's name and a Stack toggle named in the page's words.
+          // F-181-T45 (deliberate change, owner 2026-12-14, "remove col stack"): each head holds the queue's name and
+          // no Stack toggle; each band has its own (🧱 Bricks:F-033-T31).
           const heads = await evaluate(
-            `[...${river}.querySelectorAll('.bx-rv-head')].map((h) => [h.querySelector('.bx-rv-head-name').textContent.trim(), h.querySelector('.bx-rv-stack').getAttribute('aria-label')])`,
+            `[...${river}.querySelectorAll('.bx-rv-head')].map((h) => [h.querySelector('.bx-rv-head-name').textContent.trim(), h.querySelectorAll('.bx-rv-stack').length])`,
           );
           assert.equal(heads.length, 2);
           assert.equal(heads[1][0].replace(/\u00a0/g, ' '), words.queue);
-          assert.equal(heads[1][1].replace(/\u00a0/g, ' '), words.stack);
+          assert.equal(heads[1][1], 0);
           // F-170-T22: the queue count is a plan, said in words until the running queues drive it; F-181-T33 (the
           // mock, replacing F-181-T17's Planned word and info button): one muted line closes the Run block.
           assert.equal(
@@ -301,6 +301,8 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           );
           // F-181-T18: after a scroll away from the now line, the Now button brings it back into view.
           const area = `${river}.querySelector('bx-river .bx-rv-scroll')`;
+          // F-181-T45: the folded cards (🧱 Bricks:F-033-T26) let the river fit; a short scroll area makes it scroll.
+          await evaluate(`${area}.style.maxHeight = '240px'`);
           await evaluate(`${area}.scrollTop = ${area}.scrollHeight`);
           await until(`!!${river}.querySelector('.bx-rv-nowbtn')`, 5000);
           assert.match(await evaluate(`${river}.querySelector('.bx-rv-nowbtn').textContent.trim()`), words.toNow);
@@ -310,6 +312,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
             5000,
           );
           await evaluate(`${area}.scrollTop = 0`);
+          await evaluate(`${area}.style.maxHeight = ''`);
 
           // B-338 (owner 2026-12-12, ten › marks and no step on every batch card): each band lists its open steps as
           // step cards (project, ID, title), never a bare row of icons; its done steps are counted on its meter line.
@@ -317,7 +320,9 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           const cards = (b) =>
             `[...${river}.querySelectorAll('[data-batch-id="${b}"] .bx-bb-stack > bx-step-card')].map((c) => c.innerText.replace(/\\s+/g, ' ').trim())`;
           await until(
-            `${river}.querySelectorAll('[data-batch-id="q1-b1"] .bx-bb-stack > bx-step-card').length === 9`,
+            // F-181-T45 (deliberate change, 🧱 Bricks:F-033-T26 as mock2-1440.png): the next four open steps as cards,
+            // the rest folded into "+ N more".
+            `${river}.querySelectorAll('[data-batch-id="q1-b1"] .bx-bb-stack > bx-step-card').length === 4`,
             5000,
           );
           assert.equal(await evaluate(`${river}.querySelectorAll('.bx-bb-steps').length`), 0, 'no bare icon row');
@@ -328,15 +333,28 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
             q1.some((c) => /Invented step 3\b/.test(c) && c.includes(words.running)),
             `the claimed step says it runs: ${JSON.stringify(q1)}`,
           );
-          assert.equal((await evaluate(cards('q1-b2'))).length, 3, 'the queued batch lists its steps too');
-          const stackOf = (i) => `${river}.querySelectorAll('.bx-rv-head .bx-rv-stack')[${i}]`;
+          // F-181-T45 (deliberate change, as the mock's B·8): a queued band folds its cards into "N steps · H h".
+          assert.match(
+            await evaluate(`${river}.querySelector('[data-batch-id="q1-b2"] .bx-bb-stack summary').textContent`),
+            /^\s*3 \S+ · /,
+          );
+          // F-181-T45: each band's own Stack toggle (🧱 Bricks:F-033-T31); folds kept by batch id.
+          const stackOf = (i) =>
+            `${river}.querySelector('[data-batch-id="${['q1-b1', 'q2-b1'][i]}"] .bx-bb-stack-toggle')`;
           assert.equal(await evaluate(`${stackOf(0)}.getAttribute('aria-pressed')`), 'true', 'steps shown by default');
           await evaluate(`${stackOf(0)}.click()`);
           await until(`${stackOf(0)}.getAttribute('aria-pressed') === 'false'`, 5000);
-          assert.equal((await evaluate(cards('q1-b1'))).length, 0, 'folded to its count');
+          // F-181-T45: a band's cards, inside its folds too (a queued band folds them, 🧱 Bricks:F-033-T26).
+          const anyCards = (b) =>
+            `${river}.querySelectorAll('[data-batch-id="${b}"] .bx-bb-stack bx-step-card').length`;
+          assert.equal(await evaluate(anyCards('q1-b1')), 0, 'folded to its count');
           assert.match(await evaluate(`${river}.querySelector('[data-batch-id="q1-b1"]').textContent`), words.kept);
-          assert.ok((await evaluate(cards('q2-b1'))).length > 0, 'the other queue keeps its steps');
-          assert.equal(await evaluate(`localStorage.getItem('nerv.river.folded')`), '[1]', 'kept on this device');
+          assert.ok((await evaluate(anyCards('q2-b1'))) > 0, 'the other band keeps its steps');
+          assert.equal(
+            await evaluate(`localStorage.getItem('nerv.river.foldedBatches')`),
+            '["q1-b1"]',
+            'kept on this device',
+          );
           // All steps, a switch in the river's toolbar, shows every queue's steps, and folds every queue again.
           const all = `document.querySelector('[data-testid="rv-stack-all"]')`;
           assert.equal(
@@ -345,7 +363,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           );
           await evaluate(`${all}.click()`);
           await until(`${stackOf(0)}.getAttribute('aria-pressed') === 'true'`, 5000);
-          assert.equal(await evaluate(`localStorage.getItem('nerv.river.folded')`), '[]');
+          assert.equal(await evaluate(`localStorage.getItem('nerv.river.foldedBatches')`), '[]');
           await evaluate(AXE_SOURCE);
           assert.deepEqual(await evaluate(AXE), { violations: [], undecided: [] }, 'axe, every queue with its steps');
           await evaluate(`${all}.click()`);
@@ -353,12 +371,12 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
             `${stackOf(0)}.getAttribute('aria-pressed') === 'false' && ${stackOf(1)}.getAttribute('aria-pressed') === 'false'`,
             5000,
           );
-          assert.equal((await evaluate(cards('q2-b1'))).length, 0, 'every queue folded');
+          assert.equal(await evaluate(anyCards('q2-b1')), 0, 'every band folded');
           await evaluate(`${all}.click()`);
           await until(`${stackOf(1)}.getAttribute('aria-pressed') === 'true'`, 5000);
 
           // F-181-T24: a stacked band's step card opens that step's task panel (🧱 Bricks:B-041 passes its click on).
-          const stacked = `[...${river}.querySelectorAll('[data-batch-id="q2-b1"] .bx-bb-stack > bx-step-card')].at(-1)`;
+          const stacked = `[...${river}.querySelectorAll('[data-batch-id="q1-b1"] .bx-bb-stack > bx-step-card')].at(-1)`; // F-181-T45: q2-b1 waits, its cards folded
           const stackedId = await evaluate(`${stacked}.querySelector('button').innerText.match(/F-\\d+-T\\d+/)[0]`);
           await evaluate(`${stacked}.querySelector('button').click()`);
           await until(

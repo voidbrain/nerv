@@ -175,12 +175,13 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
             await evaluate(`${band}.querySelector('.bx-bb-head').textContent.replace(/\\s+/g, ' ')`),
             /^ ?A·1\b.*\d\d:\d\d · 3\/10/,
           );
-          assert.match(await evaluate(`${band}.querySelector('.bx-bb-note').textContent.trim()`), w.note);
           // F-181-T45 (owner 2026-12-14, "remove col stack, add button each card"): no Stack on the queue heads; each
           // band has its own toggle.
           assert.equal(await evaluate(`${river}.querySelectorAll('.bx-rv-head .bx-rv-stack').length`), 0);
           await evaluate(`${band}.querySelector('.bx-bb-stack-toggle').click()`);
           await until(`${river}.querySelectorAll('[data-batch-id="q1-b1"] .bx-bb-steps li').length === 10`, 5000);
+          // Folded, the note under the ticks (a stacked band has none, 🧱 Bricks:F-033-T30).
+          assert.match(await evaluate(`${band}.querySelector('.bx-bb-note').textContent.trim()`), w.note);
           const icons = await evaluate(
             `[...${river}.querySelectorAll('[data-batch-id="q1-b1"] .bx-bb-steps li')].map((l) => l.dataset.state + (l.hasAttribute('data-owner') ? '+owner' : ''))`,
           );
