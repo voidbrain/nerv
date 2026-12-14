@@ -1066,7 +1066,7 @@ export const underDialog = (html: string): string =>
       color: var(--text);
       min-width: 7em;
     }
-    /* F-166-T24: the panel's table of procedures scrolls on its own at phone width. */
+    /* The panel's table of procedures scrolls on its own at phone width. */
     .procedures {
       min-width: 0;
     }
