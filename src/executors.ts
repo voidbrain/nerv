@@ -671,7 +671,7 @@ const rawToolDocs: ToolDoc[] = [
     name: 'solution.positions_pr',
     effect: 'write-external',
     about:
-      'Opens the coordinator PR for the Now pins, area positions and area order behind Orange owner approval: re-validates them against the bases the Workshop loaded, commits in a temporary worktree and pushes; never merges.',
+      'Opens the coordinator PR for the Pinned steps, area positions and area order behind Orange owner approval: re-validates them against the bases the Workshop loaded, commits in a temporary worktree and pushes; never merges.',
     args: '{"positions"?: {"now": string[], "areas": {area: string[]}}, "positionsBase"?: string, "areaOrder"?: string[], "areasBase"?: string}',
   },
   {
