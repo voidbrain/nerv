@@ -97,18 +97,17 @@ for (const scheme of /** @type {const} */ (['dark', 'light'])) {
             assert.ok(r.pickInside, `B-396: ${r.stepId}'s checkbox is inside the row`);
           }
 
-          // B-398: the menu button's tooltip, shown on hover, reads against its own background.
-          const at = await evaluate(
-            `(() => { const b = document.querySelector('[data-testid="wg-menu"] button').getBoundingClientRect(); return { x: b.x + b.width / 2, y: b.y + b.height / 2 }; })()`,
-          );
-          await page('Input.dispatchMouseEvent', { type: 'mouseMoved', x: at.x, y: at.y });
-          await until(`!!document.querySelector('[data-testid="wg-menu"] [role="tooltip"]:not([hidden])')`, 5000);
+          // B-398: a card's menu button and a toolbar button: each tooltip, shown on hover, reads against its background.
           await evaluate(AXE_SOURCE);
-          assert.deepEqual(
-            await evaluate(axeRun('[data-testid="wg-menu"] [role="tooltip"]:not([hidden])')),
-            NO_FINDINGS,
-            'B-398: axe on the shown tooltip',
-          );
+          for (const id of ['wg-menu', 'wg-expand-all']) {
+            const at = await evaluate(
+              `(() => { const b = document.querySelector('[data-testid="${id}"] button').getBoundingClientRect(); return { x: b.x + b.width / 2, y: b.y + b.height / 2 }; })()`,
+            );
+            await page('Input.dispatchMouseEvent', { type: 'mouseMoved', x: at.x, y: at.y });
+            const tip = `[data-testid="${id}"] [role="tooltip"]:not([hidden])`;
+            await until(`!!document.querySelector('${tip}')`, 5000);
+            assert.deepEqual(await evaluate(axeRun(tip)), NO_FINDINGS, `B-398: axe on ${id}'s tooltip`);
+          }
           assert.deepEqual(errors, [], 'no page errors');
         });
       } finally {
