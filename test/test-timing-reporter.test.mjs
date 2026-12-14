@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, it } from 'node:test';
 import { summarize } from '../tools/test-timing-reporter.mjs';
-import { exitWithOwner } from './fixtures/exit-with-owner.mjs';
+import { exitWithOwner } from './fixtures/exit-with-owner.ts';
 
 /** @type {string[]} */
 const dirs = [];

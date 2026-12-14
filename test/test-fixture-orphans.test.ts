@@ -32,7 +32,7 @@ async function killedMidRun(file: string, fixture: RegExp) {
     stdio: 'ignore',
     detached: true,
   });
-  let left: { pid: number; args: string }[] = [];
+  let left: { pid: number; args: string }[];
   try {
     const until = Date.now() + 60_000;
     while (!under(root).some((p) => fixture.test(p.args))) {

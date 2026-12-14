@@ -14,7 +14,7 @@ import {
 import { nervUpdate } from '../src/nerv-update.ts';
 import { processAlive } from '../src/node-lifecycle-apply.ts';
 import { releaseUnresolvedStop } from '../src/lifecycle-unresolved-stop.ts';
-import { exitWithOwner } from './fixtures/exit-with-owner.mjs';
+import { exitWithOwner } from './fixtures/exit-with-owner.ts';
 
 // B-270: a descendant still exiting when the service leaves launchd made the stop fail at once, left the operation
 // uncertain and fenced every later update until a hand-made lifecycle-release. Real processes, fixture service manager.
