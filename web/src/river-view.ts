@@ -415,7 +415,7 @@ function storedFlag(key: string): boolean {
       flex: none;
       margin-block-end: var(--bx-space-3);
     }
-    /* F-181-T38: the column's four Bricks cards on the workspace tokens. Interim until 🧱 Bricks:F-033-T28 (a quiet
+    /* F-181-T38: the column's four Bricks cards on the workspace tokens. Interim until 🧱 Bricks:F-033-T29 (a quiet
        card head: the title in sentence case with no rule under the head, as the mock draws Run, Planned, Unplanned;
        a slot card without the step card's 88 px minimum). */
     .rv-plan {
