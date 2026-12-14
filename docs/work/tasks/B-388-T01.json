@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "id": "B-388-T01",
+  "parent": "B-388",
+  "title": "Failing test, then a Codex or OpenCode job cannot change the repository's shared Git config",
+  "goal": "Failing test, then a Codex or OpenCode job cannot change the repository's shared Git config",
+  "status": "planned",
+  "acceptance": [
+    "A Codex or OpenCode job cannot change <common git dir>/config (as jobSandbox denies it for Claude jobs), or NERV's git commands on job branches ignore the repository config; a test proves a planted gpg.program or hook path does not run"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "2 h agent",
+    "basis": "Estimated 2026-12-14 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-14",
+    "agentHours": 2
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 1660,
+      "note": "recorded"
+    }
+  ],
+  "areas": [
+    "coding-agents"
+  ]
+}
