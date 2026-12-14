@@ -1,0 +1,40 @@
+{
+  "version": 1,
+  "id": "F-222-T01",
+  "parent": "F-222",
+  "title": "Design note: lane approval and its threat model",
+  "goal": "An owner-reviewable design for approving a lane of coding jobs once, with its threat model",
+  "status": "planned",
+  "acceptance": [
+    "docs/decisions/lane-approval.md: what a lane is (one repository, an ordered list of step IDs, one runner and model, a dollar cap and/or a job count) and that each job of the lane still starts as its own action, logged as one, shown on the Blue card history as \"covered by lane <id>\"",
+    "Threat model: what a lane may never cover (any Pattern Blue action other than coding.start_job, a step not in the list, another repo, runner or model, pushing to main or merging, raising its own cap); how it stops and returns to per-job approval (a step outside the list, a different repo, runner or model, the cap reached, a failed job, the owner revoking it); nothing else about Pattern Blue changes",
+    "How the dollar cap is counted against api_credit_spend (per-job cost after each job and before the next starts; a job that would pass the cap is not started), and the job count",
+    "How a lane shows in the approvals view and in Telegram (approve, active lane, stopped with reason, revoke); reviewed in a fresh context before F-222-T02"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "2 h agent",
+    "basis": "Estimated 2026-12-14 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-14",
+    "agentHours": 2
+  },
+  "category": "docs",
+  "prs": [],
+  "areas": [
+    "security"
+  ]
+}

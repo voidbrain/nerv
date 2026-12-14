@@ -1,0 +1,41 @@
+{
+  "version": 1,
+  "id": "F-222-T02",
+  "parent": "F-222",
+  "title": "Owner: review and approve the lane approval design",
+  "goal": "The owner approves, changes or declines the lane design before any code",
+  "status": "planned",
+  "acceptance": [
+    "The owner reads docs/decisions/lane-approval.md (from F-222-T01) and answers in chat ok, changes or no; the answer and its date go in the note and in F-222's Notes; F-222-T03 to F-222-T05 start only after an ok"
+  ],
+  "dependsOn": [
+    "F-222-T01"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.25 h owner",
+    "basis": "Estimated 2026-12-14. Not a measurement.",
+    "reviewed": "2026-12-14",
+    "agentHours": 0,
+    "ownerHours": 0.25,
+    "ownerKind": "decision"
+  },
+  "category": "owner-check",
+  "prs": [],
+  "areas": [
+    "security"
+  ]
+}

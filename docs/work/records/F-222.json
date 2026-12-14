@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "F-222",
+  "kind": "feature",
+  "title": "Lane approval: the owner approves a lane of coding jobs once (one repo, listed steps, one runner and model, a cap)",
+  "priority": "P2",
+  "opened": "2026-12-14",
+  "reviewed": "2026-12-14"
+}
