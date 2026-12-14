@@ -7,7 +7,8 @@
   "status": "planned",
   "acceptance": [
     "From F-178-T06: the 20 panels share one Bricks shell (title line, count line, actions, body, folded state), so a panel looks and behaves the same on every page; a Bricks step first if no part fits (Bricks first)",
-    "Browser tests; axe; en and it; the style guide names the shell"
+    "Browser tests; axe; en and it; the style guide names the shell",
+    "2026-12-14 (Queue N6, branch feat/f166-t27-coding-usage): skipped, not started: the one panel shell is bx-card, and F-130-T24 waits on the owner's answer about bx-card's head rule (a visible change on every panel); this step follows that answer."
   ],
   "dependsOn": [
     "F-178-T06"
