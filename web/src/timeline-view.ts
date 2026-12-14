@@ -125,7 +125,7 @@ function readKept(): { zoom: GanttZoom; rows: TimelineRows } {
         }
       </p>
       <!-- F-170-T25: each provider's weekly allowance, and the what-if: each queue's agent and a plan upgrade. -->
-      <details class="tl-sec" data-testid="tl-sec-providers">
+      <details class="tl-sec tl-prov" data-testid="tl-sec-providers">
         <summary class="tl-h">{{ t().tlProviders }}</summary>
         <p class="meta tl-allow" data-testid="tl-allowances">
           @for (line of allowanceLines(); track line) {
@@ -134,7 +134,7 @@ function readKept(): { zoom: GanttZoom; rows: TimelineRows } {
             {{ t().tlAllowanceNone }}
           }
         </p>
-        <p class="tl-bar">
+        <p class="tl-bar tl-settings">
           @for (q of agentQueues(); track q.queue) {
             <label
               >{{ q.label }}
@@ -146,7 +146,7 @@ function readKept(): { zoom: GanttZoom; rows: TimelineRows } {
             >
           }
         </p>
-        <p class="tl-bar">
+        <p class="tl-bar tl-settings">
           <label
             >{{ t().tlUpgrade }}
             <select data-testid="tl-upgrade" (change)="setUpgrade({ provider: $any($event.target).value })">
@@ -495,6 +495,11 @@ function readKept(): { zoom: GanttZoom; rows: TimelineRows } {
       padding: 4px 8px;
       border: 1px solid var(--border);
       border-radius: 4px;
+    }
+    /* F-170-T25: the what-if's fields in rows, each label over its field, without the page's label and input margins. */
+    .tl-prov label,
+    .tl-prov label :is(select, input) {
+      margin: 0;
     }
     .tl-allow {
       display: flex;
