@@ -1,0 +1,37 @@
+{
+  "version": 1,
+  "id": "B-379-T01",
+  "parent": "B-379",
+  "title": "Give pantry.check a now the test fixes, then the test passes on any date",
+  "goal": "Give pantry.check a now the test fixes, then the test passes on any date",
+  "status": "planned",
+  "acceptance": [
+    "The pantry test passes on any date: the check takes a fixed now in the test"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.5 h agent",
+    "basis": "Estimated 2026-12-14 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-14",
+    "agentHours": 0.5
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "ci-and-tests"
+  ]
+}
