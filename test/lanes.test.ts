@@ -98,17 +98,18 @@ function setup(opts: { commit?: boolean; cost?: number; fail?: boolean; dayUsd?:
   const beta = repoWith(root, 'beta', ['F-002-T01']);
   const home = join(root, 'home');
   mkdirSync(home);
-  writeFileSync(
-    join(home, 'config.json'),
-    JSON.stringify({
-      timeZone: 'UTC',
-      apiCredit: { jobUsd: 1, dayUsd: opts.dayUsd ?? 10 },
-      codingRepos: [
-        { id: 'alpha', localPath: alpha.local, defaultBranch: 'main' },
-        { id: 'beta', localPath: beta.local, defaultBranch: 'main' },
-      ],
-    }),
-  );
+  const baseConfig = {
+    timeZone: 'UTC',
+    apiCredit: { jobUsd: 1, dayUsd: opts.dayUsd ?? 10 },
+    codingRepos: [
+      { id: 'alpha', localPath: alpha.local, defaultBranch: 'main' },
+      { id: 'beta', localPath: beta.local, defaultBranch: 'main' },
+    ],
+  };
+  /** F-223-T10: rewrites config.json with these fields added (language, watch quiet hours). */
+  const config = (extra: Record<string, unknown> = {}) =>
+    writeFileSync(join(home, 'config.json'), JSON.stringify({ ...baseConfig, ...extra }));
+  config();
   const store = new Store(join(home, 'nerv.db'), undefined, { home });
   const fake = fakeRunnerDeps(store, opts);
   const inbox: string[] = [];
@@ -183,7 +184,7 @@ function setup(opts: { commit?: boolean; cost?: number; fail?: boolean; dayUsd?:
     store.close();
     rmSync(root, { recursive: true, force: true });
   };
-  return { store, alpha, beta, act, start, lane, inbox, localRuns, budgets: fake.budgets, close };
+  return { store, alpha, beta, act, start, lane, inbox, localRuns, budgets: fake.budgets, close, config };
 }
 
 describe('F-223-T05: nerv lane propose refuses what a lane cannot be', () => {
@@ -811,6 +812,104 @@ describe('F-223-T07: lanes for local runners, capped by a job count and time ins
         .catch((e: Error) => ({ reason: e.message }));
       assert.doesNotMatch(r.reason, /^covered by lane/);
       assert.equal(t.store.lanes.get(laneId)?.refs[0]!.state, 'pending');
+    } finally {
+      t.close();
+    }
+  });
+});
+
+describe('F-223-T10: the owner hears when a lane stops by itself', () => {
+  const notices = (store: Store) =>
+    store
+      .inboxPage()
+      .items.map((i) => i.message)
+      .filter((m) => /^(Lane|La lane) lane-/.test(m));
+  /** Quiet hours around now (UTC), so the watch is quiet whatever the time of the run. */
+  const quietNow = () => {
+    const at = (ms: number) => new Date(Date.now() + ms).toISOString().slice(11, 16);
+    return { watch: { triggers: [], quietHours: { from: at(-3_600_000), until: at(3_600_000) } } };
+  };
+
+  it('a lane stopped at its job count sends one notice naming the steps it did not reach', async () => {
+    const t = setup();
+    try {
+      const laneId = await t.lane(['alpha:F-001-T01', 'beta:F-002-T01', 'alpha:F-001-T02', 'alpha:F-001-T03'], 0, {
+        jobs: 2,
+      });
+      const starter = new LaneStarter({ next: async () => t.store.laneStarts(), act: (a) => t.act(a) });
+      await starter.tick();
+      await starter.tick();
+      assert.equal(t.store.lanes.get(laneId)?.state, 'stopped');
+      t.store.laneStarts();
+      const sent = notices(t.store);
+      assert.equal(sent.length, 1, 'one notice, never repeated');
+      assert.match(sent[0]!, new RegExp(`^Lane ${laneId} stopped: its job count \\(2\\) is reached\\.`));
+      assert.match(sent[0]!, /Not reached: alpha:F-001-T02, alpha:F-001-T03\./);
+    } finally {
+      t.close();
+    }
+  });
+
+  it('a lane that expires sends one notice, in Italian when the owner speaks Italian', async () => {
+    const t = setup();
+    try {
+      t.config({ language: 'it' });
+      const laneId = await t.lane(['alpha:F-001-T01', 'beta:F-002-T01']);
+      t.store.db
+        .prepare('UPDATE lanes SET expires=? WHERE id=?')
+        .run(new Date(Date.now() - 1000).toISOString(), laneId);
+      assert.deepEqual(t.store.laneStarts(), []);
+      t.store.laneStarts();
+      const sent = notices(t.store);
+      assert.equal(sent.length, 1);
+      assert.match(sent[0]!, new RegExp(`^La lane ${laneId} si è fermata: è scaduta\\.`));
+      assert.match(sent[0]!, /Passi non raggiunti: alpha:F-001-T01, beta:F-002-T01\./);
+    } finally {
+      t.close();
+    }
+  });
+
+  it('a lane stopped on two failures names the steps it did not reach', async () => {
+    const t = setup({ commit: false });
+    try {
+      const laneId = await t.lane(['alpha:F-001-T01', 'alpha:F-001-T02', 'alpha:F-001-T03']);
+      await t.start(laneId, 'alpha', 'F-001-T01');
+      await t.start(laneId, 'alpha', 'F-001-T02');
+      const sent = notices(t.store);
+      assert.equal(sent.length, 1);
+      assert.match(sent[0]!, /stopped: two failed jobs in a row/);
+      assert.match(sent[0]!, /Not reached: alpha:F-001-T03\./);
+    } finally {
+      t.close();
+    }
+  });
+
+  it('during the watch quiet hours the notice waits, and goes out once they end', async () => {
+    const t = setup();
+    try {
+      t.config(quietNow());
+      const laneId = await t.lane(['alpha:F-001-T01']);
+      t.store.db
+        .prepare('UPDATE lanes SET expires=? WHERE id=?')
+        .run(new Date(Date.now() - 1000).toISOString(), laneId);
+      t.store.laneStarts();
+      assert.equal(t.store.lanes.get(laneId)?.state, 'stopped');
+      assert.deepEqual(notices(t.store), [], 'nothing during quiet hours');
+      t.config();
+      t.store.laneStarts();
+      assert.equal(notices(t.store).length, 1);
+    } finally {
+      t.close();
+    }
+  });
+
+  it('a lane the owner revoked sends no notice', async () => {
+    const t = setup();
+    try {
+      const laneId = await t.lane(['alpha:F-001-T01']);
+      t.store.lanes.revoke(laneId);
+      t.store.laneStarts();
+      assert.deepEqual(notices(t.store), []);
     } finally {
       t.close();
     }

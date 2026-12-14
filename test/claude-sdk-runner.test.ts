@@ -591,6 +591,53 @@ describe('F-213-T02: a coding job on claude-sdk, end to end with a fake SDK', ()
     }
   });
 
+  it('B-387-T02: a job the day cap refuses leaves no worktree and no branch behind', async () => {
+    const { execFileSync } = await import('node:child_process');
+    const { existsSync, mkdtempSync, rmSync, writeFileSync } = await import('node:fs');
+    const { tmpdir } = await import('node:os');
+    const { join } = await import('node:path');
+    const { CodingJobs } = await import('../src/coding-job-runner.ts');
+    const root = mkdtempSync(join(tmpdir(), 'nerv-sdk-refused-wt-'));
+    const db = new DatabaseSync(':memory:');
+    try {
+      const repo = join(root, 'sample');
+      execFileSync('git', ['init', '-q', '-b', 'main', repo]);
+      writeFileSync(join(repo, 'a.txt'), '1\n');
+      execFileSync('git', ['-C', repo, 'add', '.']);
+      execFileSync('git', [
+        '-C',
+        repo,
+        '-c',
+        'user.email=t@example.invalid',
+        '-c',
+        'user.name=t',
+        'commit',
+        '-qm',
+        'a',
+      ]);
+      const sdk = fakeSdk(() => success());
+      const { deps } = setup({ spent: 5 });
+      const jobs = new CodingJobs({
+        db,
+        allowlist: () => [{ id: 'sample', localPath: repo, defaultBranch: 'main' }],
+        runnerFor: () => createClaudeSdkRunner({ ...deps, query: sdk.query }),
+        notify: () => {},
+      });
+      const { jobId } = jobs.start({ repoId: 'sample', agent: 'claude-sdk', prompt: 'Work on F-001-T01' }, 's1');
+      assert.equal((await jobs.settled(jobId))?.status, 'not_started');
+      assert.equal(existsSync(join(root, 'sample.worktrees', `job-${jobId}`)), false, 'no worktree');
+      assert.equal(execFileSync('git', ['-C', repo, 'branch', '--list', 'coding/*'], { encoding: 'utf8' }).trim(), '');
+      assert.equal(
+        execFileSync('git', ['-C', repo, 'worktree', 'list', '--porcelain'], { encoding: 'utf8' }).match(/^worktree /gm)
+          ?.length,
+        1,
+      );
+    } finally {
+      db.close();
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
   it('names its model and the API-credit billing, runs in its worktree and keeps the key out of its output', async () => {
     const { execFileSync } = await import('node:child_process');
     const { mkdtempSync, rmSync, writeFileSync } = await import('node:fs');
