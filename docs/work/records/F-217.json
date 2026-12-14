@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "F-217",
+  "kind": "feature",
+  "title": "One project filter, visible: a panel-head chip, applied on every Workshop view",
+  "priority": "P2",
+  "opened": "2026-12-14",
+  "reviewed": "2026-12-14"
+}
