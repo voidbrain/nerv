@@ -12,7 +12,7 @@ This map ties OWASP **ASI01–10** (Agentic Applications), **LLM01–10 (2026)**
 | ASI02 | Tool Misuse & Exploitation | `v1.01-C9.1.1`, `v1.01-C9.2.1` | `src/executors.ts`, `src/policy.ts` | `test/gate.test.ts` |
 | ASI03 | Identity & Privilege Abuse | `v1.01-C8.1.1`, `v1.01-C8.2.1` | `src/kaji-auth.ts`, `src/native-auth.ts` | `test/native-auth.test.ts`, `test/credential-rotation.test.ts` |
 | ASI04 | Agentic Supply Chain Vulnerabilities | `v1.01-C12.1.1`, `v1.01-C12.2.1` | `src/skills.ts`, `src/mcp.ts` | `test/skills.test.ts`, `test/ci-pins.test.mjs` |
-| ASI05 | Unexpected Code Execution (RCE) | `v1.01-C9.3.1`, `v1.01-C10.3.1` | `src/tools-process.ts`, `src/brain-process.ts` | `test/isolation.test.ts` (OS sandbox: gap, `F-049`) |
+| ASI05 | Unexpected Code Execution (RCE) | `v1.01-C9.3.1`, `v1.01-C10.3.1` | `src/tools-process.ts`, `src/brain-process.ts`, `src/job-commands.ts` (a coding job's Bash: command list and Claude Code's sandbox, B-375) | `test/isolation.test.ts`, `test/job-commands.test.ts`, `test/api-credit-proxy.test.ts` (OS sandbox: gap, `F-049`; a job's push runs its own hook code: gap, `B-376`) |
 | ASI06 | Memory & Context Poisoning | `v1.01-C5.2.1`, `v1.01-C10.2.2` | `src/memory.ts`, `src/misato.ts` | `test/memory.test.ts`, `test/provenance.test.ts` |
 | ASI07 | Insecure Inter-Agent Communication | `v1.01-C8.3.1`, `v1.01-C10.1.1` | `src/kaji-link.ts`, `src/kaji-auth.ts` | `test/kaji-link.test.ts` |
 | ASI08 | Cascading Failures | `v1.01-C10.4.1` | `src/watch.ts` (partial watchdog), `src/incident-circuits.ts` | `test/incident-circuits.test.ts` (a watcher outside the main base: gap, `F-135`) |

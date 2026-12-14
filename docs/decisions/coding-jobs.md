@@ -17,10 +17,10 @@ All three use the owner's existing command-line logins on the base; NERV stores 
 
 | Agent | Command (run with the worktree as the working directory) | Result read back |
 |---|---|---|
-| Claude Code | `claude -p <prompt> --output-format json --permission-mode acceptEdits --max-budget-usd <limit> [--model M]` | the JSON result: final text, `total_cost_usd`, token usage, session id (for resume, F-090-T04) |
+| Claude Code | `claude -p <prompt> --output-format json --permission-mode acceptEdits --setting-sources user --settings <job command hook and sandbox> --append-system-prompt <job rules> --max-budget-usd <limit> [--model M]` (B-375) | the JSON result: final text, `total_cost_usd`, token usage, session id (for resume, F-090-T04) |
 | Codex | `codex exec --json -C <worktree> --sandbox workspace-write [-m M] <prompt>` | the JSON event stream: final message, token counts; cost is not reported (recorded as unknown) |
 | OpenCode | `opencode run --model ollama/<model> <prompt>` (OpenCode is not installed on NERV-01 on 2026-12-02: a missing binary is a named setup error) | final text; tokens from Ollama, cost 0 (local) |
-| claude-sdk (F-213-T02) | the Claude Agent SDK (`@anthropic-ai/claude-agent-sdk`) in the worktree: tools Read, Edit, Write, Glob, Grep, Bash; edits inside the worktree allowed, any other call the owner's own allow rules do not allow denied (the default mode, which `CLAUDE_CODE_SUBPROCESS_ENV_SCRUB` forces); the owner's user settings only, never the repository's; model `claude-sonnet-5-5` (default) or `claude-haiku-5-5` | the result message's final text; tokens and cost as the API-credit proxy counted them from the API's replies; billed to the owner's Console API credit |
+| claude-sdk (F-213-T02) | the Claude Agent SDK (`@anthropic-ai/claude-agent-sdk`) in the worktree: tools Read, Edit, Write, Glob, Grep, Bash; edits inside the worktree allowed, Bash by the job command list in the sandbox (B-375, below), any other call the owner's own allow rules do not allow denied (the default mode, which `CLAUDE_CODE_SUBPROCESS_ENV_SCRUB` forces); the owner's user settings only, never the repository's; model `claude-sonnet-5-5` (default) or `claude-haiku-5-5` | the result message's final text; tokens and cost as the API-credit proxy counted them from the API's replies; billed to the owner's Console API credit |
 
 claude-sdk is the one exception to "NERV stores no keys": the owner's Console API key, set with `nerv job key` at a
 hidden prompt, lives in NERV's private key store (`seat-keys/api-credit`, mode 600) and stays in NERV's process;
@@ -47,14 +47,60 @@ code execution, MCP servers), whose fees the token count does not include. The p
 `accept`, `anthropic-version`, `anthropic-beta` and `user-agent`, never follows a redirect, and stops the upstream call
 when the job hangs up. An edit through a symbolic link that leaves the worktree is denied. On Linux the scrub makes the CLI run Bash in its own
 sandbox, which needs `bubblewrap` and `socat` installed; without them every Bash call fails with "Sandbox is required
-but failed to initialize" (CI, 2026-12-13). macOS needs nothing more. The real check is in test/api-credit-proxy.test.ts. A job can read what the owner's user can read when the
-owner's allow rules let its Bash run code; since 2026-12-13 those rules no longer allow `gh pr merge` or
-`node tools/merge-when-green.mjs`, so a job cannot merge. They still allow `git push origin v*` and `gh release create v*`,
-which a job may run.
+but failed to initialize" (CI, 2026-12-13). macOS needs nothing more. The real check is in test/api-credit-proxy.test.ts. Since B-375 the owner's allow rules no longer decide a job's Bash:
+the job command list does, so a job runs neither `git push` nor `gh` whatever those rules allow.
 
 `--permission-mode acceptEdits` (Claude) and `--sandbox workspace-write` (Codex) let the agent edit files in the
 worktree but keep shell and network actions under the agent's own guard; `bypassPermissions` and
 `--dangerously-skip-permissions` are never used.
+
+## Commands a job may run (B-375)
+
+Adopted 2026-12-14 (B-375-T01, design review before code). The first API-credit job (f-213-t03-e2da13a6) stopped at
+its first Bash call: every command the owner's user allow rules do not allow was denied, so it could not run the tests
+or commit.
+
+**Who commits.** The agent commits its change on the job branch (as "What a job is" above says). NERV never commits for
+it and the agent never pushes: NERV pushes the branch and opens the PR only through the approved `coding.push_pr` card.
+The two Claude runners give the agent these rules with the system prompt (`JOB_RULES`); the task prompt stays as it is
+(F-128-T01). That push runs the repository's pre-push hook from the job's worktree with NERV's environment: B-376.
+
+**Two layers, the same in both Claude runners.** A `claude-sdk` job gets them as SDK options (a `PreToolUse` hook and
+`sandbox`); a `claude` CLI job as `--settings` (the same check as a `PreToolUse` command hook, `src/job-command-hook.ts`,
+and the same sandbox block), with `--setting-sources user` so the worktree's `.claude/` settings never load. A hook
+that fails blocks the command.
+
+1. **The command list** (`src/job-commands.ts`) decides every Bash call before the permission rules: a command off the
+   list is denied even when the owner's allow rules allow it (they allow `git push origin v*`), and one on the list runs
+   without them. A command passes only when all hold:
+   - **One simple command.** Words of letters, digits and `_ @ % + = : , . / - ^`, or quoted: `'…'` with any text but
+     `'`, `"…"` without `$`, `` ` ``, `\` or `!`. Any other character outside quotes refuses it (`; & | < > ( ) { } $ ``
+     ` \ * ? [ ] ! # ~`, a newline): no chaining, redirection, substitution, globbing, variables or home expansion.
+     Words are matched unquoted, so `g''it push` is `git push`.
+   - **Paths stay in the worktree.** A word (or the value after `=` of `--flag=value`) that contains `/` or is `..`
+     resolves, from the worktree and with links resolved, inside it. `cd` is not on the list, so the worktree stays the
+     working directory.
+   - **On the list:**
+
+     | Command | Allowed form |
+     |---|---|
+     | tests and checks | `npm test`, `npm run <script> [args]`, with no npm option before `--` (the repository's own scripts: checks, build, a pack it defines) |
+     | dependencies | exactly `npm ci --offline` or `npm ci --offline --ignore-scripts` (the npm cache only) |
+     | node | `node <file in the worktree> [args]`, `node --test [test files]`; no node option (`-e`, `--import`, `-r`, `--inspect`, …) |
+     | git, local only | `git status`, `diff`, `add`, `commit`, `log`, `show`, `restore`, `rm`, `mv`, `ls-files`, `rev-parse` as the second word; never `--ext-diff`, `--textconv`, `-S`, `--gpg-sign`, `--output`, `--template`, `--exec` |
+
+     Everything else is refused with the reason in words: `git push`, `fetch`, `pull`, `clone`, `remote`, `config`,
+     `checkout`, git global options; `gh`, `curl`, `wget`, `ssh`, `npx`, `npm install`, `cd`, any shell.
+2. **Claude Code's sandbox** confines what those commands run, since the agent writes the tests and scripts it runs:
+   `enabled`, `failIfUnavailable` (no sandbox, no job), `allowUnsandboxedCommands: false`; network: no domain allowed
+   (`strictAllowlist`), loopback binds allowed for tests; writes: the worktree and the repository's Git directory (a
+   commit writes objects there), never its `hooks/` or `config`. Checked with the real CLI
+   (`test/api-credit-proxy.test.ts`, 2026-12-14, macOS): the job committed, its push was refused, its script could not
+   write outside the worktree or into the Git hooks, and `ps` was refused. Linux needs `bubblewrap` and `socat`
+   (below). Not yet checked in a real job: `npm ci --offline` and a full `npm test` inside the sandbox.
+
+Read, Glob and Grep outside the worktree still follow the owner's allow rules: B-377. Codex keeps
+`--sandbox workspace-write`; OpenCode is unchanged.
 
 ## Sandbox and limits
 
