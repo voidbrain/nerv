@@ -229,6 +229,7 @@
         "test/workshop-timeline-scope.browser.mjs",
         "test/workshop-timeline.browser.mjs",
         "test/timeline-rows.browser.mjs",
+        "test/timeline-providers.browser.mjs",
         "test/workshop-fastest-order.browser.mjs",
         "test/timeline-days-off.browser.mjs",
         "test/timeline-session-chips.browser.mjs",
