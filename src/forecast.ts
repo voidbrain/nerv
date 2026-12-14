@@ -56,6 +56,8 @@ export interface Speed {
   samples: number;
   /** F-170-T24: the median hours a batch PR takes to land (open to merge); null when not served; absent: not asked. */
   landingHours?: number | null;
+  /** F-170-T31: each repository's own median; null with fewer than 4 weeks of merges (it uses landingHours). */
+  landingRepos?: Readonly<Record<string, number | null>>;
 }
 
 /** F-170-T24: a queue's batch (docs/agents/parallel-work.md): after this many steps its PR lands before the next. */
@@ -115,6 +117,7 @@ export function measuredSpeed(
   now: number,
   queuesRan?: number,
   landingHours?: number | null,
+  landingRepos?: Readonly<Record<string, number | null>>,
 ): Speed {
   const since = now - 14 * DAY;
   let recent = 0;
@@ -137,6 +140,7 @@ export function measuredSpeed(
     highRatio: enough ? Math.max(quantile(ratios, 0.8), quantile(ratios, 0.5)) : 1.5,
     samples: ratios.length,
     ...(landingHours === undefined ? {} : { landingHours }),
+    ...(landingRepos === undefined ? {} : { landingRepos }),
   };
 }
 
@@ -208,15 +212,21 @@ function schedule(
   settings: ForecastSettings,
   ratio: number,
   now: number,
-  landingMs: number,
+  landingMs: (repos: ReadonlySet<string>) => number,
 ): Map<string, Slot> {
   const out = new Map<string, Slot>();
   const free = Array.from({ length: Math.max(1, settings.queues) }, () => ({ at: now, atLeast: false }));
   // F-170-T24: steps each queue ran (the night queue at -1); after every BATCH_STEPS its batch lands first.
+  // F-170-T31: in the landing time of the repositories its steps belong to.
   const ran = new Map<number, number>();
-  const landed = (q: number) => {
+  const batch = new Map<number, Set<string>>();
+  const landed = (q: number, repo: string) => {
     ran.set(q, (ran.get(q) ?? 0) + 1);
-    return ran.get(q)! % BATCH_STEPS ? 0 : landingMs;
+    const repos = batch.get(q) ?? new Set<string>();
+    batch.set(q, repos.add(repo));
+    if (ran.get(q)! % BATCH_STEPS) return 0;
+    batch.delete(q);
+    return landingMs(repos);
   };
   const sessionUsed = new Map<number, number>();
   const msPerHour = DAY / Math.max(0.1, settings.hoursPerDay);
@@ -272,14 +282,14 @@ function schedule(
       if (run.end < end) {
         for (const [k, v] of trial) nightUsed.set(k, v);
         const less: boolean = atLeast || unknown || nightAtLeast;
-        nightFree = run.end + landed(-1);
+        nightFree = run.end + landed(-1, n.repo);
         nightAtLeast = less;
         out.set(n.id, { start: run.start, end: run.end, queue: -1, atLeast: less, nights: run.nights });
         continue;
       }
     }
     const less = atLeast || unknown || free[q]!.atLeast;
-    free[q] = { at: end + landed(q), atLeast: less };
+    free[q] = { at: end + landed(q, n.repo), atLeast: less };
     out.set(n.id, { start, end, queue: q + 1, atLeast: less });
   }
   return out;
@@ -312,7 +322,10 @@ export function forecast(
     open.push(n);
   };
   placed.forEach(take);
-  const landingMs = (speed.landingHours ?? 0) * 3_600_000;
+  // F-170-T31 (owner 2026-12-11, "per repository"): a batch lands in the longest of its repositories' own medians; a
+  // repository with fewer than 4 weeks of merges, or none served, takes the all-repositories median.
+  const landingMs = (repos: ReadonlySet<string>) =>
+    Math.max(0, ...[...repos].map((r) => speed.landingRepos?.[r] ?? speed.landingHours ?? 0)) * 3_600_000;
   const low = schedule(open, settings, speed.medianRatio, now, landingMs);
   const high = schedule(open, settings, speed.highRatio, now, landingMs);
   const items = open.map((n): ForecastItem => {
@@ -429,10 +442,20 @@ export function forecastBasis(speed: Speed, settings: ForecastSettings): Forecas
  * F-170-T24: the landing time the forecast adds after each batch, in words: the measured median, or that it is not
  * served (no trend_stats read); empty when it was not asked for.
  */
-export function landingText(speed: Speed, t: Record<'tlLanding' | 'tlLandingNone', string>): string {
-  if (speed.landingHours === undefined) return '';
-  if (speed.landingHours === null) return t.tlLandingNone;
-  return t.tlLanding.replace('{h}', String(speed.landingHours)).replace('{n}', String(BATCH_STEPS));
+export function landingText(
+  speed: Speed,
+  t: Record<'tlLanding' | 'tlLandingNone' | 'tlLandingRepos' | 'tlLandingFew' | 'tlLandingOthers', string>,
+): string {
+  const all = speed.landingHours;
+  if (all === undefined) return '';
+  if (all === null) return t.tlLandingNone;
+  // F-170-T31: each repository's figure, and which ones use all repositories' median.
+  const repos = Object.entries(speed.landingRepos ?? {}).sort(([a], [b]) => a.localeCompare(b));
+  if (!repos.length) return t.tlLanding.replace('{h}', String(all)).replace('{n}', String(BATCH_STEPS));
+  const each = repos.map(([r, h]) => (h === null ? `${r} ${all} h ${t.tlLandingFew}` : `${r} ${h} h`));
+  return t.tlLandingRepos
+    .replace('{n}', String(BATCH_STEPS))
+    .replace('{repos}', [...each, `${t.tlLandingOthers} ${all} h`].join(', '));
 }
 
 /** F-166-T28: an area's row in the Summary: steps done of all, hours left, and when its last open step lands. */

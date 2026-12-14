@@ -3615,6 +3615,7 @@ export class WorkGraphView {
       this.forecastNow,
       this.forecastStore.queuesRan(),
       this.forecastStore.landingHours(),
+      this.forecastStore.landingRepos(),
     );
     const settings = forecastSettings(speed, this.forecastStore.saved());
     return ownerSessions(forecast(this.filtered(), settings, speed, this.forecastNow), settings.confirmed);
@@ -4535,7 +4536,13 @@ export class WorkGraphView {
   private readonly startOf = computed(() => {
     const nodes = this.graph().nodes;
     const now = Date.now();
-    const speed = measuredSpeed(nodes, now, this.forecastStore.queuesRan(), this.forecastStore.landingHours());
+    const speed = measuredSpeed(
+      nodes,
+      now,
+      this.forecastStore.queuesRan(),
+      this.forecastStore.landingHours(),
+      this.forecastStore.landingRepos(),
+    );
     const settings = forecastSettings(speed, this.forecastStore.saved());
     const f = forecast(nodes, settings, speed, now);
     return { now, queues: settings.queues, forecast: f, starts: new Map(f.items.map((i) => [i.id, i.start])) };
@@ -4574,8 +4581,7 @@ export class WorkGraphView {
     if (!s || at === undefined) return null;
     // F-170-T29 (owner 2026-12-10): a Ready step sure to start reads "starts now"; F-164-T59, "ready in that case": one
     // that may wait for long reads "ready", its forecast start kept in the tooltip and the screen-reader line.
-    if (s.now && this.sure().has(n.id))
-      return { ...startWhen(now, now, lang), iso: new Date(now).toISOString() };
+    if (s.now && this.sure().has(n.id)) return { ...startWhen(now, now, lang), iso: new Date(now).toISOString() };
     if (s.now)
       return {
         short: this.t().wgStartsNow,
