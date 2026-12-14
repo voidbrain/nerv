@@ -9,11 +9,11 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 | | Features | | Bugs | |
 |---|---:|---:|---:|---:|
 | | **Opened** | **Closed** | **Opened** | **Closed** |
-| **This week** | 8 | 2 | 17 | 12 |
+| **This week** | 8 | 2 | 18 | 12 |
 
 | Status | Features | Bugs |
 |---|---:|---:|
-| **Open** | 112 | 130 |
+| **Open** | 112 | 131 |
 | **Require Human 🧑** | 19 | 15 |
 
 ### Require Human 🧑
@@ -39,7 +39,7 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 <!-- recap:end -->
 
 <!-- totals:start -->
-**Remaining effort:** 893.5 h agent + 29.5 h owner across 676 open steps of 111 features and 129 other records. 178.5 h of actual effort recorded on 156 steps. Generated from the task files.
+**Remaining effort:** 894 h agent + 29.5 h owner across 677 open steps of 111 features and 130 other records. 178.5 h of actual effort recorded on 156 steps. Generated from the task files.
 <!-- totals:end -->
 
 ## Work items
@@ -716,6 +716,47 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Field | Value |
 |---|---|
 | PR / evidence | Steps: B-379-T01: [PR #1629](https://github.com/voidbrain/nerv/pull/1629) fix. — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-14 |
+| Verification | Pending |
+| Reviewed | 2026-12-14 |
+
+</details>
+
+---
+
+### <a id="b-403"></a>[🐞 B-403](#top)
+
+**Browser group F runs past half its time budget on busy CI runners**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🟡 Implemented | 🔺 P1 | 🟢 Small | 0.5 h | — | — | 🤖 | — | — |
+
+💻 **→** Next: B-403-T01 — Split group F: the River suites to a new group H, three suites to G (Implemented; verification pending).
+
+| | |
+|---|---|
+| **Issue** | browser-workshop-f ran 152-184 s against the 150 s guard (B-350) on PRs #1642, #1650, #1654, #1657, #1665, #1669, #1671 and #1677, and in train #1691, so browser-extended fails for every PR while the runners are busy |
+| **Reproduce** | CI browser-extended on any PR on 2026-12-14 evening: 'Group browser-workshop-f exceeded 50% of time budget' |
+| **Check** | Group F and the new group H each run well under 150 s in browser-extended on two PRs |
+
+**Steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
+|---|---|---|---|---|---|---|---|
+| 🟢 Small | <a id="b-403-t01"></a>B-403-T01 — Split group F: the River suites to a new group H, three suites to G | — | 0 h | 0.5 h | Implemented; verification pending | ci-and-tests | [PR #1701](https://github.com/voidbrain/nerv/pull/1701) group H and the F to G move |
+| 🟢 Small | **Total** | — | 0 h (0 of 1 steps recorded) | 0.5 h | 0 of 1 completed | | |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/B-403.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: B-403-T01: [PR #1701](https://github.com/voidbrain/nerv/pull/1701) group H and the F to G move. — |
 | Components | — |
 | Decisions | — |
 | Opened | 2026-12-14 |
