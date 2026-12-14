@@ -4,9 +4,10 @@
   "parent": "B-287",
   "title": "The API listener refuses a Host header it does not serve",
   "goal": "A DNS-rebinding page cannot reach the API's unauthenticated routes",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
-    "B-287-T01: a failing test first; the listener answers only the Host names it serves (127.0.0.1, localhost, ::1, this base's Tailscale names and its configured name, with the port) and refuses any other before routing; the web page and the native clients keep working; a fresh-context design review before it lands (security behaviour)."
+    "B-287-T01: a failing test first; the listener answers only the Host names it serves (127.0.0.1, localhost, ::1, this base's Tailscale names and its configured name, with the port) and refuses any other before routing; the web page and the native clients keep working; a fresh-context design review before it lands (security behaviour).",
+    "2026-12-14, implemented: src/host-check.ts servesHost() lets through localhost, any IP literal (no name, nothing to rebind; both listeners bind 127.0.0.1 and tailscale serve keeps the client's Host) and the served names: config phone.url's host and this machine's tailnet MagicDNS name with its short name (servedHostNames, Tailscale asked at most once a minute, failures cached too); any port. makeServer refuses any other Host, or none, with 421 before routing, on the web and the native listener (src/cli.ts wires both). Tests, failing first: test/host-check-listener.test.ts (foreign Host on the three unauthenticated routes and /api/doctor gets 421; loopback, the tailnet name and an IP pass; no Host gets 421) and test/host-check.test.ts (names, edge forms, the lookup cache). test/red-team-listeners.test.ts: the foreign-Host exchange now expects 421 (deliberate). Review: fresh-context design-reviewer, no blockers; its should-fixes done (base-addresses.md, records, a behaviour-level failing test). Not verified: a live tailscale serve and the phone against the running service."
   ],
   "dependsOn": [],
   "resources": [
