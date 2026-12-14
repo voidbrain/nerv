@@ -104,6 +104,14 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           await evaluate(`${q('[data-testid="li-tab-graph"]')}.click()`);
           await until(`!!${q('[data-testid="wg-view-river"] button')}`, 10000);
           await evaluate(`${q('[data-testid="wg-view-river"] button')}.click()`);
+          // F-181-T33: the pool opens as the mock's flow; this case reads its grouped list, a click away.
+          await until(
+            `document.querySelectorAll('[data-testid="wg-river"] bx-river .bx-rv-views button').length === 2`,
+            10000,
+          );
+          await evaluate(
+            `document.querySelectorAll('[data-testid="wg-river"] bx-river .bx-rv-views button')[1].click()`,
+          );
           const pool = `${q('[data-testid="wg-river"] bx-river .bx-rv-pool')}`;
           await until(`!!${pool}`, 10000);
           assert.equal(await evaluate(`${pool}.getAttribute('aria-label')`), w.pool);

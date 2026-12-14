@@ -70,6 +70,9 @@ test(
             10000,
           );
           assert.equal(await evaluate(shown('rv-queues')), '3', `river, ${pass}`);
+          // F-181-T35: the River's head leads back to the step views, whose toolbar picks the Timeline.
+          await evaluate(`document.querySelector('[data-testid="rv-back"]').click()`);
+          await until(`!!document.querySelector('[data-testid="wg-view-timeline"] button')`, 5000);
           await evaluate(view('timeline'));
           await until(
             `/3 queues/.test(document.querySelector('[data-testid="tl-planned"]')?.textContent ?? '')`,

@@ -4,9 +4,10 @@
   "parent": "B-361",
   "title": "Failing browser test at 390 px, then the River fills the height on a phone",
   "goal": "Failing browser test at 390 px, then the River fills the height on a phone",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
-    "At 390 px the River fills the space below its toolbar to the bottom of the page and shows the chosen queue's past line, landing, now line, running batch and the flow as in mock2-390.png; a browser test at 390x844 and 390x1600 measures the River's height (at least the window minus the header) and finds the running batch visible; the side-by-side picture beside mock2-390.png in the step evidence"
+    "At 390 px the River fills the space below its toolbar to the bottom of the page and shows the chosen queue's past line, landing, now line, running batch and the flow as in mock2-390.png; a browser test at 390x844 and 390x1600 measures the River's height (at least the window minus the header) and finds the running batch visible; the side-by-side picture beside mock2-390.png in the step evidence",
+    "2026-12-13 (Queue A batch 57): test/workshop-river-phone-height.browser.mjs committed failing first (the River's scroll area 96 px tall at 390 × 844), then fixed: on a phone the area that scrolls the River follows its content up to its max height, and the River measured that height, so a short River kept itself short; it now takes the max height as its room. At 390 × 844 and 390 × 1600 the area reaches the window's bottom and the running batch's head shows. Picture beside mock2-390.png: docs/design/river-v2/built-2026-12-13-390.png."
   ],
   "dependsOn": [],
   "resources": [
@@ -34,6 +35,10 @@
     {
       "pr": 1574,
       "note": "recorded"
+    },
+    {
+      "pr": 1581,
+      "note": "Queue A batch 57"
     }
   ],
   "areas": [
