@@ -135,7 +135,7 @@ type SlotGroup = Extract<StepGroup, { kind: 'session' | 'night' }>;
           }
         </section>
       </bx-card>
-      <!-- B-348: a keyboard reaches the scroll area even when nothing inside it takes focus. -->
+      <!-- A keyboard reaches the scroll area even when nothing inside it takes focus. -->
       <div
         class="rp-scroll"
         data-testid="rv-plan-scroll"
