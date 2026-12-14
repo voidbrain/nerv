@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   MILESTONE_FEATURE_STEPS,
+  kindEdge,
   riverBlocks,
   riverFind,
   riverPast,
@@ -11,7 +12,7 @@ import {
   riverPool,
   riverTimes,
 } from '../src/batch-river.ts';
-import type { WorkGraphNode } from '../src/live-index.ts';
+import { STEP_CATEGORIES, type WorkGraphNode } from '../src/live-index.ts';
 
 const node = (id: string, over: Partial<WorkGraphNode> = {}): WorkGraphNode => ({
   id: (over.repo ?? 'alpha') + ':' + id,
@@ -679,4 +680,14 @@ test("F-181-T40: a batch's step carries its kind of work, null when the index gi
       ['alpha:N', null],
     ],
   );
+});
+
+// F-181-T45 (owner 2026-12-14, River cards against mock2-1440.png): a card's edge says its kind: code blue, docs
+// green, an owner check violet; every kind has a slot, none the accent (the running outline's colour).
+test('F-181-T45: kindEdge gives each kind its colour slot', () => {
+  assert.equal(kindEdge('code'), 'series-blue');
+  assert.equal(kindEdge('docs'), 'series-green');
+  assert.equal(kindEdge('owner-check'), 'series-violet');
+  for (const k of STEP_CATEGORIES) assert.notEqual(kindEdge(k), 'accent', k);
+  assert.equal(kindEdge(null), 'text-muted');
 });

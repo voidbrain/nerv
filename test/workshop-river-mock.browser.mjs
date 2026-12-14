@@ -31,8 +31,8 @@ const WORDS = {
     cell: /^🅰 Alpha#73 Queue B batch 6 /,
     lands: 'lands with the next train',
     note: /^Alpha:F-001-T04 now · Alpha:F-001-T05 ~\d\d:\d\d$/,
-    cardDocs: /^docs · to do · 1 h · ~(\w{3} \d\d? \w{3} )?\d\d:\d\d$/,
-    cardNow: /^code · running now · 1 h · ~(\w{3} \d\d? \w{3} )?\d\d:\d\d$/,
+    cardDocs: 'docs · to do',
+    cardNow: 'code · running now',
     flow: 'Flow',
     run: 'Run 2 agents',
     agent: /^Queue A · claude · A·1, 🅰 Alpha:F-001-T04 now$/,
@@ -53,8 +53,8 @@ const WORDS = {
     cell: /^🅰 Alpha#73 Queue B batch 6 /,
     lands: 'atterra col prossimo treno',
     note: /^Alpha:F-001-T04 ora · Alpha:F-001-T05 ~\d\d:\d\d$/,
-    cardDocs: /^documentazione · da fare · 1 h · ~(\w{3} \d\d? \w{3} )?\d\d:\d\d$/,
-    cardNow: /^codice · in corso ora · 1 h · ~(\w{3} \d\d? \w{3} )?\d\d:\d\d$/,
+    cardDocs: 'documentazione · da fare',
+    cardNow: 'codice · in corso ora',
     flow: 'Flusso',
     run: 'Esegui 2 agenti',
     agent: /^Coda A · claude · A·1, 🅰 Alpha:F-001-T04 ora$/,
@@ -176,7 +176,10 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
             /^ ?A·1\b.*\d\d:\d\d · 3\/10/,
           );
           assert.match(await evaluate(`${band}.querySelector('.bx-bb-note').textContent.trim()`), w.note);
-          await evaluate(`${river}.querySelectorAll('.bx-rv-head .bx-rv-stack')[0].click()`);
+          // F-181-T45 (owner 2026-12-14, "remove col stack, add button each card"): no Stack on the queue heads; each
+          // band has its own toggle.
+          assert.equal(await evaluate(`${river}.querySelectorAll('.bx-rv-head .bx-rv-stack').length`), 0);
+          await evaluate(`${band}.querySelector('.bx-bb-stack-toggle').click()`);
           await until(`${river}.querySelectorAll('[data-batch-id="q1-b1"] .bx-bb-steps li').length === 10`, 5000);
           const icons = await evaluate(
             `[...${river}.querySelectorAll('[data-batch-id="q1-b1"] .bx-bb-steps li')].map((l) => l.dataset.state + (l.hasAttribute('data-owner') ? '+owner' : ''))`,
@@ -205,14 +208,29 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
             0,
             'a stacked queue shows its cards',
           );
-          // Zone 10 (F-181-T40): a stacked card says its kind and state, its hours and its expected finish, edged in
-          // its area's colour.
+          // Zone 10 (F-181-T40, F-181-T45, owner 2026-12-14 against mock2-1440.png): a stacked card on two lines: ID and
+          // title, then kind and state on the left and hours and finish on the right; its edge in its kind's colour
+          // (code blue, docs green); the step now's card marked for the accent outline; a stacked band has no meter
+          // and no note, and its head says "0/10" without "done".
           const cards = await evaluate(
-            `Object.fromEntries([...${river}.querySelectorAll('[data-batch-id="q2-b1"] bx-step-card')].map((c) => [c.querySelector('.bx-sc-id').textContent.trim(), [c.querySelector('.bx-sc-meta-text')?.textContent.trim(), c.style.getPropertyValue('--bx-sc-tone')]]))`,
+            `Object.fromEntries([...${river}.querySelectorAll('[data-batch-id="q2-b1"] bx-step-card')].map((c) => [c.querySelector('.bx-sc-id').textContent.trim(), [c.querySelector('.bx-sc-meta-text')?.textContent.trim(), c.style.getPropertyValue('--bx-sc-edge'), c.querySelector('.bx-sc-row-state')?.textContent.trim(), c.querySelectorAll('.bx-sc-line').length, c.hasAttribute('data-now')]]))`,
           );
-          assert.match(cards['Alpha:F-001-T12']?.[0] ?? '', w.cardDocs, JSON.stringify(cards));
-          assert.match(cards['Alpha:F-001-T14']?.[0] ?? '', w.cardNow, JSON.stringify(cards));
-          assert.ok(cards['Alpha:F-001-T12']?.[1], `the card's edge takes its area's colour: ${JSON.stringify(cards)}`);
+          const doc = cards['Alpha:F-001-T12'] ?? [];
+          const now = cards['Alpha:F-001-T14'] ?? [];
+          assert.equal(doc[2], w.cardDocs, JSON.stringify(cards));
+          assert.equal(now[2], w.cardNow, JSON.stringify(cards));
+          assert.match(doc[0] ?? '', /^1 h · ~(\S+ ){0,2}\d\d:\d\d$/, JSON.stringify(cards));
+          assert.equal(doc[3], 2, 'two lines');
+          assert.equal(doc[1], 'var(--bx-series-green)', 'docs edge green');
+          assert.equal(now[1], 'var(--bx-series-blue)', 'code edge blue');
+          assert.deepEqual([now[4], doc[4]], [true, false], 'the step now marked');
+          const b1 = `${river}.querySelector('[data-batch-id="q2-b1"]')`;
+          assert.equal(await evaluate(`${b1}.querySelector('bx-meter')`), null, 'no meter on a stacked band');
+          assert.equal(await evaluate(`${b1}.querySelector('.bx-bb-note')`), null, 'no note on a stacked band');
+          assert.match(
+            await evaluate(`${b1}.querySelector('.bx-bb-head').textContent.replace(/\\s+/g, ' ')`),
+            / 0\/10 · /,
+          );
           // Zone 11 (F-181-T43): the times follow NERV's batch: the running step ends at now plus its hours, today,
           // and the batch's next step (its first other open step) ends after it.
           const minutes = (/** @type {string} */ meta) => {

@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { it } from 'node:test';
-import { coarseWhen, dayLabel, formatDate, nearWhen, startWhen } from '../src/dates.ts';
+import { cardWhen, coarseWhen, dayLabel, formatDate, nearWhen, startWhen } from '../src/dates.ts';
 
 const now = new Date('2026-12-05T10:00:00Z');
 const tz = 'Europe/Rome';
@@ -208,4 +208,18 @@ it('F-181-T38: nearWhen says today and tomorrow in words, a later day as its dat
   assert.equal(nearWhen(at(0, 22, 30), now, 'it', tz), 'oggi 22:30');
   assert.equal(nearWhen(at(1, 1), now, 'it', tz), 'domani 01:00');
   assert.equal(nearWhen(at(3, 7), now, 'it', tz), '10 dic 07:00');
+});
+
+// F-181-T45 (owner 2026-12-14, River cards against mock2-1440.png): "~00:00" in the mock; the day only when it is not
+// today, and short: the weekday within a week, else the day and month.
+it('F-181-T45: cardWhen is the time today, the weekday and time this week, the date later', () => {
+  const now = Date.UTC(2026, 11, 7, 10, 0);
+  const at = (days: number, h: number, m = 0) => Date.UTC(2026, 11, 7 + days, h, m);
+  const tz = { timeZone: 'UTC' };
+  assert.equal(cardWhen(at(0, 23, 30), now, 'en', tz), '23:30');
+  assert.equal(cardWhen(at(1, 0), now, 'en', tz), 'Tue 00:00');
+  assert.equal(cardWhen(at(6, 7), now, 'en', tz), 'Sun 07:00');
+  assert.equal(cardWhen(at(7, 7), now, 'en', tz), '14 Dec 07:00');
+  assert.equal(cardWhen(at(1, 0), now, 'it', tz), 'mar 00:00');
+  assert.equal(cardWhen(at(7, 7), now, 'it', tz), '14 dic 07:00');
 });
