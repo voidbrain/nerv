@@ -37,7 +37,7 @@
   "effort": {
     "size": "medium",
     "estimate": "0 remaining",
-    "basis": "Estimated 2026-11-26: a join test over two in-process bases plus the notice state; the report sized the whole at 6 h. Not a measurement. Implemented 2026-12-09. Closed 2026-12-14 (closing sweep #987654321): PRs #1375 merged; the last landed as 0788827a7, main CI run 48384680655 green on the first attempt; the code is in the live install (~/.nerv-app at 769bccdd5). No actual: a records sweep cannot tell when the step started.",
+    "basis": "Estimated 2026-11-26: a join test over two in-process bases plus the notice state; the report sized the whole at 6 h. Not a measurement. Implemented 2026-12-09. Closed 2026-12-14 (closing sweep #1609): PRs #1375 merged; the last landed as 0788827a7, main CI run 48384680655 green on the first attempt; the code is in the live install (~/.nerv-app at 769bccdd5). No actual: a records sweep cannot tell when the step started.",
     "reviewed": "2026-12-14",
     "agentHours": 0,
     "baselineAgentHours": 3,
@@ -49,7 +49,7 @@
       "note": "batch 8"
     },
     {
-      "pr": 987654321,
+      "pr": 1609,
       "note": "closing sweep"
     }
   ],

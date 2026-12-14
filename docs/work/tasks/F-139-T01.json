@@ -32,7 +32,7 @@
   "effort": {
     "size": "medium",
     "estimate": "0 remaining",
-    "basis": "Estimated 2026-11-26: the report sizes the runbooks at 3 h. Not a measurement. Closed 2026-12-14 (closing sweep #987654321): PRs #1306 merged; the last landed as 4a349a500, main CI run 48225615946 green on the first attempt; the code is in the live install (~/.nerv-app at 769bccdd5). No actual: a records sweep cannot tell when the step started.",
+    "basis": "Estimated 2026-11-26: the report sizes the runbooks at 3 h. Not a measurement. Closed 2026-12-14 (closing sweep #1609): PRs #1306 merged; the last landed as 4a349a500, main CI run 48225615946 green on the first attempt; the code is in the live install (~/.nerv-app at 769bccdd5). No actual: a records sweep cannot tell when the step started.",
     "reviewed": "2026-12-14",
     "agentHours": 0,
     "baselineAgentHours": 3,
@@ -43,7 +43,7 @@
       "pr": 1306
     },
     {
-      "pr": 987654321,
+      "pr": 1609,
       "note": "closing sweep"
     }
   ],

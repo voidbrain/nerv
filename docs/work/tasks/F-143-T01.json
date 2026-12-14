@@ -34,7 +34,7 @@
   "effort": {
     "size": "small",
     "estimate": "0 remaining",
-    "basis": "Re-estimated 2026-11-26 after the owner chose Openverse: one design page, no provider comparison left. Not a measurement. Closed 2026-12-14 (closing sweep #987654321): PRs #822, #1339 merged; the last landed as 8cbf70871, main CI run 48288233913 green on the first attempt; the code is in the live install (~/.nerv-app at 769bccdd5). No actual: a records sweep cannot tell when the step started.",
+    "basis": "Re-estimated 2026-11-26 after the owner chose Openverse: one design page, no provider comparison left. Not a measurement. Closed 2026-12-14 (closing sweep #1609): PRs #822, #1339 merged; the last landed as 8cbf70871, main CI run 48288233913 green on the first attempt; the code is in the live install (~/.nerv-app at 769bccdd5). No actual: a records sweep cannot tell when the step started.",
     "reviewed": "2026-12-14",
     "agentHours": 0,
     "baselineAgentHours": 0.5,
@@ -50,7 +50,7 @@
       "note": "implemented"
     },
     {
-      "pr": 987654321,
+      "pr": 1609,
       "note": "closing sweep"
     }
   ],

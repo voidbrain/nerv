@@ -38,7 +38,7 @@
   "effort": {
     "size": "small",
     "estimate": "0 remaining",
-    "basis": "Estimated 2026-12-03 at agent speed from the owner feedback. Not a measurement. Re-estimated 2026-12-03: +0.5 h for the needs and waits styles. Closed 2026-12-14 (closing sweep #987654321): PRs #994, #1015 merged; the last landed as e099f64cf, main CI run 47339446776 green on the first attempt; its browser test now runs in the CI browser suite (B-221 closed 2026-12-08, test/browser-suite-coverage.test.ts) and main CI passed 40 runs in a row on the first attempt since 2026-12-12; the code is in the live install (~/.nerv-app at 769bccdd5). No actual: a records sweep cannot tell when the step started.",
+    "basis": "Estimated 2026-12-03 at agent speed from the owner feedback. Not a measurement. Re-estimated 2026-12-03: +0.5 h for the needs and waits styles. Closed 2026-12-14 (closing sweep #1609): PRs #994, #1015 merged; the last landed as e099f64cf, main CI run 47339446776 green on the first attempt; its browser test now runs in the CI browser suite (B-221 closed 2026-12-08, test/browser-suite-coverage.test.ts) and main CI passed 40 runs in a row on the first attempt since 2026-12-12; the code is in the live install (~/.nerv-app at 769bccdd5). No actual: a records sweep cannot tell when the step started.",
     "reviewed": "2026-12-14",
     "agentHours": 0,
     "baselineAgentHours": 0.5,
@@ -57,7 +57,7 @@
       "note": "lines and needed/waits"
     },
     {
-      "pr": 987654321,
+      "pr": 1609,
       "note": "closing sweep"
     }
   ]

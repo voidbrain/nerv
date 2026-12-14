@@ -40,7 +40,7 @@
   "effort": {
     "size": "medium",
     "estimate": "0 remaining",
-    "basis": "Estimated 2026-11-26: one small table or record kind and a read path, plus the join test. Not a measurement. Closed 2026-12-14 (closing sweep #987654321): PRs #858 merged; the last landed as c58ee66d7, main CI run 45908110445 green on the first attempt; the code is in the live install (~/.nerv-app at 769bccdd5). No actual: a records sweep cannot tell when the step started.",
+    "basis": "Estimated 2026-11-26: one small table or record kind and a read path, plus the join test. Not a measurement. Closed 2026-12-14 (closing sweep #1609): PRs #858 merged; the last landed as c58ee66d7, main CI run 45908110445 green on the first attempt; the code is in the live install (~/.nerv-app at 769bccdd5). No actual: a records sweep cannot tell when the step started.",
     "reviewed": "2026-12-14",
     "agentHours": 0,
     "baselineAgentHours": 1.25,
@@ -51,7 +51,7 @@
       "pr": 858
     },
     {
-      "pr": 987654321,
+      "pr": 1609,
       "note": "closing sweep"
     }
   ],
