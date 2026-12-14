@@ -4,7 +4,7 @@
   "parent": "F-174",
   "title": "Coding page up: the /coding route, its nav entry, and the coding job list and job view moved there from the Dashboard",
   "goal": "The Coding page exists now, with what NERV already has, before the job panel and the terminals",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Owner 2026-12-14 in chat: \"coding page up\" (an instructed reorder: first in the Workshop order). The page itself was decided 2026-12-04 (NERV#1039: Home, Dashboard, Workshop and Coding); docs/decisions/web-terminals.md section 1 is the design; its four open owner questions are about terminals and do not block this step",
     "A /coding route and a nav entry beside Simple, Dashboard and Workshop (Italian and English), behind the same sign-in as /full; the coding job list (running, waiting, finished, with its start, stop and follow-up cards) and the job view (F-090-T12: live output, PR, checks, review comments, changed files, rendered docs, diff) move there from the Dashboard's coding jobs card (web/src/coding-jobs-card.ts), moved, not copied",
@@ -58,7 +58,7 @@
   "prs": [
     {
       "pr": 1703,
-      "note": "recorded"
+      "note": "recorded, then implemented in the same PR"
     }
   ]
 }

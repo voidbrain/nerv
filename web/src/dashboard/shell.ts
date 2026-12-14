@@ -107,7 +107,9 @@ const ACCENT_KEY = {
   },
   template: `
     <header class="dash-head">
-      <a class="dash-brand" routerLink="/">NERV <span>{{ workshop ? t().wsBrand : t().dashBrand }}</span></a>
+      <a class="dash-brand" routerLink="/"
+        >NERV <span>{{ workshop ? t().wsBrand : coding ? t().codingBrand : t().dashBrand }}</span></a
+      >
       <p class="feed" role="status">{{ feedLabel() }}</p>
       @if (workshop && session.token()) {
         <!-- The Workshop's snapshot age, index screen and Refresh on the header line. -->
@@ -141,8 +143,11 @@ const ACCENT_KEY = {
         <nerv-running-agents />
       }
       <nav [attr.aria-label]="t().dashViews">
-        @if (workshop) {
+        @if (workshop || coding) {
           <a routerLink="/full" class="ws-back" data-testid="ws-back" [title]="t().wsBack">{{ t().wsDashboard }}</a>
+        }
+        @if (!coding) {
+          <a routerLink="/coding" data-testid="nav-coding">{{ t().codingBrand }}</a>
         }
         <a routerLink="/">{{ t().simpleView }}</a>
         <a href="/dashboard/">{{ t().oldDashboard }}</a>
@@ -205,7 +210,7 @@ const ACCENT_KEY = {
     <nerv-crt-overlay />
     <main>
       <nerv-update-prompt [t]="t()" />
-      <h1 class="sr-only">{{ workshop ? t().wsTitle : t().dashTitle }}</h1>
+      <h1 class="sr-only">{{ workshop ? t().wsTitle : coding ? t().codingTitle : t().dashTitle }}</h1>
       @if (!session.token()) {
         <nerv-sign-in />
       } @else if (workshop) {
@@ -219,6 +224,11 @@ const ACCENT_KEY = {
         } @else {
           <p class="meta">{{ t().wsOff }}</p>
         }
+      } @else if (coding) {
+        @if (problemText(); as text) {
+          <p role="alert" class="problem">{{ text }}</p>
+        }
+        <nerv-coding-jobs-card />
       } @else {
         @if (problemText(); as text) {
           <p role="alert" class="problem">{{ text }}</p>
@@ -247,7 +257,7 @@ const ACCENT_KEY = {
           <nerv-agenda-card />
           <nerv-live-index-card />
         }
-        <nerv-coding-jobs-card id="coding-jobs" />
+        <nerv-running-agents lines />
         <nerv-comms-panel />
         <nerv-health-panel />
         <nerv-settings-panel />
@@ -502,6 +512,8 @@ export class DashboardShell {
   /** F-164-T30: /workshop shows only the Workshop, in this same shell (sign-in, language, theme). */
   private readonly route = inject(ActivatedRoute);
   protected readonly workshop = this.route.snapshot.data['workshop'] === true;
+  /** F-174-T11: /coding shows only the coding jobs and their job view, in this same shell. */
+  protected readonly coding = this.route.snapshot.data['coding'] === true;
   /** F-171-T02: a step the agenda links to (`/workshop?step=…`) opens in the task panel. */
   protected readonly openStep = this.route.snapshot.queryParamMap.get('step') ?? '';
   protected readonly session = inject(Session);
