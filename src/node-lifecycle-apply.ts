@@ -369,9 +369,10 @@ export async function applyService(
           group = service && (await processGroup(service)) === service ? service : undefined,
           own = async (pid: number) => group !== undefined && (await processGroup(pid)) === group,
           recorded = new Map<number, string | undefined>();
-        // B-286-T01: the children it started since the plan are stopped too, as its own.
-        for (const pid of new Set([...p.before.pids, ...current.pids]))
-          recorded.set(pid, (await own(pid)) ? await identity(pid) : undefined);
+        for (const pid of p.before.pids) recorded.set(pid, (await own(pid)) ? await identity(pid) : undefined);
+        // B-286-T01: a child started since the plan is stopped too only when it is in the service's process group.
+        for (const pid of current.pids)
+          if (!recorded.has(pid) && (await own(pid))) recorded.set(pid, await identity(pid));
         // B-290-T01: kept with the receipt, so a release tells a reused pid from the process it planned to stop.
         receipt!.planned = [...recorded].map(([pid, id]) => ({ pid, ...(id ? { identity: id } : {}) }));
         save();
