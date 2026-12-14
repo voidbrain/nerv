@@ -4,7 +4,7 @@
   "parent": "F-201",
   "title": "Backlog view as a real table, % done visible without opening a row",
   "goal": "Backlog view as a real table, % done visible without opening a row",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Failing tests first: the Backlog view renders a table (Bricks bx-data-table) with one row per record and the columns ID, title, kind, status, area, steps done/total, % done, hours left, ends; % done is visible without opening the row; Italian and English; axe; 320 px reflows to the text list",
     "It covers F-200-T02 (the steps meter on the record's line): F-200-T02 closes with this step, as superseded",
@@ -26,10 +26,10 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "2 h agent",
-    "basis": "Estimated 2026-12-10 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-10",
-    "agentHours": 2
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-10 at agent speed. Not a measurement. Closed 2026-12-14 (closing sweep #1608): PRs #1418, #1444 merged; the last landed as b489d63c6, main CI run 48640722285 green on the first attempt; the code is in the live install (~/.nerv-app at 769bccdd5). No actual: a records sweep cannot tell when the step started.",
+    "reviewed": "2026-12-14",
+    "agentHours": 0
   },
   "category": "code",
   "prs": [
@@ -40,6 +40,10 @@
     {
       "pr": 1444,
       "note": "batch 11"
+    },
+    {
+      "pr": 1608,
+      "note": "closing sweep"
     }
   ],
   "areas": [
