@@ -691,6 +691,8 @@ describe('F-223-T07: lanes for local runners, capped by a job count and time ins
       assert.throws(() => t.store.createLane({ ...base, jobs: 3 }), /job count is a whole number from 1 to 2/);
       assert.throws(() => t.store.createLane({ ...base, jobs: 1, capUsd: 2 }), /no dollar meter/);
       assert.throws(() => t.store.createLane({ ...base, jobs: 1, model: 'not a model!' }), /local model/);
+      // A cloud-tagged Ollama model runs remotely, with no dollar meter: never a local lane.
+      assert.throws(() => t.store.createLane({ ...base, jobs: 1, model: 'coder:480b-cloud' }), /local model/);
       assert.throws(() => t.store.createLane({ refs, model: 'sonnet', capUsd: 2, jobs: 1 }), /capped in dollars/);
       assert.throws(() => t.store.createLane({ refs, runner: 'claude', model: 'sonnet', capUsd: 2 }), /not claude/);
       const { card } = t.store.createLane({ ...base, jobs: 1 });
