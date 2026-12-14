@@ -166,7 +166,8 @@ describe('B-383 review: what the agent leaves cannot steer NERV, and a run with 
       })();
     const { repo, res } = await runJob(query);
     assert.equal(existsSync(marker), false, 'no command from the agent-written config ran');
-    assert.equal(git(repo, 'log', '-1', '--format=%s', res.branch), 'WIP: job timed out');
+    // The job's own words say why when no WIP commit was made (seen only on Windows CI so far).
+    assert.equal(git(repo, 'log', '-1', '--format=%s', res.branch), 'WIP: job timed out', res.testResult.summary);
     assert.equal(git(repo, 'show', `${res.branch}:a.txt`), '2');
   });
 
