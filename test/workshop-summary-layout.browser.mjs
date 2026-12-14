@@ -194,7 +194,7 @@ for (const [language, words] of /** @type {const} */ ([
           // B-319: both labels' tops and both fields' tops line up at every width (the longer label wrapped to two
           // lines and the row aligned the fields' bottoms, so the shorter label sat a line lower); when narrow the basis
           // sentence goes below the fields.
-          const tops = `(() => { const at = (id, sel) => (sel ? document.querySelector('[data-testid="' + id + '"]').closest('bx-form-field').querySelector(sel) : document.querySelector('[data-testid="' + id + '"]')).getBoundingClientRect(); return { labels: [at('sm-queues', '.text').top, at('sm-hours', '.text').top], fields: [at('sm-queues', 'select').top, at('sm-hours', 'input').top], fieldBottom: at('sm-hours', 'input').bottom, basis: at('sm-basis').top }; })()`;
+          const tops = `(() => { const at = (id, sel) => (sel ? document.querySelector('[data-testid="' + id + '"]').closest('bx-form-field').querySelector(sel) : document.querySelector('[data-testid="' + id + '"]')).getBoundingClientRect(); return { labels: [at('sm-queues', '.text').top, at('sm-hours', '.text').top], fields: [at('sm-queues', 'select').top, at('sm-hours', 'input').top], fieldBottom: at('sm-hours', 'input').bottom, basis: at('sm-total').top }; })()`;
           for (const width of [320, 1024, 1600]) {
             await page('Emulation.setDeviceMetricsOverride', {
               width,
