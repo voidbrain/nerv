@@ -31,8 +31,9 @@ type SlotGroup = Extract<StepGroup, { kind: 'session' | 'night' }>;
  * Nights and Me toggles (both on), so a night run and an owner session sit side by side in a day; a picked day lists
  * its slots under the calendar, and Planned lists every slot, each kept or planned in words. A slot opens the F-181-T10
  * group panel in the column, and Back returns. F-181-T38 (the approved mock): three 🧱 Bricks bx-cards, the calendar
- * with today picked, Planned (slot cards with their steps as chips) and Unplanned. F-181-T26: framed like the batch panel, the calendar fixed at the top and
- * only the sections scrolling, the day's zone always there, slots as bx-step-card rows, a widen toggle. F-181-T15:
+ * with today picked, Planned (slot cards with their steps as chips) and Unplanned. The cards' quiet head and the slot
+ * card's height are interim CSS in river-view.ts until 🧱 Bricks:F-033-T29 (bricks#343). F-181-T26: framed like the
+ * batch panel, the calendar fixed at the top and only the sections scrolling, the day's zone always there, slots as bx-step-card rows, a widen toggle. F-181-T15:
  * Unplanned lists the owner's steps with no kept session, one line each; a card drags to a day or a session on the
  * calendar, and its right-click, context-menu key or Shift+F10 (a long press on a phone) asks for Assign to….
  */
@@ -74,7 +75,7 @@ type SlotGroup = Extract<StepGroup, { kind: 'session' | 'night' }>;
         (closed)="openId.set(null)"
       />
     } @else {
-      <!-- F-181-T38 (the approved mock): the calendar, Planned and Unplanned are three Bricks cards; the calendar's
+      <!-- The approved mock: the calendar, Planned and Unplanned are three Bricks cards; the calendar's
            card, with the picked day's slots, stays put while Planned and Unplanned scroll under it. -->
       <bx-card class="rp-cal" data-testid="rv-plan-frame">
         <bx-calendar

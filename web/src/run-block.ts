@@ -18,7 +18,7 @@ import { QueueForm } from './queue-form.ts';
   selector: 'nerv-run-block',
   imports: [BxButton, BxCard, BxDisclosure, BxIconButton, BxMenu, QueueForm],
   template: `
-    <!-- F-181-T38 (the approved mock): the Run panel, a Bricks card; its head says it is the Timeline's setting. -->
+    <!-- The approved mock: the Run panel, a Bricks card; its head says it is the Timeline's setting. -->
     <bx-card data-testid="rv-run" [heading]="t().rvRun">
       <span bx-card-meta class="rb-meta">{{ t().rvRunSame }}</span>
       @for (row of rows(); track row.key) {
@@ -29,7 +29,7 @@ import { QueueForm } from './queue-form.ts';
                 <li class="rb-agent" data-testid="rv-run-agent" [attr.title]="a">{{ a }}</li>
               }
             </ul>
-            <!-- F-181-T30: each row asks Misato about its agents; no code page link until the page exists. -->
+            <!-- Each row asks Misato about its agents; no code page link until the page exists. -->
             <button type="button" class="rb-ask" data-testid="rv-ask" (click)="ask(row.about)">
               {{ t().rvAskMisato }}
             </button>

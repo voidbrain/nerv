@@ -308,7 +308,7 @@ function storedFlag(key: string): boolean {
           />
         </div>
       } @else if (picked(); as g) {
-        <!-- F-181-T32 (owner 2026-12-13): the Run summary stays on top of the column while a batch panel takes it. -->
+        <!-- Owner 2026-12-13: the Run summary stays on top of the column while a batch panel takes it. -->
         <div class="rv-panel" [style.max-block-size.px]="wide() ? null : columnRoom()">
           <button
             type="button"
@@ -415,9 +415,9 @@ function storedFlag(key: string): boolean {
       flex: none;
       margin-block-end: var(--bx-space-3);
     }
-    /* F-181-T38: the column's four Bricks cards on the workspace tokens. Interim until 🧱 Bricks:F-033-T29 (a quiet
-       card head: the title in sentence case with no rule under the head, as the mock draws Run, Planned, Unplanned;
-       a slot card without the step card's 88 px minimum). */
+    /* The column's four Bricks cards on the workspace tokens. Interim until the Bricks step named in
+       plan-column.ts: a quiet card head (the title in sentence case with no rule under the head, as the mock draws
+       Run, Planned, Unplanned) and a slot card without the step card's 88 px minimum. */
     .rv-plan {
       --bx-card-bg: var(--panel);
       --bx-card-border: var(--border);
