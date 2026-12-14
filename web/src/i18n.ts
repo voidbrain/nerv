@@ -734,6 +734,10 @@ export const messages = {
     tlQueuesRan: 'code in media',
     tlLanding: 'rilascio {h} h dopo ogni lotto di {n} passi (mediana delle PR da aperte a unite)',
     tlLandingNone: 'tempo di rilascio non servito, non contato',
+    tlLandingRepos:
+      'rilascio dopo ogni lotto di {n} passi, il più lungo dei suoi repository (mediana delle PR da aperte a unite): {repos}',
+    tlLandingFew: '(tutti i repository: meno di 4 settimane di unioni)',
+    tlLandingOthers: 'altri',
     tlBasisSet: 'ore al giorno scelte da te',
     tlPlannedOne: 'Prevista: 1 coda (impostata qui, non letta dagli agenti in esecuzione)',
     tlPlanned: 'Previste: {n} code (impostate qui, non lette dagli agenti in esecuzione)',
@@ -2066,6 +2070,10 @@ export const messages = {
     tlQueuesRan: 'queues on average',
     tlLanding: 'landing {h} h after each batch of {n} steps (median PR open to merge)',
     tlLandingNone: 'landing time not served, not counted',
+    tlLandingRepos:
+      'landing after each batch of {n} steps, the longest of its repositories (median PR open to merge): {repos}',
+    tlLandingFew: '(all repositories: fewer than 4 weeks of merges)',
+    tlLandingOthers: 'others',
     tlBasisSet: 'hours a day set by you',
     tlPlannedOne: 'Planned: 1 queue (set here, not read from running agents)',
     tlPlanned: 'Planned: {n} queues (set here, not read from running agents)',

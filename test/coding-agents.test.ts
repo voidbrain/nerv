@@ -1,9 +1,11 @@
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
 import { chmodSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, it } from 'node:test';
 import { toolDirs } from '../src/coding-job.ts';
+import { JOB_RULES } from '../src/job-commands.ts';
 import { buildAgentCommand, createAgentRunner, parseAgentOutput, scrubAgentEnv } from '../src/coding-agents.ts';
 
 const dirs: string[] = [];
@@ -41,6 +43,12 @@ const unix = process.platform !== 'win32';
 describe('F-090-T06 coding agent adapters', () => {
   it('builds the exact command lines of the design, never a permission bypass', () => {
     const claude = buildAgentCommand('claude', { prompt: 'do X', worktree: '/w', model: 'opus', maxBudgetUsd: 2 });
+    // B-375: the owner's settings only, and the job command check and sandbox passed as settings of their own.
+    const settings = JSON.parse(claude.args[claude.args.indexOf('--settings') + 1]!);
+    assert.equal(settings.sandbox.enabled, true);
+    assert.equal(settings.sandbox.allowUnsandboxedCommands, false);
+    assert.deepEqual(settings.sandbox.network.allowedDomains, []);
+    assert.equal(settings.hooks.PreToolUse[0].matcher, 'Bash');
     assert.deepEqual(claude.args, [
       '-p',
       'do X',
@@ -48,6 +56,12 @@ describe('F-090-T06 coding agent adapters', () => {
       'json',
       '--permission-mode',
       'acceptEdits',
+      '--setting-sources',
+      'user',
+      '--settings',
+      JSON.stringify(settings),
+      '--append-system-prompt',
+      JOB_RULES,
       '--max-budget-usd',
       '2',
       '--model',
@@ -61,6 +75,36 @@ describe('F-090-T06 coding agent adapters', () => {
       assert.ok(!c.args.some((a) => /bypass|dangerously|full-auto|yolo/i.test(a)), c.args.join(' '));
     assert.throws(() => buildAgentCommand('opencode', { prompt: 'x', worktree: '/w' }), /model/);
   });
+
+  it(
+    'B-375: the claude CLI hook runs the job command check on the Bash call it is given',
+    { skip: process.platform === 'win32' },
+    () => {
+      const wt = mkdtempSync(join(tmpdir(), 'nerv-hook-wt-'));
+      dirs.push(wt);
+      const claude = buildAgentCommand('claude', { prompt: 'x', worktree: wt });
+      const settings = JSON.parse(claude.args[claude.args.indexOf('--settings') + 1]!);
+      const hook = settings.hooks.PreToolUse[0].hooks[0];
+      assert.equal(hook.type, 'command');
+      assert.equal(hook.onFailure, 'block');
+      const decide = (command: string) =>
+        JSON.parse(
+          execFileSync('sh', ['-c', hook.command], {
+            input: JSON.stringify({
+              hook_event_name: 'PreToolUse',
+              tool_name: 'Bash',
+              tool_input: { command },
+              cwd: wt,
+            }),
+            encoding: 'utf8',
+          }),
+        ).hookSpecificOutput;
+      assert.equal(decide('npm test').permissionDecision, 'allow');
+      assert.equal(decide('git push origin main').permissionDecision, 'deny');
+      assert.match(decide('curl https://example.invalid').permissionDecisionReason, /not on/);
+      assert.equal(decide('cat ../secret').permissionDecision, 'deny');
+    },
+  );
 
   it('reads result, tokens, cost and session from Claude JSON', () => {
     const out = parseAgentOutput(

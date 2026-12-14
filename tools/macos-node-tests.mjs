@@ -6,6 +6,7 @@ import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 export const MACOS_NODE_TESTS = [
+  'test/api-credit-proxy.test.ts',
   'test/desktop-macos-driver.test.ts',
   'test/egress-proxy.test.ts',
   'test/eva-classes-runner.test.ts',
