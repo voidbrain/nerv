@@ -3,7 +3,7 @@ import { existsSync, realpathSync } from 'node:fs';
 import { dirname, isAbsolute, relative, resolve } from 'node:path';
 import { query as sdkQuery, type Options, type SDKMessage } from '@anthropic-ai/claude-agent-sdk';
 import { scrubAgentEnv } from './coding-agents.ts';
-import { gitCommandEnv, toolDirs, type CodingJobAgentRunner } from './coding-job.ts';
+import { CodingAgentError, gitCommandEnv, toolDirs, type CodingJobAgentRunner } from './coding-job.ts';
 import { redactOutput } from './coding-job-output.ts';
 import { JOB_RULES, jobCommandVerdict, jobHookOutput, jobSandbox } from './job-commands.ts';
 import { readSeatKey, seatKeyPath, writeSeatKey, type ApiCreditCaps } from './config.ts';
@@ -42,19 +42,36 @@ export function apiCreditKeyStatus(home: string): string {
 
 /**
  * Each API-credit job's cost by the owner's local day, for the day cap. A job reserves its whole budget when it starts
- * and settles to its reported cost when it ends; without a result (cancel, timeout, SDK error) the reservation stays.
+ * and settles to its reported cost when it ends; without a result (cancel, timeout, SDK error) the reservation stays,
+ * unsettled, with the cost the proxy counted until then beside it (B-383).
  */
 export class ApiCreditSpend {
   private readonly db: DatabaseSync;
   constructor(db: DatabaseSync) {
     this.db = db;
     db.exec('CREATE TABLE IF NOT EXISTS api_credit_spend(day TEXT NOT NULL, usd REAL NOT NULL)');
+    // B-383: rows from before these columns have neither: their counted cost was never recorded.
+    const columns = (db.prepare('PRAGMA table_info(api_credit_spend)').all() as { name: string }[]).map((c) => c.name);
+    if (!columns.includes('counted_usd')) db.exec('ALTER TABLE api_credit_spend ADD COLUMN counted_usd REAL');
+    if (!columns.includes('settled')) db.exec('ALTER TABLE api_credit_spend ADD COLUMN settled INTEGER');
   }
+  /** Reserves `usd` for a job: unsettled until the job ends. */
   add(day: string, usd: number): number {
-    return Number(this.db.prepare('INSERT INTO api_credit_spend(day, usd) VALUES(?, ?)').run(day, usd).lastInsertRowid);
+    return Number(
+      this.db.prepare('INSERT INTO api_credit_spend(day, usd, settled) VALUES(?, ?, 0)').run(day, usd).lastInsertRowid,
+    );
   }
+  /** The job's cost is known: the row becomes it. */
   settle(id: number, usd: number): void {
-    this.db.prepare('UPDATE api_credit_spend SET usd = ? WHERE rowid = ?').run(usd, id);
+    this.db
+      .prepare('UPDATE api_credit_spend SET usd = ?, counted_usd = ?, settled = 1 WHERE rowid = ?')
+      .run(usd, usd, id);
+  }
+  /** B-383: no result: the reservation stays for the day cap (or the count, if more), the count is recorded beside it. */
+  leaveUnsettled(id: number, countedUsd: number): void {
+    this.db
+      .prepare('UPDATE api_credit_spend SET usd = MAX(usd, ?), counted_usd = ?, settled = 0 WHERE rowid = ?')
+      .run(countedUsd, countedUsd, id);
   }
   spentOn(day: string): number {
     const row = this.db.prepare('SELECT COALESCE(SUM(usd), 0) AS usd FROM api_credit_spend WHERE day = ?').get(day) as {
@@ -251,12 +268,18 @@ export function createClaudeSdkRunner(options: ClaudeSdkRunnerOptions): CodingJo
         result.subtype === 'success' ? result.result : `claude-sdk ${result.subtype}: ${result.errors.join('; ')}`;
       return { testPassed: !result.is_error, testSummary: tail(hide(text)), tokens, costUsd };
     } catch (err) {
-      if (stopped) throw new Error(`claude-sdk ${stopped}`);
-      throw new Error(hide(`claude-sdk could not run: ${err instanceof Error ? err.message : String(err)}`));
+      // B-383: what the proxy counted until now travels with the failure, so the job's detail shows it.
+      const { tokens, costUsd } = grant.usage();
+      const spend = { tokens, costUsd, unsettledUsd: Math.max(budget, costUsd) };
+      if (stopped) throw new CodingAgentError(`claude-sdk ${stopped}`, spend);
+      throw new CodingAgentError(
+        hide(`claude-sdk could not run: ${err instanceof Error ? err.message : String(err)}`),
+        spend,
+      );
     } finally {
       grant.revoke();
-      // Without a result the reservation stays, unless the proxy already counted more.
-      if (!settled) options.spend.settle(reservation, Math.max(budget, grant.usage().costUsd));
+      // Without a result the reservation stays, unless the proxy already counted more; the count is kept beside it.
+      if (!settled) options.spend.leaveUnsettled(reservation, grant.usage().costUsd);
       clearTimeout(timer);
       signal.removeEventListener('abort', onAbort);
     }

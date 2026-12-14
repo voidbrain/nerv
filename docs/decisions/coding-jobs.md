@@ -35,7 +35,9 @@ requests once that cost reaches its budget. The credit covers the Agent SDK but 
 Code CLI (2026-12-13). Each job stops at `apiCredit.jobUsd` and no job starts past `apiCredit.dayUsd` for the owner's
 day (config.json; default $1 and $5), with the reason in words. A job reserves its budget for the day when it starts
 and settles to the proxy's count; a job with no result (cancel, timeout, SDK error) keeps the reservation unless the
-proxy counted more. The SDK's `maxBudgetUsd` and the proxy both check the budget before a model call and count after
+proxy counted more, marked unsettled with the proxy's count beside it (`api_credit_spend.counted_usd`, `settled = 0`;
+B-383): a call cut mid-stream may cost more than was counted, so the day cap keeps the reservation, and the job's
+detail (`nerv eva jobs`, the end of its output in the job view) names the counted cost and the unsettled reservation. The SDK's `maxBudgetUsd` and the proxy both check the budget before a model call and count after
 it, so a job can pass its cap by the cost of the calls it has in flight (one, unless it makes several at once). A stream
 cut before its last event counts only the output tokens reported so far.
 
@@ -60,8 +62,10 @@ Adopted 2026-12-14 (B-375-T01, design review before code). The first API-credit 
 its first Bash call: every command the owner's user allow rules do not allow was denied, so it could not run the tests
 or commit.
 
-**Who commits.** The agent commits its change on the job branch (as "What a job is" above says). NERV never commits for
-it and the agent never pushes: NERV pushes the branch and opens the PR only through the approved `coding.push_pr` card.
+**Who commits.** The agent commits its change on the job branch (as "What a job is" above says). NERV commits for it
+only when a run fails after it began (a timeout, an SDK error; B-383): whatever is left uncommitted is committed on the
+job branch as "WIP: job timed out" (or "WIP: job failed"), without hooks or signing, and the job's detail names the
+branch and the worktree; a cancelled job's worktree is left as it is. The agent never pushes: NERV pushes the branch and opens the PR only through the approved `coding.push_pr` card.
 The two Claude runners give the agent these rules with the system prompt (`JOB_RULES`); the task prompt stays as it is
 (F-128-T01). A job fetches `origin` first and starts from `origin/<default>` (B-374); when the fetch fails the job
 fails before the agent starts, never from a stale branch. That push runs the repository's pre-push hook from the job's worktree with NERV's environment: B-376.
@@ -128,7 +132,8 @@ Read, Glob and Grep outside the worktree: B-377 (since B-385 no owner allow rule
 - Environment: an allowlist (`PATH`, `HOME`, `LANG`, the agent's own config variables); NERV's own secrets and
   variables are not passed.
 - Limits per job: wall clock (default 30 min), the Claude dollar limit (default 2 USD), and the per-model concurrency
-  budget (`src/model-budget.ts`). Cancel kills the process tree; a timeout is a result, not a retry.
+  budget (`src/model-budget.ts`). Cancel kills the process tree; a timeout is a result, not a retry. A timed-out job
+  keeps its work as a WIP commit on its branch (B-383); asking for changes continues on that branch.
 - A session limit (the agent reports its plan limit) hands the job to the F-090-T04 resume path once, never a loop:
   the same session limited again, or a resumed run limited again, is Needs attention (F-090-T14).
 - A job on a local model holds a lease on that model for its whole run, written in NERV's SQLite; the brain counts it

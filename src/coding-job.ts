@@ -31,6 +31,15 @@ export type CodingJobAgentRunner = (
   onOutput?: (chunk: string) => void,
 ) => Promise<CodingJobAgentOutput>;
 
+/** B-383: a runner failure that still knows what the run spent (an API-credit job counts it at the proxy). */
+export class CodingAgentError extends Error {
+  readonly spend: CodingJobResult['spend'];
+  constructor(message: string, spend: CodingJobResult['spend']) {
+    super(message);
+    this.spend = spend;
+  }
+}
+
 export interface CodingJobResult {
   status: 'completed' | 'cancelled' | 'failed';
   repoId: string;
@@ -44,6 +53,8 @@ export interface CodingJobResult {
   spend: {
     tokens: number;
     costUsd: number;
+    /** B-383: the API-credit reservation a run with no result left in place (its cost is not known for sure). */
+    unsettledUsd?: number;
   };
   limit?: { sessionId: string; resetAt: number };
 }
@@ -224,6 +235,31 @@ function freshDefaultRef(repoPath: string, defaultBranch: string): string {
 }
 
 /**
+ * B-383: a run that failed after it began (a timeout, an SDK error) keeps its work: whatever the agent left uncommitted
+ * is committed on the job branch as work in progress, never pushed. Hooks do not run (the worktree's files are the
+ * agent's, and a hook path could lead into them), nor does signing. Returns what the job's detail says about it.
+ */
+function keepWork(worktreePath: string, branch: string, timedOut: boolean): string {
+  const where = `branch ${branch}, worktree ${worktreePath}`;
+  const message = `WIP: job ${timedOut ? 'timed out' : 'failed'}`;
+  try {
+    const run = (...args: string[]) =>
+      execFileSync(
+        'git',
+        ['-C', worktreePath, '-c', 'core.hooksPath=/dev/null', '-c', 'commit.gpgsign=false', ...args],
+        { encoding: 'utf8', stdio: 'pipe', env: gitCommandEnv() },
+      );
+    if (!run('status', '--porcelain').trim()) return `No uncommitted work was left (${where}).`;
+    run('add', '-A');
+    run('commit', '--no-verify', '-q', '-m', message);
+    return `The work in progress is committed as "${message}" (${where}); nothing was pushed.`;
+  } catch (e) {
+    const why = e instanceof Error ? e.message.split('\n')[0] : String(e);
+    return `The work in progress could not be committed (${why}): it stays uncommitted in ${where}.`;
+  }
+}
+
+/**
  * Runs a coding-agent change inside a fresh git worktree branched from the repository's default branch,
  * keeping the primary checkout untouched, reporting diff/test/spend, and leaving the worktree for inspection
  * if cancelled (F-084-T02).
@@ -297,17 +333,19 @@ export async function runCodingJobInWorktree(
         branch,
         diffSummary: summarizeWorktreeDiff(worktreePath),
         testResult: { passed: false, summary: 'Cancelled; worktree preserved for inspection' },
-        spend: { tokens: 0, costUsd: 0 },
+        spend: err instanceof CodingAgentError ? err.spend : { tokens: 0, costUsd: 0 },
       };
     }
+    const why = err instanceof Error ? err.message : String(err);
+    const diffSummary = summarizeWorktreeDiff(worktreePath);
     return {
       status: 'failed',
       repoId: repo.id,
       worktreePath,
       branch,
-      diffSummary: summarizeWorktreeDiff(worktreePath),
-      testResult: { passed: false, summary: err instanceof Error ? err.message : String(err) },
-      spend: { tokens: 0, costUsd: 0 },
+      diffSummary,
+      testResult: { passed: false, summary: `${why}. ${keepWork(worktreePath, branch, /timed out/.test(why))}` },
+      spend: err instanceof CodingAgentError ? err.spend : { tokens: 0, costUsd: 0 },
     };
   } finally {
     options.signal?.removeEventListener('abort', onAbort);
