@@ -1446,7 +1446,7 @@ function readRiverLines(): boolean {
             </section>
           }
           @if (proposals().length) {
-            <!-- F-164-T11: the step's open proposals, read only; Accept and Decline are F-220-T01. -->
+            <!-- The step's open proposals, read only; Accept and Decline come with their own step. -->
             <section class="wg-proposals" data-testid="wg-proposals" [attr.aria-label]="t().wgProposals">
               <h4>{{ t().wgProposals }}</h4>
               <ul>
@@ -2057,7 +2057,7 @@ function readRiverLines(): boolean {
       border-color: var(--ok);
       background: var(--ok);
     }
-    /* F-164-T11: a step's open proposals, each with Inspect more under its title. */
+    /* A step's open proposals, each with Inspect more under its title. */
     .wg-proposals h4 {
       margin: 12px 0 4px;
       font-size: 12px;
@@ -4304,7 +4304,7 @@ export class WorkGraphView {
   }
   /** F-164-T10: the selected step's acceptance list, a checklist ticked once the step is done. */
   protected readonly acceptance = signal<string[]>([]);
-  /** F-164-T11: the selected step's open proposals, each with Inspect more. */
+  /** F-164-T11: the selected step's open proposals, each with Inspect more; read only, Accept and Decline are F-220-T01. */
   protected readonly proposals = signal<ProposalView[]>([]);
   private async readProposals(id: string): Promise<void> {
     try {
