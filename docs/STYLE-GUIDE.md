@@ -92,11 +92,14 @@
 
 <!-- harness: a project with UI. One row per family of drawn things: a step or item, a group of them, a panel, a side panel or dialog, a table, a chart, a status mark. Name the one shared part that draws it (the shared library's part first, else this project's), its sizes or variants, and any project-local exception with its reason (also in the work's record). The audit's code area reads this list; a shared library keeps its own list, which consuming projects point at. A project without UI deletes this section. -->
 
-The Angular workspace (`web/src`) draws these with 🧱 Bricks parts; Bricks keeps the solution's family list.
+The Angular workspace (`web/src`) draws these with 🧱 Bricks parts where Bricks has one; Bricks keeps the solution's family list, and F-178 holds the inventory of local copies.
 
 | Family | Shared part | Sizes or variants | Local exceptions (reason) |
 |---|---|---|---|
-| Step or item | Bricks `bx-step-card` (in `bx-work-graph` and `bx-river`) | — | — |
+| Step or item | Bricks `bx-step-card` (in `bx-work-graph` and `bx-river`) | `row` | — |
+| Panel | `nerv-panel` (`web/src/ui.ts`, titled section) | — | Local until its Bricks component replaces `ui.ts` (F-130-T20) |
+| Select or combobox | `nerv-combobox` (`web/src/combobox.ts`) | — | Local copy of `bx-combobox`, swapped in F-130-T25 |
+| Mock compare | `web/src/mock-compare.ts` | — | Local until Bricks ships `bx-mock-compare` (F-178) |
 | Group of steps | Bricks `bx-group-panel` | — | — |
 | Collapsible section | Bricks `bx-disclosure` | — | — |
 | Dialog or popup | Bricks `bx-dialog`, `bx-menu` | — | — |
