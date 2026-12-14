@@ -67,6 +67,15 @@ import { sectionOpen, setSectionOpen } from './side-sections.ts';
     :host {
       display: block;
       min-width: 0;
+      /* bx-button reads the Bricks tokens: map them to the workspace's, as the group panel does. */
+      --bx-text: var(--text);
+      --bx-text-muted: var(--muted);
+      --bx-border: var(--border);
+      --bx-control-border: var(--border);
+      --bx-surface: var(--panel);
+      --bx-surface-raised: var(--panel2);
+      --bx-accent: var(--accent);
+      --bx-on-accent: var(--brand-fg);
     }
     bx-disclosure {
       --bx-disclosure-fg: var(--muted);
