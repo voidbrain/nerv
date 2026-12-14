@@ -210,3 +210,43 @@ export function batchRunner(
   const ran = jobs.filter((j) => j.stepId && steps.includes(`${j.repoId}:${j.stepId}`));
   return ran.sort((a, b) => b.started.localeCompare(a.started))[0]?.agent ?? null;
 }
+
+/** F-181-T38: the words of a Run row's line (the Run block's own templates, with `{n}` and `{when}`). */
+export interface RunRowWords {
+  now: string;
+  nowOne: string;
+  later: string;
+  queue: string;
+}
+
+/**
+ * F-181-T38 (the approved mock's Run panel): a Run row in one line: "Run 2 agents", or a later run with its time and
+ * queue, "Start 1 agent at tomorrow 01:00 · Queue C".
+ */
+export function runRowSummary(row: RunRow, w: RunRowWords, when: (at: number) => string): string {
+  if (row.start === 'now') return row.agents.length === 1 ? w.nowOne : w.now.replace('{n}', String(row.agents.length));
+  const queues = row.agents.map((a) => w.queue.replace('{n}', queueLetter(a.queue))).join(', ');
+  return `${w.later.replace('{when}', when(row.start))} · ${queues}`;
+}
+
+/**
+ * F-181-T32 (owner 2026-12-13): the Run summary that stays over a batch panel: the queues in parallel, then each
+ * later run, in one line ("Run · 2 queues in parallel · Start 1 agent at tomorrow 01:00 · Queue C").
+ */
+export function runLine(
+  rows: readonly RunRow[],
+  w: RunRowWords & { title: string; queues: string; queuesOne: string },
+  when: (at: number) => string,
+): string {
+  const n = rows[0]?.agents.length ?? 0;
+  return [
+    w.title,
+    n === 1 ? w.queuesOne : w.queues.replace('{n}', String(n)),
+    ...rows.filter((r) => r.start !== 'now').map((r) => runRowSummary(r, w, when)),
+  ].join(' · ');
+}
+
+/** F-181-T30: what a run row asks Misato about: the row and each of its agents, the chat's About line. */
+export function runAbout(summary: string, agents: readonly string[]): string {
+  return `${summary}: ${agents.join('; ')}`;
+}
