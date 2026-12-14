@@ -9,11 +9,11 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 | | Features | | Bugs | |
 |---|---:|---:|---:|---:|
 | | **Opened** | **Closed** | **Opened** | **Closed** |
-| **This week** | 0 | 2 | 7 | 12 |
+| **This week** | 2 | 2 | 7 | 12 |
 
 | Status | Features | Bugs |
 |---|---:|---:|
-| **Open** | 104 | 120 |
+| **Open** | 106 | 120 |
 | **Require Human 🧑** | 19 | 15 |
 
 ### Require Human 🧑
@@ -39,7 +39,7 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 <!-- recap:end -->
 
 <!-- totals:start -->
-**Remaining effort:** 820 h agent + 29.25 h owner across 634 open steps of 103 features and 119 other records. 178.5 h of actual effort recorded on 156 steps. Generated from the task files.
+**Remaining effort:** 836.25 h agent + 29.25 h owner across 643 open steps of 105 features and 119 other records. 178.5 h of actual effort recorded on 156 steps. Generated from the task files.
 <!-- totals:end -->
 
 ## Work items
@@ -216,6 +216,47 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 ---
 
+### <a id="b-374"></a>[🐞 B-374](#top)
+
+**A coding job starts from the local checkout's main, not origin/main**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🔴 Open | 🔺 P1 | 🟢 Small | 1 h | — | [F-218-T01](#f-218-t01) | 🤖 | — | — |
+
+💻 **→** Next: B-374-T01 — Failing test, then fetch the remote and start the job worktree from origin/&lt;default&gt; (Planned).
+
+| | |
+|---|---|
+| **Issue** | src/coding-job.ts:238 sets startRef to repo.defaultBranch ('main'), the local branch of the configured checkout. The development checkout ~/Projects/NERV/NERV is kept on main but not pulled, so job f-213-t03-e2da13a6 (2026-12-14) started from b49d77076, many merges behind, and could not find F-213's records. |
+| **Reproduce** | nerv job start nerv F-213-T03 --agent claude-sdk: the job's worktree HEAD is the local main, not origin/main |
+| **Check** | A job worktree starts from origin/<default> after a git fetch of that remote; a test with a stale local main proves it |
+
+**Steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Depends on | Unlocks | Areas | PRs |
+|---|---|---|---|---|---|---|---|---|---|
+| 🟢 Small | <a id="b-374-t01"></a>B-374-T01 — Failing test, then fetch the remote and start the job worktree from origin/&lt;default&gt; | — | 0 h | 1 h | Planned | — | [F-218-T01](#f-218-t01) | coding-agents | [PR #1618](https://github.com/voidbrain/nerv/pull/1618) recorded |
+| 🟢 Small | **Total** | — | 0 h (0 of 1 steps recorded) | 1 h | 0 of 1 completed | | | | |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/B-374.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: B-374-T01: [PR #1618](https://github.com/voidbrain/nerv/pull/1618) recorded. — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-14 |
+| Verification | Pending |
+| Reviewed | 2026-12-14 |
+
+</details>
+
+---
+
 ### <a id="b-172"></a>[🐞 B-172](#top)
 
 **A main named before coordinator relocation holds no coordinator state, so it cannot name a standby and the relocation cannot start**
@@ -329,6 +370,47 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Opened | 2026-11-01 |
 | Verification | Pending |
 | Reviewed | 2026-11-26 |
+
+</details>
+
+---
+
+### <a id="b-375"></a>[🐞 B-375](#top)
+
+**A claude-sdk coding job cannot run tests, git or the step's own commands**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🔴 Open | 🔺 P1 | 🟡 Medium | 3 h | — | [F-218-T01](#f-218-t01) | 🤖 | — | — |
+
+💻 **→** Next: B-375-T01 — Design note and design review: a bounded command allowlist for jobs (tests, checks, git status/diff/add/commit in the worktree), then failing tests and the change (Planned).
+
+| | |
+|---|---|
+| **Issue** | src/claude-sdk-runner.ts:195 allows only edits inside the worktree; every Bash call outside the owner's user allow rules is denied ('Bash is not allowed in a NERV job'). Job f-213-t03-e2da13a6 (2026-12-14, $0.07) stopped at once: it could not fetch, run npm test or commit, and a step like F-213-T03 (run a Gauntlet pack) cannot be done at all. The prompt does not say that NERV, not the agent, commits and pushes the result. |
+| **Reproduce** | nerv job start nerv F-213-T03 --agent claude-sdk --model claude-sonnet-5-5, approve: the job ends in 15 s asking for Bash |
+| **Check** | A claude-sdk job runs the repository's tests and checks and the step's named commands inside its worktree, with no push, no network beyond the proxy and no path outside the worktree; the prompt says who commits; tests for an allowed and a refused command |
+
+**Steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Depends on | Unlocks | Areas | PRs |
+|---|---|---|---|---|---|---|---|---|---|
+| 🟡 Medium | <a id="b-375-t01"></a>B-375-T01 — Design note and design review: a bounded command allowlist for jobs (tests, checks, git status/diff/add/commit in the worktree), then failing tests and the change | — | 0 h | 3 h | Planned | — | [F-218-T01](#f-218-t01) | coding-agents | [PR #1618](https://github.com/voidbrain/nerv/pull/1618) recorded |
+| 🟡 Medium | **Total** | — | 0 h (0 of 1 steps recorded) | 3 h | 0 of 1 completed | | | | |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/B-375.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: B-375-T01: [PR #1618](https://github.com/voidbrain/nerv/pull/1618) recorded. — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-14 |
+| Verification | Pending |
+| Reviewed | 2026-12-14 |
 
 </details>
 
@@ -593,47 +675,6 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Field | Value |
 |---|---|
 | PR / evidence | Steps: B-372-T01: [PR #1612](https://github.com/voidbrain/nerv/pull/1612) fix. — |
-| Components | — |
-| Decisions | — |
-| Opened | 2026-12-14 |
-| Verification | Pending |
-| Reviewed | 2026-12-14 |
-
-</details>
-
----
-
-### <a id="b-374"></a>[🐞 B-374](#top)
-
-**A coding job starts from the local checkout's main, not origin/main**
-
-| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
-|---|---|---|---|---|---|:---:|:---:|:---:|
-| 🔴 Open | 🔺 P1 | 🟢 Small | 1 h | — | — | 🤖 | — | — |
-
-💻 **→** Next: B-374-T01 — Failing test, then fetch the remote and start the job worktree from origin/&lt;default&gt; (Planned).
-
-| | |
-|---|---|
-| **Issue** | src/coding-job.ts:238 sets startRef to repo.defaultBranch ('main'), the local branch of the configured checkout. The development checkout ~/Projects/NERV/NERV is kept on main but not pulled, so job f-213-t03-e2da13a6 (2026-12-14) started from b49d77076, many merges behind, and could not find F-213's records. |
-| **Reproduce** | nerv job start nerv F-213-T03 --agent claude-sdk: the job's worktree HEAD is the local main, not origin/main |
-| **Check** | A job worktree starts from origin/<default> after a git fetch of that remote; a test with a stale local main proves it |
-
-**Steps**
-
-| Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
-|---|---|---|---|---|---|---|---|
-| 🟢 Small | <a id="b-374-t01"></a>B-374-T01 — Failing test, then fetch the remote and start the job worktree from origin/&lt;default&gt; | — | 0 h | 1 h | Planned | coding-agents | [PR #1618](https://github.com/voidbrain/nerv/pull/1618) recorded |
-| 🟢 Small | **Total** | — | 0 h (0 of 1 steps recorded) | 1 h | 0 of 1 completed | | |
-
-<details>
-<summary>Next action, estimates and evidence</summary>
-
-[Full notes & evidence](work/records/B-374.md)
-
-| Field | Value |
-|---|---|
-| PR / evidence | Steps: B-374-T01: [PR #1618](https://github.com/voidbrain/nerv/pull/1618) recorded. — |
 | Components | — |
 | Decisions | — |
 | Opened | 2026-12-14 |
@@ -988,47 +1029,6 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 ---
 
-### <a id="b-375"></a>[🐞 B-375](#top)
-
-**A claude-sdk coding job cannot run tests, git or the step's own commands**
-
-| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
-|---|---|---|---|---|---|:---:|:---:|:---:|
-| 🔴 Open | 🔺 P1 | 🟡 Medium | 3 h | — | — | 🤖 | — | — |
-
-💻 **→** Next: B-375-T01 — Design note and design review: a bounded command allowlist for jobs (tests, checks, git status/diff/add/commit in the worktree), then failing tests and the change (Planned).
-
-| | |
-|---|---|
-| **Issue** | src/claude-sdk-runner.ts:195 allows only edits inside the worktree; every Bash call outside the owner's user allow rules is denied ('Bash is not allowed in a NERV job'). Job f-213-t03-e2da13a6 (2026-12-14, $0.07) stopped at once: it could not fetch, run npm test or commit, and a step like F-213-T03 (run a Gauntlet pack) cannot be done at all. The prompt does not say that NERV, not the agent, commits and pushes the result. |
-| **Reproduce** | nerv job start nerv F-213-T03 --agent claude-sdk --model claude-sonnet-5-5, approve: the job ends in 15 s asking for Bash |
-| **Check** | A claude-sdk job runs the repository's tests and checks and the step's named commands inside its worktree, with no push, no network beyond the proxy and no path outside the worktree; the prompt says who commits; tests for an allowed and a refused command |
-
-**Steps**
-
-| Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
-|---|---|---|---|---|---|---|---|
-| 🟡 Medium | <a id="b-375-t01"></a>B-375-T01 — Design note and design review: a bounded command allowlist for jobs (tests, checks, git status/diff/add/commit in the worktree), then failing tests and the change | — | 0 h | 3 h | Planned | coding-agents | [PR #1618](https://github.com/voidbrain/nerv/pull/1618) recorded |
-| 🟡 Medium | **Total** | — | 0 h (0 of 1 steps recorded) | 3 h | 0 of 1 completed | | |
-
-<details>
-<summary>Next action, estimates and evidence</summary>
-
-[Full notes & evidence](work/records/B-375.md)
-
-| Field | Value |
-|---|---|
-| PR / evidence | Steps: B-375-T01: [PR #1618](https://github.com/voidbrain/nerv/pull/1618) recorded. — |
-| Components | — |
-| Decisions | — |
-| Opened | 2026-12-14 |
-| Verification | Pending |
-| Reviewed | 2026-12-14 |
-
-</details>
-
----
-
 ### <a id="f-005"></a>[✨ F-005](#top)
 
 **Discover, install and operate enrolled remote workers**
@@ -1120,7 +1120,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
 |---|---|---|---|---|---|:---:|:---:|:---:|
-| 🔴 Open | 🔺 P1 | 🟡 Medium | 2.75 h agent + 0.5 h owner | — | — | 🤖 | ⏳ 🧑‍🔧 | — |
+| 🔴 Open | 🔺 P1 | 🟡 Medium | 3 h agent + 0.5 h owner | — | — | 🤖 | ⏳ 🧑‍🔧 | — |
 
 💻 **→** Next: F-135-T03 — A hung main base stops its heartbeat too (Planned).
 
@@ -1128,7 +1128,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 |---|---|
 | **Issue** | Nothing outside the NERV process tells the owner that the main base is down, hung or asleep. launchd restarts a crash (`KeepAlive`, `src/service.ts:61`) but not a hang or a powered-off Mac; the standby bases see missed Kaji heartbeats (`src/kaji-link.ts:212`) but no owner notice was found (search: heartbeat, watchdog, "unreachable"); the threat map row ASI08 still says "partial watchdog" (`docs/security/agentic-threats.md:18`). grover and fpvbuddy alerts also flow through nerv, so a silent main base silences them too. |
 | **Reproduce** | With NERV-01 as main and Tabgha as standby: stop the service on NERV-01 (`launchctl bootout gui/$(id -u)/io.nerv.agent`) or put the Mac to sleep; no message reaches the owner on any channel, however long it stays down. |
-| **Check** | When the main base misses heartbeats for the agreed N minutes (hang, stopped service, sleep or power off), a second base sends the owner one notice on Telegram (the one-channel rule lets the standby speak while the main is offline) and one recovery notice when heartbeats return; no repeat per missed beat; a join test across both bases fails first (F-135-T02); with a single base the limit is stated, not hidden; the owner sees it once on the phone (F-135-T04). |
+| **Check** | When the main base misses heartbeats for the agreed N minutes (hang, stopped service, sleep or power off), a second base sends the owner one notice on Telegram (the one-channel rule lets the standby speak while the main is offline) and one recovery notice when heartbeats return; no repeat per missed beat; a join test across both bases fails first (F-135-T02); with a single base the limit is stated, not hidden; the owner sees it once on the phone (F-135-T04); the notice says Grover and FPVBuddy alerts are not being delivered while the main base is silent (F-135-T07, 🚦 Coordinator:F-018-T03 proposal 12). |
 
 **Feature steps**
 
@@ -1136,9 +1136,10 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 |---|---|---|---|---|---|---|---|---|:---:|---|
 | 🟡 Medium | <a id="f-135-t03"></a>F-135-T03 — A hung main base stops its heartbeat too | 1.25 h | 0 h | 1.25 h | Planned | — | [F-135-T04](#f-135-t04) | updates-and-reliability | 🤖 | [PR #1451](https://github.com/voidbrain/nerv/pull/1451) re-estimate 2026-12-10 |
 | 🟡 Medium | <a id="f-135-t06"></a>F-135-T06 — At night the silent-main notice waits for the 07:00 summary | 1.25 h | 0 h | 1.25 h | Planned | — | — | multi-node | 🤖 | [PR #1377](https://github.com/voidbrain/nerv/pull/1377) owner answers; [PR #1451](https://github.com/voidbrain/nerv/pull/1451) re-estimate 2026-12-10 |
+| 🟢 Small | <a id="f-135-t07"></a>F-135-T07 — The silent-main notice says Grover and FPVBuddy alerts are not being delivered | — | 0 h | 0.25 h | Planned | — | — | multi-node | 🤖 | [PR #1624](https://github.com/voidbrain/nerv/pull/1624) record |
 | 🟢 Small | <a id="f-135-t04"></a>F-135-T04 — Owner stops the main base and sees the notice on the phone | — | 0 h | 0 h agent + 0.5 h owner | Planned | [F-135-T03](#f-135-t03) | [F-135-T05](#f-135-t05) | updates-and-reliability | ⏳ 🧑‍🔧 | — |
 | 🟢 Small | <a id="f-135-t05"></a>F-135-T05 — Record the owner's evidence and the threat-map row | 0.25 h | 0 h | 0.25 h | Planned | [F-135-T04](#f-135-t04) | — | updates-and-reliability | ⏳ 🤖 | — |
-| 🟡 Medium | **Total** | 6.75 h (5 of 6 steps) | 0 h (0 of 6 steps recorded) | 2.75 h agent + 0.5 h owner | 2 of 6 completed | | | | | |
+| 🟡 Medium | **Total** | 6.75 h (5 of 7 steps) | 0 h (0 of 7 steps recorded) | 3 h agent + 0.5 h owner | 2 of 7 completed | | | | | |
 
 <details><summary>Done steps (2)</summary>
 
@@ -1156,7 +1157,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | Steps: F-135-T01: [PR #1313](https://github.com/voidbrain/nerv/pull/1313); [PR #1349](https://github.com/voidbrain/nerv/pull/1349); [PR #1609](https://github.com/voidbrain/nerv/pull/1609) closing sweep · F-135-T02: [PR #1375](https://github.com/voidbrain/nerv/pull/1375) batch 8; [PR #1609](https://github.com/voidbrain/nerv/pull/1609) closing sweep · F-135-T03: [PR #1451](https://github.com/voidbrain/nerv/pull/1451) re-estimate 2026-12-10 · F-135-T06: [PR #1377](https://github.com/voidbrain/nerv/pull/1377) owner answers; [PR #1451](https://github.com/voidbrain/nerv/pull/1451) re-estimate 2026-12-10. — |
+| PR / evidence | Steps: F-135-T01: [PR #1313](https://github.com/voidbrain/nerv/pull/1313); [PR #1349](https://github.com/voidbrain/nerv/pull/1349); [PR #1609](https://github.com/voidbrain/nerv/pull/1609) closing sweep · F-135-T02: [PR #1375](https://github.com/voidbrain/nerv/pull/1375) batch 8; [PR #1609](https://github.com/voidbrain/nerv/pull/1609) closing sweep · F-135-T03: [PR #1451](https://github.com/voidbrain/nerv/pull/1451) re-estimate 2026-12-10 · F-135-T06: [PR #1377](https://github.com/voidbrain/nerv/pull/1377) owner answers; [PR #1451](https://github.com/voidbrain/nerv/pull/1451) re-estimate 2026-12-10 · F-135-T07: [PR #1624](https://github.com/voidbrain/nerv/pull/1624) record. — |
 | Components | — |
 | Decisions | — |
 | Opened | 2026-11-26 |
@@ -5468,9 +5469,9 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
 |---|---|---|---|---|---|:---:|:---:|:---:|
-| 🔴 Open | 🔹 P3 | 🟡 Medium | 2.25 h agent + 0.5 h owner | [F-004-T10](#f-004-t10), `grover:F-005-T01` | [F-101-T09](#f-101-t09) | ⏳ | ⏳ 🧑‍🔧 | — |
+| 🔴 Open | 🔹 P3 | 🟣 Very large | 8.25 h agent + 0.5 h owner | [F-004-T10](#f-004-t10), `grover:F-005-T01` | [F-101-T09](#f-101-t09) | 🤖 | ⏳ 🧑‍🔧 | — |
 
-💻 **→** Next: F-122-T02 — Deliver Grover alerts through NERV's channels (Planned).
+💻 **→** Next: F-122-T04 — Producer-neutral alert poller (alerts/1) (Planned).
 
 | | |
 |---|---|
@@ -5482,9 +5483,12 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Effort | Step | Estimate | Actual | Remaining | Status | Depends on | Unlocks | Areas | Who | PRs |
 |---|---|---|---|---|---|---|---|---|:---:|---|
-| 🟡 Medium | <a id="f-122-t02"></a>F-122-T02 — Deliver Grover alerts through NERV's channels | 2.25 h | 0 h | 2.25 h | Planned | [F-004-T10](#f-004-t10) | [F-101-T09](#f-101-t09), [F-122-T03](#f-122-t03) | grover-alerts | ⏳ 🤖 | [PR #775](https://github.com/voidbrain/nerv/pull/775) owner decisions recorded in the design; [PR #1451](https://github.com/voidbrain/nerv/pull/1451) re-estimate 2026-12-10 |
+| 🟡 Medium | <a id="f-122-t04"></a>F-122-T04 — Producer-neutral alert poller (alerts/1) | — | 0 h | 4 h | Planned | — | [F-101-T09](#f-101-t09), [F-122-T02](#f-122-t02), [F-122-T05](#f-122-t05), [F-122-T06](#f-122-t06) | grover-alerts | 🤖 | [PR #1624](https://github.com/voidbrain/nerv/pull/1624) record |
+| 🟡 Medium | <a id="f-122-t02"></a>F-122-T02 — Deliver Grover alerts through NERV's channels | 2.25 h | 0 h | 2.25 h | Planned | [F-004-T10](#f-004-t10), [F-122-T04](#f-122-t04) | [F-101-T09](#f-101-t09), [F-122-T03](#f-122-t03) | grover-alerts | ⏳ 🤖 | [PR #775](https://github.com/voidbrain/nerv/pull/775) owner decisions recorded in the design; [PR #1451](https://github.com/voidbrain/nerv/pull/1451) re-estimate 2026-12-10 |
 | 🟢 Small | <a id="f-122-t03"></a>F-122-T03 — Owner check: a real Grover alert arrives | 0 h | 0 h | 0 h agent + 0.5 h owner | Planned | [F-122-T02](#f-122-t02), `grover:F-005-T01` | — | grover-alerts | ⏳ 🧑‍🔧 | [PR #802](https://github.com/voidbrain/nerv/pull/802) prerequisite |
-| 🟡 Medium | **Total** | 3.25 h | 0 h (0 of 3 steps recorded) | 2.25 h agent + 0.5 h owner | 1 of 3 completed | | | | | |
+| 🟢 Small | <a id="f-122-t05"></a>F-122-T05 — Deliver an escalation once | — | 0 h | 1 h | Planned | [F-122-T04](#f-122-t04) | — | grover-alerts | ⏳ 🤖 | [PR #1624](https://github.com/voidbrain/nerv/pull/1624) record |
+| 🟢 Small | <a id="f-122-t06"></a>F-122-T06 — Silent clears | — | 0 h | 1 h | Planned | [F-122-T04](#f-122-t04) | — | grover-alerts | ⏳ 🤖 | [PR #1624](https://github.com/voidbrain/nerv/pull/1624) record |
+| 🟣 Very large | **Total** | 3.25 h (3 of 6 steps) | 0 h (0 of 6 steps recorded) | 8.25 h agent + 0.5 h owner | 1 of 6 completed | | | | | |
 
 <details><summary>Done steps (1)</summary>
 
@@ -5501,7 +5505,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | Steps: F-122-T01: [PR #747](https://github.com/voidbrain/nerv/pull/747) design: docs/decisions/grover-alert-delivery.md · F-122-T02: [PR #775](https://github.com/voidbrain/nerv/pull/775) owner decisions recorded in the design; [PR #1451](https://github.com/voidbrain/nerv/pull/1451) re-estimate 2026-12-10 · F-122-T03: [PR #802](https://github.com/voidbrain/nerv/pull/802) prerequisite. — |
+| PR / evidence | Steps: F-122-T01: [PR #747](https://github.com/voidbrain/nerv/pull/747) design: docs/decisions/grover-alert-delivery.md · F-122-T02: [PR #775](https://github.com/voidbrain/nerv/pull/775) owner decisions recorded in the design; [PR #1451](https://github.com/voidbrain/nerv/pull/1451) re-estimate 2026-12-10 · F-122-T03: [PR #802](https://github.com/voidbrain/nerv/pull/802) prerequisite · F-122-T04: [PR #1624](https://github.com/voidbrain/nerv/pull/1624) record · F-122-T05: [PR #1624](https://github.com/voidbrain/nerv/pull/1624) record · F-122-T06: [PR #1624](https://github.com/voidbrain/nerv/pull/1624) record. — |
 | Components | — |
 | Decisions | — |
 | Opened | 2026-11-24 |
@@ -5518,7 +5522,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
 |---|---|---|---|---|---|:---:|:---:|:---:|
-| 🔴 Open | 🔹 P3 | 🟣 Very large | 11.5 h | [F-122-T02](#f-122-t02), `fpvbuddy:F-009-T03`, `fpvbuddy:F-009-T04`, `fpvbuddy:F-009-T02`, `fpvbuddy:F-010-T04`, `fpvbuddy:F-017-T03`, `fpvbuddy:F-016-T03`, `fpvbuddy:F-013-T03`, `fpvbuddy:F-011-T01`, `fpvbuddy:F-011-T02`, `fpvbuddy:F-011-T06`, `fpvbuddy:F-012-T01`, `fpvbuddy:F-012-T02`, `fpvbuddy:F-012-T03`, `fpvbuddy:F-014-T02`, `fpvbuddy:F-015-T05` | [F-131-T03](#f-131-t03), [F-146-T04](#f-146-t04) | 🤖 | — | — |
+| 🔴 Open | 🔹 P3 | 🟣 Very large | 11.5 h | [F-122-T02](#f-122-t02), [F-122-T04](#f-122-t04), `fpvbuddy:F-009-T03`, `fpvbuddy:F-009-T04`, `fpvbuddy:F-009-T02`, `fpvbuddy:F-010-T04`, `fpvbuddy:F-017-T03`, `fpvbuddy:F-016-T03`, `fpvbuddy:F-013-T03`, `fpvbuddy:F-013-T04`, `fpvbuddy:F-011-T01`, `fpvbuddy:F-011-T02`, `fpvbuddy:F-011-T06`, `fpvbuddy:F-012-T01`, `fpvbuddy:F-012-T02`, `fpvbuddy:F-012-T03`, `fpvbuddy:F-014-T02`, `fpvbuddy:F-015-T05` | [F-131-T03](#f-131-t03), [F-146-T04](#f-146-t04) | 🤖 | — | — |
 
 💻 **→** Next: F-101-T12 — Misato writes a drone check into FPVBuddy's drone log (Planned).
 
@@ -5536,7 +5540,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | 🟡 Medium | <a id="f-101-t08"></a>F-101-T08 — Move NERV's FPV data to FPVBuddy behind its MCP server; NERV keeps no FPV data or code | 2 h | 0 h | 2 h | Planned | `fpvbuddy:F-009-T02`, `fpvbuddy:F-010-T04`, `fpvbuddy:F-017-T03`, `fpvbuddy:F-016-T03` | [F-101-T07](#f-101-t07), [F-101-T09](#f-101-t09), [F-101-T10](#f-101-t10) | fpv | ⏳ 🤖 | [PR #792](https://github.com/voidbrain/nerv/pull/792) planning; [PR #802](https://github.com/voidbrain/nerv/pull/802) prerequisites |
 | 🟡 Medium | <a id="f-101-t07"></a>F-101-T07 — Retire NERV's FPV pack views and connect NERV to FPVBuddy's MCP server | 2 h | 0 h | 2 h | Planned | [F-101-T08](#f-101-t08), `fpvbuddy:F-009-T02` | [F-101-T06](#f-101-t06), [F-101-T10](#f-101-t10), [F-131-T03](#f-131-t03) | fpv | ⏳ 🤖 | [PR #773](https://github.com/voidbrain/nerv/pull/773); [PR #792](https://github.com/voidbrain/nerv/pull/792) planning; [PR #802](https://github.com/voidbrain/nerv/pull/802) prerequisites |
 | 🟢 Small | <a id="f-101-t06"></a>F-101-T06 — NERV shows FPV data through FPVBuddy's MCP tools and surfaces | 1 h | 0 h | 1 h | Planned | [F-101-T07](#f-101-t07), `fpvbuddy:F-009-T03`, `fpvbuddy:F-009-T04` | — | fpv | ⏳ 🤖 | [PR #773](https://github.com/voidbrain/nerv/pull/773) |
-| 🟡 Medium | <a id="f-101-t09"></a>F-101-T09 — Battery storage reminders become FPVBuddy alerts delivered by NERV | 1.5 h | 0 h | 1.5 h | Planned | [F-101-T08](#f-101-t08), [F-122-T02](#f-122-t02), `fpvbuddy:F-013-T03` | [F-101-T11](#f-101-t11) | fpv | ⏳ 🤖 | [PR #792](https://github.com/voidbrain/nerv/pull/792) planning; [PR #802](https://github.com/voidbrain/nerv/pull/802) prerequisites |
+| 🟡 Medium | <a id="f-101-t09"></a>F-101-T09 — Battery storage reminders become FPVBuddy alerts delivered by NERV | 1.5 h | 0 h | 1.5 h | Planned | [F-101-T08](#f-101-t08), [F-122-T02](#f-122-t02), `fpvbuddy:F-013-T03`, [F-122-T04](#f-122-t04), `fpvbuddy:F-013-T04` | [F-101-T11](#f-101-t11) | fpv | ⏳ 🤖 | [PR #792](https://github.com/voidbrain/nerv/pull/792) planning; [PR #802](https://github.com/voidbrain/nerv/pull/802) prerequisites |
 | 🟡 Medium | <a id="f-101-t10"></a>F-101-T10 — Every FPV pack tool keeps a path through FPVBuddy's MCP server | 2 h | 0 h | 2 h | Planned | [F-101-T07](#f-101-t07), [F-101-T08](#f-101-t08), `fpvbuddy:F-011-T01`, `fpvbuddy:F-011-T02`, `fpvbuddy:F-011-T06`, `fpvbuddy:F-009-T02`, `fpvbuddy:F-012-T01`, `fpvbuddy:F-012-T02`, `fpvbuddy:F-012-T03`, `fpvbuddy:F-014-T02`, `fpvbuddy:F-015-T05` | [F-101-T11](#f-101-t11), [F-146-T04](#f-146-t04) | fpv | ⏳ 🤖 | [PR #792](https://github.com/voidbrain/nerv/pull/792) planning; [PR #802](https://github.com/voidbrain/nerv/pull/802) prerequisites |
 | 🟡 Medium | <a id="f-101-t11"></a>F-101-T11 — Remove NERV's FPV data and code | 1.5 h | 0 h | 1.5 h | Planned | [F-101-T09](#f-101-t09), [F-101-T10](#f-101-t10) | — | fpv | ⏳ 🤖 | [PR #792](https://github.com/voidbrain/nerv/pull/792) planning |
 | 🟣 Very large | **Total** | 15.75 h | 0 h (0 of 12 steps recorded) | 11.5 h | 5 of 12 completed | | | | | |
@@ -6110,6 +6114,50 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Opened | 2026-12-13 |
 | Verification | Pending |
 | Reviewed | 2026-12-13 |
+
+</details>
+
+---
+
+### <a id="f-217"></a>[✨ F-217](#top)
+
+**One project filter, visible: a panel-head chip, applied on every Workshop view**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🔴 Open | 🔶 P2 | 🔴 Large | 6 h | `bricks:F-061-T01` | — | ⏳ | — | — |
+
+💻 **→** Next: F-217-T01 — Panel-head chip shows the project filter and opens its toggles (Planned).
+
+| | |
+|---|---|
+| **Issue** | Owner 2026-12-14 in chat: "in graph page (and other) i cannot filter by project?", then "ok filter". The only project filter is the project toggles inside the Workshop's search popover (web/src/live-index-search.ts reposOff, shared with web/src/live-index-card.ts), the owner's choice of 2026-12-09 (F-169-T15: "the project toggles inside the search popover are the only project filter"). It filters Graph, Tree, Kanban, Treemap and List but stays invisible until search opens; River and Backlog do not apply it, and Timeline's project scope is F-170-T09's. Related: F-169, F-170-T09, F-164, F-181. |
+| **Reproduce** | Open the Workshop, turn a project off in the search popover and close it: nothing on the page says a filter is on; switch to River or Backlog and the project's items still show. |
+| **Check** | The panel head shows the active filter as a chip ("3 of 11 projects", 🧱 Bricks:F-061-T01's bx-filter-chip) that opens the same toggles; still the one filter (F-169-T15 holds, now visible); River, Timeline and Backlog apply it; Timeline has no second picker and no dead scope code; Italian and English, axe. |
+
+**Feature steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Depends on | Unlocks | Areas | PRs |
+|---|---|---|---|---|---|---|---|---|---|
+| 🟡 Medium | <a id="f-217-t01"></a>F-217-T01 — Panel-head chip shows the project filter and opens its toggles | 2 h | 0 h | 2 h | Planned | `bricks:F-061-T01` | [F-217-T02](#f-217-t02), [F-217-T03](#f-217-t03), [F-217-T04](#f-217-t04) | workshop-and-planning | [PR #1621](https://github.com/voidbrain/nerv/pull/1621) recorded |
+| 🟡 Medium | <a id="f-217-t02"></a>F-217-T02 — River applies the project filter | 1.5 h | 0 h | 1.5 h | Planned | [F-217-T01](#f-217-t01) | — | workshop-and-planning | [PR #1621](https://github.com/voidbrain/nerv/pull/1621) recorded |
+| 🟡 Medium | <a id="f-217-t03"></a>F-217-T03 — Backlog applies the project filter | 1.5 h | 0 h | 1.5 h | Planned | [F-217-T01](#f-217-t01) | — | workshop-and-planning | [PR #1621](https://github.com/voidbrain/nerv/pull/1621) recorded |
+| 🟢 Small | <a id="f-217-t04"></a>F-217-T04 — Timeline's project scope becomes the project filter | 1 h | 0 h | 1 h | Planned | [F-217-T01](#f-217-t01) | — | workshop-and-planning | [PR #1621](https://github.com/voidbrain/nerv/pull/1621) recorded |
+| 🔴 Large | **Total** | 6 h | 0 h (0 of 4 steps recorded) | 6 h | 0 of 4 completed | | | | |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/F-217.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: F-217-T01: [PR #1621](https://github.com/voidbrain/nerv/pull/1621) recorded · F-217-T02: [PR #1621](https://github.com/voidbrain/nerv/pull/1621) recorded · F-217-T03: [PR #1621](https://github.com/voidbrain/nerv/pull/1621) recorded · F-217-T04: [PR #1621](https://github.com/voidbrain/nerv/pull/1621) recorded. — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-14 |
+| Verification | Pending |
+| Reviewed | 2026-12-14 |
 
 </details>
 
@@ -9881,6 +9929,47 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Opened | 2026-12-10 |
 | Verification | Pending |
 | Reviewed | 2026-12-10 |
+
+</details>
+
+---
+
+### <a id="f-218"></a>[✨ F-218](#top)
+
+**Coding jobs read the coding repositories from the solution manifest instead of the hand-kept codingRepos**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🔴 Open | 🔹 P3 | 🟡 Medium | 4 h | [B-374-T01](#b-374-t01), [B-375-T01](#b-375-t01) | — | ⏳ | — | — |
+
+💻 **→** Next: F-218-T01 — Design note and review, then coding jobs read coding repositories from the solution manifest (or offer add this repository at B-228's Launch refusal) (Planned).
+
+| | |
+|---|---|
+| **Issue** | Owner 2026-12-14 in chat: "F-142 all", accepting the five proposed steps of project-harness:F-142 (evaluation docs/evaluations/2026-12-14-new-project-wiring.md in voidbrain/project-harness, step 3), ordered after NERV's API job fixes B-374-T01 and B-375-T01 (NERV#1620). A new ecosystem repository must be added by hand to codingRepos, or B-228's Launch fails with "Repository ... is not in codingRepos" (the B-200 gate). Coding jobs should read the coding repositories from the solution manifest, or offer "add this repository" where Launch now fails. |
+| **Reproduce** | Add a repository to the solution manifest but not to codingRepos, then press Launch on one of its steps in the Workshop summary: it is refused as not in codingRepos |
+| **Check** | A design note with a design review picks one (manifest as the source, or an add-this-repository offer at the refusal), keeping B-200's gate that refuses a repository outside the allowed set; then failing tests first and the change; Launch on a repository in the manifest starts or offers to add it |
+
+**Feature steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Depends on | Unlocks | Areas | PRs |
+|---|---|---|---|---|---|---|---|---|---|
+| 🟡 Medium | <a id="f-218-t01"></a>F-218-T01 — Design note and review, then coding jobs read coding repositories from the solution manifest (or offer add this repository at B-228's Launch refusal) | — | 0 h | 4 h | Planned | [B-374-T01](#b-374-t01), [B-375-T01](#b-375-t01) | — | coding-agents | [PR #1627](https://github.com/voidbrain/nerv/pull/1627) recorded |
+| 🟡 Medium | **Total** | — | 0 h (0 of 1 steps recorded) | 4 h | 0 of 1 completed | | | | |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/F-218.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: F-218-T01: [PR #1627](https://github.com/voidbrain/nerv/pull/1627) recorded. — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-14 |
+| Verification | Pending |
+| Reviewed | 2026-12-14 |
 
 </details>
 
