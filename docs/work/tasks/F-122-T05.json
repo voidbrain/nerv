@@ -1,0 +1,40 @@
+{
+  "version": 1,
+  "id": "F-122-T05",
+  "parent": "F-122",
+  "title": "Deliver an escalation once",
+  "goal": "An alert that gets worse on an open episode reaches the owner once more",
+  "status": "planned",
+  "acceptance": [
+    "Proposal 4 of 🚦 Coordinator:F-018-T03 (docs/proposals/alert-contract-side-changes.md), accepted (the owner's yes on 4). Owner 2026-12-14 in 🚦 Coordinator:F-018-T03: \"alert-contract ok\" (to \"ok alerts = all the recommendations, with yes on 4 and 5\"). Issue: a refused feed followed by a stopped one under Grover's feed:<pot> stays silent after the first message.",
+    "Check: a level rising from warn to bad on an open episode is delivered once (…:escalated), a falling level is not; test on a fake producer"
+  ],
+  "dependsOn": [
+    "F-122-T04"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-14 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-14",
+    "agentHours": 1
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "grover-alerts"
+  ]
+}

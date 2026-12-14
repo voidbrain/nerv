@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "id": "F-122-T04",
+  "parent": "F-122",
+  "title": "Producer-neutral alert poller (alerts/1)",
+  "goal": "NERV reads alerts from any registered producer, not only Grover, before the Grover-only delivery is built",
+  "status": "planned",
+  "acceptance": [
+    "Proposals 1, 2, 3, 6, 7 and 12 of 🚦 Coordinator:F-018-T03 (docs/proposals/alert-contract-side-changes.md), accepted. Owner 2026-12-14 in 🚦 Coordinator:F-018-T03: \"alert-contract ok\" (to \"ok alerts = all the recommendations, with yes on 4 and 5\"). Issue: F-122's design reads only Grover's bare array, with config and ledger named grover, so FPVBuddy's alerts (F-101-T09) would need a second path.",
+    "Check (1): the poller reads the alerts/1 envelope from any registered producer and Grover's bare array as its legacy form; config and ledger are keyed by producer instance, key and since; a join test with two fake MCP producers (one Grover legacy, one enveloped) delivers each raise and clear once. F-122-T02 and F-101-T09 depend on it",
+    "Check (2): scope is optional; Grover's roomId and potId are read into scope, subject and context; an alert without a scope is delivered, not skipped. (3): a higher repeat.n on an open episode delivers one reminder and no clear; a test with a missed reminder sends one, not two. (6): the night class comes from the producer's table in the Coordinator's SOLUTION; an unknown producer or key shape is serious. (7): the delivery line is <Producer> · <scope>: <message>, or <Producer>: <message> without a scope",
+    "Check (12): the poller reads each producer at its pollSeconds (at most 600 s) during quiet hours too, and while push or Telegram fail, so a producer never reads a delivery problem as an outage; the time of NERV's last successful read of each producer is recorded and shown with the producer's other status in NERV; no acknowledgement tool is added"
+  ],
+  "dependsOn": [
+    "F-122-T01"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "4 h agent",
+    "basis": "Estimated 2026-12-14 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-14",
+    "agentHours": 4
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "grover-alerts"
+  ]
+}
