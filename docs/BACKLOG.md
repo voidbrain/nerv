@@ -5873,9 +5873,9 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
 |---|---|---|---|---|---|:---:|:---:|:---:|
-| 🔴 Open | 🔶 P2 | 🔴 Large | 5 h | `coordinator:B-030-T02` | — | 🤖 | — | — |
+| 🟡 Implemented | 🔶 P2 | 🔴 Large | 5 h | `coordinator:B-030-T02` | — | 🤖 | — | — |
 
-💻 **→** Next: F-214-T01 — List every work&#95;graph reader and the part it needs (Planned).
+💻 **→** Next: F-214-T01 — List every work&#95;graph reader and the part it needs (Implemented; verification pending).
 
 | | |
 |---|---|
@@ -5885,11 +5885,11 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 **Feature steps**
 
-| Effort | Step | Estimate | Actual | Remaining | Status | Depends on | Unlocks | Areas |
-|---|---|---|---|---|---|---|---|---|
-| 🟢 Small | <a id="f-214-t01"></a>F-214-T01 — List every work&#95;graph reader and the part it needs | — | 0 h | 1 h | Planned | — | [F-214-T02](#f-214-t02) | workshop-and-planning |
-| 🟡 Medium | <a id="f-214-t02"></a>F-214-T02 — Load open pages first, done pages in the background | — | 0 h | 4 h | Planned | [F-214-T01](#f-214-t01), `coordinator:B-030-T02` | — | workshop-and-planning |
-| 🔴 Large | **Total** | — | 0 h (0 of 2 steps recorded) | 5 h | 0 of 2 completed | | | |
+| Effort | Step | Estimate | Actual | Remaining | Status | Depends on | Unlocks | Areas | PRs |
+|---|---|---|---|---|---|---|---|---|---|
+| 🟢 Small | <a id="f-214-t01"></a>F-214-T01 — List every work&#95;graph reader and the part it needs | — | 0 h | 1 h | Implemented; verification pending | — | [F-214-T02](#f-214-t02) | workshop-and-planning | [PR #1610](https://github.com/voidbrain/nerv/pull/1610) |
+| 🟡 Medium | <a id="f-214-t02"></a>F-214-T02 — Load open pages first, done pages in the background | — | 0 h | 4 h | Implemented; verification pending | [F-214-T01](#f-214-t01), `coordinator:B-030-T02` | — | workshop-and-planning | [PR #1610](https://github.com/voidbrain/nerv/pull/1610) |
+| 🔴 Large | **Total** | — | 0 h (0 of 2 steps recorded) | 5 h | 0 of 2 completed | | | | |
 
 <details>
 <summary>Next action, estimates and evidence</summary>
@@ -5898,7 +5898,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | — |
+| PR / evidence | Steps: F-214-T01: [PR #1610](https://github.com/voidbrain/nerv/pull/1610) · F-214-T02: [PR #1610](https://github.com/voidbrain/nerv/pull/1610). — |
 | Components | — |
 | Decisions | — |
 | Opened | 2026-12-13 |
