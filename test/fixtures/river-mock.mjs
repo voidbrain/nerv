@@ -13,9 +13,10 @@ import { readWorkGraphAnswer } from '../../src/live-index.ts';
 
 /**
  * Serves the built Workshop on the fixture; `open` logs a page in and shows the River.
- * @param {{ language: 'en' | 'it', clock: string }} o
+ * @param {{ language: 'en' | 'it', clock: string, past?: (now: number) => object[] }} o `past` (F-181-T31): the store's
+ *   past batches, from the page's time.
  */
-export async function riverMock({ language, clock }) {
+export async function riverMock({ language, clock, past }) {
   const root = mkdtempSync(join(tmpdir(), 'nerv-river-mock-web-'));
   const home = mkdtempSync(join(tmpdir(), 'nerv-river-mock-home-'));
   cpSync(resolve('dist/web/browser'), root, { recursive: true });
@@ -75,6 +76,7 @@ export async function riverMock({ language, clock }) {
   });
   const at = (/** @type {number} */ min) => new Date(Date.now() - min * 60_000).toISOString();
   Object.assign(store, {
+    ...(past ? { queuePast: () => past(Date.now()) } : {}),
     liveIndexGraph: () => ({ state: 'ready', screen: 'http://127.0.0.1/', snapshot, unknown, graph }),
     landingZone: async () => ({
       state: 'ready',

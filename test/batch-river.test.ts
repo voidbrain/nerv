@@ -2,7 +2,7 @@
 // after it, from the Workshop order, with their forecast start. Invented steps only.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { riverBlocks, riverFind, riverPlan, riverPool } from '../src/batch-river.ts';
+import { riverBlocks, riverFind, riverPast, riverPlan, riverPool } from '../src/batch-river.ts';
 import type { WorkGraphNode } from '../src/live-index.ts';
 
 const node = (id: string, over: Partial<WorkGraphNode> = {}): WorkGraphNode => ({
@@ -539,4 +539,48 @@ test('B-368: a store batch with every step done or skipped reads finished before
   assert.deepEqual([b1!.id, b1!.zone, b1!.status], ['q1-b1', 'running', 'done']);
   const open = new Map([[1, [...finished.get(1)!.slice(0, 2), { step: 'alpha:D', state: 'open' }]]]);
   assert.equal(riverPlan(nodes, { queues: 1, current: open })[0]!.status, 'running');
+});
+
+test('F-181-T31: each past batch goes under the landed train that carried most of its PRs, else under its day', () => {
+  const batch = (queue: number, n: number, prs: (number | null)[], repo = 'alpha') => ({
+    queue,
+    batch: n,
+    ended: '2030-01-07T09:00:00.000Z',
+    steps: prs.map((pr, i) => ({ step: `${repo}:F-00${n}-T0${i + 1}`, state: pr === null ? 'skipped' : 'done', pr })),
+  });
+  const trains = [
+    { repo: 'alpha', number: 71, members: [12, 13], landed: true },
+    { repo: 'alpha', number: 72, members: [14], landed: true },
+    { repo: 'beta', number: 9, members: [15], landed: true },
+    // Still landing: a batch whose PR it carries is not under it yet.
+    { repo: 'alpha', number: 78, members: [16], landed: false },
+  ];
+  const past = riverPast(
+    [
+      batch(1, 3, [12, 13, 14]),
+      batch(2, 4, [14, null]),
+      batch(1, 5, [15]),
+      batch(2, 6, [15], 'beta'),
+      batch(1, 7, [16]),
+      batch(3, 2, [12]),
+    ],
+    trains,
+    2,
+  );
+  assert.deepEqual(
+    past.map((b) => [b.id, b.queue, b.batch, b.train, b.done, b.total]),
+    [
+      ['q1-p3', 1, 3, 'alpha#71', 3, 3],
+      ['q2-p4', 2, 4, 'alpha#72', 1, 2],
+      // PR 15 is beta's: an alpha step's PR of that number is not in it.
+      ['q1-p5', 1, 5, null, 1, 1],
+      ['q2-p6', 2, 6, 'beta#9', 1, 1],
+      ['q1-p7', 1, 7, null, 1, 1],
+    ],
+  );
+  assert.deepEqual(past[1]!.steps, [
+    { id: 'alpha:F-004-T01', state: 'done' },
+    { id: 'alpha:F-004-T02', state: 'skipped' },
+  ]);
+  assert.equal(past[0]!.ended, Date.parse('2030-01-07T09:00:00.000Z'));
 });

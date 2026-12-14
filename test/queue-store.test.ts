@@ -366,3 +366,82 @@ describe("B-368-T02 a queue's agent outside NERV's runner", () => {
     }
   });
 });
+
+describe('F-181-T31 the past batches for the River', () => {
+  const t = (h: number) => new Date(at.getTime() + h * 3_600_000);
+  const settled = (q: QueueStore, queue: number, list: string[], from: number) => {
+    q.freeze(queue, list, t(from));
+    list.forEach((s, i) => q.progress(queue, s, { state: 'done', pr: 20 + i }, t(from + 1)));
+    q.sweep(queue, 'done', 'sweep PRs alpha#30', t(from + 2));
+    q.report(queue, REPORT, t(from + 3));
+  };
+
+  it('lists the batches before each queue latest that ended in the last day, oldest first, with when they ended', () => {
+    const q = new QueueStore(new DatabaseSync(':memory:'));
+    settled(q, 1, ['alpha:F-001-T01'], 0);
+    settled(q, 2, ['alpha:F-002-T01', 'alpha:F-002-T02'], 30);
+    q.freeze(1, ['alpha:F-001-T02'], t(31));
+    q.freeze(2, ['alpha:F-002-T03'], t(34));
+    // Queue 1's first batch ended 31 h before: out of the day; queue 2's ended at 33 h; each latest batch is not past.
+    assert.deepEqual(q.past(t(35)), [
+      {
+        queue: 2,
+        batch: 1,
+        frozen: t(30).toISOString(),
+        ended: t(33).toISOString(),
+        steps: [
+          { step: 'alpha:F-002-T01', state: 'done', pr: 20, note: null, updated: t(31).toISOString() },
+          { step: 'alpha:F-002-T02', state: 'done', pr: 21, note: null, updated: t(31).toISOString() },
+        ],
+      },
+    ]);
+    assert.deepEqual(
+      q.past(t(35), 2).map((b) => [b.queue, b.batch, b.ended]),
+      [
+        [1, 1, t(3).toISOString()],
+        [2, 1, t(33).toISOString()],
+      ],
+    );
+    assert.deepEqual(new QueueStore(new DatabaseSync(':memory:')).past(t(35)), []);
+  });
+
+  it('is served with the latest batches: GET /api/live-index/queue-batches answers past too', async () => {
+    const store = new Store(':memory:');
+    const now = new Date();
+    const ago = (h: number) => new Date(now.getTime() - h * 3_600_000);
+    const q = store.queues();
+    q.freeze(1, ['alpha:F-001-T01'], ago(5));
+    q.progress(1, 'alpha:F-001-T01', { state: 'done', pr: 12 }, ago(4));
+    q.sweep(1, 'done', 'sweep PRs alpha#13', ago(3));
+    q.report(1, REPORT, ago(3));
+    q.freeze(1, ['alpha:F-001-T02'], ago(2));
+    const token = 'p'.repeat(32);
+    const server = makeServer(store, token, { language: 'en', timeZone: 'Europe/Rome' });
+    await new Promise((done) => server.listen(0, '127.0.0.1', () => done(undefined)));
+    const origin = `http://127.0.0.1:${(server.address() as import('node:net').AddressInfo).port}`;
+    try {
+      const r = await fetch(origin + '/api/live-index/queue-batches', {
+        headers: { authorization: 'Bearer ' + token },
+      });
+      assert.equal(r.status, 200);
+      const body = (await r.json()) as {
+        batches: { batch: number }[];
+        past: { queue: number; batch: number; ended: string; steps: { step: string; pr: number | null }[] }[];
+      };
+      assert.deepEqual(
+        body.batches.map((b) => b.batch),
+        [2],
+      );
+      assert.deepEqual(
+        body.past.map((b) => [b.queue, b.batch, b.ended, b.steps.map((s) => [s.step, s.pr])]),
+        [[1, 1, ago(3).toISOString(), [['alpha:F-001-T01', 12]]]],
+      );
+    } finally {
+      await new Promise((done) => {
+        server.close(() => done(undefined));
+        server.closeAllConnections();
+      });
+      store.close();
+    }
+  });
+});
