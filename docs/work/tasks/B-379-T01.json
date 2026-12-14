@@ -4,7 +4,7 @@
   "parent": "B-379",
   "title": "Give pantry.check a now the test fixes, then the test passes on any date",
   "goal": "Give pantry.check a now the test fixes, then the test passes on any date",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "The pantry test passes on any date: the check takes a fixed now in the test"
   ],
@@ -24,16 +24,20 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "0.5 h agent",
-    "basis": "Estimated 2026-12-14 at agent speed. Not a measurement.",
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-14 at agent speed. Not a measurement. Closed 2026-12-14 (closing sweep PR_SWEEP): PRs #1629 merged with CI green on their merge run, tests in the PR cover the acceptance, no owner, model or live check in it, and the merge commit is in the live install (~/.nerv-app at 19cd68aa4). No actual: a records sweep cannot tell when the step started.",
     "reviewed": "2026-12-14",
-    "agentHours": 0.5
+    "agentHours": 0
   },
   "category": "code",
   "prs": [
     {
       "pr": 1629,
       "note": "fix"
+    },
+    {
+      "pr": "PR_SWEEP",
+      "note": "closing sweep"
     }
   ],
   "areas": [
