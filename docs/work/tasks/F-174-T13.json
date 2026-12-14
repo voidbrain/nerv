@@ -1,0 +1,38 @@
+{
+  "version": 1,
+  "id": "F-174-T13",
+  "parent": "F-174",
+  "title": "Coding page: folder tree and file viewer for the Mac's folders, open a project from it",
+  "goal": "Coding page: folder tree and file viewer for the Mac's folders, open a project from it",
+  "status": "planned",
+  "acceptance": [
+    "Owner 2026-12-15 in chat: \"in code page, i will run terminal inside windows. i think i will have a button to open new window. will be able to explore my mac folders? open a project? see folders and files tree? open in ssh? ftp? a shortcut button to open claude (code, api or both?), qwen, agy, codex..\"",
+    "A tree of the allowlisted repositories, Desktop, Downloads and the home folder (read-only outside repositories), files open in a read-only viewer with syntax colours; \"open a terminal here\" on any folder; ~/.nerv-app and the primary checkouts shown read-only as the web-terminals design says; Bricks first (tree, viewer); browser test with axe"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "large",
+    "estimate": "6 h agent",
+    "basis": "Estimated 2026-12-14 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-14",
+    "agentHours": 6
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "coding-agents"
+  ]
+}
