@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "B-372",
+  "kind": "bug",
+  "title": "Timeline what-if browser test fails on Monday just after midnight",
+  "priority": "P1",
+  "opened": "2026-12-14",
+  "reviewed": "2026-12-14"
+}

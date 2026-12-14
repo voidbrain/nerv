@@ -4,7 +4,7 @@
   "parent": "B-350",
   "title": "Split browser group B and guard each group's time budget",
   "goal": "Split browser group B and guard each group's time budget",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Group B split so every browser group stays under half its 300 s budget on CI, with a check that fails when a group's measured time passes 50 % (the evaluation report already records durationMs); the CI step for the new group added to .github/workflows/ci.yml as a project line (Harness-managed file, project only)"
   ],
@@ -24,10 +24,10 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "1 h agent",
-    "basis": "Estimated 2026-12-13 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-13",
-    "agentHours": 1
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-13 at agent speed. Not a measurement. Closed 2026-12-14 (closing sweep #1606): PRs #1563, #1566, #1569 merged; the last landed as 20e33ecf6, main CI run 49106346599 green on the first attempt; the code is in the live install (~/.nerv-app at 769bccdd5). No actual: a records sweep cannot tell when the step started.",
+    "reviewed": "2026-12-14",
+    "agentHours": 0
   },
   "category": "code",
   "prs": [
@@ -42,6 +42,10 @@
     {
       "pr": 1569,
       "note": "seventh group browser-workshop-f, 13 files moved by CI time; every group expected near 113 s (B 103 s)"
+    },
+    {
+      "pr": 1606,
+      "note": "closing sweep"
     }
   ],
   "areas": [

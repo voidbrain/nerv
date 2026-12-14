@@ -4,7 +4,7 @@
   "parent": "F-130",
   "title": "Settings section in Angular: schedule, update policy, models reload, devices and pairing",
   "goal": "Settings (schedule, update policy, model reload, paired devices, pairing codes) works in the workspace with the same validation and results as live.js",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Settings draft, /api/settings/schedule, /api/update/policy and /api/models/reload behave as live.js, including the restart wait",
     "Devices list, revoke and pairing codes (/api/devices, /api/device/codes) match live.js; a test across the handlers and the component",
@@ -44,8 +44,8 @@
   "effort": {
     "size": "medium",
     "estimate": "0 remaining",
-    "basis": "Estimated 2026-11-25: the largest form in live.js (settingsModel, readSettingsDraft, renderDevices, pairingHtml). Not a measurement. Implemented 2026-12-07.",
-    "reviewed": "2026-12-07",
+    "basis": "Estimated 2026-11-25: the largest form in live.js (settingsModel, readSettingsDraft, renderDevices, pairingHtml). Not a measurement. Implemented 2026-12-07. Closed 2026-12-14 (closing sweep #1606): PRs #1215 merged; the last landed as 0f886d753, main CI run 48329609853 green on the first attempt; the code is in the live install (~/.nerv-app at 769bccdd5). No actual: a records sweep cannot tell when the step started.",
+    "reviewed": "2026-12-14",
     "agentHours": 0,
     "baselineAgentHours": 4,
     "estimateAgentHours": 4,
@@ -58,6 +58,10 @@
   "prs": [
     {
       "pr": 1215
+    },
+    {
+      "pr": 1606,
+      "note": "closing sweep"
     }
   ]
 }
