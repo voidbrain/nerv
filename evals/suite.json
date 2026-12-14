@@ -353,10 +353,7 @@
         "test/workshop-river-folds.browser.mjs",
         "test/workshop-river-mock.browser.mjs",
         "test/workshop-river-tabs.browser.mjs",
-        "test/workshop-river-phone-height.browser.mjs",
-        "test/workshop-mock.browser.mjs",
-        "test/timeline-step-cards.browser.mjs",
-        "test/workshop-runner.browser.mjs"
+        "test/workshop-river-phone-height.browser.mjs"
       ],
       "families": [
         "workshop-graph",
@@ -382,12 +379,16 @@
         "test/simple-page-language.browser.mjs",
         "test/health-diagnostics.browser.mjs",
         "test/reminders-inbox.browser.mjs",
-        "test/workshop-river-panels.browser.mjs"
+        "test/workshop-river-panels.browser.mjs",
+        "test/workshop-mock.browser.mjs",
+        "test/timeline-step-cards.browser.mjs",
+        "test/workshop-runner.browser.mjs"
       ],
       "families": [
         "dashboard-operator",
         "waiting-state",
-        "accessibility"
+        "accessibility",
+        "workshop-graph"
       ],
       "minimumTests": 2
     },
