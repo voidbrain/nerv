@@ -4,10 +4,11 @@
   "parent": "F-109",
   "title": "Silhouette image on the persona card",
   "goal": "The chosen silhouette shows on every card",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Test on the image reference",
-    "Owner confirms on the live dashboard"
+    "Owner confirms on the live dashboard",
+    "2026-12-14 (Queue N5), implemented on branch feat/f-170-t25-provider-whatif: the Angular Pilots panel (/full, where the cards moved in F-130-T29) shows one neutral 16 x 16 pixel silhouette (web/public/pilots/silhouette.svg) through 🧱 Bricks bx-avatar (md, pixelated, decorative since the call name is beside it) before the call name on every card, the generic pilot's too. Test on the image reference: test/pilots-panel.browser.mjs F-109-T04 (every shown card loads /pilots/silhouette.svg at the same 30 x 30 px, alt empty; axe clean), passed in Chrome 2026-12-14. Left: the owner confirms on the live dashboard"
   ],
   "dependsOn": [
     "F-109-T03"

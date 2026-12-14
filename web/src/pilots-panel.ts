@@ -1,5 +1,5 @@
 import { Component, computed, DestroyRef, inject, signal } from '@angular/core';
-import { BxBadge, BxTabPanel, BxTabs, type TabItem } from '@voidbrain/bricks/components';
+import { BxAvatar, BxBadge, BxTabPanel, BxTabs, type TabItem } from '@voidbrain/bricks/components';
 import { sameValue } from '../../src/dashboard-view.ts';
 import { elapsed, PILOT_TABS, pilotsView, pilotsWords, thinkingRows, type PilotTab } from '../../src/pilots-view.ts';
 import { Language } from './language.ts';
@@ -24,7 +24,7 @@ const BADGE_TONE: Record<PilotTab, 'info' | 'warn' | 'ok' | 'neutral'> = {
  */
 @Component({
   selector: 'nerv-pilots-panel',
-  imports: [Panel, BxTabs, BxTabPanel, BxBadge],
+  imports: [Panel, BxTabs, BxTabPanel, BxBadge, BxAvatar],
   template: `
     <nerv-panel [heading]="w().pilotsTitle" headingId="dash-pilots" id="pilots">
       <div class="thinking" role="status" aria-live="polite" data-testid="pi-thinking">
@@ -40,7 +40,11 @@ const BADGE_TONE: Record<PilotTab, 'info' | 'warn' | 'ok' | 'neutral'> = {
       }
       <div class="pilot" data-pilot="generic">
         <p class="head">
-          <strong>{{ w().generic }}</strong>
+          <span class="who"
+            ><bx-avatar [name]="w().generic" [src]="silhouette" size="md" [pixelated]="true" [decorative]="true" /><strong>{{
+              w().generic
+            }}</strong></span
+          >
           <span class="marks">
             @if (view().generic.thinking) {
               <bx-badge tone="info">{{ w().thinking }}</bx-badge>
@@ -60,7 +64,11 @@ const BADGE_TONE: Record<PilotTab, 'info' | 'warn' | 'ok' | 'neutral'> = {
               @for (p of view().rows[s]; track p.id) {
                 <div class="pilot" [attr.data-pilot]="p.id">
                   <p class="head">
-                    <strong>{{ p.name }}</strong>
+                    <span class="who"
+                      ><bx-avatar [name]="p.name" [src]="silhouette" size="md" [pixelated]="true" [decorative]="true" /><strong>{{
+                        p.name
+                      }}</strong></span
+                    >
                     <span class="marks">
                       @if (p.thinking) {
                         <bx-badge tone="info">{{ w().thinking }}</bx-badge>
@@ -136,6 +144,12 @@ const BADGE_TONE: Record<PilotTab, 'info' | 'warn' | 'ok' | 'neutral'> = {
       margin: 0;
       font-size: 14px;
     }
+    /* F-109-T04: the neutral silhouette, the same size on every card, before the call name. */
+    .who {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+    }
     .marks {
       display: inline-flex;
       gap: 4px;
@@ -147,6 +161,8 @@ export class PilotsPanel {
   private readonly language = inject(Language);
   private readonly theme = inject(ThemeService);
   protected readonly stages = PILOT_TABS;
+  /** F-109-T04 (owner 2026-11-20, 3A): one neutral pixel silhouette, the same on every card. */
+  protected readonly silhouette = 'pilots/silhouette.svg';
   protected readonly tone = BADGE_TONE;
   protected readonly tab = signal<string>('prototype');
   private readonly pilotsBody = signal<unknown>(null, { equal: sameValue });
