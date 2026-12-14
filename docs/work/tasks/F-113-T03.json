@@ -6,7 +6,8 @@
   "goal": "The change keeps task success while shrinking the prompt",
   "status": "planned",
   "acceptance": [
-    "Prompt size and task success recorded before and after on the same cases"
+    "Prompt size and task success recorded before and after on the same cases",
+    "2026-12-14 (Queue N5, branch feat/f-170-t25-provider-whatif), skipped: task success before and after needs Gauntlet runs on real models, an evaluation that needs the owner's approval; the prompt-size half could be measured offline with the run"
   ],
   "dependsOn": [
     "F-113-T02"

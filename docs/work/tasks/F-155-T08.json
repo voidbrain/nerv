@@ -7,7 +7,8 @@
   "status": "planned",
   "acceptance": [
     "Found in F-155-T06 (Queue A batch 36): no consumed pack tests file-system-access, file-management (beyond multi-step-agent's generic inspect-then-update), time-request or fpv-inventory. Write the pack each needs, as a NERV pack beside nerv-planner (evals/gauntlet/, built and checked like it) or a Gauntlet record if it is common work, with Italian and English cases (the owner speaks Italian to modules; FPV is flying in abandoned places), neutral invented data; then the owner sets each with nerv pilots set ID --pack PACK and the pack runs where the ledger has no result",
-    "Owner 2026-12-12 in chat, \"a a\" (printer option A): the printer pilot gets its own pack (send a sliced file, read printer status, refuse an unsafe job, Italian and English cases), not cad-3d (slicer settings, materials, OpenSCAD), which tests other work"
+    "Owner 2026-12-12 in chat, \"a a\" (printer option A): the printer pilot gets its own pack (send a sliced file, read printer status, refuse an unsafe job, Italian and English cases), not cad-3d (slicer settings, materials, OpenSCAD), which tests other work",
+    "2026-12-14 (Queue N5, branch feat/f-170-t25-provider-whatif), not started: the pilots file-system-access, time-request and fpv-inventory exist only in the owner's live roster (no repository file names their tools, and the planner offers no file tools), so writing their packs needs each pilot's domain, keywords and tools from the live service (nerv pilots list), which a queue agent does not read; the printer pack is buildable from bambu.handoff alone and is left with the rest for one change. Owner copy-paste: nerv pilots list --json > /tmp/pilots.json and attach it to this step"
   ],
   "dependsOn": [],
   "resources": [

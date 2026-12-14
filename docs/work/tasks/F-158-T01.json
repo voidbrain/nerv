@@ -8,7 +8,8 @@
   "acceptance": [
     "Failing tests first: a sortie stores request, pilot, role, route, model and one reason code per hop (cloud enabled for this role, cheapest passing model, local because budget used up, local because data category denied, Casper always local, fallback after a measured failure)",
     "Reasons are recorded at decision time, never recomputed from current config; a join test across the router, F-155 selector and F-156 budget",
-    "No prompt or private text in the stored decision"
+    "No prompt or private text in the stored decision",
+    "2026-12-14 (Queue N5, branch feat/f-170-t25-provider-whatif), not started: the route is chosen in the brain process (selectRoute, the F-156 refusal, the Misato fallback) and sorties are stored by the nervous process, so the hops need an RPC field and a sortie column with a join test across both; left for a fresh context rather than squeezed into the end of a nine-step queue"
   ],
   "dependsOn": [
     "F-154-T02",
