@@ -5,7 +5,15 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { DEFAULT_INSTALL_DIR, installFolder, serviceSource } from '../src/install-source.ts';
 import { moveInstall, type MoveDeps } from '../src/install-move.ts';
-import { expectedDefinition, type ServiceHost } from '../src/node-lifecycle-execution.ts';
+import {
+  agentJobsRunning,
+  expectedDefinition,
+  runningAgentJobs,
+  type ServiceHost,
+} from '../src/node-lifecycle-execution.ts';
+import { DatabaseSync } from 'node:sqlite';
+import { activeDrain, EvaDrainingError, EvaJobs } from '../src/eva-jobs.ts';
+import { stopDrain } from '../src/update-drain.ts';
 
 const SHA = 'a'.repeat(40);
 
@@ -56,7 +64,16 @@ test(
 type Obs = { definition: string; registration: string; runtime: string };
 
 function fakes(
-  options: { failAt?: string; probe?: boolean; dirty?: boolean; occupied?: boolean; blockAt?: string } = {},
+  options: {
+    failAt?: string;
+    probe?: boolean;
+    dirty?: boolean;
+    occupied?: boolean;
+    blockAt?: string;
+    /** F-226-T03: the running coding jobs, read like planService reads them, refuse a stop. */
+    agentJobs?: () => string[];
+    onApply?: (key: string) => void;
+  } = {},
 ) {
   const calls: string[] = [];
   const state: Record<string, Obs> = {
@@ -86,15 +103,18 @@ function fakes(
       const blockers =
         options.blockAt === key
           ? ['Service or runtime ownership is unknown or belongs elsewhere.']
-          : (action === 'start' || action === 'install') && running
-            ? ['Stop the selected service and descendants first.']
-            : [];
+          : action === 'stop' && options.agentJobs?.().length
+            ? [agentJobsRunning(options.agentJobs())]
+            : (action === 'start' || action === 'install') && running
+              ? ['Stop the selected service and descendants first.']
+              : [];
       return { action, digest: action + ':' + h.context.source, blockers } as never;
     },
     apply: async (h, plan) => {
       const action = (plan as unknown as { action: string }).action;
       const key = `${h.context.source === '/dev/nerv' ? 'old' : 'new'} ${action}`;
       calls.push(key);
+      options.onApply?.(key);
       if (options.failAt === key) return { state: 'uncertain' } as never;
       const s = state[h.context.source]!;
       if (action === 'stop') Object.assign(s, { registration: 'absent', runtime: 'stopped' });
@@ -178,4 +198,79 @@ test('F-117-T01: a blocked stop of the old service refuses before anything is cl
   assert.ok(!calls.some((c) => c.startsWith('git clone') || c.startsWith('npm')), 'nothing prepared');
   assert.ok(!calls.some((c) => /^(old|new) /.test(c)), 'no lifecycle step applied, no rollback start');
   assert.equal(state['/dev/nerv']!.runtime, 'running');
+});
+
+/** A data home whose live database runs one coding job, read and written the way the service and the lifecycle do. */
+function jobHome(started = new Date()) {
+  const home = mkdtempSync(join(tmpdir(), 'nerv-move-drain-'));
+  const db = new DatabaseSync(join(home, 'nerv.sqlite'));
+  const jobs = new EvaJobs(db);
+  jobs.begin({ id: 'running-job', sortieId: 's', key: 'coding:nerv', hash: 'h' }, started);
+  return {
+    home,
+    db,
+    jobs,
+    done: () => {
+      db.close();
+      rmSync(home, { recursive: true, force: true });
+    },
+  };
+}
+
+test('F-226-T03: the join, nerv service move drains the running coding job instead of refusing, then moves', async () => {
+  const h = jobHome();
+  try {
+    const during: string[] = [];
+    const { deps, calls } = fakes({
+      agentJobs: () => runningAgentJobs(h.db),
+      onApply: (key) => {
+        during.push(`${key} draining=${!!activeDrain(h.db)}`);
+        assert.throws(
+          () => h.jobs.begin({ id: `late-${key}`, sortieId: 's', key: 'coding:x', hash: 'h' }),
+          EvaDrainingError,
+        );
+      },
+    });
+    let polls = 0;
+    const r = await moveInstall({
+      ...deps,
+      drain: () =>
+        stopDrain(h.home, {
+          sleep: async () => {
+            polls++;
+            assert.ok(!calls.some((c) => /^(old|new) /.test(c)), 'nothing stopped while the job runs');
+            assert.throws(
+              () => h.jobs.begin({ id: 'new-job', sortieId: 's', key: 'coding:other', hash: 'h' }),
+              EvaDrainingError,
+            );
+            // The job ends on its own: the move never kills it.
+            h.jobs.finish('running-job', 'completed');
+          },
+        }),
+    });
+    assert.equal(r.outcome, 'moved', JSON.stringify(r));
+    assert.equal(polls, 1);
+    assert.deepEqual(during, ['old stop draining=true', 'old uninstall draining=true', 'new install draining=true']);
+    assert.equal(activeDrain(h.db), undefined, 'the drain ends with the move');
+    assert.equal(h.jobs.receipt('running-job')!.state, 'completed');
+    assert.equal(h.jobs.begin({ id: 'after', sortieId: 's', key: 'coding:y', hash: 'h' }).state, 'running');
+  } finally {
+    h.done();
+  }
+});
+
+test('F-226-T03: a job past its time limit refuses the move before anything is prepared; the job runs on', async () => {
+  const h = jobHome(new Date(Date.now() - 3 * 3600_000));
+  try {
+    const { deps, calls, state } = fakes({ agentJobs: () => runningAgentJobs(h.db) });
+    const r = await moveInstall({ ...deps, drain: () => stopDrain(h.home, { sleep: async () => {} }) });
+    assert.equal(r.outcome, 'refused', JSON.stringify(r));
+    assert.match(r.reasons.join(' '), /past their time limit: running-job/);
+    assert.ok(!calls.some((c) => c.startsWith('git clone') || /^(old|new) /.test(c)), 'nothing prepared or stopped');
+    assert.equal(state['/dev/nerv']!.runtime, 'running');
+    assert.equal(h.jobs.receipt('running-job')!.state, 'running');
+    assert.equal(activeDrain(h.db), undefined);
+  } finally {
+    h.done();
+  }
 });
