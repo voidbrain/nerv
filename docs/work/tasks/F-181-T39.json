@@ -4,10 +4,11 @@
   "parent": "F-181",
   "title": "The River's queue heads get their ⋯ menu",
   "goal": "Each queue head's ⋯ opens the queue's actions, as the mock draws it",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Found by F-181-T33 (Queue A batch 57): mock2-1440.png draws a ⋯ on every queue head (Queue A claude Stack ⋯); 🧱 Bricks 0.32.0 has it (queueMenus, queueMenu with the queue and a point) but NERV leaves it off: no action is defined yet. Assumption to confirm in the PR: the menu holds Stack or Unstack, the queue's run (its runner, when it ends) as the Run block edits it, and Remove for a queue set for later",
-    "queueMenus on; the menu is a 🧱 Bricks bx-menu at the point; each action does what the Run block or the head's Stack does; Italian and English; axe clean; a browser test"
+    "queueMenus on; the menu is a 🧱 Bricks bx-menu at the point; each action does what the Run block or the head's Stack does; Italian and English; axe clean; a browser test",
+    "2026-12-14 (River line 2, #1626): implemented, tests first (test/queue-runs.test.ts removeLaterRun; test/workshop-river-queue-menu.browser.mjs, en and it, axe with the menu open). Each queue head's ⋯ (bx-river queueMenus) opens a 🧱 Bricks bx-menu at the button: a queue running now offers Stack or Unstack and Ask Misato, a queue set for later offers Remove (its run leaves the saved runs). The assumption stands in the PR; editing a run is not offered, the Run block has no edit. Picture beside mock2-1440.png: line2-compare-1440-menu.png (local). Not verified on the owner's live River."
   ],
   "dependsOn": [
     "F-181-T33"
@@ -37,6 +38,10 @@
     {
       "pr": 1581,
       "note": "recorded"
+    },
+    {
+      "pr": 1626,
+      "note": "built: queue head ⋯ menu"
     }
   ],
   "areas": [

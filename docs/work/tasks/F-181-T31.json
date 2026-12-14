@@ -4,11 +4,12 @@
   "parent": "F-181",
   "title": "River v2: the Landing arrow from each running batch, and the past batches under their train",
   "goal": "The parts of F-181-T18 that wait: the arrow Bricks lacks, and past batches drawn from the batch reports",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Split from F-181-T18 (Queue A batch 52, 2026-12-13), which holds the past by train, the calendar day lines, Now and the zoom in tests: each running batch shows an arrow up to the Landing zone saying it lands with the next train, once 🧱 Bricks:F-033-T18 (bricks#297, recorded) is released and adopted",
     "The past draws each finished batch under the train that carried it (RiverBatch train, Bricks 0.28), from the batch reports F-185-T05 writes; a batch whose PR is in no train shows under its day",
-    "Italian and English; axe; one line each, the full text as the title; unit and browser tests committed failing first"
+    "Italian and English; axe; one line each, the full text as the title; unit and browser tests committed failing first",
+    "2026-12-14 (River line 2, #1626): implemented, tests first (test/queue-store.test.ts QueueStore.past and the served past; test/batch-river.test.ts riverPast; test/workshop-river-past.browser.mjs, en and it, axe with the train open). The store's batches before each queue's latest that ended in the last day go under the landed train that carried most of their PRs (RiverBatch train); one in no train stays in the past after the trains, with no day line: 🧱 Bricks:F-033-T28 (bricks#341). The Landing arrow was built in F-181-T33 (Bricks 0.31.0). Picture beside mock2-1440.png: line2-compare-1440-past.png (local). Not verified on the owner's live River."
   ],
   "dependsOn": [
     "F-181-T18",
@@ -39,6 +40,10 @@
     {
       "pr": 1562,
       "note": "batch 52"
+    },
+    {
+      "pr": 1626,
+      "note": "built: past batches under their train"
     }
   ],
   "areas": [
