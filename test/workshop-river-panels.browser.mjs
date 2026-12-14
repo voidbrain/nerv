@@ -66,9 +66,12 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           panels,
           PANELS.map((id, i) => [id, w.heads[i]]),
         );
-        assert.equal(
-          await evaluate(`${card('rv-plan-frame')}.querySelector('section').getAttribute('aria-label')`),
-          w.calendar,
+        // The calendar's card holds the calendar, named by its own label (one landmark, not two of one name).
+        assert.ok(
+          await evaluate(
+            `[...${card('rv-plan-frame')}.querySelectorAll('bx-calendar [aria-label]')].some((e) => e.getAttribute('aria-label') === ${JSON.stringify(w.calendar)})`,
+          ),
+          'the calendar in its card',
         );
         const tops = await evaluate(
           `[...${plan}.querySelectorAll('bx-card')].map((c) => c.getBoundingClientRect().top)`,

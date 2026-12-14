@@ -76,7 +76,7 @@ type SlotGroup = Extract<StepGroup, { kind: 'session' | 'night' }>;
     } @else {
       <!-- F-181-T38 (the approved mock): the calendar, Planned and Unplanned are three Bricks cards; the calendar's
            card, with the picked day's slots, stays put while Planned and Unplanned scroll under it. -->
-      <bx-card class="rp-cal" data-testid="rv-plan-frame" [label]="t().rpCalendar">
+      <bx-card class="rp-cal" data-testid="rv-plan-frame">
         <bx-calendar
           [label]="t().rpCalendar"
           [anchorDate]="today()"
@@ -135,7 +135,7 @@ type SlotGroup = Extract<StepGroup, { kind: 'session' | 'night' }>;
         </section>
       </bx-card>
       <div class="rp-scroll" data-testid="rv-plan-scroll">
-        <bx-card data-testid="rv-plan-planned" [heading]="t().rpPlanned">
+        <bx-card data-testid="rv-plan-planned" headingId="rp-planned" [heading]="t().rpPlanned">
           <span bx-card-meta class="rp-meta">{{ slotCount() }}</span>
           @for (v of plannedSlots(); track v.id) {
             <ng-container [ngTemplateOutlet]="slotCard" [ngTemplateOutletContext]="{ $implicit: v }" />
@@ -143,7 +143,7 @@ type SlotGroup = Extract<StepGroup, { kind: 'session' | 'night' }>;
             <p class="rp-none">{{ t().rpNone }}</p>
           }
         </bx-card>
-        <bx-card data-testid="rv-plan-unplanned" [heading]="t().rpUnplanned">
+        <bx-card data-testid="rv-plan-unplanned" headingId="rp-unplanned" [heading]="t().rpUnplanned">
           <span bx-card-meta class="rp-meta">{{ t().rpToPlace.replace('{n}', '' + unplanned().length) }}</span>
           @for (s of unplanned(); track s.id) {
             <bx-step-card
