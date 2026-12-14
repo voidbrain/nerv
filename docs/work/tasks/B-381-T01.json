@@ -4,7 +4,7 @@
   "parent": "B-381",
   "title": "Keep the view tabs and the view picker in River mode; drop the crumb",
   "goal": "Keep the view tabs and the view picker in River mode; drop the crumb",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "A browser test in River mode (en and it, 1440 and 390): the view tablist and the view picker are visible, River is pressed, and picking another view from them works; axe clean."
   ],
@@ -30,7 +30,11 @@
     "agentHours": 3
   },
   "category": "code",
-  "prs": [],
+  "prs": [
+    {
+      "pr": 1632
+    }
+  ],
   "areas": [
     "workshop-and-planning"
   ]
