@@ -9,11 +9,11 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 | | Features | | Bugs | |
 |---|---:|---:|---:|---:|
 | | **Opened** | **Closed** | **Opened** | **Closed** |
-| **This week** | 7 | 2 | 16 | 12 |
+| **This week** | 7 | 2 | 17 | 12 |
 
 | Status | Features | Bugs |
 |---|---:|---:|
-| **Open** | 111 | 129 |
+| **Open** | 111 | 130 |
 | **Require Human 🧑** | 19 | 15 |
 
 ### Require Human 🧑
@@ -39,7 +39,7 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 <!-- recap:end -->
 
 <!-- totals:start -->
-**Remaining effort:** 883.5 h agent + 29.5 h owner across 672 open steps of 110 features and 128 other records. 178.5 h of actual effort recorded on 156 steps. Generated from the task files.
+**Remaining effort:** 885.5 h agent + 29.5 h owner across 673 open steps of 110 features and 129 other records. 178.5 h of actual effort recorded on 156 steps. Generated from the task files.
 <!-- totals:end -->
 
 ## Work items
@@ -5123,6 +5123,47 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 ---
 
+### <a id="b-389"></a>[🐞 B-389](#top)
+
+**A Codex or OpenCode job can write the repository's shared Git config that NERV's own git commands read**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🔴 Open | 🔶 P2 | 🟡 Medium | 2 h | — | — | 🤖 | — | — |
+
+💻 **→** Next: B-389-T01 — Failing test, then a Codex or OpenCode job cannot change the repository's shared Git config (Planned).
+
+| | |
+|---|---|
+| **Issue** | Claude and claude-sdk jobs cannot write the repository's shared Git config (jobSandbox, src/job-commands.ts). Codex runs with only workspace-write, and OpenCode runs with no sandbox. A job on either can set keys such as log.showSignature with gpg.program, and git commands NERV later runs on the job's branch in the repository checkout then run that program in NERV's process. F-224 reads the branch tip with for-each-ref to avoid this, but other NERV git calls on job branches are still exposed. Found by the F-224 design review, 2026-12-14. |
+| **Reproduce** | From a Codex or OpenCode job worktree, run git config log.showSignature true and git config gpg.program <script>, then point the job branch at a signed commit; NERV's git log on that branch runs the script |
+| **Check** | A Codex or OpenCode job cannot change the shared Git config, or NERV's git commands on job branches ignore it; a test proves a planted program does not run |
+
+**Steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
+|---|---|---|---|---|---|---|---|
+| 🟡 Medium | <a id="b-389-t01"></a>B-389-T01 — Failing test, then a Codex or OpenCode job cannot change the repository's shared Git config | — | 0 h | 2 h | Planned | coding-agents | [PR #1660](https://github.com/voidbrain/nerv/pull/1660) recorded |
+| 🟡 Medium | **Total** | — | 0 h (0 of 1 steps recorded) | 2 h | 0 of 1 completed | | |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/B-389.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: B-389-T01: [PR #1660](https://github.com/voidbrain/nerv/pull/1660) recorded. — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-14 |
+| Verification | Pending |
+| Reviewed | 2026-12-14 |
+
+</details>
+
+---
+
 ### <a id="f-090"></a>[✨ F-090](#top)
 
 **Resume interrupted coding work without the editor**
@@ -5786,9 +5827,9 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
 |---|---|---|---|---|---|:---:|:---:|:---:|
-| 🔴 Open | 🔶 P2 | 🟡 Medium | 2 h | — | — | 🤖 | — | — |
+| 🟡 Implemented | 🔶 P2 | 🟡 Medium | 2 h | — | — | 🤖 | — | — |
 
-💻 **→** Next: F-224-T01 — Failing test, then a finished job with commits proposes its coding.push&#95;pr card (Planned).
+💻 **→** Next: F-224-T01 — Failing test, then a finished job with commits proposes its coding.push&#95;pr card (Implemented; verification pending).
 
 | | |
 |---|---|
@@ -5800,7 +5841,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
 |---|---|---|---|---|---|---|---|
-| 🟡 Medium | <a id="f-224-t01"></a>F-224-T01 — Failing test, then a finished job with commits proposes its coding.push&#95;pr card | — | 0 h | 2 h | Planned | coding-agents | [PR #1648](https://github.com/voidbrain/nerv/pull/1648) recorded |
+| 🟡 Medium | <a id="f-224-t01"></a>F-224-T01 — Failing test, then a finished job with commits proposes its coding.push&#95;pr card | — | 0 h | 2 h | Implemented; verification pending | coding-agents | [PR #1648](https://github.com/voidbrain/nerv/pull/1648) recorded; [PR #1660](https://github.com/voidbrain/nerv/pull/1660) implemented |
 | 🟡 Medium | **Total** | — | 0 h (0 of 1 steps recorded) | 2 h | 0 of 1 completed | | |
 
 <details>
@@ -5810,7 +5851,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | Steps: F-224-T01: [PR #1648](https://github.com/voidbrain/nerv/pull/1648) recorded. — |
+| PR / evidence | Steps: F-224-T01: [PR #1648](https://github.com/voidbrain/nerv/pull/1648) recorded; [PR #1660](https://github.com/voidbrain/nerv/pull/1660) implemented. — |
 | Components | — |
 | Decisions | — |
 | Opened | 2026-12-14 |
@@ -9223,7 +9264,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
 |---|---|---|---|---|---|---|---|
-| 🟢 Small | <a id="b-328-t01"></a>B-328-T01 — Name why the pilot tests run out of time on Windows and make them wait on their condition | — | 0 h | 1 h | Planned | ci-and-tests | [PR #1518](https://github.com/voidbrain/nerv/pull/1518) recorded |
+| 🟢 Small | <a id="b-328-t01"></a>B-328-T01 — Name why the pilot tests run out of time on Windows and make them wait on their condition | — | 0 h | 1 h | Planned | ci-and-tests | [PR #1518](https://github.com/voidbrain/nerv/pull/1518) recorded; [PR #1652](https://github.com/voidbrain/nerv/pull/1652) recorded |
 | 🟢 Small | **Total** | — | 0 h (0 of 1 steps recorded) | 1 h | 0 of 1 completed | | |
 
 <details>
@@ -9233,7 +9274,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | Steps: B-328-T01: [PR #1518](https://github.com/voidbrain/nerv/pull/1518) recorded. — |
+| PR / evidence | Steps: B-328-T01: [PR #1518](https://github.com/voidbrain/nerv/pull/1518) recorded; [PR #1652](https://github.com/voidbrain/nerv/pull/1652) recorded. — |
 | Components | — |
 | Decisions | — |
 | Opened | 2026-12-11 |
