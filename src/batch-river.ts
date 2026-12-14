@@ -62,6 +62,14 @@ export interface KeptStep {
 }
 
 /**
+ * F-166-T37 (owner 2026-12-13): a batch's steps as the Workshop's Show done shows them on the River: off leaves its
+ * done steps out (the band's count still counts them), on keeps every step in its order.
+ */
+export function shownSteps<T extends { done: boolean }>(steps: readonly T[], showDone: boolean): T[] {
+  return showDone ? [...steps] : steps.filter((s) => !s.done);
+}
+
+/**
  * `rounds` batches per queue at most: round 1 is each queue's batch now, round 2 the next refill, later rounds the
  * future. A later round takes the agent steps whose prerequisites are done or in an earlier round's batch. F-181-T07:
  * a queue's batch kept in NERV's queue state (`current`) is its round 1 while it has an open step, done steps included.

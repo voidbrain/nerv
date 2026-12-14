@@ -36,6 +36,7 @@ import {
   riverFind,
   riverPlan,
   riverPool,
+  shownSteps,
   type KeptStep,
   type PoolZoom,
   type RiverFound,
@@ -63,6 +64,7 @@ import { PositionsDraft } from './positions-draft.ts';
 import { QueueForm } from './queue-form.ts';
 import { RunBlock } from './run-block.ts';
 import { RiverTools } from './river-tools.ts';
+import { WorkshopViewsStore } from './workshop-views.ts';
 import { batchRunner, laterRuns, queueLetter, runLine, runRows } from '../../src/queue-runs.ts';
 
 /** B-368-T02: how often the River reads its queues, their agents and the landers again. */
@@ -215,8 +217,18 @@ function storedFlag(key: string): boolean {
         {{ t().rvStackAll }}
       </button>
     </ng-template>
-    <!-- The dependency lines switch, the one Workshop control the River uses. -->
+    <!-- The Workshop switches the River uses: the dependency lines and Show done (F-166-T37, the Workshop's one saved
+         value: off, a running batch's done steps leave its band). -->
     <ng-template #lines>
+      <bx-icon-button
+        kind="switch"
+        size="sm"
+        data-testid="rv-show-done"
+        icon="show-done"
+        [label]="t().wgShowDone"
+        [on]="showDone()"
+        (pressed)="viewsStore.set({ showDone: !showDone() })"
+      />
       <bx-icon-button
         kind="switch"
         size="sm"
@@ -643,6 +655,9 @@ export class RiverView {
   private readonly planClose = viewChild<ElementRef<HTMLButtonElement>>('planClose');
   /** F-181-T35: the toolbar row, given to the Workshop panel's head. */
   protected readonly riverTools = inject(RiverTools);
+  /** F-166-T37: the Workshop's one saved Show done, switched here, in the Workshop, the Summary and Settings. */
+  protected readonly viewsStore = inject(WorkshopViewsStore);
+  protected readonly showDone = computed(() => this.viewsStore.views().showDone);
   private readonly toolsTemplate = viewChild.required<TemplateRef<unknown>>('tools');
   /** F-181-T15: Assign to… for the pool's chips and the plan column. */
   protected readonly assign = viewChild(AssignMenu);
@@ -650,6 +665,7 @@ export class RiverView {
 
   constructor() {
     effect(() => this.riverTools.template.set(this.toolsTemplate()));
+    void this.viewsStore.read();
     inject(DestroyRef).onDestroy(() => this.riverTools.template.set(null));
     afterNextRender(() => {
       const media = matchMedia('(min-width: 900px)');
@@ -1023,6 +1039,8 @@ export class RiverView {
       // B-330, F-181-T33 (the mock): a running batch's start is since when it runs, a planned one's its forecast start;
       // the time rail and the band's head say it (🧱 Bricks 0.32.0, F-033-T20).
       const start = b.since ?? b.start;
+      // F-166-T37 (owner 2026-12-13): Show done off leaves the batch's done steps out of its band.
+      const steps = shownSteps(b.steps, this.showDone());
       return {
         id: b.id,
         label: this.label(b),
@@ -1035,7 +1053,7 @@ export class RiverView {
         hoursLeft: b.hoursLeft,
         status: b.status,
         steps: folded
-          ? b.steps.map((s) => ({
+          ? steps.map((s) => ({
               id: refName(repos, s.id),
               area: workGraphAreaStyle(s.area, this.areas()),
               waiting: s.waiting,
@@ -1045,39 +1063,37 @@ export class RiverView {
             }))
           : // B-338: each open step as a full card (project, ID with its project's name, B-295, title), never a bare
             // icon row: Bricks draws one icon per step for any step with a state, so none is given; the done steps are
-            // counted on the band's meter line.
-            b.steps
-              .filter((s) => !s.done)
-              .map((s) => {
-                const area = workGraphAreaStyle(s.area, this.areas());
-                const repoId = s.id.slice(0, s.id.indexOf(':'));
-                // F-181-T40 (the mock): kind and state, hours and the forecast's expected finish ("code · to do ·
-                // 1 h · ~01:00", its day named when not today); an owner step with no kind is an owner check.
-                const kind = s.category ?? (s.owner ? 'owner-check' : null);
-                const end = this.forecast().items.find((i) => i.id === s.id)?.end;
-                return {
+            // counted on the band's meter line, and listed too with Show done on (F-166-T37).
+            steps.map((s) => {
+              const area = workGraphAreaStyle(s.area, this.areas());
+              const repoId = s.id.slice(0, s.id.indexOf(':'));
+              // F-181-T40 (the mock): kind and state, hours and the forecast's expected finish ("code · to do ·
+              // 1 h · ~01:00", its day named when not today); an owner step with no kind is an owner check.
+              const kind = s.category ?? (s.owner ? 'owner-check' : null);
+              const end = this.forecast().items.find((i) => i.id === s.id)?.end;
+              return {
+                id: refName(repos, s.id),
+                area,
+                // bx-batch-band edges a card in its step's category style: the area's colour.
+                category: area,
+                waiting: s.waiting,
+                card: {
                   id: refName(repos, s.id),
-                  area,
-                  // bx-batch-band edges a card in its step's category style: the area's colour.
-                  category: area,
-                  waiting: s.waiting,
-                  card: {
-                    id: refName(repos, s.id),
-                    title: s.title,
-                    projectMark: repos.find((r) => r.id === repoId)?.emoji ?? undefined,
-                    projectLabel: repoMark(repos, repoId).name,
-                    areaStyle: area,
-                    // The owner's marks (owner 2026-12-10) in words on the card: an agent step waiting on one.
-                    meta: [
-                      ...(kind ? [kinds[kind].toLocaleLowerCase(this.language())] : []),
-                      active.get(b.id) === s.id ? t.rvActive : t.rvBandTodo,
-                      ...(!s.owner && s.waitsOnOwner ? [t.rvBandWaitsOnOwner] : []),
-                      ...(s.hours === null ? [] : [s.hours + ' h']),
-                      ...(end === undefined ? [] : ['~' + this.eta(end)]),
-                    ].join(' · '),
-                  },
-                };
-              }),
+                  title: s.title,
+                  projectMark: repos.find((r) => r.id === repoId)?.emoji ?? undefined,
+                  projectLabel: repoMark(repos, repoId).name,
+                  areaStyle: area,
+                  // The owner's marks (owner 2026-12-10) in words on the card: an agent step waiting on one.
+                  meta: [
+                    ...(kind ? [kinds[kind].toLocaleLowerCase(this.language())] : []),
+                    s.done ? t.rvBandDone : active.get(b.id) === s.id ? t.rvActive : t.rvBandTodo,
+                    ...(!s.owner && s.waitsOnOwner ? [t.rvBandWaitsOnOwner] : []),
+                    ...(s.hours === null ? [] : [s.hours + ' h']),
+                    ...(end === undefined ? [] : ['~' + this.eta(end)]),
+                  ].join(' · '),
+                },
+              };
+            }),
         dependsOn: this.dependencyLines() ? b.dependsOn : [],
         // F-181-T33: a running batch lands with the next train, said while a train lands (🧱 Bricks 0.31.0).
         ...(b.zone === 'running' && landing ? { lands: t.rvLands } : {}),

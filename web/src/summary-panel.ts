@@ -5,6 +5,7 @@ import {
   BxDonutChart,
   BxDraftBar,
   BxFormField,
+  BxIconButton,
   BxInput,
   BxSelect,
   BxSkeleton,
@@ -75,6 +76,7 @@ import {
   areaForecast,
   areasToShow,
   forecast,
+  forecastBasis,
   forecastSettings,
   macroAreaForecast,
   sortAreaGroups,
@@ -129,6 +131,7 @@ export const underDialog = (html: string): string =>
     BxDisclosure,
     BxDraftBar,
     BxFormField,
+    BxIconButton,
     BxInput,
     BxSelect,
     BxSkeleton,
@@ -425,7 +428,12 @@ export const underDialog = (html: string): string =>
               />
             </bx-form-field>
             </div>
-            <span class="meta" data-testid="sm-basis">{{ basis() }}</span>
+            <!-- F-166-T31 (owner 2026-12-11, "a lot of text not needed"): the result only; what it rests on is the
+                 info button's name and tooltip. -->
+            <span class="meta sm-total"
+              ><span data-testid="sm-total">{{ total() }}</span>
+              <bx-icon-button data-testid="sm-basis" icon="info" size="sm" [label]="basis()"
+            /></span>
             <bx-toggle
               data-testid="sm-show-done"
               [checked]="views().showDone"
@@ -993,6 +1001,11 @@ export const underDialog = (html: string): string =>
     .sm-area-bar bx-form-field ::ng-deep :is(select, input) {
       block-size: 2.5rem;
     }
+    .sm-total {
+      display: inline-flex;
+      align-items: center;
+      gap: var(--bx-space-1);
+    }
     .sm-area-bar {
       display: flex;
       gap: var(--bx-space-3);
@@ -1267,6 +1280,9 @@ export class SummaryPanel {
   /** The Timeline's saved settings, so the ends match the Timeline and the Calendar. */
   protected readonly settings = computed(() => forecastSettings(this.speed(), this.forecastStore.saved()));
   protected readonly basis = computed(() => basisText(this.speed(), this.settings(), this.t()));
+  protected readonly total = computed(
+    () => `${forecastBasis(this.speed(), this.settings()).totalPerDay} h ${this.t().tlPerDay}`,
+  );
   protected readonly queueOptions = [1, 2, 3, 4].map((q) => ({ value: String(q), label: String(q) }));
   protected keep(key: 'queues' | 'hoursPerDay', e: Event): void {
     const v = Number((e.target as HTMLInputElement | HTMLSelectElement).value);
