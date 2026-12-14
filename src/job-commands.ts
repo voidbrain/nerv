@@ -58,7 +58,7 @@ function realish(path: string): string {
     rest = rest ? `${head.slice(dirname(head).length + 1)}/${rest}` : head.slice(dirname(head).length + 1);
     head = dirname(head);
   }
-  return resolve(realpathSync(head), rest);
+  return resolve(realpathSync.native(head), rest);
 }
 
 /** Whether `path`, from the worktree, stays in it, links resolved. */
@@ -171,7 +171,7 @@ export function jobDenyRead(env: NodeJS.ProcessEnv): string[] {
 }
 
 export function jobSandbox(worktree: string, env: NodeJS.ProcessEnv = process.env) {
-  const root = existsSync(worktree) ? realpathSync(worktree) : resolve(worktree);
+  const root = existsSync(worktree) ? realpathSync.native(worktree) : resolve(worktree);
   // B-390: in the Git folder, only what a commit in this worktree writes.
   const git = jobGitWrites(root);
   const allowWrite = [root, ...(git?.allow ?? [])];
@@ -200,7 +200,7 @@ function jobGitWrites(root: string): { common: string; admin: string; allow: str
   const { common, admin } = jobGitDirs(root);
   // Claude Code allows a linked worktree's Git folder from its `.git` file, which the job can rewrite between runs.
   const named = /^gitdir: (.+)$/m.exec(readFileSync(join(root, '.git'), 'utf8'))?.[1];
-  if (!named || !existsSync(resolve(root, named)) || realpathSync(resolve(root, named)) !== admin)
+  if (!named || !existsSync(resolve(root, named)) || realpathSync.native(resolve(root, named)) !== admin)
     throw new Error(`${root}/.git file does not name its own admin folder ${admin}: the job may have rewritten it.`);
   mkdirSync(join(admin, 'objects'), { recursive: true });
   const allow = [
@@ -222,7 +222,7 @@ function jobGitWrites(root: string): { common: string; admin: string; allow: str
  * the repository after the run, each object checked against its name (`adoptJobCommits`).
  */
 export function jobGitEnv(worktree: string): Record<string, string> {
-  const root = existsSync(worktree) ? realpathSync(worktree) : resolve(worktree);
+  const root = existsSync(worktree) ? realpathSync.native(worktree) : resolve(worktree);
   if (!existsSync(join(root, '.git'))) return {};
   const { common, admin } = jobGitDirs(root);
   return { GIT_OBJECT_DIRECTORY: join(admin, 'objects'), GIT_ALTERNATE_OBJECT_DIRECTORIES: join(common, 'objects') };

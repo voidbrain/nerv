@@ -181,7 +181,7 @@ export function jobGitDirs(worktreePath: string): { repoPath: string; common: st
   const dotGit = join(repoPath, '.git');
   if (!lstatSync(dotGit, { throwIfNoEntry: false })?.isDirectory())
     throw new Error(`${repoPath} has no .git folder: NERV runs git about a job only from a repository's own checkout.`);
-  const common = realpathSync(dotGit);
+  const common = realpathSync.native(dotGit);
   const admin = join(common, 'worktrees', basename(worktreePath));
   return { repoPath, common, admin, branch: `coding/${basename(worktreePath).slice('job-'.length)}` };
 }
@@ -197,7 +197,7 @@ export function jobWorktreeGitEnv(worktreePath: string, base: NodeJS.ProcessEnv 
   if (
     !lstatSync(admin, { throwIfNoEntry: false })?.isDirectory() ||
     !existsSync(gitdir) ||
-    realpathSync(dirname(readFileSync(gitdir, 'utf8').trim())) !== realpathSync(worktreePath)
+    realpathSync.native(dirname(readFileSync(gitdir, 'utf8').trim())) !== realpathSync.native(worktreePath)
   )
     throw new Error(`${worktreePath} is not a worktree of ${repoPath}.`);
   return withGitConfig(
