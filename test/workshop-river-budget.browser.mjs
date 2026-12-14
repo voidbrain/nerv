@@ -1,11 +1,13 @@
 // @ts-check
 // B-346-T01 (owner 2026-12-12: "river quite slow to open compared to other pages"): on an invented index the size and
 // shape of the live one (2833 steps, 11 projects, 58 areas, about 2250 dependencies, 724 open), the River is ready (its
-// first batch drawn and the page idle: no long task for half a second) within twice the Timeline's time plus 50 ms,
+// first batch drawn and the page idle: no long task for half a second) within three times the Timeline's time plus 50 ms,
 // the median of three switches from the Backlog each. Batch 45 measured the River at about three times the Timeline on
 // 🧱 Bricks 0.27.0, half of it bx-river's line routing, which Bricks 0.28.0 (B-049) replaced; on 2026-12-12 the same
 // index measured within this budget on both releases (docs/work/records/B-346.md), so this guards the budget rather
 // than failing first. Timing only, so English alone. In Chrome (run `npm run build` first).
+// Owner 2026-12-14 ("b and a", over B-346's profile): the budget is three times the Timeline plus 50 ms, from twice; the River
+// measured 2.2 to 2.9 times the Timeline on main and on #1632 alike, half of it one forced layout in bx-river.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { cpSync, mkdtempSync, rmSync } from 'node:fs';
@@ -68,7 +70,7 @@ const MARK = {
 };
 const median = (a) => [...a].sort((x, y) => x - y)[Math.floor(a.length / 2)];
 
-test('the River opens within twice the Timeline time (en)', { timeout: 300000 }, async () => {
+test('the River opens within three times the Timeline time (en)', { timeout: 300000 }, async () => {
   const root = mkdtempSync(join(tmpdir(), 'nerv-river-budget-web-'));
   const home = mkdtempSync(join(tmpdir(), 'nerv-river-budget-home-'));
   cpSync(resolve('dist/web/browser'), root, { recursive: true });
@@ -135,7 +137,7 @@ test('the River opens within twice the Timeline time (en)', { timeout: 300000 },
     rmSync(root, { recursive: true, force: true });
     rmSync(home, { recursive: true, force: true });
   }
-  const budget = 2 * median(ready.timeline) + 50;
+  const budget = 3 * median(ready.timeline) + 50;
   assert.ok(
     median(ready.river) <= budget,
     `River ready in ${median(ready.river)} ms, budget ${budget} ms (ms per round: ${JSON.stringify(ready)})`,
