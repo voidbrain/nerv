@@ -919,3 +919,7 @@ F-203, added 2026-12-10 from a branch cut before the migration, was still a lega
 ## 2026-12-14 — merge train #1611
 
 Merge train #1611: #1608, #1609, merged together from main and tested by one CI run; each PR keeps its own merge commit and its own record names.
+
+## 2026-12-14 — merge train #1615
+
+Merge train #1615: #1596, #1587, #1603, merged together from main and tested by one CI run; each PR keeps its own merge commit and its own record names.
