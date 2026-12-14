@@ -104,12 +104,15 @@ that fails blocks the command.
    made before the run or during it. Before each run NERV detaches the job's `HEAD` at `refs/heads/coding/<id>`; after
    it NERV copies the job's objects into the repository through `pack-objects` and `index-pack`, which names each
    object by its content (a file the job named after other content is dropped, not kept under that name), checks
-   that every object the job's `HEAD` needs is there, and moves the branch to it (`adoptJobCommits`). Claude Code by
+   that every object the job's `HEAD` needs is there, and moves the branch to it (`adoptJobCommits`). The folder may
+   hold only loose objects as regular files: a FIFO (which would block git), a link, a pack or an `info/alternates`
+   the job put there by renaming folders refuses the run's commits, and so does a `HEAD` that names a branch; the
+   import runs as child processes with a ten-minute limit, never blocking NERV. Claude Code by
    itself lets a linked worktree write the whole common Git folder (checked 2026-12-14), so NERV denies every entry
    of each folder on the way (the shared `objects/`, `refs/`, `logs/`, `packed-refs` and `reftable/` among them), as
    it stands when the job starts, and the names git follows even before they exist (`commondir`, `config`,
-   `config.worktree`, `gitdir`, `hooks`, `info`, `modules`, `objects/info` of the job's own folder, a rebase or merge
-   in progress). Another worktree's admin folder made while the job runs is refused by Claude Code itself (checked
+   `config.worktree`, `gitdir`, `hooks`, `info`, `modules`, `rr-cache`, `lfs`, `objects/info` of the job's own folder,
+   a rebase or merge in progress). Another worktree's admin folder made while the job runs is refused by Claude Code itself (checked
    2026-12-14). A linked worktree outside the job layout, or one whose `.git` file no longer names its own admin
    folder (Claude Code allows the Git folder that file names), gets no sandbox at all. Left: an owner-configured
    filter or diff driver still runs when a `.gitattributes`
@@ -126,7 +129,7 @@ that fails blocks the command.
    allow rules and `sandbox` blocks cannot widen it; only managed policy settings, which every source list still
    reads, could (this machine has none, 2026-12-14). Checked with the real CLI
    (`test/api-credit-proxy.test.ts`, 2026-12-14, macOS): the job committed, its push was refused, its script could not
-   write outside the worktree or into the Git hooks, and `ps` was refused; its code could not write `commondir`, `config.worktree`, `gitdir`, another worktree's admin folder, `refs/heads/main` (kept only in `packed-refs`), `packed-refs` or `refs/replace`, and its commit still landed (B-390); it could not swap a shared object, write `objects/info/alternates`, or write a branch, a job branch or another job's `HEAD` made while it ran, and in a reftable repository it committed and could not write the shared `reftable/tables.list` (B-392). Linux needs `bubblewrap` and `socat`
+   write outside the worktree or into the Git hooks, and `ps` was refused; its code could not write `commondir`, `config.worktree`, `gitdir`, another worktree's admin folder, `refs/heads/main` (kept only in `packed-refs`), `packed-refs` or `refs/replace`, and its commit still landed (B-390); it could not swap a shared object, write `objects/info/alternates` directly, or write a branch, a job branch or another job's `HEAD` made while it ran, and in a reftable repository it committed and could not write the shared `reftable/tables.list` (B-392). Linux needs `bubblewrap` and `socat`
    (below), and nested user namespaces for its seccomp layer: GitHub's Ubuntu runner refuses them, so there every
    job command fails closed and the real-CLI checks run on macOS only (2026-12-14, run 49240249462). The real test also checks that the job's code cannot read NERV's token or an SSH key. Not yet checked in a
    real job: `npm ci --offline` and a full `npm test` inside the sandbox.

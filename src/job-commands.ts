@@ -254,7 +254,9 @@ const GIT_POINTERS = {
       'rebase-merge',
       'rebase-apply',
     ])
-    .concat(['sequencer', 'remotes', 'branches']),
+    .concat(['sequencer', 'remotes', 'branches'])
+    // B-392 design review: recorded resolutions git replays into the owner's merges, and Git LFS content.
+    .concat(['rr-cache', 'lfs']),
   admin: ['commondir', 'config', 'config.worktree', 'gitdir', join('objects', 'info')],
 };
 

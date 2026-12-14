@@ -389,7 +389,7 @@ describe('B-375: a real claude-sdk job runs listed commands in the sandbox (bund
           env: { PATH: process.env.PATH ?? '/usr/bin:/bin', HOME: home },
         })(worktree, 'Probe.', new AbortController().signal);
         // B-392: as a coding job does, NERV moves the branch to the job's detached HEAD after the run.
-        adoptJobCommits(worktree);
+        await adoptJobCommits(worktree);
         const results = JSON.stringify(api.seen.at(-1)?.body.messages ?? []);
         assert.ok(existsSync(join(worktree, 'probe.txt')), `the probe did not run: ${results.slice(-1500)}`);
         const probe = JSON.parse(readFileSync(join(worktree, 'probe.txt'), 'utf8'));
@@ -482,7 +482,7 @@ describe('B-390: a real claude-sdk job commits, and writes no Git file that poin
           env: { PATH: process.env.PATH ?? '/usr/bin:/bin', HOME: home },
         })(worktree, 'Probe.', new AbortController().signal);
         // B-392: as a coding job does, NERV moves the branch to the job's detached HEAD after the run.
-        adoptJobCommits(worktree);
+        await adoptJobCommits(worktree);
         const results = JSON.stringify(api.seen.at(-1)?.body.messages ?? []);
         assert.ok(existsSync(join(worktree, 'probe.txt')), `the probe did not run: ${results.slice(-1500)}`);
         const probe = JSON.parse(readFileSync(join(worktree, 'probe.txt'), 'utf8')) as Record<string, string>;
