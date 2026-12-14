@@ -1677,6 +1677,11 @@ export class Runtime implements StoreApi {
   async checkStalls(now = new Date()): Promise<string[]> {
     // F-191-T17: only the active main checks and says stalls; a standby would read the same sources and say them twice.
     if (this.stallAuthority && !this.stallAuthority()) return [];
+    // A base with no coordinator state of its own keeps quiet while another base is the main one and online, as Telegram.
+    if (this.stallAuthority) {
+      const main = await this.mainBase();
+      if (main && !main.self && main.online) return [];
+    }
     this.orderDrafts();
     const db = this.healthDb!;
     const timeZone = this.scheduleSettings().timeZone;
