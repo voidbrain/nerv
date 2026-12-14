@@ -98,6 +98,9 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
 
           // The nav entry on the Dashboard opens the Coding page, where the job list and the job view are.
           const nav = `document.querySelector('nerv-dashboard nav [data-testid="nav-coding"]')`;
+          // Owner 2026-12-14 ("Workshop link yes"): the Dashboard and the Coding page link to the Workshop.
+          const workshopLink = `document.querySelector('nerv-dashboard nav [data-testid="nav-workshop"]')?.getAttribute('href') ?? ''`;
+          assert.equal(await evaluate(workshopLink), '/workshop', 'Workshop link on the Dashboard');
           assert.equal(await evaluate(`${nav}?.textContent.trim()`), WORDS[language].nav);
           await evaluate(`${nav}.click()`);
           await until(
@@ -120,6 +123,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
             await evaluate(`!!document.querySelector('nerv-dashboard nav [data-testid="nav-coding"]')`),
             false,
           );
+          assert.equal(await evaluate(workshopLink), '/workshop', 'Workshop link on the Coding page');
           await evaluate(AXE_SOURCE);
           assert.deepEqual(
             await evaluate(axeRun('nerv-dashboard main')),
