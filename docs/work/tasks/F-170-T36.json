@@ -2,17 +2,19 @@
   "version": 1,
   "id": "F-170-T36",
   "parent": "F-170",
-  "title": "Areas take their defined colours: the Timeline, the Workshop and the Summary read them",
-  "goal": "Every view colours an area by the colour its project defined, not by its place in the order",
+  "title": "Timeline rows take the defined area and project colours (areaTokens, PROJECT_COLOURS)",
+  "goal": "An area row on the Timeline has the same colour and pattern as that area on the cards and in the areas legend; a project has its own colour",
   "status": "planned",
   "acceptance": [
-    "Follows F-170-T35's answer. The live index carries each area's defined colour; web/src/workshop-cards.ts areaTokens reads it (a token name; an area with none keeps today's generated colour, which the area panel marks as not defined); the Timeline's area rows (F-170-T11), the work graph, the river and the Summary's areas table (F-166-T30) all read the same function",
-    "If bx-gantt or the other Bricks parts cannot take a defined token for a row, a Bricks step comes first (bricks F-029-T04 colorSlot only today); bx-data-table already takes colorToken (F-044-T02)",
-    "Tests committed failing first: an area with a defined colour keeps it when the solution area order changes; across the join the Timeline row and the Summary row show the same token; Italian and English; browser screenshot of Gauntlet's Timeline rows for the owner (no approved mock)"
+    "Owner 2026-12-14 in chat, on the Timeline (F-170-T11, #1650): \"timeline gauntlet i see colors. since they are areas, will used defined colors for project areas\", then \"same area hase same color. we defined it ... colors and patterns. every project has its too\" (F-170-T35, closed: answered by B-213 and B-271)",
+    "Cause found 2026-12-14 on #1650's branch: the Timeline passes only areaOrder to bx-gantt, which colours a row by the area's index in Bricks' own slots (series-blue, series-green, series-orange, info, accent, text-muted), while areaTokens (B-213) gives the same index --blue, --eva01, --orange, --info, --eva03, --eva02; so the 2nd, 5th and 6th areas of every six (Gauntlet's among them) show green, the accent and grey on the Timeline instead of their card colours. The pattern already matches (same areaOrder index)",
+    "The Timeline (bx-gantt rows, #1650, F-170-T11, F-170-T12) colours each area row, its bars and folded summary with areaTokens plus its pattern, the same as the cards and the areas legend; each project group or project mark the Timeline draws takes PROJECT_COLOURS (projectTokens). Assumption, cheap to undo: the Timeline has no project group row today (rows by step, batch or area), so project colours apply where a project is drawn, not as a new grouping",
+    "bx-gantt cannot take a token per area today (only areaOrder to a slot), so 🧱 Bricks:F-029-T16 comes first: a GanttItem colorToken, as bx-data-table's area cell (F-044-T02), the pattern still from areaOrder",
+    "Tests committed failing first: one area ID gets the same token on the Timeline and on the cards (across the join); browser screenshots, light and dark, of the Timeline with several projects, for the owner (no approved mock)"
   ],
   "dependsOn": [
     "F-170-T11",
-    "F-170-T35"
+    "bricks:F-029-T16"
   ],
   "resources": [
     "AGENTS.md"
