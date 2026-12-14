@@ -21,6 +21,8 @@ export interface CodingJobAgentOutput {
   costUsd: number;
   /** F-090-T14: the agent stopped at its usage or session limit (Claude). */
   limit?: { sessionId: string; resetAt: number };
+  /** B-387: the agent never started (the API-credit day cap refused it); the summary says why. */
+  notStarted?: true;
 }
 
 export type CodingJobAgentRunner = (
@@ -32,7 +34,7 @@ export type CodingJobAgentRunner = (
 ) => Promise<CodingJobAgentOutput>;
 
 export interface CodingJobResult {
-  status: 'completed' | 'cancelled' | 'failed';
+  status: 'completed' | 'cancelled' | 'failed' | 'not_started';
   repoId: string;
   worktreePath: string;
   branch: string;
@@ -279,7 +281,7 @@ export async function runCodingJobInWorktree(
       };
     }
     return {
-      status: 'completed',
+      status: out.notStarted ? 'not_started' : 'completed',
       repoId: repo.id,
       worktreePath,
       branch,
