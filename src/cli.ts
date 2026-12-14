@@ -46,6 +46,7 @@ import { checkUpdateAvailability } from './update-availability.ts';
 import { spawnSync } from 'node:child_process';
 
 import { join, resolve } from 'node:path';
+import { AUTH_FAILURES_FILE, authFailures } from './auth-failures.ts';
 
 import { chmodSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -885,7 +886,12 @@ try {
         // Aoba starts only when both the private bot token and the linked owner chat exist.
         if (botToken && config.telegram) {
           aoba = new TelegramChannel({
-            api: new TelegramApi(() => readTelegramToken(home) ?? '', telegramBase()),
+            // F-138-T02: a refused bot token is recorded and told to the owner once (push or the dashboard carry it).
+            api: new TelegramApi(
+              () => readTelegramToken(home) ?? '',
+              telegramBase(),
+              authFailures(join(home, AUTH_FAILURES_FILE), (message) => void runtime.notice(message).catch(() => {})),
+            ),
             store: runtime,
             chatId: config.telegram.chatId,
             statePath: join(home, 'telegram-state.json'),

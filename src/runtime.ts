@@ -8,6 +8,7 @@ import type { WorkerContext, WorkerLease } from './worker-jobs.ts';
 import type { InstrumentalityRun } from './instrumentality-runs.ts';
 import type { KeyObject } from 'node:crypto';
 import { join } from 'node:path';
+import { AUTH_FAILURES_FILE, authFailures } from './auth-failures.ts';
 import { type UsageRecord } from './model-usage.ts';
 import { REFUSED_BEFORE_GATE, RpcFault, type Method } from './rpc.ts';
 import { gateCallTimeoutMs } from './executors.ts';
@@ -215,6 +216,11 @@ export class Runtime implements StoreApi {
     // F-148-T02: the service mirrors the brain's thinking list; a brain that ends leaves nothing thinking.
     this.brain.onThinking = (entries) => this.thinkingNow.replace(entries);
     this.brain.child.once('exit', () => this.thinkingNow.clear());
+    // F-138-T02: a refused cloud key is recorded and told to the owner once per streak.
+    if (home) {
+      const auth = authFailures(join(home, AUTH_FAILURES_FILE), (message) => void this.notice(message).catch(() => {}));
+      this.brain.onCloudKey = (ok) => (ok ? auth.succeeded('cloud') : auth.failed('cloud', 'HTTP 401'));
+    }
   }
   private readonly thinkingNow = new ThinkingRegistry();
   /** F-148: the model calls in flight (pilot, role, model, sortie, start), for the dashboard; no prompt or answer. */

@@ -102,6 +102,7 @@ import type { ReminderKind } from './reminder-time.ts';
 import { StoreWatch } from './store-watch.ts';
 import { StoreReminders } from './store-reminders.ts';
 import { failureTracker, FAILURES_FILE } from './failure-tracker.ts';
+import { AUTH_FAILURES_FILE, authFailures, type AuthFailures } from './auth-failures.ts';
 import { StorePush } from './store-push.ts';
 import { StoreKajiOutbox } from './store-kaji-outbox.ts';
 import { StoreInbox, type BriefOptions } from './store-inbox.ts';
@@ -228,7 +229,7 @@ export class Store {
     const credentials = readGmailCredentials(home);
     if (!credentials) return undefined;
     const fetchFn: typeof fetch = (input, init) => this.gmailFetch(input, init);
-    this.gmailTokens ??= new GmailTokenSource(() => readGmailCredentials(home), fetchFn);
+    this.gmailTokens ??= new GmailTokenSource(() => readGmailCredentials(home), fetchFn, Date.now, this.authFailures());
     const tokens = this.gmailTokens;
     return new GmailClient({ accessToken: () => tokens.accessToken(), scopes: credentials.scopes, fetchFn });
   }
@@ -661,7 +662,14 @@ export class Store {
       failures: this.home
         ? failureTracker(join(this.home, FAILURES_FILE), (message) => void this.addBrief(message))
         : undefined,
+      auth: this.authFailures(),
     }));
+  }
+  /** F-138-T02: auth failures of the credentials the store uses (push, Gmail), told to the owner through the inbox. */
+  private authFailures(): AuthFailures | undefined {
+    return this.home
+      ? authFailures(join(this.home, AUTH_FAILURES_FILE), (message) => void this.addBrief(message))
+      : undefined;
   }
   getOrGenerateVapidKeys(): { publicKey: string; privateKey: string } {
     return this.pushController.getOrGenerateVapidKeys();

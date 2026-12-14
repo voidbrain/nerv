@@ -12,6 +12,7 @@ import { readCommand, telegramCommands } from './chat-command.ts';
 import { requestLanguage } from './misato.ts';
 import { githubCardText } from './needs-view.ts';
 import { formatQueuedMessage, formatQueueFullMessage, QueueCancelledError, QueueFullError } from './request-queue.ts';
+import type { AuthFailures } from './auth-failures.ts';
 /**
  * Aoba, the Telegram channel (F-003), with Pen Pen's deliveries (F-023). Outbound HTTPS only (long polling): no open
  * port, no mesh. It answers exactly one private chat, the owner's; everything else is ignored. Messages go to Misato,
@@ -79,9 +80,12 @@ function withoutToken(e: unknown, token: string): Error {
 export class TelegramApi {
   private readonly token: string | (() => string);
   readonly base: string;
-  constructor(token: string | (() => string), base = TELEGRAM_API) {
+  /** F-138-T02: where a refused bot token (HTTP 401) is recorded and told to the owner once; none in tests and setup. */
+  private readonly auth?: AuthFailures;
+  constructor(token: string | (() => string), base = TELEGRAM_API, auth?: AuthFailures) {
     this.token = token;
     this.base = base;
+    this.auth = auth;
   }
   async call<T>(method: string, body: object, signal?: AbortSignal): Promise<T> {
     const token = typeof this.token === 'function' ? this.token() : this.token;
@@ -95,6 +99,8 @@ export class TelegramApi {
       throw withoutToken(e, token);
     });
     const value = (await response.json().catch(() => ({}))) as { ok?: boolean; result?: T; description?: string };
+    if (response.status === 401) this.auth?.failed('telegram', `HTTP 401 ${value.description ?? ''}`.trim());
+    else if (response.ok && value.ok) this.auth?.succeeded('telegram');
     // Never echo the URL: it contains the token.
     if (!response.ok || !value.ok)
       throw withoutToken(

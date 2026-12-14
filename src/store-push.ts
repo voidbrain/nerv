@@ -10,6 +10,7 @@ import {
 import type { Reminder } from './store.ts';
 import type { DeliveryChannels } from './delivery-state.ts';
 import type { FailureTracker } from './failure-tracker.ts';
+import type { AuthFailures } from './auth-failures.ts';
 
 const PUSH_LABEL = 'Push delivery to the phone';
 export interface StorePushHost {
@@ -19,6 +20,8 @@ export interface StorePushHost {
   getPushSubject(): string | undefined;
   /** B-161-T03: the repeat-failure tracker of the data home; none without one. */
   readonly failures?: FailureTracker;
+  /** F-138-T02: a push service refusing the Web Push key (401/403, Apple's BadJwtToken) tells the owner once. */
+  readonly auth?: AuthFailures;
 }
 
 /**
@@ -196,6 +199,9 @@ export class StorePush {
         try {
           const res = await sendWebPush(sub, payload, { ...vapid, subject }, pushFetch);
           this.recordResult(res.ok, res.status, res.reason);
+          if (res.status === 401 || res.status === 403)
+            this.host.auth?.failed('web-push', `HTTP ${res.status}${res.reason ? ` ${res.reason}` : ''}`);
+          else if (res.ok) this.host.auth?.succeeded('web-push');
           if (res.ok) accepted = true;
           else {
             lastReason = `HTTP ${res.status}${res.reason ? ` ${res.reason}` : ''}`;
