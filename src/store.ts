@@ -1,4 +1,4 @@
-import { QueueStore, type ServedQueueBatch } from './queue-store.ts';
+import { QueueStore, type PastQueueBatch, type ServedQueueBatch } from './queue-store.ts';
 import { OrderDraftStore, PositionsDraftStore, WorkshopViewStore } from './order-draft.ts';
 import { StepNoteStore } from './step-notes.ts';
 import { ReviewMarkStore } from './review-marks.ts';
@@ -1128,6 +1128,10 @@ export class Store {
   /** F-181-T07: each queue's latest batch, for the batch river; F-185-T14 with its closing and the report before. */
   queueBatches(): ServedQueueBatch[] {
     return this.queues().served();
+  }
+  /** F-181-T31: the batches before each queue's latest that ended in the last day, for the River's past. */
+  queuePast(): PastQueueBatch[] {
+    return this.queues().past();
   }
   private orderDraftStore?: OrderDraftStore;
   /** F-164: a step's record Markdown for the task panel, from config.json `codingRepos`. */

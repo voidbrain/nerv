@@ -157,7 +157,7 @@ import { ForecastSettingsStore } from './forecast-settings-store.ts';
 import { LiveIndexCache } from './live-index-cache.ts';
 import { LandingZoneReader, type LandingZoneView } from './landing-zone.ts';
 import { PrStateReader, type PrStateView } from './pr-state.ts';
-import { QueueStore, type QueueNext, type ServedQueueBatch } from './queue-store.ts';
+import { QueueStore, type PastQueueBatch, type QueueNext, type ServedQueueBatch } from './queue-store.ts';
 import { ReviewMarkStore } from './review-marks.ts';
 import { parseNewRecordRequest } from './new-record.ts';
 import { readWorkshopDoc, workshopDocText, type WorkshopDoc } from './workshop-doc.ts';
@@ -1660,6 +1660,11 @@ export class Runtime implements StoreApi {
   queueBatches(): ServedQueueBatch[] {
     this.orderDrafts();
     return (this.queueStore ??= new QueueStore(this.healthDb!)).served();
+  }
+  /** F-181-T31: the batches before each queue's latest that ended in the last day, for the River's past. */
+  queuePast(): PastQueueBatch[] {
+    this.orderDrafts();
+    return (this.queueStore ??= new QueueStore(this.healthDb!)).past();
   }
   /** F-185-T14: the queue's next batch from the live index, once its batch is closed. */
   queueNext(queue: number): Promise<QueueNext> {

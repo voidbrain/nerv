@@ -33,9 +33,11 @@ import {
 import {
   riverBlocks,
   riverFind,
+  riverPast,
   riverPlan,
   riverPool,
   type KeptStep,
+  type PastBatchInput,
   type PoolZoom,
   type RiverFound,
   type RiverPlanBatch,
@@ -569,6 +571,8 @@ export class RiverView {
   protected readonly now = Date.now();
   /** F-181-T07: each queue's batch as NERV's queue state keeps it; empty until the service answers. */
   private readonly kept = signal<ReadonlyMap<number, readonly KeptStep[]>>(new Map());
+  /** F-181-T31: the store's batches before each queue's latest that ended in the last day. */
+  private readonly pastKept = signal<readonly PastBatchInput[]>([]);
   /** B-330: each store batch's frozen time (ms), by queue. */
   private readonly frozenAt = signal<ReadonlyMap<number, number>>(new Map());
   /** B-368-T02: the agent outside NERV's runner on each store batch (`nerv queue N start`), by queue. */
@@ -693,6 +697,7 @@ export class RiverView {
         this.kept.set(new Map(batches.map((b) => [b.queue, b.steps])));
         this.frozenAt.set(new Map(batches.map((b) => [b.queue, Date.parse(b.frozen)])));
         this.agents.set(new Map(batches.flatMap((b) => (b.agent ? [[b.queue, b.agent] as const] : []))));
+        this.pastKept.set((r as { past?: PastBatchInput[] }).past ?? []);
       })
       .catch(() => {
         /* not read: every queue's batch is frozen from the order, as before */
@@ -927,7 +932,40 @@ export class RiverView {
     });
     return waits.length ? { note: t.rvNoteWaits.replace('{batches}', waits.join(', ')) } : {};
   }
-  protected readonly batches = computed(() => this.toBatches(this.whatIfPlan()?.plan ?? this.plan()));
+  protected readonly batches = computed(() => [
+    ...this.pastBands(),
+    ...this.toBatches(this.whatIfPlan()?.plan ?? this.plan()),
+  ]);
+  /**
+   * F-181-T31: the store's finished batches in the past, each under the landed train that carried its PRs (🧱 Bricks
+   * RiverBatch train), labelled with its store number ("A·12"), one tick per step; one in no train stays in the past.
+   */
+  private readonly pastBands = computed((): RiverBatch[] => {
+    const repos = this.repos();
+    const areas = this.areas();
+    const byId = new Map(this.nodes().map((n) => [n.id, n]));
+    return riverPast(this.pastKept(), this.landing(), this.settings().queues).map((b) => ({
+      id: b.id,
+      label: `${queueLetter(b.queue)}·${b.batch}`,
+      queue: this.queueNames()[b.queue - 1]!,
+      zone: 'past' as const,
+      done: b.done,
+      total: b.total,
+      hoursLeft: 0,
+      status: 'done' as const,
+      day: dayLabel(isoDay(b.ended), this.language()),
+      ...(b.train ? { train: b.train } : {}),
+      steps: b.steps.map((s) => {
+        const n = byId.get(s.id);
+        return {
+          id: refName(repos, s.id),
+          area: n ? workGraphAreaStyle(n.area, areas) : null,
+          state:
+            s.state === 'done' ? ('done' as const) : s.state === 'skipped' ? ('skipped' as const) : ('todo' as const),
+        };
+      }),
+    }));
+  });
   private toBatches(plan: readonly RiverPlanBatch[]): RiverBatch[] {
     const t = this.t();
     const repos = this.repos();

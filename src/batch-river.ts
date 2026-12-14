@@ -206,6 +206,72 @@ export function riverBlocks(nodes: readonly WorkGraphNode[]): StepBlock[] {
   return [...seen.values()];
 }
 
+/** F-181-T31: a finished batch of NERV's queue store (src/queue-store.ts, `past`), as the River reads it. */
+export interface PastBatchInput {
+  queue: number;
+  batch: number;
+  ended: string;
+  steps: readonly { step: string; state: string; pr: number | null }[];
+}
+
+/** F-181-T31: a merge train of the Landing zone (src/landing-zone.ts), as far as the past needs it. */
+export interface PastTrainInput {
+  repo: string;
+  number: number | null;
+  members: readonly number[];
+  landed: boolean;
+}
+
+/** F-181-T31: a past batch on the River, under the train that carried it (`repo#number`), or none. */
+export interface RiverPastBatch {
+  /** "q1-p12": queue 1, its store batch 12. */
+  id: string;
+  queue: number;
+  batch: number;
+  /** When it ended (ms). */
+  ended: number;
+  train: string | null;
+  done: number;
+  total: number;
+  steps: { id: string; state: string }[];
+}
+
+/**
+ * F-181-T31: each past batch of the River's queues under the landed train that carried most of its PRs (a step's PR
+ * is its repository's: "alpha:F-001-T01" with PR 12 is alpha#12), the later train on a tie; null when no landed train
+ * carried one. A queue the River does not draw is left out.
+ */
+export function riverPast(
+  past: readonly PastBatchInput[],
+  trains: readonly PastTrainInput[],
+  queues: number,
+): RiverPastBatch[] {
+  const landed = trains.filter((t) => t.landed && t.number !== null);
+  return past
+    .filter((b) => b.queue <= queues)
+    .map((b) => {
+      const prs = new Set(
+        b.steps.flatMap((s) => (s.pr === null ? [] : [`${s.step.slice(0, s.step.indexOf(':'))}#${s.pr}`])),
+      );
+      let best: { id: string; count: number; number: number } | null = null;
+      for (const t of landed) {
+        const count = t.members.filter((m) => prs.has(`${t.repo}#${m}`)).length;
+        if (count && (!best || count > best.count || (count === best.count && t.number! > best.number)))
+          best = { id: `${t.repo}#${t.number}`, count, number: t.number! };
+      }
+      return {
+        id: `q${b.queue}-p${b.batch}`,
+        queue: b.queue,
+        batch: b.batch,
+        ended: Date.parse(b.ended),
+        train: best?.id ?? null,
+        done: b.steps.filter((s) => s.state === 'done').length,
+        total: b.steps.length,
+        steps: b.steps.map((s) => ({ id: s.step, state: s.state })),
+      };
+    });
+}
+
 /** F-181-T09: where a searched step is on the river: its batch, and the open work its queue does before it. */
 export interface RiverFound {
   batch: string;

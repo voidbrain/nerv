@@ -68,6 +68,12 @@ export interface ServedQueueBatch extends QueueBatch {
   carried: { step: string; from: number; reason: string | null }[];
 }
 
+/** F-181-T31: a batch before its queue's latest, with when it ended. */
+export interface PastQueueBatch extends QueueBatch {
+  /** The latest of its frozen time, its steps' updates, its sweep and its report. */
+  ended: string;
+}
+
 /** F-185-T14: what `next` did: the batch it froze, or why it froze nothing (`batch` is then the latest). */
 export interface QueueNext {
   frozen: boolean;
@@ -339,6 +345,28 @@ export class QueueStore {
           .map((s) => ({ step: s.step, from: before!.batch, reason: skipped.get(s.step) ?? null })),
       };
     });
+  }
+
+  /**
+   * F-181-T31: the batches before each queue's latest that ended in the last `days` days, oldest first: the River draws
+   * them in its past, each under the train that carried its PRs.
+   */
+  past(now = new Date(), days = 1): PastQueueBatch[] {
+    const rows = this.db
+      .prepare(
+        "SELECT b.queue, b.batch, max(b.frozen, coalesce(max(s.updated), ''), coalesce(c.sweep_updated, ''), " +
+          "coalesce(c.report_written, '')) AS ended FROM queue_batches b " +
+          'LEFT JOIN queue_steps s ON s.queue = b.queue AND s.batch = b.batch ' +
+          'LEFT JOIN queue_closings c ON c.queue = b.queue AND c.batch = b.batch ' +
+          'WHERE b.batch < (SELECT max(batch) FROM queue_batches l WHERE l.queue = b.queue) ' +
+          'GROUP BY b.queue, b.batch',
+      )
+      .all() as { queue: number; batch: number; ended: string }[];
+    const since = new Date(now.getTime() - days * DAY).toISOString();
+    return rows
+      .filter((r) => r.ended >= since && r.ended <= now.toISOString())
+      .sort((a, b) => a.ended.localeCompare(b.ended) || a.queue - b.queue)
+      .map((r) => ({ ...this.current(r.queue, r.batch)!, ended: r.ended }));
   }
 
   /**
