@@ -132,21 +132,15 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
             'wg-view-river',
             'wg-view-backlog',
           ]) {
-            // F-181-T35: the River draws no Workshop toolbar; its head's Steps leads back to it.
-            if (!(await evaluate(`!!${button(id)}`)))
-              await evaluate(`document.querySelector('[data-testid="rv-back"]').click()`);
+            // B-381: the River keeps the view picker.
             await until(`!!${button(id)}`, 5000);
             await evaluate(`${button(id)}.click()`);
-            await until(
-              `!!document.querySelector('[data-testid="rv-back"]') || ${button(id)}.getAttribute('aria-pressed') === 'true'`,
-              5000,
-            );
+            await until(`${button(id)}.getAttribute('aria-pressed') === 'true'`, 5000);
             assert.equal(await evaluate(`!!${fit}`), false, `${id}: no zoom control`);
             assert.equal(await evaluate(`!!document.querySelector('[data-testid^="wg-zoom"]')`), false, `${id}: none`);
             const stage = await evaluate(`!!document.querySelector('[data-testid="wg-stage"]')`);
             if (stage) assert.equal(await evaluate(scale), 1, `${id}: normal size`);
           }
-          await evaluate(`document.querySelector('[data-testid="rv-back"]')?.click()`);
           await until(`!!${button('wg-view-graph')}`, 5000);
           await evaluate(`${button('wg-view-graph')}.click()`);
           await until(`!!${fit}`, 5000);
