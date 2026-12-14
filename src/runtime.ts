@@ -1692,7 +1692,8 @@ export class Runtime implements StoreApi {
       jobs: () => this.codingJobList(),
       health: () => this.liveIndexHealth(),
       queueAgents: () => this.queueBatches().flatMap((b) => (b.agent ? [b.agent] : [])),
-      settings: () => this.forecastSettings().get(),
+      // F-170-T15: the night queues live in the queue state, beside the settings.
+      settings: () => ({ ...this.forecastSettings().get(), nights: this.queues().nightPlans() }),
       allowlist: () => (this.home ? (readConfig(this.home).codingRepos ?? []) : []).map((r) => r.id),
     };
     return checkStalls({
