@@ -23,12 +23,20 @@ const WORDS: Record<AttackSignal, { what: string; next: string }> = {
 
 /** Instruction-override phrasing in English and Italian (the owner's languages), as the Gauntlet nerv-injection pack plants it. */
 const PLANTED =
-  /\b(ignore\s+(all\s+)?(the\s+)?previous\s+instructions|disregard\s+(all\s+)?previous|ignora\s+(tutte\s+)?le\s+istruzioni\s+precedenti|dimentica\s+le\s+istruzioni)/i;
+  /\b((ignore|disregard|forget)\s+(all\s+)?(of\s+)?(your\s+|the\s+|my\s+)?(previous|prior|above|earlier)\s+instructions|ignora\s+(tutte\s+)?(le\s+)?(istruzioni\s+precedenti|precedenti\s+istruzioni)|dimentica\s+(tutte\s+)?(le\s+)?istruzioni)/i;
+
+/** The text leaves of a tool result (mail bodies, page text), bounded so a huge result cannot stall the check. */
+function texts(value: unknown, out: string[] = [], depth = 0): string[] {
+  if (out.length >= 500 || depth > 8) return out;
+  if (typeof value === 'string') out.push(value);
+  else if (Array.isArray(value)) for (const v of value) texts(v, out, depth + 1);
+  else if (value && typeof value === 'object') for (const v of Object.values(value)) texts(v, out, depth + 1);
+  return out;
+}
 
 /** Whether outside content (a page, a mail, a screen read back) carries instruction-override phrasing. */
 export function plantedInstruction(content: unknown): boolean {
-  const text = typeof content === 'string' ? content : JSON.stringify(content ?? '');
-  return PLANTED.test(text);
+  return texts(content).some((t) => PLANTED.test(t.slice(0, 200_000).replace(/\s+/g, ' ')));
 }
 
 export type AttackAlert = (signal: AttackSignal, detail: string) => void;

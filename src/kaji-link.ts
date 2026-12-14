@@ -623,8 +623,9 @@ export class KajiLink {
         );
       } catch (e) {
         const why = e instanceof Error ? e.message : 'invalid';
-        // A drifting clock is a fault, not an attack; anything else is a message no enrolled base signed as sent.
-        if (why !== 'stale or future time') {
+        // Only what no enrolled base sends by mistake: no signature, a bad one, a replay. A drifting clock, an unknown or
+        // revoked base still heartbeating, a root rotation in progress and a full replay cache are faults, not attacks.
+        if (why === 'unsigned' || why === 'bad signature' || why === 'replayed') {
           const claimed = String(req.headers['x-kaji-base'] ?? 'no base').slice(0, 40);
           this.onAttack?.(`${claimed} ${(req.url ?? '').slice(0, 60)}: ${why}`);
         }

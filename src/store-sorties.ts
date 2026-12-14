@@ -478,8 +478,13 @@ export class StoreSorties {
   ): RunOutcome {
     let outcome = ranOutcome;
     const durationMs = Math.max(0, Math.round(performance.now() - execT0));
-    if ('result' in outcome && OUTSIDE_READS.has(tool) && plantedInstruction(outcome.result))
-      this.host.planted?.(`${tool} in ${sortieId}`);
+    // Review of F-172-T03: an alert that fails (the inbox write) never breaks the action it was raised in.
+    try {
+      if ('result' in outcome && OUTSIDE_READS.has(tool) && plantedInstruction(outcome.result))
+        this.host.planted?.(`${tool} in ${sortieId}`);
+    } catch (e) {
+      console.error(`Attack alert failed: ${e instanceof Error ? e.message : String(e)}`);
+    }
     // F-089-T06: page text is data from outside: the sortie is tainted from here on.
     if ('result' in outcome && tool === 'browser.click') this.host.ledger.intake(sortieId, 'tool:' + tool, 'tainted');
     // F-092-T05: a replay reads the front window's text back; screen text is data from outside.
