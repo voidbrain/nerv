@@ -1,0 +1,45 @@
+{
+  "version": 1,
+  "id": "F-170-T34",
+  "parent": "F-170",
+  "title": "Every forecast caps by the providers' weekly allowance, as the Timeline does",
+  "goal": "Your turn, the Summary, the river, the backlog, the work graph and the baselines land steps on the same dates as the Timeline",
+  "status": "planned",
+  "acceptance": [
+    "Recorded 2026-12-14 with F-170-T25: only the Timeline applies the allowance cap (src/provider-allowance.ts), because it alone has the landed jobs and the usage snapshot beside the nodes; the other forecast callers (web/src/backlog-view.ts, summary-panel.ts, river-view.ts, work-graph.ts, forecast-store.ts saveBaseline) still forecast without it",
+    "The ForecastStore (or the service) gives every caller the same allowance plan, so each view's landings match the Timeline's; tests across a view and the Timeline, committed failing first"
+  ],
+  "dependsOn": [
+    "F-170-T25"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "1.5 h agent",
+    "basis": "Estimated 2026-12-14 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-14",
+    "agentHours": 1.5
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 1676,
+      "note": "recorded with F-170-T25"
+    }
+  ],
+  "areas": [
+    "workshop-and-planning"
+  ]
+}

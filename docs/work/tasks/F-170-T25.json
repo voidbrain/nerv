@@ -4,20 +4,24 @@
   "parent": "F-170",
   "title": "Timeline: the provider what-if (switch provider, a plan upgrade for chosen weeks, local models at night)",
   "goal": "The owner sees when the work lands under another provider or plan",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Split from F-170-T09 on 2026-12-10 (Queue B): it is the larger part of T09's 2.5 h, so T09 keeps the area end markers and the project scope",
     "Owner 2026-12-08 ('2 ok'): a share of the allowance becomes agent hours as the agent hours landed in the last 7 days divided by the week's share used, from the usage snapshots behind the header's usage bar; a provider with no snapshot reads 'allowance unknown'",
     "The what-if covers switching providers, a temporary plan upgrade (a higher allowance for chosen weeks) and moving work to local models at night; the forecast tests cover it, committed failing first; Italian and English; axe",
     "2026-12-10, not started (Queue B batch 6): left for a fresh context; src/forecast.ts and the Timeline were changing in NERV#1450 meanwhile.",
     "2026-12-11 (Queue A batch 13): not started, owner questions. (1) NERV knows the hours landed in the last 7 days only in total, never by provider, and the Timeline has no provider per queue today: may the conversion assume every landed hour ran on the provider with the highest weekly share used, or should each queue name its provider (a new Timeline setting) and the landed hours be split by the jobs' provider? (2) Is the weekly allowance in agent hours a cap on hours a day × queues (the forecast slows a week that runs out), or does it replace hours a day? (3) Switching provider: the other provider's allowance in hours needs its own hours per share, which exists only once it has landed work; until then, 'allowance unknown' and the forecast keeps today's speed?",
-    "Owner 2026-12-14 in chat, \"T25 ok\", accepting the three answers: (1) each queue names its agent (claude, codex, antigravity), so a queue's hours count against that agent's provider, and the landed hours are split by the jobs' provider; (2) a week whose allowance runs out slows the forecast down, and hours a day stays as it is; (3) a provider with no landed work yet shows \"allowance unknown\", and the forecast keeps today's speed"
+    "Owner 2026-12-14 in chat, \"T25 ok\", accepting the three answers: (1) each queue names its agent (claude, codex, antigravity), so a queue's hours count against that agent's provider, and the landed hours are split by the jobs' provider; (2) a week whose allowance runs out slows the forecast down, and hours a day stays as it is; (3) a provider with no landed work yet shows \"allowance unknown\", and the forecast keeps today's speed",
+    "2026-12-14 (agent): implemented in #1676, tests failing first (test/provider-allowance.test.ts; test/timeline-providers.browser.mjs in en and it with axe and text contrast). src/provider-allowance.ts: the hours landed in 7 days by the newest job's provider, the allowance as those hours over the week's share used ('allowance unknown' with none), and an AllowanceBook the forecast books each queue's hours in: a week that runs out moves the queue's next step to the week after; hours a day stay. The Timeline's 'Providers: what if' section shows each allowance in words, each queue's agent (day and night queues; a local model has no allowance) and a plan upgrade (× allowance, from a week, for N weeks). Assumptions, cheap to undo: a day queue with no + Queue run, an owner's queue past the set, and a step no NERV job ran count for Claude; a job billed to API credit and a local agent count for no provider; a snapshot whose week already reset counts from the next reset with nothing used; night queues use their provider's allowance but are not moved by it (their batches are the owner's confirmed ones); the agent and upgrade what-ifs are never saved (a queue's agent is its + Queue run's). Only the Timeline caps for now: the other views are F-170-T34. Design review (fresh context) fixes are in the PR."
   ],
   "dependsOn": [
     "F-170-T02"
   ],
   "resources": [
-    "AGENTS.md"
+    "AGENTS.md",
+    "src/provider-allowance.ts",
+    "test/provider-allowance.test.ts",
+    "test/timeline-providers.browser.mjs"
   ],
   "capabilities": [
     "bounded-edit"
@@ -49,6 +53,10 @@
     {
       "pr": 1477,
       "note": "batch 13"
+    },
+    {
+      "pr": 1676,
+      "note": "implemented (stacked on #1650)"
     }
   ],
   "areas": [
