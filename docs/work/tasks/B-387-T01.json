@@ -6,7 +6,7 @@
   "goal": "Refused jobs get their own state; reservations settle to real usage",
   "status": "planned",
   "acceptance": [
-    "A job the cap refuses is stored in a distinct state (refused or not-started) that the job view, queues and reports do not read as completed; a job that ends without a result settles its reservation to its real usage (or zero when no usage is known), so the cap compares real spend; tests for a refused job's state and for a timed-out job's settled reservation"
+    "A job the cap refuses is stored in a distinct state (refused or not-started) that the job view, queues and reports do not read as completed; a job that ends without a result settles its reservation to its real usage (or zero when no usage is known), so the cap compares real spend; a refusal names settled spend and held reservations separately; tests for a refused job's state and for a timed-out job's settled reservation"
   ],
   "dependsOn": [],
   "resources": [
