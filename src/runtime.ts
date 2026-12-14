@@ -765,8 +765,8 @@ export class Runtime implements StoreApi {
   liveIndex(): Promise<LiveIndexView> {
     return readLiveIndex({ home: this.home, toolsProcess: () => this.toolsProcess() });
   }
-  liveIndexGraph(query?: LiveIndexGraphQuery): Promise<LiveIndexGraphView> {
-    return readLiveIndexGraph({ home: this.home, toolsProcess: () => this.toolsProcess() }, query);
+  liveIndexGraph(query?: LiveIndexGraphQuery, part?: 'open' | 'done'): Promise<LiveIndexGraphView> {
+    return readLiveIndexGraph({ home: this.home, toolsProcess: () => this.toolsProcess() }, query, part);
   }
   liveIndexSearch(query: unknown, scope?: unknown): Promise<LiveIndexSearchView> {
     return readLiveIndexSearch({ home: this.home, toolsProcess: () => this.toolsProcess() }, query, scope);
