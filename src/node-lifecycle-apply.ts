@@ -48,6 +48,7 @@ import {
   windowsLauncherPath,
   type ServiceContext,
   type ServiceHost,
+  type ServiceObservation,
   type ServicePlan,
   type ServiceReceipt,
   liveDatabase,
@@ -210,6 +211,15 @@ function verifyUpdateBackup(
   }
   return { dir, databaseFile, databaseDigest, files };
 }
+/**
+ * B-286-T01: what apply's evidence must match the plan on: everything observed except the service's process list, whose
+ * children (a tools process, a model call) start and end on their own. The service's pid stays, so a restarted service,
+ * another registration, definition, revision or handler still refuses with a fresh plan to make.
+ */
+function serviceEvidence(o: ServiceObservation): Omit<ServiceObservation, 'pids'> {
+  const { pids: _pids, ...rest } = o;
+  return rest;
+}
 export async function applyService(
   host: ServiceHost,
   raw: unknown,
@@ -234,7 +244,7 @@ export async function applyService(
     throw Error('Service plan is blocked, stale or uses another handler.');
   const observed = await host.inspect();
   if (
-    canonical(observed) !== canonical(p.before) ||
+    canonical(serviceEvidence(observed)) !== canonical(serviceEvidence(p.before)) ||
     blockers(p.action, observed, p.nextRevision).length ||
     (p.action === 'update' && !(await host.compatible(p.nextRevision!)))
   )
@@ -355,7 +365,9 @@ export async function applyService(
           group = service && (await processGroup(service)) === service ? service : undefined,
           own = async (pid: number) => group !== undefined && (await processGroup(pid)) === group,
           recorded = new Map<number, string | undefined>();
-        for (const pid of p.before.pids) recorded.set(pid, (await own(pid)) ? await identity(pid) : undefined);
+        // B-286-T01: the children it started since the plan are stopped too, as its own.
+        for (const pid of new Set([...p.before.pids, ...current.pids]))
+          recorded.set(pid, (await own(pid)) ? await identity(pid) : undefined);
         if (current.registration === 'owned') await host.command('unregister', p);
         await waitFor(async () => {
           const next = await host.inspect();
