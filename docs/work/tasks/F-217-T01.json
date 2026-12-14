@@ -1,0 +1,58 @@
+{
+  "version": 1,
+  "id": "F-217-T01",
+  "parent": "F-217",
+  "title": "Panel-head chip shows the project filter and opens its toggles",
+  "goal": "The project filter shows where it acts: a chip in the panel head that opens the same toggles",
+  "status": "planned",
+  "acceptance": [
+    "Owner 2026-12-14 in chat: \"in graph page (and other) i cannot filter by project?\", then \"ok filter\": the active filter shows in the panel head as a chip, for example \"3 of 11 projects\", that opens the same toggles",
+    "Still the one filter: F-169-T15 (owner 2026-12-09, \"replace\": \"the project toggles inside the search popover are the only project filter\") holds, now visible; the chip and the search popover's toggles read and write the same reposOff (web/src/live-index-search.ts, web/src/live-index-card.ts), no second state",
+    "Uses 🧱 Bricks:F-061-T01's bx-filter-chip once a Bricks release ships it; shows on every Workshop view the filter acts on (Graph, Tree, Kanban, Treemap, List, River, Timeline, Backlog), unlike the search box, which shows on its own tabs only (F-169-T08)",
+    "A browser test across the chip and the search popover: turning a project off in either updates both and the view; committed failing first; Italian and English; axe; STYLE-GUIDE tokens only",
+    "Estimate: 2 h agent (wiring 1 h, browser test 0.75 h, style guide 0.25 h); Bricks adoption is its own release step"
+  ],
+  "dependsOn": [
+    "bricks:F-061-T01"
+  ],
+  "resources": [
+    "web/src/live-index-card.ts",
+    "web/src/live-index-search.ts",
+    "web/src/work-graph.ts",
+    "web/src/river-view.ts",
+    "web/src/backlog-view.ts",
+    "web/src/timeline-view.ts",
+    "web/src/i18n.ts",
+    "test/**",
+    "docs/work/records/F-217.md"
+  ],
+  "capabilities": [
+    "typescript",
+    "angular"
+  ],
+  "privacy": "Neutral, invented test data only; no secrets, tokens or personal data in Git.",
+  "validation": [
+    "npm run check:fast",
+    "npm test",
+    "npm run build",
+    "the step's browser test"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "2 h agent",
+    "basis": "Estimated 2026-12-14 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-14",
+    "agentHours": 2,
+    "estimateAgentHours": 2,
+    "baselineAgentHours": 2,
+    "ownerHours": 0
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "workshop-and-planning"
+  ]
+}

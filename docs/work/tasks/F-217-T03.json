@@ -1,0 +1,57 @@
+{
+  "version": 1,
+  "id": "F-217-T03",
+  "parent": "F-217",
+  "title": "Backlog applies the project filter",
+  "goal": "A project turned off leaves the Backlog",
+  "status": "planned",
+  "acceptance": [
+    "Owner 2026-12-14 in chat (\"ok filter\"): the same filter applies on Backlog",
+    "A browser test turns a project off through the chip and the Backlog lists none of its records or steps, its forecast too (web/src/backlog-view.ts computes one from ForecastStore); on again, they come back; committed failing first",
+    "Italian and English; axe",
+    "Estimate: 1.5 h agent"
+  ],
+  "dependsOn": [
+    "F-217-T01"
+  ],
+  "resources": [
+    "web/src/live-index-card.ts",
+    "web/src/live-index-search.ts",
+    "web/src/work-graph.ts",
+    "web/src/river-view.ts",
+    "web/src/backlog-view.ts",
+    "web/src/timeline-view.ts",
+    "web/src/i18n.ts",
+    "test/**",
+    "docs/work/records/F-217.md"
+  ],
+  "capabilities": [
+    "typescript",
+    "angular"
+  ],
+  "privacy": "Neutral, invented test data only; no secrets, tokens or personal data in Git.",
+  "validation": [
+    "npm run check:fast",
+    "npm test",
+    "npm run build",
+    "the step's browser test"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1.5 h agent",
+    "basis": "Estimated 2026-12-14 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-14",
+    "agentHours": 1.5,
+    "estimateAgentHours": 1.5,
+    "baselineAgentHours": 1.5,
+    "ownerHours": 0
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "workshop-and-planning"
+  ]
+}
