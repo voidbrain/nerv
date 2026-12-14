@@ -87,6 +87,10 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           const open = async () => {
             await until(`!!document.querySelector('[data-testid="wg-view-river"] button')`, 30000);
             await evaluate(`document.querySelector('[data-testid="wg-view-river"] button').click()`);
+            // F-181-T33: the pool opens as the mock's flow; the folds are read on its grouped list, a click away.
+            const views = `document.querySelectorAll('[data-testid="wg-river"] bx-river .bx-rv-views button')`;
+            await until(`${views}.length === 2`, 15000);
+            await evaluate(`${views}[1].click()`);
             await until(`!!${pool} && ${heads}.length > 1`, 15000);
           };
           const login = await (

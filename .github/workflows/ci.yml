@@ -158,6 +158,8 @@ jobs:
         run: npm run check:pr-record
       - name: No merge conflict markers (B-089)
         run: npm run check:conflicts
+      - name: Archive blocks and closure index (F-135, B-160)
+        run: npm run check:archive-recap
       - run: npm run check:recap
       # F-125-T02: check:recap has just written this week's recap into the fresh build; later checks rebuild without it.
       - name: Which backlog views
@@ -220,6 +222,10 @@ jobs:
         run: node tools/evaluate.mjs --only=browser-workshop-f
         env:
           NERV_BROWSER_ARTIFACTS: ${{ runner.temp }}/nerv-browser-extended-f
+      - name: Extended Workshop browser acceptance (group G)
+        run: node tools/evaluate.mjs --only=browser-workshop-g
+        env:
+          NERV_BROWSER_ARTIFACTS: ${{ runner.temp }}/nerv-browser-extended-g
       - name: Extended browser evaluation evidence
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()

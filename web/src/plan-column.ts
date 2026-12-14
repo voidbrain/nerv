@@ -60,14 +60,6 @@ type SlotGroup = Extract<StepGroup, { kind: 'session' | 'night' }>;
             />
           }
         </div>
-        <div class="rp-toggles" role="group" [attr.aria-label]="t().rpShow">
-          <bx-toggle data-testid="rv-plan-show-nights" [checked]="nights()" (checkedChange)="nights.set($event)">{{
-            t().rpNights
-          }}</bx-toggle>
-          <bx-toggle data-testid="rv-plan-show-me" [checked]="me()" (checkedChange)="me.set($event)">{{
-            t().rpMe
-          }}</bx-toggle>
-        </div>
         <bx-calendar
           [label]="t().rpCalendar"
           [anchorDate]="today()"
@@ -78,11 +70,25 @@ type SlotGroup = Extract<StepGroup, { kind: 'session' | 'night' }>;
           [nightSlots]="calNights()"
           [slotLabels]="slotLabels()"
           [weekdayNames]="weekdayNames()"
+          [showLabel]="false"
+          [dayMarks]="false"
+          weekFrom="anchor"
+          [legend]="t().rpLegend"
           [(selectedDay)]="day"
           (sessionSelect)="openId.set($event.id)"
           (nightSelect)="openId.set($event.id)"
           (stepDrop)="assignDrop.emit($event)"
-        />
+        >
+          <!-- The mock: Nights and Me at the far end of the calendar's Week | Month row (🧱 Bricks 0.33.0). -->
+          <div bx-calendar-tools class="rp-toggles" role="group" [attr.aria-label]="t().rpShow">
+            <bx-toggle data-testid="rv-plan-show-nights" [checked]="nights()" (checkedChange)="nights.set($event)">{{
+              t().rpNights
+            }}</bx-toggle>
+            <bx-toggle data-testid="rv-plan-show-me" [checked]="me()" (checkedChange)="me.set($event)">{{
+              t().rpMe
+            }}</bx-toggle>
+          </div>
+        </bx-calendar>
         <!-- Only the sections scroll; the day's zone is always there, so picking a day moves nothing. -->
         <div class="rp-scroll" data-testid="rv-plan-scroll">
           <section class="rp-zone" data-testid="rv-plan-day" aria-labelledby="rp-day">

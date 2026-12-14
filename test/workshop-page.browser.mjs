@@ -86,6 +86,8 @@ test(
         // The dashboard: a short status and a link; the Workshop's tabs are not on it.
         await page('Page.navigate', { url: origin + '/full#code=' + (await code()) });
         await until(`!!document.querySelector('nerv-live-index-card [data-testid="li-open-workshop"]')`, 30000);
+        // The link is drawn at once; the status follows the index read (on a slow runner after the link).
+        await until(`/Snapshot age/.test(document.querySelector('nerv-live-index-card').textContent)`, 30000);
         assert.equal(
           await evaluate(`!!document.querySelector('nerv-live-index-card [data-testid="li-tab-graph"]')`),
           false,
