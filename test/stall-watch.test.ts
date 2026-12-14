@@ -17,8 +17,11 @@ import {
   landerHeld,
   readStallInput,
   StallLedger,
+  stallsView,
   type StallSources,
 } from '../src/stall-watch.ts';
+import { makeServer } from '../src/server.ts';
+import type { AddressInfo } from 'node:net';
 
 const T0 = new Date('2026-12-14T09:00:00Z');
 const at = (min: number) => new Date(T0.getTime() + min * 60_000);
@@ -358,6 +361,115 @@ describe('Runtime.checkStalls (F-191-T01)', () => {
           ['Nothing is moving:\n• No agent running since today 09:00: 1 ready step waits (alpha:S01).'],
         );
       } finally {
+        await r.close();
+        rmSync(home, { recursive: true, force: true });
+      }
+    },
+  );
+});
+
+describe('Your turn reads the stalls said (F-191-T16)', () => {
+  it('stallsView lists only the stalls said, oldest first, in the language asked', async () => {
+    const store = new Store(':memory:');
+    try {
+      const ledger = new StallLedger(store.db);
+      const scan: StallScan = {
+        stalls: [
+          { key: 'idle', kind: 'idle', what: ['alpha:S01'] },
+          { key: 'no-lander:beta', kind: 'no-lander', repo: 'beta', what: ['#7', '#9'] },
+        ],
+        unread: [],
+      };
+      const run = (now: Date) =>
+        checkStalls({
+          ledger,
+          scan: async () => scan,
+          notify: async () => undefined,
+          language: 'en',
+          timeZone: 'UTC',
+          now,
+        });
+      await run(at(0));
+      // The lander notice is due after 30 min, the idle one after 2 h: only what was said is listed.
+      await run(at(30));
+      assert.deepEqual(stallsView(ledger, 'en', { now: at(30), timeZone: 'UTC' }), {
+        stalls: [{ key: 'no-lander:beta', line: 'beta: 2 green PRs wait for a lander since today 09:00 (#7, #9).' }],
+      });
+      await run(at(120));
+      assert.deepEqual(stallsView(ledger, 'it', { now: at(120), timeZone: 'UTC' }), {
+        stalls: [
+          { key: 'idle', line: 'Nessun agente al lavoro da oggi 09:00: 1 passo pronto aspetta (alpha:S01).' },
+          { key: 'no-lander:beta', line: 'beta: 2 PR verdi aspettano un lander da oggi 09:00 (#7, #9).' },
+        ],
+      });
+    } finally {
+      store.close();
+    }
+  });
+
+  it(
+    'GET /api/stalls answers what the service said, in the page language, and drops it once it clears',
+    { timeout: 30_000 },
+    async () => {
+      const { Runtime } = await import('../src/runtime.ts');
+      const home = mkdtempSync(join(tmpdir(), 'nerv-stalls-route-'));
+      writeFileSync(
+        join(home, 'config.json'),
+        JSON.stringify({
+          timeZone: 'UTC',
+          models: { local: { baseUrl: 'http://127.0.0.1:9', model: 'm' }, roles: { misato: { route: 'local' } } },
+        }),
+      );
+      const r = new Runtime(join(home, 'nerv.sqlite'), undefined, home);
+      await r.ready();
+      type Graph = Awaited<ReturnType<typeof r.liveIndexGraph>>;
+      let state = 'available';
+      r.liveIndexGraph = async () =>
+        ({
+          state: 'ready',
+          graph: {
+            repos: [{ id: 'alpha' }],
+            nodes: [{ id: 'alpha:S01', kind: 'step', state, status: 'planned', prs: [], claim: null }],
+          },
+        }) as unknown as Graph;
+      r.codingJobList = async () => [];
+      r.liveIndexHealth = async () => ({ state: 'ready', projects: [] });
+      const token = 'r'.repeat(32);
+      const api = makeServer(r, token, { language: 'en', timeZone: 'UTC' });
+      await new Promise<void>((done) => api.listen(0, '127.0.0.1', () => done()));
+      const origin = `http://127.0.0.1:${(api.address() as AddressInfo).port}`;
+      const get = async (query: string) => {
+        const res = await fetch(`${origin}/api/stalls${query}`, { headers: { authorization: 'Bearer ' + token } });
+        return { status: res.status, data: (await res.json()) as { stalls?: { key: string; line: string }[] } };
+      };
+      try {
+        await r.checkStalls(T0);
+        // Found but not yet due: not said, so not listed.
+        assert.deepEqual((await get('?language=en')).data, { stalls: [] });
+        await r.checkStalls(at(120));
+        const en = await get('?language=en');
+        assert.equal(en.status, 200);
+        assert.deepEqual(
+          en.data.stalls?.map((s) => s.key),
+          ['idle'],
+        );
+        assert.match(en.data.stalls![0]!.line, /^No agent running since .+: 1 ready step waits \(alpha:S01\)\.$/);
+        const it = await get('?language=it');
+        assert.match(
+          it.data.stalls![0]!.line,
+          /^Nessun agente al lavoro da .+: 1 passo pronto aspetta \(alpha:S01\)\.$/,
+        );
+        assert.equal((await get('?language=fr')).status, 400);
+        assert.equal((await get('')).status, 400);
+        // The step is taken: the next check clears the stall and the next read no longer lists it.
+        state = 'done';
+        await r.checkStalls(at(125));
+        assert.deepEqual((await get('?language=en')).data, { stalls: [] });
+      } finally {
+        await new Promise<void>((done) => {
+          api.close(() => done());
+          api.closeAllConnections();
+        });
         await r.close();
         rmSync(home, { recursive: true, force: true });
       }
