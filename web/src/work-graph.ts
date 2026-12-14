@@ -77,6 +77,13 @@ import {
   positionsAfterPrioritise,
   positionsAfterQueue,
 } from '../../src/workshop-positions.ts';
+import {
+  openStepsOfAreas,
+  positionsAfterBulk,
+  selectionAfterPick,
+  selectionTotals,
+  type BulkAction,
+} from '../../src/workshop-selection.ts';
 import { PositionsDraft } from './positions-draft.ts';
 import { hoverHold } from '../../src/hover-hold.ts';
 import { WorkshopStatus } from './workshop-status.ts';
@@ -388,7 +395,7 @@ function readRiverLines(): boolean {
         @if (picking() || pickAdded().length) {
           <span class="wg-pos-bar" data-testid="wg-pick-bar">
             @if (picking()) {
-              <span aria-live="polite">{{ t().wgPicked.replace('{n}', '' + picked().length) }}</span>
+              <span aria-live="polite" data-testid="wg-pick-totals">{{ pickTotalsText() }}</span>
               <button
                 type="button"
                 class="wg-btn"
@@ -398,9 +405,27 @@ function readRiverLines(): boolean {
               >
                 {{ t().wgPrioritise }}
               </button>
+              <button
+                type="button"
+                class="wg-btn"
+                data-testid="wg-bulk"
+                aria-haspopup="menu"
+                [disabled]="!picked().length"
+                (click)="openBulk($event)"
+              >
+                {{ t().wgBulk }}
+              </button>
+              @if (areas().length) {
+                <button type="button" class="wg-btn" data-testid="wg-pick-areas" (click)="pickAreas()">
+                  {{ t().wgPickAreas }}
+                </button>
+              }
               <button type="button" class="wg-btn" data-testid="wg-pick-clear" [disabled]="!picked().length" (click)="picked.set([])">
                 {{ t().wgPickClear }}
               </button>
+            }
+            @if (bulkRefused()) {
+              <span data-testid="wg-bulk-refused" role="status">{{ bulkRefused() }}</span>
             }
             @if (pickAdded().length) {
               <span data-testid="wg-pick-added" role="status">{{
@@ -1008,7 +1033,7 @@ function readRiverLines(): boolean {
                       type="checkbox"
                       [checked]="n > 0"
                       [attr.aria-label]="t().wgPick + ' ' + p.node.stepId"
-                      (change)="togglePick(p.node.id)"
+                      (click)="pickClick($event, p.node.id)"
                     />
                     @if (n > 0) {
                       <span class="wg-pick-n" data-testid="wg-pick-n">{{ n }}</span>
@@ -1533,6 +1558,14 @@ function readRiverLines(): boolean {
         [point]="menuPoint()"
         [label]="t().wgMenu + ' ' + stepIdOf(menuFor())"
         (chosen)="onMenu($event)"
+      />
+      <bx-menu
+        data-testid="wg-bulk-menu"
+        [items]="bulkItems()"
+        [(open)]="bulkOpen"
+        [anchor]="bulkAnchor()"
+        [label]="t().wgBulk"
+        (chosen)="onBulk($event)"
       />
     </div>
       <!-- The categories of the steps on screen, each icon with its name. -->
@@ -3183,6 +3216,63 @@ export class WorkGraphView {
     this.pickAdded.set(r.added);
     this.picked.set([]);
   }
+  /** F-164-T13: a click on a card's checkbox; with Shift it picks the range from the last picked step in queue order. */
+  protected pickClick(ev: MouseEvent, id: string): void {
+    this.bulkRefused.set('');
+    this.picked.update((ids) => selectionAfterPick(ids, id, ev.shiftKey, this.order()));
+  }
+  /** F-164-T13: Select their steps: every open step of the picked areas joins the selection. */
+  protected pickAreas(): void {
+    const add = openStepsOfAreas(this.graph().nodes, this.areas(), this.order());
+    this.picked.update((ids) => [...ids, ...add.filter((id) => !ids.includes(id))]);
+  }
+  /** F-164-T13: the bar's count, agent and owner hours, and the forecast finish of the selection (weekends counted). */
+  protected readonly pickTotalsText = computed(() => {
+    const t = this.t();
+    if (!this.picked().length) return t.wgPicked.replace('{n}', '0');
+    const s = selectionTotals(this.graph().nodes, this.picked(), this.allForecast().items);
+    const parts = [t.wgPicked.replace('{n}', '' + s.steps)];
+    if (s.agentHours) parts.push(`${s.agentHours} ${t.wgHours}`);
+    if (s.ownerHours) parts.push(t.wgRecapOwner.replace('{h}', '' + s.ownerHours));
+    if (s.finish !== null) parts.push(t.wgPickFinish.replace('{d}', this.day(new Date(s.finish).toISOString()).short));
+    return parts.join(' · ');
+  });
+  /** F-164-T13: the bulk actions menu and the reason a change the repositories cannot take yet is refused. */
+  protected readonly bulkOpen = signal(false);
+  protected readonly bulkAnchor = signal<HTMLElement | null>(null);
+  protected readonly bulkRefused = signal('');
+  protected readonly bulkItems = computed((): MenuItem[] => {
+    const t = this.t();
+    const queues = this.positionsDraft.positions().queues ?? [];
+    return [
+      ...queues.map((_, i) => ({ value: `queue:${i}`, label: t.wgMenuQueueMove.replace('{n}', String(i + 1)) })),
+      { value: `queue:${queues.length}`, label: t.wgMenuQueueNew },
+      { value: 'park', label: t.wgMenuPark },
+      { value: 'unpark', label: t.wgMenuUnpark },
+      { value: 'state', label: t.wgBulkState },
+      { value: 'area', label: t.wgBulkArea },
+    ];
+  });
+  protected openBulk(ev: Event): void {
+    this.bulkAnchor.set(ev.currentTarget as HTMLElement);
+    this.bulkOpen.set(true);
+  }
+  /** F-164-T13: one bulk action on every picked step, saved at once in the positions draft (one batched PR). */
+  protected async onBulk(value: string): Promise<void> {
+    this.bulkRefused.set('');
+    if (value === 'state' || value === 'area') {
+      this.bulkRefused.set(value === 'state' ? this.t().wgBulkStateRefused : this.t().wgBulkAreaRefused);
+      return;
+    }
+    if (!this.picked().length || !(await this.positionsDraft.ready())) return;
+    const action: BulkAction = value.startsWith('queue:')
+      ? { kind: 'queue', queue: Number(value.slice(6)) }
+      : { kind: value === 'park' ? 'park' : 'unpark' };
+    await this.positionsDraft.save({
+      positions: positionsAfterBulk(this.positionsDraft.positions(), this.picked(), action),
+    });
+    this.picked.set([]);
+  }
   protected stepIdOf(id: string): string {
     return id.split(':')[1] ?? id;
   }
@@ -3620,7 +3710,7 @@ export class WorkGraphView {
    */
   private readonly forecastStore = inject(ForecastStore);
   private readonly forecastNow = Date.now();
-  protected readonly turnSessions = computed(() => {
+  private readonly forecastBasis = computed(() => {
     const speed = measuredSpeed(
       this.graph().nodes,
       this.forecastNow,
@@ -3628,8 +3718,16 @@ export class WorkGraphView {
       this.forecastStore.landingHours(),
       this.forecastStore.landingRepos(),
     );
-    const settings = forecastSettings(speed, this.forecastStore.saved());
+    return { speed, settings: forecastSettings(speed, this.forecastStore.saved()) };
+  });
+  protected readonly turnSessions = computed(() => {
+    const { speed, settings } = this.forecastBasis();
     return ownerSessions(forecast(this.filtered(), settings, speed, this.forecastNow), settings.confirmed);
+  });
+  /** F-164-T13: the forecast of the whole graph, for the selection's finish date (read only with a selection). */
+  private readonly allForecast = computed(() => {
+    const { speed, settings } = this.forecastBasis();
+    return forecast(this.graph().nodes, settings, speed, this.forecastNow);
   });
   /** F-170-T10: the hours of the owner's open steps with no kept session, for the Not scheduled filter. */
   protected readonly unscheduledHours = computed(() => {
