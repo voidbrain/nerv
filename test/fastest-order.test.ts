@@ -116,7 +116,8 @@ test('F-170-T20: a record goal: its steps and their prerequisites go first; othe
     areas: { 'alpha:core': ['alpha:F-001-T01', 'alpha:F-001-T02', 'alpha:F-003-T01'] },
   };
   const proposal = fastestOrder(nodes, p, areaOrder, { kind: 'record', ref: 'alpha:F-003' }, true);
-  assert.deepEqual(proposal.positions.now, ['alpha:F-001-T01'], 'Now pins are not moved');
+  // F-170-T28 changed this on purpose: with the order free to move, the chain head is also pinned after the kept pins.
+  assert.deepEqual(proposal.positions.now, ['alpha:F-001-T01', 'alpha:F-001-T02'], 'Now pins are kept, the head added');
   assert.deepEqual(proposal.positions.areas['alpha:core'], ['alpha:F-001-T02', 'alpha:F-003-T01', 'alpha:F-001-T01']);
   assert.equal(proposal.positions.areas['alpha:docs'], undefined, 'an area outside the goal keeps its positions');
   assert.deepEqual(proposal.areaOrder, areaOrder, 'the goal is already in the first area');
@@ -135,4 +136,14 @@ test("F-170-T20: the goal's own days gained: its last open step, sooner with the
   const before = forecast(placeByPositions(nodes, positions, areaOrder), settings, flat, now);
   const after = forecast(placeByPositions(nodes, proposal.positions, proposal.areaOrder), settings, flat, now);
   assert.equal(goalDaysGained(nodes, goal, before, after), 0.3);
+});
+
+test("F-170-T28: areas free to move: the head of each area's longest chain is pinned in Now, the owner's first", () => {
+  const nodes = [...graph(), node('F-004-T01', 'core', 2, { ownerKind: 'decision', lane: 'owner' })];
+  const moved = fastestOrder(nodes, positions, areaOrder, { kind: 'all' }, true);
+  assert.deepEqual(moved.pinned, ['alpha:F-004-T01', 'alpha:F-002-T01']);
+  assert.deepEqual(moved.positions.now, moved.pinned);
+  const fixed = fastestOrder(nodes, positions, areaOrder, { kind: 'all' }, false);
+  assert.deepEqual(fixed.pinned, []);
+  assert.deepEqual(fixed.positions.now, []);
 });
