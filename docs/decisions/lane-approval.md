@@ -18,7 +18,7 @@ stays as it is.
 | Model | One of `SDK_MODELS` (Sonnet or Haiku), the same for every job of the lane, stored as the full model ID. Every name is turned into that ID before comparing: `sonnet`/`haiku` from the CLI, a queue's `default` and a start with no model (the runner's `SDK_MODELS[0]`). |
 | Dollar cap | Required, at most the day cap. The per-job cap (`jobUsd`) and the day cap still apply under it. |
 | Expiry | Required; default the end of the owner's local day, at most 24 h after approval. |
-| Concurrency | One job of a lane runs at a time; the next starts only after the previous one has ended and settled. |
+| Concurrency | One job per repository of the lane at a time, in parallel across its repositories; a repository's next job starts only after its previous one has ended and settled. Owner 2026-12-14, asked "should one lane cover several projects at once, or just one? I suggest several, each project still running one job at a time": "several". |
 
 A lane is stored in SQLite (`lanes`: id, refs with blob hashes, runner, model, cap, expiry, state, stop reason,
 created and decided by). Approving it is itself a ledger entry.
@@ -26,7 +26,8 @@ created and decided by). Approving it is itself a ledger entry.
 **Each job is still its own action.** No queue starts jobs in the service today (agents run queues through
 `queue_batch` and `queue_progress`; `coding.start_job` comes only from the CLI, chat and Workshop health). So the lane
 proposes its own starts: a **lane starter** in the service (F-223-T06) proposes `coding.start_job` for the lane's next
-ref, with source `lane:<id>` and `trust: trusted`, once the previous job has ended and settled. The gate checks it
+ref in each of its repositories, with source `lane:<id>` and `trust: trusted`, once that repository's previous lane
+job has ended and settled. The gate checks it
 against the lane and grants it with the reason `covered by lane <id>` instead of making a card. The ledger entry, the
 job row and the Blue card history name the lane. The job's arguments are those of `codingJobArgs` for that step: the
 fixed "work on backlog step …" prompt, never free text. A start from anywhere else (chat, CLI, Workshop) is never
@@ -39,12 +40,13 @@ the miss named on it:
 
 1. The action is `coding.start_job` from source `lane:<id>`, `trust` is `trusted`, and no MAGI seat vetoes it
    (Casper's intent check still runs).
-2. Its `repoId:stepId` is the lane's **next** ref not yet started; the agent is `claude-sdk`; the model is the lane's.
+2. Its `repoId:stepId` is the **next** ref of that repository in the lane's list not yet started; the agent is `claude-sdk`; the model is the lane's.
 3. Its prompt equals `codingJobArgs(...)` for that step.
 4. The gate fetches once and resolves one commit of `origin/<default>`; at that commit the step's task file and record
    have the blob hashes stored with the lane. The job's worktree starts at exactly that commit (`startRef`), not at a
    second fetch, so nothing pushed between the check and the start runs unchecked.
-5. The lane is active, not expired, has no job running, and its remaining cap is at least the per-job floor (below).
+5. The lane is active, not expired, has no job running in that repository, and its remaining cap (settled cost plus
+   the reservations its running jobs hold) is at least the per-job floor (below).
 
 The lane **stops** (state `stopped`, reason in words, per-job cards return) when:
 
@@ -80,11 +82,11 @@ commit on its branch. One failure is shown on the lane; two in a row stop it.
 |---|---|---|
 | Prompt injection in step text | A task file or record (written by an agent's PR) tells the job to push, spend, or edit other repos. | The job runs under the existing job sandbox: worktree only, the job command list (no `git push`, no `gh`), no web, no subagents (`docs/decisions/coding-jobs.md`, B-375). A lane adds no capability a single approved job lacks. The frozen refs and the task-file and record hashes, checked at the commit the job starts from, keep a step's own text as it was when the owner approved. Other files the job reads (AGENTS.md, code) can change between jobs through merged PRs; that is the same exposure as a per-job approval, where the card does not show them either. |
 | Injection reaching the lane itself | A model or tainted input asks for a lane, or a start with a different prompt. | No tool creates lanes; tainted starts and non-canonical prompts fall back to cards (conditions 1 and 3). |
-| Cost runaway | Jobs keep starting and spend the credit. | Cap and expiry required; one job at a time; per-job cap and day cap still apply; two failures in a row stop it; the lane cannot raise its cap. |
+| Cost runaway | Jobs keep starting and spend the credit. | Cap and expiry required; one job per repository at a time, each holding its reservation against the lane cap; per-job cap and day cap still apply; two failures in a row stop it; the lane cannot raise its cap. |
 | Spend counted wrong (B-387) | Today a job reserves `min(jobUsd, cap − spent)` and a job that ends without a result keeps its whole reservation; a cap-refused job is stored as `completed`. | The lane counts its jobs' rows in `api_credit_spend` (settled cost plus held reservations): a held reservation counts against the lane, so the error is on the safe side (the lane stops early, never late). A cap refusal counts as a failed job, read from the job's own state. **F-223-T03 depends on B-387-T01**, so a refused job is not read as a success. |
 | Stale or lost approval | A lane outlives the owner's intent. | Expiry at most 24 h; revoke from any channel stops new starts at once. A Telegram tap on a lane that is no longer pending does nothing and says so. |
 | An agent approving its own lane | An agent with a shell on the base runs `nerv lane approve` and answers `y`. | The CLI only **proposes** a lane (a pending lane and its card); the owner approves it in the dashboard or Telegram. `nerv approve <id>` already lets a shell approve a single card; a lane would turn that into N jobs, so lanes do not use it (F-223-T05 refuses a lane id there). |
-| Race between two starts or a revoke | Two starts, or a start and a revoke, reach the lane at once. | Matching and marking the ref as started is one SQLite transaction that also reads the lane's state; a second start sees the lane busy, a start after the revoke sees it stopped. |
+| Race between two starts or a revoke | Two starts, or a start and a revoke, reach the lane at once. | Matching and marking the ref as started is one SQLite transaction that also reads the lane's state; a second start in the same repository sees it busy, so concurrent jobs in other repositories reserve from the cap one after another, a start after the revoke sees it stopped. |
 | Confused approval | The owner approves without seeing what is covered. | The card lists every ref with its title, the runner, model, cap and expiry; nothing is filled in after approval. |
 
 **Dollar accounting.** `api_credit_spend` gains a `lane_id` column (null for jobs outside a lane). Before a lane job
@@ -138,7 +140,8 @@ Policy and store (plain TypeScript, `test/`):
    not stopping it); revoke; all refs started gives `done`.
 4. `coding.push_pr`, `coding.followup_job`, `coding.approve_pr` and a non-coding Blue action are never granted by an
    active lane.
-5. A second start while a lane job runs gets a card (one job at a time); two concurrent starts claim the ref once; a
+5. A second start in a repository while its lane job runs gets a card; starts in two repositories of the lane run
+   together and their reservations together never pass the lane cap; two concurrent starts claim the ref once; a
    revoke racing a start leaves the ref unstarted.
 8. A start with no model, with a queue's `default`, or with `sonnet` matches a lane stored with the full model ID.
 9. A record edited on `origin` after approval brings back the card; the worktree starts at the exact commit the gate
@@ -165,8 +168,8 @@ cards, a step edited on `origin` after approval brings back the card, and the le
 3. **Stop after two failed jobs in a row, or after one?** The F-223 record says one; today's request said two.
    Recommendation: **two**, with "no commit" counted as a failure. (A change to the record's Check.)
 4. **May a lane span several repositories?** The F-223 record says one repository; today's request said a set.
-   Recommendation: **yes**, as an ordered list of `repo:STEP` refs, still one job at a time. (A change to the record's
-   Check.)
+   Recommendation: **yes**, as an ordered list of `repo:STEP` refs, one job per repository at a time. (A change to the
+   record's Check.) Owner: "several", each project running one job at a time, in parallel across projects.
 5. **"Next N steps in Workshop order": fixed when you approve, or live?** Recommendation: **fixed** when you approve,
    shown on the card; a live list would let a step added later by an agent's PR run without your look.
 6. **Should a lane step whose task file changed after approval come back to you?** Recommendation: **yes**, per-job
