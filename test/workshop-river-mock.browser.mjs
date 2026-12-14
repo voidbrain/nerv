@@ -5,7 +5,7 @@
 // (· Steps ▸ River, Find a step, Zoom, Stack all, Now, + Queue; no Workshop toolbar, no side column); 2 the past, one
 // line per landed train; 3 the Landing zone's cells; 4 the queue heads under the now line, the runner muted; 5 the
 // running batch's one-line head, its note and its step ticks; 6 the time rail; 7 the pool's flow; 8 the Run block;
-// 9 the calendar's head row and legend.
+// 9 the calendar's head row and legend; 10 a stacked card's kind, state, hours and expected finish (F-181-T40).
 // Italian and English; axe clean. In Chrome (run `npm run build` first). Neutral invented data.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -29,6 +29,8 @@ const WORDS = {
     cell: /^🅰 Alpha#73 Queue B batch 6 /,
     lands: 'lands with the next train',
     note: /^Alpha:F-001-T04 now · Alpha:F-001-T05 ~\d\d:\d\d$/,
+    cardDocs: /^docs · to do · 1 h · ~\d\d:\d\d$/,
+    cardNow: /^code · running now · 1 h · ~\d\d:\d\d$/,
     flow: 'Flow',
     run: 'Run 2 agents',
     agent: /^Queue A · claude · A·1, 🅰 Alpha:F-001-T04 now$/,
@@ -49,6 +51,8 @@ const WORDS = {
     cell: /^🅰 Alpha#73 Queue B batch 6 /,
     lands: 'atterra col prossimo treno',
     note: /^Alpha:F-001-T04 ora · Alpha:F-001-T05 ~\d\d:\d\d$/,
+    cardDocs: /^documentazione · da fare · 1 h · ~\d\d:\d\d$/,
+    cardNow: /^codice · in corso ora · 1 h · ~\d\d:\d\d$/,
     flow: 'Flusso',
     run: 'Esegui 2 agenti',
     agent: /^Coda A · claude · A·1, 🅰 Alpha:F-001-T04 ora$/,
@@ -201,6 +205,14 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
             0,
             'a stacked queue shows its cards',
           );
+          // Zone 10 (F-181-T40): a stacked card says its kind and state, its hours and its expected finish, edged in
+          // its area's colour.
+          const cards = await evaluate(
+            `Object.fromEntries([...${river}.querySelectorAll('[data-batch-id="q2-b1"] bx-step-card')].map((c) => [c.querySelector('.bx-sc-id').textContent.trim(), [c.querySelector('.bx-sc-meta-text')?.textContent.trim(), c.style.getPropertyValue('--bx-sc-tone')]]))`,
+          );
+          assert.match(cards['Alpha:F-001-T12']?.[0] ?? '', w.cardDocs, JSON.stringify(cards));
+          assert.match(cards['Alpha:F-001-T14']?.[0] ?? '', w.cardNow, JSON.stringify(cards));
+          assert.ok(cards['Alpha:F-001-T12']?.[1], `the card's edge takes its area's colour: ${JSON.stringify(cards)}`);
 
           // Zone 7: the pool as a flow of rows (Flow pressed, List a click away), Blocked and Parked closing it.
           assert.equal(
