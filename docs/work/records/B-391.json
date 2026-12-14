@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "B-391",
+  "kind": "bug",
+  "title": "Kanban: a folded-in Done column head squeezes its name to one letter",
+  "priority": "P3",
+  "opened": "2026-12-14",
+  "reviewed": "2026-12-14"
+}
