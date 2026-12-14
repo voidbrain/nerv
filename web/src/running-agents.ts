@@ -30,7 +30,13 @@ const EVERY_MS = 30_000;
               >
             </li>
           } @empty {
-            <li class="empty">{{ t().cjNoneRunning }} <a routerLink="/coding">{{ t().raOpen }}</a></li>
+            <!-- Only a list that was read says none runs; before it, or while it fails, the link alone. -->
+            <li [class.empty]="loaded()">
+              @if (loaded()) {
+                {{ t().cjNoneRunning }}
+              }
+              <a routerLink="/coding">{{ t().raOpen }}</a>
+            </li>
           }
         </ul>
       </nerv-panel>
@@ -83,6 +89,8 @@ export class RunningAgents {
   /** F-174-T11: the Dashboard's panel, one line per running job, instead of the header strip. */
   readonly lines = input(false, { transform: booleanAttribute });
   private readonly jobs = signal<readonly CodingJobSummary[]>([]);
+  /** The last read of the job list succeeded. */
+  protected readonly loaded = signal(false);
   protected readonly agents = computed(() => runningAgents(this.jobs()));
   protected readonly text = computed(() => {
     const a = this.agents();
@@ -99,8 +107,10 @@ export class RunningAgents {
   private async load(): Promise<void> {
     try {
       this.jobs.set(((await this.session.request('coding/jobs')) as { jobs: CodingJobSummary[] }).jobs);
+      this.loaded.set(true);
     } catch {
-      /* No job list: the strip shows nothing. */
+      /* The last list stays; the panel no longer says none runs. */
+      this.loaded.set(false);
     }
   }
 }

@@ -76,7 +76,8 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           // The Dashboard: one line per running job, each a link to /coding; the full card is gone.
           await signIn(page, '/full');
           await until(`document.querySelectorAll('[data-testid="cj-line"]').length === 2`, 30000);
-          assert.deepEqual(await evaluate(lines), WORDS[language].line);
+          // The page takes NERV's language from the feed a moment after it draws.
+          await until(`JSON.stringify(${lines}) === ${JSON.stringify(JSON.stringify(WORDS[language].line))}`, 10000);
           assert.equal(
             await evaluate(`!!document.querySelector('nerv-coding-jobs-card')`),
             false,
@@ -171,6 +172,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
             await evaluate(`!!document.querySelector('nerv-running-agents[lines] a[href="/coding"]')`),
             true,
           );
+          assert.deepEqual(errors, [], 'no page errors');
         });
       } finally {
         await new Promise((done) => {
