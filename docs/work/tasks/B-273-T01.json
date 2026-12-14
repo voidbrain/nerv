@@ -29,7 +29,7 @@
   "effort": {
     "size": "medium",
     "estimate": "0 remaining",
-    "basis": "Estimated 2026-12-08 at agent speed. Not a measurement. 2026-12-14: implemented in #1603; closes on merge with green CI. Closed 2026-12-14 (closing sweep PR_SWEEP): PRs #1283, #1354, #1366, #1603 merged with CI green on their merge run, tests in the PR cover the acceptance, no owner, model or live check in it, and the merge commit is in the live install (~/.nerv-app at 19cd68aa4). No actual: a records sweep cannot tell when the step started.",
+    "basis": "Estimated 2026-12-08 at agent speed. Not a measurement. 2026-12-14: implemented in #1603; closes on merge with green CI. Closed 2026-12-14 (closing sweep #1679): PRs #1283, #1354, #1366, #1603 merged with CI green on their merge run, tests in the PR cover the acceptance, no owner, model or live check in it, and the merge commit is in the live install (~/.nerv-app at 19cd68aa4). No actual: a records sweep cannot tell when the step started.",
     "reviewed": "2026-12-14",
     "agentHours": 0
   },
@@ -51,7 +51,7 @@
       "note": "fix (B-365)"
     },
     {
-      "pr": "PR_SWEEP",
+      "pr": 1679,
       "note": "closing sweep"
     }
   ],
