@@ -1,0 +1,38 @@
+{
+  "version": 1,
+  "id": "F-222-T01",
+  "parent": "F-222",
+  "title": "Copy the changed files from v14.2.0 and move the stamp",
+  "goal": "Copy the changed files from v14.2.0 and move the stamp",
+  "status": "implemented",
+  "acceptance": [
+    "check-harness --strict matches v14.2.0; checks and CI green",
+    "2026-12-14, implemented: 14.1.0 -> 14.2.0; check-harness --strict matches v14.2.0. Copied byte for byte from the tag: docs/agents/skills.md, tools/behaviour.mjs; .harness.json version moved; maintenance review recorded where its inputs changed"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.25 h agent",
+    "basis": "Estimated 2026-12-14 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-14",
+    "agentHours": 0
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "backlog-integration"
+  ]
+}
