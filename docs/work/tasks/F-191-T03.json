@@ -34,7 +34,7 @@
   "effort": {
     "size": "medium",
     "estimate": "0 remaining",
-    "basis": "Estimated 2026-12-09 at agent speed. Not a measurement. Re-estimated 2026-12-10 from 3 h to 2 h by the calibration (node tools/work-items.mjs calibrate: 30 steps closed since 2026-11-26, median actual/baseline 0.75): feature build steps of 3 h or more such as F-005-T15 (0.17x), F-164-T82 (0.5x) and F-164-T41 (0.83x) took less. Closed 2026-12-14 (closing sweep #987654322): PRs #1401, #1451, #1498, #1559 merged; the last landed as 305c132e9, main CI run 49040492423 green on the first attempt; the code is in the live install (~/.nerv-app at 769bccdd5). No actual: a records sweep cannot tell when the step started.",
+    "basis": "Estimated 2026-12-09 at agent speed. Not a measurement. Re-estimated 2026-12-10 from 3 h to 2 h by the calibration (node tools/work-items.mjs calibrate: 30 steps closed since 2026-11-26, median actual/baseline 0.75): feature build steps of 3 h or more such as F-005-T15 (0.17x), F-164-T82 (0.5x) and F-164-T41 (0.83x) took less. Closed 2026-12-14 (closing sweep #1608): PRs #1401, #1451, #1498, #1559 merged; the last landed as 305c132e9, main CI run 49040492423 green on the first attempt; the code is in the live install (~/.nerv-app at 769bccdd5). No actual: a records sweep cannot tell when the step started.",
     "reviewed": "2026-12-14",
     "agentHours": 0,
     "baselineAgentHours": 3,
@@ -59,7 +59,7 @@
       "note": "Queue A batch 50"
     },
     {
-      "pr": 987654322,
+      "pr": 1608,
       "note": "closing sweep"
     }
   ],

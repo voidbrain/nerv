@@ -39,7 +39,7 @@
   "effort": {
     "size": "medium",
     "estimate": "0 remaining",
-    "basis": "Estimated 2026-12-03 at agent speed. Not a measurement. 2026-12-03: +1 h for night slots. First version implemented 2026-12-07 (owner: the calendar as soon as possible); the rest is F-170-T10. Closed 2026-12-14 (closing sweep #987654322): PRs #1221 merged; the last landed as 70bcf2802, main CI run 47803004196 green on the first attempt; the code is in the live install (~/.nerv-app at 769bccdd5). No actual: a records sweep cannot tell when the step started.",
+    "basis": "Estimated 2026-12-03 at agent speed. Not a measurement. 2026-12-03: +1 h for night slots. First version implemented 2026-12-07 (owner: the calendar as soon as possible); the rest is F-170-T10. Closed 2026-12-14 (closing sweep #1608): PRs #1221 merged; the last landed as 70bcf2802, main CI run 47803004196 green on the first attempt; the code is in the live install (~/.nerv-app at 769bccdd5). No actual: a records sweep cannot tell when the step started.",
     "reviewed": "2026-12-14",
     "agentHours": 0,
     "baselineAgentHours": 2,
@@ -52,7 +52,7 @@
       "pr": 1221
     },
     {
-      "pr": 987654322,
+      "pr": 1608,
       "note": "closing sweep"
     }
   ],

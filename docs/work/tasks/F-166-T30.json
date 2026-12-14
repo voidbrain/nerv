@@ -37,7 +37,7 @@
   "effort": {
     "size": "medium",
     "estimate": "0 remaining",
-    "basis": "Estimated 2026-12-10 at agent speed. Not a measurement. Re-estimated 2026-12-10 from 2 h to 1.5 h by the calibration (node tools/work-items.mjs calibrate: 30 steps closed since 2026-11-26, median actual/baseline 0.75): feature build steps of 1.5–2.5 h such as F-166-T21 (0.5x), F-156-T01 (0.57x), F-170-T07 (0.67x) and F-089-T04 (0.75x) took less. 2026-12-10: +1 h agent for the less precise far dates (owner). Closed 2026-12-14 (closing sweep #987654322): PRs #1406, #1451, #1464, #1474, #1494, #1497, #1577 merged; the last landed as f57295758, main CI run 49141690883 green on the first attempt; the code is in the live install (~/.nerv-app at 769bccdd5). No actual: a records sweep cannot tell when the step started.",
+    "basis": "Estimated 2026-12-10 at agent speed. Not a measurement. Re-estimated 2026-12-10 from 2 h to 1.5 h by the calibration (node tools/work-items.mjs calibrate: 30 steps closed since 2026-11-26, median actual/baseline 0.75): feature build steps of 1.5–2.5 h such as F-166-T21 (0.5x), F-156-T01 (0.57x), F-170-T07 (0.67x) and F-089-T04 (0.75x) took less. 2026-12-10: +1 h agent for the less precise far dates (owner). Closed 2026-12-14 (closing sweep #1608): PRs #1406, #1451, #1464, #1474, #1494, #1497, #1577 merged; the last landed as f57295758, main CI run 49141690883 green on the first attempt; the code is in the live install (~/.nerv-app at 769bccdd5). No actual: a records sweep cannot tell when the step started.",
     "reviewed": "2026-12-14",
     "agentHours": 0,
     "baselineAgentHours": 2,
@@ -74,7 +74,7 @@
       "note": "implemented"
     },
     {
-      "pr": 987654322,
+      "pr": 1608,
       "note": "closing sweep"
     }
   ],

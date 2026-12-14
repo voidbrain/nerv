@@ -43,7 +43,7 @@
   "effort": {
     "size": "medium",
     "estimate": "0 remaining",
-    "basis": "Estimated 2026-12-03 at agent speed. Not a measurement. Re-estimated 2026-12-03: +1 h for step bars and area rows. Re-estimated 2026-12-03: +0.5 h, settings and what-if. Re-estimated 2026-12-03: +0.5 h, provider what-if. First version implemented 2026-12-07 (owner: \"claude should be working to deliver the calendar asap\", \"a first version ?\"); the rest is F-170-T09. Closed 2026-12-14 (closing sweep #987654322): PRs #1218 merged; the last landed as f5b5df2a9, main CI run 47798915946 green on the first attempt; the code is in the live install (~/.nerv-app at 769bccdd5). No actual: a records sweep cannot tell when the step started.",
+    "basis": "Estimated 2026-12-03 at agent speed. Not a measurement. Re-estimated 2026-12-03: +1 h for step bars and area rows. Re-estimated 2026-12-03: +0.5 h, settings and what-if. Re-estimated 2026-12-03: +0.5 h, provider what-if. First version implemented 2026-12-07 (owner: \"claude should be working to deliver the calendar asap\", \"a first version ?\"); the rest is F-170-T09. Closed 2026-12-14 (closing sweep #1608): PRs #1218 merged; the last landed as f5b5df2a9, main CI run 47798915946 green on the first attempt; the code is in the live install (~/.nerv-app at 769bccdd5). No actual: a records sweep cannot tell when the step started.",
     "reviewed": "2026-12-14",
     "agentHours": 0,
     "baselineAgentHours": 2.5,
@@ -56,7 +56,7 @@
       "pr": 1218
     },
     {
-      "pr": 987654322,
+      "pr": 1608,
       "note": "closing sweep"
     }
   ],
