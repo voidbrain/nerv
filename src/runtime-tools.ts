@@ -13,7 +13,7 @@ import type { RepoName } from './workshop-cards.ts';
 import { readSolutionAreasAnswer, type LiveIndexAreasView } from './workshop-areas.ts';
 import { readRunwayAnswer, type LiveIndexRunwayView } from './workshop-runway.ts';
 import { readMergedAnswer, type LiveIndexMergedView } from './workshop-merged.ts';
-import { readLandingAnswer, type LiveIndexLandingView } from './workshop-landing.ts';
+import { landingByRepo, readLandingAnswer, type LiveIndexLandingView } from './workshop-landing.ts';
 import { readHealthAnswer, type LiveIndexHealthView } from './workshop-health.ts';
 import { readGapAnswer, type LiveIndexGapsView } from './workshop-gaps.ts';
 import { isHttpServer, toolName, type McpTool } from './mcp.ts';
@@ -817,7 +817,11 @@ export async function readLiveIndexLanding(options: {
     };
     if (out.error) throw new Error(out.error);
     if (out.structured === undefined) throw new Error('trend_stats sent no structured answer');
-    return { state: 'ready', hours: readLandingAnswer(out.structured) };
+    return {
+      state: 'ready',
+      hours: readLandingAnswer(out.structured),
+      repos: landingByRepo(out.structured),
+    };
   } catch (e) {
     return failedRead((e instanceof Error ? e.message : 'Lead times could not be read.').slice(0, 300));
   }
