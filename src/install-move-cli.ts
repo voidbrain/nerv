@@ -9,6 +9,7 @@ import { command, planService, type ServiceHost } from './node-lifecycle-executi
 import { linuxServiceHost } from './node-lifecycle-linux.ts';
 import { macServiceHost } from './node-lifecycle-mac.ts';
 import { windowsServiceHost } from './node-lifecycle-windows.ts';
+import { stopDrain } from './update-drain.ts';
 
 const occupied = (path: string): boolean =>
   existsSync(path) && (!statSync(path).isDirectory() || readdirSync(path).length > 0);
@@ -34,7 +35,8 @@ export async function serviceMove(args: string[], home: string): Promise<void> {
         `Move the NERV service from ${from}`,
         `                         to ${to}`,
         '',
-        '1. Clone this checkout into the install folder at the same revision, install dependencies and build.',
+        '1. Wait for running coding jobs to finish (none starts until the move ends), then clone this checkout into the',
+        '   install folder at the same revision, install dependencies and build.',
         '2. Stop the service, remove its definition (data in ~/.nerv stays), install it from the new folder and start it.',
         '3. Check that the dashboard answers. On any failure the old definition is put back and started.',
         '',
@@ -66,6 +68,7 @@ export async function serviceMove(args: string[], home: string): Promise<void> {
       }
       return false;
     },
+    drain: () => stopDrain(home),
     log: (line) => console.log(line),
   });
   console.log(JSON.stringify(result, null, 2));

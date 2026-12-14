@@ -158,6 +158,7 @@
         "test/workshop-summary-areas.browser.mjs",
         "test/workshop-summary-layout.browser.mjs",
         "test/workshop-step-fields.browser.mjs",
+        "test/workshop-proposals.browser.mjs",
         "test/workshop-fold.browser.mjs",
         "test/workshop-eva-area.browser.mjs",
         "test/workshop-explain.browser.mjs",

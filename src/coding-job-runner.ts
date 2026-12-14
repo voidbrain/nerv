@@ -2,6 +2,7 @@ import type { DatabaseSync } from 'node:sqlite';
 import { randomUUID } from 'node:crypto';
 import { CODING_AGENTS, isCodingAgent, type CodingJobAgent } from './coding-agents.ts';
 import {
+  jobBranchCommits,
   runCodingJobInWorktree,
   type AllowedCodingRepo,
   type CodingJobAgentRunner,
@@ -28,6 +29,12 @@ export interface CodingJobStart {
   stepId?: string;
 }
 
+/** F-224: the `coding.push_pr` card a finished job proposes; the owner's approval still decides the push. */
+export interface CodingPrProposal {
+  jobId: string;
+  args: { worktreePath: string; branch: string; baseBranch: string; title: string; diffSummary: string };
+}
+
 export interface CodingJobDeps {
   db: DatabaseSync;
   allowlist: () => readonly AllowedCodingRepo[];
@@ -38,6 +45,8 @@ export interface CodingJobDeps {
   gh?: GhRunner;
   /** F-090-T14: the F-090-T04 resume path a job stopped at its usage limit is handed to, once. */
   sessionLimits?: SessionLimitResumes;
+  /** F-224: makes the job's Open PR card (once per job); absent, the owner opens it from the job view. */
+  proposePr?: (proposal: CodingPrProposal) => void;
 }
 
 /**
@@ -49,6 +58,9 @@ const LEASES_SCHEMA = `CREATE TABLE IF NOT EXISTS coding_model_leases(
   job_id TEXT PRIMARY KEY,
   model TEXT NOT NULL,
   started TEXT NOT NULL)`;
+
+/** F-226: a coding job's time limit; the update's drain waits at most this long after the newest job started. */
+export const CODING_JOB_TIMEOUT_MS = 30 * 60_000;
 
 /** The newest jobs whose output the service keeps for the dashboard. */
 const KEEP_RECENT = 20;
@@ -237,6 +249,7 @@ export class CodingJobs {
             `${res.testResult.passed ? 'agent reports success' : 'agent reports a problem'}; branch ${res.branch}; ` +
             `${res.spend.tokens} tokens${res.spend.costUsd ? `, $${res.spend.costUsd.toFixed(2)}` : ''}. ${res.testResult.summary.slice(0, 300)}`,
         );
+        this.proposePr(repo, jobId, input.stepId, res);
         return res;
       },
       (err: unknown) => {
@@ -249,6 +262,33 @@ export class CodingJobs {
       },
     );
     this.runs.set(runId, run);
+  }
+
+  /**
+   * F-224: a job that completed, whose agent reports success, with commits of its own proposes its Open PR card. A failed,
+   * cancelled or limited run proposes none, and neither does a branch whose newest commit is NERV's WIP commit of a
+   * stopped run (B-383): the owner opens that one from the job view if they want it.
+   */
+  private proposePr(repo: AllowedCodingRepo, jobId: string, stepId: string | undefined, res: CodingJobResult): void {
+    if (!this.deps.proposePr || res.status !== 'completed' || res.limit || !res.testResult.passed) return;
+    try {
+      const branch = jobBranchCommits(repo, res.branch);
+      if (branch.count < 1 || branch.tip.startsWith('WIP:')) return;
+      this.deps.proposePr({
+        jobId,
+        args: {
+          worktreePath: res.worktreePath,
+          branch: res.branch,
+          baseBranch: repo.defaultBranch,
+          title: `${stepId ?? jobId}: coding job ${jobId}`,
+          diffSummary: branch.stat.slice(0, 4000) || `${branch.count} commit(s)`,
+        },
+      });
+    } catch (e) {
+      this.deps.notify(
+        `Coding job ${jobId}: its Open PR card could not be proposed (${e instanceof Error ? e.message.slice(0, 200) : String(e)}); open it from the job view.`,
+      );
+    }
   }
 
   /** F-090-T10: the newest jobs, newest first. */
