@@ -1743,8 +1743,17 @@ export class Runtime implements StoreApi {
   }
   private stallLedger?: StallLedger;
   private stallTimer?: NodeJS.Timeout;
+  /** F-191-T17: whether this base is the active main (coordinator lease); set by startStallWatch. */
+  private stallAuthority?: (() => boolean) & { close(): void };
   /** F-191-T01: one check for stalled work; each stall due goes to the owner once, together (src/stall-watch.ts). */
-  checkStalls(now = new Date()): Promise<string[]> {
+  async checkStalls(now = new Date()): Promise<string[]> {
+    // F-191-T17: only the active main checks and says stalls; a standby would read the same sources and say them twice.
+    if (this.stallAuthority && !this.stallAuthority()) return [];
+    // A base with no coordinator state of its own keeps quiet while another base is the main one and online, as Telegram.
+    if (this.stallAuthority) {
+      const main = await this.mainBase();
+      if (main && !main.self && main.online) return [];
+    }
     this.orderDrafts();
     const db = this.healthDb!;
     const timeZone = this.scheduleSettings().timeZone;
@@ -1768,8 +1777,9 @@ export class Runtime implements StoreApi {
       now,
     });
   }
-  /** F-191-T01: the stall check every 5 minutes, one at a time. */
-  startStallWatch(everyMs = 5 * 60_000) {
+  /** F-191-T01: the stall check every 5 minutes, one at a time; F-191-T17: while `authority` says this base is the main. */
+  startStallWatch(authority: (() => boolean) & { close(): void }, everyMs = 5 * 60_000) {
+    this.stallAuthority = authority;
     let busy = false;
     const tick = () => {
       if (busy) return;
@@ -1811,6 +1821,8 @@ export class Runtime implements StoreApi {
       if (this.stallTimer) clearInterval(this.stallTimer);
       this.stallTimer = undefined;
       this.stallLedger = undefined;
+      this.stallAuthority?.close();
+      this.stallAuthority = undefined;
       this.healthDb?.close();
       this.healthDb = undefined;
       this.orderDraftStore = undefined;

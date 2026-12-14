@@ -693,7 +693,15 @@ try {
         runtime.startWatch();
         runtime.startRouteLog();
         // F-191-T01: what stalls unseen (no agent, no lander, a queue that did not start, a procedure overdue).
-        runtime.startStallWatch();
+        // F-191-T17: only on the active main base (the coordinator lease), as Telegram polls.
+        runtime.startStallWatch(
+          coordinatorChannelAuthority({
+            home,
+            databasePath: databasePath(home),
+            baseId: config.base.id,
+            root: config.kaji?.root,
+          }),
+        );
         // B-162-T02: the service logs rotate in place past LOG_MAX_BYTES: at start and every hour.
         const rotate = () => {
           try {
