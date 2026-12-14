@@ -10,6 +10,7 @@ import {
   readFileSync,
   readSync,
   realpathSync,
+  statSync,
   writeFileSync,
 } from 'node:fs';
 import { dirname, isAbsolute, join, resolve } from 'node:path';
@@ -98,6 +99,8 @@ export interface ServiceHealthCheck {
   nervous: boolean;
   brain: boolean;
   failures: string[];
+  /** How long the check waited for a healthy answer (B-364; receipts written before it lack it). */
+  waitedMs: number;
 }
 export interface ServiceReceipt {
   digest: string;
@@ -344,6 +347,14 @@ export interface DoctorProbeOptions {
 }
 /** B-135: 1.5 s once was refused as an ownership problem on a busy Mac (load 25–40); 5 s, asked twice. */
 export const DOCTOR_PROBE: DoctorProbeOptions = { timeoutMs: 5000, attempts: 2 };
+/** How long the post-start health check asks the started service's doctor, each try bounded, and how often (B-364). */
+export interface StartupHealthOptions {
+  deadlineMs: number;
+  timeoutMs: number;
+  intervalMs: number;
+}
+/** B-364: one 5 s try read a service still warming up its local model as uncertain; it answered within minutes. */
+export const STARTUP_HEALTH: StartupHealthOptions = { deadlineMs: 90000, timeoutMs: 5000, intervalMs: 1000 };
 export type DoctorAnswer = { base?: { id: string }; build?: { commit: string } };
 /**
  * Ask the running NERV for its doctor at most `attempts` times. Returns the answer, or what happened instead: a
@@ -374,7 +385,7 @@ export async function probeDoctor(
     unanswered: { ...last, ms: Date.now() - started, attempts: options.attempts, timeoutMs: options.timeoutMs },
   };
 }
-const seconds = (ms: number) => (ms / 1000).toFixed(1) + ' s';
+export const seconds = (ms: number) => (ms / 1000).toFixed(1) + ' s';
 /**
  * B-135: NERV's processes are there but its doctor did not answer. That is not an ownership finding: the owner is told
  * what happened, the time it took, and that nothing was stopped.
@@ -566,19 +577,34 @@ export async function assertServiceStartup(host: ServiceHost, managedStart = fal
     check.close();
   }
 }
-export async function guardLocalService(home: string, managedStart = false): Promise<void> {
-  if (
-    (process.platform !== 'darwin' && process.platform !== 'linux' && process.platform !== 'win32') ||
-    !present(join(homedir(), '.nerv-lifecycle'))
-  )
-    return;
+/** The OS service manages only the user's default data folder (every lifecycle host refuses another profile), so a
+ * command on another folder, such as a test's temporary home, never reads the service journal (B-365, B-273: an
+ * unresolved live update failed every local CLI test). The folder is compared by identity, so a symlink or another
+ * case of ~/.nerv stays fenced; `actsOnService` keeps the fence for the legacy `nerv service` actions, which drive the
+ * one OS service whatever folder they are given. */
+export async function guardLocalService(home: string, managedStart = false, actsOnService = false): Promise<void> {
+  const serviceHome = resolve(join(homedir(), '.nerv'));
+  if (process.platform !== 'darwin' && process.platform !== 'linux' && process.platform !== 'win32') return;
+  const own = sameFolder(home, serviceHome);
+  if ((!own && !actsOnService) || !present(join(homedir(), '.nerv-lifecycle'))) return;
   const host =
     process.platform === 'win32'
-      ? windowsServiceHost(join(homedir(), '.nerv'))
+      ? windowsServiceHost(serviceHome)
       : process.platform === 'linux'
-        ? linuxServiceHost(join(homedir(), '.nerv'))
-        : macServiceHost(join(homedir(), '.nerv'));
-  await assertServiceStartup(host, managedStart && resolve(home) === host.context.home);
+        ? linuxServiceHost(serviceHome)
+        : macServiceHost(serviceHome);
+  await assertServiceStartup(host, managedStart && own);
+}
+function sameFolder(a: string, b: string): boolean {
+  if (resolve(a) === resolve(b)) return true;
+  try {
+    const x = statSync(a),
+      y = statSync(b);
+    return x.dev === y.dev && x.ino === y.ino;
+  } catch (e) {
+    if (e instanceof Error && 'code' in e && e.code === 'ENOENT') return false;
+    throw e;
+  }
 }
 export async function waitFor(check: () => Promise<boolean>): Promise<void> {
   for (let i = 0; i < 80; i++) {
@@ -618,12 +644,18 @@ export interface Result {
   out: string;
   err: string;
 }
+const OUTPUT_BOUND = 1048576;
+/**
+ * Run a lifecycle command with a time and output bound. `line`, when given, reduces each line of standard output as it
+ * arrives, and only what it keeps counts against the bound (B-362).
+ */
 export async function command(
   program: string,
   args: string[],
   cwd?: string,
   timeout = 15000,
   extra: Record<string, string> = {},
+  line?: (line: string) => string,
 ): Promise<Result> {
   const env: Record<string, string | undefined> = {
     ...childEnv(process.env, dirname(process.execPath)),
@@ -633,31 +665,76 @@ export async function command(
     const child = spawn(program, args, { cwd, env, stdio: ['ignore', 'pipe', 'pipe'] });
     let out = '',
       err = '',
+      partial = '',
       bytes = 0;
     const timer = setTimeout(() => {
       child.kill();
       fail(Error('Lifecycle command timed out; effects remain uncertain.'));
     }, timeout);
-    const add = (target: 'out' | 'err', b: Buffer) => {
-      bytes += b.length;
-      if (bytes > 1048576) {
-        child.kill();
-        clearTimeout(timer);
-        fail(Error('Lifecycle command output exceeded its bound.'));
-      } else if (target === 'out') out += b;
-      else err += b;
+    /** False once the output passed its bound: the command is stopped and named (B-362). */
+    const within = (more: number) => {
+      bytes += more;
+      if (bytes + Buffer.byteLength(partial) <= OUTPUT_BOUND) return true;
+      child.kill();
+      clearTimeout(timer);
+      fail(Error(`Lifecycle command output exceeded its bound: ${[program, ...args].join(' ')}.`));
+      return false;
     };
-    child.stdout.on('data', (b: Buffer) => add('out', b));
-    child.stderr.on('data', (b: Buffer) => add('err', b));
+    if (line) child.stdout.setEncoding('utf8');
+    child.stdout.on('data', (b: Buffer | string) => {
+      if (!line) {
+        if (within(b.length)) out += b;
+        return;
+      }
+      const lines = (partial + b).split('\n');
+      partial = lines.pop()!;
+      const kept = lines.map((l) => line(l) + '\n').join('');
+      if (within(Buffer.byteLength(kept))) out += kept;
+    });
+    child.stderr.on('data', (b: Buffer) => {
+      if (within(b.length)) err += b;
+    });
     child.once('error', () => {
       clearTimeout(timer);
       fail(Error('Lifecycle command could not start.'));
     });
     child.once('close', (status) => {
       clearTimeout(timer);
+      if (line && partial) out += line(partial);
       done({ status, out, err });
     });
   });
+}
+const ROW = /^\s*(\d+)\s+(\d+)(?:\s+(\S+)\s+(.*))?$/;
+const foregroundEntry = (comm: string | undefined, args: string | undefined) =>
+  !!comm && (comm === 'node' || comm.endsWith('/node')) && FOREGROUND_ENTRY.test(args ?? '');
+/**
+ * The service's processes: NERV's own entries run by node, the manager's pid, and all their descendants. Every other
+ * process keeps only its pid and parent as the list is read, so the read stays inside the command's bound whatever the
+ * number of processes and the length of their arguments (B-362: 768 leaked test processes passed 1 MB).
+ */
+export async function serviceProcesses(run: typeof command, managerPid: number): Promise<number[]> {
+  const ps = await run('ps', ['-axo', 'pid=,ppid=,comm=,args='], undefined, undefined, undefined, (line) => {
+    const m = ROW.exec(line);
+    return !m ? '' : foregroundEntry(m[3], m[4]) ? line : m[1] + ' ' + m[2];
+  });
+  if (ps.status !== 0) throw Error('Process ownership could not be inspected.');
+  const rows = ps.out.split('\n').flatMap((line) => {
+    const m = ROW.exec(line);
+    return m ? [{ pid: Number(m[1]), parent: Number(m[2]), root: foregroundEntry(m[3], m[4]) }] : [];
+  });
+  const ids = new Set(rows.filter((r) => r.root).map((r) => r.pid));
+  if (managerPid) ids.add(managerPid);
+  let changed = true;
+  while (changed) {
+    changed = false;
+    for (const r of rows)
+      if (ids.has(r.parent) && !ids.has(r.pid)) {
+        ids.add(r.pid);
+        changed = true;
+      }
+  }
+  return [...ids].sort((a, b) => a - b);
 }
 /** Public keys follow baseKey's mode644 convention; private credentials and matching key identity remain mandatory. */
 export function serviceProfileIdentity(c: ServiceContext): string {

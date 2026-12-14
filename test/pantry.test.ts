@@ -50,8 +50,15 @@ test('F-083-T05: logs purchases in Italian/English and flags old items as "might
     };
     assert.equal(engPurchase.itemName, 'yeast');
     execute(store, 'pantry.shelf_life', { item: 'yeast', days: 30 });
-    const check = execute(store, 'pantry.check', { item: 'yeast' }) as { status: string };
+    // B-379: the check takes the request's now, so the test passes on any date (16 days after the purchase).
+    const check = execute(store, 'pantry.check', { item: 'yeast' }, { now: new Date('2026-11-30T08:00:00Z') }) as {
+      status: string;
+    };
     assert.equal(check.status, 'fresh');
+    const late = execute(store, 'pantry.check', { item: 'yeast' }, { now: new Date('2026-12-20T08:00:00Z') }) as {
+      status: string;
+    };
+    assert.equal(late.status, 'might-be-expired');
   } finally {
     store.close();
     rmSync(home, { recursive: true, force: true });

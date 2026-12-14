@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "F-215",
+  "kind": "feature",
+  "title": "Host usage panel: CPU, GPU, memory and disk for the Mac and every base",
+  "priority": "P3",
+  "opened": "2026-12-13",
+  "reviewed": "2026-12-13"
+}

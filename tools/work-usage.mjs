@@ -972,7 +972,7 @@ export function main(args = process.argv.slice(2), cwd = process.cwd(), stdin = 
       !id(opts.agent) ||
       !phases.includes(opts.activity) ||
       !(opts.item === 'unallocated' || /^[BF]-\d{3}$/.test(opts.item ?? '')) ||
-      (opts.task && !new RegExp('^' + opts.item + '-T\\d{2}$').test(opts.task)) ||
+      (opts.task && !(/^.+-T\d{2}$/.test(opts.task) && opts.task.slice(0, -4) === opts.item)) ||
       (opts.model && !id(opts.model))
     )
       throw Error('Invalid job metadata');

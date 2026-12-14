@@ -3,12 +3,13 @@ import assert from 'node:assert/strict';
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { generateKeyPairSync } from 'node:crypto';
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { chmodSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { serviceFixture } from './mac-service-fixture.ts';
 import {
   applyService,
+  command,
   macServiceAdapter,
   planService,
   serviceReceipt,
@@ -21,7 +22,30 @@ const supported = { skip: process.platform === 'win32' || process.getuid?.() ===
 const PREV = 'a'.repeat(40);
 const NEXT = 'b'.repeat(40);
 
-async function adapterFixture(doctorFor: (revision: string, callCount: number) => { status: number; body: unknown }) {
+/** B-364: a short start-up deadline for the fixture, each doctor try bounded. */
+const STARTUP = { deadlineMs: 2000, timeoutMs: 200, intervalMs: 20 };
+const healthy = (revision: string) => ({
+  status: 200,
+  body: {
+    base: { id: 'BASE-01' },
+    build: { commit: revision },
+    database: { quick_check: 'ok' },
+    processes: { nervous: 9999998, brain: 9999997, brainAlive: true },
+    models: { misato: 'neutral-local' },
+  },
+});
+
+/** B-362: 800 neutral leaked test processes with long arguments, more than 1 MB in all. */
+const LEAKED_PROCESSES = Array.from(
+  { length: 800 },
+  (_, i) =>
+    `${8000000 + i} 1 node /usr/local/bin/node /var/folders/neutral/T/nerv-timing-${i}/hung.test.mjs ${'x'.repeat(1400)}\n`,
+).join('');
+
+async function adapterFixture(
+  doctorFor: (revision: string, callCount: number) => { status: number; body: unknown } | 'hang',
+  options: { leakedProcesses?: boolean } = {},
+) {
   const f = serviceFixture();
   const c: ServiceContext = { ...f.host.context, node: join(f.directory, 'neutral-node') };
   writeFileSync(c.node, 'Neutral command-adapter executable metadata', { mode: 0o700 });
@@ -40,6 +64,8 @@ async function adapterFixture(doctorFor: (revision: string, callCount: number) =
     }
     doctorCalls++;
     const reply = doctorFor(revision, doctorCalls);
+    // B-364: a doctor still warming up never answers this request.
+    if (reply === 'hang') return;
     res.statusCode = reply.status;
     res.setHeader('content-type', 'application/json');
     res.end(JSON.stringify(reply.body));
@@ -96,7 +122,11 @@ async function adapterFixture(doctorFor: (revision: string, callCount: number) =
       '\t}',
       '}',
     ].join('\n');
-  const run = async (program: string, args: string[]) => {
+  const psList = join(f.directory, 'ps-list.txt'),
+    fakePs = join(f.directory, 'fake-ps');
+  writeFileSync(fakePs, `#!/bin/sh\nexec /bin/cat '${psList}'\n`);
+  chmodSync(fakePs, 0o700);
+  const run = async (...[program, args, ...rest]: Parameters<typeof command>) => {
     if (program === 'git') {
       const op = args[2];
       if (op === 'checkout') revision = args.at(-1)!;
@@ -116,20 +146,20 @@ async function adapterFixture(doctorFor: (revision: string, callCount: number) =
       };
     }
     if (program === 'ps') {
-      return {
-        status: 0,
-        err: '',
-        out: registered
-          ? '9999999 1 node ' +
-            c.node +
-            ' ' +
-            join(c.source, 'src/cli.ts') +
-            ' serve\n9999998 9999999 node ' +
-            c.node +
-            ' ' +
-            join(c.source, 'src/nervous-process.ts')
-          : '',
-      };
+      const out = registered
+        ? '9999999 1 node ' +
+          c.node +
+          ' ' +
+          join(c.source, 'src/cli.ts') +
+          ' serve\n9999998 9999999 node ' +
+          c.node +
+          ' ' +
+          join(c.source, 'src/nervous-process.ts')
+        : '';
+      if (!options.leakedProcesses) return { status: 0, err: '', out };
+      // B-362: a real child printing the list through the production command runner and its output bound.
+      writeFileSync(psList, LEAKED_PROCESSES + out + '\n');
+      return command(fakePs, args, ...rest);
     }
     if (program === c.node) return { status: 0, err: '', out: 'v24.0.0\n' };
     if (program === 'npm' || program === 'tar') return { status: 0, err: '', out: '' };
@@ -148,7 +178,7 @@ async function adapterFixture(doctorFor: (revision: string, callCount: number) =
     server.closeAllConnections();
     return { status: 0, err: '', out: '' };
   };
-  const host = macServiceAdapter(c, run);
+  const host = macServiceAdapter(c, run, undefined, STARTUP);
   mkdirSync(join(c.source, 'dist/web/browser'), { recursive: true });
   writeFileSync(join(c.source, 'dist/web/browser/index.html'), '<!doctype html>');
   writeFileSync(f.definition, plist, { mode: 0o600 });
@@ -191,6 +221,115 @@ test('F-005-T14: update records after-start health check in receipt when service
     assert.deepEqual(serviceReceipt(f.host, plan.digest), receipt);
   } finally {
     await f.close();
+  }
+});
+
+test('B-362: an update passes its process check when the process list is over 1 MB', supported, async () => {
+  assert.ok(Buffer.byteLength(LEAKED_PROCESSES) > 1048576);
+  const f = await adapterFixture(
+    (revision) => ({
+      status: 200,
+      body: {
+        base: { id: 'BASE-01' },
+        build: { commit: revision },
+        database: { quick_check: 'ok' },
+        processes: { nervous: 9999998, brain: 9999997, brainAlive: true },
+        models: { misato: 'neutral-local' },
+      },
+    }),
+    { leakedProcesses: true },
+  );
+  try {
+    const plan = await planService(f.host, 'update', NEXT);
+    assert.deepEqual(plan.blockers, []);
+    assert.deepEqual(plan.before.pids, []);
+    const receipt = await applyService(f.host, plan, plan.digest);
+    assert.equal(receipt.state, 'completed');
+    const after = await f.host.inspect();
+    assert.deepEqual(after.pids, [9999998, 9999999]);
+    assert.equal(after.runtime, 'owned');
+  } finally {
+    await f.close();
+  }
+});
+
+// Calls 1 and 2 are the start's and the verify step's inspections; the post-start health check asks from call 3.
+test('B-364: the post-start check waits for a doctor that answers after 3 slow tries', supported, async () => {
+  const f = await adapterFixture((revision, call) => (call >= 3 && call <= 5 ? 'hang' : healthy(revision)));
+  try {
+    const plan = await planService(f.host, 'update', NEXT);
+    const receipt = await applyService(f.host, plan, plan.digest);
+    assert.equal(receipt.state, 'completed');
+    assert.equal(receipt.health?.ok, true);
+    assert.equal(receipt.health?.commit, NEXT);
+    assert.ok(receipt.health!.waitedMs >= 3 * STARTUP.timeoutMs, String(receipt.health!.waitedMs));
+  } finally {
+    await f.close();
+  }
+});
+
+test('B-364: a doctor that never answers leaves the update uncertain and names the wait', supported, async () => {
+  const f = await adapterFixture((revision, call) => (call >= 3 ? 'hang' : healthy(revision)));
+  try {
+    const plan = await planService(f.host, 'update', NEXT);
+    await assert.rejects(applyService(f.host, plan, plan.digest), /no healthy answer within 2\.0 s \(\d+ tries\)/);
+    const receipt = serviceReceipt(f.host, plan.digest) as ServiceReceipt;
+    assert.equal(receipt.state, 'uncertain');
+    assert.equal(receipt.health?.ok, false);
+    assert.ok(receipt.health!.waitedMs >= STARTUP.deadlineMs, String(receipt.health!.waitedMs));
+  } finally {
+    await f.close();
+  }
+});
+
+test('B-364: another build answering after the start ends the wait at once', supported, async () => {
+  const f = await adapterFixture((revision, call) => (call >= 3 ? healthy(PREV) : healthy(revision)));
+  try {
+    const plan = await planService(f.host, 'update', NEXT);
+    await assert.rejects(applyService(f.host, plan, plan.digest), /build commit/);
+    const receipt = serviceReceipt(f.host, plan.digest) as ServiceReceipt;
+    assert.equal(receipt.state, 'uncertain');
+    assert.ok(receipt.health!.waitedMs < STARTUP.deadlineMs, String(receipt.health!.waitedMs));
+    assert.ok(!receipt.health!.failures.some((m) => m.includes('no healthy answer')));
+  } finally {
+    await f.close();
+  }
+});
+
+test('B-362: a filtered line that never ends still counts against the bound', supported, async () => {
+  const f = serviceFixture();
+  try {
+    const endless = join(f.directory, 'endless');
+    writeFileSync(
+      endless,
+      `#!/bin/sh\nexec ${JSON.stringify(process.execPath)} -e 'process.stdout.write("z".repeat(2100000))'\n`,
+    );
+    chmodSync(endless, 0o700);
+    await assert.rejects(
+      command(endless, [], undefined, undefined, undefined, () => ''),
+      /exceeded its bound: .*endless/,
+    );
+  } finally {
+    f.close();
+  }
+});
+
+test('B-362: a lifecycle command past its output bound names the command', supported, async () => {
+  const f = serviceFixture();
+  try {
+    const noisy = join(f.directory, 'noisy');
+    writeFileSync(
+      noisy,
+      `#!/bin/sh\nexec ${JSON.stringify(process.execPath)} -e 'process.stdout.write("y".repeat(1100000))'\n`,
+    );
+    chmodSync(noisy, 0o700);
+    await assert.rejects(command(noisy, ['--neutral-flag']), (e: Error) => {
+      assert.match(e.message, /exceeded its bound/);
+      assert.ok(e.message.includes(noisy + ' --neutral-flag'), e.message);
+      return true;
+    });
+  } finally {
+    f.close();
   }
 });
 

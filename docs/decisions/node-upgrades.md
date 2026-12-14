@@ -97,7 +97,7 @@ Alternatives considered: allow-listing more paths; rejected earlier, a changed r
 
 1. Done (second slice, above): journaled `rehearse` step between `fetch` and `checkout`.
 2. Done (third slice, above) for upgrades that keep the schema: descendant-only, reader entry and engine range.
-3. Done (T06g / F-005-T14): post-start acceptance (`verify` queries `/api/doctor` and records `receipt.health`).
+3. Done (T06g / F-005-T14): post-start acceptance (`verify` queries `/api/doctor` and records `receipt.health`). Since B-364 it asks again until a 90 s start-up deadline, each try bounded to 5 s, so a service still warming up is not uncertain; a healthy answer passes at once, another build or base ends the wait, and `receipt.health.waitedMs` and a failure naming the deadline record the wait.
 4. Done (T06h / F-005-T15): forward-migration admission with candidate `src/upgrade-contract.ts` bounds, verified operation backup gate before `checkout`, refusal to release or start the previous revision on migrated data, and explicit owner-invoked recovery (`nodes lifecycle-recover --confirm-backup-restore DIGEST`).
 5. One owner-selected target trial on the Mac host (`F-005-T15` owner acceptance).
 

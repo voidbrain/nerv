@@ -4,7 +4,7 @@
   "parent": "B-302",
   "title": "Blink the badge's tint, not its text",
   "goal": "Blink the badge's tint, not its text",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "The badge pulses its tint, never its text; test/axe-routes.browser.mjs passes on /dashboard/ with an active sortie, run three times.",
     "2026-12-10, implemented in #1415: @keyframes blink pulses the badge background to transparent, the text keeps its colour (web/public/dashboard/index.html); test/axe-routes.browser.mjs passed three runs in a row"
@@ -25,10 +25,10 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "0.25 h agent",
-    "basis": "Estimated 2026-12-10 at agent speed. Not a measurement.",
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-10 at agent speed. Not a measurement. Closed 2026-12-13 (health sweep): PRs #1415 merged with every check green; #1415 landed as 7bd71653e, main CI run(s) 48555941918,48555941864,48555941920 green; acceptance automated.",
     "reviewed": "2026-12-10",
-    "agentHours": 0.25
+    "agentHours": 0
   },
   "category": "code",
   "prs": [

@@ -1,0 +1,46 @@
+{
+  "version": 1,
+  "id": "F-216-T04",
+  "parent": "F-216",
+  "title": "Changes and PR tabs in the job panel",
+  "goal": "The job's changes and its PR beside its actions",
+  "status": "planned",
+  "acceptance": [
+    "Owner 2026-12-13 ~23:55 (\"ok job panel\") and ~23:58 (timeline details)",
+    "Tabs Changes (diff, changed files, rendered changed docs, worktree file tree) and PR (state, checks, review comments, the Open PR action) from CodingJobView (src/coding-job-view.ts) and CodingJobSummary (src/coding-job-output.ts), moving the F-090-T12 job view parts rather than copying them; F-191-T08's PR buttons land in this PR tab when built",
+    "A browser test committed failing first; Italian and English; axe; 390 px"
+  ],
+  "dependsOn": [
+    "F-216-T03"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "2 h agent",
+    "basis": "Estimated 2026-12-13 at agent speed: the data exists (F-090-T11) and the F-090-T12 view parts move. Not a measurement.",
+    "reviewed": "2026-12-13",
+    "agentHours": 2
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 1601,
+      "note": "recorded"
+    }
+  ],
+  "areas": [
+    "coding-agents"
+  ]
+}

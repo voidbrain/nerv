@@ -174,6 +174,7 @@ export interface StoreApi {
   /** F-160-T01: the coordinator's work graph, read through the `work_graph` read grant. */
   liveIndexGraph?(
     query?: import('./live-index.ts').LiveIndexGraphQuery,
+    part?: 'open' | 'done',
   ): Promise<import('./live-index.ts').LiveIndexGraphView>;
   /** F-164-T14: a record or step of any repository, read through the `record_document` read grant and rendered. */
   liveIndexRecord?(ref: unknown): Promise<import('./live-index.ts').LiveIndexRecordView>;

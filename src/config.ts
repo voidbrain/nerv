@@ -50,6 +50,8 @@ export interface Config {
   kaji?: { root: string; rootBinding?: true; offers?: string[]; seats?: Record<string, 'shadow' | 'veto' | 'off'> };
   /** F-090-T07: repositories a coding job may run in (each in its own worktree). */
   codingRepos?: { id: string; localPath: string; defaultBranch: string }[];
+  /** F-213-T02: cost caps of claude-sdk jobs on the owner's Console API credit (default DEFAULT_API_CREDIT_CAPS). */
+  apiCredit?: ApiCreditCaps;
   pilots?: Pilot[];
   tools?: ToolsConfig;
   watch?: WatchConfig;
@@ -274,6 +276,7 @@ export function readConfig(home: string): Config {
       );
     config.codingRepos = list.map((r) => ({ id: r.id, localPath: r.localPath, defaultBranch: r.defaultBranch }));
   }
+  if ('apiCredit' in raw) config.apiCredit = validateApiCredit(raw.apiCredit);
   if ('brief' in raw) {
     const b = raw.brief as Record<string, unknown>;
     if (
@@ -446,6 +449,32 @@ export function readModelKey(home: string): string | undefined {
   if (key.length < 20 || /[\s]/.test(key)) throw new Error('Invalid anthropic-key file.');
   return key;
 }
+export interface ApiCreditCaps {
+  jobUsd: number;
+  dayUsd: number;
+}
+/** F-213-T02: small by default: the owner raises them in config.json (apiCredit). */
+export const DEFAULT_API_CREDIT_CAPS: ApiCreditCaps = { jobUsd: 1, dayUsd: 5 };
+
+/** config.json `apiCredit`: {"jobUsd": n, "dayUsd": n}, each above 0, the job cap within the day cap, at most $100. */
+export function validateApiCredit(value: unknown): ApiCreditCaps {
+  const v = value as Record<string, unknown>;
+  const usd = (n: unknown) => typeof n === 'number' && Number.isFinite(n) && n > 0 && n <= 100;
+  if (
+    !v ||
+    typeof v !== 'object' ||
+    Array.isArray(v) ||
+    Object.keys(v).some((k) => k !== 'jobUsd' && k !== 'dayUsd') ||
+    !usd(v.jobUsd) ||
+    !usd(v.dayUsd) ||
+    (v.jobUsd as number) > (v.dayUsd as number)
+  )
+    throw new Error(
+      'Invalid apiCredit: {"jobUsd": dollars per job, "dayUsd": dollars per day}, each above 0 and at most 100, jobUsd not above dayUsd.',
+    );
+  return { jobUsd: v.jobUsd as number, dayUsd: v.dayUsd as number };
+}
+
 /** Private per-seat API key file under `seat-keys/` (F-025-T02). */
 export function seatKeyPath(home: string, id: string): string {
   return join(home, 'seat-keys', id.replace(/[^a-zA-Z0-9._-]/g, '_'));
@@ -463,7 +492,10 @@ export function writeSeatKey(home: string, id: string, key: string): void {
   if (!clean || /[\s]/.test(clean)) throw new Error('Invalid seat key.');
   const dir = join(home, 'seat-keys');
   mkdirSync(dir, { recursive: true, mode: 0o700 });
+  chmodSync(dir, 0o700);
   const file = seatKeyPath(home, id);
+  // An existing file keeps its mode on write: make it private before the key goes in.
+  if (existsSync(file)) chmodSync(file, 0o600);
   writeFileSync(file, clean + '\n', { mode: 0o600 });
   chmodSync(file, 0o600);
 }

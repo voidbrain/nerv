@@ -13,6 +13,8 @@ export interface CodingJobSummary {
   repoId: string;
   agent: string;
   model: string | null;
+  /** F-213-T02: set when the job bills the owner's Console API credit (claude-sdk), not a subscription login. */
+  billing?: 'api-credit';
   stepId: string | null;
   started: string;
   state: 'running' | 'completed' | 'failed' | 'cancelled';

@@ -11,7 +11,8 @@ Closed records in this archive, grouped by closing date (Monday–Sunday). Links
 
 | Closing week | Features closed | Bugs closed |
 |---|---:|---:|
-| [2026-12-07 – 2026-12-13](#archive-week-2026-12-07) | 8 | 81 |
+| [2026-12-14 – 2026-12-20](#archive-week-2026-12-14) | 2 | 12 |
+| [2026-12-07 – 2026-12-13](#archive-week-2026-12-07) | 10 | 91 |
 | [2026-11-30 – 2026-12-06](#archive-week-2026-11-30) | 8 | 23 |
 | [2026-11-23 – 2026-11-29](#archive-week-2026-11-23) | 11 | 34 |
 | [2026-11-16 – 2026-11-22](#archive-week-2026-11-16) | 21 | 32 |
@@ -12047,6 +12048,947 @@ Merged evidence: [PR #424](https://github.com/voidbrain/nerv/pull/424) delivered
 | Opened | 2026-12-11 |
 | Verification | Pending |
 | Reviewed | 2026-12-11 |
+
+</details>
+
+---
+
+## Closed 2026-12-13
+
+### B-269
+
+**A kept owner session whose evening passed with its steps open stays on that past day**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P2 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-13: Health sweep 2026-12-13: every step closed with its PR merged on green CI and a green main run (see each step).
+
+| | |
+|---|---|
+| **Issue** | Owner 2026-12-08 in chat: "calendar, what happens if i plan tasks in a slot but then i can't do them and they pass?". src/forecast.ts places a kept step (settings.confirmed) on its kept day (sessionOn(fixed)) even when that day is past, so the Timeline shows it in a session that already ended and nothing says it was missed; steps not kept simply roll to the next evening when the forecast recomputes. |
+| **Reproduce** | Keep a session for yesterday with an owner step still open: the forecast and the calendar show the step on yesterday's session, with no missed mark and no offer to move it |
+| **Check** | B-269-T01: a test with a kept day in the past fails first; a kept session whose day passed with steps open is marked missed (words and icon, not colour alone) and its steps go back to the next free session unless the owner keeps them again; Italian and English; axe |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-13: Health sweep 2026-12-13: every step closed with its PR merged on green CI and a green main run (see each step). 2026-12-08: opened; first step B-269-T01.
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-08 |
+| Verification | Pending |
+| Reviewed | 2026-12-08 |
+
+</details>
+
+---
+
+### B-341
+
+**Misato's system message has 684 bytes left under its limit**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P2 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-13: Health sweep 2026-12-13: every step closed with its PR merged on green CI and a green main run (see each step).
+
+| | |
+|---|---|
+| **Issue** | Found 2026-12-12 by the fresh-context review of #1540: with F-191-T06's two tool docs Misato's system message is 23,892 of 24,576 bytes (WORKER_MAX_INFER_SYSTEM_BYTES, src/model.ts:150); one more tool doc breaks the P3 placement probe (test/orchestration-selection.test.ts:408) |
+| **Reproduce** | Add one card tool doc of about 700 bytes and run test/orchestration-selection.test.ts |
+| **Check** | A test committed failing first that keeps at least 2 KB of headroom; tool docs shortened or loaded only for the tools a request can use, or the limit raised with a measured reason |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-13: Health sweep 2026-12-13: every step closed with its PR merged on green CI and a green main run (see each step). 2026-12-12: opened; first step B-341-T01. 2026-12-13 (Queue A batch 51): Queue A batch 50 (PR #1559) found the same limit, closer: with github.land_pr and github.train_add the message has 36 bytes left, so those two tools got no planner doc (like kaji.run) and Misato is not told about them. Recorded here, not as a new record. Owner decision, in plain words: when NERV adds a tool, Misato reads a list of every tool in her instructions, and that list now fills the space she is given. Either she gets the tools grouped by subject (a short index, and a subject's details only when a request needs them), or her space grows (which costs a little more time and memory on each answer). Which do you prefer? Until then, a new tool comes without a planner doc. 2026-12-13: owner decision in chat, "3 a": the tools grouped by subject, so the list stays under the probe limit as it grows; not a raised limit. Written in B-341-T01. 2026-12-13 (Queue C batch 3, B-341-T01): Misato already got her tools grouped by subject in the planner (F-113-T02: one line per subject, `tools.read` for a subject's docs); the 24 KiB limit was felt only by the P3 placement probe test, which sent the full list. Measured with every tool listed: 8,395 bytes with the index alone, 16,440 with the two largest subjects (agency, reminders) read in full; the full list would be 24,300 of 24,576. Land and Add to train now have planner docs (subject agency); the probe test sends the grouped message; `test/misato-system-room.test.ts` (committed failing first) keeps 2 KB of room with no subject or any two subjects read (`MAX_FREE_SUBJECT_READS`), in Italian and English. A request that reads three or more subjects in full can still grow past it; not seen so far. 2026-12-13: B-341-T01 implemented in #1566 (CI and landing pending). 2026-12-13 (review of #1566): besides `tools.read`, src/tool-index.ts opens a subject whenever an earlier step used one of its tools, so a multi-step request touching three subjects opens all three without a read. The full list measures 24,300 of 24,576 bytes: still under the limit, with little room; the 2 KB headroom test covers two opened subjects.
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-12 |
+| Verification | Pending |
+| Reviewed | 2026-12-12 |
+
+</details>
+
+---
+
+### B-337
+
+**Summary areas table: a value sort orders areas inside each macro-area but not the macro-areas**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P2 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-13: Health sweep 2026-12-13: every step closed with its PR merged on green CI and a green main run (see each step).
+
+| | |
+|---|---|
+| **Issue** | Owner 2026-12-12 in chat, with screenshots of the areas table sorted by Forecast end: "bug is areas ordered macroareas not?": yes; web/src/summary-panel.ts areaRows (F-198-T05) sorts each macro-area's areas and keeps the macro-areas in their fixed order |
+| **Reproduce** | Summary, areas table, sort by Forecast end or Hours left: the macro-area subtotal rows stay in the same order whichever direction |
+| **Check** | Test committed failing first: a value sort orders the macro-area groups by their subtotal value, areas inside each group by theirs, both following the direction; macro-area rows with no date (–) go last |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-13: Health sweep 2026-12-13: every step closed with its PR merged on green CI and a green main run (see each step). 2026-12-12: opened; first step B-337-T01. 2026-12-12: B-337-T01 implemented in #1548 (Queue A batch 41).
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-12 |
+| Verification | Pending |
+| Reviewed | 2026-12-12 |
+
+</details>
+
+---
+
+### B-301
+
+**The old dashboard's version button: its accessible name leaves out its visible text**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P3 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-13: Health sweep 2026-12-13: every step closed with its PR merged on green CI and a green main run (see each step).
+
+| | |
+|---|---|
+| **Issue** | F-190-T01's axe pass per route found it on 2026-12-10: on /dashboard/ the #build button shows v1.1357 while its aria-label read 'Version 1.1357. Commit … · click to copy', so axe reports label-content-name-mismatch (serious, WCAG 2.5.3) and a voice user saying the visible text does not reach it. |
+| **Reproduce** | npm run build, then node --test test/axe-routes.browser.mjs: /dashboard/: label-content-name-mismatch (serious): #build. |
+| **Check** | test/axe-routes.browser.mjs passes on /dashboard/ with no label-content-name-mismatch; the aria-label starts with the visible text (test/dashboard.test.ts). |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-13: Health sweep 2026-12-13: every step closed with its PR merged on green CI and a green main run (see each step). 2026-12-10: B-301-T01 implemented in #1415 with F-190-T01's axe pass; opened the same day. PR / evidence: [#1415](https://github.com/voidbrain/nerv/pull/1415)
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-10 |
+| Verification | Pending |
+| Reviewed | 2026-12-10 |
+
+</details>
+
+---
+
+### F-187
+
+**Graph problems fold into a section, and each says what happens next**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P2 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-13: Health sweep 2026-12-13: every step closed with its PR merged on green CI and a green main run (see each step).
+
+| | |
+|---|---|
+| **Issue** | Owner 2026-12-08 in chat, about "Graph problems: unknown-reference (coordinator:F-033-T15 depends on unknown reference project-harness:F-126-T01) …": "1- this can be very big, put in expandable section. 2- happens many time, what am i supposed to do?". The Workshop lists every graph problem in full above the graph, and says neither the cause nor who acts. Today's cause: the index dropped every Harness step (coordinator:B-019), so each reference to one is unknown. |
+| **Reproduce** | Workshop with a repository whose record check fails in the index: the Graph problems list grows by one line per reference to it |
+| **Check** | F-187-T01: the problems sit in a collapsed bx-disclosure with their count; each kind says in plain words what it means and who acts (nothing for the owner when an agent or the index fixes it); a repository the index could not read is one line naming the repository and its file, not one line per reference; Italian and English; axe; phone width |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-13: Health sweep 2026-12-13: every step closed with its PR merged on green CI and a green main run (see each step). 2026-12-10: F-187-T01 implemented (Queue B batch 5). 2026-12-08: opened; first step F-187-T01.
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-08 |
+| Verification | Pending |
+| Reviewed | 2026-12-08 |
+
+</details>
+
+---
+
+### F-186
+
+**The owner's availability in the calendar: days and evenings off, holidays, a session left empty stays empty**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P2 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-13: Health sweep 2026-12-13: every step closed with its PR merged on green CI and a green main run (see each step).
+
+| | |
+|---|---|
+| **Issue** | Owner 2026-12-08 in chat: "i tried moving out the 30min planned for today, today was refilled again. should also mark day slot not available, already planned? should see formatted dates / names of week in week view, month view small squares? chrismas, weekends, etc?". src/forecast.ts gives the owner a 30-minute session every evening (SESSION_HOUR 19) and fills tonight's with the next owner step, so a step moved out of today is replaced at once; there is no way to say an evening is not available, and holidays and weekends are not distinguished. |
+| **Reproduce** | Timeline calendar: move today's owner step to another day; today's session is filled again with the next owner step |
+| **Check** | F-186-T01 design (owner picks); then Bricks bx-calendar marks days off and draws the month view as small day squares (weekday names are already F-170-T10); NERV stores availability, the forecast skips days off and keeps an emptied evening empty; Italian and English; axe; phone width |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-13: Health sweep 2026-12-13: every step closed with its PR merged on green CI and a green main run (see each step). 2026-12-10: F-186-T02 implemented (Queue B batch 5): availability stored with the forecast settings and used by the forecast; the calendar marks days off and holidays. 2026-12-10 (F-190-T01): the owner decided F-186-T01 (closed), so the Decision cue is No. 2026-12-08: opened; first step F-186-T01.
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-08 |
+| Verification | Pending |
+| Reviewed | 2026-12-08 |
+
+</details>
+
+---
+
+### B-298
+
+**Workshop hover flashes: moving between cards resets every card for a moment**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P2 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-13: Health sweep 2026-12-13: every step closed with its PR merged on green CI and a green main run (see each step).
+
+| | |
+|---|---|
+| **Issue** | Owner 2026-12-09: hovering a card selects it with its connected cards and dims the rest; moving to the next card passes through the gap, where everything returns to normal, then dims again: a flash. NERV's Workshop graph and list clear the highlight on mouseleave at once (focusedId.set(''), web/src/work-graph.ts); bricks bx-work-graph does the same (bricks:B-022) |
+| **Reproduce** | Workshop, Graph or List: move the pointer from one card to a neighbour |
+| **Check** | Browser test with a fake clock |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-13: Health sweep 2026-12-13: every step closed with its PR merged on green CI and a green main run (see each step). 2026-12-10: B-298-T01 implemented in #1433 (Queue A): the highlight stays 150 ms after leaving a card. 2026-12-09: opened; first step B-298-T01.
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-09 |
+| Verification | Pending |
+| Reviewed | 2026-12-09 |
+
+</details>
+
+---
+
+### B-349
+
+**Windows: the F-013 runtime-load test fails with EPERM removing its temp folder**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P3 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-13: Health sweep 2026-12-13: every step closed with its PR merged on green CI and a green main run (see each step).
+
+| | |
+|---|---|
+| **Issue** | test/runtime-load.test.ts:11 (F-013, 10,000 history rows) failed on Windows CI on #1559 (run 49034976639, job 150827733652) with EPERM removing its nerv-load-* temp folder: the test removes it with a plain rmSync, not the shared retrying helper B-076-T07 gave the bootstrap fixture |
+| **Reproduce** | Windows CI only; it does not reproduce on a Mac |
+| **Check** | test/runtime-load.test.ts removes its temp folder with removeDir from test/fixtures/teardown.ts; the next five Windows runs pass the file without a rerun |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-13: Health sweep 2026-12-13: every step closed with its PR merged on green CI and a green main run (see each step). 2026-12-12: opened; first step B-349-T01. 2026-12-13: B-349-T01 implemented in Queue A batch 53 (removeDir, as B-076-T07).
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-12 |
+| Verification | Pending |
+| Reviewed | 2026-12-12 |
+
+</details>
+
+---
+
+### B-344
+
+**Reconcile NERV to 🦺 Harness 13.1.1**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P2 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-13: Health sweep 2026-12-13: every step closed with its PR merged on green CI and a green main run (see each step).
+
+| | |
+|---|---|
+| **Issue** | NERV is on 🦺 Harness 13.0.0; 13.1.0 and 13.1.1 are out (merge-when-green: the lander's shared lock under both names, a single ready PR lands with the repository's others, joined PRs, exit 6 of a joined PR's watch never ends the run). Agent-speed release: reconciled at once, an exception to reconciling only when the template backlog is empty (Queue A batch 41). |
+| **Reproduce** | node tools/check-harness.mjs lists tools/merge-when-green.mjs and docs/agents/parallel-work.md to update from v13.1.1 |
+| **Check** | check-harness matches v13.1.1 except tools/verification.mjs, whose project JSDoc difference B-275-T02 owns; check:fast, npm test and the build pass; CI green. |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-13: Health sweep 2026-12-13: every step closed with its PR merged on green CI and a green main run (see each step). 2026-12-12: opened; first step B-344-T01. 2026-12-12: B-344-T01 implemented in #1548 (Queue A batch 41).
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-12 |
+| Verification | Pending |
+| Reviewed | 2026-12-12 |
+
+</details>
+
+---
+
+### B-284
+
+**The Now lane keeps finished steps: Now (9) has one open step**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P2 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-13: Health sweep 2026-12-13: every step closed with its PR merged on green CI and a green main run (see each step).
+
+| | |
+|---|---|
+| **Issue** | Owner 2026-12-09 ("Now (9) is it real?"): the Now pins in 🚦 Coordinator docs/solution-positions.json name 9 steps; 8 are done (nerv:B-221-T01 and T02, project-harness:F-127-T01 and nerv:F-164-T12 and F-181-T01 closed; coordinator:F-033-T30, nerv:F-164-T03 and F-164-T04 verified), only nerv:F-181-T03 is open. Nothing drops a pin when its step finishes, and the Workshop counts and lists them all. |
+| **Reproduce** | Open the Workshop's Arrange: Now (9) lists nerv:B-221-T01, closed. |
+| **Check** | B-284-T01: a failing test first; the Now lane counts and shows open steps only, and Arrange offers Remove the done pins as a draft (one reorder proposal to the Coordinator); a step that finishes leaves Now on the next reorder. |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-13: Health sweep 2026-12-13: every step closed with its PR merged on green CI and a green main run (see each step). 2026-12-10: B-284-T01 implemented in #1430 (Queue A): Now counts open steps only; Arrange removes the done pins as a draft. 2026-12-09: opened; first step B-284-T01.
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-09 |
+| Verification | Pending |
+| Reviewed | 2026-12-09 |
+
+</details>
+
+---
+
+### B-302
+
+**The old dashboard's blinking sortie badge fades its text below contrast**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P3 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-13: Health sweep 2026-12-13: every step closed with its PR merged on green CI and a green main run (see each step).
+
+| | |
+|---|---|
+| **Issue** | F-190-T01's axe pass per route found it on 2026-12-10: in the Eva theme the active sortie's phase badge (.badge.b-info.blink on /dashboard/) pulsed its opacity to 0.35, so its 9 px text fell to 1.73:1 against the panel (axe color-contrast, serious; AA asks 4.5:1). The style guide says never fade below text contrast. |
+| **Reproduce** | With an active sortie open the old /dashboard/ in the Eva theme and run axe while the badge is dim: node --test test/axe-routes.browser.mjs (fails at the dim phase). |
+| **Check** | The badge pulses its tint, never its text; test/axe-routes.browser.mjs passes on /dashboard/ with an active sortie, run three times. |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-13: Health sweep 2026-12-13: every step closed with its PR merged on green CI and a green main run (see each step). 2026-12-10: B-302-T01 implemented in #1415 with F-190-T01's axe pass; opened the same day. PR / evidence: [#1415](https://github.com/voidbrain/nerv/pull/1415)
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-10 |
+| Verification | Pending |
+| Reviewed | 2026-12-10 |
+
+</details>
+
+---
+
+### B-335
+
+**Reconcile NERV to 🦺 Harness 13.0.0**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P2 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-13: Health sweep 2026-12-13: every step closed with its PR merged on green CI and a green main run (see each step).
+
+| | |
+|---|---|
+| **Issue** | NERV is on 🦺 Harness 12.9.1; 13.0.0 is out (built backlog views are the default, one landing queue per repository, --expect, new.mjs --area, proposals blocks). Owner 2026-12-11 in chat: "Update NERV to 🦺 Harness 13.0.0" (an exception to reconciling only when the template backlog is empty). |
+| **Reproduce** | node tools/check-harness.mjs lists 17 copied files to update and 4 adapted files to reconcile by hand against v13.0.0. |
+| **Check** | check-harness matches v13.0.0 except tools/verification.mjs, whose project JSDoc difference B-275-T02 owns; check:fast, npm test and the build pass; CI green. |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-13: Health sweep 2026-12-13: every step closed with its PR merged on green CI and a green main run (see each step). 2026-12-13 (Queue C batch 5): T02 implemented in #1577: the 56 open steps without an area each take one; check:backlog warns on none. 2026-12-11: B-335-T01 implemented in #1529 (17 copied files from v13.0.0, three adapted backlog pages and CI's views step; built views were already on). B-335-T02 gives the 64 open steps without an area one. 2026-12-11: opened; first step B-335-T01. PR / evidence: [#1529](https://github.com/voidbrain/nerv/pull/1529)
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-11 |
+| Verification | Pending |
+| Reviewed | 2026-12-11 |
+
+</details>
+
+---
+
+<a id="archive-week-2026-12-14"></a>
+## Closed 2026-12-14
+
+### B-295
+
+**The river's panels name steps as bare repo:ID, without the project icon and name**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P3 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-14: every step closed in closing sweep #1606 on merged PRs with green main CI on the first attempt; code in the live install.
+
+| | |
+|---|---|
+| **Issue** | 2026-12-09, owner in chat: "river, queues panels show ids, no icons". The batch river's side panel and queue panels write coordinator:B-020-T01; elsewhere a reference carries its project's icon and capitalised name (🚦 Coordinator:B-020-T01), as the owner asks for every reference. |
+| **Reproduce** | Workshop, Batch river: open a batch; its steps read repo:ID. |
+| **Check** | B-295-T01: a test committed failing first; the river's panels use the one shared reference formatter the Workshop uses (icon, capitalised project name, ID), with the title beside it; Italian and English; axe |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-14: every step closed in closing sweep #1606 on merged PRs with green main CI on the first attempt; code in the live install. 2026-12-10: B-295-T01 implemented in #1429 (Queue A): the river names steps by project icon, name and ID through the shared refLabel. 2026-12-09: opened; first step B-295-T01.
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-09 |
+| Verification | Pending |
+| Reviewed | 2026-12-09 |
+
+</details>
+
+---
+
+### B-327
+
+**Timeline: three nested vertical scrollbars, the Forecast title twice, a settings row with wide gaps, and table controls above and below the table**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P2 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-14: every step closed in closing sweep #1606 on merged PRs with green main CI on the first attempt; code in the live install.
+
+| | |
+|---|---|
+| **Issue** | Owner screenshot 2026-12-11 (~18:40): "can you pleas stop concatenate and give a proprer organizazion?" and "calendar too, i know will be fixed but 3 scrollbars? a lot of space wasted". The Timeline scrolls in three boxes at once (the page, the Forecast section and the Gantt box tl-gantt-box); the Forecast summary "Forecast: when each step lands" is followed by the same title from bx-gantt label; the settings (Queues in parallel, Agent hours per day per queue, Rows) sit far apart |
+| **Reproduce** | Workshop, Timeline, wide window with many steps: three vertical scrollbars side by side; the Forecast title shows twice |
+| **Check** | B-327-T01: a browser test committed failing first at 1440 px and 390 px: one vertical scroll for the page (the Gantt scrolls only sideways, or the section fits the window with no page scroll), the Forecast title once, the settings in one row of labelled fields with token gaps (as B-319 did on the Summary); axe; Italian and English |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-14: every step closed in closing sweep #1606 on merged PRs with green main CI on the first attempt; code in the live install. 2026-12-11: owner, same evening: "Propose the fastest order is a button in timeline. i just wanted to keep the buttons at the top of the table since some are atop some below." added to B-327-T01 (all table controls in one bar on top). 2026-12-11: opened; first step B-327-T01.
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-11 |
+| Verification | Pending |
+| Reviewed | 2026-12-11 |
+
+</details>
+
+---
+
+### B-339
+
+**NERV's tables break short cells over several lines**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P1 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-14: every step closed in closing sweep #1606 on merged PRs with green main CI on the first attempt; code in the live install.
+
+| | |
+|---|---|
+| **Issue** | Owner 2026-12-12 in chat, screenshot of the Summary records table: "avoid the fucking breaks in tables!": ID under its icon as F- / 141, '4 of 5 / steps', '13 / Dec' |
+| **Reproduce** | Summary, All projects records table at 1440 px |
+| **Check** | With 🧱 Bricks:B-046 every NERV bx-data-table marks its one wrap column (title or description); a browser test committed failing first checks no ID, count, number, date or status cell spans two lines at 1440 px on Summary, Timeline and Order tables |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-14: every step closed in closing sweep #1606 on merged PRs with green main CI on the first attempt; code in the live install. 2026-12-12: opened; first step B-339-T01.
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-12 |
+| Verification | Pending |
+| Reviewed | 2026-12-12 |
+
+</details>
+
+---
+
+### B-340
+
+**NERV's tables come in the Workshop order with no column for it and no way back to it**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P1 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-14: every step closed in closing sweep #1606 on merged PRs with green main CI on the first attempt; code in the live install.
+
+| | |
+|---|---|
+| **Issue** | Owner 2026-12-12 in chat: "areas table in summary, backlog, etc. are ordered by priority but priority col missing. when you order by another how do you reorder by priority?": Summary's areas and records tables and the backlog tables sort by area order, then solution order, then priority, and none shows that order |
+| **Reproduce** | Summary, records table: sort by Hours left; nothing returns the rows to their first order |
+| **Check** | With 🧱 Bricks:B-047 every NERV table that has a default order shows it as a first Order column (the Workshop rank, 1, 2, 3…) and a Priority column where records have one; a header's third click returns to the Order; a browser test committed failing first on the Summary areas and records tables and the backlog table |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-14: every step closed in closing sweep #1606 on merged PRs with green main CI on the first attempt; code in the live install. 2026-12-12: opened; first step B-340-T01.
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-12 |
+| Verification | Pending |
+| Reviewed | 2026-12-12 |
+
+</details>
+
+---
+
+### B-342
+
+**nerv models pilot-choice reads the Gauntlet ledger from the folder it is run in**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P1 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-14: every step closed in closing sweep #1606 on merged PRs with green main CI on the first attempt; code in the live install.
+
+| | |
+|---|---|
+| **Issue** | Owner 2026-12-12 ran the F-155-T05 copy-paste from the home folder: every pilot said 'no candidate passes' with an empty list; src/pilot-choice-cli.ts:118 resolves evals/gauntlet/ledger.json against the current folder, so the same command run from ~/.nerv-app picks local inkling-2-mini for coder (4/4) and from ~ finds no ledger and says nothing about it |
+| **Reproduce** | cd ~ && nerv models pilot-choice |
+| **Check** | Test committed failing first: run from any folder, the command reads the install's ledger (NERV_GAUNTLET_LEDGER still overrides); a missing ledger is said in one line naming the path, never read as no candidates |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-14: every step closed in closing sweep #1606 on merged PRs with green main CI on the first attempt; code in the live install. 2026-12-12: opened; first step B-342-T01. 2026-12-12: B-342-T01 implemented in #1548 (Queue A batch 41).
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-12 |
+| Verification | Pending |
+| Reviewed | 2026-12-12 |
+
+</details>
+
+---
+
+### B-345
+
+**The River browser suite flakes locally run alone: focus back on the batch, and the first band's done text**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P2 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-14: every step closed in closing sweep #1606 on merged PRs with green main CI on the first attempt; code in the live install.
+
+| | |
+|---|---|
+| **Issue** | Seen by the #1544 fix agent 2026-12-12: test/workshop-river.browser.mjs run alone fails about 1 in 6 runs at each of two points: the check that focus comes back on the batch, and the first band's /fatti/ text. Not B-336 (wrong language when suites run together): these fail with the suite alone. |
+| **Reproduce** | Run node --test test/workshop-river.browser.mjs alone 20 times in a row (under the heavy-test lock); about 1 in 6 runs fails at one of the two points |
+| **Check** | Failing first: the two flakes reproduced and their cause named; then 20 runs in a row of test/workshop-river.browser.mjs alone pass in en and it |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-14: every step closed in closing sweep #1606 on merged PRs with green main CI on the first attempt; code in the live install. 2026-12-12: opened; first step B-345-T01. 2026-12-13: B-345-T01 implemented (Queue A batch 45). Both flakes are races in the test, each reproduced every run by a harness committed first in test/workshop-river.browser.mjs. The first band's /fatti/: the page starts in English and takes NERV's saved language from the live feed's first doctor answer; the test opened the River before that answer (held back 1.5 s by the harness, the band read "done"). Focus back on the batch: at 1024 px the river beside the batch panel is under bx-river's phone width (339 px), so it draws one queue in tabs; after the switch to 1440 px bx-river learns its width through a ResizeObserver at the next frame, which a loaded machine (and CI) delivers late, so it redrew in columns after the panel closed and replaced the band that had just taken the focus (the harness holds the resize back until the panel closes). Fix: the test waits for the page's language before opening the River, and for the columns after the switch. The view itself keeps the focus whenever the window does not cross the phone width during the close.
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-12 |
+| Verification | Pending |
+| Reviewed | 2026-12-12 |
+
+</details>
+
+---
+
+### B-350
+
+**Browser group B runs at its 5-minute limit in CI**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P1 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-14: every step closed in closing sweep #1606 on merged PRs with green main CI on the first attempt; code in the live install.
+
+| | |
+|---|---|
+| **Issue** | 2026-12-13: CI's browser-workshop-b group (evals/suite.json, 72 files) took 276 s of its 300 s group budget on #1556 and was cut off at 300 s inside test/workshop-turn.browser.mjs twice on #1563 (run 49045006393) once one more file joined it; the group passes locally (135 tests). #1563 moved its new file to group A (about 150 s). |
+| **Reproduce** | Add one browser file to browser-workshop-b in evals/suite.json and run CI browser-extended |
+| **Check** | Group B split so every browser group stays under half its 300 s budget on CI, with a check that fails when a group's measured time passes 50 % (the evaluation report already records durationMs); the CI step for the new group added to .github/workflows/ci.yml as a project line (Harness-managed file, project only) |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-14: every step closed in closing sweep #1606 on merged PRs with green main CI on the first attempt; code in the live install. 2026-12-13: B-350-T01 implemented in #1566 (CI and landing pending). 2026-12-13 (Queue C batch 3, B-350-T01; Antigravity started it, Claude reviewed and finished it): CI evaluation reports on #1556 (run 49029065020) and #1563 (run 49048615912) measured all three browser groups above half of the 300 s group budget (`browser` 222.0 s for 43 files, `browser-workshop-a` 181.8 s for 45, `browser-workshop-b` 297.1 s for 71 on #1563; 700.9 s in all). Splitting only group B would leave `browser` and group A over 150 s, and five groups would average about 140 s, so the 159 files are spread over six groups (`browser` 18 files, `browser-workshop-a`..`e` 25–34 files, each file once; cheap to undo), with the group C–E steps beside A and B in `browser-extended` (`.github/workflows/ci.yml`, project only). `tools/evaluate.mjs` fails a group whose `durationMs` passes half of `groupTimeoutMs`, in a live run and on a saved report (`--check --out=<report>`). Test: `test/evaluation-group-budget.test.ts` (committed failing first). 2026-12-13: opened; first step B-350-T01. 2026-12-13 (review of #1566): the 50 % guard applies to every evaluation group, not only the browser ones: a non-browser group that passes 150 s on a slower machine fails too, which is intended (it is split before CI cuts it off). `--check --out` refuses a report with no groups or a run group without a numeric duration (failing test first). The two browser files in no group (test/sortable-order.browser.mjs, test/workshop-top.browser.mjs) are already tracked: test/browser-suite-coverage.test.ts AWAITING_FIX until 𖣂 NERV:B-256-T02 (B-194, B-197). 2026-12-13 (#1566 CI, run with the six groups): A 122 s, B 119 s, C 131 s, D 153 s (the new guard failed it, as intended), E not run. Five files moved from D to B and A to even them out. 2026-12-13 (seventh group, browser-workshop-f): on #1564's CI (run 49100296693) the groups took A 122 s, B 133 s, C 131 s, D 133 s, E 145 s, and #1568 (one more file in B) took B to 152.5 s, past the guard. Per-file times from that run's TAP `duration_ms` (plus about 0.63 s of start-up a file) moved 13 files into a new group F, balanced by time: from A workshop-summary-gaps, workshop-kanban-fit, workshop-dim; from B workshop-summary, workshop-step-panel, workshop-card-menu, workshop-filters; from C workshop-river; from D work-graph, card-ids; from E mobile-viewport, running-agents, workshop-river-folds. Expected CI time: A 113 s, B 103 s (room for #1568's file, about 20 s), C 112 s, D 113 s, E 111 s, F 113 s. The group F step sits beside A–E in `browser-extended` (`.github/workflows/ci.yml`, project only), with its Gauntlet system case (#1569).
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-13 |
+| Verification | Pending |
+| Reviewed | 2026-12-13 |
+
+</details>
+
+---
+
+### B-351
+
+**The River's Zoom changes nothing: Day and Week draw the same river**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P2 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-14: every step closed in closing sweep #1606 on merged PRs with green main CI on the first attempt; code in the live install.
+
+| | |
+|---|---|
+| **Issue** | Owner 2026-12-13 (~10:00) on the live River (NERV main, Bricks 0.28), verbatim: "day-week.. menu does nothing and is pushed down when ↕ Now button appears. it wasted space even in normal position. river starts almost mid page. river bottom is not at page bottom. the past, but check passed, but click do nothing.. whats up here? resized windows and resized again: nothing visible." Screenshots: /private/tmp/claude-501/s/732667796537/scratchpad/river-owner/67.png and 68.png. Defect (a). Reproduced on queue-a/batch-54 (Bricks 0.30.0) in test/workshop-river-fit.browser.mjs: Day and Week draw the same pool heads; from Month out bx-river only folds the pool groups (its only zoom effect, F-033-T11), so Month, 3 months, 6 months and All look alike. NERV gives bx-river its pool groups (src/batch-river.ts riverPool, F-181-T14), always by day. |
+| **Reproduce** | Workshop, River, 1440 px: pick Week, then Day, in the Zoom select: the pool's group heads stay the same |
+| **Check** | Browser test committed failing first (test/workshop-river-fit.browser.mjs, B-351): each Zoom level draws its own pool heads, Week by week, Month by month, All in one group; unit test of riverPool's zoom spans; en and it; axe |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-14: every step closed in closing sweep #1606 on merged PRs with green main CI on the first attempt; code in the live install. 2026-12-13: opened; first step B-351-T01. 2026-12-13: B-351-T01 implemented (Queue A batch 55, branch queue-a/batch-55): the Zoom regroups the pool by its span (src/batch-river.ts riverPool: Day keeps today, tomorrow, each day, next week, later; Week by 7-day spans from today; Month by calendar month; 3 and 6 months by spans from this month; All in one group; no forecast start stays later), labels in en and it; test/workshop-river-fit.browser.mjs and test/batch-river.test.ts committed failing first.
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-13 |
+| Verification | Pending |
+| Reviewed | 2026-12-13 |
+
+</details>
+
+---
+
+### B-353
+
+**The River starts far down the page: an empty band above the queue heads**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P2 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-14: every step closed in closing sweep #1606 on merged PRs with green main CI on the first attempt; code in the live install.
+
+| | |
+|---|---|
+| **Issue** | Owner 2026-12-13 (~10:00) on the live River (NERV main, Bricks 0.28), verbatim: "day-week.. menu does nothing and is pushed down when ↕ Now button appears. it wasted space even in normal position. river starts almost mid page. river bottom is not at page bottom. the past, but check passed, but click do nothing.. whats up here? resized windows and resized again: nothing visible." Screenshots: /private/tmp/claude-501/s/732667796537/scratchpad/river-owner/67.png and 68.png. Defect (c). Reproduced: the River toolbar is 81 px tall for 32 px controls: the page's base label and input margins (20 px and 9 px, web/src/styles.css) apply to the Find field; with bx-river's own tools row (B-352) the queue heads start 142 px under the toolbar's top. |
+| **Reproduce** | Workshop, River, 1440 px: measure from the toolbar's top to the queue heads |
+| **Check** | Browser test committed failing first (B-353): the toolbar is one row (at most 48 px) and the queue heads start at most 24 px under it; en and it |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-14: every step closed in closing sweep #1606 on merged PRs with green main CI on the first attempt; code in the live install. 2026-12-13: opened; first step B-353-T01. 2026-12-13: B-353-T01 implemented (Queue A batch 55): the Find field drops the page's base label and input margins; the toolbar is 37 px tall and the queue heads start under it (with B-352).
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-13 |
+| Verification | Pending |
+| Reviewed | 2026-12-13 |
+
+</details>
+
+---
+
+### B-354
+
+**The River does not reach the bottom of the page**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P2 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-14: every step closed in closing sweep #1606 on merged PRs with green main CI on the first attempt; code in the live install.
+
+| | |
+|---|---|
+| **Issue** | Owner 2026-12-13 (~10:00) on the live River (NERV main, Bricks 0.28), verbatim: "day-week.. menu does nothing and is pushed down when ↕ Now button appears. it wasted space even in normal position. river starts almost mid page. river bottom is not at page bottom. the past, but check passed, but click do nothing.. whats up here? resized windows and resized again: nothing visible." Screenshots: /private/tmp/claude-501/s/732667796537/scratchpad/river-owner/67.png and 68.png. Defect (d). Reproduced: the river's scroll area height (room, F-181-T11/T23) subtracted the river's bottom minus the area's bottom; beside the plan column the grid row stretches the river, so that difference counted empty stretch (or, at the first measure, negative content) and the area ended about 70 px past the river's clipped bottom at 1440 x 1000 or far above it after later measures. |
+| **Reproduce** | Workshop, River, 1440 x 900: the scroll area's bottom against the river's and the view's |
+| **Check** | Browser test committed failing first (B-354): the scroll area ends inside the river within 4 px of its bottom, the river within 4 px of the view's bottom; en and it |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-14: every step closed in closing sweep #1606 on merged PRs with green main CI on the first attempt; code in the live install. 2026-12-13: opened; first step B-354-T01. 2026-12-13: B-354-T01 implemented (Queue A batch 55): beside the column the scroll area ends at the river's grid row (river bottom minus area top, less what bx-river draws under the area); narrower, the old room above the view's bottom.
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-13 |
+| Verification | Pending |
+| Reviewed | 2026-12-13 |
+
+</details>
+
+---
+
+### B-355
+
+**After resizing the window the River draws nothing below the first group**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P2 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-14: every step closed in closing sweep #1606 on merged PRs with green main CI on the first attempt; code in the live install.
+
+| | |
+|---|---|
+| **Issue** | Owner 2026-12-13 (~10:00) on the live River (NERV main, Bricks 0.28), verbatim: "day-week.. menu does nothing and is pushed down when ↕ Now button appears. it wasted space even in normal position. river starts almost mid page. river bottom is not at page bottom. the past, but check passed, but click do nothing.. whats up here? resized windows and resized again: nothing visible." Screenshots: /private/tmp/claude-501/s/732667796537/scratchpad/river-owner/67.png and 68.png. Defect (f). Reproduced in a probe: 1440 to 600 px wide and back, the scroll area stays at its 96 px floor (Past and its day line only), as in 68.png: the stretched-river subtraction of B-354 kept shrinking it, and bx-river's queue tabs (below its phone width) come and go above the area without changing bx-river's size, so no resize observer measured again. |
+| **Reproduce** | Workshop, River, 1440 px: resize the window to 600 px wide and back to 1440 px: the river shows its first group only |
+| **Check** | Browser test committed failing first (B-355): after 600, 1440, 800 and 1440 px the scroll area is as tall as when opened and the queued batch is inside it; en and it |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-14: every step closed in closing sweep #1606 on merged PRs with green main CI on the first attempt; code in the live install. 2026-12-13: opened; first step B-355-T01. 2026-12-13: B-355-T01 implemented (Queue A batch 55): a MutationObserver on bx-river measures again when its queue tabs or what-if line come and go above the area; with B-354 the room no longer shrinks at each measure.
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-13 |
+| Verification | Pending |
+| Reviewed | 2026-12-13 |
+
+</details>
+
+---
+
+### B-363
+
+**test-timing-reporter leaves its hung fixture running after every npm test**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P1 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-14: every step closed in closing sweep #1606 on merged PRs with green main CI on the first attempt; code in the live install.
+
+| | |
+|---|---|
+| **Issue** | Seen 2026-12-13 while finding why nerv update failed (B-362): 768 orphaned node processes (parent 1, some 10 days old) ran /var/folders/.../T/nerv-timing-*/hung.test.mjs, the fixture test/test-timing-reporter.test.mjs writes ('leaks a timer', setInterval) and runs; each npm test run leaves one. They filled the process list past 1 MB. Stopped by hand. |
+| **Reproduce** | Run node --test test/test-timing-reporter.test.mjs, then ps -axo ppid=,args= \| grep 'nerv-timing-.*/hung.test.mjs': a process with parent 1 is still running after the test ends |
+| **Check** | After test/test-timing-reporter.test.mjs ends no process runs its hung fixture (the test kills the child's whole process group and removes its temporary folder); a test asserts it by looking for the fixture's process after the run |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-14: every step closed in closing sweep #1606 on merged PRs with green main CI on the first attempt; code in the live install. 2026-12-13 (𖣂 nerv:B-363-T01, [PR #1591](https://github.com/voidbrain/nerv/pull/1591)): `test/test-timing-reporter.test.mjs` starts its spawned `node --test` runs in their own process group (`detached` on POSIX), stops the whole group (`process.kill(-pid, 'SIGKILL')`, or `taskkill /PID /T /F` on Windows) while waiting for the group to exit, and removes each temporary directory with retries. Test: `test/test-timing-reporter-cleanup.test.ts` (committed failing first: caught the two leftover `hung.test.mjs` processes on `main`). Usage measurement: job recorded in `tools/work-usage.mjs` (provider token counters unexposed in Antigravity CLI, coverage `unavailable`). 2026-12-13: opened; first step B-363-T01.
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-13 |
+| Verification | Pending |
+| Reviewed | 2026-12-13 |
+
+</details>
+
+---
+
+### F-189
+
+**Task panel history: Back and Forward between records and steps**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P3 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-14: every step closed in closing sweep #1606 on merged PRs with green main CI on the first attempt; code in the live install.
+
+| | |
+|---|---|
+| **Issue** | Owner 2026-12-09: "when i open details from details, forward/back buttons". Opening a ref from inside the task panel replaces what it showed, with no way back. F-164 (the Workshop) is full at 99 steps (🦺 Harness:B-147), so the step lives here. |
+| **Reproduce** | Open a step in the Workshop task panel, click a ref under Depends on or Unlocks: the panel shows the other step and the first one is gone. |
+| **Check** | F-189-T01: the panel keeps the records and steps it showed; Back and Forward in its header move through them, disabled at either end; closing the panel clears the history. |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-14: every step closed in closing sweep #1606 on merged PRs with green main CI on the first attempt; code in the live install. 2026-12-10: F-189-T01 implemented (Queue B batch 5). 2026-12-09: opened; first step F-189-T01.
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-09 |
+| Verification | Pending |
+| Reviewed | 2026-12-09 |
+
+</details>
+
+---
+
+### F-212
+
+**Workshop toolbar on one row: groups as bx-toolbar, the River's controls as a toolbar too**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P2 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-14: every step closed in closing sweep #1606 on merged PRs with green main CI on the first attempt; code in the live install.
+
+| | |
+|---|---|
+| **Issue** | Owner 2026-12-12 in chat, with a screenshot of the Workshop: "i asked you to separate buttons but to use toolbars, not to go new line": F-210-T01 (closed) read 'apart' as a row of its own |
+| **Reproduce** | Workshop at 1440 px: page switches on one row, filters and actions on a second; the River's controls (Queues in parallel, Find a step, Stack all, Zoom) on ragged lines with labels above |
+| **Check** | Groups stay apart (separator, gap) on one row and wrap a whole group only when out of room, through 🧱 Bricks:F-051's bx-toolbar; the River's control row is one toolbar with labels beside their controls on one baseline; browser test failing first at 1440 px (one row) and 390 px (whole groups wrap); axe; Italian and English |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-14: every step closed in closing sweep #1606 on merged PRs with green main CI on the first attempt; code in the live install. 2026-12-12: opened; first step F-212-T01.
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-12 |
+| Verification | Pending |
+| Reviewed | 2026-12-12 |
 
 </details>
 

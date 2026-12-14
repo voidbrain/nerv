@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "F-218",
+  "kind": "feature",
+  "title": "Coding jobs read the coding repositories from the solution manifest instead of the hand-kept codingRepos",
+  "priority": "P3",
+  "opened": "2026-12-14",
+  "reviewed": "2026-12-14"
+}

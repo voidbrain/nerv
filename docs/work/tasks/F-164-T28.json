@@ -4,7 +4,7 @@
   "parent": "F-164",
   "title": "Situation tree: all open work in one vertical layered layout, flow and dependency lines",
   "goal": "See the whole situation at once, top to bottom in doing order",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Replaces the Graph view's grid layout: every open step of every project at once (goal and area filters optional), in rows by dependency depth, top = what can start now, bottom = goals; nodes in a row sit side by side where there is room",
     "Two kinds of line, each switchable: dependency lines (prerequisite to dependent) and flow lines (the solution order, next to next), drawn differently and explained in a legend",
@@ -43,10 +43,10 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "4 h agent",
-    "basis": "Estimated 2026-12-03 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-03",
-    "agentHours": 4,
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-03 at agent speed. Not a measurement. Closed 2026-12-14 (closing sweep #1609): PRs #976, #1010 merged; the last landed as 5f953978f, main CI run 47325289457 green on the first attempt; its browser test now runs in the CI browser suite (B-221 closed 2026-12-08, test/browser-suite-coverage.test.ts) and main CI passed 40 runs in a row on the first attempt since 2026-12-12; the code is in the live install (~/.nerv-app at 769bccdd5). No actual: a records sweep cannot tell when the step started.",
+    "reviewed": "2026-12-14",
+    "agentHours": 0,
     "baselineAgentHours": 4,
     "estimateAgentHours": 4
   },
@@ -61,6 +61,10 @@
     {
       "pr": 1010,
       "note": "Situation tree"
+    },
+    {
+      "pr": 1609,
+      "note": "closing sweep"
     }
   ]
 }

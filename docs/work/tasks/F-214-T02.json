@@ -1,0 +1,45 @@
+{
+  "version": 1,
+  "id": "F-214-T02",
+  "parent": "F-214",
+  "title": "Load open pages first, done pages in the background",
+  "goal": "Load open pages first, done pages in the background",
+  "status": "implemented",
+  "acceptance": [
+    "The live-index client reads work_graph's open part page by page (cursor), renders, then reads the done part in the background; views that show done work (River past zone, Show done, Done filters) fill in when it arrives and say it is loading meanwhile",
+    "Tests across the client and a view, with an invented answer over 1000 nodes in pages: open views render before any done page is read; nothing shown today is missing once all pages arrived"
+  ],
+  "dependsOn": [
+    "F-214-T01",
+    "coordinator:B-030-T02"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "4 h agent",
+    "basis": "Estimated 2026-12-13 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-13",
+    "agentHours": 4
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 1610
+    }
+  ],
+  "areas": [
+    "workshop-and-planning"
+  ]
+}

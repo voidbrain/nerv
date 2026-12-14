@@ -1,4 +1,5 @@
 import type { Tool } from './policy.ts';
+import { CODING_AGENTS, isCodingAgent } from './coding-agents.ts';
 import { parsePrTarget, readForWrite, rerunFailed, updateBranch } from './github-actions.ts';
 import type { Approval, SortieSummary } from './ledger.ts';
 import type { Reminder, ReminderInput } from './store.ts';
@@ -661,7 +662,7 @@ const rawToolDocs: ToolDoc[] = [
   {
     name: 'coding.push_pr',
     effect: 'write-external',
-    about: 'Pushes a coding-job branch and opens a pull request behind Orange owner approval with diff summary.',
+    about: 'Pushes a coding-job branch and opens a PR after Orange approval.',
     args: '{"worktreePath": string, "branch": string, "baseBranch": string, "title": string, "body"?: string, "diffSummary": string, "remote"?: string}',
   },
   {
@@ -708,29 +709,25 @@ const rawToolDocs: ToolDoc[] = [
   {
     name: 'coding.start_job',
     effect: 'write-local',
-    about:
-      "Starts a headless coding agent (claude, codex or opencode on a local model) on one repository in the owner's coding allowlist, in a fresh worktree, after the owner's approval card; the result comes to the inbox. It never pushes: use coding.push_pr.",
-    args: '{"repoId": string, "agent": "claude"|"codex"|"opencode", "prompt": string, "model"?: string, "stepId"?: backlog step id}',
+    about: 'Runs a coding agent in a fresh worktree after approval. Never pushes.',
+    args: '{"repoId": string, "agent": "claude"|"claude-sdk"|"codex"|"opencode", "prompt": string, "model"?: string, "stepId"?: step id}',
   },
   {
     name: 'coding.stop_job',
     effect: 'write-local',
-    about:
-      "Stops a running coding job (its whole process group) after the owner's approval card; the result is cancelled, never retried.",
+    about: 'Stops a running coding job after approval.',
     args: '{"jobId": string}',
   },
   {
     name: 'coding.followup_job',
     effect: 'write-local',
-    about:
-      "Asks a finished coding job for changes: the owner's prompt runs again with the job's agent in the job's own worktree and branch, after the owner's approval card. It never pushes.",
+    about: "Reruns a finished coding job with the owner's prompt in its worktree after approval. Never pushes.",
     args: '{"jobId": string, "prompt": string}',
   },
   {
     name: 'coding.approve_pr',
     effect: 'write-external',
-    about:
-      "Approves a coding job's open pull request on GitHub with the owner's gh login, after the owner's approval card. It never merges: the PR lands only through merge-when-green on all-green checks.",
+    about: "Approves a coding job's open PR with the owner's gh login after approval. Never merges.",
     args: '{"jobId": string}',
   },
   {
@@ -990,6 +987,8 @@ export interface ExecuteContext {
   ownerApproved?: boolean;
   /** F-185-T04: the card the owner approved, when the grant came from one. */
   approvalId?: string;
+  /** B-379: the request's time, for tools that compare dates (pantry); the clock when absent. */
+  now?: Date;
 }
 export function hasExecutor(tool: string): boolean {
   return builtinTools.some((t) => t.name === tool);
@@ -1512,7 +1511,7 @@ function executeRaw(
     case 'pantry.purchase': {
       only(args, ['phrase', 'item', 'purchasedAt']);
       if (!backend.pantry) throw new Error('Pantry store is not available.');
-      const when = args.purchasedAt === undefined ? new Date() : new Date(text(args, 'purchasedAt'));
+      const when = args.purchasedAt === undefined ? (context.now ?? new Date()) : new Date(text(args, 'purchasedAt'));
       if (Number.isNaN(when.getTime())) throw new Error('Invalid purchasedAt timestamp.');
       if (args.phrase !== undefined) {
         const res = backend.pantry.applyChatPhrase(text(args, 'phrase'), when);
@@ -1524,7 +1523,7 @@ function executeRaw(
     case 'pantry.shelf_life': {
       only(args, ['item', 'days']);
       if (!backend.pantry) throw new Error('Pantry store is not available.');
-      return backend.pantry.confirmShelfLife(text(args, 'item'), Number(args.days));
+      return backend.pantry.confirmShelfLife(text(args, 'item'), Number(args.days), context.now);
     }
     case 'pantry.check': {
       only(args, ['item', 'documentId']);
@@ -1533,9 +1532,9 @@ function executeRaw(
         if (!backend.documents) throw new Error('Saved documents are not available here.');
         const doc = backend.documents.get(text(args, 'documentId'));
         if (!doc) return { found: false, warnings: [] };
-        return { found: true, document: doc, warnings: backend.pantry.recallDocumentWarnings(doc) };
+        return { found: true, document: doc, warnings: backend.pantry.recallDocumentWarnings(doc, context.now) };
       }
-      return backend.pantry.checkIngredient(text(args, 'item'));
+      return backend.pantry.checkIngredient(text(args, 'item'), context.now);
     }
     case 'gmail.search': {
       only(args, ['query', 'maxResults']);
@@ -1717,8 +1716,7 @@ function executeRaw(
       if (!backend.codingJobs) throw new Error('Coding jobs are not available on this base.');
       if (!context.sortieId) throw new Error('coding.start_job needs a sortie.');
       const agent = text(args, 'agent');
-      if (agent !== 'claude' && agent !== 'codex' && agent !== 'opencode')
-        throw new Error('agent must be claude, codex or opencode.');
+      if (!isCodingAgent(agent)) throw new Error(`agent must be ${CODING_AGENTS.join(', ')}.`);
       return backend.codingJobs.start(
         {
           repoId: text(args, 'repoId'),

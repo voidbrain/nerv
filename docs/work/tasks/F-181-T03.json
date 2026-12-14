@@ -4,7 +4,7 @@
   "parent": "F-181",
   "title": "The batch river page in the Workshop",
   "goal": "The owner sees past, running and queued batches and when the next ones arrive",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Builds the layout the owner chose in F-181-T01 with the 🧱 Bricks component it names",
     "Running and queued batches come from NERV's queues (F-164-T12); start estimates from the forecast (F-170); a batch click opens its steps in a side panel",
@@ -42,10 +42,10 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "4 h agent",
-    "basis": "Rough 2026-12-06 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-06",
-    "agentHours": 4,
+    "estimate": "0 remaining",
+    "basis": "Rough 2026-12-06 at agent speed. Not a measurement. Closed 2026-12-14 (closing sweep #1608): PRs #1229, #1267, #1351, #1369 merged; the last landed as 0788827a7, main CI run 48384680655 green on the first attempt; the code is in the live install (~/.nerv-app at 769bccdd5). No actual: a records sweep cannot tell when the step started.",
+    "reviewed": "2026-12-14",
+    "agentHours": 0,
     "baselineAgentHours": 4,
     "estimateAgentHours": 4,
     "ownerHours": 0
@@ -66,6 +66,10 @@
     {
       "pr": 1369,
       "note": "batch 6"
+    },
+    {
+      "pr": 1608,
+      "note": "closing sweep"
     }
   ]
 }

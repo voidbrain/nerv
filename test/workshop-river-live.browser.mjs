@@ -18,9 +18,10 @@ import { readWorkGraphAnswer } from '../src/live-index.ts';
 import { browser } from './fixtures/browser.mjs';
 import { AXE_SOURCE, axeRun } from './fixtures/axe.mjs';
 
+// F-181-T33 (the mock, 🧱 Bricks 0.32.0): a queue head is its name with the runner muted beside it, no middle dot.
 const WORDS = {
-  en: { finished: 'Finished', head: 'Queue B · claude', now: 'running now', lander: 'Lander · started' },
-  it: { finished: 'Finito', head: 'Coda B · claude', now: 'in corso ora', lander: 'Lander · partito alle' },
+  en: { finished: 'Finished', head: 'Queue B claude', now: 'running now', lander: 'Lander · started' },
+  it: { finished: 'Finito', head: 'Coda B claude', now: 'in corso ora', lander: 'Lander · partito alle' },
 };
 const id = (n) => `F-001-T0${n}`;
 

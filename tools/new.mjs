@@ -1,9 +1,10 @@
 // One generator for the documents the rules used to describe in prose (F-119): `node tools/new.mjs <kind> [options]`.
 // Each kind is one template below; the checks (check:work, check:backlog) still enforce every format.
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { basename, join, relative, resolve } from 'node:path';
+import { spawnSync } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { settings, TASK_CATEGORIES } from './work-items.mjs';
+import { settings, TASK_CATEGORIES, MARK_KINDS, validMarks } from './work-items.mjs';
 import { AUDIT_AREAS } from './check-audits.mjs';
 import { load, neighbours, NEIGHBOURS } from './overlap.mjs';
 
@@ -40,13 +41,65 @@ function paths(root) {
   if (!c?.enabled) throw Error('new.mjs record|step needs workItems.enabled in .harness.json');
   return { records: join(root, c.records), tasks: join(root, c.tasks) };
 }
+// B-162: the record and step files the repository's open PRs add or change (their names, such as B-050.md or
+// F-185-T20.json), so parallel branches do not take the same next number; null when gh does not answer, said once.
+let openPrFiles;
+function openPrNames(root) {
+  if (openPrFiles !== undefined) return openPrFiles;
+  const { records, tasks } = paths(root);
+  const dirs = [records, tasks].map((d) => relative(root, d).split('\\').join('/') + '/');
+  const r = spawnSync('gh', ['pr', 'list', '--state', 'open', '--limit', '200', '--json', 'number,files'], {
+    cwd: root,
+    encoding: 'utf8',
+    timeout: 20_000,
+  });
+  try {
+    if (r.status !== 0) throw Error();
+    openPrFiles = JSON.parse(r.stdout).flatMap((pr) =>
+      (pr.files ?? []).filter((f) => dirs.some((d) => f.path?.startsWith(d))).map((f) => basename(f.path)),
+    );
+  } catch {
+    openPrFiles = null;
+    process.stderr.write(
+      '! new.mjs could not check open PRs (gh did not answer): an open PR may already use this ID.\n',
+    );
+  }
+  return openPrFiles;
+}
+
+// B-167: the record and step files on origin's default branch (as last fetched), so a branch behind it does not take
+// a number main already has; none without git or the remote branch.
+function originNames(root) {
+  const { records, tasks } = paths(root);
+  const git = (...a) => spawnSync('git', ['-C', root, ...a], { encoding: 'utf8' });
+  let branch;
+  try {
+    branch = JSON.parse(readFileSync(join(root, '.harness.json'), 'utf8')).defaultBranch;
+  } catch {
+    /* no stamp: the remote's HEAD, else main */
+  }
+  branch ??=
+    git('symbolic-ref', '--short', 'refs/remotes/origin/HEAD')
+      .stdout?.trim()
+      .replace(/^origin\//, '') || 'main';
+  const dirs = [records, tasks].map((d) => relative(root, d).split('\\').join('/') + '/');
+  const r = git('ls-tree', '--name-only', `origin/${branch}`, '--', ...dirs);
+  return r.status === 0
+    ? r.stdout
+        .split('\n')
+        .filter(Boolean)
+        .map((f) => basename(f))
+    : [];
+}
 // The next unused number for B or F: record sources, step files, the ledger and archive headings all count, so an ID
-// is never reused.
+// is never reused; B-162: so do the record and step files open PRs add.
 export function nextId(root, kind) {
   const { records, tasks } = paths(root);
   let max = 0;
   const see = (id) => id?.startsWith(kind + '-') && (max = Math.max(max, Number(id.slice(2, 5))));
   for (const dir of [records, tasks]) if (existsSync(dir)) for (const f of readdirSync(dir)) see(f);
+  for (const f of openPrNames(root) ?? []) see(f);
+  for (const f of originNames(root)) see(f);
   const texts = [join(root, 'docs/BACKLOG.md')];
   const archive = join(root, 'docs/archive');
   if (existsSync(archive)) for (const f of readdirSync(archive)) if (f.endsWith('.md')) texts.push(join(archive, f));
@@ -75,8 +128,20 @@ function areaOf(root, o, inherited) {
   return areas;
 }
 
+// F-138-T01: --marks "<kind>: <label>" (a rule, format, process, release or tool change a trend chart marks).
+function marksOf(value) {
+  const m = /^([a-z]+):\s*(.*)$/.exec(value ?? '');
+  const marks = m && { kind: m[1], label: m[2].trim() };
+  if (!marks || !validMarks(marks))
+    throw Error(
+      `--marks is "<kind>: <label>", the kind one of ${MARK_KINDS.join(', ')}, the label one line of 120 characters at most, without |`,
+    );
+  return marks;
+}
+
 export function step(root, parent, args, date = today()) {
-  const o = options(args, ['title', 'goal', 'acceptance', 'depends', 'hours', 'category', 'area']);
+  const o = options(args, ['title', 'goal', 'acceptance', 'depends', 'hours', 'category', 'area', 'marks']);
+  const marks = o.marks && marksOf(o.marks.at(-1));
   const { records, tasks } = paths(root);
   // F-127-T01: the step's kind of work; required once the project records workItems.categoryRequired.
   const category = o.category?.at(-1);
@@ -87,6 +152,10 @@ export function step(root, parent, args, date = today()) {
   if (!/^[BF]-\d{3}$/.test(parent) || !existsSync(join(records, parent + '.md')))
     throw Error(`No record ${parent} to add a step to`);
   const taken = existsSync(tasks) ? readdirSync(tasks).filter((f) => f.startsWith(parent + '-T')) : [];
+  // B-162: a step number an open PR adds is taken too (its area is not inherited: that step is not on this branch).
+  const pending = (openPrNames(root) ?? []).filter(
+    (f) => /^[BF]-\d{3}-T\d{2}\.json$/.test(f) && f.startsWith(parent + '-T'),
+  );
   const inherited = taken
     .sort()
     .map((f) => {
@@ -99,7 +168,8 @@ export function step(root, parent, args, date = today()) {
     .filter((a) => Array.isArray(a) && a.length)
     .at(-1);
   const areas = areaOf(root, o, inherited);
-  const next = taken.length ? Math.max(...taken.map((f) => Number(f.slice(7, 9)))) + 1 : 1;
+  const numbers = [...taken, ...pending].map((f) => Number(f.slice(7, 9)));
+  const next = numbers.length ? Math.max(...numbers) + 1 : 1;
   // B-147: a step ID has two digits (T01..T99), so a record holds at most 99 steps.
   if (next > 99)
     throw Error(
@@ -129,6 +199,7 @@ export function step(root, parent, args, date = today()) {
       agentHours: hours,
     },
     ...(category === undefined ? {} : { category }),
+    ...(marks ? { marks } : {}),
     prs: [],
     ...(areas?.length ? { areas } : {}),
   };
@@ -164,6 +235,7 @@ export function record(root, kind, args, date = today()) {
     'hours',
     'category',
     'area',
+    'marks',
   ]);
   const priority = one(o, 'priority', 'P3');
   if (!PRIORITY[priority]) throw Error('--priority is P1, P2 or P3');
@@ -181,6 +253,8 @@ export function record(root, kind, args, date = today()) {
     throw Error(`--category is required (one of ${TASK_CATEGORIES.join(', ')})`);
   if (category.length && !TASK_CATEGORIES.includes(category[1]))
     throw Error(`--category is one of ${TASK_CATEGORIES.join(', ')}`);
+  const marks = o.marks ? ['--marks', one(o, 'marks')] : [];
+  if (marks.length) marksOf(marks[1]); // F-138-T01: refused before the record is written
   // B-150: refuse a missing or unknown area before writing the record; its first step takes it.
   const area = (areaOf(root, o) ?? []).flatMap((a) => ['--area', a]);
   // F-125-T05: once the repository keeps a record as JSON, a new one is JSON and prose too, so the forms do not mix.
@@ -220,7 +294,7 @@ export function record(root, kind, args, date = today()) {
     const first = step(
       root,
       id,
-      ['--title', stepTitle, '--acceptance', one(o, 'check'), '--hours', String(hours), ...category, ...area],
+      ['--title', stepTitle, '--acceptance', one(o, 'check'), '--hours', String(hours), ...category, ...marks, ...area],
       date,
     );
     return { id, file, step: first.id };
@@ -265,7 +339,7 @@ ${human === 'No' ? '💻' : '🧑'} **→ Human action required: ${human}**<br /
   const first = step(
     root,
     id,
-    ['--title', stepTitle, '--acceptance', one(o, 'check'), '--hours', String(hours), ...category, ...area],
+    ['--title', stepTitle, '--acceptance', one(o, 'check'), '--hours', String(hours), ...category, ...marks, ...area],
     date,
   );
   return { id, file, step: first.id };
@@ -329,7 +403,8 @@ export const BRIEF_RULES = [
 ];
 const LAND =
   'Land only when every check has passed: `node tools/merge-when-green.mjs <PR> --every 300`; then delete the branch and remove the worktree.';
-const READY = 'Stop at ready: push, open the PR with its evidence and do not merge it; the lander merges.';
+const READY =
+  'Stop at ready: push, open the PR with its evidence and do not merge it; the lander merges it and removes your worktree when it is clean, so leave nothing uncommitted there and stop your processes in it.';
 export function checkBrief(text) {
   return [...BRIEF_RULES, [LAND, READY]]
     .filter((r) => (Array.isArray(r) ? !r.some((x) => text.includes(x)) : !text.includes(r)))
@@ -806,11 +881,13 @@ export function handoff(args, date = today()) {
 const USAGE = `node tools/new.mjs <kind> [options]
   record B|F --title T --issue I --reproduce R --check C [--priority P1|P2|P3] [--human No|Procedure|Decision|Both]
              [--next N] [--step "first step title"] [--hours H] [--category C] [--area A]
-             writes the record and its T01 step
+             [--marks "K: label"] writes the record and its T01 step
   step <ID> --title T [--goal G] --acceptance A… [--depends STEP…] [--hours H] [--category C] [--area A]
+             [--marks "K: label"]
              writes the next step of <ID>; C is code, docs, research, evaluation, owner-check, night-run, purchase or
              hardware, required once workItems.categoryRequired is true; A is one of docs/areas.json's areas, required
-             there unless the record's other steps have one (the step takes the newest)
+             there unless the record's other steps have one (the step takes the newest); K is rule, format, process,
+             release or tool, the label one line (a trend chart marks the day the step closes)
   pr --ids ID,… --summary S (--test T… | --no-test N…) --agent A [--change C…] [--owner O…] [--verify V…]
              [--review R…]                                         prints the PR description
   brief --repo OWNER/NAME --task T [--land yes|no] [--report R]  prints the standard sub-agent rules

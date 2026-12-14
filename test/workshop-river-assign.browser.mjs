@@ -167,6 +167,14 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           );
 
           // A right-click on an agent step's pool chip: it cannot be placed yet, and the column says so.
+          // F-181-T33: the pool opens as the mock's flow; this case reads its grouped list, a click away.
+          await until(
+            `document.querySelectorAll('[data-testid="wg-river"] bx-river .bx-rv-views button').length === 2`,
+            10000,
+          );
+          await evaluate(
+            `document.querySelectorAll('[data-testid="wg-river"] bx-river .bx-rv-views button')[1].click()`,
+          );
           const chip = `${q('[data-testid="wg-river"] bx-river .bx-rv-pool')}.querySelector('[data-pool-step="Alpha:F-001-T04"]')`;
           await until(`!!${chip}`, 10000);
           await evaluate(

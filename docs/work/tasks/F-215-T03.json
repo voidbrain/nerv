@@ -1,0 +1,54 @@
+{
+  "version": 1,
+  "id": "F-215-T03",
+  "parent": "F-215",
+  "title": "Host usage panel on the Dashboard, on bx-usage-meter",
+  "goal": "The owner sees CPU, GPU, memory and disk for the Mac and every base on the Dashboard",
+  "status": "planned",
+  "acceptance": [
+    "A Dashboard panel with one row per host (the Mac first, then each base by name): CPU, GPU, memory and each disk volume on 🧱 Bricks bx-usage-meter with a sparkline of the last 5 minutes (kept in the browser, at most 150 samples a metric); 'not available' with the reason (e.g. 'needs sudo', 'no GPU') where a value is missing; Italian and English strings",
+    "Refreshes every 2–5 s only while the panel is visible (IntersectionObserver plus document.visibilityState); a hidden page or a scrolled-away panel makes no request; a test across GET /api/host-usage and the component, and a screenshot of the panel in the dark and light themes"
+  ],
+  "dependsOn": [
+    "F-215-T01",
+    "F-215-T02",
+    "bricks:F-057-T02"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "2 h agent",
+    "basis": "Estimated 2026-12-13 at agent speed: one panel on Bricks bx-usage-meter with visibility-gated polling and translations. Not a measurement.",
+    "reviewed": "2026-12-13",
+    "agentHours": 2
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 1599,
+      "note": "recorded"
+    }
+  ],
+  "areas": [
+    "old-dashboard-migration"
+  ],
+  "relates": [
+    {
+      "step": "F-130-T32",
+      "kind": "distinct",
+      "why": "F-130-T32 draws the bases topology; this shows each host's usage"
+    }
+  ]
+}
