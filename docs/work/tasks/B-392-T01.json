@@ -4,7 +4,7 @@
   "parent": "B-392",
   "title": "Failing test, then a per-job object directory (GIT_OBJECT_DIRECTORY with the common objects as alternates) and refs kept apart from the shared ones",
   "goal": "Failing test, then a per-job object directory (GIT_OBJECT_DIRECTORY with the common objects as alternates) and refs kept apart from the shared ones",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "A job cannot change an object or ref it did not create; a real-CLI test proves it"
   ],
@@ -30,7 +30,12 @@
     "agentHours": 4
   },
   "category": "code",
-  "prs": [],
+  "prs": [
+    {
+      "pr": 1680,
+      "note": "fix: the job writes its own objects and a detached HEAD; NERV checks and adopts them; nothing shared is writable; reftable jobs commit"
+    }
+  ],
   "areas": [
     "coding-agents"
   ]
