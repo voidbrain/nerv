@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "B-381",
+  "kind": "bug",
+  "title": "River mode hides the Workshop view tabs, so no page can be reached from it",
+  "priority": "P1",
+  "opened": "2026-12-14",
+  "reviewed": "2026-12-14"
+}

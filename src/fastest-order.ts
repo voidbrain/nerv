@@ -18,6 +18,8 @@ export type FastestGoal = { kind: 'all' } | { kind: 'area'; ref: string } | { ki
 export interface FastestProposal {
   positions: Positions;
   areaOrder: string[];
+  /** The steps the proposal adds to Now (F-170-T28). */
+  pinned: string[];
 }
 
 const areaRef = (n: Pick<WorkGraphNode, 'repo' | 'area'>) => `${n.repo}:${n.area}`;
@@ -136,7 +138,23 @@ export function fastestOrder(
     );
     order = [...moved, ...order.filter((ref) => !longest.has(ref))];
   }
-  return { positions: { now: [...positions.now], areas }, areaOrder: order };
+  // F-170-T28: when the order may move, the head of each area's longest chain is also pinned in Now, the owner's first.
+  const pinned: string[] = [];
+  if (moveAreas) {
+    const heads = new Map<string, WorkGraphNode>();
+    for (const id of scope) {
+      const n = open.get(id)!;
+      if (n.dependsOn.some((d) => scope.has(d)) || positions.now.includes(id)) continue;
+      const best = heads.get(areaRef(n));
+      if (!best || ahead(n, best) < 0) heads.set(areaRef(n), n);
+    }
+    pinned.push(
+      ...[...heads.values()]
+        .sort((a, b) => Number(isOwnersStep(b)) - Number(isOwnersStep(a)) || ahead(a, b))
+        .map((n) => n.id),
+    );
+  }
+  return { positions: { now: [...positions.now, ...pinned], areas }, areaOrder: order, pinned };
 }
 
 /** An area's landing before and after the proposal, and the days it gains (negative: it lands later). */
