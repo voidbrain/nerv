@@ -1,0 +1,46 @@
+{
+  "version": 1,
+  "id": "F-216-T02",
+  "parent": "F-216",
+  "title": "Job events served to the web, live",
+  "goal": "The page receives a job's actions as they happen and after a reload",
+  "status": "planned",
+  "acceptance": [
+    "Owner 2026-12-13 ~23:55 (\"ok job panel\") and ~23:58 (timeline details)",
+    "The job events go out on the live job stream of F-090-T10 (server-sent events, signed in): the stored events on connect, then each new or grown event; the job view data (CodingJobView) names the runner's parse state (parsed, or raw only with the reason)",
+    "A test across the runner, the store and the stream: a fake claude stream-json run produces events that a stream client receives in order, redacted, after a reconnect too"
+  ],
+  "dependsOn": [
+    "F-216-T01"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "2 h agent",
+    "basis": "Estimated 2026-12-13 at agent speed: extends the existing F-090-T10 stream and its tests. Not a measurement.",
+    "reviewed": "2026-12-13",
+    "agentHours": 2
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 1601,
+      "note": "recorded"
+    }
+  ],
+  "areas": [
+    "coding-agents"
+  ]
+}

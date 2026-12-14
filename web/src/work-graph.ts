@@ -43,6 +43,7 @@ import { treeRows, type TreeRow } from './work-graph-tree.ts';
 import {
   isIdQuery,
   matchesFound,
+  metPrerequisites,
   pullUrl,
   searchMarks,
   type WorkGraphData,
@@ -3662,7 +3663,7 @@ export class WorkGraphView {
           : ''
         : this.waitWhy(
             n,
-            n.dependsOn.filter((id) => this.turnCards().get(id)?.state !== 'done'),
+            n.dependsOn.filter((id) => (this.turnCards().get(id) ?? this.metDone().get(id))?.state !== 'done'),
           );
     return [n.ownerKind ? this.kindWord(n.ownerKind) : '', this.areaName(n), why].filter(Boolean).join(' · ');
   }
@@ -3977,7 +3978,7 @@ export class WorkGraphView {
   }
 
   protected fullTitleOf(id: string): string {
-    return this.graph().nodes.find((n) => n.id === id)?.title ?? '';
+    return (this.graph().nodes.find((n) => n.id === id) ?? this.metDone().get(id))?.title ?? '';
   }
 
   protected blockText(template: string, b: WindowBlock): string {
@@ -4749,12 +4750,12 @@ export class WorkGraphView {
 
   /** F-164-T61: where a step named in the panel stands, in words; its icon comes from the stylesheet. */
   protected depOf(id: string): DepStatus {
-    return depStatus(this.graph().nodes.find((n) => n.id === id));
+    return depStatus(this.graph().nodes.find((n) => n.id === id) ?? this.metDone().get(id));
   }
 
   protected depWord(id: string): string {
     const t = this.t();
-    const node = this.graph().nodes.find((n) => n.id === id);
+    const node = this.graph().nodes.find((n) => n.id === id) ?? this.metDone().get(id);
     const until = this.waitsUntil(node);
     if (until) return until;
     const dated = depDay(node, isoDay(Date.now()));
@@ -4771,7 +4772,7 @@ export class WorkGraphView {
   }
 
   /** F-164-T71: "Waits until 15 Dec" for an open step whose calendar wait is ahead; null otherwise. */
-  protected waitsUntil(node: WorkGraphNode | undefined): string | null {
+  protected waitsUntil(node: Parameters<typeof depDay>[0]): string | null {
     const dated = depDay(node, isoDay(Date.now()));
     return dated?.kind === 'until' ? `${this.t().wgWaitsUntil} ${this.day(dated.day).short}` : null;
   }
@@ -4802,10 +4803,13 @@ export class WorkGraphView {
     };
   });
   private readonly nodeById = computed(() => new Map(this.graph().nodes.map((n) => [n.id, n])));
+  /** F-214-T02: done prerequisites known from the open part's met edges before the done part arrives. */
+  private readonly metDone = computed(() => metPrerequisites(this.graph()));
   /** F-169-T13: the step's state, what it waits on and the block its chain reaches. */
   protected recapOf(n: WorkGraphNode): StepRecap {
     const byId = this.nodeById();
-    return stepRecap(n, (id) => byId.get(id));
+    const met = this.metDone();
+    return stepRecap(n, (id) => byId.get(id) ?? met.get(id));
   }
   /** F-169-T13: the recap in one line, the card's hover title. */
   protected recapText(n: WorkGraphNode): string {

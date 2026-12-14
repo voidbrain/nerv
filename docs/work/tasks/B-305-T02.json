@@ -1,0 +1,50 @@
+{
+  "version": 1,
+  "id": "B-305-T02",
+  "parent": "B-305",
+  "title": "CodeQL stops reporting js/bad-code-sanitization under test/ only (owner decision)",
+  "goal": "CodeQL stops reporting js/bad-code-sanitization under test/ only (owner decision)",
+  "status": "implemented",
+  "acceptance": [
+    "2026-12-14, owner decision in chat on the B-305-T01 proposal: \"skip that 'unsanitized' rule\". The 60 js/bad-code-sanitization alerts under test/ were dismissed at the owner's request the same night.",
+    "codeql.yml analyses with upload: failure-only, tools/codeql-sarif-filter.mjs drops only js/bad-code-sanitization results whose every location is under test/, and upload-sarif (same pinned github/codeql-action SHA) uploads the rest under the same category; paths-ignore (every rule) and query-filters (everywhere) rejected",
+    "The rule stays active in src/, tools/ and web/; every other rule stays active in test/: unit test; the PR CodeQL run still reports the src alerts of other rules (#146, #69); after the merge, the one src alert of this rule (src/browser-cdp-driver.ts, dismissed false positive) stays dismissed, not fixed",
+    "Evidence 2026-12-14: PR CodeQL runs are diff-informed (changed lines only), so the full check ran by workflow_dispatch on the branch (run 49186306508): the filter removed 89 test/ results; the branch analysis keeps #146 and #69 open and #59 (js/bad-code-sanitization, src/browser-cdp-driver.ts) dismissed, not fixed"
+  ],
+  "dependsOn": [],
+  "resources": [
+    ".github/workflows/codeql.yml",
+    "tools/codeql-sarif-filter.mjs",
+    "test/codeql-sarif-filter.test.mjs",
+    ".harness.json",
+    "docs/work/records/B-305.md",
+    "generated:backlog-views"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-13 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-13",
+    "agentHours": 1
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 1607,
+      "note": "owner decision: SARIF filter before upload"
+    }
+  ],
+  "areas": [
+    "security"
+  ]
+}

@@ -38,7 +38,7 @@ const LIST_EVERY_MS = 10_000;
         @for (j of jobs(); track j.jobId) {
           <li [attr.data-job]="j.jobId">
             <div class="row">
-              <span class="title">{{ j.stepId ?? j.jobId }} · {{ j.repoId }} · {{ j.agent }}{{ j.model ? ' ' + j.model : '' }}</span>
+              <span class="title">{{ j.stepId ?? j.jobId }} · {{ j.repoId }} · {{ j.agent }}{{ j.model ? ' ' + j.model : '' }}{{ j.billing === 'api-credit' ? ' · ' + t().cjApiCredit : '' }}</span>
               <span class="state" [attr.data-state]="j.state">{{ stateWord(j.state) }}</span>
               <button
                 type="button"

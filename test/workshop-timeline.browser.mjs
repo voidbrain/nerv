@@ -12,6 +12,11 @@ import { makeServer } from '../src/server.ts';
 import { readWorkGraphAnswer } from '../src/live-index.ts';
 import { browser } from './fixtures/browser.mjs';
 import { AXE_SOURCE, axeRun, textContrast } from './fixtures/axe.mjs';
+import { pinClock } from './fixtures/clock.mjs';
+
+// B-372: one fixed clock (a Monday morning) for this process, the server in it and the page. On the real clock, on a
+// Monday from 00:00 to 05:00 the night queue's work went to the night begun on Sunday, outside the week view.
+const CLOCK = pinClock();
 
 const UNSCHEDULED = {
   en: {
@@ -87,6 +92,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
     const button = (id) => `document.querySelector('[data-testid="${id}"] button')`;
     try {
       await browser(async ({ page, evaluate, until, errors }) => {
+        await page('Page.addScriptToEvaluateOnNewDocument', { source: CLOCK });
         const login = await (
           await fetch(origin + '/api/session/codes', {
             method: 'POST',

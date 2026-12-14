@@ -8,10 +8,11 @@ The rules are split by trigger so an agent reads only what its task needs (F-076
 
 | Read before you | File | Sections |
 |---|---|---|
-| change any record | [records](backlog/records.md), with [human action](backlog/human-action.md) and [estimates](backlog/estimates.md) "Effort" | Record and evidence requirements (incl. "A bug fix starts with a failing test"), Records kept as JSON (fields and derived values), Visual cues and table integrity |
+| change any record | [records](backlog/records.md), with [human action](backlog/human-action.md) and [estimates](backlog/estimates.md) "Effort" | Record and evidence requirements (incl. "A bug fix starts with a failing test"), Records kept as JSON (fields, incl. mock, and derived values), Visual cues and table integrity |
 | write or change a human-action line or the Issue / Reproduce / Check table | [human action](backlog/human-action.md) | Human-action line |
 | add or start a step | [steps](backlog/steps.md) | Owner steps and the steps table, Optional explicit tasks and source-owned records |
 | plan a feature up front or change an adopted plan | [feature plans](backlog/feature-plans.md) | Optional upfront feature plans |
+| record, build or close a feature with an approved mock | [feature plans](backlog/feature-plans.md) | Approved mocks |
 | set effort, close a step or re-estimate open steps | [estimates](backlog/estimates.md) | Effort, Estimate calibration |
 | reconcile the backlog or review records | [review](backlog/review.md) | When to update and review, Review procedure |
 | move the ledger header, add a backlog reconcile entry or edit Other changes (not with live views) | [ledger header](backlog/ledger-header.md) | Ledger header |

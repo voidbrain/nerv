@@ -916,6 +916,14 @@ Kept implemented: 30 with an owner, live or device check; 135 held by their own 
 
 F-203, added 2026-12-10 from a branch cut before the migration, was still a legacy Markdown record: work-items migrate converted it (the built view is unchanged but for the empty Components and Decisions rows); 🦺 project-harness:B-164 asks check:work to refuse such a record.
 
+## 2026-12-14 — 🦺 Harness 13.2.0 reconcile
+
+Owner-instructed ecosystem reconcile (coordinator:B-030-T03 waits on its tar fix). B-371-T01: 13.1.1 → 13.2.0, ten copied files from the tag (backlog-index, check-backlog, check-freshness, merge-when-green, new, work-items, work-usage, backlog-views.yml, parallel-work, session-start); template diffs carried into BACKLOG-RULES, backlog/records and backlog/feature-plans; CI's work-items check step gets GH_TOKEN (B-167). Not reconciled: tools/verification.mjs (B-275-T02). No new friction sample.
+
 ## 2026-12-14 — merge train #1611
 
 Merge train #1611: #1608, #1609, merged together from main and tested by one CI run; each PR keeps its own merge commit and its own record names.
+
+## 2026-12-14 — merge train #1615
+
+Merge train #1615: #1596, #1587, #1603, merged together from main and tested by one CI run; each PR keeps its own merge commit and its own record names.

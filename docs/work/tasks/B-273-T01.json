@@ -4,7 +4,7 @@
   "parent": "B-273",
   "title": "CLI tests never read the developer's real lifecycle journal",
   "goal": "CLI tests never read the developer's real lifecycle journal",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "B-273-T01: a failing test first: a CLI command given a temporary data folder, with an unresolved operation in a fake user home, still runs; the guard reads the lifecycle area of the service the command would act on (or the test fixture sets an isolated user home), and the installed service keeps its guard",
     "2026-12-09 ~09:30, again: 22 CLI tests failed in a records-only worktree (kaji, live-index, mcp, memory, model-setup, modules) with 'Lifecycle operation is unresolved'; test/kaji.test.ts passed on its own minutes later",
@@ -28,10 +28,10 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "1.5 h agent",
-    "basis": "Estimated 2026-12-08 at agent speed. Not a measurement.",
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-08 at agent speed. Not a measurement. 2026-12-14: implemented in #1603; closes on merge with green CI.",
     "reviewed": "2026-12-08",
-    "agentHours": 1.5
+    "agentHours": 0
   },
   "category": "code",
   "prs": [
@@ -45,6 +45,10 @@
     {
       "pr": 1366,
       "note": "recorded"
+    },
+    {
+      "pr": 1603,
+      "note": "fix (B-365)"
     }
   ],
   "areas": [

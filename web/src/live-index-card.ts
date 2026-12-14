@@ -28,8 +28,10 @@ import { areaTokens, chainGaps, type ChainGap, refName, repoMark } from '../../s
 import {
   isOwnersStep,
   inProjects,
+  keepDoneNodes,
   liveIndexAgeMinutes,
   matchesFound,
+  mergeWorkGraphParts,
   outsideHits,
   recordStep,
   runningStepIds,
@@ -261,6 +263,11 @@ function readSideHidden(): boolean {
               <p>{{ t().liNotSetUp }}</p>
               <pre><code>{{ graphCommands() }}</code></pre>
             }
+          }
+          @if (doneLoading()) {
+            <p class="meta" data-testid="wg-done-loading">{{ t().wgDoneLoading }}</p>
+          } @else if (doneFailed()) {
+            <p class="warn" data-testid="wg-done-failed">{{ t().wgDoneFailed }}</p>
           }
         </div>
         @if (!graphView() && !graphProblem()) {
@@ -1100,6 +1107,12 @@ export class LiveIndexCard implements OnInit {
   protected readonly graphProblem = signal('');
   protected readonly reading = signal(false);
   protected readonly graphReading = signal(false);
+  /** F-214-T02: the closed steps read after the open part was drawn, and whether that read failed. */
+  protected readonly doneLoading = signal(false);
+  protected readonly doneFailed = signal(false);
+  /** F-214-T02: each graph read's number and filters, so a later read wins and a refresh keeps the drawn done steps. */
+  private graphRead = 0;
+  private graphFilters: string | null = null;
   private readonly readAt = signal(0);
   protected readonly ready = computed(() => {
     const v = this.view();
@@ -1563,24 +1576,62 @@ export class LiveIndexCard implements OnInit {
       const params = new URLSearchParams();
       if (this.filterLane()) params.set('lane', this.filterLane());
       if (this.filterTarget()) params.set('target', this.filterTarget());
-      const qs = params.toString() ? `?${params.toString()}` : '';
-      const v = (await this.session.request(`live-index/graph${qs}`)) as LiveIndexGraphView;
+      const filters = params.toString();
+      const read = ++this.graphRead;
+      // F-214-T02: the open steps first; the closed ones follow in the background (readDone).
+      params.set('part', 'open');
+      const v = (await this.session.request(`live-index/graph?${params.toString()}`)) as LiveIndexGraphView;
       if (v.state === 'off') void this.modules.load();
-      if (v.state === 'ready' && !this.filterTarget())
-        this.goals.set(v.graph.nodes.map((n) => ({ id: n.id, title: n.title })));
+      const drawn = this.graphView();
+      const open = v.state === 'ready' && v.part === 'open' ? v : null;
+      const shown =
+        open && drawn?.state === 'ready' && this.graphFilters === filters
+          ? { ...open, graph: keepDoneNodes(open.graph, drawn.graph) }
+          : v;
+      if (shown.state === 'ready' && !this.filterTarget())
+        this.goals.set(shown.graph.nodes.map((n) => ({ id: n.id, title: n.title })));
+      this.doneFailed.set(false);
+      this.doneLoading.set(!!open);
       void this.session
         .request('live-index/queue-batches')
         .then((r) => this.stepQueue.set(stepQueues((r as { batches?: QueueBatch[] }).batches ?? [])))
         .catch(() => {
           /* not read: no step shows a queue */
         });
-      this.graphView.set(v);
+      this.graphView.set(shown);
+      this.graphFilters = filters;
       this.graphProblem.set('');
+      if (open) void this.readDone(filters, read, open);
     } catch (e) {
       this.graphView.set(null);
       this.graphProblem.set(e instanceof Error ? e.message : 'Request failed');
     } finally {
       this.graphReading.set(false);
+    }
+  }
+
+  /**
+   * F-214-T02: the closed steps after the open part is drawn, merged in place: the drawn steps keep their order and
+   * the views that show closed work fill in. A newer graph read discards it; a failure keeps the open part and says so.
+   */
+  private async readDone(filters: string, read: number, open: Extract<LiveIndexGraphView, { state: 'ready' }>) {
+    const params = new URLSearchParams(filters);
+    params.set('part', 'done');
+    let ok = false;
+    try {
+      const d = (await this.session.request(`live-index/graph?${params.toString()}`)) as LiveIndexGraphView;
+      if (read !== this.graphRead || d.state !== 'ready') return;
+      const graph = mergeWorkGraphParts([open.graph, d.graph]);
+      this.graphView.set({ ...open, graph, part: 'all' });
+      if (!this.filterTarget()) this.goals.set(graph.nodes.map((n) => ({ id: n.id, title: n.title })));
+      ok = true;
+    } catch {
+      /* said below: the open part stays */
+    } finally {
+      if (read === this.graphRead) {
+        this.doneLoading.set(false);
+        this.doneFailed.set(!ok);
+      }
     }
   }
 

@@ -217,7 +217,7 @@ try {
     !(command === 'root-migration' && args[0] !== 'apply') &&
     !(command === 'service' && args[0] === 'status')
   )
-    await guardLocalService(home, command === 'serve' || command === 'launch');
+    await guardLocalService(home, command === 'serve' || command === 'launch', command === 'service');
   if (command === 'root-migration') {
     console.log(JSON.stringify(await rootMigrationCommand(home, args), null, 2));
   } else if (command === 'backup') {

@@ -3,7 +3,7 @@
     "path": "../project-harness",
     "repo": "https://github.com/voidbrain/project-harness"
   },
-  "version": "13.1.1",
+  "version": "13.2.0",
   "stacks": [
     "core",
     "angular"
@@ -554,7 +554,7 @@
         },
         {
           "file": ".github/workflows/codeql.yml",
-          "what": "Pinned checkout and CodeQL init/autobuild/analyze actions (B-139)"
+          "what": "Pinned checkout and CodeQL init/autobuild/analyze/upload-sarif actions (B-139, B-305)"
         },
         {
           "file": "test/ci-pins.test.mjs",
