@@ -351,7 +351,6 @@
         "test/running-agents.browser.mjs",
         "test/workshop-river-folds.browser.mjs",
         "test/workshop-river-mock.browser.mjs",
-        "test/workshop-river-panels.browser.mjs",
         "test/workshop-river-phone-height.browser.mjs",
         "test/workshop-mock.browser.mjs",
         "test/timeline-step-cards.browser.mjs",
@@ -380,7 +379,8 @@
         "test/combobox-popover.browser.mjs",
         "test/simple-page-language.browser.mjs",
         "test/health-diagnostics.browser.mjs",
-        "test/reminders-inbox.browser.mjs"
+        "test/reminders-inbox.browser.mjs",
+        "test/workshop-river-panels.browser.mjs"
       ],
       "families": [
         "dashboard-operator",
