@@ -1009,7 +1009,8 @@ function readRiverLines(): boolean {
                   <label
                     class="wg-pick"
                     data-testid="wg-pick"
-                    [style.left.px]="layoutChoice().kind === 'list' ? p.x + p.width - 118 : p.x + 4"
+                    [style.left.px]="layoutChoice().kind === 'list' ? null : p.x + 4"
+                    [style.right.px]="layoutChoice().kind === 'list' ? layout().width - p.x - p.width + 90 : null"
                     [style.top.px]="p.y + p.height - 28"
                   >
                     <input
@@ -1149,7 +1150,7 @@ function readRiverLines(): boolean {
                     }
                     <span class="wg-node-meta"><span role="img" [attr.aria-label]="t().wgOwnTime">⏱</span> {{ nodeHours(p.node) }}</span>
                   </span>
-                  <span class="wg-node-title" aria-hidden="true" [attr.title]="p.node.title">@for (part of titleParts(p.node.title); track $index) {@if (part.mark) {<mark>{{ part.text }}</mark>} @else {{{ part.text }}}}@if (layoutChoice().kind === 'list' && rowRecap(p.node, p.width); as r) {<span class="wg-row-recap" data-testid="wg-row-recap"> · {{ r }}</span>}</span>
+                  <span class="wg-node-title" aria-hidden="true" [attr.title]="p.node.title">@for (part of titleParts(p.node.title); track $index) {@if (part.mark) {<mark>{{ part.text }}</mark>} @else {{{ part.text }}}}@if (layoutChoice().kind === 'list' && rowRecap(p.node, p.width - listControls()); as r) {<span class="wg-row-recap" data-testid="wg-row-recap"> · {{ r }}</span>}</span>
                   <!-- The wait before it and the slack on a line of their own, so the top line keeps the hours whole. -->
                   @if (startsShort(p.node) || prereqShort(p.node) || slackShort(p.node) || cardWorking(p.node.id) || queues().has(p.node.id) || macroShort(p.node) || p.node.runner) {
                     <span class="wg-node-time" aria-hidden="true">
@@ -3204,7 +3205,7 @@ export class WorkGraphView {
     () => this.mode() === 'tree' || (this.mode() === 'graph' && this.layoutChoice().kind !== 'treemap'),
   );
   /** B-395, B-396: the room a List row keeps on its right for its move and menu buttons, and its checkbox in Select. */
-  protected readonly listControls = computed(() => (this.moveUsed() ? (this.picking() ? 122 : 90) : 0));
+  protected readonly listControls = computed(() => (this.moveUsed() ? (this.picking() ? 140 : 90) : 0));
   /** F-164-T39: the picked areas ("repo:area"): only their cards show, each with its place in its area. */
   readonly areas = input<readonly string[]>([]);
   /** B-233: the areas list, so a Your turn row names its area; the ID stands in when the list has no name for it. */

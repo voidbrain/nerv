@@ -73,6 +73,9 @@ for (const scheme of /** @type {const} */ (['dark', 'light'])) {
             `document.querySelector('[data-testid="wg-pick-mode"] button, button[data-testid="wg-pick-mode"]').click()`,
           );
           await until(`document.querySelectorAll('[data-testid="wg-pick"]').length === 4`, 10000);
+          // A picked step shows its number beside the checkbox: it must stay clear of the buttons too.
+          await evaluate(`document.querySelector('[data-testid="wg-pick"] input').click()`);
+          await until(`!!document.querySelector('[data-testid="wg-pick-n"]')`, 5000);
 
           const rows = await evaluate(`[...document.querySelectorAll('.wg-node.wg-row')].map((card) => {
           const stepId = card.dataset.nodeId.split(':')[1];
@@ -86,6 +89,7 @@ for (const scheme of /** @type {const} */ (['dark', 'light'])) {
             stepId,
             stateClear: !${OVERLAP}(box(card.querySelector('.wg-row-state')), move),
             textClear: words.every((w) => !${OVERLAP}(w, move) && !${OVERLAP}(w, pick)),
+            pickClear: !${OVERLAP}(pick, move),
             moveInside: inside(move),
             pickInside: inside(pick),
           };
@@ -94,6 +98,7 @@ for (const scheme of /** @type {const} */ (['dark', 'light'])) {
             assert.ok(r.stateClear, `B-395: ${r.stepId}'s state word is clear of its buttons`);
             assert.ok(r.textClear, `B-395: ${r.stepId}'s title is clear of its buttons and checkbox`);
             assert.ok(r.moveInside, `B-395: ${r.stepId}'s buttons are inside the row`);
+            assert.ok(r.pickClear, `B-396: ${r.stepId}'s checkbox and number are clear of its buttons`);
             assert.ok(r.pickInside, `B-396: ${r.stepId}'s checkbox is inside the row`);
           }
 
