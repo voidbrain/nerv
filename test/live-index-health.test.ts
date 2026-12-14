@@ -17,6 +17,7 @@ import {
   versionMark,
   procedureCell,
   procedureColumns,
+  projectProcedures,
   readHealthAnswer,
   summaryRows,
 } from '../src/workshop-health.ts';
@@ -339,6 +340,42 @@ describe('F-166-T07 the project table and the solution-wide table', () => {
     assert.deepEqual(procedureCell(alpha, 'ci'), { state: 'overdue', last: '2026-12-01' });
     assert.deepEqual(procedureCell(beta, 'ci'), { state: 'never run', last: null });
     assert.equal(procedureCell(beta, 'coverage'), null);
+  });
+});
+
+describe('F-166-T24 the project panel lists every procedure the project runs, in the columns order', () => {
+  it('gives each review and check its state, last and next run, and leaves out what the project does not run', () => {
+    const answer = {
+      version: 1,
+      projects: [
+        {
+          repo: 'alpha',
+          harnessVersion: null,
+          lastAudit: null,
+          reviews: [{ kind: 'audit', last: '2026-12-01', days: 7, due: '2026-12-08', overdue: false }],
+          activities: [
+            { kind: 'ci', trigger: 'event', last: '2026-12-02', next: '2026-12-09', state: 'due', evidence: null },
+          ],
+        },
+        {
+          repo: 'beta',
+          harnessVersion: null,
+          lastAudit: null,
+          reviews: [{ kind: 'skills', last: null, days: 30, due: null, overdue: true }],
+          activities: [{ kind: 'ci', trigger: 'event', last: null, next: null, state: 'never run', evidence: null }],
+        },
+      ],
+    };
+    const projects = readHealthAnswer(answer).projects;
+    const columns = procedureColumns(projects);
+    assert.deepEqual(projectProcedures(projects[0], columns), [
+      { kind: 'ci', state: 'due', last: '2026-12-02', next: '2026-12-09' },
+      { kind: 'audit', state: 'fine', last: '2026-12-01', next: '2026-12-08' },
+    ]);
+    assert.deepEqual(projectProcedures(projects[1], columns), [
+      { kind: 'ci', state: 'never run', last: null, next: null },
+      { kind: 'skills', state: 'overdue', last: null, next: null },
+    ]);
   });
 });
 
