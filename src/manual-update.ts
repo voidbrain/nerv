@@ -1,5 +1,6 @@
 import { dataHome } from './config.ts';
 import {
+  AGENT_JOBS_RUNNING,
   applyService,
   macServiceHost,
   planService,
@@ -9,6 +10,7 @@ import {
   type ServiceReceipt,
 } from './node-lifecycle-execution.ts';
 import { parseUpdateChannel, type UpdateAvailability, type UpdateChannel } from './update-availability.ts';
+import type { Drained } from './update-drain.ts';
 
 /** `started`: the update was handed to the updater outside the service (B-108); its result arrives after the restart. */
 export type ManualUpdateOutcome = 'completed' | 'refused' | 'uncertain' | 'started';
@@ -40,6 +42,11 @@ export interface ManualUpdateDeps {
   stopFirst?: boolean;
   /** Bring the target revision into the managed checkout first: the lifecycle admits only a commit it can read. */
   fetchRevision?: (revision: string) => Promise<void>;
+  /**
+   * F-226: the outside updater drains NERV (no new coding job starts) and waits for the running jobs instead of being
+   * refused by them; the drain is kept until the update ends.
+   */
+  drain?: () => Promise<Drained>;
 }
 
 /** The planner's blocker for a running service: the only one the outside updater resolves itself, by stopping it. */
@@ -86,6 +93,20 @@ function receiptAbsent(deps: ManualUpdateDeps, host: ServiceHost, digest: string
 export async function executeManualUpdate(
   deps: ManualUpdateDeps,
   input: { channel?: string; revision?: string } = {},
+): Promise<ManualUpdateResult> {
+  // F-226: a drain taken for this update ends with it, whatever the outcome.
+  let release: (() => void) | undefined;
+  try {
+    return await updateOnce(deps, input, (r) => (release = r));
+  } finally {
+    release?.();
+  }
+}
+
+async function updateOnce(
+  deps: ManualUpdateDeps,
+  input: { channel?: string; revision?: string },
+  drained: (release: () => void) => void,
 ): Promise<ManualUpdateResult> {
   const channel = parseUpdateChannel(input.channel);
   if (input.revision !== undefined && !/^[a-f0-9]{40}$/.test(input.revision)) {
@@ -165,7 +186,23 @@ export async function executeManualUpdate(
       }
     }
     // Refuse before stopping anything when the update would be refused for any other reason than the running service.
-    const preview = await (deps.plan ?? planService)(host, 'update', targetRevision);
+    let preview = await (deps.plan ?? planService)(host, 'update', targetRevision);
+    // F-226: running coding jobs are waited for, not refused. The drain is taken even when none runs, so none starts
+    // between this plan and the stop; any other blocker refuses first, before a wait.
+    const jobs = (b: string) => b.startsWith(AGENT_JOBS_RUNNING);
+    if (deps.drain && preview.blockers.every((b) => b === STOP_FIRST || jobs(b))) {
+      const drain = await deps.drain();
+      if (!drain.ok)
+        return {
+          outcome: 'refused',
+          channel,
+          revision: targetRevision,
+          reasons: drain.reasons,
+          recovery: [...drain.recovery, 'Nothing was stopped; NERV keeps running the current revision.'],
+        };
+      drained(drain.release);
+      if (preview.blockers.some(jobs)) preview = await (deps.plan ?? planService)(host, 'update', targetRevision);
+    }
     const other = preview.blockers.filter((b) => b !== STOP_FIRST);
     if (other.length)
       return {

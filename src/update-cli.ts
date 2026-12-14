@@ -1,14 +1,31 @@
-import type { ServiceHost } from './node-lifecycle-execution.ts';
+import { spawn } from 'node:child_process';
+import { openSync } from 'node:fs';
+import { join } from 'node:path';
+import { databasePath } from './config.ts';
+import { clearDrain } from './eva-jobs.ts';
+import { liveDatabase, type ServiceHost } from './node-lifecycle-execution.ts';
 import { linuxServiceHost } from './node-lifecycle-linux.ts';
 import { macServiceHost } from './node-lifecycle-mac.ts';
 import { windowsServiceHost } from './node-lifecycle-windows.ts';
 import { lifecycleGit, nervUpdate } from './nerv-update.ts';
 import { writeUpdaterResult } from './updater-result.ts';
+import { markUpdaterRunning, markUpdaterStep } from './updater-status.ts';
+import { drainingLine } from './update-drain.ts';
 
-const USAGE = 'Usage: nerv update [--check | --release-stop FENCE]';
+const USAGE = 'Usage: nerv update [--check | --release-stop FENCE | --background | --cancel-drain]';
 
-/** `--check`, or `--release-stop FENCE` alone with a positive safe-integer fence (B-270); anything else is the usage. */
-export function updateArgs(args: string[]): { check: boolean; releaseStop?: number } {
+/**
+ * `--check`, or `--release-stop FENCE` alone with a positive safe-integer fence (B-270), or `--background` or
+ * `--cancel-drain` alone (F-226); anything else is the usage.
+ */
+export function updateArgs(args: string[]): {
+  check: boolean;
+  releaseStop?: number;
+  background?: true;
+  cancelDrain?: true;
+} {
+  if (args.length === 1 && args[0] === '--background') return { check: false, background: true };
+  if (args.length === 1 && args[0] === '--cancel-drain') return { check: false, cancelDrain: true };
   if (args[0] === '--release-stop') {
     const fence = args.length === 2 && /^[1-9]\d*$/.test(args[1]!) ? Number(args[1]) : NaN;
     if (!Number.isSafeInteger(fence)) throw Error(USAGE);
@@ -23,6 +40,33 @@ export async function updateCommand(args: string[], home: string): Promise<void>
   const options = updateArgs(args);
   if (!['darwin', 'linux', 'win32'].includes(process.platform))
     throw Error('nerv update supports macOS, Linux and Windows only; nothing was changed.');
+  // F-226: the waiting update sees its drain gone and stops without changing anything.
+  if (options.cancelDrain) {
+    const db = liveDatabase(databasePath(home), false);
+    try {
+      console.log(
+        clearDrain(db)
+          ? 'Drain cancelled: NERV starts coding jobs again; the waiting update stops without changing anything.'
+          : 'No drain is in progress; nothing was changed.',
+      );
+    } finally {
+      db.close();
+    }
+    return;
+  }
+  // F-226: the same update in its own session, so it outlives this terminal while it drains; its output is the log.
+  if (options.background) {
+    const log = join(home, 'updater.log');
+    const child = spawn(process.execPath, [...process.execArgv, process.argv[1]!, 'update'], {
+      detached: true,
+      stdio: ['ignore', openSync(log, 'a'), openSync(log, 'a')],
+    });
+    child.unref();
+    console.log(
+      `nerv update runs in the background (pid ${child.pid}); its output goes to ${log} and the inbox reports the result. \`nerv update --cancel-drain\` cancels a drain.`,
+    );
+    return;
+  }
   // The host resolves the install folder (~/.nerv-app, or NERV_INSTALL), not the checkout this command runs from.
   const host: ServiceHost =
     process.platform === 'win32'
@@ -35,6 +79,13 @@ export async function updateCommand(args: string[], home: string): Promise<void>
       host,
       git: lifecycleGit,
       writeResult: (result) => writeUpdaterResult(home, result),
+      // F-226: the Health page shows the run and, while it drains, which jobs it waits for.
+      onStart: (run) => markUpdaterRunning(home, run),
+      onDrainWait: (wait) => {
+        const line = drainingLine(wait);
+        console.log(line);
+        markUpdaterStep(home, line);
+      },
     },
     options,
   );

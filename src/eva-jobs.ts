@@ -3,6 +3,7 @@ import type { DatabaseSync } from 'node:sqlite';
 import type { Ledger } from './ledger.ts';
 import { transaction } from './sqlite-transaction.ts';
 import type { Eva03JobResult, Eva03LedgerEvent } from './eva-runner.ts';
+import { formatDate } from './dates.ts';
 
 /**
  * F-049-T13: durable receipts for EVA-03 jobs (decisions/eva-runner.md, "Worker recovery join"). A receipt is written
@@ -49,6 +50,72 @@ export class EvaLockedError extends Error {
   }
 }
 
+/**
+ * F-226: NERV drains for an update (owner 2026-12-14). While a drain is held no EVA job begins, so the running ones can
+ * finish and the update can stop the service without killing agent work. The drain belongs to the updater process that
+ * took it: once that process is gone the drain holds nothing.
+ */
+export interface EvaDrain {
+  readonly reason: string;
+  readonly started: string;
+  readonly owner: number;
+}
+
+export class EvaDrainingError extends Error {
+  readonly drain: EvaDrain;
+  constructor(drain: EvaDrain, suffix = '') {
+    super(
+      `NERV is draining for an ${drain.reason} since ${formatDate(drain.started, 'en').time}: no new coding job starts ` +
+        `until it ends (\`nerv update --cancel-drain\` cancels the drain).${suffix}`,
+    );
+    this.name = 'EvaDrainingError';
+    this.drain = drain;
+  }
+}
+
+const DRAIN_SCHEMA =
+  'CREATE TABLE IF NOT EXISTS eva_drain(id INTEGER PRIMARY KEY CHECK(id=1),reason TEXT NOT NULL,started TEXT NOT NULL,' +
+  'owner INTEGER NOT NULL,owner_started TEXT NOT NULL)';
+
+/** The drain in force, or undefined: none, or its updater has exited. */
+export function activeDrain(
+  db: DatabaseSync,
+  runnerRunning: (pid: number, started: string) => boolean = sameProcessRunning,
+): EvaDrain | undefined {
+  if (!db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='eva_drain'").get()) return undefined;
+  const row = db.prepare('SELECT reason,started,owner,owner_started FROM eva_drain WHERE id=1').get() as
+    { reason: string; started: string; owner: number; owner_started: string } | undefined;
+  if (!row || !runnerRunning(row.owner, row.owner_started)) return undefined;
+  return { reason: row.reason, started: row.started, owner: row.owner };
+}
+
+/** Takes the drain for this process (`owner` in tests); refused while another live updater holds one. */
+export function requestDrain(db: DatabaseSync, reason: string, now = new Date(), owner = process.pid): EvaDrain {
+  db.exec(DRAIN_SCHEMA);
+  return transaction(db, () => {
+    const held = activeDrain(db);
+    if (held && held.owner !== owner)
+      throw new Error(`An update is already draining NERV (pid ${held.owner}); wait for it or cancel its drain.`);
+    db.prepare('INSERT OR REPLACE INTO eva_drain VALUES(1,?,?,?,?)').run(
+      reason,
+      now.toISOString(),
+      owner,
+      processStarted(owner) ?? '',
+    );
+    return { reason, started: now.toISOString(), owner };
+  });
+}
+
+/** Ends the drain: this owner's only, or any (`nerv update --cancel-drain`). True when one was removed. */
+export function clearDrain(db: DatabaseSync, owner?: number): boolean {
+  if (!db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='eva_drain'").get()) return false;
+  const r =
+    owner === undefined
+      ? db.prepare('DELETE FROM eva_drain').run()
+      : db.prepare('DELETE FROM eva_drain WHERE owner=?').run(owner);
+  return r.changes > 0;
+}
+
 interface Row {
   runner: number;
   runner_started: string;
@@ -80,6 +147,7 @@ export class EvaJobs {
       hash TEXT NOT NULL,state TEXT NOT NULL,started TEXT NOT NULL,ended TEXT,detail TEXT,runner INTEGER NOT NULL DEFAULT 0,
       runner_started TEXT NOT NULL DEFAULT '');
       CREATE INDEX IF NOT EXISTS eva_jobs_lock ON eva_jobs(lock_key,state);`);
+    db.exec(DRAIN_SCHEMA);
   }
 
   receipt(id: string): EvaReceipt | undefined {
@@ -94,9 +162,13 @@ export class EvaJobs {
     );
   }
 
-  /** Writes the receipt and takes the lock before anything runs; refuses a replay and a held resource. */
+  /** Writes the receipt and takes the lock before anything runs; refuses a drain, a replay and a held resource. */
   begin(job: { id: string; sortieId: string; key: string; hash: string }, now = new Date()): EvaReceipt {
     return transaction(this.db, () => {
+      // F-226: read in the same write transaction as the insert, so a job either began before the drain (and the
+      // updater waits for it) or is refused.
+      const drain = activeDrain(this.db);
+      if (drain) throw new EvaDrainingError(drain);
       const seen = this.receipt(job.id);
       if (seen) throw new EvaReplayError(seen);
       const holder = this.db

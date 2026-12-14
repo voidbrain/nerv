@@ -1,5 +1,6 @@
 import { writeUpdaterResult } from './updater-result.ts';
-import { markUpdaterFailed, markUpdaterRunning, withUpdaterSteps } from './updater-status.ts';
+import { markUpdaterFailed, markUpdaterRunning, markUpdaterStep, withUpdaterSteps } from './updater-status.ts';
+import { drainingLine } from './update-drain.ts';
 import type { ManualUpdateResult } from './manual-update.ts';
 import { executeManualUpdate } from './manual-update.ts';
 import { lifecycleGit, outsideUpdaterDeps } from './nerv-update.ts';
@@ -141,7 +142,15 @@ export async function nodesCommand(args: string[], runner: CommandRunner = runNo
       markUpdaterRunning(dataHome(), run);
       try {
         result = await executeManualUpdate(
-          withUpdaterSteps(dataHome(), outsideUpdaterDeps({ host, git: lifecycleGit })),
+          withUpdaterSteps(
+            dataHome(),
+            outsideUpdaterDeps({
+              host,
+              git: lifecycleGit,
+              // F-226: while it drains, the Health page shows which coding jobs the update waits for.
+              onDrainWait: (wait) => markUpdaterStep(dataHome(), drainingLine(wait)),
+            }),
+          ),
           {
             revision: run.revision,
             ...(values.has('channel') ? { channel: values.get('channel')! } : {}),

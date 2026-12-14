@@ -50,6 +50,9 @@ const LEASES_SCHEMA = `CREATE TABLE IF NOT EXISTS coding_model_leases(
   model TEXT NOT NULL,
   started TEXT NOT NULL)`;
 
+/** F-226: a coding job's time limit; the update's drain waits at most this long after the newest job started. */
+export const CODING_JOB_TIMEOUT_MS = 30 * 60_000;
+
 /** The newest jobs whose output the service keeps for the dashboard. */
 const KEEP_RECENT = 20;
 

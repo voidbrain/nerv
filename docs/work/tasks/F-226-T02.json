@@ -1,0 +1,40 @@
+{
+  "version": 1,
+  "id": "F-226-T02",
+  "parent": "F-226",
+  "title": "Telegram says NERV is draining for update, and a lifecycle stop or uninstall drains too",
+  "goal": "Telegram says NERV is draining for update, and a lifecycle stop or uninstall drains too",
+  "status": "planned",
+  "acceptance": [
+    "A drain taken by the updater reaches Telegram once (the jobs waited for, the latest time, how to cancel) and its end once; F-226-T01 shows it only in the terminal and on the Health page",
+    "The lifecycle stop and uninstall (nodes lifecycle-inspect/apply, and nerv service stop, which today unloads the service without checking running coding jobs) drain like nerv update instead of refusing; tests across the stop and the job gate"
+  ],
+  "dependsOn": [
+    "F-226-T01"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "3 h agent",
+    "basis": "Estimated 2026-12-14 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-14",
+    "agentHours": 3
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "updates-and-reliability"
+  ]
+}

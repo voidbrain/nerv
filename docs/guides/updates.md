@@ -34,7 +34,12 @@ It ends with `Outcome: completed.` and the revision, or with the outcome, `Why:`
 
 ### A stop that did not finish
 
-While a coding-agent job runs, `nerv update` refuses before stopping anything and names the job: wait for it to finish (`nerv eva jobs` lists it), then run `nerv update` again. An update never ends running agent work.
+While coding-agent jobs run, `nerv update` drains NERV (F-226): no new coding job starts (a job card approved meanwhile stays pending), the running ones finish, then the update runs and NERV starts jobs again. It prints the jobs it waits for and the latest time it waits (each job's 30-minute limit plus 5 minutes); past that it gives up and changes nothing. An update never ends running agent work. The Health page shows the drain as the update's step.
+
+```bash
+nerv update --background    # the same update in its own session; output in ~/.nerv/updater.log
+nerv update --cancel-drain  # NERV starts jobs again; the waiting update stops without changing anything
+```
 
 The stop gives the processes it planned to stop a few seconds to exit, then sends SIGTERM, then SIGKILL, only to the service's own processes and only while each is still the process it saw before the stop. A detached agent job or a foreground `nerv serve` and its children never get a signal. If a planned process still runs, the stop fails and every later update or start is refused until it is released. `nerv update` then says so: while a planned process is alive it names its pid; once nothing is alive it prints the command to run:
 

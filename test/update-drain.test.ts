@@ -81,7 +81,7 @@ describe('F-226: the job start gate', () => {
   it('a second live updater cannot take a drain another one holds', () => {
     const f = fixture();
     try {
-      requestDrain(f.store.db, 'update');
+      requestDrain(f.store.db, 'update', new Date(), process.ppid);
       assert.throws(() => requestDrain(f.store.db, 'update'), /already draining/);
     } finally {
       f.done();
@@ -146,7 +146,8 @@ function lifecycle(dbPath: string) {
 
 const updateDeps = (f: ReturnType<typeof fixture>, life: ReturnType<typeof lifecycle>, drain: () => unknown) => ({
   resolveUpdate: async () => ({ status: 'update-available', availableRevision: REV }) as never,
-  lifecycleHost: () => ({ context: {} }) as unknown as ServiceHost,
+  lifecycleHost: () =>
+    ({ context: {}, inspect: async () => ({ registration: 'owned', runtime: 'owned' }) }) as unknown as ServiceHost,
   stopFirst: true,
   plan: life.plan,
   applyPlan: life.applyPlan,
@@ -246,18 +247,25 @@ describe('F-226: the join, nerv update across the lifecycle and the job start ga
     const f = fixture();
     try {
       const s = f.sortie();
-      const started = new Date(Date.now() - CODING_JOB_TIMEOUT_MS - DRAIN_GRACE_MS - 60_000);
+      const started = new Date('2026-12-14T10:00:00.000Z');
       f.jobs.begin({ id: 'stuck-job', sortieId: s, key: 'coding:nerv', hash: 'h' }, started);
       const life = lifecycle(f.dbPath);
       let until = '';
+      let clock = started.getTime() + 60_000;
       const result = await executeManualUpdate(
         updateDeps(f, life, () =>
-          drainForUpdate({ open: f.open, onWait: (w) => (until = w.until), sleep: async () => {} }),
+          drainForUpdate({
+            open: f.open,
+            now: () => new Date(clock),
+            onWait: (w) => (until = w.until),
+            // The job never ends: the clock passes the bound.
+            sleep: async () => void (clock += CODING_JOB_TIMEOUT_MS + DRAIN_GRACE_MS),
+          }),
         ),
         { revision: REV },
       );
       assert.equal(result.outcome, 'refused');
-      assert.match(result.reasons.join(' '), /stuck-job.*time limit/s);
+      assert.match(result.reasons.join(' '), /time limit: stuck-job/);
       assert.equal(until, new Date(started.getTime() + CODING_JOB_TIMEOUT_MS + DRAIN_GRACE_MS).toISOString());
       assert.ok(!life.order.some((o) => o.startsWith('apply')));
       assert.equal(f.jobs.receipt('stuck-job')!.state, 'running', 'running agent work is never killed');
@@ -297,7 +305,10 @@ describe('F-226: the join, nerv update across the lifecycle and the job start ga
 describe('F-226: what the owner sees', () => {
   it('the waiting line names the jobs and the latest time, for the terminal and the Health step', () => {
     const line = drainingLine({ jobs: ['a-1', 'b-2'], until: '2026-12-14T21:30:00.000Z' });
-    assert.match(line, /^Draining for update: no new coding job starts; waiting for a-1, b-2 until \d\d:\d\d at the latest/);
+    assert.match(
+      line,
+      /^Draining for update: no new coding job starts; waiting for a-1, b-2 until \d\d:\d\d at the latest/,
+    );
   });
 
   it('nerv update takes --background and --cancel-drain, each alone', () => {

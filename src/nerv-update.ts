@@ -1,5 +1,8 @@
+import { existsSync } from 'node:fs';
 import { executeManualUpdate, type ManualUpdateDeps, type ManualUpdateResult } from './manual-update.ts';
-import { command, type ServiceHost } from './node-lifecycle-execution.ts';
+import { databasePath } from './config.ts';
+import { command, liveDatabase, type ServiceHost } from './node-lifecycle-execution.ts';
+import { drainForUpdate, type DrainWait } from './update-drain.ts';
 import { releaseUnresolvedStop, unresolvedStop } from './lifecycle-unresolved-stop.ts';
 import {
   checkUpdateAvailability,
@@ -25,6 +28,10 @@ export interface NervUpdateDeps {
   /** Leaves the result for the restarted service to report in the inbox (B-108-T02). */
   writeResult?: (result: ManualUpdateResult) => void;
   channel?: string;
+  /** F-226: the update begins (shown on the Health page). */
+  onStart?: (run: { channel: string; revision: string }) => void;
+  /** F-226: on each poll while the update drains running coding jobs. */
+  onDrainWait?: (wait: DrainWait) => void;
 }
 
 export interface NervUpdateReport {
@@ -51,9 +58,21 @@ export const lifecycleGit: UpdateGitRunner = retryFetchOnce(async (args, cwd) =>
 });
 
 /** The dependencies of the updater outside the service, shared by `nodes self-update` and `nerv update`. */
-export function outsideUpdaterDeps(deps: Omit<NervUpdateDeps, 'writeResult' | 'channel'>): ManualUpdateDeps {
+export function outsideUpdaterDeps(
+  deps: Omit<NervUpdateDeps, 'writeResult' | 'channel' | 'onStart'>,
+): ManualUpdateDeps {
   const source = deps.host.context.source;
   return {
+    // F-226: wait for running coding jobs, with no new one starting, instead of refusing. With no database nothing
+    // runs a job, so there is nothing to drain.
+    drain: async () => {
+      const path = databasePath(deps.host.context.home);
+      if (!existsSync(path)) return { ok: true, release: () => {} };
+      return drainForUpdate({
+        open: () => liveDatabase(path, false),
+        ...(deps.onDrainWait ? { onWait: deps.onDrainWait } : {}),
+      });
+    },
     resolveUpdate: (channel, refresh) =>
       checkUpdateAvailability({ source, channel, offline: !refresh, runningRevision: null, git: deps.git }),
     lifecycleHost: () => deps.host,
@@ -169,6 +188,7 @@ export async function nervUpdate(
   lines.push(
     `Updating to ${short(target)}: fetch, preview, stop, lifecycle update (backup, rehearsal, build, start, verify).`,
   );
+  deps.onStart?.({ channel: status.availability.channel, revision: target });
   const result = await executeManualUpdate(outsideUpdaterDeps(deps), {
     revision: target,
     channel: status.availability.channel,

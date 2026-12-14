@@ -26,7 +26,7 @@ test('B-270-T01: nerv update refuses a missing, malformed or combined --release-
   ]) {
     assert.throws(
       () => updateArgs(args),
-      /^Error: Usage: nerv update \[--check \| --release-stop FENCE\]$/,
+      /^Error: Usage: nerv update \[--check \| --release-stop FENCE \| --background \| --cancel-drain\]$/,
       args.join(' '),
     );
     await assert.rejects(updateCommand(args, '/nonexistent/neutral-home'), /Usage: nerv update/, args.join(' '));
