@@ -54,5 +54,11 @@
       "kind": "distinct",
       "why": "this step moves the F-090-T12 job view to /coding as it is; F-216-T04 later regroups those parts into the panel tabs"
     }
+  ],
+  "prs": [
+    {
+      "pr": 1703,
+      "note": "recorded"
+    }
   ]
 }
