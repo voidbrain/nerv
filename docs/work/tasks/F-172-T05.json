@@ -1,0 +1,45 @@
+{
+  "version": 1,
+  "id": "F-172-T05",
+  "parent": "F-172",
+  "title": "Blue team: the worker channel's failed signatures and the API's refused Host raise the attack alert",
+  "goal": "The two listeners F-172-T03 left out report to the same rate-limited alert",
+  "status": "planned",
+  "acceptance": [
+    "A failed signature on the worker channel (src/worker-link.ts, verifySigned on upgrade) and, once B-287 has landed, a foreign Host refused with 421 by the API listener each raise the F-172-T03 alert ('kaji-signature', 'local-request'); a failing-first test across each detector and the inbox"
+  ],
+  "dependsOn": [
+    "F-172-T03",
+    "B-287-T01"
+  ],
+  "resources": [
+    "src/worker-link.ts",
+    "src/server.ts",
+    "src/attack-alerts.ts",
+    "test/attack-alerts.test.ts",
+    "docs/work/records/F-172.md"
+  ],
+  "capabilities": [
+    "security",
+    "regression-design"
+  ],
+  "privacy": "Neutral invented data only; no personal data, tokens or private reports in Git.",
+  "validation": [
+    "npm run check:fast",
+    "CI"
+  ],
+  "escalation": [
+    "A material scope or effort increase goes to the owner"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-14 at agent speed from F-172-T03's wiring. Not a measurement.",
+    "reviewed": "2026-12-14",
+    "agentHours": 1
+  },
+  "category": "code",
+  "areas": [
+    "security"
+  ]
+}
