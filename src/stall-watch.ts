@@ -46,7 +46,7 @@ export class StallLedger {
   sync(scan: StallScan, now: Date): void {
     const found = new Set(scan.stalls.map((s) => s.key));
     for (const { key } of this.db.prepare('SELECT key FROM stall_notices').all() as { key: string }[])
-      if (!found.has(key) && !scan.unread.some((p) => key.startsWith(p)))
+      if (!found.has(key) && !scan.unread.some((p) => key === p || (p.endsWith(':') && key.startsWith(p))))
         this.db.prepare('DELETE FROM stall_notices WHERE key=?').run(key);
     for (const s of scan.stalls)
       this.db
@@ -141,7 +141,9 @@ export async function greenPrs(
 
 /** Whether a lander holds the repository: its lock (either name) names a process that still runs. */
 export function landerHeld(repo: string, dir: string, alive: (pid: number) => boolean): boolean {
-  return [`voidbrain@${repo}.lock`, `voidbrain-${repo}.lock`].some((name) => {
+  // The tool lowercases the repository in the lock's name.
+  const name = repo.toLowerCase();
+  return [`voidbrain@${name}.lock`, `voidbrain-${name}.lock`].some((name) => {
     try {
       const pid = (JSON.parse(readFileSync(join(dir, name), 'utf8')) as { pid?: unknown }).pid;
       return Number.isSafeInteger(pid) && (pid as number) > 0 && alive(pid as number);
@@ -168,7 +170,12 @@ export function landCards(db: DatabaseSync, now: Date): Set<string> {
   }[];
   const out = new Set<string>();
   for (const { card } of rows) {
-    const c = JSON.parse(card) as { tool?: unknown; args?: { repo?: unknown; pr?: unknown } };
+    let c: { tool?: unknown; args?: { repo?: unknown; pr?: unknown } };
+    try {
+      c = JSON.parse(card) as typeof c;
+    } catch {
+      continue;
+    }
     if ((c.tool === 'github.land_pr' || c.tool === 'github.train_add') && typeof c.args?.repo === 'string')
       out.add(`${c.args.repo}#${String(c.args.pr)}`);
   }
@@ -199,7 +206,8 @@ export async function readStallInput(s: StallSources, now: Date, timeZone: strin
   const jobs = await s.jobs().catch(() => null);
   const ready = graph?.state === 'ready' ? graph.graph : null;
   // Green PRs are read in the solution's repositories the owner lets NERV code in.
-  const repos = ready ? ready.repos.map((r) => r.id).filter((r) => s.allowlist().includes(r)) : [];
+  const allowed = s.allowlist();
+  const repos = ready ? ready.repos.map((r) => r.id).filter((r) => allowed.includes(r)) : [];
   const green = new Map<string, number[] | null>();
   for (const repo of repos) green.set(repo, await (s.green ?? ((r: string) => greenPrs(r)))(repo).catch(() => null));
   const dir = s.lockDir ?? landerLockDir();
@@ -213,6 +221,18 @@ export async function readStallInput(s: StallSources, now: Date, timeZone: strin
   } catch {
     // No landings table yet: NERV has not landed anything.
   }
+  const said = landCards(s.db, now);
+  try {
+    // A PR whose latest landing NERV reported not landed (src/lander.ts told the owner) is not said again.
+    for (const { repo, pr } of s.db
+      .prepare(
+        "SELECT repo, pr FROM landings l WHERE state IN ('failed','not-ready') AND id=(SELECT max(id) FROM landings WHERE repo=l.repo AND pr=l.pr)",
+      )
+      .all() as { repo: string; pr: number }[])
+      said.add(`${repo}#${pr}`);
+  } catch {
+    // No landings table yet.
+  }
   const health = await s.health().catch(() => null);
   return {
     now,
@@ -221,9 +241,9 @@ export async function readStallInput(s: StallSources, now: Date, timeZone: strin
     nodes: ready && jobs ? ready.nodes : null,
     jobs: jobs ?? [],
     queueAgents: s.queueAgents(),
-    green: ready ? green : new Map(),
+    green: ready ? green : null,
     landers,
-    landCards: landCards(s.db, now),
+    landCards: said,
     settings: s.settings(),
     health: health?.state === 'ready' ? health.projects : null,
   };

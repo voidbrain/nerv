@@ -1,0 +1,46 @@
+{
+  "version": 1,
+  "id": "F-191-T17",
+  "parent": "F-191",
+  "title": "Stall notices only from the active main base",
+  "goal": "Stall notices only from the active main base",
+  "status": "planned",
+  "acceptance": [
+    "Found in the F-191-T01 design review (2026-12-14): Runtime.startStallWatch runs on every base that serves, as the daily brief does; a standby base with a coding allowlist would read gh and could send its own push for the same stall. Only the active main (the coordinator lease, F-016-T16) checks and says stalls; a standby says nothing; test across the lease and the check committed failing first"
+  ],
+  "dependsOn": [
+    "F-191-T01"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-14 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-14",
+    "agentHours": 1,
+    "baselineAgentHours": 1,
+    "estimateAgentHours": 1
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 0,
+      "note": "recorded"
+    }
+  ],
+  "areas": [
+    "coding-agents"
+  ]
+}

@@ -1,0 +1,48 @@
+{
+  "version": 1,
+  "id": "F-191-T16",
+  "parent": "F-191",
+  "title": "Your turn lists the stall notices: what waits and since when, gone when it clears",
+  "goal": "Your turn lists the stall notices: what waits and since when, gone when it clears",
+  "status": "planned",
+  "acceptance": [
+    "Split from F-191-T01 (2026-12-14): the stalls F-191-T01 says (src/stall-watch.ts, StallLedger.open(): those raised) are read through a GET route and listed at the top of the Workshop's Your turn tab, one line each with what waits and since when, in the page's language (en and it, the same words as the push); a stall that clears leaves the list on the next read",
+    "Drawn by bricks bx-alert (warn tone, announce none), which NERV's Bricks already has; no new Bricks part. Browser test en and it with axe at 1440 and 320 px committed failing first; screenshots in the PR for the owner"
+  ],
+  "dependsOn": [
+    "F-191-T01"
+  ],
+  "resources": [
+    "AGENTS.md",
+    "docs/STYLE-GUIDE.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-14 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-14",
+    "agentHours": 1,
+    "baselineAgentHours": 1,
+    "estimateAgentHours": 1
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 0,
+      "note": "recorded"
+    }
+  ],
+  "areas": [
+    "coding-agents"
+  ]
+}

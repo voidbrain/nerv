@@ -38,11 +38,14 @@ export interface StallInput {
   jobs: readonly Pick<CodingJobSummary, 'state' | 'started'>[];
   /** The agents outside NERV's runner that said they run a queue's batch (`nerv queue N start`). */
   queueAgents: readonly { since: string; ended: string | null }[];
-  /** Each repository's green PRs that are not merge trains; null when gh could not read them. */
-  green: ReadonlyMap<string, readonly number[] | null>;
+  /**
+   * Each repository's green PRs that are not merge trains; a repository null when gh could not read it, all null when
+   * the repositories are unknown (the graph unread).
+   */
+  green: ReadonlyMap<string, readonly number[] | null> | null;
   /** The repositories a lander holds now (its lock), or NERV's own landings wait or run in. */
   landers: ReadonlySet<string>;
-  /** "repo#pr" of each PR whose Land or Add to train card waits on the owner: already said there. */
+  /** "repo#pr" of each PR already said: its Land or Add to train card waits, or NERV's lander reported it not landed. */
   landCards: ReadonlySet<string>;
   settings: Pick<ForecastSettings, 'night' | 'runs'>;
   /** Each project's reviews and activities; null when the index cannot be read. */
@@ -51,7 +54,7 @@ export interface StallInput {
 
 export interface StallScan {
   stalls: Stall[];
-  /** Key prefixes whose source could not be read: their notices stay as they are. */
+  /** Keys, or prefixes ending in ":", whose source could not be read: their notices stay as they are. */
   unread: string[];
 }
 
@@ -85,40 +88,45 @@ export function scanStalls(input: StallInput): StallScan {
     ...nodes.flatMap((n) => (n.claim?.since ? [n.claim.since] : [])),
   ].map((s) => Date.parse(s));
 
+  // Ready agent work: what an idle agent or a late queue leaves waiting. A running job means no idle notice at all, so
+  // the steps jobs run need not be told apart here.
+  const ready = nodes
+    .filter((n) => n.kind === 'step' && agentCanStart(n) && !awaitsVerification(n) && !inProgress(n, new Set(), now))
+    .sort((a, b) => (a.placement ?? Infinity) - (b.placement ?? Infinity) || a.id.localeCompare(b.id));
+
   const queues: Stall[] = [];
   const late = (start: number, end: number) => t >= start && t < end && !starts.some((s) => s >= start);
-  for (const run of input.settings.runs ?? []) {
-    if (run.start === 'now') continue;
-    const end = run.until && 'at' in run.until ? run.until.at : run.start + QUEUE_LATE_FOR_MS;
-    if (late(run.start, end))
-      queues.push({ key: `queue:${run.start}`, kind: 'queue', since: new Date(run.start).toISOString(), what: [] });
-  }
-  const night = input.settings.night;
-  if (night && night.hours > 0) {
-    const clock = localClock(now, input.timeZone);
-    const intoMinute = t % MIN;
-    const fromNight = clock.minutes - NIGHT_HOUR * 60;
-    // Tonight's 23:00, or last night's while its hours run past midnight.
-    const back = fromNight >= 0 ? fromNight : clock.minutes + (24 - NIGHT_HOUR) * 60;
-    const start = t - back * MIN - intoMinute;
-    const day = localClock(new Date(start), input.timeZone).date;
-    if (late(start, start + night.hours * HOUR))
-      queues.push({
-        key: `night:${day}`,
-        kind: 'queue',
-        night: true,
-        since: new Date(start).toISOString(),
-        what: [],
-      });
+  // Without the graph, a claim that started the queue cannot be seen; with no ready step, nothing waits on it.
+  if (input.nodes !== null && ready.length) {
+    for (const run of input.settings.runs ?? []) {
+      if (run.start === 'now') continue;
+      const end = run.until && 'at' in run.until ? run.until.at : run.start + QUEUE_LATE_FOR_MS;
+      if (late(run.start, end))
+        queues.push({ key: `queue:${run.start}`, kind: 'queue', since: new Date(run.start).toISOString(), what: [] });
+    }
+    const night = input.settings.night;
+    if (night && night.hours > 0) {
+      const clock = localClock(now, input.timeZone);
+      const intoMinute = t % MIN;
+      const fromNight = clock.minutes - NIGHT_HOUR * 60;
+      // Tonight's 23:00, or last night's while its hours run past midnight.
+      const back = fromNight >= 0 ? fromNight : clock.minutes + (24 - NIGHT_HOUR) * 60;
+      const start = t - back * MIN - intoMinute;
+      const day = localClock(new Date(start), input.timeZone).date;
+      if (late(start, start + night.hours * HOUR))
+        queues.push({
+          key: `night:${day}`,
+          kind: 'queue',
+          night: true,
+          since: new Date(start).toISOString(),
+          what: [],
+        });
+    }
   }
 
-  if (input.nodes === null) unread.push('idle');
+  if (input.nodes === null) unread.push('idle', 'queue:', 'night:');
   else if (!queues.length) {
-    // A late queue says it alone: no idle notice beside it. A running job means no idle notice at all, so the steps
-    // jobs run need not be told apart here.
-    const ready = nodes
-      .filter((n) => n.kind === 'step' && agentCanStart(n) && !awaitsVerification(n) && !inProgress(n, new Set(), now))
-      .sort((a, b) => (a.placement ?? Infinity) - (b.placement ?? Infinity) || a.id.localeCompare(b.id));
+    // A late queue says it alone: no idle notice beside it.
     const agentRuns =
       input.jobs.some((j) => j.state === 'running') ||
       input.queueAgents.some((a) => a.ended === null && t - Date.parse(a.since) < QUEUE_AGENT_STALE_MS) ||
@@ -126,7 +134,8 @@ export function scanStalls(input: StallInput): StallScan {
     if (ready.length && !agentRuns) stalls.push({ key: 'idle', kind: 'idle', what: ready.map((n) => n.id) });
   }
 
-  for (const [repo, prs] of [...input.green].sort(([a], [b]) => a.localeCompare(b))) {
+  if (input.green === null) unread.push('no-lander:');
+  for (const [repo, prs] of [...(input.green ?? [])].sort(([a], [b]) => a.localeCompare(b))) {
     if (prs === null) {
       unread.push(`no-lander:${repo}`);
       continue;

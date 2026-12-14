@@ -206,8 +206,8 @@ describe('the readers (F-191-T01)', () => {
       store.decide(decided.approvalId!, 'reject', 'api');
       assert.deepEqual([...landCards(store.db, new Date())].sort(), ['alpha#7', 'alpha#8']);
       // A card that cannot be read is skipped, never a failed check.
-      store.db.exec("UPDATE approvals SET card='not json' WHERE action_id=(SELECT action_id FROM approvals LIMIT 1)");
-      assert.equal(landCards(store.db, new Date()).size, 1);
+      store.db.exec(`UPDATE approvals SET card='not json' WHERE card LIKE '%"pr":7,%'`);
+      assert.deepEqual([...landCards(store.db, new Date())], ['alpha#8']);
       assert.deepEqual([...landCards(store.db, new Date(Date.now() + 86_400_000))], [], 'expired cards wait no more');
     } finally {
       store.close();
@@ -236,7 +236,7 @@ describe('readStallInput (F-191-T01)', () => {
     const store = new Store(':memory:');
     try {
       const input = await readStallInput(sources(store), new Date(), 'UTC');
-      assert.deepEqual([...input.green], [['alpha', [3]]]);
+      assert.deepEqual([...(input.green ?? [])], [['alpha', [3]]]);
       assert.deepEqual([...input.landers], []);
       assert.deepEqual(input.nodes, []);
       store.db.exec(
@@ -267,7 +267,7 @@ describe('readStallInput (F-191-T01)', () => {
       assert.equal(noGraph.nodes, null);
       assert.equal(noGraph.green, null, 'no graph: the repositories are unknown, every no-lander notice stays');
       const noGh = await readStallInput(sources(store, { green: fail }), new Date(), 'UTC');
-      assert.deepEqual([...noGh.green], [['alpha', null]]);
+      assert.deepEqual([...(noGh.green ?? [])], [['alpha', null]]);
       const noHealth = await readStallInput(sources(store, { health: fail }), new Date(), 'UTC');
       assert.equal(noHealth.health, null);
     } finally {
