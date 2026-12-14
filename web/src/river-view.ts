@@ -65,6 +65,7 @@ import { RunBlock } from './run-block.ts';
 import { RiverTools } from './river-tools.ts';
 import { batchRunner, laterRuns, queueLetter, runLine, runRows } from '../../src/queue-runs.ts';
 import { ownerFace, ownerKindWord } from '../../src/owner-kind.ts';
+import { prWaitText, type PrWait } from '../../src/queues.ts';
 
 /** B-368-T02: how often the River reads its queues, their agents and the landers again. */
 const LIVE_EVERY_MS = 30_000;
@@ -622,6 +623,8 @@ export class RiverView {
   /** F-185-T07: each store batch's note and its steps' briefs from the freeze, by queue and by step. */
   private readonly batchNotes = signal<ReadonlyMap<number, string>>(new Map());
   private readonly briefs = signal<ReadonlyMap<string, string>>(new Map());
+  /** F-185-T12: each queue's open PR wait before its next step, from the same read. */
+  private readonly prWaits = signal<ReadonlyMap<number, PrWait>>(new Map());
   /** B-368-T02: the agent outside NERV's runner on each store batch (`nerv queue N start`), by queue. */
   private readonly agents = signal<ReadonlyMap<number, QueueAgent>>(new Map());
 
@@ -745,11 +748,13 @@ export class RiverView {
                 queue: number;
                 frozen: string;
                 note?: string;
+                prWait?: PrWait | null;
                 steps: (KeptStep & { brief?: string })[];
                 agent?: QueueAgent | null;
               }[];
             }
           ).batches ?? [];
+        this.prWaits.set(new Map(batches.flatMap((b) => (b.prWait ? [[b.queue, b.prWait] as const] : []))));
         this.batchNotes.set(new Map(batches.flatMap((b) => (b.note ? [[b.queue, b.note] as const] : []))));
         this.briefs.set(
           new Map(batches.flatMap((b) => b.steps.flatMap((s) => (s.brief ? [[s.step, s.brief] as const] : [])))),
@@ -995,6 +1000,9 @@ export class RiverView {
     return formatDate(new Date(at).toISOString(), this.language()).time;
   }
   /** F-181-T40: a time today as its clock, a later one with its day too ("Tue 8 Dec 11:00"). */
+  private prWaitWords(w: PrWait): string {
+    return prWaitText(w, repoMark(this.repos(), w.repo).name, this.t());
+  }
   /** F-178-T10: an owner step's face and its kind in words, "🧑‍🔧 to do", "🤔 to decide"; null for another kind. */
   private ownerWords(kind: string | null): string | null {
     const word = ownerKindWord(kind, this.t());
@@ -1018,6 +1026,8 @@ export class RiverView {
       const next = open[0];
       const at = next ? this.forecast().items.find((i) => i.id === next.id)?.start : undefined;
       const parts = [
+        // F-185-T12: the queue takes no new step while merging catches up, or while the count cannot be read.
+        ...(this.prWaits().has(b.queue) ? [this.prWaitWords(this.prWaits().get(b.queue)!)] : []),
         // F-185-T07: the freeze's batch note, which the queue file used to hold.
         ...(this.batchNotes().has(b.queue) ? [this.batchNotes().get(b.queue)!] : []),
         ...(now ? [t.rvRunStepNow.replace('{step}', refName(repos, now))] : []),

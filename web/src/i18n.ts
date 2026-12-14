@@ -843,6 +843,9 @@ export const messages = {
     rvRunStepNow: '{step} ora',
     rvNoteNext: '{step} ~{time}',
     rvNoteWaits: 'aspetta {batches}',
+    // F-185-T12: a queue that takes no new step while its next step's repository has too many open PRs.
+    rvPrWait: 'In attesa: le unioni recuperano · {repo} ha {n} PR aperte (limite {limit})',
+    rvPrWaitUnknown: 'In attesa: le PR aperte di {repo} non si possono contare ({why})',
     rvBandSteps: 'Passi',
     rvBandDone: 'fatto',
     rvBandRunning: 'in corso',
@@ -2196,6 +2199,9 @@ export const messages = {
     rvRunStepNow: '{step} now',
     rvNoteNext: '{step} ~{time}',
     rvNoteWaits: 'waits on {batches}',
+    // F-185-T12: a queue that takes no new step while its next step's repository has too many open PRs.
+    rvPrWait: 'Waiting: merging catches up · {repo} has {n} open PRs (limit {limit})',
+    rvPrWaitUnknown: 'Waiting: the open PRs of {repo} cannot be counted ({why})',
     rvBandSteps: 'Steps',
     rvBandDone: 'done',
     rvBandRunning: 'running',

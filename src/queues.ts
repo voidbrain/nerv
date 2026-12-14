@@ -41,6 +41,13 @@ export function prWait(repo: string, count: OpenPrCount, limit = OPEN_PR_LIMIT):
   return count.open > limit ? { repo, open: count.open, limit } : null;
 }
 
+/** F-185-T12: a queue's open PR wait in the page's words, its repository by `name`. */
+export function prWaitText(w: PrWait, name: string, words: { rvPrWait: string; rvPrWaitUnknown: string }): string {
+  return w.open === null
+    ? words.rvPrWaitUnknown.replace('{repo}', name).replace('{why}', w.why ?? '')
+    : words.rvPrWait.replace('{repo}', name).replace('{n}', String(w.open)).replace('{limit}', String(w.limit));
+}
+
 export interface NextInQueue {
   /** The step the queue starts next, or null. */
   step: string | null;
