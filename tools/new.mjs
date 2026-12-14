@@ -1,7 +1,8 @@
 // One generator for the documents the rules used to describe in prose (F-119): `node tools/new.mjs <kind> [options]`.
 // Each kind is one template below; the checks (check:work, check:backlog) still enforce every format.
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { basename, join, relative, resolve } from 'node:path';
+import { spawnSync } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { settings, TASK_CATEGORIES } from './work-items.mjs';
 import { AUDIT_AREAS } from './check-audits.mjs';
@@ -40,13 +41,65 @@ function paths(root) {
   if (!c?.enabled) throw Error('new.mjs record|step needs workItems.enabled in .harness.json');
   return { records: join(root, c.records), tasks: join(root, c.tasks) };
 }
+// B-162: the record and step files the repository's open PRs add or change (their names, such as B-050.md or
+// F-185-T20.json), so parallel branches do not take the same next number; null when gh does not answer, said once.
+let openPrFiles;
+function openPrNames(root) {
+  if (openPrFiles !== undefined) return openPrFiles;
+  const { records, tasks } = paths(root);
+  const dirs = [records, tasks].map((d) => relative(root, d).split('\\').join('/') + '/');
+  const r = spawnSync('gh', ['pr', 'list', '--state', 'open', '--limit', '200', '--json', 'number,files'], {
+    cwd: root,
+    encoding: 'utf8',
+    timeout: 20_000,
+  });
+  try {
+    if (r.status !== 0) throw Error();
+    openPrFiles = JSON.parse(r.stdout).flatMap((pr) =>
+      (pr.files ?? []).filter((f) => dirs.some((d) => f.path?.startsWith(d))).map((f) => basename(f.path)),
+    );
+  } catch {
+    openPrFiles = null;
+    process.stderr.write(
+      '! new.mjs could not check open PRs (gh did not answer): an open PR may already use this ID.\n',
+    );
+  }
+  return openPrFiles;
+}
+
+// B-167: the record and step files on origin's default branch (as last fetched), so a branch behind it does not take
+// a number main already has; none without git or the remote branch.
+function originNames(root) {
+  const { records, tasks } = paths(root);
+  const git = (...a) => spawnSync('git', ['-C', root, ...a], { encoding: 'utf8' });
+  let branch;
+  try {
+    branch = JSON.parse(readFileSync(join(root, '.harness.json'), 'utf8')).defaultBranch;
+  } catch {
+    /* no stamp: the remote's HEAD, else main */
+  }
+  branch ??=
+    git('symbolic-ref', '--short', 'refs/remotes/origin/HEAD')
+      .stdout?.trim()
+      .replace(/^origin\//, '') || 'main';
+  const dirs = [records, tasks].map((d) => relative(root, d).split('\\').join('/') + '/');
+  const r = git('ls-tree', '--name-only', `origin/${branch}`, '--', ...dirs);
+  return r.status === 0
+    ? r.stdout
+        .split('\n')
+        .filter(Boolean)
+        .map((f) => basename(f))
+    : [];
+}
 // The next unused number for B or F: record sources, step files, the ledger and archive headings all count, so an ID
-// is never reused.
+// is never reused; B-162: so do the record and step files open PRs add.
 export function nextId(root, kind) {
   const { records, tasks } = paths(root);
   let max = 0;
   const see = (id) => id?.startsWith(kind + '-') && (max = Math.max(max, Number(id.slice(2, 5))));
   for (const dir of [records, tasks]) if (existsSync(dir)) for (const f of readdirSync(dir)) see(f);
+  for (const f of openPrNames(root) ?? []) see(f);
+  for (const f of originNames(root)) see(f);
   const texts = [join(root, 'docs/BACKLOG.md')];
   const archive = join(root, 'docs/archive');
   if (existsSync(archive)) for (const f of readdirSync(archive)) if (f.endsWith('.md')) texts.push(join(archive, f));
@@ -87,6 +140,10 @@ export function step(root, parent, args, date = today()) {
   if (!/^[BF]-\d{3}$/.test(parent) || !existsSync(join(records, parent + '.md')))
     throw Error(`No record ${parent} to add a step to`);
   const taken = existsSync(tasks) ? readdirSync(tasks).filter((f) => f.startsWith(parent + '-T')) : [];
+  // B-162: a step number an open PR adds is taken too (its area is not inherited: that step is not on this branch).
+  const pending = (openPrNames(root) ?? []).filter(
+    (f) => /^[BF]-\d{3}-T\d{2}\.json$/.test(f) && f.startsWith(parent + '-T'),
+  );
   const inherited = taken
     .sort()
     .map((f) => {
@@ -99,7 +156,8 @@ export function step(root, parent, args, date = today()) {
     .filter((a) => Array.isArray(a) && a.length)
     .at(-1);
   const areas = areaOf(root, o, inherited);
-  const next = taken.length ? Math.max(...taken.map((f) => Number(f.slice(7, 9)))) + 1 : 1;
+  const numbers = [...taken, ...pending].map((f) => Number(f.slice(7, 9)));
+  const next = numbers.length ? Math.max(...numbers) + 1 : 1;
   // B-147: a step ID has two digits (T01..T99), so a record holds at most 99 steps.
   if (next > 99)
     throw Error(
@@ -329,7 +387,8 @@ export const BRIEF_RULES = [
 ];
 const LAND =
   'Land only when every check has passed: `node tools/merge-when-green.mjs <PR> --every 300`; then delete the branch and remove the worktree.';
-const READY = 'Stop at ready: push, open the PR with its evidence and do not merge it; the lander merges.';
+const READY =
+  'Stop at ready: push, open the PR with its evidence and do not merge it; the lander merges it and removes your worktree when it is clean, so leave nothing uncommitted there and stop your processes in it.';
 export function checkBrief(text) {
   return [...BRIEF_RULES, [LAND, READY]]
     .filter((r) => (Array.isArray(r) ? !r.some((x) => text.includes(x)) : !text.includes(r)))
