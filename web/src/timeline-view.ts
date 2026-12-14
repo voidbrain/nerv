@@ -44,6 +44,7 @@ import {
   landedByProvider,
   providerAllowances,
   queueRunners,
+  upgradeWith,
   type PlanUpgrade,
 } from '../../src/provider-allowance.ts';
 
@@ -151,7 +152,7 @@ function readKept(): { zoom: GanttZoom; rows: TimelineRows } {
             >{{ t().tlUpgrade }}
             <select data-testid="tl-upgrade" (change)="setUpgrade({ provider: $any($event.target).value })">
               <option value="" [selected]="!upgrade()">{{ t().tlUpgradeNone }}</option>
-              @for (a of allowances(); track a.provider) {
+              @for (a of upgradable(); track a.provider) {
                 <option [value]="a.provider" [selected]="a.provider === upgrade()?.provider">{{ a.provider }}</option>
               }
             </select></label
@@ -614,7 +615,7 @@ export class TimelineView {
    * its week used; unknown with no landed work or no snapshot.
    */
   protected readonly allowances = computed(() =>
-    providerAllowances(this.store.usage(), landedByProvider(this.allNodes(), this.jobs(), this.now)),
+    providerAllowances(this.store.usage(), landedByProvider(this.allNodes(), this.jobs(), this.now), this.now),
   );
   protected readonly allowanceLines = computed(() => this.allowances().map((a) => allowanceText(a, this.t())));
   /** F-170-T25: the what-if's agent per queue and plan upgrade; never saved (a queue's agent is its + Queue run's). */
@@ -665,10 +666,10 @@ export class TimelineView {
     this.agentEdits.set(base[queue] === runner ? rest : { ...rest, [queue]: runner });
   }
   protected setUpgrade(part: Partial<PlanUpgrade>): void {
-    if (part.provider === '') return this.upgrade.set(null);
-    const next = { ...(this.upgrade() ?? { provider: '', factor: 2, from: 0, weeks: 1 }), ...part };
-    if (next.provider && next.factor > 0 && next.weeks >= 1 && next.from >= 0) this.upgrade.set(next);
+    this.upgrade.set(upgradeWith(this.upgrade(), part));
   }
+  /** Only a known allowance can be upgraded. */
+  protected readonly upgradable = computed(() => this.allowances().filter((a) => a.hours !== null));
   /** F-185-T10: the queues in parallel to pick from, at least four, more when + Queue added them. */
   protected readonly queueChoices = computed(() =>
     Array.from({ length: Math.max(4, this.draft().queues) }, (_, i) => i + 1),

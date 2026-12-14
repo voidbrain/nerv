@@ -16,6 +16,8 @@ export const WEEK = 7 * DAY;
 const WEEK_MINUTES = 10_080;
 /** Runners whose models run on this machine: no provider, no allowance. */
 const LOCAL = new Set(['opencode', 'opencode-local']);
+/** The agent a queue with no named run uses, and the one a step no NERV job ran counts for. */
+const DEFAULT_AGENT = 'claude';
 
 /** The provider a job's or a queue's agent counts against; null for a local model or a job billed to API credit. */
 export function providerOf(agent: string, billing?: string): string | null {
@@ -24,7 +26,8 @@ export function providerOf(agent: string, billing?: string): string | null {
 
 /**
  * Agent hours landed in the last 7 days by provider: each agent step closed or implemented then counts its actual
- * hours (else its estimate) for the agent of the newest coding job on it; a step no job ran counts for none.
+ * hours (else its estimate) for the agent of the newest coding job on it; a step no NERV job ran counts for Claude (most
+ * steps land from sessions outside NERV, and an unnamed queue runs Claude).
  */
 export function landedByProvider(
   nodes: readonly WorkGraphNode[],
@@ -43,7 +46,7 @@ export function landedByProvider(
     const landed = Date.parse(n.closedOn ?? n.implementedOn ?? '');
     if (!Number.isFinite(landed) || landed < now - WEEK || landed > now) continue;
     const job = newest.get(n.id);
-    const provider = job ? providerOf(job.agent, job.billing) : null;
+    const provider = job ? providerOf(job.agent, job.billing) : DEFAULT_AGENT;
     if (provider) out[provider] = Math.round(((out[provider] ?? 0) + (n.actualHours ?? n.agentHours ?? 0)) * 10) / 10;
   }
   return out;
@@ -63,16 +66,20 @@ export interface ProviderAllowance {
 export function providerAllowances(
   usage: readonly UsageProvider[],
   landed: Readonly<Record<string, number>>,
+  now: number,
 ): ProviderAllowance[] {
   return usage.map((p) => {
     const week = p.windows.find((w) => w.windowMinutes === WEEK_MINUTES);
-    const used = (week?.usedPercent ?? 0) / 100;
-    const resetsAt = week?.resetsAt ? Date.parse(week.resetsAt) : null;
+    const share = (week?.usedPercent ?? 0) / 100;
+    let resetsAt = week?.resetsAt ? Date.parse(week.resetsAt) : null;
+    // A week that reset after the snapshot: nothing of the new week is known used; the next reset is a whole week on.
+    const stale = resetsAt !== null && resetsAt <= now;
+    if (resetsAt !== null && stale) resetsAt += Math.ceil((now - resetsAt + 1) / WEEK) * WEEK;
     const hours = landed[p.provider] ?? 0;
     return {
       provider: p.provider,
-      hours: week && resetsAt !== null && used > 0 && hours > 0 ? Math.round((hours / used) * 10) / 10 : null,
-      used,
+      hours: week && resetsAt !== null && share > 0 && hours > 0 ? Math.round((hours / share) * 10) / 10 : null,
+      used: stale ? 0 : share,
       resetsAt,
     };
   });
@@ -103,7 +110,8 @@ export class AllowanceBook {
   }
 
   private cap(queue: number) {
-    const provider = this.plan?.queues[queue];
+    // A queue the plan does not name (an owner's queue past the set) runs Claude, as an unnamed day queue does.
+    const provider = this.plan ? (queue in this.plan.queues ? this.plan.queues[queue] : DEFAULT_AGENT) : null;
     const a = provider ? this.plan!.providers.find((p) => p.provider === provider) : undefined;
     return a && a.hours !== null && a.resetsAt !== null
       ? (a as ProviderAllowance & { hours: number; resetsAt: number })
@@ -159,9 +167,10 @@ export function queueRunners(
   edits: Readonly<Record<number, string>>,
 ): Record<number, string> {
   const out: Record<number, string> = {};
-  for (const a of runRows(settings, now)[0]!.agents) out[a.queue] = a.run?.runner ?? 'claude';
+  for (const a of runRows(settings, now)[0]!.agents) out[a.queue] = a.run?.runner ?? DEFAULT_AGENT;
   for (const n of nights) out[n.queue] = n.runner;
-  return { ...out, ...edits };
+  for (const [q, runner] of Object.entries(edits)) if (q in out) out[Number(q)] = runner;
+  return out;
 }
 
 /** The plan the forecast caps by: each queue's agent as its provider (none for a local model) and the upgrade. */
@@ -187,4 +196,22 @@ export function allowanceText(
         .replace('{p}', p)
         .replace('{h}', String(a.hours))
         .replace('{u}', String(Math.round(a.used * 100)));
+}
+
+const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
+
+/**
+ * The what-if's upgrade after one field changed, kept in the fields' ranges (× 1.5 to 20 in halves, from week 0 to 7,
+ * 1 to 12 whole weeks); an empty provider removes it, a value that is not a number or below week 0 changes nothing.
+ */
+export function upgradeWith(current: PlanUpgrade | null, part: Partial<PlanUpgrade>): PlanUpgrade | null {
+  if (part.provider === '') return null;
+  const next = { ...(current ?? { provider: '', factor: 2, from: 0, weeks: 1 }), ...part };
+  if (!next.provider || ![next.factor, next.from, next.weeks].every(Number.isFinite) || next.from < 0) return current;
+  return {
+    provider: next.provider,
+    factor: clamp(Math.round(next.factor * 2) / 2, 1.5, 20),
+    from: clamp(Math.round(next.from), 0, 7),
+    weeks: clamp(Math.round(next.weeks), 1, 12),
+  };
 }
