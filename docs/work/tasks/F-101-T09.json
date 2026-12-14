@@ -14,7 +14,9 @@
   "dependsOn": [
     "F-101-T08",
     "F-122-T02",
-    "fpvbuddy:F-013-T03"
+    "fpvbuddy:F-013-T03",
+    "F-122-T04",
+    "fpvbuddy:F-013-T04"
   ],
   "resources": [
     "src/battery-storage-reminders.ts",

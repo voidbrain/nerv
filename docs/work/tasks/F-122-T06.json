@@ -1,0 +1,45 @@
+{
+  "version": 1,
+  "id": "F-122-T06",
+  "parent": "F-122",
+  "title": "Silent clears",
+  "goal": "A clear the owner caused is recorded without pushing a message",
+  "status": "planned",
+  "acceptance": [
+    "Proposal 5 of 🚦 Coordinator:F-018-T03 (docs/proposals/alert-contract-side-changes.md), accepted (the owner's yes on 5, so FPVBuddy's clears stay quiet). Owner 2026-12-14 in 🚦 Coordinator:F-018-T03: \"alert-contract ok\" (to \"ok alerts = all the recommendations, with yes on 4 and 5\"). Issue: a clear the owner caused (storing a battery) would still push a message.",
+    "Check: announceClear: false records the clear in the inbox only, without push or Telegram; test on a fake producer"
+  ],
+  "dependsOn": [
+    "F-122-T04"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-14 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-14",
+    "agentHours": 1
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 1624,
+      "note": "record"
+    }
+  ],
+  "areas": [
+    "grover-alerts"
+  ]
+}
