@@ -4,7 +4,7 @@
   "parent": "F-164",
   "title": "One summary line: the longest chain across all projects and what it does not count yet",
   "goal": "The owner reads one plain sentence instead of \"Flagged gaps: 22 / 0 / 0 / 0\" and \"Critical path: 16.75 h (partial)\"",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Owner 2026-12-05 in chat: \"Flagged gaps: 22 / 0 / 0 / 0, Critical path: 16.75 h (partial): explain again. is 'must be clearer' planned?\", then on hearing the two lines are linked: \"so unify\"",
     "The Workshop's critical path and gaps become one sentence, for example \"Longest chain across all projects: 16.75 h, not counting 22 records with no steps yet\"; each kind of gap named in words only when it is not zero (no steps, no estimate, a prerequisite that names nothing, a broken chain), never as bare numbers separated by slashes",
@@ -41,10 +41,10 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "2 h agent",
-    "basis": "Estimated 2026-12-05 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-05",
-    "agentHours": 2,
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-05 at agent speed. Not a measurement. Closed 2026-12-14 (closing sweep #1609): PRs #1056 merged; the last landed as 1e3f8db64, main CI run 47497134699 green on the first attempt; its browser test now runs in the CI browser suite (B-221 closed 2026-12-08, test/browser-suite-coverage.test.ts) and main CI passed 40 runs in a row on the first attempt since 2026-12-12; the code is in the live install (~/.nerv-app at 769bccdd5). No actual: a records sweep cannot tell when the step started.",
+    "reviewed": "2026-12-14",
+    "agentHours": 0,
     "baselineAgentHours": 2,
     "estimateAgentHours": 2
   },
@@ -55,6 +55,10 @@
     {
       "pr": 1056,
       "note": "plan"
+    },
+    {
+      "pr": 1609,
+      "note": "closing sweep"
     }
   ]
 }
