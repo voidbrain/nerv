@@ -1,0 +1,38 @@
+{
+  "version": 1,
+  "id": "F-126-T14",
+  "parent": "F-126",
+  "title": "Night: qwen3.8 27B with thinking off, gauntlet all",
+  "goal": "Night: qwen3.8 27B with thinking off, gauntlet all",
+  "status": "planned",
+  "acceptance": [
+    "Owner 2026-12-15 in chat: \"test Qwen3.8-27B\" (after asking for the best local coder). The 2026-12-01 run (F-126-T09) with thinking on hit the case time limit on seven packs, so this run turns thinking off (profile qwen3.8-27b-q4km-8192-out4096-nothink.json)",
+    "gauntlet all on a quiet Mac (load under 8, caffeinate), results added to docs/evaluations/2026-11-26-f126-t02-gemma4-26b-gauntlet.md beside qwen3-coder:30b and inkling-2-mini, coding, code-review and multi-step-agent compared first"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-14 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-14",
+    "agentHours": 1
+  },
+  "category": "night-run",
+  "prs": [],
+  "areas": [
+    "models-and-pilots"
+  ]
+}
