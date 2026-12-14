@@ -32,7 +32,12 @@
     "ownerKind": "decision"
   },
   "category": "owner-check",
-  "prs": [],
+  "prs": [
+    {
+      "pr": 1648,
+      "note": "recorded with the probe and the options"
+    }
+  ],
   "areas": [
     "coding-agents"
   ],
