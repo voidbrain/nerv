@@ -208,21 +208,16 @@ export function createClaudeSdkRunner(options: ClaudeSdkRunnerOptions): CodingJo
   if (!(SDK_MODELS as readonly string[]).includes(model))
     throw new Error(`A claude-sdk job runs on Sonnet or Haiku: ${SDK_MODELS.join(' or ')}.`);
   const query = options.query ?? (sdkQuery as SdkQuery);
-  return async (worktree, prompt, signal, onOutput) => {
-    const key = options.credit.key();
-    if (!key) throw new Error('setup: no API-credit key: run nerv job key (it asks for the key without showing it)');
+  /** The day cap and the lane cap: a refusal in words, or what is left of each. */
+  const room = (): { refused: string } | { day: string; left: number; laneLeft: number } => {
     const day = options.today();
     const used = options.spend.usedOn(day);
     const left = round(options.caps.dayUsd - used.settled - used.held);
     if (left <= 0)
       return {
-        notStarted: true,
-        testPassed: false,
-        testSummary:
+        refused:
           `Not started: the daily API-credit cap of ${usd(options.caps.dayUsd)} is reached ` +
           `(${usd(used.settled)} spent today, ${usd(used.held)} held by running jobs).`,
-        tokens: 0,
-        costUsd: 0,
       };
     const lane = options.lane;
     const laneUsed = lane ? options.spend.laneUsed(lane.id) : 0;
@@ -230,12 +225,18 @@ export function createClaudeSdkRunner(options: ClaudeSdkRunnerOptions): CodingJo
     // F-223-T03: a lane job starts only with at least the floor left in its lane.
     if (lane && laneLeft < laneFloor(options.caps.jobUsd))
       return {
-        notStarted: true,
-        testPassed: false,
-        testSummary: `Not started: lane ${lane.id} reached its cap of ${usd(lane.capUsd)} (${usd(laneUsed)} used).`,
-        tokens: 0,
-        costUsd: 0,
+        refused: `Not started: lane ${lane.id} reached its cap of ${usd(lane.capUsd)} (${usd(laneUsed)} used).`,
       };
+    return { day, left, laneLeft };
+  };
+  const run: CodingJobAgentRunner = async (worktree, prompt, signal, onOutput) => {
+    const key = options.credit.key();
+    if (!key) throw new Error('setup: no API-credit key: run nerv job key (it asks for the key without showing it)');
+    // Asked again here: a job started meanwhile may have taken what was left since refusal() was asked.
+    const r = room();
+    if ('refused' in r) return { notStarted: true, testPassed: false, testSummary: r.refused, tokens: 0, costUsd: 0 };
+    const { day, left, laneLeft } = r;
+    const lane = options.lane;
     const budget = Math.min(options.caps.jobUsd, left, laneLeft);
     // Reserved before the run, so a job started meanwhile sees it; settled to the cost when the result arrives.
     const reservation = options.spend.reserve(day, budget, lane?.id);
@@ -357,4 +358,10 @@ export function createClaudeSdkRunner(options: ClaudeSdkRunnerOptions): CodingJo
       signal.removeEventListener('abort', onAbort);
     }
   };
+  // B-387-T02: asked before the job's worktree is made, so a refused job leaves none.
+  run.refusal = () => {
+    const r = room();
+    return 'refused' in r ? r.refused : undefined;
+  };
+  return run;
 }

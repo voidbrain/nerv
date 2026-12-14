@@ -25,13 +25,16 @@ export interface CodingJobAgentOutput {
   notStarted?: true;
 }
 
-export type CodingJobAgentRunner = (
+export type CodingJobAgentRunner = ((
   worktreePath: string,
   prompt: string,
   signal: AbortSignal,
   /** F-090-T10: the agent's output as it comes, for the live view. */
   onOutput?: (chunk: string) => void,
-) => Promise<CodingJobAgentOutput>;
+) => Promise<CodingJobAgentOutput>) & {
+  /** B-387-T02: why the runner would refuse to start now (a cap), asked before the worktree is made. */
+  refusal?: () => string | undefined;
+};
 
 export interface CodingJobResult {
   status: 'completed' | 'cancelled' | 'failed' | 'not_started';
@@ -252,9 +255,21 @@ export async function runCodingJobInWorktree(
   const repoPath = resolve(repo.localPath);
   if (options.route) admitCodingRoute(repoPath, request.prompt, options.route);
   const worktreesDir = join(dirname(repoPath), `${repoPath.split(/[\\/]/).pop()}.worktrees`);
-  mkdirSync(worktreesDir, { recursive: true });
   const worktreePath = join(worktreesDir, `job-${safeJobId}`);
   const branch = `coding/${safeJobId}`;
+  // B-387-T02: a job the runner refuses (the API-credit cap) leaves no worktree or branch behind.
+  const refused = runner.refusal?.();
+  if (refused)
+    return {
+      status: 'not_started',
+      repoId: repo.id,
+      worktreePath,
+      branch,
+      diffSummary: '',
+      testResult: { passed: false, summary: refused },
+      spend: { tokens: 0, costUsd: 0 },
+    };
+  mkdirSync(worktreesDir, { recursive: true });
 
   if (!existsSync(worktreePath)) {
     const startRef = options.startRef ?? freshDefaultRef(repoPath, repo.defaultBranch);

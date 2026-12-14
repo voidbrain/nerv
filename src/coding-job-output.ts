@@ -21,6 +21,13 @@ export interface CodingJobSummary {
   state: 'running' | 'completed' | 'failed' | 'cancelled' | 'not_started';
 }
 
+/**
+ * B-387-T02: Open the PR and Ask for changes belong to a job that ran and ended; a running job has Stop, and a job
+ * refused before its agent ran has no branch to open or change.
+ */
+export const offersJobActions = (state: CodingJobSummary['state']): boolean =>
+  state !== 'running' && state !== 'not_started';
+
 /** The newest output kept per job, in characters. */
 export const OUTPUT_BOUND = 64 * 1024;
 /** A line with no newline yet is held back up to this long (then redacted and kept as it is). */

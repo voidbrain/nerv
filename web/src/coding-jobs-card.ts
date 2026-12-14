@@ -1,5 +1,10 @@
 import { Component, DestroyRef, inject, signal } from '@angular/core';
-import { readOutputEvents, type CodingJobSummary, type OutputRead } from '../../src/coding-job-output.ts';
+import {
+  offersJobActions,
+  readOutputEvents,
+  type CodingJobSummary,
+  type OutputRead,
+} from '../../src/coding-job-output.ts';
 import { Language } from './language.ts';
 import { SW_BYPASS, Session } from './session.ts';
 import { Panel } from './ui.ts';
@@ -71,7 +76,7 @@ const LIST_EVERY_MS = 10_000;
                   <button type="button" data-testid="cj-stop" (click)="act('coding.stop_job', { jobId: j.worktreeJob }, j)">
                     {{ t().cjStop }}
                   </button>
-                } @else if (view(); as v) {
+                } @else if (offersJobActions(j.state) && view(); as v) {
                   @if (v.pr) {
                     @if (v.pr.state === 'OPEN') {
                       <button type="button" data-testid="cj-approve" (click)="act('coding.approve_pr', { jobId: j.worktreeJob }, j)">
@@ -83,7 +88,7 @@ const LIST_EVERY_MS = 10_000;
                   }
                 }
               </div>
-              @if (j.state !== 'running') {
+              @if (offersJobActions(j.state)) {
                 <div class="changes">
                   <label [for]="'cj-change-' + j.jobId">{{ t().cjChangesLabel }}</label>
                   <textarea [id]="'cj-change-' + j.jobId" rows="2" data-testid="cj-change-text" #change></textarea>
@@ -284,6 +289,7 @@ export class CodingJobsCard {
   /** F-090-T12: the open job's data (PR, checks, comments, changes), read from the service. */
   protected readonly view = signal<JobView | null>(null);
   protected readonly actNote = signal('');
+  protected readonly offersJobActions = offersJobActions;
 
   constructor() {
     void this.readList();
