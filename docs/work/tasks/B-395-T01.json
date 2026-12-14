@@ -1,0 +1,37 @@
+{
+  "version": 1,
+  "id": "B-395-T01",
+  "parent": "B-395",
+  "title": "Failing browser test, then the List row keeps room for its buttons",
+  "goal": "Failing browser test, then the List row keeps room for its buttons",
+  "status": "planned",
+  "acceptance": [
+    "B-395-T01: a browser test committed failing first finds the state word and the title clear of the buttons on every row; the fix keeps room for them"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-14 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-14",
+    "agentHours": 1
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "workshop-and-planning"
+  ]
+}

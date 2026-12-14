@@ -157,3 +157,36 @@ describe('B-238 the List layout lines', () => {
     }
   });
 });
+
+// B-397 (owner 2026-12-14, screenshot): lines whose first lane ran 8 px from the cards' edge read as extra stacked card
+// borders. Each line's lane keeps clear of the edge, so it reads as a line out of the card.
+describe('B-397 the List gutter lines stand apart from the cards', () => {
+  const ids = Array.from({ length: 6 }, (_, i) => `alpha:F-0${String(40 + i)}-T01`);
+  const six = readWorkGraphAnswer({
+    version: 1,
+    nodes: ids.map((id) => ({
+      id,
+      repo: 'alpha',
+      parent: id.split(':')[1]!.slice(0, 5),
+      state: 'available',
+      areas: ['core'],
+      area: 'core',
+      remainingHours: 1,
+    })),
+    edges: [],
+  }).nodes;
+  const deps = [
+    { from: ids[0]!, to: ids[3]!, crossRepo: false },
+    { from: ids[0]!, to: ids[4]!, crossRepo: false },
+    { from: ids[1]!, to: ids[5]!, crossRepo: false },
+  ];
+  it('puts every lane at least 16 px right of the cards', () => {
+    const l = layoutList(six, deps, ids, 900);
+    const right = l.nodes[0]!.x + l.nodes[0]!.width;
+    for (const e of l.edges) {
+      const lane = Math.max(...[...e.path.matchAll(/(-?[\d.]+) (-?[\d.]+)/g)].map((m) => Number(m[1])));
+      assert.ok(lane >= right + 16, `${e.from} -> ${e.to} runs ${lane - right} px from the cards`);
+      assert.ok(lane <= l.width, 'inside the gutter');
+    }
+  });
+});
