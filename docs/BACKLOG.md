@@ -9,11 +9,11 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 | | Features | | Bugs | |
 |---|---:|---:|---:|---:|
 | | **Opened** | **Closed** | **Opened** | **Closed** |
-| **This week** | 6 | 2 | 15 | 12 |
+| **This week** | 7 | 2 | 16 | 12 |
 
 | Status | Features | Bugs |
 |---|---:|---:|
-| **Open** | 110 | 128 |
+| **Open** | 111 | 129 |
 | **Require Human 🧑** | 19 | 15 |
 
 ### Require Human 🧑
@@ -39,7 +39,7 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 <!-- recap:end -->
 
 <!-- totals:start -->
-**Remaining effort:** 868 h agent + 29.25 h owner across 663 open steps of 109 features and 127 other records. 178.5 h of actual effort recorded on 156 steps. Generated from the task files.
+**Remaining effort:** 881 h agent + 29.5 h owner across 669 open steps of 110 features and 128 other records. 178.5 h of actual effort recorded on 156 steps. Generated from the task files.
 <!-- totals:end -->
 
 ## Work items
@@ -5082,6 +5082,47 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 ---
 
+### <a id="b-383"></a>[🐞 B-383](#top)
+
+**A claude-sdk job that times out loses its uncommitted work and reports only 'timed out'**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🔴 Open | 🔶 P2 | 🟡 Medium | 3 h | — | — | 🤖 | — | — |
+
+💻 **→** Next: B-383-T01 — On timeout a claude-sdk job keeps its work: committed or named in the job's detail, with the timeout and the cost shown (Planned).
+
+| | |
+|---|---|
+| **Issue** | Job coding-f-170-t28-0f9e6752 (claude-sdk, Sonnet, F-170-T28, 2026-12-14 10:54-11:25Z) ran into the 30 min timeout (src/store.ts:249 timeoutMs 30 * 60_000). Its eva_jobs detail reads only 'claude-sdk timed out after 1800000 ms': it names neither the worktree nor the about 50 lines of uncommitted work left in NERV.worktrees/job-f-170-t28-0f9e6752 (branch coding/f-170-t28-0f9e6752), nothing was committed or pushed, and the job's cost is not shown. The owner pays for the run and the work is found only by hand (an Opus session finished it in the F-170-T28 PR). The timeout, not the cap, ended it: the cap would end with error_max_budget_usd ('Stopped: the job reached its API-credit cap') or a proxy refusal, not the abort timer. The api_credit_spend row of exactly 1.00 is the reservation: without a result src/claude-sdk-runner.ts settles to max(budget, counted cost), and the budget is the default per-job cap DEFAULT_API_CREDIT_CAPS.jobUsd = 1 (src/config.ts:453; ~/.nerv/config.json sets no apiCredit), so the real spend of a timed-out job is never recorded. |
+| **Reproduce** | A claude-sdk job with a fake SDK query that edits a file in the worktree and never yields a result, timeoutMs 50: the job fails with 'claude-sdk timed out after 50 ms', the edit stays uncommitted, the detail names no worktree, and the spend row keeps the whole job budget |
+| **Check** | Test with a fake SDK that edits then hangs: on timeout the runner commits the work in progress on the job branch (or keeps the worktree and says so), and the job detail names the worktree and branch, the timeout and the counted cost; the counted cost is recorded beside the reservation, so a timed-out job's real spend is known; the timeout and the per-job cost are shown in the job view |
+
+**Steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
+|---|---|---|---|---|---|---|---|
+| 🟡 Medium | <a id="b-383-t01"></a>B-383-T01 — On timeout a claude-sdk job keeps its work: committed or named in the job's detail, with the timeout and the cost shown | — | 0 h | 3 h | Planned | coding-agents | [PR #1643](https://github.com/voidbrain/nerv/pull/1643) recorded |
+| 🟡 Medium | **Total** | — | 0 h (0 of 1 steps recorded) | 3 h | 0 of 1 completed | | |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/B-383.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: B-383-T01: [PR #1643](https://github.com/voidbrain/nerv/pull/1643) recorded. — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-14 |
+| Verification | Pending |
+| Reviewed | 2026-12-14 |
+
+</details>
+
+---
+
 ### <a id="f-090"></a>[✨ F-090](#top)
 
 **Resume interrupted coding work without the editor**
@@ -7002,6 +7043,51 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Opened | 2026-12-13 |
 | Verification | Pending |
 | Reviewed | 2026-12-13 |
+
+</details>
+
+---
+
+### <a id="f-223"></a>[✨ F-223](#top)
+
+**Lane approval: the owner approves a lane of coding jobs once (one repo, listed steps, one runner and model, a cap)**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🔴 Open | 🔶 P2 | 🟣 Very large | 10 h agent + 0.25 h owner | — | — | 🤖 | — | ⏳ 🤔 |
+
+💻 **→** Next: F-223-T01 — Design note: lane approval and its threat model (Planned).
+
+| | |
+|---|---|
+| **Issue** | Owner 2026-12-14 in chat: "record lane approval". Every NERV coding job (coding.start_job, any agent: claude, claude-sdk, codex, opencode) is Pattern Blue and src/policy.ts says "Pattern Blue always needs the owner", so the owner approves each job one by one; with API-credit lanes (F-213: one job per repo, several steps each) that is many approvals. Searched first: F-094-T02 (one approval for a whole app-workflow plan, not coding jobs), F-185 (queues start and stop agents, not approvals), F-221 and F-164-T92/T93 (pause and stop) and the grant records (F-159, B-175): none covers approving a run of coding jobs once. |
+| **Reproduce** | Start a queue of three steps on one repo with agent claude-sdk: three coding.start_job Blue cards wait for the owner, one after another |
+| **Check** | The owner approves one lane (one repository, an ordered list of step IDs, a runner and model, a dollar cap and/or a job count); each job of the lane starts as its own action, is logged as one and shows on the Blue card history as "covered by lane <id>"; the lane stops and per-job approval returns on a step outside the list, a different repo, runner or model, the cap reached, a failed job or the owner revoking it; nothing else about Pattern Blue changes |
+
+**Feature steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Depends on | Unlocks | Areas | Who | PRs |
+|---|---|---|---|---|---|---|---|---|:---:|---|
+| 🟡 Medium | <a id="f-223-t01"></a>F-223-T01 — Design note: lane approval and its threat model | — | 0 h | 2 h | Planned | — | [F-223-T02](#f-223-t02) | security | 🤖 | [PR #1645](https://github.com/voidbrain/nerv/pull/1645) recorded |
+| 🟢 Small | <a id="f-223-t02"></a>F-223-T02 — Owner: review and approve the lane approval design | — | 0 h | 0 h agent + 0.25 h owner | Planned | [F-223-T01](#f-223-t01) | [F-223-T03](#f-223-t03), [F-223-T04](#f-223-t04), [F-223-T05](#f-223-t05) | security | ⏳ 🤔 | [PR #1645](https://github.com/voidbrain/nerv/pull/1645) recorded |
+| 🟡 Medium | <a id="f-223-t03"></a>F-223-T03 — Lane grant in policy: a lane covers its listed jobs and refuses everything else | — | 0 h | 3 h | Planned | [F-223-T02](#f-223-t02) | — | security | ⏳ 🤖 | [PR #1645](https://github.com/voidbrain/nerv/pull/1645) recorded |
+| 🟡 Medium | <a id="f-223-t04"></a>F-223-T04 — Approve a lane on the Blue card and at the Workshop queue head | — | 0 h | 3 h | Planned | [F-223-T02](#f-223-t02) | — | coding-agents | ⏳ 🤖 | [PR #1645](https://github.com/voidbrain/nerv/pull/1645) recorded |
+| 🟡 Medium | <a id="f-223-t05"></a>F-223-T05 — CLI: nerv lane approve, list and revoke | — | 0 h | 2 h | Planned | [F-223-T02](#f-223-t02) | — | coding-agents | ⏳ 🤖 | [PR #1645](https://github.com/voidbrain/nerv/pull/1645) recorded |
+| 🟣 Very large | **Total** | — | 0 h (0 of 5 steps recorded) | 10 h agent + 0.25 h owner | 0 of 5 completed | | | | | |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/F-223.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: F-223-T01: [PR #1645](https://github.com/voidbrain/nerv/pull/1645) recorded · F-223-T02: [PR #1645](https://github.com/voidbrain/nerv/pull/1645) recorded · F-223-T03: [PR #1645](https://github.com/voidbrain/nerv/pull/1645) recorded · F-223-T04: [PR #1645](https://github.com/voidbrain/nerv/pull/1645) recorded · F-223-T05: [PR #1645](https://github.com/voidbrain/nerv/pull/1645) recorded. — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-14 |
+| Verification | Pending |
+| Reviewed | 2026-12-14 |
 
 </details>
 
