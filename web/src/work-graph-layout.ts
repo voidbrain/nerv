@@ -125,6 +125,8 @@ const ROW_GAP_LIST = 12;
 /** The gutter right of the rows, the same whatever is shown, so the rows never move. */
 const LIST_GUTTER = 96;
 const LANE_W = 10;
+/** B-397: the first lane's distance from the rows' edge, so a line never reads as another card border. */
+const LANE_START = 20;
 const PORT_GAP = 6;
 const TURN = 4;
 
@@ -135,20 +137,21 @@ const TURN = 4;
  * between rows that are not neighbours runs in a gutter right of the rows, out of the prerequisite's right edge and back
  * into the dependent's, with small rounded corners; lines that overlap take their own lanes, like a git graph.
  * Neighbouring rows join with one short straight line through the gap between them. No flow lines: the row order is
- * the flow.
+ * the flow. B-395: `controls` is the room a row keeps on its right for its buttons; the title wraps in what is left.
  */
 export function layoutList(
   nodes: readonly WorkGraphNode[],
   edges: readonly WorkGraphEdge[],
   order: readonly string[],
   width: number,
+  controls = 0,
 ): WorkGraphLayout {
   if (!nodes.length) return { width: 320, height: 120, nodes: [], edges: [], heads: [], recaps: [] };
   const queue = queued(nodes, order);
   const at = new Map(queue.map((n, i) => [n.id, i]));
   const rowW = Math.max(240, width - PAD - LIST_GUTTER);
   const right = PAD + rowW;
-  const titleLines = (title: string) => Math.max(1, Math.ceil((title.length * TITLE_CHAR_W) / (rowW - 24)));
+  const titleLines = (title: string) => Math.max(1, Math.ceil((title.length * TITLE_CHAR_W) / (rowW - 24 - controls)));
   let y = PAD;
   const placed: PlacedNode[] = queue.map((node, i) => {
     const height = ROW_PAD * 2 + LINE_H * (1 + titleLines(node.title));
@@ -171,7 +174,7 @@ export function layoutList(
     lanes[lane] = Math.max(d.a, d.b);
     laneOf.set(d.e, lane);
   }
-  const laneW = Math.min(LANE_W, (LIST_GUTTER - 16) / Math.max(1, lanes.length));
+  const laneW = Math.min(LANE_W, (LIST_GUTTER - LANE_START - 8) / Math.max(1, lanes.length));
   // where each line leaves or reaches a row's right edge: spread along it, so arrowheads never sit on each other
   const ports = new Map<number, WorkGraphEdge[]>();
   for (const d of far) for (const i of [d.a, d.b]) ports.set(i, [...(ports.get(i) ?? []), d.e]);
@@ -202,7 +205,7 @@ export function layoutList(
     }
     const y1 = portY(ia, e);
     const y2 = portY(ib, e);
-    const x = right + 8 + laneOf.get(e)! * laneW;
+    const x = right + LANE_START + laneOf.get(e)! * laneW;
     const s = y2 > y1 ? 1 : -1;
     return {
       kind: 'dependency',

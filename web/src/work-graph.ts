@@ -1006,7 +1006,12 @@ function readRiverLines(): boolean {
               @for (p of layout().nodes; track p.node.id) {
                 @if (picking() && moveUsed() && p.node.state !== 'done') {
                   @let n = pickNumber(p.node.id);
-                  <label class="wg-pick" data-testid="wg-pick" [style.left.px]="p.x + 4" [style.top.px]="p.y + p.height - 28">
+                  <label
+                    class="wg-pick"
+                    data-testid="wg-pick"
+                    [style.left.px]="layoutChoice().kind === 'list' ? p.x + p.width - 118 : p.x + 4"
+                    [style.top.px]="p.y + p.height - 28"
+                  >
                     <input
                       type="checkbox"
                       [checked]="n > 0"
@@ -1074,6 +1079,7 @@ function readRiverLines(): boolean {
                   [style.top.px]="p.y"
                   [style.width.px]="p.width"
                   [style.--wg-card-h.px]="p.height"
+                  [style.padding-inline-end.px]="layoutChoice().kind === 'list' ? 8 + listControls() : null"
                   [attr.aria-haspopup]="'dialog'"
                   [attr.title]="(layoutChoice().kind === 'treemap' ? p.node.id + ' · ' + p.node.title + ' · ' : '') + recapText(p.node) + startTip(p.node)"
                   (click)="openNode(p.node.id, $event)"
@@ -1587,6 +1593,7 @@ function readRiverLines(): boolean {
       --bx-border: var(--border);
       --bx-accent: var(--accent);
       --bx-on-accent: var(--brand-fg);
+      --bx-surface: var(--panel);
       --bx-surface-raised: var(--panel2);
     }
     /* The counters on the toolbar line: total, shown (when filtered), selected; muted text, no boxes. */
@@ -2077,6 +2084,7 @@ function readRiverLines(): boolean {
       --bx-border: var(--border);
       --bx-accent: var(--accent);
       --bx-on-accent: var(--brand-fg);
+      --bx-surface: var(--panel);
       --bx-surface-raised: var(--panel2);
     }
     /* A step's category icon: muted beside the ID, its name as tooltip and accessible name; a legend names each one. */
@@ -2125,6 +2133,7 @@ function readRiverLines(): boolean {
       --bx-border: var(--border);
       --bx-accent: var(--accent);
       --bx-on-accent: var(--brand-fg);
+      --bx-surface: var(--panel);
       --bx-surface-raised: var(--panel2);
     }
     /* A card's menu reads the Bricks list tokens: mapped to the workspace's. */
@@ -2140,6 +2149,7 @@ function readRiverLines(): boolean {
     .wg-pick {
       position: absolute;
       z-index: 4;
+      margin: 0;
       display: inline-flex;
       align-items: center;
       gap: 4px;
@@ -3193,6 +3203,8 @@ export class WorkGraphView {
   protected readonly moveUsed = computed(
     () => this.mode() === 'tree' || (this.mode() === 'graph' && this.layoutChoice().kind !== 'treemap'),
   );
+  /** B-395, B-396: the room a List row keeps on its right for its move and menu buttons, and its checkbox in Select. */
+  protected readonly listControls = computed(() => (this.moveUsed() ? (this.picking() ? 122 : 90) : 0));
   /** F-164-T39: the picked areas ("repo:area"): only their cards show, each with its place in its area. */
   readonly areas = input<readonly string[]>([]);
   /** B-233: the areas list, so a Your turn row names its area; the ID stands in when the list has no name for it. */
@@ -3397,7 +3409,8 @@ export class WorkGraphView {
   protected readonly layout = computed(() => {
     const c = this.layoutChoice();
     const nodes = this.shown().visible;
-    if (c.kind === 'list') return layoutList(nodes, this.edges(), this.order(), Math.max(280, this.wrapWidth() - 12));
+    if (c.kind === 'list')
+      return layoutList(nodes, this.edges(), this.order(), Math.max(280, this.wrapWidth() - 12), this.listControls());
     if (c.kind === 'matrix')
       return layoutMatrix(
         nodes,
@@ -3771,7 +3784,8 @@ export class WorkGraphView {
       if (!canvas || !ctx) return;
       const css = getComputedStyle(canvas);
       const colour = {
-        plain: css.getPropertyValue('--border').trim(),
+        // B-397: the List's lines run beside the rows' borders; in the border colour they read as more borders.
+        plain: css.getPropertyValue(this.layoutChoice().kind === 'list' ? '--muted' : '--border').trim(),
         critical: css.getPropertyValue('--accent').trim(),
         flow: css.getPropertyValue('--muted').trim(),
         waits: css.getPropertyValue('--info').trim(),
