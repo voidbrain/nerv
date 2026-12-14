@@ -206,17 +206,17 @@ describe('scanStalls (F-191-T01)', () => {
 describe('isDue (F-191-T01)', () => {
   const ago = (min: number) => new Date(NOW.getTime() - min * 60_000).toISOString();
   it('idle after 2 h, at any hour: quiet hours, not a fixed day, hold notices (owner 2026-12-14)', () => {
-    assert.equal(isDue('idle', ago(119), NOW, 'UTC'), false);
-    assert.equal(isDue('idle', ago(120), NOW, 'UTC'), true);
-    assert.equal(isDue('idle', ago(600), new Date('2026-12-14T06:00:00Z'), 'UTC'), true);
-    assert.equal(isDue('idle', ago(600), new Date('2026-12-14T23:30:00Z'), 'UTC'), true);
+    assert.equal(isDue('idle', ago(119), NOW), false);
+    assert.equal(isDue('idle', ago(120), NOW), true);
+    assert.equal(isDue('idle', '2026-12-13T20:00:00Z', new Date('2026-12-14T06:00:00Z')), true);
+    assert.equal(isDue('idle', '2026-12-13T20:00:00Z', new Date('2026-12-14T23:30:00Z')), true);
   });
   it('green PRs after 30 min, a queue after 15 min, an overdue procedure at once', () => {
-    assert.equal(isDue('no-lander', ago(29), NOW, 'UTC'), false);
-    assert.equal(isDue('no-lander', ago(30), NOW, 'UTC'), true);
-    assert.equal(isDue('queue', ago(14), NOW, 'UTC'), false);
-    assert.equal(isDue('queue', ago(15), NOW, 'UTC'), true);
-    assert.equal(isDue('overdue', '2026-12-14', NOW, 'UTC'), true);
+    assert.equal(isDue('no-lander', ago(29), NOW), false);
+    assert.equal(isDue('no-lander', ago(30), NOW), true);
+    assert.equal(isDue('queue', ago(14), NOW), false);
+    assert.equal(isDue('queue', ago(15), NOW), true);
+    assert.equal(isDue('overdue', '2026-12-14', NOW), true);
   });
 });
 

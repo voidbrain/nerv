@@ -86,6 +86,11 @@ export interface StallCheck {
   scan: () => Promise<StallScan>;
   /** Writes one owner notice into the inbox; every channel delivers it from there. */
   notify: (message: string) => Promise<unknown>;
+  /**
+   * NERV's quiet hours (the watch's `quietHours`, as watch notices use them): a due stall is held, not dropped, and
+   * said at the first check after they end if it still holds.
+   */
+  quiet?: (now: Date) => boolean;
   language: DateLanguage;
   timeZone: string;
   now?: Date;
@@ -95,7 +100,8 @@ export interface StallCheck {
 export async function checkStalls(c: StallCheck): Promise<string[]> {
   const now = c.now ?? new Date();
   c.ledger.sync(await c.scan(), now);
-  const due = c.ledger.open().filter((r) => r.raised === null && isDue(r.kind, r.since, now, c.timeZone));
+  if (c.quiet?.(now)) return [];
+  const due = c.ledger.open().filter((r) => r.raised === null && isDue(r.kind, r.since, now));
   if (!due.length) return [];
   const lines = due.map((r) =>
     stallLine(

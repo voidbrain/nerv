@@ -1,6 +1,6 @@
 import { findCodingJob, readCodingJobView, type CodingJobView } from './coding-job-view.ts';
 import { skillsOverview, type SkillOverview } from './skills.ts';
-import type { WatchWork } from './watch.ts';
+import { watchQuiet, type WatchWork } from './watch.ts';
 import type { DeliveryChannel, DeliveryOutcome, DeliveryState, FallbackItem } from './delivery-state.ts';
 import { EvaPool, defaultEvaLimits, type EvaInstancesSnapshot, type EvaMachineInstances } from './eva-pool.ts';
 import type { SeatPool } from './seat-pool.ts';
@@ -1689,6 +1689,8 @@ export class Runtime implements StoreApi {
       ledger: (this.stallLedger ??= new StallLedger(db)),
       scan: async () => scanStalls(await readStallInput(sources, now, timeZone)),
       notify: (message) => this.notice(message),
+      // Owner 2026-12-14 ("nerv already have silent hours"): NERV's quiet hours hold the notice, as watch notices.
+      quiet: (at) => watchQuiet(at, timeZone, this.home ? readConfig(this.home).watch?.quietHours : undefined),
       language: ownerLanguage(this.home),
       timeZone,
       now,

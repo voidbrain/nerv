@@ -1,6 +1,6 @@
 /**
  * F-191-T01 (owner 2026-12-09: "an alert 'no agent running / available, ... xx not executed / since'"): what stalls
- * unseen, the pure parts. Four stalls: ready agent steps with no agent running (said after 2 h, in the day), green PRs
+ * unseen, the pure parts. Four stalls: ready agent steps with no agent running (said after 2 h), green PRs
  * with no lander (30 min), a queue set for a time, or the night queue, that did not start (15 min), and an overdue
  * procedure (at once). Each names what waits and since when; the ledger (src/stall-watch.ts) says each once and drops
  * it when it no longer holds. Jobs a queue or a lane starts are NERV coding jobs: one running is an agent running.
@@ -67,8 +67,6 @@ export const STALL_AFTER_MS: Record<StallKind, number> = {
   queue: 15 * MIN,
   overdue: 0,
 };
-/** The day, for the idle notice: from 08:00 to the night queue's 23:00, local time. */
-export const DAY_FROM_HOUR = 8;
 /** A queue agent that said it started this long ago and never ended is not taken as running. */
 const QUEUE_AGENT_STALE_MS = 12 * HOUR;
 /** A queue set for a time with no end is late for this long, then nothing more is said. */
@@ -166,12 +164,9 @@ export function scanStalls(input: StallInput): StallScan {
   return { stalls, unread };
 }
 
-/** Whether a stall that began at `since` is said now: after its time, and the idle notice only in the day. */
-export function isDue(kind: StallKind, since: string, now: Date, timeZone: string): boolean {
-  if (now.getTime() - Date.parse(since) < STALL_AFTER_MS[kind]) return false;
-  if (kind !== 'idle') return true;
-  const minutes = localClock(now, timeZone).minutes;
-  return minutes >= DAY_FROM_HOUR * 60 && minutes < NIGHT_HOUR * 60;
+/** Whether a stall that began at `since` is due: its time has passed. Quiet hours hold it (src/stall-watch.ts). */
+export function isDue(kind: StallKind, since: string, now: Date): boolean {
+  return now.getTime() - Date.parse(since) >= STALL_AFTER_MS[kind];
 }
 
 const SHOWN = 3;
