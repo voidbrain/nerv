@@ -80,9 +80,36 @@ export function stepQueues(
   return out;
 }
 
-/** F-185-T06: the Queue filter keeps a step: '' keeps all, 'none' the steps in no queue, a number that queue's. */
-export function keepsQueue(pick: string, queue: number | undefined): boolean {
+/**
+ * F-185-T06: the Queue filter keeps a step: '' keeps all, 'none' the steps in no queue, a number that queue's.
+ * F-164-T81: 'parked' the parked steps, 'unranked' the steps in no queue and not parked.
+ */
+export function keepsQueue(pick: string, queue: number | undefined, parked = false): boolean {
+  if (pick === 'parked') return parked;
+  if (pick === 'unranked') return queue === undefined && !parked;
   return !pick || (pick === 'none' ? queue === undefined : queue === Number(pick));
+}
+
+/** F-164-T81: a row of the side column's Queues section: the filter pick it sets and how many steps it keeps. */
+export interface QueueRow {
+  pick: string;
+  queue: number | 'parked' | 'unranked';
+  count: number;
+}
+
+/** F-164-T81: each queue in number order, then Parked and Not ranked, counted as the Queue filter keeps them. */
+export function queueRows(
+  ids: readonly string[],
+  queues: ReadonlyMap<string, number>,
+  parked: ReadonlySet<string>,
+): QueueRow[] {
+  const count = (pick: string) => ids.filter((id) => keepsQueue(pick, queues.get(id), parked.has(id))).length;
+  const numbers = [...new Set(queues.values())].sort((a, b) => a - b);
+  return [
+    ...numbers.map((q) => ({ pick: String(q), queue: q, count: count(String(q)) })),
+    { pick: 'parked', queue: 'parked' as const, count: count('parked') },
+    { pick: 'unranked', queue: 'unranked' as const, count: count('unranked') },
+  ];
 }
 
 /** F-185-T06, F-198-T01: the graph with the steps `keep` leaves; lines through a removed step join its neighbours. */

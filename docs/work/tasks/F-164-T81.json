@@ -4,14 +4,15 @@
   "parent": "F-164",
   "title": "A Queues section in the side column",
   "goal": "The side column fits without scrolling",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Split from F-164-T69 on 2026-12-05: queues and Parked come with F-164-T12",
     "Queues lists Queue 1, Queue 2, Parked and Not ranked with their step counts; a click filters the steps view to that queue",
     "A bx-disclosure fold like the other side column sections, with one line saying what it lists, kept on this device",
     "Italian and English; tests committed failing first",
     "2026-12-07: built on F-164-T12 (the one queue model, docs/entities.json, owner \"approve all\"); not a parallel copy",
-    "2026-12-08 (queue 2): since the F-164-T12 split, Parked membership in NERV is F-185-T02 and the queue filter in every view is F-185-T06; this step waits on both so it does not build a second queue filter"
+    "2026-12-08 (queue 2): since the F-164-T12 split, Parked membership in NERV is F-185-T02 and the queue filter in every view is F-185-T06; this step waits on both so it does not build a second queue filter",
+    "2026-12-14, implemented: web/src/queues-panel.ts, a bx-disclosure Queues fold below Areas (folded by default, kept under nerv.workshop.sections), one line saying what it lists, a row per queue then Parked and Not ranked with their open step counts (queueRows in src/workshop-filters.ts); a click sets the one Queue filter of F-185-T06, which gains the Parked and Not ranked picks (keepsQueue, the toolbar options too); the queue numbers come from NERV's queue state as that filter reads them, Parked from the order file. Tests failing first (test/workshop-filters.test.ts, test/workshop-queues-side.browser.mjs: en and it, axe, 390 px); 1440 px screenshot checked, no mock named"
   ],
   "dependsOn": [
     "F-164-T12",

@@ -97,9 +97,9 @@ for (const [language, words] of /** @type {const} */ ([
           queues: [['alpha:F-001-T01'], ['beta:F-002-T01']],
           parked: ['alpha:F-001-T03'],
         },
-        positionsBase: 'p1',
+        positionsBase: 'a'.repeat(64),
         areaOrder: [],
-        areasBase: 'a1',
+        areasBase: 'b'.repeat(64),
       }),
     });
     const token = 'q'.repeat(32);
@@ -150,7 +150,7 @@ for (const [language, words] of /** @type {const} */ ([
         // Generate queue 3: a draft, not yet committed, each choice in words.
         const gen = `document.querySelector('[data-testid="wg-queue-generate"]')`;
         assert.equal(await evaluate(`${gen}.textContent.trim()`), words.generate);
-        await evaluate(`${gen}.click()`);
+        await evaluate(`${gen}.querySelector("button").click()`);
         await until(`!!document.querySelector('[data-testid="wg-queue-notes"]')`, 10000);
         const notes = await evaluate(`document.querySelector('[data-testid="wg-queue-notes"]').textContent`);
         assert.ok(notes.includes(words.taken), notes);

@@ -4,14 +4,15 @@
   "parent": "F-164",
   "title": "Generate a second queue from the order automatically, as a draft to edit",
   "goal": "Two agents get two independent queues without the owner splitting the order by hand",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Owner 2026-12-05 in chat: \"we planned manual multiple queues with the ability to manually decide the next elements in queue. can have a 'generate queue 2'? to do it auto?\"",
     "A Generate queue N action fills a new queue from the order: in order, the next ready steps that keep the queue rules (F-164-T12: never two jobs in one repository except docs-only steps; a step whose prerequisite is in another queue is skipped, not waited on), until each queue has about the same agent hours ahead; owner steps and Parked steps stay out",
     "The result is a draft shown \"not yet committed\", edited with the same Move to queue N as a manual queue, and committed as one reorder PR; nothing runs until the owner commits it",
     "Each choice says why in words (\"different repository\", \"waits on queue 1's F-…\"); tests committed failing first; Italian and English; phone width",
     "2026-12-07: built on F-164-T12 (the one queue model, docs/entities.json, owner \"approve all\"); not a parallel copy",
-    "2026-12-08 (queue 2): the generated queue is a draft edited with Move to queue N and committed with the reorder PR, which F-185-T02 builds (split from F-164-T12 on 2026-12-08); this step waits on it"
+    "2026-12-08 (queue 2): the generated queue is a draft edited with Move to queue N and committed with the reorder PR, which F-185-T02 builds (split from F-164-T12 on 2026-12-08); this step waits on it",
+    "2026-12-14, implemented: generateQueue in src/queues.ts (the one queue model) and Generate queue N in the side column Queues section: in the committed order the next ready agent steps not queued or parked, a locked one when its open prerequisites are earlier in the new queue, skipping a step whose repository another queue holds an open step in (unless both docs-only) and a step whose open prerequisite is in another queue or parked, until the other queues' mean agent hours ahead (or 10 steps with no other queue); each step taken or skipped says why; the result is a positions draft (not yet committed) edited with Move to queue N and committed with Commit positions. Assumption, cheap to undo: \"never two jobs in one repository\" is read at generation as no repository shared with another queue's open steps. Tests failing first (test/queues.test.ts, test/workshop-queues-side.browser.mjs: en and it, axe, 390 px)"
   ],
   "dependsOn": [
     "F-164-T12",

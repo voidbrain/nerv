@@ -206,6 +206,7 @@
         "test/workshop-search-id-hit.browser.mjs",
         "test/workshop-search-tabs.browser.mjs",
         "test/workshop-search.browser.mjs",
+        "test/workshop-queues-side.browser.mjs",
         "test/workshop-side-folds.browser.mjs",
         "test/workshop-side-sticky.browser.mjs",
         "test/workshop-side-toggle.browser.mjs",
