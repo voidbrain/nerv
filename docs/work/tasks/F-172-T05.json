@@ -41,5 +41,11 @@
   "category": "code",
   "areas": [
     "security"
+  ],
+  "prs": [
+    {
+      "pr": 1715,
+      "note": "recorded"
+    }
   ]
 }
