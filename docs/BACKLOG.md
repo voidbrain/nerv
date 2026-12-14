@@ -3269,9 +3269,9 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
 |---|---|---|---|---|---|:---:|:---:|:---:|
-| 🔴 Open | 🔶 P2 | 🟢 Small | 1 h | — | — | 🤖 | — | — |
+| 🟡 Implemented | 🔶 P2 | 🟢 Small | 1 h | — | — | 🤖 | — | — |
 
-💻 **→** Next: B-311-T01 — The forecast starts a step no earlier than its not-before date (Planned).
+💻 **→** Next: B-311-T01 — The forecast starts a step no earlier than its not-before date (Implemented; verification pending).
 
 | | |
 |---|---|
@@ -3283,7 +3283,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
 |---|---|---|---|---|---|---|---|
-| 🟢 Small | <a id="b-311-t01"></a>B-311-T01 — The forecast starts a step no earlier than its not-before date | — | 0 h | 1 h | Planned | workshop-and-planning | [PR #1448](https://github.com/voidbrain/nerv/pull/1448) recorded |
+| 🟢 Small | <a id="b-311-t01"></a>B-311-T01 — The forecast starts a step no earlier than its not-before date | — | 0 h | 1 h | Implemented; verification pending | workshop-and-planning | [PR #1448](https://github.com/voidbrain/nerv/pull/1448) recorded; [PR #1666](https://github.com/voidbrain/nerv/pull/1666) implemented; started by a NERV API job |
 | 🟢 Small | **Total** | — | 0 h (0 of 1 steps recorded) | 1 h | 0 of 1 completed | | |
 
 <details>
@@ -3293,7 +3293,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | Steps: B-311-T01: [PR #1448](https://github.com/voidbrain/nerv/pull/1448) recorded. — |
+| PR / evidence | Steps: B-311-T01: [PR #1448](https://github.com/voidbrain/nerv/pull/1448) recorded; [PR #1666](https://github.com/voidbrain/nerv/pull/1666) implemented; started by a NERV API job. — |
 | Components | — |
 | Decisions | — |
 | Opened | 2026-12-10 |
