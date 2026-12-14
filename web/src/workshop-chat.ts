@@ -1,4 +1,4 @@
-import { Component, computed, inject, model, signal } from '@angular/core';
+import { Component, computed, effect, inject, model, signal, untracked } from '@angular/core';
 import { BxChat, BxChatPopover, type ChatMessage } from '@voidbrain/bricks/components';
 import {
   failureLine,
@@ -73,7 +73,16 @@ export class WorkshopChat {
   protected readonly t = this.language.t;
   /** The selected card's id, if any: the context chip. */
   readonly context = model('');
-  protected readonly open = inject(ChatOpen).open;
+  private readonly chatOpen = inject(ChatOpen);
+  protected readonly open = this.chatOpen.open;
+
+  constructor() {
+    // F-181-T30: a run row's Ask Misato sets what the chat is about.
+    effect(() => {
+      const about = this.chatOpen.about();
+      if (about) untracked(() => this.context.set(about));
+    });
+  }
   protected readonly pending = signal(false);
   protected readonly lines = signal<readonly CommsLine[]>([]);
   private readonly conversation = newConversationId(crypto.getRandomValues(new Uint8Array(8)));

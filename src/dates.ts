@@ -33,14 +33,19 @@ export function dateTimeFormat(locale: string, options: Intl.DateTimeFormatOptio
 const LOCALE: Record<DateLanguage, string> = { en: 'en-GB', it: 'it-IT' };
 const DAY_ONLY = /^(\d{4})-(\d{2})-(\d{2})$/;
 
-const WORDS: Record<DateLanguage, { today: string; ahead: (n: number) => string; late: (n: number) => string }> = {
+const WORDS: Record<
+  DateLanguage,
+  { today: string; tomorrow: string; ahead: (n: number) => string; late: (n: number) => string }
+> = {
   en: {
     today: 'today',
+    tomorrow: 'tomorrow',
     ahead: (n) => `in ${n} ${n === 1 ? 'day' : 'days'}`,
     late: (n) => `${n} ${n === 1 ? 'day' : 'days'} late`,
   },
   it: {
     today: 'oggi',
+    tomorrow: 'domani',
     ahead: (n) => `fra ${n} ${n === 1 ? 'giorno' : 'giorni'}`,
     late: (n) => `${n} ${n === 1 ? 'giorno' : 'giorni'} di ritardo`,
   },
@@ -95,6 +100,17 @@ export function formatDate(
     relative = n === 0 ? words.today : n > 0 ? words.ahead(n) : words.late(-n);
   }
   return { short, full, time, relative };
+}
+
+/**
+ * F-181-T38 (the approved mock's Run panel): a time as "today 22:30" or "tomorrow 01:00", a later day as its date
+ * ("10 Dec 07:00").
+ */
+export function nearWhen(at: number, now: number, language: DateLanguage, options: { timeZone?: string } = {}): string {
+  const d = formatDate(new Date(at).toISOString(), language, { now: new Date(now), timeZone: options.timeZone });
+  const days = dayNumber(new Date(at), options.timeZone) - dayNumber(new Date(now), options.timeZone);
+  const day = days === 0 ? WORDS[language].today : days === 1 ? WORDS[language].tomorrow : d.short;
+  return `${day} ${d.time}`;
 }
 
 /** F-181-T05: a calendar day (YYYY-MM-DD) as its weekday, day and month: "Thu 10 Dec", "gio 10 dic". */

@@ -379,7 +379,8 @@
         "test/combobox-popover.browser.mjs",
         "test/simple-page-language.browser.mjs",
         "test/health-diagnostics.browser.mjs",
-        "test/reminders-inbox.browser.mjs"
+        "test/reminders-inbox.browser.mjs",
+        "test/workshop-river-panels.browser.mjs"
       ],
       "families": [
         "dashboard-operator",
