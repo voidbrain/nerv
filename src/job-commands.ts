@@ -1,0 +1,224 @@
+import { execFileSync } from 'node:child_process';
+import { existsSync, realpathSync } from 'node:fs';
+import { dirname, isAbsolute, join, relative, resolve } from 'node:path';
+
+/**
+ * B-375: the commands a coding job's agent may run (docs/decisions/coding-jobs.md, "Commands a job may run"). One
+ * simple command, every path inside the worktree, and a command on the list; anything else is refused with the reason.
+ */
+export type JobCommandVerdict = { ok: true } | { ok: false; why: string };
+
+/** The rules a Claude job gets with its system prompt: who commits, who pushes, which commands run. */
+export const JOB_RULES =
+  'NERV job rules: work only in this worktree, the working directory. Commit your change on the current branch with ' +
+  'git add and git commit -m "…" when the checks pass; never push and never open a pull request: NERV pushes the ' +
+  'branch and opens the PR after the owner approves. Bash runs one simple command at a time, no &&, ;, |, ' +
+  'redirection, $ or globs, and only: npm test, npm run <script>, npm ci --offline, node <file>, node --test <files>, and git ' +
+  'status, diff, add, commit, log, show, restore, rm, mv, ls-files, rev-parse.';
+
+const WORD = /^[A-Za-z0-9_@%+=:,./^-]+$/;
+
+/** Splits a command into words; undefined when any character outside quotes is not a plain word character. */
+export function splitSimpleCommand(command: string): string[] | undefined {
+  const words: string[] = [];
+  let i = 0;
+  while (i < command.length) {
+    while (command[i] === ' ' || command[i] === '\t') i++;
+    if (i >= command.length) break;
+    let word = '';
+    let bare = '';
+    while (i < command.length && command[i] !== ' ' && command[i] !== '\t') {
+      const c = command[i]!;
+      if (c === "'" || c === '"') {
+        const end = command.indexOf(c, i + 1);
+        if (end < 0) return undefined;
+        const inner = command.slice(i + 1, end);
+        if (c === '"' && /[$`\\!]/.test(inner)) return undefined;
+        word += inner;
+        i = end + 1;
+      } else {
+        bare += c;
+        word += c;
+        i++;
+      }
+    }
+    if (bare && !WORD.test(bare)) return undefined;
+    words.push(word);
+  }
+  return words;
+}
+
+/** The real path of `path`'s nearest existing ancestor and the rest of it: a symbolic link cannot lead elsewhere. */
+function realish(path: string): string {
+  let head = path;
+  let rest = '';
+  while (!existsSync(head) && dirname(head) !== head) {
+    rest = rest ? `${head.slice(dirname(head).length + 1)}/${rest}` : head.slice(dirname(head).length + 1);
+    head = dirname(head);
+  }
+  return resolve(realpathSync(head), rest);
+}
+
+/** Whether `path`, from the worktree, stays in it, links resolved. */
+export function insideWorktree(worktree: string, path: string): boolean {
+  try {
+    const root = realish(resolve(worktree));
+    const rel = relative(root, realish(resolve(worktree, path)));
+    return !rel.startsWith('..') && !isAbsolute(rel);
+  } catch {
+    return false;
+  }
+}
+
+const GIT_LOCAL = new Set([
+  'status',
+  'diff',
+  'add',
+  'commit',
+  'log',
+  'show',
+  'restore',
+  'rm',
+  'mv',
+  'ls-files',
+  'rev-parse',
+]);
+/** git options that run another program, sign with one, or write a file of their own choosing. */
+const GIT_REFUSED_LONG = ['--ext-diff', '--textconv', '--gpg-sign', '--output', '--template', '--exec'];
+/** git takes a long option by any unambiguous prefix (`--templ`), and `-S` inside a cluster of short ones (`-qS`). */
+const gitRefused = (a: string) =>
+  a.startsWith('--')
+    ? a.length > 2 && GIT_REFUSED_LONG.some((o) => o.startsWith(a.split('=')[0]!))
+    : /^-[A-Za-z]*S/.test(a);
+
+/** npm reads config flags anywhere before `--`: none may pass (`--registry`, `--script-shell`, `--prefix`, …). */
+const npmFlags = (args: string[]) => {
+  const end = args.indexOf('--');
+  return (end < 0 ? args : args.slice(0, end)).some((a) => a.startsWith('-'));
+};
+
+function listed(words: string[]): string | undefined {
+  const [cmd, sub, ...rest] = words;
+  if (cmd === 'npm') {
+    if ((sub === 'test' || (sub === 'run' && rest.length > 0 && !rest[0]!.startsWith('-'))) && !npmFlags(rest))
+      return undefined;
+    const ci = rest.join(' ');
+    if (sub === 'ci' && (ci === '--offline' || ci === '--offline --ignore-scripts')) return undefined;
+    return 'npm runs only test, run <script> (no npm options) and ci --offline [--ignore-scripts] in a job';
+  }
+  if (cmd === 'node') {
+    // Node options run code without a file (--import=data:…, -r, --inspect): only --test and plain files pass.
+    const files = sub === '--test' ? rest : [];
+    if (sub === '--test' ? files.every((a) => !a.startsWith('-')) : sub !== undefined && !sub.startsWith('-'))
+      return undefined;
+    return 'node runs a file in the worktree, or --test with test files, and takes no options in a job';
+  }
+  if (cmd === 'git') {
+    if (!sub || !GIT_LOCAL.has(sub))
+      return `git ${sub ?? ''} is not allowed in a job: only local status, diff, add, commit, log, show, restore, rm, mv, ls-files, rev-parse; NERV pushes`;
+    const bad = rest.find(gitRefused);
+    return bad ? `git ${bad} is not allowed in a job` : undefined;
+  }
+  return `${cmd ?? 'that'} is not on a job's command list`;
+}
+
+export function jobCommandVerdict(command: string, worktree: string): JobCommandVerdict {
+  const words = splitSimpleCommand(command);
+  if (!words || words.length === 0)
+    return {
+      ok: false,
+      why: 'A job runs one simple command: no &&, ;, |, redirection, $, globs, ~ or unclosed quotes.',
+    };
+  for (const word of words) {
+    // `--flag=value` and attached short values (`-F../x`, `-qO/etc/hosts`) are checked from where the path starts.
+    const value = /^--[A-Za-z0-9-]+=/.test(word)
+      ? word.slice(word.indexOf('=') + 1)
+      : /^-[^-]/.test(word) && /[./]/.test(word)
+        ? word.slice(word.search(/[./]/))
+        : word;
+    if ((value.includes('/') || value === '..') && !insideWorktree(worktree, value))
+      return { ok: false, why: `${value} is outside the job's worktree.` };
+  }
+  const why = listed(words);
+  return why ? { ok: false, why: `${why}.` } : { ok: true };
+}
+
+/**
+ * B-375: Claude Code's own sandbox for every Bash command of a job, so the code a command runs (tests and scripts the
+ * agent wrote) is confined too: no network but loopback (tests bind it), writes only in the worktree and its Git
+ * directory, never the Git hooks or config, no reads of NERV's data home or the owner's credentials, and no command
+ * outside the sandbox. The CLI refuses to start when the sandbox cannot run.
+ */
+/**
+ * What a job's code may not read: NERV's data home (its admin token, keys and database: with them a job could call
+ * NERV's loopback API as the owner) and the owner's own credentials.
+ */
+export function jobDenyRead(env: NodeJS.ProcessEnv): string[] {
+  const home = env.HOME;
+  if (!home) return [];
+  const nerv = env.NERV_HOME ?? env.NODO_HOME;
+  return [
+    ...(nerv ? [resolve(nerv)] : []),
+    ...['.nerv', '.nodo', '.nerv-app', '.nerv-lifecycle', '.ssh', '.gnupg', '.aws', '.config/gh', '.netrc'].map((p) =>
+      join(home, p),
+    ),
+    join(home, '.claude', '.credentials.json'),
+  ];
+}
+
+export function jobSandbox(worktree: string, env: NodeJS.ProcessEnv = process.env) {
+  const root = existsSync(worktree) ? realpathSync(worktree) : resolve(worktree);
+  const allowWrite = [root];
+  const denyWrite: string[] = [];
+  // A commit writes objects in the repository's common Git directory; its hooks and config stay out of reach.
+  try {
+    const common = realpathSync(
+      resolve(
+        root,
+        execFileSync('git', ['-C', root, 'rev-parse', '--git-common-dir'], { encoding: 'utf8', stdio: 'pipe' }).trim(),
+      ),
+    );
+    allowWrite.push(common);
+    denyWrite.push(join(common, 'hooks'), join(common, 'config'));
+  } catch {
+    // Not a Git worktree: the worktree alone.
+  }
+  return {
+    enabled: true,
+    failIfUnavailable: true,
+    allowUnsandboxedCommands: false,
+    autoAllowBashIfSandboxed: false,
+    network: { allowedDomains: [] as string[], strictAllowlist: true, allowLocalBinding: true },
+    filesystem: { allowWrite, denyWrite, denyRead: jobDenyRead(env) },
+  };
+}
+
+/** The `PreToolUse` decision for a Bash call, in the shape Claude Code reads from a hook. */
+export function jobHookOutput(command: unknown, worktree: string) {
+  const v =
+    typeof command === 'string' ? jobCommandVerdict(command, worktree) : { ok: false as const, why: 'No command.' };
+  return {
+    hookSpecificOutput: {
+      hookEventName: 'PreToolUse' as const,
+      permissionDecision: v.ok ? ('allow' as const) : ('deny' as const),
+      permissionDecisionReason: v.ok ? 'On the NERV job command list.' : v.why,
+    },
+  };
+}
+
+/** The `--settings` a `claude` CLI job gets: the same check as a command hook, and the same sandbox (B-375). */
+export function jobCliSettings(worktree: string): string {
+  const hook = join(import.meta.dirname, 'job-command-hook.ts');
+  const q = (s: string) => `'${s.replace(/'/g, `'\\''`)}'`;
+  return JSON.stringify({
+    hooks: {
+      PreToolUse: [
+        {
+          matcher: 'Bash',
+          hooks: [{ type: 'command', command: `${q(process.execPath)} ${q(hook)} ${q(worktree)}`, onFailure: 'block' }],
+        },
+      ],
+    },
+    sandbox: jobSandbox(worktree),
+  });
+}
