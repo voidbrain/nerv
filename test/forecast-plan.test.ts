@@ -1,0 +1,114 @@
+// F-170-T34: one forecast source for every view. The speed, the saved settings and each provider's weekly allowance
+// (F-170-T25) come from one function, so Your turn, the Summary, the river, the backlog, the work graph and the
+// baselines land steps on the Timeline's dates. Invented steps, jobs and snapshots only.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { forecast } from '../src/forecast.ts';
+import { forecastPlan, withAllowance } from '../src/forecast-plan.ts';
+import type { WorkGraphNode } from '../src/live-index.ts';
+import type { UsageProvider } from '../src/usage-allowance.ts';
+
+const HOUR = 3_600_000;
+const DAY = 24 * HOUR;
+const now = new Date(2030, 0, 7, 9, 0).getTime();
+
+const node = (id: string, over: Partial<WorkGraphNode> = {}): WorkGraphNode =>
+  ({
+    id: 'alpha:' + id,
+    repo: 'alpha',
+    stepId: id,
+    parent: null,
+    kind: 'step',
+    title: 'Step ' + id,
+    lane: 'agent',
+    runner: null,
+    areas: [],
+    area: 'misc',
+    areaRank: null,
+    pinned: false,
+    block: null,
+    placement: null,
+    ownerKind: null,
+    remainingHours: null,
+    agentHours: 4,
+    ownerHours: null,
+    estimate: 4,
+    estimateMissing: false,
+    actualHours: null,
+    status: 'planned',
+    state: 'available',
+    source: { repo: 'alpha', file: null, commit: null, url: null },
+    slack: null,
+    earliestStart: null,
+    earliestStartAtLeast: false,
+    implementedOn: null,
+    closedOn: null,
+    notBefore: null,
+    prs: [],
+    category: null,
+    agentReady: null,
+    claim: null,
+    onCriticalPath: false,
+    dependsOn: [],
+    unlocks: [],
+    mustFollow: [],
+    mustPrecede: [],
+    ...over,
+  }) as WorkGraphNode;
+
+const claude = (usedPercent: number, resetsAt: number): UsageProvider => ({
+  provider: 'claude',
+  observedAt: new Date(now).toISOString(),
+  ageMinutes: 0,
+  windows: [
+    {
+      bucket: 'week',
+      letter: 'W',
+      windowMinutes: 10080,
+      usedPercent,
+      expectedPercent: null,
+      tone: 'ok',
+      resetsAt: new Date(resetsAt).toISOString(),
+    },
+  ],
+});
+
+// 8 h landed yesterday by no NERV job (owner 2026-12-14: it counts for Claude), Claude's week 80% used: 10 h a week.
+const nodes = [
+  node('DONE', { state: 'done', status: 'closed', closedOn: new Date(now - DAY).toISOString(), actualHours: 8 }),
+  ...['A', 'B', 'C', 'D', 'E', 'F'].map((id) => node(id)),
+];
+const sources = {
+  saved: { queues: 1, hoursPerDay: 8 },
+  queuesRan: 1,
+  landingHours: null,
+  usage: [claude(80, now + 2 * DAY)],
+  jobs: [],
+};
+
+test("F-170-T34: the plan carries each provider's allowance, so any view's forecast is capped as the Timeline's", () => {
+  const { speed, settings, allowances } = forecastPlan(nodes, sources, now);
+  assert.deepEqual(allowances, [{ provider: 'claude', hours: 10, used: 0.8, resetsAt: now + 2 * DAY }]);
+  assert.deepEqual(settings.allowance?.queues, { 1: 'claude' });
+  const capped = forecast(nodes, settings, speed, now);
+  const free = forecast(nodes, { ...settings, allowance: undefined }, speed, now);
+  // Six 4-hour steps at 10 h a week take weeks; uncapped at 8 h a day, three days.
+  assert.ok(free.last! < now + 4 * DAY, 'uncapped lands within days');
+  assert.ok(capped.last! > now + 2 * DAY + 14 * DAY, 'capped lands weeks after the reset');
+});
+
+test('F-170-T34: with no usage snapshot nothing caps, and the speed is the one every view measured before', () => {
+  const { speed, settings } = forecastPlan(nodes, { ...sources, usage: [] }, now);
+  assert.equal(speed.hoursPerDay, 0.6);
+  assert.equal(speed.queuesRan, 1);
+  assert.deepEqual(settings.allowance, { queues: { 1: 'claude' }, providers: [] });
+  assert.equal(settings.hoursPerDay, 8);
+});
+
+test("F-170-T34: the Timeline's what-if adds its agent choice and upgrade to the same plan", () => {
+  const { settings, allowances } = forecastPlan(nodes, sources, now);
+  const local = withAllowance(settings, allowances, now, { 1: 'opencode-local' }, null);
+  assert.deepEqual(local.allowance?.queues, { 1: null });
+  const up = withAllowance(settings, allowances, now, {}, { provider: 'claude', factor: 2, from: 0, weeks: 1 });
+  assert.deepEqual(up.allowance?.upgrade, { provider: 'claude', factor: 2, from: 0, weeks: 1 });
+});
