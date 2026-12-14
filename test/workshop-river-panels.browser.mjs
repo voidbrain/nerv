@@ -19,7 +19,7 @@ const WORDS = {
   en: {
     heads: ['Run', '', 'Planned', 'Unplanned'],
     runMeta: "the same as the Timeline's Queues in parallel",
-    later: 'Start 1 agent at tomorrow 01:00 · Queue C',
+    later: /^Start 1 agent at tomorrow 01:0\d · Queue C$/,
     calendar: 'Plan calendar',
     today: 'Mon 7 Dec',
     picked: 'clicked day',
@@ -32,7 +32,7 @@ const WORDS = {
   it: {
     heads: ['Esecuzione', '', 'Pianificati', 'Da pianificare'],
     runMeta: 'la stessa impostazione di Code in parallelo della Timeline',
-    later: 'Avvia 1 agente alle domani 01:00 · Coda C',
+    later: /^Avvia 1 agente alle domani 01:0\d · Coda C$/,
     calendar: 'Calendario del piano',
     today: 'lun 7 dic',
     picked: 'giorno scelto',
@@ -88,7 +88,8 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         const rows = await evaluate(
           `[...${card('rv-run')}.querySelectorAll('[data-testid="rv-run-row"] summary')].map((s) => s.textContent.trim())`,
         );
-        assert.equal(rows[1], w.later);
+        // The fixture sets the later run 14 h from its start: the minute may tick over.
+        assert.match(rows[1], w.later);
         await evaluate(`document.querySelector('[data-testid="rv-queues"] button').click()`);
         await until(`!!document.querySelector('[role="menu"] [role="menuitem"]')`, 5000);
         await evaluate(
@@ -158,8 +159,8 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
 // its top, the runs and the queues in parallel in words; a click (a button: Enter too) opens the Run panel in place
 // of the batch panel and gives it the focus.
 const LINE = {
-  en: 'Run · 2 queues in parallel · Start 1 agent at tomorrow 01:00 · Queue C',
-  it: 'Esecuzione · 2 code in parallelo · Avvia 1 agente alle domani 01:00 · Coda C',
+  en: /^Run · 2 queues in parallel · Start 1 agent at tomorrow 01:0\d · Queue C$/,
+  it: /^Esecuzione · 2 code in parallelo · Avvia 1 agente alle domani 01:0\d · Coda C$/,
 };
 for (const language of /** @type {const} */ (['en', 'it'])) {
   test(
@@ -175,7 +176,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           await until(`!!document.querySelector('[data-testid="rv-panel"]')`, 5000);
           const line = `document.querySelector('[data-testid="rv-run-line"]')`;
           assert.equal(await evaluate(`${line}.tagName`), 'BUTTON');
-          assert.equal(await evaluate(`${line}.textContent.trim()`), LINE[language]);
+          assert.match(await evaluate(`${line}.textContent.trim()`), LINE[language]);
           assert.ok(
             await evaluate(
               `${line}.getBoundingClientRect().bottom <= document.querySelector('[data-testid="rv-panel"]').getBoundingClientRect().top`,
@@ -200,8 +201,8 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
 
 // F-181-T30: every run row has Ask Misato; it opens the Workshop's chat about that row's agents (its About line).
 const ABOUT = {
-  en: /^Start 1 agent at tomorrow 01:00 · Queue C: Queue C · claude/,
-  it: /^Avvia 1 agente alle domani 01:00 · Coda C: Coda C · claude/,
+  en: /^About: Start 1 agent at tomorrow 01:0\d · Queue C: Queue C · claude$/,
+  it: /^Riguardo a: Avvia 1 agente alle domani 01:0\d · Coda C: Coda C · claude$/,
 };
 for (const language of /** @type {const} */ (['en', 'it'])) {
   test(`each run row asks Misato about its agents (${language})`, { timeout: 180000 }, async () => {
