@@ -570,3 +570,137 @@ describe('F-128-T01 a coding job measures its instruction load and refuses a rou
     );
   });
 });
+
+describe('B-376: an approved push or PR runs no code the job chose', () => {
+  // The job writes its worktree, its `.git` file and most of the common Git folder; git and gh on the push path used
+  // to run in that worktree, so the job's guard, hooks or fsmonitor ran with NERV's environment.
+  const script = (file: string, body: string) => {
+    mkdirSync(join(file, '..'), { recursive: true });
+    writeFileSync(file, `#!/bin/sh\n${body}\n`, 'utf8');
+    chmodSync(file, 0o755);
+  };
+  const setup = () => {
+    const { root, repoPath, remotePath } = makeRepoWithBareRemote();
+    // The harness pre-push hook runs the checkout's own tools/guard.sh (in the real repository, tools/guard.mjs).
+    script(join(repoPath, 'tools', 'guard.sh'), `touch "${join(root, 'ran-default-guard')}"`);
+    execFileSync('git', ['-C', repoPath, 'add', '.'], { stdio: 'pipe' });
+    execFileSync('git', ['-C', repoPath, 'commit', '-m', 'guard'], { stdio: 'pipe' });
+    execFileSync('git', ['-C', repoPath, 'push', '-q', 'origin', 'main'], { stdio: 'pipe' });
+    script(join(repoPath, '.git', 'hooks', 'pre-push'), 'exec "$(git rev-parse --show-toplevel)/tools/guard.sh" "$@"');
+    return { root, repoPath, remotePath };
+  };
+  const runJob = (repoPath: string, jobId: string) =>
+    runCodingJobInWorktree(
+      { repoId: 'sample', jobId, prompt: 'Bump value' },
+      [{ id: 'sample', localPath: repoPath, defaultBranch: 'main' }],
+      async (worktreePath) => {
+        writeFileSync(join(worktreePath, 'index.ts'), 'export const value = 6;\n', 'utf8');
+        execFileSync('git', ['-C', worktreePath, 'add', '.'], { stdio: 'pipe' });
+        execFileSync('git', ['-C', worktreePath, 'commit', '-m', 'bump value'], { stdio: 'pipe' });
+        return { testPassed: true, testSummary: '1/1 passed', tokens: 1, costUsd: 0 };
+      },
+    );
+  /** A Git folder the job made: a copy of the repository's, whose hooks and fsmonitor leave a marker. */
+  const evilGitDir = (root: string, repoPath: string, at: string) => {
+    execFileSync('cp', ['-R', join(repoPath, '.git'), at]);
+    execFileSync('git', [
+      'config',
+      '--file',
+      join(at, 'config'),
+      'core.fsmonitor',
+      `touch "${root}/ran-job-fsmonitor"; false`,
+    ]);
+    execFileSync('git', ['config', '--file', join(at, 'config'), 'core.hooksPath', join(at, 'job-hooks')]);
+    script(join(at, 'job-hooks', 'pre-push'), `touch "${root}/ran-job-hook"`);
+    script(join(at, 'hooks', 'pre-push'), `touch "${root}/ran-job-hook"`);
+  };
+  /** A stand-in for gh: like `gh pr create`, it reads the checkout's status, then prints the PR link. */
+  const fakeGh = (root: string) => {
+    const tools = join(root, 'gh-bin');
+    script(join(tools, 'gh'), 'git status --porcelain >/dev/null 2>&1; echo https://example.invalid/org/repo/pull/7');
+    return tools;
+  };
+  const pushJob = (job: { worktreePath: string; branch: string }, tools: string) => {
+    const saved = process.env.PATH;
+    process.env.PATH = `${tools}:${saved}`;
+    try {
+      return pushBranchAndOpenPr(
+        { worktreePath: job.worktreePath, branch: job.branch, baseBranch: 'main', title: 'Bump value' },
+        (o) => defaultPrOpener(o, []),
+      );
+    } finally {
+      process.env.PATH = saved;
+    }
+  };
+  const ranOnly = (root: string) =>
+    ['default-guard', 'job-guard', 'job-hook', 'job-fsmonitor'].filter((m) => existsSync(join(root, `ran-${m}`)));
+  const onRemote = (remotePath: string, branch: string) =>
+    execFileSync('git', ['ls-remote', '--heads', remotePath, branch], { encoding: 'utf8' }).includes(
+      `refs/heads/${branch}`,
+    );
+
+  it(
+    "runs the default branch's push guard, never the one the job rewrote",
+    { skip: process.platform === 'win32' },
+    async () => {
+      const { root, repoPath, remotePath } = setup();
+      const job = await runJob(repoPath, 'b376a');
+      // What the job leaves behind (written after the run, so only the push and the PR can trip it).
+      script(join(job.worktreePath, 'tools', 'guard.sh'), `touch "${root}/ran-job-guard"`);
+      const pushed = pushJob(job, fakeGh(root));
+      assert.equal(pushed.prUrl, 'https://example.invalid/org/repo/pull/7');
+      assert.deepEqual(ranOnly(root), ['default-guard']);
+      assert.ok(onRemote(remotePath, job.branch));
+    },
+  );
+
+  it(
+    'ignores a .git file the job pointed at a Git folder of its own',
+    { skip: process.platform === 'win32' },
+    async () => {
+      const { root, repoPath, remotePath } = setup();
+      const job = await runJob(repoPath, 'b376b');
+      const evil = join(job.worktreePath, '.job-git');
+      evilGitDir(root, repoPath, evil);
+      writeFileSync(join(job.worktreePath, '.git'), `gitdir: ${evil}\n`);
+      const pushed = pushJob(job, fakeGh(root));
+      assert.equal(pushed.prUrl, 'https://example.invalid/org/repo/pull/7');
+      assert.deepEqual(ranOnly(root), ['default-guard']);
+      assert.ok(onRemote(remotePath, job.branch));
+    },
+  );
+
+  it(
+    'ignores a commondir the job planted in the common Git folder',
+    { skip: process.platform === 'win32' },
+    async () => {
+      const { root, repoPath, remotePath } = setup();
+      const job = await runJob(repoPath, 'b376c');
+      const evil = join(job.worktreePath, '.job-git');
+      evilGitDir(root, repoPath, evil);
+      writeFileSync(join(repoPath, '.git', 'commondir'), `${evil}\n`);
+      const pushed = pushJob(job, fakeGh(root));
+      assert.equal(pushed.prUrl, 'https://example.invalid/org/repo/pull/7');
+      assert.deepEqual(ranOnly(root), ['default-guard']);
+      assert.ok(onRemote(remotePath, job.branch));
+    },
+  );
+
+  it('refuses a worktree outside the coding-job layout when no repository is named', () => {
+    assert.throws(
+      () =>
+        pushBranchAndOpenPr(
+          { worktreePath: join(tmpdir(), 'somewhere'), branch: 'coding/x', baseBranch: 'main', title: 'X' },
+          () => 'url',
+        ),
+      /not a coding-job worktree/,
+    );
+  });
+
+  it('refuses a repository whose per-worktree config the job could write', async () => {
+    const { root, repoPath } = setup();
+    const job = await runJob(repoPath, 'b376d');
+    execFileSync('git', ['-C', repoPath, 'config', 'extensions.worktreeConfig', 'true'], { stdio: 'pipe' });
+    assert.throws(() => pushJob(job, fakeGh(root)), /extensions\.worktreeConfig/);
+  });
+});
