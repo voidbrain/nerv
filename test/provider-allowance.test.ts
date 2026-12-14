@@ -277,7 +277,7 @@ test('F-170-T25: an exhausted week delays a night step to the first night after 
   const plan = (drafts: string[]) => [
     { queue: 2, runner: 'claude' as const, model: 'default', from: '23:00', to: '05:00', batch: null, drafts },
   ];
-  const nodes = [node('N', { agentHours: 2 }), node('M', { agentHours: 2 })];
+  const nodes = [node('N', { agentHours: 2, placement: 1 }), node('M', { agentHours: 2, placement: 2 })];
   const nights = (allowance: AllowancePlan) =>
     forecast(
       nodes,
