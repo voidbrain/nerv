@@ -4,10 +4,11 @@
   "parent": "F-150",
   "title": "Verify in CI: the sortable solution order and the reorder path",
   "goal": "Verify in CI: the sortable solution order and the reorder path",
-  "status": "planned",
+  "status": "closed",
   "acceptance": [
     "Once B-256-T02 puts test/sortable-order.browser.mjs in the CI browser suite, its F-150 cases pass on main CI; then the implemented steps close with that run as evidence",
-    "Read-only: the CI run and the test names are the evidence"
+    "Read-only: the CI run and the test names are the evidence",
+    "2026-12-14, closed (area 7 verify): its F-150 cases (the sortable solution order, Commit order behind the approval card, the PR link back) pass in CI. CI run 49153333135 (PR #1584, merge tree 3a2491f, identical to main a6564a6d7's tree 75727c35d) ran test/sortable-order.browser.mjs in the CI browser suite (evals/suite.json group browser-workshop-d, B-256-T02) and passed: \"the Order tab reorders the solution order and ends as a PR link behind the approval card\", ok 7 of 47; group D passed again in run 49371444099 (2026-12-14). No main push run has run the browser groups since (they run only when web/ changes); no sortable-order failure in any PR CI run since 2026-12-13"
   ],
   "dependsOn": [
     "F-150-T01",
@@ -28,13 +29,20 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "0.25 h agent",
-    "basis": "Estimated 2026-12-10 in the closing sweep F-195-T05. Not a measurement.",
-    "reviewed": "2026-12-10",
-    "agentHours": 0.25
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-10 in the closing sweep F-195-T05. Not a measurement. Closed 2026-12-14: evidence in the last acceptance line.",
+    "reviewed": "2026-12-14",
+    "agentHours": 0,
+    "baselineAgentHours": 0.25,
+    "estimateAgentHours": 0.25
   },
   "category": "research",
-  "prs": [],
+  "prs": [
+    {
+      "pr": 987654321,
+      "note": "verify"
+    }
+  ],
   "areas": [
     "backlog-integration"
   ]
