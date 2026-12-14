@@ -4,7 +4,7 @@
   "parent": "F-164",
   "title": "The Now lane: hover lights the card, a click opens it, and what is running on it shows",
   "goal": "A step in the Now lane leads to its card and says what is happening on it",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Owner 2026-12-05 in chat, on the Workshop side column: \"will i have a \\\"done\\\" in the session area?\"; \"active tasks \\\"now\\\" final name will be? running?\"; \"hover on items here should activate in graph area, clicking should open details, what doing actually possibly\"",
     "Hovering or focusing a Now lane item lights its card in the graph, list and tree exactly as hovering the card does; a click or Enter opens its task panel; Escape returns focus to the item",
@@ -41,10 +41,10 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "1.5 h agent",
-    "basis": "Estimated 2026-12-05 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-05",
-    "agentHours": 1.5,
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-05 at agent speed. Not a measurement. Closed 2026-12-14 (closing sweep #1609): PRs #1368 merged; the last landed as 6298a3b8c, main CI run 48411188200 green on the first attempt; the code is in the live install (~/.nerv-app at 769bccdd5). No actual: a records sweep cannot tell when the step started.",
+    "reviewed": "2026-12-14",
+    "agentHours": 0,
     "baselineAgentHours": 1.5,
     "estimateAgentHours": 1.5
   },
@@ -55,6 +55,10 @@
     {
       "pr": 1368,
       "note": "batch 6"
+    },
+    {
+      "pr": 1609,
+      "note": "closing sweep"
     }
   ]
 }

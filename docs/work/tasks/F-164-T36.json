@@ -4,7 +4,7 @@
   "parent": "F-164",
   "title": "Area pick keeps the solution numbers and dims the rest",
   "goal": "Picking an area keeps the whole-solution picture",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Picking an area keeps each card's number in the whole solution queue and adds its place inside the area (\"#47 · 3rd in this area\")",
     "Other cards are dimmed, not removed; a Dim / Hide switch (default Dim) is kept server-side with the other Workshop views",
@@ -41,10 +41,10 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "1.5 h",
-    "basis": "Estimated 2026-12-04 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-04",
-    "agentHours": 1.5,
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-04 at agent speed. Not a measurement. Closed 2026-12-14 (closing sweep #1609): PRs #1007, #1008 merged; the last landed as 0e054e5a1, main CI run 47321042493 green on the first attempt; its browser test now runs in the CI browser suite (B-221 closed 2026-12-08, test/browser-suite-coverage.test.ts) and main CI passed 40 runs in a row on the first attempt since 2026-12-12; the code is in the live install (~/.nerv-app at 769bccdd5). No actual: a records sweep cannot tell when the step started.",
+    "reviewed": "2026-12-14",
+    "agentHours": 0,
     "baselineAgentHours": 1.5,
     "estimateAgentHours": 1.5
   },
@@ -59,6 +59,10 @@
     {
       "pr": 1008,
       "note": "Area pick dims"
+    },
+    {
+      "pr": 1609,
+      "note": "closing sweep"
     }
   ]
 }

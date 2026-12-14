@@ -4,7 +4,7 @@
   "parent": "F-150",
   "title": "Sortable solution order on the live index card, sent by the coordinator's reorder path",
   "goal": "A drag on the card ends as a PR link, never a silent write",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "The card lists the solution order with the bricks sortable list (bricks:F-015-T02); Save sends the new order and the base it loaded by the path coordinator:F-025-T02 chose, and shows the PR link or the stale-list message",
     "No write to git happens in NERV unless coordinator:F-025 chose the NERV-job option; then it opens a PR and never merges",
@@ -38,9 +38,9 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "0 h remaining",
-    "basis": "One list on an existing card plus one call; the write path is the coordinator's. Estimated 2026-11-26. Not a measurement. 2026-12-01: implemented the mirrored sortable list, the Order tab, the order read/propose endpoints and the Orange-gated solution.reorder_pr executor, with failing-first unit, join and browser tests.",
-    "reviewed": "2026-12-01",
+    "estimate": "0 remaining",
+    "basis": "One list on an existing card plus one call; the write path is the coordinator's. Estimated 2026-11-26. Not a measurement. 2026-12-01: implemented the mirrored sortable list, the Order tab, the order read/propose endpoints and the Orange-gated solution.reorder_pr executor, with failing-first unit, join and browser tests. Closed 2026-12-14 (closing sweep #1609): PRs #857, #902 merged; the last landed as 46e03fd17, main CI run 46890420776 green on the first attempt; its browser test now runs in the CI browser suite (B-221 closed 2026-12-08, test/browser-suite-coverage.test.ts) and main CI passed 40 runs in a row on the first attempt since 2026-12-12; the code is in the live install (~/.nerv-app at 769bccdd5). No actual: a records sweep cannot tell when the step started.",
+    "reviewed": "2026-12-14",
     "agentHours": 0,
     "baselineAgentHours": 2,
     "estimateAgentHours": 2
@@ -53,6 +53,10 @@
     {
       "pr": 902,
       "note": "T01"
+    },
+    {
+      "pr": 1609,
+      "note": "closing sweep"
     }
   ],
   "areas": [

@@ -4,7 +4,7 @@
   "parent": "B-351",
   "title": "The River's Zoom regroups the pool by its level",
   "goal": "The River's Zoom regroups the pool by its level",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Browser test committed failing first (test/workshop-river-fit.browser.mjs, B-351): each Zoom level draws its own pool heads, Week by week, Month by month, All in one group; unit test of riverPool's zoom spans; en and it; axe"
   ],
@@ -24,16 +24,20 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "2 h agent",
-    "basis": "Estimated 2026-12-13 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-13",
-    "agentHours": 2
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-13 at agent speed. Not a measurement. Closed 2026-12-14 (closing sweep #1606): PRs #1568 merged; the last landed as 5a4176e4c, main CI run 49119263276 green on the first attempt; the code is in the live install (~/.nerv-app at 769bccdd5). No actual: a records sweep cannot tell when the step started.",
+    "reviewed": "2026-12-14",
+    "agentHours": 0
   },
   "category": "code",
   "prs": [
     {
       "pr": 1568,
       "note": "batch 55"
+    },
+    {
+      "pr": 1606,
+      "note": "closing sweep"
     }
   ],
   "areas": [
