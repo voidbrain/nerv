@@ -1,0 +1,41 @@
+{
+  "version": 1,
+  "id": "F-219-T02",
+  "parent": "F-219",
+  "title": "Side-by-side quality run of XERJ and FTS5 in Italian and English",
+  "goal": "Run the same questions against XERJ (BM25, hybrid and the facts model) and FTS5 on the T01 fixtures, with Italian and English cases from the Gauntlet search/memory pack, and record wrong answers, declines (UNKNOWN) and conflicts (CONFLICT).",
+  "status": "planned",
+  "acceptance": [
+    "The same question set, Italian and English, runs against both engines on the T01 fixtures; the cases come from the Gauntlet search/memory pack (Gauntlet step named in this record's notes)",
+    "The evaluation records per engine and language: correct, wrong, declined (UNKNOWN) and conflict (CONFLICT) counts, with the wrong answers listed"
+  ],
+  "dependsOn": [
+    "F-219-T01"
+  ],
+  "resources": [
+    "AGENTS.md",
+    "🤖 Gauntlet:F-079-T01 (search-memory-v1 pack, voidbrain/gauntlet-protocol#178)"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "2 h agent",
+    "basis": "Estimated 2026-12-14 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-14",
+    "agentHours": 2
+  },
+  "category": "evaluation",
+  "prs": [],
+  "areas": [
+    "models-and-pilots"
+  ]
+}

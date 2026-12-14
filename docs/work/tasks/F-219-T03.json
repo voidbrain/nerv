@@ -1,0 +1,40 @@
+{
+  "version": 1,
+  "id": "F-219-T03",
+  "parent": "F-219",
+  "title": "Recommend a role for XERJ, or none",
+  "goal": "From T01 and T02, recommend per role (saved documents, Misato memory, code search for agents, facts for the chronicle and Instrumentality) whether to adopt XERJ, and open adoption as its own records with an owner decision.",
+  "status": "planned",
+  "acceptance": [
+    "The evaluation ends with a recommendation per role: documents, memory, code search, facts; each adopt or not, with the measured reason",
+    "Any adoption is opened as its own record whose first decision is the owner's; no NERV code changes in this record"
+  ],
+  "dependsOn": [
+    "F-219-T02"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-14 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-14",
+    "agentHours": 1
+  },
+  "category": "evaluation",
+  "prs": [],
+  "areas": [
+    "models-and-pilots"
+  ]
+}
