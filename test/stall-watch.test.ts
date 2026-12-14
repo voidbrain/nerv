@@ -481,3 +481,60 @@ describe('F-191-T17: only the active main base checks and says stalls', () => {
     },
   );
 });
+
+describe('F-191-T17 review: a base with no coordinator state of its own', () => {
+  it(
+    'says stalls when it is the only base, and nothing while another base is the main one and online',
+    { timeout: 30_000 },
+    async () => {
+      const { Runtime } = await import('../src/runtime.ts');
+      const { coordinatorChannelAuthority } = await import('../src/coordinator-serve.ts');
+      const home = mkdtempSync(join(tmpdir(), 'nerv-stalls-other-'));
+      writeFileSync(
+        join(home, 'config.json'),
+        JSON.stringify({
+          timeZone: 'UTC',
+          base: { id: 'NERV-03', name: 'Fixture' },
+          watch: { triggers: [] },
+          models: { local: { baseUrl: 'http://127.0.0.1:9', model: 'm' }, roles: { misato: { route: 'local' } } },
+        }),
+      );
+      const r = new Runtime(join(home, 'nerv.sqlite'), undefined, home);
+      await r.ready();
+      type Graph = Awaited<ReturnType<typeof r.liveIndexGraph>>;
+      const step = { id: 'alpha:S01', kind: 'step', state: 'available', status: 'planned', prs: [], claim: null };
+      let reads = 0;
+      r.liveIndexGraph = async () => {
+        reads++;
+        return { state: 'ready', graph: { repos: [{ id: 'alpha' }], nodes: [step] } } as unknown as Graph;
+      };
+      r.codingJobList = async () => [];
+      r.liveIndexHealth = async () => ({ state: 'ready', projects: [] });
+      let main: { baseId: string; self: boolean; online: boolean } | undefined = {
+        baseId: 'NERV-01',
+        self: false,
+        online: true,
+      };
+      r.mainBase = async () => main;
+      try {
+        r.startStallWatch(
+          coordinatorChannelAuthority({
+            home,
+            databasePath: join(home, 'nerv.sqlite'),
+            baseId: 'NERV-03',
+            root: undefined,
+          }),
+          3_600_000,
+        );
+        assert.deepEqual(await r.checkStalls(at(180)), []);
+        assert.equal(reads, 0, 'another online main: no source read');
+        main = undefined;
+        assert.deepEqual(await r.checkStalls(T0), []);
+        assert.deepEqual(await r.checkStalls(at(180)), ['idle'], 'the only base says its stalls');
+      } finally {
+        await r.close();
+        rmSync(home, { recursive: true, force: true });
+      }
+    },
+  );
+});
