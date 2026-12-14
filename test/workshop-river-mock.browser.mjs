@@ -2,7 +2,8 @@
 // F-181-T33, F-181-T35: the River against the mock the owner approved (docs/design/river-v2/mock2-1440.png, "Second
 // pass" in docs/design/river-v2.md), zone by zone on a live-shaped fixture (test/fixtures/river-mock.mjs): real store
 // batches with running steps, a landing train with its PRs, a queue set for later. Zones: 1 the panel head's one row
-// (· Steps ▸ River, Find a step, Zoom, Stack all, Now, + Queue; no Workshop toolbar, no side column); 2 the past, one
+// (the view tabs, then Find a step, Zoom, Stack all, Now, + Queue; no side column; B-381, owner 2026-12-14: the view
+// tabs replace the mock's "· Steps ▸ River" and the Workshop toolbar keeps only its view picker); 2 the past, one
 // line per landed train; 3 the Landing zone's cells; 4 the queue heads under the now line, the runner muted; 5 the
 // running batch's one-line head, its note and its step ticks; 6 the time rail; 7 the pool's flow; 8 the Run block;
 // 9 the calendar's head row and legend.
@@ -20,7 +21,7 @@ const WORDS = {
   en: {
     find: 'Find a step…',
     stackAll: 'Stack all',
-    crumb: ['Steps', 'River'],
+    steps: 'Steps',
     queueA: 'Queue A',
     queueB: 'Queue B',
     train: /^Train #78 · started \d\d:\d\d$/,
@@ -40,7 +41,7 @@ const WORDS = {
   it: {
     find: 'Trova un passo…',
     stackAll: 'Impila tutto',
-    crumb: ['Passi', 'Fiume'],
+    steps: 'Passi',
     queueA: 'Coda A',
     queueB: 'Coda B',
     train: /^Treno #78 · partito alle \d\d:\d\d$/,
@@ -75,19 +76,17 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           await fixture.open(b);
           await until(`${river}.querySelectorAll('.bx-rv-pr').length === 3`, 10000);
 
-          // Zone 1: the panel head's one row: "· Steps ▸ River", then Find a step (its words in the field), Zoom, Stack
-          // all, Now, + Queue; no Workshop toolbar and no side column on the River (F-181-T35).
-          const head = `document.querySelector('[data-testid="li-river-head"]')`;
-          // "· Steps ▸ River": Steps a button back to the step views, the separators drawn.
-          assert.deepEqual(
-            await evaluate(
-              `[${head}.querySelector('[data-testid="rv-back"]').textContent.trim(), ${head}.querySelector('.river-here').textContent.trim()]`,
-            ),
-            w.crumb,
-          );
+          // Zone 1: the panel head's one row: the view tabs (B-381), then Find a step (its words in the field), Zoom,
+          // Stack all, Now, + Queue; no side column on the River (F-181-T35); the Workshop toolbar only its view picker.
+          const head = `document.querySelector('.view-tabs-wrap.river-head')`;
           assert.equal(
-            await evaluate(`!!document.querySelector('[data-testid="wg-bar"], [data-testid="wg-side-toggle"]')`),
-            false,
+            await evaluate(`${head}.querySelector('[role="tab"][aria-selected="true"]').textContent.trim()`),
+            w.steps,
+          );
+          assert.equal(await evaluate(`!!document.querySelector('[data-testid="wg-side-toggle"]')`), false);
+          assert.equal(
+            await evaluate(`document.querySelectorAll('[data-testid="wg-bar"] bx-toolbar-group').length`),
+            1,
           );
           assert.equal(await evaluate(`document.querySelector('[data-testid="rv-search"]').placeholder`), w.find);
           assert.equal(
@@ -102,7 +101,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
             `(() => { const r = document.querySelector('${sel}').getBoundingClientRect(); return Math.round((r.top + r.bottom) / 2); })()`;
           const row = await evaluate(mid('[data-testid="rv-search"]'));
           for (const sel of [
-            '[data-testid="li-river-head"] .river-crumb',
+            '.view-tabs-wrap.river-head [role="tablist"]',
             '[data-testid="rv-zoom"]',
             '[data-testid="rv-stack-all"]',
             '[data-testid="rv-now"]',

@@ -116,8 +116,7 @@ test('the River opens within twice the Timeline time (en)', { timeout: 300000 },
         })`);
       for (let round = 0; round < 3; round++) {
         for (const v of /** @type {const} */ (['timeline', 'river'])) {
-          // F-181-T35: the River draws no Workshop toolbar; its head's Steps leads back to it.
-          await evaluate(`document.querySelector('[data-testid="rv-back"]')?.click()`);
+          // B-381: the River keeps the Workshop's view picker.
           await until(`!!${btn('backlog')}`, 10000);
           await evaluate(`${btn('backlog')}.click()`);
           await until(`!document.querySelector(${JSON.stringify(MARK[v])})`, 10000);

@@ -736,9 +736,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
             deviceScaleFactor: 1,
             mobile: false,
           });
-          // F-181-T35: the River's head leads back to the step views, whose toolbar picks the Timeline.
-          await evaluate(`document.querySelector('[data-testid="rv-back"]').click()`);
-          await until(`!!${button('wg-view-timeline')}`, 5000);
+          // B-381: the River keeps the view picker, which picks the Timeline.
           await evaluate(`${button('wg-view-timeline')}.click()`);
           await until(`!!document.querySelector('nerv-timeline bx-calendar [data-cal-night] button')`, 10000);
           await evaluate(`document.querySelector('nerv-timeline bx-calendar [data-cal-night] button').click()`);
