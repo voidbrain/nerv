@@ -27,6 +27,8 @@ import {
   acceptanceOf,
   ownerLinkOf,
   readWorkGraphAnswer,
+  mergeWorkGraphParts,
+  type WorkGraphData,
   type LiveIndexRecordView,
   type LiveIndexSearchView,
   type LiveIndexGraphQuery,
@@ -310,10 +312,15 @@ export async function readLiveIndex(options: {
   }
 }
 
-/** F-160-T01: reads the coordinator's `work_graph` MCP tool through its read grant, with optional Workshop filters. */
+/**
+ * F-160-T01: reads the coordinator's `work_graph` MCP tool through its read grant, with optional Workshop filters.
+ * F-214-T02: `part` reads the open or the done steps alone, page by page (coordinator:B-030-T02); without it both parts
+ * are read and merged. An index that does not know `part` answers the whole graph, read as `all`.
+ */
 export async function readLiveIndexGraph(
   options: { home?: string; toolsProcess: () => ProcessClient },
   query: LiveIndexGraphQuery = {},
+  part?: 'open' | 'done',
 ): Promise<LiveIndexGraphView> {
   const tools = options.home ? readConfig(options.home).tools : undefined;
   const server = tools?.mcp.find((s) => s.id === LIVE_INDEX_SERVER);
@@ -338,7 +345,7 @@ export async function readLiveIndexGraph(
   if (query.lane) args.lane = query.lane;
   if (query.area) args.area = query.area;
   if (query.target) args.target = query.target;
-  try {
+  const call = async (extra: Record<string, string>): Promise<Record<string, unknown>> => {
     const out = (await options
       .toolsProcess()
       .call(
@@ -346,7 +353,7 @@ export async function readLiveIndexGraph(
         {
           server: LIVE_INDEX_SERVER,
           tool: 'work_graph',
-          args,
+          args: { ...args, ...extra },
           fingerprint: grant.fingerprint,
           effect: grant.effect,
           eva: grant.eva,
@@ -359,9 +366,48 @@ export async function readLiveIndexGraph(
     };
     if (out.error) throw new Error(out.error);
     if (out.structured === undefined) throw new Error('work_graph sent no structured answer');
-    const parsed = readWorkGraphAnswer(out.structured);
-    const { snapshot, unknown, ...graph } = parsed;
-    return { state: 'ready', screen, snapshot, unknown, graph };
+    return out.structured as Record<string, unknown>;
+  };
+  /** One part, page after page; a rebuild between pages (its `updated` changed) starts the part again. */
+  const readPart = async (which: 'open' | 'done') => {
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const pages: ReturnType<typeof readWorkGraphAnswer>[] = [];
+      let stamp: string | undefined;
+      let cursor: string | null = null;
+      do {
+        const raw = await call(cursor ? { part: which, cursor } : { part: which });
+        if (raw.part !== which) throw new Error(`work_graph answered no ${which} part`);
+        const at = JSON.stringify(raw.updated ?? raw.snapshot ?? null);
+        if (stamp !== undefined && at !== stamp) break;
+        stamp = at;
+        pages.push(readWorkGraphAnswer(raw));
+        cursor = typeof raw.nextCursor === 'string' && pages.length < 50 ? raw.nextCursor : null;
+        if (!cursor) {
+          const { snapshot, unknown } = pages[0]!;
+          return { snapshot, unknown, graph: mergeWorkGraphParts(pages) };
+        }
+      } while (cursor);
+    }
+    throw new Error('the index rebuilt while its pages were read; try again');
+  };
+  try {
+    let view: { snapshot: string | null; unknown: { repo: string; reason: string }[]; graph: WorkGraphData };
+    let read: 'open' | 'done' | 'all' = part ?? 'all';
+    try {
+      if (part) view = await readPart(part);
+      else {
+        const open = await readPart('open');
+        const done = await readPart('done');
+        view = { ...open, graph: mergeWorkGraphParts([open.graph, done.graph]) };
+      }
+    } catch (e) {
+      // An index from before B-030-T02 refuses the argument: its whole answer is every part at once.
+      if (!(e instanceof Error && /unknown argument (part|cursor)/.test(e.message))) throw e;
+      const { snapshot, unknown, ...graph } = readWorkGraphAnswer(await call({}));
+      view = { snapshot, unknown, graph };
+      read = 'all';
+    }
+    return { state: 'ready', screen, ...view, part: read };
   } catch (e) {
     const reason = (e instanceof Error ? e.message : 'The work graph could not be read.').slice(0, 300);
     return OFFLINE.test(reason) ? { state: 'offline', screen, reason } : failedRead(reason);

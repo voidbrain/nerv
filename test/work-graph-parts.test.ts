@@ -9,7 +9,13 @@ import { join } from 'node:path';
 import { after, describe, it } from 'node:test';
 import { fingerprint } from '../src/mcp.ts';
 import { ProcessClient } from '../src/process-client.ts';
-import { mergeWorkGraphParts, readWorkGraphAnswer, type LiveIndexGraphView } from '../src/live-index.ts';
+import {
+  keepDoneNodes,
+  mergeWorkGraphParts,
+  metPrerequisites,
+  readWorkGraphAnswer,
+  type LiveIndexGraphView,
+} from '../src/live-index.ts';
 import { readLiveIndexGraph } from '../src/runtime-tools.ts';
 import { makeServer } from '../src/server.ts';
 import { Store } from '../src/store.ts';
@@ -57,6 +63,35 @@ describe('F-214-T02 merging the parts', () => {
     assert.equal(met.met, true);
     assert.equal(met.title, 'Invented step alpha:F-001-T01');
     assert.equal(open.edges.find((e) => e.from === 'alpha:F-001-T02')!.met, false);
+  });
+});
+
+describe('F-214-T02 the open view before the done part', () => {
+  const whole = partedGraph(TODAY);
+  const p1 = readWorkGraphAnswer(pageOf(whole, 'open'));
+  const p2 = readWorkGraphAnswer(pageOf(whole, 'open', CURSOR!));
+  const open = mergeWorkGraphParts([p1, p2]);
+
+  it('knows a done prerequisite and its title from the met edge alone', () => {
+    const met = metPrerequisites(open);
+    assert.equal(met.size, DONE_COUNT, 'every done step that an open step waits on');
+    assert.deepEqual(
+      [met.get('alpha:F-001-T01')?.state, met.get('alpha:F-001-T01')?.title],
+      ['done', 'Invented step alpha:F-001-T01'],
+    );
+    assert.equal(met.has('alpha:F-001-T02'), false, "an open prerequisite is the open part's node");
+    const all = mergeWorkGraphParts([open, readWorkGraphAnswer(pageOf(whole, 'done'))]);
+    assert.equal(metPrerequisites(all).size, 0, 'once the done part arrived, the nodes hold them');
+  });
+
+  it('a refresh keeps the drawn done steps until the done part is read again, and a step reopened is open', () => {
+    const drawn = mergeWorkGraphParts([open, readWorkGraphAnswer(pageOf(whole, 'done'))]);
+    const kept = keepDoneNodes(open, drawn);
+    assert.equal(kept.nodes.length, OPEN_COUNT + DONE_COUNT);
+    const reopened = { ...open, nodes: [...open.nodes, { ...drawn.nodes[0]!, state: 'available' as const }] };
+    const k2 = keepDoneNodes(reopened, drawn);
+    assert.equal(k2.nodes.find((n) => n.id === drawn.nodes[0]!.id)?.state, 'available');
+    assert.equal(keepDoneNodes(open, null), open);
   });
 });
 

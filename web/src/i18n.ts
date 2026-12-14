@@ -1279,6 +1279,8 @@ export const messages = {
     wgPanelResize: 'Ridimensiona il pannello (frecce su e giù)',
     wgHours: 'h',
     wgLoading: 'Lettura del grafo del lavoro…',
+    wgDoneLoading: 'Lettura dei passi chiusi…',
+    wgDoneFailed: 'I passi chiusi non si leggono: mostro il lavoro aperto.',
     mdlTitle: 'Modelli',
     mdlTitleEva: 'MAGI · modelli',
     mdlHint:
@@ -2591,6 +2593,8 @@ export const messages = {
     wgPanelResize: 'Resize the panel (Up and Down arrows)',
     wgHours: 'h',
     wgLoading: 'Reading the work graph…',
+    wgDoneLoading: 'Reading the closed steps…',
+    wgDoneFailed: 'The closed steps could not be read: showing the open work.',
     mdlTitle: 'Models',
     mdlTitleEva: 'MAGI · models',
     mdlHint: 'Choose which model each role and pilot uses. Filter by name or category, sort A–Z or strongest first.',

@@ -77,7 +77,7 @@ test(
         // The open part is drawn while the done page is held: the Done list is empty and one line says it loads.
         await until(`!!document.querySelector('nerv-live-index-card [data-testid="wg-done"]')`, 60000);
         await until(`!!document.querySelector('nerv-live-index-card [data-testid="wg-done-loading"]')`, 30000);
-        assert.equal(await evaluate(LOADING), 'Loading finished steps…');
+        assert.equal(await evaluate(LOADING), 'Reading the closed steps…');
         assert.match(String(await evaluate(DONE)), /\(0\)/);
         assert.ok(
           index.calls.filter((c) => c.part === 'open').length >= 2,
@@ -97,7 +97,7 @@ test(
         release = index.holdDone();
         await evaluate(`document.querySelector('[data-testid="ws-refresh"]').click()`);
         await until(`!!document.querySelector('nerv-live-index-card [data-testid="wg-done-loading"]')`, 30000);
-        assert.equal(await evaluate(LOADING), 'Carico i passi conclusi…');
+        assert.equal(await evaluate(LOADING), 'Lettura dei passi chiusi…');
         assert.match(String(await evaluate(DONE)), new RegExp(`\\(${DONE_COUNT}\\)`), 'no flicker: done steps stay');
         release();
         await until(`!document.querySelector('nerv-live-index-card [data-testid="wg-done-loading"]')`, 30000);
