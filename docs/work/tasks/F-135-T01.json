@@ -4,7 +4,7 @@
   "parent": "F-135",
   "title": "Decide the watcher, the silence limit and the single-base case",
   "goal": "A short design note says which base watches, after how many minutes of missed heartbeats it speaks, on which channel, and what a single-base install gets",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "docs/design/ names the watcher (a standby base over the Kaji line; the phone PWA only if it can run in the background) with the code it reuses (src/kaji-link.ts heartbeat tracking)",
     "The silence limit N and the recovery rule are proposed with their reasons (sleep, update restarts and Kaji reconnects must not page the owner)",
@@ -33,10 +33,10 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "1 h",
-    "basis": "Estimated 2026-11-26: read the Kaji heartbeat and one-channel code, write one page. Not a measurement.",
-    "reviewed": "2026-11-26",
-    "agentHours": 1,
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-11-26: read the Kaji heartbeat and one-channel code, write one page. Not a measurement. Closed 2026-12-14 (closing sweep #1609): PRs #1313, #1349 merged; the last landed as d95848549, main CI run 48259006691 green on the first attempt; the code is in the live install (~/.nerv-app at 769bccdd5). No actual: a records sweep cannot tell when the step started.",
+    "reviewed": "2026-12-14",
+    "agentHours": 0,
     "baselineAgentHours": 1,
     "estimateAgentHours": 1
   },
@@ -46,6 +46,10 @@
     },
     {
       "pr": 1349
+    },
+    {
+      "pr": 1609,
+      "note": "closing sweep"
     }
   ],
   "areas": [
