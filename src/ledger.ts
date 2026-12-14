@@ -50,6 +50,8 @@ export interface Proposal {
   cost?: number;
   casper?: Verdict;
   extras?: Verdict[];
+  /** F-224: this card's own time to wait for the owner, instead of the ledger's; set only by NERV's own callers. */
+  approvalTtlMs?: number;
 }
 export interface Card {
   sortieId: string;
@@ -344,7 +346,7 @@ export class Ledger {
         verdicts: result.verdicts,
         reason: result.reason,
         expires: new Date(
-          Math.min(now.getTime() + this.approvalTtlMs, approvalUntil ?? Number.MAX_SAFE_INTEGER),
+          Math.min(now.getTime() + (p.approvalTtlMs ?? this.approvalTtlMs), approvalUntil ?? Number.MAX_SAFE_INTEGER),
         ).toISOString(),
       };
       this.db

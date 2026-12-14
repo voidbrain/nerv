@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "id": "B-388",
+  "id": "B-389",
   "kind": "bug",
   "title": "A Codex or OpenCode job can write the repository's shared Git config that NERV's own git commands read",
   "priority": "P2",

@@ -181,6 +181,8 @@ export async function settledOutcome<T extends { pending?: Promise<RunOutcome> }
   return { ...rest, ...(await pending) };
 }
 /** Sorties the owner starts directly hold one action and close once it settles. */
+/** F-224: the owner's decision, 2026-12-14 ("cards 24h"): NERV's own Open PR card waits a day, not the usual hour. */
+const AUTO_PR_CARD_TTL_MS = 24 * 3_600_000;
 export const OWNER_SOURCE = 'owner';
 /** Sorties Misato plans hold several actions; the coordinator closes them when the loop ends. */
 export const MISATO_SOURCE = 'misato';
@@ -282,7 +284,12 @@ export class Store {
       `NERV proposes: Open PR for coding job ${proposal.jobId}`,
       'trusted',
     );
-    const result = this.runAction(sortieId, { tool: 'coding.push_pr', stage: 'production', args: { ...args } });
+    const result = this.runAction(sortieId, {
+      tool: 'coding.push_pr',
+      stage: 'production',
+      args: { ...args },
+      approvalTtlMs: AUTO_PR_CARD_TTL_MS,
+    });
     if (result.outcome !== 'approval' || !result.approvalId)
       throw new Error(`the gate answered ${result.outcome}: ${result.reason}`);
     return result.approvalId;

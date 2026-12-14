@@ -7,7 +7,8 @@
   "status": "implemented",
   "acceptance": [
     "A job that ends with commits on its branch and passing checks proposes its coding.push_pr card at once (still the owner's approval to push); a failed job proposes none; tests for both",
-    "2026-12-14: test/coding-job-pr-proposal.test.ts, committed failing first (430cd2351): across CodingJobs and the Store, a completed job with commits and passing checks gets one pending coding.push_pr card; no commits, a failed run, a reported problem, or a branch ending in a WIP commit (B-383) get none; a follow-up run and a restart add no second card while one waits or was approved; after a rejected card the next run proposes again; a card that cannot be made is an inbox line. coding.push_pr is now a card tool (no verdict grants it). 'Passing checks' means the agent reports success: NERV runs no checks of its own. Implemented in src/coding-job.ts, src/coding-job-runner.ts and src/store.ts."
+    "2026-12-14: test/coding-job-pr-proposal.test.ts, committed failing first (430cd2351): across CodingJobs and the Store, a completed job with commits and passing checks gets one pending coding.push_pr card; no commits, a failed run, a reported problem, or a branch ending in a WIP commit (B-383) get none; a follow-up run and a restart add no second card while one waits or was approved; after a rejected card the next run proposes again; a card that cannot be made is an inbox line. coding.push_pr is now a card tool (no verdict grants it). 'Passing checks' means the agent reports success: NERV runs no checks of its own. Implemented in src/coding-job.ts, src/coding-job-runner.ts and src/store.ts.",
+    "2026-12-14: owner \"cards 24h\": the automatic card waits 24 hours, the button card keeps 1 h; test in test/coding-job-pr-proposal.test.ts, committed failing first. #1660"
   ],
   "dependsOn": [],
   "resources": [

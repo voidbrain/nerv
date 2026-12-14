@@ -146,7 +146,8 @@ Read, Glob and Grep outside the worktree: B-377 (since B-385 no owner allow rule
   (B-383) proposes none either, even after a follow-up ends with no new commit: a WIP branch is not offered as a PR;
   the owner can still press Open PR in the job view. One live card per job branch: while the ledger holds a
   waiting or approved `coding.push_pr` card for the branch, a follow-up run or a restart adds none; after a rejected
-  or expired card (cards expire after the approval TTL, 1 h by default) the next finished run proposes again, and the
+  or expired card (this card waits 24 hours, the owner's decision of
+  2026-12-14, "cards 24h"; other cards keep the approval TTL, 1 h by default) the next finished run proposes again, and the
   job view's button stays. `coding.push_pr` is a card tool, so no verdict can grant it without the owner. Git reads the
   branch from the repository's own checkout, never through the job worktree's `.git` file (B-383), and reads the tip
   subject with `for-each-ref`, which runs no signature program.

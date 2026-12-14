@@ -1,7 +1,7 @@
 {
   "version": 1,
-  "id": "B-388-T01",
-  "parent": "B-388",
+  "id": "B-389-T01",
+  "parent": "B-389",
   "title": "Failing test, then a Codex or OpenCode job cannot change the repository's shared Git config",
   "goal": "Failing test, then a Codex or OpenCode job cannot change the repository's shared Git config",
   "status": "planned",
