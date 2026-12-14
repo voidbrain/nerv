@@ -1107,10 +1107,15 @@ export class LiveIndexCard implements OnInit {
   private readonly queueSides = computed(() => {
     const parked = new Set(this.positionsDraft.positions().parked ?? []);
     const items = this.orderView()?.state === 'ready' ? new Set(this.order()) : null;
-    return (n: { id: string; parent: string | null; repo: string }): QueueSides => ({
-      parked: parked.has(n.id),
-      unranked: !!items && orderItemOf(n, items) === null,
+    // Open steps only, as the Queues section counts them.
+    return (n: { id: string; parent: string | null; repo: string; state: string }): QueueSides => ({
+      parked: n.state !== 'done' && parked.has(n.id),
+      unranked: n.state !== 'done' && !!items && orderItemOf(n, items) === null,
     });
+  });
+  /** F-164-T81: the Parked pick needs the positions, also when the toolbar's Queue filter makes it. */
+  private readonly parkedRead = effect(() => {
+    if (this.filterQueue() === 'parked') void this.positionsDraft.ready();
   });
   /** F-164-T81: the Queues section's counts, over the projects shown. */
   protected readonly queueCounts = computed(() => {

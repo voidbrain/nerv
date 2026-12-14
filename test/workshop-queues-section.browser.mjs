@@ -111,6 +111,21 @@ for (const [language, words] of /** @type {const} */ ([
         );
         // Folded by default, so the side column still fits.
         assert.equal(await evaluate(`${section}.querySelector('details').open`), false, 'folded by default');
+        // Review of F-164-T81: the toolbar's Parked pick reads the positions too, with the section folded.
+        await until(`${cards}.split(' ').length === 5`, 10000);
+        await evaluate(
+          `(() => { const i = ${queueBox}; i.focus(); i.value = ''; i.dispatchEvent(new Event('input', { bubbles: true })); })()`,
+        );
+        const parkedOption = `[...document.querySelectorAll('[role="option"]')].find((o) => o.textContent.trim().startsWith(${JSON.stringify(words.rows[2].split('|')[0])}))`;
+        await until(`!!${parkedOption}`, 5000);
+        await evaluate(`${parkedOption}.click()`);
+        await until(`${cards} === 'alpha:F-003-T01'`, 10000);
+        await evaluate(
+          `(() => { const i = ${queueBox}; i.focus(); i.value = ''; i.dispatchEvent(new Event('input', { bubbles: true })); })()`,
+        );
+        const allOption = `[...document.querySelectorAll('[role="option"]')][0]`;
+        await until(`!!${allOption}`, 5000);
+        await evaluate(`${allOption}.click()`);
         await evaluate(`${section}.querySelector('summary').click()`);
         await until(`JSON.stringify(${rows}) === ${JSON.stringify(JSON.stringify(words.rows))}`, 10000);
 
