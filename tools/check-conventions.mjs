@@ -180,6 +180,10 @@ if (existsSync(registry)) {
     problems.push('docs/entities.json must hold an entities list of objects');
   else {
     const IDENT = /^[A-Za-z_$][\w$]*$/;
+    // B-161: a const, let or var defines a helper again only when it holds a function (or is typed as one); a local
+    // array or value with the helper's name does not.
+    const FUNCTION_VALUE =
+      /^\s*(?::\s*(?:<[^>]*>\s*)?\(|(?::[^=;]*?)?=\s*(?:async\b|function\b|(?:<[^>]*>\s*)?\([^()]*\)\s*(?::[^=;]*?)?=>|[\w$]+\s*=>))/;
     // B-143: `import { type X }` and `export { type X } from` name X, they do not define it; their lists are blanked
     // (line breaks kept, so reported lines stay right).
     const specifiersBlanked = (code) =>
@@ -204,16 +208,22 @@ if (existsSync(registry)) {
       }
       // Bounded on both sides with $ as a word character: isOwner$ is not isOwner, and state$ matches itself.
       const defines = new RegExp(
-        `(?<![\\w$])(?:function|const|let|var|class|interface|type|enum)\\s+(${e.names.map((n) => n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')})(?![\\w$])`,
+        `(?<![\\w$])(function|const|let|var|class|interface|type|enum)\\s+(${e.names.map((n) => n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')})(?![\\w$])`,
         'g',
       );
-      for (const file of app.filter((f) => f !== own && /\.(ts|mjs)$/.test(f)))
-        for (const m of specifiersBlanked(text[file]).matchAll(defines))
-          report(
-            file,
-            m.index,
-            `${m[1]} defines ${e.id} again: import it from ${e.file} (docs/entities.json)`,
-          );
+      for (const file of app.filter((f) => f !== own && /\.(ts|mjs)$/.test(f))) {
+        const code = specifiersBlanked(text[file]);
+        for (const m of code.matchAll(defines))
+          if (
+            !/^(?:const|let|var)$/.test(m[1]) ||
+            FUNCTION_VALUE.test(code.slice(m.index + m[0].length))
+          )
+            report(
+              file,
+              m.index,
+              `${m[2]} defines ${e.id} again: import it from ${e.file} (docs/entities.json)`,
+            );
+      }
     }
   }
 }

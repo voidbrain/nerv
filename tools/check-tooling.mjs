@@ -69,6 +69,12 @@ if (settings.exempt !== undefined) {
     else if (!reached.has(name))
       problems.push(`No CI workflow runs "npm run ${name}": a check nobody runs is not enforced.`);
   }
+  // F-135-T01: a project carrying the archive check (copied from core) runs it in CI, every project alike.
+  if (existsSync(join(root, 'tools/archive-recap.mjs')))
+    if (typeof scripts['check:archive-recap'] !== 'string')
+      problems.push('No "check:archive-recap" npm script: copy it from core/package-scripts.json.');
+    else if (!reached.has('check:archive-recap'))
+      problems.push('No CI workflow runs "npm run check:archive-recap": archive blocks and their recap go unchecked.');
   if (names.format === names.lint)
     problems.push('tooling.format and tooling.lint name the same script: both are required.');
   if (!problems.length) success = `Tooling: "${names.format}" and "${names.lint}" exist and run in CI.`;

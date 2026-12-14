@@ -62,6 +62,31 @@ export function closureRecords(text) {
   }
   return out;
 }
+/**
+ * B-160: every archived record block carries one summary table (its header starts "| Signal |") with one row. A union
+ * merge of two appends at the same end interleaves blocks and shares their common lines: one block loses its summary
+ * row and another gets two, and readers refuse the archive.
+ */
+export function blockProblems(text) {
+  const lines = raw(text).split('\n'),
+    out = [];
+  for (let i = 0; i < lines.length; i++) {
+    const id = /^### ([FB]-\d{3,})\s*$/.exec(lines[i]);
+    if (!id) continue;
+    let j = i + 1,
+      tables = 0,
+      rows = 0;
+    for (; j < lines.length && !/^#{2,3} /.test(lines[j]); j++)
+      if (/^\| Signal \|/.test(lines[j])) {
+        tables++;
+        for (let k = j + 2; k < lines.length && lines[k].startsWith('|'); k++) rows++;
+      }
+    if (tables !== 1 || rows !== 1)
+      out.push(`${id[1]}: ${tables} summary table(s) with ${rows} row(s), not one with one`);
+    i = j - 1;
+  }
+  return out;
+}
 /** Adds stable cohort anchors and replaces only the checked derived block. Original record lines are untouched. */
 export function archiveRecap(text) {
   let body = raw(text).replace(/^<a id="archive-week-\d{4}-\d\d-\d\d"><\/a>\n/gm, '');
@@ -127,6 +152,11 @@ export function run(root, args) {
     const path = join(folder, name);
     assert(!lstatSync(path).isSymbolicLink(), 'Archive files must not be symlinks');
     const text = readFileSync(path, 'utf8');
+    const broken = blockProblems(text);
+    assert(
+      !broken.length,
+      `docs/archive/${name}: ${broken.join('; ')}. A union merge of two appends at the same end interleaves record blocks: rebuild that region from each side's own additions (git show <parent>:docs/archive/${name} for both parents of the merge), keeping every line (B-160)`,
+    );
     const next = archiveRecap(text);
     if (text !== next) changes.push({ path, next });
   }
