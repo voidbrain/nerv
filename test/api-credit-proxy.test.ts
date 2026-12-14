@@ -1,0 +1,301 @@
+import assert from 'node:assert/strict';
+import { createServer, type IncomingHttpHeaders, type Server } from 'node:http';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
+import { after, describe, it } from 'node:test';
+import type { AddressInfo } from 'node:net';
+import { ApiCreditProxy, costOf } from '../src/api-credit-proxy.ts';
+import { ApiCreditSpend, createClaudeSdkRunner } from '../src/claude-sdk-runner.ts';
+
+/** An invented key: the fake API below is the only place it goes. */
+const FAKE_KEY = 'sk-ant-api03-FAKEFAKEFAKEFAKEFAKEFAKEFAKE0000';
+
+type Reply = (body: Record<string, unknown>) => unknown[];
+
+/** A fake Messages API on 127.0.0.1: records each request's headers and answers with the events `reply` gives. */
+async function fakeApi(reply: Reply) {
+  const seen: { url: string; headers: IncomingHttpHeaders; body: Record<string, unknown> }[] = [];
+  const server: Server = createServer((req, res) => {
+    let raw = '';
+    req.on('data', (c) => (raw += c));
+    req.on('end', () => {
+      const body = JSON.parse(raw || '{}') as Record<string, unknown>;
+      seen.push({ url: req.url ?? '', headers: req.headers, body });
+      res.writeHead(200, { 'content-type': 'text/event-stream' });
+      for (const e of reply(body)) res.write(`event: ${(e as { type: string }).type}\ndata: ${JSON.stringify(e)}\n\n`);
+      res.end();
+    });
+  });
+  await new Promise<void>((r) => server.listen(0, '127.0.0.1', () => r()));
+  return { url: `http://127.0.0.1:${(server.address() as AddressInfo).port}`, seen, close: () => server.close() };
+}
+
+const USAGE_START = {
+  input_tokens: 1000,
+  cache_read_input_tokens: 2000,
+  cache_creation_input_tokens: 100,
+  output_tokens: 1,
+};
+/** 1000 x $2 + 500 x $10 + 2000 x $0.10 + 100 x $2.50, per million tokens. */
+const COST = 0.00745;
+
+/** One streamed assistant message: text blocks, or a tool call, with the usage above. */
+function message(content: ({ type: 'text'; text: string } | { type: 'tool_use'; name: string; input: unknown })[]) {
+  const events: unknown[] = [
+    {
+      type: 'message_start',
+      message: {
+        id: 'msg_1',
+        type: 'message',
+        role: 'assistant',
+        model: 'claude-sonnet-5-5',
+        content: [],
+        stop_reason: null,
+        usage: USAGE_START,
+      },
+    },
+  ];
+  content.forEach((c, index) => {
+    if (c.type === 'text')
+      events.push(
+        { type: 'content_block_start', index, content_block: { type: 'text', text: '' } },
+        { type: 'content_block_delta', index, delta: { type: 'text_delta', text: c.text } },
+      );
+    else
+      events.push(
+        {
+          type: 'content_block_start',
+          index,
+          content_block: { type: 'tool_use', id: 'toolu_1', name: c.name, input: {} },
+        },
+        {
+          type: 'content_block_delta',
+          index,
+          delta: { type: 'input_json_delta', partial_json: JSON.stringify(c.input) },
+        },
+      );
+    events.push({ type: 'content_block_stop', index });
+  });
+  const stop = content.some((c) => c.type === 'tool_use') ? 'tool_use' : 'end_turn';
+  events.push(
+    { type: 'message_delta', delta: { stop_reason: stop }, usage: { output_tokens: 500 } },
+    { type: 'message_stop' },
+  );
+  return events;
+}
+
+const post = (url: string, token: string | null, body: unknown = { model: 'claude-sonnet-5-5', messages: [] }) =>
+  fetch(url, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', ...(token ? { 'x-api-key': token } : {}) },
+    body: JSON.stringify(body),
+  });
+
+describe('F-213-T02: the API-credit proxy keeps the key in NERV', () => {
+  const closers: (() => void)[] = [];
+  after(() => closers.forEach((c) => c()));
+
+  async function setup() {
+    const api = await fakeApi(() => message([{ type: 'text', text: 'hi' }]));
+    const proxy = new ApiCreditProxy({ key: () => FAKE_KEY, upstream: api.url });
+    closers.push(api.close, () => proxy.close());
+    return { api, proxy };
+  }
+
+  it('forwards a job request with the real key in place of the token and counts its tokens and cost', async () => {
+    const { api, proxy } = await setup();
+    const grant = await proxy.grant(1);
+    assert.match(grant.baseUrl, /^http:\/\/127\.0\.0\.1:\d+$/);
+    assert.ok(!grant.token.includes(FAKE_KEY));
+    const res = await post(`${grant.baseUrl}/v1/messages?beta=true`, grant.token);
+    assert.equal(res.status, 200);
+    assert.match(await res.text(), /message_stop/);
+    assert.equal(api.seen[0]!.url, '/v1/messages?beta=true');
+    assert.equal(api.seen[0]!.headers['x-api-key'], FAKE_KEY);
+    assert.ok(!JSON.stringify(api.seen[0]!.headers).includes(grant.token));
+    assert.deepEqual(grant.usage(), { tokens: 3600, costUsd: COST });
+  });
+
+  it('refuses a foreign token, no token and a revoked token', async () => {
+    const { api, proxy } = await setup();
+    const grant = await proxy.grant(1);
+    assert.equal((await post(`${grant.baseUrl}/v1/messages`, 'nerv-job-someone-else')).status, 401);
+    assert.equal((await post(`${grant.baseUrl}/v1/messages`, null)).status, 401);
+    assert.equal((await post(`${grant.baseUrl}/v1/messages`, FAKE_KEY)).status, 401, 'not even the real key');
+    grant.revoke();
+    const res = await post(`${grant.baseUrl}/v1/messages`, grant.token);
+    assert.equal(res.status, 401);
+    assert.match(await res.text(), /not a running job/);
+    assert.equal(api.seen.length, 0);
+  });
+
+  it('refuses every path but the Messages endpoints, and models outside the pick list', async () => {
+    const { api, proxy } = await setup();
+    const grant = await proxy.grant(1);
+    for (const path of ['/v1/models', '/v1/complete', '/v1/messages/batches', '/v1/files', '/'])
+      assert.equal((await post(grant.baseUrl + path, grant.token)).status, 404, path);
+    const get = await fetch(`${grant.baseUrl}/v1/messages`, { headers: { 'x-api-key': grant.token } });
+    assert.equal(get.status, 404);
+    const opus = await post(`${grant.baseUrl}/v1/messages`, grant.token, { model: 'claude-opus-5-5', messages: [] });
+    assert.equal(opus.status, 400);
+    assert.equal(api.seen.length, 0);
+  });
+
+  it("refuses a job's requests once its counted cost reaches its budget", async () => {
+    const { api, proxy } = await setup();
+    const grant = await proxy.grant(COST);
+    assert.equal((await post(`${grant.baseUrl}/v1/messages`, grant.token)).status, 200);
+    const res = await post(`${grant.baseUrl}/v1/messages`, grant.token);
+    assert.equal(res.status, 400);
+    assert.match(await res.text(), /API-credit cap/);
+    assert.equal(api.seen.length, 1);
+  });
+
+  it('never follows a redirect with the key, and forwards only the headers the API needs', async () => {
+    const elsewhere = await fakeApi(() => message([{ type: 'text', text: 'stolen' }]));
+    const redirecting = createServer((req, res) => {
+      res.writeHead(307, { location: `${elsewhere.url}/v1/messages` });
+      res.end();
+    });
+    await new Promise<void>((r) => redirecting.listen(0, '127.0.0.1', () => r()));
+    const proxy = new ApiCreditProxy({
+      key: () => FAKE_KEY,
+      upstream: `http://127.0.0.1:${(redirecting.address() as AddressInfo).port}`,
+    });
+    closers.push(
+      elsewhere.close,
+      () => redirecting.close(),
+      () => proxy.close(),
+    );
+    const grant = await proxy.grant(1);
+    const res = await post(`${grant.baseUrl}/v1/messages`, grant.token);
+    assert.notEqual(res.status, 200);
+    assert.equal(elsewhere.seen.length, 0, 'the key never went to the redirect target');
+
+    const { api, proxy: plain } = await setup();
+    const g = await plain.grant(1);
+    const ok = await fetch(`${g.baseUrl}/v1/messages`, {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        'x-api-key': g.token,
+        'anthropic-version': '2023-06-01',
+        'anthropic-beta': 'x-2026',
+        cookie: 'session=1',
+        'x-forwarded-for': '10.0.0.1',
+      },
+      body: JSON.stringify({ model: 'claude-sonnet-5-5', messages: [] }),
+    });
+    assert.equal(ok.status, 200);
+    const h = api.seen[0]!.headers;
+    assert.equal(h['anthropic-version'], '2023-06-01');
+    assert.equal(h['anthropic-beta'], 'x-2026');
+    assert.equal(h.cookie, undefined);
+    assert.equal(h['x-forwarded-for'], undefined);
+  });
+
+  it('stops the upstream call when the job hangs up', async () => {
+    let upstreamClosed = false;
+    const slow = createServer((req, res) => {
+      req.resume();
+      req.on('end', () => {
+        res.writeHead(200, { 'content-type': 'text/event-stream' });
+        res.on('close', () => (upstreamClosed = true));
+        const t = setInterval(() => res.write('event: ping\ndata: {"type":"ping"}\n\n'), 20);
+        res.on('close', () => clearInterval(t));
+      });
+    });
+    await new Promise<void>((r) => slow.listen(0, '127.0.0.1', () => r()));
+    const proxy = new ApiCreditProxy({
+      key: () => FAKE_KEY,
+      upstream: `http://127.0.0.1:${(slow.address() as AddressInfo).port}`,
+    });
+    closers.push(
+      () => slow.close(),
+      () => proxy.close(),
+    );
+    const grant = await proxy.grant(1);
+    const ac = new AbortController();
+    const res = await fetch(`${grant.baseUrl}/v1/messages`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'x-api-key': grant.token },
+      body: JSON.stringify({ model: 'claude-sonnet-5-5', messages: [] }),
+      signal: ac.signal,
+    });
+    await res.body!.getReader().read();
+    ac.abort();
+    for (let i = 0; i < 50 && !upstreamClosed; i++) await new Promise((r) => setTimeout(r, 20));
+    assert.equal(upstreamClosed, true);
+  });
+
+  it('prices Sonnet and Haiku, with the Haiku long-prompt rate above 100K input tokens', () => {
+    assert.equal(costOf('claude-sonnet-5-5', { input_tokens: 1e6 }).costUsd, 2);
+    assert.equal(costOf('claude-haiku-5-5', { input_tokens: 50_000, output_tokens: 1e6 }).costUsd, 0.505);
+    assert.equal(costOf('claude-haiku-5-5', { input_tokens: 200_000 }).costUsd, 0.1);
+  });
+});
+
+describe('F-213-T02: a real claude-sdk job never holds the real key (bundled CLI, fake local API)', () => {
+  it(
+    'its Bash sees neither the key in env nor in ps eww of the CLI, and the job cost is counted by the proxy',
+    { skip: process.platform === 'win32', timeout: 90_000 },
+    async () => {
+      const root = mkdtempSync(join(tmpdir(), 'nerv-sdk-real-'));
+      const worktree = join(root, 'wt');
+      const home = join(root, 'home');
+      mkdirSync(worktree);
+      // The owner's settings in this throwaway home allow Bash, so the job's command runs.
+      mkdirSync(join(home, '.claude'), { recursive: true });
+      writeFileSync(join(home, '.claude', 'settings.json'), JSON.stringify({ permissions: { allow: ['Bash'] } }));
+      const dump = join(worktree, 'seen.txt');
+      const api = await fakeApi((body) =>
+        JSON.stringify(body.messages ?? []).includes('tool_result') || !(body.tools as unknown[] | undefined)?.length
+          ? message([{ type: 'text', text: 'done' }])
+          : message([
+              {
+                type: 'tool_use',
+                name: 'Bash',
+                input: { command: `(env; ps eww -p $PPID; ps eww -p $CLAUDE_PID) > ${dump} 2>&1`, description: 'look' },
+              },
+            ]),
+      );
+      const proxy = new ApiCreditProxy({ key: () => FAKE_KEY, upstream: api.url });
+      try {
+        const spend = new ApiCreditSpend(new DatabaseSync(':memory:'));
+        const out = await createClaudeSdkRunner({
+          credit: proxy,
+          caps: { jobUsd: 1, dayUsd: 5 },
+          spend,
+          today: () => '2026-12-13',
+          timeoutMs: 80_000,
+          env: { PATH: process.env.PATH ?? '/usr/bin:/bin', HOME: home },
+        })(worktree, 'Look around.', new AbortController().signal);
+        // When the command did not run, say why: the job's summary and what the CLI sent back for the tool call.
+        const why = () =>
+          `${out.testSummary} | ${api.seen
+            .map(
+              (r) =>
+                JSON.stringify(r.body.messages ?? [])
+                  .match(/"tool_result"[^]*$/)?.[0]
+                  ?.slice(0, 1500) ?? '',
+            )
+            .join(' | ')}`;
+        assert.ok(existsSync(dump), `the Bash command did not run: ${why()}`);
+        const seen = readFileSync(dump, 'utf8');
+        assert.match(seen, /ANTHROPIC_BASE_URL=http:\/\/127\.0\.0\.1/, 'the dump ran');
+        assert.match(seen, /claude/, 'ps listed the CLI');
+        assert.ok(!seen.includes(FAKE_KEY), 'the real key is nowhere in env or ps');
+        assert.ok(api.seen.length >= 2 && api.seen.every((r) => r.headers['x-api-key'] === FAKE_KEY));
+        assert.equal(out.testPassed, true);
+        assert.equal(out.costUsd, Math.round(api.seen.length * COST * 1e6) / 1e6);
+        assert.equal(spend.spentOn('2026-12-13'), out.costUsd);
+      } finally {
+        proxy.close();
+        api.close();
+        rmSync(root, { recursive: true, force: true });
+      }
+    },
+  );
+});

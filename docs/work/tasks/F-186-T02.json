@@ -4,7 +4,7 @@
   "parent": "F-186",
   "title": "NERV: days and evenings off stored and used by the forecast; an emptied evening stays empty",
   "goal": "NERV: days and evenings off stored and used by the forecast; an emptied evening stays empty",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Availability (days off, evenings off, holidays, the weekend rule the owner chose in F-186-T01) lives in NERV's SQLite with the kept sessions; the forecast places no owner session on an unavailable day; moving the only step out of an evening keeps it empty instead of refilling it; tests committed failing first",
     "The calendar shows days off and holidays through 🧱 Bricks' bx-calendar marks (bricks:F-034-T01) and small day squares in the month view; Italian and English; axe; phone width",
@@ -32,7 +32,7 @@
   "effort": {
     "size": "medium",
     "estimate": "0 remaining",
-    "basis": "Estimated 2026-12-08 at agent speed. Not a measurement.",
+    "basis": "Estimated 2026-12-08 at agent speed. Not a measurement. Closed 2026-12-13 (health sweep): PRs #1276, #1450 merged with every check green; #1450 landed as b58c39cdf, main CI run(s) 48659975063,48659975174,48659975081 green; acceptance automated.",
     "reviewed": "2026-12-10",
     "agentHours": 0,
     "baselineAgentHours": 2.5,

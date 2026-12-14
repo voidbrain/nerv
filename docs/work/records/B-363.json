@@ -1,9 +1,0 @@
-{
-  "version": 1,
-  "id": "B-363",
-  "kind": "bug",
-  "title": "test-timing-reporter leaves its hung fixture running after every npm test",
-  "priority": "P1",
-  "opened": "2026-12-13",
-  "reviewed": "2026-12-13"
-}

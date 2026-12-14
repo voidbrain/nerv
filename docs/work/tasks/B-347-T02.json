@@ -4,7 +4,7 @@
   "parent": "B-347",
   "title": "Pin the clock in the other seven browser tests that plan from today",
   "goal": "Pin the clock in the other seven browser tests that plan from today",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "workshop-river, workshop-river-assign, workshop-turn-sessions, workshop-keep-time, workshop-missed-session, timeline-days-off and dashboard-dates read one fixed clock (a Monday morning) in the test process, the page and any child CLI, through test/fixtures/clock.mjs; assertions unchanged; each passes under TZ Europe/Rome, UTC and America/Los_Angeles with the machine clock on a Saturday 22:00 and a Sunday 23:30"
   ],
@@ -24,16 +24,20 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "1.5 h agent",
-    "basis": "Estimated 2026-12-12 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-12",
-    "agentHours": 1.5
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-12 at agent speed. Not a measurement. Closed 2026-12-14 (closing sweep #1606): PRs #1561 merged; the last landed as 424f129e0, main CI run 49036042102 green on the first attempt; the code is in the live install (~/.nerv-app at 769bccdd5). No actual: a records sweep cannot tell when the step started.",
+    "reviewed": "2026-12-14",
+    "agentHours": 0
   },
   "category": "code",
   "prs": [
     {
       "pr": 1561,
       "note": "Queue A batch 51"
+    },
+    {
+      "pr": 1606,
+      "note": "closing sweep"
     }
   ],
   "areas": [

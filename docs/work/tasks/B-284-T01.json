@@ -4,7 +4,7 @@
   "parent": "B-284",
   "title": "Now counts open steps only; done pins removed through a reorder draft",
   "goal": "Now counts open steps only; done pins removed through a reorder draft",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "B-284-T01: a failing test first; the Now lane counts and shows open steps only, and Arrange offers Remove the done pins as a draft (one reorder proposal to the Coordinator); a step that finishes leaves Now on the next reorder.",
     "2026-12-10, implemented (Queue A, 2026-12-10): nowLane leaves out done steps, so Now counts open steps only; positionsWithoutDonePins (src/workshop-positions.ts) drops the done pins; Arrange offers \"Remove the done pins (N)\" as a positions draft (one reorder proposal on Commit) and any lane drag drops them too. Test committed failing first (test/now-done-pins.test.ts); npm test green. No browser test of the button (the arrange test's fixture pins no done step)"
@@ -25,10 +25,10 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "1.5 h agent",
-    "basis": "Estimated 2026-12-09 at agent speed. Not a measurement.",
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-09 at agent speed. Not a measurement. Closed 2026-12-13 (health sweep): PRs #1359, #1430 merged with every check green; #1430 landed as ecdabfadb, main CI run(s) 48576964811,48576964830,48576964784 green; acceptance automated.",
     "reviewed": "2026-12-09",
-    "agentHours": 1.5
+    "agentHours": 0
   },
   "category": "code",
   "prs": [

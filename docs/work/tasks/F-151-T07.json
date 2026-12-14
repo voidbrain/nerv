@@ -4,7 +4,7 @@
   "parent": "F-151",
   "title": "Dashboard Chronicle tab shows which writer produced each Eva entry",
   "goal": "Each Eva entry shows its writer: the model, or the template when the model was unavailable or its text failed the check",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "A failing test (committed first) over the chronicle data the dashboard reads: an Eva entry carries writer and language; the Simple entry carries none",
     "The Chronicle tab shows a small quiet label per Eva entry (model name, or template with the reason in a few words) using existing tokens, with no new colour; read docs/STYLE-GUIDE.md first; the Simple entries look as today",
@@ -36,10 +36,10 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "0.75 h",
-    "basis": "Estimated 2026-11-26: one field and one label in an existing renderer. Not a measurement.",
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-11-26: one field and one label in an existing renderer. Not a measurement. Closed 2026-12-13 (health sweep): PRs #858, #1207 merged with every check green; #1207 landed as 664a3fe80, main CI run(s) 47706903593,47706903591,47706903539 green; acceptance automated.",
     "reviewed": "2026-11-26",
-    "agentHours": 0.75,
+    "agentHours": 0,
     "baselineAgentHours": 0.75,
     "estimateAgentHours": 0.75
   },

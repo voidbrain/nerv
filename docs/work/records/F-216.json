@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "F-216",
+  "kind": "feature",
+  "title": "Job panel on the Coding page: a coding job as a structured timeline of agent actions",
+  "priority": "P2",
+  "opened": "2026-12-13",
+  "reviewed": "2026-12-13"
+}

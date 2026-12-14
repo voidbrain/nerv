@@ -49,8 +49,10 @@ import {
   type FallbackItem,
 } from './delivery-state.ts';
 import type { WorkerLease } from './worker-jobs.ts';
-import { credentialAges, readConfig } from './config.ts';
+import { credentialAges, DEFAULT_API_CREDIT_CAPS, readConfig } from './config.ts';
 import { createAgentRunner } from './coding-agents.ts';
+import { ApiCreditSpend, createClaudeSdkRunner, readApiCreditKey } from './claude-sdk-runner.ts';
+import { ApiCreditProxy } from './api-credit-proxy.ts';
 import { Lander } from './lander.ts';
 import { CodingJobs } from './coding-job-runner.ts';
 import { randomUUID } from 'node:crypto';
@@ -91,7 +93,7 @@ import { PHOTOS_SCHEMA, PhotoStore } from './photos.ts';
 import { createCookingStoreSlice, type CookingStoreSlice } from './packs.ts';
 import { REGISTRY_SCHEMA, Registry } from './kaji.ts';
 import { MILESTONE_SCHEMA } from './milestones.ts';
-import { CHRONICLE_EVA_SCHEMA } from './chronicle.ts';
+import { CHRONICLE_EVA_SCHEMA, localDay } from './chronicle.ts';
 import { RESUME_INTENT_SCHEMA, ResumeIntentStore } from './resume-intent.ts';
 import { SESSION_LIMIT_SCHEMA, SessionLimitResumes } from './session-limit-resume.ts';
 import { defaultPolicy, type Ballot, type Policy } from './policy.ts';
@@ -184,6 +186,8 @@ export const OWNER_SOURCE = 'owner';
 export const MISATO_SOURCE = 'misato';
 export class Store {
   readonly db: DatabaseSync;
+  /** F-213-T02: the API-credit proxy, started by the first claude-sdk job. */
+  private apiCredit: ApiCreditProxy | undefined;
   readonly workerJobs: WorkerJobs;
   readonly wholeJobHandoffs: WholeJobHandoffStore;
   readonly usage: UsageStore;
@@ -236,7 +240,16 @@ export class Store {
       db: this.db,
       allowlist: () => readConfig(home).codingRepos ?? [],
       runnerFor: (agent, model) =>
-        createAgentRunner(agent, { timeoutMs: 30 * 60_000, maxBudgetUsd: 2, ...(model ? { model } : {}) }),
+        agent === 'claude-sdk'
+          ? createClaudeSdkRunner({
+              credit: (this.apiCredit ??= new ApiCreditProxy({ key: () => readApiCreditKey(home) })),
+              caps: readConfig(home).apiCredit ?? DEFAULT_API_CREDIT_CAPS,
+              spend: new ApiCreditSpend(this.db),
+              today: () => localDay(new Date().toISOString(), readConfig(home).timeZone),
+              timeoutMs: 30 * 60_000,
+              ...(model ? { model } : {}),
+            })
+          : createAgentRunner(agent, { timeoutMs: 30 * 60_000, maxBudgetUsd: 2, ...(model ? { model } : {}) }),
       notify: (message) =>
         this.db
           .prepare(
