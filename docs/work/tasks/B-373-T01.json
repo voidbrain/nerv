@@ -1,0 +1,43 @@
+{
+  "version": 1,
+  "id": "B-373-T01",
+  "parent": "B-373",
+  "title": "Copy the changed files from v14.0.0, carry the adapted diffs, add the archive check to CI, move the stamp",
+  "goal": "Copy the changed files from v14.0.0, carry the adapted diffs, add the archive check to CI, move the stamp",
+  "status": "implemented",
+  "acceptance": [
+    "check-harness matches v14.0.0; CI runs check:archive-recap; checks and CI green",
+    "2026-12-14, implemented: 13.2.0 -> 14.0.0 (13.2.1 included); copied files byte for byte from the tag. Changed: .github/workflows/ci.yml AGENTS.md docs/STYLE-GUIDE.md docs/agents/angular.md docs/agents/audit.md docs/backlog/steps.md tools/archive-recap.mjs tools/behaviour.mjs tools/check-conventions.mjs tools/check-tooling.mjs tools/merge-when-green.mjs tools/new.mjs tools/work-items.mjs: adapted pages carry the template diff, CI runs check:archive-recap (F-135-T01), AGENTS gains the UI-library bullet and the style guide the UI families from the Bricks parts web/src uses; the archive check finds no interleaved record block. tools/verification.mjs still differs from the template (its JSDoc, B-155-T03), as before this change"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.5 h agent",
+    "basis": "Estimated 2026-12-14 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-14",
+    "agentHours": 0.5
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 1617,
+      "note": "Harness v14.0.0 reconcile"
+    }
+  ],
+  "areas": [
+    "backlog-integration"
+  ]
+}

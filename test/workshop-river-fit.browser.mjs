@@ -109,6 +109,9 @@ async function onRiver(language, work) {
       await until(`document.documentElement.lang === '${language}'`, 30000);
       await until(`!!document.querySelector('[data-testid="wg-view-river"] button')`, 30000);
       await evaluate(`document.querySelector('[data-testid="wg-view-river"] button').click()`);
+      // F-181-T33: the pool opens as the mock's flow; these cases read its grouped list, a click away.
+      await until(`!!document.querySelector('[data-testid="wg-river"] bx-river .bx-rv-views')`, 15000);
+      await evaluate(`document.querySelectorAll('[data-testid="wg-river"] bx-river .bx-rv-views button')[1].click()`);
       await until(`!!document.querySelector('[data-testid="wg-river"] bx-river .bx-rv-pool .bx-rv-pool-label')`, 15000);
       await settle(evaluate);
       await work({ page, evaluate, until, errors });
@@ -141,8 +144,8 @@ const box = (sel) =>
   `(() => { const e = document.querySelector(${JSON.stringify(sel)}); if (!e) return null; const b = e.getBoundingClientRect(); return { top: b.top, bottom: b.bottom, left: b.left, right: b.right, height: b.height }; })()`;
 const RIVER = '[data-testid="wg-river"]';
 const AREA = `${RIVER} bx-river .bx-rv-scroll`;
-// The Zoom select: the River toolbar's (B-352), else bx-river's own.
-const ZOOM = `(document.querySelector('${RIVER} [data-testid="rv-zoom"] select') ?? document.querySelector('${RIVER} bx-river .bx-rv-zoom select'))`;
+// The Zoom select: the River toolbar's (B-352), in the panel head since F-181-T35.
+const ZOOM = `document.querySelector('[data-testid="rv-zoom"] select')`;
 const HEADS = `[...document.querySelectorAll('${RIVER} bx-river .bx-rv-pool .bx-rv-pool-label')].map((h) => h.textContent.trim().replace(/\\s+/g, ' '))`;
 
 for (const language of /** @type {const} */ (['en', 'it'])) {
@@ -174,14 +177,14 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
   });
 
   test(
-    `B-352, B-353: the Zoom and the Now button share the toolbar row, the queue heads right under it (${language})`,
+    `B-352, B-353: the Zoom and the Now button share the toolbar row, the queue heads under the now line (${language})`,
     {
       timeout: 180000,
     },
     async () => {
       await onRiver(language, async ({ evaluate, until }) => {
-        const tools = await evaluate(box(`${RIVER} [data-testid="rv-tools"]`));
-        const find = await evaluate(box(`${RIVER} [data-testid="rv-search"]`));
+        const tools = await evaluate(box(`[data-testid="rv-tools"]`));
+        const find = await evaluate(box(`[data-testid="rv-search"]`));
         const zoom = await evaluate(
           `(() => { const b = ${ZOOM}.getBoundingClientRect(); return { top: b.top, bottom: b.bottom }; })()`,
         );
@@ -190,28 +193,34 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           `the Zoom on the Find row: ${JSON.stringify({ zoom, find })}`,
         );
         assert.ok(await evaluate(`!!${ZOOM}.closest('[data-testid="rv-tools"]')`), 'the Zoom is in the River toolbar');
-        // B-353: no empty band: the toolbar is one row of 32 px controls, the queue heads start under it.
-        const heads = await evaluate(box(`${RIVER} bx-river .bx-rv-cols`));
+        // B-353: the toolbar is one row of 32 px controls; 🧱 Bricks 0.32.0 (F-033-T21, the mock) draws the queue heads
+        // right under the now line.
+        const heads = await evaluate(box(`${RIVER} bx-river .bx-rv-head`));
+        const nowLine = await evaluate(box(`${RIVER} bx-river .bx-rv-now`));
         assert.ok(tools.height <= 48, `one toolbar row: ${JSON.stringify(tools)}`);
         assert.ok(
-          heads.top - tools.bottom <= 24,
-          `the queue heads under the toolbar: ${JSON.stringify({ tools, heads })}`,
+          heads.top >= nowLine.bottom - 1 && heads.top - nowLine.bottom <= 24,
+          `the queue heads under the now line: ${JSON.stringify({ nowLine, heads })}`,
         );
         const area = await evaluate(box(AREA));
-        // The now line scrolled away: the Now button shows on the same row, nothing moves down.
+        // The now line scrolled away: the Now button is on the same row, nothing moves down.
         await evaluate(`document.querySelector('${AREA}').scrollTop = 100000`);
-        await until(`!!document.querySelector('${RIVER} [data-testid="rv-now"]')`, 5000);
+        await until(`!!document.querySelector('[data-testid="rv-now"]')`, 5000);
         await settle(evaluate);
-        const now = await evaluate(box(`${RIVER} [data-testid="rv-now"]`));
+        const now = await evaluate(box(`[data-testid="rv-now"]`));
         assert.ok(
           Math.abs((now.top + now.bottom) / 2 - (find.top + find.bottom) / 2) < 8,
           `the Now button on the Find row: ${JSON.stringify({ now, find })}`,
         );
-        const wider = await evaluate(box(`${RIVER} [data-testid="rv-tools"]`));
+        const wider = await evaluate(box(`[data-testid="rv-tools"]`));
         assert.deepEqual([wider.top, wider.height], [tools.top, tools.height], 'the toolbar keeps its row');
         assert.equal((await evaluate(box(AREA))).top, area.top, 'the river keeps its place');
-        await evaluate(`document.querySelector('${RIVER} [data-testid="rv-now"]').click()`);
-        await until(`!document.querySelector('${RIVER} [data-testid="rv-now"]')`, 5000);
+        // F-181-T35 (the mock): Now stays on the row and brings the now line back into view.
+        await evaluate(`document.querySelector('[data-testid="rv-now"]').click()`);
+        await until(
+          `(() => { const a = document.querySelector('${AREA}').getBoundingClientRect(), n = document.querySelector('${RIVER} bx-river .bx-rv-now').getBoundingClientRect(); return n.top >= a.top && n.bottom <= a.bottom; })()`,
+          5000,
+        );
       });
     },
   );
@@ -256,10 +265,9 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         const again = await fits('resized');
         assert.ok(Math.abs(again.height - first.height) <= 2, `the same height: ${JSON.stringify({ first, again })}`);
         assert.ok(
-          (await evaluate(`document.querySelectorAll('${RIVER} bx-river [data-zone="queued"] bx-batch-band').length`)) >
-            0 &&
+          (await evaluate(`document.querySelectorAll('${RIVER} bx-river bx-batch-band[data-queued]').length`)) > 0 &&
             (await evaluate(
-              `(() => { const a = document.querySelector('${AREA}').getBoundingClientRect(); const b = document.querySelector('${RIVER} bx-river [data-zone="queued"] bx-batch-band').getBoundingClientRect(); return b.top < a.bottom; })()`,
+              `(() => { const a = document.querySelector('${AREA}').getBoundingClientRect(); const b = document.querySelector('${RIVER} bx-river bx-batch-band[data-queued]').getBoundingClientRect(); return b.top < a.bottom; })()`,
             )),
           'the queued batch is drawn inside the area, not cut off under the first group',
         );
