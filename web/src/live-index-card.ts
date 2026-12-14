@@ -1,3 +1,4 @@
+import { NgTemplateOutlet } from '@angular/common';
 import {
   BxCombobox,
   BxDisclosure,
@@ -21,6 +22,7 @@ import {
   type OnInit,
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { RiverTools } from './river-tools.ts';
 import { WorkshopStatus } from './workshop-status.ts';
 import { areaTokens, chainGaps, type ChainGap, refName, repoMark } from '../../src/workshop-cards.ts';
 import {
@@ -105,6 +107,7 @@ function readSideHidden(): boolean {
   selector: 'nerv-live-index-card',
   host: { '[class.page]': 'page()' },
   imports: [
+    NgTemplateOutlet,
     BxCombobox,
     RouterLink,
     Panel,
@@ -122,7 +125,24 @@ function readSideHidden(): boolean {
   ],
   template: `
     <nerv-panel [heading]="eva() ? t().liTitleEva : t().liTitle" headingId="dash-live-index">
-      @if (page()) {
+      @if (page() && riverShown()) {
+        <!-- The mock: while the River shows, its head is "· Steps ▸ River" and the River's one toolbar row;
+             Steps leads back to the view picked before it. -->
+        <div panel-meta class="river-head" data-testid="li-river-head">
+          <span class="river-crumb"
+            ><button
+              type="button"
+              class="river-back"
+              data-testid="rv-back"
+              [title]="t().rvBack"
+              (click)="workGraph()?.showSteps()"
+            >
+              {{ eva() ? t().wgTabGraphEva : t().wgTabGraph }}</button
+            ><span class="river-here">{{ t().rvCrumb }}</span></span
+          >
+          <ng-container [ngTemplateOutlet]="riverTools.template()" />
+        </div>
+      } @else if (page()) {
         <!-- On the Workshop page the tabs sit on the title line; the snapshot line is in the page header. -->
         <div panel-meta class="view-tabs-wrap">
           <div class="view-tabs" role="tablist" [attr.aria-label]="t().liTitle">
@@ -289,7 +309,9 @@ function readSideHidden(): boolean {
             </bx-disclosure>
           }
 
-          <div class="wg-split" [class.side-hidden]="sideFolded()">
+          <div class="wg-split" [class.side-hidden]="sideFolded()" [class.side-none]="riverShown()">
+            <!-- The mock: the River has the panel's width; Steps in the head brings the side column back. -->
+            @if (!riverShown()) {
             <div class="wg-side">
               <button
                 type="button"
@@ -333,6 +355,7 @@ function readSideHidden(): boolean {
               />
               }
             </div>
+            }
             <div class="wg-main">
               <nerv-work-graph
                 [graph]="gr.graph"
@@ -550,6 +573,45 @@ function readSideHidden(): boolean {
       min-width: 0;
     }
     /* The areas panel beside the Workshop; above it, as a strip, on the phone. */
+    /* The River's head, after the panel's title: the crumb back to Steps, then the River's toolbar row. */
+    .river-head {
+      flex: 1 1 auto;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--bx-space-2, 8px) var(--bx-space-4, 16px);
+      min-width: 0;
+    }
+    .river-crumb {
+      font-size: 13px;
+      font-weight: 600;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--title);
+    }
+    /* The "·" and "▸" are drawn, not read (a text glyph leaves axe's contrast check undecided). */
+    .river-crumb::before {
+      content: '· ' / '';
+    }
+    .river-here::before {
+      content: ' ▸ ' / '';
+    }
+    .river-back {
+      padding: 0;
+      border: 0;
+      background: none;
+      color: inherit;
+      font: inherit;
+      letter-spacing: inherit;
+      text-transform: inherit;
+      cursor: pointer;
+    }
+    .river-back:hover,
+    .river-back:focus-visible {
+      color: var(--accent);
+      text-decoration: underline;
+    }
     .wg-split {
       display: grid;
       grid-template-columns: minmax(12rem, 16rem) minmax(0, 1fr);
@@ -559,6 +621,9 @@ function readSideHidden(): boolean {
     /* Hidden, the side column is only its button and the steps take the width. */
     .wg-split.side-hidden {
       grid-template-columns: auto minmax(0, 1fr);
+    }
+    .wg-split.side-none {
+      grid-template-columns: minmax(0, 1fr);
     }
     .side-toggle {
       justify-self: start;
@@ -844,11 +909,11 @@ export class LiveIndexCard implements OnInit {
    */
   protected readonly timelineShown = signal(false);
   /**
-   * F-181-T19: on a phone the side sections come before the river, so they fold the same way while it shows; F-181-T33
-   * (the mock): at every width, as for the Timeline, so the river and its plan column have the panel's width.
+   * F-181-T19, F-181-T33, F-181-T35 (the mock): while the River shows, the side column and its toggle are not drawn, so
+   * the river and its plan column have the panel's width, and the panel head holds the River's toolbar row.
    */
   protected readonly riverShown = signal(false);
-  private readonly autoFold = computed(() => this.timelineShown() || this.riverShown());
+  private readonly autoFold = computed(() => this.timelineShown());
   private readonly sideBack = signal(false);
   protected readonly sideFolded = computed(() => (this.autoFold() ? !this.sideBack() : this.sideHidden()));
   protected viewShown(view: string): void {
@@ -1262,6 +1327,8 @@ export class LiveIndexCard implements OnInit {
   /** F-169-T10: a step picked on the Summary tab opens in the Steps tab's task panel once the graph is drawn. */
   private readonly pendingOpen = signal('');
   private readonly status = inject(WorkshopStatus);
+  /** F-181-T35: the River's toolbar row, drawn in the panel head while the River shows. */
+  protected readonly riverTools = inject(RiverTools);
   /** F-166-T28: a Summary area row shows that area alone in the Workshop. */
   protected openAreaFromSummary(ref: string): void {
     this.pickedAreas.set([ref]);
@@ -1274,6 +1341,8 @@ export class LiveIndexCard implements OnInit {
   }
 
   constructor() {
+    // F-181-T35: the panel head draws the River's toolbar while the River shows on the Workshop page.
+    effect(() => this.riverTools.hosted.set(this.page() && this.riverShown()));
     effect(() => {
       const id = this.pendingOpen();
       const graph = this.workGraph();

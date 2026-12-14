@@ -1,6 +1,6 @@
+import { NgTemplateOutlet } from '@angular/common';
 import {
   afterNextRender,
-  afterRenderEffect,
   Component,
   computed,
   DestroyRef,
@@ -8,18 +8,23 @@ import {
   ElementRef,
   inject,
   input,
+  model,
   output,
+  type TemplateRef,
   signal,
   viewChild,
 } from '@angular/core';
 import {
+  BxIconButton,
   BxRiver,
   BxSelect,
   BxToolbar,
+  BxToolbarOverflow,
   BxToolbarGroup,
   workGraphAreaStyle,
   type RiverBatch,
   type RiverChange,
+  type RiverPoolView,
   type RiverQueue,
   type RiverTrain,
   type RiverWhatIf,
@@ -55,6 +60,7 @@ import { PlanColumn } from './plan-column.ts';
 import { PositionsDraft } from './positions-draft.ts';
 import { QueueForm } from './queue-form.ts';
 import { RunBlock } from './run-block.ts';
+import { RiverTools } from './river-tools.ts';
 import { batchRunner, laterRuns, queueLetter, runRows } from '../../src/queue-runs.ts';
 
 /** B-368-T02: how often the River reads its queues, their agents and the landers again. */
@@ -110,7 +116,20 @@ function storedFlag(key: string): boolean {
  */
 @Component({
   selector: 'nerv-river',
-  imports: [AssignMenu, BxRiver, BxSelect, BxToolbar, BxToolbarGroup, GroupPanel, PlanColumn, QueueForm, RunBlock],
+  imports: [
+    AssignMenu,
+    BxIconButton,
+    BxRiver,
+    NgTemplateOutlet,
+    BxSelect,
+    BxToolbar,
+    BxToolbarOverflow,
+    BxToolbarGroup,
+    GroupPanel,
+    PlanColumn,
+    QueueForm,
+    RunBlock,
+  ],
   host: {
     '(document:pointerdown)': 'pressAt($event)',
     '(document:pointercancel)': 'pressAt(null)',
@@ -118,8 +137,9 @@ function storedFlag(key: string): boolean {
     '(document:keydown.escape)': 'escape($event)',
   },
   template: `
-    <div class="rv-wrap" data-testid="wg-river" data-bx-host>
-      <div class="rv-tools">
+    <!-- The toolbar row; the Workshop page draws it in its panel head (RiverTools), else it is drawn here. -->
+    <ng-template #tools>
+      <div class="rv-tools" data-bx-host>
         <bx-toolbar data-testid="rv-tools" [label]="t().rvTools">
           <bx-toolbar-group>
             <form class="rv-find" role="search" [attr.aria-label]="t().rvSearch" (submit)="find($event)">
@@ -147,31 +167,69 @@ function storedFlag(key: string): boolean {
             /></span>
           </bx-toolbar-group>
           <bx-toolbar-group>
-            <button
-              type="button"
-              class="rv-btn"
-              data-testid="rv-stack-all"
-              [attr.aria-pressed]="shownAll()"
-              (click)="showAll(!shownAll())"
-            >
-              {{ t().rvStackAll }}
+            @if (wide()) {
+              <ng-container [ngTemplateOutlet]="stackAll" />
+            }
+            <!-- The mock: Now always on the row; it brings the now line back into view. -->
+            <button type="button" class="rv-btn rv-now" data-testid="rv-now" (click)="toNow()">
+              {{ t().rvToNow }}
             </button>
             @if (!wide()) {
               <button type="button" class="rv-btn rv-plan-open" data-testid="rv-plan-open" (click)="planOpen.set(true)">
                 {{ t().rpPlan }}
               </button>
             }
-            @if (nowAway()) {
-              <button type="button" class="rv-btn rv-now" data-testid="rv-now" (click)="toNow()">
-                {{ t().rvToNow }}
-              </button>
-            }
           </bx-toolbar-group>
+          @if (wide()) {
+            <bx-toolbar-group>
+              <ng-container [ngTemplateOutlet]="lines" />
+            </bx-toolbar-group>
+          } @else {
+            <!-- On a phone (mock2-390.png) the row is Find, Zoom, Now, Plan and ⋯: Stack all, the lines switch and
+                 + Queue wait behind ⋯ (🧱 Bricks bx-toolbar-overflow). -->
+            <bx-toolbar-group>
+              <bx-toolbar-overflow data-testid="rv-more" [label]="t().rvMore">
+                <ng-container [ngTemplateOutlet]="stackAll" />
+                <ng-container [ngTemplateOutlet]="lines" />
+                <nerv-queue-form [today]="today" />
+              </bx-toolbar-overflow>
+            </bx-toolbar-group>
+          }
         </bx-toolbar>
-        <!-- + Queue ends the toolbar row (the mock), outside the toolbar so its dialog keeps its own keys. -->
-        <nerv-queue-form [today]="today" />
-        <nerv-assign-menu [forecast]="forecast()" [nodes]="nodes()" [repos]="repos()" [today]="today" />
+        @if (wide()) {
+          <!-- + Queue ends the toolbar row (the mock), outside the toolbar so its dialog keeps its own keys. -->
+          <nerv-queue-form [today]="today" />
+        }
       </div>
+    </ng-template>
+    <ng-template #stackAll>
+      <button
+        type="button"
+        class="rv-btn"
+        data-testid="rv-stack-all"
+        [attr.aria-pressed]="shownAll()"
+        (click)="showAll(!shownAll())"
+      >
+        {{ t().rvStackAll }}
+      </button>
+    </ng-template>
+    <!-- The dependency lines switch, the one Workshop control the River uses. -->
+    <ng-template #lines>
+      <bx-icon-button
+        kind="switch"
+        size="sm"
+        data-testid="wg-lines-deps"
+        icon="dependency-lines"
+        [label]="t().wgLines + ': ' + t().wgLinesDependency"
+        [on]="dependencyLines()"
+        (pressed)="dependencyLines.set(!dependencyLines())"
+      />
+    </ng-template>
+    <div class="rv-wrap" data-testid="wg-river" data-bx-host>
+      @if (!riverTools.hosted()) {
+        <ng-container [ngTemplateOutlet]="tools" />
+      }
+      <nerv-assign-menu [forecast]="forecast()" [nodes]="nodes()" [repos]="repos()" [today]="today" />
       <p class="rv-found" data-testid="rv-found" aria-live="polite">{{ found() }}</p>
       <bx-river
         class="rv-river"
@@ -180,6 +238,9 @@ function storedFlag(key: string): boolean {
         [batches]="batches()"
         [trains]="trains()"
         [nowLabel]="nowLabel()"
+        [nowTime]="nowTime()"
+        [(poolView)]="poolView"
+        [poolRowLimit]="5"
         [blockers]="blockers()"
         [pool]="pool().groups"
         [milestones]="pool().milestones"
@@ -264,6 +325,10 @@ function storedFlag(key: string): boolean {
       display: grid;
       grid-template-columns: minmax(0, 1fr);
       gap: 1rem;
+    }
+    /* The toolbar may sit in the Workshop panel's head, outside the wrapper: it maps the tokens too. */
+    .rv-wrap,
+    .rv-tools {
       font-size: 0.85rem;
       color: var(--text);
       /* bx-river reads the Bricks tokens: map them to the workspace's, as the Timeline does; data-bx-host makes
@@ -285,6 +350,11 @@ function storedFlag(key: string): boolean {
     @media (min-width: 900px) {
       .rv-wrap:has(.rv-panel, .rv-plan) {
         grid-template-columns: minmax(0, 1fr) 320px;
+      }
+      /* The plan column has the mock's width (mock2-1440.png: about 400 px), so its calendar's Week | Month, Nights and
+         Me keep to one row whatever the system font. */
+      .rv-wrap:has(.rv-plan) {
+        grid-template-columns: minmax(0, 1fr) 400px;
       }
       .rv-wrap:has(.rv-plan-wide) {
         grid-template-columns: minmax(0, 1fr) 480px;
@@ -435,6 +505,36 @@ function storedFlag(key: string): boolean {
         font-size: 16px;
       }
     }
+    .rv-tools {
+      letter-spacing: normal;
+    }
+    /* On a phone the mock's one row: Find, Zoom, Now, Plan and ⋯, close together with no separators; the zoom
+       select keeps its name (its label is drawn on a wide screen only). */
+    @media (max-width: 899px) {
+      .rv-tools {
+        --bx-toolbar-gap: var(--bx-space-1);
+        --bx-toolbar-separator: transparent;
+      }
+      .rv-tools bx-toolbar,
+      .rv-tools bx-toolbar-group {
+        flex-wrap: nowrap;
+      }
+      /* Find a step takes the room the other controls leave (the Italian words are longer). */
+      .rv-tools bx-toolbar-group:first-child {
+        flex: 1 1 0;
+        min-inline-size: 3.5rem;
+      }
+      .rv-find,
+      .rv-input {
+        inline-size: 100%;
+      }
+      .rv-zoom > span {
+        display: none;
+      }
+      .rv-zoom bx-select {
+        inline-size: 4.5rem;
+      }
+    }
     /* The group panel stays in view beside the river, no taller than the area that scrolls it (room). */
     .rv-panel {
       align-self: start;
@@ -451,7 +551,7 @@ export class RiverView {
   /** F-181-T07: the coding jobs, so a step a job runs on says which agent and since when (F-164-T05). */
   readonly jobs = input<readonly CodingJobSummary[]>([]);
   /** F-181-T29: whether the dependency lines are drawn; the order lines (one batch to the next in a queue) always are. */
-  readonly dependencyLines = input(true);
+  readonly dependencyLines = model(true);
   protected readonly refLabel = refLabel;
   /** A step in the side panel was picked: the card opens its task panel. */
   readonly stepOpen = output<string>();
@@ -488,11 +588,16 @@ export class RiverView {
   /** F-181-T26: the plan column widened, kept on this device. */
   protected readonly planWide = signal(storedFlag(PLAN_WIDE_KEY));
   private readonly planClose = viewChild<ElementRef<HTMLButtonElement>>('planClose');
+  /** F-181-T35: the toolbar row, given to the Workshop panel's head. */
+  protected readonly riverTools = inject(RiverTools);
+  private readonly toolsTemplate = viewChild.required<TemplateRef<unknown>>('tools');
   /** F-181-T15: Assign to… for the pool's chips and the plan column. */
   protected readonly assign = viewChild(AssignMenu);
   protected readonly today = isoDay(this.now);
 
   constructor() {
+    effect(() => this.riverTools.template.set(this.toolsTemplate()));
+    inject(DestroyRef).onDestroy(() => this.riverTools.template.set(null));
     afterNextRender(() => {
       const media = matchMedia('(min-width: 900px)');
       let box = this.host.nativeElement.parentElement;
@@ -517,7 +622,10 @@ export class RiverView {
       const fit = () => {
         const river = this.host.nativeElement.querySelector('bx-river');
         const area = river?.querySelector('.bx-rv-scroll') ?? river;
-        const height = box?.clientHeight ?? window.innerHeight;
+        // B-361: on a phone the area that scrolls the river follows its content up to its max height (the window
+        // below its top): that max, not its height now, is the room, else a short river keeps itself short.
+        const max = box ? parseFloat(getComputedStyle(box).maxHeight) : NaN;
+        const height = box ? Math.max(box.clientHeight, Number.isFinite(max) ? max : 0) : window.innerHeight;
         const top = (e: Element | null | undefined) =>
           e ? e.getBoundingClientRect().top - (box?.getBoundingClientRect().top ?? 0) + (box?.scrollTop ?? 0) : 0;
         const room =
@@ -534,6 +642,7 @@ export class RiverView {
       };
       const sizes = new ResizeObserver(fit);
       sizes.observe(box ?? document.documentElement);
+      addEventListener('resize', fit);
       // The host is inline, so a ResizeObserver never sees it change: watch the river's wrapper, whose height moves
       // with the lines above the river (the tools wrapping, a search answer), and bx-river, whose own tools and queue
       // tabs come and go with its width while the column beside it may keep the wrapper's height.
@@ -544,26 +653,16 @@ export class RiverView {
       const river = this.host.nativeElement.querySelector('bx-river');
       if (river) swaps.observe(river, { childList: true });
       fit();
-      // B-352: a scroll of the river's area (scroll does not bubble: caught on the way down) may move the now line.
-      const scrolled = () => this.checkNow();
-      this.host.nativeElement.addEventListener('scroll', scrolled, true);
       const widen = () => this.wide.set(media.matches);
       media.addEventListener('change', widen);
       widen();
       this.destroyRef.onDestroy(() => {
         sizes.disconnect();
+        removeEventListener('resize', fit);
         swaps.disconnect();
         if (box) box.style.overflow = '';
-        this.host.nativeElement.removeEventListener('scroll', scrolled, true);
         media.removeEventListener('change', widen);
       });
-    });
-    // B-352: new content or a new size may move the now line out of view, or back.
-    afterRenderEffect(() => {
-      this.batches();
-      this.pool();
-      this.room();
-      this.checkNow();
     });
     // The full-screen plan is modal: the view behind it does not scroll while it is open.
     effect(() => {
@@ -618,10 +717,7 @@ export class RiverView {
         .trim();
       const head =
         x.landed && x.mergedAt
-          ? t.rvTrainLanded
-              .replace('{train}', train)
-              .replace('{time}', time(x.mergedAt))
-              .replace('{n}', String(x.members.length))
+          ? t.rvTrainLanded.replace('{train}', train).replace('{time}', time(x.mergedAt))
           : x.startedAt
             ? t.rvTrainStarted.replace('{train}', train).replace('{time}', time(x.startedAt))
             : train;
@@ -735,15 +831,9 @@ export class RiverView {
   private namesFor(queues: number): string[] {
     return Array.from({ length: queues }, (_, i) => this.queueName(i + 1));
   }
-  /** F-181-T33 (the mock): "Queue A · claude": the queue's letter and the runner + Queue set for it, if any. */
+  /** F-181-T33 (the mock): "Queue A", its letter; its runner is muted beside it (🧱 Bricks 0.32.0, F-033-T21). */
   private queueName(queue: number): string {
-    const t = this.t();
-    const name = t.rvQueue.replace('{n}', queueLetter(queue));
-    const runner = this.runners().get(queue);
-    return (runner ? t.rvQueueRunner.replace('{queue}', name).replace('{runner}', runner) : name).replace(
-      / /g,
-      '\u00a0',
-    );
+    return this.t().rvQueue.replace('{n}', queueLetter(queue)).replace(/ /g, '\u00a0');
   }
   /**
    * Each queue's runner, from the Run block's rows (src/queue-runs.ts), the later queues numbered after the rest;
@@ -770,8 +860,12 @@ export class RiverView {
   /** F-185-T10: the queues, then those set for a later time, their heads dashed with when they start. */
   protected readonly riverQueues = computed(() => this.riverQueuesFor(this.queueNames()));
   private riverQueuesFor(names: readonly string[]): (string | RiverQueue)[] {
+    const runners = this.runners();
     return [
-      ...names,
+      ...names.map((name, i) => {
+        const runner = runners.get(i + 1);
+        return runner ? { name, meta: runner } : name;
+      }),
       ...laterRuns(this.store.saved(), this.now).map((r, i) => ({
         name: this.queueName(names.length + i + 1),
         start: this.t().qfStarts.replace('{when}', this.when(r.start as number)),
@@ -797,6 +891,36 @@ export class RiverView {
   protected label(b: RiverPlanBatch): string {
     return `${queueLetter(b.queue)}·${b.round}`;
   }
+  private clock(at: number): string {
+    return formatDate(new Date(at).toISOString(), this.language()).time;
+  }
+  /**
+   * F-181-T33 (the mock): a band's line under its steps (🧱 Bricks 0.32.0, F-033-T21): a running batch's step now and
+   * its next step with the forecast's start ("Alpha:F-001-T04 now · Alpha:F-001-T05 ~00:40"); a batch that waits on
+   * others names them ("waits on A·1").
+   */
+  private note(b: RiverPlanBatch, plan: readonly RiverPlanBatch[]): { note?: string } {
+    const t = this.t();
+    const repos = this.repos();
+    if (b.zone === 'running') {
+      const now = this.activeStep().get(b.id);
+      const open = b.steps.filter((s) => !s.done && s.id !== now);
+      const next = open[0];
+      const at = next ? this.forecast().items.find((i) => i.id === next.id)?.start : undefined;
+      const parts = [
+        ...(now ? [t.rvRunStepNow.replace('{step}', refName(repos, now))] : []),
+        ...(next && at !== undefined && at !== null
+          ? [t.rvNoteNext.replace('{step}', refName(repos, next.id)).replace('{time}', this.clock(at))]
+          : []),
+      ];
+      return parts.length ? { note: parts.join(' · ') } : {};
+    }
+    const waits = b.dependsOn.flatMap((id) => {
+      const d = plan.find((x) => x.id === id);
+      return d && d.queue !== b.queue ? [this.label(d)] : [];
+    });
+    return waits.length ? { note: t.rvNoteWaits.replace('{batches}', waits.join(', ')) } : {};
+  }
   protected readonly batches = computed(() => this.toBatches(this.whatIfPlan()?.plan ?? this.plan()));
   private toBatches(plan: readonly RiverPlanBatch[]): RiverBatch[] {
     const t = this.t();
@@ -807,15 +931,14 @@ export class RiverView {
       // F-181-T33 (the mock): a folded queue draws one icon per step (done, running now, to do, the owner's, a
       // "you" mark on an agent step that waits on one); a stacked queue lists its open steps as cards (B-338).
       const folded = this.folded().includes(b.queue);
+      // B-330, F-181-T33 (the mock): a running batch's start is since when it runs, a planned one's its forecast start;
+      // the time rail and the band's head say it (🧱 Bricks 0.32.0, F-033-T20).
+      const start = b.since ?? b.start;
       return {
         id: b.id,
-        // B-330: a running batch says since when it runs, a planned one its forecast start.
-        label:
-          b.since !== null
-            ? `${this.label(b)} · ${t.rvSince} ${this.when(b.since)}`
-            : b.start === null
-              ? this.label(b)
-              : `${this.label(b)} · ${t.rvFrom} ${this.when(b.start)}`,
+        label: this.label(b),
+        ...(start === null ? {} : { start, time: this.clock(start), day: dayLabel(isoDay(start), this.language()) }),
+        ...this.note(b, plan),
         queue: this.queueNames()[b.queue - 1]!,
         zone: b.zone,
         done: b.done,
@@ -965,16 +1088,7 @@ export class RiverView {
     const zoom = ZOOMS.find((z) => z === value);
     if (zoom) this.zoom.set(zoom);
   }
-  /** B-352: the now line out of the river's view: the toolbar's Now button scrolls it back (bx-river's, F-033-T11). */
-  protected readonly nowAway = signal(false);
-  protected checkNow(): void {
-    const area = this.host.nativeElement.querySelector('bx-river .bx-rv-scroll');
-    const now = area?.querySelector('.bx-rv-now');
-    if (!area || !now) return;
-    const a = area.getBoundingClientRect();
-    const n = now.getBoundingClientRect();
-    this.nowAway.set(n.bottom < a.top || n.top > a.bottom);
-  }
+  /** B-352, F-181-T35 (the mock): the toolbar's Now button, always on the row, scrolls the now line into view. */
   protected toNow(): void {
     this.host.nativeElement.querySelector('bx-river .bx-rv-now')?.scrollIntoView({ block: 'center' });
   }
@@ -1150,9 +1264,11 @@ export class RiverView {
     const b = this.plan().find((x) => x.id === this.selected());
     return b ? batchGroup(b) : null;
   });
-  protected readonly nowLabel = computed(
-    () => `${this.t().rvNow} ${formatDate(new Date(this.now).toISOString(), this.language()).time}`,
-  );
+  protected readonly nowLabel = computed(() => `${this.t().rvNow} ${this.nowTime()}`);
+  /** F-181-T33: the time rail's words beside the running bands (🧱 Bricks 0.32.0, F-033-T20). */
+  protected readonly nowTime = computed(() => this.clock(this.now));
+  /** F-181-T33 (the mock): the pool as a flow of rows, the owner's pick in the second pass; List stays a click away. */
+  protected readonly poolView = signal<RiverPoolView>('flow');
 
   protected readonly blockers = computed(() =>
     // B-293-T01: a wait (an owner step, a blocked record) reads in neutral tones; a broken reference is a problem.
@@ -1167,6 +1283,17 @@ export class RiverView {
     const t = this.t();
     return {
       past: t.rvPast,
+      // F-181-T33: the past by train, the pool's flow (🧱 Bricks 0.32.0, F-033-T19, F-033-T22).
+      pastBy: t.rvPastBy,
+      pr: t.rvPr,
+      prs: t.rvPrs,
+      trainChecks: '{state}',
+      poolView: t.rvPoolView,
+      flow: t.rvFlow,
+      list: t.rvList,
+      about: t.rvAbout,
+      clickOpen: t.rvClickOpen,
+      moreSteps: t.rvMoreSteps,
       running: t.rvRunning,
       queued: t.rvQueued,
       future: t.rvFuture,

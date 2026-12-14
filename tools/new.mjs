@@ -4,7 +4,7 @@ import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 
 import { basename, join, relative, resolve } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { settings, TASK_CATEGORIES } from './work-items.mjs';
+import { settings, TASK_CATEGORIES, MARK_KINDS, validMarks } from './work-items.mjs';
 import { AUDIT_AREAS } from './check-audits.mjs';
 import { load, neighbours, NEIGHBOURS } from './overlap.mjs';
 
@@ -128,8 +128,20 @@ function areaOf(root, o, inherited) {
   return areas;
 }
 
+// F-138-T01: --marks "<kind>: <label>" (a rule, format, process, release or tool change a trend chart marks).
+function marksOf(value) {
+  const m = /^([a-z]+):\s*(.*)$/.exec(value ?? '');
+  const marks = m && { kind: m[1], label: m[2].trim() };
+  if (!marks || !validMarks(marks))
+    throw Error(
+      `--marks is "<kind>: <label>", the kind one of ${MARK_KINDS.join(', ')}, the label one line of 120 characters at most, without |`,
+    );
+  return marks;
+}
+
 export function step(root, parent, args, date = today()) {
-  const o = options(args, ['title', 'goal', 'acceptance', 'depends', 'hours', 'category', 'area']);
+  const o = options(args, ['title', 'goal', 'acceptance', 'depends', 'hours', 'category', 'area', 'marks']);
+  const marks = o.marks && marksOf(o.marks.at(-1));
   const { records, tasks } = paths(root);
   // F-127-T01: the step's kind of work; required once the project records workItems.categoryRequired.
   const category = o.category?.at(-1);
@@ -187,6 +199,7 @@ export function step(root, parent, args, date = today()) {
       agentHours: hours,
     },
     ...(category === undefined ? {} : { category }),
+    ...(marks ? { marks } : {}),
     prs: [],
     ...(areas?.length ? { areas } : {}),
   };
@@ -222,6 +235,7 @@ export function record(root, kind, args, date = today()) {
     'hours',
     'category',
     'area',
+    'marks',
   ]);
   const priority = one(o, 'priority', 'P3');
   if (!PRIORITY[priority]) throw Error('--priority is P1, P2 or P3');
@@ -239,6 +253,8 @@ export function record(root, kind, args, date = today()) {
     throw Error(`--category is required (one of ${TASK_CATEGORIES.join(', ')})`);
   if (category.length && !TASK_CATEGORIES.includes(category[1]))
     throw Error(`--category is one of ${TASK_CATEGORIES.join(', ')}`);
+  const marks = o.marks ? ['--marks', one(o, 'marks')] : [];
+  if (marks.length) marksOf(marks[1]); // F-138-T01: refused before the record is written
   // B-150: refuse a missing or unknown area before writing the record; its first step takes it.
   const area = (areaOf(root, o) ?? []).flatMap((a) => ['--area', a]);
   // F-125-T05: once the repository keeps a record as JSON, a new one is JSON and prose too, so the forms do not mix.
@@ -278,7 +294,7 @@ export function record(root, kind, args, date = today()) {
     const first = step(
       root,
       id,
-      ['--title', stepTitle, '--acceptance', one(o, 'check'), '--hours', String(hours), ...category, ...area],
+      ['--title', stepTitle, '--acceptance', one(o, 'check'), '--hours', String(hours), ...category, ...marks, ...area],
       date,
     );
     return { id, file, step: first.id };
@@ -323,7 +339,7 @@ ${human === 'No' ? '💻' : '🧑'} **→ Human action required: ${human}**<br /
   const first = step(
     root,
     id,
-    ['--title', stepTitle, '--acceptance', one(o, 'check'), '--hours', String(hours), ...category, ...area],
+    ['--title', stepTitle, '--acceptance', one(o, 'check'), '--hours', String(hours), ...category, ...marks, ...area],
     date,
   );
   return { id, file, step: first.id };
@@ -865,11 +881,13 @@ export function handoff(args, date = today()) {
 const USAGE = `node tools/new.mjs <kind> [options]
   record B|F --title T --issue I --reproduce R --check C [--priority P1|P2|P3] [--human No|Procedure|Decision|Both]
              [--next N] [--step "first step title"] [--hours H] [--category C] [--area A]
-             writes the record and its T01 step
+             [--marks "K: label"] writes the record and its T01 step
   step <ID> --title T [--goal G] --acceptance A… [--depends STEP…] [--hours H] [--category C] [--area A]
+             [--marks "K: label"]
              writes the next step of <ID>; C is code, docs, research, evaluation, owner-check, night-run, purchase or
              hardware, required once workItems.categoryRequired is true; A is one of docs/areas.json's areas, required
-             there unless the record's other steps have one (the step takes the newest)
+             there unless the record's other steps have one (the step takes the newest); K is rule, format, process,
+             release or tool, the label one line (a trend chart marks the day the step closes)
   pr --ids ID,… --summary S (--test T… | --no-test N…) --agent A [--change C…] [--owner O…] [--verify V…]
              [--review R…]                                         prints the PR description
   brief --repo OWNER/NAME --task T [--land yes|no] [--report R]  prints the standard sub-agent rules
