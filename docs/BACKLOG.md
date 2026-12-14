@@ -9,11 +9,11 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 | | Features | | Bugs | |
 |---|---:|---:|---:|---:|
 | | **Opened** | **Closed** | **Opened** | **Closed** |
-| **This week** | 0 | 0 | 0 | 0 |
+| **This week** | 0 | 0 | 1 | 0 |
 
 | Status | Features | Bugs |
 |---|---:|---:|
-| **Open** | 104 | 124 |
+| **Open** | 104 | 125 |
 | **Require Human 🧑** | 18 | 14 |
 
 ### Require Human 🧑
@@ -39,7 +39,7 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 <!-- recap:end -->
 
 <!-- totals:start -->
-**Remaining effort:** 831.5 h agent + 29.25 h owner across 650 open steps of 103 features and 123 other records. 179.5 h of actual effort recorded on 157 steps. Generated from the task files.
+**Remaining effort:** 832.5 h agent + 29.25 h owner across 651 open steps of 103 features and 124 other records. 179.5 h of actual effort recorded on 157 steps. Generated from the task files.
 <!-- totals:end -->
 
 ## Work items
@@ -628,6 +628,47 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Opened | 2026-12-13 |
 | Verification | Pending |
 | Reviewed | 2026-12-13 |
+
+</details>
+
+---
+
+### <a id="b-372"></a>[🐞 B-372](#top)
+
+**Timeline what-if browser test fails on Monday just after midnight**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🟡 Implemented | 🔺 P1 | 🟢 Small | 1 h | — | — | 🤖 | — | — |
+
+💻 **→** Next: B-372-T01 — Pin the Timeline what-if test's clock with the shared fixture (Implemented; verification pending).
+
+| | |
+|---|---|
+| **Issue** | test/workshop-timeline.browser.mjs ("the Timeline forecasts every open step with a what-if", en and it) reads the real clock. After the night switch (6 h nights from 23:00) the forecast puts the agent work in the night that began yesterday at 23:00, drawn on yesterday's day (src/forecast.ts nightRun). On a Monday between 00:00 and 05:00 that day is Sunday, outside the week view (Monday first), so the wait for 'local' on the calendar times out (CI job 151302272613, PR #1603, 2026-12-14T00:26Z, a change unrelated to the Timeline). B-347 pinned the clock of seven other browser tests; this one was not in its list. |
+| **Reproduce** | Pin the test's clock (page and server) to 2026-12-14T00:26Z, npm run build, then TZ=UTC node --test test/workshop-timeline.browser.mjs: both cases time out on the 'local' wait. |
+| **Check** | The test uses test/fixtures/clock.mjs (pinClock, Monday 7 Dec 2026 10:00 UTC) in the page and the server and passes with the machine clock at any time, with the same assertions. |
+
+**Steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
+|---|---|---|---|---|---|---|---|
+| 🟢 Small | <a id="b-372-t01"></a>B-372-T01 — Pin the Timeline what-if test's clock with the shared fixture | — | 0 h | 1 h | Implemented; verification pending | workshop-and-planning | [PR #1612](https://github.com/voidbrain/nerv/pull/1612) fix |
+| 🟢 Small | **Total** | — | 0 h (0 of 1 steps recorded) | 1 h | 0 of 1 completed | | |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/B-372.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: B-372-T01: [PR #1612](https://github.com/voidbrain/nerv/pull/1612) fix. — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-14 |
+| Verification | Pending |
+| Reviewed | 2026-12-14 |
 
 </details>
 
