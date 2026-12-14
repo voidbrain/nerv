@@ -37,6 +37,7 @@
     "estimateAgentHours": 0.25,
     "ownerHours": 0
   },
+  "category": "docs",
   "areas": [
     "updates-and-reliability"
   ]

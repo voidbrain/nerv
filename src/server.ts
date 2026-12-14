@@ -126,6 +126,8 @@ export function makeServer(
     healthSampleIntervalMs?: number;
     /** F-170-T06: the harness work-usage store whose allowance snapshots feed the header's usage rings. */
     usageStore?: string;
+    /** F-172-T03: a refused cross-site request (a browser page's shape, not a stale session) is an attack signal. */
+    onAttack?: (detail: string) => void;
   } = {},
 ) {
   if (options.native && !options.tls) throw new Error('Native pairing requires TLS.');
@@ -197,6 +199,7 @@ export function makeServer(
     const url = new URL(req.url ?? '/', 'http://localhost');
     const path = url.pathname;
     if (options.native && req.headers.origin) {
+      options.onAttack?.(`${req.method} ${path.slice(0, 60)} from ${req.headers.origin.slice(0, 60)}`);
       reply(403, { error: 'Native clients only.' });
       return;
     }
@@ -299,6 +302,7 @@ export function makeServer(
       (path === '/api/session/exchange' || path === '/api/device/pair' || path === '/api/push/opened') &&
       (req.headers['content-type'] ?? '').split(';')[0]!.trim().toLowerCase() !== 'application/json'
     ) {
+      options.onAttack?.(`${req.method} ${path} as ${(req.headers['content-type'] ?? 'no type').slice(0, 40)}`);
       reply(415, { error: 'Send JSON (Content-Type: application/json).' });
       return;
     }
