@@ -1,6 +1,6 @@
 // @ts-check
 // F-170-T07: the header strip names the running agents (project and step each) next to the usage bar, on the Workshop
-// and on /full; a click opens the coding jobs on /full; nothing shows when no agent runs. In Chrome (run `npm run build`
+// and on /full; a click opens the coding jobs on /coding (F-174-T11; on /full before); nothing shows when no agent runs. In Chrome (run `npm run build`
 // first), Italian and English, axe clean, no sideways scroll at 390 px. Neutral invented jobs.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -61,9 +61,9 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           'axe',
         );
         assert.deepEqual(await evaluate(textContrast('nerv-running-agents .dot')), [], 'the dot is readable');
-        // A click opens the coding jobs on /full.
+        // A click opens the coding jobs, on the Coding page since F-174-T11.
         await evaluate(`${strip}.querySelector('a').click()`);
-        await until(`location.pathname === '/full' && !!document.querySelector('#coding-jobs')`, 30000);
+        await until(`location.pathname === '/coding' && !!document.querySelector('nerv-coding-jobs-card')`, 30000);
         await until(`!!${strip}`, 30000);
         await page('Emulation.setDeviceMetricsOverride', {
           width: 390,

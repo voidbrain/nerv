@@ -1,0 +1,112 @@
+// @ts-check
+// F-174-T11 (owner 2026-12-14: "coding page up"; the page was decided 2026-12-04, docs/decisions/web-terminals.md
+// section 1): the Coding page at /coding, with a nav entry on the Dashboard and the Workshop; the coding job list and
+// the job view moved there from the Dashboard, which keeps one line per running job (project and step, agent, state)
+// linking to /coding. In Chrome (run `npm run build` first), English and Italian, axe clean, no sideways scroll at
+// 390 px. Neutral invented jobs.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { cpSync, mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import { Store } from '../src/store.ts';
+import { makeServer } from '../src/server.ts';
+import { browser } from './fixtures/browser.mjs';
+import { AXE_SOURCE, axeRun } from './fixtures/axe.mjs';
+
+const WORDS = {
+  en: { nav: 'Coding', line: ['NERV F-164-T53 · claude · running', 'Harness F-119-T12 · claude · running'] },
+  it: { nav: 'Coding', line: ['NERV F-164-T53 · claude · in corso', 'Harness F-119-T12 · claude · in corso'] },
+};
+const NO_FINDINGS = { violations: [], undecided: [] };
+
+for (const language of /** @type {const} */ (['en', 'it'])) {
+  test(`the Coding page holds the coding jobs; the Dashboard keeps one line per running job (${language})`, { timeout: 180000 }, async () => {
+    const root = mkdtempSync(join(tmpdir(), 'nerv-coding-page-web-'));
+    const home = mkdtempSync(join(tmpdir(), 'nerv-coding-page-home-'));
+    cpSync(resolve('dist/web/browser'), root, { recursive: true });
+    const job = (repoId, stepId, started, state = 'running') => ({
+      jobId: `job-${repoId}-${stepId}`,
+      worktreeJob: `job-${repoId}-${stepId}`,
+      repoId,
+      agent: 'claude',
+      model: null,
+      stepId,
+      started,
+      state,
+    });
+    const jobs = [
+      job('nerv', 'F-164-T53', '2026-12-06T10:00:00.000Z'),
+      job('project-harness', 'F-119-T12', '2026-12-06T10:05:00.000Z'),
+      job('nerv', 'F-164-T50', '2026-12-06T09:00:00.000Z', 'completed'),
+    ];
+    const store = new Store(':memory:', undefined, { home });
+    Object.assign(store, { codingJobList: async () => jobs });
+    const token = 'k'.repeat(32);
+    const server = makeServer(store, token, { webRoot: root, language, timeZone: 'Europe/Rome' });
+    await new Promise((done) => server.listen(0, '127.0.0.1', () => done(undefined)));
+    const origin = `http://127.0.0.1:${/** @type {import('node:net').AddressInfo} */ (server.address()).port}`;
+    const signIn = async (page, route) => {
+      const login = await (
+        await fetch(origin + '/api/session/codes', { method: 'POST', headers: { authorization: 'Bearer ' + token } })
+      ).json();
+      await page('Page.navigate', { url: 'about:blank' });
+      await page('Page.navigate', { url: origin + route + '#code=' + login.code });
+    };
+    const lines = `[...document.querySelectorAll('[data-testid="cj-line"]')].map((a) => a.textContent.replace(/\\s+/g, ' ').trim())`;
+    try {
+      await browser(async ({ page, evaluate, until, errors }) => {
+        // The Dashboard: one line per running job, each a link to /coding; the full card is gone.
+        await signIn(page, '/full');
+        await until(`document.querySelectorAll('[data-testid="cj-line"]').length === 2`, 30000);
+        assert.deepEqual(await evaluate(lines), WORDS[language].line);
+        assert.equal(await evaluate(`!!document.querySelector('nerv-coding-jobs-card')`), false, 'the card left /full');
+        assert.deepEqual(
+          await evaluate(`[...document.querySelectorAll('[data-testid="cj-line"]')].map((a) => a.getAttribute('href'))`),
+          ['/coding', '/coding'],
+        );
+        await evaluate(AXE_SOURCE);
+        assert.deepEqual(await evaluate(axeRun('nerv-running-agents[lines]')), NO_FINDINGS, 'axe on the Dashboard lines');
+
+        // The nav entry on the Dashboard opens the Coding page, where the job list and the job view are.
+        const nav = `document.querySelector('nerv-dashboard nav [data-testid="nav-coding"]')`;
+        assert.equal(await evaluate(`${nav}?.textContent.trim()`), WORDS[language].nav);
+        await evaluate(`${nav}.click()`);
+        await until(`location.pathname === '/coding' && !!document.querySelector('nerv-coding-jobs-card li[data-job]')`, 30000);
+        assert.equal(await evaluate('document.title'), 'NERV · Coding');
+        assert.equal(await evaluate(`document.querySelectorAll('nerv-coding-jobs-card li[data-job]').length`), 3);
+        assert.equal(await evaluate(`!!document.querySelector('[data-testid="cj-line"]')`), false, 'no lines on /coding');
+        assert.equal(await evaluate(`!!document.querySelector('nerv-dashboard .glance')`), false, 'no Dashboard sections');
+        assert.equal(await evaluate(`!!document.querySelector('nerv-dashboard nav [data-testid="nav-coding"]')`), false);
+        await evaluate(AXE_SOURCE);
+        assert.deepEqual(await evaluate(axeRun('nerv-dashboard')), NO_FINDINGS, 'axe on /coding');
+
+        // A line on the Dashboard leads to the job view on /coding.
+        await signIn(page, '/full');
+        await until(`!!document.querySelector('[data-testid="cj-line"]')`, 30000);
+        await evaluate(`document.querySelector('[data-testid="cj-line"]').click()`);
+        await until(`location.pathname === '/coding' && !!document.querySelector('nerv-coding-jobs-card li[data-job="job-nerv-F-164-T53"] .toggle')`, 30000);
+
+        // The Workshop has the entry too; /coding opened directly signs in and shows the list.
+        await signIn(page, '/workshop');
+        await until(`!!${nav}`, 30000);
+        await signIn(page, '/coding');
+        await until(`document.querySelectorAll('nerv-coding-jobs-card li[data-job]').length === 3`, 30000);
+        await page('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
+        await new Promise((done) => setTimeout(done, 300));
+        assert.ok(
+          await evaluate(`document.documentElement.scrollWidth <= document.documentElement.clientWidth`),
+          'no sideways scroll at 390 px',
+        );
+        assert.deepEqual(errors, [], 'no page errors');
+      });
+    } finally {
+      await new Promise((done) => {
+        server.close(() => done(undefined));
+        server.closeAllConnections();
+      });
+      store.close();
+      for (const d of [root, home]) rmSync(d, { recursive: true, force: true });
+    }
+  });
+}
