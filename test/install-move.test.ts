@@ -1,4 +1,5 @@
 import { test } from 'node:test';
+import { spawnSync } from 'node:child_process';
 import assert from 'node:assert/strict';
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -270,6 +271,27 @@ test('F-226-T03: a job past its time limit refuses the move before anything is p
     assert.equal(state['/dev/nerv']!.runtime, 'running');
     assert.equal(h.jobs.receipt('running-job')!.state, 'running');
     assert.equal(activeDrain(h.db), undefined);
+  } finally {
+    h.done();
+  }
+});
+
+test('F-226-T03 review: a job whose runner stopped, which the drain does not wait for, refuses the move before anything is prepared', async () => {
+  const h = jobHome();
+  try {
+    const dead = spawnSync(process.execPath, ['-e', 'process.stdout.write(String(process.pid))'], { encoding: 'utf8' });
+    h.db
+      .prepare("UPDATE eva_jobs SET runner = ?, runner_started = '' WHERE id = 'running-job'")
+      .run(Number(dead.stdout));
+    const { deps, calls } = fakes({ agentJobs: () => runningAgentJobs(h.db) });
+    const r = await moveInstall({
+      ...deps,
+      drain: () => stopDrain(h.home, { sleep: async () => assert.fail('no wait') }),
+    });
+    assert.equal(r.outcome, 'refused', JSON.stringify(r));
+    assert.match(r.reasons.join(' '), /running-job/);
+    assert.ok(!calls.some((c) => c.startsWith('git clone') || c.startsWith('npm')), 'nothing prepared');
+    assert.equal(activeDrain(h.db), undefined, 'the drain is released');
   } finally {
     h.done();
   }
