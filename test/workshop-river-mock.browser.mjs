@@ -175,8 +175,6 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
             /^ ?A·1\b.*\d\d:\d\d · 3\/10/,
           );
           assert.match(await evaluate(`${band}.querySelector('.bx-bb-note').textContent.trim()`), w.note);
-          // F-166-T37 (owner 2026-12-13, deliberate): the done ticks show only with Show done on, as in the mock.
-          await evaluate(`document.querySelector('[data-testid="rv-show-done"] button').click()`);
           await evaluate(`${river}.querySelectorAll('.bx-rv-head .bx-rv-stack')[0].click()`);
           await until(`${river}.querySelectorAll('[data-batch-id="q1-b1"] .bx-bb-steps li').length === 10`, 5000);
           const icons = await evaluate(

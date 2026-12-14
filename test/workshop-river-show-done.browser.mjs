@@ -1,7 +1,7 @@
 // @ts-check
-// F-166-T37 (owner answer 2026-12-13): the River's Show done switch reads and writes the Workshop's one saved Show done;
-// off, a running batch's done steps leave its band (its cards when stacked, its ticks when folded), on they come back
-// in their order, a done card saying so; the band's count still counts them. Italian and English, axe clean. In Chrome
+// F-166-T37 (owner answers 2026-12-13 and 2026-12-14): the River's Show done switch reads and writes the Workshop's one
+// saved Show done; off, a running batch's done step cards leave its stacked band, on they come back in their order, a
+// done card saying so; the band's count still counts them, and a folded band's ticks always show its done steps. Italian and English, axe clean. In Chrome
 // (run `npm run build` first) on the river mock's invented data and one fixed clock.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -39,12 +39,18 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
             await evaluate(`${river}.querySelector('[data-batch-id="q1-b1"] .bx-bb-head').textContent`),
             /3\/10/,
           );
-          // Folded, it draws a tick per open step, none done.
+          // Folded, it draws a tick per step, done ones included, whatever Show done says (owner 2026-12-14: "no, here
+          // done ticks should be visible", the approved mock).
           await evaluate(`${river}.querySelectorAll('.bx-rv-head .bx-rv-stack')[0].click()`);
-          await until(`${ticks}.length === 7`, 5000);
-          assert.equal(await evaluate(`${ticks}.filter((l) => l.dataset.state === 'done').length`), 0);
+          await until(`${ticks}.length === 10`, 5000);
+          assert.deepEqual((await evaluate(`${ticks}.map((l) => l.dataset.state)`)).slice(0, 4), [
+            'done',
+            'done',
+            'done',
+            'running',
+          ]);
 
-          // On: the done ticks come back first, in the batch's order.
+          // On: the ticks stay as they are.
           const saves = `performance.getEntriesByType('resource').filter((e) => e.name.endsWith('/api/live-index/views') && e.responseEnd > 0).length`;
           const before = await evaluate(saves);
           await evaluate(`${sw}.click()`);
