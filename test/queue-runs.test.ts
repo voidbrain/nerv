@@ -17,6 +17,7 @@ import {
   batchRunner,
   runRowSummary,
   runLine,
+  runAbout,
 } from '../src/queue-runs.ts';
 import { messages } from '../web/src/i18n.ts';
 
@@ -212,5 +213,15 @@ describe('F-181-T32 run line', () => {
     );
     assert.equal(runLine(runRows({ queues: 1 }, AT), words('en'), when), 'Run · 1 queue');
     assert.equal(runLine(runRows({ queues: 3 }, AT), words('it'), when), 'Esecuzione · 3 code in parallelo');
+  });
+});
+
+// F-181-T30: each run row asks Misato about its agents: the chat opens with the row and its agents as its About line.
+describe('F-181-T30 run about', () => {
+  it('names the row and each of its agents', () => {
+    assert.equal(
+      runAbout('Run 2 agents', ['Queue A · claude · A·1, F-001-T04 now', 'Queue B · antigravity']),
+      'Run 2 agents: Queue A · claude · A·1, F-001-T04 now; Queue B · antigravity',
+    );
   });
 });

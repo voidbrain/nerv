@@ -194,3 +194,35 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
     },
   );
 }
+
+// F-181-T30: every run row has Ask Misato; it opens the Workshop's chat about that row's agents (its About line).
+const ABOUT = {
+  en: /^Start 1 agent at tomorrow 01:00 · Queue C: Queue C · claude/,
+  it: /^Avvia 1 agente alle domani 01:00 · Coda C: Coda C · claude/,
+};
+for (const language of /** @type {const} */ (['en', 'it'])) {
+  test(`each run row asks Misato about its agents (${language})`, { timeout: 180000 }, async () => {
+    const fixture = await riverMock({ language, clock: CLOCK });
+    try {
+      await browser(async (b) => {
+        const { evaluate, until } = b;
+        await fixture.open(b);
+        const rows = `[...document.querySelectorAll('[data-testid="rv-run-row"]')]`;
+        await until(`${rows}.length === 2`, 10000);
+        // The later row opens; it has its own Ask Misato, one line.
+        await evaluate(`${rows}[1].querySelector('summary').click()`);
+        await until(`!!${rows}[1].querySelector('[data-testid="rv-ask"]')`, 5000);
+        assert.equal(await evaluate(`${rows}.filter((r) => r.querySelector('[data-testid="rv-ask"]')).length`), 2);
+        await evaluate(`${rows}[1].querySelector('[data-testid="rv-ask"]').click()`);
+        await until(`!!document.querySelector('nerv-workshop-chat .bx-chat-panel')`, 5000);
+        await until(`/claude/.test(document.querySelector('[data-testid="wc-chat"]')?.innerText ?? '')`, 5000);
+        const chat = await evaluate(`document.querySelector('[data-testid="wc-chat"]').innerText`);
+        assert.match(chat.split('\n').find((l) => ABOUT[language].test(l)) ?? chat, ABOUT[language]);
+        await evaluate(AXE_SOURCE);
+        assert.deepEqual(await evaluate(axeRun('[data-testid="rv-run"]')), { violations: [], undecided: [] });
+      });
+    } finally {
+      fixture.close();
+    }
+  });
+}
