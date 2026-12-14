@@ -15,6 +15,7 @@ import {
   queueLetter,
   runRows,
   batchRunner,
+  removeLaterRun,
 } from '../src/queue-runs.ts';
 import { messages } from '../web/src/i18n.ts';
 
@@ -117,6 +118,28 @@ describe('F-185-T10 queue runs', () => {
     // Its time passed and no agent was started (F-185-T04): it is no longer drawn as waiting.
     assert.deepEqual(laterRuns(later, AT + 1), []);
     assert.throws(() => addRun({ queues: 8 }, { runner: 'claude', model: 'default', start: 'now' }), /8 queues/);
+  });
+});
+
+describe('F-181-T39 a later queue removed from its queue head menu', () => {
+  it('removes the later queue at that place, keeping the queues now and the other runs', () => {
+    const now = AT - 3_600_000;
+    const first = { runner: 'claude', model: 'default', start: AT } as const;
+    const second = { runner: 'codex', model: 'default', start: AT + 7_200_000 } as const;
+    const nowRun = { runner: 'antigravity', model: 'default', start: 'now' } as const;
+    const passed = { runner: 'opencode-local', model: 'default', start: now - 1 } as const;
+    const settings = { queues: 3, hoursPerDay: 4, runs: [first, nowRun, passed, second] };
+    const out = removeLaterRun(settings, now, 1);
+    assert.deepEqual(out, { queues: 3, hoursPerDay: 4, runs: [first, nowRun, passed] });
+    assert.deepEqual(laterRuns(out, now), [first]);
+    assert.deepEqual(removeLaterRun(settings, now, 0).runs, [nowRun, passed, second]);
+  });
+
+  it('refuses a place that names no later queue', () => {
+    const now = AT - 3_600_000;
+    const settings = { queues: 1, runs: [{ runner: 'claude', model: 'default', start: AT } as const] };
+    for (const bad of [-1, 1, 0.5, Number.NaN]) assert.throws(() => removeLaterRun(settings, now, bad), /later queue/);
+    assert.throws(() => removeLaterRun({ queues: 1 }, now, 0), /later queue/);
   });
 });
 
