@@ -57,6 +57,7 @@ import {
   layoutSituationTree,
   layoutTreemap,
   TITLE_CHAR_W,
+  ROW_MIN_COARSE,
   treemapColourKey,
   type TreemapColour,
   type TreemapSize,
@@ -1010,8 +1011,8 @@ function readRiverLines(): boolean {
                     class="wg-pick"
                     data-testid="wg-pick"
                     [style.left.px]="layoutChoice().kind === 'list' ? null : p.x + 4"
-                    [style.right.px]="layoutChoice().kind === 'list' ? layout().width - p.x - p.width + 90 : null"
-                    [style.top.px]="p.y + p.height - 28"
+                    [style.right.px]="layoutChoice().kind === 'list' ? layout().width - p.x - p.width + moveW() + 4 : null"
+                    [style.top.px]="p.y + p.height - (listCoarse() ? 40 : 28)"
                   >
                     <input
                       type="checkbox"
@@ -1031,8 +1032,8 @@ function readRiverLines(): boolean {
                     data-testid="wg-move"
                     role="group"
                     [attr.aria-label]="t().wgMove + ' ' + p.node.stepId"
-                    [style.left.px]="p.x + p.width - 86"
-                    [style.top.px]="p.y + p.height - 28"
+                    [style.left.px]="p.x + p.width - moveW()"
+                    [style.top.px]="p.y + p.height - (listCoarse() ? 48 : 28)"
                   >
                     <bx-icon-button
                       size="sm"
@@ -3204,8 +3205,15 @@ export class WorkGraphView {
   protected readonly moveUsed = computed(
     () => this.mode() === 'tree' || (this.mode() === 'graph' && this.layoutChoice().kind !== 'treemap'),
   );
+  /** B-400: a touch screen (coarse pointer): Bricks grows each small icon button to 44 px, so the List's rows make room. */
+  private readonly coarse = signal(typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches);
+  protected readonly listCoarse = computed(() => this.coarse() && this.layoutChoice().kind === 'list');
+  /** A card's move group: three buttons and two gaps (24 px each, 44 px on a touch screen), and 6 px from the edge. */
+  protected readonly moveW = computed(() => (this.listCoarse() ? 146 : 86));
   /** B-395, B-396: the room a List row keeps on its right for its move and menu buttons, and its checkbox in Select. */
-  protected readonly listControls = computed(() => (this.moveUsed() ? (this.picking() ? 140 : 90) : 0));
+  protected readonly listControls = computed(() =>
+    this.moveUsed() ? this.moveW() + 4 + (this.picking() ? 50 : 0) : 0,
+  );
   /** F-164-T39: the picked areas ("repo:area"): only their cards show, each with its place in its area. */
   readonly areas = input<readonly string[]>([]);
   /** B-233: the areas list, so a Your turn row names its area; the ID stands in when the list has no name for it. */
@@ -3411,7 +3419,14 @@ export class WorkGraphView {
     const c = this.layoutChoice();
     const nodes = this.shown().visible;
     if (c.kind === 'list')
-      return layoutList(nodes, this.edges(), this.order(), Math.max(280, this.wrapWidth() - 12), this.listControls());
+      return layoutList(
+        nodes,
+        this.edges(),
+        this.order(),
+        Math.max(280, this.wrapWidth() - 12),
+        this.listControls(),
+        this.listCoarse() ? ROW_MIN_COARSE : 0,
+      );
     if (c.kind === 'matrix')
       return layoutMatrix(
         nodes,
@@ -3923,7 +3938,13 @@ export class WorkGraphView {
     const media = matchMedia('(max-width: 640px)');
     const onChange = () => this.narrow.set(media.matches);
     media.addEventListener('change', onChange);
-    destroy.onDestroy(() => media.removeEventListener('change', onChange));
+    const touch = matchMedia('(pointer: coarse)');
+    const onTouch = () => this.coarse.set(touch.matches);
+    touch.addEventListener('change', onTouch);
+    destroy.onDestroy(() => {
+      media.removeEventListener('change', onChange);
+      touch.removeEventListener('change', onTouch);
+    });
   }
 
   private readonly session = inject(Session);

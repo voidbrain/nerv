@@ -4,7 +4,7 @@
   "parent": "B-399",
   "title": "Failing browser test, then native controls follow the light mode",
   "goal": "Failing browser test, then native controls follow the light mode",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "B-399-T01: a browser test committed failing first finds an unticked checkbox drawn light in light mode; the fix"
   ],
