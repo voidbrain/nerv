@@ -39,7 +39,7 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 <!-- recap:end -->
 
 <!-- totals:start -->
-**Remaining effort:** 813.5 h agent + 29.25 h owner across 628 open steps of 103 features and 114 other records. 178.5 h of actual effort recorded on 156 steps. Generated from the task files.
+**Remaining effort:** 814.5 h agent + 29.25 h owner across 629 open steps of 103 features and 114 other records. 178.5 h of actual effort recorded on 156 steps. Generated from the task files.
 <!-- totals:end -->
 
 ## Work items
@@ -4212,7 +4212,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
 |---|---|---|---|---|---|:---:|:---:|:---:|
-| 🟡 Implemented | 🔶 P2 | 🟡 Medium | 2 h | — | — | 🤖 | — | — |
+| 🟡 Implemented | 🔶 P2 | 🟡 Medium | 3 h | — | — | 🤖 | — | — |
 
 💻 **→** Next: B-305-T01 — Triage the 29 CodeQL alerts opened since 2026-12-05: trace the stack-trace exposure, list the test-only ones for dismissal (Implemented; verification pending).
 
@@ -4220,14 +4220,15 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 |---|---|
 | **Issue** | Full audit 2026-12-10, finding 1. B-152 brought the open CodeQL alerts on main to 0 on 2026-11-26 and the 2026-12-03 audit saw 0; since 2026-12-05 the push scans opened alerts 69 to 103, 29 still open at c29eb1d0. 28 are js/bad-code-sanitization in tests (test/*.browser.mjs and test/lifecycle-stop-descendants.test.ts: code strings for page.evaluate or a child process built from JSON.stringify of test constants), the shape B-152-T01 dismissed as used in tests. One is js/stack-trace-exposure (alert 69) at src/server.ts:179, the reply() sink every route shares: the audit did not trace its source; caught errors' messages (e.message, tool-process answers) do reach replies on the token-guarded 127.0.0.1 listener. Not confirmed as a defect: triage pending. |
 | **Reproduce** | gh api 'repos/voidbrain/nerv/code-scanning/alerts?state=open&per_page=100' -q length prints 29; gh api repos/voidbrain/nerv/code-scanning/alerts/69 shows src/server.ts:179. |
-| **Check** | B-305-T01: alert 69 traced to its source: if real, a failing test first and the fix (no stack or internal path in a reply); every test alert listed with its reason in docs/verification.md#codeql-alert-triage with the dismissal commands for the owner (as B-152-T02); a proposal for keeping test-only alerts from piling up again (owner decides); the open count on main is then 0 or only alerts the record names. |
+| **Check** | B-305-T01: alert 69 traced to its source: if real, a failing test first and the fix (no stack or internal path in a reply); every test alert listed with its reason in docs/verification.md#codeql-alert-triage with the dismissal commands for the owner (as B-152-T02); a proposal for keeping test-only alerts from piling up again (owner decides); the open count on main is then 0 or only alerts the record names. B-305-T02 (owner, 2026-12-14: "skip that 'unsanitized' rule"): CodeQL drops js/bad-code-sanitization results under test/ before upload; the rule stays active in src/, tools/ and web/, every other rule in test/. In [#1607](https://github.com/voidbrain/nerv/pull/1607). |
 
 **Steps**
 
 | Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
 |---|---|---|---|---|---|---|---|
 | 🟡 Medium | <a id="b-305-t01"></a>B-305-T01 — Triage the 29 CodeQL alerts opened since 2026-12-05: trace the stack-trace exposure, list the test-only ones for dismissal | — | 0 h | 2 h | Implemented; verification pending | security | [PR #1424](https://github.com/voidbrain/nerv/pull/1424) recorded |
-| 🟡 Medium | **Total** | — | 0 h (0 of 1 steps recorded) | 2 h | 0 of 1 completed | | |
+| 🟢 Small | <a id="b-305-t02"></a>B-305-T02 — CodeQL stops reporting js/bad-code-sanitization under test/ only (owner decision) | — | 0 h | 1 h | Implemented; verification pending | security | [PR #1607](https://github.com/voidbrain/nerv/pull/1607) owner decision: SARIF filter before upload |
+| 🟡 Medium | **Total** | — | 0 h (0 of 2 steps recorded) | 3 h | 0 of 2 completed | | |
 
 <details>
 <summary>Next action, estimates and evidence</summary>
@@ -4236,7 +4237,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | Steps: B-305-T01: [PR #1424](https://github.com/voidbrain/nerv/pull/1424) recorded. — |
+| PR / evidence | Steps: B-305-T01: [PR #1424](https://github.com/voidbrain/nerv/pull/1424) recorded · B-305-T02: [PR #1607](https://github.com/voidbrain/nerv/pull/1607) owner decision: SARIF filter before upload. — |
 | Components | — |
 | Decisions | — |
 | Opened | 2026-12-10 |
