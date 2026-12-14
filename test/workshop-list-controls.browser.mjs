@@ -1,7 +1,8 @@
 // @ts-check
 // Owner 2026-12-14, two screenshots of the Workshop List in Select mode. B-395: a row's state word and title sit
 // clear of its move and menu buttons. B-396: each pick checkbox sits inside its card. B-398: a card button's tooltip
-// passes axe colour contrast, dark and light. In Chrome (run `npm run build` first). Neutral invented data.
+// passes axe colour contrast, dark and light. B-399: an unticked pick checkbox is drawn in the page's mode. B-400: the same row
+// checks on a touch screen (coarse pointer, 390 px). B-402: a tooltip stays inside the page. In Chrome (run `npm run build` first). Neutral invented data.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { cpSync, mkdtempSync, rmSync } from 'node:fs';
@@ -17,9 +18,14 @@ import { AXE_SOURCE, axeRun } from './fixtures/axe.mjs';
 const OVERLAP = `((a, b) => a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1)`;
 const NO_FINDINGS = { violations: [], undecided: [] };
 
-for (const scheme of /** @type {const} */ (['dark', 'light'])) {
+for (const [scheme, touch] of /** @type {const} */ ([
+  ['dark', false],
+  ['light', false],
+  ['dark', true],
+  ['light', true],
+])) {
   test(
-    `the List keeps its row controls inside the row and clear of its text, tooltips readable (${scheme})`,
+    `the List keeps its row controls inside the row and clear of its text, tooltips readable (${scheme}, ${touch ? 'touch' : 'desktop'})`,
     { timeout: 180000 },
     async () => {
       const root = mkdtempSync(join(tmpdir(), 'nerv-list-controls-web-'));
@@ -59,6 +65,16 @@ for (const scheme of /** @type {const} */ (['dark', 'light'])) {
       try {
         await browser(async ({ page, evaluate, until, errors }) => {
           await page('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: scheme }] });
+          if (touch) {
+            // B-400: a phone, with a coarse pointer, so Bricks grows its small icon buttons to 44 px.
+            await page('Emulation.setDeviceMetricsOverride', {
+              width: 390,
+              height: 844,
+              deviceScaleFactor: 2,
+              mobile: true,
+            });
+            await page('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 });
+          }
           const login = await (
             await fetch(origin + '/api/session/codes', {
               method: 'POST',
@@ -102,16 +118,34 @@ for (const scheme of /** @type {const} */ (['dark', 'light'])) {
             assert.ok(r.pickInside, `B-396: ${r.stepId}'s checkbox is inside the row`);
           }
 
+          assert.equal(await evaluate(`matchMedia('(pointer: coarse)').matches`), touch, 'the pointer is as emulated');
+          // B-399: an unticked checkbox is drawn in the page's mode (the native control follows color-scheme), so in
+          // light mode it is a light box, not a dark filled square that reads as ticked.
+          const pickScheme = await evaluate(
+            `(() => { const i = [...document.querySelectorAll('[data-testid="wg-pick"] input')].find((x) => !x.checked); return getComputedStyle(i).colorScheme; })()`,
+          );
+          assert.equal(pickScheme, scheme, `B-399: an unticked checkbox is drawn ${scheme} in ${scheme} mode`);
+
           // B-398: a card's menu button and a toolbar button: each tooltip, shown on hover, reads against its background.
           await evaluate(AXE_SOURCE);
           for (const id of ['wg-menu', 'wg-expand-all']) {
             const at = await evaluate(
               `(() => { const b = document.querySelector('[data-testid="${id}"] button').getBoundingClientRect(); return { x: b.x + b.width / 2, y: b.y + b.height / 2 }; })()`,
             );
-            await page('Input.dispatchMouseEvent', { type: 'mouseMoved', x: at.x, y: at.y });
+            // A touch screen has no hover: Bricks shows the tooltip on focus too.
+            if (touch) await evaluate(`document.querySelector('[data-testid="${id}"] button').focus()`);
+            else await page('Input.dispatchMouseEvent', { type: 'mouseMoved', x: at.x, y: at.y });
             const tip = `[data-testid="${id}"] [role="tooltip"]:not([hidden])`;
             await until(`!!document.querySelector('${tip}')`, 5000);
             assert.deepEqual(await evaluate(axeRun(tip)), NO_FINDINGS, `B-398: axe on ${id}'s tooltip`);
+            // B-402: the tooltip stays inside the page, whatever its button's place.
+            const box = await evaluate(
+              `(() => { const r = document.querySelector('${tip}').getBoundingClientRect(); return { left: r.left, right: r.right, width: innerWidth }; })()`,
+            );
+            assert.ok(
+              box.left >= 0 && box.right <= box.width,
+              `B-402: ${id}'s tooltip is inside the page ${JSON.stringify(box)}`,
+            );
           }
           assert.deepEqual(errors, [], 'no page errors');
         });

@@ -189,4 +189,10 @@ describe('B-397 the List gutter lines stand apart from the cards', () => {
       assert.ok(lane <= l.width, 'inside the gutter');
     }
   });
+
+  it('B-400: keeps every row at least minHeight tall, for 44 px buttons on a touch screen', () => {
+    const l = layoutList(nodes, EDGES, ORDER, 600, 150, 80);
+    assert.ok(l.nodes.every((p) => p.height >= 80));
+    assert.ok(layoutList(nodes, EDGES, ORDER, 600, 150).nodes.every((p) => p.height < 80));
+  });
 });
