@@ -4,7 +4,7 @@
   "parent": "F-159",
   "title": "Deliver Blueprints' bom_check inbox text to the owner's inbox",
   "goal": "When a granted 🏗️ Blueprints bom_check finds parts missing, the owner gets one inbox item with what is missing; Blueprints itself sends nothing",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Design: blueprints F-002's 2026-12-14 note (bom_check stays read-only and returns the one inbox item's text; NERV delivers it); producer blueprints:F-002-T02",
     "A granted call of bom_check on the server registered as blueprints (F-159-T06) whose structured answer has a non-empty string inbox adds one brief with that text (cut to the 4000-character inbox bound) before the action is finished; inbox null, a malformed answer or another server or tool delivers nothing; a brief that cannot be written makes the call an error the ledger records",
@@ -36,7 +36,12 @@
     "agentHours": 1
   },
   "category": "code",
-  "prs": [],
+  "prs": [
+    {
+      "pr": 1695,
+      "note": "implemented"
+    }
+  ],
   "areas": [
     "assistant-skills"
   ],
