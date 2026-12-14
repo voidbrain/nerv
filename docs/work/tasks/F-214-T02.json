@@ -35,7 +35,9 @@
   },
   "category": "code",
   "prs": [
-    1610
+    {
+      "pr": 1610
+    }
   ],
   "areas": [
     "workshop-and-planning"
