@@ -139,6 +139,14 @@ Read, Glob and Grep outside the worktree: B-377 (since B-385 no owner allow rule
 - **Starting** a job is an owner approval card (repo, step, agent, model, limits, the prompt's first lines). A local
   model job (OpenCode on Ollama) still asks: it writes code and runs commands.
 - **Pushing** is `coding.push_pr` (Orange), unchanged.
+- **NERV proposes the push card itself** (F-224, 2026-12-14). A job that completes with passing checks and commits of
+  its own beyond its base (`origin/<default>` when the repository has it) creates its `coding.push_pr` card at once,
+  so the owner approves one card instead of pressing Open PR first. Nothing pushes before that approval. A failed,
+  cancelled or usage-limited run proposes none. A branch whose newest commit is NERV's `WIP:` commit of a stopped run
+  (B-383) proposes none either, even after a follow-up ends with no new commit: a WIP branch is not offered as a PR;
+  the owner can still press Open PR in the job view. One card per job branch: the ledger already holding a
+  `coding.push_pr` action for the branch stops a second (a follow-up run, a restart). Git reads the branch from the
+  repository's own checkout, never through the job worktree's `.git` file (B-376).
 - The ledger records: job id, repo, step, agent, model, start and end, outcome (tests passed, failed, timeout,
   cancelled, setup error), tokens and cost when known, the branch and the PR when one is opened. No prompt text
   beyond the step id; no output beyond a bounded summary.

@@ -4,7 +4,7 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, it } from 'node:test';
-import { CodingJobs } from '../src/coding-job-runner.ts';
+import { CodingJobs, type CodingPrProposal } from '../src/coding-job-runner.ts';
 import type { CodingJobAgentOutput } from '../src/coding-job.ts';
 import { Store } from '../src/store.ts';
 
@@ -56,7 +56,7 @@ function setup(steps: Step[], dbPath?: string) {
         "SELECT x.args AS args, a.decision AS decision FROM actions x JOIN approvals a ON a.action_id=x.id WHERE x.tool='coding.push_pr'",
       )
       .all()
-      .map((r) => ({ args: JSON.parse(String(r.args)) as Record<string, string>, decision: r.decision }));
+      .map((r) => ({ args: JSON.parse(String(r.args)) as CodingPrProposal['args'], decision: r.decision }));
   const run = async (stepId?: string) => {
     const { jobId } = store.codingJobs!.start(
       { repoId: 'sample', agent: 'claude', prompt: 'work', ...(stepId ? { stepId } : {}) },
@@ -155,9 +155,9 @@ describe('F-224 a finished job proposes its own Open PR card', () => {
     const restarted = new Store(dbPath);
     stores.push(restarted);
     assert.equal(restarted.proposeCodingPr({ jobId: 'again', args: card!.args }), undefined, 'already proposed');
-    const count = restarted.db
-      .prepare("SELECT count(*) AS n FROM actions WHERE tool='coding.push_pr'")
-      .get() as { n: number };
+    const count = restarted.db.prepare("SELECT count(*) AS n FROM actions WHERE tool='coding.push_pr'").get() as {
+      n: number;
+    };
     assert.equal(Number(count.n), 1);
   });
 });

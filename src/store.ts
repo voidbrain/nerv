@@ -54,7 +54,7 @@ import { createAgentRunner } from './coding-agents.ts';
 import { ApiCreditSpend, createClaudeSdkRunner, readApiCreditKey } from './claude-sdk-runner.ts';
 import { ApiCreditProxy } from './api-credit-proxy.ts';
 import { Lander } from './lander.ts';
-import { CodingJobs } from './coding-job-runner.ts';
+import { CodingJobs, type CodingPrProposal } from './coding-job-runner.ts';
 import { randomUUID } from 'node:crypto';
 import { GmailClient } from './gmail.ts';
 import { GmailTokenSource, readGmailCredentials } from './gmail-auth.ts';
@@ -257,8 +257,28 @@ export class Store {
           )
           .run(randomUUID(), message, new Date().toISOString()),
       sessionLimits: this.sessionLimits,
+      proposePr: (proposal) => this.proposeCodingPr(proposal),
     });
     return this.codingJobsValue;
+  }
+  /**
+   * F-224: a finished job's Open PR card, through the same gate as the job view's button: Orange with no Casper verdict,
+   * so it always waits for the owner. One card per job branch, read from the ledger so a restart adds none. Returns the
+   * card's approval id, or undefined when the branch already has one.
+   */
+  proposeCodingPr(proposal: CodingPrProposal): string | undefined {
+    const { args } = proposal;
+    const proposed = this.db
+      .prepare(
+        "SELECT 1 FROM actions WHERE tool='coding.push_pr' AND json_extract(args,'$.branch')=? AND json_extract(args,'$.worktreePath')=? LIMIT 1",
+      )
+      .get(args.branch, args.worktreePath);
+    if (proposed) return undefined;
+    const sortieId = this.ledger.openSortie(OWNER_SOURCE, `Open PR for coding job ${proposal.jobId}`, 'trusted');
+    const result = this.runAction(sortieId, { tool: 'coding.push_pr', stage: 'production', args: { ...args } });
+    if (result.outcome !== 'approval' || !result.approvalId)
+      throw new Error(`the gate answered ${result.outcome}: ${result.reason}`);
+    return result.approvalId;
   }
   /** F-090-T10: the newest coding jobs and their live output (the service reads these through the nervous process). */
   codingJobList() {

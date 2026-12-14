@@ -422,3 +422,40 @@ export function buildHarnessPushProposal(
     },
   };
 }
+
+/** What F-224's automatic Open PR card needs to know about a finished job's branch. */
+export interface JobBranchCommits {
+  /** The ref the job started from: `origin/<default>` when the repository has it (B-374), else `<default>`. */
+  base: string;
+  /** Commits on the branch that the base does not have. */
+  count: number;
+  /** The newest commit's subject. */
+  tip: string;
+  /** `git diff --stat` of the branch against the base, for the card. */
+  stat: string;
+}
+
+/**
+ * F-224: the commits a job's branch holds beyond its base. Git runs in the repository's own checkout, never in the job
+ * worktree whose `.git` file the agent can rewrite (B-376), with only PATH and HOME from NERV's environment.
+ */
+export function jobBranchCommits(repo: AllowedCodingRepo, branch: string): JobBranchCommits {
+  const repoPath = resolve(repo.localPath);
+  const env = { PATH: process.env.PATH ?? '', HOME: process.env.HOME ?? '' };
+  const run = (args: string[]) =>
+    execFileSync('git', ['-C', repoPath, ...args], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], env }).trim();
+  let base = repo.defaultBranch;
+  try {
+    run(['rev-parse', '--verify', '--quiet', `refs/remotes/origin/${repo.defaultBranch}`]);
+    base = `origin/${repo.defaultBranch}`;
+  } catch {
+    // No origin copy of the default branch: the job started from the local one.
+  }
+  const ref = `refs/heads/${branch}`;
+  return {
+    base,
+    count: Number(run(['rev-list', '--count', `${base}..${ref}`])),
+    tip: run(['log', '-1', '--format=%s', ref]),
+    stat: run(['diff', '--stat', `${base}...${ref}`]),
+  };
+}
