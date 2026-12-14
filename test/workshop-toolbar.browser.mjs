@@ -181,8 +181,6 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
             ['wg-layout-list', ['wg-lines-flow']],
             ['wg-view-tree', ['wg-lines-deps']],
             ['wg-view-timeline', ['wg-lines-deps']],
-            // F-181-T29 (owner 2026-12-13): the River uses the Dependency lines switch (on there by default).
-            ['wg-view-river', ['wg-lines-flow']],
             ['wg-view-backlog', ['wg-lines-deps']],
             ['wg-view-graph', []],
           ])) {
@@ -197,17 +195,6 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
               assert.deepEqual(
                 now,
                 before.map(([x, y]) => [x + shift, y]),
-                `${id}: the controls move together, on their rows`,
-              );
-            } else if (id === 'wg-view-river') {
-              // F-181-T33 (the mock): the River folds the side column too and hides the search and filters, which do
-              // not apply to it: the toolbar moves up and left as one, every control on its row.
-              const dx = now[0][0] - before[0][0];
-              const dy = now[0][1] - before[0][1];
-              assert.ok(dx < 0 && dy < 0, `${id}: the toolbar takes the folded column's and the filters' room`);
-              assert.deepEqual(
-                now,
-                before.map(([x, y]) => [x + dx, y + dy]),
                 `${id}: the controls move together, on their rows`,
               );
             } else assert.deepEqual(now, before, `${id}: nothing moves`);
@@ -233,6 +220,17 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
             { violations: [], undecided: [] },
             'axe River toolbar',
           );
+          // F-181-T35 (the mock): on the River its row is the only toolbar, in the panel head; Steps there leads back.
+          assert.equal(
+            await evaluate(`!!document.querySelector('[data-testid="wg-bar"]')`),
+            false,
+            'no Workshop toolbar',
+          );
+          assert.ok(
+            await evaluate(`!!document.querySelector('[data-testid="li-river-head"] [data-testid="rv-tools"]')`),
+          );
+          await evaluate(`document.querySelector('[data-testid="rv-back"]').click()`);
+          await until(`!!${button('wg-view-graph')}`, 5000);
           await evaluate(`${button('wg-view-graph')}.click()`);
           await until(`${button('wg-view-graph')}.getAttribute('aria-pressed') === 'true'`, 5000);
 

@@ -1,8 +1,8 @@
 // @ts-check
 // F-181-T19 (found in the river v2 review's 390 px screenshot, docs/design/river-v2.md): on a phone the Workshop's
 // side sections (Now, Done, Areas, Arrange, Agent runway) came before the river, about one screen of scrolling. While
-// the river shows on a phone they fold, and the side toggle opens them for that visit; the saved choice is untouched,
-// so the Graph shows them again. No horizontal scroll at 390 px; Italian and English; axe clean. In Chrome (run
+// the river shows they are not drawn (F-181-T35: the River has the panel's width) and Steps in the River's head leads
+// back to the step view with them. No horizontal scroll at 390 px; Italian and English; axe clean. In Chrome (run
 // `npm run build` first). Neutral invented data.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -16,8 +16,8 @@ import { browser } from './fixtures/browser.mjs';
 import { AXE_SOURCE, axeRun } from './fixtures/axe.mjs';
 
 const WORDS = {
-  en: { show: 'Show the side column', hide: 'Hide the side column' },
-  it: { show: 'Mostra la colonna laterale', hide: 'Nascondi la colonna laterale' },
+  en: { hide: 'Hide the side column' },
+  it: { hide: 'Nascondi la colonna laterale' },
 };
 
 for (const language of /** @type {const} */ (['en', 'it'])) {
@@ -77,9 +77,9 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         await until(`!!document.querySelector('[data-testid="wg-view-river"] button')`, 10000);
         await evaluate(`document.querySelector('[data-testid="wg-view-river"] button').click()`);
         await until(`!!document.querySelector('[data-testid="wg-river"] bx-river')`, 10000);
-        await until(`${toggle}.getAttribute('aria-expanded') === 'false'`, 5000);
-        assert.equal(await evaluate(side), false, 'the side sections fold while the river shows');
-        assert.equal(await evaluate(`${toggle}.getAttribute('aria-label')`), w.show);
+        // F-181-T35 (the mock): the River draws no side column and no toggle; Steps in its head leads back.
+        await until(`!${toggle}`, 5000);
+        assert.equal(await evaluate(side), false, 'the side sections are not drawn while the river shows');
         const riverTop = await evaluate(
           `Math.round(document.querySelector('[data-testid="wg-river"]').getBoundingClientRect().top + scrollY)`,
         );
@@ -90,10 +90,10 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           violations: [],
           undecided: [],
         });
-        // The fold button opens them for this visit.
-        await evaluate(`${toggle}.click()`);
-        await until(`${toggle}.getAttribute('aria-expanded') === 'true'`, 5000);
-        assert.equal(await evaluate(side), true, 'the toggle opens the side sections');
+        // Steps brings the step view back with its side sections.
+        await evaluate(`document.querySelector('[data-testid="rv-back"]').click()`);
+        await until(`${toggle}?.getAttribute('aria-expanded') === 'true'`, 5000);
+        assert.equal(await evaluate(side), true, 'Steps brings the side sections back');
         assert.equal(await evaluate(`${toggle}.getAttribute('aria-label')`), w.hide);
         assert.equal(await evaluate(`document.documentElement.scrollWidth <= 391`), true, 'no horizontal scroll');
         assert.deepEqual(errors, [], 'no page errors');
