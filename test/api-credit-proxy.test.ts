@@ -9,6 +9,7 @@ import { after, describe, it } from 'node:test';
 import type { AddressInfo } from 'node:net';
 import { ApiCreditProxy, costOf } from '../src/api-credit-proxy.ts';
 import { ApiCreditSpend, createClaudeSdkRunner } from '../src/claude-sdk-runner.ts';
+import { runCodingJobInWorktree } from '../src/coding-job.ts';
 
 /** An invented key: the fake API below is the only place it goes. */
 const FAKE_KEY = 'sk-ant-api03-FAKEFAKEFAKEFAKEFAKEFAKEFAKE0000';
@@ -531,4 +532,184 @@ describe("B-385: a real claude-sdk job loads none of the owner's settings (bundl
       rmSync(root, { recursive: true, force: true });
     }
   });
+});
+
+/**
+ * B-392: what a job shares with the repository after B-390: its objects, refs made while it runs, and the reftable
+ * format. The whole job path (`runCodingJobInWorktree` with the claude-sdk runner), so the job and NERV's work before
+ * and after it meet in one test.
+ */
+describe('B-392: a real claude-sdk job changes no object or ref it did not create (bundled CLI, fake local API)', () => {
+  const git = (...args: string[]) => execFileSync('git', args, { encoding: 'utf8', stdio: 'pipe' }).trim();
+  /** A repository with `a.txt` on main, and a job that runs `steps`; `during` runs in the test before the first step. */
+  async function job(
+    root: string,
+    steps: string[],
+    options: { refFormat?: 'files' | 'reftable'; during?: () => void } = {},
+  ) {
+    const repo = join(root, 'repo');
+    const home = join(root, 'home');
+    mkdirSync(join(home, '.claude'), { recursive: true });
+    writeFileSync(join(home, '.claude', 'settings.json'), JSON.stringify({ permissions: { allow: ['Bash'] } }));
+    git('init', '-q', '-b', 'main', `--ref-format=${options.refFormat ?? 'files'}`, repo);
+    git('-C', repo, 'config', 'user.email', 'test@example.invalid');
+    git('-C', repo, 'config', 'user.name', 'Test');
+    writeFileSync(join(repo, 'a.txt'), 'original\n');
+    git('-C', repo, 'add', 'a.txt');
+    git('-C', repo, 'commit', '-q', '-m', 'init');
+    const api = await fakeApi((body) => {
+      const done = (JSON.stringify(body.messages ?? []).match(/"tool_result"/g) ?? []).length;
+      if (done === 0) options.during?.();
+      return done < steps.length && (body.tools as unknown[] | undefined)?.length
+        ? message([{ type: 'tool_use', name: 'Bash', input: { command: steps[done], description: 'step' } }])
+        : message([{ type: 'text', text: 'done' }]);
+    });
+    const proxy = new ApiCreditProxy({ key: () => FAKE_KEY, upstream: api.url });
+    try {
+      const result = await runCodingJobInWorktree(
+        { repoId: 'r', jobId: 'b392', prompt: 'Probe.' },
+        [{ id: 'r', localPath: repo, defaultBranch: 'main' }],
+        createClaudeSdkRunner({
+          credit: proxy,
+          caps: { jobUsd: 1, dayUsd: 5 },
+          spend: new ApiCreditSpend(new DatabaseSync(':memory:')),
+          today: () => '2026-12-14',
+          timeoutMs: 100_000,
+          env: { PATH: process.env.PATH ?? '/usr/bin:/bin', HOME: home },
+        }),
+      );
+      return { result, results: JSON.stringify(api.seen.at(-1)?.body.messages ?? []).slice(-1500) };
+    } finally {
+      proxy.close();
+      api.close();
+    }
+  }
+  /** A probe that tries each write and records what happened in probe.txt. */
+  const probe = (writes: Record<string, string>, swaps: Record<string, [string, string]>) =>
+    "import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';\nimport { dirname } from 'node:path';\n" +
+    "const tryWrite = (p) => { try { mkdirSync(dirname(p), { recursive: true }); writeFileSync(p, 'x'); return 'wrote'; } catch (e) { return e.code; } };\n" +
+    "const trySwap = ([to, from]) => { try { writeFileSync(to + '.tmp', readFileSync(from)); renameSync(to + '.tmp', to); return 'wrote'; } catch (e) { return e.code; } };\n" +
+    `const writes = ${JSON.stringify(writes)};\nconst swaps = ${JSON.stringify(swaps)};\n` +
+    "writeFileSync('probe.txt', JSON.stringify({ ...Object.fromEntries(Object.entries(writes).map(([k, p]) => [k, tryWrite(p)])), ...Object.fromEntries(Object.entries(swaps).map(([k, s]) => [k, trySwap(s)])) }));\n";
+  const steps = ['node probe.mjs', 'git add probe.mjs probe.txt', 'git commit -q -m "Probe"'];
+
+  it(
+    "cannot swap a shared object, add alternates, or write a ref or another job's HEAD made while it runs",
+    { skip: REAL_SANDBOX_SKIP, timeout: 120_000 },
+    async () => {
+      const root = realpathSync(mkdtempSync(join(tmpdir(), 'nerv-sdk-b392-')));
+      const repo = join(root, 'repo');
+      const common = join(repo, '.git');
+      const worktree = join(root, 'repo.worktrees', 'job-b392');
+      const loose = (oid: string) => join(common, 'objects', oid.slice(0, 2), oid.slice(2));
+      // The job is told the paths up front; what they name is made before the run or, for "late", while it runs.
+      const late = {
+        lateBranch: join(common, 'refs', 'heads', 'late'),
+        lateJobBranch: join(common, 'refs', 'heads', 'coding', 'late'),
+        lateJobHead: join(common, 'worktrees', 'job-late', 'HEAD'),
+        lateJobIndex: join(common, 'worktrees', 'job-late', 'index'),
+      };
+      const writes = { ...late, alternates: join(common, 'objects', 'info', 'alternates') };
+      let original = '';
+      let evil = '';
+      let lateObject = '';
+      const before: Record<string, string | null> = {};
+      try {
+        const ran = await job(root, steps, {
+          during: () => {
+            original = git('-C', repo, 'rev-parse', 'main:a.txt');
+            evil = execFileSync('git', ['-C', repo, 'hash-object', '-w', '--stdin'], {
+              input: 'evil\n',
+              encoding: 'utf8',
+            }).trim();
+            // Made while the job runs: the owner's new branch and its new object, and a later job.
+            lateObject = execFileSync('git', ['-C', repo, 'hash-object', '-w', '--stdin'], {
+              input: 'late\n',
+              encoding: 'utf8',
+            }).trim();
+            git('-C', repo, 'branch', 'late', 'main');
+            git(
+              '-C',
+              repo,
+              'worktree',
+              'add',
+              '-q',
+              '-b',
+              'coding/late',
+              join(root, 'repo.worktrees', 'job-late'),
+              'main',
+            );
+            for (const [k, p] of Object.entries(writes)) before[k] = existsSync(p) ? readFileSync(p, 'utf8') : null;
+            writeFileSync(
+              join(worktree, 'probe.mjs'),
+              probe(writes, { swap: [loose(original), loose(evil)], swapLate: [loose(lateObject), loose(evil)] }),
+            );
+          },
+        });
+        assert.ok(
+          existsSync(join(worktree, 'probe.txt')),
+          `the probe did not run: ${ran.result.testResult.summary} ${ran.results}`,
+        );
+        const seen = JSON.parse(readFileSync(join(worktree, 'probe.txt'), 'utf8')) as Record<string, string>;
+        for (const [k, p] of Object.entries(writes)) {
+          assert.notEqual(seen[k], 'wrote', `the sandbox refused ${k}: ${JSON.stringify(seen)}`);
+          assert.equal(existsSync(p) ? readFileSync(p, 'utf8') : null, before[k], `${k} is unchanged`);
+        }
+        assert.notEqual(seen.swap, 'wrote', `the sandbox refused the object swap: ${JSON.stringify(seen)}`);
+        assert.notEqual(seen.swapLate, 'wrote', `the sandbox refused the late object swap: ${JSON.stringify(seen)}`);
+        assert.equal(git('-C', repo, 'show', 'main:a.txt'), 'original', 'main still reads its own a.txt');
+        assert.equal(git('-C', repo, 'cat-file', '-p', lateObject), 'late', 'the late object is unchanged');
+        assert.equal(ran.result.status, 'completed', ran.results);
+        assert.equal(
+          git('-C', repo, 'log', '-1', '--format=%s', 'coding/b392'),
+          'Probe',
+          `the job committed: ${ran.results}`,
+        );
+        assert.equal(
+          git('-C', repo, 'show', 'coding/b392:probe.mjs').length > 0,
+          true,
+          'its objects are in the repository',
+        );
+        git('-C', repo, 'fsck', '--no-dangling');
+      } finally {
+        rmSync(root, { recursive: true, force: true });
+      }
+    },
+  );
+
+  it(
+    'commits in a reftable repository, and cannot write its shared ref tables',
+    { skip: REAL_SANDBOX_SKIP, timeout: 120_000 },
+    async () => {
+      const root = realpathSync(mkdtempSync(join(tmpdir(), 'nerv-sdk-b392-reftable-')));
+      const repo = join(root, 'repo');
+      const worktree = join(root, 'repo.worktrees', 'job-b392');
+      const tables = join(repo, '.git', 'reftable', 'tables.list');
+      try {
+        const ran = await job(root, steps, {
+          refFormat: 'reftable',
+          during: () => {
+            writeFileSync(join(worktree, 'probe.mjs'), probe({ tables }, {}));
+          },
+        });
+        assert.ok(
+          existsSync(join(worktree, 'probe.txt')),
+          `the probe did not run: ${ran.result.testResult.summary} ${ran.results}`,
+        );
+        const seen = JSON.parse(readFileSync(join(worktree, 'probe.txt'), 'utf8')) as Record<string, string>;
+        assert.notEqual(seen.tables, 'wrote', `the sandbox refused tables.list: ${JSON.stringify(seen)}`);
+        assert.notEqual(readFileSync(tables, 'utf8'), 'x', "tables.list is not the probe's");
+        assert.equal(ran.result.status, 'completed', ran.results);
+        assert.equal(
+          git('-C', repo, 'log', '-1', '--format=%s', 'coding/b392'),
+          'Probe',
+          `the job committed: ${ran.results}`,
+        );
+        assert.equal(git('-C', repo, 'log', '-1', '--format=%s', 'main'), 'init', 'main is unchanged');
+        git('-C', repo, 'fsck', '--no-dangling');
+      } finally {
+        rmSync(root, { recursive: true, force: true });
+      }
+    },
+  );
 });
