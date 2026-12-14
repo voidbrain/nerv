@@ -42,5 +42,17 @@
   ],
   "areas": [
     "workshop-and-planning"
+  ],
+  "relates": [
+    {
+      "step": "F-221-T03",
+      "kind": "distinct",
+      "why": "F-221-T03 puts the buttons on the Timeline rows, its night lane and the header; F-221-T05 in the agents panel (F-174-T07), a page that does not exist yet"
+    },
+    {
+      "step": "F-221-T04",
+      "kind": "distinct",
+      "why": "F-221-T04 puts the buttons on the batch River and the Workshop graph running card; F-221-T05 in the agents panel (F-174-T07), a different page built later"
+    }
   ]
 }

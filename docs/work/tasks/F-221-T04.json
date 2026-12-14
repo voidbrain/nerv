@@ -43,5 +43,12 @@
   ],
   "areas": [
     "workshop-and-planning"
+  ],
+  "relates": [
+    {
+      "step": "F-221-T03",
+      "kind": "distinct",
+      "why": "F-221-T03 puts the buttons on the Timeline rows, its night lane and the header; F-221-T04 on the batch River and the Workshop graph running card, other pages and files"
+    }
   ]
 }
