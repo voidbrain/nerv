@@ -9,6 +9,7 @@ import { join } from 'node:path';
 import { serviceFixture } from './mac-service-fixture.ts';
 import {
   applyService,
+  staleBuild,
   planService,
   type ServiceHost,
   type ServicePlan,

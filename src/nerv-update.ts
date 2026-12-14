@@ -176,7 +176,11 @@ async function repairUnloaded(deps: NervUpdateDeps): Promise<{ ok: boolean; line
   return {
     ok: true,
     lines: [
-      ...(now.stale ? ["dist/web was older than the install folder's commit; rebuilt it."] : []),
+      ...(receipt.warnings?.length
+        ? receipt.warnings
+        : now.stale
+          ? ["dist/web was built for another commit than the install folder's; rebuilt it."]
+          : []),
       'The service was defined but not loaded; started it and checked its health.',
     ],
   };

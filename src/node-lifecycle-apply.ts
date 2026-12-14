@@ -465,7 +465,18 @@ export async function applyService(
       for (const command of ['checkout', 'dependencies', 'build'] as const) await source(command);
     }
     // F-117-T03: a dist/web older than the checkout is rebuilt before the service starts.
-    if (p.action === 'start' && p.before.stale) await step('build', () => host.command('build', p));
+    // A failed rebuild does not keep the service down: it starts on the build it had, and the receipt says so.
+    if (p.action === 'start' && p.before.stale)
+      await step('build', async () => {
+        try {
+          await host.command('build', p);
+        } catch (e) {
+          receipt!.warnings = [
+            `The rebuild failed (${e instanceof Error ? e.message : String(e)}); the service started on its older build. Run npm run build in ${host.context.source}, then restart it.`,
+          ];
+          save();
+        }
+      });
     if (['install', 'start', 'update'].includes(p.action))
       await step('start', async () => {
         const current = await inspectOwned(false);

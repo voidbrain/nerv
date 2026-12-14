@@ -154,6 +154,8 @@ export interface ServiceReceipt {
   restoredBackup?: { digest: string; schema: number; revision: string };
   /** B-290-T01: a stop's processes, each with its identity (start time and arguments) when it was read before the stop. */
   planned?: { pid: number; identity?: string }[];
+  /** F-117-T03: what went wrong without stopping the operation (a failed rebuild before a start). */
+  warnings?: string[];
 }
 /** Trusted adapter injection is for tests; no manifest or CLI input can select an adapter or command text. */
 export interface ServiceHost {
@@ -797,14 +799,15 @@ export async function serviceProcesses(
   return { pids: [...service].sort((a, b) => a - b), foreground };
 }
 /**
- * F-117-T03: dist/web was built before the checkout's commit (a pull without a rebuild): its index.html is older than
- * HEAD's commit time. No build, or a time that cannot be read, is not stale (the missing build has its own blocker).
+ * F-117-T03: dist/web was built for another commit than the checkout's HEAD: the stamp the build writes
+ * (dist/web/build-commit, tools/build-stamp.mjs) names another commit. No stamp, or a HEAD that cannot be read, is
+ * unknown, not stale (a missing build has its own blocker).
  */
 export async function staleBuild(source: string, git: (args: string[]) => Promise<string>): Promise<boolean> {
   try {
-    const built = statSync(join(source, 'dist/web/browser/index.html')).mtimeMs;
-    const committed = Number(await git(['log', '-1', '--format=%ct', 'HEAD'])) * 1000;
-    return Number.isFinite(committed) && committed > 0 && built < committed;
+    const built = readFileSync(join(source, 'dist/web/build-commit'), 'utf8').trim();
+    const head = (await git(['rev-parse', 'HEAD'])).trim();
+    return /^[a-f0-9]{40}$/.test(built) && /^[a-f0-9]{40}$/.test(head) && built !== head;
   } catch {
     return false;
   }
