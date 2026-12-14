@@ -46,7 +46,12 @@
   "escalation": [
     "A material scope or effort increase goes to the owner"
   ],
-  "prs": [],
+  "prs": [
+    {
+      "pr": 1681,
+      "note": "recorded"
+    }
+  ],
   "areas": [
     "backlog-integration"
   ]
