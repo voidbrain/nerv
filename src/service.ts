@@ -17,6 +17,7 @@ import { homedir } from 'node:os';
 import { NODE_FLAGS } from './process-client.ts';
 import { readConfig, readToken } from './config.ts';
 import { serviceSource } from './install-source.ts';
+import { lifecycleDrained, type DrainOptions } from './update-drain.ts';
 const label = 'io.nerv.agent',
   unit = 'nerv.service';
 const unixServicePath = posix.join;
@@ -164,6 +165,18 @@ export function windowsTaskXml(home: string, root: string, user: string): string
   <Actions Context="Author"><Exec><Command>wscript.exe</Command><Arguments>//B //Nologo "${xml(launcher)}"</Arguments><WorkingDirectory>${xml(winPath(root))}</WorkingDirectory></Exec></Actions>
 </Task>
 `;
+}
+/**
+ * `nerv service <action>`. F-226-T02: stop and uninstall wait for the running coding jobs, with no new one starting,
+ * instead of ending them with the service (owner 2026-12-14: running agent work is never killed).
+ */
+export async function serviceCommand(
+  action: string,
+  home: string,
+  run: (action: string, home: string) => void = service,
+  options: DrainOptions = {},
+): Promise<void> {
+  await lifecycleDrained(home, action, async () => run(action, home), options);
 }
 export function service(action: string, home: string): void {
   const platform = process.platform;

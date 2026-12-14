@@ -1,13 +1,18 @@
-import type { DatabaseSync } from 'node:sqlite';
+import { existsSync } from 'node:fs';
+import { DatabaseSync } from 'node:sqlite';
 import { CODING_JOB_TIMEOUT_MS } from './coding-job-runner.ts';
+import { databasePath } from './config.ts';
 import { formatDate } from './dates.ts';
-import { activeDrain, clearDrain, drainUpdating, requestDrain } from './eva-jobs.ts';
+import { activeDrain, clearDrain, drainFor, drainUpdating, requestDrain } from './eva-jobs.ts';
 
 /**
  * F-226: the updater drains NERV instead of refusing while coding jobs run (owner 2026-12-14). It takes the drain, so
  * no new job begins, waits for the running ones (each ends by its time limit) and keeps the drain until the update is
  * done. It never stops a job: past the time bound, or when the owner cancels the drain, it gives up and changes nothing.
+ * F-226-T02: a lifecycle stop or uninstall, and `nerv service stop`, drain the same way.
  */
+
+export type DrainReason = 'update' | 'stop' | 'uninstall';
 
 /** Time for a job that reached its limit to settle its receipt, on top of the limit itself. */
 export const DRAIN_GRACE_MS = 5 * 60_000;
@@ -23,18 +28,30 @@ export interface DrainWait {
 export type Drained = { ok: true; release: () => void } | { ok: false; reasons: string[]; recovery: string[] };
 
 /** What the terminal prints and the Health page shows as the updater's step while it waits. */
-export const drainingLine = (w: DrainWait): string =>
-  `Draining for update: no new coding job starts; waiting for ${w.jobs.join(', ')} until ` +
+export const drainingLine = (w: DrainWait, reason: DrainReason = 'update'): string =>
+  `Draining for ${reason === 'update' ? 'update' : drainFor(reason)}: no new coding job starts; waiting for ${w.jobs.join(', ')} until ` +
   `${formatDate(w.until, 'en').time} at the latest. \`nerv update --cancel-drain\` cancels.`;
 
-const cancelled: Drained = {
-  ok: false,
-  reasons: ['The drain was cancelled (nerv update --cancel-drain); NERV starts coding jobs again.'],
-  recovery: ['Run nerv update again when you want to update.'],
+const AGAIN: Record<DrainReason, string> = {
+  update: 'Run nerv update again',
+  stop: 'Run the stop again',
+  uninstall: 'Run the uninstall again',
 };
 
+const cancelled = (reason: DrainReason): Drained => ({
+  ok: false,
+  reasons: ['The drain was cancelled (nerv update --cancel-drain); NERV starts coding jobs again.'],
+  recovery: [`${AGAIN[reason]} when you are ready.`],
+});
+
+/** The latest a drain that started at `since` waits for jobs started at `started`: the last one's limit and the grace. */
+export const drainUntil = (since: number, started: string[]): string =>
+  new Date(
+    Math.min(since, Math.max(...started.map((s) => Date.parse(s)))) + CODING_JOB_TIMEOUT_MS + DRAIN_GRACE_MS,
+  ).toISOString();
+
 /** The jobs still marked running; a database where no job ever ran has no table yet. */
-function runningJobs(db: DatabaseSync): { id: string; started: string }[] {
+export function runningJobs(db: DatabaseSync): { id: string; started: string }[] {
   if (!db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='eva_jobs'").get()) return [];
   return db.prepare("SELECT id,started FROM eva_jobs WHERE state='running' ORDER BY started").all() as {
     id: string;
@@ -52,8 +69,16 @@ function using<T>(open: () => DatabaseSync, work: (db: DatabaseSync) => T): T {
   }
 }
 
+export interface DrainOptions {
+  /** Called on every poll while jobs run (the step on the Health page must not fall silent). */
+  onWait?: (w: DrainWait) => void;
+  sleep?: (ms: number) => Promise<void>;
+  now?: () => Date;
+}
+
 export async function drainForUpdate(options: {
   open: () => DatabaseSync;
+  reason?: DrainReason;
   /** Called on every poll while jobs run (the step on the Health page must not fall silent). */
   onWait?: (w: DrainWait) => void;
   sleep?: (ms: number) => Promise<void>;
@@ -61,19 +86,20 @@ export async function drainForUpdate(options: {
 }): Promise<Drained> {
   const now = options.now ?? (() => new Date());
   const sleep = options.sleep ?? ((ms: number) => new Promise<void>((done) => setTimeout(done, ms)));
+  const reason = options.reason ?? 'update';
   const release = () => void using(options.open, (db) => clearDrain(db, process.pid));
   let since: number;
   try {
-    since = Date.parse(using(options.open, (db) => requestDrain(db, 'update', now())).started);
+    since = Date.parse(using(options.open, (db) => requestDrain(db, reason, now())).started);
   } catch (error) {
     return {
       ok: false,
       reasons: [error instanceof Error ? error.message : String(error)],
-      recovery: ['Run nerv update again once the other update has finished.'],
+      recovery: [`${AGAIN[reason]} once the other drain has ended.`],
     };
   }
   try {
-    return await wait(options.open, options.onWait, sleep, now, release, since);
+    return await wait(options.open, options.onWait, sleep, now, release, since, reason);
   } catch (error) {
     release();
     throw error;
@@ -87,40 +113,76 @@ async function wait(
   now: () => Date,
   release: () => void,
   since: number,
+  reason: DrainReason,
 ): Promise<Drained> {
   for (;;) {
     const state = using(open, (db) => ({
       mine: activeDrain(db)?.owner === process.pid,
       jobs: runningJobs(db),
     }));
-    if (!state.mine) return cancelled;
+    if (!state.mine) return cancelled(reason);
     if (!state.jobs.length) {
       const phase = using(open, (db) => drainUpdating(db));
       if (phase === 'updating') return { ok: true, release };
       if (phase === 'jobs') continue;
-      return cancelled;
+      return cancelled(reason);
     }
     // No job begins after the drain started, unless the running service predates the gate: the bound never moves past
     // the drain's start, so such jobs cannot extend the wait.
-    const until = new Date(
-      Math.min(since, Math.max(...state.jobs.map((j) => Date.parse(j.started)))) +
-        CODING_JOB_TIMEOUT_MS +
-        DRAIN_GRACE_MS,
-    ).toISOString();
+    const until = drainUntil(
+      since,
+      state.jobs.map((j) => j.started),
+    );
     const ids = state.jobs.map((j) => j.id);
     if (now().toISOString() > until) {
       release();
       return {
         ok: false,
         reasons: [
-          `Coding jobs still marked running past their time limit: ${ids.join(', ')}. The update never stops agent work, so it gives up; NERV starts coding jobs again.`,
+          `Coding jobs still marked running past their time limit: ${ids.join(', ')}. A drain never stops agent work, so it gives up; NERV starts coding jobs again.`,
         ],
         recovery: [
-          '`nerv eva jobs` lists them and marks one whose runner stopped as interrupted; run nerv update again once none runs.',
+          `\`nerv eva jobs\` lists them and marks one whose runner stopped as interrupted. ${AGAIN[reason]} once none runs.`,
         ],
       };
     }
     onWait?.({ jobs: ids, until });
     await sleep(POLL_MS);
+  }
+}
+
+/** Drains the live database of the data home `home`. With no database nothing runs a job, so there is nothing to drain. */
+export async function drainLive(home: string, reason: DrainReason, options: DrainOptions = {}): Promise<Drained> {
+  const path = databasePath(home);
+  if (!existsSync(path)) return { ok: true, release: () => {} };
+  // As liveDatabase (node-lifecycle-execution.ts) opens it for writing; that module imports service.ts, which drains.
+  return drainForUpdate({ open: () => new DatabaseSync(path, { timeout: 5000 }), reason, ...options });
+}
+
+/**
+ * F-226-T02: a stop or uninstall of the service runs drained: it waits for the running coding jobs, with no new one
+ * starting, and keeps the drain while it works; past the time bound or on a cancel it refuses with nothing stopped.
+ * Other actions run as they are.
+ */
+export async function lifecycleDrained<T>(
+  home: string,
+  action: string,
+  work: () => Promise<T>,
+  options: DrainOptions = {},
+): Promise<T> {
+  if (action !== 'stop' && action !== 'uninstall') return work();
+  const drain = await drainLive(home, action, {
+    onWait: (w) => console.error(drainingLine(w, action)),
+    ...options,
+  });
+  if (!drain.ok) throw Error([...drain.reasons, ...drain.recovery, 'Nothing was stopped.'].join(' '));
+  try {
+    return await work();
+  } finally {
+    try {
+      drain.release();
+    } catch {
+      /* the drain goes stale with this process */
+    }
   }
 }

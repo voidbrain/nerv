@@ -1,6 +1,6 @@
 import { writeUpdaterResult } from './updater-result.ts';
 import { markUpdaterFailed, markUpdaterRunning, markUpdaterStep, withUpdaterSteps } from './updater-status.ts';
-import { drainingLine } from './update-drain.ts';
+import { drainingLine, lifecycleDrained } from './update-drain.ts';
 import type { ManualUpdateResult } from './manual-update.ts';
 import { executeManualUpdate } from './manual-update.ts';
 import { lifecycleGit, outsideUpdaterDeps } from './nerv-update.ts';
@@ -33,6 +33,7 @@ import {
   windowsServiceHost,
   planService,
   applyService,
+  planOf,
   serviceReceipt,
   releaseObservedService,
   recoverServiceUpdate,
@@ -162,15 +163,15 @@ export async function nodesCommand(args: string[], runner: CommandRunner = runNo
       }
       // B-108-T02: leave the result for the restarted service to report in the inbox.
       writeUpdaterResult(dataHome(), result as ManualUpdateResult);
-    } else if (command === 'lifecycle-inspect')
-      result = await planService(
-        host,
-        required('action') as 'install' | 'start' | 'stop' | 'update' | 'uninstall',
-        values.get('revision'),
-      );
-    else if (command === 'lifecycle-apply')
-      result = await applyService(host, parseNodeInput(file(required('plan'))), required('confirm'));
-    else if (command === 'lifecycle-status') result = serviceReceipt(host, required('digest'));
+    } else if (command === 'lifecycle-inspect') {
+      // F-226-T02: a stop or uninstall is planned once the running coding jobs have ended (none starts meanwhile), and
+      // applied drained, so none starts between the plan and the stop.
+      const action = required('action') as 'install' | 'start' | 'stop' | 'update' | 'uninstall';
+      result = await lifecycleDrained(home, action, () => planService(host, action, values.get('revision')));
+    } else if (command === 'lifecycle-apply') {
+      const plan = planOf(parseNodeInput(file(required('plan'))), host);
+      result = await lifecycleDrained(home, plan.action, () => applyService(host, plan, required('confirm')));
+    } else if (command === 'lifecycle-status') result = serviceReceipt(host, required('digest'));
     else if (command === 'lifecycle-recover')
       result = await recoverServiceUpdate(
         host,

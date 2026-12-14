@@ -38,7 +38,11 @@ function notices(language: 'en' | 'it' = 'en') {
   const jobs = new EvaJobs(store.db);
   const sortie = store.ledger.openSortie(OWNER_SOURCE, 'drain', 'trusted');
   const briefs = () =>
-    (store.db.prepare("SELECT message FROM deliveries WHERE kind='brief' ORDER BY rowid").all() as { message: string }[])
+    (
+      store.db.prepare("SELECT message FROM deliveries WHERE kind='brief' ORDER BY rowid").all() as {
+        message: string;
+      }[]
+    )
       .map((r) => r.message)
       .filter((m) => /drain|svuot/i.test(m));
   return {
@@ -164,61 +168,79 @@ async function installed(f: ReturnType<typeof serviceFixture>) {
 }
 
 describe('F-226-T02: the join, a lifecycle stop across the drain and the job start gate', () => {
-  it('inspect waits for the running job, apply holds the drain through the stop, and jobs start again after', supported, async () => {
-    const l = lifecycle();
-    try {
-      await installed(l.f);
-      l.jobs.begin({ id: 'running-job', sortieId: 's', key: 'coding:nerv', hash: 'h' });
-      assert.match((await planService(l.f.host, 'stop')).blockers.join(' '), /running-job/, 'without the drain: refused');
-      let polls = 0;
-      const plan = await lifecycleDrained(l.f.host.context.home, 'stop', () => planService(l.f.host, 'stop'), {
-        sleep: async () => {
-          polls++;
+  it(
+    'inspect waits for the running job, apply holds the drain through the stop, and jobs start again after',
+    supported,
+    async () => {
+      const l = lifecycle();
+      try {
+        await installed(l.f);
+        l.jobs.begin({ id: 'running-job', sortieId: 's', key: 'coding:nerv', hash: 'h' });
+        assert.match(
+          (await planService(l.f.host, 'stop')).blockers.join(' '),
+          /running-job/,
+          'without the drain: refused',
+        );
+        let polls = 0;
+        const plan = await lifecycleDrained(l.f.host.context.home, 'stop', () => planService(l.f.host, 'stop'), {
+          sleep: async () => {
+            polls++;
+            assert.throws(
+              () => l.jobs.begin({ id: 'new-job', sortieId: 's', key: 'coding:other', hash: 'h' }),
+              EvaDrainingError,
+            );
+            // The job ends on its own: the stop never kills it.
+            l.jobs.finish('running-job', 'completed');
+          },
+        });
+        assert.equal(polls, 1);
+        assert.deepEqual(plan.blockers, []);
+        const during: boolean[] = [];
+        l.f.setBeforeCommand(() => {
+          during.push(!!activeDrain(l.db));
           assert.throws(
-            () => l.jobs.begin({ id: 'new-job', sortieId: 's', key: 'coding:other', hash: 'h' }),
+            () => l.jobs.begin({ id: 'late-job', sortieId: 's', key: 'coding:x', hash: 'h' }),
             EvaDrainingError,
           );
-          // The job ends on its own: the stop never kills it.
-          l.jobs.finish('running-job', 'completed');
-        },
-      });
-      assert.equal(polls, 1);
-      assert.deepEqual(plan.blockers, []);
-      const during: boolean[] = [];
-      l.f.setBeforeCommand(() => {
-        during.push(!!activeDrain(l.db));
-        assert.throws(() => l.jobs.begin({ id: 'late-job', sortieId: 's', key: 'coding:x', hash: 'h' }), EvaDrainingError);
-      });
-      const receipt = await lifecycleDrained(l.f.host.context.home, 'stop', () =>
-        applyService(l.f.host, plan as ServicePlan, plan.digest),
-      );
-      assert.equal(receipt.state, 'completed', JSON.stringify(receipt));
-      assert.deepEqual(during, [true], 'draining while the service is unregistered');
-      assert.equal(activeDrain(l.db), undefined, 'the drain ends with the stop');
-      assert.equal(l.jobs.receipt('running-job')!.state, 'completed');
-      assert.equal(l.jobs.begin({ id: 'after', sortieId: 's', key: 'coding:y', hash: 'h' }).state, 'running');
-    } finally {
-      l.done();
-    }
-  });
+        });
+        const receipt = await lifecycleDrained(l.f.host.context.home, 'stop', () =>
+          applyService(l.f.host, plan as ServicePlan, plan.digest),
+        );
+        assert.equal(receipt.state, 'completed', JSON.stringify(receipt));
+        assert.deepEqual(during, [true], 'draining while the service is unregistered');
+        assert.equal(activeDrain(l.db), undefined, 'the drain ends with the stop');
+        assert.equal(l.jobs.receipt('running-job')!.state, 'completed');
+        assert.equal(l.jobs.begin({ id: 'after', sortieId: 's', key: 'coding:y', hash: 'h' }).state, 'running');
+      } finally {
+        l.done();
+      }
+    },
+  );
 
-  it('a job past its time limit refuses the stop: nothing is stopped and the job is not killed', supported, async () => {
-    const l = lifecycle();
-    try {
-      await installed(l.f);
-      l.jobs.begin({ id: 'stuck-job', sortieId: 's', key: 'coding:nerv', hash: 'h' }, new Date(Date.now() - 3 * 3600_000));
-      let ran = false;
-      await assert.rejects(
-        lifecycleDrained(l.f.host.context.home, 'uninstall', async () => (ran = true), { sleep: async () => {} }),
-        /past their time limit: stuck-job.*Nothing was stopped/s,
-      );
-      assert.equal(ran, false);
-      assert.equal(l.jobs.receipt('stuck-job')!.state, 'running');
-      assert.equal(activeDrain(l.db), undefined);
-    } finally {
-      l.done();
-    }
-  });
+  it(
+    'a job past its time limit refuses the stop: nothing is stopped and the job is not killed',
+    supported,
+    async () => {
+      const l = lifecycle();
+      try {
+        await installed(l.f);
+        l.jobs.begin(
+          { id: 'stuck-job', sortieId: 's', key: 'coding:nerv', hash: 'h' },
+          new Date(Date.now() - 3 * 3600_000),
+        );
+        let ran = false;
+        await assert.rejects(
+          lifecycleDrained(l.f.host.context.home, 'uninstall', async () => (ran = true), { sleep: async () => {} }),
+          /past their time limit: stuck-job.*Nothing was stopped/s,
+        );
+        assert.equal(ran, false);
+        assert.equal(l.jobs.receipt('stuck-job')!.state, 'running');
+        assert.equal(activeDrain(l.db), undefined);
+      } finally {
+        l.done();
+      }
+    },
+  );
 
   it('start and install do not drain', supported, async () => {
     const l = lifecycle();

@@ -1,8 +1,6 @@
-import { existsSync } from 'node:fs';
 import { executeManualUpdate, type ManualUpdateDeps, type ManualUpdateResult } from './manual-update.ts';
-import { databasePath } from './config.ts';
-import { command, liveDatabase, type ServiceHost } from './node-lifecycle-execution.ts';
-import { drainForUpdate, type DrainWait } from './update-drain.ts';
+import { command, type ServiceHost } from './node-lifecycle-execution.ts';
+import { drainLive, type DrainWait } from './update-drain.ts';
 import { releaseUnresolvedStop, unresolvedStop } from './lifecycle-unresolved-stop.ts';
 import {
   checkUpdateAvailability,
@@ -63,16 +61,8 @@ export function outsideUpdaterDeps(
 ): ManualUpdateDeps {
   const source = deps.host.context.source;
   return {
-    // F-226: wait for running coding jobs, with no new one starting, instead of refusing. With no database nothing
-    // runs a job, so there is nothing to drain.
-    drain: async () => {
-      const path = databasePath(deps.host.context.home);
-      if (!existsSync(path)) return { ok: true, release: () => {} };
-      return drainForUpdate({
-        open: () => liveDatabase(path, false),
-        ...(deps.onDrainWait ? { onWait: deps.onDrainWait } : {}),
-      });
-    },
+    // F-226: wait for running coding jobs, with no new one starting, instead of refusing.
+    drain: () => drainLive(deps.host.context.home, 'update', deps.onDrainWait ? { onWait: deps.onDrainWait } : {}),
     resolveUpdate: (channel, refresh) =>
       checkUpdateAvailability({ source, channel, offline: !refresh, runningRevision: null, git: deps.git }),
     lifecycleHost: () => deps.host,

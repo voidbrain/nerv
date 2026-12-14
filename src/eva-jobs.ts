@@ -61,11 +61,15 @@ export interface EvaDrain {
   readonly owner: number;
 }
 
+/** What a drain is for, as its notices and refusals name it. */
+export const drainFor = (reason: string): string =>
+  reason === 'stop' ? 'a service stop' : reason === 'uninstall' ? 'an uninstall' : 'an update';
+
 export class EvaDrainingError extends Error {
   readonly drain: EvaDrain;
   constructor(drain: EvaDrain, suffix = '') {
     super(
-      `NERV is draining for an ${drain.reason} since ${formatDate(drain.started, 'en').time}: no new coding job starts ` +
+      `NERV is draining for ${drainFor(drain.reason)} since ${formatDate(drain.started, 'en').time}: no new coding job starts ` +
         `until it ends (\`nerv update --cancel-drain\` cancels the drain).${suffix}`,
     );
     this.name = 'EvaDrainingError';
@@ -95,7 +99,9 @@ export function requestDrain(db: DatabaseSync, reason: string, now = new Date(),
   return transaction(db, () => {
     const held = activeDrain(db);
     if (held && held.owner !== owner)
-      throw new Error(`An update is already draining NERV (pid ${held.owner}); wait for it or cancel its drain.`);
+      throw new Error(
+        `NERV is already draining for ${drainFor(held.reason)} (pid ${held.owner}); wait for it or cancel its drain.`,
+      );
     db.prepare(
       "INSERT OR REPLACE INTO eva_drain(id,reason,started,owner,owner_started,phase) VALUES(1,?,?,?,?,'waiting')",
     ).run(reason, now.toISOString(), owner, processStarted(owner) ?? '');
