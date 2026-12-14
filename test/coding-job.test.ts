@@ -149,25 +149,6 @@ describe('B-374: a job starts from the remote default branch, not a stale local 
   });
 });
 
-describe('B-375: a job prompt says who commits and which commands run', () => {
-  it('adds the job rules to the prompt the agent gets', async () => {
-    const repoPath = makeRepo();
-    let got = '';
-    await runCodingJobInWorktree(
-      { repoId: 'sample', jobId: 'rules', prompt: 'Do F-1-T01' },
-      [{ id: 'sample', localPath: repoPath, defaultBranch: 'main' }],
-      async (_wt, prompt) => {
-        got = prompt;
-        return { testPassed: true, testSummary: 'ok', tokens: 0, costUsd: 0 };
-      },
-    );
-    assert.ok(got.startsWith('Do F-1-T01'));
-    assert.match(got, /git commit/);
-    assert.match(got, /never push/);
-    assert.match(got, /NERV pushes the branch and opens the PR after the owner approves/);
-  });
-});
-
 describe('F-084-T03 push and open the PR behind approval', () => {
   it('shows an Orange approval card with diff summary and never pushes on expiry or rejection', async () => {
     const { root, repoPath, remotePath } = makeRepoWithBareRemote();

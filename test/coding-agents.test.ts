@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, it } from 'node:test';
 import { toolDirs } from '../src/coding-job.ts';
+import { JOB_RULES } from '../src/job-commands.ts';
 import { buildAgentCommand, createAgentRunner, parseAgentOutput, scrubAgentEnv } from '../src/coding-agents.ts';
 
 const dirs: string[] = [];
@@ -59,6 +60,8 @@ describe('F-090-T06 coding agent adapters', () => {
       'user',
       '--settings',
       JSON.stringify(settings),
+      '--append-system-prompt',
+      JOB_RULES,
       '--max-budget-usd',
       '2',
       '--model',
@@ -73,26 +76,35 @@ describe('F-090-T06 coding agent adapters', () => {
     assert.throws(() => buildAgentCommand('opencode', { prompt: 'x', worktree: '/w' }), /model/);
   });
 
-  it('B-375: the claude CLI hook runs the job command check on the Bash call it is given', { skip: process.platform === 'win32' }, () => {
-    const wt = mkdtempSync(join(tmpdir(), 'nerv-hook-wt-'));
-    dirs.push(wt);
-    const claude = buildAgentCommand('claude', { prompt: 'x', worktree: wt });
-    const settings = JSON.parse(claude.args[claude.args.indexOf('--settings') + 1]!);
-    const hook = settings.hooks.PreToolUse[0].hooks[0];
-    assert.equal(hook.type, 'command');
-    assert.equal(hook.onFailure, 'block');
-    const decide = (command: string) =>
-      JSON.parse(
-        execFileSync('sh', ['-c', hook.command], {
-          input: JSON.stringify({ hook_event_name: 'PreToolUse', tool_name: 'Bash', tool_input: { command }, cwd: wt }),
-          encoding: 'utf8',
-        }),
-      ).hookSpecificOutput;
-    assert.equal(decide('npm test').permissionDecision, 'allow');
-    assert.equal(decide('git push origin main').permissionDecision, 'deny');
-    assert.match(decide('curl https://example.invalid').permissionDecisionReason, /not on/);
-    assert.equal(decide('cat ../secret').permissionDecision, 'deny');
-  });
+  it(
+    'B-375: the claude CLI hook runs the job command check on the Bash call it is given',
+    { skip: process.platform === 'win32' },
+    () => {
+      const wt = mkdtempSync(join(tmpdir(), 'nerv-hook-wt-'));
+      dirs.push(wt);
+      const claude = buildAgentCommand('claude', { prompt: 'x', worktree: wt });
+      const settings = JSON.parse(claude.args[claude.args.indexOf('--settings') + 1]!);
+      const hook = settings.hooks.PreToolUse[0].hooks[0];
+      assert.equal(hook.type, 'command');
+      assert.equal(hook.onFailure, 'block');
+      const decide = (command: string) =>
+        JSON.parse(
+          execFileSync('sh', ['-c', hook.command], {
+            input: JSON.stringify({
+              hook_event_name: 'PreToolUse',
+              tool_name: 'Bash',
+              tool_input: { command },
+              cwd: wt,
+            }),
+            encoding: 'utf8',
+          }),
+        ).hookSpecificOutput;
+      assert.equal(decide('npm test').permissionDecision, 'allow');
+      assert.equal(decide('git push origin main').permissionDecision, 'deny');
+      assert.match(decide('curl https://example.invalid').permissionDecisionReason, /not on/);
+      assert.equal(decide('cat ../secret').permissionDecision, 'deny');
+    },
+  );
 
   it('reads result, tokens, cost and session from Claude JSON', () => {
     const out = parseAgentOutput(
