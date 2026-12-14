@@ -127,3 +127,45 @@ test(
     }
   },
 );
+
+test(
+  'F-117-T03: the stop waits until launchd has released the service before the start goes on',
+  supported,
+  async () => {
+    const f = serviceFixture();
+    try {
+      const install = await planService(f.host, 'install');
+      await applyService(f.host, install, install.digest);
+      // launchd keeps the service listed for a few reads after bootout, as it does while it releases it.
+      const inspect = f.host.inspect.bind(f.host);
+      let lagging = 0;
+      const seen: string[] = [];
+      f.host.inspect = async () => {
+        const o = await inspect();
+        if (lagging > 0 && o.registration === 'absent') {
+          lagging--;
+          seen.push('still listed');
+          return { ...o, registration: 'owned', runtime: 'unknown' };
+        }
+        return o;
+      };
+      f.setBeforeCommand((step) => {
+        if (step === 'unregister') lagging = 3;
+        if (step === 'register') seen.push('register');
+      });
+      const stop = await planService(f.host, 'stop');
+      assert.equal((await applyService(f.host, stop, stop.digest)).state, 'completed');
+      assert.deepEqual(
+        seen,
+        ['still listed', 'still listed', 'still listed'],
+        'the stop returned only once launchd let go',
+      );
+      const start = await planService(f.host, 'start');
+      assert.deepEqual(start.blockers, []);
+      await applyService(f.host, start, start.digest);
+      assert.equal(seen.at(-1), 'register');
+    } finally {
+      f.close();
+    }
+  },
+);
