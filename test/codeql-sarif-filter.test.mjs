@@ -44,7 +44,7 @@ test('CodeQL uploads the filtered SARIF, not the analyze step output (B-305)', (
   const filter = job.indexOf('run: node tools/codeql-sarif-filter.mjs sarif-results');
   const upload = job.indexOf('github/codeql-action/upload-sarif@');
   assert.ok(analyze > 0 && analyze < filter && filter < upload, 'analyze, then filter, then upload');
-  assert.match(job.slice(analyze, filter), /^ {10}upload: never$/m);
+  assert.match(job.slice(analyze, filter), /^ {10}upload: failure-only$/m);
   assert.match(job.slice(analyze, filter), /^ {10}output: sarif-results$/m);
   assert.match(job.slice(upload), /^ {10}sarif_file: sarif-results$/m);
   assert.match(job.slice(upload), /^ {10}category: \/language:\$\{\{ matrix\.language \}\}$/m);

@@ -68,12 +68,12 @@ jobs:
         with:
           languages: ${{ matrix.language }}
           build-mode: none
-      # B-305 (owner, 2026-12-14): analyse without uploading, drop only js/bad-code-sanitization results under test/
+      # B-305 (owner, 2026-12-14): analyse, uploading only on failure (debug SARIF), drop only js/bad-code-sanitization results under test/
       # (tools/codeql-sarif-filter.mjs), then upload the rest under the same category.
       - uses: github/codeql-action/analyze@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
         with:
           category: /language:${{ matrix.language }}
-          upload: never
+          upload: failure-only
           output: sarif-results
       - name: Drop js/bad-code-sanitization results under test/
         run: node tools/codeql-sarif-filter.mjs sarif-results

@@ -7,8 +7,8 @@
   "status": "implemented",
   "acceptance": [
     "2026-12-14, owner decision in chat on the B-305-T01 proposal: \"skip that 'unsanitized' rule\". The 60 js/bad-code-sanitization alerts under test/ were dismissed at the owner's request the same night.",
-    "codeql.yml analyses without uploading, tools/codeql-sarif-filter.mjs drops only js/bad-code-sanitization results whose every location is under test/, and upload-sarif (same pinned github/codeql-action SHA) uploads the rest under the same category; paths-ignore (every rule) and query-filters (everywhere) rejected",
-    "The rule stays active in src/, tools/ and web/; every other rule stays active in test/: unit test plus the PR's CodeQL run still reporting src alerts #146 and #69"
+    "codeql.yml analyses with upload: failure-only, tools/codeql-sarif-filter.mjs drops only js/bad-code-sanitization results whose every location is under test/, and upload-sarif (same pinned github/codeql-action SHA) uploads the rest under the same category; paths-ignore (every rule) and query-filters (everywhere) rejected",
+    "The rule stays active in src/, tools/ and web/; every other rule stays active in test/: unit test; the PR CodeQL run still reports the src alerts of other rules (#146, #69); after the merge, the one src alert of this rule (src/browser-cdp-driver.ts, dismissed false positive) stays dismissed, not fixed"
   ],
   "dependsOn": [],
   "resources": [
