@@ -174,6 +174,7 @@ export function openReorderPr(
     const pushed = pushBranchAndOpenPr(
       {
         worktreePath,
+        repoPath: checkout,
         branch,
         baseBranch,
         title: proposal.title,
@@ -329,6 +330,7 @@ export function openPositionsPr(
     const pushed = pushBranchAndOpenPr(
       {
         worktreePath,
+        repoPath: checkout,
         branch,
         baseBranch,
         title: r.title,
@@ -449,6 +451,7 @@ export function openAreaEditPrs(
       const pushed = pushBranchAndOpenPr(
         {
           worktreePath,
+          repoPath: local,
           branch,
           baseBranch,
           title: answer.title,
@@ -547,7 +550,7 @@ function stepFilePrs<T extends { ref: string }>(options: {
       git(['-C', worktreePath, 'add', ...items.map((i) => i.path)]);
       git(['-C', worktreePath, 'commit', '-m', title]);
       const pushed = pushBranchAndOpenPr(
-        { worktreePath, branch, baseBranch, title, body: options.body(items) },
+        { worktreePath, repoPath: local, branch, baseBranch, title, body: options.body(items) },
         options.opener,
       );
       prUrls.push(pushed.prUrl);
@@ -757,7 +760,7 @@ export function openNewRecordPr(
         ].join('\n')
       : `${options.gap ? 'A new record drafted from a NERV Gap review proposal' : 'A new record drafted from the NERV Workshop search (it found no open work with these words)'}, approved by the owner.`;
     const pushed = pushBranchAndOpenPr(
-      { worktreePath, branch, baseBranch, title, body: `${what}\nFiles: ${files.join(', ')}` },
+      { worktreePath, repoPath: local, branch, baseBranch, title, body: `${what}\nFiles: ${files.join(', ')}` },
       options.opener,
     );
     return { prUrl: pushed.prUrl, branch, id, ids, title };

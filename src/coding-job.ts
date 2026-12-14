@@ -1,6 +1,6 @@
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync } from 'node:fs';
-import { delimiter, dirname, join, resolve } from 'node:path';
+import { existsSync, mkdirSync, readFileSync, statSync } from 'node:fs';
+import { basename, delimiter, dirname, join, resolve } from 'node:path';
 
 export interface AllowedCodingRepo {
   id: string;
@@ -55,10 +55,14 @@ export interface CodingJobPushRequest {
   title: string;
   body?: string;
   remote?: string;
+  /** B-376: the repository's own checkout; by default the one a coding job's worktree (`<repo>.worktrees/job-<id>`) belongs to. */
+  repoPath?: string;
 }
 
 export type CodingJobPrOpener = (opts: {
   worktreePath: string;
+  /** B-376: the repository's own checkout, where gh runs. */
+  repoPath: string;
   branch: string;
   baseBranch: string;
   remote: string;
@@ -101,7 +105,7 @@ export const GH_MISSING =
 
 /** Opens the PR with the GitHub CLI; a missing `gh` is a plain setup message, never ENOENT (B-196). */
 export function defaultPrOpener(
-  opts: { worktreePath: string; branch: string; baseBranch: string; title: string; body: string },
+  opts: { repoPath: string; branch: string; baseBranch: string; title: string; body: string },
   dirs: readonly string[] = toolDirs(),
 ): string {
   try {
@@ -109,16 +113,62 @@ export function defaultPrOpener(
       'gh',
       ['pr', 'create', '--head', opts.branch, '--base', opts.baseBranch, '--title', opts.title, '--body', opts.body],
       {
-        cwd: opts.worktreePath,
+        cwd: opts.repoPath,
         stdio: ['ignore', 'pipe', 'pipe'],
         encoding: 'utf8',
-        env: gitCommandEnv(process.env, dirs),
+        env: repositoryGitEnv(opts.repoPath, gitCommandEnv(process.env, dirs)),
       },
     ).trim();
   } catch (e) {
     if ((e as { code?: string }).code === 'ENOENT') throw new Error(GH_MISSING);
     throw e;
   }
+}
+
+/** B-376: the repository a coding job's worktree belongs to, from its path (`<repo>.worktrees/job-<id>`). */
+function jobRepoPath(worktreePath: string): string {
+  const parent = dirname(worktreePath);
+  if (!basename(worktreePath).startsWith('job-') || !parent.endsWith('.worktrees'))
+    throw new Error(`${worktreePath} is not a coding-job worktree; name the repository to push from.`);
+  return join(dirname(parent), basename(parent).slice(0, -'.worktrees'.length));
+}
+
+/**
+ * B-376: the environment for git and gh on the push and PR path. A job writes its worktree (its `.git` file too) and the
+ * common Git folder except its config and hooks, so git never runs in the worktree: it runs in the repository's own
+ * checkout with its Git folder named outright (a `commondir` planted there is ignored), its hooks and push guard are
+ * the checkout's, and no fsmonitor runs. A repository that reads per-worktree config, which the job could write, is
+ * refused.
+ */
+function repositoryGitEnv(repoPath: string, base: NodeJS.ProcessEnv = gitCommandEnv()): NodeJS.ProcessEnv {
+  const gitDir = join(resolve(repoPath), '.git');
+  if (!existsSync(gitDir) || !statSync(gitDir).isDirectory())
+    throw new Error(`${repoPath} has no .git folder: NERV pushes only from a repository's own checkout.`);
+  const worktreeConfig = execFileSync(
+    'git',
+    ['config', '--file', join(gitDir, 'config'), '--type=bool', '--default=false', 'extensions.worktreeConfig'],
+    { encoding: 'utf8', stdio: 'pipe' },
+  ).trim();
+  if (worktreeConfig === 'true')
+    throw new Error(
+      `${repoPath} sets extensions.worktreeConfig: a coding job could write the config git reads, so NERV does not push from it.`,
+    );
+  // After the config NERV's environment already passes: no fsmonitor, and no recursion into a submodule the job's
+  // index names (git would run it with that submodule's own Git folder and config).
+  const count = Number(base.GIT_CONFIG_COUNT) || 0;
+  const safe = { 'core.fsmonitor': 'false', 'diff.ignoreSubmodules': 'all' };
+  const config = Object.entries(safe).flatMap(([key, value], i) => [
+    [`GIT_CONFIG_KEY_${count + i}`, key],
+    [`GIT_CONFIG_VALUE_${count + i}`, value],
+  ]);
+  return {
+    ...base,
+    GIT_DIR: gitDir,
+    GIT_COMMON_DIR: gitDir,
+    GIT_WORK_TREE: resolve(repoPath),
+    GIT_CONFIG_COUNT: String(count + Object.keys(safe).length),
+    ...Object.fromEntries(config),
+  };
 }
 
 /**
@@ -138,12 +188,15 @@ export function pushBranchAndOpenPr(
   if (!branch || !baseBranch || !title) {
     throw new Error('branch, baseBranch, and title are required to push and open a PR.');
   }
-  execFileSync('git', ['-C', worktreePath, 'push', '-u', remote, branch], {
+  const repoPath = resolve(request.repoPath ?? jobRepoPath(worktreePath));
+  // B-376: the branch is pushed from the repository's own checkout, never from the job's worktree.
+  execFileSync('git', ['push', '-u', remote, branch], {
+    cwd: repoPath,
     stdio: ['ignore', 'pipe', 'pipe'],
     encoding: 'utf8',
-    env: gitCommandEnv(),
+    env: repositoryGitEnv(repoPath),
   });
-  const prUrl = opener({ worktreePath, branch, baseBranch, remote, title, body }).trim();
+  const prUrl = opener({ worktreePath, repoPath, branch, baseBranch, remote, title, body }).trim();
   if (!prUrl) {
     throw new Error('PR opener did not return a pull request URL.');
   }

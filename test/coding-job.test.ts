@@ -686,6 +686,39 @@ describe('B-376: an approved push or PR runs no code the job chose', () => {
     },
   );
 
+  it(
+    'does not recurse into a submodule the job wrote into the index',
+    { skip: process.platform === 'win32' },
+    async () => {
+      const { root, repoPath, remotePath } = setup();
+      const job = await runJob(repoPath, 'b376e');
+      // A folder in the checkout whose .git names a Git folder the job made (as a job can, through a linked worktree's
+      // commondir), with a clean filter; the job's index entry for it is a gitlink.
+      const evil = join(job.worktreePath, '.job-git');
+      evilGitDir(root, repoPath, evil);
+      execFileSync('git', [
+        'config',
+        '--file',
+        join(evil, 'config'),
+        'filter.job.clean',
+        `touch "${root}/ran-job-filter"; cat`,
+      ]);
+      mkdirSync(join(evil, 'info'), { recursive: true });
+      writeFileSync(join(evil, 'info', 'attributes'), '* filter=job\n');
+      const nested = join(repoPath, 'nested');
+      mkdirSync(nested);
+      writeFileSync(join(nested, '.git'), `gitdir: ${evil}\n`);
+      // Same size as the tracked file, so git must hash it (through the filter) to compare.
+      writeFileSync(join(nested, 'index.ts'), 'export const value = 9;\n');
+      const head = execFileSync('git', ['-C', repoPath, 'rev-parse', 'HEAD'], { encoding: 'utf8' }).trim();
+      execFileSync('git', ['-C', repoPath, 'update-index', '--add', '--cacheinfo', `160000,${head},nested`]);
+      const pushed = pushJob(job, fakeGh(root));
+      assert.equal(pushed.prUrl, 'https://example.invalid/org/repo/pull/7');
+      assert.ok(!existsSync(join(root, 'ran-job-filter')));
+      assert.ok(onRemote(remotePath, job.branch));
+    },
+  );
+
   it('refuses a worktree outside the coding-job layout when no repository is named', () => {
     assert.throws(
       () =>
