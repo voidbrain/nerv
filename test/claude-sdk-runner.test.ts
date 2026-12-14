@@ -9,6 +9,7 @@ import {
   type SdkQuery,
 } from '../src/claude-sdk-runner.ts';
 import { validateApiCredit } from '../src/config.ts';
+import { JOB_RULES } from '../src/job-commands.ts';
 
 /** An invented key: never a real one, never sent anywhere (the SDK below is a fake). */
 const FAKE_KEY = 'sk-ant-api03-FAKEFAKEFAKEFAKEFAKEFAKEFAKE0000';
@@ -109,8 +110,9 @@ describe('F-213-T02: a queue step on the Claude Agent SDK, billed to the API cre
     // and then runs in the default mode whatever is asked, so edits are allowed by canUseTool inside the worktree.
     assert.equal(options.env?.CLAUDE_CODE_SUBPROCESS_ENV_SCRUB, '1');
     assert.equal(options.permissionMode, 'default');
-    // The repository's own settings (hooks, MCP servers, allow rules) are not loaded: a step cannot widen its limits.
-    assert.deepEqual(options.settingSources, ['user']);
+    // B-385: no settings file is loaded, neither the repository's (a step cannot widen its limits) nor the owner's (their
+    // hooks, plugins and MCP servers are not the job's, and a failing user hook ended job coding-f-104-t02-ff022e81).
+    assert.deepEqual(options.settingSources, []);
     assert.deepEqual(options.tools, SDK_TOOLS);
     assert.equal(options.maxBudgetUsd, 1);
     assert.deepEqual(out, {
@@ -163,6 +165,53 @@ describe('F-213-T02: a queue step on the Claude Agent SDK, billed to the API cre
     assert.equal((await ask('Edit', {}))?.behavior, 'deny');
     assert.equal((await ask('Bash', { command: 'env' }))?.behavior, 'deny');
     assert.equal((await ask('Read', { file_path: '/home/owner/.nerv/seat-keys/api-credit' }))?.behavior, 'deny');
+  });
+
+  it('B-375: every Bash call passes the job command check before the permission rules, inside the sandbox', async () => {
+    const sdk = fakeSdk(() => success());
+    const { deps } = setup();
+    await createClaudeSdkRunner({ ...deps, query: sdk.query })('/tmp/wt', 'p', new AbortController().signal);
+    const { options } = sdk.calls[0]!;
+    const matcher = options.hooks?.PreToolUse?.[0];
+    assert.equal(matcher?.matcher, 'Bash');
+    assert.equal(matcher?.onFailure, 'block', 'a hook that fails blocks the command');
+    const decide = async (command: string) => {
+      const out = (await matcher!.hooks[0]!(
+        { hook_event_name: 'PreToolUse', tool_name: 'Bash', tool_input: { command } } as never,
+        't',
+        { signal: new AbortController().signal },
+      )) as { hookSpecificOutput?: { permissionDecision?: string; permissionDecisionReason?: string } };
+      return out.hookSpecificOutput;
+    };
+    assert.equal((await decide('npm test'))?.permissionDecision, 'allow');
+    assert.equal((await decide('git commit -m "Fix it"'))?.permissionDecision, 'allow');
+    const push = await decide('git push origin v1.0.0');
+    assert.equal(
+      push?.permissionDecision,
+      'deny',
+      "the owner's allow rule for git push origin v* does not reach a job",
+    );
+    assert.match(push?.permissionDecisionReason ?? '', /NERV pushes/);
+    for (const refused of ['curl https://example.invalid', 'cd ..', 'npm test && git push', 'node a.mjs /etc/hosts'])
+      assert.equal((await decide(refused))?.permissionDecision, 'deny', refused);
+    const ask = (command: string) =>
+      options.canUseTool!('Bash', { command }, {
+        signal: new AbortController().signal,
+        toolUseID: 't',
+        requestId: 'r',
+      } as never);
+    assert.equal((await ask('npm test'))?.behavior, 'allow');
+    assert.equal((await ask('git push'))?.behavior, 'deny');
+    // The code a command runs is confined too: no network but loopback, no command outside the sandbox.
+    // The job rules (who commits, who pushes, which commands run) go with the system prompt; the task prompt is unchanged.
+    assert.deepEqual(options.systemPrompt, { type: 'preset', preset: 'claude_code', append: JOB_RULES });
+    assert.match(JOB_RULES, /git commit/);
+    assert.match(JOB_RULES, /NERV pushes the branch and opens the PR after the owner approves/);
+    assert.equal(options.sandbox?.enabled, true);
+    assert.equal(options.sandbox?.failIfUnavailable, true);
+    assert.equal(options.sandbox?.allowUnsandboxedCommands, false);
+    assert.deepEqual(options.sandbox?.network?.allowedDomains, []);
+    assert.equal(options.sandbox?.network?.allowLocalBinding, true);
   });
 
   it('denies an edit through a symbolic link that leaves the worktree', async () => {

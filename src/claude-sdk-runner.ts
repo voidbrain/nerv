@@ -5,6 +5,7 @@ import { query as sdkQuery, type Options, type SDKMessage } from '@anthropic-ai/
 import { scrubAgentEnv } from './coding-agents.ts';
 import { gitCommandEnv, toolDirs, type CodingJobAgentRunner } from './coding-job.ts';
 import { redactOutput } from './coding-job-output.ts';
+import { JOB_RULES, jobCommandVerdict, jobHookOutput, jobSandbox } from './job-commands.ts';
 import { readSeatKey, seatKeyPath, writeSeatKey, type ApiCreditCaps } from './config.ts';
 import type { CreditGrant } from './api-credit-proxy.ts';
 
@@ -191,14 +192,39 @@ export function createClaudeSdkRunner(options: ClaudeSdkRunnerOptions): CodingJo
           tools: SDK_TOOLS,
           permissionMode: 'default',
           // As `claude -p --permission-mode acceptEdits`: edits inside the worktree run; a call the owner's allow rules
-          // do not already allow is denied.
-          canUseTool: async (toolName, input) =>
-            EDIT_TOOLS.has(toolName) && insideWorktree(worktree, input)
-              ? { behavior: 'allow', updatedInput: input }
-              : { behavior: 'deny', message: `${toolName} is not allowed in a NERV job.` },
-          // The owner's own settings only: the repository's hooks, MCP servers and allow rules are not loaded.
-          settingSources: ['user'],
-          systemPrompt: { type: 'preset', preset: 'claude_code' },
+          // do not already allow is denied. B-375: a Bash call is decided by the job command list alone, in the hook
+          // below, before any allow rule; here it gets the same answer.
+          canUseTool: async (toolName, input) => {
+            if (EDIT_TOOLS.has(toolName) && insideWorktree(worktree, input))
+              return { behavior: 'allow', updatedInput: input };
+            if (toolName === 'Bash') {
+              const v = jobCommandVerdict(String(input.command ?? ''), worktree);
+              if (v.ok) return { behavior: 'allow', updatedInput: input };
+              return { behavior: 'deny', message: v.why };
+            }
+            return { behavior: 'deny', message: `${toolName} is not allowed in a NERV job.` };
+          },
+          hooks: {
+            PreToolUse: [
+              {
+                matcher: 'Bash',
+                onFailure: 'block',
+                hooks: [
+                  async (input) =>
+                    jobHookOutput(
+                      ((input as { tool_input?: { command?: unknown } }).tool_input ?? {}).command,
+                      worktree,
+                    ),
+                ],
+              },
+            ],
+          },
+          // B-375: the code a command runs (tests and scripts the agent wrote) is confined as well.
+          sandbox: jobSandbox(worktree, env),
+          // B-385: no settings file: neither the repository's hooks, MCP servers and allow rules nor the owner's own
+          // (their hooks ran in the job session and one failed it). The rules a job needs are the options above.
+          settingSources: [],
+          systemPrompt: { type: 'preset', preset: 'claude_code', append: JOB_RULES },
           maxBudgetUsd: budget,
           abortController,
         },

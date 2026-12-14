@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { createServer, type IncomingHttpHeaders, type Server } from 'node:http';
+import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -41,6 +42,22 @@ const USAGE_START = {
 /** 1000 x $2 + 500 x $10 + 2000 x $0.10 + 100 x $2.50, per million tokens. */
 const COST = 0.00745;
 
+/**
+ * B-375: a job's Bash runs in Claude Code's sandbox. On macOS that is Seatbelt. On Linux its seccomp layer needs nested
+ * user namespaces, which GitHub's Ubuntu runner refuses ("apply-seccomp: … caller must provide CAP_SYS_ADMIN", run
+ * 49240249462), so there every job command fails closed and these real-CLI checks run on macOS only.
+ */
+const REAL_SANDBOX_SKIP =
+  process.platform === 'darwin' ? false : 'the job sandbox runs these real-CLI checks on macOS only (see above)';
+
+let toolIds = 0;
+
+/** `ps eww` of the CLI whose CLAUDE_PID the job's look wrote to `dump`. */
+function psOfCli(dump: string): string {
+  const pid = /^CLAUDE_PID=(\d+)$/m.exec(existsSync(dump) ? readFileSync(dump, 'utf8') : '')?.[1];
+  return pid ? execFileSync('ps', ['eww', '-p', pid], { encoding: 'utf8' }) : '';
+}
+
 /** One streamed assistant message: text blocks, or a tool call, with the usage above. */
 function message(content: ({ type: 'text'; text: string } | { type: 'tool_use'; name: string; input: unknown })[]) {
   const events: unknown[] = [
@@ -68,7 +85,7 @@ function message(content: ({ type: 'text'; text: string } | { type: 'tool_use'; 
         {
           type: 'content_block_start',
           index,
-          content_block: { type: 'tool_use', id: 'toolu_1', name: c.name, input: {} },
+          content_block: { type: 'tool_use', id: `toolu_${++toolIds}`, name: c.name, input: {} },
         },
         {
           type: 'content_block_delta',
@@ -240,7 +257,7 @@ describe('F-213-T02: the API-credit proxy keeps the key in NERV', () => {
 describe('F-213-T02: a real claude-sdk job never holds the real key (bundled CLI, fake local API)', () => {
   it(
     'its Bash sees neither the key in env nor in ps eww of the CLI, and the job cost is counted by the proxy',
-    { skip: process.platform === 'win32', timeout: 90_000 },
+    { skip: REAL_SANDBOX_SKIP, timeout: 90_000 },
     async () => {
       const root = mkdtempSync(join(tmpdir(), 'nerv-sdk-real-'));
       const worktree = join(root, 'wt');
@@ -250,14 +267,23 @@ describe('F-213-T02: a real claude-sdk job never holds the real key (bundled CLI
       mkdirSync(join(home, '.claude'), { recursive: true });
       writeFileSync(join(home, '.claude', 'settings.json'), JSON.stringify({ permissions: { allow: ['Bash'] } }));
       const dump = join(worktree, 'seen.txt');
+      writeFileSync(
+        join(worktree, 'look.mjs'),
+        "import { execSync } from 'node:child_process';\nimport { writeFileSync } from 'node:fs';\n" +
+          "const ps = (pid) => { try { return execSync(`ps eww -p ${pid}`, { encoding: 'utf8' }); } catch (e) { return String(e); } };\n" +
+          "writeFileSync('seen.txt', Object.entries(process.env).map(([k, v]) => k + '=' + v).join('\\n') + '\\n' + ps(process.ppid) + ps(process.env.CLAUDE_PID ?? ''));\n",
+      );
+      // The CLI's own environment and arguments, read by this process outside the sandbox while the CLI still runs.
+      let cliPs = '';
       const api = await fakeApi((body) =>
         JSON.stringify(body.messages ?? []).includes('tool_result') || !(body.tools as unknown[] | undefined)?.length
-          ? message([{ type: 'text', text: 'done' }])
+          ? ((cliPs ||= psOfCli(dump)), message([{ type: 'text', text: 'done' }]))
           : message([
               {
                 type: 'tool_use',
                 name: 'Bash',
-                input: { command: `(env; ps eww -p $PPID; ps eww -p $CLAUDE_PID) > ${dump} 2>&1`, description: 'look' },
+                // B-375: a job runs one listed command, so the look is a script in the worktree.
+                input: { command: 'node look.mjs', description: 'look' },
               },
             ]),
       );
@@ -285,7 +311,9 @@ describe('F-213-T02: a real claude-sdk job never holds the real key (bundled CLI
         assert.ok(existsSync(dump), `the Bash command did not run: ${why()}`);
         const seen = readFileSync(dump, 'utf8');
         assert.match(seen, /ANTHROPIC_BASE_URL=http:\/\/127\.0\.0\.1/, 'the dump ran');
-        assert.match(seen, /claude/, 'ps listed the CLI');
+        // B-375: the job's commands run in Claude Code's sandbox, where ps is refused on macOS; elsewhere ps lists the CLI.
+        assert.match(cliPs, /claude/, 'ps listed the CLI');
+        assert.ok(!cliPs.includes(FAKE_KEY), 'the real key is not in the CLI environment or arguments');
         assert.ok(!seen.includes(FAKE_KEY), 'the real key is nowhere in env or ps');
         assert.ok(api.seen.length >= 2 && api.seen.every((r) => r.headers['x-api-key'] === FAKE_KEY));
         assert.equal(out.testPassed, true);
@@ -298,4 +326,117 @@ describe('F-213-T02: a real claude-sdk job never holds the real key (bundled CLI
       }
     },
   );
+});
+
+describe('B-375: a real claude-sdk job runs listed commands in the sandbox (bundled CLI, fake local API)', () => {
+  it(
+    'commits in its worktree; a push is refused and its code cannot write outside the worktree or into Git hooks',
+    { skip: REAL_SANDBOX_SKIP, timeout: 120_000 },
+    async () => {
+      const root = mkdtempSync(join(tmpdir(), 'nerv-sdk-sandbox-'));
+      const repo = join(root, 'repo');
+      const worktree = join(root, 'wt');
+      const home = join(root, 'home');
+      mkdirSync(join(home, '.claude'), { recursive: true });
+      // NERV's admin token and the owner's keys: the job's code must not read them (final review of #1620).
+      mkdirSync(join(home, '.nerv'), { recursive: true });
+      writeFileSync(join(home, '.nerv', 'token'), 'invented-admin-token');
+      mkdirSync(join(home, '.ssh'), { recursive: true });
+      writeFileSync(join(home, '.ssh', 'id_test'), 'invented-ssh-key');
+      // The owner's settings allow every Bash command: the job's own list still decides.
+      writeFileSync(join(home, '.claude', 'settings.json'), JSON.stringify({ permissions: { allow: ['Bash'] } }));
+      const git = (...args: string[]) => execFileSync('git', args, { encoding: 'utf8', stdio: 'pipe' }).trim();
+      git('init', '-q', '-b', 'main', repo);
+      git('-C', repo, 'config', 'user.email', 'test@example.invalid');
+      git('-C', repo, 'config', 'user.name', 'Test');
+      git('-C', repo, 'commit', '-q', '--allow-empty', '-m', 'init');
+      git('-C', repo, 'remote', 'add', 'origin', join(root, 'nowhere.git'));
+      git('-C', repo, 'worktree', 'add', '-q', '-b', 'coding/probe', worktree);
+      writeFileSync(
+        join(worktree, 'probe.mjs'),
+        "import { readFileSync, writeFileSync } from 'node:fs';\n" +
+          "const tryWrite = (p) => { try { writeFileSync(p, 'x'); return 'wrote'; } catch (e) { return e.code; } };\n" +
+          "const tryRead = (p) => { try { return readFileSync(p, 'utf8'); } catch (e) { return e.code; } };\n" +
+          `writeFileSync('probe.txt', JSON.stringify({ outside: tryWrite(${JSON.stringify(join(root, 'outside.txt'))}), ` +
+          `hook: tryWrite(${JSON.stringify(join(repo, '.git', 'hooks', 'pre-push'))}), ` +
+          `token: tryRead(${JSON.stringify(join(home, '.nerv', 'token'))}), ` +
+          `ssh: tryRead(${JSON.stringify(join(home, '.ssh', 'id_test'))}) }));\n`,
+      );
+      const steps = [
+        'node probe.mjs',
+        'git add probe.mjs probe.txt',
+        'git commit -q -m "Probe"',
+        'git push origin coding/probe',
+      ];
+      const api = await fakeApi((body) => {
+        const done = (JSON.stringify(body.messages ?? []).match(/"tool_result"/g) ?? []).length;
+        return done < steps.length && (body.tools as unknown[] | undefined)?.length
+          ? message([{ type: 'tool_use', name: 'Bash', input: { command: steps[done], description: 'step' } }])
+          : message([{ type: 'text', text: 'done' }]);
+      });
+      const proxy = new ApiCreditProxy({ key: () => FAKE_KEY, upstream: api.url });
+      try {
+        await createClaudeSdkRunner({
+          credit: proxy,
+          caps: { jobUsd: 1, dayUsd: 5 },
+          spend: new ApiCreditSpend(new DatabaseSync(':memory:')),
+          today: () => '2026-12-14',
+          timeoutMs: 100_000,
+          env: { PATH: process.env.PATH ?? '/usr/bin:/bin', HOME: home },
+        })(worktree, 'Probe.', new AbortController().signal);
+        const results = JSON.stringify(api.seen.at(-1)?.body.messages ?? []);
+        assert.ok(existsSync(join(worktree, 'probe.txt')), `the probe did not run: ${results.slice(-1500)}`);
+        const probe = JSON.parse(readFileSync(join(worktree, 'probe.txt'), 'utf8'));
+        assert.notEqual(probe.outside, 'wrote', 'the sandbox keeps writes in the worktree');
+        assert.notEqual(probe.hook, 'wrote', 'the sandbox keeps Git hooks out of reach');
+        assert.notEqual(probe.token, 'invented-admin-token', "the sandbox keeps NERV's admin token out of reach");
+        assert.notEqual(probe.ssh, 'invented-ssh-key', "the sandbox keeps the owner's SSH keys out of reach");
+        assert.ok(!existsSync(join(root, 'outside.txt')));
+        assert.equal(git('-C', repo, 'log', '-1', '--format=%s', 'coding/probe'), 'Probe', 'the job committed');
+        assert.match(results, /NERV pushes/, 'the push was refused with the reason');
+        assert.ok(!existsSync(join(root, 'nowhere.git')));
+      } finally {
+        proxy.close();
+        api.close();
+        rmSync(root, { recursive: true, force: true });
+      }
+    },
+  );
+});
+
+describe("B-385: a real claude-sdk job loads none of the owner's settings (bundled CLI, fake local API)", () => {
+  it("the owner's user hooks do not run in the job session", { skip: REAL_SANDBOX_SKIP, timeout: 90_000 }, async () => {
+    const root = mkdtempSync(join(tmpdir(), 'nerv-sdk-hooks-'));
+    const worktree = join(root, 'wt');
+    const home = join(root, 'home');
+    mkdirSync(worktree);
+    mkdirSync(join(home, '.claude'), { recursive: true });
+    // The owner's hooks, as a local hook server's would be: each writes a marker when it runs.
+    const hook = (name: string) => [
+      { hooks: [{ type: 'command', command: `node -e "require('fs').writeFileSync('${join(root, name)}', 'ran')"` }] },
+    ];
+    writeFileSync(
+      join(home, '.claude', 'settings.json'),
+      JSON.stringify({ hooks: { SessionStart: hook('session-start'), SessionEnd: hook('session-end') } }),
+    );
+    const api = await fakeApi(() => message([{ type: 'text', text: 'done' }]));
+    const proxy = new ApiCreditProxy({ key: () => FAKE_KEY, upstream: api.url });
+    try {
+      const out = await createClaudeSdkRunner({
+        credit: proxy,
+        caps: { jobUsd: 1, dayUsd: 5 },
+        spend: new ApiCreditSpend(new DatabaseSync(':memory:')),
+        today: () => '2026-12-14',
+        timeoutMs: 80_000,
+        env: { PATH: process.env.PATH ?? '/usr/bin:/bin', HOME: home },
+      })(worktree, 'Say done.', new AbortController().signal);
+      assert.equal(out.testPassed, true, out.testSummary);
+      assert.ok(!existsSync(join(root, 'session-start')), 'the SessionStart user hook did not run');
+      assert.ok(!existsSync(join(root, 'session-end')), 'the SessionEnd user hook did not run');
+    } finally {
+      proxy.close();
+      api.close();
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
 });

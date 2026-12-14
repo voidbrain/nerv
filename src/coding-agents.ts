@@ -1,5 +1,6 @@
 import { spawn } from 'node:child_process';
 import { gitCommandEnv, toolDirs, type CodingJobAgentRunner } from './coding-job.ts';
+import { JOB_RULES, jobCliSettings } from './job-commands.ts';
 
 /**
  * F-090-T06: headless coding agent adapters (docs/decisions/coding-jobs.md). Each adapter builds the agent's exact
@@ -43,7 +44,17 @@ const DEFAULT_BIN: Record<CodingAgentKind, string> = { claude: 'claude', codex: 
 export function buildAgentCommand(kind: CodingAgentKind, input: AgentCommandInput): { file: string; args: string[] } {
   const file = DEFAULT_BIN[kind];
   if (kind === 'claude') {
+    // B-385: no settings file, neither the worktree's nor the owner's; B-375: the job command check and sandbox as
+    // settings, and the job rules (who commits, which commands run) with the system prompt.
     const args = ['-p', input.prompt, '--output-format', 'json', '--permission-mode', 'acceptEdits'];
+    args.push(
+      // As the Agent SDK passes an empty list.
+      '--setting-sources=',
+      '--settings',
+      jobCliSettings(input.worktree),
+      '--append-system-prompt',
+      JOB_RULES,
+    );
     if (input.maxBudgetUsd !== undefined) args.push('--max-budget-usd', String(input.maxBudgetUsd));
     if (input.model) args.push('--model', input.model);
     return { file, args };

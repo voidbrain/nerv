@@ -19,6 +19,9 @@ import {
   runnerAgent,
   stepRunner,
   validateQueueRunner,
+  runRowSummary,
+  runLine,
+  runAbout,
 } from '../src/queue-runs.ts';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -232,5 +235,58 @@ describe('F-185-T04: the runner a queue job uses', () => {
     } finally {
       rmSync(home, { recursive: true, force: true });
     }
+  });
+});
+
+// F-181-T38 (the approved mock's Run panel): a row's one line, "Run 2 agents", or a later run with its queue,
+// "Start 1 agent at tomorrow 01:00 · Queue C".
+describe('F-181-T38 run row summary', () => {
+  const w = messages.en;
+  const words = { now: w.rvRunNow, nowOne: w.rvRunNowOne, later: w.rvRunLater, queue: w.rvQueue };
+  it('says the agents that run now, and a later run with its time and queue', () => {
+    const rows = runRows({ queues: 2, runs: [{ runner: 'claude', model: 'default', start: AT + 3_600_000 }] }, AT);
+    const when = (at: number) => (at === AT + 3_600_000 ? 'tomorrow 01:00' : 'never');
+    assert.deepEqual(
+      rows.map((r) => runRowSummary(r, words, when)),
+      ['Run 2 agents', 'Start 1 agent at tomorrow 01:00 · Queue C'],
+    );
+    assert.equal(runRowSummary(runRows({ queues: 1 }, AT)[0]!, words, when), 'Run 1 agent');
+  });
+});
+
+// F-181-T32 (owner 2026-12-13, "2 ok"): while a batch panel takes the right column, one line keeps the runs and the
+// queues in parallel in words: "Run · 2 queues in parallel · Start 1 agent at tomorrow 01:00 · Queue C".
+describe('F-181-T32 run line', () => {
+  const words = (lang: 'en' | 'it') => {
+    const w = messages[lang];
+    return {
+      now: w.rvRunNow,
+      nowOne: w.rvRunNowOne,
+      later: w.rvRunLater,
+      queue: w.rvQueue,
+      title: w.rvRun,
+      queues: w.rvRunQueues,
+      queuesOne: w.rvRunQueuesOne,
+    };
+  };
+  const when = () => 'tomorrow 01:00';
+  it('says the queues in parallel, then each later run', () => {
+    const rows = runRows({ queues: 2, runs: [{ runner: 'claude', model: 'default', start: AT + 3_600_000 }] }, AT);
+    assert.equal(
+      runLine(rows, words('en'), when),
+      'Run · 2 queues in parallel · Start 1 agent at tomorrow 01:00 · Queue C',
+    );
+    assert.equal(runLine(runRows({ queues: 1 }, AT), words('en'), when), 'Run · 1 queue');
+    assert.equal(runLine(runRows({ queues: 3 }, AT), words('it'), when), 'Esecuzione · 3 code in parallelo');
+  });
+});
+
+// F-181-T30: each run row asks Misato about its agents: the chat opens with the row and its agents as its About line.
+describe('F-181-T30 run about', () => {
+  it('names the row and each of its agents', () => {
+    assert.equal(
+      runAbout('Run 2 agents', ['Queue A · claude · A·1, F-001-T04 now', 'Queue B · antigravity']),
+      'Run 2 agents: Queue A · claude · A·1, F-001-T04 now; Queue B · antigravity',
+    );
   });
 });

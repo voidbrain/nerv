@@ -7,6 +7,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, it } from 'node:test';
 import { summarize } from '../tools/test-timing-reporter.mjs';
+import { exitWithOwner } from './fixtures/exit-with-owner.ts';
 
 /** @type {string[]} */
 const dirs = [];
@@ -31,7 +32,7 @@ function files() {
     quick: write('quick.test.mjs', "test('quick', () => {});"),
     slow: write('slow.test.mjs', "test('slow', () => new Promise((done) => setTimeout(done, 300)));"),
     // Its test passes, but a leaked timer keeps the file's process alive: the run never ends on its own.
-    hung: write('hung.test.mjs', "test('leaks a timer', () => { setInterval(() => {}, 1000); });"),
+    hung: write('hung.test.mjs', `${exitWithOwner()}\ntest('leaks a timer', () => { setInterval(() => {}, 1000); });`),
     // Fails one test (and a subtest) while the hung file, started first, still holds the run.
     failing: write(
       'zfail.test.mjs',
