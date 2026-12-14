@@ -4,9 +4,10 @@
   "parent": "B-403",
   "title": "Split group F: the River suites to a new group H, three suites to G",
   "goal": "Split group F: the River suites to a new group H, three suites to G",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
-    "Group F and the new group H each run well under 150 s in browser-extended on two PRs"
+    "Group F and the new group H each run well under 150 s in browser-extended on two PRs",
+    "2026-12-14, implemented in #1701: the River suites in browser-workshop-h, three suites moved F to G; CI evidence pending"
   ],
   "dependsOn": [],
   "resources": [
@@ -30,7 +31,12 @@
     "agentHours": 0.5
   },
   "category": "code",
-  "prs": [],
+  "prs": [
+    {
+      "pr": 1701,
+      "note": "group H and the F to G move"
+    }
+  ],
   "areas": [
     "ci-and-tests"
   ]
