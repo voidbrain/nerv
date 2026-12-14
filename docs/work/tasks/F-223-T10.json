@@ -4,7 +4,7 @@
   "parent": "F-223",
   "title": "Tell the owner when a lane stops at its job count or expiry",
   "goal": "A lane that stops in live() (job count reached, expired) sends one inbox/Telegram message with the reason, as a stop on two failures already does",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "A lane stopped at its job count or at expiry sends one message naming the reason; a test covers both (design review of F-223-T07, 2026-12-14)",
     "The job-count notice names the steps the lane did not reach (owner 2026-12-14, \"1 yes\": --jobs N may be smaller than the listed steps, and the rest never run); the lane view (nerv lane list) only shows them as pending today."
@@ -37,6 +37,10 @@
     {
       "pr": 1683,
       "note": "recorded from the F-223-T07 design review"
+    },
+    {
+      "pr": 1689,
+      "note": "implemented"
     }
   ],
   "areas": [

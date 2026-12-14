@@ -4,7 +4,7 @@
   "parent": "B-387",
   "title": "A refused job leaves no worktree and offers no PR or follow-up actions",
   "goal": "A job the day cap refuses leaves no worktree or branch behind, and its job card offers neither Open the PR nor Ask for changes",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "The cap check runs before the worktree and branch are created (src/coding-job.ts creates them first, so every refusal leaves a coding/<id> worktree); the coding jobs card hides Open the PR and Ask for changes for a not_started job; a test for each. Found by the B-387-T01 design review, 2026-12-14"
   ],
@@ -36,6 +36,10 @@
     {
       "pr": 1668,
       "note": "recorded"
+    },
+    {
+      "pr": 1689,
+      "note": "implemented"
     }
   ],
   "areas": [
