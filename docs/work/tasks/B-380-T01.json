@@ -39,5 +39,12 @@
   ],
   "areas": [
     "backlog-integration"
+  ],
+  "relates": [
+    {
+      "step": "B-373-T01",
+      "kind": "distinct",
+      "why": "Each Harness release has its own reconcile step; this one moves the stamp 14.0.0 -> 14.1.0"
+    }
   ]
 }
