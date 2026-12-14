@@ -75,7 +75,7 @@ export class EvaDrainingError extends Error {
 
 const DRAIN_SCHEMA =
   'CREATE TABLE IF NOT EXISTS eva_drain(id INTEGER PRIMARY KEY CHECK(id=1),reason TEXT NOT NULL,started TEXT NOT NULL,' +
-  'owner INTEGER NOT NULL,owner_started TEXT NOT NULL)';
+  "owner INTEGER NOT NULL,owner_started TEXT NOT NULL,phase TEXT NOT NULL DEFAULT 'waiting')";
 
 /** The drain in force, or undefined: none, or its updater has exited. */
 export function activeDrain(
@@ -96,24 +96,40 @@ export function requestDrain(db: DatabaseSync, reason: string, now = new Date(),
     const held = activeDrain(db);
     if (held && held.owner !== owner)
       throw new Error(`An update is already draining NERV (pid ${held.owner}); wait for it or cancel its drain.`);
-    db.prepare('INSERT OR REPLACE INTO eva_drain VALUES(1,?,?,?,?)').run(
-      reason,
-      now.toISOString(),
-      owner,
-      processStarted(owner) ?? '',
-    );
+    db.prepare(
+      "INSERT OR REPLACE INTO eva_drain(id,reason,started,owner,owner_started,phase) VALUES(1,?,?,?,?,'waiting')",
+    ).run(reason, now.toISOString(), owner, processStarted(owner) ?? '');
     return { reason, started: now.toISOString(), owner };
   });
 }
 
-/** Ends the drain: this owner's only, or any (`nerv update --cancel-drain`). True when one was removed. */
+/**
+ * Ends the drain: this owner's, or any while it still waits (`nerv update --cancel-drain`). Once the update is past
+ * waiting a cancel removes nothing: a job started then could be killed by the stop. True when one was removed.
+ */
 export function clearDrain(db: DatabaseSync, owner?: number): boolean {
   if (!db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='eva_drain'").get()) return false;
   const r =
     owner === undefined
-      ? db.prepare('DELETE FROM eva_drain').run()
+      ? db.prepare("DELETE FROM eva_drain WHERE phase='waiting'").run()
       : db.prepare('DELETE FROM eva_drain WHERE owner=?').run(owner);
   return r.changes > 0;
+}
+
+/**
+ * The wait is over when no job runs: read and marked in one write transaction, so a cancel lands either before (the
+ * update stops) or after (it is refused). True when this owner's drain moved on to updating.
+ */
+export function drainUpdating(db: DatabaseSync, owner = process.pid): 'updating' | 'jobs' | 'gone' {
+  return transaction(db, () => {
+    if (activeDrain(db)?.owner !== owner) return 'gone';
+    const jobs =
+      !!db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='eva_jobs'").get() &&
+      !!db.prepare("SELECT 1 FROM eva_jobs WHERE state='running' LIMIT 1").get();
+    if (jobs) return 'jobs';
+    db.prepare("UPDATE eva_drain SET phase='updating' WHERE owner=?").run(owner);
+    return 'updating';
+  });
 }
 
 interface Row {

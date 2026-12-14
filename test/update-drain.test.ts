@@ -328,6 +328,7 @@ describe('F-226: the join, nerv update across the lifecycle and the job start ga
       const start = new Date('2026-12-14T10:00:00.000Z');
       let clock = start.getTime();
       let n = 0;
+      f.jobs.begin({ id: 'job-0', sortieId: s, key: 'coding:r0', hash: 'h' }, start);
       const life = lifecycle(f.dbPath);
       const result = await executeManualUpdate(
         updateDeps(f, life, () =>

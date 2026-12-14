@@ -224,9 +224,9 @@ export class StoreSorties {
   private refuseWhileDraining(id: string): void {
     const row = this.host.db
       .prepare(
-        'SELECT x.tool AS tool FROM approvals a JOIN actions x ON x.id=a.action_id WHERE a.id=? AND a.decision IS NULL',
+        'SELECT x.tool AS tool FROM approvals a JOIN actions x ON x.id=a.action_id WHERE a.id=? AND a.decision IS NULL AND a.expires>?',
       )
-      .get(id) as { tool: string } | undefined;
+      .get(id, new Date().toISOString()) as { tool: string } | undefined;
     if (!row || !STARTS_CODING_JOB.has(row.tool)) return;
     const drain = activeDrain(this.host.db);
     if (drain) throw new EvaDrainingError(drain, ' The card stays pending: approve it once the update is done.');

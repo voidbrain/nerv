@@ -99,7 +99,12 @@ export async function executeManualUpdate(
   try {
     return await updateOnce(deps, input, (r) => (release = r));
   } finally {
-    release?.();
+    // A drain left behind holds nothing once this process exits; the update's result must not be lost to it.
+    try {
+      release?.();
+    } catch {
+      /* the drain goes stale with this process */
+    }
   }
 }
 

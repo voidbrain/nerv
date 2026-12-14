@@ -9,7 +9,7 @@ import { macServiceHost } from './node-lifecycle-mac.ts';
 import { windowsServiceHost } from './node-lifecycle-windows.ts';
 import { lifecycleGit, nervUpdate } from './nerv-update.ts';
 import { writeUpdaterResult } from './updater-result.ts';
-import { markUpdaterRunning, markUpdaterStep } from './updater-status.ts';
+import { markUpdaterFailed, markUpdaterRunning, markUpdaterStep } from './updater-status.ts';
 import { drainingLine } from './update-drain.ts';
 
 const USAGE = 'Usage: nerv update [--check | --release-stop FENCE | --background | --cancel-drain]';
@@ -47,7 +47,7 @@ export async function updateCommand(args: string[], home: string): Promise<void>
       console.log(
         clearDrain(db)
           ? 'Drain cancelled: NERV starts coding jobs again; the waiting update stops without changing anything.'
-          : 'No drain is in progress; nothing was changed.',
+          : 'No drain is waiting (none, or the update is already past waiting and ends it itself); nothing was changed.',
       );
     } finally {
       db.close();
@@ -59,8 +59,10 @@ export async function updateCommand(args: string[], home: string): Promise<void>
     const log = join(home, 'updater.log');
     const child = spawn(process.execPath, [...process.execArgv, process.argv[1]!, 'update'], {
       detached: true,
+      windowsHide: true,
       stdio: ['ignore', openSync(log, 'a'), openSync(log, 'a')],
     });
+    if (!child.pid) throw Error('The background update did not start; nothing was changed. Run nerv update instead.');
     child.unref();
     console.log(
       `nerv update runs in the background (pid ${child.pid}); its output goes to ${log} and the inbox reports the result. \`nerv update --cancel-drain\` cancels a drain.`,
@@ -74,13 +76,14 @@ export async function updateCommand(args: string[], home: string): Promise<void>
       : process.platform === 'linux'
         ? linuxServiceHost(home)
         : macServiceHost(home);
+  let run: { channel: string; revision: string } | undefined;
   const report = await nervUpdate(
     {
       host,
       git: lifecycleGit,
       writeResult: (result) => writeUpdaterResult(home, result),
       // F-226: the Health page shows the run and, while it drains, which jobs it waits for.
-      onStart: (run) => markUpdaterRunning(home, run),
+      onStart: (started) => markUpdaterRunning(home, (run = started)),
       onDrainWait: (wait) => {
         const line = drainingLine(wait);
         console.log(line);
@@ -88,7 +91,11 @@ export async function updateCommand(args: string[], home: string): Promise<void>
       },
     },
     options,
-  );
+  ).catch((error: unknown) => {
+    // The Health page shows a failed run, never one left "running" (as nodes self-update does).
+    if (run) markUpdaterFailed(home, run, error);
+    throw error;
+  });
   console.log(report.lines.join('\n'));
   if (!report.ok) process.exitCode = 1;
 }
