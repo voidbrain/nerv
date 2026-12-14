@@ -50,7 +50,7 @@ import {
 } from './delivery-state.ts';
 import type { WorkerLease } from './worker-jobs.ts';
 import { credentialAges, DEFAULT_API_CREDIT_CAPS, readConfig } from './config.ts';
-import { createAgentRunner, type CodingAgentKind } from './coding-agents.ts';
+import { createAgentRunner, type CodingJobAgent } from './coding-agents.ts';
 import { approveStartBatch, startQueueStep, type StartStepParams, type StartStepReply } from './queue-start.ts';
 import { ApiCreditSpend, createClaudeSdkRunner, readApiCreditKey } from './claude-sdk-runner.ts';
 import { ApiCreditProxy } from './api-credit-proxy.ts';
@@ -233,7 +233,7 @@ export class Store {
   }
   codingPrOpener?: CodingJobPrOpener;
   /** F-185-T04: tests (and the nervous process under the test runner only) replace the agent here; never the service. */
-  codingAgentRunner?: (agent: CodingAgentKind, model?: string) => CodingJobAgentRunner;
+  codingAgentRunner?: (agent: CodingJobAgent, model?: string) => CodingJobAgentRunner;
   private codingJobsValue?: CodingJobs;
   /** F-090-T07: headless coding jobs over config.json codingRepos; results land in the inbox. Tests may assign one. */
   get codingJobs(): CodingJobs | undefined {
