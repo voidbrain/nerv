@@ -36,7 +36,7 @@ function nervousRecorder(failBrief = false) {
   const nervous = {
     call: async (method: string, params: Record<string, unknown>) => {
       calls.push({ method, params });
-      if (failBrief && method === 'inbox.brief') throw new Error('database is locked');
+      if (failBrief && method === 'inbox.notice') throw new Error('database is locked');
       return {};
     },
   } as unknown as ProcessClient;
@@ -45,7 +45,7 @@ function nervousRecorder(failBrief = false) {
 
 const grant = (server = BLUEPRINTS_SERVER, tool = 'bom_check') => ({ server, tool, fingerprint: 'f' });
 
-async function run(options: { args?: string[]; server?: string; failBrief?: boolean } = {}) {
+async function run(options: { args?: string[]; server?: string; failBrief?: boolean; deliverInbox?: boolean } = {}) {
   const { nervous, calls } = nervousRecorder(options.failBrief);
   const out = await callGrantedMcp({
     nervous,
@@ -55,6 +55,7 @@ async function run(options: { args?: string[]; server?: string; failBrief?: bool
     tool: `${options.server ?? BLUEPRINTS_SERVER}.bom_check`,
     granted: grant(options.server),
     args: { blueprint: 'toy-glider' },
+    ...(options.deliverInbox === false ? { deliverInbox: false } : {}),
   });
   return { out, calls };
 }
@@ -64,9 +65,10 @@ test('F-159-T07: a granted bom_check that finds parts missing delivers its inbox
   assert.equal(out.error, undefined);
   assert.deepEqual(
     calls.map((c) => c.method),
-    ['inbox.brief', 'actions.finished'],
+    ['inbox.notice', 'actions.finished'],
   );
-  assert.deepEqual(calls[0]!.params, { message: CONTRACT.inbox });
+  // Review: the item says where it comes from (the text is an MCP server's), and is a notice, not the daily brief.
+  assert.deepEqual(calls[0]!.params, { sortieId: 's1', message: `Blueprints: ${CONTRACT.inbox}` });
   assert.match(CONTRACT.inbox, /still lacks 3 parts/);
 });
 
@@ -79,6 +81,36 @@ test('F-159-T07: nothing missing, or another server answering an inbox field, de
     (await run({ server: 'grover' })).calls.map((c) => c.method),
     ['actions.finished'],
   );
+  // Review: a call made for another base (runtime-peers) never writes into this base's inbox.
+  assert.deepEqual(
+    (await run({ deliverInbox: false })).calls.map((c) => c.method),
+    ['actions.finished'],
+  );
+});
+
+test('F-159-T07: the notice is delivered once a day per text and never counts as the daily brief', async () => {
+  const { Store } = await import('../src/store.ts');
+  const store = new Store(':memory:');
+  try {
+    store.db
+      .prepare("INSERT INTO sorties(id,source,title,trust,status,created) VALUES('s1','chat','bom','owner','done',?)")
+      .run('2030-01-01T09:00:00Z');
+    const now = new Date('2030-01-01T10:00:00Z');
+    assert.equal(store.toolNotice('s1', 'Blueprints: lacks 1 part', now), true);
+    assert.equal(store.toolNotice('s1', 'Blueprints: lacks 1 part', now), false, 'the same text the same day');
+    const items = (store.inbox() as { kind: string; message: string }[]).filter((d) =>
+      d.message.startsWith('Blueprints'),
+    );
+    assert.deepEqual(
+      items.map((d) => d.kind),
+      ['brief'],
+    );
+    assert.equal(store.lastBrief(), null, 'the daily brief is still due');
+    assert.equal(store.toolNotice('s1', 'Blueprints: lacks 1 part', new Date('2030-01-02T10:00:00Z')), true);
+    assert.throws(() => store.toolNotice('s1', '', now), /1–4000/);
+  } finally {
+    store.close();
+  }
 });
 
 test('F-159-T07: an inbox item that cannot be written makes the call an error the ledger records', async () => {
