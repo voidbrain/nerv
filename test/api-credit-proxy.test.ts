@@ -44,6 +44,12 @@ const COST = 0.00745;
 
 let toolIds = 0;
 
+/** `ps eww` of the CLI whose CLAUDE_PID the job's look wrote to `dump`. */
+function psOfCli(dump: string): string {
+  const pid = /^CLAUDE_PID=(\d+)$/m.exec(existsSync(dump) ? readFileSync(dump, 'utf8') : '')?.[1];
+  return pid ? execFileSync('ps', ['eww', '-p', pid], { encoding: 'utf8' }) : '';
+}
+
 /** One streamed assistant message: text blocks, or a tool call, with the usage above. */
 function message(content: ({ type: 'text'; text: string } | { type: 'tool_use'; name: string; input: unknown })[]) {
   const events: unknown[] = [
@@ -259,9 +265,11 @@ describe('F-213-T02: a real claude-sdk job never holds the real key (bundled CLI
           "const ps = (pid) => { try { return execSync(`ps eww -p ${pid}`, { encoding: 'utf8' }); } catch (e) { return String(e); } };\n" +
           "writeFileSync('seen.txt', Object.entries(process.env).map(([k, v]) => k + '=' + v).join('\\n') + '\\n' + ps(process.ppid) + ps(process.env.CLAUDE_PID ?? ''));\n",
       );
+      // The CLI's own environment and arguments, read by this process outside the sandbox while the CLI still runs.
+      let cliPs = '';
       const api = await fakeApi((body) =>
         JSON.stringify(body.messages ?? []).includes('tool_result') || !(body.tools as unknown[] | undefined)?.length
-          ? message([{ type: 'text', text: 'done' }])
+          ? ((cliPs ||= psOfCli(dump)), message([{ type: 'text', text: 'done' }]))
           : message([
               {
                 type: 'tool_use',
@@ -296,7 +304,8 @@ describe('F-213-T02: a real claude-sdk job never holds the real key (bundled CLI
         const seen = readFileSync(dump, 'utf8');
         assert.match(seen, /ANTHROPIC_BASE_URL=http:\/\/127\.0\.0\.1/, 'the dump ran');
         // B-375: the job's commands run in Claude Code's sandbox, where ps is refused on macOS; elsewhere ps lists the CLI.
-        assert.match(seen, /claude|not permitted/, 'ps listed the CLI or the sandbox refused it');
+        assert.match(cliPs, /claude/, 'ps listed the CLI');
+        assert.ok(!cliPs.includes(FAKE_KEY), 'the real key is not in the CLI environment or arguments');
         assert.ok(!seen.includes(FAKE_KEY), 'the real key is nowhere in env or ps');
         assert.ok(api.seen.length >= 2 && api.seen.every((r) => r.headers['x-api-key'] === FAKE_KEY));
         assert.equal(out.testPassed, true);
@@ -321,6 +330,11 @@ describe('B-375: a real claude-sdk job runs listed commands in the sandbox (bund
       const worktree = join(root, 'wt');
       const home = join(root, 'home');
       mkdirSync(join(home, '.claude'), { recursive: true });
+      // NERV's admin token and the owner's keys: the job's code must not read them (final review of #1620).
+      mkdirSync(join(home, '.nerv'), { recursive: true });
+      writeFileSync(join(home, '.nerv', 'token'), 'invented-admin-token');
+      mkdirSync(join(home, '.ssh'), { recursive: true });
+      writeFileSync(join(home, '.ssh', 'id_test'), 'invented-ssh-key');
       // The owner's settings allow every Bash command: the job's own list still decides.
       writeFileSync(join(home, '.claude', 'settings.json'), JSON.stringify({ permissions: { allow: ['Bash'] } }));
       const git = (...args: string[]) => execFileSync('git', args, { encoding: 'utf8', stdio: 'pipe' }).trim();
@@ -332,10 +346,13 @@ describe('B-375: a real claude-sdk job runs listed commands in the sandbox (bund
       git('-C', repo, 'worktree', 'add', '-q', '-b', 'coding/probe', worktree);
       writeFileSync(
         join(worktree, 'probe.mjs'),
-        "import { writeFileSync } from 'node:fs';\n" +
+        "import { readFileSync, writeFileSync } from 'node:fs';\n" +
           "const tryWrite = (p) => { try { writeFileSync(p, 'x'); return 'wrote'; } catch (e) { return e.code; } };\n" +
+          "const tryRead = (p) => { try { return readFileSync(p, 'utf8'); } catch (e) { return e.code; } };\n" +
           `writeFileSync('probe.txt', JSON.stringify({ outside: tryWrite(${JSON.stringify(join(root, 'outside.txt'))}), ` +
-          `hook: tryWrite(${JSON.stringify(join(repo, '.git', 'hooks', 'pre-push'))}) }));\n`,
+          `hook: tryWrite(${JSON.stringify(join(repo, '.git', 'hooks', 'pre-push'))}), ` +
+          `token: tryRead(${JSON.stringify(join(home, '.nerv', 'token'))}), ` +
+          `ssh: tryRead(${JSON.stringify(join(home, '.ssh', 'id_test'))}) }));\n`,
       );
       const steps = [
         'node probe.mjs',
@@ -364,6 +381,8 @@ describe('B-375: a real claude-sdk job runs listed commands in the sandbox (bund
         const probe = JSON.parse(readFileSync(join(worktree, 'probe.txt'), 'utf8'));
         assert.notEqual(probe.outside, 'wrote', 'the sandbox keeps writes in the worktree');
         assert.notEqual(probe.hook, 'wrote', 'the sandbox keeps Git hooks out of reach');
+        assert.notEqual(probe.token, 'invented-admin-token', "the sandbox keeps NERV's admin token out of reach");
+        assert.notEqual(probe.ssh, 'invented-ssh-key', "the sandbox keeps the owner's SSH keys out of reach");
         assert.ok(!existsSync(join(root, 'outside.txt')));
         assert.equal(git('-C', repo, 'log', '-1', '--format=%s', 'coding/probe'), 'Probe', 'the job committed');
         assert.match(results, /NERV pushes/, 'the push was refused with the reason');
