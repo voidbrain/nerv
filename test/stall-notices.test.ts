@@ -59,6 +59,7 @@ const input = (over: Partial<StallInput> = {}): StallInput => ({
   landers: new Set(),
   landCards: new Set(),
   settings: {},
+  nights: [],
   health: [],
   ...over,
 });
@@ -113,9 +114,9 @@ describe('scanStalls (F-191-T01)', () => {
     const start = Date.parse('2026-12-14T14:00:00Z');
     const settings = {
       runs: [{ runner: 'claude' as const, model: 'default', start }],
-      night: { hours: 6, model: 'm' },
     };
-    assert.deepEqual(keys(input({ nodes: null, settings })), []);
+    const nights = [{ queue: 3, from: '23:00', to: '05:00', steps: ['alpha:A'] }];
+    assert.deepEqual(keys(input({ nodes: null, settings, nights })), []);
   });
 
   it('a queue with no ready agent step to run is not late', () => {
@@ -157,21 +158,31 @@ describe('scanStalls (F-191-T01)', () => {
     assert.deepEqual(queueKeys(input({ settings: later })), []);
   });
 
-  it('the night queue that did not start at 23:00 is a stall during its hours', () => {
-    const settings = { night: { hours: 6, model: 'default' } };
+  // F-170-T15: each night queue from its own start time, and only with a confirmed batch (a draft does not run).
+  it('a night queue with a confirmed batch that did not start is a stall during its hours', () => {
+    const nights = [{ queue: 3, from: '23:00', to: '05:00', steps: ['alpha:A'] }];
     const at = (iso: string, over: Partial<StallInput> = {}) =>
-      scanStalls(input({ now: new Date(iso), settings, ...over })).stalls.filter((s) => s.kind === 'queue');
+      scanStalls(input({ now: new Date(iso), nights, ...over })).stalls.filter((s) => s.kind === 'queue');
     assert.deepEqual(at('2026-12-14T23:30:00Z'), [
-      { key: 'night:2026-12-14', kind: 'queue', night: true, since: '2026-12-14T23:00:00.000Z', what: [] },
+      { key: 'night:3:2026-12-14', kind: 'queue', night: true, since: '2026-12-14T23:00:00.000Z', what: [] },
     ]);
     assert.deepEqual(
       at('2026-12-15T02:00:00Z').map((s) => s.key),
-      ['night:2026-12-14'],
+      ['night:3:2026-12-14'],
     );
     assert.deepEqual(at('2026-12-15T06:00:00Z'), []);
     assert.deepEqual(at('2026-12-14T22:00:00Z'), []);
     const jobs = [{ state: 'running' as const, started: '2026-12-14T23:01:00Z' }];
     assert.deepEqual(at('2026-12-15T02:00:00Z', { jobs }), []);
+    // Its own hours: a night from 01:00 to 04:00 is late at 01:30, not at 23:30.
+    const late = [{ queue: 4, from: '01:00', to: '04:00', steps: ['alpha:A'] }];
+    assert.deepEqual(at('2026-12-14T23:30:00Z', { nights: late }), []);
+    assert.deepEqual(
+      at('2026-12-15T01:30:00Z', { nights: late }).map((s) => s.key),
+      ['night:4:2026-12-15'],
+    );
+    // A night queue with only a draft does not run: nothing is late.
+    assert.deepEqual(at('2026-12-14T23:30:00Z', { nights: [{ ...nights[0]!, steps: [] }] }), []);
   });
 
   it('a late queue says it alone: no idle notice beside it', () => {

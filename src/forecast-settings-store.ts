@@ -1,5 +1,5 @@
 /**
- * F-170-T10: the forecast settings the owner saves (queues, hours a day, the night queue, the kept sessions; F-186-T02:
+ * F-170-T10: the forecast settings the owner saves (queues, hours a day, the kept sessions; F-186-T02:
  * days off, holidays and emptied evenings) in NERV's
  * SQLite, so the Mac, the phone and the service read one calendar. Operational state, not git. Plain TypeScript.
  */
@@ -13,7 +13,6 @@ const MAX_KEPT = 2000;
 const KEYS = new Set([
   'queues',
   'hoursPerDay',
-  'night',
   'confirmed',
   'times',
   'off',
@@ -30,7 +29,7 @@ export function parseForecastSettings(value: unknown): Partial<ForecastSettings>
   const v = value as Record<string, unknown> | null;
   if (!v || typeof v !== 'object' || Array.isArray(v) || Object.keys(v).some((k) => !KEYS.has(k)))
     throw new Error(
-      'Forecast settings take queues, hoursPerDay, night, confirmed, times, off, weeklyOff, holidays, emptied and runs.',
+      'Forecast settings take queues, hoursPerDay, confirmed, times, off, weeklyOff, holidays, emptied and runs.',
     );
   const out: Partial<ForecastSettings> = {};
   if (v.queues !== undefined) {
@@ -41,21 +40,6 @@ export function parseForecastSettings(value: unknown): Partial<ForecastSettings>
   if (v.hoursPerDay !== undefined) {
     if (!inRange(v.hoursPerDay, 0.5, 24)) throw new Error('hoursPerDay is from 0.5 to 24.');
     out.hoursPerDay = v.hoursPerDay as number;
-  }
-  if (v.night !== undefined) {
-    const n = v.night as Record<string, unknown> | null;
-    if (n === null) out.night = null;
-    else if (
-      !n ||
-      typeof n !== 'object' ||
-      Object.keys(n).some((k) => k !== 'hours' && k !== 'model') ||
-      !inRange(n.hours, 0.5, 10) ||
-      typeof n.model !== 'string' ||
-      !n.model.trim() ||
-      n.model.length > 60
-    )
-      throw new Error('night is null, or hours from 0.5 to 10 and a model name of up to 60 characters.');
-    else out.night = { hours: n.hours as number, model: n.model.trim() };
   }
   if (v.confirmed !== undefined) {
     const c = v.confirmed as Record<string, unknown> | null;
@@ -128,7 +112,10 @@ export class ForecastSettingsStore {
   get(): Partial<ForecastSettings> {
     const row = this.db.prepare('SELECT settings FROM forecast_settings WHERE id = 1').get() as
       { settings: string } | undefined;
-    return row ? (JSON.parse(row.settings) as Partial<ForecastSettings>) : {};
+    if (!row) return {};
+    // F-170-T15: the single night setting before night queues (src/night-queues.ts) is no longer read or saved.
+    const { night: _old, ...saved } = JSON.parse(row.settings) as Partial<ForecastSettings> & { night?: unknown };
+    return saved;
   }
 
   /** Replaces the saved settings with checked ones. */

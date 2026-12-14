@@ -82,6 +82,9 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
       repos: [{ id: 'alpha', emoji: null, label: 'Alpha' }],
     });
     const store = new Store(':memory:', undefined, { home });
+    // F-170-T15: a night queue with one drafted step, so a night is drawn.
+    store.queues().setNight(3, { runner: 'claude', model: 'default', from: '23:00', to: '05:00' });
+    store.queues().addDraft(3, 'alpha:F-001-T011');
     Object.assign(store, {
       liveIndexGraph: () => ({ state: 'ready', screen: 'http://127.0.0.1/', snapshot, unknown, graph }),
     });
@@ -134,6 +137,8 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         assert.match(all, /docs/);
         // F-170-T14: every step the filters leave, without Expand all (it pages the list views, not the Timeline).
         assert.match(all, /Invented step 12/, 'the Timeline is not cut to the 10-step window');
+        // F-170-T15: a step in a night queue's draft runs in that queue's nights.
+        assert.match(all, new RegExp(`F-001-T011 · Invented step 11 · ${language === 'it' ? 'notte' : 'night'} C`));
         // B-327 (owner 2026-12-11: "3 scrollbars?" and "keep the buttons at the top of the table"; this replaces the
         // forecast's own scroll box): one vertical scroll at 1440 and 390 px, the Gantt scrolling only sideways; the
         // Forecast title once; every control of the forecast in the Gantt's bar above the chart, none below it.
@@ -248,10 +253,27 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         for (let i = 0; i < 50 && !store.forecastSettings().get().confirmed; i++)
           await new Promise((d) => setTimeout(d, 100));
         assert.equal(Object.keys(store.forecastSettings().get().confirmed ?? {}).length, 1);
-        // Night runs on: the calendar shows a night with its model.
-        await evaluate(`document.querySelector('[data-testid="tl-night"]').click()`);
-        await until(`!!document.querySelector('[data-testid="tl-night-model"]')`, 5000);
-        await until(`document.querySelector('nerv-timeline bx-calendar').innerText.includes('local')`, 5000);
+        // F-170-T15: queue 3 is a night queue with a drafted step: the calendar shows its night with its queue and model,
+        // the draft said in words; + Queue at night marks the next free queue night, with a model from the pick list.
+        await until(`document.querySelectorAll('[data-testid="tl-night"]').length === 1`, 5000);
+        await until(
+          `(() => { const t = document.querySelector('nerv-timeline bx-calendar').innerText; return t.includes(${JSON.stringify(language === 'it' ? 'Coda C · default' : 'Queue C · default')}) && t.includes(${JSON.stringify(language === 'it' ? 'bozza' : 'draft')}); })()`,
+          5000,
+        );
+        assert.equal(await evaluate(`document.querySelector('[data-testid="tl-night-model"]').tagName`), 'SELECT');
+        await evaluate(`document.querySelector('[data-testid="tl-night-add"]').click()`);
+        await until(`document.querySelectorAll('[data-testid="tl-night"]').length === 2`, 5000);
+        assert.deepEqual(
+          store
+            .queues()
+            .nights()
+            .map((n) => [n.queue, n.from, n.to]),
+          // Two day queues were saved above: the next free queue after them and queue 3 is queue 4.
+          [
+            [3, '23:00', '05:00'],
+            [4, '23:00', '05:00'],
+          ],
+        );
 
         await evaluate(AXE_SOURCE);
         // axe cannot decide the gantt's ticks (covered by the bars) nor the group arrow glyph; textContrast measures them.

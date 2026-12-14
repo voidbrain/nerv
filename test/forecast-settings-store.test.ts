@@ -1,4 +1,4 @@
-// F-170-T10: the forecast settings (queues, hours a day, the night queue, kept sessions) live in NERV's SQLite, so
+// F-170-T10: the forecast settings (queues, hours a day, kept sessions) live in NERV's SQLite, so
 // every device and the service read one calendar. Checked input; invalid input refused. Invented data only.
 import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
@@ -10,7 +10,6 @@ import { Store } from '../src/store.ts';
 const good = {
   queues: 2,
   hoursPerDay: 6,
-  night: { hours: 5, model: 'local' },
   confirmed: { 'alpha:F-001-T02': '2030-01-08' },
   // F-170-T30: a kept step's time of day.
   times: { 'alpha:F-001-T02': '09:00' },
@@ -25,7 +24,6 @@ describe('F-170-T10 forecast settings', () => {
   it('takes each setting in its range, and refuses anything else', () => {
     assert.deepEqual(parseForecastSettings(good), good);
     assert.deepEqual(parseForecastSettings({}), {});
-    assert.deepEqual(parseForecastSettings({ night: null }), { night: null });
     for (const bad of [
       null,
       [],
@@ -34,10 +32,8 @@ describe('F-170-T10 forecast settings', () => {
       { queues: 9 },
       { hoursPerDay: 0 },
       { hoursPerDay: 25 },
-      { night: { hours: 11, model: 'local' } },
-      { night: { hours: 5, model: '' } },
-      { night: { hours: 5, model: 'm'.repeat(61) } },
-      { night: { hours: 5, model: 'local', extra: 1 } },
+      // F-170-T15: nights are night queues now (src/night-queues.ts), not a forecast setting.
+      { night: { hours: 5, model: 'local' } },
       { confirmed: { 'alpha:F-001-T02': 'Tuesday' } },
       { confirmed: [] },
       { times: { 'alpha:F-001-T02': '9am' } },
@@ -63,6 +59,16 @@ describe('F-170-T10 forecast settings', () => {
     assert.deepEqual(store.get(), good);
     store.save({ queues: 1 });
     assert.deepEqual(store.get(), { queues: 1 });
+  });
+
+  it('F-170-T15: drops a night setting saved before night queues, so the next save is not refused', () => {
+    const db = new DatabaseSync(':memory:');
+    const store = new ForecastSettingsStore(db);
+    db.prepare('INSERT INTO forecast_settings(id, settings) VALUES(1, ?)').run(
+      JSON.stringify({ queues: 2, night: { hours: 6, model: 'local' } }),
+    );
+    assert.deepEqual(store.get(), { queues: 2 });
+    assert.deepEqual(store.save(store.get()), { queues: 2 });
   });
 
   it('is served: GET and PUT /api/live-index/forecast-settings; a bad PUT is refused', async () => {

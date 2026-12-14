@@ -9,6 +9,7 @@ import { isOwnersStep, type WorkGraphNode } from './live-index.ts';
 import type { WorkshopArea } from './workshop-areas.ts';
 import { sessionAllowed } from './availability.ts';
 import type { QueueRun } from './queue-runs.ts';
+import { nightLength, placeInNights, type NightBatch } from './night-queues.ts';
 
 const DAY = 86_400_000;
 /** The owner's evening session (owner decision 2, F-170-T08): starts at 19:00 local time, 30 minutes long. */
@@ -23,8 +24,6 @@ export interface ForecastSettings {
   queues: number;
   /** Agent hours one queue delivers per calendar day. */
   hoursPerDay: number;
-  /** F-170-T03: the night queue: agent hours it runs each night from 23:00, and on which model; null when off. */
-  night?: { hours: number; model: string } | null;
   /** F-170-T03: the owner's own session days (YYYY-MM-DD) by step id: confirmed, never moved by the forecast. */
   confirmed?: Readonly<Record<string, string>>;
   /** F-170-T30: the time of day (HH:MM) a kept step's session starts, by step id; 19:00 when it has none. */
@@ -40,9 +39,6 @@ export interface ForecastSettings {
   /** F-185-T10: the queues added with their runner, model, start and length. */
   runs?: readonly QueueRun[];
 }
-
-/** F-170-T03: night runs start at 23:00 local time. */
-export const NIGHT_HOUR = 23;
 
 export interface Speed {
   /** Agent hours per day of one queue: the last 14 days' total over the queues that ran; null when nothing landed. */
@@ -70,8 +66,10 @@ export interface ForecastItem {
   areaRank: number | null;
   pinned: boolean;
   lane: 'agent' | 'owner';
-  /** 1-based queue for agent steps; 0 for the owner's sessions; -1 for the night queue. */
+  /** 1-based queue for agent steps; 0 for the owner's sessions. */
   queue: number;
+  /** F-170-T15: the step is in a night queue's batch or draft. */
+  night?: boolean;
   start: number;
   /** Landing with the median ratio, and with the 80th percentile. */
   end: number;
@@ -92,10 +90,20 @@ export interface ForecastSession {
   confirmed: boolean;
 }
 
+/** F-170-T15: one night of a night queue: its steps (the confirmed batch's, then the draft's) and the hours they fill. */
 export interface ForecastNight {
+  /** The day the night starts (YYYY-MM-DD). */
   day: string;
+  queue: number;
+  model: string;
+  from: string;
+  to: string;
   items: string[];
+  /** The steps of `items` still in the draft: they run only after Confirm batch. */
+  drafts: string[];
   hours: number;
+  /** The hours the night runs. */
+  of: number;
 }
 
 export interface Forecast {
@@ -164,46 +172,13 @@ function timeOf(t: number): string {
   return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
 }
 
-/** When the night queue, free from `from`, finishes `hours` of work in nights of `perNight` hours from 23:00. */
-function nightRun(from: number, hours: number, perNight: number, used: Map<number, number>) {
-  let night = new Date(from);
-  night.setHours(NIGHT_HOUR, 0, 0, 0);
-  // Before 23:00, the night that began yesterday may still be running (03:00 is inside it).
-  if (night.getTime() > from && from < night.getTime() - DAY + perNight * 3_600_000)
-    night = new Date(night.getTime() - DAY);
-  else if (night.getTime() + perNight * 3_600_000 <= from) night = new Date(night.getTime() + DAY);
-  let left = hours;
-  let start = -1;
-  let end = night.getTime();
-  const nights: { at: number; hours: number }[] = [];
-  for (let guard = 0; guard < 400; guard++) {
-    const at = night.getTime();
-    const done = used.get(at) ?? 0;
-    const room = perNight - done;
-    if (room > 0) {
-      const begin = Math.max(at + done * 3_600_000, from);
-      const take = Math.min(room, left, (at + perNight * 3_600_000 - begin) / 3_600_000);
-      if (take > 0) {
-        if (start < 0) start = begin;
-        used.set(at, done + take);
-        nights.push({ at, hours: take });
-        left -= take;
-        end = begin + take * 3_600_000;
-      }
-    }
-    if (left <= 1e-9) break;
-    night = new Date(at + DAY);
-  }
-  return { start: start < 0 ? end : start, end, nights };
-}
-
 type Slot = {
   start: number;
   end: number;
   queue: number;
   atLeast: boolean;
   session?: number;
-  nights?: { at: number; hours: number }[];
+  nights?: { at: number; hours: number; queue: number }[];
   missed?: string;
 };
 
@@ -213,10 +188,11 @@ function schedule(
   ratio: number,
   now: number,
   landingMs: (repos: ReadonlySet<string>) => number,
+  nightQueues: readonly NightBatch[],
 ): Map<string, Slot> {
   const out = new Map<string, Slot>();
   const free = Array.from({ length: Math.max(1, settings.queues) }, () => ({ at: now, atLeast: false }));
-  // F-170-T24: steps each queue ran (the night queue at -1); after every BATCH_STEPS its batch lands first.
+  // F-170-T24: steps each queue ran; after every BATCH_STEPS its batch lands first.
   // F-170-T31: in the landing time of the repositories its steps belong to.
   const ran = new Map<number, number>();
   const batch = new Map<number, Set<string>>();
@@ -230,9 +206,11 @@ function schedule(
   };
   const sessionUsed = new Map<number, number>();
   const msPerHour = DAY / Math.max(0.1, settings.hoursPerDay);
-  const nightUsed = new Map<number, number>();
-  let nightFree = now;
-  let nightAtLeast = false;
+  // F-170-T15: a step in a night queue's batch or draft runs in that queue's nights, never in a day queue.
+  const nightOf = new Map<string, NightBatch>();
+  for (const q of nightQueues) for (const id of [...q.steps, ...q.draft]) nightOf.set(id, q);
+  const nightUsed = new Map<number, Map<number, number>>();
+  const nightAtLeast = new Map<number, boolean>();
   for (const n of open) {
     let ready = now;
     let atLeast = false;
@@ -274,24 +252,26 @@ function schedule(
       });
       continue;
     }
+    const night = nightOf.get(n.id);
+    if (night) {
+      const used = nightUsed.get(night.queue) ?? new Map<number, number>();
+      nightUsed.set(night.queue, used);
+      const run = placeInNights(night, ready, (hours ?? 0) * ratio, used);
+      const less = atLeast || unknown || (nightAtLeast.get(night.queue) ?? false);
+      nightAtLeast.set(night.queue, less);
+      out.set(n.id, {
+        start: run.start,
+        end: run.end,
+        queue: night.queue,
+        atLeast: less,
+        nights: run.nights.map((p) => ({ ...p, queue: night.queue })),
+      });
+      continue;
+    }
     let q = 0;
     for (let i = 1; i < free.length; i++) if (Math.max(free[i]!.at, ready) < Math.max(free[q]!.at, ready)) q = i;
     const start = Math.max(free[q]!.at, ready);
     const end = start + (hours ?? 0) * ratio * msPerHour;
-    const night = settings.night;
-    if (night && night.hours > 0) {
-      // The night queue takes the step only when it lands it sooner; it never takes the owner's steps.
-      const trial = new Map(nightUsed);
-      const run = nightRun(Math.max(nightFree, ready), (hours ?? 0) * ratio, night.hours, trial);
-      if (run.end < end) {
-        for (const [k, v] of trial) nightUsed.set(k, v);
-        const less: boolean = atLeast || unknown || nightAtLeast;
-        nightFree = run.end + landed(-1, n.repo);
-        nightAtLeast = less;
-        out.set(n.id, { start: run.start, end: run.end, queue: -1, atLeast: less, nights: run.nights });
-        continue;
-      }
-    }
     const less = atLeast || unknown || free[q]!.atLeast;
     // B-311: a step held only by its calendar wait leaves the queue free for the steps after it.
     const waiting = waitUntil > Math.max(free[q]!.at, depsReady);
@@ -301,12 +281,17 @@ function schedule(
   return out;
 }
 
-/** The forecast of every open step, in the committed order (placement; unplaced steps last, by id), blockers first. */
+/**
+ * The forecast of every open step, in the committed order (placement; unplaced steps last, by id), blockers first.
+ * F-170-T15: the steps of each night queue's batch and draft (`nights`) run in that queue's nights; with no night queue,
+ * no night is drawn.
+ */
 export function forecast(
   nodes: readonly WorkGraphNode[],
   settings: ForecastSettings,
   speed: Speed,
   now: number,
+  nights: readonly NightBatch[] = [],
 ): Forecast {
   const placed = nodes
     // F-170-T23: an implemented step has no work left (work_graph's rule, F-166-T34), so it is not scheduled.
@@ -332,8 +317,9 @@ export function forecast(
   // repository with fewer than 4 weeks of merges, or none served, takes the all-repositories median.
   const landingMs = (repos: ReadonlySet<string>) =>
     Math.max(0, ...[...repos].map((r) => speed.landingRepos?.[r] ?? speed.landingHours ?? 0)) * 3_600_000;
-  const low = schedule(open, settings, speed.medianRatio, now, landingMs);
-  const high = schedule(open, settings, speed.highRatio, now, landingMs);
+  const low = schedule(open, settings, speed.medianRatio, now, landingMs, nights);
+  const high = schedule(open, settings, speed.highRatio, now, landingMs, nights);
+  const nightQueue = new Map(nights.map((q) => [q.queue, q]));
   const items = open.map((n): ForecastItem => {
     const l = low.get(n.id)!;
     return {
@@ -344,6 +330,7 @@ export function forecast(
       pinned: n.pinned,
       lane: isOwnersStep(n) ? 'owner' : 'agent',
       queue: l.queue,
+      ...(l.nights ? { night: true } : {}),
       start: l.start,
       end: l.end,
       endHigh: Math.max(l.end, high.get(n.id)!.end),
@@ -353,7 +340,7 @@ export function forecast(
     };
   });
   const sessions = new Map<number, ForecastSession>();
-  const nights = new Map<number, ForecastNight>();
+  const nightMap = new Map<string, { at: number; night: ForecastNight }>();
   for (const n of open) {
     const l = low.get(n.id)!;
     if (l.session !== undefined) {
@@ -371,16 +358,32 @@ export function forecast(
       sessions.set(l.session, s);
     }
     for (const part of l.nights ?? []) {
-      const night = nights.get(part.at) ?? { day: isoDay(part.at), items: [], hours: 0 };
-      night.items.push(n.id);
-      night.hours = Math.round((night.hours + part.hours) * 10) / 10;
-      nights.set(part.at, night);
+      const q = nightQueue.get(part.queue)!;
+      const key = `${part.queue}@${part.at}`;
+      const entry = nightMap.get(key) ?? {
+        at: part.at,
+        night: {
+          day: isoDay(part.at),
+          queue: q.queue,
+          model: q.model,
+          from: q.from,
+          to: q.to,
+          items: [],
+          drafts: [],
+          hours: 0,
+          of: nightLength(q),
+        },
+      };
+      entry.night.items.push(n.id);
+      if (q.draft.includes(n.id)) entry.night.drafts.push(n.id);
+      entry.night.hours = Math.round((entry.night.hours + part.hours) * 10) / 10;
+      nightMap.set(key, entry);
     }
   }
   return {
     items,
     sessions: [...sessions.entries()].sort((a, b) => a[0] - b[0]).map(([, s]) => s),
-    nights: [...nights.entries()].sort((a, b) => a[0] - b[0]).map(([, n]) => n),
+    nights: [...nightMap.values()].sort((a, b) => a.at - b.at || a.night.queue - b.night.queue).map((e) => e.night),
     last: items.length ? Math.max(...items.map((i) => i.endHigh)) : null,
   };
 }
@@ -397,7 +400,7 @@ export function sureToStart(f: Forecast, queues: number, running: ReadonlySet<st
   const out = new Set<string>();
   for (const i of f.items) {
     if (free <= 0) break;
-    if (running.has(i.id) || i.lane !== 'agent' || i.queue < 1 || i.start > now) continue;
+    if (running.has(i.id) || i.lane !== 'agent' || i.queue < 1 || i.night || i.start > now) continue;
     free--;
     if (!i.atLeast && i.end <= midnight.getTime()) out.add(i.id);
   }

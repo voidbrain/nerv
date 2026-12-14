@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { Forecast, ForecastItem } from '../src/forecast.ts';
-import { assignSlots, slotPlace, unplannedSteps } from '../src/river-assign.ts';
+import { assignSlots, nightChoices, nightStart, slotPlace, unplannedSteps } from '../src/river-assign.ts';
 
 const item = (id: string, lane: 'agent' | 'owner', over: Partial<ForecastItem> = {}): ForecastItem => ({
   id,
@@ -28,7 +28,19 @@ const f: Forecast = {
     { day: '2026-01-05', items: ['a:T2'], minutes: 15, confirmed: true },
     { day: '2026-01-06', time: '09:00', items: ['a:T3'], minutes: 15, confirmed: false },
   ],
-  nights: [{ day: '2026-01-05', items: ['a:T1'], hours: 1 }],
+  nights: [
+    {
+      day: '2026-01-05',
+      queue: 3,
+      model: 'default',
+      from: '23:00',
+      to: '05:00',
+      items: ['a:T1'],
+      drafts: [],
+      hours: 1,
+      of: 6,
+    },
+  ],
   last: null,
 };
 
@@ -53,4 +65,27 @@ test('a drop on a session places the step at its day and time; a night or an unk
   });
   assert.equal(slotPlace(f, 'night-2026-01-05'), null);
   assert.equal(slotPlace(f, 'session-2030-01-01'), null);
+});
+
+// F-170-T15 (owner 2026-12-13): Run at night puts an agent step in a night queue's draft; Not at night takes it out; a
+// step in a confirmed night batch is frozen.
+test('Run at night offers each night queue; a drafted step offers Not at night; a confirmed one nothing', () => {
+  const q = { runner: 'claude' as const, model: 'default', from: '23:00', to: '05:00' };
+  const nights = [
+    { ...q, queue: 3, steps: ['a:T8'], draft: ['a:T9'] },
+    { ...q, queue: 4, steps: [], draft: [] },
+  ];
+  assert.deepEqual(nightChoices(nights, 'a:T1'), [
+    { queue: 3, add: true },
+    { queue: 4, add: true },
+  ]);
+  assert.deepEqual(nightChoices(nights, 'a:T9'), [{ queue: 3, add: false }]);
+  assert.deepEqual(nightChoices(nights, 'a:T8'), []);
+  assert.deepEqual(nightChoices([], 'a:T1'), []);
+});
+
+test('a step at night says when it starts there', () => {
+  const at = { ...f, items: [{ ...item('a:T1', 'agent'), night: true, start: 42 }, item('a:T2', 'owner')] };
+  assert.equal(nightStart(at, 'a:T1'), 42);
+  assert.equal(nightStart(at, 'a:T2'), null);
 });

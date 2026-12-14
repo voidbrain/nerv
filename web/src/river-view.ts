@@ -298,8 +298,6 @@ function storedFlag(key: string): boolean {
             [repos]="repos()"
             [working]="working()"
             [today]="today"
-            [model]="settings().night?.model ?? ''"
-            [nightHours]="settings().night?.hours ?? 0"
             [canWiden]="!planOpen()"
             [wide]="planWide()"
             (wideChange)="keepPlanWide($event)"
@@ -860,7 +858,7 @@ export class RiverView {
     forecastSettings(measuredSpeed(this.nodes(), this.now), this.store.saved()),
   );
   protected readonly forecast = computed(() =>
-    forecast(this.nodes(), this.settings(), measuredSpeed(this.nodes(), this.now), this.now),
+    forecast(this.nodes(), this.settings(), measuredSpeed(this.nodes(), this.now), this.now, this.store.nights()),
   );
   private readonly plan = computed(() => this.planFor(this.settings().queues, this.forecast()));
   private planFor(queues: number, fc: Forecast): RiverPlanBatch[] {
@@ -1273,7 +1271,7 @@ export class RiverView {
   private readonly whatIfPlan = computed(() => {
     if (this.extra() === 0) return null;
     const settings = { ...this.settings(), queues: this.settings().queues + this.extra() };
-    const fc = forecast(this.nodes(), settings, measuredSpeed(this.nodes(), this.now), this.now);
+    const fc = forecast(this.nodes(), settings, measuredSpeed(this.nodes(), this.now), this.now, this.store.nights());
     const plan = this.planFor(settings.queues, fc);
     const pool = riverPool(this.nodes(), plan, fc.items, this.now, this.positions().parked ?? [], this.zoom());
     return { fc, plan, pool };

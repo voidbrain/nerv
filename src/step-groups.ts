@@ -4,7 +4,7 @@
  * Plain TypeScript, no I/O.
  */
 import type { RiverPlanBatch } from './batch-river.ts';
-import { NIGHT_HOUR, SESSION_HOUR, stepHours, type ForecastNight, type ForecastSession } from './forecast.ts';
+import { SESSION_HOUR, stepHours, type ForecastNight, type ForecastSession } from './forecast.ts';
 import type { WorkGraphNode } from './live-index.ts';
 import { repoMark, type RepoName } from './workshop-cards.ts';
 
@@ -37,7 +37,19 @@ export type StepGroup =
       steps: GroupStep[];
     }
   | { kind: 'session'; id: string; day: string; start: number; minutes: number; kept: boolean; steps: GroupStep[] }
-  | { kind: 'night'; id: string; day: string; start: number; hours: number; steps: GroupStep[] };
+  | {
+      kind: 'night';
+      id: string;
+      day: string;
+      /** F-170-T15: its night queue, the hours the night runs, and the steps still in the draft. */
+      queue: number;
+      model: string;
+      start: number;
+      hours: number;
+      of: number;
+      drafts: string[];
+      steps: GroupStep[];
+    };
 
 export function batchGroup(b: RiverPlanBatch): StepGroup {
   return {
@@ -94,27 +106,32 @@ export function sessionGroup(
   };
 }
 
-/** A night run, from the night hour; its id is the calendar's. */
+/** F-170-T15: a night queue's night, the calendar's id for it. */
+export const nightId = (n: Pick<ForecastNight, 'queue' | 'day'>) => `night-${n.queue}-${n.day}`;
+
+/** A night run, from its night queue's start time; its id is the calendar's. */
 export function nightGroup(n: ForecastNight, nodes: readonly WorkGraphNode[]): Extract<StepGroup, { kind: 'night' }> {
+  const [h, m] = n.from.split(':').map(Number);
   return {
     kind: 'night',
-    id: 'night-' + n.day,
+    id: nightId(n),
     day: n.day,
-    start: atTime(n.day, NIGHT_HOUR),
+    queue: n.queue,
+    model: n.model,
+    start: atTime(n.day, h!, m!),
     hours: n.hours,
+    of: n.of,
+    drafts: n.drafts,
     steps: stepsOf(n.items, nodes),
   };
 }
 
 /**
  * F-181-T38 (the approved mock's Planned panel, "1 of 3 h", "3 h free"): the hours a slot holds out of its length: a
- * night's work out of the night queue's hours (`nightHours`), a session's steps out of its minutes.
+ * night's work out of its night queue's hours, a session's steps out of its minutes.
  */
-export function slotFill(
-  g: Extract<StepGroup, { kind: 'session' | 'night' }>,
-  nightHours: number,
-): { filled: number; of: number } {
-  if (g.kind === 'night') return { filled: g.hours, of: nightHours };
+export function slotFill(g: Extract<StepGroup, { kind: 'session' | 'night' }>): { filled: number; of: number } {
+  if (g.kind === 'night') return { filled: g.hours, of: g.of };
   const filled = g.steps.reduce((sum, s) => sum + (s.hours ?? 0), 0);
   return { filled: Math.round(filled * 100) / 100, of: g.minutes / 60 };
 }

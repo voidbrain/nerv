@@ -13,6 +13,7 @@ import {
   type Speed,
 } from '../../src/forecast.ts';
 import type { WorkGraphGoal, WorkGraphNode } from '../../src/live-index.ts';
+import type { NightBatch, NightQueue } from '../../src/night-queues.ts';
 import { Session } from './session.ts';
 
 /** Where the settings lived on this device before F-170-T10: read once, moved to the service, then removed. */
@@ -28,7 +29,7 @@ function legacy(): Partial<ForecastSettings> {
 }
 
 /**
- * F-170-T17, F-170-T10: the forecast settings the owner saved (queues, hours a day, the night queue, kept sessions),
+ * F-170-T17, F-170-T10: the forecast settings the owner saved (queues, hours a day, kept sessions),
  * shared by the Timeline and Your turn, so a session kept or moved in one shows in the other at once, and kept in
  * NERV's SQLite (`/api/live-index/forecast-settings`), so every device and the service read one calendar.
  */
@@ -46,9 +47,53 @@ export class ForecastStore {
   readonly landingHours = signal<number | null | undefined>(undefined);
   /** F-170-T31: each repository's own median (null: fewer than 4 weeks, it uses landingHours); undefined until read. */
   readonly landingRepos = signal<Readonly<Record<string, number | null>> | undefined>(undefined);
+  /** F-170-T15: the night queues with their confirmed batch and draft, from NERV's queue state. */
+  readonly nights = signal<readonly NightBatch[]>([]);
+  /** F-170-T15: why the last night queue change was refused, in the service's words; empty when it went through. */
+  readonly nightError = signal('');
 
   constructor() {
     void this.load();
+    void this.loadNights();
+  }
+
+  private async loadNights(): Promise<void> {
+    try {
+      this.nights.set(((await this.session.request('queues/nights')) as { nights: NightBatch[] }).nights);
+    } catch {
+      /* not read: no night is drawn until the service answers */
+    }
+  }
+
+  /** F-170-T15: a night queue change; the nights are read again after it, and a refusal is kept in `nightError`. */
+  private async nightCall(path: string, method: string, body?: unknown): Promise<boolean> {
+    try {
+      await this.session.request(path, { method, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
+      this.nightError.set('');
+      return true;
+    } catch (e) {
+      this.nightError.set(e instanceof Error ? e.message : String(e));
+      return false;
+    } finally {
+      await this.loadNights();
+    }
+  }
+
+  /** F-170-T15: marks a numbered queue night with its runner, model and hours; null makes it a day queue again. */
+  setNight(queue: number, night: Omit<NightQueue, 'queue'> | null): Promise<boolean> {
+    return night
+      ? this.nightCall(`queues/${queue}/night`, 'PUT', night)
+      : this.nightCall(`queues/${queue}/night`, 'DELETE');
+  }
+
+  /** F-170-T15: Run at night (add) or Remove: the step joins or leaves the night queue's draft. */
+  draftNight(queue: number, step: string, add: boolean): Promise<boolean> {
+    return this.nightCall(`queues/${queue}/draft`, 'POST', { step, add });
+  }
+
+  /** F-170-T15: Confirm batch: the night queue's draft becomes its next batch, which then runs. */
+  confirmNight(queue: number): Promise<boolean> {
+    return this.nightCall(`queues/${queue}/confirm`, 'POST');
   }
 
   private async load(): Promise<void> {
@@ -137,7 +182,7 @@ export class ForecastStore {
   ): Promise<void> {
     const now = Date.now();
     const speed = measuredSpeed(nodes, now, this.queuesRan(), this.landingHours(), this.landingRepos());
-    const f = forecast(nodes, forecastSettings(speed, this.saved()), speed, now);
+    const f = forecast(nodes, forecastSettings(speed, this.saved()), speed, now, this.nights());
     await this.session.request('live-index/baselines', {
       method: 'POST',
       body: JSON.stringify({ reason, items: baselineItems(f, nodes, goal) }),

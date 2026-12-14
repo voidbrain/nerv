@@ -161,7 +161,11 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
       cli('freeze', ...Array.from({ length: 10 }, (_, i) => `alpha:${id(i + 1)}`));
       cli('done', `alpha:${id(1)}`, '--pr', '9');
       const store = new Store(databasePath(home), undefined, { home });
-      store.forecastSettings().save({ queues: 2, hoursPerDay: 4, night: { hours: 3, model: 'local' } });
+      store.forecastSettings().save({ queues: 2, hoursPerDay: 4 });
+      // F-170-T15: queue 3 runs at night, one hour a night; two drafted steps of an hour fill two nights.
+      store.queues().setNight(3, { runner: 'claude', model: 'default', from: '23:00', to: '00:00' });
+      store.queues().addDraft(3, 'alpha:F-001-T30');
+      store.queues().addDraft(3, 'alpha:F-001-T22');
       Object.assign(store, {
         liveIndexGraph: () => ({ state: 'ready', screen: 'http://127.0.0.1/', snapshot, unknown, graph }),
       });

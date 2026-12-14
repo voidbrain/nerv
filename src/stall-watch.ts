@@ -19,6 +19,7 @@ import { gitCommandEnv } from './coding-job.ts';
 import { parsePrState, PR_VIEW_FIELDS } from './pr-state.ts';
 import { isDue, stallLine, stallMessage, type StallInput, type StallKind, type StallScan } from './stall-notices.ts';
 import type { LiveIndexHealthView } from './workshop-health.ts';
+import type { NightBatch } from './night-queues.ts';
 
 export interface StallRow {
   key: string;
@@ -198,7 +199,9 @@ export interface StallSources {
   jobs: () => Promise<CodingJobSummary[]>;
   health: () => Promise<LiveIndexHealthView>;
   queueAgents: () => readonly { since: string; ended: string | null }[];
-  settings: () => Pick<ForecastSettings, 'night' | 'runs'>;
+  settings: () => Pick<ForecastSettings, 'runs'>;
+  /** F-170-T15: the night queues and their confirmed batches. */
+  nights: () => readonly NightBatch[];
   /** The repositories in the owner's coding allowlist. */
   allowlist: () => string[];
   green?: (repo: string) => Promise<number[]>;
@@ -251,6 +254,7 @@ export async function readStallInput(s: StallSources, now: Date, timeZone: strin
     landers,
     landCards: said,
     settings: s.settings(),
+    nights: s.nights(),
     health: health?.state === 'ready' ? health.projects : null,
   };
 }

@@ -1658,6 +1658,11 @@ export class Runtime implements StoreApi {
     this.queueStore ??= new QueueStore(this.healthDb!);
     return this.queueStore.queuesRan();
   }
+  /** F-170-T15: the queue state itself, for the night queues, their drafts and Confirm batch. */
+  queues(): QueueStore {
+    this.orderDrafts();
+    return (this.queueStore ??= new QueueStore(this.healthDb!));
+  }
   /** F-181-T07: each queue's latest batch (from `nerv queue`), for the batch river; F-185-T14 with its closing. */
   queueBatches(): ServedQueueBatch[] {
     this.orderDrafts();
@@ -1683,6 +1688,7 @@ export class Runtime implements StoreApi {
       health: () => this.liveIndexHealth(),
       queueAgents: () => this.queueBatches().flatMap((b) => (b.agent ? [b.agent] : [])),
       settings: () => this.forecastSettings().get(),
+      nights: () => this.queues().nightBatches(),
       allowlist: () => (this.home ? (readConfig(this.home).codingRepos ?? []) : []).map((r) => r.id),
     };
     return checkStalls({

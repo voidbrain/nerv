@@ -15,6 +15,7 @@ import {
   type PrWait,
 } from './queues.ts';
 import { RUNNERS, type Runner } from './queue-runs.ts';
+import { parseNight, type NightBatch, type NightQueue } from './night-queues.ts';
 
 export const QUEUE_STEP_STATES = ['open', 'done', 'skipped'] as const;
 export type QueueStepState = (typeof QUEUE_STEP_STATES)[number];
@@ -114,8 +115,106 @@ export class QueueStore {
         'FOREIGN KEY(queue, batch) REFERENCES queue_batches(queue, batch));' +
         // B-368-T02: the agent outside NERV's runner on each batch, one row per batch.
         'CREATE TABLE IF NOT EXISTS queue_agents(queue INTEGER NOT NULL, batch INTEGER NOT NULL, runner TEXT NOT NULL, ' +
-        'step TEXT NOT NULL, since TEXT NOT NULL, ended TEXT, PRIMARY KEY(queue, batch))',
+        'step TEXT NOT NULL, since TEXT NOT NULL, ended TEXT, PRIMARY KEY(queue, batch));' +
+        // F-170-T15: a queue marked night, with its runner, model and hours; and its next batch while a draft.
+        'CREATE TABLE IF NOT EXISTS queue_nights(queue INTEGER PRIMARY KEY, runner TEXT NOT NULL, model TEXT NOT NULL, ' +
+        'start TEXT NOT NULL, end TEXT NOT NULL);' +
+        'CREATE TABLE IF NOT EXISTS queue_drafts(queue INTEGER NOT NULL, position INTEGER NOT NULL, step TEXT NOT NULL, ' +
+        'PRIMARY KEY(queue, step))',
     );
+  }
+
+  /** F-170-T15: the queues marked night, by number. */
+  nights(): NightQueue[] {
+    return (
+      this.db
+        .prepare('SELECT queue, runner, model, start AS "from", end AS "to" FROM queue_nights ORDER BY queue')
+        .all() as unknown as NightQueue[]
+    ).map((q) => ({ ...q }));
+  }
+
+  /** F-170-T15: marks the queue night with its runner, model and hours; null makes it a day queue and drops its draft. */
+  setNight(queue: number, value: unknown): NightQueue | null {
+    checkQueue(queue);
+    if (value === null) {
+      this.db.prepare('DELETE FROM queue_drafts WHERE queue = ?').run(queue);
+      this.db.prepare('DELETE FROM queue_nights WHERE queue = ?').run(queue);
+      return null;
+    }
+    const q = parseNight(queue, value);
+    this.db
+      .prepare('INSERT OR REPLACE INTO queue_nights(queue, runner, model, start, end) VALUES(?, ?, ?, ?, ?)')
+      .run(queue, q.runner, q.model, q.from, q.to);
+    return q;
+  }
+
+  /** F-170-T15: the night queue's draft, the steps of its next batch in order. */
+  draft(queue: number): string[] {
+    return (
+      this.db.prepare('SELECT step FROM queue_drafts WHERE queue = ? ORDER BY position').all(queue) as {
+        step: string;
+      }[]
+    ).map((r) => r.step);
+  }
+
+  /** F-170-T15: each night queue with its open batch steps and its draft, as the calendar and the river read them. */
+  nightBatches(): NightBatch[] {
+    return this.nights().map((q) => ({
+      ...q,
+      steps: (this.current(q.queue)?.steps ?? []).filter((s) => s.state === 'open').map((s) => s.step),
+      draft: this.draft(q.queue),
+    }));
+  }
+
+  /** The steps open in a batch or in a night draft of any queue but `except`. */
+  private takenElsewhere(except: number): Set<string> {
+    const taken = new Set<string>();
+    for (const other of this.batches().keys())
+      if (other !== except) for (const s of this.current(other)!.steps) if (s.state === 'open') taken.add(s.step);
+    for (const { step } of this.db.prepare('SELECT step FROM queue_drafts WHERE queue != ?').all(except) as {
+      step: string;
+    }[])
+      taken.add(step);
+    return taken;
+  }
+
+  /** F-170-T15: Run at night: the step joins the night queue's draft, last; refused when another queue has it. */
+  addDraft(queue: number, step: string): string[] {
+    checkQueue(queue);
+    if (!this.nights().some((q) => q.queue === queue)) throw new Error(`queue ${queue} is not a night queue.`);
+    if (typeof step !== 'string' || !STEP.test(step))
+      throw new Error(`${step} is not a step reference (repository:ID).`);
+    const draft = this.draft(queue);
+    if (draft.includes(step)) return draft;
+    if (this.takenElsewhere(queue).has(step)) throw new Error(`${step} is already in another queue.`);
+    if (this.current(queue)?.steps.some((s) => s.step === step && s.state === 'open'))
+      throw new Error(`${step} is already in queue ${queue}'s batch.`);
+    if (draft.length >= BATCH_SIZE) throw new Error(`A batch holds 1 to ${BATCH_SIZE} steps.`);
+    this.db
+      .prepare(
+        'INSERT INTO queue_drafts(queue, position, step) ' +
+          'SELECT ?, coalesce(max(position) + 1, 0), ? FROM queue_drafts WHERE queue = ?',
+      )
+      .run(queue, step, queue);
+    return this.draft(queue);
+  }
+
+  /** F-170-T15: Remove (Not at night): the step leaves the night queue's draft. */
+  removeDraft(queue: number, step: string): string[] {
+    checkQueue(queue);
+    this.db.prepare('DELETE FROM queue_drafts WHERE queue = ? AND step = ?').run(queue, step);
+    return this.draft(queue);
+  }
+
+  /** F-170-T15: Confirm batch: the night queue's draft becomes its next batch, frozen like a day queue's. */
+  confirm(queue: number, now = new Date()): QueueBatch {
+    checkQueue(queue);
+    if (!this.nights().some((q) => q.queue === queue)) throw new Error(`queue ${queue} is not a night queue.`);
+    const draft = this.draft(queue);
+    if (!draft.length) throw new Error(`queue ${queue} has no draft to confirm.`);
+    const batch = this.freeze(queue, draft, now);
+    this.db.prepare('DELETE FROM queue_drafts WHERE queue = ?').run(queue);
+    return batch;
   }
 
   /** The closing of the queue's latest batch (or of `batch`); null when that batch was frozen before closings. */
@@ -218,6 +317,12 @@ export class QueueStore {
       const taken = steps.find((s) => list.includes(s) && open.has(s));
       if (taken) throw new Error(`${taken} is already in queue ${other}.`);
     }
+    // F-170-T15: a step in another night queue's draft is that queue's.
+    const drafted = this.db.prepare('SELECT queue FROM queue_drafts WHERE queue != ? AND step = ?');
+    for (const step of steps) {
+      const d = drafted.get(queue, step) as { queue: number } | undefined;
+      if (d) throw new Error(`${step} is already in queue ${d.queue}'s night draft.`);
+    }
     const batch = (last?.batch ?? 0) + 1;
     this.db.exec('BEGIN');
     try {
@@ -258,9 +363,10 @@ export class QueueStore {
     if (last?.steps.some((s) => s.state === 'open'))
       return { frozen: false, batch: last, note: `batch ${last.batch} is open: nothing to freeze.` };
     this.refuseUnclosed(queue, last);
-    const taken = new Set<string>();
-    for (const other of this.batches().keys())
-      if (other !== queue) for (const s of this.current(other)!.steps) if (s.state === 'open') taken.add(s.step);
+    // F-170-T15: a night queue's next batch is the owner's draft, frozen by Confirm batch, never planned here.
+    if (this.nights().some((q) => q.queue === queue))
+      return { frozen: false, batch: last, note: `queue ${queue} runs at night: Confirm batch freezes its draft.` };
+    const taken = this.takenElsewhere(queue);
     const carry: string[] = [];
     const notes: string[] = [];
     const before = last && last.batch > 1 ? this.current(queue, last.batch - 1) : null;
