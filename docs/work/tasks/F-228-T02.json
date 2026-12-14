@@ -1,0 +1,39 @@
+{
+  "version": 1,
+  "id": "F-228-T02",
+  "parent": "F-228",
+  "title": "Owner: decide whether packages already used in the owner's repositories are pre-approved",
+  "goal": "Owner: decide whether packages already used in the owner's repositories are pre-approved",
+  "status": "closed",
+  "acceptance": [
+    "The owner answers in chat, in plain words: pre-approve packages already used in your repos, yes or no; the answer and its date go in F-228's Notes and in the design note (F-228-T01). Answered 2026-12-14 in chat: \"yes\" (packages already used at that exact version in another of the owner's repositories are pre-approved; any other package needs a Telegram tap)"
+  ],
+  "dependsOn": [
+    "F-228-T01"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-14 at 0.25 h owner. Closed 2026-12-14: owner answered yes in chat. Not a measurement.",
+    "reviewed": "2026-12-14",
+    "agentHours": 0
+  },
+  "category": "owner-check",
+  "prs": [],
+  "areas": [
+    "security"
+  ]
+}

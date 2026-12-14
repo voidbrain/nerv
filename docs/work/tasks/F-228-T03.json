@@ -1,0 +1,39 @@
+{
+  "version": 1,
+  "id": "F-228-T03",
+  "parent": "F-228",
+  "title": "Package request and gate: a job stops with name, exact version and why; the gate decides",
+  "goal": "Package request and gate: a job stops with name, exact version and why; the gate decides",
+  "status": "planned",
+  "acceptance": [
+    "A job that needs a package ends with a structured request (name, exact version, why), not a free-text stop; a failing test first for each case; a package already used at that exact version in another of the owner's repositories, or on the allowlist, is pre-approved; any other package, a changed version or an unreadable lockfile is unknown and needs the owner; a lane (F-223) never covers an unknown package"
+  ],
+  "dependsOn": [
+    "F-228-T02"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "3 h agent",
+    "basis": "Estimated 2026-12-14 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-14",
+    "agentHours": 3
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "security"
+  ]
+}

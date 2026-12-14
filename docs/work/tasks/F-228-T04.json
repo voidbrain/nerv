@@ -1,0 +1,39 @@
+{
+  "version": 1,
+  "id": "F-228-T04",
+  "parent": "F-228",
+  "title": "Install outside the sandbox: --ignore-scripts, lockfile commit on the job branch, restart the job",
+  "goal": "Install outside the sandbox: --ignore-scripts, lockfile commit on the job branch, restart the job",
+  "status": "planned",
+  "acceptance": [
+    "For an approved request NERV runs npm install <name>@<version> --ignore-scripts from the public registry outside the job sandbox, commits only the package.json and lockfile change on the job branch, and restarts the job; a failed install, a lockfile change beyond the named package or a registry integrity mismatch stops with the reason; no install script runs; a join test across request, gate, install and restart"
+  ],
+  "dependsOn": [
+    "F-228-T03"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "4 h agent",
+    "basis": "Estimated 2026-12-14 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-14",
+    "agentHours": 4
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "security"
+  ]
+}
