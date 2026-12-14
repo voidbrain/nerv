@@ -220,7 +220,7 @@ export function createClaudeSdkRunner(options: ClaudeSdkRunnerOptions): CodingJo
             ],
           },
           // B-375: the code a command runs (tests and scripts the agent wrote) is confined as well.
-          sandbox: jobSandbox(worktree),
+          sandbox: jobSandbox(worktree, env),
           // The owner's own settings only: the repository's hooks, MCP servers and allow rules are not loaded.
           settingSources: ['user'],
           systemPrompt: { type: 'preset', preset: 'claude_code', append: JOB_RULES },

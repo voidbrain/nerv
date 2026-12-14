@@ -84,7 +84,12 @@ const GIT_LOCAL = new Set([
   'rev-parse',
 ]);
 /** git options that run another program, sign with one, or write a file of their own choosing. */
-const GIT_REFUSED = /^(--ext-diff|--textconv|-S|--gpg-sign|--output|--template|--exec)(=|$)/;
+const GIT_REFUSED_LONG = ['--ext-diff', '--textconv', '--gpg-sign', '--output', '--template', '--exec'];
+/** git takes a long option by any unambiguous prefix (`--templ`), and `-S` inside a cluster of short ones (`-qS`). */
+const gitRefused = (a: string) =>
+  a.startsWith('--')
+    ? a.length > 2 && GIT_REFUSED_LONG.some((o) => o.startsWith(a.split('=')[0]!))
+    : /^-[A-Za-z]*S/.test(a);
 
 /** npm reads config flags anywhere before `--`: none may pass (`--registry`, `--script-shell`, `--prefix`, …). */
 const npmFlags = (args: string[]) => {
@@ -111,7 +116,7 @@ function listed(words: string[]): string | undefined {
   if (cmd === 'git') {
     if (!sub || !GIT_LOCAL.has(sub))
       return `git ${sub ?? ''} is not allowed in a job: only local status, diff, add, commit, log, show, restore, rm, mv, ls-files, rev-parse; NERV pushes`;
-    const bad = rest.find((a) => GIT_REFUSED.test(a));
+    const bad = rest.find(gitRefused);
     return bad ? `git ${bad} is not allowed in a job` : undefined;
   }
   return `${cmd ?? 'that'} is not on a job's command list`;
@@ -125,7 +130,12 @@ export function jobCommandVerdict(command: string, worktree: string): JobCommand
       why: 'A job runs one simple command: no &&, ;, |, redirection, $, globs, ~ or unclosed quotes.',
     };
   for (const word of words) {
-    const value = /^--?[A-Za-z0-9-]+=/.test(word) ? word.slice(word.indexOf('=') + 1) : word;
+    // `--flag=value` and attached short values (`-F../x`, `-qO/etc/hosts`) are checked from where the path starts.
+    const value = /^--[A-Za-z0-9-]+=/.test(word)
+      ? word.slice(word.indexOf('=') + 1)
+      : /^-[^-]/.test(word) && /[./]/.test(word)
+        ? word.slice(word.search(/[./]/))
+        : word;
     if ((value.includes('/') || value === '..') && !insideWorktree(worktree, value))
       return { ok: false, why: `${value} is outside the job's worktree.` };
   }
@@ -135,10 +145,28 @@ export function jobCommandVerdict(command: string, worktree: string): JobCommand
 
 /**
  * B-375: Claude Code's own sandbox for every Bash command of a job, so the code a command runs (tests and scripts the
- * agent wrote) is confined too: no network but loopback, writes only in the worktree and its Git directory, never the
- * Git hooks or config, and no command outside the sandbox. The CLI refuses to start when the sandbox cannot run.
+ * agent wrote) is confined too: no network but loopback (tests bind it), writes only in the worktree and its Git
+ * directory, never the Git hooks or config, no reads of NERV's data home or the owner's credentials, and no command
+ * outside the sandbox. The CLI refuses to start when the sandbox cannot run.
  */
-export function jobSandbox(worktree: string) {
+/**
+ * What a job's code may not read: NERV's data home (its admin token, keys and database: with them a job could call
+ * NERV's loopback API as the owner) and the owner's own credentials.
+ */
+export function jobDenyRead(env: NodeJS.ProcessEnv): string[] {
+  const home = env.HOME;
+  if (!home) return [];
+  const nerv = env.NERV_HOME ?? env.NODO_HOME;
+  return [
+    ...(nerv ? [resolve(nerv)] : []),
+    ...['.nerv', '.nodo', '.nerv-app', '.nerv-lifecycle', '.ssh', '.gnupg', '.aws', '.config/gh', '.netrc'].map((p) =>
+      join(home, p),
+    ),
+    join(home, '.claude', '.credentials.json'),
+  ];
+}
+
+export function jobSandbox(worktree: string, env: NodeJS.ProcessEnv = process.env) {
   const root = existsSync(worktree) ? realpathSync(worktree) : resolve(worktree);
   const allowWrite = [root];
   const denyWrite: string[] = [];
@@ -161,7 +189,7 @@ export function jobSandbox(worktree: string) {
     allowUnsandboxedCommands: false,
     autoAllowBashIfSandboxed: false,
     network: { allowedDomains: [] as string[], strictAllowlist: true, allowLocalBinding: true },
-    filesystem: { allowWrite, denyWrite },
+    filesystem: { allowWrite, denyWrite, denyRead: jobDenyRead(env) },
   };
 }
 
