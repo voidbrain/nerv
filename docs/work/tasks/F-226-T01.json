@@ -1,0 +1,37 @@
+{
+  "version": 1,
+  "id": "F-226-T01",
+  "parent": "F-226",
+  "title": "Failing tests, then nerv update drains: job start gate, bounded wait, cancel, background, pending approvals, Health step",
+  "goal": "Failing tests, then nerv update drains: job start gate, bounded wait, cancel, background, pending approvals, Health step",
+  "status": "planned",
+  "acceptance": [
+    "nerv update puts NERV in draining: no new coding job starts (EvaJobs.begin refuses, an approval of a job card stays pending), the running ones finish within their time limit, then the update runs and NERV starts jobs again; it never kills running agent work; the CLI names the jobs and the latest time it waits, can run in the background (--background) and the drain can be cancelled (--cancel-drain); the Health page shows the drain as the updater's step; tests across the lifecycle and the job start gate"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "4 h agent",
+    "basis": "Estimated 2026-12-14 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-14",
+    "agentHours": 4
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "updates-and-reliability"
+  ]
+}
