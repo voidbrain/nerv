@@ -9,11 +9,11 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 | | Features | | Bugs | |
 |---|---:|---:|---:|---:|
 | | **Opened** | **Closed** | **Opened** | **Closed** |
-| **This week** | 0 | 2 | 2 | 12 |
+| **This week** | 0 | 2 | 3 | 12 |
 
 | Status | Features | Bugs |
 |---|---:|---:|
-| **Open** | 102 | 114 |
+| **Open** | 102 | 115 |
 | **Require Human 🧑** | 19 | 15 |
 
 ### Require Human 🧑
@@ -39,7 +39,7 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 <!-- recap:end -->
 
 <!-- totals:start -->
-**Remaining effort:** 794.5 h agent + 29.25 h owner across 618 open steps of 101 features and 113 other records. 178.5 h of actual effort recorded on 156 steps. Generated from the task files.
+**Remaining effort:** 796.5 h agent + 29.25 h owner across 619 open steps of 101 features and 114 other records. 178.5 h of actual effort recorded on 156 steps. Generated from the task files.
 <!-- totals:end -->
 
 ## Work items
@@ -4447,6 +4447,47 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Opened | 2026-12-13 |
 | Verification | Pending |
 | Reviewed | 2026-12-13 |
+
+</details>
+
+---
+
+### <a id="b-369"></a>[🐞 B-369](#top)
+
+**The validate job's browser group runs over its 150 s budget again**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🔴 Open | 🔶 P2 | 🟡 Medium | 2 h | — | — | 🤖 | — | — |
+
+💻 **→** Next: B-369-T01 — Measure each browser suite on CI, then split or speed up the slowest, as B-350 did for group B (Planned).
+
+| | |
+|---|---|
+| **Issue** | 2026-12-14: the validate job's browser group failed #1612 (155 s) and #1587 (153 s) with 'Group browser exceeded 50% of time budget'; reruns pass, so PRs land hours late. B-350 split group B for the same reason. |
+| **Reproduce** | Push any PR: the browser group's time on CI is near or over 150 s. |
+| **Check** | The browser group runs under ~120 s on CI across 5 runs, with the per-group guard kept. |
+
+**Steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
+|---|---|---|---|---|---|---|---|
+| 🟡 Medium | <a id="b-369-t01"></a>B-369-T01 — Measure each browser suite on CI, then split or speed up the slowest, as B-350 did for group B | — | 0 h | 2 h | Planned | ci-and-tests | [PR #1613](https://github.com/voidbrain/nerv/pull/1613) recorded |
+| 🟡 Medium | **Total** | — | 0 h (0 of 1 steps recorded) | 2 h | 0 of 1 completed | | |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/B-369.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: B-369-T01: [PR #1613](https://github.com/voidbrain/nerv/pull/1613) recorded. — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-14 |
+| Verification | Pending |
+| Reviewed | 2026-12-14 |
 
 </details>
 
