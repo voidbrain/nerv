@@ -4,7 +4,7 @@
   "parent": "B-383",
   "title": "On timeout a claude-sdk job keeps its work: committed or named in the job's detail, with the timeout and the cost shown",
   "goal": "On timeout a claude-sdk job keeps its work: committed or named in the job's detail, with the timeout and the cost shown",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Test with a fake SDK that edits then hangs: on timeout the runner commits the work in progress on the job branch (or keeps the worktree and says so), and the job detail names the worktree and branch, the timeout and the counted cost; the counted cost is recorded beside the reservation, so a timed-out job's real spend is known; the timeout and the per-job cost are shown in the job view"
   ],
@@ -34,6 +34,10 @@
     {
       "pr": 1643,
       "note": "recorded"
+    },
+    {
+      "pr": 1654,
+      "note": "fix: WIP commit on failure, counted cost beside the unsettled reservation"
     }
   ],
   "areas": [
