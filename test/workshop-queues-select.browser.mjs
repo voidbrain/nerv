@@ -69,7 +69,12 @@ test(
             `/^Run 3 agents$/.test(document.querySelector('[data-testid="rv-run-row"] summary')?.textContent.trim() ?? '')`,
             10000,
           );
-          assert.equal(await evaluate(shown('rv-queues')), '3', `river, ${pass}`);
+          // F-181-T38: the Run row's ⋯ holds the count (the mock has no select).
+          assert.equal(
+            await evaluate(`document.querySelector('[data-testid="rv-queues"]').dataset.queues`),
+            '3',
+            `river, ${pass}`,
+          );
           // B-381: the River keeps the view picker, which picks the Timeline.
           await until(`!!document.querySelector('[data-testid="wg-view-timeline"] button')`, 5000);
           await evaluate(view('timeline'));
