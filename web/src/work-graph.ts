@@ -417,6 +417,15 @@ function readRiverLines(): boolean {
               >
                 {{ t().wgBulk }}
               </button>
+              <!-- Beside its button: a sibling of the card menu would add a row to the layout's grid. -->
+              <bx-menu
+                data-testid="wg-bulk-menu"
+                [items]="bulkItems()"
+                [(open)]="bulkOpen"
+                [anchor]="bulkAnchor()"
+                [label]="t().wgBulk"
+                (chosen)="onBulk($event)"
+              />
               @if (areas().length) {
                 <button type="button" class="wg-btn" data-testid="wg-pick-areas" (click)="pickAreas()">
                   {{ t().wgPickAreas }}
@@ -1561,14 +1570,6 @@ function readRiverLines(): boolean {
         [point]="menuPoint()"
         [label]="t().wgMenu + ' ' + stepIdOf(menuFor())"
         (chosen)="onMenu($event)"
-      />
-      <bx-menu
-        data-testid="wg-bulk-menu"
-        [items]="bulkItems()"
-        [(open)]="bulkOpen"
-        [anchor]="bulkAnchor()"
-        [label]="t().wgBulk"
-        (chosen)="onBulk($event)"
       />
     </div>
       <!-- The categories of the steps on screen, each icon with its name. -->
