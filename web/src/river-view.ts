@@ -1086,10 +1086,15 @@ export class RiverView {
                   // The owner's marks (owner 2026-12-10) in words on the card: an agent step waiting on one.
                   meta: [
                     ...(kind ? [kinds[kind].toLocaleLowerCase(this.language())] : []),
-                    s.done ? t.rvBandDone : active.get(b.id) === s.id ? t.rvActive : t.rvBandTodo,
-                    ...(!s.owner && s.waitsOnOwner ? [t.rvBandWaitsOnOwner] : []),
-                    ...(s.hours === null ? [] : [s.hours + ' h']),
-                    ...(end === undefined ? [] : ['~' + this.eta(end)]),
+                    // F-166-T37: a done card says done in place of its waits, hours and finish, as the group panel.
+                    ...(s.done
+                      ? [t.rvBandDone]
+                      : [
+                          active.get(b.id) === s.id ? t.rvActive : t.rvBandTodo,
+                          ...(!s.owner && s.waitsOnOwner ? [t.rvBandWaitsOnOwner] : []),
+                          ...(s.hours === null ? [] : [s.hours + ' h']),
+                          ...(end === undefined ? [] : ['~' + this.eta(end)]),
+                        ]),
                   ].join(' · '),
                 },
               };

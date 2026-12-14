@@ -45,8 +45,12 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           assert.equal(await evaluate(`${ticks}.filter((l) => l.dataset.state === 'done').length`), 0);
 
           // On: the done ticks come back first, in the batch's order.
+          const saves = `performance.getEntriesByType('resource').filter((e) => e.name.endsWith('/api/live-index/views') && e.responseEnd > 0).length`;
+          const before = await evaluate(saves);
           await evaluate(`${sw}.click()`);
           await until(`${sw}.getAttribute('aria-checked') === 'true' && ${ticks}.length === 10`, 5000);
+          // The service has answered the save before the page goes.
+          await until(`${saves} > ${before}`, 5000);
           assert.deepEqual((await evaluate(`${ticks}.map((l) => l.dataset.state)`)).slice(0, 4), [
             'done',
             'done',
@@ -59,7 +63,14 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           const metas = await evaluate(
             `${cards}.map((c) => c.querySelector('.bx-sc-meta-text')?.textContent.trim() ?? '')`,
           );
-          assert.equal(metas.filter((m) => m.split(' · ').includes(w.done)).length, 3, JSON.stringify(metas));
+          // A done card says its kind and done, no hours, waits or finish.
+          assert.deepEqual(
+            metas.slice(0, 3),
+            [`code · ${w.done}`, `code · ${w.done}`, `code · ${w.done}`].map((m) =>
+              language === 'it' ? m.replace('code', 'codice') : m,
+            ),
+            JSON.stringify(metas),
+          );
 
           // Saved on the service: a reload keeps it on.
           await fixture.open(b);
