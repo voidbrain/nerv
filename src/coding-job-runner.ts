@@ -1,6 +1,6 @@
 import type { DatabaseSync } from 'node:sqlite';
 import { randomUUID } from 'node:crypto';
-import type { CodingAgentKind } from './coding-agents.ts';
+import { CODING_AGENTS, isCodingAgent, type CodingJobAgent } from './coding-agents.ts';
 import {
   runCodingJobInWorktree,
   type AllowedCodingRepo,
@@ -8,6 +8,7 @@ import {
   type CodingJobResult,
 } from './coding-job.ts';
 import { EvaJobs } from './eva-jobs.ts';
+import { SDK_MODELS } from './claude-sdk-runner.ts';
 import { defaultGh, findCodingJob, type GhRunner } from './coding-job-view.ts';
 import { JobOutput, type CodingJobSummary, type OutputRead } from './coding-job-output.ts';
 export type { CodingJobSummary } from './coding-job-output.ts';
@@ -21,7 +22,7 @@ import { NEEDS_ATTENTION, type SessionLimitResumes } from './session-limit-resum
  */
 export interface CodingJobStart {
   repoId: string;
-  agent: CodingAgentKind;
+  agent: CodingJobAgent;
   prompt: string;
   model?: string;
   stepId?: string;
@@ -30,7 +31,7 @@ export interface CodingJobStart {
 export interface CodingJobDeps {
   db: DatabaseSync;
   allowlist: () => readonly AllowedCodingRepo[];
-  runnerFor: (agent: CodingAgentKind, model?: string) => CodingJobAgentRunner;
+  runnerFor: (agent: CodingJobAgent, model?: string) => CodingJobAgentRunner;
   /** Writes one line to the owner's inbox. */
   notify: (message: string) => void;
   /** F-090-T12: runs `gh` for the job's PR (tests pass a fake); the owner's login, read and review only. */
@@ -52,7 +53,6 @@ const LEASES_SCHEMA = `CREATE TABLE IF NOT EXISTS coding_model_leases(
 /** The newest jobs whose output the service keeps for the dashboard. */
 const KEEP_RECENT = 20;
 
-const AGENTS: readonly string[] = ['claude', 'codex', 'opencode'];
 const STEP_ID = /^[A-Z]-\d{3}(-T\d{2})?$/;
 
 export class CodingJobs {
@@ -100,8 +100,14 @@ export class CodingJobs {
   }
 
   start(input: CodingJobStart, sortieId: string): { jobId: string; repoId: string; agent: string; state: 'running' } {
-    if (!AGENTS.includes(input.agent)) throw new Error('agent must be claude, codex or opencode.');
+    if (!isCodingAgent(input.agent)) throw new Error(`agent must be ${CODING_AGENTS.join(', ')}.`);
     if (input.agent === 'opencode' && !input.model) throw new Error('An opencode job needs a local model.');
+    // F-213-T02: an API-credit job names its model (Sonnet unless the owner picks Haiku), so the job view shows it.
+    if (input.agent === 'claude-sdk') {
+      input = { ...input, model: input.model ?? SDK_MODELS[0] };
+      if (!(SDK_MODELS as readonly string[]).includes(input.model!))
+        throw new Error(`A claude-sdk job runs on Sonnet or Haiku: ${SDK_MODELS.join(' or ')}.`);
+    }
     if (input.stepId !== undefined && !STEP_ID.test(input.stepId))
       throw new Error(
         'stepId must be a backlog step id: a letter, a dash, three digits, optionally -T and two digits.',
@@ -133,7 +139,7 @@ export class CodingJobs {
     this.launch(
       {
         repoId: first.repoId,
-        agent: first.agent as CodingAgentKind,
+        agent: first.agent as CodingJobAgent,
         prompt,
         ...(first.model ? { model: first.model } : {}),
         ...(first.stepId ? { stepId: first.stepId } : {}),
@@ -191,6 +197,7 @@ export class CodingJobs {
       repoId: repo.id,
       agent: input.agent,
       model: input.model ?? null,
+      ...(input.agent === 'claude-sdk' ? { billing: 'api-credit' as const } : {}),
       stepId: input.stepId ?? null,
       started: new Date().toISOString(),
       state: 'running',
@@ -226,7 +233,7 @@ export class CodingJobs {
           res.testResult.summary,
         );
         this.deps.notify(
-          `Coding job ${runId} (${repo.id}, ${input.agent}${input.model ? ' ' + input.model : ''}) ${res.status}: ` +
+          `Coding job ${runId} (${repo.id}, ${input.agent}${input.model ? ' ' + input.model : ''}${input.agent === 'claude-sdk' ? ', API credit' : ''}) ${res.status}: ` +
             `${res.testResult.passed ? 'agent reports success' : 'agent reports a problem'}; branch ${res.branch}; ` +
             `${res.spend.tokens} tokens${res.spend.costUsd ? `, $${res.spend.costUsd.toFixed(2)}` : ''}. ${res.testResult.summary.slice(0, 300)}`,
         );
