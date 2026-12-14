@@ -4,10 +4,11 @@
   "parent": "F-193",
   "title": "Plan validation: pieces, dependencies and the decision's limits (src/orchestration-plan.ts)",
   "goal": "Plan validation: pieces, dependencies and the decision's limits (src/orchestration-plan.ts)",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "As docs/decisions/specialist-orchestration.md §1 and §3: a plan of pieces (id, goal, dependsOn, item keys, domain) is validated before anything runs: maxChunksPerRun 8 (ceiling 16), maxDependencyDepth 4 (ceiling 6), no cycles or unknown ids, no nested plans; each failure has its named error (plan_chunk_limit_exceeded, plan_depth_limit_exceeded, invalid_plan_dag)",
-    "Plain TypeScript in src/, unit tests committed failing first"
+    "Plain TypeScript in src/, unit tests committed failing first",
+    "2026-12-14: F-193-T01 implemented on branch work/f-170-t15 (Queue N1; PR freeze, the main session opens it): src/orchestration-plan.ts validates a plan of pieces (id, goal, dependsOn, items, domain) before anything runs: at most 8 pieces by default (a configured limit up to 16), dependencies at most 4 deep by default (up to 6; a piece with none is at depth 0), no cycle, unknown or repeated id, no nested plan; refusals carry plan_chunk_limit_exceeded, plan_depth_limit_exceeded, invalid_plan_dag, and invalid_plan for a malformed plan. Tests committed failing first: test/orchestration-plan.test.ts."
   ],
   "dependsOn": [],
   "resources": [
