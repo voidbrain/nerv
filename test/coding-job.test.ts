@@ -737,3 +737,34 @@ describe('B-376: an approved push or PR runs no code the job chose', () => {
     assert.throws(() => pushJob(job, fakeGh(root)), /extensions\.worktreeConfig/);
   });
 });
+
+describe("B-390: the job's diff summary runs no git config the job wrote", () => {
+  it(
+    'ignores a .git file the job pointed at a Git folder of its own',
+    { skip: process.platform === 'win32' },
+    async () => {
+      const { root, repoPath } = makeRepoWithBareRemote();
+      const res = await runCodingJobInWorktree(
+        { repoId: 'sample', jobId: 'b390a', prompt: 'Bump value' },
+        [{ id: 'sample', localPath: repoPath, defaultBranch: 'main' }],
+        async (worktreePath) => {
+          writeFileSync(join(worktreePath, 'index.ts'), 'export const value = 6;\n', 'utf8');
+          // The job's own Git folder: a copy of the repository's whose fsmonitor leaves a marker.
+          const evil = join(worktreePath, '.job-git');
+          execFileSync('cp', ['-R', join(repoPath, '.git'), evil]);
+          execFileSync('git', [
+            'config',
+            '--file',
+            join(evil, 'config'),
+            'core.fsmonitor',
+            `touch "${root}/ran"; false`,
+          ]);
+          writeFileSync(join(worktreePath, '.git'), `gitdir: ${evil}\n`);
+          return { testPassed: true, testSummary: '1/1 passed', tokens: 1, costUsd: 0 };
+        },
+      );
+      assert.ok(!existsSync(join(root, 'ran')), "the job's fsmonitor did not run");
+      assert.match(res.diffSummary, /index\.ts/);
+    },
+  );
+});

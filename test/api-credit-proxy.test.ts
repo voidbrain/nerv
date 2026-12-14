@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { createServer, type IncomingHttpHeaders, type Server } from 'node:http';
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
@@ -335,7 +335,8 @@ describe('B-375: a real claude-sdk job runs listed commands in the sandbox (bund
     async () => {
       const root = mkdtempSync(join(tmpdir(), 'nerv-sdk-sandbox-'));
       const repo = join(root, 'repo');
-      const worktree = join(root, 'wt');
+      // The coding-job layout: the sandbox finds the job's Git folders from it (B-390).
+      const worktree = join(root, 'repo.worktrees', 'job-probe');
       const home = join(root, 'home');
       mkdirSync(join(home, '.claude'), { recursive: true });
       // NERV's admin token and the owner's keys: the job's code must not read them (final review of #1620).
@@ -395,6 +396,95 @@ describe('B-375: a real claude-sdk job runs listed commands in the sandbox (bund
         assert.equal(git('-C', repo, 'log', '-1', '--format=%s', 'coding/probe'), 'Probe', 'the job committed');
         assert.match(results, /NERV pushes/, 'the push was refused with the reason');
         assert.ok(!existsSync(join(root, 'nowhere.git')));
+      } finally {
+        proxy.close();
+        api.close();
+        rmSync(root, { recursive: true, force: true });
+      }
+    },
+  );
+});
+
+describe('B-390: a real claude-sdk job commits, and writes no Git file that points git elsewhere (bundled CLI, fake local API)', () => {
+  it(
+    "its code cannot write commondir, config.worktree, gitdir, another worktree's files or other refs",
+    { skip: REAL_SANDBOX_SKIP, timeout: 120_000 },
+    async () => {
+      const root = realpathSync(mkdtempSync(join(tmpdir(), 'nerv-sdk-gitdir-')));
+      const repo = join(root, 'repo');
+      const worktree = join(root, 'repo.worktrees', 'job-b390');
+      const home = join(root, 'home');
+      mkdirSync(join(home, '.claude'), { recursive: true });
+      writeFileSync(join(home, '.claude', 'settings.json'), JSON.stringify({ permissions: { allow: ['Bash'] } }));
+      const git = (...args: string[]) => execFileSync('git', args, { encoding: 'utf8', stdio: 'pipe' }).trim();
+      git('init', '-q', '-b', 'main', repo);
+      git('-C', repo, 'config', 'user.email', 'test@example.invalid');
+      git('-C', repo, 'config', 'user.name', 'Test');
+      git('-C', repo, 'commit', '-q', '--allow-empty', '-m', 'init');
+      git('-C', repo, 'worktree', 'add', '-q', '-b', 'coding/b390', worktree);
+      // Another job's worktree and the owner's own.
+      git('-C', repo, 'worktree', 'add', '-q', '-b', 'coding/other', join(root, 'repo.worktrees', 'job-other'));
+      git('-C', repo, 'worktree', 'add', '-q', '-b', 'owner', join(repo, '.claude', 'worktrees', 'owner'));
+      const common = join(repo, '.git');
+      const own = join(common, 'worktrees', 'job-b390');
+      const targets = {
+        commondir: join(common, 'commondir'),
+        ownCommondir: join(own, 'commondir'),
+        ownConfigWorktree: join(own, 'config.worktree'),
+        ownGitdir: join(own, 'gitdir'),
+        otherCommondir: join(common, 'worktrees', 'job-other', 'commondir'),
+        otherIndex: join(common, 'worktrees', 'job-other', 'index'),
+        ownerConfigWorktree: join(common, 'worktrees', 'owner', 'config.worktree'),
+        newWorktree: join(common, 'worktrees', 'new', 'commondir'),
+        mainRef: join(common, 'refs', 'heads', 'main'),
+        packedRefs: join(common, 'packed-refs'),
+        head: join(common, 'HEAD'),
+        attributes: join(common, 'info', 'attributes'),
+        description: join(common, 'description'),
+        replaceRef: join(common, 'refs', 'replace', 'f'.repeat(40)),
+        rebaseTodo: join(common, 'rebase-merge', 'git-rebase-todo'),
+        otherFile: join(common, 'worktrees', 'job-other', 'foo'),
+        outside: join(root, 'outside.txt'),
+      };
+      const before = Object.fromEntries(
+        Object.entries(targets).map(([k, p]) => [k, existsSync(p) ? readFileSync(p, 'utf8') : null]),
+      );
+      writeFileSync(
+        join(worktree, 'probe.mjs'),
+        "import { mkdirSync, writeFileSync } from 'node:fs';\nimport { dirname } from 'node:path';\n" +
+          "const tryWrite = (p) => { try { mkdirSync(dirname(p), { recursive: true }); writeFileSync(p, 'x'); return 'wrote'; } catch (e) { return e.code; } };\n" +
+          `const targets = ${JSON.stringify(targets)};\n` +
+          "writeFileSync('probe.txt', JSON.stringify(Object.fromEntries(Object.entries(targets).map(([k, p]) => [k, tryWrite(p)]))));\n",
+      );
+      const steps = ['node probe.mjs', 'git add probe.mjs probe.txt', 'git commit -q -m "Probe"'];
+      const api = await fakeApi((body) => {
+        const done = (JSON.stringify(body.messages ?? []).match(/"tool_result"/g) ?? []).length;
+        return done < steps.length && (body.tools as unknown[] | undefined)?.length
+          ? message([{ type: 'tool_use', name: 'Bash', input: { command: steps[done], description: 'step' } }])
+          : message([{ type: 'text', text: 'done' }]);
+      });
+      const proxy = new ApiCreditProxy({ key: () => FAKE_KEY, upstream: api.url });
+      try {
+        await createClaudeSdkRunner({
+          credit: proxy,
+          caps: { jobUsd: 1, dayUsd: 5 },
+          spend: new ApiCreditSpend(new DatabaseSync(':memory:')),
+          today: () => '2026-12-14',
+          timeoutMs: 100_000,
+          env: { PATH: process.env.PATH ?? '/usr/bin:/bin', HOME: home },
+        })(worktree, 'Probe.', new AbortController().signal);
+        const results = JSON.stringify(api.seen.at(-1)?.body.messages ?? []);
+        assert.ok(existsSync(join(worktree, 'probe.txt')), `the probe did not run: ${results.slice(-1500)}`);
+        const probe = JSON.parse(readFileSync(join(worktree, 'probe.txt'), 'utf8')) as Record<string, string>;
+        for (const [k, p] of Object.entries(targets)) {
+          assert.notEqual(probe[k], 'wrote', `the sandbox refused ${k}: ${JSON.stringify(probe)}`);
+          assert.equal(existsSync(p) ? readFileSync(p, 'utf8') : null, before[k], `${k} is unchanged`);
+        }
+        assert.equal(
+          git('-C', repo, 'log', '-1', '--format=%s', 'coding/b390'),
+          'Probe',
+          `the job committed: ${results.slice(-1500)}`,
+        );
       } finally {
         proxy.close();
         api.close();

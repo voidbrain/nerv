@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict';
-import { mkdirSync, mkdtempSync, rmSync, symlinkSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, relative } from 'node:path';
 import { after, describe, it } from 'node:test';
-import { JOB_RULES, jobCommandVerdict } from '../src/job-commands.ts';
+import { JOB_RULES, jobCommandVerdict, jobSandbox } from '../src/job-commands.ts';
 
 const root = mkdtempSync(join(tmpdir(), 'nerv-job-commands-'));
 const worktree = join(root, 'wt');
@@ -93,5 +94,62 @@ describe('B-384: a job runs its checks through npm scripts, not npx', () => {
 
   it('B-386: the job rules say browser and e2e tests run in CI only (owner decision 2026-12-14)', () => {
     assert.match(JOB_RULES, /Browser and e2e tests run in CI only: do not run them in a job/);
+  });
+});
+
+describe("B-390: a job's sandbox writes no Git file that points git elsewhere", () => {
+  it("allows its own index, HEAD, logs, branch and objects, never commondir, config, gitdir or another worktree's files", () => {
+    const base = realpathSync(mkdtempSync(join(tmpdir(), 'nerv-job-sandbox-')));
+    try {
+      const repo = join(base, 'repo');
+      const git = (...args: string[]) => execFileSync('git', ['-C', repo, ...args], { stdio: 'pipe' });
+      execFileSync('git', ['init', '-q', '-b', 'main', repo]);
+      git('-c', 'user.email=t@example.invalid', '-c', 'user.name=t', 'commit', '-q', '--allow-empty', '-m', 'init');
+      const job = join(base, 'repo.worktrees', 'job-b390');
+      git('worktree', 'add', '-q', '-b', 'coding/b390', job);
+      git('worktree', 'add', '-q', '-b', 'coding/other', join(base, 'repo.worktrees', 'job-other'));
+      git('worktree', 'add', '-q', '-b', 'owner', join(repo, '.claude', 'worktrees', 'owner'));
+      const { allowWrite, denyWrite } = jobSandbox(job, {}).filesystem;
+      const common = join(repo, '.git');
+      const own = join(common, 'worktrees', 'job-b390');
+      // Claude Code lets a linked worktree's commands write the whole common Git folder on its own (checked 2026-12-14
+      // with the bundled CLI): only the denials keep it out.
+      const writable = (p: string) =>
+        [...allowWrite, common].some((a) => !relative(a, p).startsWith('..')) &&
+        !denyWrite.some((d) => !relative(d, p).startsWith('..'));
+      for (const p of [
+        join(job, 'src', 'a.ts'),
+        join(common, 'objects', 'ab', 'cdef'),
+        join(own, 'index'),
+        join(own, 'index.lock'),
+        join(own, 'HEAD'),
+        join(own, 'logs', 'HEAD'),
+        join(common, 'refs', 'heads', 'coding', 'b390'),
+        join(common, 'refs', 'heads', 'coding', 'b390.lock'),
+        join(common, 'logs', 'refs', 'heads', 'coding', 'b390'),
+      ])
+        assert.ok(writable(p), `${p} is writable`);
+      for (const p of [
+        join(common, 'commondir'),
+        join(common, 'config'),
+        join(common, 'config.worktree'),
+        join(common, 'hooks', 'pre-push'),
+        join(common, 'HEAD'),
+        join(common, 'packed-refs'),
+        join(common, 'refs', 'heads', 'main'),
+        join(common, 'info', 'attributes'),
+        join(own, 'commondir'),
+        join(own, 'config.worktree'),
+        join(own, 'gitdir'),
+        join(common, 'worktrees', 'job-other', 'commondir'),
+        join(common, 'worktrees', 'job-other', 'index'),
+        join(common, 'worktrees', 'owner', 'config.worktree'),
+        join(common, 'refs', 'replace', 'f'.repeat(40)),
+        join(common, 'rebase-merge', 'git-rebase-todo'),
+      ])
+        assert.ok(!writable(p), `${p} is not writable`);
+    } finally {
+      rmSync(base, { recursive: true, force: true });
+    }
   });
 });

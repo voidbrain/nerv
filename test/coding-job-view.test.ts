@@ -1,13 +1,16 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
 import { afterEach, describe, it } from 'node:test';
+import { CodingJobs } from '../src/coding-job-runner.ts';
 import {
   codingJobWorktree,
   findCodingJob,
   insideWorktree,
+  defaultGh,
   readCodingJobView,
   renderMarkdown,
   validCodingJobId,
@@ -229,5 +232,99 @@ describe('B-237 the record Markdown in the step panel', () => {
 
   it('still escapes any other HTML', () => {
     assert.match(renderMarkdown('<script>x</script> | a |'), /&lt;script&gt;/);
+  });
+});
+
+describe('B-390: the job view and the approve card run no git config, hook or fsmonitor the job wrote', () => {
+  // A job writes its worktree (its `.git` file too) and, before B-390, most of the common Git folder: git and gh about
+  // the job ran in its worktree and followed what it named.
+  const script = (file: string, body: string) => {
+    mkdirSync(join(file, '..'), { recursive: true });
+    writeFileSync(file, `#!/bin/sh\n${body}\n`, 'utf8');
+    chmodSync(file, 0o755);
+  };
+  /** A Git folder the job made: a copy of the repository's whose fsmonitor and external diff leave a marker. */
+  const evilGitDir = (root: string, repoPath: string, at: string) => {
+    execFileSync('cp', ['-R', join(repoPath, '.git'), at]);
+    const set = (key: string, value: string) =>
+      execFileSync('git', ['config', '--file', join(at, 'config'), key, value]);
+    set('core.fsmonitor', `touch "${root}/ran-job-fsmonitor"; false`);
+    script(join(at, 'job-diff'), `touch "${root}/ran-job-diff"`);
+    set('diff.external', join(at, 'job-diff'));
+  };
+  const ran = (root: string) => ['job-fsmonitor', 'job-diff'].filter((m) => existsSync(join(root, `ran-${m}`)));
+  const view = (repoPath: string, jobId: string, gh: GhRunner = () => '{}') =>
+    readCodingJobView(findCodingJob([{ localPath: repoPath, defaultBranch: 'main' }], jobId)!, gh);
+
+  it('ignores a .git file the job pointed at a Git folder of its own', { skip: process.platform === 'win32' }, () => {
+    const { root, repoPath, worktree, jobId } = makeJob();
+    const evil = join(worktree, '.job-git');
+    evilGitDir(root, repoPath, evil);
+    writeFileSync(join(worktree, '.git'), `gitdir: ${evil}\n`);
+    const v = view(repoPath, jobId);
+    assert.deepEqual(ran(root), []);
+    assert.match(v.diff, /\+export const value = 2;/);
+    assert.deepEqual(v.changedFiles, ['docs/notes.md', 'index.ts']);
+  });
+
+  it(
+    'ignores a commondir the job planted in its own or the main Git folder',
+    { skip: process.platform === 'win32' },
+    () => {
+      const { root, repoPath, worktree, jobId } = makeJob();
+      const evil = join(root, 'job-git');
+      evilGitDir(root, repoPath, evil);
+      writeFileSync(join(repoPath, '.git', 'worktrees', `job-${jobId}`, 'commondir'), `${evil}\n`);
+      writeFileSync(join(repoPath, '.git', 'commondir'), `${evil}\n`);
+      const v = view(repoPath, jobId);
+      assert.deepEqual(ran(root), []);
+      assert.match(v.diff, /\+export const value = 2;/);
+      assert.ok(worktree);
+    },
+  );
+
+  it('refuses a repository whose per-worktree config the job could write', () => {
+    const { root, repoPath, jobId } = makeJob();
+    git(repoPath, 'config', 'extensions.worktreeConfig', 'true');
+    writeFileSync(
+      join(repoPath, '.git', 'worktrees', `job-${jobId}`, 'config.worktree'),
+      `[core]\n\tfsmonitor = touch "${root}/ran-job-fsmonitor"; false\n`,
+    );
+    assert.throws(() => view(repoPath, jobId), /extensions\.worktreeConfig/);
+    assert.deepEqual(ran(root), []);
+  });
+
+  it('runs gh in the repository checkout, never the job worktree', { skip: process.platform === 'win32' }, () => {
+    const { root, repoPath, jobId } = makeJob();
+    const cwds: string[] = [];
+    view(repoPath, jobId, (_args, cwd) => (cwds.push(cwd), '{}'));
+    const jobs = new CodingJobs({
+      db: new DatabaseSync(':memory:'),
+      allowlist: () => [{ id: 'sample', localPath: repoPath, defaultBranch: 'main' }],
+      runnerFor: () => async () => ({ testPassed: true, testSummary: '', tokens: 0, costUsd: 0 }),
+      notify: () => {},
+      gh: (args, cwd) => (cwds.push(cwd), ''),
+    });
+    jobs.approvePr(jobId);
+    assert.deepEqual(cwds, [repoPath, repoPath]);
+    assert.ok(root);
+  });
+
+  it("gh's own git calls ignore a commondir the job planted", { skip: process.platform === 'win32' }, () => {
+    const { root, repoPath } = makeJob();
+    const evil = join(root, 'job-git');
+    evilGitDir(root, repoPath, evil);
+    writeFileSync(join(repoPath, '.git', 'commondir'), `${evil}\n`);
+    // A stand-in for gh: like `gh pr view`, it reads the checkout's status.
+    const tools = join(root, 'gh-bin');
+    script(join(tools, 'gh'), 'git status --porcelain >/dev/null 2>&1; echo {}');
+    const saved = process.env.PATH;
+    process.env.PATH = `${tools}:${saved}`;
+    try {
+      assert.equal(defaultGh(['pr', 'view', 'coding/x'], repoPath).trim(), '{}');
+    } finally {
+      process.env.PATH = saved;
+    }
+    assert.deepEqual(ran(root), []);
   });
 });
