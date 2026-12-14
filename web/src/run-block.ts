@@ -1,7 +1,7 @@
-import { Component, computed, inject, input, output } from '@angular/core';
-import { BxButton, BxDisclosure } from '@voidbrain/bricks/components';
-import { formatDate } from '../../src/dates.ts';
-import { queueLetter, runRows, type RunAgent } from '../../src/queue-runs.ts';
+import { Component, computed, inject, input, output, signal } from '@angular/core';
+import { BxButton, BxCard, BxDisclosure, BxIconButton, BxMenu, type MenuItem } from '@voidbrain/bricks/components';
+import { formatDate, nearWhen } from '../../src/dates.ts';
+import { queueLetter, runRows, runRowSummary, type RunAgent } from '../../src/queue-runs.ts';
 import { ChatOpen } from './chat-open.ts';
 import { ForecastStore } from './forecast-store.ts';
 import { Language } from './language.ts';
@@ -16,33 +16,39 @@ import { QueueForm } from './queue-form.ts';
  */
 @Component({
   selector: 'nerv-run-block',
-  imports: [BxButton, BxDisclosure, QueueForm],
+  imports: [BxButton, BxCard, BxDisclosure, BxIconButton, BxMenu, QueueForm],
   template: `
-    <section class="rb-frame" data-testid="rv-run" aria-labelledby="rb-title">
-      <div class="rb-top">
-        <h2 class="rb-title" id="rb-title">{{ t().rvRun }}</h2>
-        <label class="rb-field"
-          >{{ t().tlQueues }}
-          <select data-testid="rv-queues" [value]="'' + queues()" (change)="setQueues($event)">
-            @for (q of choices(); track q) {
-              <option [value]="'' + q" [selected]="q === queues()">{{ q }}</option>
-            }
-          </select></label
-        >
-      </div>
+    <!-- F-181-T38 (the approved mock): the Run panel, a Bricks card; its head says it is the Timeline's setting. -->
+    <bx-card data-testid="rv-run" [heading]="t().rvRun">
+      <span bx-card-meta class="rb-meta">{{ t().rvRunSame }}</span>
       @for (row of rows(); track row.key) {
-        <bx-disclosure data-testid="rv-run-row" [summary]="row.summary" [attr.title]="row.summary" [open]="row.key === 0">
-          <ul class="rb-agents">
-            @for (a of row.agents; track a) {
-              <li class="rb-agent" data-testid="rv-run-agent" [attr.title]="a">{{ a }}</li>
+        <div class="rb-row">
+          <bx-disclosure data-testid="rv-run-row" [summary]="row.summary" [attr.title]="row.summary" [open]="row.key === 0">
+            <ul class="rb-agents">
+              @for (a of row.agents; track a) {
+                <li class="rb-agent" data-testid="rv-run-agent" [attr.title]="a">{{ a }}</li>
+              }
+            </ul>
+            @if (row.key === 0) {
+              <button type="button" class="rb-ask" data-testid="rv-ask" (click)="chat.open.set(true)">
+                {{ t().rvAskMisato }}
+              </button>
             }
-          </ul>
+          </bx-disclosure>
           @if (row.key === 0) {
-            <button type="button" class="rb-ask" data-testid="rv-ask" (click)="chat.open.set(true)">
-              {{ t().rvAskMisato }}
-            </button>
+            <!-- The row's ⋯ sets the queues in parallel (the Timeline's one setting): the mock has no select. -->
+            <span #more class="rb-more" data-testid="rv-queues" [attr.data-queues]="queues()">
+              <bx-icon-button icon="more" size="sm" [label]="t().rvRunAgents" (pressed)="menuOpen.set(true)" />
+            </span>
+            <bx-menu
+              [items]="choices()"
+              [anchor]="more"
+              [label]="t().rvRunAgents"
+              [(open)]="menuOpen"
+              (chosen)="setQueues($event)"
+            />
           }
-        </bx-disclosure>
+        </div>
       }
       @if (!running()) {
         <p class="rb-idle" data-testid="rv-idle" [attr.title]="t().rvIdle">{{ t().rvIdle }}</p>
@@ -59,25 +65,35 @@ import { QueueForm } from './queue-form.ts';
         >
       </div>
       <p class="rb-plan" data-testid="rv-run-plan">{{ t().rvRunPlan }}</p>
-    </section>
+    </bx-card>
   `,
   styles: `
-    .rb-frame {
-      display: grid;
-      gap: var(--bx-space-2);
-      padding-block-end: var(--bx-space-3);
-      border-block-end: 1px solid var(--border);
-      min-inline-size: 0;
+    .rb-meta,
+    .rb-plan,
+    .rb-idle {
+      color: var(--muted);
     }
-    .rb-top {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: var(--bx-space-2);
+    .rb-meta {
+      font-size: 0.75rem;
     }
     .rb-plan {
       margin: 0;
       font-size: 0.8rem;
+    }
+    /* Each run a bordered row, its ⋯ at the summary's far end (the mock). */
+    .rb-row {
+      position: relative;
+      padding: var(--bx-space-1) var(--bx-space-2);
+      border: var(--bx-line-width) solid var(--border);
+      border-radius: var(--bx-radius);
+    }
+    .rb-row:has(.rb-more) bx-disclosure {
+      padding-inline-end: 28px;
+    }
+    .rb-more {
+      position: absolute;
+      inset-block-start: var(--bx-space-1);
+      inset-inline-end: var(--bx-space-1);
     }
     /* Ask Misato reads as a link (the mock): it opens the Workshop's chat with Misato. */
     .rb-ask {
@@ -93,37 +109,6 @@ import { QueueForm } from './queue-form.ts';
     .rb-ask:focus-visible {
       outline: 2px solid var(--accent);
       outline-offset: 2px;
-    }
-    .rb-title {
-      margin: 0;
-      font-size: 1rem;
-    }
-    .rb-field,
-    .rb-plan,
-    .rb-idle {
-      color: var(--muted);
-    }
-    .rb-field {
-      display: inline-flex;
-      align-items: center;
-      gap: var(--bx-space-2);
-    }
-    .rb-field select {
-      min-block-size: 32px;
-      padding: 0 0.5rem;
-      border: 1px solid var(--border);
-      border-radius: 4px;
-      background: var(--panel2);
-      color: var(--text);
-      font: inherit;
-    }
-    .rb-field select:focus-visible {
-      border-color: var(--accent);
-    }
-    @media (max-width: 640px) {
-      .rb-field select {
-        font-size: 16px;
-      }
     }
     .rb-agents {
       display: grid;
@@ -169,8 +154,15 @@ export class RunBlock {
   private readonly store = inject(ForecastStore);
 
   protected readonly chat = inject(ChatOpen);
-  /** F-185-T10: the queues in parallel to pick from, at least four, more when + Queue added them. */
-  protected readonly choices = computed(() => Array.from({ length: Math.max(4, this.queues()) }, (_, i) => i + 1));
+  /** F-185-T10: the queues in parallel to pick from, at least four, more when + Queue added them; the set one off. */
+  protected readonly choices = computed<MenuItem[]>(() =>
+    Array.from({ length: Math.max(4, this.queues()) }, (_, i) => ({
+      value: String(i + 1),
+      label: i === 0 ? this.t().rvAgentsOne : this.t().rvAgents.replace('{n}', String(i + 1)),
+      disabled: i + 1 === this.queues(),
+    })),
+  );
+  protected readonly menuOpen = signal(false);
 
   private when(at: number): string {
     const d = formatDate(new Date(at).toISOString(), this.lang.lang() === 'it' ? 'it' : 'en');
@@ -197,19 +189,18 @@ export class RunBlock {
     const t = this.t();
     return runRows({ ...this.store.saved(), queues: this.queues() }, this.now()).map((row, i) => ({
       key: i,
-      summary:
-        row.start === 'now'
-          ? row.agents.length === 1
-            ? t.rvRunNowOne
-            : t.rvRunNow.replace('{n}', String(row.agents.length))
-          : t.rvRunLater.replace('{when}', this.when(row.start)),
+      summary: runRowSummary(
+        row,
+        { now: t.rvRunNow, nowOne: t.rvRunNowOne, later: t.rvRunLater, queue: t.rvQueue },
+        (at) => nearWhen(at, this.now(), this.lang.lang() === 'it' ? 'it' : 'en'),
+      ),
       agents: row.agents.map((a) => this.agent(a)),
     }));
   });
 
   /** F-181-T09: the queue count is the Timeline's setting: changing it here re-plans both. */
-  protected setQueues(e: Event): void {
-    const v = Number((e.target as HTMLSelectElement).value);
+  protected setQueues(value: string): void {
+    const v = Number(value);
     if (Number.isFinite(v) && v > 0) this.store.keep({ ...this.store.saved(), queues: v });
   }
 }

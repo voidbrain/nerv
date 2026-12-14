@@ -297,6 +297,7 @@ function storedFlag(key: string): boolean {
             [working]="working()"
             [today]="today"
             [model]="settings().night?.model ?? ''"
+            [nightHours]="settings().night?.hours ?? 0"
             [canWiden]="!planOpen()"
             [wide]="planWide()"
             (wideChange)="keepPlanWide($event)"
@@ -402,6 +403,30 @@ function storedFlag(key: string): boolean {
     .rv-plan nerv-run-block {
       flex: none;
       margin-block-end: var(--bx-space-3);
+    }
+    /* F-181-T38: the column's four Bricks cards on the workspace tokens. Interim until 🧱 Bricks:F-033-T28 (a quiet
+       card head: the title in sentence case with no rule under the head, as the mock draws Run, Planned, Unplanned;
+       a slot card without the step card's 88 px minimum). */
+    .rv-plan {
+      --bx-card-bg: var(--panel);
+      --bx-card-border: var(--border);
+      --bx-card-padding: var(--bx-space-3);
+      --bx-card-header-padding: var(--bx-space-2) var(--bx-space-3) 0;
+      --bx-card-header-fg: var(--muted);
+      --bx-card-gap: var(--bx-space-2);
+    }
+    .rv-plan ::ng-deep bx-card .head {
+      border-block-end: 0;
+      letter-spacing: normal;
+    }
+    /* A slot card holds one line and its chips: not the step card's 88 px (the same Bricks step). */
+    .rv-plan ::ng-deep [data-testid='rv-slot'] .bx-sc[data-size='full'] {
+      min-block-size: 0;
+    }
+    .rv-plan ::ng-deep bx-card .title {
+      font-size: 0.95rem;
+      letter-spacing: normal;
+      text-transform: none;
     }
     .rv-plan nerv-plan-column {
       flex: 1 1 auto;

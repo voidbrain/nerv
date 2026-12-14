@@ -199,3 +199,21 @@ export function batchRunner(
   const ran = jobs.filter((j) => j.stepId && steps.includes(`${j.repoId}:${j.stepId}`));
   return ran.sort((a, b) => b.started.localeCompare(a.started))[0]?.agent ?? null;
 }
+
+/** F-181-T38: the words of a Run row's line (the Run block's own templates, with `{n}` and `{when}`). */
+export interface RunRowWords {
+  now: string;
+  nowOne: string;
+  later: string;
+  queue: string;
+}
+
+/**
+ * F-181-T38 (the approved mock's Run panel): a Run row in one line: "Run 2 agents", or a later run with its time and
+ * queue, "Start 1 agent at tomorrow 01:00 · Queue C".
+ */
+export function runRowSummary(row: RunRow, w: RunRowWords, when: (at: number) => string): string {
+  if (row.start === 'now') return row.agents.length === 1 ? w.nowOne : w.now.replace('{n}', String(row.agents.length));
+  const queues = row.agents.map((a) => w.queue.replace('{n}', queueLetter(a.queue))).join(', ');
+  return `${w.later.replace('{when}', when(row.start))} · ${queues}`;
+}
