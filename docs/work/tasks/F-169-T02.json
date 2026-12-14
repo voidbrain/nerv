@@ -4,7 +4,7 @@
   "parent": "F-169",
   "title": "Owner notes on an item",
   "goal": "A remark on a step reaches the record and the next agent",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "A note saved as a draft (NERV SQLite, like order drafts) and shown on the card; committed with the next batched PR as owner evidence in that record (owner's words, date); a coding job on that step receives the note in its prompt",
     "2026-12-05, implemented, split: the note is saved in NERV's SQLite (src/step-notes.ts, /api/live-index/notes: GET, PUT {ref, text}, DELETE ?ref=; a step ref and 1–2000 characters), shown in the task panel with Save and Remove (web/src/step-note.ts, the Bricks composer) and as a ✎ mark on the card (words for screen readers); a coding job on a noted step gets the note in its prompt before its approval card (Store.prepareProposal), so the owner sees it on the card. Writing the note into the step's record as owner evidence moves to F-169-T04. Tests: test/step-notes.test.ts (the API into SQLite, invalid input, the job prompt) and test/workshop-notes.browser.mjs (Italian and English, reload, remove, axe), committed failing first",
@@ -36,10 +36,10 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "2 h agent",
-    "basis": "Estimated 2026-12-03 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-03",
-    "agentHours": 2,
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-03 at agent speed. Not a measurement. Closed 2026-12-14 (closing sweep #1608): PRs #940, #1057 merged; the last landed as 3144e2ab2, main CI run 47498566371 green on the first attempt; its browser test now runs in the CI browser suite (B-221 closed 2026-12-08, test/browser-suite-coverage.test.ts) and main CI passed 40 runs in a row on the first attempt since 2026-12-12; the code is in the live install (~/.nerv-app at 769bccdd5). No actual: a records sweep cannot tell when the step started.",
+    "reviewed": "2026-12-14",
+    "agentHours": 0,
     "baselineAgentHours": 2,
     "estimateAgentHours": 2
   },
@@ -51,6 +51,10 @@
     {
       "pr": 1057,
       "note": "implemented"
+    },
+    {
+      "pr": 1608,
+      "note": "closing sweep"
     }
   ],
   "areas": [

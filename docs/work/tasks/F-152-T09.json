@@ -4,7 +4,7 @@
   "parent": "F-152",
   "title": "Owner feedback: compact diagnostics cards, two per row, no row lines",
   "goal": "Health diagnostics cards sit two per row from 720 px and one on a phone, compact, with no line between values",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "At 360-390 px one card per row, at 1440 px two per row; inside the box; nothing scrolls sideways; axe and contrast pass",
     "No border between a card's label/value rows; card padding at most 3px 6px; no blank space between rows",
@@ -36,16 +36,20 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "0.5 h agent",
-    "basis": "Estimated 2026-11-27 from owner feedback on #879: CSS only over the same markup. Not a measurement. Implemented 2026-11-27.",
-    "reviewed": "2026-11-27",
-    "agentHours": 0.5,
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-11-27 from owner feedback on #879: CSS only over the same markup. Not a measurement. Implemented 2026-11-27. Closed 2026-12-14 (closing sweep #1609): PRs #883 merged; the last landed as 65ca4aa18, main CI run 46009573144 green on the first attempt; its browser test now runs in the CI browser suite (B-221 closed 2026-12-08, test/browser-suite-coverage.test.ts) and main CI passed 40 runs in a row on the first attempt since 2026-12-12; the code is in the live install (~/.nerv-app at 769bccdd5). No actual: a records sweep cannot tell when the step started.",
+    "reviewed": "2026-12-14",
+    "agentHours": 0,
     "baselineAgentHours": 0.5,
     "estimateAgentHours": 0.5
   },
   "prs": [
     {
       "pr": 883
+    },
+    {
+      "pr": 1609,
+      "note": "closing sweep"
     }
   ],
   "areas": [
