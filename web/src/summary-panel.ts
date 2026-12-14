@@ -79,7 +79,6 @@ import {
   macroAreaForecast,
   sortAreaGroups,
   AREA_SORT_VALUES,
-  measuredSpeed,
   openPrWork,
   type AreaForecast,
 } from '../../src/forecast.ts';
@@ -1255,15 +1254,7 @@ export class SummaryPanel {
   readonly openArea = output<string>();
   private readonly forecastStore = inject(ForecastStore);
   private readonly now = Date.now();
-  private readonly speed = computed(() =>
-    measuredSpeed(
-      this.nodes(),
-      this.now,
-      this.forecastStore.queuesRan(),
-      this.forecastStore.landingHours(),
-      this.forecastStore.landingRepos(),
-    ),
-  );
+  private readonly speed = computed(() => this.forecastStore.speed(this.nodes(), this.now));
   /** The Timeline's saved settings, so the ends match the Timeline and the Calendar. */
   protected readonly settings = computed(() => forecastSettings(this.speed(), this.forecastStore.saved()));
   protected readonly basis = computed(() => basisText(this.speed(), this.settings(), this.t()));

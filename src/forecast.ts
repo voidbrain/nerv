@@ -9,6 +9,7 @@ import { isOwnersStep, type WorkGraphNode } from './live-index.ts';
 import type { WorkshopArea } from './workshop-areas.ts';
 import { sessionAllowed } from './availability.ts';
 import type { QueueRun } from './queue-runs.ts';
+import type { Provider, ProviderAllowance } from './provider-allowance.ts';
 
 const DAY = 86_400_000;
 /** The owner's evening session (owner decision 2, F-170-T08): starts at 19:00 local time, 30 minutes long. */
@@ -39,6 +40,18 @@ export interface ForecastSettings {
   emptied?: readonly string[];
   /** F-185-T10: the queues added with their runner, model, start and length. */
   runs?: readonly QueueRun[];
+  /** F-170-T25: each queue's provider, queue 1 first; null or absent: none named, the queue runs at hours a day. */
+  providers?: readonly (Provider | null)[];
+  /** F-170-T25: a plan upgrade: the provider's allowance times `factor` for `weeks` weeks from the day `from`. */
+  upgrade?: PlanUpgrade | null;
+}
+
+export interface PlanUpgrade {
+  provider: Provider;
+  factor: number;
+  /** YYYY-MM-DD, local midnight. */
+  from: string;
+  weeks: number;
 }
 
 /** F-170-T03: night runs start at 23:00 local time. */
@@ -58,6 +71,8 @@ export interface Speed {
   landingHours?: number | null;
   /** F-170-T31: each repository's own median; null with fewer than 4 weeks of merges (it uses landingHours). */
   landingRepos?: Readonly<Record<string, number | null>>;
+  /** F-170-T25: each provider's weekly allowance in agent hours; absent: not read. */
+  allowances?: Readonly<Partial<Record<Provider, ProviderAllowance>>>;
 }
 
 /** F-170-T24: a queue's batch (docs/agents/parallel-work.md): after this many steps its PR lands before the next. */
@@ -197,6 +212,45 @@ function nightRun(from: number, hours: number, perNight: number, used: Map<numbe
   return { start: start < 0 ? end : start, end, nights };
 }
 
+/** F-170-T25: the upgrade's weeks as [start, end) in epoch ms, local time; null without one. */
+function upgradeSpan(settings: ForecastSettings): [number, number] | null {
+  const u = settings.upgrade;
+  if (!u) return null;
+  const [y, m, d] = u.from.split('-').map(Number);
+  return [new Date(y!, m! - 1, d!).getTime(), new Date(y!, m! - 1, d! + 7 * u.weeks).getTime()];
+}
+
+/**
+ * F-170-T25 (owner 2026-12-14): the agent hours a day of queue `q` (1-based) at `at`. A queue on a provider whose
+ * weekly allowance is known runs that allowance over 7 days, shared by every queue on the same provider, times the
+ * upgrade in its weeks; any other queue runs at hours a day (today's speed).
+ */
+export function queueHoursPerDay(settings: ForecastSettings, speed: Speed, q: number, at: number): number {
+  const provider = settings.providers?.[q - 1] ?? null;
+  const week = provider ? speed.allowances?.[provider]?.weekHours : null;
+  if (!provider || !week) return settings.hoursPerDay;
+  const sharing = Array.from({ length: Math.max(1, settings.queues) }, (_, i) => settings.providers?.[i]).filter(
+    (p) => p === provider,
+  ).length;
+  const span = upgradeSpan(settings);
+  const up = span && settings.upgrade!.provider === provider && at >= span[0] && at < span[1];
+  return (week * (up ? settings.upgrade!.factor : 1)) / 7 / sharing;
+}
+
+/** F-170-T25: when queue `q`, starting at `start`, has done `hours` of work, its pace changing where the upgrade does. */
+function workEnd(settings: ForecastSettings, speed: Speed, q: number, start: number, hours: number): number {
+  const span = upgradeSpan(settings);
+  let t = start;
+  let left = hours;
+  for (;;) {
+    const msPerHour = DAY / Math.max(0.1, queueHoursPerDay(settings, speed, q, t));
+    const next = span?.find((s) => s > t) ?? Infinity;
+    if (t + left * msPerHour <= next) return t + left * msPerHour;
+    left -= (next - t) / msPerHour;
+    t = next;
+  }
+}
+
 type Slot = {
   start: number;
   end: number;
@@ -213,6 +267,7 @@ function schedule(
   ratio: number,
   now: number,
   landingMs: (repos: ReadonlySet<string>) => number,
+  speed: Speed,
 ): Map<string, Slot> {
   const out = new Map<string, Slot>();
   const free = Array.from({ length: Math.max(1, settings.queues) }, () => ({ at: now, atLeast: false }));
@@ -229,7 +284,6 @@ function schedule(
     return landingMs(repos);
   };
   const sessionUsed = new Map<number, number>();
-  const msPerHour = DAY / Math.max(0.1, settings.hoursPerDay);
   const nightUsed = new Map<number, number>();
   let nightFree = now;
   let nightAtLeast = false;
@@ -277,7 +331,7 @@ function schedule(
     let q = 0;
     for (let i = 1; i < free.length; i++) if (Math.max(free[i]!.at, ready) < Math.max(free[q]!.at, ready)) q = i;
     const start = Math.max(free[q]!.at, ready);
-    const end = start + (hours ?? 0) * ratio * msPerHour;
+    const end = workEnd(settings, speed, q + 1, start, (hours ?? 0) * ratio);
     const night = settings.night;
     if (night && night.hours > 0) {
       // The night queue takes the step only when it lands it sooner; it never takes the owner's steps.
@@ -332,8 +386,8 @@ export function forecast(
   // repository with fewer than 4 weeks of merges, or none served, takes the all-repositories median.
   const landingMs = (repos: ReadonlySet<string>) =>
     Math.max(0, ...[...repos].map((r) => speed.landingRepos?.[r] ?? speed.landingHours ?? 0)) * 3_600_000;
-  const low = schedule(open, settings, speed.medianRatio, now, landingMs);
-  const high = schedule(open, settings, speed.highRatio, now, landingMs);
+  const low = schedule(open, settings, speed.medianRatio, now, landingMs, speed);
+  const high = schedule(open, settings, speed.highRatio, now, landingMs, speed);
   const items = open.map((n): ForecastItem => {
     const l = low.get(n.id)!;
     return {
@@ -462,6 +516,41 @@ export function landingText(
   return t.tlLandingRepos
     .replace('{n}', String(BATCH_STEPS))
     .replace('{repos}', [...each, `${t.tlLandingOthers} ${all} h`].join(', '));
+}
+
+type AllowanceWords = Record<'tlAllowance' | 'tlAllowanceUnknown' | 'tlUpgraded', string>;
+
+/**
+ * F-170-T25: each queue's provider and what it runs at, in words: its weekly allowance in agent hours and how it was
+ * found ("Q1 claude: 30 h landed in 7 days ÷ 40% of the week = 75 h a week, 10.7 h a day"), or that the allowance is
+ * unknown and the queue keeps hours a day. Empty when no queue names a provider.
+ */
+export function allowanceText(speed: Speed, settings: ForecastSettings, now: number, t: AllowanceWords): string {
+  const parts: string[] = [];
+  for (let q = 1; q <= settings.queues; q++) {
+    const p = settings.providers?.[q - 1];
+    if (!p) continue;
+    const a = speed.allowances?.[p];
+    const perDay = Math.round(queueHoursPerDay(settings, speed, q, now) * 10) / 10;
+    const head = `Q${q} ${p}`;
+    if (!a?.weekHours) parts.push(`${head}: ${t.tlAllowanceUnknown.replace('{h}', String(perDay))}`);
+    else
+      parts.push(
+        `${head}: ${t.tlAllowance
+          .replace('{landed}', String(a.landed))
+          .replace('{used}', String(a.used))
+          .replace('{week}', String(a.weekHours))
+          .replace('{h}', String(perDay))}`,
+      );
+  }
+  if (!parts.length) return '';
+  const u = settings.upgrade;
+  return (
+    parts.join(' · ') +
+    (u
+      ? ` · ${t.tlUpgraded.replace('{p}', u.provider).replace('{x}', String(u.factor)).replace('{n}', String(u.weeks)).replace('{from}', u.from)}`
+      : '')
+  );
 }
 
 /** F-166-T28: an area's row in the Summary: steps done of all, hours left, and when its last open step lands. */

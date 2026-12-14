@@ -17,6 +17,7 @@ import {
   ownerSessions,
   SESSION_HOUR,
   sureToStart,
+  allowanceText,
   type AreaForecast,
 } from '../src/forecast.ts';
 import type { WorkGraphNode } from '../src/live-index.ts';
@@ -670,4 +671,27 @@ test('F-170-T25: a plan upgrade multiplies the allowance for the chosen weeks on
     now,
   );
   assert.equal(other.items[0]!.end, now + (4 / 10) * DAY, "another provider's upgrade changes nothing");
+});
+
+test("F-170-T25: the Timeline says each named queue's allowance, or that it is unknown and keeps hours a day", () => {
+  const words = {
+    tlAllowance: '{landed} h ÷ {used}% = {week} h a week, {h} h a day',
+    tlAllowanceUnknown: 'allowance unknown, {h} h a day',
+    tlUpgraded: '{p} ×{x} for {n} weeks from {from}',
+  };
+  assert.equal(allowanceText(known, { queues: 2, hoursPerDay: 3 }, now, words), '', 'no queue names a provider');
+  assert.equal(
+    allowanceText(
+      known,
+      {
+        queues: 2,
+        hoursPerDay: 3,
+        providers: ['claude', 'codex'],
+        upgrade: { provider: 'claude', factor: 2, from: '2030-02-01', weeks: 3 },
+      },
+      now,
+      words,
+    ),
+    'Q1 claude: 28 h ÷ 40% = 70 h a week, 10 h a day · Q2 codex: allowance unknown, 3 h a day · claude ×2 for 3 weeks from 2030-02-01',
+  );
 });

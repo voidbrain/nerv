@@ -126,15 +126,7 @@ import { recapLine, stepRecap, type RecapWords, type StepRecap } from '../../src
 import { formatDate, startWhen, type FormattedDate } from '../../src/dates.ts';
 import { RUNNERS } from '../../src/queue-runs.ts';
 import { back, EMPTY_HISTORY, forward, visit, type PanelHistory } from '../../src/panel-history.ts';
-import {
-  forecast,
-  forecastSettings,
-  isoDay,
-  measuredSpeed,
-  ownerSessions,
-  SESSION_HOUR,
-  sureToStart,
-} from '../../src/forecast.ts';
+import { forecast, forecastSettings, isoDay, ownerSessions, SESSION_HOUR, sureToStart } from '../../src/forecast.ts';
 
 /**
  * F-160-T02 & F-160-T04, F-164: plain SVG dependency graph laid out by queue order (SVG edges + native focusable HTML node
@@ -3615,13 +3607,7 @@ export class WorkGraphView {
   private readonly forecastStore = inject(ForecastStore);
   private readonly forecastNow = Date.now();
   protected readonly turnSessions = computed(() => {
-    const speed = measuredSpeed(
-      this.graph().nodes,
-      this.forecastNow,
-      this.forecastStore.queuesRan(),
-      this.forecastStore.landingHours(),
-      this.forecastStore.landingRepos(),
-    );
+    const speed = this.forecastStore.speed(this.graph().nodes, this.forecastNow);
     const settings = forecastSettings(speed, this.forecastStore.saved());
     return ownerSessions(forecast(this.filtered(), settings, speed, this.forecastNow), settings.confirmed);
   });
@@ -4544,13 +4530,7 @@ export class WorkGraphView {
   private readonly startOf = computed(() => {
     const nodes = this.graph().nodes;
     const now = Date.now();
-    const speed = measuredSpeed(
-      nodes,
-      now,
-      this.forecastStore.queuesRan(),
-      this.forecastStore.landingHours(),
-      this.forecastStore.landingRepos(),
-    );
+    const speed = this.forecastStore.speed(nodes, now);
     const settings = forecastSettings(speed, this.forecastStore.saved());
     const f = forecast(nodes, settings, speed, now);
     return { now, queues: settings.queues, forecast: f, starts: new Map(f.items.map((i) => [i.id, i.start])) };

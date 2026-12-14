@@ -13,6 +13,9 @@ import {
   type Speed,
 } from '../../src/forecast.ts';
 import type { WorkGraphGoal, WorkGraphNode } from '../../src/live-index.ts';
+import type { CodingJobSummary } from '../../src/coding-job-output.ts';
+import { landedByProvider, providerAllowances, weeklyUsed } from '../../src/provider-allowance.ts';
+import type { UsageView } from '../../src/usage-allowance.ts';
 import { Session } from './session.ts';
 
 /** Where the settings lived on this device before F-170-T10: read once, moved to the service, then removed. */
@@ -46,6 +49,10 @@ export class ForecastStore {
   readonly landingHours = signal<number | null | undefined>(undefined);
   /** F-170-T31: each repository's own median (null: fewer than 4 weeks, it uses landingHours); undefined until read. */
   readonly landingRepos = signal<Readonly<Record<string, number | null>> | undefined>(undefined);
+  /** F-170-T25: the week's share used by provider (the usage rings' snapshots); empty until read or without them. */
+  readonly weekUsed = signal<Readonly<Record<string, number>>>({});
+  /** F-170-T25: the newest coding jobs, whose provider the landed hours are split by. */
+  readonly jobs = signal<readonly CodingJobSummary[]>([]);
 
   constructor() {
     void this.load();
@@ -66,6 +73,18 @@ export class ForecastStore {
         if (v.state === 'ready' && v.repos) this.landingRepos.set(v.repos);
       })
       .catch(() => this.landingHours.set(null));
+    void this.session
+      .request('usage')
+      .then((r) => this.weekUsed.set(weeklyUsed(r as UsageView)))
+      .catch(() => {
+        /* not read: every provider's allowance is unknown */
+      });
+    void this.session
+      .request('coding/jobs')
+      .then((r) => this.jobs.set((r as { jobs?: CodingJobSummary[] }).jobs ?? []))
+      .catch(() => {
+        /* not read: no landed hours by provider */
+      });
     try {
       const stored = (await this.session.request('live-index/forecast-settings')) as Partial<ForecastSettings>;
       const old = legacy();
@@ -90,6 +109,17 @@ export class ForecastStore {
     } catch {
       this.unsaved.set(true);
     }
+  }
+
+  /**
+   * The forecast's speed: measured from the graph with the queues that ran and the landing times, and (F-170-T25) each
+   * provider's weekly allowance in agent hours, so every view forecasts with the same numbers.
+   */
+  speed(nodes: readonly WorkGraphNode[], now: number): Speed {
+    return {
+      ...measuredSpeed(nodes, now, this.queuesRan(), this.landingHours(), this.landingRepos()),
+      allowances: providerAllowances(landedByProvider(nodes, this.jobs(), now), this.weekUsed()),
+    };
   }
 
   keep(next: Partial<ForecastSettings>): void {
@@ -136,7 +166,7 @@ export class ForecastStore {
     reason: BaselineReason,
   ): Promise<void> {
     const now = Date.now();
-    const speed = measuredSpeed(nodes, now, this.queuesRan(), this.landingHours(), this.landingRepos());
+    const speed = this.speed(nodes, now);
     const f = forecast(nodes, forecastSettings(speed, this.saved()), speed, now);
     await this.session.request('live-index/baselines', {
       method: 'POST',

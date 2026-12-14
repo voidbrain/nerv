@@ -9,12 +9,13 @@ import {
   type GanttMarker,
   type GanttZoom,
 } from '@voidbrain/bricks/components';
+import { PROVIDERS, type Provider } from '../../src/provider-allowance.ts';
 import {
+  allowanceText,
   forecast,
   forecastSettings,
   goalLanding,
   isoDay,
-  measuredSpeed,
   ownerSessions,
   SESSION_HOUR,
   type ForecastSettings,
@@ -75,6 +76,57 @@ function sessionTime(start: string, minutes: number): { start: string; end: stri
             [value]="draft().hoursPerDay"
             (change)="set('hoursPerDay', $event)"
         /></label>
+        @for (q of queueList(); track q) {
+          <label
+            >{{ t().tlProvider.replace('{n}', '' + q) }}
+            <select [attr.data-testid]="'tl-provider-' + q" (change)="setProvider(q, $event)">
+              <option value="" [selected]="!providerOf(q)">{{ t().tlProviderNone }}</option>
+              @for (p of providers; track p) {
+                <option [value]="p" [selected]="providerOf(q) === p">{{ p }}</option>
+              }
+            </select></label
+          >
+        }
+        <label
+          ><input type="checkbox" data-testid="tl-upgrade" [checked]="!!draft().upgrade" (change)="toggleUpgrade($event)" />
+          {{ t().tlUpgrade }}</label
+        >
+        @if (draft().upgrade; as u) {
+          <label
+            >{{ t().tlUpgradeProvider }}
+            <select data-testid="tl-upgrade-provider" (change)="setUpgrade('provider', $event)">
+              @for (p of providers; track p) {
+                <option [value]="p" [selected]="u.provider === p">{{ p }}</option>
+              }
+            </select></label
+          >
+          <label
+            >{{ t().tlUpgradeFactor }}
+            <input
+              data-testid="tl-upgrade-factor"
+              type="number"
+              min="1.1"
+              max="20"
+              step="0.5"
+              [value]="u.factor"
+              (change)="setUpgrade('factor', $event)"
+          /></label>
+          <label
+            >{{ t().tlUpgradeFrom }}
+            <input data-testid="tl-upgrade-from" type="date" [value]="u.from" (change)="setUpgrade('from', $event)"
+          /></label>
+          <label
+            >{{ t().tlUpgradeWeeks }}
+            <input
+              data-testid="tl-upgrade-weeks"
+              type="number"
+              min="1"
+              max="52"
+              step="1"
+              [value]="u.weeks"
+              (change)="setUpgrade('weeks', $event)"
+          /></label>
+        }
         <label
           >{{ t().wgMatrixRows }}
           <select data-testid="tl-rows" [value]="rowsBy()" (change)="onRows($event)">
@@ -84,6 +136,9 @@ function sessionTime(start: string, minutes: number): { start: string; end: stri
         >
         <span class="meta" data-testid="tl-speed">{{ speedText() }}</span>
         <span class="meta" data-testid="tl-planned">{{ planned() }}</span>
+        @if (allowance()) {
+          <span class="meta" data-testid="tl-allowance">{{ allowance() }}</span>
+        }
       </p>
       <p class="tl-sum" role="status" data-testid="tl-summary">
         {{ t().tlLast }} <b>{{ day(current().last) }}</b>
@@ -416,15 +471,7 @@ export class TimelineView {
   protected readonly zoom = signal<GanttZoom>('month');
   private readonly now = Date.now();
 
-  protected readonly speed = computed(() =>
-    measuredSpeed(
-      this.allNodes(),
-      this.now,
-      this.store.queuesRan(),
-      this.store.landingHours(),
-      this.store.landingRepos(),
-    ),
-  );
+  protected readonly speed = computed(() => this.store.speed(this.allNodes(), this.now));
   /** F-170-T17: the saved settings, shared with Your turn. */
   protected readonly store = inject(ForecastStore);
   protected readonly settings = computed(() => forecastSettings(this.speed(), this.store.saved()));
@@ -493,6 +540,13 @@ export class TimelineView {
   /** B-283: the queues and hours a day the forecast uses, and where the hours come from (Timeline and Calendar). */
   protected readonly basisText = computed(() => basisText(this.speed(), this.draft(), this.t()));
   protected readonly planned = computed(() => plannedText(this.draft().queues, this.t()));
+  /** F-170-T25: each named queue's provider allowance, or that it is unknown and the queue keeps hours a day. */
+  protected readonly allowance = computed(() => allowanceText(this.speed(), this.draft(), this.now, this.t()));
+  protected readonly providers = PROVIDERS;
+  protected readonly queueList = computed(() => Array.from({ length: this.draft().queues }, (_, i) => i + 1));
+  protected providerOf(q: number): Provider | null {
+    return this.draft().providers?.[q - 1] ?? null;
+  }
 
   protected readonly speedText = computed(() => {
     const s = this.speed();
@@ -701,6 +755,39 @@ export class TimelineView {
     for (const k of Object.keys(part) as (keyof ForecastSettings)[])
       if (JSON.stringify(next[k] ?? null) === JSON.stringify(this.settings()[k] ?? null)) delete next[k];
     this.edits.set(next);
+  }
+
+  /** F-170-T25: a queue names its provider (or none): a what-if until Save, like the other settings. */
+  protected setProvider(q: number, e: Event): void {
+    const v = (e.target as HTMLSelectElement).value;
+    const next = Array.from({ length: Math.max(q, this.draft().providers?.length ?? 0) }, (_, i) =>
+      i === q - 1 ? (PROVIDERS.find((p) => p === v) ?? null) : (this.draft().providers?.[i] ?? null),
+    );
+    while (next.length && next[next.length - 1] === null) next.pop();
+    this.edit({ providers: next });
+  }
+
+  /** F-170-T25: a plan upgrade: twice the first named provider's allowance for 4 weeks from today, to adjust. */
+  protected toggleUpgrade(e: Event): void {
+    const on = (e.target as HTMLInputElement).checked;
+    const provider = this.draft().providers?.find((p) => p !== null) ?? 'claude';
+    this.edit({ upgrade: on ? { provider, factor: 2, from: this.today, weeks: 4 } : null });
+  }
+
+  protected setUpgrade(key: 'provider' | 'factor' | 'from' | 'weeks', e: Event): void {
+    const u = this.draft().upgrade;
+    if (!u) return;
+    const raw = (e.target as HTMLInputElement | HTMLSelectElement).value;
+    if (key === 'provider') {
+      const p = PROVIDERS.find((x) => x === raw);
+      if (p) this.edit({ upgrade: { ...u, provider: p } });
+    } else if (key === 'from') {
+      if (/^\d{4}-\d{2}-\d{2}$/.test(raw)) this.edit({ upgrade: { ...u, from: raw } });
+    } else {
+      const v = Number(raw);
+      const ok = key === 'factor' ? v >= 1.1 && v <= 20 : Number.isInteger(v) && v >= 1 && v <= 52;
+      if (ok) this.edit({ upgrade: { ...u, [key]: v } });
+    }
   }
 
   protected set(key: 'queues' | 'hoursPerDay', e: Event): void {

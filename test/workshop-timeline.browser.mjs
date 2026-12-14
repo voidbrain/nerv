@@ -252,6 +252,21 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         await evaluate(`document.querySelector('[data-testid="tl-night"]').click()`);
         await until(`!!document.querySelector('[data-testid="tl-night-model"]')`, 5000);
         await until(`document.querySelector('nerv-timeline bx-calendar').innerText.includes('local')`, 5000);
+        // F-170-T25: Q1 names its provider; with no landed work its allowance is unknown and it keeps hours a day; a
+        // plan upgrade opens its provider, multiplier, first day and weeks.
+        await evaluate(
+          `(() => { const s = document.querySelector('[data-testid="tl-provider-1"]'); s.value = 'codex'; s.dispatchEvent(new Event('change')); })()`,
+        );
+        await until(`!!document.querySelector('[data-testid="tl-allowance"]')`, 5000);
+        assert.match(
+          await evaluate(`document.querySelector('[data-testid="tl-allowance"]').textContent`),
+          language === 'en'
+            ? /Q1 codex: allowance unknown, keeps [\d.]+ h a day/
+            : /Q1 codex: quota sconosciuta, resta a [\d.]+ h al giorno/,
+        );
+        await evaluate(`document.querySelector('[data-testid="tl-upgrade"]').click()`);
+        await until(`!!document.querySelector('[data-testid="tl-upgrade-weeks"]')`, 5000);
+        assert.equal(await evaluate(`document.querySelector('[data-testid="tl-upgrade-provider"]').value`), 'codex');
 
         await evaluate(AXE_SOURCE);
         // axe cannot decide the gantt's ticks (covered by the bars) nor the group arrow glyph; textContrast measures them.

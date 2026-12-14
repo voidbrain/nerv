@@ -19,7 +19,7 @@ import {
   type BacklogWords,
 } from '../../src/backlog-records.ts';
 import { formatDate } from '../../src/dates.ts';
-import { forecast, forecastSettings, isoDay, measuredSpeed, stepHours } from '../../src/forecast.ts';
+import { forecast, forecastSettings, isoDay, stepHours } from '../../src/forecast.ts';
 import type { WorkGraphData } from '../../src/live-index.ts';
 import { stepState, stepStateWord, stepStateWords } from '../../src/step-state.ts';
 import { repoMark } from '../../src/workshop-cards.ts';
@@ -205,13 +205,7 @@ export class BacklogView {
   });
   private readonly rows = computed(() => {
     const g = this.graph();
-    const speed = measuredSpeed(
-      g.nodes,
-      this.now,
-      this.store.queuesRan(),
-      this.store.landingHours(),
-      this.store.landingRepos(),
-    );
+    const speed = this.store.speed(g.nodes, this.now);
     const f = forecast(g.nodes, forecastSettings(speed, this.store.saved()), speed, this.now);
     return backlogRows(g.records, g.nodes, f, this.project());
   });
