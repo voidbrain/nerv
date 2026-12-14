@@ -75,7 +75,7 @@ type Decision = 'approve' | 'reject' | 'edit' | 'use-fix';
           <p class="nd-acts">
             @if (c.kind === 'single') {
               @if (c.approveOnlyIn) {
-                <!-- F-223-T04 (owner 2026-12-14, "disable or hide, but keep it"): only a Telegram tap turns a lane on. -->
+                <!-- Owner 2026-12-14, "disable or hide, but keep it": only a Telegram tap turns a lane on. -->
                 <button type="button" class="nd-btn nd-primary" disabled [attr.aria-describedby]="'nd-only-' + c.id">{{ t().ndApprove }}</button>
                 <span class="nd-meta" [id]="'nd-only-' + c.id">{{ c.approveOnlyIn }}</span>
               } @else {

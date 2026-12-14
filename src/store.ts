@@ -55,7 +55,7 @@ import { createAgentRunner } from './coding-agents.ts';
 import { ApiCreditSpend, createClaudeSdkRunner, readApiCreditKey, SDK_MODELS } from './claude-sdk-runner.ts';
 import { ApiCreditProxy } from './api-credit-proxy.ts';
 import { Lander } from './lander.ts';
-import { CodingJobs, type CodingJobEnd } from './coding-job-runner.ts';
+import { CodingJobs, type CodingJobEnd, type CodingPrProposal } from './coding-job-runner.ts';
 import { laneCardArgs, laneNotice, Lanes, stepSnapshot } from './lanes.ts';
 import { randomUUID } from 'node:crypto';
 import { GmailClient } from './gmail.ts';
@@ -183,6 +183,8 @@ export async function settledOutcome<T extends { pending?: Promise<RunOutcome> }
   return { ...rest, ...(await pending) };
 }
 /** Sorties the owner starts directly hold one action and close once it settles. */
+/** F-224: the owner's decision, 2026-12-14 ("cards 24h"): NERV's own Open PR card waits a day, not the usual hour. */
+const AUTO_PR_CARD_TTL_MS = 24 * 3_600_000;
 export const OWNER_SOURCE = 'owner';
 /** Sorties Misato plans hold several actions; the coordinator closes them when the loop ends. */
 export const MISATO_SOURCE = 'misato';
@@ -264,6 +266,7 @@ export class Store {
           )
           .run(randomUUID(), message, new Date().toISOString()),
       sessionLimits: this.sessionLimits,
+      proposePr: (proposal) => this.proposeCodingPr(proposal),
     });
     return this.codingJobsValue;
   }
@@ -370,6 +373,37 @@ export class Store {
   laneList() {
     const spend = new ApiCreditSpend(this.db);
     return this.lanes.list().map((lane) => ({ lane, spentUsd: spend.laneUsed(lane.id) }));
+  }
+  /**
+   * F-224: a finished job's Open PR card, through the same gate as the job view's button; `coding.push_pr` is a card
+   * tool, so it always waits for the owner. One live card per job branch, read from the ledger so a follow-up or a
+   * restart adds none while one waits or was approved; after a rejected or expired card the next finished run proposes
+   * again. Returns the card's approval id, or undefined when the branch already has one.
+   */
+  proposeCodingPr(proposal: CodingPrProposal): string | undefined {
+    const { args } = proposal;
+    const proposed = this.db
+      .prepare(
+        "SELECT 1 FROM actions x JOIN approvals a ON a.action_id=x.id WHERE x.tool='coding.push_pr' AND (a.decision IS NULL OR a.decision='approve') AND json_extract(x.args,'$.branch')=? AND json_extract(x.args,'$.worktreePath')=? LIMIT 1",
+      )
+      .get(args.branch, args.worktreePath);
+    if (proposed) return undefined;
+    // Before the sortie opens: on a standby base nothing is left behind.
+    this.assertActiveCoordinator();
+    const sortieId = this.ledger.openSortie(
+      OWNER_SOURCE,
+      `NERV proposes: Open PR for coding job ${proposal.jobId}`,
+      'trusted',
+    );
+    const result = this.runAction(sortieId, {
+      tool: 'coding.push_pr',
+      stage: 'production',
+      args: { ...args },
+      approvalTtlMs: AUTO_PR_CARD_TTL_MS,
+    });
+    if (result.outcome !== 'approval' || !result.approvalId)
+      throw new Error(`the gate answered ${result.outcome}: ${result.reason}`);
+    return result.approvalId;
   }
   /** F-090-T10: the newest coding jobs and their live output (the service reads these through the nervous process). */
   codingJobList() {

@@ -55,6 +55,8 @@ export interface Proposal {
   lane?: string;
   /** F-223-T03: the commit the store checked and the step files' blob hashes at it. */
   laneSnapshot?: { commit: string; blobs: Record<string, string | null> };
+  /** F-224: this card's own time to wait for the owner, instead of the ledger's; set only by NERV's own callers. */
+  approvalTtlMs?: number;
 }
 /** F-223-T03: the gate's lane question, answered inside the proposal's transaction (Store wires the lanes). */
 export type LaneCoverHook = (input: {
@@ -379,7 +381,7 @@ export class Ledger {
         verdicts: result.verdicts,
         reason: result.reason,
         expires: new Date(
-          Math.min(now.getTime() + this.approvalTtlMs, approvalUntil ?? Number.MAX_SAFE_INTEGER),
+          Math.min(now.getTime() + (p.approvalTtlMs ?? this.approvalTtlMs), approvalUntil ?? Number.MAX_SAFE_INTEGER),
         ).toISOString(),
       };
       this.db
