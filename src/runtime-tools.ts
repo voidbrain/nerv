@@ -25,6 +25,8 @@ import {
   SEARCH_FIELDS,
   SEARCH_KINDS,
   acceptanceOf,
+  openProposalsOf,
+  type OpenProposal,
   ownerLinkOf,
   readWorkGraphAnswer,
   mergeWorkGraphParts,
@@ -585,7 +587,7 @@ export async function readLiveIndexRecord(
   options: { home?: string; toolsProcess: () => ProcessClient },
   ref: unknown,
 ): Promise<LiveIndexRecordView> {
-  const doc = await liveIndexRecordDocument(options, ref);
+  const [doc, proposals] = await Promise.all([liveIndexRecordDocument(options, ref), liveIndexProposals(options, ref)]);
   if ('reason' in doc) return { state: 'missing', reason: doc.reason, ...(doc.failed ? { failed: true } : {}) };
   const markdown = doc.format === 'json' ? '```json\n' + doc.text + '\n```\n' : doc.text;
   return {
@@ -595,7 +597,28 @@ export async function readLiveIndexRecord(
     ownerLink: doc.format === 'json' ? ownerLinkOf(doc.text) : null,
     nextAction: doc.format === 'markdown' ? nextActionOf(doc.text) : null,
     acceptance: doc.format === 'json' ? acceptanceOf(doc.text) : [],
+    proposals: proposals.map(({ detail, ...p }) => ({ ...p, detailHtml: detail ? renderMarkdown(detail) : null })),
   };
+}
+
+/** F-164-T11: an item's open proposals through `record_lookup` (coordinator:F-042-T01); none without its read grant. */
+async function liveIndexProposals(
+  options: { home?: string; toolsProcess: () => ProcessClient },
+  ref: unknown,
+): Promise<OpenProposal[]> {
+  if (typeof ref !== 'string' || !RECORD_REF.test(ref)) return [];
+  const tools = options.home ? readConfig(options.home).tools : undefined;
+  const grant = (tools?.grants ?? []).find((g) => g.server === LIVE_INDEX_SERVER && g.tool === 'record_lookup');
+  if (!grant || grant.effect !== 'read') return [];
+  const out = (await options
+    .toolsProcess()
+    .call(
+      'tools.call',
+      { server: LIVE_INDEX_SERVER, tool: 'record_lookup', args: { ref }, fingerprint: grant.fingerprint },
+      20_000,
+    )
+    .catch(() => ({}))) as { structured?: unknown };
+  return openProposalsOf(out.structured);
 }
 
 /**

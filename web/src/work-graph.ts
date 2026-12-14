@@ -31,6 +31,7 @@ import {
   highlightRoles,
   lineRole,
   recordDocOf,
+  proposalDocTarget,
   resolveDocLink,
   seenWindow,
   windowSteps,
@@ -99,7 +100,7 @@ import {
   stepCategoryWords,
   type MacroAreaKey,
 } from '../../src/live-index-charts.ts';
-import { OWNER_CATEGORIES, STEP_CATEGORIES, type StepCategory } from '../../src/live-index.ts';
+import { OWNER_CATEGORIES, STEP_CATEGORIES, type ProposalView, type StepCategory } from '../../src/live-index.ts';
 import { bridgeHidden, readHiddenCategories } from '../../src/workshop-filters.ts';
 import {
   BxDraftBar,
@@ -1438,6 +1439,48 @@ function readRiverLines(): boolean {
               </ul>
             </section>
           }
+          @if (proposals().length) {
+            <!-- F-164-T11: the step's open proposals, read only; Accept and Decline are F-220-T01. -->
+            <section class="wg-proposals" data-testid="wg-proposals" [attr.aria-label]="t().wgProposals">
+              <h4>{{ t().wgProposals }}</h4>
+              <ul>
+                @for (p of proposals(); track p.id) {
+                  @let target = proposalDocTarget(p.file, p.doc);
+                  <li data-testid="wg-proposal">
+                    <span data-testid="wg-proposal-title"
+                      ><span class="wg-proposal-id">{{ p.id }}</span> · {{ p.title }}</span
+                    >
+                    @if (p.detailHtml || target) {
+                      <bx-disclosure data-testid="wg-proposal-inspect" [summary]="t().wgProposalInspect">
+                        @if (p.detailHtml) {
+                          <div
+                            class="wg-doc-body"
+                            data-testid="wg-proposal-detail"
+                            [innerHTML]="p.detailHtml"
+                            (click)="onDocClick($event, p.file)"
+                          ></div>
+                        }
+                        @if (target && 'inside' in target) {
+                          <button
+                            type="button"
+                            class="wg-chip"
+                            data-testid="wg-proposal-doc"
+                            (click)="openOwnerLink(sel.repo, target.inside)"
+                          >
+                            {{ t().wgProposalDoc }}
+                          </button>
+                        } @else if (target && 'outside' in target) {
+                          <a [href]="target.outside" target="_blank" rel="noopener" data-testid="wg-proposal-doc">{{
+                            t().wgProposalDoc
+                          }}</a>
+                        }
+                      </bx-disclosure>
+                    }
+                  </li>
+                }
+              </ul>
+            </section>
+          }
           @if (featureMock(); as fm) {
             <nerv-mock-compare [mock]="fm" />
           }
@@ -2007,6 +2050,24 @@ function readRiverLines(): boolean {
     .wg-check.on {
       border-color: var(--ok);
       background: var(--ok);
+    }
+    /* F-164-T11: a step's open proposals, each with Inspect more under its title. */
+    .wg-proposals h4 {
+      margin: 12px 0 4px;
+      font-size: 12px;
+    }
+    .wg-proposals ul {
+      margin: 0;
+      padding: 0;
+      list-style: none;
+    }
+    .wg-proposals li {
+      margin: 6px 0;
+      font-size: 12px;
+      overflow-wrap: anywhere;
+    }
+    .wg-proposal-id {
+      font-weight: 600;
     }
     .wg-acceptance li {
       display: flex;
@@ -4195,6 +4256,7 @@ export class WorkGraphView {
     this.explainState.set('');
     this.recapNext.set(null);
     this.acceptance.set([]);
+    this.proposals.set([]);
     this.featureMock.set(null);
     void this.readStepFields(id);
     void this.readMock(id, node.repo, node.parent);
@@ -4212,10 +4274,12 @@ export class WorkGraphView {
         state: string;
         ownerLink?: string | null;
         acceptance?: string[];
+        proposals?: ProposalView[];
       };
       if (this.selectedId() !== id || r.state !== 'ready') return;
       if (r.ownerLink) this.ownerLink.set(r.ownerLink);
       this.acceptance.set(Array.isArray(r.acceptance) ? r.acceptance : []);
+      this.proposals.set(Array.isArray(r.proposals) ? r.proposals : []);
     } catch {
       /* No step fields: the panel shows the record alone. */
     }
@@ -4235,6 +4299,9 @@ export class WorkGraphView {
   }
   /** F-164-T10: the selected step's acceptance list, a checklist ticked once the step is done. */
   protected readonly acceptance = signal<string[]>([]);
+  /** F-164-T11: the selected step's open proposals, each with Inspect more. */
+  protected readonly proposals = signal<ProposalView[]>([]);
+  protected readonly proposalDocTarget = proposalDocTarget;
   /** F-164-T10: a PR's page, from the step's GitHub source. */
   protected prUrl(node: WorkGraphNode, pr: number): string | null {
     return pullUrl(node.source.url, pr);
@@ -4364,12 +4431,12 @@ export class WorkGraphView {
   }
 
   /** A link in the rendered document: another document of the same repository opens here, anything else outside. */
-  protected onDocClick(ev: MouseEvent): void {
+  protected onDocClick(ev: MouseEvent, from = this.docFile()): void {
     const a = (ev.target as Element | null)?.closest('a');
     const href = a?.getAttribute('href');
     if (!a || !href) return;
     ev.preventDefault();
-    const inside = resolveDocLink(this.docFile(), href);
+    const inside = resolveDocLink(from, href);
     if (inside) void this.loadDoc(this.docRepo(), inside);
     else if (/^(https?:|mailto:)/.test(href)) window.open(href, '_blank', 'noopener');
   }

@@ -556,6 +556,18 @@ export function resolveDocLink(from: string, href: string): string | null {
   return path.startsWith('docs/') ? path : null;
 }
 
+/**
+ * F-164-T11: where a proposal's `doc` opens: a docs/ Markdown path of the same repository in the panel (written from
+ * the repository's root, as a step's proposals field is, or relative to the file the block is in), a web address
+ * outside; else nowhere.
+ */
+export function proposalDocTarget(file: string, doc: string | null): { inside: string } | { outside: string } | null {
+  if (!doc) return null;
+  if (/^https?:\/\//.test(doc)) return { outside: doc };
+  const inside = doc.startsWith('docs/') ? resolveDocLink('x', doc) : resolveDocLink(file, doc);
+  return inside ? { inside } : null;
+}
+
 /** A run of steps folded into one inline block: how many, and their remaining hours. */
 export interface WindowBlock {
   count: number;

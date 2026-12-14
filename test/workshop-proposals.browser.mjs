@@ -132,11 +132,17 @@ for (const [language, words] of /** @type {const} */ ([
             await page('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: mode }] });
             await evaluate(AXE_SOURCE);
             assert.deepEqual(await evaluate(AXE), NO_FINDINGS, `axe with the proposals open (${mode})`);
-            if (process.env.NERV_SHOTS) {
-              await evaluate(`${q('[data-testid="wg-proposals"]')}.scrollIntoView({ block: 'center' })`);
-              const shot = await page('Page.captureScreenshot', { format: 'png' });
-              writeFileSync(join(process.env.NERV_SHOTS, `proposals-${language}-${mode}.png`), shot.data, 'base64');
-            }
+          }
+          // After axe: the scroll puts the panel's title under its sticky bar.
+          for (const mode of process.env.NERV_SHOTS ? ['dark', 'light'] : []) {
+            await page('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: mode }] });
+            await evaluate(`${q('[data-testid="wg-proposals"]')}.scrollIntoView({ block: 'center' })`);
+            const shot = await page('Page.captureScreenshot', { format: 'png' });
+            writeFileSync(
+              join(String(process.env.NERV_SHOTS), `proposals-${language}-${mode}.png`),
+              shot.data,
+              'base64',
+            );
           }
 
           await evaluate(`${q('[data-testid="wg-proposal-doc"]')}.click()`);
