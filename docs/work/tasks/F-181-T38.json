@@ -4,10 +4,11 @@
   "parent": "F-181",
   "title": "The River's right column as the mock's panels: Run, calendar, Planned, Unplanned",
   "goal": "The right column reads as mock2-1440.png's four panels",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Found by F-181-T33 (Queue A batch 57, owner 2026-12-13 \"panels, check ticks\") comparing the River at 1440 px with docs/design/river-v2/mock2-1440.png: the built column is one Run block over one Plan frame; the mock draws four panels. Run: the head \"the same as the Timeline's Queues in parallel\" (built: a Queues in parallel select), \"Run 2 agents until tomorrow 07:00 ⋯\" (built: no ⋯), \"Ask Misato · Code page\" (built: Ask Misato only), \"Start 1 agent at tomorrow 01:00 · Queue C ⋯\" (built: \"Start 1 agent at 8 Dec 01:00\"). Calendar: Week | Month with the Nights and Me toggles on one row, seven days from today, the legend line, today picked and its slots listed (built: a \"Plan\" title, a \"Plan calendar\" label, Day off and Holiday, a Monday-first week, \"Pick a day\"). Planned: each slot a card with its steps as chips and \"Drop steps here\" on an empty one (built: one line per slot). Unplanned: as built, in its own panel",
-    "Each panel matches the mock side by side at 1440 and 390 px (Plan full screen on a phone), Italian and English, axe clean; Bricks first: 🧱 Bricks:F-033-T23 for the calendar's head row, rolling week and legend; the existing plan-column and Run block tests keep passing or change only where the mock changed the requirement"
+    "Each panel matches the mock side by side at 1440 and 390 px (Plan full screen on a phone), Italian and English, axe clean; Bricks first: 🧱 Bricks:F-033-T23 for the calendar's head row, rolling week and legend; the existing plan-column and Run block tests keep passing or change only where the mock changed the requirement",
+    "2026-12-14 (#1628): built and compared side by side with mock2-1440.png and mock2-390.png (Plan full screen) on the mock suite's fixture; test/workshop-river-panels.browser.mjs (en, it, axe). Differences left: the Run row's \"until tomorrow 07:00\" shows only when a run has an end (the fixture's runs have none), and the agent count and time are not accent-coloured; only the first row has ⋯ (a later run's actions are not defined); a night and a session in one day cell are stacked (🧱 Bricks:F-033-T25, not yet in NERV's Bricks 0.33.0); slot cards do not say the night's model or \"1 check done\"; chips carry no area colour or project icon; the calendar row keeps the widen ‹ (F-181-T26); at 1036 px high Unplanned is reached by scrolling the column under the calendar; card heads use interim CSS until 🧱 Bricks:F-033-T29 (bricks#343). Not verified on the owner's live River."
   ],
   "dependsOn": [
     "F-181-T33"
@@ -33,7 +34,12 @@
     "agentHours": 3
   },
   "category": "code",
-  "prs": [],
+  "prs": [
+    {
+      "pr": 1628,
+      "note": "built: Run, calendar, Planned and Unplanned as four Bricks bx-cards; ⋯ sets the agents; today picked; slot cards with chips"
+    }
+  ],
   "areas": [
     "workshop-and-planning"
   ]
