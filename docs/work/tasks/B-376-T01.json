@@ -31,7 +31,10 @@
   },
   "category": "code",
   "prs": [
-    1661
+    {
+      "pr": 1661,
+      "note": "fix: push and gh pr create run in the repository's checkout, never the job's worktree"
+    }
   ],
   "areas": [
     "coding-agents"
