@@ -13,7 +13,7 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 
 | Status | Features | Bugs |
 |---|---:|---:|
-| **Open** | 103 | 115 |
+| **Open** | 104 | 115 |
 | **Require Human 🧑** | 19 | 15 |
 
 ### Require Human 🧑
@@ -39,7 +39,7 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 <!-- recap:end -->
 
 <!-- totals:start -->
-**Remaining effort:** 808 h agent + 29.25 h owner across 625 open steps of 102 features and 114 other records. 178.5 h of actual effort recorded on 156 steps. Generated from the task files.
+**Remaining effort:** 813.5 h agent + 29.25 h owner across 628 open steps of 103 features and 114 other records. 178.5 h of actual effort recorded on 156 steps. Generated from the task files.
 <!-- totals:end -->
 
 ## Work items
@@ -10035,6 +10035,49 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Opened | 2026-12-09 |
 | Verification | Pending |
 | Reviewed | 2026-12-09 |
+
+</details>
+
+---
+
+### <a id="f-215"></a>[✨ F-215](#top)
+
+**Host usage panel: CPU, GPU, memory and disk for the Mac and every base**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🔴 Open | 🔹 P3 | 🔴 Large | 5.5 h | `bricks:F-057-T02` | — | 🤖 | — | — |
+
+💻 **→** Next: F-215-T01 — Read host usage in src/: CPU, GPU, memory, disk, with tests (Planned).
+
+| | |
+|---|---|
+| **Issue** | Owner 2026-12-13 ~23:45: 'can we show cpu, gpu, memory and disk usage in nerv?'. NERV runs on the Mac (M3 Pro, 36 GiB) and on bases (F-130, multi-node); none of its pages (Simple, Dashboard, Workshop, Code) shows host load. What exists: src/snapshots.ts reads free disk space with statfsSync for snapshots only; the Kaji heartbeat (src/kaji-link.ts, every 30 s) carries a base's health, not its usage. Nearest steps, distinct: B-177-T06 and B-177-T07 (small-host memory settings, measured once, not shown live) and F-130-T32 (bases topology map). |
+| **Reproduce** | Search on main 624677897: no record or step mentions CPU usage, GPU, powermetrics, ioreg or a usage panel; src uses no os.loadavg, os.cpus or os.freemem. |
+| **Check** | The Dashboard shows a host usage panel with one row per NERV host (the Mac and each enrolled base): CPU (load and per-core %), GPU (Apple Silicon utilisation and memory, or 'not available'), memory (used, pressure, swap) and disk (each volume, free space), each on a Bricks bx-usage-meter; it refreshes every few seconds only while the panel is visible, in Italian and English, and a test runs across the usage handler and the component. |
+
+**Feature steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Depends on | Unlocks | Areas | PRs |
+|---|---|---|---|---|---|---|---|---|---|
+| 🟡 Medium | <a id="f-215-t01"></a>F-215-T01 — Read host usage in src/: CPU, GPU, memory, disk, with tests | — | 0 h | 2 h | Planned | — | [F-215-T02](#f-215-t02), [F-215-T03](#f-215-t03) | multi-node | [PR #1599](https://github.com/voidbrain/nerv/pull/1599) recorded |
+| 🟡 Medium | <a id="f-215-t02"></a>F-215-T02 — Bases send their host usage over the Kaji line | — | 0 h | 1.5 h | Planned | [F-215-T01](#f-215-t01) | [F-215-T03](#f-215-t03) | multi-node | [PR #1599](https://github.com/voidbrain/nerv/pull/1599) recorded |
+| 🟡 Medium | <a id="f-215-t03"></a>F-215-T03 — Host usage panel on the Dashboard, on bx-usage-meter | — | 0 h | 2 h | Planned | [F-215-T01](#f-215-t01), [F-215-T02](#f-215-t02), `bricks:F-057-T02` | — | old-dashboard-migration | [PR #1599](https://github.com/voidbrain/nerv/pull/1599) recorded |
+| 🔴 Large | **Total** | — | 0 h (0 of 3 steps recorded) | 5.5 h | 0 of 3 completed | | | | |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/F-215.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: F-215-T01: [PR #1599](https://github.com/voidbrain/nerv/pull/1599) recorded · F-215-T02: [PR #1599](https://github.com/voidbrain/nerv/pull/1599) recorded · F-215-T03: [PR #1599](https://github.com/voidbrain/nerv/pull/1599) recorded. — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-13 |
+| Verification | Pending |
+| Reviewed | 2026-12-13 |
 
 </details>
 
