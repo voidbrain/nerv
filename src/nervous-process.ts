@@ -258,6 +258,8 @@ process.on('message', (value: unknown) => {
         });
       case 'inbox.lastBrief':
         return store.lastBrief();
+      case 'inbox.notice':
+        return store.toolNotice(params.sortieId as string, params.message as string);
       case 'approvals.expired':
         return store.expiredApprovals(params.since as string);
       case 'approvals.pendingIds':

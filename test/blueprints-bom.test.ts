@@ -122,7 +122,7 @@ test('F-159-T07: an inbox item that cannot be written makes the call an error th
 
 test('F-159-T07: only a well-formed answer is delivered; a long text is cut to the inbox bound', () => {
   const g = grant();
-  assert.equal(bomCheckInbox(g, CONTRACT), CONTRACT.inbox);
+  assert.equal(bomCheckInbox(g, CONTRACT), `Blueprints: ${CONTRACT.inbox}`);
   assert.equal(bomCheckInbox(g, { ...CONTRACT, inbox: null }), undefined);
   for (const bad of [undefined, null, 'text', [], { inbox: 3 }, { inbox: '' }, { inbox: '   ' }]) {
     assert.equal(bomCheckInbox(g, bad), undefined, JSON.stringify(bad));

@@ -211,6 +211,8 @@ export async function callGrantedMcp(options: {
   args: Record<string, unknown>;
   /** Report the call's outcome even when recording it fails (a job for another base, already done). */
   finishBestEffort?: boolean;
+  /** F-159-T07: false for a call made for another base: its answer never writes into this base's inbox. */
+  deliverInbox?: boolean;
 }): Promise<{ text?: string; error?: string }> {
   const t0 = performance.now();
   const { granted } = options;
@@ -226,10 +228,10 @@ export async function callGrantedMcp(options: {
     error?: string;
     structured?: unknown;
   };
-  // F-159-T07: Blueprints' bom_check returns the text of one inbox item; NERV delivers it before the action finishes.
-  const inbox = out.error ? undefined : bomCheckInbox(granted, out.structured);
+  // F-159-T07: Blueprints' bom_check returns the text of one inbox item; NERV queues it before the action finishes.
+  const inbox = out.error || options.deliverInbox === false ? undefined : bomCheckInbox(granted, out.structured);
   if (inbox)
-    out = await options.nervous.call('inbox.brief', { message: inbox }).then(
+    out = await options.nervous.call('inbox.notice', { sortieId: options.sortieId, message: inbox }).then(
       () => out,
       (e: unknown) => ({
         error: `${granted.tool} answered, but its inbox item could not be written: ${e instanceof Error ? e.message : 'no reason given'}`,

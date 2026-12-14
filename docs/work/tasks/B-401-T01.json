@@ -1,0 +1,37 @@
+{
+  "version": 1,
+  "id": "B-401-T01",
+  "parent": "B-401",
+  "title": "Failing test, then keep notices out of lastBrief",
+  "goal": "Failing test, then keep notices out of lastBrief",
+  "status": "planned",
+  "acceptance": [
+    "A committed test that fails first: a Runtime.notice before brief time leaves the daily brief due and its since-window unchanged."
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-14 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-14",
+    "agentHours": 1
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "updates-and-reliability"
+  ]
+}

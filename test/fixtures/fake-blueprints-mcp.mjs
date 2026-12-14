@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs';
 import { createInterface } from 'node:readline';
 const answer = JSON.parse(readFileSync(new URL('blueprints-bom-check-answer.json', import.meta.url), 'utf8'));
 const out = process.argv.includes('--complete') ? { ...answer, missing: [], inbox: null } : answer;
-const tools = [{ name: 'bom_check', description: 'What a version still lacks.', inputSchema: { type: 'object', properties: { blueprint: { type: 'string' } }, required: ['blueprint'] }, annotations: { readOnlyHint: true } }];
+const tools = [{ name: 'bom_check', description: 'What a version still lacks.', inputSchema: { type: 'object', properties: { blueprint: { type: 'string' } }, required: ['blueprint'] } }];
 const send = (m) => process.stdout.write(JSON.stringify(m) + '\n');
 createInterface({ input: process.stdin }).on('line', (line) => {
   let m; try { m = JSON.parse(line); } catch { return; }
