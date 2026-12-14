@@ -197,6 +197,47 @@ export function jobSandbox(worktree: string, env: NodeJS.ProcessEnv = process.en
   };
 }
 
+/** B-377: the read tools a job has; each is kept inside the worktree by a hook, whatever allow rules exist. */
+export const READ_TOOLS = ['Read', 'Glob', 'Grep'] as const;
+
+/** A path or glob pattern that leaves the worktree: absolute, from the home folder, or climbing out with "..". */
+const leaves = (worktree: string, value: string) =>
+  value.startsWith('~') || value.split(/[\\/]/).includes('..') || !insideWorktree(worktree, value);
+
+/** B-377: whether a Read, Glob or Grep call stays inside the worktree: its path, and a glob's pattern. */
+export function jobReadVerdict(tool: string, input: Record<string, unknown>, worktree: string): JobCommandVerdict {
+  const paths: unknown[] =
+    tool === 'Read'
+      ? [input.file_path]
+      : tool === 'Glob'
+        ? [input.path ?? '.', input.pattern]
+        : tool === 'Grep'
+          ? [input.path ?? '.', ...(input.glob === undefined ? [] : [input.glob])]
+          : [];
+  if (!paths.length) return { ok: false, why: `${tool} is not a read tool of a NERV job.` };
+  for (const p of paths) {
+    if (typeof p !== 'string' || !p) return { ok: false, why: `${tool} names no path.` };
+    if (leaves(worktree, p)) return { ok: false, why: `${p} is outside the job's worktree.` };
+  }
+  return { ok: true };
+}
+
+/** B-377: the `PreToolUse` decision for a Read, Glob or Grep call. */
+export function jobReadHookOutput(tool: unknown, input: unknown, worktree: string) {
+  const v = jobReadVerdict(
+    String(tool),
+    input && typeof input === 'object' ? (input as Record<string, unknown>) : {},
+    worktree,
+  );
+  return {
+    hookSpecificOutput: {
+      hookEventName: 'PreToolUse' as const,
+      permissionDecision: v.ok ? ('allow' as const) : ('deny' as const),
+      permissionDecisionReason: v.ok ? 'Inside the job worktree.' : v.why,
+    },
+  };
+}
+
 /** The `PreToolUse` decision for a Bash call, in the shape Claude Code reads from a hook. */
 export function jobHookOutput(command: unknown, worktree: string) {
   const v =
@@ -219,6 +260,11 @@ export function jobCliSettings(worktree: string): string {
       PreToolUse: [
         {
           matcher: 'Bash',
+          hooks: [{ type: 'command', command: `${q(process.execPath)} ${q(hook)} ${q(worktree)}`, onFailure: 'block' }],
+        },
+        // B-377: the same hook keeps Read, Glob and Grep inside the worktree.
+        {
+          matcher: READ_TOOLS.join('|'),
           hooks: [{ type: 'command', command: `${q(process.execPath)} ${q(hook)} ${q(worktree)}`, onFailure: 'block' }],
         },
       ],
