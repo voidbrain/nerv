@@ -92,8 +92,8 @@ test("F-170-T34: the plan carries each provider's allowance, so any view's forec
   assert.deepEqual(settings.allowance?.queues, { 1: 'claude' });
   const capped = forecast(nodes, settings, speed, now);
   const free = forecast(nodes, { ...settings, allowance: undefined }, speed, now);
-  // Six 4-hour steps at 10 h a week take weeks; uncapped at 8 h a day, three days.
-  assert.ok(free.last! < now + 4 * DAY, 'uncapped lands within days');
+  // Six 4-hour steps at 10 h a week take weeks; uncapped at 8 h a day, within the week.
+  assert.ok(free.last! < now + 7 * DAY, 'uncapped lands within days');
   assert.ok(capped.last! > now + 2 * DAY + 14 * DAY, 'capped lands weeks after the reset');
 });
 

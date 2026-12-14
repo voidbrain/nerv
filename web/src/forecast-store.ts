@@ -5,13 +5,13 @@ import {
   ASSUMED_HOURS_PER_DAY,
   forecast,
   forecastBasis,
-  forecastSettings,
   landingText,
-  measuredSpeed,
   SESSION_HOUR,
   type ForecastSettings,
   type Speed,
 } from '../../src/forecast.ts';
+import { forecastPlan } from '../../src/forecast-plan.ts';
+import type { CodingJobSummary } from '../../src/coding-job-output.ts';
 import type { WorkGraphGoal, WorkGraphNode } from '../../src/live-index.ts';
 import type { NightPlan } from '../../src/night-queue.ts';
 import type { UsageProvider, UsageView } from '../../src/usage-allowance.ts';
@@ -53,6 +53,11 @@ export class ForecastStore {
   readonly landingRepos = signal<Readonly<Record<string, number | null>> | undefined>(undefined);
   /** F-170-T25: each provider's allowance windows (GET /api/usage); none until read or with no snapshot. */
   readonly usage = signal<readonly UsageProvider[]>([]);
+  /**
+   * F-170-T34: the coding jobs, whose agents say which provider each landed step's hours count against; the Workshop
+   * sets them when it reads the job list. None: every landed step counts for Claude.
+   */
+  readonly jobs = signal<readonly CodingJobSummary[]>([]);
 
   constructor() {
     void this.load();
@@ -136,6 +141,25 @@ export class ForecastStore {
     }
   }
 
+  /**
+   * F-170-T34: the one forecast plan every view reads (src/forecast-plan.ts): the speed and the saved settings with each
+   * provider's allowance, measured on every node of the graph. Read inside a computed, it follows every source.
+   */
+  plan(nodes: readonly WorkGraphNode[], now: number) {
+    return forecastPlan(
+      nodes,
+      {
+        saved: this.saved(),
+        queuesRan: this.queuesRan(),
+        landingHours: this.landingHours(),
+        landingRepos: this.landingRepos(),
+        usage: this.usage(),
+        jobs: this.jobs(),
+      },
+      now,
+    );
+  }
+
   keep(next: Partial<ForecastSettings>): void {
     void this.put(next);
   }
@@ -180,8 +204,8 @@ export class ForecastStore {
     reason: BaselineReason,
   ): Promise<void> {
     const now = Date.now();
-    const speed = measuredSpeed(nodes, now, this.queuesRan(), this.landingHours(), this.landingRepos());
-    const f = forecast(nodes, forecastSettings(speed, this.saved()), speed, now);
+    const { speed, settings } = this.plan(nodes, now);
+    const f = forecast(nodes, settings, speed, now);
     await this.session.request('live-index/baselines', {
       method: 'POST',
       body: JSON.stringify({ reason, items: baselineItems(f, nodes, goal) }),

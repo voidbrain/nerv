@@ -11,10 +11,8 @@ import {
 } from '@voidbrain/bricks/components';
 import {
   forecast,
-  forecastSettings,
   goalLanding,
   isoDay,
-  measuredSpeed,
   ownerSessions,
   SESSION_HOUR,
   type ForecastSettings,
@@ -38,15 +36,8 @@ import { NIGHT_FROM, NIGHT_TO } from '../../src/night-queue.ts';
 import { groupItems, nightGroup, sessionGroup, type StepGroup } from '../../src/step-groups.ts';
 import type { CodingJobSummary } from '../../src/coding-job-output.ts';
 import { workingMarker, type WorkingMarker } from '../../src/working-marker.ts';
-import {
-  allowancePlan,
-  allowanceText,
-  landedByProvider,
-  providerAllowances,
-  queueRunners,
-  upgradeWith,
-  type PlanUpgrade,
-} from '../../src/provider-allowance.ts';
+import { withAllowance } from '../../src/forecast-plan.ts';
+import { allowanceText, queueRunners, upgradeWith, type PlanUpgrade } from '../../src/provider-allowance.ts';
 
 /**
  * F-170-T02: the Timeline view of the Workshop's Steps tab: the forecast of every shown open step as a bar (bx-gantt),
@@ -599,42 +590,32 @@ export class TimelineView {
   }));
   private readonly now = Date.now();
 
-  protected readonly speed = computed(() =>
-    measuredSpeed(
-      this.allNodes(),
-      this.now,
-      this.store.queuesRan(),
-      this.store.landingHours(),
-      this.store.landingRepos(),
-    ),
-  );
   /** F-170-T17: the saved settings, shared with Your turn. */
   protected readonly store = inject(ForecastStore);
   /**
-   * F-170-T25: each provider's weekly allowance: the agent hours its jobs landed in the last 7 days over the share of
-   * its week used; unknown with no landed work or no snapshot.
+   * F-170-T34: the forecast plan every view reads (speed, saved settings, allowances). F-170-T25: each provider's weekly
+   * allowance is the agent hours its jobs landed in the last 7 days over the share of its week used; unknown with no
+   * landed work or no snapshot.
    */
-  protected readonly allowances = computed(() =>
-    providerAllowances(this.store.usage(), landedByProvider(this.allNodes(), this.jobs(), this.now), this.now),
-  );
+  private readonly plan = computed(() => this.store.plan(this.allNodes(), this.now));
+  protected readonly speed = computed(() => this.plan().speed);
+  protected readonly allowances = computed(() => this.plan().allowances);
   protected readonly allowanceLines = computed(() => this.allowances().map((a) => allowanceText(a, this.t())));
   /** F-170-T25: the what-if's agent per queue and plan upgrade; never saved (a queue's agent is its + Queue run's). */
   private readonly agentEdits = signal<Readonly<Record<number, string>>>({});
   protected readonly upgrade = signal<PlanUpgrade | null>(null);
-  private readonly saved = computed(() => forecastSettings(this.speed(), this.store.saved()));
-  private planFor(s: ForecastSettings, edits: Readonly<Record<number, string>>, upgrade: PlanUpgrade | null) {
-    return allowancePlan(queueRunners(s, s.nights ?? [], this.now, edits), this.allowances(), upgrade);
-  }
-  protected readonly settings = computed<ForecastSettings>(() => ({
-    ...this.saved(),
-    allowance: this.planFor(this.saved(), {}, null),
-  }));
+  protected readonly settings = computed<ForecastSettings>(() => this.plan().settings);
   private readonly edits = signal<Partial<ForecastSettings>>({});
   /** The settings with the unsaved what-if edits. */
-  protected readonly draft = computed<ForecastSettings>(() => {
-    const s = { ...this.saved(), ...this.edits() };
-    return { ...s, allowance: this.planFor(s, this.agentEdits(), this.upgrade()) };
-  });
+  protected readonly draft = computed<ForecastSettings>(() =>
+    withAllowance(
+      { ...this.settings(), ...this.edits() },
+      this.allowances(),
+      this.now,
+      this.agentEdits(),
+      this.upgrade(),
+    ),
+  );
   /** F-170-T25: the day queues and the night queues, each with its agent in the what-if. */
   protected readonly agentQueues = computed(() => {
     const d = this.draft();
