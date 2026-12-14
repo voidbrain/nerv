@@ -1,0 +1,39 @@
+{
+  "version": 1,
+  "id": "F-223-T08",
+  "parent": "F-223",
+  "title": "nerv lane propose --next N --category code: the next steps in Workshop order",
+  "goal": "A lane can be proposed as the next N steps of a category in Workshop order, resolved and printed at proposal",
+  "status": "planned",
+  "acceptance": [
+    "nerv lane propose --next N --category code [--repo R] resolves the next N steps from the live work graph rank (Workshop order), prints them and proposes them as frozen refs (never resolved again on approval); a test with an invented order. Split from F-223-T05, 2026-12-14"
+  ],
+  "dependsOn": [
+    "F-223-T05"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1.5 h agent",
+    "basis": "Estimated 2026-12-14 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-14",
+    "agentHours": 1.5
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "coding-agents"
+  ]
+}

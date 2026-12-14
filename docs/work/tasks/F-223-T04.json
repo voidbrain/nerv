@@ -8,7 +8,8 @@
   "acceptance": [
     "A coding.start_job Blue card offers Approve this job or Approve a lane (the queue's next steps on this repo, runner and model prefilled, a dollar cap and/or job count to set); the Workshop queue head offers the same; both built from Bricks parts (a new part starts in Bricks)",
     "The Blue card history shows covered by lane <id> for each job the lane started; an active lane shows its steps done and left, its spend against the cap, and Revoke; when a lane stops the reason shows and per-job cards return",
-    "Browser check of the card and the queue head against the design note, screenshot in the PR"
+    "Browser check of the card and the queue head against the design note, screenshot in the PR",
+    "2026-12-14 (F-223-T03 build): the owner's tap needed to turn a lane on already exists: the lane.approve card is an ordinary Blue card, shown in the dashboard's approvals and sent to Telegram with Approve and Reject, and only those two channels may approve it. This step stays for later: the Approve a lane form on a coding.start_job card and at the Workshop queue head, the active lane view (steps, spend, Revoke) and Revoke in the dashboard and Telegram (nerv lane revoke works now)"
   ],
   "dependsOn": [
     "F-223-T02"

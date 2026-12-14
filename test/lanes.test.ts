@@ -535,3 +535,32 @@ describe('F-223-T06: the lane starter, across the join with a fake SDK', () => {
     }
   });
 });
+
+describe('F-223-T06: a lane job lost to a service stop does not hold its repository forever', () => {
+  it('a started ref whose job no longer runs ends as a failure, and the repository goes on', () => {
+    const t = setup();
+    try {
+      const { card } = t.store.createLane({ refs: ['alpha:F-001-T01', 'alpha:F-001-T02'], model: 'sonnet', capUsd: 2 });
+      const laneId = String(card.laneId);
+      t.store.lanes.approve(laneId);
+      const lane = t.store.lanes.get(laneId)!;
+      Object.assign(lane.refs[0]!, {
+        state: 'started',
+        jobId: 'f-001-t01-lost0000',
+        claimed: new Date().toISOString(),
+      });
+      (t.store.lanes as unknown as { save(x: unknown): void }).save(lane);
+      // No eva_jobs receipt is running for that job (the service that ran it stopped).
+      assert.deepEqual(
+        t.store.laneStarts().map((s) => s.stepId),
+        ['F-001-T02'],
+      );
+      const after = t.store.lanes.get(laneId)!;
+      assert.equal(after.refs[0]!.state, 'failed');
+      assert.match(after.refs[0]!.note!, /interrupted/);
+      assert.equal(after.failures, 1);
+    } finally {
+      t.close();
+    }
+  });
+});

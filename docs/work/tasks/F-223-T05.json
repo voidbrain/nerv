@@ -4,10 +4,11 @@
   "parent": "F-223",
   "title": "CLI: nerv lane propose, list and revoke",
   "goal": "The owner proposes, lists and revokes lanes from the terminal; only a dashboard or Telegram tap turns a lane on",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "nerv lane propose <repo:STEP>... --model M --cap-usd N [--until HH:MM] (or --next N --category code) stores a pending lane and sends its approval card; it never approves; nerv approve refuses a lane id; nerv lane list shows each lane's steps started and left, spend, cap, expiry and state; nerv lane revoke <id> stops new starts at once (owner, 2026-12-14, answer 10 in #1662)",
-    "Tests: a missing cap, an unknown repo or model, a runner other than claude-sdk and an empty step list are refused with the reason; a proposed lane stays pending until approved; revoke of an unknown id says so"
+    "Tests: a missing cap, an unknown repo or model, a runner other than claude-sdk and an empty step list are refused with the reason; a proposed lane stays pending until approved; revoke of an unknown id says so",
+    "2026-12-14: implemented. nerv lane propose <repo:STEP>... --model sonnet|haiku --cap-usd N [--until HH:MM] [--agent claude-sdk] posts to POST /api/lanes, which stores a pending lane and makes its one lane.approve card through the gate; nerv approve (CLI and admin API) is refused for it, only the dashboard or Telegram approves; nerv lane list and nerv lane revoke <id> read and write the lanes table. Tests: a missing, zero or over-the-day cap, an unknown repo or model, another runner, no steps, a duplicate step and a step with no task file are refused with the reason; a proposed lane stays pending; revoke of an unknown id says so. Not done here: --next N --category code (Workshop order), moved to F-223-T08"
   ],
   "dependsOn": [
     "F-223-T02"

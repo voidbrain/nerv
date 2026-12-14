@@ -351,7 +351,12 @@ export class Store {
   laneStarts() {
     const held = this.db.prepare("SELECT lock_key FROM eva_jobs WHERE state IN ('running','uncertain')");
     const busy = new Set((held.all() as { lock_key: string }[]).map((r) => r.lock_key));
-    return this.lanes.next(new Date(), (repo) => busy.has(`coding:${repo}`));
+    const receipt = this.db.prepare('SELECT state FROM eva_jobs WHERE id=?');
+    return this.lanes.next(
+      new Date(),
+      (repo) => busy.has(`coding:${repo}`),
+      (jobId) => (receipt.get(`coding-${jobId}`) as { state: string } | undefined)?.state === 'running',
+    );
   }
   laneList() {
     const spend = new ApiCreditSpend(this.db);

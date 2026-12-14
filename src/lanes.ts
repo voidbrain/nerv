@@ -23,6 +23,8 @@ export interface LaneRef {
   state: RefState;
   /** The commit the job's worktree starts at (checked against `blobs`). */
   startRef?: string;
+  /** When the gate covered it. */
+  claimed?: string;
   jobId?: string;
   note?: string;
 }
@@ -51,6 +53,8 @@ export interface Lane {
 export const LANE_MAX_REFS = 30;
 /** Longest a lane lives after the owner approves it. */
 export const LANE_MAX_MS = 24 * 3_600_000;
+/** A covered start that has no job after this long was lost (the service stopped between the grant and the start). */
+const CLAIM_MS = 10 * 60_000;
 /** Failed jobs in a row that stop a lane (owner 2026-12-14, answer 3). */
 export const LANE_MAX_FAILURES = 2;
 
@@ -304,7 +308,12 @@ export class Lanes {
    * F-223-T06: the next start of each repository of each active lane whose previous lane job has ended. Expired lanes
    * stop here; a lane whose every ref has started is done. `busy` names repositories another job holds.
    */
-  next(now = new Date(), busy: (repo: string) => boolean = () => false): LaneStart[] {
+  next(
+    now = new Date(),
+    busy: (repo: string) => boolean = () => false,
+    running: (jobId: string) => boolean = () => true,
+  ): LaneStart[] {
+    this.recover(now, running);
     const starts: LaneStart[] = [];
     for (const lane of (this.db.prepare("SELECT * FROM lanes WHERE state='active'").all() as unknown as Row[]).map(
       toLane,
@@ -380,8 +389,22 @@ export class Lanes {
     }
     ref.state = 'started';
     ref.startRef = snap.commit;
+    ref.claimed = now.toISOString();
     this.save(lane);
     return { covered: true, reason: `covered by lane ${lane.id}` };
+  }
+
+  /**
+   * A ref still started whose job no longer runs (the service stopped mid-job, so its end was never counted), or that
+   * never got a job within CLAIM_MS, ended as a failure: its repository goes on, and the failure counts.
+   */
+  private recover(now: Date, running: (jobId: string) => boolean): void {
+    for (const lane of (
+      this.db.prepare('SELECT * FROM lanes WHERE refs LIKE \'%"started"%\'').all() as unknown as Row[]
+    ).map(toLane))
+      for (const ref of lane.refs.filter((r) => r.state === 'started'))
+        if (ref.jobId ? !running(ref.jobId) : now.getTime() - Date.parse(ref.claimed ?? lane.created) > CLAIM_MS)
+          this.ended(lane.id, ref.repo, ref.step, false, 'interrupted: its job is no longer running');
   }
 
   /** The job a covered start began. */

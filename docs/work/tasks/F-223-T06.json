@@ -4,11 +4,12 @@
   "parent": "F-223",
   "title": "Lane starter: the service starts a lane's next step itself",
   "goal": "An approved lane proposes coding.start_job for its next ref in each of its repositories from the service, one job per repository at a time, from one checked commit",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "A service-side lane starter proposes coding.start_job for the next ref of each repository of an active lane, with source lane:<id> and trust trusted, only after that repository's previous lane job has ended and its spend settled; repositories run in parallel and their reservations together never pass the lane cap",
     "The gate resolves one origin/<default> commit, checks the step's task-file and record blob hashes at it, and the job's worktree starts at exactly that commit (startRef), not at a second fetch",
-    "Test across the join: a three-step lane with a fake SDK runs without cards; a record edited on origin after approval brings back the card"
+    "Test across the join: a three-step lane with a fake SDK runs without cards; a record edited on origin after approval brings back the card",
+    "2026-12-14: implemented. src/lane-starter.ts in the service (runtime.startLaneStarter, every 15 s): for each active lane, the next ref of each repository whose previous lane job has ended and that no other job holds, through runtime.act and the gate, in parallel across repositories; the store resolves one origin/<default> commit, checks the blob hashes there and the worktree starts at that commit (startRef); a start that could not reach the gate waits 5 min; a started ref whose job no longer runs (service stop) ends as a failure. Test across the join (test/lanes.test.ts): a four-ref lane over two repositories with a fake SDK runs three jobs without cards; a task file edited on origin brings back the card and stops the lane"
   ],
   "dependsOn": [
     "F-223-T02"

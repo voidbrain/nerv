@@ -4,15 +4,17 @@
   "parent": "F-223",
   "title": "Lane grant in policy: a lane covers its listed jobs and refuses everything else",
   "goal": "A coding.start_job that matches an active lane is approved by the lane; any mismatch falls back to the per-job Blue card",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "A lane grant in src/ (plain TypeScript): id, repository, ordered step IDs, runner, model, dollar cap and/or job count, created by the owner, revocable; stored in SQLite",
     "In the policy gate a coding.start_job whose repo, next listed step, runner and model match an active lane is approved as covered by lane <id>; it is still its own action and its own ledger entry; no other tool or Pattern Blue action is affected",
     "Refusal tests: a step outside the list or out of order, another repo, runner or model, the cap reached (dollars counted from api_credit_spend, or jobs), a failed job of the lane, a revoked lane, and a non-coding Blue action each fall back to the owner's per-job card, with the reason in words",
-    "Starts only after B-387-T01 (refused-job state, settled reservations) has landed (owner answer 9, 2026-12-14, #1662); B-387 is recorded in #1655, so it becomes a dependsOn once that lands"
+    "Starts only after B-387-T01 (refused-job state, settled reservations) has landed (owner answer 9, 2026-12-14, #1662); B-387 is recorded in #1655, so it becomes a dependsOn once that lands",
+    "2026-12-14: implemented. src/lanes.ts (lanes table: frozen repo:STEP refs with task and record blob hashes, claude-sdk only, one model, dollar cap at most the day cap, expiry at most 24 h after approval; the owner chose dollars, not a job count); the ledger's lane hook (src/ledger.ts) grants a lane starter's coding.start_job as \"covered by lane <id>\", its own action and ledger entry, only when Pattern Blue's own reason is all that stands (Casper approved, no veto), the sortie is trusted, the step is its repository's next, the prompt is the step's own, the blob hashes are unchanged at the one commit the worktree starts from, and the lane's cap left is at least min(jobUsd, $0.50); any miss is the per-job card with the miss named, and a miss on the lane's own next step stops it. Two failed jobs in a row stop it (no commit, not completed, agent error, not started, cancelled, a lost job); revoke stops new starts. lane.approve is approved only from the dashboard or Telegram. Tests: test/lanes.test.ts (19)"
   ],
   "dependsOn": [
-    "F-223-T02"
+    "F-223-T02",
+    "B-387-T01"
   ],
   "resources": [
     "AGENTS.md"
