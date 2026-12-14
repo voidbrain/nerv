@@ -218,7 +218,7 @@ function storedFlag(key: string): boolean {
       </button>
     </ng-template>
     <!-- The Workshop switches the River uses: the dependency lines and Show done (F-166-T37, the Workshop's one saved
-         value: off, a running batch's done steps leave its band). -->
+         value: off, a running batch's done step cards leave its stacked band; the ticks stay). -->
     <ng-template #lines>
       <bx-icon-button
         kind="switch"
@@ -1039,7 +1039,8 @@ export class RiverView {
       // B-330, F-181-T33 (the mock): a running batch's start is since when it runs, a planned one's its forecast start;
       // the time rail and the band's head say it (🧱 Bricks 0.32.0, F-033-T20).
       const start = b.since ?? b.start;
-      // F-166-T37 (owner 2026-12-13): Show done off leaves the batch's done steps out of its band.
+      // F-166-T37: Show done off leaves the batch's done step cards out of its stacked band (owner 2026-12-13); a
+      // folded band's ticks always show its done steps, as in the approved mock (owner 2026-12-14).
       const steps = shownSteps(b.steps, this.showDone());
       return {
         id: b.id,
@@ -1053,7 +1054,7 @@ export class RiverView {
         hoursLeft: b.hoursLeft,
         status: b.status,
         steps: folded
-          ? steps.map((s) => ({
+          ? b.steps.map((s) => ({
               id: refName(repos, s.id),
               area: workGraphAreaStyle(s.area, this.areas()),
               waiting: s.waiting,
