@@ -4,7 +4,7 @@
   "parent": "F-144",
   "title": "B: warm the model at service start, after an update and before scheduled briefs",
   "goal": "B: warm the model at service start, after an update and before scheduled briefs",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Owner decision 2026-11-26 in chat: \"ollama a+b, c as option in dashboard\".",
     "A warm-up helper loads the role models with no prompt text (POST /api/generate with keep_alive) at service start, after a lifecycle update restart, and about 1 minute before a scheduled brief or reminder that needs the model (reminder engine, src/battery-storage-reminders.ts and the update scheduler path name the moments)",
@@ -35,10 +35,10 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "1 h agent",
-    "basis": "Estimated 2026-11-26 at agent speed from the existing engine-provider, config and dashboard code; bounded edit plus tests. Not a measurement.",
-    "reviewed": "2026-11-26",
-    "agentHours": 1,
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-11-26 at agent speed from the existing engine-provider, config and dashboard code; bounded edit plus tests. Not a measurement. Closed 2026-12-14 (closing sweep #1609): PRs #826, #1336 merged; the last landed as 12bf08cf5, main CI run 48286111118 green on the first attempt; the code is in the live install (~/.nerv-app at 769bccdd5). No actual: a records sweep cannot tell when the step started.",
+    "reviewed": "2026-12-14",
+    "agentHours": 0,
     "baselineAgentHours": 1,
     "estimateAgentHours": 1
   },
@@ -50,6 +50,10 @@
     {
       "pr": 1336,
       "note": "implemented"
+    },
+    {
+      "pr": 1609,
+      "note": "closing sweep"
     }
   ],
   "areas": [

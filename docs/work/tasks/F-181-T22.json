@@ -4,7 +4,7 @@
   "parent": "F-181",
   "title": "Group panel: drop the step-card workarounds once Bricks fixes its row card",
   "goal": "The group panel passes a word mark and a full-width meta to bx-step-card again once 🧱 Bricks:B-033 and B-034 are released",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Found 2026-12-11 (Queue A batch 31, F-181-T10 and F-181-T13): web/src/group-panel.ts passes only a real project icon as a row's mark (🧱 Bricks:B-033: a word mark runs into the ID, axe Label in Name) and shrinks a long meta with an ellipsis through ::ng-deep (🧱 Bricks:B-034: a long meta hid the title on a phone)",
     "After the Bricks release with both fixes: bump @voidbrain/bricks, remove the ::ng-deep meta rule and its comment, keep the river browser test's axe passes on the desktop and the phone (the running step's row open)",
@@ -30,10 +30,10 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "0.5 h agent",
-    "basis": "Estimated 2026-12-11 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-11",
-    "agentHours": 0.5
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-11 at agent speed. Not a measurement. Closed 2026-12-14 (closing sweep #1608): PRs #1508, #1518, #1535 merged; the last landed as 4f9891d36, main CI run 48912909462 green on the first attempt; the code is in the live install (~/.nerv-app at 769bccdd5). No actual: a records sweep cannot tell when the step started.",
+    "reviewed": "2026-12-14",
+    "agentHours": 0
   },
   "category": "code",
   "prs": [
@@ -48,6 +48,10 @@
     {
       "pr": 1535,
       "note": "Queue A batch 37"
+    },
+    {
+      "pr": 1608,
+      "note": "closing sweep"
     }
   ]
 }
