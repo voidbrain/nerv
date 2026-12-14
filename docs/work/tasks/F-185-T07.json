@@ -4,10 +4,11 @@
   "parent": "F-185",
   "title": "Retire the hand-edited queue files",
   "goal": "Retire the hand-edited queue files",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Agents read their batch from NERV (CLI or MCP) and write progress back; ~/nerv-nights queue files (antigravity-queue.md) are no longer written; rules stay in each repository's AGENTS.md; docs updated",
-    "Owner 2026-12-10 (\"shouldnt be on nerv db instead of antigravity queue?\"): freeze also takes a batch note and a short brief per step (today written only in the queue file: 'after item 2', 'harness code: PR, no landing', 'may roll to the next batch'); nerv queue N --json and the Queues page show them, so nothing the file holds is lost when it retires"
+    "Owner 2026-12-10 (\"shouldnt be on nerv db instead of antigravity queue?\"): freeze also takes a batch note and a short brief per step (today written only in the queue file: 'after item 2', 'harness code: PR, no landing', 'may roll to the next batch'); nerv queue N --json and the Queues page show them, so nothing the file holds is lost when it retires",
+    "2026-12-14, implemented on branch feat/f-178-t10-owner-kind-icons: nerv queue N freeze takes --note TEXT (a one-line batch note, up to 500 characters) and --brief STEP=TEXT per step (one line, up to 200; a step of the batch), kept in their own tables (queue_batch_notes, queue_step_briefs); nerv queue N, --json, the MCP queue_batch and GET /api/live-index/queue-batches carry them, and the River's running batch shows the note in its head and each brief on its card. docs/guides/agent-queue.md says no ~/nerv-nights file is written for a batch and the rules stay in each AGENTS.md. Tests committed failing first: test/queue-store.test.ts (store checks and the CLI join). Not done here: the harness's docs/agents/parallel-work.md still has the outgoing agent write its handover note \"in the queue file\" (a template rule; changing it is a harness change to ask about); stopping the main session's own queue-file writing is a process change, not code"
   ],
   "dependsOn": [
     "F-185-T01",

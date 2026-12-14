@@ -619,6 +619,9 @@ export class RiverView {
   private readonly kept = signal<ReadonlyMap<number, readonly KeptStep[]>>(new Map());
   /** B-330: each store batch's frozen time (ms), by queue. */
   private readonly frozenAt = signal<ReadonlyMap<number, number>>(new Map());
+  /** F-185-T07: each store batch's note and its steps' briefs from the freeze, by queue and by step. */
+  private readonly batchNotes = signal<ReadonlyMap<number, string>>(new Map());
+  private readonly briefs = signal<ReadonlyMap<string, string>>(new Map());
   /** B-368-T02: the agent outside NERV's runner on each store batch (`nerv queue N start`), by queue. */
   private readonly agents = signal<ReadonlyMap<number, QueueAgent>>(new Map());
 
@@ -736,8 +739,21 @@ export class RiverView {
       .request('live-index/queue-batches')
       .then((r) => {
         const batches =
-          (r as { batches?: { queue: number; frozen: string; steps: KeptStep[]; agent?: QueueAgent | null }[] })
-            .batches ?? [];
+          (
+            r as {
+              batches?: {
+                queue: number;
+                frozen: string;
+                note?: string;
+                steps: (KeptStep & { brief?: string })[];
+                agent?: QueueAgent | null;
+              }[];
+            }
+          ).batches ?? [];
+        this.batchNotes.set(new Map(batches.flatMap((b) => (b.note ? [[b.queue, b.note] as const] : []))));
+        this.briefs.set(
+          new Map(batches.flatMap((b) => b.steps.flatMap((s) => (s.brief ? [[s.step, s.brief] as const] : [])))),
+        );
         this.kept.set(new Map(batches.map((b) => [b.queue, b.steps])));
         this.frozenAt.set(new Map(batches.map((b) => [b.queue, Date.parse(b.frozen)])));
         this.agents.set(new Map(batches.flatMap((b) => (b.agent ? [[b.queue, b.agent] as const] : []))));
@@ -1002,6 +1018,8 @@ export class RiverView {
       const next = open[0];
       const at = next ? this.forecast().items.find((i) => i.id === next.id)?.start : undefined;
       const parts = [
+        // F-185-T07: the freeze's batch note, which the queue file used to hold.
+        ...(this.batchNotes().has(b.queue) ? [this.batchNotes().get(b.queue)!] : []),
         ...(now ? [t.rvRunStepNow.replace('{step}', refName(repos, now))] : []),
         ...(next && at !== undefined && at !== null
           ? [t.rvNoteNext.replace('{step}', refName(repos, next.id)).replace('{time}', this.clock(at))]
@@ -1082,6 +1100,8 @@ export class RiverView {
                       ...(!s.owner && s.waitsOnOwner ? [t.rvBandWaitsOnOwner] : []),
                       ...(s.hours === null ? [] : [s.hours + ' h']),
                       ...(end === undefined ? [] : ['~' + this.eta(end)]),
+                      // F-185-T07: the step's brief from the freeze, on the running batch's card.
+                      ...(b.zone === 'running' && this.briefs().has(s.id) ? [this.briefs().get(s.id)!] : []),
                     ].join(' · '),
                   },
                 };

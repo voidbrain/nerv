@@ -25,13 +25,24 @@ export interface QueueBatchStep {
   pr: number | null;
   note: string | null;
   updated: string | null;
+  /** F-185-T07: the brief the freeze gave this step ("after item 2"); absent when it gave none. */
+  brief?: string;
 }
 
 export interface QueueBatch {
   queue: number;
   batch: number;
   frozen: string;
+  /** F-185-T07: the freeze's batch note ("harness code: PR, no landing"); absent when it gave none. */
+  note?: string;
   steps: QueueBatchStep[];
+}
+
+/** F-185-T07: what a freeze says besides its steps, which the hand-edited queue file used to hold. */
+export interface FreezeNotes {
+  note?: string | null;
+  /** A brief per step of the batch, by step reference. */
+  briefs?: Readonly<Record<string, string>>;
 }
 
 export const SWEEP_STATES = ['open', 'done', 'skipped'] as const;
@@ -114,7 +125,12 @@ export class QueueStore {
         'FOREIGN KEY(queue, batch) REFERENCES queue_batches(queue, batch));' +
         // B-368-T02: the agent outside NERV's runner on each batch, one row per batch.
         'CREATE TABLE IF NOT EXISTS queue_agents(queue INTEGER NOT NULL, batch INTEGER NOT NULL, runner TEXT NOT NULL, ' +
-        'step TEXT NOT NULL, since TEXT NOT NULL, ended TEXT, PRIMARY KEY(queue, batch))',
+        'step TEXT NOT NULL, since TEXT NOT NULL, ended TEXT, PRIMARY KEY(queue, batch));' +
+        // F-185-T07: the freeze's batch note and step briefs, in their own tables as the closings are.
+        'CREATE TABLE IF NOT EXISTS queue_batch_notes(queue INTEGER NOT NULL, batch INTEGER NOT NULL, note TEXT NOT NULL, ' +
+        'PRIMARY KEY(queue, batch));' +
+        'CREATE TABLE IF NOT EXISTS queue_step_briefs(queue INTEGER NOT NULL, batch INTEGER NOT NULL, step TEXT NOT NULL, ' +
+        'brief TEXT NOT NULL, PRIMARY KEY(queue, batch, step))',
     );
   }
 
@@ -187,7 +203,23 @@ export class QueueStore {
     const steps = this.db
       .prepare('SELECT step, state, pr, note, updated FROM queue_steps WHERE queue = ? AND batch = ? ORDER BY position')
       .all(queue, b.batch) as unknown as QueueBatchStep[];
-    return { queue, batch: b.batch, frozen: b.frozen, steps: steps.map((s) => ({ ...s })) };
+    const note = this.db
+      .prepare('SELECT note FROM queue_batch_notes WHERE queue = ? AND batch = ?')
+      .get(queue, b.batch) as { note: string } | undefined;
+    const briefs = new Map(
+      (
+        this.db
+          .prepare('SELECT step, brief FROM queue_step_briefs WHERE queue = ? AND batch = ?')
+          .all(queue, b.batch) as { step: string; brief: string }[]
+      ).map((r) => [r.step, r.brief]),
+    );
+    return {
+      queue,
+      batch: b.batch,
+      frozen: b.frozen,
+      ...(note ? { note: note.note } : {}),
+      steps: steps.map((s) => ({ ...s, ...(briefs.has(s.step) ? { brief: briefs.get(s.step)! } : {}) })),
+    };
   }
 
   /** Each queue's latest batch, as src/queues.ts reads them. */
@@ -199,12 +231,24 @@ export class QueueStore {
   }
 
   /** Starts the queue's next batch; refused while its batch has open steps or a step is in another queue's batch. */
-  freeze(queue: number, steps: string[], now = new Date()): QueueBatch {
+  freeze(queue: number, steps: string[], now = new Date(), notes: FreezeNotes = {}): QueueBatch {
     checkQueue(queue);
     if (!steps.length || steps.length > BATCH_SIZE) throw new Error(`A batch holds 1 to ${BATCH_SIZE} steps.`);
     if (new Set(steps).size !== steps.length) throw new Error('A step is in the batch twice.');
     const bad = steps.find((s) => !STEP.test(s));
     if (bad) throw new Error(`${bad} is not a step reference (repository:ID).`);
+    // F-185-T07: a newline would forge lines in the batch text agents read back, as a progress note would.
+    const note = notes.note?.trim() || null;
+    if (note !== null && note.length > 500) throw new Error('A batch note is up to 500 characters.');
+    if (note !== null && /[\u0000-\u001f\u007f]/.test(note))
+      throw new Error('A batch note is one line, with no control characters.');
+    const briefs = Object.entries(notes.briefs ?? {});
+    for (const [step, brief] of briefs) {
+      if (!steps.includes(step)) throw new Error(`${step} is not in the batch: a brief is for one of its steps.`);
+      if (typeof brief !== 'string' || !brief.trim() || brief.length > 200)
+        throw new Error('A brief is up to 200 characters, and not empty.');
+      if (/[\u0000-\u001f\u007f]/.test(brief)) throw new Error('A brief is one line, with no control characters.');
+    }
     const last = this.current(queue);
     if (last?.steps.some((s) => s.state === 'open')) throw new Error(`queue ${queue} still has open steps.`);
     this.refuseUnclosed(queue, last);
@@ -228,6 +272,10 @@ export class QueueStore {
         "INSERT INTO queue_steps(queue, batch, position, step, state) VALUES(?, ?, ?, ?, 'open')",
       );
       steps.forEach((step, i) => add.run(queue, batch, i, step));
+      if (note !== null)
+        this.db.prepare('INSERT INTO queue_batch_notes(queue, batch, note) VALUES(?, ?, ?)').run(queue, batch, note);
+      const brief = this.db.prepare('INSERT INTO queue_step_briefs(queue, batch, step, brief) VALUES(?, ?, ?, ?)');
+      for (const [step, text] of briefs) brief.run(queue, batch, step, text.trim());
       this.ensureClosing(queue, batch);
       this.db.exec('COMMIT');
     } catch (e) {
@@ -427,13 +475,16 @@ export function queueBatchText(
         ];
   return [
     `Queue ${queue}, batch ${b.batch}: ${b.steps.length} steps, frozen ${b.frozen}`,
+    // F-185-T07: the freeze's batch note and each step's brief.
+    ...(b.note ? [`Note: ${b.note}`] : []),
     ...waiting,
     // B-368-T02: the agent outside NERV's runner on this batch.
     ...(agent
       ? [`Agent: ${agent.runner} on ${agent.step} since ${agent.since}${agent.ended ? `, ended ${agent.ended}` : ''}`]
       : []),
     ...b.steps.map(
-      (s, i) => `${i + 1}. ${mark[s.state]} ${s.step}${s.pr ? ` · #${s.pr}` : ''}${s.note ? ` · ${s.note}` : ''}`,
+      (s, i) =>
+        `${i + 1}. ${mark[s.state]} ${s.step}${s.pr ? ` · #${s.pr}` : ''}${s.note ? ` · ${s.note}` : ''}${s.brief ? ` · brief: ${s.brief}` : ''}`,
     ),
     // F-185-T05: the closing after the steps; the report's first line once written.
     ...(closing

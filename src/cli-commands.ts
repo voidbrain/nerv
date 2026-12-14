@@ -275,7 +275,7 @@ export async function tryRunCliCommand(
   } else if (command === 'queue') {
     // F-185-T01: agents read their batch and write progress back, instead of editing a queue file.
     const usage =
-      'Usage: queue N [--json] | queue N freeze STEP… | queue N done|skip|open STEP [--pr N] [--note TEXT]' +
+      'Usage: queue N [--json] | queue N freeze STEP… [--note TEXT] [--brief STEP=TEXT]… | queue N done|skip|open STEP [--pr N] [--note TEXT]' +
       ' | queue N start STEP --runner R | queue N end' +
       ' | queue N sweep done|skip|open [--note TEXT] | queue N report --file PATH|- | queue N report --template' +
       ' | queue N sweep [--json] | queue N next';
@@ -293,6 +293,13 @@ export async function tryRunCliCommand(
     const note = flag('note');
     const file = flag('file');
     const runner = flag('runner');
+    // F-185-T07: a freeze's brief per step, --brief STEP=TEXT, as often as there are steps to brief.
+    const briefs: Record<string, string> = {};
+    for (let b = flag('brief'); b !== null; b = flag('brief')) {
+      const at = b.indexOf('=');
+      if (at < 1) throw new Error('--brief is STEP=TEXT.');
+      briefs[b.slice(0, at)] = b.slice(at + 1);
+    }
     const template = rest.includes('--template');
     if (template) rest.splice(rest.indexOf('--template'), 1);
     const [n, sub, ...steps] = rest;
@@ -335,7 +342,8 @@ export async function tryRunCliCommand(
         if (sub === 'start') q.start(queue, steps[0]!, runner!);
         else q.end(queue);
       } else if (runner !== null) throw new Error(usage);
-      else if (sub === 'freeze') q.freeze(queue, steps);
+      else if (Object.keys(briefs).length && sub !== 'freeze') throw new Error(usage);
+      else if (sub === 'freeze') q.freeze(queue, steps, new Date(), { note, briefs });
       else if ((sub === 'done' || sub === 'skip' || sub === 'open') && steps.length === 1)
         q.progress(queue, steps[0]!, {
           state: sub === 'skip' ? 'skipped' : sub,

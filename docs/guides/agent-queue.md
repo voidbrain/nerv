@@ -4,6 +4,10 @@ A coding agent works through its queue's batch: it reads which steps the batch h
 
 A Codex session's MCP servers run outside its sandbox (checked 2026-12-11 with Codex CLI 0.171: a server started under `workspace-write` wrote outside the workspace), so the server can update NERV's database while the agent's shell cannot.
 
+## The batch note and step briefs
+
+What a hand-edited queue file used to say beside its steps lives in NERV since F-185-T07, so no file in `~/nerv-nights` is written for a batch: `nerv queue N freeze STEP… --note "harness code: PR, no landing" --brief "alpha:F-001-T02=after item 1"` keeps a one-line batch note (up to 500 characters) and a one-line brief per step (up to 200, `--brief` once per step). `nerv queue N`, `--json`, `queue_batch` and the River's running batch show them (the note in the batch's head, each brief on its step's card). The rules an agent follows stay in each repository's `AGENTS.md`. A batch the service freezes on its own has neither.
+
 ## Showing an agent outside NERV's runner
 
 An agent NERV did not start (a Claude Code session's subagent, say) shows in the River while it runs when it says so: `nerv queue N start STEP --runner R` when it starts a step of the batch, again with the next step when it moves on, and `nerv queue N end` when it stops. The queue's head names that runner and its step runs now; after `end` the head still names who ran the batch. A lander shows in the Landing zone on its own: NERV reads the lock every merge-when-green run holds for its repository, so the PRs it waits on show before any train branch exists.
