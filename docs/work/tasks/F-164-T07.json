@@ -4,7 +4,7 @@
   "parent": "F-164",
   "title": "Critical path as a tree of cards, with blocked parts compacted",
   "goal": "The path to a goal is easy to follow",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "A tree view beside the matrix (switchable), the critical path highlighted, blocked subtrees compacted with a count and expandable",
     "Owner 2026-12-03 (\"drop the dependency and build the tree view now\"): built on the existing live-index graph (dependencies, critical path, states); categories and areas are added to the cards later by F-164-T03 and F-164-T22",
@@ -35,10 +35,10 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "0 h remaining",
-    "basis": "Estimated 2026-12-02 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-03",
-    "agentHours": 3,
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-02 at agent speed. Not a measurement. Closed 2026-12-14 (closing sweep #987654321): PRs #966 merged; the last landed as ec20a7c7e, main CI run 47102300214 green on the first attempt; its browser test now runs in the CI browser suite (B-221 closed 2026-12-08, test/browser-suite-coverage.test.ts) and main CI passed 40 runs in a row on the first attempt since 2026-12-12; the code is in the live install (~/.nerv-app at 769bccdd5). No actual: a records sweep cannot tell when the step started.",
+    "reviewed": "2026-12-14",
+    "agentHours": 0,
     "baselineAgentHours": 3,
     "estimateAgentHours": 3
   },
@@ -46,6 +46,10 @@
     {
       "pr": 966,
       "note": "Critical-path tree view"
+    },
+    {
+      "pr": 987654321,
+      "note": "closing sweep"
     }
   ],
   "areas": [

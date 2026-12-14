@@ -4,7 +4,7 @@
   "parent": "F-164",
   "title": "Order arrows beside dependency arrows, each with its own switch",
   "goal": "See the sequence 1, 2, 3 apart from what blocks what",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "An order arrow joins each step to the next in queue order, drawn in a style distinct from the dependency arrow (line, head and colour token), with a legend",
     "Two switches, Dependencies and Order, show or hide each kind; both on by default; remembered per viewer like the other view settings",
@@ -36,10 +36,10 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "2 h",
-    "basis": "Estimated 2026-12-03 at agent speed from the owner feedback. Not a measurement.",
-    "reviewed": "2026-12-05",
-    "agentHours": 2,
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-03 at agent speed from the owner feedback. Not a measurement. Closed 2026-12-14 (closing sweep #987654321): PRs #1051 merged; the last landed as 66e62ec25, main CI run 47453664624 green on the first attempt; its browser test now runs in the CI browser suite (B-221 closed 2026-12-08, test/browser-suite-coverage.test.ts) and main CI passed 40 runs in a row on the first attempt since 2026-12-12; the code is in the live install (~/.nerv-app at 769bccdd5). No actual: a records sweep cannot tell when the step started.",
+    "reviewed": "2026-12-14",
+    "agentHours": 0,
     "baselineAgentHours": 2,
     "estimateAgentHours": 2
   },
@@ -50,6 +50,10 @@
     {
       "pr": 1051,
       "note": "implemented"
+    },
+    {
+      "pr": 987654321,
+      "note": "closing sweep"
     }
   ]
 }

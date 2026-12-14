@@ -4,7 +4,7 @@
   "parent": "F-164",
   "title": "Your turn: a step waiting for a date reads \"from 15 Dec\"",
   "goal": "The owner sees when a date-waiting step comes back",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Owner 2026-12-05 in chat, on the Your turn tab: \"will show if scheduled?\" (F-164-T75 acceptance: a date wait reads \"from 15 Dec\")",
     "Once the live index serves a node's notBefore (coordinator:F-033-T15), a Waiting step whose date is ahead reads \"from 15 Dec\" / \"dal 15 dic\" in the owner's time zone, beside what else it waits on",
@@ -41,10 +41,10 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "1 h agent",
-    "basis": "Rough 2026-12-05 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-05",
-    "agentHours": 1,
+    "estimate": "0 remaining",
+    "basis": "Rough 2026-12-05 at agent speed. Not a measurement. Closed 2026-12-14 (closing sweep #987654321): PRs #1291 merged; the last landed as c80eabf25, main CI run 48312317043 green on the first attempt; the code is in the live install (~/.nerv-app at 769bccdd5). No actual: a records sweep cannot tell when the step started.",
+    "reviewed": "2026-12-14",
+    "agentHours": 0,
     "baselineAgentHours": 1,
     "estimateAgentHours": 1
   },
@@ -54,6 +54,10 @@
   "prs": [
     {
       "pr": 1291
+    },
+    {
+      "pr": 987654321,
+      "note": "closing sweep"
     }
   ]
 }

@@ -4,7 +4,7 @@
   "parent": "F-143",
   "title": "Design: the flow, storage and the Openverse source",
   "goal": "One page fixes the flow, who stores what, and how Openverse results are handled",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Owner idea 2026-11-26 in chat: \"in future I will be able to recover a recipe or a hobo place, say it was without image, I will be able to put it in chat and tell to use that, or to find some on the web, propose (using genUI?) and save the accepted.\" Italian is required for every model-facing feature.",
     "Owner decision 2026-11-26 in chat (relayed by the coordinator): \"start with Openverse, stay free\". Web image candidates come from the Openverse API (openly licensed; includes Wikimedia Commons, Flickr, Smithsonian; each result carries license, license_url and attribution). No paid provider: Brave and others are out of scope unless the owner revisits; Google Custom Search shuts down 2027-01-01 and Bing image search is retired, so neither is an option.",
@@ -33,10 +33,10 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "0.5 h agent",
-    "basis": "Re-estimated 2026-11-26 after the owner chose Openverse: one design page, no provider comparison left. Not a measurement.",
-    "reviewed": "2026-11-26",
-    "agentHours": 0.5,
+    "estimate": "0 remaining",
+    "basis": "Re-estimated 2026-11-26 after the owner chose Openverse: one design page, no provider comparison left. Not a measurement. Closed 2026-12-14 (closing sweep #987654321): PRs #822, #1339 merged; the last landed as 8cbf70871, main CI run 48288233913 green on the first attempt; the code is in the live install (~/.nerv-app at 769bccdd5). No actual: a records sweep cannot tell when the step started.",
+    "reviewed": "2026-12-14",
+    "agentHours": 0,
     "baselineAgentHours": 0.5,
     "estimateAgentHours": 0.5
   },
@@ -48,6 +48,10 @@
     {
       "pr": 1339,
       "note": "implemented"
+    },
+    {
+      "pr": 987654321,
+      "note": "closing sweep"
     }
   ],
   "areas": [

@@ -22,7 +22,7 @@
   "parent": "F-164",
   "title": "With Hide to verify on, the To verify column says how many it hides, with Show",
   "goal": "The Kanban never shows an empty To verify column while the counter says hundreds are to verify",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Owner 2026-12-07 in chat: \"why bricks a lot of to verify but nothing in to verify of kanban?\"",
     "Cause: Hide to verify (the toolbar's crossed eye, remembered on this device) removes every step to verify from every view, so the Kanban's To verify column is empty while the toolbar still counts \"204 to verify\"",
@@ -37,6 +37,10 @@
     },
     {
       "pr": 1262
+    },
+    {
+      "pr": 987654321,
+      "note": "closing sweep"
     }
   ],
   "resources": [
@@ -49,8 +53,8 @@
   "effort": {
     "size": "small",
     "estimate": "0 remaining",
-    "basis": "Estimated 2026-12-07 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-08",
+    "basis": "Estimated 2026-12-07 at agent speed. Not a measurement. Closed 2026-12-14 (closing sweep #987654321): PRs #1227, #1262 merged; the last landed as dd7fac910, main CI run 48117184855 green on the first attempt; the code is in the live install (~/.nerv-app at 769bccdd5). No actual: a records sweep cannot tell when the step started.",
+    "reviewed": "2026-12-14",
     "agentHours": 0,
     "baselineAgentHours": 1,
     "estimateAgentHours": 1,

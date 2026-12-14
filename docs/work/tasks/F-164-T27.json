@@ -4,7 +4,7 @@
   "parent": "F-164",
   "title": "Rename, add and remove areas; move a step to another area",
   "goal": "The owner edits the areas from the Workshop",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "From the panel: rename, add, remove an area; dropping a step into another area asks \"move to area X?\" and retags it; each through the coordinator area-edit job as a reviewed PR in the owning repository, behind an Orange card",
     "Owner 2026-12-03 (\"ok\"): option B with a Now lane: a drag within an area changes the place inside it and travels with the area; a drag into another area retags the step after a \"move to area X?\" confirmation; a drag above every area pins it in Now, keeping its home area (progress and label); out of Now returns it to its old place; ranks recomputed: Now, then area by area",
@@ -42,10 +42,10 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "2.5 h",
-    "basis": "Estimated 2026-12-03 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-03",
-    "agentHours": 2.5,
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-03 at agent speed. Not a measurement. Closed 2026-12-14 (closing sweep #987654321): PRs #972, #1009 merged; the last landed as e5507eb72, main CI run 47324254159 green on the first attempt; its browser test now runs in the CI browser suite (B-221 closed 2026-12-08, test/browser-suite-coverage.test.ts) and main CI passed 40 runs in a row on the first attempt since 2026-12-12; the code is in the live install (~/.nerv-app at 769bccdd5). No actual: a records sweep cannot tell when the step started.",
+    "reviewed": "2026-12-14",
+    "agentHours": 0,
     "baselineAgentHours": 2.5,
     "estimateAgentHours": 2.5
   },
@@ -60,6 +60,10 @@
     {
       "pr": 1009,
       "note": "Area edits"
+    },
+    {
+      "pr": 987654321,
+      "note": "closing sweep"
     }
   ]
 }

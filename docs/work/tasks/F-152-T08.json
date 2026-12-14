@@ -4,7 +4,7 @@
   "parent": "F-152",
   "title": "Owner feedback: diagnostics as cards, Advanced full width, shorter reload button, labelled Doctor status",
   "goal": "Diagnostics are cards at every width; Settings → Advanced spans the panel; the button reads Reload models with one help line; the Doctor block reads Status: ok and promises nothing unplanned",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "At 360, 375, 390 and 1440 px the diagnostics are one card per row (heading, label: value pairs), inside the box, nothing scrolls sideways; axe passes",
     "Advanced is rendered below the two Settings columns, full width",
@@ -39,16 +39,20 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "1 h agent",
-    "basis": "Estimated 2026-11-27 from the owner feedback on #877: CSS cards over the same cells, one moved box, one label. Not a measurement. Implemented 2026-11-27.",
-    "reviewed": "2026-11-27",
-    "agentHours": 1,
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-11-27 from the owner feedback on #877: CSS cards over the same cells, one moved box, one label. Not a measurement. Implemented 2026-11-27. Closed 2026-12-14 (closing sweep #987654321): PRs #879 merged; the last landed as dc67c85b6, main CI run 46005833940 green on the first attempt; its browser test now runs in the CI browser suite (B-221 closed 2026-12-08, test/browser-suite-coverage.test.ts) and main CI passed 40 runs in a row on the first attempt since 2026-12-12; the code is in the live install (~/.nerv-app at 769bccdd5). No actual: a records sweep cannot tell when the step started.",
+    "reviewed": "2026-12-14",
+    "agentHours": 0,
     "baselineAgentHours": 1,
     "estimateAgentHours": 1
   },
   "prs": [
     {
       "pr": 879
+    },
+    {
+      "pr": 987654321,
+      "note": "closing sweep"
     }
   ],
   "areas": [

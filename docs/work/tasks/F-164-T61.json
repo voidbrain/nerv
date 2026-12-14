@@ -4,7 +4,7 @@
   "parent": "F-164",
   "title": "Task panel: each prerequisite shows its status, and a calendar wait its date",
   "goal": "The panel answers \"is the prerequisite done?\" at a glance",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Owner 2026-12-04 in chat: \"coordinator:F-024-T08 · Available, in details Depends on coordinator:F-024-T07. is F-024-T07 closed? … Depends on can keep dependency chain but should update relatives statuses\"",
     "In the task panel, every Depends on and Unlocks entry shows its status beside the ID (closed with the date, implemented to verify, planned, owner) with an icon and words, not colour alone, and a click opens it; a step waiting for a date (coordinator:F-033-T15) says \"Waits until 15 Dec\" instead of Available",
@@ -39,10 +39,10 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "1 h agent",
-    "basis": "Estimated 2026-12-04 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-04",
-    "agentHours": 1,
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-04 at agent speed. Not a measurement. Closed 2026-12-14 (closing sweep #987654321): PRs #1043 merged; the last landed as 02a3bb633, main CI run 47416108151 green on the first attempt; its browser test now runs in the CI browser suite (B-221 closed 2026-12-08, test/browser-suite-coverage.test.ts) and main CI passed 40 runs in a row on the first attempt since 2026-12-12; the code is in the live install (~/.nerv-app at 769bccdd5). No actual: a records sweep cannot tell when the step started.",
+    "reviewed": "2026-12-14",
+    "agentHours": 0,
     "baselineAgentHours": 1,
     "estimateAgentHours": 1,
     "ownerHours": 0
@@ -54,6 +54,10 @@
     {
       "pr": 1043,
       "note": "recorded"
+    },
+    {
+      "pr": 987654321,
+      "note": "closing sweep"
     }
   ]
 }

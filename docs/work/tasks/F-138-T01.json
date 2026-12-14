@@ -4,7 +4,7 @@
   "parent": "F-138",
   "title": "nerv credentials list: name, place, last rotation; never a value",
   "goal": "One command lists every credential NERV holds with where it lives and when it was last rotated",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "A test shows every configured credential kind listed and no value, prefix or hash printed",
     "Rotation through the existing commands updates the date"
@@ -32,16 +32,20 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "1.5 h",
-    "basis": "Estimated 2026-11-26: read existing rotation paths, add a date and a list. Not a measurement.",
-    "reviewed": "2026-11-26",
-    "agentHours": 1.5,
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-11-26: read existing rotation paths, add a date and a list. Not a measurement. Closed 2026-12-14 (closing sweep #987654321): PRs #1305 merged; the last landed as c80eabf25, main CI run 48312317043 green on the first attempt; the code is in the live install (~/.nerv-app at 769bccdd5). No actual: a records sweep cannot tell when the step started.",
+    "reviewed": "2026-12-14",
+    "agentHours": 0,
     "baselineAgentHours": 1.5,
     "estimateAgentHours": 1.5
   },
   "prs": [
     {
       "pr": 1305
+    },
+    {
+      "pr": 987654321,
+      "note": "closing sweep"
     }
   ],
   "areas": [

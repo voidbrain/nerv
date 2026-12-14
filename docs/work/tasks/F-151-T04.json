@@ -4,7 +4,7 @@
   "parent": "F-151",
   "title": "Store each Eva entry once per day with its writer",
   "goal": "A written Eva entry is kept per day with the writer (model name or template), language and time, and is not regenerated",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "A failing test (committed first): after a day is written, reading the chronicle returns the stored text and its writer; asking again does not call the model; the Italian and English entries are stored separately",
     "The stored record holds day, language, text, writer (model id or template), grounded, fallback and written-at; no prompt text and no conversation content",
@@ -39,16 +39,20 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "1.25 h",
-    "basis": "Estimated 2026-11-26: one small table or record kind and a read path, plus the join test. Not a measurement.",
-    "reviewed": "2026-11-26",
-    "agentHours": 1.25,
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-11-26: one small table or record kind and a read path, plus the join test. Not a measurement. Closed 2026-12-14 (closing sweep #987654321): PRs #858 merged; the last landed as c58ee66d7, main CI run 45908110445 green on the first attempt; the code is in the live install (~/.nerv-app at 769bccdd5). No actual: a records sweep cannot tell when the step started.",
+    "reviewed": "2026-12-14",
+    "agentHours": 0,
     "baselineAgentHours": 1.25,
     "estimateAgentHours": 1.25
   },
   "prs": [
     {
       "pr": 858
+    },
+    {
+      "pr": 987654321,
+      "note": "closing sweep"
     }
   ],
   "areas": [

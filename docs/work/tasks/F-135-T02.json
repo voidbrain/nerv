@@ -4,7 +4,7 @@
   "parent": "F-135",
   "title": "Failing join test, then the standby base tells the owner the main is silent",
   "goal": "A standby base that misses the main base's heartbeats for N minutes sends one owner notice and one recovery notice",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "A join test across two bases (Kaji link, heartbeat tracking, delivery) is committed failing first",
     "After N minutes without heartbeats the standby sends one notice naming the base and the last heartbeat time; nothing repeats while the outage lasts",
@@ -37,8 +37,8 @@
   "effort": {
     "size": "medium",
     "estimate": "0 remaining",
-    "basis": "Estimated 2026-11-26: a join test over two in-process bases plus the notice state; the report sized the whole at 6 h. Not a measurement. Implemented 2026-12-09.",
-    "reviewed": "2026-11-26",
+    "basis": "Estimated 2026-11-26: a join test over two in-process bases plus the notice state; the report sized the whole at 6 h. Not a measurement. Implemented 2026-12-09. Closed 2026-12-14 (closing sweep #987654321): PRs #1375 merged; the last landed as 0788827a7, main CI run 48384680655 green on the first attempt; the code is in the live install (~/.nerv-app at 769bccdd5). No actual: a records sweep cannot tell when the step started.",
+    "reviewed": "2026-12-14",
     "agentHours": 0,
     "baselineAgentHours": 3,
     "estimateAgentHours": 3
@@ -47,6 +47,10 @@
     {
       "pr": 1375,
       "note": "batch 8"
+    },
+    {
+      "pr": 987654321,
+      "note": "closing sweep"
     }
   ],
   "areas": [

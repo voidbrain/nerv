@@ -4,7 +4,7 @@
   "parent": "F-164",
   "title": "Counters: total, filtered and selected steps with their hours",
   "goal": "Know how much is on screen",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Owner 2026-12-04 in chat: \"do we plan counter for total / filtered / selected items / hours in workshop?\" (not planned before: F-164-T36 keeps the solution numbers, F-164-T13 selects but counts nothing)",
     "One line in the Workshop toolbar: total steps and hours, then those the filters and area pick leave, then the selection when there is one (e.g. \"841 · 1,920 h — shown 120 · 310 h — selected 3 · 7.5 h\"); it updates with every filter, area pick and selection; hours are remaining hours; Italian and English",
@@ -40,10 +40,10 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "1.5 h agent",
-    "basis": "Estimated 2026-12-04 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-04",
-    "agentHours": 1.5,
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-04 at agent speed. Not a measurement. Closed 2026-12-14 (closing sweep #987654321): PRs #1032 merged; the last landed as 99cf843fc, main CI run 47375244054 green on the first attempt; its browser test now runs in the CI browser suite (B-221 closed 2026-12-08, test/browser-suite-coverage.test.ts) and main CI passed 40 runs in a row on the first attempt since 2026-12-12; the code is in the live install (~/.nerv-app at 769bccdd5). No actual: a records sweep cannot tell when the step started.",
+    "reviewed": "2026-12-14",
+    "agentHours": 0,
     "baselineAgentHours": 1.5,
     "estimateAgentHours": 1.5,
     "ownerHours": 0
@@ -55,6 +55,10 @@
     {
       "pr": 1032,
       "note": "recorded"
+    },
+    {
+      "pr": 987654321,
+      "note": "closing sweep"
     }
   ]
 }

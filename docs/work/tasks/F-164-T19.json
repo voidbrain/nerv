@@ -4,7 +4,7 @@
   "parent": "F-164",
   "title": "Hover and focus highlight the connecting lines too",
   "goal": "The path is visible, not only the cards",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Hovering or focusing a card highlights the lines to and from its connected cards (dependencies and, when shown, order), not only the cards; the other lines dim",
     "Owner feedback 2026-12-03; Italian and English text; STYLE-GUIDE tokens only; phone width; tests committed failing first",
@@ -37,10 +37,10 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "1 h agent",
-    "basis": "Estimated 2026-12-03 at agent speed from the owner feedback. Not a measurement. Re-estimated 2026-12-03: +0.5 h for the needs and waits styles.",
-    "reviewed": "2026-12-03",
-    "agentHours": 1,
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-03 at agent speed from the owner feedback. Not a measurement. Re-estimated 2026-12-03: +0.5 h for the needs and waits styles. Closed 2026-12-14 (closing sweep #987654321): PRs #994, #1015 merged; the last landed as e099f64cf, main CI run 47339446776 green on the first attempt; its browser test now runs in the CI browser suite (B-221 closed 2026-12-08, test/browser-suite-coverage.test.ts) and main CI passed 40 runs in a row on the first attempt since 2026-12-12; the code is in the live install (~/.nerv-app at 769bccdd5). No actual: a records sweep cannot tell when the step started.",
+    "reviewed": "2026-12-14",
+    "agentHours": 0,
     "baselineAgentHours": 0.5,
     "estimateAgentHours": 1
   },
@@ -55,6 +55,10 @@
     {
       "pr": 1015,
       "note": "lines and needed/waits"
+    },
+    {
+      "pr": 987654321,
+      "note": "closing sweep"
     }
   ]
 }

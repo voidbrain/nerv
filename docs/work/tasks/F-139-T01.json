@@ -4,7 +4,7 @@
   "parent": "F-139",
   "title": "Write docs/guides/incidents.md",
   "goal": "Five runbooks with copy-paste steps: Mac down, database corrupt, bad update after restore, credential leak, split brain during relocation",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Each step names the machine, the command and the expected result",
     "Each command exists today (checked against the CLI), or the gap is a record"
@@ -31,16 +31,20 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "3 h",
-    "basis": "Estimated 2026-11-26: the report sizes the runbooks at 3 h. Not a measurement.",
-    "reviewed": "2026-11-26",
-    "agentHours": 3,
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-11-26: the report sizes the runbooks at 3 h. Not a measurement. Closed 2026-12-14 (closing sweep #987654321): PRs #1306 merged; the last landed as 4a349a500, main CI run 48225615946 green on the first attempt; the code is in the live install (~/.nerv-app at 769bccdd5). No actual: a records sweep cannot tell when the step started.",
+    "reviewed": "2026-12-14",
+    "agentHours": 0,
     "baselineAgentHours": 3,
     "estimateAgentHours": 3
   },
   "prs": [
     {
       "pr": 1306
+    },
+    {
+      "pr": 987654321,
+      "note": "closing sweep"
     }
   ],
   "areas": [
