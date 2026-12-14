@@ -181,10 +181,15 @@ export class Lanes {
     db.exec(`CREATE TABLE IF NOT EXISTS lanes(id TEXT PRIMARY KEY, refs TEXT NOT NULL, runner TEXT NOT NULL,
       model TEXT NOT NULL, cap_usd REAL NOT NULL, until TEXT NOT NULL, expires TEXT, state TEXT NOT NULL,
       stop_reason TEXT, failures INTEGER NOT NULL DEFAULT 0, created TEXT NOT NULL, card INTEGER NOT NULL DEFAULT 0,
-      decided TEXT, max_jobs INTEGER)`);
+      decided TEXT, max_jobs INTEGER, noticed INTEGER NOT NULL DEFAULT 0)`);
+    const columns = (db.prepare('PRAGMA table_info(lanes)').all() as { name: string }[]).map((c) => c.name);
     // F-223-T07, additive: a lanes table made before local lanes gains the job count.
-    if (!(db.prepare('PRAGMA table_info(lanes)').all() as { name: string }[]).some((c) => c.name === 'max_jobs'))
-      db.exec('ALTER TABLE lanes ADD COLUMN max_jobs INTEGER');
+    if (!columns.includes('max_jobs')) db.exec('ALTER TABLE lanes ADD COLUMN max_jobs INTEGER');
+    // F-223-T10, additive: a lane that ended before stop notices is not announced now.
+    if (!columns.includes('noticed')) {
+      db.exec('ALTER TABLE lanes ADD COLUMN noticed INTEGER NOT NULL DEFAULT 0');
+      db.exec("UPDATE lanes SET noticed=1 WHERE state IN ('stopped','done','rejected')");
+    }
   }
 
   get(id: string): Lane | undefined {
@@ -354,9 +359,29 @@ export class Lanes {
     if (!this.get(id)) throw new Error(`No lane ${id}.`);
     // One statement: a revoke from another process never rewrites the lane's refs.
     this.db
-      .prepare("UPDATE lanes SET state='stopped', stop_reason=? WHERE id=? AND state IN ('pending','active')")
+      // The owner stopped it: no notice tells them so (F-223-T10).
+      .prepare(
+        "UPDATE lanes SET state='stopped', stop_reason=?, noticed=1 WHERE id=? AND state IN ('pending','active')",
+      )
       .run('revoked by the owner', id);
     return this.get(id)!;
+  }
+
+  /**
+   * F-223-T10: approved lanes that stopped or finished by themselves and whose notice is not sent yet (a lane the owner
+   * revoked or never approved has none).
+   */
+  unnoticed(): Lane[] {
+    return (
+      this.db
+        .prepare("SELECT * FROM lanes WHERE noticed=0 AND state IN ('stopped','done') AND expires IS NOT NULL")
+        .all() as unknown as Row[]
+    ).map(toLane);
+  }
+
+  /** Takes the lane's one notice: false when it was already taken. */
+  claimNotice(id: string): boolean {
+    return Number(this.db.prepare('UPDATE lanes SET noticed=1 WHERE id=? AND noticed=0').run(id).changes) > 0;
   }
 
   /** A covered start that could not begin because another job held its repository: the step waits for its turn. */
@@ -547,4 +572,35 @@ export function laneLine(lane: Lane, spentUsd: number): string {
       : `$${spentUsd.toFixed(2)} of $${lane.capUsd.toFixed(2)}`) +
     ` · ${lane.model} · until ${lane.expires ?? lane.until}\n  ${refs}`
   );
+}
+
+/** The reasons a lane stops by itself (`live()`, `ended()`, `cover()`), in Italian; any other reason stays as it is. */
+const ITALIAN_REASONS: [RegExp, string][] = [
+  [/^it expired$/, 'è scaduta'],
+  [/^its job count \((\d+)\) is reached$/, 'ha raggiunto il numero di job ($1)'],
+  [/^two failed jobs in a row \((.*)\)$/, 'due job falliti di fila ($1)'],
+  [/^its cap is reached \((\S+) of (\S+), (\S+) left today\)$/, 'ha raggiunto il tetto ($1 di $2, $3 rimasti oggi)'],
+];
+
+/**
+ * F-223-T10: the owner's notice for a lane that stopped or finished by itself, naming the steps it did not reach
+ * (owner 2026-12-14, "1 yes": a job count below the step count leaves steps that never run).
+ */
+export function laneNotice(lane: Lane, language: 'en' | 'it'): string {
+  const unreached = lane.refs
+    .filter((r) => r.state === 'pending' || r.state === 'carded')
+    .map((r) => `${r.repo}:${r.step}`);
+  const it = language === 'it';
+  if (lane.state === 'done')
+    return it
+      ? `La lane ${lane.id} è finita: ogni passo è partito e terminato.`
+      : `Lane ${lane.id} is done: every step has started and ended.`;
+  const reason = lane.stopReason ?? '';
+  const why = it ? ITALIAN_REASONS.reduce((r, [re, to]) => r.replace(re, to), reason) : reason;
+  const rest = unreached.length
+    ? it
+      ? ` Passi non raggiunti: ${unreached.join(', ')}. Ripartono solo con una nuova lane o con la loro card.`
+      : ` Not reached: ${unreached.join(', ')}. They run only in a new lane or with their own card.`
+    : '';
+  return it ? `La lane ${lane.id} si è fermata: ${why}.${rest}` : `Lane ${lane.id} stopped: ${why}.${rest}`;
 }

@@ -56,7 +56,7 @@ import { ApiCreditSpend, createClaudeSdkRunner, readApiCreditKey, SDK_MODELS } f
 import { ApiCreditProxy } from './api-credit-proxy.ts';
 import { Lander } from './lander.ts';
 import { CodingJobs, type CodingJobEnd } from './coding-job-runner.ts';
-import { laneCardArgs, Lanes, stepSnapshot } from './lanes.ts';
+import { laneCardArgs, laneNotice, Lanes, stepSnapshot } from './lanes.ts';
 import { randomUUID } from 'node:crypto';
 import { GmailClient } from './gmail.ts';
 import { GmailTokenSource, readGmailCredentials } from './gmail-auth.ts';
@@ -289,21 +289,25 @@ export class Store {
         [ok, why] = [false, 'its commits could not be counted'];
       }
     }
-    const before = this.lanes.get(end.laneId)?.state;
-    const lane = this.lanes.ended(end.laneId, end.repoId, end.stepId, ok, why);
-    if (lane && before !== lane.state && (lane.state === 'stopped' || lane.state === 'done'))
-      this.laneNotice(
-        lane.state === 'done'
-          ? `Lane ${lane.id} is done: every step has started and ended.`
-          : `Lane ${lane.id} stopped: ${lane.stopReason}. Its next steps need your card again.`,
-      );
+    this.lanes.ended(end.laneId, end.repoId, end.stepId, ok, why);
+    this.deliverLaneNotices();
   }
-  private laneNotice(message: string): void {
-    this.db
-      .prepare(
-        "INSERT INTO deliveries(id,reminder_id,kind,message,created,read_at) VALUES(?,NULL,'coding_job',?,?,NULL)",
-      )
-      .run(randomUUID(), message, new Date().toISOString());
+  /**
+   * F-223-T10: one inbox message (and so Telegram) per lane that stopped or finished by itself, in the owner's language;
+   * during the watch quiet hours it waits for the lane starter's first pass after they end.
+   */
+  private deliverLaneNotices(now = new Date()): void {
+    if (this.watchController.watchIsQuiet(now)) return;
+    const language = this.home ? readConfig(this.home).language : 'en';
+    for (const lane of this.lanes.unnoticed())
+      transaction(this.db, () => {
+        if (!this.lanes.claimNotice(lane.id)) return;
+        this.db
+          .prepare(
+            "INSERT INTO deliveries(id,reminder_id,kind,message,created,read_at) VALUES(?,NULL,'coding_job',?,?,NULL)",
+          )
+          .run(randomUUID(), laneNotice(lane, language), now.toISOString());
+      });
   }
   /**
    * F-223-T05: `nerv lane propose`: a pending lane, frozen with its steps' blob hashes on each repository's default
@@ -355,11 +359,13 @@ export class Store {
     const held = this.db.prepare("SELECT lock_key FROM eva_jobs WHERE state IN ('running','uncertain')");
     const busy = new Set((held.all() as { lock_key: string }[]).map((r) => r.lock_key));
     const receipt = this.db.prepare('SELECT state FROM eva_jobs WHERE id=?');
-    return this.lanes.next(
+    const starts = this.lanes.next(
       new Date(),
       (repo) => busy.has(`coding:${repo}`),
       (jobId) => (receipt.get(`coding-${jobId}`) as { state: string } | undefined)?.state === 'running',
     );
+    this.deliverLaneNotices();
+    return starts;
   }
   laneList() {
     const spend = new ApiCreditSpend(this.db);
