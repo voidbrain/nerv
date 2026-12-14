@@ -456,7 +456,7 @@ for (const [language, words] of /** @type {const} */ ([
         const projectHeads = heads.map((h) => h.replace(/ \*$/, ''));
         assert.equal(procHeads.length, 6, `six columns: ${procHeads}`);
         const names = await evaluate(
-          `[...${procs}.querySelectorAll('tbody tr')].map((r) => r.querySelector('td').textContent.trim())`,
+          `[...${procs}.querySelectorAll('tbody tr')].filter((r) => r.querySelector('td')).map((r) => r.cells[0].textContent.trim())`,
         );
         assert.deepEqual(
           names,
@@ -472,6 +472,11 @@ for (const [language, words] of /** @type {const} */ ([
         );
         await evaluate(AXE_SOURCE);
         assert.deepEqual(await evaluate(AXE), NO_FINDINGS, 'axe on the Summary tab');
+        assert.deepEqual(
+          await evaluate(textContrast('[data-testid="li-summary-procedures"]')),
+          [],
+          'the panel table contrast, marks included',
+        );
         // Escape closes the panel and focus returns to the mark that opened it.
         await evaluate(
           `${card('alpha')}.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))`,

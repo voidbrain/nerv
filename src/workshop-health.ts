@@ -109,6 +109,8 @@ export interface ProjectHealth {
   /** F-166-T11: the `@voidbrain/bricks` version the project depends on (null: no Bricks), and the newest release. */
   bricksVersion?: string | null;
   latestBricks?: string | null;
+  /** F-166-T25: the newest release of the harness template the project follows (absent when the index does not say). */
+  latestHarness?: string | null;
 }
 
 /** A version string the index may send, or null; refuses anything else. */
@@ -129,6 +131,17 @@ export function bricksBehind(version: string | null | undefined, latest: string 
   const [a, b] = [parts(version), parts(latest)];
   for (let i = 0; i < 3; i++) if ((a[i] ?? 0) !== (b[i] ?? 0)) return (a[i] ?? 0) < (b[i] ?? 0);
   return false;
+}
+
+/**
+ * F-166-T25: a version against the newest release: latest, behind, unused (the project does not use it), or unknown
+ * when the index does not say the version or the newest release.
+ */
+export type VersionMark = 'latest' | 'behind' | 'unused' | 'unknown';
+export function versionMark(version: string | null | undefined, latest: string | null | undefined): VersionMark {
+  if (version === null) return 'unused';
+  if (version === undefined || !latest) return 'unknown';
+  return bricksBehind(version, latest) ? 'behind' : 'latest';
 }
 
 export type LiveIndexHealthView =
@@ -163,6 +176,8 @@ export function readHealthAnswer(value: unknown): { projects: ProjectHealth[]; s
   const a = value as Record<string, unknown> | null;
   if (!a || typeof a !== 'object' || typeof a.version !== 'number' || !Array.isArray(a.projects))
     throw new Error('not a project_health answer');
+  // F-166-T25: the newest Bricks release comes once beside the projects (coordinator:F-033-T31); each project gets it.
+  const latestBricks = 'latestBricks' in a ? { latestBricks: versionOrNull(a.latestBricks) } : {};
   const projects = a.projects.map((p: unknown): ProjectHealth => {
     const x = p as Record<string, unknown> | null;
     if (!x || typeof x.repo !== 'string' || !REPO.test(x.repo) || !Array.isArray(x.reviews))
@@ -172,7 +187,9 @@ export function readHealthAnswer(value: unknown): { projects: ProjectHealth[]; s
     return {
       ...(Array.isArray(x.activities) ? { activities: x.activities.map(readActivity) } : {}),
       ...('bricksVersion' in x ? { bricksVersion: versionOrNull(x.bricksVersion) } : {}),
+      ...latestBricks,
       ...('latestBricks' in x ? { latestBricks: versionOrNull(x.latestBricks) } : {}),
+      ...('latestRelease' in x ? { latestHarness: versionOrNull(x.latestRelease) } : {}),
       repo: x.repo,
       harnessVersion: x.harnessVersion === null ? null : String(x.harnessVersion).slice(0, 40),
       lastAudit: dayOrNull(x.lastAudit),
@@ -223,13 +240,32 @@ export function procedureCell(p: ProjectHealth, kind: string): { state: Activity
   return a ? { state: a.state, last: a.last } : null;
 }
 
+/** F-166-T24: one procedure of a project's panel: its state, last run and next one (a review's due day). */
+export interface ProjectProcedure {
+  kind: string;
+  state: ActivityState;
+  last: string | null;
+  next: string | null;
+}
+
+/** F-166-T24: every procedure a project runs, in the Projects table's column order. */
+export function projectProcedures(p: ProjectHealth, columns: readonly ProcedureColumn[]): ProjectProcedure[] {
+  return columns.flatMap(({ kind }) => {
+    const cell = procedureCell(p, kind);
+    if (!cell) return [];
+    const next =
+      p.reviews.find((r) => r.kind === kind)?.due ?? (p.activities ?? []).find((a) => a.kind === kind)?.next ?? null;
+    return [{ kind, ...cell, next }];
+  });
+}
+
 /** One Summary row: a project's health with its open work from the graph and its agent runway. */
 export interface SummaryRow extends ProjectHealth {
   label: string;
   emoji: string | null;
   openSteps: number;
   ownerSteps: number;
-  /** Agent hours before work reaches a block; null when the runway does not name the project. */
+  /** Agent hours before work reaches a block; 0 when the runway does not name the project, null before it is read. */
   agentHours: number | null;
   atLeast: boolean;
   /** Reviews past their due date. */
@@ -239,7 +275,7 @@ export interface SummaryRow extends ProjectHealth {
 /** Each project of `project_health` with its label (or its id capitalised), open and owner steps, and runway. */
 export function summaryRows(
   projects: readonly ProjectHealth[],
-  runway: readonly RepoRunway[],
+  runway: readonly RepoRunway[] | null,
   nodes: readonly {
     repo: string;
     state: string;
@@ -254,14 +290,15 @@ export function summaryRows(
   return projects.map((p) => {
     const name = repos.find((r) => r.id === p.repo);
     const open = nodes.filter((n) => n.repo === p.repo && n.state !== 'done');
-    const run = runway.find((r) => r.repo === p.repo);
+    const run = runway?.find((r) => r.repo === p.repo);
     return {
       ...p,
       label: name?.label ?? p.repo.charAt(0).toUpperCase() + p.repo.slice(1),
       emoji: name?.emoji ?? null,
       openSteps: open.length,
       ownerSteps: open.filter((n) => isOwnersStep(n)).length,
-      agentHours: run ? run.agentHours : null,
+      // F-166-T25: a read runway that does not name the project leaves it no agent work before a block: 0 h.
+      agentHours: run ? run.agentHours : runway ? 0 : null,
       atLeast: run?.atLeast ?? false,
       overdue: p.reviews.filter((r) => r.overdue).length,
     };

@@ -19,6 +19,8 @@ const CHART_SVG = 'measured by textContrast against the chart background';
 const AXE = axeRun('nerv-live-index-card', {
   // F-166-T14: a mark glyph beside its screen-reader word; axe cannot decide symbols, textContrast measures them.
   '[data-testid="li-summary-projects"] .mark-btn': 'measured by textContrast in test/workshop-summary.browser.mjs',
+  // F-166-T24: the project panel's table of procedures takes the same marks.
+  '[data-testid="li-summary-procedures"] .mark': 'measured by textContrast in test/workshop-summary.browser.mjs',
   'bx-donut-chart svg': CHART_SVG,
   'bx-stacked-bar-chart svg': CHART_SVG,
   'bx-sunburst-chart svg': CHART_SVG,
