@@ -53,8 +53,5 @@
       "kind": "distinct",
       "why": "T02 waits on the Bricks draft bar for sortable-order; T03 is the Workshop header width"
     }
-  ],
-  "notes": [
-    "Owner 2026-12-15 (chat, answering \"one Display menu for language/theme/mode/colour, or drop which items?\"): \"fold into one Display menu\". Language, theme, mode and colour fold into one Display menu in the Workshop header, so the Italian header fits at 1384 px."
   ]
 }
