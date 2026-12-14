@@ -39,5 +39,17 @@
   ],
   "areas": [
     "backlog-integration"
+  ],
+  "relates": [
+    {
+      "step": "B-380-T01",
+      "kind": "distinct",
+      "why": "A reconcile to another Harness release: a different release, different copied files."
+    },
+    {
+      "step": "F-222-T01",
+      "kind": "distinct",
+      "why": "A reconcile to another Harness release: a different release, different copied files."
+    }
   ]
 }
