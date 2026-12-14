@@ -15,6 +15,7 @@ import {
   queueLetter,
   runRows,
   batchRunner,
+  runRowSummary,
 } from '../src/queue-runs.ts';
 import { messages } from '../web/src/i18n.ts';
 
@@ -167,5 +168,21 @@ describe('B-368: the runner that ran a batch', () => {
     assert.equal(batchRunner(steps, jobs, 'antigravity'), 'antigravity');
     assert.equal(batchRunner(steps, jobs, null), 'claude');
     assert.equal(batchRunner(steps, [jobs[2]!, jobs[3]!], null), null);
+  });
+});
+
+// F-181-T38 (the approved mock's Run panel): a row's one line, "Run 2 agents", or a later run with its queue,
+// "Start 1 agent at tomorrow 01:00 · Queue C".
+describe('F-181-T38 run row summary', () => {
+  const w = messages.en;
+  const words = { now: w.rvRunNow, nowOne: w.rvRunNowOne, later: w.rvRunLater, queue: w.rvQueue };
+  it('says the agents that run now, and a later run with its time and queue', () => {
+    const rows = runRows({ queues: 2, runs: [{ runner: 'claude', model: 'default', start: AT + 3_600_000 }] }, AT);
+    const when = (at: number) => (at === AT + 3_600_000 ? 'tomorrow 01:00' : 'never');
+    assert.deepEqual(
+      rows.map((r) => runRowSummary(r, words, when)),
+      ['Run 2 agents', 'Start 1 agent at tomorrow 01:00 · Queue C'],
+    );
+    assert.equal(runRowSummary(runRows({ queues: 1 }, AT)[0]!, words, when), 'Run 1 agent');
   });
 });
