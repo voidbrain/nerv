@@ -7,6 +7,7 @@ import {
   effect,
   ElementRef,
   inject,
+  Injector,
   input,
   model,
   output,
@@ -41,12 +42,13 @@ import {
   type RiverPlanBatch,
 } from '../../src/batch-river.ts';
 import type { CodingJobSummary } from '../../src/coding-job-output.ts';
-import { dayLabel, formatDate, monthLabel } from '../../src/dates.ts';
+import { dayLabel, formatDate, monthLabel, nearWhen } from '../../src/dates.ts';
 import { forecast, forecastSettings, isoDay, measuredSpeed, type Forecast } from '../../src/forecast.ts';
 import { whatIfMoves, type WhatIfMove, type WhatIfSide } from '../../src/river-what-if.ts';
 import type { LandingTrainView } from '../../src/landing-zone.ts';
 import type { QueueAgent } from '../../src/queue-store.ts';
 import type { WorkGraphNode } from '../../src/live-index.ts';
+import { stepCategoryWords } from '../../src/live-index-charts.ts';
 import { batchGroup } from '../../src/step-groups.ts';
 import { workingMarker, type WorkingMarker } from '../../src/working-marker.ts';
 import { areaOrder, refLabel, refName, repoMark, type RepoName } from '../../src/workshop-cards.ts';
@@ -61,7 +63,7 @@ import { PositionsDraft } from './positions-draft.ts';
 import { QueueForm } from './queue-form.ts';
 import { RunBlock } from './run-block.ts';
 import { RiverTools } from './river-tools.ts';
-import { batchRunner, laterRuns, queueLetter, runRows } from '../../src/queue-runs.ts';
+import { batchRunner, laterRuns, queueLetter, runLine, runRows } from '../../src/queue-runs.ts';
 
 /** B-368-T02: how often the River reads its queues, their agents and the landers again. */
 const LIVE_EVERY_MS = 30_000;
@@ -297,6 +299,7 @@ function storedFlag(key: string): boolean {
             [working]="working()"
             [today]="today"
             [model]="settings().night?.model ?? ''"
+            [nightHours]="settings().night?.hours ?? 0"
             [canWiden]="!planOpen()"
             [wide]="planWide()"
             (wideChange)="keepPlanWide($event)"
@@ -306,17 +309,27 @@ function storedFlag(key: string): boolean {
           />
         </div>
       } @else if (picked(); as g) {
-        <nerv-group-panel
-          class="rv-panel"
-          data-testid="rv-panel"
-          [style.max-block-size.px]="wide() ? null : columnRoom()"
-          [group]="g"
-          [repos]="repos()"
-          [working]="working()"
-          [active]="activeStep().get(g.id) ?? null"
-          (stepOpen)="stepOpen.emit($event)"
-          (closed)="closePanel()"
-        />
+        <!-- Owner 2026-12-13: the Run summary stays on top of the column while a batch panel takes it. -->
+        <div class="rv-panel" [style.max-block-size.px]="wide() ? null : columnRoom()">
+          <button
+            type="button"
+            class="rv-btn rv-run-line"
+            data-testid="rv-run-line"
+            [attr.title]="runLine() + ' · ' + t().rvRunLineOpen"
+            (click)="openRun()"
+          >
+            {{ runLine() }}
+          </button>
+          <nerv-group-panel
+            data-testid="rv-panel"
+            [group]="g"
+            [repos]="repos()"
+            [working]="working()"
+            [active]="activeStep().get(g.id) ?? null"
+            (stepOpen)="stepOpen.emit($event)"
+            (closed)="closePanel()"
+          />
+        </div>
       }
     </div>
   `,
@@ -402,6 +415,30 @@ function storedFlag(key: string): boolean {
     .rv-plan nerv-run-block {
       flex: none;
       margin-block-end: var(--bx-space-3);
+    }
+    /* The column's four Bricks cards on the workspace tokens. Interim until the Bricks step named in
+       plan-column.ts: a quiet card head (the title in sentence case with no rule under the head, as the mock draws
+       Run, Planned, Unplanned) and a slot card without the step card's 88 px minimum. */
+    .rv-plan {
+      --bx-card-bg: var(--panel);
+      --bx-card-border: var(--border);
+      --bx-card-padding: var(--bx-space-3);
+      --bx-card-header-padding: var(--bx-space-2) var(--bx-space-3) 0;
+      --bx-card-header-fg: var(--muted);
+      --bx-card-gap: var(--bx-space-2);
+    }
+    .rv-plan ::ng-deep bx-card .head {
+      border-block-end: 0;
+      letter-spacing: normal;
+    }
+    /* A slot card holds one line and its chips: not the step card's 88 px (the same Bricks step). */
+    .rv-plan ::ng-deep [data-testid='rv-slot'] .bx-sc[data-size='full'] {
+      min-block-size: 0;
+    }
+    .rv-plan ::ng-deep bx-card .title {
+      font-size: 0.95rem;
+      letter-spacing: normal;
+      text-transform: none;
     }
     .rv-plan nerv-plan-column {
       flex: 1 1 auto;
@@ -540,6 +577,22 @@ function storedFlag(key: string): boolean {
       align-self: start;
       position: sticky;
       top: 0;
+      display: flex;
+      flex-direction: column;
+      gap: var(--bx-space-2);
+      min-inline-size: 0;
+    }
+    .rv-panel nerv-group-panel {
+      flex: 1 1 auto;
+      min-block-size: 0;
+    }
+    /* One line: the runs in words, cut with an ellipsis (the whole line in the title). */
+    .rv-run-line {
+      flex: none;
+      overflow: hidden;
+      white-space: nowrap;
+      text-overflow: ellipsis;
+      text-align: start;
     }
   `,
 })
@@ -744,6 +797,36 @@ export class RiverView {
    * the end of a pan of the river, nor while the task panel or the chat has the page) and gives the focus back to the
    * batch that opened it.
    */
+  /** F-181-T32: the runs and the queues in parallel in one line, over the batch panel. */
+  protected readonly runLine = computed(() => {
+    const t = this.t();
+    const lang = this.lang.lang() === 'it' ? 'it' : 'en';
+    return runLine(
+      runRows({ ...this.store.saved(), queues: this.settings().queues }, this.now),
+      {
+        now: t.rvRunNow,
+        nowOne: t.rvRunNowOne,
+        later: t.rvRunLater,
+        queue: t.rvQueue,
+        title: t.rvRun,
+        queues: t.rvRunQueues,
+        queuesOne: t.rvRunQueuesOne,
+      },
+      (at) => nearWhen(at, this.now, lang),
+    );
+  });
+  /** F-181-T32: the Run summary opens the Run panel in place of the batch panel (full screen on a phone). */
+  protected openRun(): void {
+    if (!this.wide()) {
+      this.planOpen.set(true);
+      return;
+    }
+    this.selected.set(null);
+    afterNextRender(
+      () => this.host.nativeElement.querySelector<HTMLElement>('[data-testid="rv-run-row"] summary')?.focus(),
+      { injector: this.injector },
+    );
+  }
   protected closePanel(): void {
     const id = this.selected();
     if (id === null) return;
@@ -894,6 +977,11 @@ export class RiverView {
   private clock(at: number): string {
     return formatDate(new Date(at).toISOString(), this.language()).time;
   }
+  /** F-181-T40: a time today as its clock, a later one with its day too ("Tue 8 Dec 11:00"). */
+  private eta(at: number): string {
+    const day = isoDay(at);
+    return (day === isoDay(this.now) ? '' : dayLabel(day, this.language()) + ' ') + this.clock(at);
+  }
   /**
    * F-181-T33 (the mock): a band's line under its steps (🧱 Bricks 0.32.0, F-033-T21): a running batch's step now and
    * its next step with the forecast's start ("Alpha:F-001-T04 now · Alpha:F-001-T05 ~00:40"); a batch that waits on
@@ -927,6 +1015,7 @@ export class RiverView {
     const repos = this.repos();
     const active = this.activeStep();
     const landing = this.trains().some((x) => !x.landed);
+    const kinds = stepCategoryWords(t);
     return plan.map((b) => {
       // F-181-T33 (the mock): a folded queue draws one icon per step (done, running now, to do, the owner's, a
       // "you" mark on an agent step that waits on one); a stacked queue lists its open steps as cards (B-338).
@@ -962,9 +1051,15 @@ export class RiverView {
               .map((s) => {
                 const area = workGraphAreaStyle(s.area, this.areas());
                 const repoId = s.id.slice(0, s.id.indexOf(':'));
+                // F-181-T40 (the mock): kind and state, hours and the forecast's expected finish ("code · to do ·
+                // 1 h · ~01:00", its day named when not today); an owner step with no kind is an owner check.
+                const kind = s.category ?? (s.owner ? 'owner-check' : null);
+                const end = this.forecast().items.find((i) => i.id === s.id)?.end;
                 return {
                   id: refName(repos, s.id),
                   area,
+                  // bx-batch-band edges a card in its step's category style: the area's colour.
+                  category: area,
                   waiting: s.waiting,
                   card: {
                     id: refName(repos, s.id),
@@ -972,11 +1067,13 @@ export class RiverView {
                     projectMark: repos.find((r) => r.id === repoId)?.emoji ?? undefined,
                     projectLabel: repoMark(repos, repoId).name,
                     areaStyle: area,
-                    // The owner's marks (owner 2026-12-10) in words on the card: the owner's step, an agent step
-                    // waiting on one.
+                    // The owner's marks (owner 2026-12-10) in words on the card: an agent step waiting on one.
                     meta: [
-                      active.get(b.id) === s.id ? t.rvActive : s.hours === null ? '—' : s.hours + ' h',
-                      ...(s.owner ? [t.rvBandOwner] : s.waitsOnOwner ? [t.rvBandWaitsOnOwner] : []),
+                      ...(kind ? [kinds[kind].toLocaleLowerCase(this.language())] : []),
+                      active.get(b.id) === s.id ? t.rvActive : t.rvBandTodo,
+                      ...(!s.owner && s.waitsOnOwner ? [t.rvBandWaitsOnOwner] : []),
+                      ...(s.hours === null ? [] : [s.hours + ' h']),
+                      ...(end === undefined ? [] : ['~' + this.eta(end)]),
                     ].join(' · '),
                   },
                 };
@@ -1047,6 +1144,7 @@ export class RiverView {
       .replace('{day}', start === null ? '' : dayLabel(isoDay(start), this.language()));
   });
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly injector = inject(Injector);
   protected find(e: Event): void {
     e.preventDefault();
     const query = String(new FormData(e.target as HTMLFormElement).get('q') ?? '').trim();

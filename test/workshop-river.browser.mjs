@@ -568,10 +568,12 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           // Run block on top of the plan column, which the batch panel takes the place of: close the panel first.
           await evaluate(`document.querySelector('[data-testid="rv-tools"]').click()`);
           await until(`!!document.querySelector('[data-testid="rv-run"] [data-testid="rv-queues"]')`, 5000);
-          const queues = (n) =>
-            evaluate(
-              `(() => { const s = document.querySelector('[data-testid="rv-queues"]'); s.value = '${n}'; s.dispatchEvent(new Event('change')); })()`,
-            );
+          // F-181-T38 (the approved mock): the Run row's ⋯ sets the queues in parallel, in place of a select.
+          const queues = async (n) => {
+            await evaluate(`document.querySelector('[data-testid="rv-queues"] button').click()`);
+            await until(`!!document.querySelector('[data-testid="rv-run"] [role="menuitem"]')`, 5000);
+            await evaluate(`document.querySelectorAll('[data-testid="rv-run"] [role="menuitem"]')[${n - 1}].click()`);
+          };
           await queues(3);
           await until(`${river}.querySelectorAll('.bx-rv-head').length === 3`, 5000);
           for (let i = 0; i < 50 && store.forecastSettings().get().queues !== 3; i++)
@@ -627,13 +629,14 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
             assert.equal(cut, false, `nothing cut: ${text}`);
           }
           const frame = await evaluate(
-            `(() => { const f = getComputedStyle(${plan}.querySelector('[data-testid="rv-plan-frame"]')); return [f.borderTopStyle, parseFloat(f.borderTopLeftRadius) > 0, parseFloat(f.paddingTop) > 0]; })()`,
+            `(() => { const f = getComputedStyle(${plan}.querySelector('[data-testid="rv-plan-frame"] .card')); return [f.borderTopStyle, parseFloat(f.borderTopLeftRadius) > 0]; })()`,
           );
-          assert.deepEqual(frame, ['solid', true, true], "the batch panel's frame");
-          assert.match(
+          // F-181-T38 (the approved mock): the calendar is a Bricks card, today picked on open.
+          assert.deepEqual(frame, ['solid', true], "the calendar card's frame");
+          assert.doesNotMatch(
             await evaluate(`${plan}.querySelector('[data-testid="rv-plan-day"]').innerText`),
             words.pickDay,
-            'the day zone is reserved before a day is picked',
+            'today is picked on open',
           );
           const scroller = `${plan}.querySelector('[data-testid="rv-plan-scroll"]')`;
           assert.equal(await evaluate(`getComputedStyle(${scroller}).overflowY`), 'auto', 'the sections scroll');
@@ -648,8 +651,9 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           assert.equal(await evaluate(calTop), top0, 'the calendar stays put while the sections scroll');
           const queuesAt = `[...${river}.querySelectorAll('.bx-rv-head')].map((h) => Math.round(h.getBoundingClientRect().left))`;
           const before = await evaluate(queuesAt);
+          // A night on another day than today, which is picked already.
           const nightDay = await evaluate(
-            `${plan}.querySelector('[data-cal-night]').closest('[data-cal-day]').dataset.calDay`,
+            `(() => { const d = new Date(); const today = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); return [...${plan}.querySelectorAll('[data-cal-night]')].map((n) => n.closest('[data-cal-day]').dataset.calDay).find((x) => x !== today); })()`,
           );
           await evaluate(`${plan}.querySelector('[data-cal-day="${nightDay}"] .bx-cal-daybtn').click()`);
           await until(
@@ -736,9 +740,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
             deviceScaleFactor: 1,
             mobile: false,
           });
-          // F-181-T35: the River's head leads back to the step views, whose toolbar picks the Timeline.
-          await evaluate(`document.querySelector('[data-testid="rv-back"]').click()`);
-          await until(`!!${button('wg-view-timeline')}`, 5000);
+          // B-381: the River keeps the view picker, which picks the Timeline.
           await evaluate(`${button('wg-view-timeline')}.click()`);
           await until(`!!document.querySelector('nerv-timeline bx-calendar [data-cal-night] button')`, 10000);
           await evaluate(`document.querySelector('nerv-timeline bx-calendar [data-cal-night] button').click()`);
