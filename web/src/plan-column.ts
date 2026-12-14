@@ -135,7 +135,14 @@ type SlotGroup = Extract<StepGroup, { kind: 'session' | 'night' }>;
           }
         </section>
       </bx-card>
-      <div class="rp-scroll" data-testid="rv-plan-scroll">
+      <!-- B-348: a keyboard reaches the scroll area even when nothing inside it takes focus. -->
+      <div
+        class="rp-scroll"
+        data-testid="rv-plan-scroll"
+        tabindex="0"
+        role="region"
+        aria-labelledby="rp-planned rp-unplanned"
+      >
         <bx-card data-testid="rv-plan-planned" headingId="rp-planned" [heading]="t().rpPlanned">
           <span bx-card-meta class="rp-meta">{{ slotCount() }}</span>
           @for (v of plannedSlots(); track v.id) {
@@ -190,6 +197,10 @@ type SlotGroup = Extract<StepGroup, { kind: 'session' | 'night' }>;
       min-block-size: 0;
       overflow-y: auto;
       overscroll-behavior: contain;
+    }
+    .rp-scroll:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
     }
     .rp-zone {
       display: grid;
