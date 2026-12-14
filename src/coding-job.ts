@@ -21,6 +21,8 @@ export interface CodingJobAgentOutput {
   costUsd: number;
   /** F-090-T14: the agent stopped at its usage or session limit (Claude). */
   limit?: { sessionId: string; resetAt: number };
+  /** B-383: an API-credit run with no result: the reservation it left unsettled. */
+  unsettledUsd?: number;
 }
 
 export type CodingJobAgentRunner = (
@@ -161,16 +163,9 @@ export function pushBranchAndOpenPr(
   return { branch, remote, prUrl };
 }
 
-function summarizeWorktreeDiff(worktreePath: string): string {
-  const diffStat = execFileSync('git', ['-C', worktreePath, 'diff', '--stat'], {
-    stdio: ['ignore', 'pipe', 'ignore'],
-    encoding: 'utf8',
-  }).trim();
-  const untracked = execFileSync('git', ['-C', worktreePath, 'status', '--short'], {
-    stdio: ['ignore', 'pipe', 'ignore'],
-    encoding: 'utf8',
-  }).trim();
-  return [diffStat, untracked].filter(Boolean).join('\n') || '(no changes)';
+function summarizeWorktreeDiff(repoPath: string, worktreePath: string): string {
+  const run = worktreeGit(repoPath, worktreePath);
+  return [run('diff', '--stat'), run('status', '--short')].filter(Boolean).join('\n') || '(no changes)';
 }
 
 /** F-128-T01: the model route a coding job would run on: its context window, and its token counter when it has one. */
@@ -235,21 +230,45 @@ function freshDefaultRef(repoPath: string, defaultBranch: string): string {
 }
 
 /**
- * B-383: a run that failed after it began (a timeout, an SDK error) keeps its work: whatever the agent left uncommitted
- * is committed on the job branch as work in progress, never pushed. Hooks do not run (the worktree's files are the
- * agent's, and a hook path could lead into them), nor does signing. Returns what the job's detail says about it.
+ * B-383: git in a job's worktree after the agent ran. The worktree's files are the agent's, its `.git` file and its admin
+ * folder's `commondir` too (the sandbox lets a job write there): git is pointed at the repository's own Git folders, not
+ * at what they name, no hook, fsmonitor or signing runs, and only PATH and HOME come from NERV's environment.
  */
-function keepWork(worktreePath: string, branch: string, timedOut: boolean): string {
+function worktreeGit(repoPath: string, worktreePath: string): (...args: string[]) => string {
+  const common = resolve(
+    repoPath,
+    execFileSync('git', ['-C', repoPath, 'rev-parse', '--git-common-dir'], { encoding: 'utf8', stdio: 'pipe' }).trim(),
+  );
+  const gitDir = join(common, 'worktrees', worktreePath.split(/[\\/]/).pop()!);
+  const { PATH, HOME } = gitCommandEnv();
+  const env = { PATH, HOME, GIT_DIR: gitDir, GIT_COMMON_DIR: common, GIT_WORK_TREE: worktreePath };
+  const safe = [
+    'core.hooksPath=/dev/null',
+    'core.fsmonitor=false',
+    'core.untrackedCache=false',
+    'commit.gpgsign=false',
+  ];
+  return (...args) =>
+    execFileSync('git', [...safe.flatMap((c) => ['-c', c]), ...args], {
+      cwd: worktreePath,
+      encoding: 'utf8',
+      stdio: 'pipe',
+      env,
+    }).trim();
+}
+
+/**
+ * B-383: a run that failed after it began (a timeout, an SDK error) keeps its work: whatever the agent left uncommitted
+ * is committed on the job branch as work in progress, never pushed. Returns what the job's detail says about it.
+ */
+function keepWork(repoPath: string, worktreePath: string, branch: string, timedOut: boolean): string {
   const where = `branch ${branch}, worktree ${worktreePath}`;
   const message = `WIP: job ${timedOut ? 'timed out' : 'failed'}`;
   try {
-    const run = (...args: string[]) =>
-      execFileSync(
-        'git',
-        ['-C', worktreePath, '-c', 'core.hooksPath=/dev/null', '-c', 'commit.gpgsign=false', ...args],
-        { encoding: 'utf8', stdio: 'pipe', env: gitCommandEnv() },
-      );
-    if (!run('status', '--porcelain').trim()) return `No uncommitted work was left (${where}).`;
+    const run = worktreeGit(repoPath, worktreePath);
+    // The admin folder's HEAD is the agent's to write as well: commit only on the job's own branch.
+    if (run('symbolic-ref', 'HEAD') !== `refs/heads/${branch}`) throw new Error(`HEAD is not ${branch}`);
+    if (!run('status', '--porcelain')) return `No uncommitted work was left (${where}).`;
     run('add', '-A');
     run('commit', '--no-verify', '-q', '-m', message);
     return `The work in progress is committed as "${message}" (${where}); nothing was pushed.`;
@@ -309,7 +328,7 @@ export async function runCodingJobInWorktree(
         repoId: repo.id,
         worktreePath,
         branch,
-        diffSummary: summarizeWorktreeDiff(worktreePath),
+        diffSummary: summarizeWorktreeDiff(repoPath, worktreePath),
         testResult: { passed: false, summary: 'Cancelled before completion' },
         spend: { tokens: out.tokens, costUsd: out.costUsd },
       };
@@ -319,9 +338,13 @@ export async function runCodingJobInWorktree(
       repoId: repo.id,
       worktreePath,
       branch,
-      diffSummary: summarizeWorktreeDiff(worktreePath),
+      diffSummary: summarizeWorktreeDiff(repoPath, worktreePath),
       testResult: { passed: out.testPassed, summary: out.testSummary },
-      spend: { tokens: out.tokens, costUsd: out.costUsd },
+      spend: {
+        tokens: out.tokens,
+        costUsd: out.costUsd,
+        ...(out.unsettledUsd === undefined ? {} : { unsettledUsd: out.unsettledUsd }),
+      },
       ...(out.limit ? { limit: out.limit } : {}),
     };
   } catch (err) {
@@ -331,20 +354,23 @@ export async function runCodingJobInWorktree(
         repoId: repo.id,
         worktreePath,
         branch,
-        diffSummary: summarizeWorktreeDiff(worktreePath),
+        diffSummary: summarizeWorktreeDiff(repoPath, worktreePath),
         testResult: { passed: false, summary: 'Cancelled; worktree preserved for inspection' },
         spend: err instanceof CodingAgentError ? err.spend : { tokens: 0, costUsd: 0 },
       };
     }
     const why = err instanceof Error ? err.message : String(err);
-    const diffSummary = summarizeWorktreeDiff(worktreePath);
+    const diffSummary = summarizeWorktreeDiff(repoPath, worktreePath);
     return {
       status: 'failed',
       repoId: repo.id,
       worktreePath,
       branch,
       diffSummary,
-      testResult: { passed: false, summary: `${why}. ${keepWork(worktreePath, branch, /timed out/.test(why))}` },
+      testResult: {
+        passed: false,
+        summary: `${why}. ${keepWork(repoPath, worktreePath, branch, /timed out after \d+ ms/.test(why))}`,
+      },
       spend: err instanceof CodingAgentError ? err.spend : { tokens: 0, costUsd: 0 },
     };
   } finally {

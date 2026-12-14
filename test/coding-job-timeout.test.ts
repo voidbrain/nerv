@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { afterEach, describe, it } from 'node:test';
 import { DatabaseSync } from 'node:sqlite';
 import { ApiCreditSpend, createClaudeSdkRunner, type SdkQuery } from '../src/claude-sdk-runner.ts';
@@ -106,5 +106,92 @@ describe('B-383: a claude-sdk job that times out keeps its work and its real cos
       rows.map((r) => ({ ...r })),
       [{ usd: 1, counted_usd: 0.3, settled: 0 }],
     );
+  });
+});
+
+/** A claude-sdk job on `query` in a fresh repository, with the proxy reporting $0.30, until it ends. */
+async function runJob(query: SdkQuery) {
+  const repo = makeRepo();
+  const db = new DatabaseSync(':memory:');
+  dbs.push(db);
+  const credit = {
+    key: () => FAKE_KEY,
+    grant: async () => ({
+      baseUrl: 'http://127.0.0.1:9',
+      token: 'nerv-job-TESTTOKENTESTTOKENTESTTOKEN',
+      usage: () => ({ tokens: 4321, costUsd: 0.3 }),
+      revoke: () => {},
+    }),
+  };
+  const jobs = new CodingJobs({
+    db,
+    allowlist: () => [{ id: 'sample', localPath: repo, defaultBranch: 'main' }],
+    runnerFor: () =>
+      createClaudeSdkRunner({
+        credit,
+        caps: { jobUsd: 1, dayUsd: 5 },
+        spend: new ApiCreditSpend(db),
+        today: () => '2026-12-14',
+        timeoutMs: 50,
+        query,
+      }),
+    notify: () => {},
+  });
+  const { jobId } = jobs.start({ repoId: 'sample', agent: 'claude-sdk', prompt: 'p', stepId: 'B-383-T01' }, 's1');
+  const res = (await jobs.settled(jobId))!;
+  const detail = new EvaJobs(db).list().find((r) => r.id === `coding-${jobId}`)?.detail ?? '';
+  return { repo, res, detail, jobs, jobId };
+}
+
+const hang = (signal: AbortSignal) =>
+  new Promise((r) => signal.addEventListener('abort', r, { once: true })).then(() => {
+    throw new Error('aborted');
+  });
+
+describe('B-383 review: what the agent leaves cannot steer NERV, and a run with no result says what it spent', () => {
+  it('runs no command a rewritten .git file names, and commits on the job branch in the real repository', async () => {
+    const marker = join(mkdtempSync(join(tmpdir(), 'nerv-b383-marker-')), 'ran');
+    dirs.push(dirname(marker));
+    const query: SdkQuery = ({ options }) =>
+      (async function* () {
+        const wt = options.cwd!;
+        // The agent points the worktree at a Git folder of its own whose config runs a command on status and add.
+        const fake = join(dirname(marker), 'fake');
+        execFileSync('git', ['init', '-q', fake]);
+        execFileSync('git', ['-C', fake, 'config', 'core.fsmonitor', `touch ${marker}`]);
+        writeFileSync(join(wt, '.git'), `gitdir: ${join(fake, '.git')}\n`);
+        writeFileSync(join(wt, 'a.txt'), '2\n');
+        await hang(options.abortController!.signal);
+        yield* [] as never[];
+      })();
+    const { repo, res } = await runJob(query);
+    assert.equal(existsSync(marker), false, 'no command from the agent-written config ran');
+    assert.equal(git(repo, 'log', '-1', '--format=%s', res.branch), 'WIP: job timed out');
+    assert.equal(git(repo, 'show', `${res.branch}:a.txt`), '2');
+  });
+
+  it('commits nothing when the agent moved the worktree off its branch', async () => {
+    const query: SdkQuery = ({ options }) =>
+      (async function* () {
+        writeFileSync(join(options.cwd!, 'a.txt'), '2\n');
+        git(options.cwd!, 'checkout', '-q', '-b', 'elsewhere');
+        await hang(options.abortController!.signal);
+        yield* [] as never[];
+      })();
+    const { repo, res, detail } = await runJob(query);
+    assert.match(detail, /could not be committed \(HEAD is not coding\//);
+    assert.equal(git(repo, 'log', '-1', '--format=%s', 'elsewhere'), 'a');
+    assert.equal(git(repo, 'log', '-1', '--format=%s', res.branch), 'a');
+  });
+
+  it('a run that ends without a result shows its counted cost and its unsettled reservation', async () => {
+    const query: SdkQuery = () =>
+      (async function* () {
+        yield* [] as never[];
+      })();
+    const { res, detail, jobs, jobId } = await runJob(query);
+    assert.deepEqual(res.spend, { tokens: 4321, costUsd: 0.3, unsettledUsd: 1 });
+    assert.match(detail, /ended without a result\. API credit: \$0\.30 counted .*\$1\.00 reservation stays unsettled/);
+    assert.ok(jobs.output(jobId, 0)!.text.includes(detail));
   });
 });

@@ -52,8 +52,17 @@ export class ApiCreditSpend {
     db.exec('CREATE TABLE IF NOT EXISTS api_credit_spend(day TEXT NOT NULL, usd REAL NOT NULL)');
     // B-383: rows from before these columns have neither: their counted cost was never recorded.
     const columns = (db.prepare('PRAGMA table_info(api_credit_spend)').all() as { name: string }[]).map((c) => c.name);
-    if (!columns.includes('counted_usd')) db.exec('ALTER TABLE api_credit_spend ADD COLUMN counted_usd REAL');
-    if (!columns.includes('settled')) db.exec('ALTER TABLE api_credit_spend ADD COLUMN settled INTEGER');
+    for (const [name, type] of [
+      ['counted_usd', 'REAL'],
+      ['settled', 'INTEGER'],
+    ])
+      if (!columns.includes(name))
+        try {
+          db.exec(`ALTER TABLE api_credit_spend ADD COLUMN ${name} ${type}`);
+        } catch (e) {
+          // The CLI and the service may open the database together: the other one added it first.
+          if (!/duplicate column/.test(String(e))) throw e;
+        }
   }
   /** Reserves `usd` for a job: unsettled until the job ends. */
   add(day: string, usd: number): number {
@@ -251,8 +260,16 @@ export function createClaudeSdkRunner(options: ClaudeSdkRunnerOptions): CodingJo
         if (message.type === 'result') result = message;
       }
       if (stopped) throw new Error(stopped);
-      if (!result)
-        return { testPassed: false, testSummary: 'claude-sdk ended without a result.', tokens: 0, costUsd: 0 };
+      if (!result) {
+        const { tokens, costUsd } = grant.usage();
+        return {
+          testPassed: false,
+          testSummary: 'claude-sdk ended without a result.',
+          tokens,
+          costUsd,
+          unsettledUsd: Math.max(budget, costUsd),
+        };
+      }
       // The proxy's count of what the API reported, not the SDK's estimate.
       const { tokens, costUsd } = grant.usage();
       options.spend.settle(reservation, costUsd);

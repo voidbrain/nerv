@@ -63,9 +63,12 @@ its first Bash call: every command the owner's user allow rules do not allow was
 or commit.
 
 **Who commits.** The agent commits its change on the job branch (as "What a job is" above says). NERV commits for it
-only when a run fails after it began (a timeout, an SDK error; B-383): whatever is left uncommitted is committed on the
-job branch as "WIP: job timed out" (or "WIP: job failed"), without hooks or signing, and the job's detail names the
-branch and the worktree; a cancelled job's worktree is left as it is. The agent never pushes: NERV pushes the branch and opens the PR only through the approved `coding.push_pr` card.
+only when a run fails after it began (any agent's timeout, an SDK error; B-383): whatever is left uncommitted is
+committed on the job branch as "WIP: job timed out" (or "WIP: job failed"), and the job's detail names the branch and
+the worktree; a cancelled job's worktree is left as it is. That commit, and the diff summary NERV reads after every run,
+run git against the repository's own Git folders (`GIT_DIR`, `GIT_COMMON_DIR`), never the ones the worktree's `.git`
+file or the admin folder's `commondir` name (the job can write both), with no hook, fsmonitor or signing and only PATH
+and HOME; NERV commits only when the worktree is still on the job branch. The agent never pushes: NERV pushes the branch and opens the PR only through the approved `coding.push_pr` card.
 The two Claude runners give the agent these rules with the system prompt (`JOB_RULES`); the task prompt stays as it is
 (F-128-T01). A job fetches `origin` first and starts from `origin/<default>` (B-374); when the fetch fails the job
 fails before the agent starts, never from a stale branch. That push runs the repository's pre-push hook from the job's worktree with NERV's environment: B-376.

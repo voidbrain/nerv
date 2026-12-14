@@ -228,7 +228,7 @@ export class CodingJobs {
             ? res.testResult.summary
             : `${res.testResult.summary} API credit: $${res.spend.costUsd.toFixed(2)} counted by the proxy; the ` +
               `$${unsettled.toFixed(2)} reservation stays unsettled for the day cap (no result).`;
-        if (res.status !== 'completed') output.append(`\n${detail}\n`);
+        if (res.status !== 'completed' || unsettled !== undefined) output.append(`\n${detail}\n`);
         ended(res.limit ? 'failed' : res.status);
         const limited = this.handOff(runId, res);
         if (limited) {
