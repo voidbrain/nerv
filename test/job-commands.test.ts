@@ -90,4 +90,8 @@ describe('B-384: a job runs its checks through npm scripts, not npx', () => {
     assert.match(JOB_RULES, /npx is refused/);
     assert.match(JOB_RULES, /run the repository's checks through its own npm scripts \(npm run <script>/);
   });
+
+  it('B-386: the job rules say browser and e2e tests run in CI only (owner decision 2026-12-14)', () => {
+    assert.match(JOB_RULES, /Browser and e2e tests run in CI only: do not run them in a job/);
+  });
 });

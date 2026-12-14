@@ -4,7 +4,7 @@
   "parent": "B-386",
   "title": "Owner decision: how a job runs the repository's browser tests (the options and what each opens up are in the record)",
   "goal": "Owner decision: how a job runs the repository's browser tests (the options and what each opens up are in the record)",
-  "status": "planned",
+  "status": "closed",
   "acceptance": [
     "The owner chose how a job's browser tests run (or that CI alone runs them), and the job rules say so"
   ],
@@ -25,9 +25,9 @@
   "effort": {
     "size": "small",
     "estimate": "0.25 h owner",
-    "basis": "An owner decision between the options in B-386's notes. Not a measurement.",
+    "basis": "Owner decision in chat 2026-12-14: 'browser tests stay in CI only' (option 1).",
     "reviewed": "2026-12-14",
-    "ownerHours": 0.25,
+    "ownerHours": 0,
     "agentHours": 0,
     "ownerKind": "decision"
   },
