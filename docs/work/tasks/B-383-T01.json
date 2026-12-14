@@ -1,0 +1,37 @@
+{
+  "version": 1,
+  "id": "B-383-T01",
+  "parent": "B-383",
+  "title": "On timeout a claude-sdk job keeps its work: committed or named in the job's detail, with the timeout and the cost shown",
+  "goal": "On timeout a claude-sdk job keeps its work: committed or named in the job's detail, with the timeout and the cost shown",
+  "status": "planned",
+  "acceptance": [
+    "Test with a fake SDK that edits then hangs: on timeout the runner commits the work in progress on the job branch (or keeps the worktree and says so), and the job detail names the worktree and branch, the timeout and the counted cost; the counted cost is recorded beside the reservation, so a timed-out job's real spend is known; the timeout and the per-job cost are shown in the job view"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "3 h agent",
+    "basis": "Estimated 2026-12-14 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-14",
+    "agentHours": 3
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "coding-agents"
+  ]
+}
