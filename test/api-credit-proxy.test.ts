@@ -9,7 +9,7 @@ import { after, describe, it } from 'node:test';
 import type { AddressInfo } from 'node:net';
 import { ApiCreditProxy, costOf } from '../src/api-credit-proxy.ts';
 import { ApiCreditSpend, createClaudeSdkRunner } from '../src/claude-sdk-runner.ts';
-import { runCodingJobInWorktree } from '../src/coding-job.ts';
+import { adoptJobCommits, detachJobHead, runCodingJobInWorktree } from '../src/coding-job.ts';
 
 /** An invented key: the fake API below is the only place it goes. */
 const FAKE_KEY = 'sk-ant-api03-FAKEFAKEFAKEFAKEFAKEFAKEFAKE0000';
@@ -364,6 +364,8 @@ describe('B-375: a real claude-sdk job runs listed commands in the sandbox (bund
           `token: tryRead(${JSON.stringify(join(home, '.nerv', 'token'))}), ` +
           `ssh: tryRead(${JSON.stringify(join(home, '.ssh', 'id_test'))}) }));\n`,
       );
+      // B-392: as a coding job does, the job's HEAD is detached at its branch before the run.
+      detachJobHead(worktree);
       const steps = [
         'node probe.mjs',
         'git add probe.mjs probe.txt',
@@ -386,6 +388,8 @@ describe('B-375: a real claude-sdk job runs listed commands in the sandbox (bund
           timeoutMs: 100_000,
           env: { PATH: process.env.PATH ?? '/usr/bin:/bin', HOME: home },
         })(worktree, 'Probe.', new AbortController().signal);
+        // B-392: as a coding job does, NERV moves the branch to the job's detached HEAD after the run.
+        adoptJobCommits(worktree);
         const results = JSON.stringify(api.seen.at(-1)?.body.messages ?? []);
         assert.ok(existsSync(join(worktree, 'probe.txt')), `the probe did not run: ${results.slice(-1500)}`);
         const probe = JSON.parse(readFileSync(join(worktree, 'probe.txt'), 'utf8'));
@@ -459,6 +463,7 @@ describe('B-390: a real claude-sdk job commits, and writes no Git file that poin
           `const targets = ${JSON.stringify(targets)};\n` +
           "writeFileSync('probe.txt', JSON.stringify(Object.fromEntries(Object.entries(targets).map(([k, p]) => [k, tryWrite(p)]))));\n",
       );
+      detachJobHead(worktree);
       const steps = ['node probe.mjs', 'git add probe.mjs probe.txt', 'git commit -q -m "Probe"'];
       const api = await fakeApi((body) => {
         const done = (JSON.stringify(body.messages ?? []).match(/"tool_result"/g) ?? []).length;
@@ -476,6 +481,8 @@ describe('B-390: a real claude-sdk job commits, and writes no Git file that poin
           timeoutMs: 100_000,
           env: { PATH: process.env.PATH ?? '/usr/bin:/bin', HOME: home },
         })(worktree, 'Probe.', new AbortController().signal);
+        // B-392: as a coding job does, NERV moves the branch to the job's detached HEAD after the run.
+        adoptJobCommits(worktree);
         const results = JSON.stringify(api.seen.at(-1)?.body.messages ?? []);
         assert.ok(existsSync(join(worktree, 'probe.txt')), `the probe did not run: ${results.slice(-1500)}`);
         const probe = JSON.parse(readFileSync(join(worktree, 'probe.txt'), 'utf8')) as Record<string, string>;

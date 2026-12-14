@@ -5,7 +5,7 @@ import { query as sdkQuery, type Options, type SDKMessage } from '@anthropic-ai/
 import { scrubAgentEnv } from './coding-agents.ts';
 import { gitCommandEnv, toolDirs, type CodingJobAgentRunner } from './coding-job.ts';
 import { redactOutput } from './coding-job-output.ts';
-import { JOB_RULES, jobCommandVerdict, jobHookOutput, jobSandbox } from './job-commands.ts';
+import { JOB_RULES, jobCommandVerdict, jobGitEnv, jobHookOutput, jobSandbox } from './job-commands.ts';
 import { readSeatKey, seatKeyPath, writeSeatKey, type ApiCreditCaps } from './config.ts';
 import type { CreditGrant } from './api-credit-proxy.ts';
 
@@ -184,6 +184,8 @@ export function createClaudeSdkRunner(options: ClaudeSdkRunnerOptions): CodingJo
           // servers, and runs it in the default mode whatever is asked. No telemetry or other calls past the proxy.
           env: {
             ...scrubAgentEnv(gitCommandEnv(env, toolDirs(env.HOME))),
+            // B-392: the job's git writes its objects in a folder of its own.
+            ...jobGitEnv(worktree),
             ANTHROPIC_BASE_URL: grant.baseUrl,
             ANTHROPIC_API_KEY: grant.token,
             CLAUDE_CODE_SUBPROCESS_ENV_SCRUB: '1',

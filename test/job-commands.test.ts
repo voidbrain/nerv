@@ -98,7 +98,9 @@ describe('B-384: a job runs its checks through npm scripts, not npx', () => {
 });
 
 describe("B-390: a job's sandbox writes no Git file that points git elsewhere", () => {
-  it("allows its own index, HEAD, logs, branch and objects, never commondir, config, gitdir or another worktree's files", () => {
+  // B-392 changed what is allowed: the job's objects go to a folder of its own and its HEAD is detached, so no shared
+  // object or ref (its own branch included) is the job's to write.
+  it("allows its own index, HEAD, logs and objects, never commondir, config, gitdir, shared objects and refs or another worktree's files", () => {
     const base = realpathSync(mkdtempSync(join(tmpdir(), 'nerv-job-sandbox-')));
     try {
       const repo = join(base, 'repo');
@@ -119,14 +121,12 @@ describe("B-390: a job's sandbox writes no Git file that points git elsewhere", 
         !denyWrite.some((d) => !relative(d, p).startsWith('..'));
       for (const p of [
         join(job, 'src', 'a.ts'),
-        join(common, 'objects', 'ab', 'cdef'),
+        join(own, 'objects', 'ab', 'cdef'),
         join(own, 'index'),
         join(own, 'index.lock'),
         join(own, 'HEAD'),
         join(own, 'logs', 'HEAD'),
-        join(common, 'refs', 'heads', 'coding', 'b390'),
-        join(common, 'refs', 'heads', 'coding', 'b390.lock'),
-        join(common, 'logs', 'refs', 'heads', 'coding', 'b390'),
+        join(own, 'reftable', 'tables.list'),
       ])
         assert.ok(writable(p), `${p} is writable`);
       for (const p of [
@@ -146,6 +146,12 @@ describe("B-390: a job's sandbox writes no Git file that points git elsewhere", 
         join(common, 'worktrees', 'owner', 'config.worktree'),
         join(common, 'refs', 'replace', 'f'.repeat(40)),
         join(common, 'rebase-merge', 'git-rebase-todo'),
+        join(common, 'objects', 'ab', 'cdef'),
+        join(common, 'objects', 'info', 'alternates'),
+        join(own, 'objects', 'info', 'alternates'),
+        join(common, 'refs', 'heads', 'coding', 'b390'),
+        join(common, 'refs', 'heads', 'made-later'),
+        join(common, 'logs', 'refs', 'heads', 'coding', 'b390'),
       ])
         assert.ok(!writable(p), `${p} is not writable`);
     } finally {
@@ -153,7 +159,7 @@ describe("B-390: a job's sandbox writes no Git file that points git elsewhere", 
     }
   });
 
-  it("refuses the loose file of a branch kept only in packed-refs (the owner's main after git gc)", () => {
+  it("refuses the loose file of a branch kept only in packed-refs (the owner's main after git gc), and its own branch", () => {
     const base = realpathSync(mkdtempSync(join(tmpdir(), 'nerv-job-sandbox-')));
     try {
       const repo = join(base, 'repo');
@@ -166,8 +172,12 @@ describe("B-390: a job's sandbox writes no Git file that points git elsewhere", 
       git('pack-refs', '--all');
       const { denyWrite } = jobSandbox(job, {}).filesystem;
       const heads = join(repo, '.git', 'refs', 'heads');
-      for (const ref of ['main', 'keep']) assert.ok(denyWrite.includes(join(heads, ref)), `${ref} is refused`);
-      assert.ok(!denyWrite.includes(join(heads, 'coding', 'b390')), "the job's own branch stays writable");
+      // B-392: the whole refs folder is refused, the job's own branch too (NERV moves it after the run).
+      for (const ref of ['main', 'keep', join('coding', 'b390')])
+        assert.ok(
+          denyWrite.some((d) => !relative(d, join(heads, ref)).startsWith('..')),
+          `${ref} is refused`,
+        );
     } finally {
       rmSync(base, { recursive: true, force: true });
     }

@@ -12,6 +12,7 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { deflateSync } from 'node:zlib';
 import { afterEach, describe, it } from 'node:test';
 import {
   buildHarnessPushProposal,
@@ -22,6 +23,7 @@ import {
   type AllowedCodingRepo,
 } from '../src/coding-job.ts';
 import { Store } from '../src/store.ts';
+import { jobGitEnv } from '../src/job-commands.ts';
 
 const dirs: string[] = [];
 const makeRepo = () => {
@@ -767,4 +769,35 @@ describe("B-390: the job's diff summary runs no git config the job wrote", () =>
       assert.match(res.diffSummary, /index\.ts/);
     },
   );
+});
+
+describe("B-392: NERV takes a job's commits from its own object folder, each object checked", () => {
+  it('moves the branch to the commit the job made on its detached HEAD, and drops an object named after other content', async () => {
+    const repoPath = makeRepo();
+    const hash = (content: string) =>
+      execFileSync('git', ['-C', repoPath, 'hash-object', '--stdin'], { input: content, encoding: 'utf8' }).trim();
+    // Content the owner will add later: a job that plants its own bytes under that name would have them used instead.
+    const future = hash('future\n');
+    const result = await runCodingJobInWorktree(
+      { repoId: 'sample', jobId: 'b392', prompt: 'Change' },
+      [{ id: 'sample', localPath: repoPath, defaultBranch: 'main' }],
+      async (worktreePath) => {
+        const env = { ...process.env, ...jobGitEnv(worktreePath) };
+        const { GIT_OBJECT_DIRECTORY: own } = jobGitEnv(worktreePath);
+        writeFileSync(join(worktreePath, 'index.ts'), 'export const value = 2;\n');
+        execFileSync('git', ['add', 'index.ts'], { cwd: worktreePath, env });
+        execFileSync('git', ['commit', '-q', '-m', 'Change'], { cwd: worktreePath, env });
+        mkdirSync(join(own!, future.slice(0, 2)), { recursive: true });
+        writeFileSync(join(own!, future.slice(0, 2), future.slice(2)), deflateSync('blob 5\0evil\n'));
+        return { testPassed: true, testSummary: 'ok', tokens: 0, costUsd: 0 };
+      },
+    );
+    assert.equal(result.status, 'completed', result.testResult.summary);
+    const git = (...args: string[]) => execFileSync('git', ['-C', repoPath, ...args], { encoding: 'utf8' }).trim();
+    assert.equal(git('log', '-1', '--format=%s', 'coding/b392'), 'Change');
+    assert.equal(git('show', 'coding/b392:index.ts'), 'export const value = 2;');
+    assert.equal(git('show', 'main:index.ts'), 'export const value = 1;', 'main is unchanged');
+    assert.throws(() => git('cat-file', '-e', future), 'the planted object is not in the repository under that name');
+    git('fsck', '--no-dangling');
+  });
 });

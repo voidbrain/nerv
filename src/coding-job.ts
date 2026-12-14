@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { existsSync, lstatSync, mkdirSync, readFileSync, realpathSync, statSync } from 'node:fs';
+import { existsSync, lstatSync, mkdirSync, readFileSync, realpathSync, rmSync, statSync } from 'node:fs';
 import { basename, delimiter, dirname, join, resolve } from 'node:path';
 
 export interface AllowedCodingRepo {
@@ -212,6 +212,67 @@ export function jobWorktreeGitEnv(worktreePath: string, base: NodeJS.ProcessEnv 
 }
 
 /**
+ * B-392: before a run, the job's object folder is made and its HEAD is detached at its branch, so a commit in the job moves only the job's own HEAD and
+ * writes no shared ref (the sandbox lets it write none, `jobSandbox`).
+ */
+export function detachJobHead(worktreePath: string): void {
+  const { repoPath, admin, branch } = jobGitDirs(worktreePath);
+  mkdirSync(join(admin, 'objects'), { recursive: true });
+  const tip = execFileSync('git', ['rev-parse', '--verify', '--end-of-options', `refs/heads/${branch}^{commit}`], {
+    cwd: repoPath,
+    encoding: 'utf8',
+    stdio: 'pipe',
+    env: repositoryGitEnv(repoPath),
+  }).trim();
+  execFileSync('git', ['update-ref', '--no-deref', 'HEAD', tip], {
+    cwd: worktreePath,
+    stdio: 'pipe',
+    env: jobWorktreeGitEnv(worktreePath),
+  });
+}
+
+/**
+ * B-392: after a run, the objects the job wrote in its own folder (`jobGitEnv`) go into the repository through
+ * `index-pack`, which names each object by its content, so a file the job named after another object cannot replace
+ * it; then the job's branch moves to its HEAD, once every object that commit needs is in the repository.
+ */
+export function adoptJobCommits(worktreePath: string): void {
+  const { repoPath, admin, branch } = jobGitDirs(worktreePath);
+  const own = join(admin, 'objects');
+  const repoEnv = repositoryGitEnv(repoPath);
+  const git = (args: string[], env: NodeJS.ProcessEnv, input?: Buffer) =>
+    execFileSync('git', args, { cwd: repoPath, env, input, stdio: 'pipe', maxBuffer: 2 ** 31 - 1 });
+  const kind = lstatSync(own, { throwIfNoEntry: false });
+  if (kind && !kind.isDirectory())
+    throw new Error(`${own} is not the job's object folder: NERV does not take its commits.`);
+  const { GIT_OBJECT_DIRECTORY: _o, GIT_ALTERNATE_OBJECT_DIRECTORIES: _a, ...noAlternates } = repoEnv;
+  const ids = kind
+    ? git(['cat-file', '--batch-all-objects', '--batch-check=%(objectname)'], {
+        ...noAlternates,
+        GIT_OBJECT_DIRECTORY: own,
+      })
+    : Buffer.alloc(0);
+  if (ids.length) {
+    const pack = git(
+      ['pack-objects', '--stdout', '-q'],
+      { ...noAlternates, GIT_ALTERNATE_OBJECT_DIRECTORIES: own },
+      ids,
+    );
+    git(['index-pack', '--stdin'], noAlternates, pack);
+  }
+  rmSync(own, { recursive: true, force: true });
+  mkdirSync(own);
+  const head = execFileSync('git', ['rev-parse', '--verify', '--end-of-options', 'HEAD^{commit}'], {
+    cwd: worktreePath,
+    encoding: 'utf8',
+    stdio: 'pipe',
+    env: jobWorktreeGitEnv(worktreePath),
+  }).trim();
+  git(['rev-list', '--objects', '--quiet', head, '--not', '--branches', '--tags', '--remotes'], noAlternates);
+  git(['update-ref', `refs/heads/${branch}`, head], noAlternates);
+}
+
+/**
  * Pushes a coding-job branch to the configured remote and opens a pull request, returning the PR URL (F-084-T03).
  * Must only be invoked behind an approved Orange (`write-external`) action gate.
  */
@@ -361,7 +422,10 @@ export async function runCodingJobInWorktree(
   }
 
   try {
-    const out = await runner(worktreePath, request.prompt, controller.signal, options.onOutput);
+    detachJobHead(worktreePath);
+    const out = await runner(worktreePath, request.prompt, controller.signal, options.onOutput).finally(() =>
+      adoptJobCommits(worktreePath),
+    );
     if (controller.signal.aborted) {
       return {
         status: 'cancelled',

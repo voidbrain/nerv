@@ -10,7 +10,7 @@ export type JobCommandVerdict = { ok: true } | { ok: false; why: string };
 
 /** The rules a Claude job gets with its system prompt: who commits, who pushes, which commands run. */
 export const JOB_RULES =
-  'NERV job rules: work only in this worktree, the working directory. Commit your change on the current branch with ' +
+  'NERV job rules: work only in this worktree, the working directory. Commit your change (HEAD is detached: NERV moves the job branch to your last commit) with ' +
   'git add and git commit -m "…" when the checks pass; never push and never open a pull request: NERV pushes the ' +
   'branch and opens the PR after the owner approves. Bash runs one simple command at a time, no &&, ;, |, ' +
   'redirection, $ or globs, and only: npm test, npm run <script>, npm ci --offline, node <file>, node --test <files>, and git ' +
@@ -187,37 +187,50 @@ export function jobSandbox(worktree: string, env: NodeJS.ProcessEnv = process.en
 }
 
 /**
- * B-390: what `git add` and `git commit` in the job's own worktree write in the repository's Git folder: its objects,
- * the job's index, HEAD and logs in its admin folder, and its own branch with that branch's log. Found from the
- * coding-job layout, never by running git in a worktree the job may have written. A folder that is no Git worktree
- * gets no Git writes; a linked worktree outside the layout is refused, since Claude Code would let it write all of
- * `.git` (see `jobGitDenied`).
+ * B-390, B-392: what `git add` and `git commit` in the job's own worktree write, all in its admin folder: its index, its
+ * HEAD (detached: NERV moves the job's branch after the run, `adoptJobCommits`) with its log or, in a reftable
+ * repository, its own ref tables, and its objects in a folder of its own (`jobGitEnv`). Nothing in the shared Git
+ * folder: no object or ref there, made before the run or during it, is the job's to change. Found from the coding-job
+ * layout, never by running git in a worktree the job may have written. A folder that is no Git worktree gets no Git
+ * writes; a linked worktree outside the layout is refused, since Claude Code would let it write all of `.git` (see
+ * `jobGitDenied`).
  */
-function jobGitWrites(root: string): { common: string; admin: string; branch: string; allow: string[] } | undefined {
+function jobGitWrites(root: string): { common: string; admin: string; allow: string[] } | undefined {
   if (!existsSync(join(root, '.git'))) return undefined;
-  const { common, admin, branch } = jobGitDirs(root);
+  const { common, admin } = jobGitDirs(root);
   // Claude Code allows a linked worktree's Git folder from its `.git` file, which the job can rewrite between runs.
   const named = /^gitdir: (.+)$/m.exec(readFileSync(join(root, '.git'), 'utf8'))?.[1];
   if (!named || !existsSync(resolve(root, named)) || realpathSync(resolve(root, named)) !== admin)
     throw new Error(`${root}/.git file does not name its own admin folder ${admin}: the job may have rewritten it.`);
-  const ref = join(common, 'refs', 'heads', branch);
-  const log = join(common, 'logs', 'refs', 'heads', branch);
-  // A packed branch has no folder for its loose file, and the sandbox lets the job write the file but not make the
-  // folder: NERV makes it.
-  for (const f of [ref, log]) mkdirSync(dirname(f), { recursive: true });
+  mkdirSync(join(admin, 'objects'), { recursive: true });
   const allow = [
-    join(common, 'objects'),
-    ...['index', 'index.lock', 'HEAD', 'HEAD.lock', 'ORIG_HEAD', 'COMMIT_EDITMSG', 'logs'].map((f) => join(admin, f)),
-    ref,
-    `${ref}.lock`,
-    log,
-  ];
-  return { common, admin, branch, allow };
+    'index',
+    'index.lock',
+    'HEAD',
+    'HEAD.lock',
+    'ORIG_HEAD',
+    'COMMIT_EDITMSG',
+    'logs',
+    'objects',
+    'reftable',
+  ].map((f) => join(admin, f));
+  return { common, admin, allow };
 }
 
 /**
- * Names git reads for config, code, another Git folder, object replacements or a command in progress: refused in the
- * common Git folder, its `refs` and the job's admin folder even before they exist (a new name elsewhere is only data).
+ * B-392: the job's own objects, kept apart from the repository's, which it reads as alternates. NERV copies them into
+ * the repository after the run, each object checked against its name (`adoptJobCommits`).
+ */
+export function jobGitEnv(worktree: string): Record<string, string> {
+  const root = existsSync(worktree) ? realpathSync(worktree) : resolve(worktree);
+  if (!existsSync(join(root, '.git'))) return {};
+  const { common, admin } = jobGitDirs(root);
+  return { GIT_OBJECT_DIRECTORY: join(admin, 'objects'), GIT_ALTERNATE_OBJECT_DIRECTORIES: join(common, 'objects') };
+}
+
+/**
+ * Names git reads for config, code, another Git folder, more objects or a command in progress: refused in the common
+ * Git folder and the job's admin folder even before they exist (a new name elsewhere is only data).
  */
 const GIT_POINTERS = {
   common: [
@@ -242,22 +255,21 @@ const GIT_POINTERS = {
       'rebase-apply',
     ])
     .concat(['sequencer', 'remotes', 'branches']),
-  refs: ['replace', 'remotes', 'tags', 'notes', 'stash', 'bisect'],
-  admin: ['commondir', 'config', 'config.worktree', 'gitdir'],
+  admin: ['commondir', 'config', 'config.worktree', 'gitdir', join('objects', 'info')],
 };
 
 /**
  * B-390: Claude Code itself lets a command in a linked worktree write the repository's whole common Git folder (checked
  * 2026-12-14), so allowing less is not enough: every entry of each folder on the way to an allowed path that is not on
- * that way is refused, and so are the pointer files above when they do not exist yet. Denials win over allowances.
+ * that way is refused (the shared `objects` and `refs` among them), and so are the pointer files above when they do not
+ * exist yet. Denials win over allowances.
  */
-function jobGitDenied(git: { common: string; admin: string; branch: string; allow: string[] }): string[] {
-  const { common, admin, branch, allow } = git;
+function jobGitDenied(git: { common: string; admin: string; allow: string[] }): string[] {
+  const { common, admin, allow } = git;
   const onTheWay = (p: string) => allow.some((a) => a === p || a.startsWith(p + sep));
   const folders = new Set(allow.flatMap((a) => ancestorsWithin(common, a)));
   const deny = new Set([
     ...GIT_POINTERS.common.map((f) => join(common, f)),
-    ...GIT_POINTERS.refs.map((f) => join(common, 'refs', f)),
     ...GIT_POINTERS.admin.map((f) => join(admin, f)),
   ]);
   for (const folder of folders)
@@ -265,13 +277,6 @@ function jobGitDenied(git: { common: string; admin: string; branch: string; allo
       const p = join(folder, entry);
       if (!onTheWay(p)) deny.add(p);
     }
-  // A branch kept only in packed-refs (the owner's main after `git gc`) has no loose file to find: a loose one the job
-  // wrote would win over it.
-  const packed = join(common, 'packed-refs');
-  for (const line of existsSync(packed) ? readFileSync(packed, 'utf8').split('\n') : []) {
-    const ref = / (refs\/\S+)$/.exec(line)?.[1];
-    if (ref && ref !== `refs/heads/${branch}`) deny.add(join(common, ref));
-  }
   return [...deny].filter((p) => !onTheWay(p));
 }
 
