@@ -28,6 +28,7 @@ import {
   standbyBasesAckedEpoch,
 } from './coordinator-epoch.ts';
 import { service } from './service.ts';
+import type { Drained } from './update-drain.ts';
 import { addRegistryRecords, stageRegistryRecords } from './coordinator-relocation-bundle.ts';
 import { applyCoordinatorLease } from './coordinator-lease.ts';
 
@@ -126,6 +127,11 @@ export interface PromoteCoordinatorInput {
   /** Planned move: the signed receipt `nerv kaji drain` wrote on the old main. */
   readonly drainReceiptFile?: string;
   readonly service: PromotionServiceControl;
+  /**
+   * F-226-T03: taken before the promotion marker exists (mid-promotion nothing opens the store), so no new coding job
+   * starts and the running ones finish before the service stops; released once it has stopped.
+   */
+  readonly drain?: () => Promise<Drained>;
   readonly clock?: PromotionClock;
   readonly log?: (line: string) => void;
   /**
@@ -732,6 +738,8 @@ export async function promoteCoordinator(input: PromoteCoordinatorInput): Promis
 
   // Re-review fix 2: a marker an earlier, crashed swap left is never removed by this run's refusals.
   const createdMarker = !existsSync(marker);
+  const drain = createdMarker && input.drain ? await input.drain() : undefined;
+  if (drain && !drain.ok) throw new Error([...drain.reasons, ...drain.recovery, 'Nothing was stopped.'].join(' '));
   if (createdMarker)
     writeFileSync(
       marker,
@@ -744,6 +752,13 @@ export async function promoteCoordinator(input: PromoteCoordinatorInput): Promis
     // Nothing was swapped by this run.
     if (createdMarker) rmSync(marker, { force: true });
     throw err;
+  } finally {
+    // The service is down, so no job can start; the store is not swapped yet.
+    try {
+      drain?.release();
+    } catch {
+      /* the drain goes stale with this process */
+    }
   }
   for (;;) {
     try {
