@@ -40,7 +40,7 @@ import { builtinPackRegistry } from './packs.ts';
 import { monthStart, type CloudSpend } from './cloud-budget.ts';
 import { parsePrices, type Price, type UsageObservation } from './model-usage.ts';
 import type { ProcessClient } from './process-client.ts';
-import type { QueueNext, QueueStore } from './queue-store.ts';
+import type { QueueBatch, QueueNext, QueueStore } from './queue-store.ts';
 import type { PromptMetrics } from './prompt-samples.ts';
 import { RpcFault, type Method } from './rpc.ts';
 import type { ExternalTools } from './runtime-api.ts';
@@ -489,6 +489,18 @@ export async function readQueueNext(
   if (view.state !== 'ready')
     throw new Error(`The live index cannot be read (${'reason' in view ? view.reason : view.state}): nothing frozen.`);
   return queues.next(queue, view.graph.nodes);
+}
+
+/** F-170-T15: Confirm batch: the night queue's drafts packed by their hours from `work_graph`; refused unread. */
+export async function readQueueConfirm(
+  options: { home?: string; toolsProcess: () => ProcessClient },
+  queues: QueueStore,
+  queue: number,
+): Promise<QueueBatch> {
+  const view = await readLiveIndexGraph(options);
+  if (view.state !== 'ready')
+    throw new Error(`The live index cannot be read (${'reason' in view ? view.reason : view.state}): nothing frozen.`);
+  return queues.confirmNight(queue, view.graph.nodes);
 }
 
 /** F-171-T01: the agenda of the day, or why the work graph it is built from cannot be read. */

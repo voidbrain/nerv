@@ -13,6 +13,7 @@ import {
   type Speed,
 } from '../../src/forecast.ts';
 import type { WorkGraphGoal, WorkGraphNode } from '../../src/live-index.ts';
+import type { NightPlan } from '../../src/night-queue.ts';
 import { Session } from './session.ts';
 
 /** Where the settings lived on this device before F-170-T10: read once, moved to the service, then removed. */
@@ -28,14 +29,17 @@ function legacy(): Partial<ForecastSettings> {
 }
 
 /**
- * F-170-T17, F-170-T10: the forecast settings the owner saved (queues, hours a day, the night queue, kept sessions),
+ * F-170-T17, F-170-T10: the forecast settings the owner saved (queues, hours a day, kept sessions),
  * shared by the Timeline and Your turn, so a session kept or moved in one shows in the other at once, and kept in
  * NERV's SQLite (`/api/live-index/forecast-settings`), so every device and the service read one calendar.
  */
 @Service()
 export class ForecastStore {
   private readonly session = inject(Session);
+  /** F-170-T15: with the night queues read from NERV's queue state (`nights`), never saved with the settings. */
   readonly saved = signal<Partial<ForecastSettings>>({});
+  /** F-170-T15: why the last night queue change was refused, in the service's words; empty when it went through. */
+  readonly nightError = signal('');
   /** The last save did not reach the service: the change holds on this page only. */
   readonly unsaved = signal(false);
   /** F-170-T04: counts the baselines saved on this page, so the Timeline reads the list again. */
@@ -66,26 +70,54 @@ export class ForecastStore {
         if (v.state === 'ready' && v.repos) this.landingRepos.set(v.repos);
       })
       .catch(() => this.landingHours.set(null));
+    void this.loadNights();
     try {
       const stored = (await this.session.request('live-index/forecast-settings')) as Partial<ForecastSettings>;
       const old = legacy();
       if (!Object.keys(stored).length && Object.keys(old).length) await this.put(old);
-      else this.saved.set(stored);
+      else this.saved.update((s) => ({ ...stored, ...(s.nights ? { nights: s.nights } : {}) }));
       localStorage.removeItem(LEGACY_KEY);
     } catch {
       /* not read: the forecast uses its measured defaults until a save */
     }
   }
 
+  /** F-170-T15: the night queues with their batch and drafts (GET /api/queues/nights), beside the saved settings. */
+  private async loadNights(): Promise<void> {
+    try {
+      const { nights } = (await this.session.request('queues/nights')) as { nights: NightPlan[] };
+      this.saved.update((s) => ({ ...s, nights }));
+    } catch {
+      /* not read: no night queue is drawn */
+    }
+  }
+
+  /** F-170-T15: marks a queue night with its runner, model and hours, or (null) makes it a day queue again. */
+  async setNight(queue: number, night: Pick<NightPlan, 'runner' | 'model' | 'from' | 'to'> | null): Promise<void> {
+    try {
+      await this.session.request(
+        `queues/${queue}/night`,
+        night ? { method: 'PUT', body: JSON.stringify(night) } : { method: 'DELETE' },
+      );
+      this.nightError.set('');
+    } catch (e) {
+      this.nightError.set(e instanceof Error ? e.message : String(e));
+    }
+    await this.loadNights();
+  }
+
   private async put(next: Partial<ForecastSettings>): Promise<void> {
     this.saved.set(next);
+    // F-170-T15: the night queues are the queue state's, not the settings'.
+    const { nights, ...settings } = next;
     try {
-      this.saved.set(
-        (await this.session.request('live-index/forecast-settings', {
+      this.saved.set({
+        ...((await this.session.request('live-index/forecast-settings', {
           method: 'PUT',
-          body: JSON.stringify(next),
-        })) as Partial<ForecastSettings>,
-      );
+          body: JSON.stringify(settings),
+        })) as Partial<ForecastSettings>),
+        ...(nights ? { nights } : {}),
+      });
       this.unsaved.set(false);
     } catch {
       this.unsaved.set(true);

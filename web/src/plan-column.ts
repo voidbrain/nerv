@@ -244,10 +244,6 @@ export class PlanColumn {
   readonly working = input<ReadonlyMap<string, WorkingMarker>>(new Map());
   /** Today as YYYY-MM-DD, where the calendar opens. */
   readonly today = input.required<string>();
-  /** The night runs' model, shown on their chips. */
-  readonly model = input('');
-  /** F-181-T38: the night queue's hours, what a night holds ("1 of 3 h"). */
-  readonly nightHours = input(0);
   /** F-181-T26: beside the river the column can widen; full screen it cannot. */
   readonly canWiden = input(false);
   /** F-181-T26: the column widened (the river keeps it on this device). */
@@ -345,7 +341,7 @@ export class PlanColumn {
               date: g.day,
               items: this.items(g),
               hours: g.hours,
-              model: this.model(),
+              model: g.model,
               state: 'planned' as const,
             },
           ]
@@ -366,7 +362,7 @@ export class PlanColumn {
     const t = this.t();
     const lang = this.language();
     const at = formatDate(new Date(g.start).toISOString(), lang);
-    const fill = slotFill(g, this.nightHours());
+    const fill = slotFill(g);
     const end = formatDate(new Date(g.start + fill.of * 3_600_000).toISOString(), lang).time;
     const kind = g.kind === 'session' ? t.gpSession : t.gpNight;
     const title = withDay ? `${kind} ${dayLabel(g.day, lang)} ${at.time}` : `${kind} ${at.time}–${end}`;

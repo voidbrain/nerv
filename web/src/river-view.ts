@@ -297,8 +297,6 @@ function storedFlag(key: string): boolean {
             [repos]="repos()"
             [working]="working()"
             [today]="today"
-            [model]="settings().night?.model ?? ''"
-            [nightHours]="settings().night?.hours ?? 0"
             [canWiden]="!planOpen()"
             [wide]="planWide()"
             (wideChange)="keepPlanWide($event)"
@@ -863,7 +861,9 @@ export class RiverView {
   );
   private readonly plan = computed(() => this.planFor(this.settings().queues, this.forecast()));
   private planFor(queues: number, fc: Forecast): RiverPlanBatch[] {
-    return riverPlan(this.nodes(), {
+    // F-170-T15: a step on a night queue (its batch or a draft) is in no day queue's planned batch.
+    const night = new Set(fc.items.filter((i) => i.night !== undefined).map((i) => i.id));
+    return riverPlan(night.size ? this.nodes().filter((n) => !night.has(n.id)) : this.nodes(), {
       queues,
       starts: new Map(fc.items.map((i) => [i.id, i.start])),
       current: this.kept(),

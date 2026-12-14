@@ -84,6 +84,7 @@ import {
   readLiveIndexSearch,
   readModules,
   readAgenda,
+  readQueueConfirm,
   readQueueNext,
   readQueuePreview,
   type AgendaView,
@@ -157,7 +158,7 @@ import { ForecastSettingsStore } from './forecast-settings-store.ts';
 import { LiveIndexCache } from './live-index-cache.ts';
 import { LandingZoneReader, type LandingZoneView } from './landing-zone.ts';
 import { PrStateReader, type PrStateView } from './pr-state.ts';
-import { QueueStore, type QueueNext, type ServedQueueBatch } from './queue-store.ts';
+import { QueueStore, type QueueBatch, type QueueNext, type ServedQueueBatch } from './queue-store.ts';
 import { ReviewMarkStore } from './review-marks.ts';
 import { parseNewRecordRequest } from './new-record.ts';
 import { readWorkshopDoc, workshopDocText, type WorkshopDoc } from './workshop-doc.ts';
@@ -1666,6 +1667,15 @@ export class Runtime implements StoreApi {
     this.orderDrafts();
     const q = (this.queueStore ??= new QueueStore(this.healthDb!));
     return readQueueNext({ home: this.home, toolsProcess: () => this.toolsProcess() }, q, queue);
+  }
+  /** F-170-T15: the queue state, for the night queues' settings and drafts. */
+  queues(): QueueStore {
+    this.orderDrafts();
+    return (this.queueStore ??= new QueueStore(this.healthDb!));
+  }
+  /** F-170-T15: Confirm batch, packed by the hours the live index gives the drafts. */
+  queueConfirm(queue: number): Promise<QueueBatch> {
+    return readQueueConfirm({ home: this.home, toolsProcess: () => this.toolsProcess() }, this.queues(), queue);
   }
   private baselineStore?: BaselineStore;
   /** F-170-T04: the forecast's saved baselines, on the same connection as the order draft. */

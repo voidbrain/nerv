@@ -226,6 +226,10 @@ export interface StoreApi {
   landingZone?(): Promise<import('./landing-zone.ts').LandingZoneView>;
   /** F-181-T07: each queue's latest batch, for the batch river. */
   queueBatches?(): import('./queue-store.ts').ServedQueueBatch[];
+  /** F-170-T15: the queue state, for the night queues' settings and drafts. */
+  queues?(): import('./queue-store.ts').QueueStore;
+  /** F-170-T15: Confirm batch: the night queue's drafts that fit the next night become its batch. */
+  queueConfirm?(queue: number): Promise<import('./queue-store.ts').QueueBatch>;
   /** F-185-T14: freezes the queue's next batch once its batch is closed. */
   queueNext?(queue: number): Promise<import('./queue-store.ts').QueueNext>;
   /** F-169-T06: plain words on a step that waits on the owner, from the local model. */

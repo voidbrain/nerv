@@ -33,6 +33,8 @@ import { calendarMarks } from '../../src/availability.ts';
 import { FastestOrderPanel } from './fastest-order-panel.ts';
 import { GroupPanel } from './group-panel.ts';
 import { QueueForm } from './queue-form.ts';
+import { MAX_QUEUES, queueLetter, RUNNERS, runnerModels, type Runner } from '../../src/queue-runs.ts';
+import { NIGHT_FROM, NIGHT_TO } from '../../src/night-queue.ts';
 import { groupItems, nightGroup, sessionGroup, type StepGroup } from '../../src/step-groups.ts';
 import type { CodingJobSummary } from '../../src/coding-job-output.ts';
 import { workingMarker, type WorkingMarker } from '../../src/working-marker.ts';
@@ -144,29 +146,67 @@ function readKept(): { zoom: GanttZoom; rows: TimelineRows } {
       </details>
       <details class="tl-sec" data-testid="tl-sec-calendar" open>
       <summary class="tl-h">{{ t().tlCalendar }}</summary>
-      <p class="tl-bar">
-        <label
-          ><input type="checkbox" data-testid="tl-night" [checked]="!!draft().night" (change)="toggleNight($event)" />
-          {{ t().tlNight }}</label
-        >
-        @if (draft().night; as n) {
+      <!-- F-170-T15: night queues are numbered queues marked night, each with its runner, model and From/To. -->
+      <fieldset class="tl-week" data-testid="tl-nights">
+        <legend>{{ t().tlNight }}</legend>
+        @for (n of draft().nights ?? []; track n.queue) {
+          <p class="tl-bar" data-testid="tl-night-queue">
+            <span
+              >{{ t().tlNightQueue.replace('{q}', letter(n.queue)) }} · {{ n.runner }} · {{ n.model }} ·
+              {{ n.from }}–{{ n.to }}</span
+            >
+            <button type="button" class="btn" data-testid="tl-night-remove" (click)="store.setNight(n.queue, null)">
+              {{ t().tlNightRemove }}
+            </button>
+          </p>
+        }
+        <p class="tl-bar">
           <label
-            >{{ t().tlNightHours }}
-            <input
-              data-testid="tl-night-hours"
-              type="number"
-              min="0.5"
-              max="10"
-              step="0.5"
-              [value]="n.hours"
-              (change)="setNight('hours', $event)"
-          /></label>
+            >{{ t().tlNightQueueLabel }}
+            <select data-testid="tl-night-q" (change)="nightQueue.set(+$any($event.target).value)">
+              @for (q of queueNumbers; track q) {
+                <option [value]="q" [selected]="q === nightQueue()">{{ letter(q) }}</option>
+              }
+            </select></label
+          >
+          <label
+            >{{ t().tlNightRunner }}
+            <select data-testid="tl-night-runner" (change)="pickRunner($any($event.target).value)">
+              @for (r of runners; track r) {
+                <option [value]="r" [selected]="r === nightRunner()">{{ r }}</option>
+              }
+            </select></label
+          >
           <label
             >{{ t().tlNightModel }}
-            <input data-testid="tl-night-model" class="wide" [value]="n.model" (change)="setNight('model', $event)"
+            <select data-testid="tl-night-model" (change)="nightModel.set($any($event.target).value)">
+              @for (m of nightModels(); track m) {
+                <option [value]="m" [selected]="m === nightModel()">{{ m }}</option>
+              }
+            </select></label
+          >
+          <label
+            >{{ t().tlNightFrom }}
+            <input
+              data-testid="tl-night-from"
+              type="time"
+              [value]="nightFrom()"
+              (change)="nightFrom.set($any($event.target).value)"
           /></label>
+          <label
+            >{{ t().tlNightTo }}
+            <input
+              data-testid="tl-night-to"
+              type="time"
+              [value]="nightTo()"
+              (change)="nightTo.set($any($event.target).value)"
+          /></label>
+          <button type="button" class="btn" data-testid="tl-night-save" (click)="saveNight()">{{ t().tlNightSave }}</button>
+        </p>
+        @if (store.nightError(); as e) {
+          <p class="tl-bar" role="alert" data-testid="tl-night-error">{{ e }}</p>
         }
-      </p>
+      </fieldset>
       <fieldset class="tl-week" data-testid="tl-weekly-off">
         <legend>{{ t().tlWeeklyOff }}</legend>
         @for (d of weekdays(); track d.day) {
@@ -592,13 +632,16 @@ export class TimelineView {
       time: sessionTime(s.time ?? this.defaultTime, s.minutes),
     })),
   );
+  /** F-170-T15: each night queue's nights from its From to its To, the hours left as a slot to fill. */
   protected readonly calNights = computed<CalendarNightSlot[]>(() =>
     this.shownForecast().nights.map((n) => ({
-      id: 'night-' + n.day,
+      id: nightGroup(n, []).id,
       date: n.day,
       items: groupItems(n.items, this.allNodes(), this.repos()),
       hours: n.hours,
-      model: this.draft().night?.model ?? '',
+      model: n.model,
+      time: { start: n.from, end: n.to },
+      free: Math.max(0, Math.round((n.length - n.hours) * 10) / 10),
     })),
   );
   /** F-181-T10: the session or night picked on the calendar, by the calendar's id; its group panel opens under it. */
@@ -744,20 +787,29 @@ export class TimelineView {
     this.store.confirm(ids, day, undefined, this.keepTime());
   }
 
-  protected toggleNight(e: Event): void {
-    const on = (e.target as HTMLInputElement).checked;
-    this.edit({ night: on ? { hours: 6, model: 'local' } : null });
+  /** F-170-T15: the night queue form: which queue, its runner, a model from that runner's list, From and To. */
+  protected readonly queueNumbers = Array.from({ length: MAX_QUEUES }, (_, i) => i + 1);
+  protected readonly runners = RUNNERS;
+  protected readonly letter = queueLetter;
+  protected readonly nightQueue = signal(MAX_QUEUES);
+  protected readonly nightRunner = signal<Runner>('claude');
+  protected readonly nightModels = computed(() => runnerModels(this.nightRunner()));
+  protected readonly nightModel = signal('default');
+  protected readonly nightFrom = signal(NIGHT_FROM);
+  protected readonly nightTo = signal(NIGHT_TO);
+
+  protected pickRunner(runner: Runner): void {
+    this.nightRunner.set(runner);
+    this.nightModel.set('default');
   }
 
-  protected setNight(key: 'hours' | 'model', e: Event): void {
-    const night = this.draft().night;
-    if (!night) return;
-    const raw = (e.target as HTMLInputElement).value;
-    if (key === 'hours') {
-      const v = Number(raw);
-      if (!Number.isFinite(v) || v <= 0) return;
-      this.edit({ night: { ...night, hours: v } });
-    } else this.edit({ night: { ...night, model: raw.trim().slice(0, 60) || 'local' } });
+  protected saveNight(): void {
+    void this.store.setNight(this.nightQueue(), {
+      runner: this.nightRunner(),
+      model: this.nightModel(),
+      from: this.nightFrom(),
+      to: this.nightTo(),
+    });
   }
 
   private edit(part: Partial<ForecastSettings>): void {

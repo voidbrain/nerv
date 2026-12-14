@@ -9,6 +9,7 @@ import { isOwnersStep, type WorkGraphNode } from './live-index.ts';
 import type { WorkshopArea } from './workshop-areas.ts';
 import { sessionAllowed } from './availability.ts';
 import type { QueueRun } from './queue-runs.ts';
+import { nightAfter, nightAt, nightLength, packNights, type NightPlan } from './night-queue.ts';
 
 const DAY = 86_400_000;
 /** The owner's evening session (owner decision 2, F-170-T08): starts at 19:00 local time, 30 minutes long. */
@@ -23,8 +24,11 @@ export interface ForecastSettings {
   queues: number;
   /** Agent hours one queue delivers per calendar day. */
   hoursPerDay: number;
-  /** F-170-T03: the night queue: agent hours it runs each night from 23:00, and on which model; null when off. */
-  night?: { hours: number; model: string } | null;
+  /**
+   * F-170-T15: the night queues from NERV's queue state (GET /api/queues/nights), read beside the settings and never
+   * saved with them: only their confirmed batch and their drafts run at night; no other step is placed on a night.
+   */
+  nights?: readonly NightPlan[];
   /** F-170-T03: the owner's own session days (YYYY-MM-DD) by step id: confirmed, never moved by the forecast. */
   confirmed?: Readonly<Record<string, string>>;
   /** F-170-T30: the time of day (HH:MM) a kept step's session starts, by step id; 19:00 when it has none. */
@@ -48,9 +52,6 @@ export interface ForecastPlan {
   /** The owner's queues (positions.queues, F-185-T02): a step in one runs on that queue, in that queue's order. */
   queues?: readonly (readonly string[])[];
 }
-
-/** F-170-T03: night runs start at 23:00 local time. */
-export const NIGHT_HOUR = 23;
 
 export interface Speed {
   /** Agent hours per day of one queue: the last 14 days' total over the queues that ran; null when nothing landed. */
@@ -78,8 +79,11 @@ export interface ForecastItem {
   areaRank: number | null;
   pinned: boolean;
   lane: 'agent' | 'owner';
-  /** 1-based queue for agent steps; 0 for the owner's sessions; -1 for the night queue. */
+  /** 1-based queue for agent steps; 0 for the owner's sessions; -1 for a night queue (named by `night`). */
   queue: number;
+  /** F-170-T15: the night queue that runs it, and whether it is still a draft waiting for the owner's Confirm. */
+  night?: number;
+  draft?: boolean;
   start: number;
   /** Landing with the median ratio, and with the 80th percentile. */
   end: number;
@@ -100,9 +104,18 @@ export interface ForecastSession {
   confirmed: boolean;
 }
 
+/** F-170-T15: one night of a night queue: its start, its steps (drafts among them) and the hours they fill. */
 export interface ForecastNight {
+  queue: number;
   day: string;
+  /** The night's start (epoch ms) and its From and To, HH:MM; its length in hours. */
+  start: number;
+  from: string;
+  to: string;
+  length: number;
+  model: string;
   items: string[];
+  drafts: string[];
   hours: number;
 }
 
@@ -172,46 +185,14 @@ function timeOf(t: number): string {
   return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
 }
 
-/** When the night queue, free from `from`, finishes `hours` of work in nights of `perNight` hours from 23:00. */
-function nightRun(from: number, hours: number, perNight: number, used: Map<number, number>) {
-  let night = new Date(from);
-  night.setHours(NIGHT_HOUR, 0, 0, 0);
-  // Before 23:00, the night that began yesterday may still be running (03:00 is inside it).
-  if (night.getTime() > from && from < night.getTime() - DAY + perNight * 3_600_000)
-    night = new Date(night.getTime() - DAY);
-  else if (night.getTime() + perNight * 3_600_000 <= from) night = new Date(night.getTime() + DAY);
-  let left = hours;
-  let start = -1;
-  let end = night.getTime();
-  const nights: { at: number; hours: number }[] = [];
-  for (let guard = 0; guard < 400; guard++) {
-    const at = night.getTime();
-    const done = used.get(at) ?? 0;
-    const room = perNight - done;
-    if (room > 0) {
-      const begin = Math.max(at + done * 3_600_000, from);
-      const take = Math.min(room, left, (at + perNight * 3_600_000 - begin) / 3_600_000);
-      if (take > 0) {
-        if (start < 0) start = begin;
-        used.set(at, done + take);
-        nights.push({ at, hours: take });
-        left -= take;
-        end = begin + take * 3_600_000;
-      }
-    }
-    if (left <= 1e-9) break;
-    night = new Date(at + DAY);
-  }
-  return { start: start < 0 ? end : start, end, nights };
-}
-
 type Slot = {
   start: number;
   end: number;
   queue: number;
   atLeast: boolean;
   session?: number;
-  nights?: { at: number; hours: number }[];
+  /** F-170-T15: the night queue and the night (its start) a step runs in. */
+  night?: { queue: number; at: number; draft: boolean };
   missed?: string;
 };
 
@@ -244,10 +225,35 @@ function schedule(
   };
   const sessionUsed = new Map<number, number>();
   const msPerHour = DAY / Math.max(0.1, settings.hoursPerDay);
-  const nightUsed = new Map<number, number>();
-  let nightFree = now;
-  let nightAtLeast = false;
+  // F-170-T15: first each night queue's confirmed batch, from the night running now, then its drafts, from the next
+  // night not started, each in the first night with room for its hours (as Confirm batch packs them).
+  const byId = new Map(open.map((n) => [n.id, n]));
+  for (const plan of settings.nights ?? []) {
+    const used = new Map<number, number>();
+    const place = (ids: readonly string[], first: number, draft: boolean) => {
+      const steps = ids.filter((id) => byId.has(id) && !out.has(id) && !isOwnersStep(byId.get(id)!));
+      const hours = steps.map((id) => stepHours(byId.get(id)!));
+      packNights(
+        steps.map((id, i) => ({ id, hours: hours[i]! })),
+        plan,
+        first,
+        used,
+      ).forEach((p, i) => {
+        const n = byId.get(p.step)!;
+        out.set(p.step, {
+          start: p.start,
+          end: p.start + (hours[i] ?? 0) * ratio * 3_600_000,
+          queue: -1,
+          atLeast: hours[i] === null || n.estimateMissing,
+          night: { queue: plan.queue, at: p.night, draft },
+        });
+      });
+    };
+    place(plan.batch?.steps ?? [], nightAt(plan, now), false);
+    place(plan.drafts, nightAfter(plan, now), true);
+  }
   for (const n of open) {
+    if (out.has(n.id)) continue;
     let ready = now;
     let atLeast = false;
     for (const dep of n.dependsOn) {
@@ -291,20 +297,6 @@ function schedule(
       for (let i = 1; i < set; i++) if (Math.max(free[i]!.at, ready) < Math.max(free[q]!.at, ready)) q = i;
     const start = Math.max(free[q]!.at, ready);
     const end = start + (hours ?? 0) * ratio * msPerHour;
-    const night = settings.night;
-    if (night && night.hours > 0 && kept === undefined) {
-      // The night queue takes the step only when it lands it sooner; it never takes the owner's steps.
-      const trial = new Map(nightUsed);
-      const run = nightRun(Math.max(nightFree, ready), (hours ?? 0) * ratio, night.hours, trial);
-      if (run.end < end) {
-        for (const [k, v] of trial) nightUsed.set(k, v);
-        const less: boolean = atLeast || unknown || nightAtLeast;
-        nightFree = run.end + landed(-1, n.repo);
-        nightAtLeast = less;
-        out.set(n.id, { start: run.start, end: run.end, queue: -1, atLeast: less, nights: run.nights });
-        continue;
-      }
-    }
     const less = atLeast || unknown || free[q]!.atLeast;
     free[q] = { at: end + landed(q, n.repo), atLeast: less };
     out.set(n.id, { start, end, queue: q + 1, atLeast: less });
@@ -374,6 +366,7 @@ export function forecast(
       pinned: n.pinned,
       lane: isOwnersStep(n) ? 'owner' : 'agent',
       queue: l.queue,
+      ...(l.night ? { night: l.night.queue, ...(l.night.draft ? { draft: true } : {}) } : {}),
       start: l.start,
       end: l.end,
       endHigh: Math.max(l.end, high.get(n.id)!.end),
@@ -383,7 +376,27 @@ export function forecast(
     };
   });
   const sessions = new Map<number, ForecastSession>();
-  const nights = new Map<number, ForecastNight>();
+  // F-170-T15: each night queue's next night shows even when empty: its free hours are a slot to fill.
+  const nights = new Map<string, ForecastNight>();
+  const nightOf = (queue: number, at: number): ForecastNight => {
+    const key = `${queue}:${at}`;
+    const plan = settings.nights!.find((p) => p.queue === queue)!;
+    const night = nights.get(key) ?? {
+      queue,
+      day: isoDay(at),
+      start: at,
+      from: plan.from,
+      to: plan.to,
+      length: nightLength(plan),
+      model: plan.model,
+      items: [],
+      drafts: [],
+      hours: 0,
+    };
+    nights.set(key, night);
+    return night;
+  };
+  for (const plan of settings.nights ?? []) nightOf(plan.queue, nightAt(plan, now));
   for (const n of open) {
     const l = low.get(n.id)!;
     if (l.session !== undefined) {
@@ -400,17 +413,17 @@ export function forecast(
       s.confirmed &&= !!settings.confirmed?.[n.id] && !l.missed;
       sessions.set(l.session, s);
     }
-    for (const part of l.nights ?? []) {
-      const night = nights.get(part.at) ?? { day: isoDay(part.at), items: [], hours: 0 };
+    if (l.night) {
+      const night = nightOf(l.night.queue, l.night.at);
       night.items.push(n.id);
-      night.hours = Math.round((night.hours + part.hours) * 10) / 10;
-      nights.set(part.at, night);
+      if (l.night.draft) night.drafts.push(n.id);
+      night.hours = Math.round((night.hours + (stepHours(n) ?? 0)) * 10) / 10;
     }
   }
   return {
     items,
     sessions: [...sessions.entries()].sort((a, b) => a[0] - b[0]).map(([, s]) => s),
-    nights: [...nights.entries()].sort((a, b) => a[0] - b[0]).map(([, n]) => n),
+    nights: [...nights.values()].sort((a, b) => a.start - b.start || a.queue - b.queue),
     last: items.length ? Math.max(...items.map((i) => i.endHigh)) : null,
   };
 }

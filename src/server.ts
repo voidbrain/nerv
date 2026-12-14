@@ -833,6 +833,34 @@ export function makeServer(
           return;
         }
         reply(200, await store.queueNext(Number(path.split('/')[3])));
+      } else if (/^\/api\/queues\/(nights|\d{1,2}\/(night|drafts|confirm))$/.test(path)) {
+        // F-170-T15: night queues (a numbered queue marked night): its settings, its drafts (Run at night, Remove) and
+        // Confirm batch; every change needs the admin token or an owner session.
+        if (!store.queues) {
+          reply(404, { error: 'Queue state unavailable.' });
+          return;
+        }
+        const queues = store.queues();
+        const [, , , n, what] = path.split('/');
+        const queue = Number(n);
+        const step = url.searchParams.get('step');
+        if ([...url.searchParams.keys()].some((k) => k !== 'step' || what !== 'drafts' || req.method !== 'DELETE'))
+          throw new Error('Unknown night queue query.');
+        if (req.method === 'GET' && n === 'nights') reply(200, { nights: queues.nightPlans() });
+        else if (req.method === 'PUT' && what === 'night')
+          reply(200, { night: queues.setNight(queue, await body(req, 2000)) });
+        else if (req.method === 'DELETE' && what === 'night') {
+          queues.clearNight(queue);
+          reply(200, { nights: queues.nightPlans() });
+        } else if (req.method === 'POST' && what === 'drafts') {
+          const b = await body(req, 2000);
+          if (Object.keys(b).some((k) => k !== 'step')) throw new Error('A draft takes a step.');
+          reply(200, { drafts: queues.addDraft(queue, b.step as string) });
+        } else if (req.method === 'DELETE' && what === 'drafts' && step !== null)
+          reply(200, { drafts: queues.removeDraft(queue, step) });
+        else if (req.method === 'POST' && what === 'confirm' && store.queueConfirm)
+          reply(200, { batch: await store.queueConfirm(queue) });
+        else reply(405, { error: 'Method not allowed.' });
       } else if (req.method === 'GET' && path === '/api/queues') {
         // F-164-T12: each queue's closed batch and its next step, a preview.
         if ([...url.searchParams.keys()].some((k) => k !== 'count')) throw new Error('Unknown queues query.');
