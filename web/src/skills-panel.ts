@@ -58,15 +58,6 @@ const POLL_MS = 60_000;
       display: block;
       min-width: 0;
     }
-    nerv-panel {
-      --bx-text: var(--text);
-      --bx-text-muted: var(--muted);
-      --bx-border: var(--border);
-      --bx-accent: var(--accent);
-      --bx-on-accent: var(--brand-fg);
-      --bx-surface: var(--panel);
-      --bx-surface-raised: var(--panel2);
-    }
     .meta {
       margin: 0;
       font-size: 13px;

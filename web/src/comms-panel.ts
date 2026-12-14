@@ -74,24 +74,9 @@ interface Shown extends CommsLine {
         --bx-font-size-md: var(--control-font);
       }
     }
-    /* bx-message and bx-composer read the Bricks tokens: map them to the workspace's. */
+    /* The slash-command list on the panel. */
     nerv-panel {
-      --bx-text: var(--text);
-      --bx-text-muted: var(--muted);
-      --bx-message-muted: var(--muted);
-      --bx-accent: var(--accent);
-      --bx-on-accent: var(--brand-fg);
-      --bx-ok: var(--ok);
-      --bx-warn: var(--warn);
-      --bx-danger: var(--danger);
-      --bx-control-bg: var(--bg);
-      --bx-control-fg: var(--text);
-      --bx-control-border: var(--border);
-      --bx-border: var(--border);
-      --bx-surface-raised: var(--panel2);
       --bx-listbox-bg: var(--panel);
-      --bx-listbox-border: var(--border);
-      --bx-listbox-active: var(--accent);
     }
     .log {
       display: flex;

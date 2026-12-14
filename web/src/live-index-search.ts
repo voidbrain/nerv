@@ -132,16 +132,7 @@ export interface SearchFound {
     :host {
       display: block;
       min-width: 0;
-      --bx-control-border: var(--border);
-      --bx-control-fg: var(--text);
-      --bx-control-bg: var(--bg);
-      --bx-text: var(--text);
-      --bx-text-muted: var(--muted);
       --bx-listbox-bg: var(--panel2);
-      --bx-listbox-border: var(--border);
-      --bx-listbox-active: var(--accent);
-      --bx-accent: var(--accent);
-      --bx-on-accent: var(--brand-fg);
     }
     /* A phone or touch screen reads 16 px in every field, so iOS does not zoom in. */
     @media (max-width: 850px), (pointer: coarse) {
@@ -545,8 +536,6 @@ export class LiveIndexSearch {
     bx-dialog {
       --bx-dialog-width: 1200px;
       --bx-dialog-bg: var(--panel);
-      --bx-dialog-fg: var(--text);
-      --bx-dialog-border: var(--border);
       --bx-dialog-backdrop: color-mix(in srgb, var(--bg) 70%, transparent);
     }
     .doc-body {

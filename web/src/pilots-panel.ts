@@ -86,22 +86,6 @@ const BADGE_TONE: Record<PilotTab, 'info' | 'warn' | 'ok' | 'neutral'> = {
       display: block;
       min-width: 0;
     }
-    /* The Bricks pieces read the Bricks tokens: map them to the workspace's. */
-    nerv-panel {
-      --bx-text: var(--text);
-      --bx-text-muted: var(--muted);
-      --bx-border: var(--border);
-      --bx-accent: var(--accent);
-      --bx-on-accent: var(--brand-fg);
-      --bx-on-status: var(--brand-fg);
-      --bx-info: var(--accent);
-      --bx-ok: var(--ok);
-      --bx-warn: var(--warn);
-      --bx-danger: var(--danger);
-      --bx-surface: var(--panel);
-      --bx-surface-raised: var(--panel2);
-      --bx-surface-sunken: var(--bg);
-    }
     .meta {
       margin: 0;
       font-size: 13px;

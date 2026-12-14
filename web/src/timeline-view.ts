@@ -266,25 +266,11 @@ function sessionTime(start: string, minutes: number): { start: string; end: stri
     </div>
   `,
   styles: `
-    /* bx-gantt reads the Bricks tokens: map them to the workspace's (as the Summary's charts do). */
     .tl {
       padding: 8px;
       font-size: 0.85rem;
       color: var(--text);
-      --bx-text: var(--text);
-      --bx-text-muted: var(--muted);
-      --bx-border: var(--border);
-      --bx-control-border: var(--border);
-      --bx-surface: var(--panel);
-      --bx-surface-raised: var(--panel2);
-      --bx-surface-sunken: var(--bg);
-      --bx-accent: var(--accent);
-      --bx-on-accent: var(--brand-fg);
       /* text on the ok, warn and danger bars: dark on the dark themes' bright status colours, light on the light theme's */
-      --bx-on-status: var(--brand-fg);
-      --bx-ok: var(--ok);
-      --bx-warn: var(--warn);
-      --bx-danger: var(--danger);
     }
     .tl-group {
       max-block-size: 60vh;
@@ -378,11 +364,6 @@ function sessionTime(start: string, minutes: number): { start: string; end: stri
       display: block;
       position: relative;
       margin-bottom: 8px;
-      --bx-data-table-bg: var(--panel2);
-      --bx-data-table-fg: var(--text);
-      --bx-data-table-border: var(--border);
-      --bx-data-table-header-fg: var(--muted);
-      --bx-data-table-sort: var(--accent);
       --bx-data-table-padding: 4px 8px;
     }
   `,

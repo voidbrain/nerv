@@ -55,12 +55,6 @@ const EVERY_MS = 60_000;
       list-style: none;
       font-size: 12px;
       color: var(--muted);
-      --bx-ok: var(--ok);
-      --bx-warn: var(--warn);
-      --bx-danger: var(--danger);
-      --bx-text: var(--text);
-      --bx-border: var(--border);
-      --bx-surface-raised: var(--panel2);
     }
     li {
       display: inline-flex;

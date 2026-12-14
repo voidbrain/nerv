@@ -94,23 +94,9 @@ const POLL_MS = 15_000;
       display: block;
       min-width: 0;
     }
-    /* The Bricks pieces read the Bricks tokens: map them to the workspace's. */
+    /* The disclosures in the accent. */
     nerv-panel {
-      --bx-text: var(--text);
-      --bx-text-muted: var(--muted);
-      --bx-border: var(--border);
-      --bx-accent: var(--accent);
-      --bx-on-accent: var(--brand-fg);
-      --bx-danger: var(--danger);
-      /* text on the danger button: dark on the dark themes' bright status colours, light on the light theme's */
-      --bx-on-status: var(--brand-fg);
-      --bx-surface: var(--panel);
-      --bx-surface-raised: var(--panel2);
       --bx-disclosure-fg: var(--accent);
-      /* the fact fields (bx-input) paint these; Bricks resolves them on :root to its light base */
-      --bx-control-bg: var(--bg);
-      --bx-control-fg: var(--text);
-      --bx-control-border: var(--border);
     }
     /* A phone or touch screen reads 16 px in every field, so iOS does not zoom in. */
     @media (max-width: 850px), (pointer: coarse) {

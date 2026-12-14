@@ -14,13 +14,15 @@ input[type=checkbox]{display:inline-block;width:auto;margin:0;padding:0;accent-c
 @media (max-width:640px){html.wg-sheet-open nerv-app{visibility:hidden}html.wg-sheet-open .wg-panel{visibility:visible}}
 /* F-166-T15: a date never breaks across lines (its screen-reader text sits beside it, src/dates.ts). */
 time{white-space:nowrap}
-/* F-130-T20: Bricks' sortable list reads the Bricks tokens: map them to the workspace's, where the list sits. */
-bx-sortable-list{--bx-text:var(--text);--bx-text-muted:var(--muted);--bx-sortable-item-bg:var(--panel);--bx-sortable-border:var(--border);--bx-sortable-active:var(--accent);--bx-control-bg:var(--panel2);--bx-control-fg:var(--text);--bx-control-border:var(--border)}
-/* B-299-T01: Bricks declares its tab tokens on :root, so they keep its light base and blue accent whatever the panel maps; declared again on the tabs, they read the panel's --bx-… map (Pilots, Skills, Bases). */
-bx-tabs{--bx-tabs-tab-bg:var(--bx-surface-raised);--bx-tabs-tab-fg:var(--bx-text);--bx-tabs-tab-border:var(--bx-border);--bx-tabs-active-bg:var(--bx-accent);--bx-tabs-active-fg:var(--bx-on-accent);--bx-tabs-active-border:var(--bx-accent)}
-/* F-130-T23: Bricks' draft bar reads the Bricks tokens: map them to the workspace's, where the bar sits. */
-bx-draft-bar{--bx-text:var(--text);--bx-text-muted:var(--muted);--bx-border:var(--border);--bx-control-border:var(--border);--bx-surface-raised:var(--panel2);--bx-accent:var(--accent);--bx-on-accent:var(--brand-fg);--bx-danger:var(--warn)}
+/* B-299-T02: the one Bricks token map. The page root (the shell) is Bricks' data-bx-host, so every Bricks part resolves its component tokens from these, in every theme, mode and accent; a component never copies them (test/bricks-tokens.test.ts). */
+[data-bx-host]{--bx-text:var(--text);--bx-text-muted:var(--muted);--bx-border:var(--border);--bx-surface:var(--panel);--bx-surface-raised:var(--panel2);--bx-surface-sunken:var(--bg);--bx-accent:var(--accent);--bx-focus:var(--accent);--bx-on-accent:var(--brand-fg);--bx-on-status:var(--brand-fg);--bx-brand-bg:var(--brand-bg);--bx-brand-fg:var(--brand-fg);--bx-ok:var(--ok);--bx-warn:var(--warn);--bx-danger:var(--danger);--bx-info:var(--info);--bx-series-green:var(--green);--bx-series-orange:var(--orange);--bx-series-blue:var(--blue);--bx-series-violet:var(--eva01)}
+/* B-318: the chat popover on the panel, its fields sunken to the raised surface, its errors in the warning colour. */
+nerv-workshop-chat{--bx-surface-raised:var(--panel);--bx-surface-sunken:var(--panel2);--bx-danger:var(--warn)}
+/* Pilots and Bases: their information marks in the accent. */
+:is(nerv-bases-panel,nerv-pilots-panel) nerv-panel{--bx-info:var(--accent)}
+/* F-130-T20: the sortable list's items on the panel and its fields on the raised surface. */
+bx-sortable-list{--bx-sortable-item-bg:var(--panel);--bx-control-bg:var(--panel2)}
+/* F-130-T23: the draft bar's discard in the theme's warning colour. */
+bx-draft-bar{--bx-danger:var(--warn)}
 /* F-194-T01: under Mono (Bricks' mono) emoji take their text glyph where the platform has one, and pictures render in greys. */
 .dash[data-accent='mono']{font-variant-emoji:text}.dash[data-accent='mono'] :is(img,picture,video,canvas){filter:grayscale(1)}
-/* F-196-T03: the loading skeleton and the refresh spinner on the workspace tokens. */
-bx-skeleton,bx-spinner{--bx-text:var(--text);--bx-text-muted:var(--muted);--bx-border:var(--border);--bx-surface-raised:var(--panel2);--bx-accent:var(--accent)}

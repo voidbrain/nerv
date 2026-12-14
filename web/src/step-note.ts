@@ -37,10 +37,6 @@ import { Language } from './language.ts';
   styles: `
     :host {
       display: block;
-      --bx-control-border: var(--border);
-      --bx-control-fg: var(--text);
-      --bx-control-bg: var(--bg);
-      --bx-text-muted: var(--muted);
     }
     /* A phone or touch screen reads 16 px in every field, so iOS does not zoom in. */
     @media (max-width: 850px), (pointer: coarse) {

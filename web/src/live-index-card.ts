@@ -633,9 +633,7 @@ function readSideHidden(): boolean {
       display: block;
       margin: 0 0 8px;
       color: var(--text);
-      --bx-text: var(--text);
       --bx-disclosure-fg: var(--warn);
-      --bx-accent: var(--accent);
     }
     .wg-problem-list {
       margin: 4px 0 0;
@@ -744,13 +742,8 @@ function readSideHidden(): boolean {
       flex: 1 1 auto;
       min-width: 0;
       --bx-control-border: transparent;
-      --bx-control-fg: var(--text);
       --bx-control-bg: var(--panel2);
-      --bx-text: var(--text);
-      --bx-text-muted: var(--muted);
       --bx-listbox-bg: var(--panel2);
-      --bx-listbox-border: var(--border);
-      --bx-listbox-active: var(--accent);
       font-size: var(--control-font, 13px);
     }
     .wg-sr {

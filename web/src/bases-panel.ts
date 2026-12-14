@@ -84,20 +84,8 @@ const POLL_MS = 10_000;
       display: block;
       min-width: 0;
     }
-    /* The Bricks pieces read the Bricks tokens: map them to the workspace's. */
+    /* The disclosures in the accent. */
     nerv-panel {
-      --bx-text: var(--text);
-      --bx-text-muted: var(--muted);
-      --bx-border: var(--border);
-      --bx-accent: var(--accent);
-      --bx-on-accent: var(--brand-fg);
-      --bx-on-status: var(--brand-fg);
-      --bx-info: var(--accent);
-      --bx-ok: var(--ok);
-      --bx-warn: var(--warn);
-      --bx-surface: var(--panel);
-      --bx-surface-raised: var(--panel2);
-      --bx-surface-sunken: var(--bg);
       --bx-disclosure-fg: var(--accent);
     }
     .meta {

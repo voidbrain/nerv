@@ -102,6 +102,9 @@ const ACCENT_KEY = {
     class: 'dash',
     '[class.ws]': 'workshop',
     '[style]': 'theme.tokens()',
+    // B-299-T02: the one Bricks token map (styles.css) sits here, the root of every page, so each Bricks part resolves
+    // its tokens from the workspace's, never from Bricks' light base.
+    'data-bx-host': '',
     '[attr.data-theme]': 'theme.choice().theme',
     '[attr.data-accent]': 'theme.choice().accent',
   },
@@ -312,9 +315,6 @@ const ACCENT_KEY = {
     /* Bricks stat drawn with the workspace tokens, so it looks as the old nerv-stat did. */
     bx-stat {
       --bx-stat-bg: var(--panel2);
-      --bx-stat-fg: var(--text);
-      --bx-stat-muted: var(--muted);
-      --bx-stat-border: var(--border);
       --bx-stat-padding: 10px 12px;
       --bx-stat-radius: 6px;
       --bx-line-height-tight: normal;

@@ -484,7 +484,6 @@ function readRiverLines(): boolean {
         #view
         class="wg-view"
         data-testid="wg-view"
-        data-bx-host
         [class.fill]="fill()"
         [style.max-height.px]="fill() && narrow() ? viewMax() : null"
       >
@@ -1579,15 +1578,8 @@ function readRiverLines(): boolean {
         min-height: 0;
       }
     }
-    /* One Bricks toolbar of icon buttons on the workspace tokens: the page switches, the filters and actions,
-       then the counters and the zoom, each a group apart on one row; a group moves to the next row whole, never split. */
     .wg-bar {
       font-size: 12px;
-      --bx-text: var(--text);
-      --bx-border: var(--border);
-      --bx-accent: var(--accent);
-      --bx-on-accent: var(--brand-fg);
-      --bx-surface-raised: var(--panel2);
     }
     /* The counters on the toolbar line: total, shown (when filtered), selected; muted text, no boxes. */
     .wg-area-chips {
@@ -1680,10 +1672,6 @@ function readRiverLines(): boolean {
       position: relative;
       transform-origin: 0 0;
     }
-    .wg-view {
-      /* Bricks' scrollbars (data-bx-host): thin, shown on hover, in the workspace's muted colour */
-      --bx-scrollbar-thumb: var(--muted);
-    }
     .wg-view.fill {
       overflow: auto;
       /* Room for the scroll bar kept, so the rows never move when more steps show */
@@ -1723,7 +1711,6 @@ function readRiverLines(): boolean {
     }
     bx-disclosure {
       margin-top: 10px;
-      --bx-disclosure-fg: var(--text);
     }
     .wg-list-row .wg-node-meta {
       text-align: end;
@@ -1813,20 +1800,8 @@ function readRiverLines(): boolean {
       order: 3;
       flex: 1 1 100%;
     }
-    /* Waiting and Blocked with dependency lines: bricks' work graph on the workspace tokens; a card holds the
-       project and step ID, the title on up to two lines, then kind, area and why on one muted line. */
     .wg-turn-graph {
       display: block;
-      --bx-text: var(--text);
-      --bx-text-muted: var(--muted);
-      --bx-border: var(--border);
-      --bx-accent: var(--accent);
-      --bx-on-accent: var(--brand-fg);
-      --bx-surface: var(--panel);
-      --bx-surface-raised: var(--panel2);
-      --bx-surface-sunken: var(--bg);
-      --bx-warn: var(--warn);
-      --bx-ok: var(--ok);
     }
     /* The area's colour on the card's leading edge, as on the Steps tab's cards. */
     .wg-tc {
@@ -2073,16 +2048,10 @@ function readRiverLines(): boolean {
     .wg-head .wg-fold {
       float: right;
       pointer-events: auto;
-      --bx-text: var(--text);
-      --bx-border: var(--border);
-      --bx-accent: var(--accent);
-      --bx-on-accent: var(--brand-fg);
-      --bx-surface-raised: var(--panel2);
     }
     /* A step's category icon: muted beside the ID, its name as tooltip and accessible name; a legend names each one. */
     .wg-cat {
       --bx-icon-size: 12px;
-      --bx-icon-stroke: 2;
       color: var(--muted);
     }
     .wg-cat-legend {
@@ -2121,20 +2090,10 @@ function readRiverLines(): boolean {
       z-index: 4;
       display: inline-flex;
       gap: 4px;
-      --bx-text: var(--text);
-      --bx-border: var(--border);
-      --bx-accent: var(--accent);
-      --bx-on-accent: var(--brand-fg);
-      --bx-surface-raised: var(--panel2);
     }
     /* A card's menu reads the Bricks list tokens: mapped to the workspace's. */
     bx-menu {
-      --bx-text: var(--text);
-      --bx-text-muted: var(--muted);
       --bx-listbox-bg: var(--panel2);
-      --bx-listbox-border: var(--border);
-      --bx-listbox-active: var(--accent);
-      --bx-focus: var(--accent);
     }
     /* Select mode's checkbox on a card's bottom-left corner, with the pick's number. */
     .wg-pick {

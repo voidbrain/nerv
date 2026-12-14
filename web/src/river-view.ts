@@ -141,7 +141,7 @@ function storedFlag(key: string): boolean {
   template: `
     <!-- The toolbar row; the Workshop page draws it in its panel head (RiverTools), else it is drawn here. -->
     <ng-template #tools>
-      <div class="rv-tools" data-bx-host>
+      <div class="rv-tools">
         <bx-toolbar data-testid="rv-tools" [label]="t().rvTools">
           <bx-toolbar-group>
             <form class="rv-find" role="search" [attr.aria-label]="t().rvSearch" (submit)="find($event)">
@@ -227,7 +227,7 @@ function storedFlag(key: string): boolean {
         (pressed)="dependencyLines.set(!dependencyLines())"
       />
     </ng-template>
-    <div class="rv-wrap" data-testid="wg-river" data-bx-host>
+    <div class="rv-wrap" data-testid="wg-river">
       @if (!riverTools.hosted()) {
         <ng-container [ngTemplateOutlet]="tools" />
       }
@@ -344,21 +344,6 @@ function storedFlag(key: string): boolean {
     .rv-tools {
       font-size: 0.85rem;
       color: var(--text);
-      /* bx-river reads the Bricks tokens: map them to the workspace's, as the Timeline does; data-bx-host makes
-         Bricks resolve its component tokens (the Zoom select's colours) from these instead of its light base. */
-      --bx-text: var(--text);
-      --bx-text-muted: var(--muted);
-      --bx-border: var(--border);
-      --bx-control-border: var(--border);
-      --bx-surface: var(--panel);
-      --bx-surface-raised: var(--panel2);
-      --bx-surface-sunken: var(--bg);
-      --bx-accent: var(--accent);
-      --bx-on-accent: var(--brand-fg);
-      --bx-on-status: var(--brand-fg);
-      --bx-ok: var(--ok);
-      --bx-warn: var(--warn);
-      --bx-danger: var(--danger);
     }
     @media (min-width: 900px) {
       .rv-wrap:has(.rv-panel, .rv-plan) {
@@ -421,10 +406,8 @@ function storedFlag(key: string): boolean {
        Run, Planned, Unplanned) and a slot card without the step card's 88 px minimum. */
     .rv-plan {
       --bx-card-bg: var(--panel);
-      --bx-card-border: var(--border);
       --bx-card-padding: var(--bx-space-3);
       --bx-card-header-padding: var(--bx-space-2) var(--bx-space-3) 0;
-      --bx-card-header-fg: var(--muted);
       --bx-card-gap: var(--bx-space-2);
     }
     .rv-plan ::ng-deep bx-card .head {

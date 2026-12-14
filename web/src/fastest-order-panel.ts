@@ -108,11 +108,6 @@ import { PositionsDraft } from './positions-draft.ts';
       display: block;
       position: relative;
       margin-bottom: 8px;
-      --bx-data-table-bg: var(--panel2);
-      --bx-data-table-fg: var(--text);
-      --bx-data-table-border: var(--border);
-      --bx-data-table-header-fg: var(--muted);
-      --bx-data-table-sort: var(--accent);
       --bx-data-table-padding: 4px 8px;
     }
   `,

@@ -806,7 +806,6 @@ export const underDialog = (html: string): string =>
     </section>
   `,
   styles: `
-    /* The bricks charts draw on the workspace tokens, as bx-stat does in the shell. */
     /* The charts sit side by side where two 320 px columns fit, one column on a phone. */
     .charts-controls {
       display: flex;
@@ -814,15 +813,6 @@ export const underDialog = (html: string): string =>
       align-items: center;
       gap: 8px 16px;
       margin-top: 8px;
-      /* The Show done switch (bx-toggle) reads the Bricks tokens: map them to the workspace's. */
-      --bx-text: var(--text);
-      --bx-text-muted: var(--muted);
-      --bx-border: var(--border);
-      --bx-control-border: var(--border);
-      --bx-surface: var(--panel);
-      --bx-surface-raised: var(--panel2);
-      --bx-accent: var(--accent);
-      --bx-on-accent: var(--brand-fg);
     }
     .switch-group {
       display: inline-flex;
@@ -855,33 +845,9 @@ export const underDialog = (html: string): string =>
       grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
       align-items: start;
       gap: 16px;
-      --bx-text: var(--text);
-      --bx-text-muted: var(--muted);
-      --bx-border: var(--border);
-      --bx-control-border: var(--border);
-      --bx-surface: var(--panel);
-      --bx-surface-raised: var(--panel2);
-      --bx-surface-sunken: var(--bg);
-      --bx-accent: var(--accent);
-      --bx-on-accent: var(--brand-fg);
-      --bx-ok: var(--ok);
-      --bx-warn: var(--warn);
-      --bx-danger: var(--danger);
-      --bx-info: var(--info);
       --bx-blue: var(--blue);
       --bx-green: var(--green);
       --bx-orange: var(--orange);
-      --bx-series-blue: var(--blue);
-      --bx-series-green: var(--green);
-      --bx-series-orange: var(--orange);
-      --bx-series-violet: var(--eva01);
-      --bx-chart-bg: var(--panel2);
-      --bx-chart-fg: var(--text);
-      --bx-chart-axis: var(--muted);
-      --bx-chart-grid: var(--border);
-      --bx-chart-border: var(--border);
-      --bx-disclosure-fg: var(--text);
-      --bx-control-fg: var(--text);
     }
     /* A project's icon under a column: the chart gives it no colour, so the page text colour (emoji keep their own). */
     .charts ::ng-deep svg text.icon {
@@ -907,23 +873,8 @@ export const underDialog = (html: string): string =>
     bx-data-table {
       position: relative;
       font-size: 0.85rem;
-      --bx-data-table-bg: var(--panel2);
-      --bx-data-table-fg: var(--text);
-      --bx-data-table-border: var(--border);
-      --bx-data-table-header-fg: var(--muted);
-      --bx-data-table-sort: var(--accent);
       /* The marks and the open-panel ring use the workspace tokens, as the charts do. */
-      --bx-ok: var(--ok);
-      --bx-warn: var(--warn);
-      --bx-danger: var(--danger);
-      --bx-text-muted: var(--muted);
-      --bx-accent: var(--accent);
-      --bx-surface-sunken: var(--bg);
       /* The action buttons on the theme's raised surface, text and border, never Bricks' light defaults. */
-      --bx-surface-raised: var(--panel2);
-      --bx-text: var(--text);
-      --bx-border: var(--border);
-      --bx-on-accent: var(--brand-fg);
       --bx-data-table-padding: 4px 8px;
     }
     .summary > p {
@@ -1001,18 +952,6 @@ export const underDialog = (html: string): string =>
       margin: 0 0 var(--bx-space-2);
       /* The fields' labels and controls on the workspace tokens. */
       --bx-form-field-label: var(--muted);
-      --bx-control-border: var(--border);
-      --bx-control-fg: var(--text);
-      --bx-control-bg: var(--bg);
-      /* The Show done switch (bx-toggle) reads the Bricks tokens: map them to the workspace's. */
-      --bx-text: var(--text);
-      --bx-text-muted: var(--muted);
-      --bx-border: var(--border);
-      --bx-control-border: var(--border);
-      --bx-surface: var(--panel);
-      --bx-surface-raised: var(--panel2);
-      --bx-accent: var(--accent);
-      --bx-on-accent: var(--brand-fg);
     }
     .meta {
       font-size: 0.8rem;
@@ -1052,12 +991,6 @@ export const underDialog = (html: string): string =>
       display: flex;
       flex-wrap: wrap;
       gap: 2px 8px;
-    }
-    bx-dialog {
-      --bx-control-border: var(--border);
-      --bx-control-fg: var(--text);
-      --bx-control-bg: var(--bg);
-      --bx-text-muted: var(--muted);
     }
     @media (max-width: 850px), (pointer: coarse) {
       bx-dialog {
@@ -1138,8 +1071,6 @@ export const underDialog = (html: string): string =>
     bx-dialog {
       --bx-dialog-width: 1200px;
       --bx-dialog-bg: var(--panel);
-      --bx-dialog-fg: var(--text);
-      --bx-dialog-border: var(--border);
       --bx-dialog-backdrop: color-mix(in srgb, var(--bg) 70%, transparent);
     }
     .doc-body {
@@ -1158,8 +1089,6 @@ export const underDialog = (html: string): string =>
     }
     .gap-filter {
       max-width: 16rem;
-      --bx-control-border: var(--border);
-      --bx-control-fg: var(--text);
       --bx-control-bg: var(--panel2);
     }
     .gap-panel .id-link {
@@ -1226,10 +1155,6 @@ export const underDialog = (html: string): string =>
       display: inline-block;
       width: 12rem;
       vertical-align: middle;
-      --bx-control-border: var(--border);
-      --bx-control-fg: var(--text);
-      --bx-control-bg: var(--bg);
-      --bx-text-muted: var(--muted);
     }
     .proposal {
       color: var(--text);
