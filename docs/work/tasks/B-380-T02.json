@@ -1,0 +1,44 @@
+{
+  "version": 1,
+  "id": "B-380-T02",
+  "parent": "B-380",
+  "title": "Point conventions.uiRoles at Bricks' role map and write the first docs/ui-baseline.json",
+  "goal": "Hold hand-built UI to a baseline that every reconcile lowers (Harness F-139-T04)",
+  "status": "planned",
+  "acceptance": [
+    "Once the installed @voidbrain/bricks ships ui-roles.json (🧱 Bricks:F-062-T01, Bricks#338, not on npm on 2026-12-14): conventions.uiRoles is node_modules/@voidbrain/bricks/ui-roles.json; node tools/check-conventions.mjs --baseline writes docs/ui-baseline.json from that day's counts; .harness.json records conventions.uiReconciled { version, total } (no previous at the first); check:conventions and check:freshness pass"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.5 h agent",
+    "basis": "Estimated 2026-12-14 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-14",
+    "agentHours": 0.5
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "backlog-integration"
+  ],
+  "relates": [
+    {
+      "step": "F-178-T11",
+      "kind": "overlaps",
+      "why": "F-178-T11 makes NERV's Bricks interim list only go down; this step points the template's check at Bricks' role map once it ships, which T11 can then build on"
+    }
+  ]
+}

@@ -1,21 +1,24 @@
 {
   "schemaVersion": 1,
-  "reviewed": "2026-12-14T04:38:08.290Z",
-  "policy": "af85c38c81546d4af6d1b980dbb55a5b88738b208135324af5ccde5b852c1ee8",
+  "reviewed": "2026-12-14T08:35:01.442Z",
+  "policy": "56639743e78e09f9aadfc1fb403fd3f7a491215ec5fa9d4189bdf9104ec44744",
   "inputs": {
     "AGENTS.md": "cfb4b600febbb94b3930a58ddb1e58541b4d6a19f57ab8ebc19088c6c30539ae",
-    "docs/BACKLOG-RULES.md": "f17da0be4569fb724bba1df1460767e4e922e123f3e142435c7c94ccf9377bf1",
+    "docs/BACKLOG-RULES.md": "58d037d729c7524342401ae002507298647060693f8449a4f6341ab949228aeb",
     "docs/agents/architecture-review.md": "510f31a98b5d3baf8ea2a86609588c81d67b55c49918f70e9aeb05c9d9b9af5b",
     "docs/agents/areas.md": "19890dcd2fb04557fcb9b9bb1df4dcbd2e584736e53a5989908bb822ef020d1c",
-    "docs/agents/audit.md": "ac47fa8263c12ff7c741c13b50100ee54bff43696a432fc48c98d501428fdfeb",
+    "docs/agents/audit-outputs.md": "72ce9e97cd1942c876b2f0aec23f1b5bdc613b332e48e6f5fca82a1ada0b5d4d",
+    "docs/agents/audit.md": "b9f48b2ba0da30fbcc6d20acc4d253cc93274f155e95e05a8e122d6618f6f415",
     "docs/agents/behaviour-checks.md": "83e85b2aac7707839d4577dcca5394f41091222ccd6e2f36a2d779b74581b2ec",
     "docs/agents/change-impact.md": "dc1c473e274f76bd70a87ff57bbc53fc75dc75a35d121cf67baf163a2fd2e975",
     "docs/agents/coverage-guide.md": "3d539eb8beedfa101a5e47d9973cdf85dce197436fab2ab096f760e12d208106",
     "docs/agents/maintenance.md": "79aa7907fb54f3ef001b8a823dd9fadc560f32c6d6a686aa4b02c25a3b7928d4",
     "docs/agents/mcp.md": "7bafc3ad6eb4d137f7f1be21847680d337c41671c710d9c24605eccb46f1d86d",
+    "docs/agents/parallel-work-landing.md": "a896e6653e8b311576aafeda50a4f4cd94c5ab87b5e973bab6544872fa43f4fd",
     "docs/agents/parallel-work-plans.md": "d171d89ec5431668ff770e5fcb0098ad518da6289a0d12a56aafdae60930d567",
-    "docs/agents/parallel-work.md": "44487187aeaeebf8677db8beeda3fc236d020d5ca13d4e717497680a69be02d3",
-    "docs/agents/procedures.md": "97bd21552f434c4557de4ac23cda28d9c11d09699e7da93430c2e6dde8b70891",
+    "docs/agents/parallel-work-queues.md": "81ea54d09382d9efd68af429e021a6ba0019527100fa69bb8570c3b3826f4fed",
+    "docs/agents/parallel-work.md": "d220a9b4ed6362a5b05962d8bef3f703cc04be7988d0eb53d44060d46e2180d8",
+    "docs/agents/procedures.md": "b368b36afa6302ca2ed48ff16cfa884a0a260e9804ef5f0dd5577ab4d7d06c92",
     "docs/agents/prompt-caching.md": "3b8962bd4f2f713d5730e999e65338ebdd90347ee09dffbd9c8da98e2405a21e",
     "docs/agents/rule-review.md": "e6e554032dcf934aed5ffc609aa1c1e4bf43a46a9da598562c6c8374bafe09cd",
     "docs/agents/skills-discovery.md": "ad322a2b93f2dc1b8f27d0b052248d57c050ca852077589ba889447577357057",
@@ -36,10 +39,11 @@
     "docs/backlog/ownership.md": "17680a87035d9324bcbeaf4d8f1fd6292ce2619fd9c791e2e9f7800108ed233a",
     "docs/backlog/records.md": "dad8a8564c11a213644fc2d89ce466fde7d456711785e4f619267c8bbdd82d67",
     "docs/backlog/review.md": "9f492461b0b4162000926ccbefe01d8c43572bf9ad000bfbf7bbfbb5e7f61244",
-    "docs/backlog/steps.md": "a008d373685f8233b440d009290f4405addae7695e65cc23065d446ab93ba2e0",
+    "docs/backlog/step-fields.md": "b6e31d9eab0ca16969f18e0a0b2143a3abe94a9f0a7e0db06c43ff8660d826c0",
+    "docs/backlog/steps.md": "2932359c4ec6f3c6551576d7336c1d865f703d3b7ba8be5f3ef80b91a6be3ea6",
     "tools/task-claims.mjs": "31ca11a11fbc489fe041f5afb59b330d7855d3519098002707f14628e22715f7",
     "tools/usage-launch.mjs": "51dea30282a89f7efa8fa0291679447d8f25a1b4b2aeb805173db603d093d6f5",
-    "tools/work-items.mjs": "9f7286104a272f40537e5cdd334d5f1dfe86c267318beb79978e897c6751198a",
+    "tools/work-items.mjs": "3a94233169fd7830bbfbe07d69045274de1e0bef8981e9d5dea44c086442eef1",
     "tools/work-usage.mjs": "54c813415605b36b50628d00f121cc8598d113cb6e08434215a4a6c98d6d8385"
   },
   "measurements": {
@@ -98,14 +102,20 @@
     {
       "kind": "tool",
       "disposition": "implemented",
-      "target": "tools/archive-recap.mjs",
-      "evidence": "2026-12-14 (B-373-T01): Harness reconcile v13.2.0 -> v14.0.0 (13.2.1 included): copied files byte-identical to the v14.0.0 tag (check-harness), template diffs carried into the adapted pages, CI runs check:archive-recap (F-135-T01); no interleaved archive block"
+      "target": "tools/work-items.mjs",
+      "evidence": "2026-12-14 (B-380-T01): Harness reconcile v14.0.0 -> v14.1.0: copied files byte-identical to the v14.1.0 tag (check-harness), the split procedure pages (parallel-work-landing, parallel-work-queues, audit-outputs) added to copied, step-fields.md adapted, template diffs carried into BACKLOG-RULES.md and steps.md and docs/agents/angular.md."
     },
     {
       "kind": "tool",
       "disposition": "backlog",
       "target": "B-275",
       "evidence": "tools/verification.mjs still differs from its template copy by B-155-T03's JSDoc: B-275-T02, unchanged by this reconcile"
+    },
+    {
+      "kind": "none",
+      "disposition": "backlog",
+      "target": "B-380",
+      "evidence": "conventions.uiRoles and docs/ui-baseline.json wait on Bricks' role map (Bricks:F-062-T01, Bricks#338; no ui-roles.json on npm on 2026-12-14); B-380-T02 holds the step."
     }
   ]
 }

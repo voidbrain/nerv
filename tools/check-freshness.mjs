@@ -626,6 +626,36 @@ if (stamp.reviews !== undefined) {
   }
 }
 
+// 4d. F-139-T04: hand-built UI goes down at every reconcile. A project with docs/ui-baseline.json (check:conventions)
+// records each reconcile in conventions.uiReconciled { version, total, previous?, reason? }: the stamped version, the
+// baseline's total then and the previous reconcile's (none at the first). It fails until the stamped version is
+// recorded, while the baseline is above the recorded total, and when the total did not go down and is not zero, until
+// the owner accepts a reason (docs/apply/reconcile.md). Lowering the baseline between reconciles keeps it valid.
+if (existsSync(new URL('../docs/ui-baseline.json', import.meta.url))) {
+  let total;
+  try {
+    total = JSON.parse(readFileSync(new URL('../docs/ui-baseline.json', import.meta.url), 'utf8')).total;
+  } catch {
+    // named below
+  }
+  const ui = stamp.conventions?.uiReconciled;
+  const text = !Number.isInteger(total)
+    ? 'docs/ui-baseline.json has no total: run node tools/check-conventions.mjs --baseline.'
+    : ui?.version !== stamp.version ||
+        !Number.isInteger(ui?.total) ||
+        total > ui.total ||
+        (ui.previous !== undefined && !Number.isInteger(ui.previous))
+      ? `record this reconcile's hand-built UI in conventions.uiReconciled in .harness.json: { "version": "${stamp.version}", "total": ${total}, "previous": <the last reconcile's total; none at the first> } (docs/apply/reconcile.md).`
+      : ui.previous !== undefined && ui.total > 0 && ui.total >= ui.previous && !String(ui.reason ?? '').trim()
+        ? `hand-built UI did not go down at the ${stamp.version} reconcile (${ui.total}, previous ${ui.previous}): lower it, or add the reason the owner accepted as conventions.uiReconciled.reason.`
+        : null;
+  if (text) {
+    console.error(github ? `::error title=Hand-built UI::${text}` : `✗ ${text}`);
+    errors.push(text);
+    process.exitCode = 1;
+  }
+}
+
 for (const i of infos) console.log(i);
 if (!notes.length && !infos.length && !errors.length)
   console.log(

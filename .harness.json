@@ -3,7 +3,7 @@
     "path": "../project-harness",
     "repo": "https://github.com/voidbrain/project-harness"
   },
-  "version": "14.0.0",
+  "version": "14.1.0",
   "stacks": [
     "core",
     "angular"
@@ -73,7 +73,10 @@
     "tools/overlap.mjs": "core/tools/overlap.mjs",
     "tools/new.mjs": "core/tools/new.mjs",
     "tools/dependency-audit.mjs": "core/tools/dependency-audit.mjs",
-    "tools/axe-routes.mjs": "angular/tools/axe-routes.mjs"
+    "tools/axe-routes.mjs": "angular/tools/axe-routes.mjs",
+    "docs/agents/parallel-work-landing.md": "core/docs/agents/parallel-work-landing.md",
+    "docs/agents/parallel-work-queues.md": "core/docs/agents/parallel-work-queues.md",
+    "docs/agents/audit-outputs.md": "core/docs/agents/audit-outputs.md"
   },
   "forked": {},
   "freshness": {
@@ -708,7 +711,8 @@
     "docs/backlog/outcomes.md": "core/docs/backlog/outcomes.md",
     "docs/backlog/ledger-header.md": "core/docs/backlog/ledger-header.md",
     "docs/agents/pull-requests.md": "core/docs/agents/pull-requests.md",
-    "docs/agents/angular.md": "angular/docs/agents/angular.md"
+    "docs/agents/angular.md": "angular/docs/agents/angular.md",
+    "docs/backlog/step-fields.md": "core/docs/backlog/step-fields.md"
   },
   "ciStatus": {
     "workflow": "CI",
@@ -731,9 +735,12 @@
       "docs/agents/skills.md",
       "docs/agents/skills-discovery.md",
       "docs/agents/audit.md",
+      "docs/agents/audit-outputs.md",
       "tools/work-items.mjs",
       "tools/task-claims.mjs",
       "docs/agents/parallel-work.md",
+      "docs/agents/parallel-work-queues.md",
+      "docs/agents/parallel-work-landing.md",
       "docs/agents/architecture-review.md",
       "docs/agents/procedures.md",
       "docs/agents/task-context.md",
@@ -752,6 +759,7 @@
       "docs/backlog/review.md",
       "docs/backlog/ledger-header.md",
       "docs/backlog/steps.md",
+      "docs/backlog/step-fields.md",
       "docs/backlog/feature-plans.md",
       "docs/backlog/outcomes.md",
       "docs/agents/rule-review.md",

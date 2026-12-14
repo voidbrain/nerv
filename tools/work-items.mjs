@@ -2179,6 +2179,20 @@ export async function closeRecord(
   if (archive.includes('<!-- archive-recap:start -->') && existsSync(fileURLToPath(recapTool)))
     archive = (await import(recapTool.href)).archiveRecap(archive);
 
+  // B-173: a maintenance outcome this record owned is now implemented; its target becomes the archive that holds it.
+  // Read and rewritten in memory before anything is written, so a bad receipt refuses the close and changes nothing.
+  const receiptFile = local(root, 'docs/agents/maintenance-review.json');
+  let receipt = existsSync(receiptFile) ? readJSON(receiptFile) : undefined;
+  const owned = (row) => row.disposition === 'backlog' && row.target === id;
+  if (Array.isArray(receipt?.outcomes) && receipt.outcomes.some(owned)) {
+    const done = `${id} ${closure.replace(/^Closed/, 'closed')}`;
+    receipt.outcomes = receipt.outcomes.map((row) =>
+      owned(row)
+        ? { ...row, disposition: 'implemented', target: archiveRel, evidence: `${String(row.evidence).trim()} ${done}` }
+        : row,
+    );
+  } else receipt = undefined;
+
   // B-165: a step's ownerLink to the record page follows the record into the archive, closed steps included;
   // B-171: so does a step of another record that links to it
   const recordRel = `${config.records}/${id}.md`;
@@ -2201,6 +2215,7 @@ export async function closeRecord(
   writeFileSync(archiveFile, archive);
   unlinkSync(recordFile);
   if (asJson) unlinkSync(jsonFile);
+  if (receipt) writeFileSync(receiptFile, JSON.stringify(receipt, null, 2) + '\n');
   try {
     writeFileSync(join(root, 'docs/BACKLOG.md'), renderLedger(root, config));
   } catch (e) {
