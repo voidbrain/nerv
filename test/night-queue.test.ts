@@ -76,3 +76,18 @@ test('F-170-T15: small steps share a night until it is full; the next goes to th
     ],
   );
 });
+
+test('F-170-T15: on a daylight-saving night the night still ends at its To on the wall clock', () => {
+  const tz = process.env.TZ;
+  process.env.TZ = 'Europe/Rome';
+  try {
+    const n = { from: '23:00', to: '05:00' };
+    // Clocks go back on 27 October 2030 at 03:00: at 04:30 the night begun on the 26th still runs.
+    assert.equal(nightAt(n, new Date(2030, 9, 27, 4, 30).getTime()), new Date(2030, 9, 26, 23).getTime());
+    // Clocks go forward on 31 March 2030 at 02:00: at 05:30 that night has ended.
+    assert.equal(nightAt(n, new Date(2030, 2, 31, 5, 30).getTime()), new Date(2030, 2, 31, 23).getTime());
+  } finally {
+    if (tz === undefined) delete process.env.TZ;
+    else process.env.TZ = tz;
+  }
+});

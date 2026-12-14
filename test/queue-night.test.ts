@@ -68,8 +68,26 @@ describe('F-170-T15 night queues in the queue state', () => {
       day.batch?.steps.map((s) => s.step),
       [T(7)],
     );
+    // Confirm freezes only open agent steps the live index has: a missing or an owner's draft stays a draft.
+    assert.throws(() => q.confirmNight(5, [], now), /not a night queue/);
+    q.setNight(6, { runner: 'claude', from: '23:00', to: '03:00' });
+    assert.throws(() => q.confirmNight(6, [], now), /no drafts/);
+    q.addDraft(6, T(20));
+    q.addDraft(6, T(21));
+    q.addDraft(6, T(22));
+    const owner = { id: T(21), kind: 'step', remainingHours: 1, ownerKind: 'check' } as never as WorkGraphNode;
+    assert.throws(() => q.confirmNight(6, [owner], now), /no open agent step/);
+    assert.deepEqual(
+      q.confirmNight(6, [owner, node(T(22), 1)], now).steps.map((s) => s.step),
+      [T(22)],
+    );
+    assert.deepEqual(q.drafts(6), [T(20), T(21)]);
+    // A step frozen by hand into a day queue leaves the night drafts in the same transaction.
+    q.freeze(7, [T(20)], now);
+    assert.deepEqual(q.drafts(6), [T(21)]);
     // Day queue again: its drafts go.
     q.clearNight(2);
+    q.clearNight(6);
     assert.deepEqual(q.nightPlans(), []);
     assert.deepEqual(q.drafts(2), []);
   });
