@@ -1,0 +1,40 @@
+{
+  "version": 1,
+  "id": "F-122-T07",
+  "parent": "F-122",
+  "title": "Read the probe kind from Grover's context.probeKind",
+  "goal": "NERV classifies a Grover probe alert by the kind the alert carries, with grover_overview only as the fallback",
+  "status": "planned",
+  "acceptance": [
+    "Follow-up of 🪴 Grover:F-008-T06 (Grover#140): every probe alert grover_alerts answers carries context.probeKind (ph, ec, air_temperature, water_temperature, water_level); Grover's docs/contracts/grover-alerts.json is an example answer its contract test checks against the hub's real one. Issue: F-122-T04's legacy mapping puts roomId and potId into context and could drop Grover's own context.",
+    "Check: the legacy mapping keeps Grover's context.probeKind beside roomId and potId; the night class reads context.probeKind first and grover_overview only when it is absent; a join test feeds the poller Grover's grover-alerts.json (copied at a named Grover commit) and classifies each alert by the grover table in 🚦 Coordinator SOLUTION.md; a probe alert without the field still falls back to grover_overview"
+  ],
+  "dependsOn": [
+    "F-122-T04"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.5 h agent",
+    "basis": "Estimated 2026-12-14 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-14",
+    "agentHours": 0.5
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "grover-alerts"
+  ]
+}
