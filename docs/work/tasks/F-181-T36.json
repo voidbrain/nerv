@@ -4,10 +4,11 @@
   "parent": "F-181",
   "title": "Owner decision: which milestones the River's future draws",
   "goal": "The future shows the key points the owner wants, not one milestone per feature",
-  "status": "planned",
+  "status": "closed",
   "acceptance": [
     "Found by F-181-T33 (Queue A batch 56) comparing the built River with docs/design/river-v2/mock2-1440.png: NERV draws a milestone for every area and feature whose open steps all land, so a pool of small features reads as a column of milestones; the mock shows a few key points (\"~18 Dec · area workshop-and-planning complete\", \"~8 Jan · River v2 complete\")",
-    "🧑 The owner picks the rule (for example areas, and features with at least N open steps, or features the owner marks); then the pool follows it, with a test"
+    "🧑 The owner picks the rule (for example areas, and features with at least N open steps, or features the owner marks); then the pool follows it, with a test",
+    "2026-12-14, owner chose option 1 (\"1\"): areas that complete, plus features with at least 5 open steps; built by F-181-T44"
   ],
   "dependsOn": [],
   "resources": [
