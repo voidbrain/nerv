@@ -46,6 +46,7 @@ import { checkUpdateAvailability } from './update-availability.ts';
 import { spawnSync } from 'node:child_process';
 
 import { join, resolve } from 'node:path';
+import { attackAlerts } from './attack-alerts.ts';
 
 import { chmodSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -98,7 +99,7 @@ import {
   command as runCommand,
 } from './node-lifecycle-execution.ts';
 import { ROOT_KEY_FILE, baseKey, createRootKey, fingerprint } from './kaji.ts';
-import { rotateServiceLogs, service } from './service.ts';
+import { rotateServiceLogs, serviceCommand } from './service.ts';
 import { startUpdaterJob } from './updater-job.ts';
 import { reportUpdaterResult } from './updater-result.ts';
 import { serviceMove } from './install-move-cli.ts';
@@ -297,7 +298,7 @@ try {
     } else console.log(JSON.stringify(value, null, 2));
   } else if (command === 'service' && args[0] === 'move') await serviceMove(args.slice(1), home);
   else if (command === 'update') await updateCommand(args, home);
-  else if (command === 'service') service(args[0] ?? '', home);
+  else if (command === 'service') await serviceCommand(args[0] ?? '', home);
   else if (await tryRunCliCommand(command, args, home, { readSecret, openPage, reloadIfRunning, flag })) {
     // Handled by cli-commands.ts
   } else if (!command || command === 'help') {
@@ -740,8 +741,12 @@ try {
         let native: ReturnType<typeof makeServer> | undefined;
         let close: () => void = () => {};
         let updateControl: UpdateControl | undefined;
+        // F-172-T03: attack signals of the service's listeners reach the owner through the inbox, at most hourly each.
+        const attackAlert = attackAlerts((message) => void runtime.notice(message).catch(() => {}));
+        const onAttack = (detail: string) => attackAlert('local-request', detail);
         try {
           server = makeServer(runtime, () => readToken(home), {
+            onAttack,
             webRoot,
             ...config,
             onStop: () => close(),
@@ -771,6 +776,7 @@ try {
             nativeTLS && nativeAuth
               ? makeServer(runtime, () => readToken(home), {
                   ...config,
+                  onAttack,
                   tls: nativeTLS,
                   native: {
                     auth: nativeAuth,
@@ -953,6 +959,7 @@ try {
             key: own.privateKey,
             publicKey: own.publicKey,
             registry: runtime.kaji,
+            onAttack: (detail) => attackAlert('kaji-signature', detail),
             health: () => runtime.baseHealth(),
             onHealth: (id, h) => runtime.notePeerHealth(id, h),
             onReachable: (id, peers) => runtime.notePeerReachable(id, peers),
