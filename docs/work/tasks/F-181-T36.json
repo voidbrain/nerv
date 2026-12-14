@@ -29,13 +29,17 @@
     "estimate": "0.25 h agent",
     "basis": "Estimated 2026-12-13 at agent speed. Not a measurement.",
     "reviewed": "2026-12-13",
-    "agentHours": 0.25
+    "agentHours": 0
   },
   "category": "owner-check",
   "prs": [
     {
       "pr": 1573,
       "note": "Queue A batch 56"
+    },
+    {
+      "pr": 1619,
+      "note": "recorded"
     }
   ],
   "areas": [
