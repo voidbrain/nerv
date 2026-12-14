@@ -1,7 +1,7 @@
 // F-164-T12: the one queue model (docs/decisions/workshop-v2.md, 5c). Invented steps only.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { BATCH_SIZE, awaitsVerification, freezeBatch, nextInQueue } from '../src/queues.ts';
+import { BATCH_SIZE, awaitsVerification, freezeBatch, generateQueue, nextInQueue } from '../src/queues.ts';
 import type { WorkGraphNode } from '../src/live-index.ts';
 
 const node = (id: string, over: Partial<WorkGraphNode> = {}): WorkGraphNode => ({
@@ -133,4 +133,62 @@ test('B-294: a merged (Implemented) step, or one with 0 h left, is never next; t
   assert.equal(awaitsVerification(nodes[0]!), true);
   assert.equal(awaitsVerification(nodes[1]!), true);
   assert.equal(awaitsVerification(nodes[2]!), false);
+});
+
+test('F-164-T63: a generated queue takes the next ready steps in order from repositories the other queues leave free', () => {
+  const nodes = [
+    node('Q1', { placement: 1, remainingHours: 6 }),
+    node('A2', { placement: 2, remainingHours: 2 }),
+    node('B1', { repo: 'beta', placement: 3, remainingHours: 2 }),
+    node('OWN', { repo: 'beta', placement: 4, ownerKind: 'procedure', lane: 'owner' }),
+    node('PARK', { repo: 'beta', placement: 5 }),
+    node('DONE', { repo: 'beta', placement: 6, state: 'done' }),
+    node('VER', { repo: 'beta', placement: 7, status: 'implemented', remainingHours: 0 }),
+    node('B2', { repo: 'beta', placement: 8, remainingHours: 3 }),
+    node('B3', { repo: 'beta', placement: 9, remainingHours: 3 }),
+  ];
+  const g = generateQueue(nodes, { queues: [['alpha:Q1', 'alpha:A2']], parked: ['beta:PARK'] });
+  assert.equal(g.queue, 2);
+  assert.deepEqual(ids(g.steps), ['B1', 'B2', 'B3']);
+  assert.equal(g.target, 8);
+  assert.equal(g.hours, 8);
+  assert.deepEqual(g.notes, [
+    { step: 'beta:B1', kind: 'taken', why: 'otherRepo' },
+    { step: 'beta:B2', kind: 'taken', why: 'otherRepo' },
+    { step: 'beta:B3', kind: 'taken', why: 'otherRepo' },
+  ]);
+});
+
+test('F-164-T63: a step in a busy repository or waiting on another queue is skipped, with the reason', () => {
+  const nodes = [
+    node('Q1', { placement: 1, remainingHours: 10, category: 'docs' }),
+    node('G1', { repo: 'gamma', placement: 1, remainingHours: 6 }),
+    node('A2', { placement: 2 }),
+    node('DOC', { placement: 3, category: 'docs' }),
+    node('B1', { repo: 'beta', placement: 4, state: 'locked', dependsOn: ['alpha:Q1'] }),
+    node('B2', { repo: 'beta', placement: 5, remainingHours: 2 }),
+    node('B3', { repo: 'beta', placement: 6, state: 'locked', dependsOn: ['beta:B2'], remainingHours: 2 }),
+    node('B4', { repo: 'beta', placement: 7, state: 'locked', dependsOn: ['beta:NOPE'], remainingHours: 2 }),
+    node('NOPE', { repo: 'beta', placement: 8, state: 'blocked' }),
+  ];
+  const g = generateQueue(nodes, { queues: [['alpha:Q1'], ['gamma:G1']] });
+  assert.equal(g.queue, 3);
+  assert.equal(g.target, 8);
+  assert.deepEqual(ids(g.steps), ['DOC', 'B2', 'B3']);
+  assert.deepEqual(g.notes, [
+    { step: 'alpha:A2', kind: 'skipped', why: 'sameRepo', queue: 1, on: 'alpha:Q1' },
+    { step: 'alpha:DOC', kind: 'taken', why: 'docsOnly' },
+    { step: 'beta:B1', kind: 'skipped', why: 'waits', queue: 1, on: 'alpha:Q1' },
+    { step: 'beta:B2', kind: 'taken', why: 'otherRepo' },
+    { step: 'beta:B3', kind: 'taken', why: 'otherRepo' },
+  ]);
+});
+
+test('F-164-T63: with no queue yet, the generated one takes the next ten ready steps', () => {
+  const nodes = Array.from({ length: 12 }, (_, i) => node('S' + String(i).padStart(2, '0'), { placement: i }));
+  const g = generateQueue(nodes, { queues: [] });
+  assert.equal(g.queue, 1);
+  assert.equal(g.target, null);
+  assert.equal(g.steps.length, BATCH_SIZE);
+  assert.deepEqual(g.notes[0], { step: 'alpha:S00', kind: 'taken', why: 'next' });
 });
