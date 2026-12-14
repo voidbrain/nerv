@@ -44,7 +44,10 @@ export interface SelectionTotals {
   finish: number | null;
 }
 
-/** The selection bar's numbers: open steps picked, their agent and owner hours, and the forecast's latest end. */
+/**
+ * The selection bar's numbers: open steps picked, their agent and owner hours, and the forecast's latest end. A step
+ * has one actor, so an owner's step counts its owner hours only (as the counter line does, F-164-T49).
+ */
 export function selectionTotals(
   nodes: readonly {
     id: string;

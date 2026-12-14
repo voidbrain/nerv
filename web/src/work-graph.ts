@@ -3218,8 +3218,17 @@ export class WorkGraphView {
   }
   /** F-164-T13: a click on a card's checkbox; with Shift it picks the range from the last picked step in queue order. */
   protected pickClick(ev: MouseEvent, id: string): void {
+    // The picks drive the box through [checked]; the browser's own toggle would disagree when a range keeps it picked.
+    ev.preventDefault();
     this.bulkRefused.set('');
-    this.picked.update((ids) => selectionAfterPick(ids, id, ev.shiftKey, this.order()));
+    // A range covers only the cards with a checkbox now: the shown open steps, in queue order.
+    const boxed = new Set(
+      this.layout()
+        .nodes.filter((p) => p.node.state !== 'done')
+        .map((p) => p.node.id),
+    );
+    const order = this.order().filter((x) => boxed.has(x));
+    this.picked.update((ids) => selectionAfterPick(ids, id, ev.shiftKey, order));
   }
   /** F-164-T13: Select their steps: every open step of the picked areas joins the selection. */
   protected pickAreas(): void {

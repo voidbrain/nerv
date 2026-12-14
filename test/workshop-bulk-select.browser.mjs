@@ -110,6 +110,13 @@ for (const [language, words] of /** @type {const} */ ([
           await until(`document.querySelectorAll('[data-testid="wg-pick-n"]').length === 3`, 10000);
           assert.equal(await evaluate(`${box('F-001-T02')}.checked`), true, 'the step between is picked');
           assert.equal(await evaluate(`${box('F-001-T04')}.checked`), false, 'the step after is not');
+          // Shift-click on a step the range keeps picked: its box stays checked.
+          await evaluate(
+            `${box('F-001-T01')}.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, shiftKey: true }))`,
+          );
+          await new Promise((done) => setTimeout(done, 200));
+          assert.equal(await evaluate(`${box('F-001-T01')}.checked`), true, 'a step still picked shows checked');
+          assert.equal(await evaluate(`document.querySelectorAll('[data-testid="wg-pick-n"]').length`), 3);
           assert.ok(String(await evaluate(totals)).startsWith(words.totals), String(await evaluate(totals)));
           await evaluate(AXE_SOURCE);
           assert.deepEqual(await evaluate(AXE), NO_FINDINGS, 'axe with a range picked');
