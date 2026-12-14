@@ -128,6 +128,8 @@ export interface PartsIndex {
   holdDone(): () => void;
   /** The next page read gets a new `updated`, as a rebuild between pages would give it. */
   rebuildBeforeNextPage(): void;
+  /** The next done page read gets a new `updated`: a rebuild between the open and the done part. */
+  rebuildBeforeDone(): void;
 }
 
 export function partsIndex(
@@ -137,6 +139,7 @@ export function partsIndex(
   const calls: Record<string, unknown>[] = [];
   let gate: Promise<void> = Promise.resolve();
   let rebuild = false;
+  let rebuildDone = false;
   const server = createServer((req, res) => {
     let raw = '';
     req.on('data', (d) => (raw += d));
@@ -159,6 +162,10 @@ export function partsIndex(
         rebuild = false;
         whole = { ...whole, updated: [{ repo: 'alpha', at: '2026-12-14T06:05:00.000Z', error: null }] };
       }
+      if (rebuildDone && args.part === 'done') {
+        rebuildDone = false;
+        whole = { ...whole, updated: [{ repo: 'alpha', at: '2026-12-14T06:10:00.000Z', error: null }] };
+      }
       if (args.part === 'done') await gate;
       const a =
         args.part === 'open' || args.part === 'done'
@@ -180,6 +187,9 @@ export function partsIndex(
         },
         rebuildBeforeNextPage() {
           rebuild = true;
+        },
+        rebuildBeforeDone() {
+          rebuildDone = true;
         },
       }),
     ),

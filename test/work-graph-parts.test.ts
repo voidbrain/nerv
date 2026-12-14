@@ -222,6 +222,24 @@ describe('F-214-T02 the join: index parts → tools process → route', () => {
     }
   });
 
+  it('reads both parts again when the index rebuilt between the open and the done part', async () => {
+    const index = await partsIndex({ today: TODAY });
+    const { get, close } = await serve(index);
+    try {
+      index.rebuildBeforeDone();
+      const all = await get('');
+      assert.equal(all.data.state, 'ready');
+      if (all.data.state !== 'ready') return;
+      assert.equal(all.data.graph.nodes.length, OPEN_COUNT + DONE_COUNT);
+      assert.deepEqual(
+        index.calls.map((c) => c.part),
+        ['open', 'open', 'done', 'open', 'open', 'done'],
+      );
+    } finally {
+      await close();
+    }
+  });
+
   it('falls back to the whole answer when the index does not know part, and says so', async () => {
     const index = await partsIndex({ today: TODAY, old: true });
     const { get, close } = await serve(index);
