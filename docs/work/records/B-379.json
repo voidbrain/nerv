@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "B-379",
+  "kind": "bug",
+  "title": "The pantry test fails from 14 Dec 2026: its yeast bought on 14 Nov with 30 days of shelf life is checked against the real clock",
+  "priority": "P1",
+  "opened": "2026-12-14",
+  "reviewed": "2026-12-14"
+}
