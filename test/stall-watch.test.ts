@@ -72,6 +72,51 @@ describe('checkStalls through the ledger to the inbox (F-191-T01)', () => {
     }
   });
 
+  it('in quiet hours a due notice is held, and said once they end if it still holds (owner 2026-12-14)', async () => {
+    const store = new Store(':memory:');
+    try {
+      const ledger = new StallLedger(store.db);
+      let scan = idle;
+      // Quiet from 10:30 to 12:00 (minutes 90 to 180 after T0).
+      const quiet = (now: Date) => now >= at(90) && now < at(180);
+      const run = (now: Date) =>
+        checkStalls({
+          ledger,
+          scan: async () => scan,
+          notify: async (m) => void store.addBrief(m, now),
+          quiet,
+          language: 'en',
+          timeZone: 'UTC',
+          now,
+        });
+      await run(at(0));
+      assert.deepEqual(await run(at(120)), [], 'due, but quiet: held');
+      assert.deepEqual(await run(at(179)), []);
+      assert.deepEqual(briefs(store), []);
+      assert.deepEqual(await run(at(180)), ['idle'], 'quiet over: said once');
+      assert.deepEqual(await run(at(185)), []);
+      assert.equal(briefs(store).length, 1);
+      // A stall that clears while quiet is never said.
+      scan = { stalls: [{ key: 'queue:1', kind: 'queue', since: at(70).toISOString(), what: [] }], unread: [] };
+      const late = (now: Date) =>
+        checkStalls({
+          ledger,
+          scan: async () => scan,
+          notify: async (m) => void store.addBrief(m, now),
+          quiet: () => true,
+          language: 'en',
+          timeZone: 'UTC',
+          now,
+        });
+      assert.deepEqual(await late(at(100)), []);
+      scan = { stalls: [], unread: [] };
+      assert.deepEqual(await run(at(200)), []);
+      assert.equal(briefs(store).length, 1);
+    } finally {
+      store.close();
+    }
+  });
+
   it('every stall due in one check goes out as one message; a failed delivery is tried again', async () => {
     const store = new Store(':memory:');
     try {
@@ -287,6 +332,8 @@ describe('Runtime.checkStalls (F-191-T01)', () => {
         join(home, 'config.json'),
         JSON.stringify({
           timeZone: 'UTC',
+          // NERV's quiet hours (the watch's), from 10:30 to 12:00: the notice due at 11:00 waits for 12:00.
+          watch: { triggers: [], quietHours: { from: '10:30', until: '12:00' } },
           models: { local: { baseUrl: 'http://127.0.0.1:9', model: 'm' }, roles: { misato: { route: 'local' } } },
         }),
       );
@@ -300,8 +347,9 @@ describe('Runtime.checkStalls (F-191-T01)', () => {
       r.liveIndexHealth = async () => ({ state: 'ready', projects: [] });
       try {
         assert.deepEqual(await r.checkStalls(T0), []);
-        assert.deepEqual(await r.checkStalls(at(120)), ['idle']);
-        assert.deepEqual(await r.checkStalls(at(125)), []);
+        assert.deepEqual(await r.checkStalls(at(120)), []);
+        assert.deepEqual(await r.checkStalls(at(180)), ['idle']);
+        assert.deepEqual(await r.checkStalls(at(185)), []);
         const db = new DatabaseSync(join(home, 'nerv.sqlite'));
         const rows = db.prepare("SELECT message FROM deliveries WHERE kind='brief'").all() as { message: string }[];
         db.close();
