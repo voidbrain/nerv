@@ -44,12 +44,12 @@ const DEFAULT_BIN: Record<CodingAgentKind, string> = { claude: 'claude', codex: 
 export function buildAgentCommand(kind: CodingAgentKind, input: AgentCommandInput): { file: string; args: string[] } {
   const file = DEFAULT_BIN[kind];
   if (kind === 'claude') {
-    // B-375: the owner's settings only (never the worktree's), the job command check and sandbox as settings, and the
-    // job rules (who commits, which commands run) with the system prompt.
+    // B-385: no settings file, neither the worktree's nor the owner's; B-375: the job command check and sandbox as
+    // settings, and the job rules (who commits, which commands run) with the system prompt.
     const args = ['-p', input.prompt, '--output-format', 'json', '--permission-mode', 'acceptEdits'];
     args.push(
-      '--setting-sources',
-      'user',
+      // As the Agent SDK passes an empty list.
+      '--setting-sources=',
       '--settings',
       jobCliSettings(input.worktree),
       '--append-system-prompt',
