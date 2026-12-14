@@ -40,6 +40,7 @@
     "estimateAgentHours": 0,
     "ownerHours": 0.5
   },
+  "category": "docs",
   "areas": [
     "fpv"
   ],

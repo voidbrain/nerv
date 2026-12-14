@@ -44,5 +44,6 @@
     "estimate": "0 remaining",
     "basis": "Owner request 2026-11-11: NERV always consumes every common Gauntlet pack plus its own, and a pack added or changed raises a run-new-tests item. Estimate, not a measurement. Closed 2026-11-11 after PR #272 merged with CI 43023793222 green on all five jobs (plan, validate, windows, native-macos, full-suite). The identity part of the reuse acceptance moves to F-074-T10.",
     "reviewed": "2026-11-11"
-  }
+  },
+  "category": "code"
 }
