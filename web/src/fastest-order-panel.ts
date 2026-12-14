@@ -128,7 +128,11 @@ export class FastestOrderPanel {
   private readonly now = Date.now();
   protected readonly goalKey = signal('all');
   protected readonly moveAreas = signal(false);
-  private readonly proposed = signal<{ gains: ReturnType<typeof daysGained>; goalDays: number } | null>(null);
+  private readonly proposed = signal<{
+    gains: ReturnType<typeof daysGained>;
+    goalDays: number;
+    pinned: string[];
+  } | null>(null);
   private readonly failure = signal('');
 
   protected readonly areas = computed(() =>
@@ -175,7 +179,10 @@ export class FastestOrderPanel {
     if (state === 'error') return this.positions.message();
     const p = this.proposed();
     if (!p || !this.positions.draft()) return t.ffHint;
-    return t.ffDraft.replace('{days}', String(p.goalDays));
+    const draft = t.ffDraft.replace('{days}', String(p.goalDays));
+    return p.pinned.length
+      ? `${draft} ${t.ffPins.replace('{steps}', p.pinned.map((id) => id.slice(id.indexOf(':') + 1)).join(', '))}`
+      : draft;
   });
 
   protected async propose(): Promise<void> {
@@ -205,7 +212,7 @@ export class FastestOrderPanel {
     );
     const goalDays = goalDaysGained(nodes, goal, before, after);
     await this.positions.save(next);
-    this.proposed.set({ gains: daysGained(before, after), goalDays });
+    this.proposed.set({ gains: daysGained(before, after), goalDays, pinned: next.pinned });
   }
 
   protected async confirm(): Promise<void> {

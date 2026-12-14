@@ -685,6 +685,7 @@ export const messages = {
       'Propone un ordine che finisce prima l’obiettivo scelto: le catene più lunghe prima, mai un passo prima di un suo prerequisito. È una bozza: nulla cambia fino a Conferma.',
     ffDraft:
       'Bozza salvata: l’obiettivo arriva {days} giorni prima. Conferma invia la proposta di riordino; Scarta torna all’ordine di prima.',
+    ffPins: 'Fissa in Adesso: {steps}.',
     ffNoPositions: 'Le posizioni non si leggono ora: riprova più tardi.',
     ffGains: 'Giorni guadagnati per area',
     ffColArea: 'Area',
@@ -2034,6 +2035,7 @@ export const messages = {
       'Proposes an order that ends the chosen goal soonest: the longest chains first, never a step before its prerequisite. It is a draft: nothing changes until Confirm.',
     ffDraft:
       'Draft saved: the goal lands {days} days sooner. Confirm sends the reorder proposal; Discard goes back to the order before.',
+    ffPins: 'Pins in Now: {steps}.',
     ffNoPositions: 'The positions cannot be read now: try again later.',
     ffGains: 'Days gained per area',
     ffColArea: 'Area',
