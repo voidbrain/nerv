@@ -1,0 +1,39 @@
+{
+  "version": 1,
+  "id": "F-191-T18",
+  "parent": "F-191",
+  "title": "A stall said before a coordinator hand-over is not said again by the new main",
+  "goal": "A stall said before a coordinator hand-over is not said again by the new main",
+  "status": "planned",
+  "acceptance": [
+    "Found in the F-191-T17 design review (2026-12-14): the stall_notices ledger (src/stall-watch.ts) is not among REPLICATED_COORDINATOR_TABLES (src/coordinator-snapshot.ts), so after kaji promote the new main starts with an empty ledger and says a stall the old main already said once more. Replicate the ledger with the coordinator state (or record why not); test across the promotion swap and the stall check committed failing first"
+  ],
+  "dependsOn": [
+    "F-191-T17"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-14 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-14",
+    "agentHours": 1
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "coding-agents"
+  ]
+}

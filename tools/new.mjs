@@ -404,7 +404,7 @@ export const BRIEF_RULES = [
 const LAND =
   'Land only when every check has passed: `node tools/merge-when-green.mjs <PR> --every 300`; then delete the branch and remove the worktree.';
 const READY =
-  'Stop at ready: push, open the PR with its evidence and do not merge it; the lander merges it and removes your worktree when it is clean, so leave nothing uncommitted there and stop your processes in it.';
+  'Stop at ready: push, open the PR with its evidence and do not merge it; the lander merges it and removes your worktree when it is clean, so leave nothing uncommitted there and stop your processes in it. While it waits, do not update it from `main` or rerun its checks (beyond the one rerun of a job cancelled for runner capacity): the lander does both.';
 export function checkBrief(text) {
   return [...BRIEF_RULES, [LAND, READY]]
     .filter((r) => (Array.isArray(r) ? !r.some((x) => text.includes(x)) : !text.includes(r)))
