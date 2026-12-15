@@ -28,7 +28,7 @@ import type { RoleTimingStats } from './timing.ts';
 /** Granted MCP tools as Misato sees them, and those suspended (F-021). */
 export interface ExternalTools {
   docs: { name: string; effect: string; about: string; args: string; version: string; source: `mcp:${string}` }[];
-  byName: Map<string, { server: string; tool: string; fingerprint: string; eva: string }>;
+  byName: Map<string, { server: string; tool: string; fingerprint: string; eva: string; allowTainted?: true }>;
   suspended: { name: string; why: string }[];
 }
 

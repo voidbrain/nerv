@@ -132,7 +132,7 @@ export const HELP_GROUPS: HelpGroup[] = [
         about: 'MCP servers and owner grants',
         usage: [
           'tools | tools add ID COMMAND [ARGS…] | tools remove ID',
-          'tools grant SERVER/TOOL [--effect read] [--eva 00|01|02|03] | tools revoke SERVER/TOOL | tools regrant',
+          'tools grant SERVER/TOOL [--effect read] [--eva 00|01|02|03] [--allow-tainted] | tools revoke SERVER/TOOL | tools regrant',
         ],
       },
       {

@@ -988,7 +988,7 @@ export async function tryRunCliCommand(
       const i = rest.indexOf('--' + name);
       return i >= 0 ? (rest[i + 1] ?? d) : d;
     };
-    const usage = `Usage: tools | tools add ID COMMAND [ARGS…] | tools add ID https://HOST/mcp | tools remove ID | tools grant SERVER/TOOL [--effect ${effects.join('|')}] [--eva 00|01|02|03] | tools revoke SERVER/TOOL | tools regrant`;
+    const usage = `Usage: tools | tools add ID COMMAND [ARGS…] | tools add ID https://HOST/mcp | tools remove ID | tools grant SERVER/TOOL [--effect ${effects.join('|')}] [--eva 00|01|02|03] [--allow-tainted] | tools revoke SERVER/TOOL | tools regrant`;
     const listOf = async (id: string) => {
       const s = tools.mcp.find((x) => x.id === id);
       if (!s) throw new Error(`No MCP server ${id}: nerv tools add ${id} COMMAND …`);
@@ -1034,7 +1034,7 @@ export async function tryRunCliCommand(
             ? 'not granted'
             : g.fingerprint !== fp
               ? 'SUSPENDED: changed since granted, grant it again'
-              : `granted ${g.effect} · EVA-${g.eva}`;
+              : `granted ${g.effect} · EVA-${g.eva}${g.allowTainted ? ' · runs after tool results' : ''}`;
           const hint =
             t.annotations?.destructiveHint === true
               ? ' · destructive'
@@ -1103,11 +1103,21 @@ export async function tryRunCliCommand(
         const srv = tools.mcp.find((x) => x.id === server)!;
         const no = grantRefusal(t, effect, eva, isHttpServer(srv));
         if (no) throw new Error(`${toolName(server, tool)} not granted: ${no}.`);
+        // B-175-T06: the stage 2 opt-in; granting again without the flag turns it off. validateTools refuses it
+        // on anything but a read on a command server or a tailnet url server.
+        const allowTainted = rest.includes('--allow-tainted');
         saveTools(home, {
           ...tools,
           grants: [
             ...tools.grants.filter((g) => !(g.server === server && g.tool === tool)),
-            { server, tool, effect: effect as Effect, eva: eva as Eva, fingerprint: toolFingerprint(t) },
+            {
+              server,
+              tool,
+              effect: effect as Effect,
+              eva: eva as Eva,
+              fingerprint: toolFingerprint(t),
+              ...(allowTainted ? { allowTainted: true as const } : {}),
+            },
           ],
         });
         // The Pattern the gate gives it with trusted context and no Scrolls of its own (untrusted input raises it).
@@ -1119,7 +1129,7 @@ export async function tryRunCliCommand(
               ? 'Pattern Orange: the MAGI vote on each call, Blue after untrusted input'
               : 'Pattern Blue: you approve each call on a card';
         console.log(
-          `${toolName(server, tool)} granted as ${effect === 'read' ? 'a read' : effect} (${how}), EVA-${eva}${eva === '03' ? ': it will not run until EVAs exist' : ''}. Pinned to its current description: if the server changes it, the grant is suspended.`,
+          `${toolName(server, tool)} granted as ${effect === 'read' ? 'a read' : effect} (${how}), EVA-${eva}${eva === '03' ? ': it will not run until EVAs exist' : ''}. Pinned to its current description: if the server changes it, the grant is suspended.${allowTainted ? ' It also runs in a conversation that saw a tool result; grant it again without --allow-tainted to stop that.' : ''}`,
         );
       }
     } else throw new Error(usage);

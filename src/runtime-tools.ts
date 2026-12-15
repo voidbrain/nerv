@@ -142,7 +142,13 @@ export async function loadExternalTools(options: {
       value.suspended.push({ name, why: formatChangedGrantError(g.server, g.tool, g.effect, g.eva) });
       continue;
     }
-    value.byName.set(name, { server: g.server, tool: g.tool, fingerprint: g.fingerprint, eva: g.eva });
+    value.byName.set(name, {
+      server: g.server,
+      tool: g.tool,
+      fingerprint: g.fingerprint,
+      eva: g.eva,
+      ...(g.allowTainted ? { allowTainted: true as const } : {}),
+    });
     value.docs.push({
       name,
       effect: g.effect,
