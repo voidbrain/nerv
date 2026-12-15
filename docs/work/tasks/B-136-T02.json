@@ -8,7 +8,8 @@
   "acceptance": [
     "A plain chat question to the live service on the default local model plans on its first turn: its sortie log shows no (invalid reply) line",
     "Evidence is the sortie id and time, no chat text",
-    "Waits for an agent allowed to read the live service (queue agents may not, 2026-12-09 queue rules)"
+    "Waits for an agent allowed to read the live service (queue agents may not, 2026-12-09 queue rules)",
+    "2026-12-15 (Queue MX, branch queue/mx-1215): skipped. It needs a chat to the live service on the default local model (a real model run on the owner's service), which queue agents may not do; it still waits for an agent allowed to read the live service"
   ],
   "dependsOn": [
     "B-136-T01"
