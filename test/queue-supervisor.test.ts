@@ -759,12 +759,76 @@ describe('F-164-T93 QueueSupervisor: Pause, Stop and Resume', () => {
     assert.equal(h.queues.grants.get(1, 1)!.state, 'proposed');
   });
 
+  it('review #1792: a Stop that lands during a pass, before its start, starts nothing', async () => {
+    const h = harness({ queues: 1 });
+    h.queues.freeze(1, [A1]);
+    await h.supervisor.tick();
+    h.approve(0);
+    const nodes = h.deps.nodes;
+    h.deps.nodes = async () => {
+      void h.supervisor.control(1, 'stop');
+      return nodes();
+    };
+    await h.supervisor.tick();
+    assert.equal(h.starts.length, 0);
+    assert.equal(h.status(1).control, 'stopped');
+    assert.equal(h.queues.grants.running(1), undefined);
+  });
+
+  it('review #1792: each pass stops a stopped queue’s job that no Stop has reached yet, once it has', async () => {
+    const h = harness({ queues: 1 });
+    await approved(h);
+    // A Stop stored while the job started, or whose call to the nervous process failed.
+    h.queues.setControl(1, 'stopped');
+    await h.supervisor.tick();
+    assert.deepEqual(h.stops, [1]);
+    assert.ok(h.queues.grants.running(1)!.stopped);
+    await h.supervisor.tick();
+    assert.deepEqual(h.stops, [1], 'a job already being stopped is not stopped again');
+  });
+
+  it('review #1792: a Stop whose nervous call fails still answers, and the next pass sends it again', async () => {
+    const h = harness({ queues: 1 });
+    await approved(h);
+    const stopJob = h.deps.stopJob!;
+    h.deps.stopJob = async () => {
+      throw new Error('invented: nervous process unreachable');
+    };
+    await h.supervisor.control(1, 'stop');
+    assert.equal(h.status(1).control, 'stopped');
+    h.deps.stopJob = stopJob;
+    await h.supervisor.tick();
+    assert.deepEqual(h.stops, [1]);
+  });
+
+  it('review #1792: a stopped job that failed for its own reason is no stop: Resume does not retry it blindly', async () => {
+    const h = harness({ queues: 1 });
+    await approved(h);
+    await h.supervisor.control(1, 'stop');
+    h.endJob('job-1', 'failed', 'setup: claude is not signed in', { cause: 'signed-out' });
+    await h.supervisor.control(1, 'resume');
+    assert.equal(h.starts.length, 1);
+    assert.equal(h.status(1).state, 'stuck');
+  });
+
+  it('review #1792: Resume all does not ask again for a card the owner declined', async () => {
+    const h = harness({ queues: 1 });
+    h.queues.freeze(1, [A1]);
+    await h.supervisor.tick();
+    h.decisions.set('ap-1', { decision: 'reject', expires: '2030-01-08T10:00:00.000Z' });
+    await h.supervisor.tick();
+    assert.equal(h.queues.grants.get(1, 1)!.state, 'refused');
+    await h.supervisor.control('all', 'pause');
+    await h.supervisor.control('all', 'resume');
+    assert.equal(h.cards.length, 1);
+  });
+
   it('the waits speak Italian when NERV does', async () => {
     const h = harness({ queues: 1, language: 'it' });
     await h.supervisor.control(1, 'pause');
     h.queues.freeze(1, [A1]);
     await h.supervisor.tick();
-    assert.equal(h.status(1).wait, 'in pausa: Riprendi prende il suo prossimo passo pronto');
+    assert.equal(h.status(1).wait, 'in pausa: Riprendi avvia il prossimo passo pronto');
     await h.supervisor.control(1, 'stop');
     assert.equal(h.status(1).wait, 'fermata: Riprendi riavvia il suo passo');
   });

@@ -88,6 +88,10 @@ describe('F-164-T93 /api/queues/controls', () => {
       assert.deepEqual((await call('POST', { queue: 2, action: 'stop' })).json, { controls: rows });
       assert.equal((await call('POST', { queue: 'all', action: 'pause' })).status, 200);
       for (const bad of [
+        { queue: 0, action: 'pause' },
+        { queue: 9, action: 'stop' },
+        [],
+        null,
         { queue: 2, action: 'halt' },
         { queue: '2', action: 'pause' },
         { queue: 2 },
@@ -95,6 +99,12 @@ describe('F-164-T93 /api/queues/controls', () => {
       ])
         assert.equal((await call('POST', bad)).status, 400, JSON.stringify(bad));
       assert.equal((await call('POST', { queue: 2, action: 'pause' }, false)).status, 401);
+      const notJson = await fetch(origin + '/api/queues/controls', {
+        method: 'POST',
+        headers: { authorization: 'Bearer ' + token, 'content-type': 'application/json' },
+        body: '{queue: 1',
+      });
+      assert.equal(notJson.status, 400);
       assert.deepEqual(calls, [
         [2, 'stop'],
         ['all', 'pause'],
@@ -180,6 +190,12 @@ describe('F-164-T93 Stop and Resume across the join', { skip: process.platform =
       await supervisor.tick();
       assert.equal(q.grants.jobs(1, 1).length, 1, 'a stopped queue starts nothing');
       assert.equal(supervisor.status()[0]!.state, 'paused');
+
+      // review #1792: a Stop of a job that already ended, or never ran here, stops and marks nothing.
+      const ghost = q.grants.claimJob({ queue: 2, batch: 1, step, runner: 'claude', model: 'default', round: 1 });
+      assert.equal(store.queueStopJob(2), null);
+      assert.equal(q.grants.running(2)!.stopped, null);
+      q.grants.endJob(ghost, 'ended', null);
 
       await supervisor.control(1, 'resume');
       const again = q.grants.jobs(1, 1)[1]!;
