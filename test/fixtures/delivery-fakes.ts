@@ -14,8 +14,9 @@ export async function until(check: () => boolean | Promise<boolean>, ms = proces
   }
 }
 
-/** A push service with one device: every POST is decrypted with the device's keys and answered with `status`. */
-export async function fakePushService(initialStatus = 201) {
+/** A push service with one device: every POST is decrypted with the device's keys and answered with `status`,
+ * `replyMs` after it is counted (a loaded host, B-281). */
+export async function fakePushService(initialStatus = 201, replyMs = 0) {
   const device = createECDH('prime256v1');
   device.generateKeys();
   const auth = randomBytes(16);
@@ -29,8 +30,10 @@ export async function fakePushService(initialStatus = 201) {
     } catch {
       // an undecryptable body is still answered
     }
-    res.writeHead(status, { 'Content-Type': 'application/json' });
-    res.end(status >= 400 ? JSON.stringify({ reason: 'InvalidTestStatus' }) : '{}');
+    const answer = status;
+    await new Promise((done) => setTimeout(done, replyMs));
+    res.writeHead(answer, { 'Content-Type': 'application/json' });
+    res.end(answer >= 400 ? JSON.stringify({ reason: 'InvalidTestStatus' }) : '{}');
   });
   await new Promise<void>((done) => server.listen(0, '127.0.0.1', done));
   const port = (server.address() as { port: number }).port;
