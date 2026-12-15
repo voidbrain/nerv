@@ -608,6 +608,8 @@ export class RiverView {
   protected readonly refLabel = refLabel;
   /** A step in the side panel was picked: the card opens its task panel. */
   readonly stepOpen = output<string>();
+  /** F-191-T13: scroll the Landing zone into view once, as soon as a train in flight is drawn. */
+  readonly atLanding = input(false);
 
   private readonly lang = inject(Language);
   protected readonly t = this.lang.t;
@@ -650,6 +652,17 @@ export class RiverView {
 
   constructor() {
     effect(() => this.riverTools.template.set(this.toolsTemplate()));
+    // F-191-T13: the agenda's train line: once a train in flight is drawn, its Landing zone scrolls into view.
+    let landed = false;
+    effect(() => {
+      if (landed || !this.atLanding() || !this.trains().some((x) => !x.landed)) return;
+      landed = true;
+      afterNextRender(
+        () =>
+          this.host.nativeElement.querySelector('bx-river [data-zone="landing"]')?.scrollIntoView({ block: 'start' }),
+        { injector: this.injector },
+      );
+    });
     inject(DestroyRef).onDestroy(() => this.riverTools.template.set(null));
     afterNextRender(() => {
       const media = matchMedia('(min-width: 900px)');
@@ -764,10 +777,18 @@ export class RiverView {
       const { mark, name } = repoMark(this.repos(), x.repo);
       // A failed check is the train's: its name follows the train's, and each PR opens that run (the meter counts PRs).
       const run = x.failed.find((c) => c.url)?.url;
-      // B-368-T02: a lander still waiting for its PRs' checks has no train PR yet.
-      const train = (x.number === null ? t.rvLander : t.rvTrain.replace('{n}', String(x.number)))
+      // B-368-T02: a lander still waiting for its PRs' checks has no train PR yet; F-191-T13: NERV's own landing too.
+      const train = (
+        x.nerv ? t.rvNervLanding : x.number === null ? t.rvLander : t.rvTrain.replace('{n}', String(x.number))
+      )
         .replace('{project}', several ? name : '')
         .trim();
+      // F-191-T13: in flight, the expected merge is its start plus the measured landing time (F-170-T24).
+      const hours = this.store.landingRepos()?.[x.repo] ?? this.store.landingHours();
+      const expected =
+        !x.landed && x.startedAt && typeof hours === 'number'
+          ? t.rvTrainExpected.replace('{time}', nearWhen(Date.parse(x.startedAt) + hours * 3600_000, this.now, lang))
+          : null;
       const head =
         x.landed && x.mergedAt
           ? t.rvTrainLanded.replace('{train}', train).replace('{time}', time(x.mergedAt))
@@ -788,6 +809,12 @@ export class RiverView {
           ...(p.title ? { title: p.title } : {}),
         })),
         ...(x.landed && x.mergedAt ? { landed: true, day: dayLabel(isoDay(Date.parse(x.mergedAt)), lang) } : {}),
+        // F-191-T13: each CI job with its state in words (a failed one opens its run), the reruns, the expected merge.
+        ...(x.jobs?.length
+          ? { jobs: x.jobs.map((j) => ({ name: j.name, state: j.state, ...(j.url ? { href: j.url } : {}) })) }
+          : {}),
+        ...(x.reruns ? { reruns: x.reruns } : {}),
+        ...(expected ? { expectedMerge: expected } : {}),
       };
     });
   });
@@ -1441,6 +1468,17 @@ export class RiverView {
         failed: t.rvCheckFailed,
         waiting: t.rvCheckWaiting,
       },
+      // F-191-T13: a train's CI jobs and reruns in words (🧱 Bricks 0.31.0, F-033-T17).
+      jobs: {
+        queued: t.rvJobQueued,
+        running: t.rvJobRunning,
+        passed: t.rvJobPassed,
+        failed: t.rvJobFailed,
+        rerun: t.rvJobRerun,
+        cancelled: t.rvJobCancelled,
+      },
+      reruns: t.rvReruns,
+      rerun: t.rvRerun,
     };
   });
 }

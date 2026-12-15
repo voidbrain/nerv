@@ -4,11 +4,12 @@
   "parent": "F-191",
   "title": "Landing zone, rest: CI jobs and reruns, expected merge time, NERV's own landings, the Agenda line per train",
   "goal": "Landing zone, rest: CI jobs and reruns, expected merge time, NERV's own landings, the Agenda line per train",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Split from F-191-T03 (Queue A batch 50), which draws each repository's train/* PRs from gh (open in the Landing zone, merged in the last day in the past) with one check state, its PRs as links and each failed check as a link to its run, on 🧱 Bricks 0.28.0",
     "Left here: each CI job by name with its state in words (queued, running, passed, failed, rerun, cancelled with no runner), the reruns so far, PR cells with project, ID and title (all need 🧱 Bricks:F-033-T17); the expected merge time from F-170-T19; NERV's own single landings (the landings table of F-191-T07) as bands, and the read refreshed at once when NERV starts or reruns a landing; the home Agenda card's one line per train in flight that opens the river at the Landing zone",
-    "Italian and English; axe; browser tests committed failing first"
+    "Italian and English; axe; browser tests committed failing first",
+    "2026-12-15, implemented (Queue NWK, branch queue/nwk-workshop): src/landing-zone.ts trainJobs reads each train PR's statusCheckRollup into its CI jobs by name with a state in words (queued, running, passed, failed with its run link, rerun, cancelled; skipped jobs left out, an assumption cheap to undo) and the reader asks `gh run list --branch train/<numbers> --json workflowName,attempt` for each open train: a job queued or running in a workflow past its first attempt is a rerun, and the reruns are the attempts past the first; NERV's own landings (the landings table, read on the serving process's connection in src/runtime.ts) that no train or lander carries show as one 'NERV landing' per repository, and a change in them re-reads gh at once instead of after the 5-minute cache. web/src/river-view.ts passes jobs, reruns and the expected merge (its start plus F-170-T24's measured landing time, per repository when known) to 🧱 Bricks 0.33.0 bx-river (F-033-T17); PR cells already carried project, ID and title since batch 56. The home Agenda card's In progress lists one line per train in flight that opens /workshop?river=landing, the river scrolled to its Landing zone. Tests committed failing first: test/landing-zone.test.ts (f3c113ee6; the cache test now counts the PR lists, deliberate: an open train adds one gh run list) and test/workshop-landing-jobs.browser.mjs (223f6bd8e, in evals/suite.json; Italian and English, axe). Locally: landing-zone, workshop-landing-jobs, workshop-river-landing and agenda-card pass"
   ],
   "dependsOn": [
     "F-191-T03",

@@ -657,6 +657,7 @@ function readRiverLines(): boolean {
           [nodes]="graph().nodes"
           [repos]="graph().repos"
           [jobs]="jobs()"
+          [atLanding]="riverAtLanding()"
           (stepOpen)="openKeepingFocus($event)"
         />
       } @else if (mode() === 'backlog') {
@@ -3448,6 +3449,12 @@ export class WorkGraphView {
     if (id === 'tree') return this.mode() === 'tree';
     if (id === 'timeline' || id === 'river' || id === 'backlog') return this.mode() === id;
     return this.mode() === 'graph' && this.layoutChoice().kind === (id === 'graph' ? 'tree' : id);
+  }
+  /** F-191-T13: the river, scrolled to its Landing zone (the agenda's train line). */
+  protected readonly riverAtLanding = signal(false);
+  showLanding(): void {
+    this.riverAtLanding.set(true);
+    this.pickView('river');
   }
   protected pickView(id: (typeof this.viewPicks)[number]['id']): void {
     this.graphMode.set(id === 'tree' || id === 'timeline' || id === 'river' || id === 'backlog' ? id : 'graph');

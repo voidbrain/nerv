@@ -229,7 +229,7 @@ const ACCENT_KEY = {
         @if (!modules.loaded()) {
           <p class="meta" role="status">{{ t().modLoading }}</p>
         } @else if (modules.shown('coordinator')) {
-          <nerv-live-index-card page [openStep]="openStep" />
+          <nerv-live-index-card page [openStep]="openStep" [openLanding]="openLanding" />
         } @else {
           <p class="meta">{{ t().wsOff }}</p>
         }
@@ -531,6 +531,8 @@ export class DashboardShell {
   protected readonly workshop = this.route.snapshot.data['workshop'] === true;
   /** F-171-T02: a step the agenda links to (`/workshop?step=…`) opens in the task panel. */
   protected readonly openStep = this.route.snapshot.queryParamMap.get('step') ?? '';
+  /** F-191-T13: the agenda's train line (`/workshop?river=landing`) opens the river at its Landing zone. */
+  protected readonly openLanding = this.route.snapshot.queryParamMap.get('river') === 'landing';
   protected readonly session = inject(Session);
   protected readonly feed = inject(LiveFeed);
   protected readonly modules = inject(Modules);
