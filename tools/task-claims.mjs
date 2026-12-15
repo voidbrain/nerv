@@ -1,8 +1,8 @@
 // Cooperative cross-machine claims via atomic normal Git fast-forward updates.
 // No shared worktree/FETCH_HEAD, force push, model execution or permission grant.
 import { spawnSync } from 'node:child_process';
+import { realpathSync } from 'node:fs';
 import { randomUUID } from 'node:crypto';
-import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { settings, taskCatalog, resource, overlaps, TASK, waitsOn, recordText, notBeforeOf } from './work-items.mjs';
 const REF = 'refs/heads/harness/claims-v1';
@@ -228,7 +228,14 @@ export function parseClaimArgs(args) {
   }
   return { operation, values };
 }
-if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+const isMain = () => {
+  try {
+    return realpathSync(fileURLToPath(import.meta.url)) === realpathSync(process.argv[1] ?? '');
+  } catch {
+    return false;
+  }
+};
+if (isMain()) {
   try {
     const { operation, values } = parseClaimArgs(process.argv.slice(2)),
       root = process.cwd(),
