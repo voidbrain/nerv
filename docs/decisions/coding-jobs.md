@@ -111,7 +111,14 @@ that fails blocks the command.
    `HEAD`, `ORIG_HEAD`, `COMMIT_EDITMSG` and `logs/`, its own ref tables `reftable/` in a reftable repository, and its
    objects in `objects/` there: the job's git gets `GIT_OBJECT_DIRECTORY` naming that folder, with the repository's
    objects as alternates. Nothing in the shared Git folder is the job's: no object, no ref (its own branch included),
-   made before the run or during it. Before each run NERV detaches the job's `HEAD` at `refs/heads/coding/<id>`; after
+   made before the run or during it. NERV never writes through a file the job can write in its admin folder, since
+   it may be a link to a file elsewhere (B-376): it writes `HEAD` and `index` there only by renaming a file of its own
+   over them, writes no reflog line there (`core.logAllRefUpdates=false`, `HEAD` replaced, not updated by git), and
+   never runs `git commit` there (no `COMMIT_EDITMSG`). Before each run NERV detaches the job's `HEAD` at
+   `refs/heads/coding/<id>`; after a failed run the work left uncommitted becomes a WIP commit built with plumbing
+   (`add -A` into an index in a temporary folder of NERV's own, `write-tree`, `commit-tree` on the branch tip,
+   `update-ref` from that tip through a Git folder of NERV's own), so a `HEAD` the job re-points meanwhile moves no
+   ref; after
    it NERV copies the job's objects into the repository through `pack-objects` and `index-pack`, which names each
    object by its content (a file the job named after other content is dropped, not kept under that name), checks
    that every object the job's `HEAD` needs is there, and moves the branch to it (`adoptJobCommits`). The folder may

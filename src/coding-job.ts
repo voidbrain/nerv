@@ -1,6 +1,20 @@
 import { execFile, execFileSync, spawn } from 'node:child_process';
+import { randomBytes } from 'node:crypto';
 import { promisify } from 'node:util';
-import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, realpathSync, rmSync, statSync } from 'node:fs';
+import {
+  existsSync,
+  lstatSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  realpathSync,
+  renameSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs';
+import { tmpdir } from 'node:os';
 import { basename, delimiter, dirname, join, resolve } from 'node:path';
 
 export interface AllowedCodingRepo {
@@ -224,8 +238,42 @@ export function jobWorktreeGitEnv(worktreePath: string): NodeJS.ProcessEnv {
       'commit.gpgSign': 'false',
       'tag.gpgSign': 'false',
       'log.showSignature': 'false',
+      'core.logAllRefUpdates': 'false',
     },
   );
+}
+
+/**
+ * B-376: NERV never writes through a file in the job's admin folder, where the job may have left a link to a file
+ * elsewhere: a new file of NERV's own (created exclusively) is renamed over the name, which replaces a link and
+ * never follows it.
+ */
+function replaceAdminFile(admin: string, name: string, data: string | Buffer): void {
+  const own = join(admin, `${name}.nerv-${randomBytes(8).toString('hex')}`);
+  writeFileSync(own, data, { flag: 'wx' });
+  try {
+    renameSync(own, join(admin, name));
+  } catch (e) {
+    rmSync(own, { force: true });
+    throw e;
+  }
+}
+
+/**
+ * B-392, B-376: detaches the job's HEAD at `commit` with no reflog line, since the job can write its `logs/`. A files
+ * repository gets its HEAD file replaced (`replaceAdminFile`); a reftable one keeps HEAD in the job's own ref tables,
+ * which git replaces by renaming as well.
+ */
+function pointJobHead(worktreePath: string, commit: string): void {
+  const env = jobWorktreeGitEnv(worktreePath);
+  const { common, admin } = jobGitDirs(worktreePath);
+  const refStorage = execFileSync(
+    'git',
+    ['config', '--file', join(common, 'config'), '--default=files', 'extensions.refStorage'],
+    { encoding: 'utf8', stdio: 'pipe' },
+  ).trim();
+  if (refStorage === 'files') replaceAdminFile(admin, 'HEAD', `${commit}\n`);
+  else execFileSync('git', ['update-ref', '--no-deref', 'HEAD', commit], { cwd: worktreePath, stdio: 'pipe', env });
 }
 
 /**
@@ -241,11 +289,7 @@ export function detachJobHead(worktreePath: string): void {
     stdio: 'pipe',
     env: repositoryGitEnv(repoPath),
   }).trim();
-  execFileSync('git', ['update-ref', '--no-deref', 'HEAD', tip], {
-    cwd: worktreePath,
-    stdio: 'pipe',
-    env: jobWorktreeGitEnv(worktreePath),
-  });
+  pointJobHead(worktreePath, tip);
 }
 
 const execFileAsync = promisify(execFile);
@@ -435,30 +479,53 @@ function worktreeGit(worktreePath: string): (...args: string[]) => string {
  * is committed on the job branch as work in progress, never pushed. Returns what the job's detail says about it.
  * B-392: the job's HEAD is detached for the run and NERV has moved the branch to it (`adoptJobCommits`), so the WIP
  * commit is made only when HEAD is still detached at the branch's tip, and the branch moves to it only from that tip.
+ * B-376: the commit is built with plumbing, never through the job's HEAD, index, COMMIT_EDITMSG or logs: the worktree
+ * goes into an index in a folder of NERV's own, `commit-tree` makes the commit on the tip, and the branch moves in the
+ * repository's own checkout. A HEAD the job re-points meanwhile moves nothing; NERV then detaches HEAD at the commit
+ * and puts its index in place, both by renaming (`replaceAdminFile`).
  */
 function keepWork(worktreePath: string, branch: string, timedOut: boolean): string {
   const where = `branch ${branch}, worktree ${worktreePath}`;
   const message = `WIP: job ${timedOut ? 'timed out' : 'failed'}`;
+  const scratch = mkdtempSync(join(tmpdir(), 'nerv-wip-'));
   try {
-    const run = worktreeGit(worktreePath);
+    const { repoPath, common, admin } = jobGitDirs(worktreePath);
+    const index = join(scratch, 'index');
+    const jobEnv = { ...jobWorktreeGitEnv(worktreePath), GIT_INDEX_FILE: index };
+    // Refs are read and written through a Git folder of NERV's own that names the common one: git's ref store follows
+    // a `commondir` file in the folder it runs in whatever GIT_COMMON_DIR says, and its HEAD is never the job's.
+    const own = join(scratch, 'git');
+    mkdirSync(own);
+    writeFileSync(join(own, 'commondir'), `${common}\n`);
+    const repoEnv = { ...repositoryGitEnv(repoPath), GIT_DIR: own };
+    const git = (env: NodeJS.ProcessEnv, ...args: string[]) =>
+      execFileSync('git', args, { cwd: worktreePath, encoding: 'utf8', stdio: 'pipe', env }).trim();
+    writeFileSync(join(own, 'HEAD'), `${git(jobEnv, 'rev-parse', '--verify', `refs/heads/${branch}^{commit}`)}\n`);
     // The admin folder's HEAD is the agent's to write as well: a HEAD that names a branch, or a commit NERV refused to
     // adopt, gets no WIP commit.
-    const tip = run('rev-parse', '--verify', '--end-of-options', `refs/heads/${branch}^{commit}`);
+    const tip = git(repoEnv, 'rev-parse', '--verify', '--end-of-options', `refs/heads/${branch}^{commit}`);
     let attached = true;
     try {
-      run('symbolic-ref', '-q', 'HEAD');
+      git(jobEnv, 'symbolic-ref', '-q', 'HEAD');
     } catch {
       attached = false;
     }
-    if (attached || run('rev-parse', '--verify', 'HEAD^{commit}') !== tip) throw new Error(`HEAD is not ${branch}`);
-    if (!run('status', '--porcelain')) return `No uncommitted work was left (${where}).`;
-    run('add', '-A');
-    run('commit', '--no-verify', '-q', '-m', message);
-    run('update-ref', `refs/heads/${branch}`, run('rev-parse', 'HEAD'), tip);
+    if (attached || git(jobEnv, 'rev-parse', '--verify', 'HEAD^{commit}') !== tip)
+      throw new Error(`HEAD is not ${branch}`);
+    git(jobEnv, 'read-tree', tip);
+    git(jobEnv, 'add', '-A');
+    const tree = git(jobEnv, 'write-tree');
+    if (tree === git(repoEnv, 'rev-parse', `${tip}^{tree}`)) return `No uncommitted work was left (${where}).`;
+    const commit = git(repoEnv, 'commit-tree', tree, '-p', tip, '-m', message);
+    git(repoEnv, 'update-ref', '-m', message, `refs/heads/${branch}`, commit, tip);
+    pointJobHead(worktreePath, commit);
+    replaceAdminFile(admin, 'index', readFileSync(index));
     return `The work in progress is committed as "${message}" (${where}); nothing was pushed.`;
   } catch (e) {
     const why = e instanceof Error ? e.message.split('\n')[0] : String(e);
     return `The work in progress could not be committed (${why}): it stays uncommitted in ${where}.`;
+  } finally {
+    rmSync(scratch, { recursive: true, force: true });
   }
 }
 
