@@ -42,6 +42,7 @@ import {
 import {
   orderDepsFromGraph,
   reorderOutcome,
+  FOLLOW_SORTIE_MS,
   type OrderProposal,
   type SolutionOrderView,
 } from '../../src/solution-order.ts';
@@ -934,6 +935,8 @@ export class LiveIndexCard implements OnInit {
     approvalId: string | null;
     refs: readonly string[];
     after: number;
+    /** B-424: when a follow without the gate's reply gives up. */
+    until?: number;
   } | null = null;
   private pollTimer: ReturnType<typeof setInterval> | null = null;
   protected readonly filterLane = signal('');
@@ -1793,7 +1796,14 @@ export class LiveIndexCard implements OnInit {
         return;
       }
       if (act.outcome === 'running') {
-        this.pending = { sortieId: act.sortieId, actionId: null, approvalId: null, refs, after: 0 };
+        this.pending = {
+          sortieId: act.sortieId,
+          actionId: null,
+          approvalId: null,
+          refs,
+          after: 0,
+          until: Date.now() + FOLLOW_SORTIE_MS,
+        };
         this.saveState.set('waiting');
         this.startPolling();
         this.following.set(true);
@@ -1868,7 +1878,9 @@ export class LiveIndexCard implements OnInit {
         this.pending = null;
         this.saveState.set('error');
         this.saveMessage.set(outcome.state === 'rejected' ? this.t().liOrderRejected : this.t().liOrderExpired);
-      }
+      } else if (outcome.state === 'stopped')
+        this.failSave(outcome.reason ? this.t().liOrderRefused + ' ' + outcome.reason : this.t().liOrderStopped, false);
+      else if (p.until !== undefined && Date.now() > p.until) this.failSave(this.t().liOrderLostTrack, false);
     } catch {
       /* A failed poll keeps the card waiting; the next one retries. */
     }

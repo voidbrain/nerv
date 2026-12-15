@@ -151,7 +151,12 @@ export type ReorderOutcome =
   | { state: 'done'; prUrl: string }
   | { state: 'failed'; message: string; stale: boolean; failure?: ActionFailure }
   | { state: 'rejected' }
-  | { state: 'expired' };
+  | { state: 'expired' }
+  /** B-424: the sortie ended without running the reorder (a veto, the reason; or closed failed, no reason). */
+  | { state: 'stopped'; reason: string | null };
+
+/** B-424: how long the Order tab follows a sortie whose gate reply never came before it says it lost track. */
+export const FOLLOW_SORTIE_MS = 10 * 60_000;
 
 /**
  * What became of the reorder action, from the sortie events the card polls (action.done/failed, the card's decision).
@@ -172,6 +177,9 @@ export function reorderOutcome(
         ? { state: 'done', prUrl }
         : { state: 'failed', message: 'the reorder finished without a PR link', stale: false };
     }
+    if (ours && e.kind === 'ballot' && payload.outcome === 'reject')
+      return { state: 'stopped', reason: typeof payload.reason === 'string' ? payload.reason : null };
+    if (e.kind === 'sortie.failed') return { state: 'stopped', reason: null };
     if (ours && e.kind === 'action.failed') {
       const message = typeof payload.error === 'string' && payload.error ? payload.error : 'the reorder failed';
       return { state: 'failed', message, stale: isStaleOrderMessage(message), failure: explainActionFailure(message) };

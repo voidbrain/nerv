@@ -3,10 +3,11 @@
   "id": "B-424-T02",
   "parent": "B-424",
   "title": "Hold the other solution PR tools to the Orange card the Workshop design names",
-  "goal": "solution.positions_pr and solution.area_edit_pr (and notes_pr, new_record_pr if their design says so) wait for the owner's card at any Sync Ratio, like solution.reorder_pr since B-424-T01",
+  "goal": "solution.positions_pr, solution.area_edit_pr, solution.notes_pr and solution.new_record_pr (also proposed from src/finding-send.ts:99) wait for the owner's card at any Sync Ratio, like solution.reorder_pr since B-424-T01: today none has card: true, so each is granted on its own at Sync Ratio >= 80",
   "status": "planned",
   "acceptance": [
-    "A failing test first: a Casper approval at Sync Ratio 90 on each tool the design puts behind the Orange card gives approval; each tool's design line is cited"
+    "A failing test first: a Casper approval at Sync Ratio 90 on each tool the design puts behind the Orange card gives approval; each tool's design line is cited",
+    "2026-12-15, reviewer's list (review of #1809): solution.positions_pr, solution.area_edit_pr, solution.notes_pr, solution.new_record_pr (also via src/finding-send.ts:99) lack card: true and auto-grant at Sync >= 80"
   ],
   "dependsOn": [],
   "resources": [
