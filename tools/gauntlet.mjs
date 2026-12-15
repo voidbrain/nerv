@@ -1,7 +1,8 @@
 // NERV's adapter to the pinned Gauntlet release: system (NERV) packs and every common pack the release ships, the
 // generated capability index, and the run ledger that says which cases still need a run (F-074-T06..T08).
 import { AsyncLocalStorage } from 'node:async_hooks';
-import { join, resolve } from 'node:path';
+import { createHash } from 'node:crypto';
+import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { readFileSync, writeFileSync, existsSync, readdirSync, renameSync, mkdirSync, realpathSync } from 'node:fs';
 import {
@@ -134,10 +135,32 @@ export function nervModelPacks() {
     throw Error('Invalid nervModelPacks in ' + consumptionFile);
   return files.map((file) => ({ file, pack: validatePack(readJSON(here(file))), nerv: true }));
 }
+// F-120-T11 (owner decision 2026-11-26, "ok to all"): another project's pack, copied byte for byte from its tagged
+// release (tag `<pack>-<version>`, e.g. grover-v1-1.3.0) into evals/gauntlet/projects/ and named by consumption.json
+// `projectPacks` (file relative to that file). A pack without a matching tag, or a copy that differs from the release,
+// is refused; a pack without Italian cases ("nerv and all modules will need to work with Italian") is reported, not run.
+function readProjectPacks() {
+  const entries = readJSON(consumptionPath())?.projectPacks ?? [];
+  if (!Array.isArray(entries)) throw Error('Invalid projectPacks in ' + consumptionFile);
+  const consumed = [],
+    notRun = {};
+  for (const entry of entries) {
+    const text = readFileSync(resolve(dirname(consumptionPath()), entry.file), 'utf8');
+    const pack = validatePack(JSON.parse(text));
+    if (typeof entry.tag !== 'string' || !entry.tag) throw Error('Project pack ' + entry.file + ' has no release tag');
+    if (!entry.tag.startsWith(pack.id + '-') || !entry.tag.endsWith('-' + pack.version))
+      throw Error(`Project pack tag ${entry.tag} does not name ${pack.id} ${pack.version}`);
+    if (createHash('sha256').update(text).digest('hex') !== entry.sha256) throw Error('Project pack ' + entry.file + ' differs from its tagged release');
+    if (!pack.cases.some((c) => c.capabilities?.includes('italian'))) notRun[entry.tag] = 'no Italian cases';
+    else consumed.push({ file: entry.file, pack, tag: entry.tag, link: `${entry.repository}/blob/${entry.tag}/${entry.source}` });
+  }
+  return { consumed, notRun };
+}
+export const projectPacks = () => readProjectPacks().consumed;
 export function systemPacks() {
   return [{ file: systemFile, pack: readSystemPackWithInputs().pack, nerv: true }];
 }
-const modelPacks = () => [...commonPacks(), ...nervModelPacks()];
+const modelPacks = () => [...commonPacks(), ...nervModelPacks(), ...projectPacks()];
 const allPacks = () => [...modelPacks(), ...systemPacks()];
 // Model limits scale Gauntlet's day limits per case, so a 10-case pack gets the day suite and output budgets and a
 // larger pack the same per-case budget: time, output tokens and case count grow with the pack. Since F-120-T19 the case
@@ -233,9 +256,10 @@ export function testIndex(reports = []) {
   const links = Object.fromEntries(
     packs.map((p) => [
       p.pack.id,
-      p.nerv
-        ? '../' + p.file
-        : `https://github.com/voidbrain/gauntlet-protocol/blob/${releaseTag()}/examples/${p.file}`,
+      p.link ??
+        (p.nerv
+          ? '../' + p.file
+          : `https://github.com/voidbrain/gauntlet-protocol/blob/${releaseTag()}/examples/${p.file}`),
     ]),
   );
   return catalogMarkdown(
@@ -476,9 +500,10 @@ async function command(args, services) {
         id: p.pack.id,
         version: p.pack.version,
         cases: p.pack.cases.length,
-        source: p.nerv ? 'nerv' : 'common',
+        source: p.tag ? 'project' : p.nerv ? 'nerv' : 'common',
       })),
       excluded: readJSON(consumptionPath()).exclude ?? {},
+      projectPacksNotRun: readProjectPacks().notRun,
     };
   if (command === 'index') {
     const rendered = testIndex(options.reports ? options.reports.split(',').map((p) => readEvidence(resolve(p))) : []);

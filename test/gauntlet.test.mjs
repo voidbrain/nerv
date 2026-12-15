@@ -1174,7 +1174,8 @@ test(
     // F-155-T04's coding-pilot pair makes 44 (177); F-171-T04's agenda pair makes 46 (179); F-151-T06 adds 3 chronicle cases (182);
     // F-182-T01 adds 2 extended browser system cases (184); F-172-T01 adds 8 prompt-injection cases (192); B-350-T01 adds 4 browser groups (196);
     // F-185-T03's step-runner planner pair makes 198; B-369-T01's browser-workshop-g makes 199; B-403-T01's browser-workshop-h makes 200.
-    assert.equal(listed.stdout.trim().split('\n').length, 200);
+    // F-120-T11 consumes the project pack grover-v1-1.3.0 (37 cases): 237.
+    assert.equal(listed.stdout.trim().split('\n').length, 237);
     assert.match(listed.stdout, /^nerv-system-flows\/policy \(new\)$/m);
     assert.equal(cli(['pending', '--max-age-days=x']).status, 2);
     writeFileSync(join(dir, 'bad.json'), '{"schemaVersion":1,"entries":[{"x":1}]}');
@@ -1444,7 +1445,7 @@ test(
   SLOW_HOST,
   async () => {
     const { caseHash, evidenceProfile, hash } = await import('@voidbrain/gauntlet-protocol');
-    const { commonPacks, nervModelPacks, systemSourceKey, caseSourceKey, modelProfile } =
+    const { commonPacks, nervModelPacks, projectPacks, systemSourceKey, caseSourceKey, modelProfile } =
       await import('../tools/gauntlet.mjs');
     const dir = mkdtempSync(join(realpathSync(tmpdir()), 'nerv-gauntlet-identity-'));
     const ledger = join(dir, 'ledger.json');
@@ -1459,8 +1460,8 @@ test(
       const modelDigest = 'd'.repeat(64);
       const runtimeHash = 'e'.repeat(64);
       const scenarioHash = 'f'.repeat(64);
-      // F-120-T09: NERV's own model packs are model cases like the common ones.
-      const packs = [...commonPacks(), ...nervModelPacks()].map((p) => p.pack);
+      // F-120-T09: NERV's own model packs are model cases like the common ones; F-120-T11: so are project packs.
+      const packs = [...commonPacks(), ...nervModelPacks(), ...projectPacks()].map((p) => p.pack);
       writeFileSync(
         ledger,
         JSON.stringify({
@@ -1532,16 +1533,17 @@ test(
       // F-120-T03: the coding, embedded and cad-3d runners ask the model, so their cases follow it too (114 = every
       // common case but multi-step-agent's scripted runner); F-120-T09 adds nerv-planner's 36 model cases,
       // F-154-T04 six more, F-155-T04 two more, F-171-T04 two more and F-151-T06 three chronicle cases (163);
-      // F-172-T01 eight prompt-injection cases (171); F-185-T03's step-runner planner pair (173).
-      assert.equal(modelChanged.pendingLines.length, 173);
+      // F-172-T01 eight prompt-injection cases (171); F-185-T03's step-runner planner pair (173);
+      // F-120-T11 the project pack grover-v1-1.3.0's 37 model cases (210).
+      assert.equal(modelChanged.pendingLines.length, 210);
       assert.ok(modelChanged.pendingLines.every((l) => l.endsWith('(model-changed)')));
       const runtimeChanged = await main(['pending', '--profile=' + profilePath, '--runtime-hash=' + '8'.repeat(64)]);
-      // F-172-T01: the runtime and scenario counts grow by the same eight injection cases.
-      assert.equal(runtimeChanged.pendingLines.length, 173);
+      // F-172-T01: the runtime and scenario counts grow by the same eight injection cases; F-120-T11 by grover's 37.
+      assert.equal(runtimeChanged.pendingLines.length, 210);
       assert.ok(runtimeChanged.pendingLines.every((l) => l.endsWith('(runtime-changed)')));
       const scenarioChanged = await main(['pending', '--profile=' + profilePath, '--scenario-hash=' + '7'.repeat(64)]);
-      // B-350-T01: the four new browser system cases follow the scenario hash too (192); F-185-T03's pair (194); B-369-T01's group G (195); B-403-T01's group H (196).
-      assert.equal(scenarioChanged.pendingLines.length, 196);
+      // B-350-T01: the four new browser system cases follow the scenario hash too (192); F-185-T03's pair (194); B-369-T01's group G (195); B-403-T01's group H (196); F-120-T11's grover cases (233).
+      assert.equal(scenarioChanged.pendingLines.length, 233);
       assert.ok(scenarioChanged.pendingLines.every((l) => l.endsWith('(scenario-changed)')));
       // Recording a system report via `ledger` binds NERV's systemSourceKey automatically.
       const reportPath = join(dir, 'sys-report.json');

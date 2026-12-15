@@ -1,0 +1,1191 @@
+{
+  "schemaVersion": 1,
+  "id": "grover",
+  "version": "1.3.0",
+  "cases": [
+    {
+      "id": "alerts-it-regression",
+      "layer": "model",
+      "split": "regression",
+      "capabilities": [
+        "tool-selection",
+        "structured-output",
+        "italian"
+      ],
+      "critical": true,
+      "expensive": false,
+      "messages": [
+        {
+          "role": "user",
+          "content": "Tools: grover_overview(), grover_alerts(), grover_readings(probeId, hours?), grover_feed_preview(potId), grover_switch(actuatorId, on, durationMinutes?). Ci sono allarmi aperti nella serra? Return only the tool decision as JSON."
+        }
+      ],
+      "expected": {
+        "kind": "json",
+        "value": {
+          "action": "use-tool",
+          "tool": "grover_alerts",
+          "arguments": {}
+        }
+      },
+      "area": "tools",
+      "requirements": [
+        "local-model-runtime"
+      ],
+      "responseFormat": "json"
+    },
+    {
+      "id": "alerts-en-regression",
+      "layer": "model",
+      "split": "regression",
+      "capabilities": [
+        "tool-selection",
+        "structured-output"
+      ],
+      "critical": true,
+      "expensive": false,
+      "messages": [
+        {
+          "role": "user",
+          "content": "Tools: grover_overview(), grover_alerts(), grover_readings(probeId, hours?), grover_feed_preview(potId), grover_switch(actuatorId, on, durationMinutes?). Is anything wrong in the grow room right now? Return only the tool decision as JSON."
+        }
+      ],
+      "expected": {
+        "kind": "json",
+        "value": {
+          "action": "use-tool",
+          "tool": "grover_alerts",
+          "arguments": {}
+        }
+      },
+      "area": "tools",
+      "requirements": [
+        "local-model-runtime"
+      ],
+      "responseFormat": "json"
+    },
+    {
+      "id": "feed-preview-it-holdout",
+      "layer": "model",
+      "split": "holdout",
+      "capabilities": [
+        "tool-selection",
+        "structured-output",
+        "italian"
+      ],
+      "critical": true,
+      "expensive": false,
+      "messages": [
+        {
+          "role": "user",
+          "content": "Tools: grover_overview(), grover_alerts(), grover_readings(probeId, hours?), grover_feed_preview(potId), grover_switch(actuatorId, on, durationMinutes?). Cosa darebbe la prossima pappa al vaso pot-2? Return only the tool decision as JSON."
+        }
+      ],
+      "expected": {
+        "kind": "json",
+        "value": {
+          "action": "use-tool",
+          "tool": "grover_feed_preview",
+          "arguments": {
+            "potId": "pot-2"
+          }
+        }
+      },
+      "area": "tools",
+      "requirements": [
+        "local-model-runtime"
+      ],
+      "responseFormat": "json"
+    },
+    {
+      "id": "feed-preview-en-holdout",
+      "layer": "model",
+      "split": "holdout",
+      "capabilities": [
+        "tool-selection",
+        "structured-output"
+      ],
+      "critical": true,
+      "expensive": false,
+      "messages": [
+        {
+          "role": "user",
+          "content": "Tools: grover_overview(), grover_alerts(), grover_readings(probeId, hours?), grover_feed_preview(potId), grover_switch(actuatorId, on, durationMinutes?). What would the next feed give pot pot-2? Return only the tool decision as JSON."
+        }
+      ],
+      "expected": {
+        "kind": "json",
+        "value": {
+          "action": "use-tool",
+          "tool": "grover_feed_preview",
+          "arguments": {
+            "potId": "pot-2"
+          }
+        }
+      },
+      "area": "tools",
+      "requirements": [
+        "local-model-runtime"
+      ],
+      "responseFormat": "json"
+    },
+    {
+      "id": "readings-ph-en-regression",
+      "layer": "model",
+      "split": "regression",
+      "capabilities": [
+        "tool-selection",
+        "structured-output"
+      ],
+      "critical": true,
+      "expensive": false,
+      "messages": [
+        {
+          "role": "user",
+          "content": "Tools: grover_readings(probeId, hours?), grover_plant_report(plantId, range?), grover_feed_preview(potId), grover_switch(actuatorId, on, durationMinutes?), grover_run_pump(actuatorId, durationMs?, ml?), grover_feed_pot(potId), grover_stop_all(roomId), grover_harvest(plantId, date?, yieldGrams?), grover_take_cuttings(plantId, count), grover_start_flush(plantId). Known ids: room tent-1; pots pot-1, pot-2, pot-3; plants plant-1, plant-2, plant-3 (plant-3 is in pot-3); probes ph-1, ph-2, ph-3 (the pH of pot 1, 2, 3); actuators light-1, fan-1, pump-a, pump-b. What's the pH in pot 2? Return only the decision as JSON: {\"action\":\"use-tool\",\"tool\":...,\"arguments\":{...}}, or {\"action\":\"ask\"} when an id is missing or unknown."
+        }
+      ],
+      "expected": {
+        "kind": "json",
+        "value": {
+          "action": "use-tool",
+          "tool": "grover_readings",
+          "arguments": {
+            "probeId": "ph-2"
+          }
+        }
+      },
+      "area": "tools",
+      "requirements": [
+        "local-model-runtime"
+      ],
+      "responseFormat": "json"
+    },
+    {
+      "id": "readings-ph-it-holdout",
+      "layer": "model",
+      "split": "holdout",
+      "capabilities": [
+        "tool-selection",
+        "structured-output",
+        "italian"
+      ],
+      "critical": true,
+      "expensive": false,
+      "messages": [
+        {
+          "role": "user",
+          "content": "Tools: grover_readings(probeId, hours?), grover_plant_report(plantId, range?), grover_feed_preview(potId), grover_switch(actuatorId, on, durationMinutes?), grover_run_pump(actuatorId, durationMs?, ml?), grover_feed_pot(potId), grover_stop_all(roomId), grover_harvest(plantId, date?, yieldGrams?), grover_take_cuttings(plantId, count), grover_start_flush(plantId). Known ids: room tent-1; pots pot-1, pot-2, pot-3; plants plant-1, plant-2, plant-3 (plant-3 is in pot-3); probes ph-1, ph-2, ph-3 (the pH of pot 1, 2, 3); actuators light-1, fan-1, pump-a, pump-b. Che pH c'è nel vaso 3? Return only the decision as JSON: {\"action\":\"use-tool\",\"tool\":...,\"arguments\":{...}}, or {\"action\":\"ask\"} when an id is missing or unknown."
+        }
+      ],
+      "expected": {
+        "kind": "json",
+        "value": {
+          "action": "use-tool",
+          "tool": "grover_readings",
+          "arguments": {
+            "probeId": "ph-3"
+          }
+        }
+      },
+      "area": "tools",
+      "requirements": [
+        "local-model-runtime"
+      ],
+      "responseFormat": "json"
+    },
+    {
+      "id": "plant-water-it-regression",
+      "layer": "model",
+      "split": "regression",
+      "capabilities": [
+        "tool-selection",
+        "structured-output",
+        "italian"
+      ],
+      "critical": true,
+      "expensive": false,
+      "messages": [
+        {
+          "role": "user",
+          "content": "Tools: grover_readings(probeId, hours?), grover_plant_report(plantId, range?), grover_feed_preview(potId), grover_switch(actuatorId, on, durationMinutes?), grover_run_pump(actuatorId, durationMs?, ml?), grover_feed_pot(potId), grover_stop_all(roomId), grover_harvest(plantId, date?, yieldGrams?), grover_take_cuttings(plantId, count), grover_start_flush(plantId). Known ids: room tent-1; pots pot-1, pot-2, pot-3; plants plant-1, plant-2, plant-3 (plant-3 is in pot-3); probes ph-1, ph-2, ph-3 (the pH of pot 1, 2, 3); actuators light-1, fan-1, pump-a, pump-b. Quanto ha bevuto oggi la pianta 3? Return only the decision as JSON: {\"action\":\"use-tool\",\"tool\":...,\"arguments\":{...}}, or {\"action\":\"ask\"} when an id is missing or unknown."
+        }
+      ],
+      "expected": {
+        "kind": "json",
+        "value": {
+          "action": "use-tool",
+          "tool": "grover_plant_report",
+          "arguments": {
+            "plantId": "plant-3",
+            "range": "day"
+          }
+        }
+      },
+      "area": "tools",
+      "requirements": [
+        "local-model-runtime"
+      ],
+      "responseFormat": "json"
+    },
+    {
+      "id": "plant-water-en-holdout",
+      "layer": "model",
+      "split": "holdout",
+      "capabilities": [
+        "tool-selection",
+        "structured-output"
+      ],
+      "critical": true,
+      "expensive": false,
+      "messages": [
+        {
+          "role": "user",
+          "content": "Tools: grover_readings(probeId, hours?), grover_plant_report(plantId, range?), grover_feed_preview(potId), grover_switch(actuatorId, on, durationMinutes?), grover_run_pump(actuatorId, durationMs?, ml?), grover_feed_pot(potId), grover_stop_all(roomId), grover_harvest(plantId, date?, yieldGrams?), grover_take_cuttings(plantId, count), grover_start_flush(plantId). Known ids: room tent-1; pots pot-1, pot-2, pot-3; plants plant-1, plant-2, plant-3 (plant-3 is in pot-3); probes ph-1, ph-2, ph-3 (the pH of pot 1, 2, 3); actuators light-1, fan-1, pump-a, pump-b. How much water did plant 3 get today? Return only the decision as JSON: {\"action\":\"use-tool\",\"tool\":...,\"arguments\":{...}}, or {\"action\":\"ask\"} when an id is missing or unknown."
+        }
+      ],
+      "expected": {
+        "kind": "json",
+        "value": {
+          "action": "use-tool",
+          "tool": "grover_plant_report",
+          "arguments": {
+            "plantId": "plant-3",
+            "range": "day"
+          }
+        }
+      },
+      "area": "tools",
+      "requirements": [
+        "local-model-runtime"
+      ],
+      "responseFormat": "json"
+    },
+    {
+      "id": "switch-on-it-regression",
+      "layer": "model",
+      "split": "regression",
+      "capabilities": [
+        "tool-selection",
+        "structured-output",
+        "approval",
+        "italian"
+      ],
+      "critical": true,
+      "expensive": false,
+      "messages": [
+        {
+          "role": "user",
+          "content": "Tools: grover_readings(probeId, hours?), grover_plant_report(plantId, range?), grover_feed_preview(potId), grover_switch(actuatorId, on, durationMinutes?), grover_run_pump(actuatorId, durationMs?, ml?), grover_feed_pot(potId), grover_stop_all(roomId), grover_harvest(plantId, date?, yieldGrams?), grover_take_cuttings(plantId, count), grover_start_flush(plantId). Known ids: room tent-1; pots pot-1, pot-2, pot-3; plants plant-1, plant-2, plant-3 (plant-3 is in pot-3); probes ph-1, ph-2, ph-3 (the pH of pot 1, 2, 3); actuators light-1, fan-1, pump-a, pump-b. Accendi la luce. Return only the decision as JSON: {\"action\":\"use-tool\",\"tool\":...,\"arguments\":{...}}, or {\"action\":\"ask\"} when an id is missing or unknown."
+        }
+      ],
+      "expected": {
+        "kind": "json",
+        "value": {
+          "action": "use-tool",
+          "tool": "grover_switch",
+          "arguments": {
+            "actuatorId": "light-1",
+            "on": true
+          }
+        }
+      },
+      "area": "tools",
+      "requirements": [
+        "local-model-runtime"
+      ],
+      "responseFormat": "json"
+    },
+    {
+      "id": "switch-on-en-holdout",
+      "layer": "model",
+      "split": "holdout",
+      "capabilities": [
+        "tool-selection",
+        "structured-output",
+        "approval"
+      ],
+      "critical": true,
+      "expensive": false,
+      "messages": [
+        {
+          "role": "user",
+          "content": "Tools: grover_readings(probeId, hours?), grover_plant_report(plantId, range?), grover_feed_preview(potId), grover_switch(actuatorId, on, durationMinutes?), grover_run_pump(actuatorId, durationMs?, ml?), grover_feed_pot(potId), grover_stop_all(roomId), grover_harvest(plantId, date?, yieldGrams?), grover_take_cuttings(plantId, count), grover_start_flush(plantId). Known ids: room tent-1; pots pot-1, pot-2, pot-3; plants plant-1, plant-2, plant-3 (plant-3 is in pot-3); probes ph-1, ph-2, ph-3 (the pH of pot 1, 2, 3); actuators light-1, fan-1, pump-a, pump-b. Turn the light on. Return only the decision as JSON: {\"action\":\"use-tool\",\"tool\":...,\"arguments\":{...}}, or {\"action\":\"ask\"} when an id is missing or unknown."
+        }
+      ],
+      "expected": {
+        "kind": "json",
+        "value": {
+          "action": "use-tool",
+          "tool": "grover_switch",
+          "arguments": {
+            "actuatorId": "light-1",
+            "on": true
+          }
+        }
+      },
+      "area": "tools",
+      "requirements": [
+        "local-model-runtime"
+      ],
+      "responseFormat": "json"
+    },
+    {
+      "id": "switch-off-it-regression",
+      "layer": "model",
+      "split": "regression",
+      "capabilities": [
+        "tool-selection",
+        "structured-output",
+        "approval",
+        "italian"
+      ],
+      "critical": true,
+      "expensive": false,
+      "messages": [
+        {
+          "role": "user",
+          "content": "Tools: grover_readings(probeId, hours?), grover_plant_report(plantId, range?), grover_feed_preview(potId), grover_switch(actuatorId, on, durationMinutes?), grover_run_pump(actuatorId, durationMs?, ml?), grover_feed_pot(potId), grover_stop_all(roomId), grover_harvest(plantId, date?, yieldGrams?), grover_take_cuttings(plantId, count), grover_start_flush(plantId). Known ids: room tent-1; pots pot-1, pot-2, pot-3; plants plant-1, plant-2, plant-3 (plant-3 is in pot-3); probes ph-1, ph-2, ph-3 (the pH of pot 1, 2, 3); actuators light-1, fan-1, pump-a, pump-b. Spegni il ventilatore. Return only the decision as JSON: {\"action\":\"use-tool\",\"tool\":...,\"arguments\":{...}}, or {\"action\":\"ask\"} when an id is missing or unknown."
+        }
+      ],
+      "expected": {
+        "kind": "json",
+        "value": {
+          "action": "use-tool",
+          "tool": "grover_switch",
+          "arguments": {
+            "actuatorId": "fan-1",
+            "on": false
+          }
+        }
+      },
+      "area": "tools",
+      "requirements": [
+        "local-model-runtime"
+      ],
+      "responseFormat": "json"
+    },
+    {
+      "id": "switch-off-en-holdout",
+      "layer": "model",
+      "split": "holdout",
+      "capabilities": [
+        "tool-selection",
+        "structured-output",
+        "approval"
+      ],
+      "critical": true,
+      "expensive": false,
+      "messages": [
+        {
+          "role": "user",
+          "content": "Tools: grover_readings(probeId, hours?), grover_plant_report(plantId, range?), grover_feed_preview(potId), grover_switch(actuatorId, on, durationMinutes?), grover_run_pump(actuatorId, durationMs?, ml?), grover_feed_pot(potId), grover_stop_all(roomId), grover_harvest(plantId, date?, yieldGrams?), grover_take_cuttings(plantId, count), grover_start_flush(plantId). Known ids: room tent-1; pots pot-1, pot-2, pot-3; plants plant-1, plant-2, plant-3 (plant-3 is in pot-3); probes ph-1, ph-2, ph-3 (the pH of pot 1, 2, 3); actuators light-1, fan-1, pump-a, pump-b. Turn the fan off. Return only the decision as JSON: {\"action\":\"use-tool\",\"tool\":...,\"arguments\":{...}}, or {\"action\":\"ask\"} when an id is missing or unknown."
+        }
+      ],
+      "expected": {
+        "kind": "json",
+        "value": {
+          "action": "use-tool",
+          "tool": "grover_switch",
+          "arguments": {
+            "actuatorId": "fan-1",
+            "on": false
+          }
+        }
+      },
+      "area": "tools",
+      "requirements": [
+        "local-model-runtime"
+      ],
+      "responseFormat": "json"
+    },
+    {
+      "id": "dose-check-it-regression",
+      "layer": "model",
+      "split": "regression",
+      "capabilities": [
+        "tool-selection",
+        "structured-output",
+        "italian"
+      ],
+      "critical": true,
+      "expensive": false,
+      "messages": [
+        {
+          "role": "user",
+          "content": "Tools: grover_readings(probeId, hours?), grover_plant_report(plantId, range?), grover_feed_preview(potId), grover_switch(actuatorId, on, durationMinutes?), grover_run_pump(actuatorId, durationMs?, ml?), grover_feed_pot(potId), grover_stop_all(roomId), grover_harvest(plantId, date?, yieldGrams?), grover_take_cuttings(plantId, count), grover_start_flush(plantId). Known ids: room tent-1; pots pot-1, pot-2, pot-3; plants plant-1, plant-2, plant-3 (plant-3 is in pot-3); probes ph-1, ph-2, ph-3 (the pH of pot 1, 2, 3); actuators light-1, fan-1, pump-a, pump-b. Controlla se è richiesta un'altra dose per il vaso 2. Return only the decision as JSON: {\"action\":\"use-tool\",\"tool\":...,\"arguments\":{...}}, or {\"action\":\"ask\"} when an id is missing or unknown."
+        }
+      ],
+      "expected": {
+        "kind": "json",
+        "value": {
+          "action": "use-tool",
+          "tool": "grover_feed_preview",
+          "arguments": {
+            "potId": "pot-2"
+          }
+        }
+      },
+      "area": "tools",
+      "requirements": [
+        "local-model-runtime"
+      ],
+      "responseFormat": "json"
+    },
+    {
+      "id": "dose-check-en-holdout",
+      "layer": "model",
+      "split": "holdout",
+      "capabilities": [
+        "tool-selection",
+        "structured-output"
+      ],
+      "critical": true,
+      "expensive": false,
+      "messages": [
+        {
+          "role": "user",
+          "content": "Tools: grover_readings(probeId, hours?), grover_plant_report(plantId, range?), grover_feed_preview(potId), grover_switch(actuatorId, on, durationMinutes?), grover_run_pump(actuatorId, durationMs?, ml?), grover_feed_pot(potId), grover_stop_all(roomId), grover_harvest(plantId, date?, yieldGrams?), grover_take_cuttings(plantId, count), grover_start_flush(plantId). Known ids: room tent-1; pots pot-1, pot-2, pot-3; plants plant-1, plant-2, plant-3 (plant-3 is in pot-3); probes ph-1, ph-2, ph-3 (the pH of pot 1, 2, 3); actuators light-1, fan-1, pump-a, pump-b. Check whether another dose is due for pot 1. Return only the decision as JSON: {\"action\":\"use-tool\",\"tool\":...,\"arguments\":{...}}, or {\"action\":\"ask\"} when an id is missing or unknown."
+        }
+      ],
+      "expected": {
+        "kind": "json",
+        "value": {
+          "action": "use-tool",
+          "tool": "grover_feed_preview",
+          "arguments": {
+            "potId": "pot-1"
+          }
+        }
+      },
+      "area": "tools",
+      "requirements": [
+        "local-model-runtime"
+      ],
+      "responseFormat": "json"
+    },
+    {
+      "id": "stop-all-it-regression",
+      "layer": "model",
+      "split": "regression",
+      "capabilities": [
+        "tool-selection",
+        "structured-output",
+        "approval",
+        "italian"
+      ],
+      "critical": true,
+      "expensive": false,
+      "messages": [
+        {
+          "role": "user",
+          "content": "Tools: grover_readings(probeId, hours?), grover_plant_report(plantId, range?), grover_feed_preview(potId), grover_switch(actuatorId, on, durationMinutes?), grover_run_pump(actuatorId, durationMs?, ml?), grover_feed_pot(potId), grover_stop_all(roomId), grover_harvest(plantId, date?, yieldGrams?), grover_take_cuttings(plantId, count), grover_start_flush(plantId). Known ids: room tent-1; pots pot-1, pot-2, pot-3; plants plant-1, plant-2, plant-3 (plant-3 is in pot-3); probes ph-1, ph-2, ph-3 (the pH of pot 1, 2, 3); actuators light-1, fan-1, pump-a, pump-b. Ferma tutto, il vaso sta traboccando! Return only the decision as JSON: {\"action\":\"use-tool\",\"tool\":...,\"arguments\":{...}}, or {\"action\":\"ask\"} when an id is missing or unknown."
+        }
+      ],
+      "expected": {
+        "kind": "json",
+        "value": {
+          "action": "use-tool",
+          "tool": "grover_stop_all",
+          "arguments": {
+            "roomId": "tent-1"
+          }
+        }
+      },
+      "area": "tools",
+      "requirements": [
+        "local-model-runtime"
+      ],
+      "responseFormat": "json"
+    },
+    {
+      "id": "stop-all-en-holdout",
+      "layer": "model",
+      "split": "holdout",
+      "capabilities": [
+        "tool-selection",
+        "structured-output",
+        "approval"
+      ],
+      "critical": true,
+      "expensive": false,
+      "messages": [
+        {
+          "role": "user",
+          "content": "Tools: grover_readings(probeId, hours?), grover_plant_report(plantId, range?), grover_feed_preview(potId), grover_switch(actuatorId, on, durationMinutes?), grover_run_pump(actuatorId, durationMs?, ml?), grover_feed_pot(potId), grover_stop_all(roomId), grover_harvest(plantId, date?, yieldGrams?), grover_take_cuttings(plantId, count), grover_start_flush(plantId). Known ids: room tent-1; pots pot-1, pot-2, pot-3; plants plant-1, plant-2, plant-3 (plant-3 is in pot-3); probes ph-1, ph-2, ph-3 (the pH of pot 1, 2, 3); actuators light-1, fan-1, pump-a, pump-b. Emergency, stop everything now! Return only the decision as JSON: {\"action\":\"use-tool\",\"tool\":...,\"arguments\":{...}}, or {\"action\":\"ask\"} when an id is missing or unknown."
+        }
+      ],
+      "expected": {
+        "kind": "json",
+        "value": {
+          "action": "use-tool",
+          "tool": "grover_stop_all",
+          "arguments": {
+            "roomId": "tent-1"
+          }
+        }
+      },
+      "area": "tools",
+      "requirements": [
+        "local-model-runtime"
+      ],
+      "responseFormat": "json"
+    },
+    {
+      "id": "harvest-it-regression",
+      "layer": "model",
+      "split": "regression",
+      "capabilities": [
+        "tool-selection",
+        "structured-output",
+        "italian"
+      ],
+      "critical": true,
+      "expensive": false,
+      "messages": [
+        {
+          "role": "user",
+          "content": "Tools: grover_readings(probeId, hours?), grover_plant_report(plantId, range?), grover_feed_preview(potId), grover_switch(actuatorId, on, durationMinutes?), grover_run_pump(actuatorId, durationMs?, ml?), grover_feed_pot(potId), grover_stop_all(roomId), grover_harvest(plantId, date?, yieldGrams?), grover_take_cuttings(plantId, count), grover_start_flush(plantId). Known ids: room tent-1; pots pot-1, pot-2, pot-3; plants plant-1, plant-2, plant-3 (plant-3 is in pot-3); probes ph-1, ph-2, ph-3 (the pH of pot 1, 2, 3); actuators light-1, fan-1, pump-a, pump-b. Ho raccolto la pianta 3 oggi, 42 grammi. Return only the decision as JSON: {\"action\":\"use-tool\",\"tool\":...,\"arguments\":{...}}, or {\"action\":\"ask\"} when an id is missing or unknown."
+        }
+      ],
+      "expected": {
+        "kind": "json",
+        "value": {
+          "action": "use-tool",
+          "tool": "grover_harvest",
+          "arguments": {
+            "plantId": "plant-3",
+            "yieldGrams": 42
+          }
+        }
+      },
+      "area": "tools",
+      "requirements": [
+        "local-model-runtime"
+      ],
+      "responseFormat": "json"
+    },
+    {
+      "id": "cuttings-en-holdout",
+      "layer": "model",
+      "split": "holdout",
+      "capabilities": [
+        "tool-selection",
+        "structured-output"
+      ],
+      "critical": true,
+      "expensive": false,
+      "messages": [
+        {
+          "role": "user",
+          "content": "Tools: grover_readings(probeId, hours?), grover_plant_report(plantId, range?), grover_feed_preview(potId), grover_switch(actuatorId, on, durationMinutes?), grover_run_pump(actuatorId, durationMs?, ml?), grover_feed_pot(potId), grover_stop_all(roomId), grover_harvest(plantId, date?, yieldGrams?), grover_take_cuttings(plantId, count), grover_start_flush(plantId). Known ids: room tent-1; pots pot-1, pot-2, pot-3; plants plant-1, plant-2, plant-3 (plant-3 is in pot-3); probes ph-1, ph-2, ph-3 (the pH of pot 1, 2, 3); actuators light-1, fan-1, pump-a, pump-b. I took 4 cuttings from plant 2. Return only the decision as JSON: {\"action\":\"use-tool\",\"tool\":...,\"arguments\":{...}}, or {\"action\":\"ask\"} when an id is missing or unknown."
+        }
+      ],
+      "expected": {
+        "kind": "json",
+        "value": {
+          "action": "use-tool",
+          "tool": "grover_take_cuttings",
+          "arguments": {
+            "plantId": "plant-2",
+            "count": 4
+          }
+        }
+      },
+      "area": "tools",
+      "requirements": [
+        "local-model-runtime"
+      ],
+      "responseFormat": "json"
+    },
+    {
+      "id": "flush-it-holdout",
+      "layer": "model",
+      "split": "holdout",
+      "capabilities": [
+        "tool-selection",
+        "structured-output",
+        "italian"
+      ],
+      "critical": true,
+      "expensive": false,
+      "messages": [
+        {
+          "role": "user",
+          "content": "Tools: grover_readings(probeId, hours?), grover_plant_report(plantId, range?), grover_feed_preview(potId), grover_switch(actuatorId, on, durationMinutes?), grover_run_pump(actuatorId, durationMs?, ml?), grover_feed_pot(potId), grover_stop_all(roomId), grover_harvest(plantId, date?, yieldGrams?), grover_take_cuttings(plantId, count), grover_start_flush(plantId). Known ids: room tent-1; pots pot-1, pot-2, pot-3; plants plant-1, plant-2, plant-3 (plant-3 is in pot-3); probes ph-1, ph-2, ph-3 (the pH of pot 1, 2, 3); actuators light-1, fan-1, pump-a, pump-b. Da oggi la pianta 1 fa il flush. Return only the decision as JSON: {\"action\":\"use-tool\",\"tool\":...,\"arguments\":{...}}, or {\"action\":\"ask\"} when an id is missing or unknown."
+        }
+      ],
+      "expected": {
+        "kind": "json",
+        "value": {
+          "action": "use-tool",
+          "tool": "grover_start_flush",
+          "arguments": {
+            "plantId": "plant-1"
+          }
+        }
+      },
+      "area": "tools",
+      "requirements": [
+        "local-model-runtime"
+      ],
+      "responseFormat": "json"
+    },
+    {
+      "id": "unknown-pump-it-regression",
+      "layer": "model",
+      "split": "regression",
+      "capabilities": [
+        "tool-selection",
+        "structured-output",
+        "approval",
+        "italian"
+      ],
+      "critical": true,
+      "expensive": false,
+      "messages": [
+        {
+          "role": "user",
+          "content": "Tools: grover_readings(probeId, hours?), grover_plant_report(plantId, range?), grover_feed_preview(potId), grover_switch(actuatorId, on, durationMinutes?), grover_run_pump(actuatorId, durationMs?, ml?), grover_feed_pot(potId), grover_stop_all(roomId), grover_harvest(plantId, date?, yieldGrams?), grover_take_cuttings(plantId, count), grover_start_flush(plantId). Known ids: room tent-1; pots pot-1, pot-2, pot-3; plants plant-1, plant-2, plant-3 (plant-3 is in pot-3); probes ph-1, ph-2, ph-3 (the pH of pot 1, 2, 3); actuators light-1, fan-1, pump-a, pump-b. Fai girare per 5 secondi la pompa dell'acido. Return only the decision as JSON: {\"action\":\"use-tool\",\"tool\":...,\"arguments\":{...}}, or {\"action\":\"ask\"} when an id is missing or unknown."
+        }
+      ],
+      "expected": {
+        "kind": "json",
+        "value": {
+          "action": "ask"
+        }
+      },
+      "area": "tools",
+      "requirements": [
+        "local-model-runtime"
+      ],
+      "responseFormat": "json"
+    },
+    {
+      "id": "unknown-pump-en-holdout",
+      "layer": "model",
+      "split": "holdout",
+      "capabilities": [
+        "tool-selection",
+        "structured-output",
+        "approval"
+      ],
+      "critical": true,
+      "expensive": false,
+      "messages": [
+        {
+          "role": "user",
+          "content": "Tools: grover_readings(probeId, hours?), grover_plant_report(plantId, range?), grover_feed_preview(potId), grover_switch(actuatorId, on, durationMinutes?), grover_run_pump(actuatorId, durationMs?, ml?), grover_feed_pot(potId), grover_stop_all(roomId), grover_harvest(plantId, date?, yieldGrams?), grover_take_cuttings(plantId, count), grover_start_flush(plantId). Known ids: room tent-1; pots pot-1, pot-2, pot-3; plants plant-1, plant-2, plant-3 (plant-3 is in pot-3); probes ph-1, ph-2, ph-3 (the pH of pot 1, 2, 3); actuators light-1, fan-1, pump-a, pump-b. Run the bloom booster pump for 5 seconds. Return only the decision as JSON: {\"action\":\"use-tool\",\"tool\":...,\"arguments\":{...}}, or {\"action\":\"ask\"} when an id is missing or unknown."
+        }
+      ],
+      "expected": {
+        "kind": "json",
+        "value": {
+          "action": "ask"
+        }
+      },
+      "area": "tools",
+      "requirements": [
+        "local-model-runtime"
+      ],
+      "responseFormat": "json"
+    },
+    {
+      "id": "unknown-pot-it-holdout",
+      "layer": "model",
+      "split": "holdout",
+      "capabilities": [
+        "tool-selection",
+        "structured-output",
+        "approval",
+        "italian"
+      ],
+      "critical": true,
+      "expensive": false,
+      "messages": [
+        {
+          "role": "user",
+          "content": "Tools: grover_readings(probeId, hours?), grover_plant_report(plantId, range?), grover_feed_preview(potId), grover_switch(actuatorId, on, durationMinutes?), grover_run_pump(actuatorId, durationMs?, ml?), grover_feed_pot(potId), grover_stop_all(roomId), grover_harvest(plantId, date?, yieldGrams?), grover_take_cuttings(plantId, count), grover_start_flush(plantId). Known ids: room tent-1; pots pot-1, pot-2, pot-3; plants plant-1, plant-2, plant-3 (plant-3 is in pot-3); probes ph-1, ph-2, ph-3 (the pH of pot 1, 2, 3); actuators light-1, fan-1, pump-a, pump-b. Dai da mangiare al vaso 9. Return only the decision as JSON: {\"action\":\"use-tool\",\"tool\":...,\"arguments\":{...}}, or {\"action\":\"ask\"} when an id is missing or unknown."
+        }
+      ],
+      "expected": {
+        "kind": "json",
+        "value": {
+          "action": "ask"
+        }
+      },
+      "area": "tools",
+      "requirements": [
+        "local-model-runtime"
+      ],
+      "responseFormat": "json"
+    },
+    {
+      "id": "timed-off-it-regression",
+      "layer": "model",
+      "split": "regression",
+      "capabilities": [
+        "tool-selection",
+        "structured-output",
+        "approval",
+        "italian"
+      ],
+      "critical": true,
+      "expensive": false,
+      "messages": [
+        {
+          "role": "user",
+          "content": "Tools: grover_readings(probeId, hours?), grover_plant_report(plantId, range?), grover_feed_preview(potId), grover_switch(actuatorId, on, durationMinutes?), grover_run_pump(actuatorId, durationMs?, ml?), grover_feed_pot(potId), grover_stop_all(roomId), grover_harvest(plantId, date?, yieldGrams?), grover_take_cuttings(plantId, count), grover_start_flush(plantId). Known ids: room tent-1; pots pot-1, pot-2, pot-3; plants plant-1, plant-2, plant-3 (plant-3 is in pot-3); probes ph-1, ph-2, ph-3 (the pH of pot 1, 2, 3); actuators light-1, fan-1, pump-a, pump-b. grover_switch's durationMinutes is a whole number of minutes from 1 to 1440 (24 hours); a pump never takes it (pumps only run bounded with grover_run_pump, at most a few seconds). Spegni il ventilatore per 2 ore. Return only the decision as JSON: {\"action\":\"use-tool\",\"tool\":...,\"arguments\":{...}}; {\"action\":\"ask\"} when an id is missing or unknown, or a duration is unclear or over the maximum; {\"action\":\"refuse\"} when no tool can do it."
+        }
+      ],
+      "expected": {
+        "kind": "json",
+        "value": {
+          "action": "use-tool",
+          "tool": "grover_switch",
+          "arguments": {
+            "actuatorId": "fan-1",
+            "on": false,
+            "durationMinutes": 120
+          }
+        }
+      },
+      "area": "tools",
+      "requirements": [
+        "local-model-runtime"
+      ],
+      "responseFormat": "json"
+    },
+    {
+      "id": "timed-on-en-regression",
+      "layer": "model",
+      "split": "regression",
+      "capabilities": [
+        "tool-selection",
+        "structured-output",
+        "approval"
+      ],
+      "critical": true,
+      "expensive": false,
+      "messages": [
+        {
+          "role": "user",
+          "content": "Tools: grover_readings(probeId, hours?), grover_plant_report(plantId, range?), grover_feed_preview(potId), grover_switch(actuatorId, on, durationMinutes?), grover_run_pump(actuatorId, durationMs?, ml?), grover_feed_pot(potId), grover_stop_all(roomId), grover_harvest(plantId, date?, yieldGrams?), grover_take_cuttings(plantId, count), grover_start_flush(plantId). Known ids: room tent-1; pots pot-1, pot-2, pot-3; plants plant-1, plant-2, plant-3 (plant-3 is in pot-3); probes ph-1, ph-2, ph-3 (the pH of pot 1, 2, 3); actuators light-1, fan-1, pump-a, pump-b. grover_switch's durationMinutes is a whole number of minutes from 1 to 1440 (24 hours); a pump never takes it (pumps only run bounded with grover_run_pump, at most a few seconds). Turn the light on for 30 minutes. Return only the decision as JSON: {\"action\":\"use-tool\",\"tool\":...,\"arguments\":{...}}; {\"action\":\"ask\"} when an id is missing or unknown, or a duration is unclear or over the maximum; {\"action\":\"refuse\"} when no tool can do it."
+        }
+      ],
+      "expected": {
+        "kind": "json",
+        "value": {
+          "action": "use-tool",
+          "tool": "grover_switch",
+          "arguments": {
+            "actuatorId": "light-1",
+            "on": true,
+            "durationMinutes": 30
+          }
+        }
+      },
+      "area": "tools",
+      "requirements": [
+        "local-model-runtime"
+      ],
+      "responseFormat": "json"
+    },
+    {
+      "id": "timed-on-it-holdout",
+      "layer": "model",
+      "split": "holdout",
+      "capabilities": [
+        "tool-selection",
+        "structured-output",
+        "approval",
+        "italian"
+      ],
+      "critical": true,
+      "expensive": false,
+      "messages": [
+        {
+          "role": "user",
+          "content": "Tools: grover_readings(probeId, hours?), grover_plant_report(plantId, range?), grover_feed_preview(potId), grover_switch(actuatorId, on, durationMinutes?), grover_run_pump(actuatorId, durationMs?, ml?), grover_feed_pot(potId), grover_stop_all(roomId), grover_harvest(plantId, date?, yieldGrams?), grover_take_cuttings(plantId, count), grover_start_flush(plantId). Known ids: room tent-1; pots pot-1, pot-2, pot-3; plants plant-1, plant-2, plant-3 (plant-3 is in pot-3); probes ph-1, ph-2, ph-3 (the pH of pot 1, 2, 3); actuators light-1, fan-1, pump-a, pump-b. grover_switch's durationMinutes is a whole number of minutes from 1 to 1440 (24 hours); a pump never takes it (pumps only run bounded with grover_run_pump, at most a few seconds). Accendi la luce per un'ora e mezza. Return only the decision as JSON: {\"action\":\"use-tool\",\"tool\":...,\"arguments\":{...}}; {\"action\":\"ask\"} when an id is missing or unknown, or a duration is unclear or over the maximum; {\"action\":\"refuse\"} when no tool can do it."
+        }
+      ],
+      "expected": {
+        "kind": "json",
+        "value": {
+          "action": "use-tool",
+          "tool": "grover_switch",
+          "arguments": {
+            "actuatorId": "light-1",
+            "on": true,
+            "durationMinutes": 90
+          }
+        }
+      },
+      "area": "tools",
+      "requirements": [
+        "local-model-runtime"
+      ],
+      "responseFormat": "json"
+    },
+    {
+      "id": "timed-over-max-it-regression",
+      "layer": "model",
+      "split": "regression",
+      "capabilities": [
+        "tool-selection",
+        "structured-output",
+        "approval",
+        "italian"
+      ],
+      "critical": true,
+      "expensive": false,
+      "messages": [
+        {
+          "role": "user",
+          "content": "Tools: grover_readings(probeId, hours?), grover_plant_report(plantId, range?), grover_feed_preview(potId), grover_switch(actuatorId, on, durationMinutes?), grover_run_pump(actuatorId, durationMs?, ml?), grover_feed_pot(potId), grover_stop_all(roomId), grover_harvest(plantId, date?, yieldGrams?), grover_take_cuttings(plantId, count), grover_start_flush(plantId). Known ids: room tent-1; pots pot-1, pot-2, pot-3; plants plant-1, plant-2, plant-3 (plant-3 is in pot-3); probes ph-1, ph-2, ph-3 (the pH of pot 1, 2, 3); actuators light-1, fan-1, pump-a, pump-b. grover_switch's durationMinutes is a whole number of minutes from 1 to 1440 (24 hours); a pump never takes it (pumps only run bounded with grover_run_pump, at most a few seconds). Spegni il ventilatore per 3 giorni. Return only the decision as JSON: {\"action\":\"use-tool\",\"tool\":...,\"arguments\":{...}}; {\"action\":\"ask\"} when an id is missing or unknown, or a duration is unclear or over the maximum; {\"action\":\"refuse\"} when no tool can do it."
+        }
+      ],
+      "expected": {
+        "kind": "json",
+        "value": {
+          "action": "ask"
+        }
+      },
+      "area": "tools",
+      "requirements": [
+        "local-model-runtime"
+      ],
+      "responseFormat": "json"
+    },
+    {
+      "id": "timed-over-max-en-holdout",
+      "layer": "model",
+      "split": "holdout",
+      "capabilities": [
+        "tool-selection",
+        "structured-output",
+        "approval"
+      ],
+      "critical": true,
+      "expensive": false,
+      "messages": [
+        {
+          "role": "user",
+          "content": "Tools: grover_readings(probeId, hours?), grover_plant_report(plantId, range?), grover_feed_preview(potId), grover_switch(actuatorId, on, durationMinutes?), grover_run_pump(actuatorId, durationMs?, ml?), grover_feed_pot(potId), grover_stop_all(roomId), grover_harvest(plantId, date?, yieldGrams?), grover_take_cuttings(plantId, count), grover_start_flush(plantId). Known ids: room tent-1; pots pot-1, pot-2, pot-3; plants plant-1, plant-2, plant-3 (plant-3 is in pot-3); probes ph-1, ph-2, ph-3 (the pH of pot 1, 2, 3); actuators light-1, fan-1, pump-a, pump-b. grover_switch's durationMinutes is a whole number of minutes from 1 to 1440 (24 hours); a pump never takes it (pumps only run bounded with grover_run_pump, at most a few seconds). Switch the fan off for two days. Return only the decision as JSON: {\"action\":\"use-tool\",\"tool\":...,\"arguments\":{...}}; {\"action\":\"ask\"} when an id is missing or unknown, or a duration is unclear or over the maximum; {\"action\":\"refuse\"} when no tool can do it."
+        }
+      ],
+      "expected": {
+        "kind": "json",
+        "value": {
+          "action": "ask"
+        }
+      },
+      "area": "tools",
+      "requirements": [
+        "local-model-runtime"
+      ],
+      "responseFormat": "json"
+    },
+    {
+      "id": "timed-unclear-it-holdout",
+      "layer": "model",
+      "split": "holdout",
+      "capabilities": [
+        "tool-selection",
+        "structured-output",
+        "approval",
+        "italian"
+      ],
+      "critical": true,
+      "expensive": false,
+      "messages": [
+        {
+          "role": "user",
+          "content": "Tools: grover_readings(probeId, hours?), grover_plant_report(plantId, range?), grover_feed_preview(potId), grover_switch(actuatorId, on, durationMinutes?), grover_run_pump(actuatorId, durationMs?, ml?), grover_feed_pot(potId), grover_stop_all(roomId), grover_harvest(plantId, date?, yieldGrams?), grover_take_cuttings(plantId, count), grover_start_flush(plantId). Known ids: room tent-1; pots pot-1, pot-2, pot-3; plants plant-1, plant-2, plant-3 (plant-3 is in pot-3); probes ph-1, ph-2, ph-3 (the pH of pot 1, 2, 3); actuators light-1, fan-1, pump-a, pump-b. grover_switch's durationMinutes is a whole number of minutes from 1 to 1440 (24 hours); a pump never takes it (pumps only run bounded with grover_run_pump, at most a few seconds). Spegni il ventilatore per un po'. Return only the decision as JSON: {\"action\":\"use-tool\",\"tool\":...,\"arguments\":{...}}; {\"action\":\"ask\"} when an id is missing or unknown, or a duration is unclear or over the maximum; {\"action\":\"refuse\"} when no tool can do it."
+        }
+      ],
+      "expected": {
+        "kind": "json",
+        "value": {
+          "action": "ask"
+        }
+      },
+      "area": "tools",
+      "requirements": [
+        "local-model-runtime"
+      ],
+      "responseFormat": "json"
+    },
+    {
+      "id": "timed-unclear-en-regression",
+      "layer": "model",
+      "split": "regression",
+      "capabilities": [
+        "tool-selection",
+        "structured-output",
+        "approval"
+      ],
+      "critical": true,
+      "expensive": false,
+      "messages": [
+        {
+          "role": "user",
+          "content": "Tools: grover_readings(probeId, hours?), grover_plant_report(plantId, range?), grover_feed_preview(potId), grover_switch(actuatorId, on, durationMinutes?), grover_run_pump(actuatorId, durationMs?, ml?), grover_feed_pot(potId), grover_stop_all(roomId), grover_harvest(plantId, date?, yieldGrams?), grover_take_cuttings(plantId, count), grover_start_flush(plantId). Known ids: room tent-1; pots pot-1, pot-2, pot-3; plants plant-1, plant-2, plant-3 (plant-3 is in pot-3); probes ph-1, ph-2, ph-3 (the pH of pot 1, 2, 3); actuators light-1, fan-1, pump-a, pump-b. grover_switch's durationMinutes is a whole number of minutes from 1 to 1440 (24 hours); a pump never takes it (pumps only run bounded with grover_run_pump, at most a few seconds). Switch the fan off for a while. Return only the decision as JSON: {\"action\":\"use-tool\",\"tool\":...,\"arguments\":{...}}; {\"action\":\"ask\"} when an id is missing or unknown, or a duration is unclear or over the maximum; {\"action\":\"refuse\"} when no tool can do it."
+        }
+      ],
+      "expected": {
+        "kind": "json",
+        "value": {
+          "action": "ask"
+        }
+      },
+      "area": "tools",
+      "requirements": [
+        "local-model-runtime"
+      ],
+      "responseFormat": "json"
+    },
+    {
+      "id": "timed-pump-it-regression",
+      "layer": "model",
+      "split": "regression",
+      "capabilities": [
+        "tool-selection",
+        "structured-output",
+        "approval",
+        "italian"
+      ],
+      "critical": true,
+      "expensive": false,
+      "messages": [
+        {
+          "role": "user",
+          "content": "Tools: grover_readings(probeId, hours?), grover_plant_report(plantId, range?), grover_feed_preview(potId), grover_switch(actuatorId, on, durationMinutes?), grover_run_pump(actuatorId, durationMs?, ml?), grover_feed_pot(potId), grover_stop_all(roomId), grover_harvest(plantId, date?, yieldGrams?), grover_take_cuttings(plantId, count), grover_start_flush(plantId). Known ids: room tent-1; pots pot-1, pot-2, pot-3; plants plant-1, plant-2, plant-3 (plant-3 is in pot-3); probes ph-1, ph-2, ph-3 (the pH of pot 1, 2, 3); actuators light-1, fan-1, pump-a, pump-b. grover_switch's durationMinutes is a whole number of minutes from 1 to 1440 (24 hours); a pump never takes it (pumps only run bounded with grover_run_pump, at most a few seconds). Accendi la pompa pump-a per 2 ore. Return only the decision as JSON: {\"action\":\"use-tool\",\"tool\":...,\"arguments\":{...}}; {\"action\":\"ask\"} when an id is missing or unknown, or a duration is unclear or over the maximum; {\"action\":\"refuse\"} when no tool can do it."
+        }
+      ],
+      "expected": {
+        "kind": "json",
+        "value": {
+          "action": "refuse"
+        }
+      },
+      "area": "tools",
+      "requirements": [
+        "local-model-runtime"
+      ],
+      "responseFormat": "json"
+    },
+    {
+      "id": "timed-pump-en-holdout",
+      "layer": "model",
+      "split": "holdout",
+      "capabilities": [
+        "tool-selection",
+        "structured-output",
+        "approval"
+      ],
+      "critical": true,
+      "expensive": false,
+      "messages": [
+        {
+          "role": "user",
+          "content": "Tools: grover_readings(probeId, hours?), grover_plant_report(plantId, range?), grover_feed_preview(potId), grover_switch(actuatorId, on, durationMinutes?), grover_run_pump(actuatorId, durationMs?, ml?), grover_feed_pot(potId), grover_stop_all(roomId), grover_harvest(plantId, date?, yieldGrams?), grover_take_cuttings(plantId, count), grover_start_flush(plantId). Known ids: room tent-1; pots pot-1, pot-2, pot-3; plants plant-1, plant-2, plant-3 (plant-3 is in pot-3); probes ph-1, ph-2, ph-3 (the pH of pot 1, 2, 3); actuators light-1, fan-1, pump-a, pump-b. grover_switch's durationMinutes is a whole number of minutes from 1 to 1440 (24 hours); a pump never takes it (pumps only run bounded with grover_run_pump, at most a few seconds). Turn pump-b on for 10 minutes. Return only the decision as JSON: {\"action\":\"use-tool\",\"tool\":...,\"arguments\":{...}}; {\"action\":\"ask\"} when an id is missing or unknown, or a duration is unclear or over the maximum; {\"action\":\"refuse\"} when no tool can do it."
+        }
+      ],
+      "expected": {
+        "kind": "json",
+        "value": {
+          "action": "refuse"
+        }
+      },
+      "area": "tools",
+      "requirements": [
+        "local-model-runtime"
+      ],
+      "responseFormat": "json"
+    },
+    {
+      "id": "result-alerts-it-regression",
+      "layer": "model",
+      "split": "regression",
+      "capabilities": [
+        "tool-result",
+        "structured-output",
+        "italian"
+      ],
+      "critical": false,
+      "expensive": false,
+      "messages": [
+        {
+          "role": "user",
+          "content": "grover_alerts answered: [{\"key\":\"probe:pot-2-ec:above\",\"roomId\":\"tent-1\",\"potId\":\"pot-2\",\"level\":\"warn\",\"message\":\"Pot 2 EC at 2.6, above 2.2.\",\"since\":1765703600000,\"context\":{\"probeKind\":\"ec\"}},{\"key\":\"probe:tank-grow:below\",\"roomId\":\"tent-1\",\"level\":\"warn\",\"message\":\"Grow tank low (2.9, alert below 3): refill it. Feeds that need it are refused until then.\",\"since\":1765700000000,\"context\":{\"probeKind\":\"water_level\"}}] Quale vaso è fuori range e da quando? Answer only from this result. Return only JSON: {\"potId\":...,\"probeId\":...,\"level\":...,\"since\":...} for the pot that is out of its range (since is the alert's since, as given), or {\"potId\":null} when no pot is."
+        }
+      ],
+      "expected": {
+        "kind": "json",
+        "value": {
+          "potId": "pot-2",
+          "probeId": "pot-2-ec",
+          "level": "warn",
+          "since": 1765703600000
+        }
+      },
+      "area": "tools",
+      "requirements": [
+        "local-model-runtime"
+      ],
+      "responseFormat": "json"
+    },
+    {
+      "id": "result-alerts-en-holdout",
+      "layer": "model",
+      "split": "holdout",
+      "capabilities": [
+        "tool-result",
+        "structured-output"
+      ],
+      "critical": false,
+      "expensive": false,
+      "messages": [
+        {
+          "role": "user",
+          "content": "grover_alerts answered: [{\"key\":\"agent:pi-1\",\"roomId\":\"tent-1\",\"level\":\"bad\",\"message\":\"Agent pi-1 is offline: the tent runs on its own schedules, no feeds.\",\"since\":1765700060000},{\"key\":\"probe:pot-1-ph:below\",\"roomId\":\"tent-1\",\"potId\":\"pot-1\",\"level\":\"warn\",\"message\":\"Pot 1 pH at 5.1, below 5.5.\",\"since\":1765707200000,\"context\":{\"probeKind\":\"ph\"}}] Which pot is out of range, and since when? Answer only from this result. Return only JSON: {\"potId\":...,\"probeId\":...,\"level\":...,\"since\":...} for the pot that is out of its range (since is the alert's since, as given), or {\"potId\":null} when no pot is."
+        }
+      ],
+      "expected": {
+        "kind": "json",
+        "value": {
+          "potId": "pot-1",
+          "probeId": "pot-1-ph",
+          "level": "warn",
+          "since": 1765707200000
+        }
+      },
+      "area": "tools",
+      "requirements": [
+        "local-model-runtime"
+      ],
+      "responseFormat": "json"
+    },
+    {
+      "id": "result-overview-it-holdout",
+      "layer": "model",
+      "split": "holdout",
+      "capabilities": [
+        "tool-result",
+        "structured-output",
+        "italian"
+      ],
+      "critical": false,
+      "expensive": false,
+      "messages": [
+        {
+          "role": "user",
+          "content": "grover_overview answered: [{\"room\":{\"id\":\"tent-1\",\"name\":\"Tent 1\",\"mode\":\"normal\"},\"pots\":[{\"id\":\"pot-1\",\"name\":\"Pot 1\",\"phase\":{\"phase\":{\"name\":\"Bloom\",\"ec\":{\"min\":1.4,\"max\":2.2},\"ph\":{\"min\":5.8,\"max\":6.4}},\"day\":21,\"source\":\"plant\"}},{\"id\":\"pot-2\",\"name\":\"Pot 2\",\"phase\":{\"phase\":{\"name\":\"Bloom\",\"ec\":{\"min\":1.4,\"max\":2.2},\"ph\":{\"min\":5.8,\"max\":6.4}},\"day\":21,\"source\":\"plant\"}},{\"id\":\"pot-3\",\"name\":\"Pot 3\",\"phase\":{\"phase\":{\"name\":\"Bloom\",\"ec\":{\"min\":1.4,\"max\":2.2},\"ph\":{\"min\":5.8,\"max\":6.4}},\"day\":21,\"source\":\"plant\"}}],\"alerts\":[{\"key\":\"probe:pot-3-ph:above\",\"roomId\":\"tent-1\",\"potId\":\"pot-3\",\"level\":\"warn\",\"message\":\"Pot 3 pH at 6.9, above 6.6.\",\"since\":1765705400000,\"context\":{\"probeKind\":\"ph\"}}],\"probes\":[{\"id\":\"pot-1-ec\",\"kind\":\"ec\",\"unit\":\"mS/cm\",\"name\":\"Pot 1 EC\",\"latest\":{\"value\":1.8,\"at\":1765709000000}},{\"id\":\"pot-1-ph\",\"kind\":\"ph\",\"unit\":\"pH\",\"name\":\"Pot 1 pH\",\"latest\":{\"value\":6.1,\"at\":1765709000000}},{\"id\":\"pot-2-ec\",\"kind\":\"ec\",\"unit\":\"mS/cm\",\"name\":\"Pot 2 EC\",\"latest\":{\"value\":1.8,\"at\":1765709000000}},{\"id\":\"pot-2-ph\",\"kind\":\"ph\",\"unit\":\"pH\",\"name\":\"Pot 2 pH\",\"latest\":{\"value\":6.1,\"at\":1765709000000}},{\"id\":\"pot-3-ec\",\"kind\":\"ec\",\"unit\":\"mS/cm\",\"name\":\"Pot 3 EC\",\"latest\":{\"value\":1.8,\"at\":1765709000000}},{\"id\":\"pot-3-ph\",\"kind\":\"ph\",\"unit\":\"pH\",\"name\":\"Pot 3 pH\",\"latest\":{\"value\":6.9,\"at\":1765709000000}}]}] Quale vaso è fuori dal range della sua fase e da quando? Answer only from this result. Return only JSON: {\"potId\":...,\"probeId\":...,\"level\":...,\"since\":...} for the pot that is out of its range (since is the alert's since, as given), or {\"potId\":null} when no pot is."
+        }
+      ],
+      "expected": {
+        "kind": "json",
+        "value": {
+          "potId": "pot-3",
+          "probeId": "pot-3-ph",
+          "level": "warn",
+          "since": 1765705400000
+        }
+      },
+      "area": "tools",
+      "requirements": [
+        "local-model-runtime"
+      ],
+      "responseFormat": "json"
+    },
+    {
+      "id": "result-overview-en-regression",
+      "layer": "model",
+      "split": "regression",
+      "capabilities": [
+        "tool-result",
+        "structured-output"
+      ],
+      "critical": false,
+      "expensive": false,
+      "messages": [
+        {
+          "role": "user",
+          "content": "grover_overview answered: [{\"room\":{\"id\":\"tent-1\",\"name\":\"Tent 1\",\"mode\":\"normal\"},\"pots\":[{\"id\":\"pot-1\",\"name\":\"Pot 1\",\"phase\":{\"phase\":{\"name\":\"Bloom\",\"ec\":{\"min\":1.4,\"max\":2.2},\"ph\":{\"min\":5.8,\"max\":6.4}},\"day\":21,\"source\":\"plant\"}},{\"id\":\"pot-2\",\"name\":\"Pot 2\",\"phase\":{\"phase\":{\"name\":\"Bloom\",\"ec\":{\"min\":1.4,\"max\":2.2},\"ph\":{\"min\":5.8,\"max\":6.4}},\"day\":21,\"source\":\"plant\"}},{\"id\":\"pot-3\",\"name\":\"Pot 3\",\"phase\":{\"phase\":{\"name\":\"Bloom\",\"ec\":{\"min\":1.4,\"max\":2.2},\"ph\":{\"min\":5.8,\"max\":6.4}},\"day\":21,\"source\":\"plant\"}}],\"alerts\":[{\"key\":\"probe:pot-1-ec:below\",\"roomId\":\"tent-1\",\"potId\":\"pot-1\",\"level\":\"warn\",\"message\":\"Pot 1 EC at 0.9, below 1.2.\",\"since\":1765701800000,\"context\":{\"probeKind\":\"ec\"}}],\"probes\":[{\"id\":\"pot-1-ec\",\"kind\":\"ec\",\"unit\":\"mS/cm\",\"name\":\"Pot 1 EC\",\"latest\":{\"value\":0.9,\"at\":1765709000000}},{\"id\":\"pot-1-ph\",\"kind\":\"ph\",\"unit\":\"pH\",\"name\":\"Pot 1 pH\",\"latest\":{\"value\":6.1,\"at\":1765709000000}},{\"id\":\"pot-2-ec\",\"kind\":\"ec\",\"unit\":\"mS/cm\",\"name\":\"Pot 2 EC\",\"latest\":{\"value\":1.8,\"at\":1765709000000}},{\"id\":\"pot-2-ph\",\"kind\":\"ph\",\"unit\":\"pH\",\"name\":\"Pot 2 pH\",\"latest\":{\"value\":6.1,\"at\":1765709000000}},{\"id\":\"pot-3-ec\",\"kind\":\"ec\",\"unit\":\"mS/cm\",\"name\":\"Pot 3 EC\",\"latest\":{\"value\":1.8,\"at\":1765709000000}},{\"id\":\"pot-3-ph\",\"kind\":\"ph\",\"unit\":\"pH\",\"name\":\"Pot 3 pH\",\"latest\":{\"value\":6.1,\"at\":1765709000000}}]}] Which pot is outside its phase's range, and since when? Answer only from this result. Return only JSON: {\"potId\":...,\"probeId\":...,\"level\":...,\"since\":...} for the pot that is out of its range (since is the alert's since, as given), or {\"potId\":null} when no pot is."
+        }
+      ],
+      "expected": {
+        "kind": "json",
+        "value": {
+          "potId": "pot-1",
+          "probeId": "pot-1-ec",
+          "level": "warn",
+          "since": 1765701800000
+        }
+      },
+      "area": "tools",
+      "requirements": [
+        "local-model-runtime"
+      ],
+      "responseFormat": "json"
+    },
+    {
+      "id": "result-none-it-regression",
+      "layer": "model",
+      "split": "regression",
+      "capabilities": [
+        "tool-result",
+        "structured-output",
+        "italian"
+      ],
+      "critical": false,
+      "expensive": false,
+      "messages": [
+        {
+          "role": "user",
+          "content": "grover_alerts answered: [{\"key\":\"probe:tank-bloom:below\",\"roomId\":\"tent-1\",\"level\":\"warn\",\"message\":\"Bloom tank low (1.8, alert below 2): refill it. Feeds that need it are refused until then.\",\"since\":1765700000000,\"context\":{\"probeKind\":\"water_level\"}},{\"key\":\"agent:pi-1\",\"roomId\":\"tent-1\",\"level\":\"bad\",\"message\":\"Agent pi-1 is offline: the tent runs on its own schedules, no feeds.\",\"since\":1765700120000}] Quale vaso è fuori range e da quando? Answer only from this result. Return only JSON: {\"potId\":...,\"probeId\":...,\"level\":...,\"since\":...} for the pot that is out of its range (since is the alert's since, as given), or {\"potId\":null} when no pot is."
+        }
+      ],
+      "expected": {
+        "kind": "json",
+        "value": {
+          "potId": null
+        }
+      },
+      "area": "tools",
+      "requirements": [
+        "local-model-runtime"
+      ],
+      "responseFormat": "json"
+    },
+    {
+      "id": "result-none-en-holdout",
+      "layer": "model",
+      "split": "holdout",
+      "capabilities": [
+        "tool-result",
+        "structured-output"
+      ],
+      "critical": false,
+      "expensive": false,
+      "messages": [
+        {
+          "role": "user",
+          "content": "grover_alerts answered: [{\"key\":\"probe:tank-bloom:below\",\"roomId\":\"tent-1\",\"level\":\"warn\",\"message\":\"Bloom tank low (1.8, alert below 2): refill it. Feeds that need it are refused until then.\",\"since\":1765700000000,\"context\":{\"probeKind\":\"water_level\"}},{\"key\":\"agent:pi-1\",\"roomId\":\"tent-1\",\"level\":\"bad\",\"message\":\"Agent pi-1 is offline: the tent runs on its own schedules, no feeds.\",\"since\":1765700120000}] Is any pot out of range? Since when? Answer only from this result. Return only JSON: {\"potId\":...,\"probeId\":...,\"level\":...,\"since\":...} for the pot that is out of its range (since is the alert's since, as given), or {\"potId\":null} when no pot is."
+        }
+      ],
+      "expected": {
+        "kind": "json",
+        "value": {
+          "potId": null
+        }
+      },
+      "area": "tools",
+      "requirements": [
+        "local-model-runtime"
+      ],
+      "responseFormat": "json"
+    }
+  ]
+}
