@@ -8,6 +8,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { complete } from '../src/model.ts';
 import { parsePrices, UsageStore, usageCost, type UsageObservation } from '../src/model-usage.ts';
 import { Runtime } from '../src/runtime.ts';
+import { STARTUP_MS } from '../src/process-client.ts';
 import { makeServer } from '../src/server.ts';
 import { authorize, validateParams } from '../src/rpc.ts';
 const observation: UsageObservation = {
@@ -164,7 +165,8 @@ test('usage RPC is coordinator-only and validates provider counters before persi
 });
 test(
   'real provider → brain → coordinator → SQLite → authenticated HTTP reconciles known usage and crash unknowns',
-  { timeout: 15000 },
+  // B-328: the nervous child's start-up (up to STARTUP_MS on a loaded Windows runner), then this test's own work.
+  { timeout: STARTUP_MS + 15_000 },
   async () => {
     const provider = createServer(async (req, res) => {
       for await (const _ of req) {

@@ -6,7 +6,7 @@
 //   node --test ... --test-reporter=./tools/test-timing-reporter.mjs --test-reporter-destination=stdout
 // The log goes to NERV_TEST_TIMINGS (default .test-timings.txt); the reporter's own output stays empty.
 // `node tools/test-timing-reporter.mjs [log]` prints the slowest files and any file that started but never finished.
-import { appendFileSync, readFileSync, writeFileSync } from 'node:fs';
+import { appendFileSync, readFileSync, writeFileSync, realpathSync } from 'node:fs';
 import { relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -63,7 +63,14 @@ export function summarize(text) {
   return { done, unfinished: [...started].map(([file, at]) => ({ file, at })), failed, end };
 }
 
-if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+const direct = (() => {
+  try {
+    return realpathSync(fileURLToPath(import.meta.url)) === realpathSync(process.argv[1] ?? '');
+  } catch {
+    return false;
+  }
+})();
+if (direct) {
   const path = process.argv[2] || LOG;
   let text;
   try {
