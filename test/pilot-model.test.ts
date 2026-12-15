@@ -5,12 +5,14 @@ import { mkdtempSync, rmSync, writeFileSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Runtime } from '../src/runtime.ts';
+import { STARTUP_MS } from '../src/process-client.ts';
 import { readConfig } from '../src/config.ts';
 import { makeServer } from '../src/server.ts';
 
 test(
   'pilot model API changes one specialist, validates discovery and preserves the other pilots and roles',
-  { timeout: 30000 },
+  // B-328: the nervous child's start-up (up to STARTUP_MS on a loaded Windows runner), then this test's own work.
+  { timeout: STARTUP_MS + 30_000 },
   async () => {
     let available = true;
     const advised: string[] = [];

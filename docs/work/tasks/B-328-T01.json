@@ -4,7 +4,7 @@
   "parent": "B-328",
   "title": "Name why the pilot tests run out of time on Windows and make them wait on their condition",
   "goal": "Name why the pilot tests run out of time on Windows and make them wait on their condition",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Find what each test waits for on Windows (a child start, a port, a file lock) with timings from the job log; fix it so it waits on its condition (as B-060), with a test or a named cause; 20 Windows runs (workflow_dispatch) without a cancellation"
   ],
@@ -38,6 +38,10 @@
     {
       "pr": 1652,
       "note": "recorded"
+    },
+    {
+      "pr": 1762,
+      "note": "implemented"
     }
   ],
   "areas": [
