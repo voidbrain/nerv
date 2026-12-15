@@ -20,6 +20,8 @@ const MEASURED = {
   // The arrows between sortie steps are a single non-text glyph, and a Tree of Life label overlaps its node's border.
   '.tarrow': 'measured by textContrast below, in every combination',
   '.snode .sn': 'measured by textContrast below, in every combination',
+  // On Linux CI the EVA MAGI title's Tiferet label (its Hebrew word) overlaps its neighbour, so axe leaves it undecided.
+  '.mtitle > span[title="Beauty"]': 'measured by textContrast below, in every combination',
 };
 
 test('B-154-T03: the whole old dashboard passes axe in every Theme · Mode · Colour', { timeout: 300000 }, async () => {
@@ -67,7 +69,7 @@ test('B-154-T03: the whole old dashboard passes axe in every Theme · Mode · Co
               await pick('mode', mode);
               await pick('accent', accent);
               const found = await evaluate(axeRun(undefined, MEASURED));
-              const low = await evaluate(textContrast('.tarrow, .snode .sn'));
+              const low = await evaluate(textContrast('.tarrow, .snode .sn, .mtitle > span[title="Beauty"]'));
               if (found.violations.length || found.undecided.length || low.length)
                 failures.push(
                   `${signedIn ? 'signed in' : 'signed out'} · ${theme} · ${mode} · ${accent}: ${JSON.stringify({ ...found, low })}`,
