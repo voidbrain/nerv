@@ -137,6 +137,29 @@ test("Misato's system message with every tool doc leaves at least 2,000 bytes un
   );
 });
 
+test("Misato's largest system message, with a clarification, Italian and a persona name, stays 1,500 bytes under the limit (B-420)", () => {
+  // A skill offers only its own read tools, so the largest message is this one, with every tool doc and no skill.
+  const ask = misatoAsk(
+    {
+      request: 'sì, alle 9',
+      history: [],
+      tools: toolDocs,
+      clarification: true,
+      context: [{ request: 'ricordami di annaffiare le piante', reply: 'A che ora?' }],
+      language: 'it',
+      personaName: 'é'.repeat(40), // the longest name a persona config accepts, two bytes a character
+      now: '2031-01-01T10:00:00Z',
+      timeZone: 'Europe/Rome',
+    },
+    'local',
+  );
+  const bytes = Buffer.byteLength(ask.system ?? '', 'utf8');
+  assert.ok(
+    WORKER_MAX_INFER_SYSTEM_BYTES - bytes >= 1_500,
+    `system message is ${bytes} bytes: ${WORKER_MAX_INFER_SYSTEM_BYTES - bytes} under ${WORKER_MAX_INFER_SYSTEM_BYTES}`,
+  );
+});
+
 test('a placement probe total budget covers its input bound and its output, within the orchestration ceiling (B-131)', () => {
   const ask = misato();
   const bytes = Buffer.byteLength(ask.prompt, 'utf8') + Buffer.byteLength(ask.system ?? '', 'utf8');

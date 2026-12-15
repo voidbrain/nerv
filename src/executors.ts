@@ -420,7 +420,7 @@ const rawToolDocs: ToolDoc[] = [
     name: 'memory.remember',
     effect: 'write-local',
     about:
-      'Proposes a lasting fact about the owner (a preference, a person, a routine): only what they stated, in their words.',
+      'Proposes a lasting fact about the owner (a preference, a person, a routine). It always asks the owner first; store only what they stated, in their words.',
     args: '{"text": one fact, up to 500 characters} or {"texts": [2 to 10 facts, one subject per fact]}',
   },
   {
@@ -481,7 +481,7 @@ const rawToolDocs: ToolDoc[] = [
   {
     name: 'gmail.send',
     effect: 'irreversible',
-    about: 'Sends a Gmail draft or message and reads back the sent message.',
+    about: 'Sends a Gmail draft or message as a Blue action and reads back the sent message.',
     args: '{"draftId"?: string, "to"?: string, "subject"?: string, "body"?: string}',
   },
   {
@@ -526,13 +526,13 @@ const rawToolDocs: ToolDoc[] = [
     effect: 'read',
     about:
       'Scales quantities or looks up settings strictly from a saved document, citing its values and the arithmetic; asks instead of guessing a missing value.',
-    args: '{"id"?, "title"?, "category"?: as for docs.show, "baseIngredient"?: base ingredient, "targetQuantity"?: positive number, "targetUnit"?: unit, "ingredient"?: specific ingredient, "setting"?: setting name}',
+    args: '{"id"?: document id, "title"?: document title, "category"?: category name, "baseIngredient"?: base ingredient, "targetQuantity"?: positive number, "targetUnit"?: unit, "ingredient"?: specific ingredient, "setting"?: setting name}',
   },
   {
     name: 'docs.save',
     effect: 'write-local',
     about:
-      'Proposes saving a recipe or other document in a category (local-only by default). Always asks the owner first.',
+      'Proposes saving a recipe or other document in a category (local-only by default). Always asks the owner first on an approval card.',
     args: '{"title": document title, "category": category name, "body": verbatim document text}',
   },
   {
@@ -637,7 +637,7 @@ const rawToolDocs: ToolDoc[] = [
     name: 'fleet.chat',
     effect: 'write-local',
     about:
-      'Records FPV drone crashes, answers last-crash and spare-count questions, adds a drone with its parts, replaces a part, sets new/used spare stock, adds a drone model ("nuovo modello di drone X"), links a drone to it ("il drone Smoke è un X"), adds or shares a printed part ("parte stampata per X: piedini, file x/foot.stl, 4 pezzi, profilo P"), or records a battery damage note ; asks back (needsAnswer) when the drone, position, model, file or profile is ambiguous or unknown. Uses local fleet and battery data only.',
+      'Records FPV drone crashes, answers last-crash and spare-count questions, adds a drone with its parts, replaces a part, sets new/used spare stock, adds a drone model ("nuovo modello di drone X"), links a drone to it ("il drone Smoke è un X"), adds or shares a printed part ("parte stampata per X: piedini, file x/foot.stl, 4 pezzi, profilo P"), or records a battery damage note from an Italian or English phrase; asks back (needsAnswer) when the drone, position, model, file or profile is ambiguous or unknown. Uses local fleet and battery data only.',
     args: '{"phrase": Italian or English fleet or battery damage phrase}',
   },
   {
