@@ -26,6 +26,16 @@ const freePort = async () => {
   await new Promise<void>((d) => s.close(() => d()));
   return p;
 };
+/** B-329: a port kept bound (every connection dropped, as a closed port refuses) until the test's own listener needs
+ * it, so no other test's server can take it in between. */
+const heldPort = async () => {
+  const s = createServer((socket) => socket.destroy());
+  await new Promise<void>((d) => s.listen(0, '127.0.0.1', d));
+  return {
+    port: (s.address() as { port: number }).port,
+    release: () => new Promise<void>((d) => (s.listening ? s.close(() => d()) : d())),
+  };
+};
 const keys = () => {
   const k = generateKeyPairSync('ed25519');
   return {
@@ -396,7 +406,8 @@ test(
     const A = keys(),
       B = keys();
     const pa = await freePort(),
-      pb = await freePort();
+      tabgha = await heldPort(),
+      pb = tabgha.port;
     const homeB = mkdtempSync(join(tmpdir(), 'nerv-disp-b-'));
     const sa = new Store(':memory:');
     const ra = new Registry(sa.db, root.publicKey);
@@ -516,6 +527,7 @@ test(
         log: () => {},
         onChat: async () => ({ sortieId: '', steps: [], waiting: [] }),
       });
+      await tabgha.release();
       await lb2.start(60_000);
       try {
         const body = JSON.stringify({ message: 'x' });
@@ -534,6 +546,7 @@ test(
       }
     } finally {
       await la.stop();
+      await tabgha.release();
       await b.close();
       sa.close();
       rmSync(homeB, { recursive: true, force: true });
