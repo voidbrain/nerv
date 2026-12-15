@@ -15,6 +15,7 @@ import {
   type SweepState,
 } from './queue-store.ts';
 import type { OpenPrCount } from './queues.ts';
+import { batchBrief } from './batch-brief.ts';
 
 export interface QueueServerDeps {
   queue: number;
@@ -33,7 +34,8 @@ const PROTOCOL = '2025-06-18';
 const TOOLS = [
   {
     name: 'queue_batch',
-    description: "This queue's latest batch: each step with its state, PR and note, and the wait for open PRs.",
+    description:
+      "This queue's latest batch: each step with its state, PR and note, and the wait for open PRs; then the batch's brief, read before its first step.",
     inputSchema: { type: 'object', properties: {}, additionalProperties: false },
     annotations: { readOnlyHint: true },
   },
@@ -127,7 +129,11 @@ export function serveQueueMcp(input: Readable, output: Writable, deps: QueueServ
         const closing = q.closing(deps.queue);
         const wait = batchPrWait(b, deps.openPrs, deps.limit);
         return {
-          content: [{ type: 'text', text: queueBatchText(b, deps.queue, wait, closing) }],
+          content: [
+            { type: 'text', text: queueBatchText(b, deps.queue, wait, closing) },
+            // F-185-T09: the opening instructions step, for an agent with no shell to run `nerv queue N brief`.
+            ...(name === 'queue_batch' && b ? [{ type: 'text', text: batchBrief(b) }] : []),
+          ],
           ...(b ? { structuredContent: { ...b, prWait: wait, closing } } : {}),
         };
       } finally {

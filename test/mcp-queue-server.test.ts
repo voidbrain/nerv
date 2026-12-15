@@ -102,6 +102,8 @@ describe('F-185-T08 queue MCP server', () => {
     assert.equal(batch.structuredContent.batch, 1);
     assert.equal(batch.structuredContent.prWait, null);
     assert.match(batch.content[0].text, /Queue 1, batch 1: 2 steps/);
+    // F-185-T09: the batch's brief follows, for an agent with no shell.
+    assert.match(batch.content[1].text, /^Queue 1, batch 1: read this brief before step 1\./);
     await s.send(call(3, 'queue_progress', { step: steps[0], state: 'done', pr: 12, note: 'merged in a train' }));
     assert.match(s.reply(3).result.content[0].text, /\[x\] alpha:F-001-T01 · #12 · merged in a train/);
     await s.send(call(4, 'queue_progress', { step: steps[1], state: 'skipped', note: 'waits on a design' }));

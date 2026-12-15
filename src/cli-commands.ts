@@ -1,4 +1,5 @@
 import { batchPrWait, queueBatchText, REPORT_HEADINGS } from './queue-store.ts';
+import { batchBrief } from './batch-brief.ts';
 import { readSweepEvidence, sweepProposal, sweepProposalText } from './queue-sweep.ts';
 import { countOpenPrs, ghList } from './open-prs.ts';
 import { serveQueueMcp } from './mcp-queue-server.ts';
@@ -278,7 +279,7 @@ export async function tryRunCliCommand(
       'Usage: queue N [--json] | queue N freeze STEP… [--note TEXT] [--brief STEP=TEXT]… | queue N done|skip|open STEP [--pr N] [--note TEXT]' +
       ' | queue N start STEP --runner R | queue N end' +
       ' | queue N sweep done|skip|open [--note TEXT] | queue N report --file PATH|- | queue N report --template' +
-      ' | queue N sweep [--json] | queue N next';
+      ' | queue N sweep [--json] | queue N next | queue N brief';
     const json = args.includes('--json');
     const rest = args.filter((a) => a !== '--json');
     const flag = (name: string) => {
@@ -332,6 +333,13 @@ export async function tryRunCliCommand(
         if (!b) throw new Error(`queue ${queue} has no batch.`);
         const items = sweepProposal(b, readSweepEvidence(b));
         console.log(json ? JSON.stringify(items, null, 2) : sweepProposalText(queue, b.batch, items));
+        return true;
+      }
+      // F-185-T09: the batch's opening instructions step, read before its first step.
+      if (sub === 'brief' && !steps.length && pr === null && note === null && file === null && runner === null) {
+        const b = q.current(queue);
+        if (!b) throw new Error(`queue ${queue} has no batch.`);
+        console.log(json ? JSON.stringify({ brief: batchBrief(b) }, null, 2) : batchBrief(b));
         return true;
       }
       // B-368-T02: an agent outside NERV's runner says when it starts, advances (start the next step) and ends.

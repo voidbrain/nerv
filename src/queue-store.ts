@@ -659,6 +659,8 @@ export function queueBatchText(
     ...(agent
       ? [`Agent: ${agent.runner} on ${agent.step} since ${agent.since}${agent.ended ? `, ended ${agent.ended}` : ''}`]
       : []),
+    // F-185-T09: the instructions step opens the batch, before its first step.
+    `0. Instructions: read \`nerv queue ${queue} brief\` before step 1`,
     ...b.steps.map(
       (s, i) =>
         `${i + 1}. ${mark[s.state]} ${s.step}${s.pr ? ` · #${s.pr}` : ''}${s.note ? ` · ${s.note}` : ''}${s.brief ? ` · brief: ${s.brief}` : ''}`,
