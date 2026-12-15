@@ -125,7 +125,10 @@ describe('F-090-T07 coding job from NERV', () => {
       notify: (message) => inbox.push(message),
     });
     const sortie = store.ledger.openSortie('owner', 'x', 'trusted');
-    const refused = jobs.start({ repoId: 'sample', agent: 'opencode', model: 'small:7b', prompt: 'Bump a.txt' }, sortie);
+    const refused = jobs.start(
+      { repoId: 'sample', agent: 'opencode', model: 'small:7b', prompt: 'Bump a.txt' },
+      sortie,
+    );
     assert.equal(await jobs.settled(refused.jobId), undefined);
     assert.deepEqual(ran, [], 'the agent never ran');
     assert.equal(existsSync(join(root, 'sample.worktrees', `job-${refused.jobId}`)), false, 'no worktree');

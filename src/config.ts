@@ -294,7 +294,8 @@ export function readConfig(home: string): Config {
       throw new Error('Invalid codingPackages: a list of npm packages at an exact version, like "left-pad@1.3.0".');
     config.codingPackages = [...list] as string[];
   }
-  if ('codingContextWindows' in raw) config.codingContextWindows = validateCodingContextWindows(raw.codingContextWindows);
+  if ('codingContextWindows' in raw)
+    config.codingContextWindows = validateCodingContextWindows(raw.codingContextWindows);
   if ('apiCredit' in raw) config.apiCredit = validateApiCredit(raw.apiCredit);
   if ('brief' in raw) {
     const b = raw.brief as Record<string, unknown>;
