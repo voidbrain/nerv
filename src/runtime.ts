@@ -165,8 +165,8 @@ import { QueueSupervisor, type StartStepReply } from './queue-supervisor.ts';
 import { DEFAULT_QUEUE_RUNNER } from './queue-runs.ts';
 import { countOpenPrs, ghList } from './open-prs.ts';
 import type { OpenPrCount } from './queues.ts';
-import { scanStalls } from './stall-notices.ts';
-import { checkStalls, readStallInput, StallLedger } from './stall-watch.ts';
+import { scanStalls, type StallsView } from './stall-notices.ts';
+import { checkStalls, readStallInput, StallLedger, stallsView } from './stall-watch.ts';
 import { ReviewMarkStore } from './review-marks.ts';
 import { parseNewRecordRequest } from './new-record.ts';
 import { readWorkshopDoc, workshopDocText, type WorkshopDoc } from './workshop-doc.ts';
@@ -1795,6 +1795,12 @@ export class Runtime implements StoreApi {
       timeZone,
       now,
     });
+  }
+  /** F-191-T16: the stalls said, for Your turn, in the page's language. */
+  stalls(language: 'en' | 'it', now = new Date()): StallsView {
+    this.orderDrafts();
+    const ledger = (this.stallLedger ??= new StallLedger(this.healthDb!));
+    return stallsView(ledger, language, { now, timeZone: this.scheduleSettings().timeZone });
   }
   /** F-191-T01: the stall check every 5 minutes, one at a time; F-191-T17: while `authority` says this base is the main. */
   startStallWatch(authority: (() => boolean) & { close(): void }, everyMs = 5 * 60_000) {

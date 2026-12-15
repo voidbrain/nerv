@@ -851,6 +851,16 @@ export function makeServer(
           return;
         }
         reply(200, await store.queuePreview(Number(url.searchParams.get('count') ?? 1)));
+      } else if (req.method === 'GET' && path === '/api/stalls') {
+        // F-191-T16: the stall notices said (src/stall-watch.ts), for the top of Your turn, in the page's language.
+        const language = url.searchParams.get('language');
+        if ([...url.searchParams.keys()].some((k) => k !== 'language') || (language !== 'en' && language !== 'it'))
+          throw new Error('Give only ?language=en or ?language=it.');
+        if (!store.stalls) {
+          reply(404, { error: 'Stall notices unavailable.' });
+          return;
+        }
+        reply(200, store.stalls(language));
       } else if (req.method === 'GET' && path === '/api/agenda') {
         // F-171-T01: the agenda of the day.
         if (url.search) throw new Error('Unknown agenda query.');
