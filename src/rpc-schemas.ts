@@ -105,6 +105,7 @@ export const methodSchemas = {
       batch: { type: 'integer', minimum: 1 },
       step: { type: 'string', pattern: '^[a-z0-9][a-z0-9-]{0,40}:[A-Z]-\\d{3}-T\\d{2}$' },
       approval: { type: 'string', pattern: '^[a-zA-Z0-9-]{1,80}$' },
+      retry: { type: 'boolean' },
     },
     additionalProperties: false,
   },
@@ -348,6 +349,15 @@ export const methodSchemas = {
     additionalProperties: false,
   },
   'inbox.lastBrief': empty,
+  'inbox.notice': {
+    type: 'object',
+    required: ['sortieId', 'message'],
+    properties: {
+      sortieId: { type: 'string', minLength: 1, maxLength: 100 },
+      message: { type: 'string', minLength: 1, maxLength: 4000 },
+    },
+    additionalProperties: false,
+  },
   'alerts.ingest': {
     type: 'object',
     required: ['instance', 'language'],

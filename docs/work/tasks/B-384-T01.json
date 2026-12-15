@@ -6,7 +6,8 @@
   "goal": "Failing tests, then the npx hint in the refusal and the job rules",
   "status": "closed",
   "acceptance": [
-    "The job rules say npx is refused and checks run through npm run <script>; a refused npx command answers with that hint; tests for both"
+    "The job rules say npx is refused and checks run through npm run <script>; a refused npx command answers with that hint; tests for both",
+    "2026-12-14, closed (closing sweep): #1648 merged with every PR check green and no rerun or failed run on the final head; the PRs' files are still on main (4 test and 3 source files); main CI green on its first attempt in each of the last 30 runs since 2026-12-13 20:06"
   ],
   "dependsOn": [],
   "resources": [

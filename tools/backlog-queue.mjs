@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { lstatSync, readdirSync, readFileSync, realpathSync } from 'node:fs';
 import { join, resolve, relative, sep, isAbsolute } from 'node:path';
-import { pathToFileURL } from 'node:url';
+import { fileURLToPath } from 'node:url';
 import { graph } from './backlog-dependencies.mjs';
 // The page this tool used to write (until 5.4.0); the ledger now carries the order (work-items.mjs).
 const RETIRED = 'docs/agents/backlog-queue.md';
@@ -268,7 +268,14 @@ export function run(root, args) {
   return records;
 }
 // No top-level await: work-items.mjs loads this module with a synchronous require.
-if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
+const isMain = () => {
+  try {
+    return realpathSync(fileURLToPath(import.meta.url)) === realpathSync(process.argv[1] ?? '');
+  } catch {
+    return false;
+  }
+};
+if (isMain()) {
   (async () => {
     // F-096-T04: with workItems.views "built", check a fresh build of the ledger, not what is on disk.
     if (builtViews(process.cwd())) (await import('./work-items.mjs')).buildView(process.cwd());

@@ -2,7 +2,7 @@
  * F-185-T11: a repository's open PR count from the GitHub CLI, the agent's own PRs and the others', so a queue takes no
  * new step while merging lags behind. Plain TypeScript.
  */
-import { execFileSync } from 'node:child_process';
+import { execFile, execFileSync } from 'node:child_process';
 import { gitCommandEnv } from './coding-job.ts';
 import type { OpenPrCount } from './queues.ts';
 
@@ -14,16 +14,82 @@ export const ghList = (args: string[], timeout = 20_000): string =>
     timeout,
   });
 
+const listArgs = (repo: string) => [
+  'pr',
+  'list',
+  '--repo',
+  `voidbrain/${repo}`,
+  '--state',
+  'open',
+  '--json',
+  'number',
+  '--limit',
+  '1000',
+];
+
+function failed(e: unknown): OpenPrCount {
+  if ((e as { code?: string }).code === 'ENOENT') return { open: null, why: 'the GitHub CLI (gh) is not installed' };
+  const first = String((e as { stderr?: string }).stderr || (e as Error).message).split('\n')[0]!;
+  return { open: null, why: `gh failed: ${first.slice(0, 200)}` };
+}
+
 /** The open PRs of voidbrain/`repo`, or why they cannot be counted. */
 export function countOpenPrs(repo: string, run: (args: string[]) => string = ghList): OpenPrCount {
   let out: string;
   try {
-    out = run(['pr', 'list', '--repo', `voidbrain/${repo}`, '--state', 'open', '--json', 'number', '--limit', '1000']);
+    out = run(listArgs(repo));
   } catch (e) {
-    if ((e as { code?: string }).code === 'ENOENT') return { open: null, why: 'the GitHub CLI (gh) is not installed' };
-    const first = String((e as { stderr?: string }).stderr || (e as Error).message).split('\n')[0]!;
-    return { open: null, why: `gh failed: ${first.slice(0, 200)}` };
+    return failed(e);
   }
+  return parsed(out);
+}
+
+/** F-185-T12: the same count without blocking the service while gh runs. */
+export function countOpenPrsLater(repo: string): Promise<OpenPrCount> {
+  return new Promise((done) =>
+    execFile('gh', listArgs(repo), { encoding: 'utf8', env: gitCommandEnv(), timeout: 20_000 }, (e, out, stderr) =>
+      done(e ? failed(Object.assign(e, { stderr })) : parsed(out)),
+    ),
+  );
+}
+
+/**
+ * F-185-T12: each repository's last open PR count for the river and the Timeline, which read it every 30 s: a read
+ * answers at once from the last count (none before the first) and starts one refresh in the background when the
+ * count is older than `maxAgeMs`.
+ */
+export class OpenPrCounts {
+  private readonly known = new Map<string, { count: OpenPrCount; at: number }>();
+  private readonly pending = new Set<string>();
+  private readonly count: (repo: string) => Promise<OpenPrCount>;
+  private readonly maxAgeMs: number;
+  private readonly now: () => number;
+  constructor(
+    count: (repo: string) => Promise<OpenPrCount> = countOpenPrsLater,
+    maxAgeMs = 60_000,
+    now: () => number = Date.now,
+  ) {
+    this.count = count;
+    this.maxAgeMs = maxAgeMs;
+    this.now = now;
+  }
+
+  get(repo: string): OpenPrCount | undefined {
+    const k = this.known.get(repo);
+    if ((!k || this.now() - k.at > this.maxAgeMs) && !this.pending.has(repo)) {
+      this.pending.add(repo);
+      void this.count(repo)
+        .catch((e: unknown) => ({ open: null, why: e instanceof Error ? e.message : 'the count failed' }))
+        .then((count) => {
+          this.known.set(repo, { count, at: this.now() });
+          this.pending.delete(repo);
+        });
+    }
+    return k?.count;
+  }
+}
+
+function parsed(out: string): OpenPrCount {
   try {
     const list: unknown = JSON.parse(out);
     if (Array.isArray(list)) return { open: list.length };

@@ -41,7 +41,7 @@
   },
   "category": "code",
   "dependsOn": [
-    "F-164-T48"
+    "F-235-T06"
   ],
   "privacy": "Neutral fixtures and invented data only; no secrets, tokens or personal data in Git.",
   "escalation": [
@@ -54,6 +54,10 @@
     {
       "pr": 1412,
       "note": "batch 3"
+    },
+    {
+      "pr": 1734,
+      "note": "recorded"
     }
   ]
 }
