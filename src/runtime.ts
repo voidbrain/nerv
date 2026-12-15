@@ -162,7 +162,14 @@ import { ForecastSettingsStore } from './forecast-settings-store.ts';
 import { LiveIndexCache } from './live-index-cache.ts';
 import { LandingZoneReader, type LandingZoneView, type OwnLanding } from './landing-zone.ts';
 import { PrStateReader, type PrStateView } from './pr-state.ts';
-import { QueueStore, batchPrWait, type QueueBatch, type QueueNext, type ServedQueueBatch } from './queue-store.ts';
+import {
+  QueueStore,
+  batchPrWait,
+  type PastQueueBatch,
+  type QueueBatch,
+  type QueueNext,
+  type ServedQueueBatch,
+} from './queue-store.ts';
 import { QueueSupervisor, type StartStepReply } from './queue-supervisor.ts';
 import { readAllowances, workUsageStore } from './usage-allowance.ts';
 import { DEFAULT_QUEUE_RUNNER } from './queue-runs.ts';
@@ -1748,6 +1755,11 @@ export class Runtime implements StoreApi {
   queueBatches(): ServedQueueBatch[] {
     this.orderDrafts();
     return (this.queueStore ??= new QueueStore(this.healthDb!)).served();
+  }
+  /** F-181-T31: the batches before each queue's latest that ended in the last day, for the River's past. */
+  queuePast(): PastQueueBatch[] {
+    this.orderDrafts();
+    return (this.queueStore ??= new QueueStore(this.healthDb!)).past();
   }
   private openPrCounts?: OpenPrCounts;
   /**

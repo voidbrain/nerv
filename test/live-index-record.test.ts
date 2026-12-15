@@ -83,6 +83,24 @@ const DOCS: Record<string, unknown> = {
     truncated: false,
     source: source('beta', 'docs/work/tasks/F-002-T01.json'),
   },
+  // F-208-T01: an owner step's details open with the problem (the record's Issue) and what to do or decide.
+  'beta:F-004': {
+    kind: 'record',
+    format: 'markdown',
+    text: '# F-004\n\n## Issue\n\nThe gate squeaks at night. Neighbours noticed.\n\n## Check\n\nQuiet.\n',
+    truncated: false,
+    source: source('beta', 'docs/work/records/F-004.md'),
+  },
+  'beta:F-004-T01': {
+    kind: 'step',
+    format: 'json',
+    text: JSON.stringify({
+      id: 'F-004-T01',
+      acceptance: ['Run `gate oil --night` then decide: (A) oil the hinge; (B) replace the hinge.'],
+    }),
+    truncated: false,
+    source: source('beta', 'docs/work/tasks/F-004-T01.json'),
+  },
   // F-164-T23: an owner step names its procedure; only a docs/ Markdown path of the same repository is passed on.
   'beta:F-002-T02': {
     kind: 'step',
@@ -225,6 +243,21 @@ describe('F-164-T14 the join: the task panel reads any repository through record
     };
     return { get, close };
   }
+
+  it('F-208-T01: serves the problem of a record and the paste text and options of a step', async () => {
+    const { get, close } = await setup(true);
+    try {
+      const record = await get('ref=beta:F-004');
+      assert.equal(record.data.problem, 'The gate squeaks at night.');
+      const step = await get('ref=beta:F-004-T01');
+      assert.deepEqual(step.data.paste, ['gate oil --night']);
+      assert.deepEqual(step.data.options, ['A: oil the hinge', 'B: replace the hinge.']);
+      assert.equal(step.data.problem, null);
+      assert.deepEqual(record.data.options, []);
+    } finally {
+      await close();
+    }
+  });
 
   it('renders a record sanitised with its truncation, a step as JSON text, and says when no record exists', async () => {
     const { get, close } = await setup(true);

@@ -808,7 +808,8 @@ export function makeServer(
         }
         reply(200, { average: store.queuesRan() });
       } else if (req.method === 'GET' && path === '/api/live-index/queue-batches') {
-        // F-181-T07: each queue's latest batch from NERV's queue state, so the batch river counts its done steps.
+        // F-181-T07: each queue's latest batch from NERV's queue state, so the batch river counts its done steps;
+        // F-181-T31: and the batches before them that ended in the last day, for the River's past.
         if (url.search) throw new Error('Unknown queue batches query.');
         if (!store.queueBatches) {
           reply(404, { error: 'Queue state unavailable.' });
@@ -817,6 +818,7 @@ export function makeServer(
         // F-185-T12: each batch with the open PR wait before its next step, for the river and the Timeline.
         reply(200, {
           batches: store.queueBatches().map((b) => ({ ...b, prWait: store.queuePrWait?.(b) ?? null })),
+          past: store.queuePast?.() ?? [],
         });
       } else if (path === '/api/live-index/baselines') {
         // F-170-T04: the forecast's baselines, saved by hand or on a committed reorder; one read with ?id=.
