@@ -1,0 +1,51 @@
+{
+  "version": 1,
+  "id": "F-049-T16",
+  "parent": "F-049",
+  "title": "Read-only and local actions run in EVA instances",
+  "goal": "Read-only and local actions run in EVA instances",
+  "status": "planned",
+  "acceptance": [
+    "The actions of the admitted read-only and local classes run in an EVA instance with their receipt, events and limits on the macOS base; a join test across scheduler, runner and ledger per class"
+  ],
+  "dependsOn": [
+    "F-049-T15"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "large",
+    "estimate": "5 h agent",
+    "basis": "Estimated 2026-12-15 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-15",
+    "agentHours": 5
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 1734,
+      "note": "recorded"
+    }
+  ],
+  "areas": [
+    "coding-agents"
+  ],
+  "relates": [
+    {
+      "step": "F-049-T15",
+      "kind": "distinct",
+      "why": "T15 writes the class map and the base plan; T16 runs the read-only and local classes on the macOS base from that plan."
+    }
+  ]
+}

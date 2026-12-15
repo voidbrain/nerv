@@ -1,7 +1,7 @@
 // One generator for the documents the rules used to describe in prose (F-119): `node tools/new.mjs <kind> [options]`.
 // Each kind is one template below; the checks (check:work, check:backlog) still enforce every format.
-import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
-import { basename, join, relative, resolve } from 'node:path';
+import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync, realpathSync } from 'node:fs';
+import { basename, join, relative } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { settings, TASK_CATEGORIES, MARK_KINDS, validMarks } from './work-items.mjs';
@@ -52,6 +52,7 @@ function openPrNames(root) {
     cwd: root,
     encoding: 'utf8',
     timeout: 20_000,
+    maxBuffer: 256 * 1024 * 1024, // B-188: 200 PRs' file lists pass Node's 1 MiB default
   });
   try {
     if (r.status !== 0) throw Error();
@@ -88,7 +89,10 @@ function originNames(root) {
   const dirs = [records, tasks].map((d) => relative(root, d).split('\\').join('/') + '/');
   const r = spawnSync('git', ['-C', root, 'ls-tree', '--name-only', `origin/${defaultBranch(root)}`, '--', ...dirs], {
     encoding: 'utf8',
+    maxBuffer: 256 * 1024 * 1024, // B-188: past Node's 1 MiB default; an overflow fails, never reads as no names
   });
+  if (r.error?.code === 'ENOBUFS')
+    throw Error('git ls-tree: the record and step names are over 256 MiB, too many to read');
   return r.status === 0
     ? r.stdout
         .split('\n')
@@ -105,8 +109,15 @@ function pushedNames(root) {
   const { records, tasks } = paths(root);
   const dirs = [records, tasks].map((d) => relative(root, d).split('\\').join('/') + '/');
   const deadline = Date.now() + 5_000;
-  const git = (...a) =>
-    spawnSync('git', ['-C', root, ...a], { encoding: 'utf8', timeout: Math.max(1, deadline - Date.now()) });
+  const git = (...a) => {
+    const r = spawnSync('git', ['-C', root, ...a], {
+      encoding: 'utf8',
+      timeout: Math.max(1, deadline - Date.now()),
+      maxBuffer: 256 * 1024 * 1024, // B-188
+    });
+    if (r.error?.code === 'ENOBUFS') throw Error(`git ${a.join(' ')}: the output is over 256 MiB, too large to read`);
+    return r;
+  };
   const since = Date.now() / 1000 - 30 * 86_400;
   const base = `refs/remotes/origin/${defaultBranch(root)}`;
   const refs = git(
@@ -968,7 +979,14 @@ const USAGE = `node tools/new.mjs <kind> [options]
              prints the handoff note (each list once per item, or "none")
 Then run npm run work:build and the checks (record, step).`;
 
-if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+const isMain = () => {
+  try {
+    return realpathSync(fileURLToPath(import.meta.url)) === realpathSync(process.argv[1] ?? '');
+  } catch {
+    return false;
+  }
+};
+if (isMain()) {
   const [kind, target, ...rest] = process.argv.slice(2);
   try {
     if (kind === 'record') {

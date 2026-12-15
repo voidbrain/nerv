@@ -999,6 +999,11 @@ Merge train #1721: #1686, #1709, #1681, #1690, #1712, merged together from main 
 ## 2026-12-15 — merge train #1730
 
 Merge train #1730: #1650, #1678, #1694, #1695, #1700, merged together from main and tested by one CI run; each PR keeps its own merge commit and its own record names.
+## 2026-12-15 — main `ec3d063`
+
+39 PRs #1591–#1721 merged on green CI; the unnamed ones are merge trains (#1592 #1611 #1615 #1622 #1635 #1638 #1639 #1656 #1664 #1698 #1711 #1716–#1721), named by their entries, and #1594, a records-only sweep. Closed B-197, B-273, B-365, B-371–B-374, B-379, B-382, B-384, B-386, F-209.
+
+Closing sweep 2026-12-15 (branch docs/sweep-1215, landing in records PR #1734 with the owner answers and planned steps; it also closes F-049-T14 and F-164-T48 there). Steps the merged PRs implemented were already marked implemented by those PRs; the planned steps they name (B-328-T01, B-389-T01, F-122-T07, F-172-T04/T05, F-221-T01/T04, F-229-T01, F-230-T01, B-316-T01, B-321-T01, B-391-T01, F-166-T26/T42/T43, F-170-T36, F-138-T03) were only recorded there and stay planned. Each closed record has every step closed with its PR's green CI as evidence (B-3xx steps closed by #1679, B-197 by #1699, F-209 by the owner's 2026-12-11 decision, nothing to build). Kept open: B-108 (closes with the live Update now on NERV-01, B-122-T02, still planned). Open PR #1694 adds evidence lines to the closed B-3xx steps only; this sweep changes none of those step files. Records the queue lanes, owner-answer, plan-steps and eval branches and other open PRs change were not touched.
 
 ## 2026-12-15 — merge train #1732
 
@@ -1019,3 +1024,11 @@ Merge train #1744: #1637, #1722, #1740, #1743, merged together from main and tes
 ## 2026-12-15 — merge train #1747
 
 Merge train #1747: #1697, #1733, #1745, merged together from main and tested by one CI run; each PR keeps its own merge commit and its own record names.
+
+## 2026-12-15 — merge train #1752
+
+Merge train #1752: #1739, #1734, merged together from main and tested by one CI run; each PR keeps its own merge commit and its own record names.
+
+## 2026-12-15 — merge train #1755
+
+Merge train #1755: #1748, #1626, merged together from main and tested by one CI run; each PR keeps its own merge commit and its own record names.
