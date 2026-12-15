@@ -1,0 +1,48 @@
+{
+  "version": 1,
+  "id": "F-173-T07",
+  "parent": "F-173",
+  "title": "merge-when-green waits on PR thread events instead of polling GitHub",
+  "goal": "One PR poller in NERV; the lander reads its events",
+  "status": "planned",
+  "acceptance": [
+    "tools/merge-when-green.mjs asks the service (an RPC or local endpoint) to watch its PRs and waits on their thread events; with the service down it falls back to its own poll and says so",
+    "Found 2026-12-15 while implementing F-173-T03 (Queue CA): the threads exist, the lander still polls",
+    "Tests committed failing first"
+  ],
+  "dependsOn": [
+    "F-173-T03"
+  ],
+  "resources": [
+    "tools/merge-when-green.mjs",
+    "src/pr-threads.ts",
+    "docs/decisions/threads.md",
+    "docs/work/records/F-173.md"
+  ],
+  "capabilities": [
+    "typescript",
+    "distributed-contracts",
+    "regression-design"
+  ],
+  "privacy": "Neutral invented data only; no personal data, tokens or private reports in Git.",
+  "validation": [
+    "npm run check:fast",
+    "npm test",
+    "CI"
+  ],
+  "escalation": [
+    "A material scope or effort increase goes to the owner"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1.5 h agent",
+    "basis": "Estimated 2026-12-15 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-15",
+    "agentHours": 1.5
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "coding-agents"
+  ]
+}

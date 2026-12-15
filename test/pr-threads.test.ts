@@ -33,7 +33,10 @@ const snap = (over: Partial<PrSnapshot> = {}): PrSnapshot => ({
 describe('F-173-T03 PR threads with state events', () => {
   it('labels a PR from its checks, review and merge state', () => {
     assert.equal(prLabel(snap()), 'checks pending');
-    assert.equal(prLabel(snap({ statusCheckRollup: [{ conclusion: 'FAILURE', status: 'COMPLETED' }] })), 'checks failed');
+    assert.equal(
+      prLabel(snap({ statusCheckRollup: [{ conclusion: 'FAILURE', status: 'COMPLETED' }] })),
+      'checks failed',
+    );
     const green = { statusCheckRollup: [{ conclusion: 'SUCCESS', status: 'COMPLETED' }] };
     assert.equal(prLabel(snap(green)), 'checks passed');
     assert.equal(prLabel(snap({ ...green, reviewDecision: 'APPROVED' })), 'approved');

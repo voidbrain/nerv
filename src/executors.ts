@@ -105,6 +105,8 @@ export interface ReminderBackend {
   /** F-092-T05: the desktop control (Store builds the live macOS one; tests inject a fake). */
   desktop?: DesktopControl;
   codingPrOpener?: CodingJobPrOpener;
+  /** F-173-T03: opens the thread of a PR NERV opened, which the PR poller then follows. */
+  watchPr?: (url: string) => void;
   /** F-090-T07: headless coding jobs (Store builds them from config codingRepos; tests inject fakes). */
   codingJobs?: import('./coding-job-runner.ts').CodingJobs;
   /** F-185-T04: approves a queue's batch grant from its start card (the store's queue tables). */
@@ -1603,7 +1605,7 @@ function executeRaw(
     case 'coding.push_pr': {
       only(args, ['worktreePath', 'branch', 'baseBranch', 'title', 'body', 'diffSummary', 'remote']);
       text(args, 'diffSummary');
-      return pushBranchAndOpenPr(
+      const pushed = pushBranchAndOpenPr(
         {
           worktreePath: text(args, 'worktreePath'),
           branch: text(args, 'branch'),
@@ -1614,6 +1616,13 @@ function executeRaw(
         },
         backend.codingPrOpener,
       );
+      // F-173-T03: a PR whose URL cannot be read still counts as opened; only its thread is missing.
+      try {
+        backend.watchPr?.(pushed.prUrl);
+      } catch (e) {
+        console.error(`PR thread not opened: ${e instanceof Error ? e.message : String(e)}`);
+      }
+      return pushed;
     }
     case 'solution.reorder_pr': {
       only(args, ['refs', 'base', 'deps', 'added']);

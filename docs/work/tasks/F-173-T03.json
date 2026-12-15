@@ -4,7 +4,7 @@
   "parent": "F-173",
   "title": "PR threads: checks and reviews arrive as events with state labels",
   "goal": "Waits on a PR need no polling by agents",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Each PR NERV opens or watches has a thread: checks, reviews and comments arrive as events; its root carries state labels (state=open, checks=passing, review=approved, merged)",
     "A wait on a PR state (agent or merge-when-green through NERV) wakes on the event; one poller inside NERV at most, never one per agent",

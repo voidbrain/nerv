@@ -63,6 +63,8 @@ Where the events come from (question 1):
 
 The recommendation is **B**: nothing leaves the machine and nothing listens publicly. A later move to A changes only the event source, not the threads.
 
+**Code** (F-173-T03): `src/pr-threads.ts` (`PrThreads`, `PrPoller`, `prLabel`); `coding.push_pr` opens the thread, the nervous process runs the poller. Not yet: ETag requests and merge-when-green reading the threads.
+
 ## 4. Agent identity everywhere
 
 One **actor** value names who acted:

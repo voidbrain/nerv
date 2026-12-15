@@ -42,6 +42,7 @@ import {
 } from './coordinator-replication.ts';
 import { transaction } from './sqlite-transaction.ts';
 import type { Actor } from './actor.ts';
+import { PrThreads } from './pr-threads.ts';
 import { StoreAlerts } from './store-alerts.ts';
 import {
   DeliveryChannels,
@@ -291,6 +292,14 @@ export class Store {
       proposePr: (proposal) => this.proposeCodingPr(proposal),
     });
     return this.codingJobsValue;
+  }
+  private prThreadsValue?: PrThreads;
+  /** F-173-T03: PR threads, their state events and waits (the nervous process runs the one poller). */
+  get prThreads(): PrThreads {
+    return (this.prThreadsValue ??= new PrThreads(this.db));
+  }
+  watchPr(url: string): void {
+    this.prThreads.watch(url);
   }
   /** A coding job's inbox line; F-173-T04: with who acted, kept beside it (the inbox shows it in the page's language). */
   addCodingJobNotice(message: string, actor?: Actor): void {

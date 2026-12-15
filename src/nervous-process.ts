@@ -18,6 +18,8 @@ import { Registry, type SignedRecord } from './kaji.ts';
 import { factKey } from './memory.ts';
 import { toolName } from './mcp.ts';
 import { runSessionLimitTick } from './session-limit-resume.ts';
+import { PrPoller } from './pr-threads.ts';
+import { defaultGh } from './coding-job-view.ts';
 // B-126-T02: each start-up step is reported before it runs, and one turn of the event loop lets the report go out, so
 // a coordinator still waiting for READY at its deadline can say whether this child was loading, opening the database
 // or ticking.
@@ -66,6 +68,9 @@ if (codingAgentLog && underTestRunner()) {
 }
 // F-191-T07: landings a stopped service left running wait again and run (only the service lands, never a CLI process).
 store.lander?.resume();
+// F-173-T03: the one PR poller inside NERV, never one per agent: it follows the PRs that have a thread.
+const prPoller = new PrPoller(store.prThreads, (args) => defaultGh(args, process.cwd()));
+prPoller.start();
 // F-016-T16: a standby, fenced or lease-expired base runs no coordinator tick (the authority check refuses it),
 // quietly; worker-scoped expiry still runs.
 const schedule = () => {
@@ -614,6 +619,7 @@ function stop() {
   stopped = true;
   clearInterval(timer);
   clearInterval(resumeTimer);
+  prPoller.stop();
   store.close();
   if (process.connected) process.disconnect();
 }
