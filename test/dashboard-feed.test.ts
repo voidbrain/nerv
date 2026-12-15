@@ -126,6 +126,11 @@ test('B-300-T02: two clients with different `since` each get their own history p
       1,
       'a shared since is read once',
     );
+    assert.equal(
+      reads.filter((r) => r === 'history 2026-11-26T00:00:00.000Z').length,
+      1,
+      'the other since is read once too',
+    );
   } finally {
     feed.close();
   }
@@ -145,7 +150,7 @@ test('B-300-T02: a client with no `since` (the old dashboard) hears every revisi
   }
 });
 
-test('B-300-T02: a failing page read closes every stream (the clients fall back to the poll)', async () => {
+test('B-300-T02 review: a failing page read closes the narrowing streams only; the old dashboard keeps its stream', async () => {
   const { state, feed } = pages();
   const a = res(),
     b = res();
@@ -155,7 +160,10 @@ test('B-300-T02: a failing page read closes every stream (the clients fall back 
     await until(() => a.refreshes().length === 1 && b.refreshes().length === 1);
     state.fail = true;
     state.revision++;
-    await until(() => a.destroyed && b.destroyed);
+    await until(() => a.destroyed);
+    await until(() => b.refreshes().length === 2);
+    assert.equal(b.destroyed, false, 'a client that asked for no page reads keeps its stream');
+    assert.deepEqual(b.refreshes(), ['{}', '{}'], 'and still hears the change');
   } finally {
     feed.close();
   }

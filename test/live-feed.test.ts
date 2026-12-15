@@ -230,6 +230,60 @@ test('B-300-T02: partial refreshes never push back the full safety read; the fal
   }
 });
 
+test('B-300-T02 review: after a failed partial read the next refresh reads every page; the banner stays until it succeeds', async () => {
+  const reads: string[] = [];
+  let push: (text: string) => void = () => {};
+  let failApprovals = false;
+  const fetcher: typeof fetch = async (input) => {
+    const path = String(input);
+    if (path.startsWith('/api/dashboard/stream')) {
+      const body = new ReadableStream<Uint8Array>({
+        start(c) {
+          push = (text) => c.enqueue(new TextEncoder().encode(text));
+        },
+      });
+      return new Response(body, { status: 200 });
+    }
+    reads.push(path.split('?')[0]!);
+    if (failApprovals && path.includes('approvals'))
+      return new Response('{"error":"Database is locked."}', { status: 500 });
+    const body = path.includes('history')
+      ? { delivered: 0, pending: 0, brief: null }
+      : path.includes('doctor')
+        ? {}
+        : [];
+    return new Response(JSON.stringify(body), { status: 200 });
+  };
+  const { timers } = manualTimers();
+  const { feed } = await feedWith(fetcher, timers);
+  const event = (parts: string[]) => `event: refresh\ndata: ${JSON.stringify({ parts })}\n\n`;
+  try {
+    feed.start();
+    await until(() => feed.mode() === 'stream' && reads.length === 4);
+    push(event(['sorties', 'approvals', 'history', 'doctor']));
+    await settle();
+    failApprovals = true;
+    push(event(['approvals']));
+    await settle();
+    assert.equal(feed.problem()?.kind, 'server', 'the failed read shows');
+
+    reads.length = 0;
+    push(event(['sorties']));
+    await settle();
+    assert.ok(reads.includes('/api/approvals'), 'the failed page is read again with the next refresh');
+    assert.equal(feed.problem()?.kind, 'server', 'the banner stays while it still fails');
+
+    failApprovals = false;
+    reads.length = 0;
+    push(event(['sorties']));
+    await settle();
+    assert.ok(reads.includes('/api/approvals'));
+    assert.equal(feed.problem(), null, 'cleared once the failed page is read again');
+  } finally {
+    feed.stop();
+  }
+});
+
 async function until(ok: () => boolean, ms = 5000) {
   const end = Date.now() + ms;
   while (!ok()) {
