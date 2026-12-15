@@ -30,7 +30,8 @@
     "basis": "Estimated 2026-12-15 at agent speed. Not a measurement.",
     "reviewed": "2026-12-15",
     "agentHours": 0,
-    "ownerHours": 0.25
+    "ownerHours": 0.25,
+    "ownerKind": "both"
   },
   "category": "owner-check",
   "prs": [
