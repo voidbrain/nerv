@@ -4,13 +4,15 @@
   "parent": "F-191",
   "title": "An approved push records its head: coding.push_pr and NERV's queue jobs keep the SHA they pushed",
   "goal": "An approved push records its head: coding.push_pr and NERV's queue jobs keep the SHA they pushed",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
-    "Found 2026-12-15 (Queue W2, F-191-T11 skipped): coding.push_pr returns {branch, remote, prUrl} and a queue job's PR is known only by its coding/<jobId> branch, so automatic landing cannot bind to the head the owner approved. coding.push_pr's result and each NERV queue job's PR record the pushed head SHA (the Ledger keeps it with the action), so F-191-T11 lands only that head (--expect); tests committed failing first"
+    "Found 2026-12-15 (Queue W2, F-191-T11 skipped): coding.push_pr returns {branch, remote, prUrl} and a queue job's PR is known only by its coding/<jobId> branch, so automatic landing cannot bind to the head the owner approved. coding.push_pr's result and each NERV queue job's PR record the pushed head SHA (the Ledger keeps it with the action), so F-191-T11 lands only that head (--expect); tests committed failing first",
+    "2026-12-15 (Queue NF, branch queue/nf-1215): implemented. pushBranchAndOpenPr reads the branch's head, pushes exactly that SHA (<sha>:refs/heads/<branch>) and returns it as head beside branch, remote and prUrl; coding.push_pr's action.done event in the Ledger keeps it. NERV's queue (coding) jobs push only through this card, so their PR's head is the same record. Test: test/coding-job.test.ts (F-084-T03 and F-091-T01 expectations gain head: requirement changed)"
   ],
   "dependsOn": [],
   "resources": [
-    "AGENTS.md"
+    "src/coding-job.ts",
+    "test/coding-job.test.ts"
   ],
   "capabilities": [
     "bounded-edit"

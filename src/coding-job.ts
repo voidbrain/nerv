@@ -83,6 +83,8 @@ export interface CodingJobPushResult {
   branch: string;
   remote: string;
   prUrl: string;
+  /** F-191-T19: the commit SHA pushed; the Ledger keeps it with the approved action, and landing binds to it. */
+  head: string;
 }
 
 /**
@@ -151,7 +153,13 @@ export function pushBranchAndOpenPr(
   if (!branch || !baseBranch || !title) {
     throw new Error('branch, baseBranch, and title are required to push and open a PR.');
   }
-  execFileSync('git', ['-C', worktreePath, 'push', '-u', remote, branch], {
+  const head = execFileSync('git', ['-C', worktreePath, 'rev-parse', '--verify', `refs/heads/${branch}^{commit}`], {
+    stdio: ['ignore', 'pipe', 'pipe'],
+    encoding: 'utf8',
+    env: gitCommandEnv(),
+  }).trim();
+  // F-191-T19: push exactly the head read above, so the recorded SHA is the one the remote received.
+  execFileSync('git', ['-C', worktreePath, 'push', '-u', remote, `${head}:refs/heads/${branch}`], {
     stdio: ['ignore', 'pipe', 'pipe'],
     encoding: 'utf8',
     env: gitCommandEnv(),
@@ -160,7 +168,7 @@ export function pushBranchAndOpenPr(
   if (!prUrl) {
     throw new Error('PR opener did not return a pull request URL.');
   }
-  return { branch, remote, prUrl };
+  return { branch, remote, prUrl, head };
 }
 
 function summarizeWorktreeDiff(repoPath: string, worktreePath: string): string {

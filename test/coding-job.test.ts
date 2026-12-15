@@ -507,6 +507,8 @@ describe('F-091-T01 harness job template', () => {
       branch: job.branch,
       remote: 'origin',
       prUrl: 'https://example.invalid/org/repo/pull/101',
+      // F-191-T19: the head it pushed (requirement changed: an approved push records its head).
+      head: execFileSync('git', ['-C', job.worktreePath, 'rev-parse', 'HEAD'], { encoding: 'utf8' }).trim(),
     });
     store.close();
   });
