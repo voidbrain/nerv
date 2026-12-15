@@ -73,6 +73,13 @@ test('@axe one axe pass per main route', { timeout: 300000 }, async () => {
       const { failed, text } = axeReport(results);
       if (text) console.log(text);
       assert.equal(failed, false, text);
+      // B-303: the old dashboard's banner and its buttons sit inside a landmark, so axe reports no region there.
+      const region = results.find((r) => r.route === '/dashboard/')?.reported.filter((v) => v.id === 'region') ?? [];
+      assert.deepEqual(
+        region.flatMap((v) => v.targets),
+        [],
+        'every part of /dashboard/ is inside a landmark',
+      );
       assert.deepEqual(errors, [], 'no page errors');
     });
   } finally {
