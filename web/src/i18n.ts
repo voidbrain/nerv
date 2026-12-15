@@ -512,6 +512,10 @@ export const messages = {
     smAreaEndHint:
       'Quando arriva l’ultimo passo aperto, dalla stessa previsione della Timeline (mediana–80° percentile)',
     smAreaOwner: 'attende una tua sessione',
+    // F-178-T10: the owner's open steps an area waits on, by kind, as BACKLOG.md marks them (🧑‍🔧, 🤔).
+    smAreaWaits: 'attende te:',
+    ownerTodo: 'da fare',
+    ownerDecide: 'da decidere',
     smProject: 'Progetto',
     smProjectHint: 'Il progetto: il nome al passaggio del mouse',
     smOpenHint: 'Passi non ancora chiusi',
@@ -887,6 +891,9 @@ export const messages = {
     rvRunStepNow: '{step} ora',
     rvNoteNext: '{step} ~{time}',
     rvNoteWaits: 'aspetta {batches}',
+    // F-185-T12: a queue that takes no new step while its next step's repository has too many open PRs.
+    rvPrWait: 'In attesa: le unioni recuperano · {repo} ha {n} PR aperte (limite {limit})',
+    rvPrWaitUnknown: 'In attesa: le PR aperte di {repo} non si possono contare ({why})',
     rvBandSteps: 'Passi',
     rvBandDone: 'fatto',
     rvBandRunning: 'in corso',
@@ -1948,6 +1955,10 @@ export const messages = {
     smAreaEnd: 'Forecast end',
     smAreaEndHint: 'When its last open step lands, from the same forecast as the Timeline (median–80th percentile)',
     smAreaOwner: 'waits on your session',
+    // F-178-T10: the owner's open steps an area waits on, by kind, as BACKLOG.md marks them (🧑‍🔧, 🤔).
+    smAreaWaits: 'waits on you:',
+    ownerTodo: 'to do',
+    ownerDecide: 'to decide',
     smProject: 'Project',
     smProjectHint: 'The project: its name on hover',
     smOpenHint: 'Steps not closed yet',
@@ -2321,6 +2332,9 @@ export const messages = {
     rvRunStepNow: '{step} now',
     rvNoteNext: '{step} ~{time}',
     rvNoteWaits: 'waits on {batches}',
+    // F-185-T12: a queue that takes no new step while its next step's repository has too many open PRs.
+    rvPrWait: 'Waiting: merging catches up · {repo} has {n} open PRs (limit {limit})',
+    rvPrWaitUnknown: 'Waiting: the open PRs of {repo} cannot be counted ({why})',
     rvBandSteps: 'Steps',
     rvBandDone: 'done',
     rvBandRunning: 'running',

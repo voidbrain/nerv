@@ -162,11 +162,12 @@ import { ForecastSettingsStore } from './forecast-settings-store.ts';
 import { LiveIndexCache } from './live-index-cache.ts';
 import { LandingZoneReader, type LandingZoneView } from './landing-zone.ts';
 import { PrStateReader, type PrStateView } from './pr-state.ts';
-import { QueueStore, type QueueBatch, type QueueNext, type ServedQueueBatch } from './queue-store.ts';
+import { QueueStore, batchPrWait, type QueueBatch, type QueueNext, type ServedQueueBatch } from './queue-store.ts';
 import { QueueSupervisor, type StartStepReply } from './queue-supervisor.ts';
 import { DEFAULT_QUEUE_RUNNER } from './queue-runs.ts';
-import { countOpenPrs, ghList } from './open-prs.ts';
+import { OpenPrCounts, countOpenPrs, ghList } from './open-prs.ts';
 import type { OpenPrCount } from './queues.ts';
+import type { PrWait } from './queues.ts';
 import { scanStalls, type StallsView } from './stall-notices.ts';
 import { checkStalls, readStallInput, StallLedger, stallsView } from './stall-watch.ts';
 import { ReviewMarkStore } from './review-marks.ts';
@@ -1721,6 +1722,16 @@ export class Runtime implements StoreApi {
   queueBatches(): ServedQueueBatch[] {
     this.orderDrafts();
     return (this.queueStore ??= new QueueStore(this.healthDb!)).served();
+  }
+  private openPrCounts?: OpenPrCounts;
+  /**
+   * F-185-T12: the open PR wait before a batch's next step, from the last count (refreshed in the background, so the
+   * river's read never waits on gh); null while nothing waits or before the first count.
+   */
+  queuePrWait(b: QueueBatch): PrWait | null {
+    const counts = (this.openPrCounts ??= new OpenPrCounts());
+    const limit = this.home ? readConfig(this.home).queueOpenPrLimit : undefined;
+    return batchPrWait(b, (repo) => counts.get(repo) ?? { open: 0 }, limit);
   }
   /** F-185-T14: the queue's next batch from the live index, once its batch is closed. */
   queueNext(queue: number): Promise<QueueNext> {
