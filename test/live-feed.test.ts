@@ -135,10 +135,11 @@ test("B-300-T01: a page load reads each page once: the stream's first refresh do
     assert.deepEqual(pages(), once, 'one read of each page at load');
     // A change still reads (B-300-T02 narrows it to the pages it touches).
     reads.clear();
-    store.ledger.openSortie('owner', 'Neutral sortie', 'trusted');
+    const opened = store.ledger.openSortie('owner', 'Neutral sortie', 'trusted');
     await until(() => feed.sorties().length === 1);
     await new Promise((done) => setTimeout(done, 200));
-    assert.deepEqual(pages(), once, 'a change reads again');
+    // F-130-T26: the read also keeps an open sortie's trace current, once.
+    assert.deepEqual(pages(), { ...once, [`/api/sorties/${opened}/events`]: 1 }, 'a change reads again');
   } finally {
     feed.stop();
     server.closeAllConnections();
@@ -299,4 +300,61 @@ test('F-130-T01: the login code leaves the address before the app starts', () =>
   assert.equal(takeLoginCode(win), 'c'.repeat(32));
   assert.equal(replaced, '/full');
   assert.equal(takeLoginCode({ ...win, location: { ...win.location, hash: '#other' } } as typeof win), null);
+});
+
+test('F-130-T26: the live feed loads the sortie events of the trace from the real API, only the new ones', async () => {
+  const store = new Store(':memory:');
+  const token = 'f'.repeat(32);
+  const server = makeServer(store, token);
+  await new Promise<void>((done) => server.listen(0, '127.0.0.1', done));
+  const address = server.address();
+  assert.ok(address && typeof address === 'object');
+  const origin = `http://127.0.0.1:${address.port}`;
+  const http: typeof fetch = (input, init) => fetch(origin + String(input), init);
+  try {
+    const open = store.ledger.openSortie('owner', 'Neutral open sortie', 'trusted');
+    const ended = store.ledger.openSortie('owner', 'Neutral ended sortie', 'trusted');
+    store.ledger.reply(ended, 'Neutral answer');
+    store.ledger.close(ended, 'done');
+    const session = new Session(deps({ fetch: http }));
+    await session.signIn(token);
+    const feed = new LiveFeed(session, http, noTimers, '2026-11-25T00:00:00.000Z');
+    await feed.refresh();
+    const first = feed.trace();
+    assert.ok(
+      first.some((e) => e.sortieId === ended && e.kind === 'misato.reply'),
+      'the first read loads the newest sorties',
+    );
+
+    await feed.refresh();
+    assert.equal(feed.trace(), first, 'no new events keep the same array');
+
+    store.ledger.reply(open, 'Still open answer');
+    store.ledger.reply(ended, 'Ignored after the first read');
+    await feed.refresh();
+    const replies = feed
+      .trace()
+      .filter((e) => e.kind === 'misato.reply')
+      .map((e) => e.payload);
+    assert.deepEqual(
+      replies.map((p) => (p as { text: string }).text),
+      ['Neutral answer', 'Still open answer'],
+      'later reads keep only the open sorties current, each event once',
+    );
+
+    await feed.follow(ended);
+    assert.ok(
+      feed.trace().some((e) => (e.payload as { text?: string }).text === 'Ignored after the first read'),
+      'a followed sortie loads at once',
+    );
+
+    await feed.seen('2026-12-15T00:00:00.000Z');
+    assert.equal(feed.since, '2026-12-15T00:00:00.000Z', 'Mark as read moves the visit');
+  } finally {
+    await new Promise((done) => {
+      server.close(done);
+      server.closeAllConnections();
+    });
+    store.close();
+  }
 });
