@@ -4,7 +4,7 @@
   "parent": "B-386",
   "title": "The job rules say browser and e2e tests run in CI only, so a job does not try them",
   "goal": "The job rules say browser and e2e tests run in CI only, so a job does not try them",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "JOB_RULES tells a job that browser/e2e tests run in CI only and not to run them; a test for the text"
   ],
@@ -24,16 +24,20 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "0.25 h agent",
-    "basis": "Estimated 2026-12-14 at agent speed. Not a measurement.",
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-14 at agent speed. Not a measurement. Closed 2026-12-14 (closing sweep #1679): PRs #1648 merged with CI green on their merge run, tests in the PR cover the acceptance, no owner, model or live check in it, and the merge commit is in the live install (~/.nerv-app at 19cd68aa4). No actual: a records sweep cannot tell when the step started.",
     "reviewed": "2026-12-14",
-    "agentHours": 0.25
+    "agentHours": 0
   },
   "category": "code",
   "prs": [
     {
       "pr": 1648,
       "note": "fix: the job rules say browser tests run in CI only"
+    },
+    {
+      "pr": 1679,
+      "note": "closing sweep"
     }
   ],
   "areas": [

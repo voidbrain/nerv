@@ -15,6 +15,7 @@ import {
   type PrWait,
 } from './queues.ts';
 import { RUNNERS, type Runner } from './queue-runs.ts';
+import { QueueGrants } from './queue-grants.ts';
 
 export const QUEUE_STEP_STATES = ['open', 'done', 'skipped'] as const;
 export type QueueStepState = (typeof QUEUE_STEP_STATES)[number];
@@ -112,6 +113,8 @@ function checkQueue(queue: number): void {
 
 export class QueueStore {
   private readonly db: DatabaseSync;
+  /** F-185-T04: the owner's start cards and the coding jobs started under them (tables created when missing). */
+  readonly grants: QueueGrants;
   constructor(db: DatabaseSync) {
     this.db = db;
     db.exec(
@@ -132,6 +135,7 @@ export class QueueStore {
         'CREATE TABLE IF NOT EXISTS queue_step_briefs(queue INTEGER NOT NULL, batch INTEGER NOT NULL, step TEXT NOT NULL, ' +
         'brief TEXT NOT NULL, PRIMARY KEY(queue, batch, step))',
     );
+    this.grants = new QueueGrants(db);
   }
 
   /** The closing of the queue's latest batch (or of `batch`); null when that batch was frozen before closings. */

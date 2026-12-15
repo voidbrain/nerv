@@ -616,7 +616,9 @@ async function withMcpBases(
     a.startResumer(100);
     await until(async () => (await a.remoteOffers()).length === 1, describe);
     await until(() => logs.some((l) => l.includes('Worker connected: NERV-02')), describe);
-    a.startOutbox((base, item, dispatching) => la.run(base, item, 5000, dispatching), 100);
+    // Long enough for Tabgha's gate on a slow runner (Windows CI): a send that times out is sent again with the same
+    // id while the first still runs there, and Tabgha rightly answers that repeat 'uncertain'.
+    a.startOutbox((base, item, dispatching) => la.run(base, item, 30000, dispatching), 100);
     // One request on the main base: the owner approves its kaji.run there, and the other base's answer comes back.
     const ask = async (text: string) => {
       const chat = await a.chat(text);
