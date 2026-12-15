@@ -4,10 +4,11 @@
   "parent": "F-198",
   "title": "Sunburst can start from macro-areas",
   "goal": "Sunburst can start from macro-areas",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Owner 2026-12-09: macro-areas \"not used in sunburst\": a choice beside today's rings: macro-area › project › area › record; the legend and readout follow; it keeps the Open/All toggle (F-166-T29)",
-    "Italian and English; axe; a browser test committed failing first"
+    "Italian and English; axe; a browser test committed failing first",
+    "2026-12-15 (Queue W1), implemented on branch queue/w1-1215 (PR opened later by the coordinator): the macro-area sunburst (breakdown 'area') rings go macro-area › project › area › record (src/live-index-charts.ts hoursLeftTree); the chart title says so in en and it; the Open/All toggle is kept. test/live-index-charts.test.ts expectation changed on purpose (one ring more). Browser test test/workshop-sunburst-macro.browser.mjs (en and it, axe), committed failing first"
   ],
   "dependsOn": [
     "F-198-T01"
