@@ -44,5 +44,11 @@
   "category": "code",
   "areas": [
     "gauntlet-coverage"
+  ],
+  "prs": [
+    {
+      "pr": 1781,
+      "note": "recorded"
+    }
   ]
 }

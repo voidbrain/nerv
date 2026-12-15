@@ -46,6 +46,10 @@
     {
       "pr": 803,
       "note": "opened: stress and browser rerun"
+    },
+    {
+      "pr": 1781,
+      "note": "recorded"
     }
   ],
   "areas": [
