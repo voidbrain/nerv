@@ -3,7 +3,7 @@
 // baseline) and once with the skill's instructions in the system prompt. It writes a copy of the suite with
 // baselineOutput and withSkillOutput set, to a new file. Local loopback Ollama only; it plans unless --execute.
 // It measures the instructions on the plain model, not NERV's planner: applying a skill at run time is F-146-T03.
-import { readFileSync, writeFileSync } from 'node:fs';
+import { readFileSync, writeFileSync, realpathSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { checkLoopbackEndpoint, DEFAULT_ENDPOINT } from './speed-benchmark.mjs';
@@ -80,7 +80,14 @@ export async function runSkillEvaluation(rawArgs, { fetch: fetchImpl = fetch } =
   return { mode: 'run', model: opts.model, cases: filled.cases.length, out: opts.out };
 }
 
-if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+const direct = (() => {
+  try {
+    return realpathSync(fileURLToPath(import.meta.url)) === realpathSync(process.argv[1] ?? '');
+  } catch {
+    return false;
+  }
+})();
+if (direct) {
   runSkillEvaluation(process.argv.slice(2)).then(
     (result) => console.log(JSON.stringify(result, null, 2)),
     (error) => {

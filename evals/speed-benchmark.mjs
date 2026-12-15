@@ -3,7 +3,7 @@
 // iteration so the KV prefix cache cannot reuse prior prompt tokens, and verifies prompt_eval_count stays
 // uncached on every repetition.
 import { randomBytes, createHash } from 'node:crypto';
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync, realpathSync } from 'node:fs';
 import { arch, cpus, freemem, loadavg, platform, totalmem } from 'node:os';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -361,7 +361,14 @@ export async function runSpeedBenchmark(rawArgs = [], { fetch: fetchImpl = fetch
   return report;
 }
 
-if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+const direct = (() => {
+  try {
+    return realpathSync(fileURLToPath(import.meta.url)) === realpathSync(process.argv[1] ?? '');
+  } catch {
+    return false;
+  }
+})();
+if (direct) {
   runSpeedBenchmark(process.argv.slice(2)).then(
     (result) => console.log(JSON.stringify(result, null, 2)),
     (error) => {
