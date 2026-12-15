@@ -20,6 +20,7 @@ import {
   type AreaForecast,
 } from '../src/forecast.ts';
 import type { WorkGraphNode } from '../src/live-index.ts';
+import { orderAfterPositions } from '../src/workshop-positions.ts';
 
 const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
@@ -171,54 +172,76 @@ test('F-170-T02: speed and ratios are measured from the graph, with a stated fal
   assert.equal(s.samples, 10);
 });
 
-// F-170-T15 replaces F-170-T03's single night setting (owner 2026-12-09 and 2026-12-13): a night lists its night
-// queue's real batch and draft, not a forecast of any step that would land sooner at night.
-test('F-170-T15: a night queue runs its batch and draft in its nights; with no night queue no night is drawn', () => {
+// F-170-T15 replaces F-170-T03's night rule (a step went to the night when it landed sooner there): owner 2026-12-09,
+// "a night lists the steps of the night queue's real batch, not a forecast", and 2026-12-13, drafts by Run at night.
+test('F-170-T15: a night runs only its night queue batch and drafts, packed by hours; no other step goes to a night', () => {
   const nodes = [
-    node('A', { placement: 1, agentHours: 4 }),
-    node('B', { placement: 2, agentHours: 4 }),
+    node('A', { placement: 1, agentHours: 3 }),
+    node('B', { placement: 2, agentHours: 2 }),
     node('C', { placement: 3, agentHours: 1 }),
-    node('O', { placement: 4, ownerKind: 'check', agentHours: 0, ownerHours: 0.5 }),
+    node('D', { placement: 4, agentHours: 5 }),
+    node('E', { placement: 5, agentHours: 1, dependsOn: ['alpha:A'] }),
   ];
-  const night = { queue: 3, runner: 'claude' as const, model: 'default', from: '23:00', to: '05:00' };
-  const f = forecast(nodes, { queues: 1, hoursPerDay: 2 }, flat, now, [
-    { ...night, steps: ['alpha:A'], draft: ['alpha:B', 'alpha:C'] },
-  ]);
+  const night = { queue: 3, runner: 'claude' as const, model: 'default', from: '23:00', to: '03:00' };
+  const f = forecast(
+    nodes,
+    {
+      queues: 1,
+      hoursPerDay: 2,
+      nights: [
+        { ...night, batch: { frozen: '2030-01-07T08:00:00.000Z', steps: ['alpha:A'] }, drafts: ['alpha:B', 'alpha:C'] },
+      ],
+    },
+    flat,
+    now,
+  );
   const by = Object.fromEntries(f.items.map((i) => [i.id, i]));
-  assert.equal(by['alpha:A']!.queue, 3);
-  assert.equal(by['alpha:A']!.night, true);
-  assert.equal(by['alpha:A']!.start, new Date(2030, 0, 7, 23).getTime());
-  assert.equal(by['alpha:B']!.start, new Date(2030, 0, 8, 23).getTime(), 'B does not fit the 2 h left: next night');
-  assert.equal(by['alpha:C']!.start, new Date(2030, 0, 8, 3).getTime(), 'C, 1 h, still fits the first night');
-  assert.equal(by['alpha:O']!.queue, 0, 'an owner step never goes to the night');
-  assert.deepEqual(f.nights, [
-    {
-      day: '2030-01-07',
-      queue: 3,
-      model: 'default',
-      from: '23:00',
-      to: '05:00',
-      items: ['alpha:A', 'alpha:C'],
-      drafts: ['alpha:C'],
-      hours: 5,
-      of: 6,
-    },
-    {
-      day: '2030-01-08',
-      queue: 3,
-      model: 'default',
-      from: '23:00',
-      to: '05:00',
-      items: ['alpha:B'],
-      drafts: ['alpha:B'],
-      hours: 4,
-      of: 6,
-    },
-  ]);
-  // No night queue: every agent step runs in a day queue, and no night is drawn.
-  const day = forecast(nodes, { queues: 1, hoursPerDay: 2 }, flat, now);
-  assert.deepEqual(day.nights, []);
-  assert.ok(day.items.every((i) => !i.night));
+  const tonight = new Date(2030, 0, 7, 23).getTime();
+  const tomorrow = new Date(2030, 0, 8, 23).getTime();
+  assert.deepEqual([by['alpha:A']!.queue, by['alpha:A']!.night, by['alpha:A']!.draft], [-1, 3, undefined]);
+  assert.equal(by['alpha:A']!.start, tonight);
+  // B (2 h) does not fit the hour A leaves tonight: the next night; C (1 h) fills tonight.
+  assert.deepEqual([by['alpha:B']!.start, by['alpha:B']!.draft], [tomorrow, true]);
+  assert.equal(by['alpha:C']!.start, tonight + 3 * 3_600_000);
+  // D is in no night queue: a day queue, even when a night would land it sooner. E waits for A's night.
+  assert.equal(by['alpha:D']!.queue, 1);
+  assert.equal(by['alpha:E']!.start, Math.max(by['alpha:A']!.end, by['alpha:D']!.end));
+  assert.deepEqual(
+    f.nights,
+    [
+      {
+        ...night,
+        runner: undefined,
+        day: '2030-01-07',
+        start: tonight,
+        length: 4,
+        items: ['alpha:A', 'alpha:C'],
+        drafts: ['alpha:C'],
+        hours: 4,
+      },
+      {
+        ...night,
+        runner: undefined,
+        day: '2030-01-08',
+        start: tomorrow,
+        length: 4,
+        items: ['alpha:B'],
+        drafts: ['alpha:B'],
+        hours: 2,
+      },
+    ].map(({ runner: _, ...n }) => n),
+  );
+  // A night queue with nothing in it still shows tonight, its hours free; no night queue, no night.
+  assert.deepEqual(
+    forecast(
+      nodes,
+      { queues: 1, hoursPerDay: 2, nights: [{ ...night, batch: null, drafts: [] }] },
+      flat,
+      now,
+    ).nights.map((n) => [n.queue, n.day, n.hours, n.length]),
+    [[3, '2030-01-07', 0, 4]],
+  );
+  assert.deepEqual(forecast(nodes, { queues: 1, hoursPerDay: 2 }, flat, now).nights, []);
 });
 
 test('F-170-T03: a session the owner confirmed keeps its day; the rest are proposed', () => {
@@ -653,4 +676,85 @@ test('F-170-T29: a step is sure to start only when next in a queue free now whos
   // A step with no estimate is never sure.
   const unknown = forecast([node('U', { estimateMissing: true })], { queues: 1, hoursPerDay: 24 }, flat, now);
   assert.deepEqual([...sureToStart(unknown, 1, new Set(), now)], []);
+});
+
+test("F-170-T32: a step in an owner's queue runs on that queue, in that queue's order; the rest take the first free queue", () => {
+  const nodes = ['A', 'B', 'C', 'D'].map((id, i) => node(id, { placement: i + 1 }));
+  const plain = forecast(nodes, { queues: 2, hoursPerDay: 8 }, flat, now);
+  assert.deepEqual(
+    plain.items.map((i) => [i.id, i.queue]),
+    [
+      ['alpha:A', 1],
+      ['alpha:B', 2],
+      ['alpha:C', 1],
+      ['alpha:D', 2],
+    ],
+    'with no owner queues, as before',
+  );
+  // The owner keeps A on the first Batches row and dragged D, then C, into the second: they run there, D first.
+  const f = forecast(nodes, { queues: 2, hoursPerDay: 8 }, flat, now, {
+    queues: [['alpha:A'], ['alpha:D', 'alpha:C']],
+  });
+  const by = Object.fromEntries(f.items.map((i) => [i.id, i]));
+  assert.equal(by['alpha:A']!.queue, 1);
+  assert.equal(by['alpha:B']!.queue, 2, 'B is in no owner queue: it takes the first free queue, as before');
+  assert.equal(by['alpha:B']!.start, now);
+  assert.equal(by['alpha:D']!.queue, 2);
+  assert.equal(by['alpha:C']!.queue, 2);
+  assert.equal(by['alpha:D']!.start, by['alpha:B']!.end, "D runs before C, in its queue's order");
+  assert.equal(by['alpha:C']!.start, by['alpha:D']!.end);
+});
+
+test("F-170-T32: an owner's queue past the queues set still runs", () => {
+  const nodes = [node('A', { placement: 1 }), node('B', { placement: 2 })];
+  const f = forecast(nodes, { queues: 1, hoursPerDay: 1 }, flat, now, {
+    queues: [['alpha:A'], ['alpha:B']],
+  });
+  const by = Object.fromEntries(f.items.map((i) => [i.id, i]));
+  assert.equal(by['alpha:A']!.queue, 1);
+  assert.equal(by['alpha:B']!.queue, 2, "the owner's second queue runs even with one queue set");
+  assert.equal(by['alpha:B']!.start, now);
+});
+
+test("F-170-T32: an owner's queue order never starts a step before its blocker", () => {
+  const nodes = [node('A', { placement: 1 }), node('B', { placement: 2, dependsOn: ['alpha:A'] })];
+  const f = forecast(nodes, { queues: 1, hoursPerDay: 8 }, flat, now, { queues: [['alpha:B', 'alpha:A']] });
+  const by = Object.fromEntries(f.items.map((i) => [i.id, i]));
+  assert.equal(by['alpha:A']!.start, now);
+  assert.equal(by['alpha:B']!.start, by['alpha:A']!.end);
+});
+
+test("F-170-T32: the join: a draft's area order, through orderAfterPositions, is the order the forecast walks", () => {
+  const nodes = [node('A', { placement: 1, area: 'core' }), node('B', { placement: 2, area: 'docs' })];
+  const order = orderAfterPositions(['alpha:A', 'alpha:B'], nodes, { now: [], areas: {} }, [
+    'alpha:docs',
+    'alpha:core',
+  ]);
+  const f = forecast(nodes, { queues: 1, hoursPerDay: 8 }, flat, now, { order });
+  assert.deepEqual(
+    f.items.map((i) => i.id),
+    ['alpha:B', 'alpha:A'],
+  );
+  assert.equal(f.items[0]!.start, now, 'the area moved first in the draft runs first');
+});
+
+test("F-170-T32: owner's queues add no room for the other steps; one with no open step runs nothing", () => {
+  const nodes = [
+    node('A', { placement: 1 }),
+    node('B', { placement: 2 }),
+    node('C', { placement: 3 }),
+    node('X', { placement: 4, state: 'done' }),
+  ];
+  const queueOf = (f: ReturnType<typeof forecast>) => f.items.map((i) => [i.id, i.queue]);
+  const done = forecast(nodes, { queues: 1, hoursPerDay: 8 }, flat, now, { queues: [['alpha:X'], []] });
+  assert.deepEqual(queueOf(done), [
+    ['alpha:A', 1],
+    ['alpha:B', 1],
+    ['alpha:C', 1],
+  ]);
+  const dragged = forecast(nodes, { queues: 1, hoursPerDay: 8 }, flat, now, { queues: [[], ['alpha:C']] });
+  const by = Object.fromEntries(dragged.items.map((i) => [i.id, i]));
+  assert.equal(by['alpha:C']!.queue, 2, 'C runs on the row it was dragged to');
+  assert.equal(by['alpha:B']!.queue, 1, 'B, in no owner queue, stays within the queues set');
+  assert.equal(by['alpha:B']!.start, by['alpha:A']!.end);
 });

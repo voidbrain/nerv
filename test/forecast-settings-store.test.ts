@@ -1,4 +1,4 @@
-// F-170-T10: the forecast settings (queues, hours a day, kept sessions) live in NERV's SQLite, so
+// F-170-T10: the forecast settings (queues, hours a day, the night queue, kept sessions) live in NERV's SQLite, so
 // every device and the service read one calendar. Checked input; invalid input refused. Invented data only.
 import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
@@ -24,6 +24,9 @@ describe('F-170-T10 forecast settings', () => {
   it('takes each setting in its range, and refuses anything else', () => {
     assert.deepEqual(parseForecastSettings(good), good);
     assert.deepEqual(parseForecastSettings({}), {});
+    // F-170-T15: the night queue moved to NERV's queue state; an older page's night setting is dropped, not saved.
+    assert.deepEqual(parseForecastSettings({ ...good, night: { hours: 5, model: 'local' } }), good);
+    assert.deepEqual(parseForecastSettings({ night: null }), {});
     for (const bad of [
       null,
       [],
@@ -32,8 +35,7 @@ describe('F-170-T10 forecast settings', () => {
       { queues: 9 },
       { hoursPerDay: 0 },
       { hoursPerDay: 25 },
-      // F-170-T15: nights are night queues now (src/night-queues.ts), not a forecast setting.
-      { night: { hours: 5, model: 'local' } },
+      { nights: [] },
       { confirmed: { 'alpha:F-001-T02': 'Tuesday' } },
       { confirmed: [] },
       { times: { 'alpha:F-001-T02': '9am' } },
@@ -59,16 +61,13 @@ describe('F-170-T10 forecast settings', () => {
     assert.deepEqual(store.get(), good);
     store.save({ queues: 1 });
     assert.deepEqual(store.get(), { queues: 1 });
-  });
-
-  it('F-170-T15: drops a night setting saved before night queues, so the next save is not refused', () => {
+    // F-170-T15: settings saved before night queues keep everything but their night.
     const db = new DatabaseSync(':memory:');
-    const store = new ForecastSettingsStore(db);
+    const before = new ForecastSettingsStore(db);
     db.prepare('INSERT INTO forecast_settings(id, settings) VALUES(1, ?)').run(
-      JSON.stringify({ queues: 2, night: { hours: 6, model: 'local' } }),
+      JSON.stringify({ queues: 2, night: { hours: 5, model: 'local' } }),
     );
-    assert.deepEqual(store.get(), { queues: 2 });
-    assert.deepEqual(store.save(store.get()), { queues: 2 });
+    assert.deepEqual(before.get(), { queues: 2 });
   });
 
   it('is served: GET and PUT /api/live-index/forecast-settings; a bad PUT is refused', async () => {

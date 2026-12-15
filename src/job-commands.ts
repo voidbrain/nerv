@@ -16,7 +16,10 @@ export const JOB_RULES =
   'redirection, $ or globs, and only: npm test, npm run <script>, npm ci --offline, node <file>, node --test <files>, and git ' +
   "status, diff, add, commit, log, show, restore, rm, mv, ls-files, rev-parse. npx is refused: run the repository's checks " +
   'through its own npm scripts (npm run <script>, the names in package.json). Browser and e2e tests run in CI only: ' +
-  "do not run them in a job (no browser starts in its sandbox); the PR's CI runs them.";
+  "do not run them in a job (no browser starts in its sandbox); the PR's CI runs them. If the step needs an npm " +
+  'package the repository does not have, do not edit package.json or the lockfile: stop and end your final reply ' +
+  'with one line, NERV-PACKAGE-REQUEST {"name":"<package>","version":"<exact version, 1.2.3>","dev":<true|false>,' +
+  '"why":"<one sentence>"}. NERV decides, installs it on this branch and starts you again.';
 
 const WORD = /^[A-Za-z0-9_@%+=:,./^-]+$/;
 

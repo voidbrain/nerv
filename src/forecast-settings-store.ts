@@ -13,6 +13,7 @@ const MAX_KEPT = 2000;
 const KEYS = new Set([
   'queues',
   'hoursPerDay',
+  'night',
   'confirmed',
   'times',
   'off',
@@ -41,6 +42,7 @@ export function parseForecastSettings(value: unknown): Partial<ForecastSettings>
     if (!inRange(v.hoursPerDay, 0.5, 24)) throw new Error('hoursPerDay is from 0.5 to 24.');
     out.hoursPerDay = v.hoursPerDay as number;
   }
+  // F-170-T15: the night queue moved to NERV's queue state (src/queue-store.ts): an older page's `night` is dropped.
   if (v.confirmed !== undefined) {
     const c = v.confirmed as Record<string, unknown> | null;
     if (!c || typeof c !== 'object' || Array.isArray(c) || Object.keys(c).length > MAX_KEPT)
@@ -113,8 +115,8 @@ export class ForecastSettingsStore {
     const row = this.db.prepare('SELECT settings FROM forecast_settings WHERE id = 1').get() as
       { settings: string } | undefined;
     if (!row) return {};
-    // F-170-T15: the single night setting before night queues (src/night-queues.ts) is no longer read or saved.
-    const { night: _old, ...saved } = JSON.parse(row.settings) as Partial<ForecastSettings> & { night?: unknown };
+    // F-170-T15: settings saved before night queues keep everything but their night.
+    const { night: _, ...saved } = JSON.parse(row.settings) as Partial<ForecastSettings> & { night?: unknown };
     return saved;
   }
 

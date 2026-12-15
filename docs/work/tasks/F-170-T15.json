@@ -24,8 +24,8 @@
     "2026-12-13 (queue 2 batch 15, #1584): skipped, not started. The two owner questions of 2026-12-11 (night queue kind; Run at night into the next batch) are still unanswered.",
     "Owner answer 2026-12-13 in chat to question (1) of 2026-12-11: a night queue is one of NERV's numbered queues marked night, with its own model and From/To hours (the same batches, report and River as the other queues); not a separate list in the forecast settings. ",
     "Owner answer 2026-12-13 in chat to question (2), after a sketch ('ok reccomended'): Run at night (a step card's ⋯ menu, in the River and the Workshop) adds the step to the night queue's next batch as a dashed draft, shown in the River and on that night in the calendar; a step that does not fit the hours left goes to the next night with room and the card says so ('→ Mon 23:00'); the batch runs only after the owner presses Confirm batch (it is then frozen like the day queues); an unconfirmed draft does not run and waits for the next night; Remove takes a step out. Both owner questions of 2026-12-11 are answered; the SQLite queue-store change can be designed.",
-    "2026-12-14 (implemented on branch work/f-170-t15, PR to be opened by the main session under the PR freeze): night queues in NERV's SQLite (src/queue-store.ts tables queue_nights and queue_drafts; src/night-queues.ts), GET /api/queues/nights, PUT/DELETE /api/queues/N/night, POST /api/queues/N/draft and /confirm; the forecast draws nights only from night queues' confirmed batches and drafts, packing small steps into a night and sending one that does not fit to the next night with room; the old forecast night setting is removed (a saved one is dropped on read) and the stall notice reads each night queue's own start; the Timeline edits night queues (runner and model pick lists, From/To) and its calendar shows each night from its start to its end with its free hours, drafts in words and dashed (planned) until Confirm batch; the River's step menu offers Run at night per night queue and Not at night, says the night it goes to ('→ Mon 23:00'), and a Bricks bx-draft-bar per draft has Confirm batch. Not done here: Run at night from the Workshop's Gantt and List (only the River's step menu), and the River drawing the draft as a dashed batch; recorded as F-170-T37.",
-    "2026-12-15 (Queue RED, #1722): validate, Windows and full-suite failed on B-102 (test/user-text-ids.test.ts): a template comment in web/src/timeline-view.ts named this step's ID; the ID is out of the comment."
+    "2026-12-14 (agent, owner pick): implemented on #1650's branch, tests failing first. A night queue is a numbered queue marked night in NERV's queue state (SQLite queue_nights: runner, a model from that runner's list, From and To, 23:00 to 05:00 by default; a To at or before the From is the next morning); drafts in queue_drafts (Run at night, Remove), Confirm batch freezes the drafts that fit the next night not yet started (packed by hours: small steps share a night until it is full, the next goes to the next night with room, a step longer than a night takes an empty one), at most a batch; the rest stay drafts. A night queue's batch is only what the owner confirms (next is refused there) and a day queue's next batch leaves drafts out. Routes: GET /api/queues/nights, PUT/DELETE /api/queues/N/night, POST/DELETE /api/queues/N/drafts, POST /api/queues/N/confirm (admin token or owner session). The forecast places only each night queue's open batch (from the night running now) and its drafts (from the next night) on nights, marked draft; no other step goes to a night; each night queue's next night shows with its free hours as the calendar's slot to fill, at its From and To, with its model. The Timeline's night setting (hours and a typed model) is replaced by the night queue form (queue, agent, model pick list, From, To; Back to day); an older saved night setting is dropped. The River leaves night steps out of the day queues' batches. Not here, moved to F-170-T33: Run at night and Remove in the cards' ⋯ menus, dashed drafts with their night ('→ Mon 23:00') and the Confirm batch button. Assumptions, cheap to undo: the queues count stays the day queues; a night step's blockers outside its night queue are not waited for (the owner chose the step)",
+    "2026-12-15: #1722's own F-170-T15 (branch work/f-170-t15) was dropped as a duplicate of #1670, which main already has (reviewed); #1722 keeps its other steps (B-312-T01, B-377-T01, B-378, B-389-T01, F-174-T10, F-185-T23, F-192-T01, F-193-T01, F-049-T12). Compared with main's acceptance: #1722 also had Run at night and Not at night in the River's step menu, drafts dashed with their night and a Confirm batch bar; main moved these to F-170-T33 (planned), so they are not a gap and no code was ported."
   ],
   "dependsOn": [
     "F-170-T14",
@@ -42,11 +42,7 @@
     "test/workshop-timeline.browser.mjs",
     "docs/STYLE-GUIDE.md",
     "docs/work/records/F-170.md",
-    "generated:backlog-views",
-    "src/night-queues.ts",
-    "src/queue-store.ts",
-    "web/src/assign-menu.ts",
-    "test/night-queues.test.ts"
+    "generated:backlog-views"
   ],
   "capabilities": [
     "typescript",
@@ -122,8 +118,12 @@
       "note": "owner answers"
     },
     {
+      "pr": 1670,
+      "note": "implemented"
+    },
+    {
       "pr": 1722,
-      "note": "recorded"
+      "note": "duplicate implementation dropped"
     }
   ]
 }

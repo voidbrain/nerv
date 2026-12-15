@@ -4,8 +4,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { batchGroup, groupItems, nightGroup, sessionGroup, slotFill } from '../src/step-groups.ts';
 import type { RiverPlanBatch } from '../src/batch-river.ts';
-import type { ForecastNight } from '../src/forecast.ts';
 import type { WorkGraphNode } from '../src/live-index.ts';
+import type { ForecastNight } from '../src/forecast.ts';
 
 const node = (id: string, over: Partial<WorkGraphNode> = {}): WorkGraphNode =>
   ({
@@ -93,29 +93,27 @@ test("F-181-T10: a session starts at its kept time, else the evening's, and list
   assert.equal(kept.kept, true);
 });
 
-// F-170-T15: a night is its night queue's, from that queue's start time (no longer a fixed 23:00).
-const night = (over: Partial<ForecastNight> = {}): ForecastNight => ({
-  day: '2026-12-12',
+// F-170-T15: a night is its night queue's, from that queue's From hour.
+const night = (over: Partial<ForecastNight>): ForecastNight => ({
   queue: 3,
-  model: 'default',
+  day: '2026-12-12',
+  start: at('2026-12-12', 23),
   from: '23:00',
   to: '05:00',
-  items: ['alpha:S3'],
+  length: 6,
+  model: 'default',
+  items: [],
   drafts: [],
-  hours: 2.5,
-  of: 6,
+  hours: 0,
   ...over,
 });
 
-test("F-181-T10, F-170-T15: a night starts at its queue's start time and keeps its hours and drafts", () => {
-  const n = nightGroup(night({ drafts: ['alpha:S3'] }), [node('S3', { remainingHours: 1.5 })]);
+test('F-181-T10: a night starts at its night queue start and keeps its hours', () => {
+  const n = nightGroup(night({ items: ['alpha:S3'], hours: 2.5 }), [node('S3', { remainingHours: 1.5 })]);
   assert.equal(n.kind, 'night');
   assert.equal(n.id, 'night-3-2026-12-12');
   assert.equal(n.day, '2026-12-12');
-  assert.equal(n.queue, 3);
   assert.equal(n.start, at('2026-12-12', 23));
-  assert.equal(nightGroup(night({ from: '01:30' }), []).start, at('2026-12-12', 1) + 30 * 60_000);
-  assert.deepEqual(n.drafts, ['alpha:S3']);
   assert.equal(n.hours, 2.5);
   assert.deepEqual(
     n.steps.map((x) => [x.id, x.hours]),
@@ -157,7 +155,7 @@ test('F-170-T16: a session or night lists its steps as cards: project icon, titl
 // F-181-T38 (the approved mock's Planned panel, "Night Fri 12 Dec 23:00 · planned · 1 of 3 h", "3 h free"): a slot's
 // hours filled out of its length: a night's work out of the night's hours, a session's steps out of its minutes.
 test('F-181-T38: slotFill says the hours a slot holds out of its length', () => {
-  const n = nightGroup(night({ hours: 1, of: 3 }), [node('S3', { remainingHours: 1 })]);
+  const n = nightGroup(night({ items: ['alpha:S3'], hours: 1, length: 3 }), [node('S3', { remainingHours: 1 })]);
   assert.deepEqual(slotFill(n), { filled: 1, of: 3 });
   const nodes = [node('S1', { remainingHours: 0.5 }), node('S2', { remainingHours: null, agentHours: null })];
   const session = sessionGroup(

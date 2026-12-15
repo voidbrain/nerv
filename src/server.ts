@@ -852,10 +852,9 @@ export function makeServer(
           return;
         }
         reply(200, await store.queueNext(Number(path.split('/')[3])));
-      } else if (path === '/api/queues/nights' || /^\/api\/queues\/\d{1,2}\/(night|draft|confirm)$/.test(path)) {
-        // F-170-T15: the night queues (GET), a queue marked night (PUT) or a day queue again (DELETE), Run at night and
-        // Remove on its draft (POST {step, add}), and Confirm batch, which freezes the draft (POST).
-        if (url.search) throw new Error('Unknown night queue query.');
+      } else if (/^\/api\/queues\/(nights|\d{1,2}\/(night|drafts|confirm))$/.test(path)) {
+        // F-170-T15: night queues (a numbered queue marked night): its settings, its drafts (Run at night, Remove) and
+        // Confirm batch; every change needs the admin token or an owner session.
         if (!store.queues) {
           reply(404, { error: 'Queue state unavailable.' });
           return;
@@ -863,16 +862,23 @@ export function makeServer(
         const queues = store.queues();
         const [, , , n, what] = path.split('/');
         const queue = Number(n);
-        if (n === 'nights' && req.method === 'GET') reply(200, { nights: queues.nightBatches() });
-        else if (what === 'night' && req.method === 'PUT') reply(200, queues.setNight(queue, await body(req)));
-        else if (what === 'night' && req.method === 'DELETE') reply(200, { night: queues.setNight(queue, null) });
-        else if (what === 'draft' && req.method === 'POST') {
-          const v = await body(req);
-          if (Object.keys(v).some((k) => k !== 'step' && k !== 'add') || typeof v.add !== 'boolean')
-            throw new Error('A draft change takes step and add (true or false).');
-          const step = v.step as string;
-          reply(200, { draft: v.add ? queues.addDraft(queue, step) : queues.removeDraft(queue, step) });
-        } else if (what === 'confirm' && req.method === 'POST') reply(200, queues.confirm(queue));
+        const step = url.searchParams.get('step');
+        if ([...url.searchParams.keys()].some((k) => k !== 'step' || what !== 'drafts' || req.method !== 'DELETE'))
+          throw new Error('Unknown night queue query.');
+        if (req.method === 'GET' && n === 'nights') reply(200, { nights: queues.nightPlans() });
+        else if (req.method === 'PUT' && what === 'night')
+          reply(200, { night: queues.setNight(queue, await body(req, 2000)) });
+        else if (req.method === 'DELETE' && what === 'night') {
+          queues.clearNight(queue);
+          reply(200, { nights: queues.nightPlans() });
+        } else if (req.method === 'POST' && what === 'drafts') {
+          const b = await body(req, 2000);
+          if (Object.keys(b).some((k) => k !== 'step')) throw new Error('A draft takes a step.');
+          reply(200, { drafts: queues.addDraft(queue, b.step as string) });
+        } else if (req.method === 'DELETE' && what === 'drafts' && step !== null)
+          reply(200, { drafts: queues.removeDraft(queue, step) });
+        else if (req.method === 'POST' && what === 'confirm' && store.queueConfirm)
+          reply(200, { batch: await store.queueConfirm(queue) });
         else reply(405, { error: 'Method not allowed.' });
       } else if (req.method === 'GET' && path === '/api/queues') {
         // F-164-T12: each queue's closed batch and its next step, a preview.

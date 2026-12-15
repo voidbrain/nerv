@@ -131,6 +131,42 @@ that fails blocks the command.
 Read, Glob and Grep outside the worktree: B-377 (since B-385 no owner allow rule reaches a job). Codex keeps
 `--sandbox workspace-write`; OpenCode is unchanged.
 
+## A job that needs a package (F-228)
+
+Owner decision 2026-12-14 (F-228-T02): a package already used at that exact version in another of the owner's
+repositories is pre-approved; any other package needs the owner's tap; a lane (F-223) never covers an unknown package.
+
+**The request** (F-228-T03, `src/package-request.ts`). The job rules tell the agent not to edit package.json or the
+lockfile and to end its final reply with one line, `NERV-PACKAGE-REQUEST {"name", "version", "dev", "why"}`: an npm
+name, an exact version (no range, tag, URL or path), and why (one line, at most 200 characters). Any other key or
+shape is refused and the inbox says why. Only a run that completed is read.
+
+**The gate.** It sees the package, the root lockfile of every other `codingRepos` repository as it landed (the
+commit `origin` names for the default branch, through `ls-remote`, read through objects that each hash to their name:
+a job can move a local ref or swap an object, B-392; each repository is fetched first, owner 2026-12-14: "fetch
+first", 30 s timeout; a failed fetch or an unreadable lockfile adds nothing, so the owner decides) and config `codingPackages` (`name@1.2.3`). Known at that version, or listed: pre-approved. A changed version
+or an unknown package: the owner's (the inbox says so; the Telegram card is F-228-T05). Known at that version with
+another registry integrity: refused. The gate takes no lane or job: nothing but the owner covers an unknown package.
+
+**The install** (F-228-T04, `src/package-install.ts`), while the job's repository lock is still held; a stop
+cancels it. The job wrote its branch, so before npm runs: every dependency in package.json and `overrides` is a
+registry version or range (no URL, path, git, `npm:` alias or GitHub shorthand), and every lockfile entry not exactly
+as it landed on origin's default branch is its own registry tarball (the URL npm gives that name and version, so an
+approved name cannot lock another package's code) with a sha512 integrity and passes the gate itself
+(found by the design review: otherwise npm, outside the sandbox, would fetch any URL the job locked, a channel out of
+a no-network job). Then the branch's package.json and lockfile go into a fresh temporary folder (no `.npmrc` or
+`node_modules`); npm runs there with `--ignore-scripts` (and `npm_config_ignore_scripts`), empty user and global
+config (no owner token) and the registry named: `install <name>@<version> --package-lock-only --save-exact`. After
+it: package.json differs only by the named dependency at the exact version; every entry already locked, and the root
+but that dependency, is unchanged; the new entries pass the same checks, so a pre-approved package with an unknown
+dependency goes to the owner. Then `ci` puts the tarballs in npm's cache (checked against the lockfile integrity) so
+the job's `npm ci --offline` finds them. A repository with npm workspaces is refused for now (F-228-T07). NERV writes
+the two files into the worktree (refused when either is not a plain file) and commits only them, with git given the
+job's Git folder (the `worktrees/` entry whose `gitdir` names the worktree) and the common one by name, hooks,
+fsmonitor, signing and automatic maintenance off (B-390; F-228-T06 moves it onto the B-390 and B-392 job git once
+they land). Then the job restarts on its branch with its first prompt and a line naming the install, at most three
+times per job.
+
 ## Sandbox and limits
 
 - Working directory: the job's worktree only; the primary checkout and `~/.nerv-app` are never the working directory.

@@ -273,7 +273,6 @@ describe('readStallInput (F-191-T01)', () => {
     health: async () => ({ state: 'ready', projects: [] }),
     queueAgents: () => [],
     settings: () => ({}),
-    nights: () => [],
     allowlist: () => ['alpha', 'gamma'],
     green: async () => [3],
     lockDir: mkdtempSync(join(tmpdir(), 'nerv-no-locks-')),

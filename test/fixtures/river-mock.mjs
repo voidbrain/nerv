@@ -73,9 +73,10 @@ export async function riverMock({ language, clock }) {
       { runner: 'claude', model: 'default', start: Date.now() + 14 * 3_600_000 },
     ],
   });
-  // F-170-T15: nights come from a night queue's draft: queue 5 runs 23:00 to 02:00, four one-hour steps fill two nights.
-  store.queues().setNight(5, { runner: 'claude', model: 'default', from: '23:00', to: '02:00' });
-  for (const n of [95, 96, 97, 98]) store.queues().addDraft(5, `alpha:${id(n)}`);
+  // F-170-T15: the night queue lives in the queue state, not the settings: two drafted steps, one hour a night.
+  store.queues().setNight(8, { runner: 'claude', from: '23:00', to: '00:00' });
+  store.queues().addDraft(8, `alpha:${id(60)}`);
+  store.queues().addDraft(8, `alpha:${id(61)}`);
   const at = (/** @type {number} */ min) => new Date(Date.now() - min * 60_000).toISOString();
   Object.assign(store, {
     liveIndexGraph: () => ({ state: 'ready', screen: 'http://127.0.0.1/', snapshot, unknown, graph }),

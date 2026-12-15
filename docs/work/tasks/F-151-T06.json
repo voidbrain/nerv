@@ -9,7 +9,8 @@
     "Two cases (one Italian, one English) in the Gauntlet on invented days: the entry cites every recorded source, invents no source, base or pilot, and stays in the requested language; the Italian case is written as the owner would read it, not translated",
     "A case with a thin day (one fact) checks the entry stays short and still grounded",
     "Follows the Gauntlet's existing case format and ledger; nothing runs against the live model in CI",
-    "Pending cases covered by this task until an owner-approved Gauntlet campaign runs them: nerv-chronicle/*"
+    "Pending cases covered by this task until an owner-approved Gauntlet campaign runs them: nerv-chronicle/*",
+    "2026-12-14, kept implemented (closing sweep): acceptance names an owner, visual, device or live check: live model; manual: needs a live or visual check, or is a sweep/record step with open work"
   ],
   "dependsOn": [
     "F-151-T03"

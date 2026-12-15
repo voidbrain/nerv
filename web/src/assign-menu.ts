@@ -2,56 +2,35 @@ import { Component, computed, inject, input, signal } from '@angular/core';
 import {
   BxButton,
   BxDialog,
-  BxDraftBar,
   BxInput,
   BxMenu,
   type CalendarStepDrop,
   type MenuItem,
   type MenuPoint,
 } from '@voidbrain/bricks/components';
-import { dayLabel, formatDate } from '../../src/dates.ts';
-import { isoDay, SESSION_HOUR, type Forecast } from '../../src/forecast.ts';
+import { dayLabel } from '../../src/dates.ts';
+import { SESSION_HOUR, type Forecast } from '../../src/forecast.ts';
 import type { WorkGraphNode } from '../../src/live-index.ts';
-import { assignSlots, nightChoices, nightStart, slotPlace } from '../../src/river-assign.ts';
-import { queueLetter } from '../../src/queue-runs.ts';
+import { assignSlots, slotPlace } from '../../src/river-assign.ts';
 import { refName, type RepoName } from '../../src/workshop-cards.ts';
 import { ForecastStore } from './forecast-store.ts';
 import { Language } from './language.ts';
 
 /** The menu's last item: pick any day. */
 const A_DAY = 'day';
-/** F-170-T15: Run at night in queue N ("night:N"), Not at night ("unnight:N"). */
-const NIGHT = /^(un)?night:(\d)$/;
 
 /**
  * F-181-T15: Assign to… for the river and its plan column: a 🧱 Bricks bx-menu of the next sessions and "A day…" (a
  * bx-dialog with a date), opened by a pool chip's or an Unplanned card's right-click, the context-menu key or Shift+F10;
  * a step dropped on the calendar comes here too. The owner's step is kept in that session (the shared forecast settings,
- * F-170-T10), so the calendar, Planned and the river show the same. F-170-T15 (owner 2026-12-13): an agent step's
- * menu offers Run at night in each night queue, which adds it to that queue's draft (its line says the night it goes
- * to, "→ Mon 23:00"), or Not at night, which takes it out; each draft has a 🧱 Bricks bx-draft-bar whose Confirm batch
- * freezes it, and only then does it run.
+ * F-170-T10), so the calendar, Planned and the river show the same. A night run's steps are not stored yet: an agent
+ * step is not placed, and the line says so.
  */
 @Component({
   selector: 'nerv-assign-menu',
-  imports: [BxButton, BxDialog, BxDraftBar, BxInput, BxMenu],
+  imports: [BxButton, BxDialog, BxInput, BxMenu],
   template: `
-    <p class="am-note" data-testid="rv-assign-note" role="status">{{ shownNote() }}</p>
-    @for (d of drafts(); track d.queue) {
-      <bx-draft-bar
-        class="am-draft"
-        [compact]="true"
-        [hasDraft]="true"
-        [draftText]="d.text"
-        [commitLabel]="t().rpConfirmBatch"
-        [dropLabel]="t().rpDropDraft"
-        barTestId="rv-night-draft"
-        commitTestId="rv-night-confirm"
-        dropTestId="rv-night-drop"
-        (commit)="store.confirmNight(d.queue)"
-        (dropDraft)="dropDraft(d.queue)"
-      />
-    }
+    <p class="am-note" data-testid="rv-assign-note" role="status">{{ note() }}</p>
     <bx-menu
       data-testid="rv-assign-menu"
       [items]="items()"
@@ -81,9 +60,6 @@ const NIGHT = /^(un)?night:(\d)$/;
     .am-note:empty {
       display: none;
     }
-    .am-draft {
-      flex-basis: 100%;
-    }
     .am-day {
       display: flex;
       flex-wrap: wrap;
@@ -101,10 +77,8 @@ export class AssignMenu {
 
   private readonly lang = inject(Language);
   protected readonly t = this.lang.t;
-  protected readonly store = inject(ForecastStore);
+  private readonly store = inject(ForecastStore);
   protected readonly note = signal('');
-  /** F-170-T15: the step last put in a night draft; its line says the night it goes to, once the forecast has it. */
-  private readonly toNight = signal<string | null>(null);
   protected readonly menuOpen = signal(false);
   protected readonly point = signal<MenuPoint | null>(null);
   protected readonly dayOpen = signal(false);
@@ -114,81 +88,30 @@ export class AssignMenu {
 
   private readonly language = computed(() => (this.lang.lang() === 'it' ? 'it' : 'en'));
   private readonly evening = `${String(SESSION_HOUR).padStart(2, '0')}:00`;
-  /** The owner's step is kept in a session; an agent step goes to a night queue's draft or leaves it (F-170-T15). */
-  private readonly owner = signal(true);
-  protected readonly items = computed<MenuItem[]>(() => {
-    const t = this.t();
-    if (!this.owner())
-      return nightChoices(this.store.nights(), this.stepId() ?? '').map((c) => ({
-        value: `${c.add ? '' : 'un'}night:${c.queue}`,
-        label: (c.add ? t.rpRunAtNight : t.rpNotAtNight).replace('{q}', queueLetter(c.queue)),
-      }));
-    return [
-      ...assignSlots(this.forecast(), this.today()).map((s) => ({
-        value: s.id,
-        label: `${dayLabel(s.day, this.language())} ${s.time ?? this.evening}`,
-      })),
-      { value: A_DAY, label: t.rpADay },
-    ];
-  });
+  protected readonly items = computed<MenuItem[]>(() => [
+    ...assignSlots(this.forecast(), this.today()).map((s) => ({
+      value: s.id,
+      label: `${dayLabel(s.day, this.language())} ${s.time ?? this.evening}`,
+    })),
+    { value: A_DAY, label: this.t().rpADay },
+  ]);
 
-  /** F-170-T15: the line, or for a step just put in a night draft, the night it goes to ("→ Mon 23:00"). */
-  protected readonly shownNote = computed(() => {
-    const step = this.toNight();
-    const at = step ? nightStart(this.forecast(), step) : null;
-    if (!step || at === null) return this.note();
-    const when = `${dayLabel(isoDay(at), this.language())} ${formatDate(new Date(at).toISOString(), this.language()).time}`;
-    return this.t().rpAtNight.replace('{step}', refName(this.repos(), step)).replace('{when}', when);
-  });
-
-  /** F-170-T15: each night queue's draft, in words, with its bar's Confirm batch. */
-  protected readonly drafts = computed(() =>
-    this.store
-      .nights()
-      .filter((n) => n.draft.length)
-      .map((n) => ({
-        queue: n.queue,
-        text: this.t()
-          .rpNightDraft.replace('{q}', queueLetter(n.queue))
-          .replace('{n}', String(n.draft.length))
-          .replace('{steps}', n.draft.map((s) => refName(this.repos(), s)).join(', ')),
-      })),
-  );
-
-  /** The step a pool chip (its project name and ID) or a card (its id) names, and whether it is the owner's. */
-  private stepOf(id: string): { id: string; owner: boolean } | null {
+  /** The owner's step a pool chip (its project name and ID) or a card (its id) names; null for any other step. */
+  private ownerStep(id: string): string | null {
     const repos = this.repos();
     const n = this.nodes().find((x) => x.id === id || refName(repos, x.id) === id);
-    if (!n) return null;
-    return { id: n.id, owner: this.forecast().items.some((i) => i.id === n.id && i.lane === 'owner') };
+    const owner = !!n && this.forecast().items.some((i) => i.id === n.id && i.lane === 'owner');
+    if (!owner) this.note.set(this.t().rpOwnerOnly);
+    return owner ? n.id : null;
   }
 
-  /** The owner's step a pool chip or a card names; null for any other step, and the line says so. */
-  private ownerStep(id: string): string | null {
-    const s = this.stepOf(id);
-    if (!s?.owner) this.note.set(this.t().rpOwnerOnly);
-    return s?.owner ? s.id : null;
-  }
-
-  /** Assign to… for a step, at a point in the viewport; for an agent step, Run at night or Not at night. */
+  /** Assign to… for a step, at a point in the viewport. */
   openAt(id: string, x: number, y: number): void {
-    const s = this.stepOf(id);
-    if (!s) return;
-    if (!s.owner && !nightChoices(this.store.nights(), s.id).length) {
-      this.note.set(this.t().rpOwnerOnly);
-      return;
-    }
-    this.toNight.set(null);
-    this.owner.set(s.owner);
-    this.stepId.set(s.id);
+    const step = this.ownerStep(id);
+    if (!step) return;
+    this.stepId.set(step);
     this.point.set({ x, y });
     this.menuOpen.set(true);
-  }
-
-  /** F-170-T15: Drop on a night draft takes each of its steps out. */
-  protected async dropDraft(queue: number): Promise<void> {
-    for (const step of this.store.nights().find((n) => n.queue === queue)?.draft ?? [])
-      await this.store.draftNight(queue, step, false);
   }
 
   /** A step dropped on the calendar: on a session, kept in it; on a day or a night, kept on that day. */
@@ -202,21 +125,6 @@ export class AssignMenu {
   protected choose(value: string): void {
     const step = this.stepId();
     if (!step) return;
-    const night = NIGHT.exec(value);
-    if (night) {
-      const add = !night[1];
-      void this.store.draftNight(Number(night[2]), step, add).then((ok) => {
-        this.toNight.set(ok && add ? step : null);
-        this.note.set(
-          ok
-            ? add
-              ? ''
-              : this.t().rpNotAtNightDone.replace('{step}', refName(this.repos(), step))
-            : this.store.nightError(),
-        );
-      });
-      return;
-    }
     if (value === A_DAY) {
       this.day.set(this.today());
       this.dayOpen.set(true);

@@ -323,8 +323,7 @@ export class PlanColumn {
   protected readonly openGroup = computed(() => this.groups().find((g) => g.id === this.openId()) ?? null);
 
   private stateOf(g: SlotGroup): CalendarSlotState {
-    // F-170-T15: a night is kept once its batch is confirmed; a step still in the draft keeps it planned.
-    return (g.kind === 'session' ? g.kept : !g.drafts.length) ? 'kept' : 'planned';
+    return g.kind === 'session' && g.kept ? 'kept' : 'planned';
   }
   private items(g: SlotGroup): string[] {
     return g.steps.map((s) => `${refName(this.repos(), s.id)} · ${s.title}`);
@@ -354,7 +353,7 @@ export class PlanColumn {
               items: this.items(g),
               hours: g.hours,
               model: g.model,
-              state: this.stateOf(g),
+              state: 'planned' as const,
             },
           ]
         : [],

@@ -27,7 +27,6 @@ import {
   type StallsView,
 } from './stall-notices.ts';
 import type { LiveIndexHealthView } from './workshop-health.ts';
-import type { NightBatch } from './night-queues.ts';
 
 export interface StallRow {
   key: string;
@@ -235,9 +234,7 @@ export interface StallSources {
   jobs: () => Promise<CodingJobSummary[]>;
   health: () => Promise<LiveIndexHealthView>;
   queueAgents: () => readonly { since: string; ended: string | null }[];
-  settings: () => Pick<ForecastSettings, 'runs'>;
-  /** F-170-T15: the night queues and their confirmed batches. */
-  nights: () => readonly NightBatch[];
+  settings: () => Pick<ForecastSettings, 'nights' | 'runs'>;
   /** The repositories in the owner's coding allowlist. */
   allowlist: () => string[];
   green?: (repo: string) => Promise<number[]>;
@@ -290,7 +287,6 @@ export async function readStallInput(s: StallSources, now: Date, timeZone: strin
     landers,
     landCards: said,
     settings: s.settings(),
-    nights: s.nights(),
     health: health?.state === 'ready' ? health.projects : null,
   };
 }
