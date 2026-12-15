@@ -74,6 +74,10 @@ export class LiveFeed {
   private readonly sinceAt: WritableSignal<string>;
   /** Per sortie, the last event sequence loaded. */
   private readonly traced = new Map<string, number>();
+  /** Per sortie, the read of its events under way: a second read of the same sortie waits for it. */
+  private readonly tracing = new Map<string, Promise<TraceEvent[]>>();
+  /** Sorties whose last read stopped at the page bound: the next read goes on with them. */
+  private readonly behind = new Set<string>();
   /** Sorties whose trace stays current besides the open ones (the picked sortie). */
   private readonly followed = new Set<string>();
   private firstTrace = true;
@@ -192,11 +196,6 @@ export class LiveFeed {
       const language = (doctor as { language?: unknown } | null)?.language;
       if (typeof language === 'string') this.language.set(language);
       this.build.set((doctor as { build?: unknown } | null)?.build ?? null);
-      // As live.js: the first read loads the five newest sorties' traces, so Comms is not empty; later reads keep the
-      // open ones and the followed one current.
-      const open = this.firstTrace ? sorties.slice(0, 5) : sorties.filter((s) => s.status === 'open');
-      this.firstTrace = false;
-      await this.loadTrace([...new Set([...open.map((s) => s.id), ...this.followed])]);
       this.history.set({
         delivered: history.delivered,
         pending: history.pending,
@@ -206,6 +205,11 @@ export class LiveFeed {
       });
       this.problem.set(null);
       this.readFailures = 0;
+      // As live.js: the first read loads the five newest sorties' traces, so Comms is not empty; later reads keep the
+      // open ones, the followed one and any left behind by the page bound current. The pages above are already set.
+      const open = this.firstTrace ? sorties.slice(0, 5) : sorties.filter((s) => s.status === 'open');
+      this.firstTrace = false;
+      await this.loadTrace([...new Set([...open.map((s) => s.id), ...this.followed, ...this.behind])]);
     } catch (e) {
       const status = e instanceof RequestError ? e.status : 0;
       if (status === 401) {
@@ -223,36 +227,53 @@ export class LiveFeed {
     }
   }
 
-  /** Reads the new events of these sorties (pages of 50 after the last one loaded); a sortie that fails is skipped. */
+  /** Reads the new events of these sorties side by side; a sortie that fails is skipped. */
   private async loadTrace(ids: readonly string[]): Promise<void> {
-    const added: TraceEvent[] = [];
-    for (const id of ids) {
-      let after = this.traced.get(id) ?? 0;
-      try {
-        for (;;) {
-          const page = (await this.session.request(`sorties/${id}/events?after=${after}`)) as Omit<
-            TraceEvent,
-            'sortieId'
-          >[];
-          if (!Array.isArray(page) || !page.length) break;
-          added.push(
-            ...page.map((e) => ({
-              sortieId: id,
-              sequence: e.sequence,
-              kind: e.kind,
-              created: e.created,
-              payload: e.payload,
-            })),
-          );
-          after = page[page.length - 1]!.sequence;
-          if (page.length < 50) break;
-        }
-      } catch {
-        /* the next read tries again from the last event loaded */
-      }
-      this.traced.set(id, after);
-    }
+    const added = (await Promise.all(ids.map((id) => this.loadSortie(id)))).flat();
     if (added.length) this.trace.set([...this.trace(), ...added].slice(-2 * TRACE_KEEP));
+  }
+
+  /** One sortie's new events, after any read of it under way. */
+  private loadSortie(id: string): Promise<TraceEvent[]> {
+    const next = (this.tracing.get(id) ?? Promise.resolve([])).then(() => this.readEvents(id));
+    this.tracing.set(id, next);
+    void next.finally(() => this.tracing.get(id) === next && this.tracing.delete(id));
+    return next;
+  }
+
+  /** Pages of 50 after the last event loaded, at most TRACE_KEEP events a read: the next read goes on from there. */
+  private async readEvents(id: string): Promise<TraceEvent[]> {
+    const added: TraceEvent[] = [];
+    let after = this.traced.get(id) ?? 0;
+    this.behind.delete(id);
+    try {
+      for (let pages = 0; ; pages++) {
+        if (pages === TRACE_KEEP / 50) {
+          this.behind.add(id);
+          break;
+        }
+        const page = (await this.session.request(`sorties/${id}/events?after=${after}`)) as Omit<
+          TraceEvent,
+          'sortieId'
+        >[];
+        if (!Array.isArray(page) || !page.length) break;
+        added.push(
+          ...page.map((e) => ({
+            sortieId: id,
+            sequence: e.sequence,
+            kind: e.kind,
+            created: e.created,
+            payload: e.payload,
+          })),
+        );
+        after = page[page.length - 1]!.sequence;
+        if (page.length < 50) break;
+      }
+    } catch {
+      /* the next read tries again from the last event loaded */
+    }
+    this.traced.set(id, after);
+    return added;
   }
 
   /** The next safety or fallback read, by whether the stream is open, later after each failure. */
