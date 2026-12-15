@@ -44,6 +44,7 @@
     "baselineAgentHours": 0.75,
     "estimateAgentHours": 0.75
   },
+  "category": "code",
   "prs": [
     {
       "pr": 892
@@ -55,5 +56,12 @@
   ],
   "areas": [
     "models-and-pilots"
+  ],
+  "relates": [
+    {
+      "step": "F-126-T07",
+      "kind": "distinct",
+      "why": "the same night run of the main-model comparison on another model: F-126-T07 runs gemma4:12b, F-126-T08 inkling-2-mini"
+    }
   ]
 }

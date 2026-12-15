@@ -4,7 +4,7 @@
   "parent": "F-164",
   "title": "Areas panel: areas in order with progress, filter by area, the Now lane",
   "goal": "See the solution by area and narrow the Workshop to one",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "A panel beside the graph (a strip on the phone) lists the areas in the solution area order (coordinator solution_areas) with title, progress (done, open, hours left) and problems; a click or Enter filters the graph, list and tree to that area, again clears it",
     "A Now lane above the areas shows pinned steps in their order, each with its home area as a label",
@@ -12,7 +12,7 @@
     "Owner 2026-12-03 (\"ok\"): option B with a Now lane: a drag within an area changes the place inside it and travels with the area; a drag into another area retags the step after a \"move to area X?\" confirmation; a drag above every area pins it in Now, keeping its home area (progress and label); out of Now returns it to its old place; ranks recomputed: Now, then area by area",
     "Italian and English; STYLE-GUIDE tokens; axe clean; phone width; tests committed failing first",
     "2026-12-06, kept implemented (verify sweep): needs a phone or device check",
-    "2026-12-14, kept implemented (closing sweep): acceptance names an owner, visual, device or live check: phone; its code is gone from main: web/src/sortable-list.ts; earlier sweep kept it: kept implemented (verify sweep): needs a phone or device check; manual: needs a live or visual check, or is a sweep/record step with open work"
+    "2026-12-14, closed (closing sweep): the drag code left main for Bricks' bx-sortable-list (F-130-T20); the behaviour is live: web/src/areas-panel.ts lists the Now lane and the areas in solution order with progress and problems, a click or Enter picks an area (src/workshop-areas.ts; test/workshop-areas.test.ts), and the option B drags run through bx-sortable-list in web/src/positions-arranger.ts (F-164-T26, F-164-T27: a pin dropped into another area asks move to area X? first); browser tests in the CI suite cover it: workshop-areas-view (group b), workshop-area-pick with axe and the 390 px phone width (group d), positions-arrange (group d) and area-edit (group e), all green in CI run 49340681657 (PR head 104eed9ad; web/ unchanged against main 2f188efbe). The real-device check of the 2026-12-06 note stays with the owner's Workshop check on the phone, F-164-T09"
   ],
   "dependsOn": [
     "F-164-T24"
@@ -43,13 +43,14 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "3.5 h",
-    "basis": "Estimated 2026-12-03 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-03",
-    "agentHours": 3.5,
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-03 at agent speed. Not a measurement. Closed 2026-12-14 (closing sweep): evidence in the last acceptance line. No actual: a records sweep cannot tell when the step started.",
+    "reviewed": "2026-12-14",
+    "agentHours": 0,
     "baselineAgentHours": 3.5,
     "estimateAgentHours": 3.5
   },
+  "category": "code",
   "areas": [
     "workshop-and-planning"
   ],
@@ -61,6 +62,10 @@
     {
       "pr": 1006,
       "note": "Implemented"
+    },
+    {
+      "pr": 1699,
+      "note": "closing sweep"
     }
   ]
 }

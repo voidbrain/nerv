@@ -1,5 +1,6 @@
 import { writeUpdaterResult } from './updater-result.ts';
-import { markUpdaterFailed, markUpdaterRunning, withUpdaterSteps } from './updater-status.ts';
+import { markUpdaterFailed, markUpdaterRunning, markUpdaterStep, withUpdaterSteps } from './updater-status.ts';
+import { applyDrained, drainingLine, lifecycleDrained } from './update-drain.ts';
 import type { ManualUpdateResult } from './manual-update.ts';
 import { executeManualUpdate } from './manual-update.ts';
 import { lifecycleGit, outsideUpdaterDeps } from './nerv-update.ts';
@@ -31,7 +32,7 @@ import {
   macServiceHost,
   windowsServiceHost,
   planService,
-  applyService,
+  planOf,
   serviceReceipt,
   releaseObservedService,
   recoverServiceUpdate,
@@ -141,7 +142,15 @@ export async function nodesCommand(args: string[], runner: CommandRunner = runNo
       markUpdaterRunning(dataHome(), run);
       try {
         result = await executeManualUpdate(
-          withUpdaterSteps(dataHome(), outsideUpdaterDeps({ host, git: lifecycleGit })),
+          withUpdaterSteps(
+            dataHome(),
+            outsideUpdaterDeps({
+              host,
+              git: lifecycleGit,
+              // F-226: while it drains, the Health page shows which coding jobs the update waits for.
+              onDrainWait: (wait) => markUpdaterStep(dataHome(), drainingLine(wait)),
+            }),
+          ),
           {
             revision: run.revision,
             ...(values.has('channel') ? { channel: values.get('channel')! } : {}),
@@ -153,15 +162,14 @@ export async function nodesCommand(args: string[], runner: CommandRunner = runNo
       }
       // B-108-T02: leave the result for the restarted service to report in the inbox.
       writeUpdaterResult(dataHome(), result as ManualUpdateResult);
-    } else if (command === 'lifecycle-inspect')
-      result = await planService(
-        host,
-        required('action') as 'install' | 'start' | 'stop' | 'update' | 'uninstall',
-        values.get('revision'),
-      );
-    else if (command === 'lifecycle-apply')
-      result = await applyService(host, parseNodeInput(file(required('plan'))), required('confirm'));
-    else if (command === 'lifecycle-status') result = serviceReceipt(host, required('digest'));
+    } else if (command === 'lifecycle-inspect') {
+      // F-226-T02: a stop or uninstall is planned once the running coding jobs have ended (none starts meanwhile), and
+      // applied drained, so none starts between the plan and the stop.
+      const action = required('action') as 'install' | 'start' | 'stop' | 'update' | 'uninstall';
+      result = await lifecycleDrained(home, action, () => planService(host, action, values.get('revision')));
+    } else if (command === 'lifecycle-apply') {
+      result = await applyDrained(host, planOf(parseNodeInput(file(required('plan'))), host), required('confirm'));
+    } else if (command === 'lifecycle-status') result = serviceReceipt(host, required('digest'));
     else if (command === 'lifecycle-recover')
       result = await recoverServiceUpdate(
         host,
