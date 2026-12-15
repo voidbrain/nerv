@@ -12,7 +12,8 @@
   "status": "planned",
   "acceptance": [
     "10 runs of name-the-pr and 10 of ambiguous-request, with the counts and the run log lines recorded on B-174",
-    "no rule or scenario is edited in this step"
+    "no rule or scenario is edited in this step",
+    "2026-12-15 (Queue NN): skipped again: twenty behaviour runs start real model sessions, which a queue lane does not do; it waits for a run the owner or a night queue starts."
   ],
   "resources": [
     "docs/work/records/B-174.md",
