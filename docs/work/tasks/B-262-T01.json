@@ -21,7 +21,7 @@
   "parent": "B-262",
   "title": "The Windows worker-link test still loses its connection",
   "goal": "The Windows worker-link test still loses its connection",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Evidence: 11 of the 30 most recent failed NERV CI runs on 2026-12-08 include it; #1248 Windows job 2026-12-07 23:16 UTC",
     "A measured reproduction (the test in a loop on the Windows runner) or a committed failing test first; the cause recorded",
