@@ -150,6 +150,8 @@ export interface StartStepParams {
   batch: number;
   step: string;
   approval: string;
+  /** F-221-T01: the supervisor starts a failed step again (a fresh session after a crash, or after a limit's reset). */
+  retry?: boolean;
 }
 
 /** What `queue.startStep` did: the job it started, or why the start failed (the job row says it too). */
@@ -189,7 +191,9 @@ export function startQueueStep(
     if (!agent) throw new Error(`${step}: ${entry.runner} has no headless job adapter.`);
     const running = deps.grants.running(queue);
     if (running) throw new Error(`queue ${queue} already runs ${running.step}.`);
-    if (deps.grants.jobs(queue, batch, grant.round).some((j) => j.step === step))
+    // F-221-T01: a retry may start a step whose every earlier job under this card failed; nothing else starts twice.
+    const earlier = deps.grants.jobs(queue, batch, grant.round).filter((j) => j.step === step);
+    if (earlier.length && !(params.retry && earlier.every((j) => j.state === 'failed')))
       throw new Error(`${step} was already tried under this card.`);
     const claim = deps.grants.claimJob({
       queue,

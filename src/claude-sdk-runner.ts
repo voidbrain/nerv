@@ -5,7 +5,14 @@ import { query as sdkQuery, type Options, type SDKMessage } from '@anthropic-ai/
 import { scrubAgentEnv } from './coding-agents.ts';
 import { CodingAgentError, gitCommandEnv, toolDirs, type CodingJobAgentRunner } from './coding-job.ts';
 import { redactOutput } from './coding-job-output.ts';
-import { JOB_RULES, jobCommandVerdict, jobHookOutput, jobSandbox } from './job-commands.ts';
+import {
+  JOB_RULES,
+  jobCommandVerdict,
+  jobHookOutput,
+  jobReadHookOutput,
+  jobSandbox,
+  READ_TOOLS,
+} from './job-commands.ts';
 import { readSeatKey, seatKeyPath, writeSeatKey, type ApiCreditCaps } from './config.ts';
 import type { CreditGrant } from './api-credit-proxy.ts';
 
@@ -337,6 +344,17 @@ export function createClaudeSdkRunner(options: ClaudeSdkRunnerOptions): CodingJo
                       ((input as { tool_input?: { command?: unknown } }).tool_input ?? {}).command,
                       worktree,
                     ),
+                ],
+              },
+              {
+                // B-377: Read, Glob and Grep stay inside the worktree, whatever allow rules exist.
+                matcher: READ_TOOLS.join('|'),
+                onFailure: 'block',
+                hooks: [
+                  async (input) => {
+                    const i = input as { tool_name?: unknown; tool_input?: unknown };
+                    return jobReadHookOutput(i.tool_name, i.tool_input, worktree);
+                  },
                 ],
               },
             ],

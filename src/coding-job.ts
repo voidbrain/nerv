@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, statSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { delimiter, dirname, join, resolve } from 'node:path';
 
 export interface AllowedCodingRepo {
@@ -64,6 +64,8 @@ export interface CodingJobResult {
     unsettledUsd?: number;
   };
   limit?: { sessionId: string; resetAt: number };
+  /** F-221-T01: a failed run's runner error (what the runner threw), apart from the agent's own summary. */
+  error?: string;
 }
 
 export interface CodingJobPushRequest {
@@ -161,11 +163,25 @@ export function pushBranchAndOpenPr(
     encoding: 'utf8',
     env: gitCommandEnv(),
   });
-  const prUrl = opener({ worktreePath, branch, baseBranch, remote, title, body }).trim();
-  if (!prUrl) {
-    throw new Error('PR opener did not return a pull request URL.');
+  try {
+    const prUrl = opener({ worktreePath, branch, baseBranch, remote, title, body }).trim();
+    if (!prUrl) {
+      throw new Error('PR opener did not return a pull request URL.');
+    }
+    return { branch, remote, prUrl };
+  } catch (e) {
+    // B-312: no PR names the pushed branch: delete it from the remote too, then report the opener's error.
+    try {
+      execFileSync('git', ['-C', worktreePath, 'push', remote, '--delete', branch], {
+        stdio: ['ignore', 'pipe', 'pipe'],
+        encoding: 'utf8',
+        env: gitCommandEnv(),
+      });
+    } catch {
+      // The opener's error is the one to report; a branch left behind is what happened before.
+    }
+    throw e;
   }
-  return { branch, remote, prUrl };
 }
 
 function summarizeWorktreeDiff(repoPath: string, worktreePath: string): string {
@@ -355,8 +371,45 @@ export async function runCodingJobInWorktree(
     else options.signal.addEventListener('abort', onAbort, { once: true });
   }
 
+  // B-389: a Codex or OpenCode agent is not sandboxed like a Claude one and could plant a program in the repository's
+  // shared Git config (core.fsmonitor, gpg.program, …) that NERV's own git commands then run: it is put back first.
+  const sharedConfig = join(
+    resolve(
+      repoPath,
+      execFileSync('git', ['-C', repoPath, 'rev-parse', '--git-common-dir'], {
+        encoding: 'utf8',
+        stdio: 'pipe',
+        env: gitCommandEnv(),
+      }).trim(),
+    ),
+    'config',
+  );
+  const savedConfig = readFileSync(sharedConfig);
+  const configChanged = () => {
+    if (existsSync(sharedConfig) && readFileSync(sharedConfig).equals(savedConfig)) return false;
+    writeFileSync(sharedConfig, savedConfig);
+    return true;
+  };
+  const CONFIG_CHANGED = "The job changed the repository's shared Git config; NERV put it back and failed the job.";
+
   try {
-    const out = await runner(worktreePath, request.prompt, controller.signal, options.onOutput);
+    let out: CodingJobAgentOutput;
+    try {
+      out = await runner(worktreePath, request.prompt, controller.signal, options.onOutput);
+    } catch (err) {
+      if (configChanged()) throw new Error(CONFIG_CHANGED);
+      throw err;
+    }
+    if (configChanged())
+      return {
+        status: 'failed',
+        repoId: repo.id,
+        worktreePath,
+        branch,
+        diffSummary: summarizeWorktreeDiff(repoPath, worktreePath),
+        testResult: { passed: false, summary: CONFIG_CHANGED },
+        spend: { tokens: out.tokens, costUsd: out.costUsd },
+      };
     if (controller.signal.aborted) {
       return {
         status: 'cancelled',
@@ -407,6 +460,7 @@ export async function runCodingJobInWorktree(
         summary: `${why}. ${keepWork(repoPath, worktreePath, branch, /timed out after \d+ ms/.test(why))}`,
       },
       spend: err instanceof CodingAgentError ? err.spend : { tokens: 0, costUsd: 0 },
+      error: why,
     };
   } finally {
     options.signal?.removeEventListener('abort', onAbort);

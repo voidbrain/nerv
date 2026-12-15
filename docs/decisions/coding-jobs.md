@@ -244,3 +244,30 @@ reconcile`, and the batch asks for a new card. Design: [F-185-T04](../design/F-1
 ## Out of scope
 
 Web terminals (stage 3), jobs on other bases, and automatic job selection by a pilot (after coordinator:F-019).
+
+## unkernel on the code page (F-174-T10, evaluated 2026-12-14)
+
+The owner asked (2026-12-12) whether [unkernel](https://github.com/pithings/unkernel) fits the code page. It is Linux
+7.x compiled to one WebAssembly module with a real MMU, running unmodified arm64 Alpine or Debian binaries in a browser
+tab or in Node: about 10 MB to download, a shell in under a second, a persistent disk (OPFS or IndexedDB), network
+through a proxy, a TypeScript SDK. Read from its README on 2026-12-14; the 30-minute spike was not run (it executes a
+third-party npm package, and the README's own numbers answered the questions below).
+
+**What it could do that the host terminals (F-174) cannot.** A scratch shell that needs no base: on the phone, or when
+the base is offline; trying a command in a throwaway Linux before it runs on the host; a place to run a command a model
+proposes with nothing of the owner's in reach.
+
+**What it cannot do.** Reach the repositories, keys, Docker or agents of the base (that is what the host terminals
+are for); build Node or Angular at a usable speed (a large program's start, such as npm's, stays on its interpreter;
+`apk add python3` takes about 3.4 s); accept inbound connections; run where the browser lacks JSPI. The page's network
+goes through a Wisp proxy, so a hosted copy needs one of its own.
+
+**Cost.** About 10 MB more for the Workshop when opened (loaded on demand, not in the main bundle); the npm package is
+`MIT AND GPL-2.0-only` (the SDK is MIT, the kernel and base system GPL-2.0): shipping it means shipping its notices and
+offering the kernel's source, as its THIRD-PARTY.md does.
+
+**Recommendation: no, not on the code page now.** What the owner does there is work on the base's repositories, which
+unkernel cannot reach; a phone scratch shell is not something the owner has asked for. Worth one look elsewhere: in Node
+it runs a command with `--no-net` and a mounted folder in a Linux of its own, whose loopback is its own, which is the
+isolation B-378 asks for (docs/design/B-378-T01.md, option B); npm and the test suites would run slowly on its
+interpreter. No code in NERV before the owner's OK.

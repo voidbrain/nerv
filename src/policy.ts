@@ -17,6 +17,8 @@ export interface Tool {
   /** F-021: the EVA class an MCP tool was granted for (B-025). */ eva?: Executor;
   /** B-175 stage 2: the owner lets this granted read run at its EVA class in a tainted conversation. */
   allowTainted?: true;
+  /** B-163-T04: its result carries data from outside (mail, a page, screen text), so it taints the sortie it runs in. */
+  outside?: true;
 }
 /** The Scrolls: owner rules. Unknown keys are rejected so a typo cannot silently relax a rule. */
 export interface Policy {

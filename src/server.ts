@@ -18,8 +18,7 @@ import { createServer as createHttpsServer } from 'node:https';
 import type { NativeAuth } from './native-auth.ts';
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import { realpath, stat, readFile } from 'node:fs/promises';
-import { join, resolve, sep, extname } from 'node:path';
-import { homedir } from 'node:os';
+import { resolve, sep, extname } from 'node:path';
 import type { StoreApi } from './runtime.ts';
 import { QueueCancelledError, QueueFullError, validChatConversation } from './request-queue.ts';
 import type { Pilot, PilotPatch } from './pilots.ts';
@@ -47,7 +46,7 @@ import { builtinPackRegistry, fpvFleetSnapshot } from './packs.ts';
 import { PLACEMENT_PROBE_BODY_BYTES, placementProbe } from './placement-campaign.ts';
 import { applyGapDecisions } from './gap-decisions.ts';
 import { applyFindingDecisions } from './finding-decisions.ts';
-import { readAllowances, usageView } from './usage-allowance.ts';
+import { readAllowances, usageView, workUsageStore } from './usage-allowance.ts';
 import { readReviewTokens } from './review-tokens.ts';
 import { LastGoodReads } from './live-index-cache.ts';
 
@@ -137,10 +136,7 @@ export function makeServer(
   // Read now, when the service starts: the dashboard shows the code running, not what the checkout holds later.
   const build = buildInfo();
   /** The harness work-usage store: allowance snapshots (F-170-T06) and review jobs' token counts (F-166-T21). */
-  const usageStore = () =>
-    options.usageStore ??
-    process.env.NERV_WORK_USAGE_STORE ??
-    join(homedir(), '.local', 'state', 'project-harness', 'work-usage');
+  const usageStore = () => options.usageStore ?? workUsageStore();
   const loginCodes = new Map<string, number>();
   const codeTtl = options.loginCodeTtlMs ?? LOGIN_CODE_TTL_MS;
   // Login codes are bound to the admin token that minted them: a rotated token ends the pending ones (review of #700).
