@@ -74,10 +74,11 @@ export class StoreInbox {
         .prepare("SELECT count(*) AS count FROM deliveries WHERE kind='reminder' AND created>?")
         .get(new Date(since).toISOString()) as { count: number }
     ).count;
+    // B-401-T02: the latest daily brief; owner notices (Runtime.notice, watch, session-limit) are briefs with no day.
     const brief =
       this.host.db
         .prepare(
-          "SELECT id,message,created,read_at FROM deliveries WHERE kind='brief' AND id NOT IN (SELECT delivery_id FROM watch_notices WHERE delivery_id IS NOT NULL) AND id NOT IN (SELECT notice_id FROM session_limit_targets WHERE notice_id IS NOT NULL) ORDER BY rowid DESC LIMIT 1",
+          'SELECT d.id,d.message,d.created,d.read_at FROM deliveries d JOIN daily_briefs b ON b.delivery_id=d.id ORDER BY d.rowid DESC LIMIT 1',
         )
         .get() ?? null;
     const pending = (
