@@ -428,7 +428,7 @@ export const underDialog = (html: string): string =>
               />
             </bx-form-field>
             </div>
-            <!-- F-166-T31 (owner 2026-12-11, "a lot of text not needed"): the result only; what it rests on is the
+            <!-- The owner (2026-12-11, "a lot of text not needed"): the result only; what it rests on is the
                  info button's name and tooltip. -->
             <span class="meta sm-total"
               ><span data-testid="sm-total">{{ total() }}</span>

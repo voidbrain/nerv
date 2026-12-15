@@ -217,7 +217,7 @@ function storedFlag(key: string): boolean {
         {{ t().rvStackAll }}
       </button>
     </ng-template>
-    <!-- The Workshop switches the River uses: the dependency lines and Show done (F-166-T37, the Workshop's one saved
+    <!-- The Workshop switches the River uses: the dependency lines and Show done (the Workshop's one saved
          value: off, a running batch's done step cards leave its stacked band; the ticks stay). -->
     <ng-template #lines>
       <bx-icon-button
