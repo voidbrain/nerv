@@ -5,7 +5,7 @@
 import { spawnSync } from 'node:child_process';
 import { lstatSync, readlinkSync } from 'node:fs';
 import { join } from 'node:path';
-import { pathToFileURL } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { diskCheck } from './worktree-sweep.mjs';
 
 /**
@@ -51,7 +51,8 @@ export function installDependencies({ cwd = process.cwd(), args = [], runner } =
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   try {
-    installDependencies({ cwd: process.cwd(), args: process.argv.slice(2) });
+    // The project root (the folder above tools/), wherever it is started, as the template's install-deps does.
+    installDependencies({ cwd: fileURLToPath(new URL('..', import.meta.url)), args: process.argv.slice(2) });
   } catch (err) {
     console.error(err instanceof Error ? err.message : String(err));
     process.exit(1);
