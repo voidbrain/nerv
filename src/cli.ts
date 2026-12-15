@@ -102,7 +102,9 @@ import {
   command as runCommand,
 } from './node-lifecycle-execution.ts';
 import { ROOT_KEY_FILE, baseKey, createRootKey, fingerprint } from './kaji.ts';
-import { rotateServiceLogs, serviceCommand } from './service.ts';
+import { launcherCheck, rotateServiceLogs, serviceCommand } from './service.ts';
+import { serviceSource } from './install-source.ts';
+import { homedir } from 'node:os';
 import { startUpdaterJob } from './updater-job.ts';
 import { reportUpdaterResult } from './updater-result.ts';
 import { serviceMove } from './install-move-cli.ts';
@@ -638,6 +640,14 @@ try {
               firstToken,
               services,
               update: await checkUpdateAvailability({ offline: true }),
+              // B-169-T03: the `nerv` on PATH runs the installed copy, or a warning and the one command that fixes it.
+              nervCommand: launcherCheck(process.platform, {
+                userHome: homedir(),
+                home,
+                source: serviceSource({ userHome: homedir() }),
+                node: process.execPath,
+                pathEnv: process.env.PATH ?? '',
+              }),
               delivery: 'Durable local inbox; phone notifications not configured.',
               workers: {
                 protocol: 1,

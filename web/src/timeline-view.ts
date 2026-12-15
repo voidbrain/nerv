@@ -24,7 +24,7 @@ import { planVersusActual, type Baseline, type BaselineSummary, type GroupDrift 
 import { BxDataTable, type TableCellActionEvent, type TableColumn, type TableRow } from '@voidbrain/bricks/patterns';
 import { ownerFace, ownerKindWord } from '../../src/owner-kind.ts';
 import { prWaitText, type PrWait } from '../../src/queues.ts';
-import { areaOrder, repoMark, type RepoName } from '../../src/workshop-cards.ts';
+import { areaOrder, areaTokens, repoMark, type RepoName } from '../../src/workshop-cards.ts';
 import type { WorkshopArea } from '../../src/workshop-areas.ts';
 import { readTimelineRows, timelineBars, type TimelineRows } from '../../src/timeline-rows.ts';
 import { Session } from './session.ts';
@@ -674,6 +674,7 @@ export class TimelineView {
       forecast: this.changed() ? this.whatIf() : this.current(),
       nodes: this.nodes(),
       rows: this.rowsBy(),
+      areaTokens: this.areaColours(),
       words: {
         steps: t.tlSteps,
         now: t.tlNow,
@@ -705,6 +706,8 @@ export class TimelineView {
   });
   /** F-170-T11: the work graph's area order, so bars and rows take their area's colour and pattern. */
   protected readonly areaOrder = computed(() => areaOrder(this.allNodes()));
+  /** F-170-T36: each area's colour as the cards and the areas legend draw it (B-213); bx-gantt keeps the pattern. */
+  private readonly areaColours = computed(() => areaTokens(this.allNodes()));
 
   /** F-170-T11: rows by step, by batch (queue) or by area (the default). */
   protected readonly rowsBy = signal<TimelineRows>(this.kept.rows);

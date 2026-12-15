@@ -1,0 +1,37 @@
+{
+  "version": 1,
+  "id": "B-415-T01",
+  "parent": "B-415",
+  "title": "Reproduce the Windows timeout under load, then fix why start-up takes 10 s per step",
+  "goal": "Reproduce the Windows timeout under load, then fix why start-up takes 10 s per step",
+  "status": "planned",
+  "acceptance": [
+    "The test passes repeatedly under load; each start-up step is measured, and the limit is raised only with the measured reason"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-15 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-15",
+    "agentHours": 1
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "ci-and-tests"
+  ]
+}
