@@ -267,7 +267,8 @@ const KANBAN_COLUMNS: KanbanColumn[] = ['planned', 'progress', 'pr', 'verify', '
 const HEAD_W = 150;
 /** F-164-T73: the narrowest a Kanban card gets so that every column fits the window. */
 const MATRIX_MIN_W = 150;
-const HEAD_H = 28;
+/** B-391: two lines, so a column's name stays whole above its hidden count and Show done. */
+const HEAD_H = 44;
 /** F-164-T06: the width of a collapsed matrix column. */
 const COLLAPSED_W = 120;
 const CELL_GAP = 8;

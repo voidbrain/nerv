@@ -1975,15 +1975,20 @@ function readRiverLines(): boolean {
     }
     .wg-head-col {
       display: flex;
+      flex-wrap: wrap;
       align-items: center;
-      gap: 4px;
+      align-content: center;
+      gap: 2px 4px;
       background: var(--panel2);
     }
     .wg-head-col .wg-head-text {
+      flex: 1 1 0;
       min-width: 0;
     }
-    /* The done steps Show done hides, counted in the Done column head with the switch in place. */
+    /* The done steps Show done hides, counted in the Done column head with the switch in place: on its own line under
+       the column's name, so the name stays whole (B-391). */
     .wg-done-hidden {
+      flex-basis: 100%;
       display: inline-flex;
       align-items: center;
       gap: 4px;
