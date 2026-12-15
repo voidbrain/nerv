@@ -9,7 +9,7 @@
     "After F-164-T48, a lasso on empty graph space and a Ctrl/Cmd-click select cards and feed the same selection bar and bulk actions as Shift-click; browser test, axe, en and it."
   ],
   "dependsOn": [
-    "F-164-T48"
+    "F-235-T06"
   ],
   "resources": [
     "AGENTS.md"

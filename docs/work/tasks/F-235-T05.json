@@ -1,0 +1,39 @@
+{
+  "version": 1,
+  "id": "F-235-T05",
+  "parent": "F-235",
+  "title": "Workshop list rows, tree rows and other views on the Bricks card and row",
+  "goal": "Workshop list rows, tree rows and other views on the Bricks card and row",
+  "status": "planned",
+  "acceptance": [
+    "The List, tree rows, search, agenda, arranger and Now lane use the bx-step-card row; Your turn and the Gantt, timeline and calendar blocks use the same card sizes; the Prioritise checkbox moves to the card selection (selectedIds, selectionToggle)"
+  ],
+  "dependsOn": [
+    "F-235-T04"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "4 h agent",
+    "basis": "Estimated 2026-12-15 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-15",
+    "agentHours": 4
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "workshop-and-planning"
+  ]
+}

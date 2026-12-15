@@ -1,0 +1,39 @@
+{
+  "version": 1,
+  "id": "F-049-T17",
+  "parent": "F-049",
+  "title": "Remaining action classes run in EVA instances on Linux and Windows bases",
+  "goal": "Remaining action classes run in EVA instances on Linux and Windows bases",
+  "status": "planned",
+  "acceptance": [
+    "The remaining admitted classes run in an EVA instance with receipt, events and limits, on the bases the plan names (Linux bwrap, Windows); join tests per class"
+  ],
+  "dependsOn": [
+    "F-049-T16"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "4 h agent",
+    "basis": "Estimated 2026-12-15 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-15",
+    "agentHours": 4
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "coding-agents"
+  ]
+}

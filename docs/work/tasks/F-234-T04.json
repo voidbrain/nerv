@@ -1,0 +1,39 @@
+{
+  "version": 1,
+  "id": "F-234-T04",
+  "parent": "F-234",
+  "title": "Gauntlet or browser check of MCP App pages",
+  "goal": "Gauntlet or browser check of MCP App pages",
+  "status": "planned",
+  "acceptance": [
+    "A Gauntlet case or a browser test shows an MCP App page in chat and from a quick command, in English and Italian, axe clean, and a page that breaks the policy is refused with a reason"
+  ],
+  "dependsOn": [
+    "F-234-T03"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "4 h agent",
+    "basis": "Estimated 2026-12-15 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-15",
+    "agentHours": 4
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "assistant-skills"
+  ]
+}

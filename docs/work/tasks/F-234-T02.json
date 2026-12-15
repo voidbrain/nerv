@@ -1,0 +1,39 @@
+{
+  "version": 1,
+  "id": "F-234-T02",
+  "parent": "F-234",
+  "title": "Sandboxed MCP App renderer with tests",
+  "goal": "Sandboxed MCP App renderer with tests",
+  "status": "planned",
+  "acceptance": [
+    "A component renders an MCP App page in a sandboxed iframe under the permission and size policy of the design note; tests cover the sandbox flags, blocked navigation and network, size limits and a hostile page"
+  ],
+  "dependsOn": [
+    "F-234-T01"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "large",
+    "estimate": "8 h agent",
+    "basis": "Estimated 2026-12-15 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-15",
+    "agentHours": 8
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "assistant-skills"
+  ]
+}
