@@ -336,6 +336,8 @@ export class CodingJobs {
                   `${basePrompt}\n\nNERV installed ${id} for this step: commit ${installed.commit.slice(0, 12)} on ` +
                   'this branch changes package.json and package-lock.json. Run npm ci --offline, then continue the step.',
                 runId: restartId,
+                // F-223-T03: a lane counts the job's own commits from here, not NERV's install commit.
+                ...(input.startRef ? { startRef: installed.commit } : {}),
               },
               sortieId,
             );
