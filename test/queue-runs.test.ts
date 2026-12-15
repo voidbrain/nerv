@@ -23,6 +23,10 @@ import {
   runRowSummary,
   runLine,
   runAbout,
+  changeQueueModel,
+  pauseQueue,
+  stopQueue,
+  queueControls,
 } from '../src/queue-runs.ts';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -311,5 +315,62 @@ describe('F-181-T30 run about', () => {
       runAbout('Run 2 agents', ['Queue A · claude · A·1, F-001-T04 now', 'Queue B · antigravity']),
       'Run 2 agents: Queue A · claude · A·1, F-001-T04 now; Queue B · antigravity',
     );
+  });
+});
+
+describe('F-185-T24 the queue menu: change the model, pause, resume, stop', () => {
+  const now = AT - 3_600_000;
+  const a = { runner: 'claude' as const, model: 'default', start: 'now' as const };
+  const b = { runner: 'antigravity' as const, model: 'default', start: 'now' as const };
+  const c = { runner: 'codex' as const, model: 'default', start: AT };
+  const settings = { queues: 2, hoursPerDay: 4, runs: [a, b, c] };
+
+  it('changes the model of a queue running now or set for later, keeping every other run', () => {
+    const out = changeQueueModel(settings, 2, 'gemini-4-neon-medium', now);
+    assert.deepEqual(out.runs, [a, { ...b, model: 'gemini-4-neon-medium' }, c]);
+    assert.deepEqual(changeQueueModel(settings, 3, 'gpt-6-luna', now).runs, [a, b, { ...c, model: 'gpt-6-luna' }]);
+  });
+
+  it('refuses a model the queue’s runner does not offer, with the list, and a queue with no run of its own', () => {
+    assert.throws(
+      () => changeQueueModel(settings, 1, 'gpt-6-luna', now),
+      (e: unknown) => e instanceof QueueRunError && e.problem === 'model' && e.values.runner === 'claude',
+    );
+    assert.throws(() => changeQueueModel({ queues: 2 }, 1, 'default', now), /no runner of its own/);
+  });
+
+  it('pauses and resumes a queue running now; a paused queue is kept in the settings', () => {
+    const paused = pauseQueue(settings, 2, true);
+    assert.deepEqual(paused.paused, [2]);
+    assert.deepEqual(pauseQueue(paused, 1, true).paused, [1, 2]);
+    assert.deepEqual(pauseQueue(paused, 2, true).paused, [2], 'twice is once');
+    assert.equal(pauseQueue(paused, 2, false).paused, undefined);
+    assert.throws(() => pauseQueue(settings, 3, true), /runs now/);
+  });
+
+  it('stops the last queue running now: one queue fewer, its run and its pause gone; a later queue leaves the river', () => {
+    const out = stopQueue({ ...settings, paused: [2] }, 2, now);
+    assert.deepEqual(out, { queues: 1, hoursPerDay: 4, runs: [a, c] });
+    assert.deepEqual(stopQueue(settings, 3, now).runs, [a, b]);
+    assert.throws(() => stopQueue(settings, 1, now), /last queue/);
+    assert.throws(() => stopQueue({ queues: 1, runs: [a] }, 1, now), /last queue/);
+  });
+
+  it('says which controls each queue offers', () => {
+    assert.deepEqual(queueControls(settings, 1, now), { later: false, models: runnerModels('claude'), paused: false, stop: false });
+    assert.deepEqual(queueControls({ ...settings, paused: [2] }, 2, now), {
+      later: false,
+      models: runnerModels('antigravity'),
+      paused: true,
+      stop: true,
+    });
+    assert.deepEqual(queueControls(settings, 3, now), { later: true, models: runnerModels('codex'), paused: false, stop: true });
+    assert.deepEqual(queueControls({ queues: 2 }, 1, now).models, []);
+  });
+
+  it('keeps the paused queues in the forecast settings, checked', () => {
+    assert.deepEqual(parseForecastSettings({ queues: 2, paused: [1, 2] }), { queues: 2, paused: [1, 2] });
+    for (const paused of [[0], [9], [1, 1], ['1'], {}])
+      assert.throws(() => parseForecastSettings({ paused }), /paused lists/);
   });
 });
