@@ -61,10 +61,24 @@ const until = async (done: () => boolean, ms = 10_000) => {
 
 /** Two enrolled bases on loopback: the Mac (NERV-01) and Tabgha (NERV-02), each with its own data home. `start` names the
  * links started here. `taken` runs between reserving Tabgha's port and starting the links: a reproduction hands that port
- * to another listener, as another test process can (B-414). */
+ * to another listener, as another test process can (B-414). A reserved port is free only until it is released: when a
+ * started link could not listen on its own, the bases are set up again on fresh ports. */
 async function bases(
   tabghaBackup: () => BackupConfig | undefined,
   start: 'both' | 'mac' = 'both',
+  taken?: (tabghaPort: number) => Promise<unknown>,
+) {
+  for (let attempt = 1; ; attempt++) {
+    const b = await basesOnce(tabghaBackup, start, taken);
+    if (b.listening) return b;
+    await b.done();
+    if (attempt === 5) throw new Error('the test bases could not listen on loopback ports');
+  }
+}
+
+async function basesOnce(
+  tabghaBackup: () => BackupConfig | undefined,
+  start: 'both' | 'mac',
   taken?: (tabghaPort: number) => Promise<unknown>,
 ) {
   const dir = mkdtempSync(join(tmpdir(), 'nerv-kaji-backup-')),
@@ -87,19 +101,20 @@ async function bases(
     ra.add(r);
     rb.add(r);
   }
+  const heard: string[] = [];
   const la = new KajiLink({
     baseId: 'NERV-01',
     key: A.privateKey,
     publicKey: A.publicKey,
     registry: port(ra),
-    log: () => {},
+    log: (l) => heard.push(`NERV-01 ${l}`),
   });
   const lb = new KajiLink({
     baseId: 'NERV-02',
     key: B.privateKey,
     publicKey: B.publicKey,
     registry: port(rb),
-    log: () => {},
+    log: (l) => heard.push(`NERV-02 ${l}`),
     onBackup: async (from, date, copy) => storeReceived(tabgha, tabghaBackup(), from, date, copy),
   });
   const database = join(mac, 'nerv.sqlite'),
@@ -110,7 +125,9 @@ async function bases(
   await taken?.(pb);
   await la.start(60_000);
   if (start === 'both') await lb.start(60_000);
+  const listens = (base: string) => heard.some((l) => l.startsWith(`${base} Kaji: listening on `));
   return {
+    listening: listens('NERV-01') && (start === 'mac' || listens('NERV-02')),
     mac,
     tabgha,
     database,

@@ -4,7 +4,7 @@
   "parent": "B-414",
   "title": "Reproduce the Kaji refusal flake under load, then fix it",
   "goal": "Reproduce the Kaji refusal flake under load, then fix it",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "B-414-T01: first a committed failing test or reproduction under load (e.g. the receiving base not listening yet, or not yet holding the sender as enrolled, when the backup request is sent) that shows the 403 refusal reported as unreachable; then the fix, without editing that test to pass",
     "The refusal test passes repeatedly under load and in CI; a real 403 is never classified as EUNREACHABLE by KajiLink.sendBackup"
