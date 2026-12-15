@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "id": "B-378-T04",
+  "parent": "B-378",
+  "title": "Failing tests first, then a token on NERV's own loopback services (Ollama stays open)",
+  "goal": "Job code that calls a NERV loopback service without the token is refused; Ollama stays open",
+  "status": "planned",
+  "acceptance": [
+    "Owner decision B-378-T03, 2026-12-15: \"B-378: C\" (design: docs/design/B-378-T01.md, \"Loopback\"). NERV's own loopback services require a token; a token never reaches a job's environment or sandbox-readable files; failing-first tests (committed failing) for a call without the token, with a wrong one and with the right one, including invalid input"
+  ],
+  "dependsOn": [
+    "B-378-T03"
+  ],
+  "resources": [
+    "docs/design/B-378-T01.md",
+    "src/**",
+    "test/**"
+  ],
+  "capabilities": [
+    "typescript",
+    "regression-design"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "4 h agent",
+    "basis": "Estimated 2026-12-15 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-15",
+    "agentHours": 4
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "coding-agents"
+  ]
+}

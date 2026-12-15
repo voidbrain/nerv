@@ -4,10 +4,11 @@
   "parent": "F-185",
   "title": "Batches by affinity and by hours: steps that share files or an area go together, capped by calibrated hours",
   "goal": "Batches by affinity and by hours: steps that share files or an area go together, capped by calibrated hours",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Owner 2026-12-12 on the flow: \"are we cutting and remerging, makes sense right?\". Seen in batches 37–40: a batch of 5–6 steps across unrelated features finished 2–4 (context ran out), estimates ran 1.5–3x (F-191-T06 1.5 h took 2 h with nine review changes; F-185-T04 2.75 h became 6.5 h), and records edits in parallel PRs conflicted. The freeze takes the Workshop order's top ready steps but groups those that share files or an area into one batch, caps a batch by calibrated agent hours (the estimate-calibration ratio), not a step count, and puts a step that needs a review gate or an owner answer first or alone; test committed failing first on the freeze",
-    "Owner 2026-12-12 in chat: \"ok fixes\""
+    "Owner 2026-12-12 in chat: \"ok fixes\"",
+    "2026-12-14: F-185-T23 implemented on branch work/f-170-t15 (Queue N1; PR freeze, the main session opens it): freezeBatch (src/queues.ts) starts from the first ready step in the Workshop order and takes, in order, only steps of a record or an area already in the batch; the freeze (QueueStore.next) caps the batch at BATCH_HOURS = 6 calibrated agent hours (each step's hours times the forecast's measured median ratio; a step with no estimate counts 1 h; carried steps count first; the first step always runs, alone when over the cap); a step with an owner part goes alone, and waits to be first. Assumptions, cheap to change: the cap of 6 h, and \"shares files\" read as \"same record\" (the work graph carries no file list). Tests committed failing first: test/queues.test.ts, \"F-185-T23\". The river's planned-batch preview uses the same grouping without the hours cap."
   ],
   "dependsOn": [],
   "resources": [
@@ -39,6 +40,10 @@
     {
       "pr": 1548,
       "note": "batch 41"
+    },
+    {
+      "pr": 1722,
+      "note": "recorded"
     }
   ],
   "areas": [
