@@ -108,7 +108,6 @@ The Angular workspace (`web/src`) draws these with 🧱 Bricks parts where Brick
 | Chart and plan | Bricks `bx-stacked-bar-chart`, `bx-donut-chart`, `bx-gantt`, `bx-calendar` | — | — |
 | Status mark and meter | Bricks `bx-badge`, `bx-meter`, `bx-ring-meter`, `bx-stat` | — | — |
 | Toolbar | Bricks `bx-toolbar`, `bx-icon-button` | `sm` | — |
-| Kaji line map | `nerv-bases-map` (`web/src/bases-map.ts`, model in `src/bases-map.ts`) | — | Local: a port of the old dashboard's canvas map (F-130-T32), drawn only from theme tokens; Bricks has no map part, and it moves there with the other old-page parts it would serve (F-178) |
 | Legacy dashboard | its own markup (`dashboard.js`) | — | Kept as is: new UI goes in the Angular workspace (F-130) |
 
 ## Detailed component specifications
