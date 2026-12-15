@@ -188,3 +188,52 @@ test('another base answering kaji.run with sorties.explain or approvals.list tai
     store.close();
   }
 });
+
+// Review of #1749 (B-413-T01): an error reaches the planner too (its step history), and another base puts it in its
+// answer's text. github.* errors can carry the first line of gh's stderr and a base branch name; coding.push_pr and
+// coding.approve_pr errors carry git's or gh's. Such an error taints the sortie, here and when another base sends it;
+// an error from a tool that does not talk to GitHub leaves it trusted. Committed failing first.
+const GITHUB_ERRORS = [
+  'coding.approve_pr',
+  'coding.push_pr',
+  'github.land_pr',
+  'github.rerun_failed',
+  'github.train_add',
+  'github.update_branch',
+];
+test('an error from a tool that talks to GitHub taints the sortie, here and from another base', () => {
+  const store = new Store(':memory:');
+  try {
+    const sorties = (
+      store as unknown as {
+        sortiesController: {
+          ran: (s: string, a: string, t: string, o: { error: string }, t0: number, d: boolean) => unknown;
+        };
+      }
+    ).sortiesController;
+    const local = (tool: string) => {
+      const sortie = store.ledger.openSortie('misato', 'Fixture failed call', 'trusted');
+      try {
+        sorties.ran(sortie, 'fixture-action', tool, { error: 'gh failed: fixture text' }, performance.now(), false);
+      } catch {
+        // the fixture action is not in the ledger; the taint is taken before the action is closed
+      }
+      return store.ledger.trust(sortie);
+    };
+    const remote = (tool: string, result: Record<string, unknown>) => {
+      const sortie = store.ledger.openSortie('misato', 'Fixture remote call', 'trusted');
+      const q = store.queueRemote(sortie, 'NERV-02', tool, {});
+      store.outboxDone(q.id, result, { base: 'NERV-02', text: 'Tabgha ran ' + tool + '.' });
+      return store.ledger.trust(sortie);
+    };
+    for (const tool of GITHUB_ERRORS) {
+      assert.equal(local(tool), 'tainted', `${tool}: its error taints the sortie`);
+      assert.equal(remote(tool, { outcome: 'grant', error: 'gh failed: fixture text' }), 'tainted', tool);
+      assert.equal(remote(tool, { outcome: 'grant', result: {} }), 'trusted', `${tool}: a receipt does not`);
+    }
+    assert.equal(local('lists.add_items'), 'trusted', 'an error from a tool that does not talk to GitHub');
+    assert.equal(remote('lists.add_items', { outcome: 'grant', error: 'No such list.' }), 'trusted');
+  } finally {
+    store.close();
+  }
+});
