@@ -106,7 +106,7 @@ describe('F-185-T17 the batch budget', () => {
   it('says the budget and its basis in Italian and English', () => {
     assert.equal(
       batchBudgetText({ hours: 4, batches: [4, 5, 3] }, 'Queue A', messages.en),
-      'Queue A batch: up to 4 agent hours, the median of the hours done in its last measured batches (4, 5, 3)',
+      'Queue A batch: up to 4 agent hours, the median of the hours done in its last measured batches (4; 5; 3)',
     );
     assert.equal(
       batchBudgetText({ hours: 4.5, batches: [4.5] }, 'Coda A', messages.it),

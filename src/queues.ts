@@ -162,7 +162,7 @@ export function batchBudgetText(
   return (b.batches.length ? words.tlBudget : words.tlBudgetDefault)
     .replace('{queue}', name)
     .replace('{h}', num(b.hours))
-    .replace('{list}', b.batches.map(num).join(', '));
+    .replace('{list}', b.batches.map(num).join('; '));
 }
 
 /** F-185-T23: a step's agent hours left for the batch cap; one hour when it has no estimate. */
