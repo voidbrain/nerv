@@ -3,6 +3,7 @@ import { helpText, readCommand, statusText, type StatusBase } from './chat-comma
 import { builtinPackRegistry, type PackRegistry } from './packs.ts';
 import { ownerLanguage, readConfig } from './config.ts';
 import type { SortieEvent } from './events.ts';
+import { findItem, itemLookupReply, readHoboPlaces, readItemRequest, type ItemMatch } from './item-find.ts';
 import { type BaseHealth, type RegistryPort } from './kaji-link.ts';
 import { requestLanguage, type Step, type Turn } from './misato.ts';
 import { DEFAULT_OPERATOR_NAME, type OperatorDirectory, type OperatorResolution } from './operator-directory.ts';
@@ -46,6 +47,8 @@ export interface RuntimeChatHost {
   /** Delivers a proactive notice line (e.g. an expired cooking timer) into the owner's inbox. */
   notice?(message: string): Promise<void>;
   packRegistry?: PackRegistry;
+  /** F-143-T03: reads Hobo's places through the owner's read grant. */
+  toolsProcess?(): ProcessClient;
   resolveOperator(query: string, opts: { excludeSelf?: boolean }): Promise<OperatorResolution>;
   loop(
     sortieId: string,
@@ -267,6 +270,19 @@ export class RuntimeChat {
       packsConfig,
     );
     if (packReply) return { command: true, sortieId: '', reply: packReply, steps: [], waiting: [] };
+    // F-143-T03: "la ricetta del ragù non ha foto" / "recupera il posto Rocca Calascio" finds the item, with no model.
+    const item = readItemRequest(message);
+    if (item) {
+      const lookup = await findItem(item, {
+        recipes: async (query) => (await this.host.nervous.call('documents.matches', { query })) as ItemMatch[],
+        places: (query) => {
+          const toolsProcess = this.host.toolsProcess?.bind(this.host);
+          if (!toolsProcess) throw new Error('The tools process is not running.');
+          return readHoboPlaces({ home: this.host.home, toolsProcess }, query);
+        },
+      });
+      return { command: true, sortieId: '', reply: itemLookupReply(item, lookup), steps: [], waiting: [] };
+    }
     const key = conversation ?? 'cli';
     const addressed =
       /^(?:tell|ask)\s+([A-Za-z0-9][A-Za-z0-9._-]{0,31})(?:\s+on\s+(another\s+base|[A-Za-z0-9][A-Za-z0-9._-]{0,39}))?\b/i.exec(

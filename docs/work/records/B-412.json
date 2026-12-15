@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "B-412",
+  "kind": "bug",
+  "title": "Review notes on #1736: commit binding and the oversized part file reply",
+  "priority": "P3",
+  "opened": "2026-12-15",
+  "reviewed": "2026-12-15"
+}
