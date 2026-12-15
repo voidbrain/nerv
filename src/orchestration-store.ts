@@ -23,13 +23,20 @@ export type StopReason =
   | 'uncertain_effect'
   | 'interrupted_during_mutation'
   | 'upstream_failed';
+const STOP_REASONS: StopReason[] = [
+  'review_budget_exhausted',
+  'owner_decision_required',
+  'uncertain_effect',
+  'interrupted_during_mutation',
+  'upstream_failed',
+];
 
 const CHUNK_STATUSES = "'pending','queued','coding','reviewing','refining','approved','failed','blocked','cancelled'";
 export const ORCHESTRATION_SCHEMA = `
  CREATE TABLE IF NOT EXISTS orchestration_runs(id TEXT PRIMARY KEY, sortie_id TEXT NOT NULL, status TEXT NOT NULL CHECK(status IN ('planned','running','completed','failed','blocked','cancelled')), plan_json TEXT NOT NULL, limits_json TEXT NOT NULL, created_at TEXT NOT NULL, updated_at TEXT NOT NULL);
- CREATE TABLE IF NOT EXISTS orchestration_chunks(run_id TEXT NOT NULL REFERENCES orchestration_runs(id), chunk_id TEXT NOT NULL, status TEXT NOT NULL CHECK(status IN (${CHUNK_STATUSES})), depends_on_json TEXT NOT NULL, round INTEGER NOT NULL DEFAULT 0, item_keys_json TEXT NOT NULL, reason TEXT, mutation_started_at TEXT, updated_at TEXT NOT NULL, PRIMARY KEY(run_id, chunk_id));
+ CREATE TABLE IF NOT EXISTS orchestration_chunks(run_id TEXT NOT NULL REFERENCES orchestration_runs(id), chunk_id TEXT NOT NULL, status TEXT NOT NULL CHECK(status IN (${CHUNK_STATUSES})), depends_on_json TEXT NOT NULL, round INTEGER NOT NULL DEFAULT 0, item_keys_json TEXT NOT NULL, reason TEXT CHECK(reason IS NULL OR reason IN (${STOP_REASONS.map((r) => `'${r}'`).join(',')})), mutation_started_at TEXT, updated_at TEXT NOT NULL, PRIMARY KEY(run_id, chunk_id));
  CREATE TABLE IF NOT EXISTS orchestration_handoffs(run_id TEXT NOT NULL, chunk_id TEXT NOT NULL, handoff_seq INTEGER NOT NULL, from_role TEXT NOT NULL, to_role TEXT NOT NULL, verdict TEXT, summary TEXT NOT NULL, artifact_refs_json TEXT NOT NULL, created_at TEXT NOT NULL, PRIMARY KEY(run_id, chunk_id, handoff_seq), FOREIGN KEY(run_id, chunk_id) REFERENCES orchestration_chunks(run_id, chunk_id));
- CREATE INDEX IF NOT EXISTS orchestration_runs_open ON orchestration_runs(status) WHERE status IN ('planned','running');
+ CREATE INDEX IF NOT EXISTS orchestration_runs_open ON orchestration_runs(status) WHERE status IN ('planned','running','blocked');
  CREATE TRIGGER IF NOT EXISTS orchestration_handoffs_no_update BEFORE UPDATE ON orchestration_handoffs BEGIN SELECT RAISE(ABORT,'handoffs are append-only'); END;
  CREATE TRIGGER IF NOT EXISTS orchestration_handoffs_no_delete BEFORE DELETE ON orchestration_handoffs BEGIN SELECT RAISE(ABORT,'handoffs are append-only'); END;`;
 
@@ -39,9 +46,12 @@ const RUN_MOVES: Record<RunStatus, RunStatus[]> = {
   running: ['completed', 'failed', 'blocked', 'cancelled'],
   completed: [],
   failed: [],
-  blocked: [],
+  // §4: a run blocked for the owner resumes after the owner's decision, or is cancelled.
+  blocked: ['running', 'cancelled'],
   cancelled: [],
 };
+/** Pieces still open: a run that is cancelled or fails cancels them. */
+const OPEN_CHUNKS = "'pending','queued','coding','reviewing','refining'";
 /** §4: a piece's moves. The moves back to queued after a restart are recovery's own (§5), not listed here. */
 const CHUNK_MOVES: Record<ChunkStatus, ChunkStatus[]> = {
   pending: ['queued', 'cancelled'],
@@ -225,6 +235,13 @@ export class OrchestrationStore {
       this.db
         .prepare('UPDATE orchestration_runs SET status=?,updated_at=? WHERE id=?')
         .run(to, now.toISOString(), runId);
+      // A run that ends leaves no piece open: nothing runs it any more, and recovery looks only at open runs.
+      if (to === 'cancelled' || to === 'failed')
+        this.db
+          .prepare(
+            `UPDATE orchestration_chunks SET status='cancelled',updated_at=? WHERE run_id=? AND status IN (${OPEN_CHUNKS})`,
+          )
+          .run(now.toISOString(), runId);
     });
   }
 
@@ -243,6 +260,7 @@ export class OrchestrationStore {
       const run = this.run(runId);
       const chunk = run?.chunks.find((c) => c.chunkId === chunkId);
       if (!run || !chunk) throw new Error(`No piece ${chunkId} in run ${runId}.`);
+      if (run.status !== 'running') throw new Error(`${chunkId}: the run is ${run.status}, not running.`);
       if (!CHUNK_MOVES[chunk.status].includes(to))
         throw new Error(`${chunkId}: ${chunk.status} → ${to} is not an allowed move.`);
       const h = options.handoff;
@@ -263,8 +281,11 @@ export class OrchestrationStore {
             `${chunkId}: review round ${chunk.round} of ${run.limits.maxReviewRounds} used: block it (review_budget_exhausted).`,
           );
       }
-      if ((to === 'blocked' || to === 'failed') && !options.reason)
-        throw new Error(`${chunkId}: ${to} needs a reason.`);
+      const stops = to === 'blocked' || to === 'failed';
+      if (stops && options.reason === undefined) throw new Error(`${chunkId}: ${to} needs a reason.`);
+      if (!stops && options.reason !== undefined) throw new Error(`${chunkId}: only blocked and failed take a reason.`);
+      if (stops && !STOP_REASONS.includes(options.reason!))
+        throw new Error(`${chunkId}: a reason is one of ${STOP_REASONS.join(', ')}.`);
       const at = now.toISOString();
       if (h) this.appendHandoff(runId, chunkId, h, at);
       this.db
@@ -288,7 +309,7 @@ export class OrchestrationStore {
   }
 
   /**
-   * §5, at the service's start: for every open run, terminal pieces stay; a piece in review keeps its state and its
+   * §5, at the service's start: for every open run (planned, running or blocked for the owner), terminal pieces stay; a piece in review keeps its state and its
    * review is returned to re-run from the saved coder handoff; a piece stopped while coding or refining is blocked
    * (interrupted_during_mutation) when a mutating call had started, else queued again. Nothing is called here.
    */
@@ -298,7 +319,7 @@ export class OrchestrationStore {
     transaction(this.db, () => {
       const rows = this.db
         .prepare(
-          "SELECT c.* FROM orchestration_chunks c JOIN orchestration_runs r ON r.id=c.run_id WHERE r.status IN ('planned','running') AND c.status IN ('coding','reviewing','refining') ORDER BY c.rowid",
+          "SELECT c.* FROM orchestration_chunks c JOIN orchestration_runs r ON r.id=c.run_id WHERE r.status IN ('planned','running','blocked') AND c.status IN ('coding','reviewing','refining') ORDER BY c.rowid",
         )
         .all() as unknown as ChunkRow[];
       for (const row of rows) {
