@@ -141,6 +141,26 @@ export interface GeneratedQueue {
   notes: GeneratedNote[];
 }
 
+/** The words generatedQueueNote reads, from the language bundle. */
+export interface GeneratedQueueWords {
+  wgQueueGenerated: string;
+  wgQueueGeneratedFirst: string;
+  wgQueueGeneratedNone: string;
+  wgQueueStepsOne: string;
+  wgQueueSteps: string;
+}
+
+/** F-164-T63, B-394: the note after Generate queue N, one step in the singular. */
+export function generatedQueueNote(g: GeneratedQueue, t: GeneratedQueueWords): string {
+  if (!g.steps.length) return t.wgQueueGeneratedNone;
+  const steps = g.steps.length === 1 ? t.wgQueueStepsOne : t.wgQueueSteps.replace('{n}', String(g.steps.length));
+  return (g.target === null ? t.wgQueueGeneratedFirst : t.wgQueueGenerated)
+    .replace('{n}', String(g.queue))
+    .replace('{steps}', steps)
+    .replace('{hours}', String(Math.round(g.hours * 10) / 10))
+    .replace('{target}', String(Math.round((g.target ?? 0) * 10) / 10));
+}
+
 /**
  * F-164-T63: a new queue filled from the order as a draft: in the committed order, the next ready agent steps not
  * queued or parked, until it holds about the other queues' mean hours ahead (or `size` steps). The queue rules

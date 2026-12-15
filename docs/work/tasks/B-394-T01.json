@@ -4,9 +4,10 @@
   "parent": "B-394",
   "title": "Singular and plural in the generated-queue note, test first",
   "goal": "Singular and plural in the generated-queue note, test first",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
-    "One step reads '1 step' / '1 passo', more read 'N steps' / 'N passi', en and it"
+    "One step reads '1 step' / '1 passo', more read 'N steps' / 'N passi', en and it",
+    "2026-12-15 (Queue W1), implemented on branch queue/w1-1215 (PR opened later by the coordinator): test/queue-generated-note.test.ts committed failing first; src/queues.ts generatedQueueNote picks wgQueueStepsOne ('1 step' / '1 passo') or wgQueueSteps ('N steps' / 'N passi'); the Queues panel reads it"
   ],
   "dependsOn": [],
   "resources": [
