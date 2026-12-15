@@ -2,8 +2,8 @@
   "version": 1,
   "id": "F-004-T11",
   "parent": "F-004",
-  "title": "Register bricks' input surfaces: choice, order, proposal, owner check, form",
-  "goal": "A model can ask, reorder, propose and request checks with a component, not text",
+  "title": "Answer cards in the inbox, (a) the data: schema change and migration, the answer route, tests",
+  "goal": "The owner's answer to a model's input surface (choice, order, proposal, owner check, form) is stored and returned as validated data; the cards on the page are F-004-T12",
   "status": "planned",
   "acceptance": [
     "Owner 2026-12-03 in chat (\"expand to generally useful / nerv case ui elements. dnd tasks to? what else?\", then \"ok to all\")",
@@ -14,7 +14,8 @@
     "2026-12-06, not started (queue batch, carried to the next batch): its Bricks prerequisites are released (bricks 0.12.0, pinned here, ships the five input cards, their schemas in SURFACE_SCHEMAS, validateSurfaceResult, the answer builders and the SurfaceAnswer type), while NERV's shared/surface.ts is still a local copy with four display components. The step is three joins (catalogue and renderer, the validated answer route through the approval cards, inbox Choice and Your turn Owner check), larger than this batch could hold after its first seven items; no Bricks step is missing",
     "2026-12-08 (queue 2 batch 2): not started again: still three joins (catalogue and renderer on bricks' SURFACE_SCHEMAS; the validated answer route through the approval cards; inbox Choice and Your turn Owner check), more than the batch had left after its Timeline steps. Its prerequisites are released; no new wait",
     "2026-12-09 (Queue A, Queue 2 batch 3): not started, waits on 🧱 Bricks:F-036-T01 (bricks#184). shared/surface.ts is read by the backend (no framework imports) and the web, and must register the five input surfaces with bricks' schemas and check answers on the owner's route; bricks' surface contract ships only in @voidbrain/bricks/surfaces, whose bundle imports Angular (its first import is @angular/core), and the answer builders live in the Angular card files. Copying the schemas here would drift. Bricks first: F-036-T01 adds a framework-free contract entry; this step moves to the release that has it",
-    "2026-12-15 (Queue NWK, branch queue/nwk-workshop): not started; its last wait is met (🧱 Bricks 0.33.0, pinned, ships the framework-free @voidbrain/bricks/contract with SURFACE_SCHEMAS, validateSurface and validateSurfaceAnswer, so bricks:F-036-T01 is met). Escalated, not built: read against the code it is larger than its 2 h. Inbox items are plain text rows today (id, message, read_at in /api/inbox/history; web/src/inbox-panel.ts draws no surface), so \"agent questions in the inbox use Choice\" needs a stored surface on an inbox item (a schema change and its migration), plus a new owner answer route with validateSurfaceAnswer and its approval cards, plus the catalogue swap of shared/surface.ts (read by the backend and the web) and five renderer cases. That is about 5 h in four joins, more than this step's estimate: by its escalation rule the owner decides whether it stays one step or splits (catalogue and renderer; answer route; inbox Choice; Your turn Owner check)"
+    "2026-12-15 (Queue NWK, branch queue/nwk-workshop): not started; its last wait is met (🧱 Bricks 0.33.0, pinned, ships the framework-free @voidbrain/bricks/contract with SURFACE_SCHEMAS, validateSurface and validateSurfaceAnswer, so bricks:F-036-T01 is met). Escalated, not built: read against the code it is larger than its 2 h. Inbox items are plain text rows today (id, message, read_at in /api/inbox/history; web/src/inbox-panel.ts draws no surface), so \"agent questions in the inbox use Choice\" needs a stored surface on an inbox item (a schema change and its migration), plus a new owner answer route with validateSurfaceAnswer and its approval cards, plus the catalogue swap of shared/surface.ts (read by the backend and the web) and five renderer cases. That is about 5 h in four joins, more than this step's estimate: by its escalation rule the owner decides whether it stays one step or splits (catalogue and renderer; answer route; inbox Choice; Your turn Owner check)",
+    "Owner 2026-12-15 in chat: \"split\" = two steps: (a) this step, the data: database schema change and migration, the answer route, tests (about 3 h); (b) F-004-T12, the cards on the page and the joins (about 2 h, depends on this step). The page-side acceptance lines above (renderer in chat and inbox, Choice and Owner check in the inbox, Italian and English, axe) move to F-004-T12; the answer route, its validation and the invalid-answer tests stay here"
   ],
   "dependsOn": [
     "bricks:F-021-T02",
@@ -50,12 +51,12 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "2 h agent",
-    "basis": "Estimated 2026-12-03 at agent speed. Not a measurement. Re-estimated 2026-12-10 from 3 h to 2 h by the calibration (node tools/work-items.mjs calibrate: 30 steps closed since 2026-11-26, median actual/baseline 0.75): feature build steps of 3 h or more such as F-005-T15 (0.17x), F-164-T82 (0.5x) and F-164-T41 (0.83x) took less.",
-    "reviewed": "2026-12-10",
-    "agentHours": 2,
+    "estimate": "3 h agent",
+    "basis": "Estimated 2026-12-03 at agent speed. Not a measurement. Re-estimated 2026-12-10 from 3 h to 2 h by the calibration (node tools/work-items.mjs calibrate: 30 steps closed since 2026-11-26, median actual/baseline 0.75): feature build steps of 3 h or more such as F-005-T15 (0.17x), F-164-T82 (0.5x) and F-164-T41 (0.83x) took less. Re-estimated 2026-12-15 from about 5 h: split into (a) 3 h here and (b) 2 h in F-004-T12.",
+    "reviewed": "2026-12-15",
+    "agentHours": 3,
     "baselineAgentHours": 3,
-    "estimateAgentHours": 2
+    "estimateAgentHours": 3
   },
   "category": "code",
   "areas": [
@@ -77,6 +78,10 @@
     {
       "pr": 1451,
       "note": "re-estimate 2026-12-10"
+    },
+    {
+      "pr": 1734,
+      "note": "recorded"
     }
   ],
   "externalMet": [

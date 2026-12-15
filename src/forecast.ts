@@ -460,6 +460,47 @@ export function forecast(
 }
 
 /**
+ * F-170-T18 (owner 2026-12-07, "2 queues what if 21 Feb, 3 queues what if 21 Feb?"): what sets the last landing, and
+ * the last landing with one more queue (`more`, at `queues`). The queues, when that one more lands it a day sooner; else the
+ * owner's sessions, when the last step or a prerequisite it waits on is the owner's (the evenings they take); else the
+ * chain of prerequisites the last step waits on, first to last, with its hours.
+ */
+export type LandingReason = { queues: number; more: number } & (
+  { kind: 'queues' } | { kind: 'sessions'; evenings: number } | { kind: 'chain'; chain: string[]; hours: number }
+);
+
+export function landingReason(
+  nodes: readonly WorkGraphNode[],
+  settings: ForecastSettings,
+  speed: Speed,
+  now: number,
+  plan: ForecastPlan = {},
+): LandingReason | null {
+  const f = forecast(nodes, settings, speed, now, plan);
+  if (f.last === null) return null;
+  const queues = Math.max(1, settings.queues) + 1;
+  const g = forecast(nodes, { ...settings, queues }, speed, now, plan);
+  const more = g.last!;
+  // By day, as the page says the landing: a few hours sooner on the same day is not brought in.
+  if (isoDay(more) < isoDay(f.last)) return { kind: 'queues', queues, more };
+  // In that forecast, where queues wait least: the last step, then each prerequisite it started on landing of (the
+  // latest one), back to the first.
+  const items = new Map(g.items.map((i) => [i.id, i]));
+  const byId = new Map(nodes.map((n) => [n.id, n]));
+  let at = g.items.find((i) => i.endHigh === more)!;
+  const chain = [at];
+  for (;;) {
+    const deps = byId.get(at.id)!.dependsOn.flatMap((d) => items.get(d) ?? []);
+    const prev = deps.sort((a, b) => b.end - a.end)[0];
+    if (!prev || prev.end < at.start) break;
+    chain.unshift((at = prev));
+  }
+  if (chain.some((i) => i.lane === 'owner')) return { kind: 'sessions', queues, more, evenings: f.sessions.length };
+  const hours = chain.reduce((t, i) => t + (stepHours(byId.get(i.id)!) ?? 0), 0);
+  return { kind: 'chain', queues, more, chain: chain.map((i) => i.id), hours: Math.round(hours * 10) / 10 };
+}
+
+/**
  * F-170-T29 (owner 2026-12-10, "sure it's starting? starts now"): the steps sure to start: each is next in an agent
  * queue free now (the steps agents run take queues first, wherever they sit in the order) and that queue's hours left
  * today cover it (it lands before midnight, local time), with a known estimate. Every other step may wait.
