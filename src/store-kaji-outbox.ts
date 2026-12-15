@@ -21,6 +21,12 @@ export interface StoreKajiOutboxHost {
 }
 
 /**
+ * B-413-T01: the built-in tools whose result src/store-sorties.ts taints by what it holds (stored reminder text, recalled
+ * facts, other sorties' trust); another base's answer for one cannot be checked here, so it taints the sortie.
+ */
+const TAINTED_BY_CONTENT = new Set(['reminders.list', 'memory.recall', 'sorties.explain', 'approvals.list']);
+
+/**
  * Kaji outbox queueing, cancellation, spear revocation, legacy reconciliation, and worker-result recording
  * extracted from Store (F-095-T04).
  */
@@ -341,7 +347,9 @@ export class StoreKajiOutbox {
           text: said.text.slice(0, 600),
         });
         // F-021-T04: what another base's MCP tool returned is outside content here as it is there: the sortie is tainted.
-        if (!builtinTools.some((t) => t.name === row.tool))
+        // B-413-T01: so is what its outside readers returned, and what it taints by content, whose provenance is there.
+        const builtin = builtinTools.find((t) => t.name === row.tool);
+        if (!builtin || builtin.outside || TAINTED_BY_CONTENT.has(row.tool))
           this.host.ledger.taintLate(row.sortie_id, `kaji:${said.base}:${row.tool}`.slice(0, 100));
       }
       return true;
