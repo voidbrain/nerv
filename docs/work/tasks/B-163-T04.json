@@ -46,7 +46,12 @@
     "estimateAgentHours": 2
   },
   "category": "code",
-  "prs": [],
+  "prs": [
+    {
+      "pr": 1740,
+      "note": "recorded"
+    }
+  ],
   "areas": [
     "ci-and-tests"
   ]
