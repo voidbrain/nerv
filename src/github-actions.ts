@@ -5,7 +5,7 @@
  * the coding allowlist, the bound head and the PR's state through gh. Plain TypeScript.
  */
 import { execFileSync } from 'node:child_process';
-import { gitCommandEnv } from './coding-job.ts';
+import { ghCommandEnv } from './coding-job.ts';
 import { parsePrState, PR_VIEW_FIELDS, type PrState } from './pr-state.ts';
 
 export const GITHUB_WRITE_TOOLS: readonly string[] = [
@@ -23,7 +23,7 @@ export interface PrTarget {
 
 /** gh with argv only, and without GH_REPO or GH_HOST, so every call goes to the explicit voidbrain path. */
 function gh(args: string[]): string {
-  const env = gitCommandEnv();
+  const env = ghCommandEnv();
   delete env.GH_REPO;
   delete env.GH_HOST;
   return execFileSync('gh', args, { stdio: ['ignore', 'pipe', 'pipe'], encoding: 'utf8', env, timeout: 20_000 });

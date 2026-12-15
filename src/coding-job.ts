@@ -90,9 +90,10 @@ export interface CodingJobPushResult {
 
 /**
  * B-196, B-199: where gh, git and the coding agents usually live when a service manager's PATH does not list them: the
- * system folders, then the user's own (`~/.local/bin` for Claude's installer, `~/.opencode/bin` for opencode's).
+ * system folders, then the user's own (`~/.local/bin` for Claude's installer, `~/.opencode/bin` for opencode's). B-423:
+ * the account's home when HOME is unset (the scheduler process is forked without it).
  */
-export function toolDirs(home: string | undefined = process.env.HOME): string[] {
+export function toolDirs(home: string | undefined = homedir()): string[] {
   const system = ['/opt/homebrew/bin', '/usr/local/bin', '/home/linuxbrew/.linuxbrew/bin'];
   return home ? [...system, join(home, '.local', 'bin'), join(home, '.opencode', 'bin')] : system;
 }
@@ -111,15 +112,23 @@ export function gitCommandEnv(
   return { ...base, PATH: [dirname(process.execPath), ...listed, ...extra].join(delimiter) };
 }
 
+/**
+ * B-423: the environment for a gh command NERV runs itself: gitCommandEnv with HOME (the account's home when unset), so
+ * gh finds its own sign-in from the scheduler process, which is forked without HOME. NERV adds no token. Only for NERV's
+ * own gh calls: never for agent processes, which keep gitCommandEnv.
+ */
+export function ghCommandEnv(
+  base: NodeJS.ProcessEnv = process.env,
+  dirs: readonly string[] = toolDirs(base.HOME || homedir()),
+): NodeJS.ProcessEnv {
+  return { ...gitCommandEnv(base, dirs), HOME: base.HOME || homedir() };
+}
+
 /** B-196: what the owner reads when the GitHub CLI cannot be found. */
 export const GH_MISSING =
   'The GitHub CLI (gh) is not installed or not found on this Mac, so the pull request could not be opened.';
 
-/**
- * Opens the PR with the GitHub CLI; a missing `gh` is a plain setup message, never ENOENT (B-196). B-423: the gated
- * action runs in the scheduler process, forked without HOME, and gh finds its own sign-in only under the user's home:
- * that one gh child gets HOME (the account's home when unset). NERV reads and passes no token.
- */
+/** Opens the PR with the GitHub CLI; a missing `gh` is a plain setup message, never ENOENT (B-196). */
 export function defaultPrOpener(
   opts: { worktreePath: string; branch: string; baseBranch: string; title: string; body: string },
   dirs: readonly string[] = toolDirs(),
@@ -132,7 +141,7 @@ export function defaultPrOpener(
         cwd: opts.worktreePath,
         stdio: ['ignore', 'pipe', 'pipe'],
         encoding: 'utf8',
-        env: { ...gitCommandEnv(process.env, dirs), HOME: process.env.HOME || homedir() },
+        env: ghCommandEnv(process.env, dirs),
       },
     ).trim();
   } catch (e) {

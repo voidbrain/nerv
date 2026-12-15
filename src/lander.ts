@@ -10,7 +10,7 @@ import { execFile, spawn, type ChildProcess } from 'node:child_process';
 import { promisify } from 'node:util';
 import type { DatabaseSync } from 'node:sqlite';
 import { fileURLToPath } from 'node:url';
-import { gitCommandEnv } from './coding-job.ts';
+import { ghCommandEnv } from './coding-job.ts';
 import type { PrTarget } from './github-actions.ts';
 import { parsePrState, PR_VIEW_FIELDS, type PrState } from './pr-state.ts';
 
@@ -130,7 +130,7 @@ const INSTALLED_TOOL = fileURLToPath(new URL('../tools/merge-when-green.mjs', im
 
 /** Off the service's event loop: gh runs as an async child. */
 async function ghPr(repo: string, pr: number): Promise<unknown> {
-  const env = gitCommandEnv();
+  const env = ghCommandEnv();
   delete env.GH_REPO;
   delete env.GH_HOST;
   const { stdout } = await promisify(execFile)(
@@ -217,7 +217,7 @@ export class Lander {
       ...waiting.flatMap((r) => ['--expect', `${r.pr}=${r.head}`]),
       ...(this.deps.every ? ['--every', String(this.deps.every)] : []),
     ];
-    const env: NodeJS.ProcessEnv = { ...process.env, GH_REPO: `voidbrain/${repo}` };
+    const env: NodeJS.ProcessEnv = { ...ghCommandEnv(), GH_REPO: `voidbrain/${repo}` };
     delete env.GH_HOST;
     const child = spawn(process.execPath, args, { cwd, env, stdio: ['ignore', 'pipe', 'pipe'] });
     this.children.set(repo, child);
