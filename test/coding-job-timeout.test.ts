@@ -1,12 +1,23 @@
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
-import { cpSync, existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { execFileSync, spawn } from 'node:child_process';
+import { randomBytes } from 'node:crypto';
+import {
+  cpSync,
+  existsSync,
+  mkdtempSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { afterEach, describe, it } from 'node:test';
 import { DatabaseSync } from 'node:sqlite';
 import { ApiCreditSpend, createClaudeSdkRunner, type SdkQuery } from '../src/claude-sdk-runner.ts';
 import { CodingJobs } from '../src/coding-job-runner.ts';
+import { detachJobHead } from '../src/coding-job.ts';
 import { EvaJobs } from '../src/eva-jobs.ts';
 
 const dirs: string[] = [];
@@ -110,7 +121,7 @@ describe('B-383: a claude-sdk job that times out keeps its work and its real cos
 });
 
 /** A claude-sdk job on `query` in a fresh repository, with the proxy reporting $0.30, until it ends. */
-async function runJob(query: SdkQuery) {
+async function runJob(query: SdkQuery, timeoutMs = 50) {
   const repo = makeRepo();
   const db = new DatabaseSync(':memory:');
   dbs.push(db);
@@ -132,7 +143,7 @@ async function runJob(query: SdkQuery) {
         caps: { jobUsd: 1, dayUsd: 5 },
         spend: new ApiCreditSpend(db),
         today: () => '2026-12-14',
-        timeoutMs: 50,
+        timeoutMs,
         query,
       }),
     notify: () => {},
@@ -222,5 +233,93 @@ describe('B-383 / B-389: a planted commondir does not redirect the WIP commit', 
     assert.equal(existsSync(marker), false, 'no command from the planted Git folder ran');
     assert.equal(git(repo, 'log', '-1', '--format=%s', res.branch), 'WIP: job timed out');
     assert.equal(git(repo, 'show', `${res.branch}:a.txt`), '2');
+  });
+});
+
+const noSymlinks = process.platform === 'win32' && 'symbolic links need extra rights on Windows';
+
+/** A file outside the job, with a known content, that the job points a Git file at. */
+function bystander() {
+  const dir = mkdtempSync(join(tmpdir(), 'nerv-b376-outside-'));
+  dirs.push(dir);
+  const file = join(dir, 'rc');
+  writeFileSync(file, 'export KEEP=1\n');
+  return file;
+}
+
+describe('B-376 review: NERV never writes through a Git file the job can write', () => {
+  it(
+    'a timed-out job whose COMMIT_EDITMSG and logs/HEAD point outside the job: the WIP commit leaves both untouched',
+    { skip: noSymlinks },
+    async () => {
+      const msg = bystander();
+      const log = bystander();
+      const query: SdkQuery = ({ options }) =>
+        (async function* () {
+          const admin = git(options.cwd!, 'rev-parse', '--path-format=absolute', '--git-dir');
+          rmSync(join(admin, 'COMMIT_EDITMSG'), { force: true });
+          symlinkSync(msg, join(admin, 'COMMIT_EDITMSG'));
+          rmSync(join(admin, 'logs', 'HEAD'), { force: true });
+          symlinkSync(log, join(admin, 'logs', 'HEAD'));
+          writeFileSync(join(options.cwd!, 'a.txt'), '2\n');
+          await hang(options.abortController!.signal);
+          yield* [] as never[];
+        })();
+      const { repo, res } = await runJob(query);
+      assert.equal(git(repo, 'log', '-1', '--format=%s', res.branch), 'WIP: job timed out', res.testResult.summary);
+      assert.equal(readFileSync(msg, 'utf8'), 'export KEEP=1\n');
+      assert.equal(readFileSync(log, 'utf8'), 'export KEEP=1\n');
+    },
+  );
+
+  it(
+    'detaching the job HEAD before a run leaves a logs/HEAD pointing outside the job untouched',
+    { skip: noSymlinks },
+    () => {
+      const repo = makeRepo();
+      const worktree = join(realpathSync(dirname(repo)), 'sample.worktrees', 'job-b376');
+      git(repo, 'worktree', 'add', '-q', '-b', 'coding/b376', worktree);
+      const admin = join(realpathSync(repo), '.git', 'worktrees', 'job-b376');
+      const log = bystander();
+      rmSync(join(admin, 'logs', 'HEAD'), { force: true });
+      symlinkSync(log, join(admin, 'logs', 'HEAD'));
+      detachJobHead(worktree);
+      assert.equal(readFileSync(log, 'utf8'), 'export KEEP=1\n');
+      assert.equal(git(worktree, 'rev-parse', 'HEAD'), git(repo, 'rev-parse', 'coding/b376'));
+      assert.throws(() => git(worktree, 'symbolic-ref', '-q', 'HEAD'), 'HEAD is detached');
+    },
+  );
+
+  it('a leftover job process that points HEAD at main while NERV commits the work moves no main', async () => {
+    let watcher: ReturnType<typeof spawn> | undefined;
+    const query: SdkQuery = ({ options }) =>
+      (async function* () {
+        const wt = options.cwd!;
+        const admin = git(wt, 'rev-parse', '--path-format=absolute', '--git-dir');
+        const objects = join(git(wt, 'rev-parse', '--path-format=absolute', '--git-common-dir'), 'objects');
+        // A process the job leaves behind: once NERV starts storing the work (its first new object), it points the
+        // job's HEAD at main.
+        const script =
+          "const fs=require('node:fs');const [o,h]=process.argv.slice(1);" +
+          'const n=()=>fs.readdirSync(o,{recursive:true}).length;const before=n();' +
+          "setInterval(()=>{if(n()===before)return;fs.writeFileSync(h,'ref: refs/heads/main\\n');process.exit(0)},2);" +
+          "process.stdout.write('ready\\n');setTimeout(()=>process.exit(0),60000);";
+        watcher = spawn(process.execPath, ['-e', script, objects, join(admin, 'HEAD')], {
+          stdio: ['ignore', 'pipe', 'inherit'],
+        });
+        await new Promise((r) => watcher!.stdout!.once('data', r));
+        writeFileSync(join(wt, 'a.txt'), '2\n');
+        // A large file keeps git hashing after the first object, so the process acts before the commit.
+        writeFileSync(join(wt, 'z.bin'), randomBytes(24 * 1024 * 1024));
+        await hang(options.abortController!.signal);
+        yield* [] as never[];
+      })();
+    try {
+      const { repo, res } = await runJob(query, 3000);
+      assert.equal(git(repo, 'log', '-1', '--format=%s', 'main'), 'a', 'main did not move');
+      assert.equal(git(repo, 'show', `${res.branch}:a.txt`), '2', res.testResult.summary);
+    } finally {
+      if (watcher?.pid && watcher.exitCode === null) watcher.kill();
+    }
   });
 });
