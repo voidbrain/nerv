@@ -114,9 +114,13 @@ that fails blocks the command.
    `~/.nerv-app`, `~/.nerv-lifecycle`) or the owner's credentials (`~/.ssh`, `~/.gnupg`, `~/.aws`, `~/.config/gh`,
    `~/.netrc`, `~/.claude/.credentials.json`): such an entry is dropped. **Loopback stays open** (`allowLocalBinding`): the repository's tests start servers
    on 127.0.0.1 and call them, and without it a job cannot run them (tried 2026-12-14: connections fail with EPERM).
-   So a job's code can call any service on the base's loopback: NERV's API refuses it without the admin token, which
-   it cannot read; any service without its own authentication answers it (Ollama, the Coordinator's MCP reads, an EVA
-   egress proxy while an EVA run is open, which forwards to its own allowlisted hosts): B-378. Before B-378-T02 the
+   So a job's code can call any service on the base's loopback. The owner chose to keep loopback and put a token on
+   NERV's own services (B-378-T03, "C"); each of them asks for one a job cannot hold (B-378-T04): NERV's API and the
+   native port take the admin token, a session or a paired device (the token is in NERV's data home, which a job cannot
+   read); the API-credit proxy takes the job's own token, which the CLI strips from its Bash; an EVA run's egress proxy
+   takes a token made for that run, in memory only, given to the run in its proxy URL (`http://nerv:<token>@…`,
+   `Proxy-Authorization: Basic`, compared in constant time; 407 otherwise); the Gmail sign-in callback checks its random
+   `state`. Ollama stays open by the owner's choice, and the Coordinator's MCP reads are the Coordinator's to close. Before B-378-T02 the
    read deny list was a fixed set, and job code could read another repository's `.env` or `~/.npmrc`. No settings file loads (B-385), so the owner's
    allow rules and `sandbox` blocks cannot widen it; only managed policy settings, which every source list still
    reads, could (this machine has none, 2026-12-14). Checked with the real CLI
