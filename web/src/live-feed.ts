@@ -25,7 +25,8 @@ import { RequestError, SW_BYPASS, type Session } from './session.ts';
 export interface History {
   delivered: number;
   pending: number;
-  brief: { message: string; created: string } | null;
+  /** F-130-T26: its id and read time, so the debrief's brief box marks it read once opened. */
+  brief: { id?: string; message: string; created: string; read_at?: string | null } | null;
   /** F-130-T05: the coming reminders, earliest first (Coming up on the strip). */
   reminders: { id: string; title: string; due: string }[];
   /** F-130-T09: reminders delivered in the last 24 hours and not done, newest first (Coming up offers Done). */
@@ -67,8 +68,8 @@ export class LiveFeed {
   private readonly session: Session;
   private readonly fetcher: typeof fetch;
   private readonly timers: FeedTimers;
-  /** The last visit (ISO): what happened after it counts as "while you were away". */
-  readonly since: string;
+  /** The last visit (ISO): what happened after it counts as "while you were away"; Mark as read moves it. */
+  readonly since = signal('');
   private running = false;
   private paused = false;
   private reading: Promise<void> | null = null;
@@ -83,7 +84,7 @@ export class LiveFeed {
     this.session = session;
     this.fetcher = fetcher;
     this.timers = timers;
-    this.since = since;
+    this.since.set(since);
   }
 
   /** Starts reading: one read now, then the stream with the fallback poll. Calling it again does nothing. */
@@ -137,6 +138,12 @@ export class LiveFeed {
     return this.reading;
   }
 
+  /** F-130-T26: the debrief's Mark as read: the visit is now, and the counts start again from it. */
+  markVisit(at: string): Promise<void> {
+    this.since.set(at);
+    return this.refresh();
+  }
+
   private active() {
     return this.running && !this.paused;
   }
@@ -156,7 +163,7 @@ export class LiveFeed {
         this.session.request('sorties?limit=20') as Promise<FeedSortie[]>,
         this.session.request('approvals?limit=20') as Promise<FeedApproval[]>,
         this.session.request('doctor'),
-        this.session.request('dashboard/history?since=' + encodeURIComponent(this.since)) as Promise<History>,
+        this.session.request('dashboard/history?since=' + encodeURIComponent(this.since())) as Promise<History>,
       ]);
       this.sorties.set(keyed(this.sorties(), sorties.map(toSortie), (s) => s.realId));
       this.approvals.set(keyed(this.approvals(), approvals.map(toApproval), (a) => a.id));
