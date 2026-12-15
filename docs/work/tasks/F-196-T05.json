@@ -34,7 +34,12 @@
     "agentHours": 1
   },
   "category": "evaluation",
-  "prs": [],
+  "prs": [
+    {
+      "pr": 1734,
+      "note": "recorded"
+    }
+  ],
   "areas": [
     "backlog-integration"
   ]
