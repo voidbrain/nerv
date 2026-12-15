@@ -114,8 +114,7 @@ import {
   showPositionsFromOrigin,
 } from './solution-order-job.ts';
 import { parseAreaEditRequest, type AreaEditProposal } from './area-edit.ts';
-import { parseRunnerSuggestRequest, suggestRunners } from './step-runner.ts';
-import { pilotChoiceEvidence } from './pilot-choice-cli.ts';
+import { suggestRunnersFromEvidence } from './step-runner.ts';
 import { parsePositionsRequest, type PositionsProposal, type PositionsView } from './workshop-positions.ts';
 import { parseReorderRequest, type OrderProposal, type SolutionOrderView } from './solution-order.ts';
 import type { LiveIndexAreasView } from './workshop-areas.ts';
@@ -913,22 +912,8 @@ export class Runtime implements StoreApi {
    * F-185-T03: a runner proposed for steps from the Gauntlet coding pack (F-155 selector, the CLI's 0.9 threshold and
    * 30-day age limit); it writes nothing: the client posts the owner's card.
    */
-  async suggestRunners(input: unknown): Promise<ReturnType<typeof suggestRunners>> {
-    const { refs } = parseRunnerSuggestRequest(input);
-    try {
-      const { candidates, entries } = pilotChoiceEvidence(
-        this.home ? { pricesPath: join(this.home, 'model-prices.json') } : {},
-      );
-      return suggestRunners(refs, {
-        candidates: [...candidates.values()],
-        entries,
-        threshold: 0.9,
-        maxAgeDays: 30,
-        now: new Date().toISOString(),
-      });
-    } catch (e) {
-      return { ok: false, message: e instanceof Error ? e.message : String(e) };
-    }
+  async suggestRunners(input: unknown): Promise<ReturnType<typeof suggestRunnersFromEvidence>> {
+    return suggestRunnersFromEvidence(input, this.home);
   }
   /** F-169-T07: checks a new record's project against its origin before the Orange card. */
   async proposeNewRecord(

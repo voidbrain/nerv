@@ -18,7 +18,7 @@ import {
 } from './solution-order-job.ts';
 import { parseNewRecordRequest } from './new-record.ts';
 import { parseNotesPrRequest, type StepNoteStore } from './step-notes.ts';
-import { parseRunnerPrRequest } from './step-runner.ts';
+import { parseRunnerPrRequest, suggestRunnersFromEvidence } from './step-runner.ts';
 import type { GapDecisionStore } from './gap-decisions.ts';
 import type { FindingDecisionStore } from './finding-decisions.ts';
 import { parseAreaEditRequest } from './area-edit.ts';
@@ -211,6 +211,8 @@ export const builtinTools: Tool[] = [
   // F-185-T03: a step's runner into its task file, one PR per repository; always the owner's card, whatever the Sync
   // Ratio (a runner hands work to an agent); never merges.
   { name: 'solution.runner_pr', effect: 'write-external', card: true },
+  // F-185-T27: the runner the Gauntlet coding pack proposes, as the Workshop's Suggest runner; it writes nothing.
+  { name: 'solution.runner_suggest', effect: 'read' },
   // F-169-T07: a draft record from the Workshop search into the picked project, one PR, Orange; never merges.
   { name: 'solution.new_record_pr', effect: 'write-external' },
   // F-185-T04: a queue's batch of coding jobs starts only from the owner's card (Blue), one card per queue per batch;
@@ -324,6 +326,7 @@ export const BUILTIN_TOOL_SUBJECTS: Readonly<Record<string, ToolSubject>> = {
   'solution.area_edit_pr': 'agency',
   'solution.notes_pr': 'agency',
   'solution.runner_pr': 'agency',
+  'solution.runner_suggest': 'agency',
   'solution.new_record_pr': 'agency',
   'coding.start_job': 'agency',
   'queue.start_batch': 'agency',
@@ -701,6 +704,13 @@ const rawToolDocs: ToolDoc[] = [
     args: '{"runners": [{"ref": "repo:ID-Tnn", "runner": "claude"|"antigravity"|"codex"|"opencode-local"|null}]}',
   },
   {
+    name: 'solution.runner_suggest',
+    effect: 'read',
+    about:
+      'Proposes a runner for steps from the Gauntlet coding pack evidence, with its evidence line; writes nothing. Then propose solution.runner_pr with those runners.',
+    args: '{"refs": ["repo:ID-Tnn", ...] 1 to 50}',
+  },
+  {
     name: 'solution.new_record_pr',
     effect: 'write-external',
     about:
@@ -793,6 +803,7 @@ export const READ_TOOL_RESULT_SHAPES: Record<string, ResultShape> = {
     kind: 'object',
     required: { day: 'string', todo: 'array', done: 'array', running: 'array', inReview: 'array', next: 'array' },
   },
+  'solution.runner_suggest': { kind: 'object', required: { ok: 'boolean' } },
   'tools.read': { kind: 'object', required: { subject: 'string', tools: 'array' } },
   'lists.show': { kind: 'object', required: {} },
   'gmail.search': { kind: 'object', required: { tainted: 'boolean', query: 'string', messages: 'array' } },
@@ -1646,6 +1657,8 @@ function executeRaw(
       }
       return out;
     }
+    case 'solution.runner_suggest':
+      return suggestRunnersFromEvidence(args, backend.home);
     case 'solution.runner_pr':
       return openRunnerPrs({
         checkout: solutionCheckout(backend),
