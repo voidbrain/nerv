@@ -47,6 +47,7 @@
     "agentHours": 0,
     "ownerKind": "procedure"
   },
+  "category": "owner-check",
   "ownerLink": "docs/acceptance/f016-t09-two-device-relocation.md",
   "areas": [
     "multi-node"

@@ -52,6 +52,7 @@
     "actualAgentHours": 1.5,
     "actualSource": "stated"
   },
+  "category": "code",
   "areas": [
     "old-dashboard-migration"
   ],

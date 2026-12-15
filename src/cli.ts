@@ -48,6 +48,7 @@ import { checkUpdateAvailability } from './update-availability.ts';
 import { spawnSync } from 'node:child_process';
 
 import { join, resolve } from 'node:path';
+import { attackAlerts } from './attack-alerts.ts';
 
 import { chmodSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -100,7 +101,7 @@ import {
   command as runCommand,
 } from './node-lifecycle-execution.ts';
 import { ROOT_KEY_FILE, baseKey, createRootKey, fingerprint } from './kaji.ts';
-import { rotateServiceLogs, service } from './service.ts';
+import { rotateServiceLogs, serviceCommand } from './service.ts';
 import { startUpdaterJob } from './updater-job.ts';
 import { reportUpdaterResult } from './updater-result.ts';
 import { serviceMove } from './install-move-cli.ts';
@@ -299,7 +300,7 @@ try {
     } else console.log(JSON.stringify(value, null, 2));
   } else if (command === 'service' && args[0] === 'move') await serviceMove(args.slice(1), home);
   else if (command === 'update') await updateCommand(args, home);
-  else if (command === 'service') service(args[0] ?? '', home);
+  else if (command === 'service') await serviceCommand(args[0] ?? '', home);
   else if (await tryRunCliCommand(command, args, home, { readSecret, openPage, reloadIfRunning, flag })) {
     // Handled by cli-commands.ts
   } else if (!command || command === 'help') {
@@ -658,6 +659,8 @@ try {
         }
         // Misato resumes after the owner decides, wherever the decision came from (F-033).
         runtime.startResumer();
+        // F-185-T04: the number of queues starts and stops agents, behind one start card per queue per batch.
+        runtime.startQueueSupervisor();
         // Kaji line (F-036): this base's own key; the link starts once a root is pinned and listens only on the enrolled address.
         const own = baseKey(home);
         runtime.setBaseKey(own.publicKey, own.privateKey);
@@ -692,7 +695,15 @@ try {
         runtime.startWatch();
         runtime.startRouteLog();
         // F-191-T01: what stalls unseen (no agent, no lander, a queue that did not start, a procedure overdue).
-        runtime.startStallWatch();
+        // F-191-T17: only on the active main base (the coordinator lease), as Telegram polls.
+        runtime.startStallWatch(
+          coordinatorChannelAuthority({
+            home,
+            databasePath: databasePath(home),
+            baseId: config.base.id,
+            root: config.kaji?.root,
+          }),
+        );
         // B-162-T02: the service logs rotate in place past LOG_MAX_BYTES: at start and every hour.
         const rotate = () => {
           try {
@@ -745,9 +756,13 @@ try {
           configured: () => readConfig(home).phone?.url,
           tailnet: () => tailnetBase(config.port),
         });
+        // F-172-T03: attack signals of the service's listeners reach the owner through the inbox, at most hourly each.
+        const attackAlert = attackAlerts((message) => void runtime.notice(message).catch(() => {}));
+        const onAttack = (detail: string) => attackAlert('local-request', detail);
         try {
           server = makeServer(runtime, () => readToken(home), {
             hostNames,
+            onAttack,
             webRoot,
             ...config,
             onStop: () => close(),
@@ -778,6 +793,7 @@ try {
               ? makeServer(runtime, () => readToken(home), {
                   ...config,
                   hostNames,
+                  onAttack,
                   tls: nativeTLS,
                   native: {
                     auth: nativeAuth,
@@ -960,6 +976,7 @@ try {
             key: own.privateKey,
             publicKey: own.publicKey,
             registry: runtime.kaji,
+            onAttack: (detail) => attackAlert('kaji-signature', detail),
             health: () => runtime.baseHealth(),
             onHealth: (id, h) => runtime.notePeerHealth(id, h),
             onReachable: (id, peers) => runtime.notePeerReachable(id, peers),

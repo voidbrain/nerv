@@ -40,5 +40,6 @@
       "pr": 747,
       "note": "design: docs/decisions/grover-alert-delivery.md"
     }
-  ]
+  ],
+  "category": "code"
 }
