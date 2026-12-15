@@ -12,7 +12,8 @@
   "status": "planned",
   "acceptance": [
     "One measured run of work:pr under heavy model load, with exit status, time, peak memory and the kernel log",
-    "A reproduced kill gets a failing test before any fix; otherwise the record closes as not reproducible"
+    "A reproduced kill gets a failing test before any fix; otherwise the record closes as not reproducible",
+    "2026-12-15 (Queue S8, branch queue/s8-1215): the measured run is the work:pr that opens this PR, under /usr/bin/time -l with gemma4:26b loaded in Ollama (16 GB, 100% GPU) and load average 7.7 from parallel lanes; results below"
   ],
   "resources": [
     "docs/work/records/B-173.md",
