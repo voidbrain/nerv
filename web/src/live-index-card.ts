@@ -849,6 +849,8 @@ export class LiveIndexCard implements OnInit {
   readonly page = input(false, { transform: booleanAttribute });
   /** F-171-T02: a step to open in the task panel once the graph holds it (the agenda's links). */
   readonly openStep = input('');
+  /** F-191-T13: open the Steps tab's river at its Landing zone (the agenda's train line). */
+  readonly openLanding = input(false);
   private readonly session = inject(Session);
   private readonly modules = inject(Modules);
   private readonly theme = inject(ThemeService);
@@ -940,6 +942,7 @@ export class LiveIndexCard implements OnInit {
   /** F-164-T31: the agent runway per project, read when the Workshop opens. */
   protected readonly runwayView = signal<LiveIndexRunwayView | null>(null);
   protected readonly workGraph = viewChild(WorkGraphView);
+  private landingOpened = false;
   /** F-164-T39: the picked areas (their steps alone show) and the area under the pointer or focus (the rest dim). */
   protected readonly pickedAreas = signal<string[]>([]);
   protected readonly hoverArea = signal('');
@@ -1327,6 +1330,15 @@ export class LiveIndexCard implements OnInit {
     effect(() => {
       const id = this.openStep();
       if (id) untracked(() => this.openFromSummary(id));
+    });
+    effect(() => {
+      const graph = this.workGraph();
+      if (!this.openLanding() || !graph || this.landingOpened) return;
+      this.landingOpened = true;
+      untracked(() => {
+        this.tab.set('graph');
+        graph.showLanding();
+      });
     });
     // F-169-T10: on the Workshop page the header shows the snapshot line and Refresh.
     effect(() => {
