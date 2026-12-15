@@ -102,6 +102,10 @@ describe('F-084-T02 run coding change in a fresh worktree', () => {
   });
 });
 
+/** F-191-T19: the commit a coding.push_pr card approves. */
+const headOf = (worktreePath: string) =>
+  execFileSync('git', ['-C', worktreePath, 'rev-parse', 'HEAD'], { encoding: 'utf8' }).trim();
+
 const makeRepoWithBareRemote = () => {
   const root = mkdtempSync(join(tmpdir(), 'nerv-coding-push-'));
   dirs.push(root);
@@ -183,6 +187,8 @@ describe('F-084-T03 push and open the PR behind approval', () => {
           baseBranch: 'main',
           title: 'Bump value to 2',
           diffSummary: job.diffSummary,
+          // F-191-T19: the card names the commit its diff describes; only that commit is pushed.
+          head: headOf(job.worktreePath),
         },
       },
       undefined,
@@ -213,6 +219,8 @@ describe('F-084-T03 push and open the PR behind approval', () => {
         baseBranch: 'main',
         title: 'Bump value to 2',
         diffSummary: job.diffSummary,
+        // F-191-T19: the card names the commit its diff describes; only that commit is pushed.
+        head: headOf(job.worktreePath),
       },
     });
     assert.equal(rejectedProposal.outcome, 'approval');
@@ -264,6 +272,8 @@ describe('F-084-T03 push and open the PR behind approval', () => {
         title: 'Bump value to 3',
         body: 'Automated coding job result.',
         diffSummary: job.diffSummary,
+        // F-191-T19: the card names the commit its diff describes; only that commit is pushed.
+        head: headOf(job.worktreePath),
       },
     });
     assert.equal(proposal.outcome, 'approval');
@@ -275,16 +285,104 @@ describe('F-084-T03 push and open the PR behind approval', () => {
 
     const decided = store.decide(proposal.approvalId!, 'approve', 'owner');
     assert.equal(decided.decision, 'approve');
+    // F-191-T19: the result names the head it pushed, so automatic landing (F-191-T11) lands only that head.
+    const head = execFileSync('git', ['-C', job.worktreePath, 'rev-parse', 'HEAD'], { encoding: 'utf8' }).trim();
     assert.deepEqual(decided.result, {
       branch: job.branch,
       remote: 'origin',
       prUrl: 'https://example.invalid/org/repo/pull/99',
+      head,
     });
     assert.match(
       execFileSync('git', ['ls-remote', '--heads', remotePath, job.branch], { encoding: 'utf8' }),
-      new RegExp(`refs/heads/${job.branch}`),
+      new RegExp(`^${head}\\trefs/heads/${job.branch}`),
     );
+    // F-191-T19: the Ledger keeps the pushed head with the approved action.
+    const done = store.db
+      .prepare(
+        "SELECT e.payload AS payload FROM events e JOIN actions x ON x.id=e.action_id WHERE e.kind='action.done' AND x.tool='coding.push_pr'",
+      )
+      .all() as { payload: string }[];
+    assert.equal(done.length, 1);
+    assert.equal((JSON.parse(done[0]!.payload) as { result: { head: string } }).result.head, head);
     store.close();
+  });
+});
+
+describe('F-191-T19 an approved push is bound to the commit on its card', () => {
+  const committed = async (repoPath: string, jobId: string) =>
+    runCodingJobInWorktree(
+      { repoId: 'sample', jobId, prompt: 'Bump value' },
+      [{ id: 'sample', localPath: repoPath, defaultBranch: 'main' }],
+      async (worktreePath) => {
+        writeFileSync(join(worktreePath, 'index.ts'), 'export const value = 6;\n', 'utf8');
+        execFileSync('git', ['-C', worktreePath, 'add', '.'], { stdio: 'pipe' });
+        execFileSync('git', ['-C', worktreePath, 'commit', '-m', 'bump value'], { stdio: 'pipe' });
+        return { testPassed: true, testSummary: '1/1 passed', tokens: 1, costUsd: 0 };
+      },
+    );
+  const propose = (store: Store, job: { worktreePath: string; branch: string; diffSummary: string }, head?: string) =>
+    store.runAction(store.ledger.openSortie('owner', 'Push coding job', 'trusted'), {
+      tool: 'coding.push_pr',
+      stage: 'production',
+      args: {
+        worktreePath: job.worktreePath,
+        branch: job.branch,
+        baseBranch: 'main',
+        title: 'Bump value',
+        diffSummary: job.diffSummary,
+        ...(head === undefined ? {} : { head }),
+      },
+    });
+
+  it('a branch that moved after the card pushes nothing and says so', async () => {
+    const { root, repoPath, remotePath } = makeRepoWithBareRemote();
+    const job = await committed(repoPath, 't19a');
+    const store = new Store(join(root, 'nerv.db'));
+    let opened = 0;
+    store.codingPrOpener = () => {
+      opened += 1;
+      return 'https://example.invalid/org/repo/pull/7';
+    };
+    try {
+      const approved = headOf(job.worktreePath);
+      const proposal = propose(store, job, approved);
+      // A follow-up run commits B on the same branch before the owner approves the card for A.
+      writeFileSync(join(job.worktreePath, 'index.ts'), 'export const value = 7;\n', 'utf8');
+      execFileSync('git', ['-C', job.worktreePath, 'commit', '-qam', 'follow-up'], { stdio: 'pipe' });
+      assert.notEqual(headOf(job.worktreePath), approved);
+      const decided = store.decide(proposal.approvalId!, 'approve', 'owner');
+      assert.equal(decided.result, undefined);
+      assert.match(String(decided.error), /moved past the approved commit/);
+      assert.equal(opened, 0, 'no PR opened');
+      assert.equal(
+        execFileSync('git', ['ls-remote', '--heads', remotePath, job.branch], { encoding: 'utf8' }).trim(),
+        '',
+        'neither B nor A is pushed',
+      );
+    } finally {
+      store.close();
+    }
+  });
+
+  it('a card with no head, or one that is not a commit SHA, pushes nothing', async () => {
+    const { root, repoPath, remotePath } = makeRepoWithBareRemote();
+    const job = await committed(repoPath, 't19b');
+    const store = new Store(join(root, 'nerv.db'));
+    store.codingPrOpener = () => 'https://example.invalid/org/repo/pull/8';
+    try {
+      for (const head of [undefined, 'main', 'abc123']) {
+        const decided = store.decide(propose(store, job, head).approvalId!, 'approve', 'owner');
+        assert.equal(decided.result, undefined);
+        assert.match(String(decided.error), /head/);
+      }
+      assert.equal(
+        execFileSync('git', ['ls-remote', '--heads', remotePath, job.branch], { encoding: 'utf8' }).trim(),
+        '',
+      );
+    } finally {
+      store.close();
+    }
   });
 });
 
@@ -335,6 +433,8 @@ describe('B-192 a repository hook that runs node works from a service PATH witho
         baseBranch: 'main',
         title: 'Bump value',
         diffSummary: job.diffSummary,
+        // F-191-T19: the card names the commit its diff describes; only that commit is pushed.
+        head: headOf(job.worktreePath),
       },
     });
     try {
@@ -399,6 +499,8 @@ describe('B-196 gh is found from a service PATH without Homebrew, and a missing 
     branch: job.branch,
     baseBranch: 'main',
     title: 'Bump value',
+    // F-191-T19: every push names the approved commit (requirement changed).
+    head: headOf(job.worktreePath),
   });
   const withPath = <T>(path: string, run: () => T): T => {
     const saved = process.env.PATH;
@@ -445,7 +547,13 @@ describe('B-312 a branch pushed for a PR that is not opened is deleted from the 
     );
     const onRemote = () =>
       execFileSync('git', ['-C', remotePath, 'branch', '--list', job.branch], { encoding: 'utf8' }).trim() !== '';
-    const request = { worktreePath: job.worktreePath, branch: job.branch, baseBranch: 'main', title: 'Bump value' };
+    const request = {
+      worktreePath: job.worktreePath,
+      branch: job.branch,
+      baseBranch: 'main',
+      title: 'Bump value',
+      head: headOf(job.worktreePath),
+    };
     return { onRemote, request };
   };
 
@@ -563,7 +671,10 @@ describe('F-091-T01 harness job template', () => {
     };
 
     const sortie = store.ledger.openSortie('owner', 'Apply harness v10.1.0', 'trusted');
-    const proposal = store.runAction(sortie, buildHarnessPushProposal(job, { baseBranch: 'main' }));
+    const harnessProposal = buildHarnessPushProposal(job, { baseBranch: 'main' });
+    // F-191-T19: the card names the commit the job left on its branch.
+    assert.equal(harnessProposal.args.head, headOf(job.worktreePath));
+    const proposal = store.runAction(sortie, harnessProposal);
     assert.equal(proposal.outcome, 'approval');
     assert.equal(proposal.pattern, 'orange');
     assert.equal(
@@ -577,6 +688,8 @@ describe('F-091-T01 harness job template', () => {
       branch: job.branch,
       remote: 'origin',
       prUrl: 'https://example.invalid/org/repo/pull/101',
+      // F-191-T19: the head it pushed (requirement changed: an approved push records its head).
+      head: execFileSync('git', ['-C', job.worktreePath, 'rev-parse', 'HEAD'], { encoding: 'utf8' }).trim(),
     });
     store.close();
   });

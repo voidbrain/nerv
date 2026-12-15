@@ -1,0 +1,46 @@
+{
+  "version": 1,
+  "id": "F-178-T14",
+  "parent": "F-178",
+  "title": "Step cards, part b: the Tree rows, the side column's Now lane, the arranger and the Runway as bx-step-card row",
+  "goal": "Step cards, part b: the Tree rows, the side column's Now lane, the arranger and the Runway as bx-step-card row",
+  "status": "planned",
+  "acceptance": [
+    "Split from F-178-T07 (part b, 2026-12-14): the Workshop Tree rows, the side column's Now lane, the positions arranger and the Runway draw each step as bx-step-card size row with the same project icon and name, ID, title, hours, area and state as part a",
+    "Builds on F-178-T13 (the row with project, area and kind)",
+    "Browser tests on each place, committed failing first; axe; en and it; NERV's own step markup and its CSS for these places go (no dead code)"
+  ],
+  "dependsOn": [
+    "F-178-T13"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "2 h agent",
+    "basis": "Estimated 2026-12-14 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-14",
+    "agentHours": 2
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 1772,
+      "note": "recorded"
+    }
+  ],
+  "areas": [
+    "old-dashboard-migration"
+  ]
+}
