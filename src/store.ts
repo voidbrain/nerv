@@ -571,6 +571,9 @@ export class Store {
   watchPoll(now = new Date()): number {
     return this.watchController.watchPoll(now);
   }
+  toolNotice(sortieId: string, message: string, now = new Date()): boolean {
+    return this.watchController.toolNotice(sortieId, message, now);
+  }
   /** Same-connection writes plus external SQLite commits, without scanning events or running integrity checks. */
   dashboardRevision(): string {
     const own = this.db.prepare('SELECT total_changes() AS n').get() as { n: number };
