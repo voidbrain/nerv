@@ -31,6 +31,8 @@ function files() {
     log: join(dir, 'timings.txt'),
     quick: write('quick.test.mjs', "test('quick', () => {});"),
     slow: write('slow.test.mjs', "test('slow', () => new Promise((done) => setTimeout(done, 300)));"),
+    // B-280: a file whose one test is instant but whose process starts late, as on a loaded host; its time counts the start.
+    late: write('late.test.mjs', "await new Promise((done) => setTimeout(done, 600));\ntest('late', () => {});"),
     // Its test passes, but a leaked timer keeps the file's process alive: the run never ends on its own.
     hung: write('hung.test.mjs', `${exitWithOwner()}\ntest('leaks a timer', () => { setInterval(() => {}, 1000); });`),
     // Fails one test (and a subtest) while the hung file, started first, still holds the run.
@@ -101,7 +103,7 @@ async function stopGroup(/** @type {import('node:child_process').ChildProcess} *
 describe('B-118 test timing reporter', () => {
   it('lists each finished file with its time, slowest first, and the run end', () => {
     const f = files();
-    const res = spawnSync(process.execPath, args(f.quick, f.slow), { encoding: 'utf8', env: env(f.log) });
+    const res = spawnSync(process.execPath, args(f.quick, f.slow, f.late), { encoding: 'utf8', env: env(f.log) });
     assert.equal(res.status, 0, res.stderr);
     assert.equal(res.stdout, '', 'the reporter itself prints nothing');
     const { done, unfinished, end } = summarize(readFileSync(f.log, 'utf8'));
