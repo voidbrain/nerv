@@ -46,6 +46,7 @@
     "estimateAgentHours": 2,
     "ownerHours": 0
   },
+  "category": "code",
   "areas": [
     "coding-agents"
   ],

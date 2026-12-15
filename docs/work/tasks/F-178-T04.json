@@ -38,6 +38,7 @@
     "baselineAgentHours": 2,
     "estimateAgentHours": 1.5
   },
+  "category": "code",
   "dependsOn": [
     "F-178-T01",
     "bricks:F-006-T21"

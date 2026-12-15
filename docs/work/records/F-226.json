@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "F-226",
+  "kind": "feature",
+  "title": "nerv update drains coding jobs instead of refusing while any runs",
+  "priority": "P1",
+  "opened": "2026-12-14",
+  "reviewed": "2026-12-14"
+}

@@ -158,6 +158,7 @@
         "test/workshop-summary-areas.browser.mjs",
         "test/workshop-summary-layout.browser.mjs",
         "test/workshop-step-fields.browser.mjs",
+        "test/workshop-proposals.browser.mjs",
         "test/workshop-fold.browser.mjs",
         "test/workshop-eva-area.browser.mjs",
         "test/workshop-explain.browser.mjs",
@@ -206,6 +207,7 @@
         "test/workshop-search-id-hit.browser.mjs",
         "test/workshop-search-tabs.browser.mjs",
         "test/workshop-search.browser.mjs",
+        "test/workshop-queues-side.browser.mjs",
         "test/workshop-side-folds.browser.mjs",
         "test/workshop-side-sticky.browser.mjs",
         "test/workshop-side-toggle.browser.mjs",
@@ -289,6 +291,7 @@
         "test/workshop-area-legend.browser.mjs",
         "test/workshop-area-pick.browser.mjs",
         "test/workshop-baseline.browser.mjs",
+        "test/workshop-plan-scroll.browser.mjs",
         "test/sortable-order.browser.mjs"
       ],
       "families": [
@@ -343,19 +346,11 @@
         "test/workshop-step-panel.browser.mjs",
         "test/workshop-card-menu.browser.mjs",
         "test/workshop-filters.browser.mjs",
-        "test/workshop-river.browser.mjs",
         "test/work-graph.browser.mjs",
         "test/work-graph-parts.browser.mjs",
         "test/card-ids.browser.mjs",
         "test/mobile-viewport.browser.mjs",
-        "test/running-agents.browser.mjs",
-        "test/workshop-river-folds.browser.mjs",
-        "test/workshop-river-mock.browser.mjs",
-        "test/workshop-river-tabs.browser.mjs",
-        "test/workshop-river-phone-height.browser.mjs",
-        "test/workshop-mock.browser.mjs",
-        "test/timeline-step-cards.browser.mjs",
-        "test/workshop-runner.browser.mjs"
+        "test/running-agents.browser.mjs"
       ],
       "families": [
         "workshop-graph",
@@ -381,11 +376,30 @@
         "test/simple-page-language.browser.mjs",
         "test/health-diagnostics.browser.mjs",
         "test/reminders-inbox.browser.mjs",
-        "test/workshop-river-panels.browser.mjs"
+        "test/workshop-river-panels.browser.mjs",
+        "test/workshop-mock.browser.mjs",
+        "test/timeline-step-cards.browser.mjs",
+        "test/workshop-runner.browser.mjs"
       ],
       "families": [
         "dashboard-operator",
         "waiting-state",
+        "accessibility",
+        "workshop-graph"
+      ],
+      "minimumTests": 2
+    },
+    {
+      "id": "browser-workshop-h",
+      "files": [
+        "test/workshop-river.browser.mjs",
+        "test/workshop-river-folds.browser.mjs",
+        "test/workshop-river-mock.browser.mjs",
+        "test/workshop-river-tabs.browser.mjs",
+        "test/workshop-river-phone-height.browser.mjs"
+      ],
+      "families": [
+        "workshop-river",
         "accessibility"
       ],
       "minimumTests": 2

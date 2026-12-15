@@ -39,5 +39,6 @@
     "actualSource": "stated",
     "baselineAgentHours": 0.5,
     "estimateAgentHours": 0.5
-  }
+  },
+  "category": "code"
 }
