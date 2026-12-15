@@ -408,8 +408,9 @@ test('F-006-T07: 2-node scheduler join runs job on worker X using remote inferen
 
     // F-006-T27: a P3 placement probe with Misato's own system message crosses the whole join: NERV-02's HTTP route
     // -> probe -> NERV-02 runtime -> WorkerLink -> NERV-01 receiver -> its model. B-341: she gets her tools grouped by
-    // subject, so the probe sends her largest usual message: the two biggest subjects read in full.
-    const history = ['agency', 'reminders'].map((subject) => ({
+    // subject, so the probe sends a large message: three big subjects read in full (B-420 trimmed the tool docs, and
+    // two subjects no longer reach the 16,000 bytes and the 2 x 2,048 input tokens this probe is about).
+    const history = ['agency', 'reminders', 'docs'].map((subject) => ({
       tool: 'tools.read',
       args: { subject },
       outcome: 'grant' as const,
