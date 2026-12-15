@@ -62,3 +62,12 @@ test('native-macos does not run on pull requests: it is not in ci.yml and native
     'a newer push replaces a waiting run, never one in progress',
   );
 });
+
+// B-272-T04: a red native-macos run on main must be seen without someone looking. The harness tools (ci-status,
+// check:freshness; 🦺 Harness F-146) read the workflows named in mainWorkflows; NERV names native.yml there.
+test('CI status and freshness watch native.yml on main (B-272-T04)', () => {
+  const settings = JSON.parse(readFileSync('.harness.json', 'utf8'));
+  assert.ok(Array.isArray(settings.mainWorkflows), '.harness.json has a mainWorkflows list');
+  assert.ok(settings.mainWorkflows.includes('native.yml'), 'mainWorkflows names native.yml');
+  assert.ok(existsSync('.github/workflows/native.yml'), 'the named workflow exists');
+});
