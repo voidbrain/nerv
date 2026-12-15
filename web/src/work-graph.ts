@@ -79,7 +79,7 @@ import {
 import type { WorkshopViews } from '../../src/order-draft.ts';
 import { WorkshopViewsStore } from './workshop-views.ts';
 import { areaPositions, type WorkshopArea } from '../../src/workshop-areas.ts';
-import { turnLines, yourTurn } from '../../src/workshop-turn.ts';
+import { skippedTwice, turnLines, yourTurn, type SkippedTwiceEntry } from '../../src/workshop-turn.ts';
 import {
   orderAfterPositions,
   positionsAfterMove,
@@ -555,7 +555,7 @@ function readRiverLines(): boolean {
               }
             </select>
           </label>
-          <ng-template #turnRow let-n let-why="why">
+          <ng-template #turnRow let-n let-why="why" let-agent="agent">
                 <button
                   type="button"
                   class="wg-node wg-list-row"
@@ -570,9 +570,10 @@ function readRiverLines(): boolean {
                   <span class="wg-list-icon" aria-hidden="true">{{ r && r.mark !== r.name ? r.mark : '' }}</span>
                   <span class="wg-list-project">{{ r?.name ?? n.repo }}</span>
                   <span class="wg-node-id">{{ n.stepId }}</span>
+                  <!-- F-185-T19: an agent step skipped twice has no owner kind to name. -->
                   <span class="wg-list-kind"
-                    ><span data-testid="owner-face" aria-hidden="true">{{ ownerFace(n.ownerKind) }}</span>
-                    {{ kindWord(n.ownerKind ?? '') }}</span
+                    >@if (!agent) {<span data-testid="owner-face" aria-hidden="true">{{ ownerFace(n.ownerKind) }}</span>
+                    {{ kindWord(n.ownerKind ?? '') }}}</span
                   >
                   <span class="wg-node-title" [title]="n.title">@for (part of titleParts(n.title); track $index) {@if (part.mark) {<mark>{{ part.text }}</mark>} @else {{{ part.text }}}}</span>
                   <span class="wg-list-area">{{ areaName(n) }}</span>
@@ -612,6 +613,16 @@ function readRiverLines(): boolean {
                   </span>
                 }
           </ng-template>
+          <!-- F-185-T19: a step its queue skipped twice in a row waits on the owner, with the latest skip's reason. -->
+          @if (turnSkipped().length) {
+            <bx-disclosure data-testid="wg-turn-skipped" [summary]="t().wgTurnSkipped + ' (' + turnSkipped().length + ')'" [open]="true">
+              <ul class="wg-list wg-turn-cards" [attr.aria-label]="t().wgTurnSkipped">
+                @for (s of turnSkipped(); track s.node.id) {
+                  <li><ng-container *ngTemplateOutlet="turnRow; context: { $implicit: s.node, agent: true, why: t().wgTurnSkippedWhy.replace('{reason}', s.reason ?? t().wgTurnSkippedNoReason) }" /></li>
+                }
+              </ul>
+            </bx-disclosure>
+          }
           <bx-disclosure
             data-testid="wg-turn-now"
             [summary]="t().wgTurnNow + ' (' + turn().now.length + ')'"
@@ -3780,6 +3791,19 @@ export class WorkGraphView {
     const t = yourTurn(this.graph().nodes, this.order());
     return { now: t.now.filter(keep), waiting: t.waiting.filter((w) => keep(w.node)), blocked: t.blocked.filter(keep) };
   });
+  /** F-185-T19: the steps a queue skipped twice in a row (GET /api/live-index/queue-batches), read for Your turn. */
+  private readonly skippedEntries = signal<readonly SkippedTwiceEntry[]>([]);
+  protected readonly turnSkipped = computed(() =>
+    skippedTwice(this.graph().nodes, this.skippedEntries(), this.order()).filter((s) => !this.hidden(s.node)),
+  );
+  private async readSkippedTwice(): Promise<void> {
+    try {
+      const r = (await this.session.request('live-index/queue-batches')) as { skippedTwice?: SkippedTwiceEntry[] };
+      this.skippedEntries.set(r.skippedTwice ?? []);
+    } catch {
+      /* Not read: Your turn shows no skipped steps. */
+    }
+  }
   /**
    * F-164-T82: Waiting and Blocked drawn by bricks' bx-work-graph when their steps wait on unfinished steps: the steps
    * waited on outside the group first, dimmed, then the group's; a line per dependency. No lines: the grid stays.
@@ -3961,6 +3985,10 @@ export class WorkGraphView {
   constructor() {
     void this.viewsStore.read();
     void this.readNotes();
+    // F-185-T19: Your turn reads the steps skipped twice when it shows.
+    effect(() => {
+      if (this.todo()) untracked(() => void this.readSkippedTwice());
+    });
     // Lines go on a canvas: one element under every card, so no line ever sits partly under a card's text.
     afterRenderEffect(() => {
       this.drawn();

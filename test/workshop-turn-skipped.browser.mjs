@@ -57,7 +57,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
     q.progress(1, 'alpha:F-002-T01', { state: 'skipped', note: 'waits on a design' }, at);
     q.progress(1, 'alpha:F-002-T02', { state: 'skipped', note: 'flaky test' }, at);
     q.sweep(1, 'skipped', 'nothing landed', at);
-    q.report(1, 'Landed: none', at);
+    q.report(1, 'Landed: none\nFailed: none\nWaiting on the owner: none\nNext batch: none', at);
     q.freeze(1, ['alpha:F-002-T01', 'alpha:F-002-T02'], at);
     q.progress(1, 'alpha:F-002-T01', { state: 'skipped', note: 'needs a design decision' }, at);
     q.progress(1, 'alpha:F-002-T02', { state: 'done', pr: 4 }, at);

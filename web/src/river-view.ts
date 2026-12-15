@@ -33,12 +33,14 @@ import {
 } from '@voidbrain/bricks/components';
 import {
   riverBlocks,
+  riverCarries,
   riverFind,
   riverPast,
   riverPlan,
   riverPool,
   riverTimes,
   shownSteps,
+  type CarryBatch,
   type KeptStep,
   type PastBatchInput,
   type RiverStepTime,
@@ -284,6 +286,7 @@ function storedFlag(key: string): boolean {
         [queueMenus]="true"
         (queueMenu)="openQueueMenu($event.id, $event.x, $event.y)"
         (stepOpen)="openPoolStep($event)"
+        (itemSelect)="goToBatch($event.batch)"
         (stepMenu)="assign()?.openAt($event.id, $event.x, $event.y)"
       />
       @if (planOpen() || (wide() && !picked())) {
@@ -640,6 +643,8 @@ export class RiverView {
   protected readonly now = Date.now();
   /** F-181-T07: each queue's batch as NERV's queue state keeps it; empty until the service answers. */
   private readonly kept = signal<ReadonlyMap<number, readonly KeptStep[]>>(new Map());
+  /** F-185-T19: each queue's store batch with its number and its steps' notes, for the carried steps' links. */
+  private readonly storeBatches = signal<readonly CarryBatch[]>([]);
   /** F-181-T31: the store's batches before each queue's latest that ended in the last day. */
   private readonly pastKept = signal<readonly PastBatchInput[]>([]);
   /** B-330: each store batch's frozen time (ms), by queue. */
@@ -785,10 +790,11 @@ export class RiverView {
             r as {
               batches?: {
                 queue: number;
+                batch: number;
                 frozen: string;
                 note?: string;
                 prWait?: PrWait | null;
-                steps: (KeptStep & { brief?: string })[];
+                steps: (KeptStep & { brief?: string; note?: string | null })[];
                 agent?: QueueAgent | null;
               }[];
             }
@@ -799,6 +805,9 @@ export class RiverView {
           new Map(batches.flatMap((b) => b.steps.flatMap((s) => (s.brief ? [[s.step, s.brief] as const] : [])))),
         );
         this.kept.set(new Map(batches.map((b) => [b.queue, b.steps])));
+        this.storeBatches.set(
+          batches.map((b) => ({ id: `q${b.queue}-b1`, queue: b.queue, batch: b.batch, steps: b.steps })),
+        );
         this.frozenAt.set(new Map(batches.map((b) => [b.queue, Date.parse(b.frozen)])));
         this.agents.set(new Map(batches.flatMap((b) => (b.agent ? [[b.queue, b.agent] as const] : []))));
         this.pastKept.set((r as { past?: PastBatchInput[] }).past ?? []);
@@ -1113,11 +1122,64 @@ export class RiverView {
    * F-181-T31: the store's finished batches in the past, each under the landed train that carried its PRs (🧱 Bricks
    * RiverBatch train), labelled with its store number ("A·12"), one tick per step; one in no train stays in the past.
    */
+  private readonly pastList = computed(() => riverPast(this.pastKept(), this.landing(), this.settings().queues));
+  /**
+   * F-185-T19: the links between a skipped step and the next batch of its queue that took it, among the past and
+   * running batches the River draws (🧱 Bricks:F-033-T14).
+   */
+  private readonly carries = computed(() => {
+    const shown = new Set([
+      ...this.pastList().map((b) => b.id),
+      ...this.plan()
+        .filter((b) => b.zone === 'running')
+        .map((b) => b.id),
+    ]);
+    const all = riverCarries([
+      ...this.pastKept().map((b) => ({
+        id: `q${b.queue}-p${b.batch}`,
+        queue: b.queue,
+        batch: b.batch,
+        steps: b.steps,
+      })),
+      ...this.storeBatches(),
+    ]);
+    return new Map(
+      [...all]
+        .filter(([id]) => shown.has(id))
+        .map(([id, steps]) => [
+          id,
+          new Map(
+            [...steps].map(([step, c]) => [
+              step,
+              {
+                ...(c.from && shown.has(c.from.batch) ? { from: c.from } : {}),
+                ...(c.to && shown.has(c.to) ? { to: c.to } : {}),
+              },
+            ]),
+          ),
+        ]),
+    );
+  });
+  /** F-185-T19: a carry link's batch as the band labels it: a past batch by its store number, a running one by its round. */
+  private carryLabel(id: string): string {
+    const m = /^q(\d+)-([pb])(\d+)$/.exec(id);
+    return m ? `${queueLetter(Number(m[1]))}·${m[3]}` : id;
+  }
+  /** F-185-T19: a carried step's link or skipped step's link selects the other batch and brings it into view. */
+  protected goToBatch(id: string): void {
+    this.selected.set(id);
+    setTimeout(() =>
+      this.host.nativeElement
+        .querySelector(`[data-batch-id="${CSS.escape(id)}"]`)
+        ?.scrollIntoView({ block: 'nearest' }),
+    );
+  }
   private readonly pastBands = computed((): RiverBatch[] => {
     const repos = this.repos();
     const areas = this.areas();
     const byId = new Map(this.nodes().map((n) => [n.id, n]));
-    return riverPast(this.pastKept(), this.landing(), this.settings().queues).map((b) => ({
+    const carries = this.carries();
+    return this.pastList().map((b) => ({
       id: b.id,
       label: `${queueLetter(b.queue)}·${b.batch}`,
       queue: this.queueNames()[b.queue - 1]!,
@@ -1130,11 +1192,15 @@ export class RiverView {
       ...(b.train ? { train: b.train } : {}),
       steps: b.steps.map((s) => {
         const n = byId.get(s.id);
+        // F-185-T19: a skipped step says why (↷), and where it went when its queue's next batch took it.
+        const to = carries.get(b.id)?.get(s.id)?.to;
         return {
           id: refName(repos, s.id),
           area: n ? workGraphAreaStyle(n.area, areas) : null,
           state:
             s.state === 'done' ? ('done' as const) : s.state === 'skipped' ? ('skipped' as const) : ('todo' as const),
+          ...(s.reason ? { reason: s.reason } : {}),
+          ...(to ? { carriedTo: { id: to, label: this.carryLabel(to) } } : {}),
         };
       }),
     }));
@@ -1159,7 +1225,10 @@ export class RiverView {
     const active = this.activeStep();
     const landing = this.trains().some((x) => !x.landed);
     const kinds = stepCategoryWords(t);
+    const carries = this.carries();
     return plan.map((b) => {
+      // F-185-T19: a step its queue carried from an earlier batch says from where, and why it was skipped there.
+      const from = (id: string) => carries.get(b.id)?.get(id)?.from;
       // F-181-T33 (the mock): a folded queue draws one icon per step (done, running now, to do, the owner's, a
       // "you" mark on an agent step that waits on one); a stacked queue lists its open steps as cards (B-338).
       const folded = this.folded().includes(b.queue);
@@ -1188,6 +1257,9 @@ export class RiverView {
               state: s.done ? ('done' as const) : active.get(b.id) === s.id ? ('running' as const) : ('todo' as const),
               owner: s.owner,
               waitsOnOwner: !s.owner && s.waitsOnOwner,
+              ...(from(s.id)
+                ? { carriedFrom: { id: from(s.id)!.batch, label: this.carryLabel(from(s.id)!.batch) } }
+                : {}),
             }))
           : // B-338: each open step as a full card (project, ID with its project's name, B-295, title), never a bare
             // icon row: Bricks draws one icon per step for any step with a state, so none is given; the done steps are
@@ -1217,6 +1289,13 @@ export class RiverView {
                   // The owner's marks (owner 2026-12-10) in words on the card: an agent step waiting on one.
                   meta: [
                     ...(face ? [face] : kind ? [kinds[kind].toLocaleLowerCase(this.language())] : []),
+                    // F-185-T19: a carried step's card says from where and why it was skipped there.
+                    ...(from(s.id)
+                      ? [
+                          t.rvCarriedFrom.replace('{batch}', this.carryLabel(from(s.id)!.batch)),
+                          ...(from(s.id)!.reason ? [t.rvCarriedWhy.replace('{reason}', from(s.id)!.reason!)] : []),
+                        ]
+                      : []),
                     // F-166-T37: a done card says done in place of its waits, hours and finish, as the group panel.
                     ...(s.done
                       ? [t.rvBandDone]
@@ -1596,6 +1675,12 @@ export class RiverView {
         owner: t.rvBandOwner,
         waitsOnOwner: t.rvBandWaitsOnOwner,
         you: t.rvBandYou,
+        // F-185-T19: a skipped step and its carried twin (🧱 Bricks:F-033-T14).
+        skipped: t.rvBandSkipped,
+        skippedCount: t.rvBandSkippedCount,
+        of: t.rvBandOf,
+        from: t.rvBandFrom,
+        to: t.rvBandTo,
       },
       // B-368: a store batch with every step done or skipped reads Finished until its sweep.
       status: { running: t.rvRunning, waiting: t.rvWaiting, done: t.rvFinished, blocked: t.rvBlocked },

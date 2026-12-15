@@ -817,6 +817,8 @@ export function makeServer(
         reply(200, {
           batches: store.queueBatches().map((b) => ({ ...b, prWait: store.queuePrWait?.(b) ?? null })),
           past: store.queuePast?.() ?? [],
+          // F-185-T19: the steps a queue skipped twice in a row, for Your turn.
+          skippedTwice: store.queues?.().skippedTwice() ?? [],
         });
       } else if (path === '/api/live-index/baselines') {
         // F-170-T04: the forecast's baselines, saved by hand or on a committed reorder; one read with ?id=.
