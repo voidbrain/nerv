@@ -60,7 +60,11 @@ export interface CodingJobDeps {
    * F-128-T04: the context window each job is admitted against (config first, then the model's reported length);
    * undefined refuses the job. Absent, jobs run unadmitted (tests that do not exercise admission).
    */
-  contextWindow?: (agent: CodingJobAgent, model: string | undefined) => Promise<number | undefined>;
+  contextWindow?: (
+    agent: CodingJobAgent,
+    model: string | undefined,
+    signal: AbortSignal,
+  ) => Promise<number | undefined>;
   /** F-224: makes the job's Open PR card (once per job); absent, the owner opens it from the job view. */
   proposePr?: (proposal: CodingPrProposal) => void;
 }
@@ -216,9 +220,14 @@ export class CodingJobs {
   }
 
   /** F-128-T04: the route a job is admitted against; a window no source knows refuses the job, naming the setting. */
-  private async routeFor(agent: CodingJobAgent, model: string | undefined): Promise<CodingRoute | undefined> {
+  private async routeFor(
+    agent: CodingJobAgent,
+    model: string | undefined,
+    signal: AbortSignal,
+  ): Promise<CodingRoute | undefined> {
     if (!this.deps.contextWindow) return undefined;
-    const contextTokens = await this.deps.contextWindow(agent, model);
+    const contextTokens = await this.deps.contextWindow(agent, model, signal);
+    if (signal.aborted) throw new Error('Cancelled before the agent started.');
     if (contextTokens === undefined)
       throw new Error(
         `Coding route refused: the context window of ${agent}${model ? ' ' + model : ''} is not known; set it in ` +
@@ -273,7 +282,7 @@ export class CodingJobs {
       output.end();
       this.controllers.delete(runId);
     };
-    const run = this.routeFor(input.agent, input.model)
+    const run = this.routeFor(input.agent, input.model, controller.signal)
       .then((route) =>
         runCodingJobInWorktree(
           { repoId: repo.id, jobId, prompt: input.prompt },

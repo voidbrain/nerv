@@ -9,12 +9,13 @@ import { readConfig } from '../src/config.ts';
 const OLLAMA = 'http://127.0.0.1:11434/v1';
 /** A fake Ollama /api/show that reports a context length for one model only. */
 const show =
-  (model: string, contextLength: number, seen: string[] = []): typeof fetch =>
+  (model: string, contextLength: number, seen: string[] = [], parameters?: string): typeof fetch =>
   async (url, init) => {
     seen.push(String(url));
     const asked = (JSON.parse(String(init?.body)) as { model: string }).model;
     if (asked !== model) return new Response('{"error":"model not found"}', { status: 404 });
     return Response.json({
+      ...(parameters === undefined ? {} : { parameters }),
       model_info: { 'general.architecture': 'qwen3moe', 'qwen3moe.context_length': contextLength },
     });
   };
@@ -49,6 +50,37 @@ describe('F-128-T04 a coding route context window (owner "c", 2026-12-15)', () =
       'a model Ollama does not know has no window',
     );
     assert.equal(await codingContextWindow('opencode', 'qwen3-coder:30b', {}), undefined, 'no Ollama, no window');
+  });
+
+  it('takes the num_ctx Ollama serves the model with over its maximum context_length', async () => {
+    const served = await codingContextWindow('opencode', 'qwen3-coder:30b', {
+      ollamaUrl: OLLAMA,
+      fetch: show(
+        'qwen3-coder:30b',
+        262_144,
+        [],
+        'temperature 0.7\nnum_ctx                        32768\nstop "<|im_end|>"',
+      ),
+    });
+    assert.equal(served, 32_768);
+    const noNumCtx = await codingContextWindow('opencode', 'qwen3-coder:30b', {
+      ollamaUrl: OLLAMA,
+      fetch: show('qwen3-coder:30b', 262_144, [], 'temperature 0.7'),
+    });
+    assert.equal(noNumCtx, 262_144, 'without num_ctx the reported maximum is the window');
+  });
+
+  it('a cancelled job stops the /api/show lookup at once', async () => {
+    const controller = new AbortController();
+    const hanging: typeof fetch = (_url, init) =>
+      new Promise((_done, fail) => init?.signal?.addEventListener('abort', () => fail(new Error('aborted'))));
+    const lookup = codingContextWindow('opencode', 'qwen3-coder:30b', {
+      ollamaUrl: OLLAMA,
+      fetch: hanging,
+      signal: controller.signal,
+    });
+    controller.abort();
+    assert.equal(await lookup, undefined);
   });
 
   it('gives claude, claude-sdk and codex their fixed known window', async () => {
@@ -86,8 +118,16 @@ describe('F-128-T04 config codingContextWindows', () => {
     assert.deepEqual(read({ codingContextWindows: windows }).codingContextWindows, windows);
   });
 
-  it('refuses an unknown agent, a window that is not a positive whole number and a list', () => {
-    for (const bad of [{ gpt: { default: 1000 } }, { codex: { m: 0 } }, { codex: { m: 1.5 } }, { codex: [1] }, [1]])
+  it('refuses an unknown agent, a window that is not a whole number from 1 to 10,000,000 and a list', () => {
+    for (const bad of [
+      { gpt: { default: 1000 } },
+      { codex: { m: 0 } },
+      { codex: { m: 1.5 } },
+      { codex: { m: 1e300 } },
+      { codex: { m: 10_000_001 } },
+      { codex: [1] },
+      [1],
+    ])
       assert.throws(() => read({ codingContextWindows: bad }), /Invalid codingContextWindows/);
   });
 });

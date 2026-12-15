@@ -3,7 +3,10 @@ import { CODING_AGENTS, type CodingJobAgent } from './coding-agents.ts';
 /**
  * F-128-T04: where a coding route's context window comes from (owner, 2026-12-15: "c"): the config.json value for the
  * agent and model when set (`codingContextWindows.<agent>.<model>`, `default` for a job with no model), else the
- * model's reported length: Ollama /api/show for a local model, a fixed known window for claude and codex.
+ * model's reported length: Ollama /api/show for a local model, a fixed known window for claude and codex. Ollama serves a
+ * model with its `num_ctx` (Modelfile or OLLAMA_CONTEXT_LENGTH), often far below its maximum, so /api/show's num_ctx
+ * comes first; without one the model's `<architecture>.context_length` is taken, which can overstate the window a
+ * server default (OLLAMA_CONTEXT_LENGTH, not in /api/show) gives it: set codingContextWindows for such a model.
  */
 export type CodingContextWindows = Partial<Record<CodingJobAgent, Record<string, number>>>;
 
@@ -15,7 +18,12 @@ export interface CodingWindowSources {
   /** The local Ollama route's base URL (config models.local.baseUrl); a trailing /v1 is dropped. */
   ollamaUrl?: string;
   fetch?: typeof fetch;
+  /** The job's cancel: a stopped job ends the lookup at once. */
+  signal?: AbortSignal;
 }
+
+/** The largest window config.json may name, in tokens. */
+export const MAX_CODING_WINDOW = 10_000_000;
 
 /** The window a coding job on this agent and model is admitted against; undefined when no source knows it. */
 export async function codingContextWindow(
@@ -33,11 +41,14 @@ export async function codingContextWindow(
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ model }),
-      signal: AbortSignal.timeout(5000),
+      signal: sources.signal ? AbortSignal.any([AbortSignal.timeout(5000), sources.signal]) : AbortSignal.timeout(5000),
       redirect: 'error',
     });
     if (!res.ok) return undefined;
-    const info = ((await res.json()) as { model_info?: Record<string, unknown> }).model_info ?? {};
+    const shown = (await res.json()) as { parameters?: unknown; model_info?: Record<string, unknown> };
+    const numCtx = typeof shown.parameters === 'string' ? /^num_ctx\s+(\d+)\s*$/m.exec(shown.parameters) : null;
+    if (numCtx) return Number(numCtx[1]);
+    const info = shown.model_info ?? {};
     const length = info[`${String(info['general.architecture'])}.context_length`];
     return typeof length === 'number' && Number.isInteger(length) && length > 0 ? length : undefined;
   } catch {
@@ -54,11 +65,13 @@ export function validateCodingContextWindows(raw: unknown): CodingContextWindows
       ([agent, models]) =>
         (CODING_AGENTS as readonly string[]).includes(agent) &&
         isRecord(models) &&
-        Object.values(models).every((n) => typeof n === 'number' && Number.isInteger(n) && n > 0),
+        Object.values(models).every(
+          (n) => typeof n === 'number' && Number.isInteger(n) && n > 0 && n <= MAX_CODING_WINDOW,
+        ),
     );
   if (!ok)
     throw new Error(
-      `Invalid codingContextWindows: {"<agent>": {"<model or default>": tokens}} with agents ${CODING_AGENTS.join(', ')} and positive whole numbers.`,
+      `Invalid codingContextWindows: {"<agent>": {"<model or default>": tokens}} with agents ${CODING_AGENTS.join(', ')} and whole numbers from 1 to ${MAX_CODING_WINDOW.toLocaleString('en-US')}.`,
     );
   return structuredClone(raw) as CodingContextWindows;
 }

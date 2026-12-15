@@ -273,11 +273,12 @@ export class Store {
           .run(randomUUID(), message, new Date().toISOString()),
       sessionLimits: this.sessionLimits,
       // F-128-T04: every job is admitted against its route's window: config first, then the reported length.
-      contextWindow: (agent, model) => {
+      contextWindow: (agent, model, signal) => {
         const config = readConfig(home);
         return codingContextWindow(agent, model, {
           ...(config.codingContextWindows ? { configured: config.codingContextWindows } : {}),
           ...(config.models.local ? { ollamaUrl: config.models.local.baseUrl } : {}),
+          signal,
         });
       },
       packageAllowlist: () => readConfig(home).codingPackages ?? [],
