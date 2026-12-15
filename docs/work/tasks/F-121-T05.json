@@ -44,6 +44,10 @@
     {
       "pr": 1458,
       "note": "planned"
+    },
+    {
+      "pr": 1736,
+      "note": "implemented (Queue NF)"
     }
   ],
   "areas": [
