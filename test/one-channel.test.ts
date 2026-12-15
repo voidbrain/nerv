@@ -497,6 +497,16 @@ test(
         'the main base gone: answered here, in the sortie opened when it was forwarded',
       );
       assert.equal((await b.sorties())[0]!.id, local.sortieId);
+      // B-329: Tabgha's port was picked free at the start and is bound only now; on a busy runner another test's
+      // server took it meanwhile, KajiLink.start logged the failed listen and the request below met that server (404).
+      const intruder = httpServer((_req, res) => {
+        res.writeHead(404);
+        res.end();
+      });
+      await new Promise<void>((done) => {
+        intruder.once('error', () => done());
+        intruder.listen(pb, '127.0.0.1', done);
+      });
       // Only the main base takes requests: Tabgha refuses one signed by Neo Tokyo-3.
       const lb2 = new KajiLink({
         baseId: 'NERV-02',
@@ -520,6 +530,7 @@ test(
         assert.equal(res.status, 409);
       } finally {
         await lb2.stop();
+        if (intruder.listening) await new Promise<void>((done) => intruder.close(() => done()));
       }
     } finally {
       await la.stop();
