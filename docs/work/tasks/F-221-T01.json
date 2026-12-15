@@ -53,5 +53,12 @@
   ],
   "areas": [
     "workshop-and-planning"
+  ],
+  "relates": [
+    {
+      "step": "F-164-T92",
+      "kind": "distinct",
+      "why": "One split (owner 2026-12-14, \"ok split T92 T93\"): F-164-T92 is part a, the queue state, failure causes and retry and wait rules as plain TypeScript in src/ with fake-runner unit tests; F-221-T01 is part b, wiring them into the QueueSupervisor with the inbox message and the join test. They share words because b uses what a builds; neither repeats the other"
+    }
   ]
 }
