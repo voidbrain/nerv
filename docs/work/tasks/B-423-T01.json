@@ -33,7 +33,12 @@
     "agentHours": 2
   },
   "category": "code",
-  "prs": [],
+  "prs": [
+    {
+      "pr": 1806,
+      "note": "recorded"
+    }
+  ],
   "areas": [
     "backlog-integration"
   ]
