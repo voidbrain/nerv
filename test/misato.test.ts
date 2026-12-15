@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { createHash, generateKeyPairSync } from 'node:crypto';
 import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
+import { execFileSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { delimiter, join } from 'node:path';
 import {
@@ -1471,6 +1472,228 @@ test('F-121-T04: "stampa i piedini di Wisp" with NERV-02 as the slicing base: th
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+/** F-121-T05: a fake MCP server over HTTP with read-only tools; `answer` returns the structured answer or throws. */
+async function fakeMcp(
+  name: string,
+  tools: string[],
+  answer: (tool: string, args: Record<string, unknown>) => unknown,
+) {
+  const calls: { tool: string; args: Record<string, unknown> }[] = [];
+  const s = createServer((req, res) => {
+    let raw = '';
+    req
+      .on('data', (d) => (raw += d))
+      .on('end', () => {
+        const m = JSON.parse(raw) as {
+          id?: number;
+          method: string;
+          params?: { name?: string; arguments?: Record<string, unknown> };
+        };
+        if (m.id === undefined) {
+          res.statusCode = 202;
+          return res.end();
+        }
+        const json = (result: unknown) => {
+          res.setHeader('content-type', 'application/json');
+          res.end(JSON.stringify({ jsonrpc: '2.0', id: m.id, result }));
+        };
+        if (m.method === 'initialize')
+          return json({ protocolVersion: '2025-06-18', capabilities: { tools: {} }, serverInfo: { name } });
+        if (m.method === 'tools/list')
+          return json({
+            tools: tools.map((t) => ({
+              name: t,
+              description: `${name} ${t}, invented.`,
+              inputSchema: { type: 'object', properties: {} },
+              annotations: { readOnlyHint: true, destructiveHint: false },
+            })),
+          });
+        const tool = m.params!.name!,
+          args = m.params!.arguments ?? {};
+        calls.push({ tool, args });
+        try {
+          const a = answer(tool, args);
+          json({ content: [{ type: 'text', text: JSON.stringify(a) }], structuredContent: a });
+        } catch (e) {
+          json({ isError: true, content: [{ type: 'text', text: (e as Error).message }] });
+        }
+      });
+  });
+  await new Promise<void>((d) => s.listen(0, '127.0.0.1', d));
+  return {
+    url: `http://127.0.0.1:${(s.address() as { port: number }).port}/mcp`,
+    calls,
+    close: () =>
+      new Promise<void>((d) => {
+        s.close(() => d());
+        s.closeAllConnections();
+      }),
+  };
+}
+
+test(
+  'F-121-T05: "print Smoke\'s left foot" reads the build from FPVBuddy and the part file from Blueprints, slices it and waits on the hand-off card; an unknown part or an unreachable server slices nothing',
+  { skip: process.platform === 'win32' ? 'a #! script on PATH cannot run on Windows' : false, timeout: 90_000 },
+  async () => {
+    const foot = Buffer.from('solid left foot\nendsolid left foot\n');
+    const sha = `sha256:${createHash('sha256').update(foot).digest('hex')}`;
+    const fpv = await fakeMcp('fpvbuddy', ['get_drone'], (_tool, args) => {
+      if (args.drone !== 'Smoke') throw new Error(`Drone not found: ${String(args.drone)}`);
+      return {
+        drone: { id: 'd1', name: 'Smoke', colour: 'orange', blueprint: { id: 'toy-quad', version: '5.1' } },
+        parts: [],
+      };
+    });
+    const part = (id: string, name: string, side: string, positions: string[]) => ({
+      part: id,
+      name,
+      revision: 1,
+      qty: 1,
+      positions,
+      material: 'TPU',
+      side,
+      printProfile: 'Test TPU 0.4',
+      files: [
+        { name: `${id}.step`, sha256: sha, path: '/hidden' },
+        { name: `${id}.stl`, sha256: sha, path: '/hidden' },
+      ],
+    });
+    const parts = [part('foot-left', 'foot', 'left', ['m3', 'm4']), part('foot-right', 'foot', 'right', ['m1', 'm2'])];
+    const bp = await fakeMcp('blueprints', ['blueprint_lookup', 'part_file'], (tool, args) => {
+      if (tool === 'blueprint_lookup')
+        return {
+          blueprint: 'toy-quad',
+          version: '5.1',
+          printed: parts.map(({ side: _s, printProfile: _p, files: _f, ...p }) => p),
+          bought: [],
+        };
+      const p = parts.find((x) => x.part === args.part);
+      if (!p) throw new Error('no printed part matches');
+      const files = p.files.map((f) => (f.name === args.bytesOf ? { ...f, base64: foot.toString('base64') } : f));
+      return { ...p, files };
+    });
+    const bin = mkdtempSync(join(tmpdir(), 'nerv-fake-slicer-'));
+    writeFileSync(
+      join(bin, 'bambu-studio'),
+      [
+        `#!${process.execPath}`,
+        "const { writeFileSync } = require('node:fs');",
+        'const args = process.argv.slice(2);',
+        "writeFileSync(args[args.indexOf('--export-3mf') + 1], 'PK-sliced');",
+        "console.log('estimated printing time: 21m');",
+        "console.log('total filament used [g] = 3.5');",
+      ].join('\n'),
+      { mode: 0o755 },
+    );
+    const path = process.env.PATH;
+    process.env.PATH = `${bin}${delimiter}${path ?? ''}`;
+    const cli = (home: string, ...a: string[]) =>
+      execFileSync(process.execPath, ['src/cli.ts', ...a], {
+        env: { ...process.env, NERV_HOME: home, NERV_PORT: '9' },
+      });
+    const setup = (home: string) => {
+      writeFileSync(
+        join(home, 'slicer-profiles.json'),
+        JSON.stringify([
+          { name: 'Test TPU 0.4', machineProfile: 'test-machine.json', materialProfile: 'test-tpu.json' },
+        ]),
+      );
+      cli(home, 'tools', 'add', 'fpvbuddy', fpv.url);
+      cli(home, 'tools', 'add', 'blueprints', bp.url);
+      cli(home, 'tools', 'grant', 'fpvbuddy/get_drone');
+      cli(home, 'tools', 'grant', 'blueprints/blueprint_lookup');
+      cli(home, 'tools', 'grant', 'blueprints/part_file');
+    };
+    try {
+      await agent(
+        [
+          '{"action":{"tool":"fleet.print","args":{"phrase":"print Smoke\'s left foot"}}}',
+          (prompt) => JSON.stringify({ action: { tool: 'bambu.handoff', args: handoffIn(prompt) } }),
+          '{"action":{"tool":"fleet.print","args":{"phrase":"print Smoke\'s foot"}}}',
+          '{"reply":"Which foot?"}',
+          '{"action":{"tool":"fleet.print","args":{"phrase":"print Smoke\'s canopy"}}}',
+          '{"reply":"No canopy."}',
+          '{"action":{"tool":"fleet.print","args":{"phrase":"print Smoke\'s left foot"}}}',
+          '{"reply":"Blueprints is down."}',
+        ],
+        async (runtime, _m, _base, _headers, home) => {
+          const chat = await runtime.chat("print Smoke's left foot");
+          assert.deepEqual(
+            chat.steps.map((step) => [step.tool, step.outcome]),
+            [
+              ['fleet.print', 'grant'],
+              ['bambu.handoff', 'approval'],
+            ],
+          );
+          const sliced = chat.steps[0]!.result as { reply: string; handoff: Record<string, unknown> };
+          for (const text of [
+            'foot for Smoke (toy-quad 5.1)',
+            'foot-left.stl',
+            '1 print',
+            'Test TPU 0.4',
+            'TPU, orange',
+            '21m',
+          ])
+            assert.ok(sliced.reply.includes(text), `${text} in: ${sliced.reply}`);
+          assert.equal(sliced.handoff.sourceFile, 'blueprints/toy-quad/foot-left.stl');
+          assert.deepEqual(
+            bp.calls.at(-1),
+            {
+              tool: 'part_file',
+              args: { blueprint: 'toy-quad', version: '5.1', part: 'foot-left', bytesOf: 'foot-left.stl' },
+            },
+            'only the chosen file is asked for its bytes',
+          );
+          const cards = await runtime.approvals();
+          assert.equal(cards.length, 1);
+          assert.equal(cards[0]!.card.tool, 'bambu.handoff');
+          assert.deepEqual(cards[0]!.card.args, sliced.handoff);
+          assert.equal(existsSync(join(home, 'bambu-launches.log')), false, 'nothing opens before the owner approves');
+
+          // Two feet and no side: asked which, nothing sliced.
+          const which = (await runtime.chat("print Smoke's foot")).steps[0]!.result as {
+            reply: string;
+            needsAnswer?: boolean;
+            handoff?: unknown;
+          };
+          assert.equal(which.needsAnswer, true);
+          assert.match(
+            which.reply,
+            /matches several printed parts of Smoke \(toy-quad 5\.1\): foot \(left, m3 m4\), foot \(right, m1 m2\)/,
+          );
+          assert.equal(which.handoff, undefined);
+          // An unknown part: said, with the blueprint's parts, nothing sliced.
+          const unknown = (await runtime.chat("print Smoke's canopy")).steps[0]!.result as {
+            reply: string;
+            handoff?: unknown;
+          };
+          assert.match(unknown.reply, /has no printed part "canopy" in Blueprints/);
+          assert.equal(unknown.handoff, undefined);
+          // Blueprints unreachable: said, nothing sliced, no hand-off.
+          await bp.close();
+          const down = (await runtime.chat("print Smoke's left foot")).steps[0]!.result as {
+            reply: string;
+            sliced?: boolean;
+            handoff?: unknown;
+          };
+          assert.match(down.reply, /^Blueprints could not be read: .*Nothing was sliced\.$/);
+          assert.equal(down.sliced, false);
+          assert.equal(down.handoff, undefined);
+          assert.equal((await runtime.approvals()).length, 1, 'no new card');
+        },
+        undefined,
+        undefined,
+        setup,
+      );
+    } finally {
+      process.env.PATH = path;
+      rmSync(bin, { recursive: true, force: true });
+      await fpv.close();
+      await bp.close().catch(() => undefined);
+    }
+  },
+);
 
 test('B-138: after a granted fleet.chat spares step, chat answers with the spare outcome instead of a generic greeting', async () => {
   const setup = (home: string) => {

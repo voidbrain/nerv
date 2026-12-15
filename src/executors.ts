@@ -40,6 +40,7 @@ import { STAGES, applyPilotToolChange, mergePilots, nextStage, splitPilot, updat
 import { reconcileReminderArgs } from './reminder-time.ts';
 import { explainRecord, type WhyRecord } from './why.ts';
 import { OFFER_NAME, descriptorVersion, type ToolDescriptor } from './mcp.ts';
+import { blueprintPrintReady } from './blueprint-print.ts';
 import { builtinPackRegistry } from './packs.ts';
 import { TOOL_SUBJECT_SUMMARIES, subjectDocs } from './tool-index.ts';
 import {
@@ -1344,6 +1345,17 @@ function executeRaw(
       // F-121-T04: with `prints.slicer` naming another base, the coordinator sends the part there to slice.
       const config = home ? readConfig(home) : undefined;
       const slicer = config?.prints?.slicer;
+      // F-121-T05: with FPVBuddy and Blueprints granted, the coordinator reads the part from the drone's blueprint.
+      if (config && blueprintPrintReady(config.tools)) {
+        const phrase = text(args, 'phrase');
+        if (phrase.length > 500) throw new Error('Print phrase must contain 1–500 characters.');
+        return {
+          handled: true,
+          sliced: false,
+          reply: 'Reading the part from FPVBuddy and Blueprints.',
+          blueprint: { base: slicer ?? config.base.id, phrase },
+        };
+      }
       if (slicer && slicer !== config.base.id) {
         return preparePrintPartFor(backend.fleet, home, text(args, 'phrase'), slicer);
       }
