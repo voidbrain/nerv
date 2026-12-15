@@ -17,6 +17,9 @@ const INPUT_COMPONENTS: ReadonlySet<string> = new Set([
   'nerv-form-card',
 ]);
 
+/** The answer route's body bound (server.ts `body`, 8 KB): the same bound holds on every path to the store. */
+const MAX_ANSWER_BYTES = 8192;
+
 export type InboxAnswerResult =
   | { ok: true; answer: SurfaceAnswer; answered: string }
   | { ok: false; error: 'not-found' | 'answered' | 'invalid'; reason: string };
@@ -50,6 +53,8 @@ export class InboxSurfaces {
       { surface: string; answer: string | null } | undefined;
     if (!row) return { ok: false, error: 'not-found', reason: 'Not found.' };
     if (row.answer !== null) return { ok: false, error: 'answered', reason: 'Already answered.' };
+    if (Buffer.byteLength(JSON.stringify(value ?? null), 'utf8') > MAX_ANSWER_BYTES)
+      return { ok: false, error: 'invalid', reason: 'The answer is too large.' };
     const today = localDay(now.toISOString(), Intl.DateTimeFormat().resolvedOptions().timeZone);
     const checked = validateSurfaceAnswer(JSON.parse(row.surface) as Surface, value, { today });
     if (!checked.ok) return { ok: false, error: 'invalid', reason: checked.reason };
