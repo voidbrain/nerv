@@ -6,7 +6,8 @@
   "goal": "Run the multi-step-agent pack on the local candidates so file-management has a choice",
   "status": "planned",
   "acceptance": [
-    "2026-12-12: the owner's pilot table says file-management (pack multi-step-agent) has no choice: gemma4:26b, Qwen3.8-27B Q4_K_M and inkling-2-mini have no ledger run. Run the pack on each through tools/gauntlet.mjs (heavy-test lock), record the rows in the ledger, and show the new table; the owner confirms the choice in F-155-T05's way"
+    "2026-12-12: the owner's pilot table says file-management (pack multi-step-agent) has no choice: gemma4:26b, Qwen3.8-27B Q4_K_M and inkling-2-mini have no ledger run. Run the pack on each through tools/gauntlet.mjs (heavy-test lock), record the rows in the ledger, and show the new table; the owner confirms the choice in F-155-T05's way",
+    "2026-12-14 (Queue N5, branch feat/f-170-t25-provider-whatif), skipped: it runs real local models (the multi-step-agent pack on gemma4:26b, Qwen3.8-27B Q4_K_M and inkling-2-mini), an evaluation that needs the owner's approval"
   ],
   "dependsOn": [],
   "resources": [
