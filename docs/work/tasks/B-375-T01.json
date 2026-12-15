@@ -4,9 +4,10 @@
   "parent": "B-375",
   "title": "Design note and design review: a bounded command allowlist for jobs (tests, checks, git status/diff/add/commit in the worktree), then failing tests and the change",
   "goal": "Design note and design review: a bounded command allowlist for jobs (tests, checks, git status/diff/add/commit in the worktree), then failing tests and the change",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
-    "A claude-sdk job runs the repository's tests and checks and the step's named commands inside its worktree, with no push, no network beyond the proxy and no path outside the worktree; the prompt says who commits; tests for an allowed and a refused command"
+    "A claude-sdk job runs the repository's tests and checks and the step's named commands inside its worktree, with no push, no network beyond the proxy and no path outside the worktree; the prompt says who commits; tests for an allowed and a refused command",
+    "2026-12-14, closed (closing sweep): #1618, #1620 merged with every PR check green and no rerun or failed run on the final head; the PRs' files are still on main (5 test and 6 source files); main CI green on its first attempt in each of the last 30 runs since 2026-12-13 20:06"
   ],
   "dependsOn": [],
   "resources": [
@@ -24,10 +25,10 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "3 h agent",
-    "basis": "Estimated 2026-12-14 at agent speed. Not a measurement.",
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-14 at agent speed. Not a measurement. Closed 2026-12-14.",
     "reviewed": "2026-12-14",
-    "agentHours": 3
+    "agentHours": 0
   },
   "category": "code",
   "prs": [

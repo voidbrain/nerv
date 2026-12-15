@@ -4,10 +4,11 @@
   "parent": "F-166",
   "title": "Areas read solution_areas' implemented count: the total includes it and % done counts it finished, as work_graph",
   "goal": "Areas read solution_areas' implemented count: the total includes it and % done counts it finished, as work_graph",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "F-166-T34: the Summary areas table and the Areas panel read solution_areas' implemented (🚦 Coordinator:B-021-T01): total is done + implemented + open, % done counts implemented as finished (work_graph's rule) and the steps to verify are said in words; an index without the field reads 0",
-    "2026-12-10, implemented in #1412 (Queue B batch 3): readSolutionAreasAnswer reads implemented (0 from an older index); areaForecast's total is done + implemented + open and its % counts implemented as finished; the Summary areas cell reads \"3 / 5 · 60% · 1 to verify\" and the Areas panel line adds \"· N to verify\". Tests: test/workshop-areas.test.ts, test/forecast.test.ts (failing first), test/workshop-summary-areas.browser.mjs (IT/EN, axe). Live once 🚦 Coordinator#324 is fast-forwarded by the owner."
+    "2026-12-10, implemented in #1412 (Queue B batch 3): readSolutionAreasAnswer reads implemented (0 from an older index); areaForecast's total is done + implemented + open and its % counts implemented as finished; the Summary areas cell reads \"3 / 5 · 60% · 1 to verify\" and the Areas panel line adds \"· N to verify\". Tests: test/workshop-areas.test.ts, test/forecast.test.ts (failing first), test/workshop-summary-areas.browser.mjs (IT/EN, axe). Live once 🚦 Coordinator#324 is fast-forwarded by the owner.",
+    "2026-12-14, closed (closing sweep): #1412 merged with every PR check green and no rerun or failed run on the final head; the PRs' files are still on main (4 test and 5 source files); main CI green on its first attempt in each of the last 30 runs since 2026-12-13 20:06"
   ],
   "dependsOn": [],
   "resources": [
@@ -25,10 +26,10 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "1 h agent",
-    "basis": "Estimated 2026-12-10 at agent speed. Not a measurement.",
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-10 at agent speed. Not a measurement. Closed 2026-12-14.",
     "reviewed": "2026-12-10",
-    "agentHours": 1
+    "agentHours": 0
   },
   "category": "code",
   "prs": [
