@@ -317,3 +317,34 @@ test('F-131-T01 auth: a native read-only client may not list, save or run quick 
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test(
+  'F-131-T01 security review: Scrolls that change between the preview and the gate leave no pending card and no unused grant',
+  { timeout: 60000 },
+  async () => {
+    // read_note is Blue in the Scrolls; the preview below answers as the Scrolls stood a moment earlier (Green).
+    const b = await base({ blue: ['notes.read_note'] });
+    try {
+      const note = { id: 'note', label: 'Read note', server: 'notes', tool: 'read_note', args: { name: 'shelf' } };
+      await b.r.saveQuickCommands([note]);
+      const approvalsBefore = (await b.r.approvals(20)).length;
+      const call = b.r.nervous.call.bind(b.r.nervous);
+      b.r.nervous.call = (async (method: string, params: unknown) =>
+        method === 'actions.preview'
+          ? { pattern: 'green', effect: 'read' }
+          : call(method, params as Record<string, unknown>)) as typeof b.r.nervous.call;
+      const out = await b.r.runQuickCommand('note');
+      b.r.nervous.call = call;
+      assert.equal(out.ran, false, JSON.stringify(out));
+      const ev = await b.r.events(out.sortieId!, 0, 50);
+      const ballot = ev.find((e) => e.kind === 'ballot')!.payload as { outcome: string };
+      assert.equal(ballot.outcome, 'approval', 'the gate asked for a card');
+      assert.equal((await b.r.approvals(20)).length, approvalsBefore, 'the card was stood down, none stays pending');
+      assert.ok(!ev.some((e) => e.kind === 'grant.issued'), 'no grant was issued');
+      assert.notEqual((await b.r.sortie(out.sortieId!))?.status, 'open');
+      assert.deepEqual(b.calls(), [], 'nothing reached the tools process');
+    } finally {
+      await b.close();
+    }
+  },
+);
