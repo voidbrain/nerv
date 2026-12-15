@@ -7,7 +7,8 @@
   "status": "planned",
   "acceptance": [
     "A url MCP server can carry a bearer token kept outside Git and outside config.json (a secret file or the keychain, like the other NERV secrets), set once by one command; NERV sends it on every call to that server only, never logs or shows it; a test across the join with a fake MCP server that requires the header (401 without it, tools listed with it).",
-    "2026-12-15 (Queue RED, #1700): check:pr-record failed (the PR was named in no record: now in this step's prs); Windows failed in test/mcp-token.test.ts on the 0600 file-mode checks, which Windows cannot keep: they run on macOS and Linux only, as test/device-pairing.test.ts. Merged main."
+    "2026-12-15 (Queue RED, #1700): check:pr-record failed (the PR was named in no record: now in this step's prs); Windows failed in test/mcp-token.test.ts on the 0600 file-mode checks, which Windows cannot keep: they run on macOS and Linux only, as test/device-pairing.test.ts. Merged main.",
+    "2026-12-15 (Queue RED, #1700): merged main; src/runtime.ts imports this PR's connectWithToken beside main's AlertPoller (main's only connectMcp call is the one this PR replaced)."
   ],
   "dependsOn": [],
   "resources": [
