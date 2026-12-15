@@ -34,6 +34,12 @@ The brain answers `model.warm`: it skips when a live request holds or waits for 
 - **Service start**, which is also the restart after an update: `nerv serve` asks once the runtime is up.
 - **Before the daily brief**: the brief's minute tick asks once when the brief is 90 seconds away or less. The brief and reminders are written without a model; the warm-up is for the owner's reply to the brief.
 
+## Image runs (F-144-T06)
+
+Who unloads the models: 🤖 Gauntlet's image runner (`gauntlet-protocol`, `examples/image-generation-v1/runner.mjs` and `generate.mjs`). Before generating it refuses while Ollama lists a loaded model, or with `--unload-ollama` unloads each one through Ollama's API (`keep_alive: 0`), never by stopping a process; after generating it frees ComfyUI (`POST /free`). Nothing in NERV calls `ollama stop`.
+
+The contract on NERV's side: during an image run NERV neither loads nor warms the local model. Before a warm-up the brain asks ComfyUI on its default loopback address (`GET http://127.0.0.1:8188/queue`); a job running or queued is an image run and the outcome is `image-run`, without even asking Ollama. The runtime then tries again each minute and gives up after 30 minutes (the next known moment warms again). ComfyUI stopped or unreadable is no image run. A pinned model (`alwaysLoaded`) is not reloaded by NERV after the runner unloads it: the next reply loads it, as the owner's own request. Not covered: an image program other than ComfyUI on its default port.
+
 ## Reconsider when
 
 Ollama drops `keep_alive` from `/v1`, NERV moves its local calls to the native API, or a local route that is not Ollama refuses the field.

@@ -816,7 +816,10 @@ export function makeServer(
           reply(404, { error: 'Queue state unavailable.' });
           return;
         }
-        reply(200, { batches: store.queueBatches() });
+        // F-185-T12: each batch with the open PR wait before its next step, for the river and the Timeline.
+        reply(200, {
+          batches: store.queueBatches().map((b) => ({ ...b, prWait: store.queuePrWait?.(b) ?? null })),
+        });
       } else if (path === '/api/live-index/baselines') {
         // F-170-T04: the forecast's baselines, saved by hand or on a committed reorder; one read with ?id=.
         if (!store.baselines) {

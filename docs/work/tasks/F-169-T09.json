@@ -44,7 +44,16 @@
   "escalation": [
     "A material scope or effort increase goes to the owner"
   ],
-  "prs": [],
+  "prs": [
+    {
+      "pr": 1116,
+      "note": "found from git log by B-370-T01"
+    },
+    {
+      "pr": 1119,
+      "note": "found from git log by B-370-T01"
+    }
+  ],
   "areas": [
     "workshop-and-planning"
   ]

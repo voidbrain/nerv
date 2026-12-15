@@ -22,6 +22,8 @@ import {
 import type { WorkGraphGoal, WorkGraphNode } from '../../src/live-index.ts';
 import { planVersusActual, type Baseline, type BaselineSummary, type GroupDrift } from '../../src/forecast-baseline.ts';
 import { BxDataTable, type TableCellActionEvent, type TableColumn, type TableRow } from '@voidbrain/bricks/patterns';
+import { ownerFace, ownerKindWord } from '../../src/owner-kind.ts';
+import { prWaitText, type PrWait } from '../../src/queues.ts';
 import { areaOrder, repoMark, type RepoName } from '../../src/workshop-cards.ts';
 import type { WorkshopArea } from '../../src/workshop-areas.ts';
 import { readTimelineRows, timelineBars, type TimelineRows } from '../../src/timeline-rows.ts';
@@ -40,6 +42,9 @@ import type { CodingJobSummary } from '../../src/coding-job-output.ts';
 import { workingMarker, type WorkingMarker } from '../../src/working-marker.ts';
 import { withAllowance } from '../../src/forecast-plan.ts';
 import { allowanceText, queueRunners, upgradeWith, type PlanUpgrade } from '../../src/provider-allowance.ts';
+
+/** F-185-T12: the queue rows read the open PR wait this often, as the river does. */
+const PR_WAIT_EVERY_MS = 30_000;
 
 /**
  * F-170-T02: the Timeline view of the Workshop's Steps tab: the forecast of every shown open step as a bar (bx-gantt),
@@ -713,6 +718,13 @@ export class TimelineView {
         return `${dayLabel(isoDay(at), lang)} ${d.time}`;
       },
       day: (d) => dayLabel(d, lang),
+      queueLabel: (q) => this.queueRow(q),
+      you: (id) => {
+        // F-178-T10: an owner step says its kind with its face (🧑‍🔧 to do, 🤔 to decide).
+        const k = this.nodes().find((n) => n.id === id)?.ownerKind;
+        const word = ownerKindWord(k, t);
+        return word ? `${t.tlYou} ${ownerFace(k)} ${word}` : t.tlYou;
+      },
     });
   });
   /** F-170-T11: the work graph's area order, so bars and rows take their area's colour and pattern. */
@@ -1038,6 +1050,29 @@ export class TimelineView {
       void this.readBaselines();
     });
     void this.readPaste();
+    void this.readPrWaits();
+    const timer = setInterval(() => void this.readPrWaits(), PR_WAIT_EVERY_MS);
+    inject(DestroyRef).onDestroy(() => clearInterval(timer));
+  }
+
+  /** F-185-T12: each queue's open PR wait before its next step, as the river reads it. */
+  private readonly prWaits = signal<ReadonlyMap<number, PrWait>>(new Map());
+  private async readPrWaits(): Promise<void> {
+    try {
+      const r = (await this.session.request('live-index/queue-batches')) as {
+        batches?: { queue: number; prWait?: PrWait | null }[];
+      };
+      this.prWaits.set(new Map((r.batches ?? []).flatMap((b) => (b.prWait ? [[b.queue, b.prWait] as const] : []))));
+    } catch {
+      /* not read: the queue rows say no wait */
+    }
+  }
+  /** F-185-T12: a queue's row heading, with its open PR wait when it takes no new step. */
+  private queueRow(queue: number): string {
+    const t = this.t();
+    const name = t.rvQueue.replace('{n}', String(queue));
+    const w = this.prWaits().get(queue);
+    return w ? `${name} · ${prWaitText(w, repoMark(this.repos(), w.repo).name, t)}` : name;
   }
 
   /** F-170-T10: the agenda's owner to-dos with their text to paste; nothing shown when it cannot be read. */
