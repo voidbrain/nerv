@@ -5156,7 +5156,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Effort | Step | Estimate | Actual | Remaining | Status | Depends on | Unlocks | Areas | PRs |
 |---|---|---|---|---|---|---|---|---|---|
-| 🟡 Medium | <a id="b-356-t01"></a>B-356-T01 — A train's head opens its detail; its PR links open a new tab | — | 0 h | 2 h | Planned | `bricks:B-055-T01` | — | workshop-and-planning | [PR #1568](https://github.com/voidbrain/nerv/pull/1568) recorded |
+| 🟡 Medium | <a id="b-356-t01"></a>B-356-T01 — A train's head opens its detail; its PR links open a new tab | — | 0 h | 2 h | Planned | `bricks:B-055-T01` | — | workshop-and-planning | [PR #1568](https://github.com/voidbrain/nerv/pull/1568) recorded; [PR #1760](https://github.com/voidbrain/nerv/pull/1760) queue NM |
 | 🟡 Medium | **Total** | — | 0 h (0 of 1 steps recorded) | 2 h | 0 of 1 completed | | | | |
 
 <details>
@@ -5166,7 +5166,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | Steps: B-356-T01: [PR #1568](https://github.com/voidbrain/nerv/pull/1568) recorded. — |
+| PR / evidence | Steps: B-356-T01: [PR #1568](https://github.com/voidbrain/nerv/pull/1568) recorded; [PR #1760](https://github.com/voidbrain/nerv/pull/1760) queue NM. — |
 | Components | — |
 | Decisions | — |
 | Opened | 2026-12-13 |
@@ -5281,7 +5281,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 |---|---|---|---|---|---|---|---|
 | 🟢 Small | <a id="b-380-t01"></a>B-380-T01 — Copy the changed files from v14.1.0, carry the adapted diffs, move the stamp | — | 0 h | 0.5 h | Implemented; verification pending | backlog-integration | [PR #1631](https://github.com/voidbrain/nerv/pull/1631) Harness v14.1.0 reconcile |
 | 🟢 Small | <a id="b-380-t02"></a>B-380-T02 — Point conventions.uiRoles at Bricks' role map and write the first docs/ui-baseline.json | — | 0 h | 0.5 h | Planned | backlog-integration | [PR #1631](https://github.com/voidbrain/nerv/pull/1631) Harness v14.1.0 reconcile |
-| 🟢 Small | <a id="b-380-t03"></a>B-380-T03 — Settle tools/verification.mjs: carry the B-155-T03 JSDoc into the template, or mark the file forked | — | 0 h | 0.5 h | Planned | backlog-integration | [PR #1631](https://github.com/voidbrain/nerv/pull/1631) Harness v14.1.0 reconcile |
+| 🟢 Small | <a id="b-380-t03"></a>B-380-T03 — Settle tools/verification.mjs: carry the B-155-T03 JSDoc into the template, or mark the file forked | — | 0 h | 0.5 h | Implemented; verification pending | backlog-integration | [PR #1631](https://github.com/voidbrain/nerv/pull/1631) Harness v14.1.0 reconcile; [PR #1760](https://github.com/voidbrain/nerv/pull/1760) queue NM |
 | 🟡 Medium | **Total** | — | 0 h (0 of 3 steps recorded) | 1.5 h | 0 of 3 completed | | |
 
 <details>
@@ -5291,7 +5291,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | Steps: B-380-T01: [PR #1631](https://github.com/voidbrain/nerv/pull/1631) Harness v14.1.0 reconcile · B-380-T02: [PR #1631](https://github.com/voidbrain/nerv/pull/1631) Harness v14.1.0 reconcile · B-380-T03: [PR #1631](https://github.com/voidbrain/nerv/pull/1631) Harness v14.1.0 reconcile. — |
+| PR / evidence | Steps: B-380-T01: [PR #1631](https://github.com/voidbrain/nerv/pull/1631) Harness v14.1.0 reconcile · B-380-T02: [PR #1631](https://github.com/voidbrain/nerv/pull/1631) Harness v14.1.0 reconcile · B-380-T03: [PR #1631](https://github.com/voidbrain/nerv/pull/1631) Harness v14.1.0 reconcile; [PR #1760](https://github.com/voidbrain/nerv/pull/1760) queue NM. — |
 | Components | — |
 | Decisions | — |
 | Opened | 2026-12-14 |
