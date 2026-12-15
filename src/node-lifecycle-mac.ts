@@ -56,6 +56,9 @@ import {
   type ServiceObservation,
   liveDatabase,
   runningAgentJobs,
+  definitionNodeMismatch,
+  type NodeMismatch,
+  staleBuild,
 } from './node-lifecycle-execution.ts';
 import { serviceSource } from './install-source.ts';
 
@@ -148,6 +151,14 @@ export function macServiceAdapter(
                 return 'foreign';
               }
             })();
+      // B-367-T01: a definition for another Node says which, and the command to run with it.
+      let nodeMismatch: NodeMismatch | undefined;
+      if (currentKind === 'foreign')
+        try {
+          nodeMismatch = definitionNodeMismatch(readFileSync(current, 'utf8'), context, process.argv.slice(2));
+        } catch {
+          nodeMismatch = undefined;
+        }
       const manager = await registration('io.nerv.agent'),
         legacyManager = await registration('io.nodo.agent');
       let registered: 'absent' | 'owned' | 'foreign' = 'absent';
@@ -156,7 +167,7 @@ export function macServiceAdapter(
         registered = macRegistrationMatches(manager.out, context) ? 'owned' : 'foreign';
         managerPid = Number(manager.out.match(/^\s*pid = (\d+)$/m)?.[1]) || 0;
       }
-      const pids = await serviceProcesses(run, managerPid);
+      const { pids, foreground } = await serviceProcesses(run, managerPid);
       let runtime: ServiceObservation['runtime'] = pids.length ? 'unknown' : 'stopped';
       let unanswered: ServiceObservation['doctor'];
       const answer = await probeDoctor(config.port, token, doctor);
@@ -198,6 +209,7 @@ export function macServiceAdapter(
         runtime,
         ...(unanswered ? { doctor: unanswered } : {}),
         pids,
+        ...(foreground.length ? { foreground } : {}),
         ...(managerPid ? { servicePid: managerPid } : {}),
         session,
         clean: (await git(['status', '--porcelain'])) === '',
@@ -205,7 +217,9 @@ export function macServiceAdapter(
         pending,
         ...(agentJobs.length ? { agentJobs } : {}),
         built: existsSync(join(context.source, 'dist/web/browser/index.html')),
+        ...((await staleBuild(context.source, git)) ? { stale: true } : {}),
         prerequisites,
+        ...(nodeMismatch ? { nodeMismatch } : {}),
       };
     },
     health: async (p) => {

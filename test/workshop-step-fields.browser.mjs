@@ -106,8 +106,9 @@ for (const [language, words] of /** @type {const} */ ([
             `${words.open} First invented check`,
             `${words.open} Second invented check`,
           ]);
+          // F-208-T01 folds Acceptance under a disclosure: its heading is the summary now, no longer an h4.
           assert.equal(
-            await evaluate(`document.querySelector('[data-testid="wg-acceptance"] h4').textContent.trim()`),
+            await evaluate(`document.querySelector('[data-testid="wg-acceptance"] summary').textContent.trim()`),
             words.heading,
           );
           assert.equal(

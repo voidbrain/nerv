@@ -1,7 +1,11 @@
 import { executeManualUpdate, type ManualUpdateDeps, type ManualUpdateResult } from './manual-update.ts';
-import { command, type ServiceHost } from './node-lifecycle-execution.ts';
+import { existsSync } from 'node:fs';
+import { join } from 'node:path';
+import { applyService, command, journal, planService, type ServiceHost } from './node-lifecycle-execution.ts';
+import { SERVICE_STOPPED } from './service.ts';
 import { drainLive, type DrainWait } from './update-drain.ts';
 import { releaseUnresolvedStop, unresolvedStop } from './lifecycle-unresolved-stop.ts';
+import { enteredLines, readEntered } from './update-notes.ts';
 import {
   checkUpdateAvailability,
   gitTimeoutMessage,
@@ -26,6 +30,8 @@ export interface NervUpdateDeps {
   /** Leaves the result for the restarted service to report in the inbox (B-108-T02). */
   writeResult?: (result: ManualUpdateResult) => void;
   channel?: string;
+  /** F-179-T01: the language of what entered; English by default. */
+  language?: 'en' | 'it';
   /** F-226: the update begins (shown on the Health page). */
   onStart?: (run: { channel: string; revision: string }) => void;
   /** F-226: on each poll while the update drains running coding jobs. */
@@ -160,6 +166,65 @@ async function releaseStopLines(
   };
 }
 
+/**
+ * F-117-T03 review: a service the owner stopped stays stopped: `nerv service stop` leaves a marker in the data home,
+ * and a lifecycle stop (completed or released) that is the last lifecycle operation counts the same. Only a service
+ * meant to run (its last operation an install, start or update, or none recorded) is started again.
+ */
+function stoppedOnPurpose(host: ServiceHost): boolean {
+  if (existsSync(join(host.context.home, SERVICE_STOPPED))) return true;
+  let db;
+  try {
+    db = journal(host.context);
+    const last = db
+      ?.prepare(
+        "SELECT json_extract(plan,'$.action') AS action FROM operations ORDER BY json_extract(receipt,'$.fence') DESC LIMIT 1",
+      )
+      .get() as { action?: string } | undefined;
+    return last?.action === 'stop';
+  } catch {
+    return false;
+  } finally {
+    db?.close();
+  }
+}
+/** F-117-T03: start a defined but unloaded service through the lifecycle; undefined when there is nothing to repair. */
+async function repairUnloaded(deps: NervUpdateDeps): Promise<{ ok: boolean; lines: string[] } | undefined> {
+  const now = await deps.host.inspect();
+  if (now.definition !== 'owned' || now.registration !== 'absent' || now.runtime !== 'stopped') return undefined;
+  if (stoppedOnPurpose(deps.host))
+    return {
+      ok: true,
+      lines: ['The service is stopped on purpose (its last stop); start it with nerv service start when you want it.'],
+    };
+  const plan = await (deps.plan ?? planService)(deps.host, 'start');
+  if (plan.blockers.length)
+    return {
+      ok: false,
+      lines: ['The service is defined but not loaded, and it cannot start:', ...plan.blockers.map((b) => `  - ${b}`)],
+    };
+  const receipt = await (deps.applyPlan ?? applyService)(deps.host, plan, plan.digest);
+  if (receipt.state !== 'completed')
+    return {
+      ok: false,
+      lines: [
+        `The service is defined but not loaded; starting it ended ${receipt.state}.`,
+        ...(receipt.recovery ?? []).map((x) => `  - ${x}`),
+      ],
+    };
+  return {
+    ok: true,
+    lines: [
+      ...(receipt.warnings?.length
+        ? receipt.warnings
+        : now.stale
+          ? ["dist/web was built for another commit than the install folder's; rebuilt it."]
+          : []),
+      'The service was defined but not loaded; started it and checked its health.',
+    ],
+  };
+}
+
 /** `nerv update --check` reports and changes nothing; `nerv update` updates a behind base to origin/main. */
 export async function nervUpdate(
   deps: NervUpdateDeps,
@@ -171,6 +236,11 @@ export async function nervUpdate(
   const status = await updateStatus(deps);
   const lines = [...held.released, ...statusLines(source, status)];
   const behind = status.availability.status === 'update-available' && status.behind !== 0;
+  // F-117-T03: an up-to-date base whose service is defined but not loaded is started (a stale build rebuilt first).
+  if (!options.check && !behind && status.availability.status === 'up-to-date') {
+    const repaired = await repairUnloaded(deps);
+    if (repaired) return { ok: repaired.ok, lines: [...lines, ...repaired.lines] };
+  }
   if (held.released.length && !behind) lines.push('The service stays stopped: start it with nerv service start.');
   if (options.check || !behind)
     return { ok: status.availability.status === 'up-to-date' || (behind ? status.behind !== null : true), lines };
@@ -183,6 +253,17 @@ export async function nervUpdate(
     revision: target,
     channel: status.availability.channel,
   });
+  // F-179-T01: what entered, from the installed commit to the new one, printed and left with the result.
+  if (result.outcome === 'completed' && status.availability.installedRevision)
+    result.entered = await readEntered(deps.git, source, status.availability.installedRevision, target);
   deps.writeResult?.(result);
-  return { ok: result.outcome === 'completed', lines: [...lines, ...outcomeLines(source, result)], result };
+  return {
+    ok: result.outcome === 'completed',
+    lines: [
+      ...lines,
+      ...outcomeLines(source, result),
+      ...(result.entered ? enteredLines(result.entered, deps.language ?? 'en') : []),
+    ],
+    result,
+  };
 }

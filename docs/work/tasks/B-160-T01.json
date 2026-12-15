@@ -42,5 +42,11 @@
   "category": "code",
   "areas": [
     "ci-and-tests"
+  ],
+  "prs": [
+    {
+      "pr": 1725,
+      "note": "recorded"
+    }
   ]
 }

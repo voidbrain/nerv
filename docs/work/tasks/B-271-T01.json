@@ -6,7 +6,8 @@
   "goal": "Each project has a fixed colour from one table, the same in every view",
   "status": "implemented",
   "acceptance": [
-    "B-271-T01: a failing test first: a project's token is the same whatever list it is in, and no two of the solution's projects share one; each project has a fixed colour in one table (STYLE-GUIDE lists it), used by the treemap, the charts and Projects compared"
+    "B-271-T01: a failing test first: a project's token is the same whatever list it is in, and no two of the solution's projects share one; each project has a fixed colour in one table (STYLE-GUIDE lists it), used by the treemap, the charts and Projects compared",
+    "2026-12-14, kept implemented (closing sweep): manual: needs a live or visual check, or is a sweep/record step with open work"
   ],
   "dependsOn": [],
   "resources": [

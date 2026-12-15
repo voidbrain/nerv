@@ -51,5 +51,11 @@
   "category": "code",
   "areas": [
     "workshop-and-planning"
+  ],
+  "prs": [
+    {
+      "pr": 1113,
+      "note": "found from git log by B-370-T01"
+    }
   ]
 }

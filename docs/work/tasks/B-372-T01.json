@@ -6,7 +6,8 @@
   "goal": "Pin the Timeline what-if test's clock with the shared fixture",
   "status": "closed",
   "acceptance": [
-    "The test uses test/fixtures/clock.mjs (pinClock, Monday 7 Dec 2026 10:00 UTC) in the page and the server and passes with the machine clock at any time, with the same assertions."
+    "The test uses test/fixtures/clock.mjs (pinClock, Monday 7 Dec 2026 10:00 UTC) in the page and the server and passes with the machine clock at any time, with the same assertions.",
+    "2026-12-14, closed (closing sweep): #1612 merged with every PR check green and no rerun or failed run on the final head; the PRs' files are still on main (1 test and 0 source files); main CI green on its first attempt in each of the last 30 runs since 2026-12-13 20:06"
   ],
   "dependsOn": [],
   "resources": [

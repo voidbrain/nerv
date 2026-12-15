@@ -4,9 +4,10 @@
   "parent": "B-278",
   "title": "The thinking feed test waits for each announcement",
   "goal": "The thinking feed test waits for each announcement",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
-    "B-278-T01: a failing test first that delays the feed or the HTTP read and shows the miss; the test waits for each announcement (an event or a bounded poll) instead of reading once"
+    "B-278-T01: a failing test first that delays the feed or the HTTP read and shows the miss; the test waits for each announcement (an event or a bounded poll) instead of reading once",
+    "2026-12-15, implemented on branch queue/nci-flaky-tests (PR opened later by the coordinator): cause named from the Windows job log (run 48187533787, job 147906582438): 'TypeError: terminated, other side closed': the server closed the feed stream, which DashboardFeed does to every stream when one revision read fails (a nervous call past its 5 s limit under load), and the test read one stream once per change. test/thinking.test.ts now fails one revision read on purpose (committed failing first with the CI text); the test watches the feed as the page does (every refresh counted, a closed stream reopened) and waits for each announced change with a bounded read. Local: the file passes 5 runs of 8/8. CI evidence pending."
   ],
   "dependsOn": [],
   "resources": [
@@ -33,6 +34,10 @@
   "prs": [
     {
       "pr": 1300
+    },
+    {
+      "pr": 1729,
+      "note": "recorded"
     }
   ],
   "areas": [
