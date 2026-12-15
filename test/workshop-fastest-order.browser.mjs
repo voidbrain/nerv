@@ -24,13 +24,13 @@ const WORDS = {
     title: 'Fastest order',
     sooner: 'days sooner',
     draft: /Draft saved/,
-    pins: 'Pins in Now: F-002-T01, F-001-T01.',
+    pins: 'Pins: F-002-T01, F-001-T01.',
   },
   it: {
     title: 'Ordine più rapido',
     sooner: 'giorni prima',
     draft: /Bozza salvata/,
-    pins: 'Fissa in Adesso: F-002-T01, F-001-T01.',
+    pins: 'Fissa: F-002-T01, F-001-T01.',
   },
 };
 const q = (sel) => `document.querySelector(${JSON.stringify(sel)})`;
