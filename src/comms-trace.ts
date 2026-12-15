@@ -5,6 +5,7 @@
  * EVA actions, the Kaji line of a forwarded request, pilot advice, skills and the debrief. A reply carries the
  * checklist surface its plan produced. Plain TypeScript, no framework: the component only draws these lines.
  */
+import type { ChecklistSurface } from '../shared/surface.ts';
 import type { CommsLanguage, CommsTone } from './comms-view.ts';
 import { shortId } from './dashboard-view.ts';
 
@@ -17,11 +18,8 @@ export interface TraceEvent {
   payload?: unknown;
 }
 
-/** A checklist card a plan step produced (the surface the reply shows under it). */
-export interface TraceSurface {
-  component: string;
-  props: unknown;
-}
+/** A checklist card a plan step produced (the surface the reply shows under it), as the list tools made it. */
+export type TraceSurface = ChecklistSurface;
 
 export interface TraceLine {
   key: string;
@@ -121,13 +119,11 @@ function evaOf(p: Payload): string {
   return str(p.executor || instance || 'eva-02').toUpperCase();
 }
 
-/** The checklist a granted plan step produced, if any. */
+/** The checklist a granted plan step produced, if any, passed on whole: bx-surface checks its version too. */
 function checklistOf(p: Payload): TraceSurface | undefined {
-  const step = p.step as { outcome?: unknown; result?: { surface?: { component?: unknown; props?: unknown } } } | null;
+  const step = p.step as { outcome?: unknown; result?: { surface?: { component?: unknown } } } | null;
   const surface = step?.outcome === 'grant' ? step.result?.surface : undefined;
-  return surface && surface.component === 'nerv-checklist-card'
-    ? { component: 'nerv-checklist-card', props: surface.props }
-    : undefined;
+  return surface?.component === 'nerv-checklist-card' ? (surface as TraceSurface) : undefined;
 }
 
 /** One event as a trace line (who, text, tone), or null for the events the trace leaves out. */
