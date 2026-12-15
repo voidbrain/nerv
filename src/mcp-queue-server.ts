@@ -1,12 +1,19 @@
 /**
  * F-185-T08 (docs/design/F-185-T08.md): `nerv mcp-queue --queue N`, an MCP server over stdio (newline-delimited
  * JSON-RPC 2.0) that an agent's own MCP client starts, so an agent with no shell reads and updates its batch the way
- * `nerv queue N` does. Two tools over the same QueueStore and its checks; the queue is fixed at start. The store is
+ * `nerv queue N` does. Three tools (F-185-T15: queue_report, and the closing sweep as queue_progress step "sweep") over the same QueueStore and its checks; the queue is fixed at start. The store is
  * opened for each call after the lifecycle checks run again, and closed after it. Queue progress is the agent reporting
  * on its own work, kept outside the Ledger as `nerv queue` is (owner decision 2026-12-11). Plain TypeScript.
  */
 import type { Readable, Writable } from 'node:stream';
-import { QUEUE_STEP_STATES, batchPrWait, queueBatchText, type QueueStepState, type QueueStore } from './queue-store.ts';
+import {
+  QUEUE_STEP_STATES,
+  batchPrWait,
+  queueBatchText,
+  type QueueStepState,
+  type QueueStore,
+  type SweepState,
+} from './queue-store.ts';
 import type { OpenPrCount } from './queues.ts';
 
 export interface QueueServerDeps {
@@ -33,11 +40,16 @@ const TOOLS = [
   {
     name: 'queue_progress',
     description:
-      "Your progress on a step of this queue's batch: done (with its PR), skipped (with why in the note), or open again.",
+      "Your progress on a step of this queue's batch: done (with its PR), skipped (with why in the note), or open again. " +
+      'Step "sweep" is the closing sweep once every step is done or skipped: done names its PRs in the note.',
     inputSchema: {
       type: 'object',
       properties: {
-        step: { type: 'string', maxLength: 201, description: 'A step of this batch, as repository:ID.' },
+        step: {
+          type: 'string',
+          maxLength: 201,
+          description: 'A step of this batch, as repository:ID, or "sweep" for the closing sweep after the steps.',
+        },
         state: { type: 'string', enum: [...QUEUE_STEP_STATES] },
         pr: { type: 'integer', minimum: 1, maximum: MAX_PR },
         note: { type: 'string', maxLength: 500, description: 'One line; required when skipped.' },
@@ -47,8 +59,24 @@ const TOOLS = [
     },
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true },
   },
+  {
+    name: 'queue_report',
+    description:
+      "The batch report, once every step is done or skipped: plain text with the headings Landed, Failed, Waiting on the owner and Next batch; it replaces the latest batch's report.",
+    inputSchema: {
+      type: 'object',
+      properties: { text: { type: 'string', minLength: 1, maxLength: 8000 } },
+      required: ['text'],
+      additionalProperties: false,
+    },
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true },
+  },
 ];
-const ARGUMENTS: Record<string, string[]> = { queue_batch: [], queue_progress: ['step', 'state', 'pr', 'note'] };
+const ARGUMENTS: Record<string, string[]> = {
+  queue_batch: [],
+  queue_progress: ['step', 'state', 'pr', 'note'],
+  queue_report: ['text'],
+};
 
 /** The progress a queue_progress call asks for, or why it is refused. */
 function progressInput(args: Record<string, unknown>): {
@@ -84,16 +112,23 @@ export function serveQueueMcp(input: Readable, output: Writable, deps: QueueServ
     if (extra) return refused(`${extra} is not an argument of ${name}.`);
     try {
       const progress = name === 'queue_progress' ? progressInput(args) : null;
+      // F-185-T15: step "sweep" is the closing sweep, with the store's sweep rules; it takes no PR.
+      if (progress?.step === 'sweep' && progress.pr !== null)
+        throw new Error('a sweep takes no pr: name its PRs in the note.');
       await deps.check();
       const store = deps.open();
       try {
         const q = store.queues();
-        if (progress) q.progress(deps.queue, progress.step, progress);
+        if (progress?.step === 'sweep') q.sweep(deps.queue, progress.state as unknown as SweepState, progress.note);
+        else if (progress) q.progress(deps.queue, progress.step, progress);
+        // F-185-T15: the store checks the report (1 to 8000 characters, the four headings, after the steps).
+        if (name === 'queue_report') q.report(deps.queue, args.text as string);
         const b = q.current(deps.queue);
+        const closing = q.closing(deps.queue);
         const wait = batchPrWait(b, deps.openPrs, deps.limit);
         return {
-          content: [{ type: 'text', text: queueBatchText(b, deps.queue, wait) }],
-          ...(b ? { structuredContent: { ...b, prWait: wait } } : {}),
+          content: [{ type: 'text', text: queueBatchText(b, deps.queue, wait, closing) }],
+          ...(b ? { structuredContent: { ...b, prWait: wait, closing } } : {}),
         };
       } finally {
         store.close();

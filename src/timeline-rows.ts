@@ -66,6 +66,10 @@ export interface TimelineInput {
   when: (t: number) => string;
   /** A day in the page's words ("12 Jan"). */
   day: (isoDay: string) => string;
+  /** F-178-T10: an owner step's label (its kind's face and word); the plain short "You" without it. */
+  you?: (id: string) => string;
+  /** F-185-T12: a queue's row heading (with its open PR wait); "Queue N" without it. */
+  queueLabel?: (queue: number) => string;
 }
 
 /** A local instant as "YYYY-MM-DDTHH:MM", read by bx-gantt as written. */
@@ -113,7 +117,8 @@ export function timelineBars(input: TimelineInput): TimelineBar[] {
     .sort((a, b) => rank(a) - rank(b) || a.start - b.start)
     .map((i): TimelineBar => {
       const n = byId.get(i.id)!;
-      const who = i.lane === 'owner' ? w.youShort : i.queue === -1 ? w.nightShort : `Q${i.queue}`;
+      const who =
+        i.lane === 'owner' ? (input.you?.(i.id) ?? w.youShort) : i.queue === -1 ? w.nightShort : `Q${i.queue}`;
       const lo = input.when(i.end);
       const hi = input.when(i.endHigh);
       const lands = (i.atLeast ? w.atLeast + ' ' : '') + (lo === hi ? lo : `${lo}–${hi}`);
@@ -125,7 +130,10 @@ export function timelineBars(input: TimelineInput): TimelineBar[] {
               ? { group: 'you', groupLabel: w.you }
               : i.queue === -1
                 ? { group: 'night', groupLabel: w.night }
-                : { group: `q${i.queue}`, groupLabel: w.queue.replace('{n}', String(i.queue)) }
+                : {
+                    group: `q${i.queue}`,
+                    groupLabel: input.queueLabel?.(i.queue) ?? w.queue.replace('{n}', String(i.queue)),
+                  }
             : i.pinned
               ? { group: 'now', groupLabel: w.now }
               : { group: ref(n), groupLabel: areaLabel(n.repo, n.area) };

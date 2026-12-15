@@ -22,6 +22,7 @@ import {
 } from '@angular/core';
 import { stepStateWord, stepStateWords, toVerify } from '../../src/step-state.ts';
 import { workingMarker, type WorkingMarker } from '../../src/working-marker.ts';
+import { ownerFace } from '../../src/owner-kind.ts';
 import { workingFull, workingShort } from './working-words.ts';
 import type { CodingJobSummary } from '../../src/coding-job-output.ts';
 import { ThemeService } from './theme.ts';
@@ -568,7 +569,10 @@ function readRiverLines(): boolean {
                   <span class="wg-list-icon" aria-hidden="true">{{ r && r.mark !== r.name ? r.mark : '' }}</span>
                   <span class="wg-list-project">{{ r?.name ?? n.repo }}</span>
                   <span class="wg-node-id">{{ n.stepId }}</span>
-                  <span class="wg-list-kind">{{ kindWord(n.ownerKind ?? '') }}</span>
+                  <span class="wg-list-kind"
+                    ><span data-testid="owner-face" aria-hidden="true">{{ ownerFace(n.ownerKind) }}</span>
+                    {{ kindWord(n.ownerKind ?? '') }}</span
+                  >
                   <span class="wg-node-title" [title]="n.title">@for (part of titleParts(n.title); track $index) {@if (part.mark) {<mark>{{ part.text }}</mark>} @else {{{ part.text }}}}</span>
                   <span class="wg-list-area">{{ areaName(n) }}</span>
                   <span class="wg-node-meta">{{ n.ownerHours === null ? '' : n.ownerHours + ' ' + t().wgHours }}</span>
@@ -628,7 +632,9 @@ function readRiverLines(): boolean {
               ><span class="wg-tc-line"
                 ><span aria-hidden="true">{{ r && r.mark !== r.name ? r.mark : '' }}</span
                 ><span class="wg-list-project">{{ r?.name ?? n.repo }}</span>&ngsp;<span class="wg-node-id">{{ n.stepId }}</span></span
-              >&ngsp;<span class="wg-tc-title">{{ n.title }}</span>&ngsp;<span class="wg-tc-line wg-tc-muted">{{ turnWhy(n) }}</span></span
+              >&ngsp;<span class="wg-tc-title">{{ n.title }}</span>&ngsp;<span class="wg-tc-line wg-tc-muted"
+                >@if (n.ownerKind) {<span data-testid="owner-face" aria-hidden="true">{{ ownerFace(n.ownerKind) }} </span>}{{ turnWhy(n) }}</span
+              ></span
             >
           </ng-template>
           @if (turn().waiting.length) {
@@ -4551,6 +4557,8 @@ export class WorkGraphView {
     this.listKind.set((ev.target as HTMLSelectElement).value);
   }
 
+  /** F-178-T10: an owner step's face (🧑‍🔧 to do, 🤔 to decide), beside its words. */
+  protected readonly ownerFace = ownerFace;
   protected kindWord(kind: string): string {
     const t = this.t();
     return kind === 'decision' ? t.liDecision : kind === 'both' ? t.liBoth : t.liProcedure;
