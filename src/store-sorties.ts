@@ -527,7 +527,8 @@ export class StoreSorties {
     }
     // B-163-T04: a tool the registry marks `outside` returns data from outside (a page, F-089-T06; screen text,
     // F-092-T05; mail and a sent message's read-back, F-086-T05): the sortie is tainted from here on.
-    if ('result' in outcome && outsideReader(tool)) this.host.ledger.intake(sortieId, 'tool:' + tool, 'tainted');
+    // B-413-T02: and so does its error (a server message, the page's control names, a window title).
+    if (outsideReader(tool)) this.host.ledger.intake(sortieId, 'tool:' + tool, 'tainted');
     // Review of #1749: an error reaches the planner too, and one from GitHub can carry its text (gh's stderr, a branch).
     if ('error' in outcome && ERROR_FROM_GITHUB.has(tool)) this.host.ledger.intake(sortieId, 'tool:' + tool, 'tainted');
     // B-413-T01: one list (CONTENT_TRUST, src/executors.ts) for these rules and another base's answers.
