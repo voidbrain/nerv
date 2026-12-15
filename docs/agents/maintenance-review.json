@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "reviewed": "2026-12-15T10:53:25.118Z",
+  "reviewed": "2026-12-15T11:16:52.233Z",
   "policy": "56639743e78e09f9aadfc1fb403fd3f7a491215ec5fa9d4189bdf9104ec44744",
   "inputs": {
     "AGENTS.md": "f2280de380e6bbb9116baa24c598934f8efeb6a345da85542b2073a7dc4f3fa3",
@@ -139,7 +139,7 @@
       "kind": "rule",
       "disposition": "implemented",
       "target": "docs/agents/parallel-work.md",
-      "evidence": "Harness 14.4.0 -> 14.5.0 (F-147): copied tools/worktree-sweep.mjs (new, in copied, worktree:sweep script), check-freshness.mjs, new.mjs and docs/agents/parallel-work.md (\"Free the lane's disk\") byte for byte; tools/install-deps.mjs here is NERV's own guarded install (B-098), not the template copy, so it does not get the disk.minFreeGB refusal; disk.minFreeGB left at its default (10 GB)."
+      "evidence": "Harness 14.4.0 -> 14.5.0 (F-147): copied tools/worktree-sweep.mjs (new, in copied, worktree:sweep script), check-freshness.mjs, new.mjs and docs/agents/parallel-work.md (\"Free the lane's disk\") byte for byte; tools/install-deps.mjs here is NERV's own guarded install (B-098), a fork of the template copy, and gets the same disk.minFreeGB refusal through the template's diskCheck, read from the project root (B-407-T01); disk.minFreeGB left at its default (10 GB)."
     },
     {
       "kind": "none",

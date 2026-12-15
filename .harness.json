@@ -94,8 +94,8 @@
     },
     "tools/install-deps.mjs": {
       "from": "core/tools/install-deps.mjs",
-      "base": "14.0.0",
-      "why": "B-275-T01: NERV exports installDependencies() with an injectable runner and names the link target in its refusal (B-098), which test/install-deps.test.mjs drives; the template copy is a script without that export."
+      "base": "14.5.1",
+      "why": "B-275-T01: NERV exports installDependencies() with an injectable runner and names the link target in its refusal (B-098), which test/install-deps.test.mjs drives; the template copy is a script without that export. B-407-T01: it refuses below disk.minFreeGB through the template's diskCheck (tools/worktree-sweep.mjs) and its CLI works from the project root, as the template copy does."
     },
     "tools/test-timing-reporter.mjs": {
       "from": "core/tools/test-timing-reporter.mjs",
