@@ -47,10 +47,18 @@ export type UsageView = { state: 'ready'; providers: UsageProvider[] } | { state
 const STAMP = /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(\.\d+)?Z$/;
 const isStamp = (v: unknown): v is string => typeof v === 'string' && STAMP.test(v) && Number.isFinite(Date.parse(v));
 
-/** A version-1 allowance snapshot as the work-usage store writes it, or null when it is not one. */
+/**
+ * A version-1 allowance snapshot as the work-usage store writes it, or null when it is not one. The store wraps it as
+ * {job, snapshot} (B-404); a bare snapshot is still read.
+ */
 export function readSnapshot(value: unknown): AllowanceSnapshot | null {
   if (!value || typeof value !== 'object') return null;
-  const v = value as Record<string, unknown>;
+  const outer = value as Record<string, unknown>;
+  const v = (Object.hasOwn(outer, 'snapshot') && Object.hasOwn(outer, 'job') ? outer.snapshot : outer) as Record<
+    string,
+    unknown
+  >;
+  if (!v || typeof v !== 'object') return null;
   if (v.version !== 1 || typeof v.provider !== 'string' || !/^[a-z][a-z0-9-]{0,31}$/.test(v.provider)) return null;
   if (!isStamp(v.observedAt) || !Array.isArray(v.buckets) || !v.buckets.length) return null;
   const buckets: AllowanceBucket[] = [];
