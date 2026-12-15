@@ -91,6 +91,7 @@ import {
 import { PromptSampleStore } from './prompt-samples.ts';
 import { LISTS_SCHEMA, ListStore } from './lists.ts';
 import { DOCUMENTS_SCHEMA, DocumentStore } from './documents.ts';
+import { OpenverseClient } from './openverse.ts';
 import { PHOTOS_SCHEMA, PhotoStore } from './photos.ts';
 import { createCookingStoreSlice, type CookingStoreSlice } from './packs.ts';
 import { REGISTRY_SCHEMA, Registry } from './kaji.ts';
@@ -210,6 +211,8 @@ export class Store {
   readonly lists: ListStore;
   readonly documents: DocumentStore;
   readonly photos: PhotoStore;
+  /** F-143-T02: web image candidates; T05 wires the search into chat. */
+  readonly openverse = new OpenverseClient();
   private readonly cooking: CookingStoreSlice;
   readonly policySource: string;
   pushFetch: typeof fetch = fetch;

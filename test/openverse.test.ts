@@ -6,7 +6,10 @@ import { createServer as createHttpServer, type IncomingMessage, type ServerResp
 import { createServer as createHttpsServer } from 'node:https';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import type { AddressInfo } from 'node:net';
 import { OpenverseBusyError, OpenverseClient } from '../src/openverse.ts';
+import { makeServer } from '../src/server.ts';
+import { Store } from '../src/store.ts';
 
 /** F-143-T02: a fake Openverse server with invented results; every request reaches it through the egress proxy. */
 
@@ -234,9 +237,13 @@ describe('Openverse client (F-143-T02)', () => {
         t.skip('openssl is not available');
         return;
       }
-      const tls = { key: readFileSync(join(dir, 'key.pem'), 'utf8'), cert: readFileSync(join(dir, 'cert.pem'), 'utf8') };
+      const tls = {
+        key: readFileSync(join(dir, 'key.pem'), 'utf8'),
+        cert: readFileSync(join(dir, 'cert.pem'), 'utf8'),
+      };
       const fake = await listen((_req, res) => json(res, { results: [result('f1')] }), tls);
       try {
+        // The CA is trusted only on the tunnelled socket: a request that bypassed the proxy would fail the handshake.
         const client = new OpenverseClient({ baseUrl: `https://127.0.0.1:${fake.port}`, ca: tls.cert });
         assert.deepEqual(
           (await client.search('focaccia')).map((c) => c.id),
@@ -258,6 +265,37 @@ describe('Openverse client (F-143-T02)', () => {
       const client = new OpenverseClient({ baseUrl: `http://127.0.0.1:${fake.port}`, timeoutMs: 200 });
       await assert.rejects(() => client.search('minestrone'), /timed out|abort/i);
     } finally {
+      await fake.close();
+    }
+  });
+  it('the join: the server serves a searched thumbnail same-origin and nothing else', async () => {
+    const fake = await listen((req, res) => {
+      if (req.url?.startsWith('/v1/images/?')) return json(res, { results: [result('g1')] });
+      res.writeHead(200, { 'content-type': 'image/png' });
+      res.end(PNG);
+    });
+    const openverse = new OpenverseClient({ baseUrl: `http://127.0.0.1:${fake.port}` });
+    const store = Object.assign(new Store(':memory:'), { openverse });
+    const token = 'a'.repeat(32);
+    const api = makeServer(store, token, { language: 'en', timeZone: 'Europe/Rome' });
+    await new Promise<void>((done) => api.listen(0, '127.0.0.1', () => done()));
+    const origin = `http://127.0.0.1:${(api.address() as AddressInfo).port}`;
+    const get = (path: string, auth = true) =>
+      fetch(`${origin}${path}`, auth ? { headers: { authorization: `Bearer ${token}` } } : {});
+    try {
+      const [candidate] = await openverse.search('gnocchi');
+      assert.equal((await get(candidate!.thumbnail, false)).status, 401);
+      const ok = await get(candidate!.thumbnail);
+      assert.equal(ok.status, 200);
+      assert.equal(ok.headers.get('content-type'), 'image/png');
+      assert.deepEqual(Buffer.from(await ok.arrayBuffer()), PNG);
+      assert.equal((await get('/api/openverse/thumbnails/zz9')).status, 404);
+    } finally {
+      await new Promise<void>((done) => {
+        api.close(() => done());
+        api.closeAllConnections();
+      });
+      store.close();
       await fake.close();
     }
   });
