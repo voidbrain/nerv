@@ -10,7 +10,7 @@
     "Serves blueprints:F-002-T01 (part_file) and fpvbuddy:F-027-T03 (printed spares name the blueprint part): fleet.print resolves the build in FPVBuddy (blueprint id and version, colour), asks Blueprints' part_file (part, side, position, count, material, profile name) and asks which part when a position names more than one",
     "A test across the join with fake FPVBuddy and Blueprints MCP servers: a chat request resolves the part file and reaches the slice and approval card; an unreachable server or an unknown part replies with nothing sliced and no hand-off",
     "Printing (slicer, profile allowlist of F-087, Kaji transfer by SHA-256, Bambu hand-off, approval) stays in NERV; the drone model's printed parts retire with NERV's FPV data (F-101-T11), with no dead code left",
-    "2026-12-15, Queue NZ: started, not finished; the work is on branch wip/nz-1215-f121-t05 (not in #1735). Its test/misato.test.ts case fails: tools grant fpvbuddy/get_drone times out against the in-process fake MCP server while the CLI runs as a synchronous child. Stays planned"
+    "2026-12-15: implemented (Queue NZ on wip/nz-1215-f121-t05, carried in branch queue/nf-1215): src/blueprint-print.ts; the join test in test/misato.test.ts writes the grants into config.json as `nerv tools grant` does, so no synchronous CLI child blocks the in-process fake MCP servers"
   ],
   "dependsOn": [],
   "resources": [
