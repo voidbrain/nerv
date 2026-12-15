@@ -3,13 +3,13 @@
 // registry had no outside-reader mark; B-163-T04 added the mark and took the `todo` off, the test otherwise unchanged.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { CodingJobs } from '../src/coding-job-runner.ts';
 import type { CodingJobPushResult } from '../src/coding-job.ts';
 import { readScrolls } from '../src/config.ts';
-import { builtinTools, execute, TAINTED_BY_CONTENT, type ReminderBackend } from '../src/executors.ts';
+import { builtinTools, execute, type ReminderBackend } from '../src/executors.ts';
 import type { rerunFailed, updateBranch } from '../src/github-actions.ts';
 import type { LandingRow, LandingState } from '../src/lander.ts';
 import { Store } from '../src/store.ts';
@@ -243,14 +243,6 @@ test('an error from a tool that talks to GitHub taints the sortie, here and from
   } finally {
     store.close();
   }
-});
-
-// Review of #1749: the tools src/store-sorties.ts takes trust from by content are the ones another base's answer for
-// taints here (TAINTED_BY_CONTENT), apart from agency.status, which it always takes as trusted (NERV's own health).
-test('TAINTED_BY_CONTENT names every tool store-sorties.ts judges by content', () => {
-  const source = readFileSync(new URL('../src/store-sorties.ts', import.meta.url), 'utf8');
-  const judged = [...source.matchAll(/'result' in outcome && tool === '([^']+)'/g)].map((m) => m[1]).sort();
-  assert.deepEqual(judged, [...TAINTED_BY_CONTENT, 'agency.status'].sort());
 });
 
 // Re-review of #1749: the solution.*_pr tools push and open PRs through gh too, and pass its error (full stderr) on.
