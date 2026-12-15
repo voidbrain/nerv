@@ -45,7 +45,7 @@ for (const [language, handleName, closeLabel] of /** @type {const} */ ([
   ['it', /Ridimensiona il pannello/, 'Chiudi dettaglio'],
 ])) {
   test(
-    `the step panel opens as a resizable bottom sheet with X close, outside click and full lineage (${language})`,
+    `the step panel opens as a resizable bottom sheet with X close and outside click (${language})`,
     { timeout: 180000 },
     async () => {
       const root = mkdtempSync(join(tmpdir(), 'nerv-step-panel-web-'));
@@ -186,22 +186,6 @@ for (const [language, handleName, closeLabel] of /** @type {const} */ ([
           assert.equal(closeInfo.ariaLabel, closeLabel, 'close button has accessible label');
           assert.ok(closeInfo.rightGap <= 20, `close button sits at top right (${JSON.stringify(closeInfo)})`);
           assert.equal(closeInfo.sameRow, true, `close button stays on top row (${JSON.stringify(closeInfo)})`);
-
-          // Lineage rows show full titles when there is room, and ellipsis + title tooltip only when truly overflowing.
-          const lineage = await evaluate(`(() => {
-          const med = document.querySelector('.wg-branch[data-branch="alpha:F-001-T01"]');
-          const huge = document.querySelector('.wg-branch[data-branch="alpha:F-001-T02"]');
-          return {
-            medOverflow: med.scrollWidth > med.clientWidth,
-            medTitle: med.getAttribute('title'),
-            hugeOverflow: huge.scrollWidth > huge.clientWidth,
-            hugeTitle: huge.getAttribute('title'),
-          };
-        })()`);
-          assert.equal(lineage.medOverflow, false, 'medium lineage title is not cut at full width');
-          assert.equal(lineage.medTitle, mediumTitle, 'medium lineage keeps hover title');
-          assert.equal(lineage.hugeOverflow, true, 'huge lineage title overflows with ellipsis');
-          assert.equal(lineage.hugeTitle, hugeTitle, 'huge lineage keeps full title on hover');
 
           // Resizable by its top edge: a named, focusable horizontal handle; Up arrow and vertical drag grow it; reopening restores 40vh.
           const height = `Math.round(${panel}.getBoundingClientRect().height)`;

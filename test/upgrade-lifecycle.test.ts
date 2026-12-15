@@ -504,6 +504,16 @@ test(
           s.includes(`nodes lifecycle-recover --receipt FILE --evidence FILE --confirm-backup-restore ${plan.digest}`),
         ),
       );
+      // B-367-T01: the fresh start plan is run with the definition's Node, named with the exact command.
+      const { node, source } = f.host.context;
+      assert.ok(
+        failed.recovery?.some((s) =>
+          s.includes(
+            `'${node}' --use-system-ca '${join(source, 'src/cli.ts')}' nodes lifecycle-inspect --action start`,
+          ),
+        ),
+        failed.recovery?.join(' | '),
+      );
 
       // Live database is still at schema 7 because recovery never runs automatically.
       const checkSchema = () => {

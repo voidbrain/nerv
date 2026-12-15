@@ -6,7 +6,8 @@
   "goal": "One-line Fix-in and actions, theme-coloured buttons, weighted Missing and Evidence",
   "status": "implemented",
   "acceptance": [
-    "B-292-T01: Fix-in and the three actions keep one line each (no break inside a label; the actions wrap as whole buttons at phone width); the buttons take the theme's button tokens in every theme, mode and accent (Simple Dark Orange checked); Missing and Evidence read with weight (Missing as the row's title, Evidence as muted body); a browser test committed failing first; screenshots before and after. B-292-T02: the evidence's links collapse to one link button per row (a menu or the row panel lists them), axe clean, Italian and English"
+    "B-292-T01: Fix-in and the three actions keep one line each (no break inside a label; the actions wrap as whole buttons at phone width); the buttons take the theme's button tokens in every theme, mode and accent (Simple Dark Orange checked); Missing and Evidence read with weight (Missing as the row's title, Evidence as muted body); a browser test committed failing first; screenshots before and after. B-292-T02: the evidence's links collapse to one link button per row (a menu or the row panel lists them), axe clean, Italian and English",
+    "2026-12-14, kept implemented (closing sweep): acceptance names an owner, visual, device or live check: phone, screenshot; CI needed a rerun or had a failed run on #1432 (flake history, not proof)"
   ],
   "dependsOn": [],
   "resources": [

@@ -445,6 +445,13 @@
   const loadSkills = async () => { if (Date.now() - skillsAt < 60000) return; skillsAt = Date.now(); let next; try { next = (await api("skills")).skills; } catch (e) { next = { error:e.message }; } const seen = JSON.stringify(next); if (seen === skillsSeen) return; skillsSeen = seen; state.skills = next; renderSkills(); };
   const loadModels = async (force) => { if (!force && Date.now() - modelsAt < 30000) return; modelsAt = Date.now(); try { modelsData = await api("models"); } catch (e) { modelsData = { error:e.message }; } renderModels(); renderMelons(); };
   window.renderModels = function () {
+    // F-144-T07: the local model's time to its first reply part, cold and warm (medians from doctor, F-144-T05).
+    const firstTokenLine = (model, ft) => {
+      const own = ft && typeof ft === "object" ? ft[model] : null;
+      if (!own) return "First reply on " + model + ": no data yet";
+      const part = (name, x) => name + " " + (x.medianMs === null ? "no data yet" : (Math.round(x.medianMs / 100) / 10).toFixed(1) + " s (" + x.samples + (x.samples === 1 ? " reply)" : " replies)"));
+      return "First reply on " + model + ": " + part("cold", own.cold) + ", " + part("warm", own.warm);
+    };
     const box = document.getElementById("models"); const sub = document.getElementById("models-sub"); const d = modelsData;
     // A choice not applied yet is kept: no refresh redraws the panel under it.
     if (modelsDraft && box.querySelector("#models-form") || box.contains(document.activeElement) && document.activeElement.tagName === "SELECT") return;
@@ -472,6 +479,7 @@
       (m.local ? "<label for='m-warm' class='small'>Keep loaded</label><select id='m-warm'>" + warmOpts + "</select>" : "") +
       "<span></span><span><button class='btn sm primary' type='submit'" + (modelsBusy ? " disabled" : "") + ">" + (modelsBusy ? "Applying…" : "Apply") + "</button></span></form>" : "") +
       (m.local ? "<div class='tiny muted' style='margin-top:4px'>Always keeps the model in memory until Ollama stops (about 16 GB for gemma4:26b), taking it from virtual machines and image runs.</div>" : "") +
+      (m.local ? "<div class='tiny muted' data-first-token>" + esc(firstTokenLine(m.local.model, (state.doctor || {}).firstToken)) + "</div>" : "") +
       "<div class='tiny muted' style='margin-top:6px'>" + (d.ollama.reachable ? "Ollama at " + esc(d.ollama.url) + (local.length ? "" : ": no models yet. Pull one: <code>ollama pull gemma4:12b</code>") : esc(d.ollama.error || "Ollama not found.")) + "</div>" +
       "<div class='row tiny' style='margin-top:4px'><span class='muted'>Cloud (Claude): " + (cloudOn ? "on" : "off") + " · key " + (d.cloudKey ? "saved" : "missing: type it in a terminal with <code>nerv models key</code>") + "</span>" +
       (d.cloudKey || cloudOn ? "<button class='btn sm' id='m-cloud' data-on='" + (!cloudOn) + "'>" + (cloudOn ? "Turn off" : "Turn on") + "</button>" : "") + "</div>";

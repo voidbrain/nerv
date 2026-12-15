@@ -4,10 +4,11 @@
   "parent": "F-185",
   "title": "The river and the Timeline queue rows show the open PR wait and the count",
   "goal": "The owner sees on the river and the Timeline why a queue takes no new step",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Split from F-185-T11 (Queue C batch 1, 2026-12-10): T11 built the wait in the queue model (nextInQueue's prWait), the count from gh and nerv queue; the river and the Timeline queue rows were left out because their files (river-view.ts, timeline-view.ts, batch-river.ts) were in Queue B's open PRs",
-    "The river and the Timeline queue rows show Waiting: merging catches up, with the repository and its open PR count, or that the count cannot be read and why, in Italian and English; browser tests with axe at 1440 and 390 px"
+    "The river and the Timeline queue rows show Waiting: merging catches up, with the repository and its open PR count, or that the count cannot be read and why, in Italian and English; browser tests with axe at 1440 and 390 px",
+    "2026-12-14, implemented on branch feat/f-178-t10-owner-kind-icons: GET /api/live-index/queue-batches carries each batch's prWait (src/server.ts), from Runtime.queuePrWait over src/open-prs.ts OpenPrCounts: the last gh count per repository, refreshed in the background at most once a minute, so the 30 s reads never wait on gh (none said before the first count). The River's running batch head and the Timeline's rows by queue say \"Waiting: merging catches up · Alpha has 23 open PRs (limit 10)\" or \"Waiting: the open PRs of Beta cannot be counted (why)\", in Italian and English (src/queues.ts prWaitText). Tests committed failing first: test/queue-open-prs.test.ts (the cache, the endpoint) and test/queue-pr-wait.browser.mjs (en and it, axe at 1440 and 390 px; the Timeline's Queue 2 row is not drawn by that fixture's forecast, so its uncountable wait is checked on the River)"
   ],
   "dependsOn": [
     "F-185-T11"
@@ -33,7 +34,12 @@
     "agentHours": 1.5
   },
   "category": "code",
-  "prs": [],
+  "prs": [
+    {
+      "pr": 1723,
+      "note": "recorded"
+    }
+  ],
   "areas": [
     "workshop-and-planning"
   ]

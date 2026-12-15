@@ -1,5 +1,6 @@
 // @ts-check
-// F-166-T10: a result reads To check until the owner accepts or declines it in the dialog; the Summary counts them.
+// F-166-T10: a result reads To check until the owner marks it (F-166-T36: evaluated) in the dialog; the Summary
+// counts them.
 // F-166-T08: Open result opens a large dialog over the page; Escape or Close closes it.
 // F-166-T06 (from the F-166-T02 test): Open result on the Summary tab, in Chrome (run `npm run build` first): one card per project with its label,
 // open steps (yours among them), agent runway, harness version and last audit, then its periodic reviews with last
@@ -42,8 +43,9 @@ for (const [language, words] of /** @type {const} */ ([
       // F-166-T18 (deliberate): the count counts findings too, so it says To check
       count: 'To check: 1',
       none: 'To check: 0',
-      accept: 'Accept',
-      accepted: 'Accepted',
+      // F-166-T36 (deliberate): one mark per result, Mark as evaluated, then Evaluated ✓
+      accept: 'Mark as evaluated',
+      accepted: 'Evaluated ✓',
     },
   ],
   [
@@ -57,8 +59,8 @@ for (const [language, words] of /** @type {const} */ ([
       toCheck: 'Da controllare',
       count: 'Da controllare: 1',
       none: 'Da controllare: 0',
-      accept: 'Accetta',
-      accepted: 'Accettato',
+      accept: 'Segna come valutato',
+      accepted: 'Valutato ✓',
     },
   ],
 ])) {
@@ -222,14 +224,14 @@ for (const [language, words] of /** @type {const} */ ([
         );
         await evaluate(`${close}.click()`);
         await until(`!document.querySelector('dialog[open]') && window.__closed === true`, 10000);
-        // accept it with a note: the dialog closes, the review reads Accepted with the note, nothing is left to check
+        // mark it evaluated with a note: the dialog closes, the review reads Evaluated with the note, nothing to check
         await evaluate(`${buttons}[0].click()`);
         const note = `document.querySelector('dialog[open] [data-testid="li-summary-mark-note"] input')`;
         await until(`!!${note}`, 10000);
         await evaluate(
           `(() => { const i = ${note}; i.value = 'Invented note'; i.dispatchEvent(new Event('input', { bubbles: true })); })()`,
         );
-        const accept = `document.querySelector('dialog[open] [data-testid="li-summary-accept"]')`;
+        const accept = `document.querySelector('dialog[open] [data-testid="li-summary-evaluate"]')`;
         assert.equal(await evaluate(`${accept}.textContent.trim()`), words.accept);
         await evaluate(`${accept}.click()`);
         await until(`!document.querySelector('dialog[open]')`, 10000);

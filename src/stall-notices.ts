@@ -10,7 +10,7 @@ import { localClock } from './brief.ts';
 import type { CodingJobSummary } from './coding-job-output.ts';
 import { formatDate, nearWhen, type DateLanguage } from './dates.ts';
 import type { ForecastSettings } from './forecast.ts';
-import { NIGHT_HOUR } from './forecast.ts';
+import { nightLength } from './night-queue.ts';
 import { agentCanStart, inProgress, liveClaim, type WorkGraphNode } from './live-index.ts';
 import { awaitsVerification } from './queues.ts';
 import { projectName } from './running-agents.ts';
@@ -26,7 +26,7 @@ export interface Stall {
   /** What waits: step ids, PR numbers ("#12"), a review's kind. */
   what: string[];
   repo?: string;
-  /** A queue stall of the night queue. */
+  /** A queue stall of a night queue. */
   night?: boolean;
 }
 
@@ -47,7 +47,7 @@ export interface StallInput {
   landers: ReadonlySet<string>;
   /** "repo#pr" of each PR already said: its Land or Add to train card waits, or NERV's lander reported it not landed. */
   landCards: ReadonlySet<string>;
-  settings: Pick<ForecastSettings, 'night' | 'runs'>;
+  settings: Pick<ForecastSettings, 'nights' | 'runs'>;
   /** Each project's reviews and activities; null when the index cannot be read. */
   health: readonly ProjectHealth[] | null;
 }
@@ -102,18 +102,20 @@ export function scanStalls(input: StallInput): StallScan {
       if (late(run.start, end))
         queues.push({ key: `queue:${run.start}`, kind: 'queue', since: new Date(run.start).toISOString(), what: [] });
     }
-    const night = input.settings.night;
-    if (night && night.hours > 0) {
+    // F-170-T15: each night queue with a confirmed batch starts at its From; drafts wait for the owner's Confirm.
+    for (const night of input.settings.nights ?? []) {
+      if (!night.batch?.steps.length) continue;
       const clock = localClock(now, input.timeZone);
       const intoMinute = t % MIN;
-      const fromNight = clock.minutes - NIGHT_HOUR * 60;
-      // Tonight's 23:00, or last night's while its hours run past midnight.
-      const back = fromNight >= 0 ? fromNight : clock.minutes + (24 - NIGHT_HOUR) * 60;
+      const from = Number(night.from.slice(0, 2)) * 60 + Number(night.from.slice(3));
+      const fromNight = clock.minutes - from;
+      // Tonight's start, or last night's while its hours run past midnight.
+      const back = fromNight >= 0 ? fromNight : clock.minutes + 24 * 60 - from;
       const start = t - back * MIN - intoMinute;
       const day = localClock(new Date(start), input.timeZone).date;
-      if (late(start, start + night.hours * HOUR))
+      if (late(start, start + nightLength(night) * HOUR))
         queues.push({
-          key: `night:${day}`,
+          key: `night:${night.queue}:${day}`,
           kind: 'queue',
           night: true,
           since: new Date(start).toISOString(),

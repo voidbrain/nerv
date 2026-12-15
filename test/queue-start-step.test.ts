@@ -127,6 +127,25 @@ describe('F-185-T04 queue.startStep in the nervous process', { skip: process.pla
     assert.equal(q.grants.running(1), undefined);
   });
 
+  it('F-221-T01: a retry starts a step again only when every earlier job of it under this card failed', async () => {
+    const { store, q, approve, start, outcome, b, approval } = setup();
+    approve();
+    const retry = (step: string) => store.queueStartStep({ queue: 1, batch: b.batch, step, approval, retry: true });
+    outcome.fail = true;
+    const first = start(A1) as { jobId: string };
+    await store.codingJobs!.settled(first.jobId);
+    assert.throws(() => start(A1), /alpha:F-001-T01 was already tried under this card/);
+    outcome.fail = false;
+    const again = retry(A1) as { state: string; jobId: string };
+    assert.equal(again.state, 'running');
+    await store.codingJobs!.settled(again.jobId);
+    assert.deepEqual(
+      q.grants.jobs(1, 1).map((j) => j.state),
+      ['failed', 'ended'],
+    );
+    assert.throws(() => retry(A1), /alpha:F-001-T01 was already tried under this card/);
+  });
+
   it('refuses a step with no headless adapter and a step no longer open', () => {
     const { q, approve, start } = setup();
     approve();

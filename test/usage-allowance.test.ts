@@ -101,6 +101,47 @@ describe('F-170-T06 allowance snapshots', () => {
     assert.equal(over.state === 'ready' && over.providers[0].windows[0].tone, 'danger');
   });
 
+  // B-404-T01: the harness work-usage store wraps each snapshot as {job, snapshot} (project-harness tools/work-usage.mjs
+  // recordAllowance); the reader takes the wrapped form and still the bare one, and GET /api/usage then lists the provider.
+  it('reads a snapshot wrapped as {job, snapshot}, as the store writes it, and still a bare one', async () => {
+    const wrapped = { job: null, snapshot: snap('claude', '2026-12-06T11:00:00.000Z', [session, week]) };
+    assert.deepEqual(readSnapshot(wrapped)?.buckets, [session, week]);
+    assert.equal(readSnapshot({ job: null, snapshot: { ...wrapped.snapshot, version: 2 } }), null);
+    const dir = storeWith({
+      [key('a')]: wrapped,
+      [key('c')]: snap('codex', '2026-12-05T11:00:00.000Z', [
+        { bucket: 'default:secondary', usedPercent: 5, windowMinutes: 43200, resetsAt: null },
+      ]),
+    });
+    const home = mkdtempSync(join(tmpdir(), 'nerv-usage-home-'));
+    const store = new Store(':memory:', undefined, { home });
+    const token = 'w'.repeat(32);
+    const server = makeServer(store, token, { usageStore: dir });
+    await new Promise<void>((done) => server.listen(0, '127.0.0.1', () => done()));
+    try {
+      assert.deepEqual(
+        readAllowances(dir).map((s) => s.provider),
+        ['claude', 'codex'],
+      );
+      const port = (server.address() as { port: number }).port;
+      const res = await fetch(`http://127.0.0.1:${port}/api/usage`, { headers: { authorization: 'Bearer ' + token } });
+      const body = await res.json();
+      assert.equal(body.state, 'ready');
+      assert.deepEqual(
+        body.providers.map((p: { provider: string }) => p.provider),
+        ['claude', 'codex'],
+      );
+    } finally {
+      await new Promise((done) => {
+        server.close(() => done(undefined));
+        server.closeAllConnections();
+      });
+      store.close();
+      rmSync(dir, { recursive: true, force: true });
+      rmSync(home, { recursive: true, force: true });
+    }
+  });
+
   it('GET /api/usage serves the rings from the configured store, or says why not', async () => {
     const dir = storeWith({ [key('b')]: snap('claude', '2026-12-06T11:00:00.000Z', [session, week]) });
     const home = mkdtempSync(join(tmpdir(), 'nerv-usage-home-'));
