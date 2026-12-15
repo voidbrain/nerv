@@ -9,7 +9,8 @@
     "Split from F-130-T20 on 2026-12-09 (Queue A, batch 1): the Workshop page makes the panel fill the window and its steps view grow and scroll inside, through CSS on the panel's direct children; bx-card wraps them in an inner body, so the swap waits on 🧱 bricks:F-006-T19 (bx-card fill)",
     "Every nerv-panel becomes bx-card; [panel-meta] becomes [bx-card-meta]; the workspace tokens are mapped onto the bx-card tokens so Simple and Eva look as before, or the owner accepts the visible change",
     "web/src/ui.ts is removed with no dead code; the browser tests and axe pass; the Workshop page keeps its full-height layout",
-    "2026-12-14 (Queue N6, branch feat/f166-t27-coding-usage): skipped, not started: an owner decision first. 🧱 Bricks:F-006-T19 (fill) ships in @voidbrain/bricks 0.33.0, but bx-card draws a rule under its head (border-block-end from --bx-card-border) and lays its body out as a flex column with a gap; nerv-panel has neither, and no token removes the rule without also removing the card's outline. So the swap is a visible change on all 20 panels. 🧑 Owner: accept the head rule (then this step maps the rest of the tokens and swaps), or keep the look (then a 🧱 Bricks step adds a head-rule token first)."
+    "2026-12-14 (Queue N6, branch feat/f166-t27-coding-usage): skipped, not started: an owner decision first. 🧱 Bricks:F-006-T19 (fill) ships in @voidbrain/bricks 0.33.0, but bx-card draws a rule under its head (border-block-end from --bx-card-border) and lays its body out as a flex column with a gap; nerv-panel has neither, and no token removes the rule without also removing the card's outline. So the swap is a visible change on all 20 panels. 🧑 Owner: accept the head rule (then this step maps the rest of the tokens and swaps), or keep the look (then a 🧱 Bricks step adds a head-rule token first).",
+    "Owner 2026-12-15 on the swap, after looking at it: \"slightly different. need to check\". The step waits for the owner's side-by-side check: the agent prepares before and after screenshots of the workspace panel at 1440 px in Simple and in Eva; the owner accepts the difference or asks for token mapping"
   ],
   "dependsOn": [
     "bricks:F-006-T19"
@@ -47,6 +48,7 @@
     "baselineAgentHours": 2,
     "estimateAgentHours": 1.5
   },
+  "category": "code",
   "areas": [
     "old-dashboard-migration"
   ],
@@ -57,6 +59,10 @@
     {
       "pr": 1451,
       "note": "re-estimate 2026-12-10"
+    },
+    {
+      "pr": 1734,
+      "note": "recorded"
     }
   ],
   "relates": [

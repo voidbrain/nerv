@@ -73,6 +73,10 @@ describe('F-166-T18 the panel’s choices', () => {
       review: 'r'.repeat(40),
       text: requestText(wide.repeat(SEND_LIMITS.text + i)),
       evidence: wide.repeat(SEND_LIMITS.evidence),
+      // F-166-T36: the longest measure a finding carries
+      measure: 'skill',
+      skill: 's'.repeat(40),
+      last: '2026-12-01',
     }));
     const action = JSON.stringify({
       request: `docs(${Array.from({ length: 10 }, () => 'F-999').join(', ')}): new records from NERV review findings`,
@@ -178,5 +182,38 @@ describe('F-166-T18 Send', () => {
     const out = await sendFindingDecisions('alpha', many('accepted', SEND_LIMITS.accepted + 1), fake({}));
     assert.deepEqual([out.sent, out.declined, out.error], [[], [], 'limit']);
     assert.equal(calls.length, 0);
+  });
+});
+
+describe('F-166-T36 Send with a measure', () => {
+  it("puts an accepted finding's measure and its run day on the card, the skill only for a skill measure", async () => {
+    const calls: unknown[] = [];
+    const request = async (path: string, init?: { method: string; body: string }) => {
+      calls.push(init ? JSON.parse(init.body) : null);
+      return path === 'actions' ? { outcome: 'approval' } : { ok: true, title: 'docs(F-002): new records' };
+    };
+    const a = finding('audit', 'A1', 'Backups are never restore-tested');
+    const b = finding('audit', 'A2', 'Two CI jobs are unpinned');
+    const c = finding('audit', 'A3', 'The token review is missing');
+    const measured = (f: ReturnType<typeof finding>, measure: FindingDraft['measure'], skill = '') => ({
+      ...draft('audit', f, 'accepted'),
+      measure,
+      skill,
+      last: '2026-12-01',
+    });
+    await sendFindingDecisions(
+      'alpha',
+      [measured(a, 'skill', ' tidy-records '), measured(b, 'findings', 'left over'), measured(c, '')],
+      request,
+    );
+    const item = (f: ReturnType<typeof finding>) => ({ key: f.key, review: 'audit', text: f.text, evidence: null });
+    assert.deepEqual((calls[1] as { args: unknown }).args, {
+      repo: 'alpha',
+      findings: [
+        { ...item(a), measure: 'skill', last: '2026-12-01', skill: 'tidy-records' },
+        { ...item(b), measure: 'findings', last: '2026-12-01' },
+        item(c),
+      ],
+    });
   });
 });

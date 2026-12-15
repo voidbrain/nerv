@@ -1,0 +1,44 @@
+{
+  "version": 1,
+  "id": "F-235-T03",
+  "parent": "F-235",
+  "title": "Workshop Kanban with fold and To verify on bx-work-graph",
+  "goal": "Workshop Kanban with fold and To verify on bx-work-graph",
+  "status": "planned",
+  "acceptance": [
+    "The Kanban and matrix layouts draw through bx-work-graph with matrixFolded, foldChange and showToVerify; the per-card move earlier/later buttons and the \"both rows of controls stay together at the top while the view scrolls\" behaviour hold; browser suites pass"
+  ],
+  "dependsOn": [
+    "F-235-T02"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "4 h agent",
+    "basis": "Estimated 2026-12-15 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-15",
+    "agentHours": 4
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 1734,
+      "note": "recorded"
+    }
+  ],
+  "areas": [
+    "workshop-and-planning"
+  ]
+}

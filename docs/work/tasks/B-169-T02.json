@@ -11,13 +11,13 @@
   "id": "B-169-T02",
   "title": "renderLauncher and its wiring in service install, move, update and uninstall",
   "goal": "The launcher execs the service's node, flags and cli.ts with NERV_HOME; kept current",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "The launcher execs the service's node, flags and cli.ts with NERV_HOME; kept current"
   ],
   "resources": [
     "src/service.ts",
-    "src/engine-lifecycle.ts",
+    "src/node-lifecycle-apply.ts",
     "src/install-move-cli.ts",
     "docs/work/records/B-169.md",
     "generated:backlog-views"
@@ -39,7 +39,14 @@
     "baselineAgentHours": 1.5,
     "estimateAgentHours": 1.5
   },
+  "category": "code",
   "areas": [
     "updates-and-reliability"
+  ],
+  "prs": [
+    {
+      "pr": 1740,
+      "note": "recorded"
+    }
   ]
 }

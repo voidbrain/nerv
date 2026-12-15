@@ -42,6 +42,7 @@
     "baselineAgentHours": 0.5,
     "estimateAgentHours": 0.5
   },
+  "category": "code",
   "dependsOn": [],
   "privacy": "No tokens or codes in Git; tests use a temporary data home.",
   "escalation": [

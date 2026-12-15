@@ -3,7 +3,7 @@
     "path": "../project-harness",
     "repo": "https://github.com/voidbrain/project-harness"
   },
-  "version": "14.0.0",
+  "version": "14.5.1",
   "stacks": [
     "core",
     "angular"
@@ -11,6 +11,7 @@
   "copied": {
     "tools/check-backlog.mjs": "core/tools/check-backlog.mjs",
     "tools/check-freshness.mjs": "core/tools/check-freshness.mjs",
+    "tools/worktree-sweep.mjs": "core/tools/worktree-sweep.mjs",
     "tools/check-tooling.mjs": "core/tools/check-tooling.mjs",
     ".claude/agents/mechanical-reviewer.md": "core/.claude/agents/mechanical-reviewer.md",
     ".claude/agents/design-reviewer.md": "core/.claude/agents/design-reviewer.md",
@@ -73,9 +74,35 @@
     "tools/overlap.mjs": "core/tools/overlap.mjs",
     "tools/new.mjs": "core/tools/new.mjs",
     "tools/dependency-audit.mjs": "core/tools/dependency-audit.mjs",
-    "tools/axe-routes.mjs": "angular/tools/axe-routes.mjs"
+    "tools/axe-routes.mjs": "angular/tools/axe-routes.mjs",
+    "tools/check-conflict-markers.mjs": "core/tools/check-conflict-markers.mjs",
+    "tools/lcov-summary.mjs": "core/tools/lcov-summary.mjs",
+    "docs/agents/parallel-work-landing.md": "core/docs/agents/parallel-work-landing.md",
+    "docs/agents/parallel-work-queues.md": "core/docs/agents/parallel-work-queues.md",
+    "docs/agents/audit-outputs.md": "core/docs/agents/audit-outputs.md"
   },
-  "forked": {},
+  "forked": {
+    "tools/check-pr-record.mjs": {
+      "from": "core/tools/check-pr-record.mjs",
+      "base": "14.0.0",
+      "why": "B-275-T01: since F-190-T01 NERV reads JSON-and-prose records (prose Notes, JSON verification evidence, a malformed record read as text); the template copy at v14.0.0 does not, and test/check-pr-record.test.mjs fails with it. Back to copied once Harness reads record .json."
+    },
+    "tools/check-source-sizes.mjs": {
+      "from": "core/tools/check-source-sizes.mjs",
+      "base": "14.0.0",
+      "why": "B-275-T01: NERV keeps its own walk and budget, which test/source-sizes.test.mjs pins; the template copy (warn only, off without sourceSize settings) fails that test."
+    },
+    "tools/install-deps.mjs": {
+      "from": "core/tools/install-deps.mjs",
+      "base": "14.5.1",
+      "why": "B-275-T01: NERV exports installDependencies() with an injectable runner and names the link target in its refusal (B-098), which test/install-deps.test.mjs drives; the template copy is a script without that export. B-407-T01: it refuses below disk.minFreeGB through the template's diskCheck (tools/worktree-sweep.mjs) and its CLI works from the project root, as the template copy does."
+    },
+    "tools/test-timing-reporter.mjs": {
+      "from": "core/tools/test-timing-reporter.mjs",
+      "base": "14.0.0",
+      "why": "B-275-T01: NERV writes each file start and finish synchronously and logs a failed test as it ends (B-118), which CI (ci.yml) and test/test-timing-reporter*.test.* rely on; the template copy has another output format and fails those tests."
+    }
+  },
   "freshness": {
     "auditDays": 7
   },
@@ -708,7 +735,8 @@
     "docs/backlog/outcomes.md": "core/docs/backlog/outcomes.md",
     "docs/backlog/ledger-header.md": "core/docs/backlog/ledger-header.md",
     "docs/agents/pull-requests.md": "core/docs/agents/pull-requests.md",
-    "docs/agents/angular.md": "angular/docs/agents/angular.md"
+    "docs/agents/angular.md": "angular/docs/agents/angular.md",
+    "docs/backlog/step-fields.md": "core/docs/backlog/step-fields.md"
   },
   "ciStatus": {
     "workflow": "CI",
@@ -731,9 +759,12 @@
       "docs/agents/skills.md",
       "docs/agents/skills-discovery.md",
       "docs/agents/audit.md",
+      "docs/agents/audit-outputs.md",
       "tools/work-items.mjs",
       "tools/task-claims.mjs",
       "docs/agents/parallel-work.md",
+      "docs/agents/parallel-work-queues.md",
+      "docs/agents/parallel-work-landing.md",
       "docs/agents/architecture-review.md",
       "docs/agents/procedures.md",
       "docs/agents/task-context.md",
@@ -752,6 +783,7 @@
       "docs/backlog/review.md",
       "docs/backlog/ledger-header.md",
       "docs/backlog/steps.md",
+      "docs/backlog/step-fields.md",
       "docs/backlog/feature-plans.md",
       "docs/backlog/outcomes.md",
       "docs/agents/rule-review.md",
@@ -1021,7 +1053,8 @@
     "estimation": {
       "since": "2026-12-10"
     },
-    "repository": "voidbrain/nerv"
+    "repository": "voidbrain/nerv",
+    "categoryRequired": true
   },
   "workUsage": {
     "enabled": true,

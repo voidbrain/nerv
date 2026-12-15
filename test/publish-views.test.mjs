@@ -14,8 +14,9 @@ test('the published ledger matches a local build with its recap (publish --prepa
   const base = mkdtempSync(join(tmpdir(), 'nerv-publish-'));
   const root = join(base, 'repo');
   const origin = join(base, 'origin.git');
+  // The published ledger passed 1 MiB (Windows checkouts add CRLF): spawnSync's default maxBuffer cut git show off.
   const git = (cwd, ...args) => {
-    const r = spawnSync('git', args, { cwd, encoding: 'utf8' });
+    const r = spawnSync('git', args, { cwd, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
     assert.equal(r.status, 0, `git ${args.join(' ')}: ${r.stderr}`);
     return r.stdout.trim();
   };

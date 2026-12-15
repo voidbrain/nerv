@@ -46,7 +46,14 @@
     "baselineAgentHours": 1,
     "estimateAgentHours": 1
   },
+  "category": "code",
   "areas": [
     "models-and-pilots"
+  ],
+  "prs": [
+    {
+      "pr": 926,
+      "note": "found from git log by B-370-T01"
+    }
   ]
 }

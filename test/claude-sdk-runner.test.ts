@@ -216,6 +216,29 @@ describe('F-213-T02: a queue step on the Claude Agent SDK, billed to the API cre
     assert.equal(options.sandbox?.network?.allowLocalBinding, true);
   });
 
+  // B-377-T01: whatever allow rules exist, a job reads only inside its worktree: a PreToolUse hook for Read, Glob, Grep.
+  it('B-377: Read, Glob and Grep outside the worktree are refused by a hook before any allow rule', async () => {
+    const sdk = fakeSdk(() => success());
+    const { deps } = setup();
+    await createClaudeSdkRunner({ ...deps, query: sdk.query })('/tmp/wt', 'p', new AbortController().signal);
+    const matcher = sdk.calls[0]!.options.hooks?.PreToolUse?.find((m) => m.matcher === 'Read|Glob|Grep');
+    assert.ok(matcher, 'a hook for Read, Glob and Grep');
+    assert.equal(matcher.onFailure, 'block');
+    const decide = async (tool_name: string, tool_input: Record<string, unknown>) =>
+      (
+        (await matcher.hooks[0]!({ hook_event_name: 'PreToolUse', tool_name, tool_input } as never, 't', {
+          signal: new AbortController().signal,
+        })) as { hookSpecificOutput?: { permissionDecision?: string } }
+      ).hookSpecificOutput?.permissionDecision;
+    assert.equal(await decide('Read', { file_path: '/tmp/wt/src/a.ts' }), 'allow');
+    assert.equal(await decide('Read', { file_path: '/home/owner/.npmrc' }), 'deny');
+    assert.equal(await decide('Glob', { pattern: 'src/**/*.ts' }), 'allow');
+    assert.equal(await decide('Glob', { pattern: '~/**/.env' }), 'deny');
+    assert.equal(await decide('Glob', { pattern: '*.ts', path: '/home/owner' }), 'deny');
+    assert.equal(await decide('Grep', { pattern: 'key', path: '/tmp/wt/src' }), 'allow');
+    assert.equal(await decide('Grep', { pattern: 'key', glob: '../**' }), 'deny');
+  });
+
   it('denies an edit through a symbolic link that leaves the worktree', async () => {
     const { mkdtempSync, mkdirSync, symlinkSync, rmSync } = await import('node:fs');
     const { tmpdir } = await import('node:os');
@@ -278,6 +301,29 @@ describe('F-213-T02: a queue step on the Claude Agent SDK, billed to the API cre
       })();
     await assert.rejects(createClaudeSdkRunner({ ...deps, query })('/tmp/wt', 'p', new AbortController().signal));
     assert.equal(spend.spentOn('2026-12-13'), 1);
+  });
+
+  it('B-383: adds the counted cost and the settled mark to a spend table from before them', () => {
+    const db = new DatabaseSync(':memory:');
+    db.exec(
+      "CREATE TABLE api_credit_spend(day TEXT NOT NULL, usd REAL NOT NULL); INSERT INTO api_credit_spend VALUES('2026-12-13', 1)",
+    );
+    const spend = new ApiCreditSpend(db);
+    new ApiCreditSpend(db); // a second open changes nothing
+    spend.settle(spend.add('2026-12-13', 1), 0.25);
+    spend.leaveUnsettled(spend.add('2026-12-13', 1), 0.4);
+    assert.deepEqual(
+      db
+        .prepare('SELECT usd, counted_usd, settled FROM api_credit_spend ORDER BY rowid')
+        .all()
+        .map((r) => ({ ...r })),
+      [
+        { usd: 1, counted_usd: null, settled: null },
+        { usd: 0.25, counted_usd: 0.25, settled: 1 },
+        { usd: 1, counted_usd: 0.4, settled: 0 },
+      ],
+    );
+    assert.equal(spend.spentOn('2026-12-13'), 2.25);
   });
 
   it('two jobs started together share what is left of the day, never both the same', async () => {

@@ -37,6 +37,7 @@
     "ownerHours": 0.5,
     "ownerKind": "procedure"
   },
+  "category": "owner-check",
   "areas": [
     "old-dashboard-migration"
   ]

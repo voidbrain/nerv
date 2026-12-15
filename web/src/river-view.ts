@@ -36,6 +36,7 @@ import {
   riverFind,
   riverPlan,
   riverPool,
+  shownSteps,
   type KeptStep,
   type PoolZoom,
   type RiverFound,
@@ -43,7 +44,7 @@ import {
 } from '../../src/batch-river.ts';
 import type { CodingJobSummary } from '../../src/coding-job-output.ts';
 import { dayLabel, formatDate, monthLabel, nearWhen } from '../../src/dates.ts';
-import { forecast, forecastSettings, isoDay, measuredSpeed, type Forecast } from '../../src/forecast.ts';
+import { forecast, isoDay, type Forecast } from '../../src/forecast.ts';
 import { whatIfMoves, type WhatIfMove, type WhatIfSide } from '../../src/river-what-if.ts';
 import type { LandingTrainView } from '../../src/landing-zone.ts';
 import type { QueueAgent } from '../../src/queue-store.ts';
@@ -63,7 +64,10 @@ import { PositionsDraft } from './positions-draft.ts';
 import { QueueForm } from './queue-form.ts';
 import { RunBlock } from './run-block.ts';
 import { RiverTools } from './river-tools.ts';
+import { WorkshopViewsStore } from './workshop-views.ts';
 import { batchRunner, laterRuns, queueLetter, runLine, runRows } from '../../src/queue-runs.ts';
+import { ownerFace, ownerKindWord } from '../../src/owner-kind.ts';
+import { prWaitText, type PrWait } from '../../src/queues.ts';
 
 /** B-368-T02: how often the River reads its queues, their agents and the landers again. */
 const LIVE_EVERY_MS = 30_000;
@@ -215,8 +219,18 @@ function storedFlag(key: string): boolean {
         {{ t().rvStackAll }}
       </button>
     </ng-template>
-    <!-- The dependency lines switch, the one Workshop control the River uses. -->
+    <!-- The Workshop switches the River uses: the dependency lines and Show done (the Workshop's one saved
+         value: off, a running batch's done step cards leave its stacked band; the ticks stay). -->
     <ng-template #lines>
+      <bx-icon-button
+        kind="switch"
+        size="sm"
+        data-testid="rv-show-done"
+        icon="show-done"
+        [label]="t().wgShowDone"
+        [on]="showDone()"
+        (pressed)="viewsStore.set({ showDone: !showDone() })"
+      />
       <bx-icon-button
         kind="switch"
         size="sm"
@@ -298,8 +312,6 @@ function storedFlag(key: string): boolean {
             [repos]="repos()"
             [working]="working()"
             [today]="today"
-            [model]="settings().night?.model ?? ''"
-            [nightHours]="settings().night?.hours ?? 0"
             [canWiden]="!planOpen()"
             [wide]="planWide()"
             (wideChange)="keepPlanWide($event)"
@@ -591,6 +603,8 @@ export class RiverView {
   protected readonly refLabel = refLabel;
   /** A step in the side panel was picked: the card opens its task panel. */
   readonly stepOpen = output<string>();
+  /** F-191-T13: scroll the Landing zone into view once, as soon as a train in flight is drawn. */
+  readonly atLanding = input(false);
 
   private readonly lang = inject(Language);
   protected readonly t = this.lang.t;
@@ -601,6 +615,11 @@ export class RiverView {
   private readonly kept = signal<ReadonlyMap<number, readonly KeptStep[]>>(new Map());
   /** B-330: each store batch's frozen time (ms), by queue. */
   private readonly frozenAt = signal<ReadonlyMap<number, number>>(new Map());
+  /** F-185-T07: each store batch's note and its steps' briefs from the freeze, by queue and by step. */
+  private readonly batchNotes = signal<ReadonlyMap<number, string>>(new Map());
+  private readonly briefs = signal<ReadonlyMap<string, string>>(new Map());
+  /** F-185-T12: each queue's open PR wait before its next step, from the same read. */
+  private readonly prWaits = signal<ReadonlyMap<number, PrWait>>(new Map());
   /** B-368-T02: the agent outside NERV's runner on each store batch (`nerv queue N start`), by queue. */
   private readonly agents = signal<ReadonlyMap<number, QueueAgent>>(new Map());
 
@@ -626,6 +645,9 @@ export class RiverView {
   private readonly planClose = viewChild<ElementRef<HTMLButtonElement>>('planClose');
   /** F-181-T35: the toolbar row, given to the Workshop panel's head. */
   protected readonly riverTools = inject(RiverTools);
+  /** F-166-T37: the Workshop's one saved Show done, switched here, in the Workshop, the Summary and Settings. */
+  protected readonly viewsStore = inject(WorkshopViewsStore);
+  protected readonly showDone = computed(() => this.viewsStore.views().showDone);
   private readonly toolsTemplate = viewChild.required<TemplateRef<unknown>>('tools');
   /** F-181-T15: Assign to… for the pool's chips and the plan column. */
   protected readonly assign = viewChild(AssignMenu);
@@ -633,6 +655,18 @@ export class RiverView {
 
   constructor() {
     effect(() => this.riverTools.template.set(this.toolsTemplate()));
+    void this.viewsStore.read();
+    // F-191-T13: the agenda's train line: once a train in flight is drawn, its Landing zone scrolls into view.
+    let landed = false;
+    effect(() => {
+      if (landed || !this.atLanding() || !this.trains().some((x) => !x.landed)) return;
+      landed = true;
+      afterNextRender(
+        () =>
+          this.host.nativeElement.querySelector('bx-river [data-zone="landing"]')?.scrollIntoView({ block: 'start' }),
+        { injector: this.injector },
+      );
+    });
     inject(DestroyRef).onDestroy(() => this.riverTools.template.set(null));
     afterNextRender(() => {
       const media = matchMedia('(min-width: 900px)');
@@ -718,8 +752,23 @@ export class RiverView {
       .request('live-index/queue-batches')
       .then((r) => {
         const batches =
-          (r as { batches?: { queue: number; frozen: string; steps: KeptStep[]; agent?: QueueAgent | null }[] })
-            .batches ?? [];
+          (
+            r as {
+              batches?: {
+                queue: number;
+                frozen: string;
+                note?: string;
+                prWait?: PrWait | null;
+                steps: (KeptStep & { brief?: string })[];
+                agent?: QueueAgent | null;
+              }[];
+            }
+          ).batches ?? [];
+        this.prWaits.set(new Map(batches.flatMap((b) => (b.prWait ? [[b.queue, b.prWait] as const] : []))));
+        this.batchNotes.set(new Map(batches.flatMap((b) => (b.note ? [[b.queue, b.note] as const] : []))));
+        this.briefs.set(
+          new Map(batches.flatMap((b) => b.steps.flatMap((s) => (s.brief ? [[s.step, s.brief] as const] : [])))),
+        );
         this.kept.set(new Map(batches.map((b) => [b.queue, b.steps])));
         this.frozenAt.set(new Map(batches.map((b) => [b.queue, Date.parse(b.frozen)])));
         this.agents.set(new Map(batches.flatMap((b) => (b.agent ? [[b.queue, b.agent] as const] : []))));
@@ -747,10 +796,18 @@ export class RiverView {
       const { mark, name } = repoMark(this.repos(), x.repo);
       // A failed check is the train's: its name follows the train's, and each PR opens that run (the meter counts PRs).
       const run = x.failed.find((c) => c.url)?.url;
-      // B-368-T02: a lander still waiting for its PRs' checks has no train PR yet.
-      const train = (x.number === null ? t.rvLander : t.rvTrain.replace('{n}', String(x.number)))
+      // B-368-T02: a lander still waiting for its PRs' checks has no train PR yet; F-191-T13: NERV's own landing too.
+      const train = (
+        x.nerv ? t.rvNervLanding : x.number === null ? t.rvLander : t.rvTrain.replace('{n}', String(x.number))
+      )
         .replace('{project}', several ? name : '')
         .trim();
+      // F-191-T13: in flight, the expected merge is its start plus the measured landing time (F-170-T24).
+      const hours = this.store.landingRepos()?.[x.repo] ?? this.store.landingHours();
+      const expected =
+        !x.landed && x.startedAt && typeof hours === 'number'
+          ? t.rvTrainExpected.replace('{time}', nearWhen(Date.parse(x.startedAt) + hours * 3600_000, this.now, lang))
+          : null;
       const head =
         x.landed && x.mergedAt
           ? t.rvTrainLanded.replace('{train}', train).replace('{time}', time(x.mergedAt))
@@ -771,6 +828,12 @@ export class RiverView {
           ...(p.title ? { title: p.title } : {}),
         })),
         ...(x.landed && x.mergedAt ? { landed: true, day: dayLabel(isoDay(Date.parse(x.mergedAt)), lang) } : {}),
+        // F-191-T13: each CI job with its state in words (a failed one opens its run), the reruns, the expected merge.
+        ...(x.jobs?.length
+          ? { jobs: x.jobs.map((j) => ({ name: j.name, state: j.state, ...(j.url ? { href: j.url } : {}) })) }
+          : {}),
+        ...(x.reruns ? { reruns: x.reruns } : {}),
+        ...(expected ? { expectedMerge: expected } : {}),
       };
     });
   });
@@ -839,15 +902,17 @@ export class RiverView {
     this.closePanel();
   }
 
-  protected readonly settings = computed(() =>
-    forecastSettings(measuredSpeed(this.nodes(), this.now), this.store.saved()),
-  );
+  /** F-170-T34: the Timeline's forecast plan: its measured speed, saved settings and provider allowances. */
+  private readonly forecastPlan = computed(() => this.store.plan(this.nodes(), this.now));
+  protected readonly settings = computed(() => this.forecastPlan().settings);
   protected readonly forecast = computed(() =>
-    forecast(this.nodes(), this.settings(), measuredSpeed(this.nodes(), this.now), this.now),
+    forecast(this.nodes(), this.settings(), this.forecastPlan().speed, this.now),
   );
   private readonly plan = computed(() => this.planFor(this.settings().queues, this.forecast()));
   private planFor(queues: number, fc: Forecast): RiverPlanBatch[] {
-    return riverPlan(this.nodes(), {
+    // F-170-T15: a step on a night queue (its batch or a draft) is in no day queue's planned batch.
+    const night = new Set(fc.items.filter((i) => i.night !== undefined).map((i) => i.id));
+    return riverPlan(night.size ? this.nodes().filter((n) => !night.has(n.id)) : this.nodes(), {
       queues,
       starts: new Map(fc.items.map((i) => [i.id, i.start])),
       current: this.kept(),
@@ -961,6 +1026,14 @@ export class RiverView {
     return formatDate(new Date(at).toISOString(), this.language()).time;
   }
   /** F-181-T40: a time today as its clock, a later one with its day too ("Tue 8 Dec 11:00"). */
+  private prWaitWords(w: PrWait): string {
+    return prWaitText(w, repoMark(this.repos(), w.repo).name, this.t());
+  }
+  /** F-178-T10: an owner step's face and its kind in words, "🧑‍🔧 to do", "🤔 to decide"; null for another kind. */
+  private ownerWords(kind: string | null): string | null {
+    const word = ownerKindWord(kind, this.t());
+    return word && `${ownerFace(kind)} ${word}`;
+  }
   private eta(at: number): string {
     const day = isoDay(at);
     return (day === isoDay(this.now) ? '' : dayLabel(day, this.language()) + ' ') + this.clock(at);
@@ -979,6 +1052,10 @@ export class RiverView {
       const next = open[0];
       const at = next ? this.forecast().items.find((i) => i.id === next.id)?.start : undefined;
       const parts = [
+        // F-185-T12: the queue takes no new step while merging catches up, or while the count cannot be read.
+        ...(this.prWaits().has(b.queue) ? [this.prWaitWords(this.prWaits().get(b.queue)!)] : []),
+        // F-185-T07: the freeze's batch note, which the queue file used to hold.
+        ...(this.batchNotes().has(b.queue) ? [this.batchNotes().get(b.queue)!] : []),
         ...(now ? [t.rvRunStepNow.replace('{step}', refName(repos, now))] : []),
         ...(next && at !== undefined && at !== null
           ? [t.rvNoteNext.replace('{step}', refName(repos, next.id)).replace('{time}', this.clock(at))]
@@ -1006,6 +1083,9 @@ export class RiverView {
       // B-330, F-181-T33 (the mock): a running batch's start is since when it runs, a planned one's its forecast start;
       // the time rail and the band's head say it (🧱 Bricks 0.32.0, F-033-T20).
       const start = b.since ?? b.start;
+      // F-166-T37: Show done off leaves the batch's done step cards out of its stacked band (owner 2026-12-13); a
+      // folded band's ticks always show its done steps, as in the approved mock (owner 2026-12-14).
+      const steps = shownSteps(b.steps, this.showDone());
       return {
         id: b.id,
         label: this.label(b),
@@ -1028,39 +1108,46 @@ export class RiverView {
             }))
           : // B-338: each open step as a full card (project, ID with its project's name, B-295, title), never a bare
             // icon row: Bricks draws one icon per step for any step with a state, so none is given; the done steps are
-            // counted on the band's meter line.
-            b.steps
-              .filter((s) => !s.done)
-              .map((s) => {
-                const area = workGraphAreaStyle(s.area, this.areas());
-                const repoId = s.id.slice(0, s.id.indexOf(':'));
-                // F-181-T40 (the mock): kind and state, hours and the forecast's expected finish ("code · to do ·
-                // 1 h · ~01:00", its day named when not today); an owner step with no kind is an owner check.
-                const kind = s.category ?? (s.owner ? 'owner-check' : null);
-                const end = this.forecast().items.find((i) => i.id === s.id)?.end;
-                return {
+            // counted on the band's meter line, and listed too with Show done on (F-166-T37).
+            steps.map((s) => {
+              const area = workGraphAreaStyle(s.area, this.areas());
+              const repoId = s.id.slice(0, s.id.indexOf(':'));
+              // F-181-T40 (the mock): kind and state, hours and the forecast's expected finish ("code · to do ·
+              // 1 h · ~01:00", its day named when not today); an owner step with no kind is an owner check.
+              const kind = s.category ?? (s.owner ? 'owner-check' : null);
+              // F-178-T10: an owner step says its kind with its face (🧑‍🔧 to do, 🤔 to decide).
+              const face = s.owner ? this.ownerWords(s.ownerKind) : null;
+              const end = this.forecast().items.find((i) => i.id === s.id)?.end;
+              return {
+                id: refName(repos, s.id),
+                area,
+                // bx-batch-band edges a card in its step's category style: the area's colour.
+                category: area,
+                waiting: s.waiting,
+                card: {
                   id: refName(repos, s.id),
-                  area,
-                  // bx-batch-band edges a card in its step's category style: the area's colour.
-                  category: area,
-                  waiting: s.waiting,
-                  card: {
-                    id: refName(repos, s.id),
-                    title: s.title,
-                    projectMark: repos.find((r) => r.id === repoId)?.emoji ?? undefined,
-                    projectLabel: repoMark(repos, repoId).name,
-                    areaStyle: area,
-                    // The owner's marks (owner 2026-12-10) in words on the card: an agent step waiting on one.
-                    meta: [
-                      ...(kind ? [kinds[kind].toLocaleLowerCase(this.language())] : []),
-                      active.get(b.id) === s.id ? t.rvActive : t.rvBandTodo,
-                      ...(!s.owner && s.waitsOnOwner ? [t.rvBandWaitsOnOwner] : []),
-                      ...(s.hours === null ? [] : [s.hours + ' h']),
-                      ...(end === undefined ? [] : ['~' + this.eta(end)]),
-                    ].join(' · '),
-                  },
-                };
-              }),
+                  title: s.title,
+                  projectMark: repos.find((r) => r.id === repoId)?.emoji ?? undefined,
+                  projectLabel: repoMark(repos, repoId).name,
+                  areaStyle: area,
+                  // The owner's marks (owner 2026-12-10) in words on the card: an agent step waiting on one.
+                  meta: [
+                    ...(face ? [face] : kind ? [kinds[kind].toLocaleLowerCase(this.language())] : []),
+                    // F-166-T37: a done card says done in place of its waits, hours and finish, as the group panel.
+                    ...(s.done
+                      ? [t.rvBandDone]
+                      : [
+                          active.get(b.id) === s.id ? t.rvActive : t.rvBandTodo,
+                          ...(!s.owner && s.waitsOnOwner ? [t.rvBandWaitsOnOwner] : []),
+                          ...(s.hours === null ? [] : [s.hours + ' h']),
+                          ...(end === undefined ? [] : ['~' + this.eta(end)]),
+                          // F-185-T07: the step's brief from the freeze, on the running batch's card.
+                          ...(b.zone === 'running' && this.briefs().has(s.id) ? [this.briefs().get(s.id)!] : []),
+                        ]),
+                  ].join(' · '),
+                },
+              };
+            }),
         dependsOn: this.dependencyLines() ? b.dependsOn : [],
         // F-181-T33: a running batch lands with the next train, said while a train lands (🧱 Bricks 0.31.0).
         ...(b.zone === 'running' && landing ? { lands: t.rvLands } : {}),
@@ -1215,6 +1302,8 @@ export class RiverView {
         ...(g.folded ? { count: g.steps.length } : {}),
         steps: g.steps.map((s) => {
           const repoId = s.id.slice(0, s.id.indexOf(':'));
+          // F-178-T10: an owner step says its kind with its face beside its hours (🧑‍🔧 to do, 🤔 to decide).
+          const face = s.owner ? this.ownerWords(s.ownerKind) : null;
           return {
             id: refName(repos, s.id),
             title: s.title,
@@ -1222,7 +1311,7 @@ export class RiverView {
             projectLabel: repoMark(repos, repoId).name,
             area: s.area,
             areaStyle: workGraphAreaStyle(s.area, this.areas()),
-            meta: s.hours === null ? undefined : s.hours + ' h',
+            meta: [...(face ? [face] : []), ...(s.hours === null ? [] : [s.hours + ' h'])].join(' · ') || undefined,
             owner: s.owner,
             dependsOn: this.dependencyLines() ? s.dependsOn.map((d) => refName(repos, d)) : [],
           };
@@ -1256,7 +1345,7 @@ export class RiverView {
   private readonly whatIfPlan = computed(() => {
     if (this.extra() === 0) return null;
     const settings = { ...this.settings(), queues: this.settings().queues + this.extra() };
-    const fc = forecast(this.nodes(), settings, measuredSpeed(this.nodes(), this.now), this.now);
+    const fc = forecast(this.nodes(), settings, this.forecastPlan().speed, this.now);
     const plan = this.planFor(settings.queues, fc);
     const pool = riverPool(this.nodes(), plan, fc.items, this.now, this.positions().parked ?? [], this.zoom());
     return { fc, plan, pool };
@@ -1424,6 +1513,17 @@ export class RiverView {
         failed: t.rvCheckFailed,
         waiting: t.rvCheckWaiting,
       },
+      // F-191-T13: a train's CI jobs and reruns in words (🧱 Bricks 0.31.0, F-033-T17).
+      jobs: {
+        queued: t.rvJobQueued,
+        running: t.rvJobRunning,
+        passed: t.rvJobPassed,
+        failed: t.rvJobFailed,
+        rerun: t.rvJobRerun,
+        cancelled: t.rvJobCancelled,
+      },
+      reruns: t.rvReruns,
+      rerun: t.rvRerun,
     };
   });
 }

@@ -66,6 +66,8 @@ import { ThemeService } from './theme.ts';
 import { Panel } from './ui.ts';
 import { WorkGraphView } from './work-graph.ts';
 import { AreasPanel } from './areas-panel.ts';
+import { QueuesPanel } from './queues-panel.ts';
+import { PositionsDraft } from './positions-draft.ts';
 import { PositionsArranger } from './positions-arranger.ts';
 import { RunwayPanel } from './runway-panel.ts';
 import { SummaryPanel } from './summary-panel.ts';
@@ -113,6 +115,7 @@ function readSideHidden(): boolean {
     Panel,
     WorkGraphView,
     AreasPanel,
+    QueuesPanel,
     PositionsArranger,
     RunwayPanel,
     SummaryPanel,
@@ -325,6 +328,12 @@ function readSideHidden(): boolean {
                 (hover)="hoverArea.set($event)"
                 (openStep)="workGraph()?.openKeepingFocus($event)"
                 (lightStep)="workGraph()?.light($event)"
+              />
+              <nerv-queues-panel
+                [nodes]="gr.graph.nodes"
+                [queues]="stepQueue()"
+                [pick]="filterQueue()"
+                (pickChange)="filterQueue.set($event)"
               />
               <nerv-positions-arranger
                 [nodes]="gr.graph.nodes"
@@ -833,6 +842,8 @@ export class LiveIndexCard implements OnInit {
   readonly page = input(false, { transform: booleanAttribute });
   /** F-171-T02: a step to open in the task panel once the graph holds it (the agenda's links). */
   readonly openStep = input('');
+  /** F-191-T13: open the Steps tab's river at its Landing zone (the agenda's train line). */
+  readonly openLanding = input(false);
   private readonly session = inject(Session);
   private readonly modules = inject(Modules);
   private readonly theme = inject(ThemeService);
@@ -924,6 +935,7 @@ export class LiveIndexCard implements OnInit {
   /** F-164-T31: the agent runway per project, read when the Workshop opens. */
   protected readonly runwayView = signal<LiveIndexRunwayView | null>(null);
   protected readonly workGraph = viewChild(WorkGraphView);
+  private landingOpened = false;
   /** F-164-T39: the picked areas (their steps alone show) and the area under the pointer or focus (the rest dim). */
   protected readonly pickedAreas = signal<string[]>([]);
   protected readonly hoverArea = signal('');
@@ -945,13 +957,15 @@ export class LiveIndexCard implements OnInit {
     const macro = this.filterMacro();
     if (!gr || (!off.length && !pick && !macro)) return gr;
     const queues = this.stepQueue();
+    const parked = new Set(this.positions().parked ?? []);
     const graph = off.length ? { ...gr.graph, nodes: inProjects(gr.graph.nodes, off) } : gr.graph;
     if (!pick && !macro) return { ...gr, graph };
     return {
       ...gr,
       graph: narrowGraph(
         graph,
-        (n) => keepsQueue(pick, queues.get(n.id)) && (!macro || (n.macroArea ?? 'unmapped') === macro),
+        (n) =>
+          keepsQueue(pick, queues.get(n.id), parked.has(n.id)) && (!macro || (n.macroArea ?? 'unmapped') === macro),
       ),
     };
   });
@@ -1078,6 +1092,8 @@ export class LiveIndexCard implements OnInit {
   /** F-185-T06: each step's queue from NERV's queue state, and the Queue filter's pick ('' all, 'none', a number). */
   protected readonly stepQueue = signal<ReadonlyMap<string, number>>(new Map());
   protected readonly filterQueue = signal('');
+  /** F-164-T81: the order file's queues and Parked, for the Parked and Not ranked picks. */
+  private readonly positions = inject(PositionsDraft).positions;
   /** F-198-T01: the Macro-area filter's pick ('' all) and its options, the macro-areas the graph's steps carry. */
   protected readonly filterMacro = signal('');
   protected readonly macroOpts = computed(() => {
@@ -1095,6 +1111,8 @@ export class LiveIndexCard implements OnInit {
       { value: '', label: t.wgAll },
       ...queues.map((q) => ({ value: String(q), label: t.rvQueue.replace('{n}', String(q)) })),
       { value: 'none', label: t.wgQueueNone },
+      { value: 'parked', label: t.rvParked },
+      { value: 'unranked', label: t.wgQueueUnranked },
     ];
   });
   /** F-164-T64: the kinds of gap the longest chain does not count yet, the one whose list is open, and the words. */
@@ -1306,6 +1324,15 @@ export class LiveIndexCard implements OnInit {
       const id = this.openStep();
       if (id) untracked(() => this.openFromSummary(id));
     });
+    effect(() => {
+      const graph = this.workGraph();
+      if (!this.openLanding() || !graph || this.landingOpened) return;
+      this.landingOpened = true;
+      untracked(() => {
+        this.tab.set('graph');
+        graph.showLanding();
+      });
+    });
     // F-169-T10: on the Workshop page the header shows the snapshot line and Refresh.
     effect(() => {
       const stale = this.stale();
@@ -1459,6 +1486,7 @@ export class LiveIndexCard implements OnInit {
       const r = (await this.session.request('coding/jobs')) as { jobs: CodingJobSummary[] };
       this.runningSteps.set([...runningStepIds(r.jobs)]);
       this.codingJobs.set(r.jobs);
+      this.forecastStore.jobs.set(r.jobs);
     } catch {
       /* No job list: nothing shows In progress. */
     }

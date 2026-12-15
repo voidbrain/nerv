@@ -39,6 +39,7 @@
     "ownerHours": 0.25,
     "ownerKind": "procedure"
   },
+  "category": "owner-check",
   "ownerLink": "docs/decisions/tainted-mcp-reads.md#owner-check",
   "areas": [
     "assistant-skills"

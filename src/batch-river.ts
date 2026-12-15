@@ -23,6 +23,8 @@ export interface RiverPlanStep {
   waiting: boolean;
   /** F-181-T16: the owner's step (🧑 on its icon). */
   owner: boolean;
+  /** F-178-T10: the owner step's kind (procedure, decision), for its face and words; null for any other step. */
+  ownerKind: string | null;
   /** F-181-T16: an agent step with an open owner step among its prerequisites: it waits on the owner. */
   waitsOnOwner: boolean;
   /** F-181-T40: its kind of work (code, docs, owner check…), said on its card; null when the index gives none. */
@@ -59,6 +61,14 @@ const hoursOf = (n: WorkGraphNode) => n.remainingHours ?? n.agentHours;
 export interface KeptStep {
   step: string;
   state: string;
+}
+
+/**
+ * F-166-T37 (owner 2026-12-13): a batch's steps as the Workshop's Show done shows them on the River: off leaves its
+ * done steps out (the band's count still counts them), on keeps every step in its order.
+ */
+export function shownSteps<T extends { done: boolean }>(steps: readonly T[], showDone: boolean): T[] {
+  return showDone ? [...steps] : steps.filter((s) => !s.done);
 }
 
 /**
@@ -170,6 +180,7 @@ export function riverPlan(
           done: isDone(n),
           waiting: !isDone(n) && !agentCanStart(n),
           owner: isOwnersStep(n),
+          ownerKind: n.ownerKind ?? null,
           waitsOnOwner:
             !isOwnersStep(n) &&
             n.dependsOn.some((d) => {
@@ -244,6 +255,8 @@ export interface RiverPoolPlanStep {
   area: string;
   hours: number | null;
   owner: boolean;
+  /** F-178-T10: the owner step's kind (procedure, decision), for its face and words; null for any other step. */
+  ownerKind: string | null;
   /** The batches (their ids) and pool steps (their ids) it needs: a line to its chip starts at each. */
   dependsOn: string[];
 }
@@ -391,6 +404,7 @@ export function riverPool(
       area: n.area,
       hours: hoursOf(n),
       owner: isOwnersStep(n),
+      ownerKind: n.ownerKind ?? null,
       dependsOn: [
         ...new Set(n.dependsOn.flatMap((d) => (holder.has(d) ? [holder.get(d)!] : inPool.has(d) ? [d] : []))),
       ],

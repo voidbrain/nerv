@@ -29,6 +29,8 @@ const temp = (prefix: string) => {
   dirs.push(d);
   return d;
 };
+// The harness work-usage tool refuses a store on Windows (it cannot verify private file modes there).
+const noStore = process.platform === 'win32' ? 'the work-usage store refuses Windows' : false;
 const readAll = (dir: string, match: (f: string) => boolean) =>
   readdirSync(dir)
     .filter(match)
@@ -97,82 +99,90 @@ describe('F-166-T27 coding jobs record their token counts in the work-usage stor
     assert.deepEqual(parseAgentOutput('opencode', 'done').usage, []);
   });
 
-  it('a finished job writes its job (activity coding), its usage events and a complete finished row', async () => {
-    const usageStore = temp('nerv-usage-store-');
-    const codexTurns = [
-      claudeUsage,
-      { ...claudeUsage, inputTokens: 100, outputTokens: 50, cacheReadTokens: 0, cacheWriteTokens: 0 },
-    ];
-    const { store, notes, logs, sortie } = setup(
-      { testPassed: true, testSummary: 'ok', tokens: 9, costUsd: 0, usage: codexTurns },
-      usageStore,
-    );
-    const { jobId } = store.codingJobs!.start(
-      { repoId: 'sample', agent: 'codex', model: 'gpt-5-codex', prompt: 'Bump a.txt', stepId: 'F-166-T27' },
-      sortie,
-    );
-    const res = await store.codingJobs!.settled(jobId);
-    assert.equal(res?.status, 'completed');
-    assert.deepEqual(logs, []);
-    const jobs = readAll(join(usageStore, 'jobs'), (f) => /^[a-f0-9-]{36}\.json$/.test(f));
-    assert.equal(jobs.length, 1);
-    assert.deepEqual(
-      { ...jobs[0], id: undefined, started: undefined },
-      {
-        version: 1,
-        id: undefined,
-        repository: 'sample',
-        item: 'F-166',
-        task: 'F-166-T27',
-        parent: null,
-        agent: 'codex',
-        model: 'gpt-5-codex',
-        activity: 'coding',
-        started: undefined,
-      },
-    );
-    const events = readAll(join(usageStore, 'events'), () => true).sort((a, b) =>
-      String((a.usage as { eventId: string }).eventId).localeCompare((b.usage as { eventId: string }).eventId),
-    );
-    assert.deepEqual(
-      events,
-      codexTurns.map((u, i) => ({
-        job: jobs[0]!.id,
-        usage: {
+  it(
+    'a finished job writes its job (activity coding), its usage events and a complete finished row',
+    { skip: noStore },
+    async () => {
+      const usageStore = temp('nerv-usage-store-');
+      const codexTurns = [
+        claudeUsage,
+        { ...claudeUsage, inputTokens: 100, outputTokens: 50, cacheReadTokens: 0, cacheWriteTokens: 0 },
+      ];
+      const { store, notes, logs, sortie } = setup(
+        { testPassed: true, testSummary: 'ok', tokens: 9, costUsd: 0, usage: codexTurns },
+        usageStore,
+      );
+      const { jobId } = store.codingJobs!.start(
+        { repoId: 'sample', agent: 'codex', model: 'gpt-5-codex', prompt: 'Bump a.txt', stepId: 'F-166-T27' },
+        sortie,
+      );
+      const res = await store.codingJobs!.settled(jobId);
+      assert.equal(res?.status, 'completed');
+      assert.deepEqual(logs, []);
+      const jobs = readAll(join(usageStore, 'jobs'), (f) => /^[a-f0-9-]{36}\.json$/.test(f));
+      assert.equal(jobs.length, 1);
+      assert.deepEqual(
+        { ...jobs[0], id: undefined, started: undefined },
+        {
           version: 1,
-          kind: 'delta',
-          source: 'nerv-coding-job',
-          eventId: `${jobId}:${i + 1}`,
-          activity: 'coding',
-          provider: 'openai',
+          id: undefined,
+          repository: 'sample',
+          item: 'F-166',
+          task: 'F-166-T27',
+          parent: null,
+          agent: 'codex',
           model: 'gpt-5-codex',
-          ...u,
+          activity: 'coding',
+          started: undefined,
         },
-      })),
-    );
-    const [finished] = readAll(join(usageStore, 'jobs'), (f) => f.endsWith('.finished.json'));
-    assert.equal(finished!.coverage, 'complete');
-    assert.equal(finished!.outcome, 'done');
-    // Tokens per session reads the build job too, by activity (owner 2026-12-14).
-    assert.deepEqual(readReviewTokens(usageStore), [
-      { repo: 'sample', activity: 'coding', started: jobs[0]!.started, tokens: 1950 },
-    ]);
-    assert.match(notes[0]!, /completed/);
-  });
+      );
+      const events = readAll(join(usageStore, 'events'), () => true).sort((a, b) =>
+        String((a.usage as { eventId: string }).eventId).localeCompare((b.usage as { eventId: string }).eventId),
+      );
+      assert.deepEqual(
+        events,
+        codexTurns.map((u, i) => ({
+          job: jobs[0]!.id,
+          usage: {
+            version: 1,
+            kind: 'delta',
+            source: 'nerv-coding-job',
+            eventId: `${jobId}:${i + 1}`,
+            activity: 'coding',
+            provider: 'openai',
+            model: 'gpt-5-codex',
+            ...u,
+          },
+        })),
+      );
+      const [finished] = readAll(join(usageStore, 'jobs'), (f) => f.endsWith('.finished.json'));
+      assert.equal(finished!.coverage, 'complete');
+      assert.equal(finished!.outcome, 'done');
+      // Tokens per session reads the build job too, by activity (owner 2026-12-14).
+      assert.deepEqual(readReviewTokens(usageStore), [
+        { repo: 'sample', activity: 'coding', started: jobs[0]!.started, tokens: 1950 },
+      ]);
+      assert.match(notes[0]!, /completed/);
+    },
+  );
 
-  it('a job whose agent reports no usage writes the job and coverage unavailable, never a zero', async () => {
-    const usageStore = temp('nerv-usage-store-');
-    const { store, sortie } = setup({ testPassed: true, testSummary: 'ok', tokens: 0, costUsd: 0 }, usageStore);
-    const { jobId } = store.codingJobs!.start({ repoId: 'sample', agent: 'claude', prompt: 'x' }, sortie);
-    await store.codingJobs!.settled(jobId);
-    const jobs = readAll(join(usageStore, 'jobs'), (f) => /^[a-f0-9-]{36}\.json$/.test(f));
-    assert.equal(jobs.length, 1);
-    assert.equal(jobs[0]!.item, 'unallocated');
-    assert.deepEqual(readdirSync(join(usageStore, 'events')), []);
-    const [finished] = readAll(join(usageStore, 'jobs'), (f) => f.endsWith('.finished.json'));
-    assert.equal(finished!.coverage, 'unavailable');
-    assert.deepEqual(readReviewTokens(usageStore), []);
-  });
+  it(
+    'a job whose agent reports no usage writes the job and coverage unavailable, never a zero',
+    { skip: noStore },
+    async () => {
+      const usageStore = temp('nerv-usage-store-');
+      const { store, sortie } = setup({ testPassed: true, testSummary: 'ok', tokens: 0, costUsd: 0 }, usageStore);
+      const { jobId } = store.codingJobs!.start({ repoId: 'sample', agent: 'claude', prompt: 'x' }, sortie);
+      await store.codingJobs!.settled(jobId);
+      const jobs = readAll(join(usageStore, 'jobs'), (f) => /^[a-f0-9-]{36}\.json$/.test(f));
+      assert.equal(jobs.length, 1);
+      assert.equal(jobs[0]!.item, 'unallocated');
+      assert.deepEqual(readdirSync(join(usageStore, 'events')), []);
+      const [finished] = readAll(join(usageStore, 'jobs'), (f) => f.endsWith('.finished.json'));
+      assert.equal(finished!.coverage, 'unavailable');
+      assert.deepEqual(readReviewTokens(usageStore), []);
+    },
+  );
 
   it('a store error is logged and never changes the job result', async () => {
     // A store inside a git checkout: the harness tool refuses it.
@@ -191,7 +201,7 @@ describe('F-166-T27 coding jobs record their token counts in the work-usage stor
     assert.match(logs[0]!, /work-usage.*outside the checkout/);
   });
 
-  it('a job a restart left open is finished as interrupted, with coverage unavailable', async () => {
+  it('a job a restart left open is finished as interrupted, with coverage unavailable', { skip: noStore }, async () => {
     const usageStore = temp('nerv-usage-store-');
     const db = new DatabaseSync(':memory:');
     try {

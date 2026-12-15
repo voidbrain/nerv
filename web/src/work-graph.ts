@@ -22,9 +22,18 @@ import {
 } from '@angular/core';
 import { stepStateWord, stepStateWords, toVerify } from '../../src/step-state.ts';
 import { workingMarker, type WorkingMarker } from '../../src/working-marker.ts';
+import { ownerFace } from '../../src/owner-kind.ts';
 import { workingFull, workingShort } from './working-words.ts';
 import type { CodingJobSummary } from '../../src/coding-job-output.ts';
 import { ThemeService } from './theme.ts';
+import { Router } from '@angular/router';
+import { reorderOutcome } from '../../src/solution-order.ts';
+import {
+  suggestMenuItems,
+  suggestStateOf,
+  type SuggestAnswer,
+  type SuggestState,
+} from '../../src/runner-suggest-menu.ts';
 import { Session } from './session.ts';
 import {
   columnsFor,
@@ -58,6 +67,8 @@ import {
   layoutSituationTree,
   layoutTreemap,
   TITLE_CHAR_W,
+  ROW_BAND_COARSE,
+  ROW_BAND_NARROW,
   treemapColourKey,
   type TreemapColour,
   type TreemapSize,
@@ -78,6 +89,13 @@ import {
   positionsAfterPrioritise,
   positionsAfterQueue,
 } from '../../src/workshop-positions.ts';
+import {
+  openStepsOfAreas,
+  positionsAfterBulk,
+  selectionAfterPick,
+  selectionTotals,
+  type BulkAction,
+} from '../../src/workshop-selection.ts';
 import { PositionsDraft } from './positions-draft.ts';
 import { hoverHold } from '../../src/hover-hold.ts';
 import { WorkshopStatus } from './workshop-status.ts';
@@ -108,6 +126,7 @@ import {
   type StepCategory,
 } from '../../src/live-index.ts';
 import { bridgeHidden, readHiddenCategories } from '../../src/workshop-filters.ts';
+import { StallAlerts } from './stall-alerts.ts';
 import {
   BxDraftBar,
   BxDisclosure,
@@ -133,15 +152,7 @@ import { recapLine, stepRecap, type RecapWords, type StepRecap } from '../../src
 import { formatDate, startWhen, type FormattedDate } from '../../src/dates.ts';
 import { RUNNERS } from '../../src/queue-runs.ts';
 import { back, EMPTY_HISTORY, forward, visit, type PanelHistory } from '../../src/panel-history.ts';
-import {
-  forecast,
-  forecastSettings,
-  isoDay,
-  measuredSpeed,
-  ownerSessions,
-  SESSION_HOUR,
-  sureToStart,
-} from '../../src/forecast.ts';
+import { forecast, isoDay, ownerSessions, SESSION_HOUR, sureToStart } from '../../src/forecast.ts';
 
 /**
  * F-160-T02 & F-160-T04, F-164: plain SVG dependency graph laid out by queue order (SVG edges + native focusable HTML node
@@ -168,6 +179,9 @@ interface LayoutChoice {
 const LAYOUT_KEY = 'nerv.workshop.layout';
 /** F-164-T99: how long a touch holds a card before its menu opens. */
 const LONG_PRESS_MS = 500;
+/** F-185-T28: where the coding pack is run (Docker runners, an owner-approved budget); the menu links it. */
+const CODING_PACK_GUIDE =
+  'https://github.com/voidbrain/nerv/blob/main/docs/evaluations/gauntlet.md#domain-packs-0100-and-0110-f-120-t03';
 
 const HIGHLIGHT_KEY = 'nerv.workshop.highlight';
 
@@ -288,6 +302,7 @@ function readRiverLines(): boolean {
     BacklogView,
     BxDraftBar,
     WorkshopChat,
+    StallAlerts,
   ],
   template: `
     <nerv-workshop-chat [context]="selectedId()" />
@@ -397,7 +412,7 @@ function readRiverLines(): boolean {
         @if (picking() || pickAdded().length) {
           <span class="wg-pos-bar" data-testid="wg-pick-bar">
             @if (picking()) {
-              <span aria-live="polite">{{ t().wgPicked.replace('{n}', '' + picked().length) }}</span>
+              <span aria-live="polite" data-testid="wg-pick-totals">{{ pickTotalsText() }}</span>
               <button
                 type="button"
                 class="wg-btn"
@@ -407,9 +422,36 @@ function readRiverLines(): boolean {
               >
                 {{ t().wgPrioritise }}
               </button>
+              <button
+                type="button"
+                class="wg-btn"
+                data-testid="wg-bulk"
+                aria-haspopup="menu"
+                [disabled]="!picked().length"
+                (click)="openBulk($event)"
+              >
+                {{ t().wgBulk }}
+              </button>
+              <!-- Beside its button: a sibling of the card menu would add a row to the layout's grid. -->
+              <bx-menu
+                data-testid="wg-bulk-menu"
+                [items]="bulkItems()"
+                [(open)]="bulkOpen"
+                [anchor]="bulkAnchor()"
+                [label]="t().wgBulk"
+                (chosen)="onBulk($event)"
+              />
+              @if (areas().length) {
+                <button type="button" class="wg-btn" data-testid="wg-pick-areas" (click)="pickAreas()">
+                  {{ t().wgPickAreas }}
+                </button>
+              }
               <button type="button" class="wg-btn" data-testid="wg-pick-clear" [disabled]="!picked().length" (click)="picked.set([])">
                 {{ t().wgPickClear }}
               </button>
+            }
+            @if (bulkRefused()) {
+              <span data-testid="wg-bulk-refused" role="status">{{ bulkRefused() }}</span>
             }
             @if (pickAdded().length) {
               <span data-testid="wg-pick-added" role="status">{{
@@ -500,6 +542,9 @@ function readRiverLines(): boolean {
         </p>
       } @else if (mode() === 'list') {
         <div class="wg-list-wrap" data-testid="wg-list">
+          @if (todo()) {
+            <nerv-stall-alerts />
+          }
           <label class="wg-bar-label">
             {{ t().wgListKind }}
             <select class="wg-btn" data-testid="wg-list-kind" [value]="listKind()" (change)="onListKind($event)">
@@ -525,7 +570,10 @@ function readRiverLines(): boolean {
                   <span class="wg-list-icon" aria-hidden="true">{{ r && r.mark !== r.name ? r.mark : '' }}</span>
                   <span class="wg-list-project">{{ r?.name ?? n.repo }}</span>
                   <span class="wg-node-id">{{ n.stepId }}</span>
-                  <span class="wg-list-kind">{{ kindWord(n.ownerKind ?? '') }}</span>
+                  <span class="wg-list-kind"
+                    ><span data-testid="owner-face" aria-hidden="true">{{ ownerFace(n.ownerKind) }}</span>
+                    {{ kindWord(n.ownerKind ?? '') }}</span
+                  >
                   <span class="wg-node-title" [title]="n.title">@for (part of titleParts(n.title); track $index) {@if (part.mark) {<mark>{{ part.text }}</mark>} @else {{{ part.text }}}}</span>
                   <span class="wg-list-area">{{ areaName(n) }}</span>
                   <span class="wg-node-meta">{{ n.ownerHours === null ? '' : n.ownerHours + ' ' + t().wgHours }}</span>
@@ -585,7 +633,9 @@ function readRiverLines(): boolean {
               ><span class="wg-tc-line"
                 ><span aria-hidden="true">{{ r && r.mark !== r.name ? r.mark : '' }}</span
                 ><span class="wg-list-project">{{ r?.name ?? n.repo }}</span>&ngsp;<span class="wg-node-id">{{ n.stepId }}</span></span
-              >&ngsp;<span class="wg-tc-title">{{ n.title }}</span>&ngsp;<span class="wg-tc-line wg-tc-muted">{{ turnWhy(n) }}</span></span
+              >&ngsp;<span class="wg-tc-title">{{ n.title }}</span>&ngsp;<span class="wg-tc-line wg-tc-muted"
+                >@if (n.ownerKind) {<span data-testid="owner-face" aria-hidden="true">{{ ownerFace(n.ownerKind) }} </span>}{{ turnWhy(n) }}</span
+              ></span
             >
           </ng-template>
           @if (turn().waiting.length) {
@@ -646,6 +696,8 @@ function readRiverLines(): boolean {
           [allNodes]="graph().nodes"
           [goal]="graph().goal"
           [repos]="graph().repos"
+          [areas]="areaList()"
+          [expanded]="views().expanded"
           [jobs]="jobs()"
           (stepOpen)="openKeepingFocus($event)"
         />
@@ -656,6 +708,7 @@ function readRiverLines(): boolean {
           [nodes]="graph().nodes"
           [repos]="graph().repos"
           [jobs]="jobs()"
+          [atLanding]="riverAtLanding()"
           (stepOpen)="openKeepingFocus($event)"
         />
       } @else if (mode() === 'backlog') {
@@ -1012,12 +1065,18 @@ function readRiverLines(): boolean {
               @for (p of layout().nodes; track p.node.id) {
                 @if (picking() && moveUsed() && p.node.state !== 'done') {
                   @let n = pickNumber(p.node.id);
-                  <label class="wg-pick" data-testid="wg-pick" [style.left.px]="p.x + 4" [style.top.px]="p.y + p.height - 28">
+                  <label
+                    class="wg-pick"
+                    data-testid="wg-pick"
+                    [style.left.px]="layoutChoice().kind === 'list' ? null : p.x + 4"
+                    [style.right.px]="layoutChoice().kind === 'list' ? layout().width - p.x - p.width + moveW() + 4 : null"
+                    [style.top.px]="p.y + p.height - (listCoarse() ? 40 : 28)"
+                  >
                     <input
                       type="checkbox"
                       [checked]="n > 0"
                       [attr.aria-label]="t().wgPick + ' ' + p.node.stepId"
-                      (change)="togglePick(p.node.id)"
+                      (click)="pickClick($event, p.node.id)"
                     />
                     @if (n > 0) {
                       <span class="wg-pick-n" data-testid="wg-pick-n">{{ n }}</span>
@@ -1031,8 +1090,8 @@ function readRiverLines(): boolean {
                     data-testid="wg-move"
                     role="group"
                     [attr.aria-label]="t().wgMove + ' ' + p.node.stepId"
-                    [style.left.px]="p.x + p.width - 86"
-                    [style.top.px]="p.y + p.height - 28"
+                    [style.left.px]="p.x + p.width - moveW()"
+                    [style.top.px]="p.y + p.height - (listCoarse() ? 48 : 28)"
                   >
                     <bx-icon-button
                       size="sm"
@@ -1080,6 +1139,7 @@ function readRiverLines(): boolean {
                   [style.top.px]="p.y"
                   [style.width.px]="p.width"
                   [style.--wg-card-h.px]="p.height"
+                  [style.padding-inline-end.px]="layoutChoice().kind === 'list' ? 8 + listControls() : null"
                   [attr.aria-haspopup]="'dialog'"
                   [attr.title]="(layoutChoice().kind === 'treemap' ? p.node.id + ' · ' + p.node.title + ' · ' : '') + recapText(p.node) + startTip(p.node)"
                   (click)="openNode(p.node.id, $event)"
@@ -1149,7 +1209,7 @@ function readRiverLines(): boolean {
                     }
                     <span class="wg-node-meta"><span role="img" [attr.aria-label]="t().wgOwnTime">⏱</span> {{ nodeHours(p.node) }}</span>
                   </span>
-                  <span class="wg-node-title" aria-hidden="true" [attr.title]="p.node.title">@for (part of titleParts(p.node.title); track $index) {@if (part.mark) {<mark>{{ part.text }}</mark>} @else {{{ part.text }}}}@if (layoutChoice().kind === 'list' && rowRecap(p.node, p.width); as r) {<span class="wg-row-recap" data-testid="wg-row-recap"> · {{ r }}</span>}</span>
+                  <span class="wg-node-title" aria-hidden="true" [attr.title]="p.node.title">@for (part of titleParts(p.node.title); track $index) {@if (part.mark) {<mark>{{ part.text }}</mark>} @else {{{ part.text }}}}@if (layoutChoice().kind === 'list' && rowRecap(p.node, p.width - listControls()); as r) {<span class="wg-row-recap" data-testid="wg-row-recap"> · {{ r }}</span>}</span>
                   <!-- The wait before it and the slack on a line of their own, so the top line keeps the hours whole. -->
                   @if (startsShort(p.node) || prereqShort(p.node) || slackShort(p.node) || cardWorking(p.node.id) || queues().has(p.node.id) || macroShort(p.node) || p.node.runner) {
                     <span class="wg-node-time" aria-hidden="true">
@@ -1161,6 +1221,9 @@ function readRiverLines(): boolean {
                       }
                       @if (p.node.runner; as rn) {
                         <span class="wg-queue" data-testid="wg-runner" [attr.title]="t().wgRunner + ': ' + rn">{{ rn }}</span>
+                      }
+                      @if (runnerPending().has(p.node.id)) {
+                        <span class="wg-queue" data-testid="wg-runner-pending">{{ t().wgRunnerPendingOk }}</span>
                       }
                       @if (cardWorking(p.node.id); as w) {
                         <span class="wg-working" data-testid="wg-working" [attr.title]="workingFull(w)"
@@ -2166,6 +2229,7 @@ function readRiverLines(): boolean {
     .wg-pick {
       position: absolute;
       z-index: 4;
+      margin: 0;
       display: inline-flex;
       align-items: center;
       gap: 4px;
@@ -3090,10 +3154,7 @@ export class WorkGraphView {
       ];
     }
     const pick = { value: 'pick', label: this.picked().includes(id) ? t.wgMenuDeselect : t.wgPick };
-    const runner = [
-      { value: 'runners', label: t.wgMenuRunner },
-      { value: 'suggest', label: t.wgMenuSuggestRunner },
-    ];
+    const runner = [{ value: 'runners', label: t.wgMenuRunner }, ...suggestMenuItems(this.suggestion(), t)];
     const { queues = [], parked = [] } = this.positionsDraft.positions();
     // F-185-T02: a parked step leaves every queue and prioritising until it is unparked.
     if (parked.includes(id)) return [pick, { value: 'unpark', label: t.wgMenuUnpark }, ...runner];
@@ -3115,6 +3176,9 @@ export class WorkGraphView {
   private openMenu(id: string, anchor: HTMLElement | null, point: MenuPoint | null): void {
     this.menuRunners.set(false);
     this.menuFor.set(id);
+    const active = document.activeElement;
+    this.menuOpener = active instanceof HTMLElement && active !== document.body ? active : anchor;
+    void this.fetchSuggestion(this.menuRefs());
     this.menuAnchor.set(anchor);
     this.menuPoint.set(point);
     this.menuOpen.set(true);
@@ -3147,17 +3211,27 @@ export class WorkGraphView {
   protected pressEnd(): void {
     clearTimeout(this.pressTimer);
   }
+  /** F-185-T03: a runner choice applies to every picked step when the menu's card is one of them. */
+  private menuRefs(): string[] {
+    const id = this.menuFor();
+    return this.picked().includes(id) ? [...this.picked()] : [id];
+  }
   protected async onMenu(value: string): Promise<void> {
     const id = this.menuFor();
-    // F-185-T03: a runner choice applies to every picked step when this card is one of them.
-    const refs = this.picked().includes(id) ? [...this.picked()] : [id];
+    const refs = this.menuRefs();
     if (value === 'runners') {
       this.menuRunners.set(true);
       setTimeout(() => this.menuOpen.set(true));
       return;
     }
-    if (value.startsWith('runner:')) return this.setRunner(refs, value.slice(7) || null);
-    if (value === 'suggest') return this.suggestRunner(refs);
+    if (value.startsWith('runner:')) return void (await this.setRunner(refs, value.slice(7) || null));
+    if (value === 'suggest') return this.postSuggestion();
+    if (value === 'suggest-retry') {
+      setTimeout(() => this.menuOpen.set(true));
+      return this.fetchSuggestion(refs);
+    }
+    if (value === 'suggest-open') return void this.router.navigate(['/full'], { fragment: 'needs' });
+    if (value === 'suggest-pack') return void open(CODING_PACK_GUIDE, '_blank', 'noopener');
     if (value === 'pick') {
       this.picking.set(true);
       this.togglePick(id);
@@ -3212,12 +3286,87 @@ export class WorkGraphView {
     this.pickAdded.set(r.added);
     this.picked.set([]);
   }
+  /** F-164-T13: a click on a card's checkbox; with Shift it picks the range from the last picked step in queue order. */
+  protected pickClick(ev: MouseEvent, id: string): void {
+    // The picks drive the box through [checked]; the browser's own toggle would disagree when a range keeps it picked.
+    ev.preventDefault();
+    this.bulkRefused.set('');
+    // A range covers only the cards with a checkbox now: the shown open steps, in queue order.
+    const boxed = new Set(
+      this.layout()
+        .nodes.filter((p) => p.node.state !== 'done')
+        .map((p) => p.node.id),
+    );
+    const order = this.order().filter((x) => boxed.has(x));
+    this.picked.update((ids) => selectionAfterPick(ids, id, ev.shiftKey, order));
+  }
+  /** F-164-T13: Select their steps: every open step of the picked areas joins the selection. */
+  protected pickAreas(): void {
+    const add = openStepsOfAreas(this.graph().nodes, this.areas(), this.order());
+    this.picked.update((ids) => [...ids, ...add.filter((id) => !ids.includes(id))]);
+  }
+  /** F-164-T13: the bar's count, agent and owner hours, and the forecast finish of the selection (weekends counted). */
+  protected readonly pickTotalsText = computed(() => {
+    const t = this.t();
+    if (!this.picked().length) return t.wgPicked.replace('{n}', '0');
+    const s = selectionTotals(this.graph().nodes, this.picked(), this.allForecast().items);
+    const parts = [t.wgPicked.replace('{n}', '' + s.steps)];
+    if (s.agentHours) parts.push(`${s.agentHours} ${t.wgHours}`);
+    if (s.ownerHours) parts.push(t.wgRecapOwner.replace('{h}', '' + s.ownerHours));
+    if (s.finish !== null) parts.push(t.wgPickFinish.replace('{d}', this.day(new Date(s.finish).toISOString()).short));
+    return parts.join(' · ');
+  });
+  /** F-164-T13: the bulk actions menu and the reason a change the repositories cannot take yet is refused. */
+  protected readonly bulkOpen = signal(false);
+  protected readonly bulkAnchor = signal<HTMLElement | null>(null);
+  protected readonly bulkRefused = signal('');
+  protected readonly bulkItems = computed((): MenuItem[] => {
+    const t = this.t();
+    const queues = this.positionsDraft.positions().queues ?? [];
+    return [
+      ...queues.map((_, i) => ({ value: `queue:${i}`, label: t.wgMenuQueueMove.replace('{n}', String(i + 1)) })),
+      { value: `queue:${queues.length}`, label: t.wgMenuQueueNew },
+      { value: 'park', label: t.wgMenuPark },
+      { value: 'unpark', label: t.wgMenuUnpark },
+      { value: 'state', label: t.wgBulkState },
+      { value: 'area', label: t.wgBulkArea },
+    ];
+  });
+  protected openBulk(ev: Event): void {
+    this.bulkAnchor.set(ev.currentTarget as HTMLElement);
+    this.bulkOpen.set(true);
+  }
+  /** F-164-T13: one bulk action on every picked step, saved at once in the positions draft (one batched PR). */
+  protected async onBulk(value: string): Promise<void> {
+    this.bulkRefused.set('');
+    if (value === 'state' || value === 'area') {
+      this.bulkRefused.set(value === 'state' ? this.t().wgBulkStateRefused : this.t().wgBulkAreaRefused);
+      return;
+    }
+    if (!this.picked().length || !(await this.positionsDraft.ready())) return;
+    const action: BulkAction = value.startsWith('queue:')
+      ? { kind: 'queue', queue: Number(value.slice(6)) }
+      : { kind: value === 'park' ? 'park' : 'unpark' };
+    await this.positionsDraft.save({
+      positions: positionsAfterBulk(this.positionsDraft.positions(), this.picked(), action),
+    });
+    this.picked.set([]);
+  }
   protected stepIdOf(id: string): string {
     return id.split(':')[1] ?? id;
   }
   /** F-164-T41: the views with move buttons on their cards: Graph, Kanban (Matrix), List and Tree; not the Treemap. */
   protected readonly moveUsed = computed(
     () => this.mode() === 'tree' || (this.mode() === 'graph' && this.layoutChoice().kind !== 'treemap'),
+  );
+  /** B-400: a touch screen (coarse pointer): Bricks grows each small icon button to 44 px, so a List row keeps a band under its text for them. */
+  private readonly coarse = signal(typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches);
+  protected readonly listCoarse = computed(() => this.coarse() && this.layoutChoice().kind === 'list');
+  /** A card's move group: three buttons and two gaps (24 px each, 44 px on a touch screen), and 6 px from the edge. */
+  protected readonly moveW = computed(() => (this.listCoarse() ? 146 : 86));
+  /** B-395, B-396: the room a List row keeps on its right for its move and menu buttons, and its checkbox in Select; at phone width none, they sit in a band under the text. */
+  protected readonly listControls = computed(() =>
+    this.moveUsed() && !this.listCoarse() && !this.narrow() ? this.moveW() + 4 + (this.picking() ? 50 : 0) : 0,
   );
   /** F-164-T39: the picked areas ("repo:area"): only their cards show, each with its place in its area. */
   readonly areas = input<readonly string[]>([]);
@@ -3408,6 +3557,12 @@ export class WorkGraphView {
     if (id === 'timeline' || id === 'river' || id === 'backlog') return this.mode() === id;
     return this.mode() === 'graph' && this.layoutChoice().kind === (id === 'graph' ? 'tree' : id);
   }
+  /** F-191-T13: the river, scrolled to its Landing zone (the agenda's train line). */
+  protected readonly riverAtLanding = signal(false);
+  showLanding(): void {
+    this.riverAtLanding.set(true);
+    this.pickView('river');
+  }
   protected pickView(id: (typeof this.viewPicks)[number]['id']): void {
     this.graphMode.set(id === 'tree' || id === 'timeline' || id === 'river' || id === 'backlog' ? id : 'graph');
     if (id !== 'graph') this.zoom.set(1); // F-205-T03: the zoom is the Graph's; Kanban and List lay out at normal size
@@ -3423,7 +3578,15 @@ export class WorkGraphView {
   protected readonly layout = computed(() => {
     const c = this.layoutChoice();
     const nodes = this.shown().visible;
-    if (c.kind === 'list') return layoutList(nodes, this.edges(), this.order(), Math.max(280, this.wrapWidth() - 12));
+    if (c.kind === 'list')
+      return layoutList(
+        nodes,
+        this.edges(),
+        this.order(),
+        Math.max(280, this.wrapWidth() - 12),
+        this.listControls(),
+        this.listCoarse() ? ROW_BAND_COARSE : this.moveUsed() && this.narrow() ? ROW_BAND_NARROW : 0,
+      );
     if (c.kind === 'matrix')
       return layoutMatrix(
         nodes,
@@ -3641,15 +3804,13 @@ export class WorkGraphView {
   private readonly forecastStore = inject(ForecastStore);
   private readonly forecastNow = Date.now();
   protected readonly turnSessions = computed(() => {
-    const speed = measuredSpeed(
-      this.graph().nodes,
-      this.forecastNow,
-      this.forecastStore.queuesRan(),
-      this.forecastStore.landingHours(),
-      this.forecastStore.landingRepos(),
-    );
-    const settings = forecastSettings(speed, this.forecastStore.saved());
+    const { speed, settings } = this.forecastStore.plan(this.graph().nodes, this.forecastNow);
     return ownerSessions(forecast(this.filtered(), settings, speed, this.forecastNow), settings.confirmed);
+  });
+  /** F-164-T13: the forecast of the whole graph, for the selection's finish date (read only with a selection). */
+  private readonly allForecast = computed(() => {
+    const { speed, settings } = this.forecastStore.plan(this.graph().nodes, this.forecastNow);
+    return forecast(this.graph().nodes, settings, speed, this.forecastNow);
   });
   /** F-170-T10: the hours of the owner's open steps with no kept session, for the Not scheduled filter. */
   protected readonly unscheduledHours = computed(() => {
@@ -3797,7 +3958,8 @@ export class WorkGraphView {
       if (!canvas || !ctx) return;
       const css = getComputedStyle(canvas);
       const colour = {
-        plain: css.getPropertyValue('--border').trim(),
+        // B-397: the List's lines run beside the rows' borders; in the border colour they read as more borders.
+        plain: css.getPropertyValue(this.layoutChoice().kind === 'list' ? '--muted' : '--border').trim(),
         critical: css.getPropertyValue('--accent').trim(),
         flow: css.getPropertyValue('--muted').trim(),
         waits: css.getPropertyValue('--info').trim(),
@@ -3834,7 +3996,10 @@ export class WorkGraphView {
     });
     const destroy = inject(DestroyRef);
     const tick = setInterval(() => this.clock.set(new Date()), 60_000);
-    destroy.onDestroy(() => clearInterval(tick));
+    destroy.onDestroy(() => {
+      clearInterval(tick);
+      this.stopRunnerPoll();
+    });
     // B-217: the canvas follows what can be seen: after a render (layout, zoom) and, once a frame, on any scroll.
     const measureSeen = (fresh = false) => {
       const stage = this.stage()?.nativeElement;
@@ -3934,7 +4099,13 @@ export class WorkGraphView {
     const media = matchMedia('(max-width: 640px)');
     const onChange = () => this.narrow.set(media.matches);
     media.addEventListener('change', onChange);
-    destroy.onDestroy(() => media.removeEventListener('change', onChange));
+    const touch = matchMedia('(pointer: coarse)');
+    const onTouch = () => this.coarse.set(touch.matches);
+    touch.addEventListener('change', onTouch);
+    destroy.onDestroy(() => {
+      media.removeEventListener('change', onChange);
+      touch.removeEventListener('change', onTouch);
+    });
   }
 
   private readonly session = inject(Session);
@@ -4124,8 +4295,12 @@ export class WorkGraphView {
    * (solution.runner_pr); nothing changes here until the index shows the merged runner.
    */
   protected readonly runnerState = signal('');
-  private async setRunner(refs: readonly string[], runner: string | null, evidence?: string): Promise<void> {
-    if (this.prWaits()) return void this.runnerState.set(this.prWaits());
+  /** Posts the owner's card; true when it waits on the owner. A refusal or failure is said in the status line. */
+  private async setRunner(refs: readonly string[], runner: string | null, evidence?: string): Promise<boolean> {
+    if (this.prWaits()) {
+      this.runnerState.set(this.prWaits());
+      return false;
+    }
     const t = this.t();
     const repos = [...new Set(refs.map((r) => r.split(':')[0]))];
     const n = refs.length;
@@ -4138,37 +4313,118 @@ export class WorkGraphView {
           args: { runners: refs.map((ref) => ({ ref, runner, ...(evidence ? { evidence } : {}) })) },
           stage: 'production',
         }),
-      })) as { outcome: string; reason?: string };
-      this.runnerState.set(
-        act.outcome === 'approval'
-          ? `${t.wgRunnerWaiting}${evidence ? ` ${evidence}` : ''}`
-          : `${t.wgRunnerFailed} ${act.reason ?? ''}`,
-      );
+      })) as { outcome: string; reason?: string; sortieId?: string; actionId?: string; approvalId?: string };
+      if (act.outcome !== 'approval') {
+        this.runnerState.set(`${t.wgRunnerFailed} ${act.reason ?? ''}`);
+        return false;
+      }
+      this.runnerState.set(`${t.wgRunnerWaiting}${evidence ? ` ${evidence}` : ''}`);
+      if (act.sortieId && act.actionId) this.watchRunnerCard(refs, act.sortieId, act.actionId, act.approvalId ?? null);
+      return true;
     } catch (e) {
       this.runnerState.set(`${t.wgRunnerFailed} ${e instanceof Error ? e.message : ''}`);
+      return false;
     }
   }
-  /** F-185-T03: Suggest runner asks the coding pack evidence (it writes nothing), then posts the owner's card. */
-  private async suggestRunner(refs: readonly string[]): Promise<void> {
-    const t = this.t();
+
+  /**
+   * F-185-T28: the menu's Suggest runner item. The suggestion is read when the menu opens (it writes nothing, from the
+   * cached Gauntlet evidence), so the item shows a loader, then the runner with its coding cases, or is disabled with
+   * its reason; one click posts the owner's card and the item turns into a check that opens it.
+   */
+  protected readonly suggestion = signal<SuggestState>({ state: 'loading' });
+  private suggestFor = '';
+  /** What had focus when the menu opened: a redrawn menu gives focus back to it, as bx-menu does. */
+  private menuOpener: HTMLElement | null = null;
+  private async fetchSuggestion(refs: readonly string[]): Promise<void> {
+    const key = refs.join(',');
+    this.suggestFor = key;
+    // A card already posted for these steps stays a check that opens it until the owner decides.
+    if (refs.every((r) => this.runnerPending().has(r))) return void this.suggestion.set({ state: 'posted' });
+    this.suggestion.set({ state: 'loading' });
+    let next: SuggestState;
     try {
-      const r = (await this.session.request('live-index/runners/suggest', {
+      const answer = (await this.session.request('live-index/runners/suggest', {
         method: 'POST',
         body: JSON.stringify({ refs }),
-      })) as
-        { ok: true; runners: { ref: string; runner: string; evidence: string }[] } | { ok: false; message: string };
-      if (!r.ok) return void this.runnerState.set(`${t.wgRunnerNone} ${r.message}`);
-      const todo = r.runners.filter((s) => this.nodeById().get(s.ref)?.runner !== s.runner);
-      if (!todo.length) return void this.runnerState.set(t.wgRunnerAlready);
-      await this.setRunner(
-        todo.map((s) => s.ref),
-        todo[0]!.runner,
-        todo[0]!.evidence,
-      );
+      })) as SuggestAnswer;
+      next = suggestStateOf(answer, (ref) => this.nodeById().get(ref)?.runner ?? null);
     } catch (e) {
-      this.runnerState.set(`${t.wgRunnerNone} ${e instanceof Error ? e.message : ''}`);
+      next = { state: 'error', message: e instanceof Error ? e.message : String(e) };
     }
+    if (this.suggestFor === key) this.settleSuggestion(next);
   }
+  /**
+   * bx-menu places itself once, when it opens: an item that grows while it is open could draw past the screen's edge.
+   * So a settled suggestion redraws the open menu in place, focus kept on what opened it (until Bricks re-places it).
+   */
+  private settleSuggestion(next: SuggestState): void {
+    this.suggestion.set(next);
+    if (!this.menuOpen() || this.menuRunners()) return;
+    this.menuOpen.set(false);
+    afterNextRender(
+      () => {
+        this.menuOpener?.focus();
+        this.menuOpen.set(true);
+      },
+      { injector: this.injector },
+    );
+  }
+  private async postSuggestion(): Promise<void> {
+    const s = this.suggestion();
+    if (s.state !== 'ready') return;
+    const key = this.suggestFor;
+    this.suggestion.set({ state: 'posting' });
+    setTimeout(() => this.menuOpen.set(true));
+    const posted = await this.setRunner(s.refs, s.runner, s.evidence);
+    if (this.suggestFor !== key) return;
+    this.settleSuggestion(posted ? { state: 'posted' } : { state: 'error', message: this.runnerState() });
+  }
+
+  /** F-185-T28: the steps whose runner card waits on the owner; their cards say so until it is decided. */
+  protected readonly runnerPending = signal<ReadonlySet<string>>(new Set());
+  private runnerCards: {
+    refs: readonly string[];
+    sortieId: string;
+    actionId: string;
+    approvalId: string | null;
+    after: number;
+  }[] = [];
+  private runnerPoll: ReturnType<typeof setInterval> | null = null;
+  private watchRunnerCard(
+    refs: readonly string[],
+    sortieId: string,
+    actionId: string,
+    approvalId: string | null,
+  ): void {
+    this.runnerCards.push({ refs, sortieId, actionId, approvalId, after: 0 });
+    this.runnerPending.update((p) => new Set([...p, ...refs]));
+    this.runnerPoll ??= setInterval(() => void this.pollRunnerCards(), 5000);
+  }
+  private async pollRunnerCards(): Promise<void> {
+    for (const c of [...this.runnerCards]) {
+      try {
+        const events = (await this.session.request(`sorties/${c.sortieId}/events?after=${c.after}`)) as {
+          sequence: number;
+          kind: string;
+          actionId: string | null;
+          payload: unknown;
+        }[];
+        if (events.length) c.after = Math.max(...events.map((e) => e.sequence));
+        if (reorderOutcome(events, c.actionId, c.approvalId).state !== 'waiting')
+          this.runnerCards = this.runnerCards.filter((x) => x !== c);
+      } catch {
+        /* A failed poll keeps waiting; the next one retries. */
+      }
+    }
+    this.runnerPending.set(new Set(this.runnerCards.flatMap((c) => c.refs)));
+    if (!this.runnerCards.length) this.stopRunnerPoll();
+  }
+  private stopRunnerPoll(): void {
+    if (this.runnerPoll !== null) clearInterval(this.runnerPoll);
+    this.runnerPoll = null;
+  }
+  private readonly router = inject(Router);
 
   /** Applied here at once and saved as a change, so two quick clicks never overwrite each other. */
   /** F-164-T20: Collapse all closes every block and brings the window back. */
@@ -4301,6 +4557,8 @@ export class WorkGraphView {
     this.listKind.set((ev.target as HTMLSelectElement).value);
   }
 
+  /** F-178-T10: an owner step's face (🧑‍🔧 to do, 🤔 to decide), beside its words. */
+  protected readonly ownerFace = ownerFace;
   protected kindWord(kind: string): string {
     const t = this.t();
     return kind === 'decision' ? t.liDecision : kind === 'both' ? t.liBoth : t.liProcedure;
@@ -4585,14 +4843,7 @@ export class WorkGraphView {
   private readonly startOf = computed(() => {
     const nodes = this.graph().nodes;
     const now = Date.now();
-    const speed = measuredSpeed(
-      nodes,
-      now,
-      this.forecastStore.queuesRan(),
-      this.forecastStore.landingHours(),
-      this.forecastStore.landingRepos(),
-    );
-    const settings = forecastSettings(speed, this.forecastStore.saved());
+    const { speed, settings } = this.forecastStore.plan(nodes, now);
     const f = forecast(nodes, settings, speed, now);
     return { now, queues: settings.queues, forecast: f, starts: new Map(f.items.map((i) => [i.id, i.start])) };
   });
