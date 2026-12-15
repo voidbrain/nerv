@@ -45,6 +45,7 @@ import {
   type ShippingLink,
 } from './coordinator-shipping.ts';
 import { OFFER_NAME, toolName } from './mcp.ts';
+import { stopDrain, type DrainOptions } from './update-drain.ts';
 
 /**
  * `nerv kaji promote` (F-016-T17): the new main side. Every safety input is read from verified records on this
@@ -59,6 +60,7 @@ export async function runKajiPromoteCommand(
     flag: (name: string) => string | undefined;
     promotion?: {
       service?: PromotionServiceControl;
+      drainOptions?: DrainOptions;
       clock?: PromotionClock;
       pushEpoch?: (baseId: string, records: SignedRecord[]) => Promise<EpochPushReply>;
     };
@@ -80,6 +82,8 @@ export async function runKajiPromoteCommand(
     ownPublicKey: baseKey(home).publicKey,
     ...(receipt ? { drainReceiptFile: receipt } : {}),
     service: ctx.promotion?.service ?? installedPromotionService(home),
+    // F-226-T03: running coding jobs finish, with no new one starting, before the service stops.
+    drain: () => stopDrain(home, ctx.promotion?.drainOptions),
     ...(ctx.promotion?.clock ? { clock: ctx.promotion.clock } : {}),
     log: (line) => console.log(line),
     // F-016-T18: a client on the signed Kaji line that never listens; it reads the registry when it pushes
@@ -130,6 +134,7 @@ export async function runKajiCommand(
     /** Tests inject the service control and clock of `kaji promote`. */
     promotion?: {
       service?: PromotionServiceControl;
+      drainOptions?: DrainOptions;
       clock?: PromotionClock;
       pushEpoch?: (baseId: string, records: SignedRecord[]) => Promise<{ maxSeenCoordinatorEpoch: number }>;
     };

@@ -49,6 +49,10 @@
       "note": "fails on Linux too; waits for Bricks 0.22.0"
     },
     {
+      "pr": 1665,
+      "note": "recorded"
+    },
+    {
       "pr": 1710,
       "note": "recorded"
     }
