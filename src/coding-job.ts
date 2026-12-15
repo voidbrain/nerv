@@ -383,7 +383,7 @@ export async function runCodingJobInWorktree(
         repoId: repo.id,
         worktreePath,
         branch,
-        diffSummary: summarizeWorktreeDiff(worktreePath),
+        diffSummary: summarizeWorktreeDiff(repoPath, worktreePath),
         testResult: { passed: false, summary: CONFIG_CHANGED },
         spend: { tokens: out.tokens, costUsd: out.costUsd },
       };
