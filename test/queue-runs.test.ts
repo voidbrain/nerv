@@ -385,3 +385,28 @@ describe('F-185-T24 the queue menu: change the model, pause, resume, stop', () =
       assert.throws(() => parseForecastSettings({ paused }), /paused lists/);
   });
 });
+
+describe('F-185-T26 a queue takes the steps the owner names', () => {
+  const run = { runner: 'claude', model: 'default', start: 'now' };
+  it('keeps the named steps in their order, bare IDs or repo:ID', () => {
+    assert.deepEqual(parseQueueRuns([{ ...run, steps: ['F-191-T15', 'nerv:B-350-T01'] }])[0]!.steps, [
+      'F-191-T15',
+      'nerv:B-350-T01',
+    ]);
+  });
+  it('refuses steps that are not a list of 1 to 20 different step IDs', () => {
+    for (const steps of [
+      [],
+      'F-191-T15',
+      ['F-191'],
+      ['soon'],
+      ['F-191-T15', 'F-191-T15'],
+      Array.from({ length: 21 }, (_, i) => `F-001-T${String(i).padStart(2, '0')}`),
+    ])
+      assert.throws(
+        () => parseQueueRuns([{ ...run, steps }]),
+        (e: unknown) => e instanceof QueueRunError && e.problem === 'steps',
+        JSON.stringify(steps),
+      );
+  });
+});

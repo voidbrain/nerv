@@ -289,6 +289,68 @@ describe('F-185-T14 the join: the next batch is frozen by the service once the b
     }
   });
 
+  // F-185-T26: the steps the owner named for the queue go first, in their order; one that is not ready is skipped
+  // with its reason, never run out of order; then the Workshop order fills the batch.
+  it('F-185-T26: the named steps go first; a named step not ready is skipped with its reason', () => {
+    const store = new Store(':memory:');
+    const step = (id: string, placement: number, over: object = {}) => ({
+      id,
+      kind: 'step',
+      state: 'available',
+      status: 'planned',
+      agentReady: true,
+      remainingHours: 1,
+      placement,
+      ownerKind: null,
+      category: 'code',
+      area: 'core',
+      parent: 'alpha:F-001',
+      ...over,
+    });
+    try {
+      const q = store.queues();
+      q.freeze(2, ['alpha:F-001-T09']);
+      const nodes = [
+        step('alpha:F-001-T01', 1),
+        step('alpha:F-001-T02', 2),
+        step('alpha:F-001-T05', 5),
+        step('alpha:F-001-T06', 6, { state: 'blocked', agentReady: false }),
+        step('alpha:F-001-T07', 7, { state: 'done', status: 'closed' }),
+        step('alpha:F-001-T09', 9),
+        step('beta:F-001-T05', 10),
+      ];
+      const r = q.next(1, nodes as never, new Date('2030-01-08T09:00:00.000Z'), [
+        'F-001-T02',
+        'alpha:F-001-T06',
+        'F-001-T07',
+        'F-001-T09',
+        'F-001-T05',
+        'F-001-T08',
+        'alpha:F-001-T05',
+      ]);
+      assert.deepEqual(
+        r.batch!.steps.map((s) => s.step),
+        ['alpha:F-001-T02', 'alpha:F-001-T05', 'alpha:F-001-T01', 'beta:F-001-T05'],
+      );
+      assert.match(
+        r.note,
+        /alpha:F-001-T06 skipped: not ready \(a dependency is open, it is parked or it needs the owner\)/,
+      );
+      assert.match(r.note, /alpha:F-001-T07 skipped: done/);
+      assert.match(r.note, /alpha:F-001-T09 skipped: taken by another queue or a night draft/);
+      assert.match(r.note, /F-001-T05 skipped: more than one repository has it, name it repo:ID/);
+      assert.match(r.note, /F-001-T08 skipped: not a step in the work graph/);
+      // Already frozen in an earlier batch of this queue: named again, it is left out without a word.
+      for (const s of q.current(1)!.steps) q.progress(1, s.step, { state: 'done' });
+      q.sweep(1, 'done', 'invented');
+      q.report(1, 'Landed, Failed, Waiting on the owner, Next batch: invented.');
+      const again = q.next(1, nodes as never, new Date('2030-01-08T10:00:00.000Z'), ['F-001-T02']);
+      assert.doesNotMatch(again.note, /F-001-T02/);
+    } finally {
+      store.close();
+    }
+  });
+
   it('says next batch not frozen after a crash, and next retries', async () => {
     const home = mkdtempSync(join(tmpdir(), 'nerv-queue-closing-down-'));
     roots.push(home);
