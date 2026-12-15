@@ -572,7 +572,7 @@ const rawToolDocs: ToolDoc[] = [
     name: 'agency.status',
     effect: 'read',
     about:
-      'Reads this base\'s health (state, degraded reasons, model routes and pending reminders), the status of all enrolled NERV bases (id, name, whether it is this base or the main base, online or offline, last seen, health state and reasons, and channel) and the public status of the outside services NERV depends on (GitHub, Anthropic, OpenAI, Tailscale, npm: ok, minor, major or unknown, the page\'s summary, the open incident\'s title and link, the status page). Use it for questions such as "is GitHub down?" or "GitHub è giù?".',
+      'Reads this base\'s health (state, degraded reasons, model routes, pending reminders), all enrolled NERV bases (id, name, this or main base, online or offline, last seen, health state and reasons, channel) and the outside services NERV depends on (GitHub, Anthropic, OpenAI, Tailscale, npm: ok, minor, major or unknown; summary, open incident\'s title and link, status page). Use it for "is GitHub down?" or "GitHub è giù?".',
     args: '{"base"?: base id or name}',
   },
   {
