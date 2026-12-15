@@ -6,6 +6,7 @@ import {
   readlinkSync,
   realpathSync,
   renameSync,
+  rmSync,
   statSync,
   truncateSync,
   unlinkSync,
@@ -167,6 +168,8 @@ export function windowsTaskXml(home: string, root: string, user: string): string
 </Task>
 `;
 }
+/** F-117-T03 review: the marker `nerv service stop` leaves in the data home; `nerv service start` and install remove it. */
+export const SERVICE_STOPPED = 'service-stopped';
 /**
  * `nerv service <action>`. F-226-T02: stop and uninstall wait for the running coding jobs, with no new one starting,
  * instead of ending them with the service (owner 2026-12-14: running agent work is never killed).
@@ -223,6 +226,7 @@ export function service(action: string, home: string): void {
       console.log(`Replaced the previous Nodo service: ${file(previous)}`);
     }
     writeFileSync(path, renderService(platform, home, root, process.execPath), { flag: 'wx', mode: 0o600 });
+    rmSync(join(home, SERVICE_STOPPED), { force: true });
     if (platform === 'darwin') run('launchctl', ['bootstrap', domain, path]);
     else {
       run('systemctl', ['--user', 'daemon-reload']);
@@ -234,6 +238,10 @@ export function service(action: string, home: string): void {
   if (!['start', 'stop', 'status', 'uninstall'].includes(action))
     throw new Error('Use service install|start|stop|status|uninstall.');
   if (!existsSync(path)) throw new Error('NERV Agency service is not installed.');
+  // F-117-T03 review: a stop by the owner is remembered, so nerv update never starts the service again on its own.
+  if (action === 'stop' || action === 'uninstall')
+    writeFileSync(join(home, SERVICE_STOPPED), new Date().toISOString() + '\n');
+  if (action === 'start') rmSync(join(home, SERVICE_STOPPED), { force: true });
   if (platform === 'darwin') {
     if (action === 'status') run('launchctl', ['print', domain + '/' + names.label]);
     if (action === 'stop' || action === 'uninstall')
