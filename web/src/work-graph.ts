@@ -25,6 +25,14 @@ import { workingMarker, type WorkingMarker } from '../../src/working-marker.ts';
 import { workingFull, workingShort } from './working-words.ts';
 import type { CodingJobSummary } from '../../src/coding-job-output.ts';
 import { ThemeService } from './theme.ts';
+import { Router } from '@angular/router';
+import { reorderOutcome } from '../../src/solution-order.ts';
+import {
+  suggestMenuItems,
+  suggestStateOf,
+  type SuggestAnswer,
+  type SuggestState,
+} from '../../src/runner-suggest-menu.ts';
 import { Session } from './session.ts';
 import {
   columnsFor,
@@ -168,6 +176,9 @@ interface LayoutChoice {
 const LAYOUT_KEY = 'nerv.workshop.layout';
 /** F-164-T99: how long a touch holds a card before its menu opens. */
 const LONG_PRESS_MS = 500;
+/** F-185-T28: where the coding pack is run (Docker runners, an owner-approved budget); the menu links it. */
+const CODING_PACK_GUIDE =
+  'https://github.com/voidbrain/nerv/blob/main/docs/evaluations/gauntlet.md#domain-packs-0100-and-0110-f-120-t03';
 
 const HIGHLIGHT_KEY = 'nerv.workshop.highlight';
 
@@ -1196,6 +1207,9 @@ function readRiverLines(): boolean {
                       }
                       @if (p.node.runner; as rn) {
                         <span class="wg-queue" data-testid="wg-runner" [attr.title]="t().wgRunner + ': ' + rn">{{ rn }}</span>
+                      }
+                      @if (runnerPending().has(p.node.id)) {
+                        <span class="wg-queue" data-testid="wg-runner-pending">{{ t().wgRunnerPendingOk }}</span>
                       }
                       @if (cardWorking(p.node.id); as w) {
                         <span class="wg-working" data-testid="wg-working" [attr.title]="workingFull(w)"
@@ -3165,10 +3179,7 @@ export class WorkGraphView {
       ];
     }
     const pick = { value: 'pick', label: this.picked().includes(id) ? t.wgMenuDeselect : t.wgPick };
-    const runner = [
-      { value: 'runners', label: t.wgMenuRunner },
-      { value: 'suggest', label: t.wgMenuSuggestRunner },
-    ];
+    const runner = [{ value: 'runners', label: t.wgMenuRunner }, ...suggestMenuItems(this.suggestion(), t)];
     const { queues = [], parked = [] } = this.positionsDraft.positions();
     // F-185-T02: a parked step leaves every queue and prioritising until it is unparked.
     if (parked.includes(id)) return [pick, { value: 'unpark', label: t.wgMenuUnpark }, ...runner];
@@ -3190,6 +3201,9 @@ export class WorkGraphView {
   private openMenu(id: string, anchor: HTMLElement | null, point: MenuPoint | null): void {
     this.menuRunners.set(false);
     this.menuFor.set(id);
+    const active = document.activeElement;
+    this.menuOpener = active instanceof HTMLElement && active !== document.body ? active : anchor;
+    void this.fetchSuggestion(this.menuRefs());
     this.menuAnchor.set(anchor);
     this.menuPoint.set(point);
     this.menuOpen.set(true);
@@ -3222,17 +3236,27 @@ export class WorkGraphView {
   protected pressEnd(): void {
     clearTimeout(this.pressTimer);
   }
+  /** F-185-T03: a runner choice applies to every picked step when the menu's card is one of them. */
+  private menuRefs(): string[] {
+    const id = this.menuFor();
+    return this.picked().includes(id) ? [...this.picked()] : [id];
+  }
   protected async onMenu(value: string): Promise<void> {
     const id = this.menuFor();
-    // F-185-T03: a runner choice applies to every picked step when this card is one of them.
-    const refs = this.picked().includes(id) ? [...this.picked()] : [id];
+    const refs = this.menuRefs();
     if (value === 'runners') {
       this.menuRunners.set(true);
       setTimeout(() => this.menuOpen.set(true));
       return;
     }
-    if (value.startsWith('runner:')) return this.setRunner(refs, value.slice(7) || null);
-    if (value === 'suggest') return this.suggestRunner(refs);
+    if (value.startsWith('runner:')) return void (await this.setRunner(refs, value.slice(7) || null));
+    if (value === 'suggest') return this.postSuggestion();
+    if (value === 'suggest-retry') {
+      setTimeout(() => this.menuOpen.set(true));
+      return this.fetchSuggestion(refs);
+    }
+    if (value === 'suggest-open') return void this.router.navigate(['/full'], { fragment: 'needs' });
+    if (value === 'suggest-pack') return void open(CODING_PACK_GUIDE, '_blank', 'noopener');
     if (value === 'pick') {
       this.picking.set(true);
       this.togglePick(id);
@@ -3979,7 +4003,10 @@ export class WorkGraphView {
     });
     const destroy = inject(DestroyRef);
     const tick = setInterval(() => this.clock.set(new Date()), 60_000);
-    destroy.onDestroy(() => clearInterval(tick));
+    destroy.onDestroy(() => {
+      clearInterval(tick);
+      this.stopRunnerPoll();
+    });
     // B-217: the canvas follows what can be seen: after a render (layout, zoom) and, once a frame, on any scroll.
     const measureSeen = (fresh = false) => {
       const stage = this.stage()?.nativeElement;
@@ -4269,8 +4296,12 @@ export class WorkGraphView {
    * (solution.runner_pr); nothing changes here until the index shows the merged runner.
    */
   protected readonly runnerState = signal('');
-  private async setRunner(refs: readonly string[], runner: string | null, evidence?: string): Promise<void> {
-    if (this.prWaits()) return void this.runnerState.set(this.prWaits());
+  /** Posts the owner's card; true when it waits on the owner. A refusal or failure is said in the status line. */
+  private async setRunner(refs: readonly string[], runner: string | null, evidence?: string): Promise<boolean> {
+    if (this.prWaits()) {
+      this.runnerState.set(this.prWaits());
+      return false;
+    }
     const t = this.t();
     const repos = [...new Set(refs.map((r) => r.split(':')[0]))];
     const n = refs.length;
@@ -4283,37 +4314,118 @@ export class WorkGraphView {
           args: { runners: refs.map((ref) => ({ ref, runner, ...(evidence ? { evidence } : {}) })) },
           stage: 'production',
         }),
-      })) as { outcome: string; reason?: string };
-      this.runnerState.set(
-        act.outcome === 'approval'
-          ? `${t.wgRunnerWaiting}${evidence ? ` ${evidence}` : ''}`
-          : `${t.wgRunnerFailed} ${act.reason ?? ''}`,
-      );
+      })) as { outcome: string; reason?: string; sortieId?: string; actionId?: string; approvalId?: string };
+      if (act.outcome !== 'approval') {
+        this.runnerState.set(`${t.wgRunnerFailed} ${act.reason ?? ''}`);
+        return false;
+      }
+      this.runnerState.set(`${t.wgRunnerWaiting}${evidence ? ` ${evidence}` : ''}`);
+      if (act.sortieId && act.actionId) this.watchRunnerCard(refs, act.sortieId, act.actionId, act.approvalId ?? null);
+      return true;
     } catch (e) {
       this.runnerState.set(`${t.wgRunnerFailed} ${e instanceof Error ? e.message : ''}`);
+      return false;
     }
   }
-  /** F-185-T03: Suggest runner asks the coding pack evidence (it writes nothing), then posts the owner's card. */
-  private async suggestRunner(refs: readonly string[]): Promise<void> {
-    const t = this.t();
+
+  /**
+   * F-185-T28: the menu's Suggest runner item. The suggestion is read when the menu opens (it writes nothing, from the
+   * cached Gauntlet evidence), so the item shows a loader, then the runner with its coding cases, or is disabled with
+   * its reason; one click posts the owner's card and the item turns into a check that opens it.
+   */
+  protected readonly suggestion = signal<SuggestState>({ state: 'loading' });
+  private suggestFor = '';
+  /** What had focus when the menu opened: a redrawn menu gives focus back to it, as bx-menu does. */
+  private menuOpener: HTMLElement | null = null;
+  private async fetchSuggestion(refs: readonly string[]): Promise<void> {
+    const key = refs.join(',');
+    this.suggestFor = key;
+    // A card already posted for these steps stays a check that opens it until the owner decides.
+    if (refs.every((r) => this.runnerPending().has(r))) return void this.suggestion.set({ state: 'posted' });
+    this.suggestion.set({ state: 'loading' });
+    let next: SuggestState;
     try {
-      const r = (await this.session.request('live-index/runners/suggest', {
+      const answer = (await this.session.request('live-index/runners/suggest', {
         method: 'POST',
         body: JSON.stringify({ refs }),
-      })) as
-        { ok: true; runners: { ref: string; runner: string; evidence: string }[] } | { ok: false; message: string };
-      if (!r.ok) return void this.runnerState.set(`${t.wgRunnerNone} ${r.message}`);
-      const todo = r.runners.filter((s) => this.nodeById().get(s.ref)?.runner !== s.runner);
-      if (!todo.length) return void this.runnerState.set(t.wgRunnerAlready);
-      await this.setRunner(
-        todo.map((s) => s.ref),
-        todo[0]!.runner,
-        todo[0]!.evidence,
-      );
+      })) as SuggestAnswer;
+      next = suggestStateOf(answer, (ref) => this.nodeById().get(ref)?.runner ?? null);
     } catch (e) {
-      this.runnerState.set(`${t.wgRunnerNone} ${e instanceof Error ? e.message : ''}`);
+      next = { state: 'error', message: e instanceof Error ? e.message : String(e) };
     }
+    if (this.suggestFor === key) this.settleSuggestion(next);
   }
+  /**
+   * bx-menu places itself once, when it opens: an item that grows while it is open could draw past the screen's edge.
+   * So a settled suggestion redraws the open menu in place, focus kept on what opened it (until Bricks re-places it).
+   */
+  private settleSuggestion(next: SuggestState): void {
+    this.suggestion.set(next);
+    if (!this.menuOpen() || this.menuRunners()) return;
+    this.menuOpen.set(false);
+    afterNextRender(
+      () => {
+        this.menuOpener?.focus();
+        this.menuOpen.set(true);
+      },
+      { injector: this.injector },
+    );
+  }
+  private async postSuggestion(): Promise<void> {
+    const s = this.suggestion();
+    if (s.state !== 'ready') return;
+    const key = this.suggestFor;
+    this.suggestion.set({ state: 'posting' });
+    setTimeout(() => this.menuOpen.set(true));
+    const posted = await this.setRunner(s.refs, s.runner, s.evidence);
+    if (this.suggestFor !== key) return;
+    this.settleSuggestion(posted ? { state: 'posted' } : { state: 'error', message: this.runnerState() });
+  }
+
+  /** F-185-T28: the steps whose runner card waits on the owner; their cards say so until it is decided. */
+  protected readonly runnerPending = signal<ReadonlySet<string>>(new Set());
+  private runnerCards: {
+    refs: readonly string[];
+    sortieId: string;
+    actionId: string;
+    approvalId: string | null;
+    after: number;
+  }[] = [];
+  private runnerPoll: ReturnType<typeof setInterval> | null = null;
+  private watchRunnerCard(
+    refs: readonly string[],
+    sortieId: string,
+    actionId: string,
+    approvalId: string | null,
+  ): void {
+    this.runnerCards.push({ refs, sortieId, actionId, approvalId, after: 0 });
+    this.runnerPending.update((p) => new Set([...p, ...refs]));
+    this.runnerPoll ??= setInterval(() => void this.pollRunnerCards(), 5000);
+  }
+  private async pollRunnerCards(): Promise<void> {
+    for (const c of [...this.runnerCards]) {
+      try {
+        const events = (await this.session.request(`sorties/${c.sortieId}/events?after=${c.after}`)) as {
+          sequence: number;
+          kind: string;
+          actionId: string | null;
+          payload: unknown;
+        }[];
+        if (events.length) c.after = Math.max(...events.map((e) => e.sequence));
+        if (reorderOutcome(events, c.actionId, c.approvalId).state !== 'waiting')
+          this.runnerCards = this.runnerCards.filter((x) => x !== c);
+      } catch {
+        /* A failed poll keeps waiting; the next one retries. */
+      }
+    }
+    this.runnerPending.set(new Set(this.runnerCards.flatMap((c) => c.refs)));
+    if (!this.runnerCards.length) this.stopRunnerPoll();
+  }
+  private stopRunnerPoll(): void {
+    if (this.runnerPoll !== null) clearInterval(this.runnerPoll);
+    this.runnerPoll = null;
+  }
+  private readonly router = inject(Router);
 
   /** Applied here at once and saved as a change, so two quick clicks never overwrite each other. */
   /** F-164-T20: Collapse all closes every block and brings the window back. */
