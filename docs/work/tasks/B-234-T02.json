@@ -39,6 +39,7 @@
     "estimateAgentHours": 0.5,
     "ownerHours": 0
   },
+  "category": "code",
   "dependsOn": [
     "B-234-T01",
     "bricks:B-006-T01"

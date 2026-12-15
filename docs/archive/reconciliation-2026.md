@@ -936,6 +936,9 @@ Merge train #1622: #1616, #1617, #1581, #1618, merged together from main and tes
 
 Merge train #1635: #1624, #1621, #1627, merged together from main and tested by one CI run; each PR keeps its own merge commit and its own record names.
 
+## 2026-12-14 — step categories (🦺 Harness:F-127-T03)
+
+[#1640](https://github.com/voidbrain/nerv/pull/1640), records only: every step names its category, from `work-items.mjs categories` and the owner's answer of 2026-12-14 (only the rows without a proposal named); `workItems.categoryRequired: true` records the project as migrated. 371 open steps: 289 code, 61 owner-check, 10 docs, 10 evaluation, 1 night-run. 904 verified and closed steps: 807 code, 64 owner-check, 23 evaluation, 10 docs.
 ## 2026-12-14 — merge train #1638
 
 Merge train #1638: #1620, #1623, #1630, merged together from main and tested by one CI run; each PR keeps its own merge commit and its own record names.
@@ -961,3 +964,18 @@ Merge train #1664: #1643, #1645, merged together from main and tested by one CI 
 Reconciled by PR #1679.
 
 PRs #1591–#1664 (27 merged: #1592, #1591, #1593, #1595, #1597, #1594, #1600, #1605, #1611, #1598, #1612, #1606, #1613, #1615, #1610, #1601, #1599, #1607, #1604, #1622, #1629, #1635, #1638, #1639, #1651, #1656, #1664) merged on green CI; the PRs reconcile:draft lists as unnamed are merge trains, named by their log entries above. Closed 12 implemented steps (B-273-T01, B-362-T01, B-364-T01, B-365-T01, B-371-T01, B-372-T01, B-373-T01, B-374-T01, B-379-T01, B-382-T01, B-384-T01, B-386-T02): every PR merged with a green CI run, tests cover the acceptance, no owner, model or live check remains, and the merge commits are in the live install (~/.nerv-app at 19cd68aa4). Kept implemented: B-305-T02 (CodeQL alert evidence after the change), B-346-T01, B-361-T01, B-381-T01, F-181-T30–T44, F-214-T02 and the F-170-T28/T29/T31 forecast steps (screenshot against the approved mock or owner view needed); B-369-T01 (needs 5 CI runs under budget), B-375-T01 (job sandbox needs a real job run), B-385-T01 (real-CLI check on macOS, native-macos skipped), F-185-T03 (build awaits its own check). Steps named by open PRs (#1602, #1626, #1633, #1640, #1650, #1657, #1659–#1673 etc.) were not touched.
+## 2026-12-14 — merge train #1698
+
+Merge train #1698: #1652, #1660, merged together from main and tested by one CI run; each PR keeps its own merge commit and its own record names.
+
+## 2026-12-14 — merge train #1711
+
+Merge train #1711: #1669, #1671, merged together from main and tested by one CI run; each PR keeps its own merge commit and its own record names.
+
+## 2026-12-14 — merge train #1716
+
+Merge train #1716: #1677, #1715, #1705, #1704, merged together from main and tested by one CI run; each PR keeps its own merge commit and its own record names.
+
+## 2026-12-14 — merge train #1717
+
+Merge train #1717: #1602, #1702, #1699, #1696, #1687, merged together from main and tested by one CI run; each PR keeps its own merge commit and its own record names.
