@@ -12,7 +12,7 @@
 // B-152: trains are the default (parallel-work.md, Landing queue). The paragraphs up to --train N describe the path of
 // one PR: --one, and the watch of each train and each train of one. Exit codes there:
 // 0: every PR merged (before or during the run). 1: GitHub did not answer ten times in a row. 2: one conflicts with
-// the default branch. 3: a check failed. 4: a PR left the merge queue without merging. 5: GitHub refused to update a
+// the default branch (still, when read three times: B-180). 3: a check failed. 4: a PR left the merge queue without merging. 5: GitHub refused to update a
 // PR that is behind its base (a fork that does not allow edits by maintainers, say). 6: a PR was closed without
 // merging (F-120-T01).
 // With a merge queue on the base branch (8.7.0) a green PR is queued, without a merge strategy, and counts as merged
@@ -463,6 +463,15 @@ const tidy = (pr, head) => {
   }
 };
 const sleep = () => new Promise((r) => setTimeout(r, every * 1000));
+/** B-180: just after a push GitHub can still report the previous head's conflict for a short while, so a CONFLICTING
+ *  answer is read again, twice at most and up to 20 s apart, before it counts. `view` reads the PR again. */
+const settleConflict = async (p, view) => {
+  for (let k = 0; k < 2 && p.state === 'OPEN' && p.mergeable === 'CONFLICTING'; k++) {
+    await new Promise((r) => setTimeout(r, Math.min(every, 20) * 1000));
+    p = JSON.parse(await view());
+  }
+  return p;
+};
 /** A train's call to GitHub or the remote, as patient as the single-PR path: a failure waits a round, the tenth in a
  *  row gives up (exit 1; the train is closed). */
 const patient = async (what, call) => {
@@ -705,6 +714,8 @@ if (trainSize) {
     // review of #471: PRs of the repository that joined this run (F-141-T02), and those left to their owners since
     const joined = new Set(),
       dropped = new Set();
+    // B-184: rounds the ready PRs have waited for running checks, whatever heads those PRs get meanwhile
+    let held = 0;
     /** Keeps the exit of the first PR that went back; a 3 beats an 8, as in landTrain (review of #455). */
     const back = (c) => {
       if (!code || (code === 8 && c === 3)) code = c;
@@ -713,13 +724,13 @@ if (trainSize) {
       const ready = [],
         later = [],
         running = [];
-      let overdue = false; // a PR pending for PENDING_ROUNDS on one head: the ready ones land without it
+      let overdue = false; // a PR pending for PENDING_ROUNDS on one head, or ready PRs held as long (B-184): they land
       for (const n of prs) {
-        const p = JSON.parse(
-          await patient(`#${n}: gh pr view`, () =>
+        const view = () =>
+          patient(`#${n}: gh pr view`, () =>
             gh('pr', 'view', n, '--json', 'state,isDraft,mergeable,headRefOid,baseRefName,title,statusCheckRollup'),
-          ),
-        );
+          );
+        const p = await settleConflict(JSON.parse(await view()), view);
         if (p.state === 'MERGED') {
           say(`#${n}: merged`);
           tidy(n, p.headRefOid);
@@ -852,9 +863,17 @@ if (trainSize) {
           joined.add(String(p.number));
           expected.set(String(p.number), p.headRefOid); // review of #471: it lands only on the head it joined with
         }
-        if (joining.length) continue;
+        if (joining.length) {
+          held = 0; // review of #559: a joined PR gets the full wait, not what the ready ones already waited
+          continue;
+        }
       }
       const rest = prs.filter((n) => running.includes(n) || later.includes(n));
+      held = running.length && ready.length ? held + 1 : 0;
+      if (held >= PENDING_ROUNDS && !overdue) {
+        overdue = true;
+        say(`#${ready[0].n}: ready for ${PENDING_ROUNDS} rounds; the train lands without the PRs still running`);
+      }
       if (running.length && !(overdue && ready.length)) {
         prs = [...rest, ...ready.map((p) => p.n)].sort((a, b) => prs.indexOf(a) - prs.indexOf(b));
         await sleep();
@@ -925,6 +944,7 @@ if (trainSize) {
       }
       if (!rest.length) process.exit(code);
       prs = rest;
+      held = 0;
     }
   } catch (e) {
     console.log(e.message); // a call that kept failing, or a train that could not be dropped: a message, not a stack
@@ -942,9 +962,9 @@ for (;;) {
   for (const pr of prs) {
     let p, q;
     try {
-      p = JSON.parse(
-        gh('pr', 'view', pr, '--json', 'state,mergeable,isDraft,headRefOid,baseRefName,statusCheckRollup'),
-      );
+      const view = () =>
+        gh('pr', 'view', pr, '--json', 'state,mergeable,isDraft,headRefOid,baseRefName,statusCheckRollup');
+      p = await settleConflict(JSON.parse(view()), view);
       if (p.state === 'OPEN') q = queueOf(pr);
       failures.view = 0;
     } catch (e) {

@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "reviewed": "2026-12-14T21:41:05.314Z",
+  "reviewed": "2026-12-15T11:16:52.233Z",
   "policy": "56639743e78e09f9aadfc1fb403fd3f7a491215ec5fa9d4189bdf9104ec44744",
   "inputs": {
     "AGENTS.md": "f2280de380e6bbb9116baa24c598934f8efeb6a345da85542b2073a7dc4f3fa3",
@@ -14,10 +14,10 @@
     "docs/agents/coverage-guide.md": "3d539eb8beedfa101a5e47d9973cdf85dce197436fab2ab096f760e12d208106",
     "docs/agents/maintenance.md": "79aa7907fb54f3ef001b8a823dd9fadc560f32c6d6a686aa4b02c25a3b7928d4",
     "docs/agents/mcp.md": "7bafc3ad6eb4d137f7f1be21847680d337c41671c710d9c24605eccb46f1d86d",
-    "docs/agents/parallel-work-landing.md": "a896e6653e8b311576aafeda50a4f4cd94c5ab87b5e973bab6544872fa43f4fd",
+    "docs/agents/parallel-work-landing.md": "dda2b7b76751564219811839832cf72eae0031ad54853cb247d518e96c1fae6e",
     "docs/agents/parallel-work-plans.md": "d171d89ec5431668ff770e5fcb0098ad518da6289a0d12a56aafdae60930d567",
     "docs/agents/parallel-work-queues.md": "81ea54d09382d9efd68af429e021a6ba0019527100fa69bb8570c3b3826f4fed",
-    "docs/agents/parallel-work.md": "d220a9b4ed6362a5b05962d8bef3f703cc04be7988d0eb53d44060d46e2180d8",
+    "docs/agents/parallel-work.md": "576a9067719a44ffbeccfc6a2df07d4cc63ea2819328987b1db49c817c2ad013",
     "docs/agents/procedures.md": "b368b36afa6302ca2ed48ff16cfa884a0a260e9804ef5f0dd5577ab4d7d06c92",
     "docs/agents/prompt-caching.md": "3b8962bd4f2f713d5730e999e65338ebdd90347ee09dffbd9c8da98e2405a21e",
     "docs/agents/rule-review.md": "e6e554032dcf934aed5ffc609aa1c1e4bf43a46a9da598562c6c8374bafe09cd",
@@ -134,6 +134,18 @@
       "disposition": "implemented",
       "target": "AGENTS.md",
       "evidence": "F-231-T01: Harness 14.3.0 reconciled: the push-guard line names the adapter refusals of an unbriefed agent, a PR updated from main and a merge outside the lander (Harness B-179, #542); tools/guard.mjs and tools/new.mjs copied from the tag."
+    },
+    {
+      "kind": "rule",
+      "disposition": "implemented",
+      "target": "docs/agents/parallel-work.md",
+      "evidence": "Harness 14.4.0 -> 14.5.0 (F-147): copied tools/worktree-sweep.mjs (new, in copied, worktree:sweep script), check-freshness.mjs, new.mjs and docs/agents/parallel-work.md (\"Free the lane's disk\") byte for byte; tools/install-deps.mjs here is NERV's own guarded install (B-098), a fork of the template copy, and gets the same disk.minFreeGB refusal through the template's diskCheck, read from the project root (B-407-T01); disk.minFreeGB left at its default (10 GB)."
+    },
+    {
+      "kind": "none",
+      "disposition": "no-change",
+      "target": "docs/agents/parallel-work-landing.md",
+      "evidence": "Harness 14.5.0 -> 14.5.1 copied tools/merge-when-green.mjs and docs/agents/parallel-work-landing.md (ready PRs land within ten rounds while others get new heads, B-184) byte for byte; no project rule changes."
     }
   ]
 }

@@ -46,6 +46,10 @@
       "note": "recorded"
     },
     {
+      "pr": 1739,
+      "note": "not started: waits on Bricks 0.34.0 on npm (queue NA)"
+    },
+    {
       "pr": 1746,
       "note": "implemented, branch queue/ne-1215"
     }

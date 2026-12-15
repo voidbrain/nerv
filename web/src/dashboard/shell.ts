@@ -105,6 +105,7 @@ const ACCENT_KEY = {
     class: 'dash',
     '[class.ws]': 'workshop',
     '[style]': 'theme.tokens()',
+    '[style.color-scheme]': 'theme.mode()',
     '[attr.data-theme]': 'theme.choice().theme',
     '[attr.data-accent]': 'theme.choice().accent',
   },

@@ -5,7 +5,12 @@
  * would have used by now, and a tone. Plain TypeScript, no framework.
  */
 import { readdirSync, readFileSync } from 'node:fs';
+import { homedir } from 'node:os';
 import { join } from 'node:path';
+
+/** The harness work-usage store (project-harness:F-048): the server's usage rings and the queue supervisor read it. */
+export const workUsageStore = (): string =>
+  process.env.NERV_WORK_USAGE_STORE ?? join(homedir(), '.local', 'state', 'project-harness', 'work-usage');
 
 export interface AllowanceBucket {
   bucket: string;

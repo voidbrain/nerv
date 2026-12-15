@@ -73,6 +73,7 @@
     "check:threats": "node tools/check-threat-map.mjs",
     "check:fast": "npm run check:conflicts && npm run check:gauntlet-ledger && npm run format:check && npm run lint && npm run typecheck && npm run check:work && npm run check:backlog && npm run check:recap && npm run check:dependencies && npm run check:queue && npm run check:rules && npm run check:maintenance && npm run check:source-sizes && npm run check:threats",
     "deps:install": "node tools/install-deps.mjs",
+    "worktree:sweep": "node tools/worktree-sweep.mjs",
     "work:usage": "node tools/work-usage.mjs",
     "work:launch": "node tools/usage-launch.mjs",
     "behaviour": "node tools/behaviour.mjs",
