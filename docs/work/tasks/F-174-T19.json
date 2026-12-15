@@ -3,7 +3,7 @@
   "id": "F-174-T19",
   "parent": "F-174",
   "title": "Coding page: schema diagram of a database",
-  "goal": "Coding page: schema diagram and result charts",
+  "goal": "Coding page: schema diagram of a database",
   "status": "planned",
   "acceptance": [
     "Owner 2026-12-15 in chat, on the Coding page: \"db connect, query, view tables, visual (tables, lines)\"",
@@ -27,7 +27,7 @@
   ],
   "effort": {
     "size": "large",
-    "estimate": "5 h agent",
+    "estimate": "4 h agent",
     "basis": "Estimated 2026-12-15 at agent speed. Not a measurement.",
     "reviewed": "2026-12-15",
     "agentHours": 5
@@ -36,6 +36,5 @@
   "prs": [],
   "areas": [
     "coding-agents"
-  ],
-  "hours": null
+  ]
 }
