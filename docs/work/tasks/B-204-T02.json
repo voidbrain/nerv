@@ -4,7 +4,7 @@
   "parent": "B-204",
   "title": "The root-migration interruption test fails on Linux too: the runtime port is in use",
   "goal": "test/root-migration.test.ts passes on every runner without reruns",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Evidence: 11 of the 30 failed NERV CI runs up to 2026-12-07 include \"real process interruption at accepted retains ownership…\" (for example run 47916994064, PR #1244 that touches neither, validate on Linux: \"The configured runtime port is in use; stop and inspect the selected runtime\", src/root-migration.ts:437)",
     "A committed failing test or a measured reproduction first (two runs of the test sharing a port, or the port not released before the resume); the cause recorded",

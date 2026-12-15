@@ -33,10 +33,16 @@ async function fixture() {
     home = join(root, 'data');
   mkdirSync(home, { mode: 0o700 });
   initialize(home, { id: 'BASE-01', name: 'Harbor' });
-  const server = createServer();
-  await new Promise<void>((done) => server.listen(0, '127.0.0.1', done));
-  const port = (server.address() as { port: number }).port;
-  await new Promise<void>((done) => server.close(() => done()));
+  // B-204-T02: a free port below every ephemeral range (Linux from 32768), so another test's listen(0) cannot take it.
+  let port = 0;
+  while (!port) {
+    const server = createServer();
+    const tried = 20000 + Math.floor(Math.random() * 12768);
+    port = await new Promise<number>((done) => {
+      server.once('error', () => done(0));
+      server.listen(tried, '127.0.0.1', () => server.close(() => done(tried)));
+    });
+  }
   const config = JSON.parse(readFileSync(join(home, 'config.json'), 'utf8'));
   writeFileSync(join(home, 'config.json'), JSON.stringify({ ...config, port }), { mode: 0o600 });
   const old = createRootKey(pass),
