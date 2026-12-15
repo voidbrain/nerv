@@ -66,15 +66,15 @@ function ran(q: QueueStore, steps: string[], effort: { hours: number; contextOut
 }
 
 describe('F-185-T17 the batch budget', () => {
-  it('is the default until a report records its hours, then the median of the last batches that ran out of context or finished', () => {
+  it('is the default until a report records its hours, then the median of the last batches that ran out of context or finished (skipped steps count as finished)', () => {
     const q = new QueueStore(new DatabaseSync(':memory:'));
     assert.deepEqual(q.budget(1), { hours: BATCH_HOURS, batches: [] });
     ran(q, ['a:F-001-T01', 'a:F-001-T02'], { hours: 3, contextOut: true });
     ran(q, ['a:F-001-T03'], { hours: 5, contextOut: false });
-    // Neither finished nor out of context (a step skipped for a blocker): not a measure of one context.
+    // Review of #1799 (deliberate change): a batch whose every step is done or skipped finished, and counts.
     ran(q, ['a:F-001-T04', 'a:F-001-T05'], { hours: 20, contextOut: false }, true);
     ran(q, ['a:F-001-T06', 'a:F-001-T07'], { hours: 4, contextOut: true }, true);
-    assert.deepEqual(q.budget(1), { hours: 4, batches: [4, 5, 3] });
+    assert.deepEqual(q.budget(1), { hours: 4.5, batches: [4, 20, 5, 3] });
     assert.deepEqual(q.effort(1, 1), { hours: 3, contextOut: true });
     assert.equal(q.effort(1, 9), null);
     assert.deepEqual(q.budget(2), { hours: BATCH_HOURS, batches: [] }, 'per queue');
