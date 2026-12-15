@@ -1,0 +1,43 @@
+{
+  "version": 1,
+  "id": "B-403-T01",
+  "parent": "B-403",
+  "title": "Split group F: the River suites to a new group H, three suites to G",
+  "goal": "Split group F: the River suites to a new group H, three suites to G",
+  "status": "implemented",
+  "acceptance": [
+    "Group F and the new group H each run well under 150 s in browser-extended on two PRs",
+    "2026-12-14, implemented in #1701: the River suites in browser-workshop-h, three suites moved F to G; CI evidence pending"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.5 h agent",
+    "basis": "Estimated 2026-12-14 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-14",
+    "agentHours": 0.5
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 1701,
+      "note": "group H and the F to G move"
+    }
+  ],
+  "areas": [
+    "ci-and-tests"
+  ]
+}
