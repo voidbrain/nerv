@@ -4,11 +4,12 @@
   "parent": "F-130",
   "title": "Comms trace log with its filter, and the away debrief",
   "goal": "Chat with Misato and Maya's trace, the slash menu and the 'while you were away' debrief work in the workspace",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Split from F-130-T08 on 2026-12-09 (Queue A, batch 1)",
     "The Misato and Maya trace (dashboard events: plan steps, forwarded requests and their Kaji line, the queue position with Cancel, the checklist surface) shows in the Comms panel with the All, This sortie and Chat filter, as live.js; the chat lines of F-130-T08 join it",
-    "The away debrief shows the same items as live.js (renderAway, the brief box); a test across the handlers and the component; the old panels link to the new ones"
+    "The away debrief shows the same items as live.js (renderAway, the brief box); a test across the handlers and the component; the old panels link to the new ones",
+    "2026-12-15, implemented (Queue MX, branch queue/mx-1215, commit c1269f94e): src/comms-trace.ts builds the trace with its All, This sortie and Chat filter, the queue line with Cancel and the checklist card in the Comms panel (web/src/comms-panel.ts); the away debrief is its own section on /full (web/src/away-panel.ts). Tests: test/comms-trace.test.ts, test/comms-trace.browser.mjs. The status was set at PR time by held-branch agent H1, from the record note the queue wrote"
   ],
   "dependsOn": [
     "F-130-T08"
