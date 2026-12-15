@@ -1,0 +1,37 @@
+{
+  "version": 1,
+  "id": "F-191-T19",
+  "parent": "F-191",
+  "title": "An approved push records its head: coding.push_pr and NERV's queue jobs keep the SHA they pushed",
+  "goal": "An approved push records its head: coding.push_pr and NERV's queue jobs keep the SHA they pushed",
+  "status": "planned",
+  "acceptance": [
+    "Found 2026-12-15 (Queue W2, F-191-T11 skipped): coding.push_pr returns {branch, remote, prUrl} and a queue job's PR is known only by its coding/<jobId> branch, so automatic landing cannot bind to the head the owner approved. coding.push_pr's result and each NERV queue job's PR record the pushed head SHA (the Ledger keeps it with the action), so F-191-T11 lands only that head (--expect); tests committed failing first"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-15 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-15",
+    "agentHours": 1
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "workshop-and-planning"
+  ]
+}
