@@ -33,7 +33,9 @@ export function conflictLines(text, markdown = false) {
 }
 
 function main() {
-  const files = execFileSync('git', ['ls-files', '-z'], { encoding: 'utf8' }).split('\0').filter(Boolean);
+  const files = execFileSync('git', ['ls-files', '-z'], { encoding: 'utf8', maxBuffer: 256 * 1024 * 1024 })
+    .split('\0')
+    .filter(Boolean);
   const problems = [];
   for (const file of files) {
     let buf;

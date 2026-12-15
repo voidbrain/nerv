@@ -124,10 +124,16 @@ if (!existsSync(join(home, 'VERSION'))) {
   done();
 }
 
+// B-188: a template file or log passes Node's 1 MiB default; a read that still overflows fails, never reads as missing
 const git = (...args) => {
   try {
-    return execFileSync('git', ['-C', home, ...args], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
-  } catch {
+    return execFileSync('git', ['-C', home, ...args], {
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'ignore'],
+      maxBuffer: 256 * 1024 * 1024,
+    });
+  } catch (e) {
+    if (e.code === 'ENOBUFS') throw Error(`git ${args.join(' ')}: the output is over 256 MiB, too large to read`);
     return null;
   }
 };
@@ -261,10 +267,12 @@ const threeWay = (here, was, now) => {
     return {
       text: execFileSync('git', ['merge-file', '-p', '-L', 'project', '-L', 'base', '-L', 'template', ...files], {
         encoding: 'utf8',
+        maxBuffer: 256 * 1024 * 1024,
       }),
       conflicts: 0,
     };
   } catch (e) {
+    if (e.code === 'ENOBUFS') throw Error('git merge-file: the merged file is over 256 MiB, too large to read');
     return { text: String(e.stdout), conflicts: e.status };
   } finally {
     rmSync(dir, { recursive: true, force: true });
