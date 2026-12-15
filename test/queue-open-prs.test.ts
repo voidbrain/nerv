@@ -8,8 +8,10 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { OPEN_PR_LIMIT, nextInQueue, prWait } from '../src/queues.ts';
-import { QueueStore, batchPrWait, queueBatchText } from '../src/queue-store.ts';
-import { countOpenPrs } from '../src/open-prs.ts';
+import { QueueStore, batchPrWait, queueBatchText, type QueueBatch } from '../src/queue-store.ts';
+import { OpenPrCounts, countOpenPrs } from '../src/open-prs.ts';
+import type { OpenPrCount } from '../src/queues.ts';
+import { makeServer } from '../src/server.ts';
 import { readConfig } from '../src/config.ts';
 import type { WorkGraphNode } from '../src/live-index.ts';
 
@@ -138,5 +140,69 @@ test('F-185-T11 across the join: nerv queue --json carries the wait when gh cann
     assert.match((await cli('queue', '3')).stdout, /Waiting: the open PRs of alpha cannot be counted/);
   } finally {
     rmSync(home, { recursive: true, force: true });
+  }
+});
+
+// F-185-T12: the river and the Timeline read the wait from GET /api/live-index/queue-batches; the count comes from a
+// cache refreshed in the background, so a page read never waits on gh.
+test('F-185-T12: open PR counts are cached and refreshed in the background, never awaited by a read', async () => {
+  let now = 0;
+  const calls: string[] = [];
+  let answer: OpenPrCount = { open: 12 };
+  const counts = new OpenPrCounts(
+    async (repo) => {
+      calls.push(repo);
+      return answer;
+    },
+    60_000,
+    () => now,
+  );
+  assert.equal(counts.get('alpha'), undefined, 'not counted yet: no wait is said');
+  await new Promise((r) => setImmediate(r));
+  assert.deepEqual(counts.get('alpha'), { open: 12 });
+  assert.deepEqual(calls, ['alpha'], 'a fresh count is not asked again');
+  answer = { open: null, why: 'gh failed: offline' };
+  now = 60_001;
+  assert.deepEqual(counts.get('alpha'), { open: 12 }, 'the last count until the new one comes');
+  counts.get('alpha');
+  await new Promise((r) => setImmediate(r));
+  assert.deepEqual(calls, ['alpha', 'alpha'], 'one refresh at a time');
+  assert.deepEqual(counts.get('alpha'), { open: null, why: 'gh failed: offline' });
+  const failing = new OpenPrCounts(async () => {
+    throw new Error('boom');
+  });
+  failing.get('beta');
+  await new Promise((r) => setImmediate(r));
+  assert.deepEqual(failing.get('beta'), { open: null, why: 'boom' });
+});
+
+test('F-185-T12 across the join: GET /api/live-index/queue-batches carries each batch prWait', async () => {
+  const db = new DatabaseSync(':memory:');
+  const q = new QueueStore(db);
+  q.freeze(1, ['alpha:S1'], new Date('2030-01-07T09:00:00Z'));
+  q.freeze(2, ['beta:S2'], new Date('2030-01-07T09:00:00Z'));
+  const waits: Record<string, OpenPrCount> = { alpha: { open: 23 }, beta: { open: 3 } };
+  const store = {
+    queueBatches: () => q.served(),
+    queuePrWait: (b: QueueBatch) => batchPrWait(b, (repo) => waits[repo]!, 10),
+  };
+  const token = 'q'.repeat(32);
+  const server = makeServer(store as never, token, { language: 'en', timeZone: 'Europe/Rome' });
+  await new Promise((done) => server.listen(0, '127.0.0.1', () => done(undefined)));
+  try {
+    const port = (server.address() as import('node:net').AddressInfo).port;
+    const r = await fetch(`http://127.0.0.1:${port}/api/live-index/queue-batches`, {
+      headers: { authorization: 'Bearer ' + token },
+    });
+    const { batches } = (await r.json()) as { batches: { queue: number; prWait: unknown }[] };
+    assert.deepEqual(
+      batches.map((b) => [b.queue, b.prWait]),
+      [
+        [1, { repo: 'alpha', open: 23, limit: 10 }],
+        [2, null],
+      ],
+    );
+  } finally {
+    await new Promise((done) => server.close(() => done(undefined)));
   }
 });

@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { describe, it } from 'node:test';
-import { QueueStore } from '../src/queue-store.ts';
+import { QueueStore, queueBatchText } from '../src/queue-store.ts';
 import { Store } from '../src/store.ts';
 import { databasePath } from '../src/config.ts';
 import { makeServer } from '../src/server.ts';
@@ -112,6 +112,40 @@ describe('F-185-T05 closing sweep and report', () => {
     });
   });
 
+  it('F-185-T07: a freeze takes a batch note and a brief per step, checked, and reads them back', () => {
+    const q = new QueueStore(new DatabaseSync(':memory:'));
+    const bad: [Parameters<QueueStore['freeze']>[3], RegExp][] = [
+      [{ note: 'n'.repeat(501) }, /A batch note is up to 500 characters/],
+      [{ note: 'one\ntwo' }, /A batch note is one line/],
+      [{ briefs: { 'gamma:F-009-T01': 'x' } }, /gamma:F-009-T01 is not in the batch/],
+      [{ briefs: { [steps[0]!]: 'b'.repeat(201) } }, /A brief is up to 200 characters/],
+      [{ briefs: { [steps[0]!]: 'a\tb' } }, /A brief is one line/],
+      [{ briefs: { [steps[0]!]: ' ' } }, /A brief is up to 200 characters/],
+    ];
+    for (const [opts, why] of bad) assert.throws(() => q.freeze(1, steps, at, opts), why, JSON.stringify(opts));
+    assert.equal(q.current(1), null, 'a refused freeze keeps nothing');
+    const b = q.freeze(1, steps, at, {
+      note: 'harness code: PR, no landing',
+      briefs: { [steps[1]!]: 'after item 1; may roll to the next batch' },
+    });
+    assert.equal(b.note, 'harness code: PR, no landing');
+    assert.deepEqual(
+      b.steps.map((x) => x.brief ?? null),
+      [null, 'after item 1; may roll to the next batch'],
+    );
+    assert.match(queueBatchText(b, 1), /^Queue 1, batch 1: 2 steps, frozen .*\nNote: harness code: PR, no landing\n/);
+    assert.match(queueBatchText(b, 1), /2\. \[ \] beta:F-002-T01 · brief: after item 1; may roll to the next batch/);
+    // A batch frozen with neither has no note and no brief fields, as before.
+    q.progress(1, steps[0]!, { state: 'done', pr: 1 }, at);
+    q.progress(1, steps[1]!, { state: 'done', pr: 2 }, at);
+    q.sweep(1, 'done', '#3', at);
+    q.report(1, REPORT, at);
+    const plain = q.freeze(1, ['alpha:F-001-T02'], at);
+    assert.equal('note' in plain, false);
+    assert.equal('brief' in plain.steps[0]!, false);
+    assert.equal(q.current(1, 1)!.note, 'harness code: PR, no landing');
+  });
+
   it('the report is plain text with the four headings, replaced while the batch is the latest, kept once it is closed', () => {
     const q = settled();
     for (const bad of ['', 'r'.repeat(8001), 'Landed: x\nFailed: none\nNext batch: y'])
@@ -180,9 +214,31 @@ it('F-185-T01 across the join: nerv queue freezes, shows and takes progress; the
   const home = mkdtempSync(join(tmpdir(), 'nerv-queue-cli-'));
   const cli = cliIn(home);
   try {
-    const frozen = await cli('queue', '2', 'freeze', ...steps);
+    // F-185-T07: the freeze takes the batch note and a brief per step, which the queue file used to hold.
+    const refused = await cli('queue', '2', 'freeze', ...steps, '--brief', 'no equals sign');
+    assert.match(refused.stderr, /--brief is STEP=TEXT/);
+    const frozen = await cli(
+      'queue',
+      '2',
+      'freeze',
+      ...steps,
+      '--note',
+      'harness code: PR, no landing',
+      '--brief',
+      `${steps[1]}=after item 1`,
+    );
     assert.equal(frozen.status, 0, frozen.stderr);
     assert.match(frozen.stdout, /Queue 2, batch 1: 2 steps/);
+    assert.match(frozen.stdout, /Note: harness code: PR, no landing/);
+    assert.match(frozen.stdout, /beta:F-002-T01 · brief: after item 1/);
+    const briefed = JSON.parse((await cli('queue', '2', '--json')).stdout) as {
+      note: string;
+      steps: { brief?: string }[];
+    };
+    assert.deepEqual(
+      [briefed.note, briefed.steps.map((x) => x.brief ?? null)],
+      ['harness code: PR, no landing', [null, 'after item 1']],
+    );
     assert.equal((await cli('queue', '2', 'done', steps[0]!, '--pr', '12')).status, 0);
     const skipped = await cli('queue', '2', 'skip', steps[1]!);
     assert.notEqual(skipped.status, 0);

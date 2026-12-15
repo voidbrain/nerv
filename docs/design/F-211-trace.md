@@ -34,7 +34,7 @@ An event's `created` time is when its step ended, so a span starts `durationMs` 
 ## Where a trace appears
 
 - **A Misato turn**: the sortie detail (`web/src/sortie-detail.ts`, `nerv-sortie-detail`, the Sorties panel of `/full`), under the plan and its ballot.
-- **A coding job**: the coding job view (`web/src/coding-jobs-card.ts`, `nerv-coding-jobs-card` on `/full`, an open job's detail beside its live output); its trace is the trace of the sortie that started it, with the job's span in focus.
+- **A coding job**: the coding job view (`web/src/coding-jobs-card.ts`, `nerv-coding-jobs-card` on `/coding` since F-174-T11, an open job's detail beside its live output); its trace is the trace of the sortie that started it, with the job's span in focus.
 
 Both pages need English and Italian words for the kinds; labels and models stay as logged.
 
