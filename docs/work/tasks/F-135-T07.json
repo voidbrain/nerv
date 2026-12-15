@@ -4,10 +4,11 @@
   "parent": "F-135",
   "title": "The silent-main notice says Grover and FPVBuddy alerts are not being delivered",
   "goal": "While the main base is silent the owner knows module alerts are not reaching them",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Proposal 12 of 🚦 Coordinator:F-018-T03 (docs/proposals/alert-contract-side-changes.md), accepted. Owner 2026-12-14 in 🚦 Coordinator:F-018-T03: \"alert-contract ok\" (to \"ok alerts = all the recommendations, with yes on 4 and 5\"). The watcher of the watcher is this record; its Check gains one line.",
-    "Check: the notice of F-135-T02 says that Grover and FPVBuddy alerts are not being delivered while the main base is silent; the join test test/main-watcher.test.ts asserts the line"
+    "Check: the notice of F-135-T02 says that Grover and FPVBuddy alerts are not being delivered while the main base is silent; the join test test/main-watcher.test.ts asserts the line",
+    "2026-12-15, implemented (Queue MN, branch queue/mn-1215): the silent-main notice of F-135-T02 (src/main-watcher.ts, en and it) adds that Grover and FPVBuddy alerts are not being delivered while the main base is silent. Test, failing first: test/main-watcher.test.ts asserts the line in both languages. Not verified: a real outage notice on Telegram."
   ],
   "dependsOn": [],
   "resources": [
