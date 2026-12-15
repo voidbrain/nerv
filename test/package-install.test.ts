@@ -112,6 +112,9 @@ function jobRepo(pkg: object = {}, lock = lockOf('sample', {}, { hasInstallScrip
   const root = temp('nerv-f228-job-');
   const repo = join(root, 'sample');
   execFileSync('git', ['init', '-q', '-b', 'main', repo]);
+  // The owner's repository has an identity; a CI runner has no global one for NERV's own commit to fall back on.
+  execFileSync('git', ['-C', repo, 'config', 'user.email', 't@example.invalid']);
+  execFileSync('git', ['-C', repo, 'config', 'user.name', 't']);
   const scripts = {
     postinstall: `node -e "require('fs').writeFileSync(${JSON.stringify(marker('root'))},'ran')"`,
     prepare: `node -e "require('fs').writeFileSync(${JSON.stringify(marker('root'))},'ran')"`,
@@ -139,6 +142,9 @@ function withOrigin(repo: string) {
 function otherRepo(root: string, lock: string) {
   const repo = join(root, 'other');
   execFileSync('git', ['init', '-q', '-b', 'main', repo]);
+  // The owner's repository has an identity; a CI runner has no global one for NERV's own commit to fall back on.
+  execFileSync('git', ['-C', repo, 'config', 'user.email', 't@example.invalid']);
+  execFileSync('git', ['-C', repo, 'config', 'user.name', 't']);
   writeFileSync(join(repo, 'package-lock.json'), lock);
   git(repo, 'add', '.');
   git(repo, 'commit', '-qm', 'init');
