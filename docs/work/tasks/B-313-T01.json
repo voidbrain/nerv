@@ -46,6 +46,10 @@
     {
       "pr": 1482,
       "note": "fails on Linux too; waits for Bricks 0.22.0"
+    },
+    {
+      "pr": 1665,
+      "note": "recorded"
     }
   ],
   "areas": [
