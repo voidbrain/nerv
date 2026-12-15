@@ -4,7 +4,7 @@
   "parent": "B-407",
   "title": "installDependencies() refuses below disk.minFreeGB, reusing the template's diskCheck",
   "goal": "installDependencies() refuses below disk.minFreeGB, reusing the template's diskCheck",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "test/install-deps.test.mjs: installDependencies() refuses below disk.minFreeGB naming npm run worktree:sweep, runs at 0, names a bad value; the B-098 tests pass unchanged."
   ],

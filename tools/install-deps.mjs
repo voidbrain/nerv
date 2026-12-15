@@ -1,14 +1,16 @@
 #!/usr/bin/env node
 // Guarded dependency install: refuses `npm ci` when `node_modules` is a symbolic link
-// so a worktree install cannot empty the primary checkout's dependencies (B-098).
+// so a worktree install cannot empty the primary checkout's dependencies (B-098), and below
+// disk.minFreeGB of free disk (.harness.json; the template's diskCheck, Harness F-147, B-407).
 import { spawnSync } from 'node:child_process';
 import { lstatSync, readlinkSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { diskCheck } from './worktree-sweep.mjs';
 
 /**
- * Refuses dependency installation if `<cwd>/node_modules` is a symbolic link,
- * then runs `npm ci` with any forwarded arguments.
+ * Refuses dependency installation if `<cwd>/node_modules` is a symbolic link or the disk
+ * holds less than `disk.minFreeGB` of `<cwd>/.harness.json`, then runs `npm ci` with any forwarded arguments.
  * @param {{cwd?: string, args?: string[], runner?: (program: string, args: string[], options: {cwd: string}) => {status: number | null, error?: Error}}} [options]
  */
 export function installDependencies({ cwd = process.cwd(), args = [], runner } = {}) {
@@ -27,6 +29,9 @@ export function installDependencies({ cwd = process.cwd(), args = [], runner } =
       `Refusing dependency install: ${modulesPath} is a symbolic link -> ${target}. Remove the link first (rm node_modules, not its contents) before running npm ci.`,
     );
   }
+
+  const disk = diskCheck(cwd);
+  if (!disk.ok) throw new Error(`Refusing dependency install: ${disk.message}`);
 
   const run =
     runner ??
