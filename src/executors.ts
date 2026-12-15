@@ -27,6 +27,7 @@ import { parseReorderRequest } from './solution-order.ts';
 import { handOffToBambuConnect, readSlicerProfiles, type BambuConnectLauncher, type SlicerExecFn } from './slicer.ts';
 import { preparePrintPartFor, printPartByChat, sliceLibraryPart } from './print-job.ts';
 import type { GmailClient } from './gmail.ts';
+import type { WeatherForecast } from './weather.ts';
 import { GMAIL_NOT_CONNECTED } from './gmail-auth.ts';
 import { analyzeBlackboxVibration } from './blackbox.ts';
 import type { FpvBuildStore, BuildComponentInput, BuildWiringInput, PinoutEntry } from './fpv-builds.ts';
@@ -120,6 +121,8 @@ export interface ReminderBackend {
   documents?: DocumentStore;
   photos?: PhotoStore;
   pantry?: PantryStore;
+  /** F-146-T02: weather.forecast's source; tests inject its fetch. */
+  weather?: WeatherForecast;
   home?: string;
   /** F-036 slice 3b: queues one action for another base; the coordinator sends it over the Kaji line. */
   queueRemote?(
@@ -187,6 +190,8 @@ export const builtinTools: Tool[] = [
   { name: 'pantry.purchase', effect: 'write-local' },
   { name: 'pantry.shelf_life', effect: 'write-local' },
   { name: 'pantry.check', effect: 'read' },
+  // F-146-T02: one day's forecast from Open-Meteo; a read with network, off until the owner turns the module on.
+  { name: 'weather.forecast', effect: 'read' },
   // F-100-T03: local FPV blackbox vibration report.
   { name: 'fpv.blackbox_report', effect: 'read' },
   // F-092-T03: desktop input replay is always Blue (owner confirmation + precondition check).
@@ -264,6 +269,7 @@ export type ToolSubject =
   | 'fleet'
   | 'fpv'
   | 'pilots'
+  | 'weather'
   | 'browser'
   | 'agency';
 
@@ -304,6 +310,7 @@ export const BUILTIN_TOOL_SUBJECTS: Readonly<Record<string, ToolSubject>> = {
   'fpv.import_build': 'fpv',
   'fpv.add_doc': 'fpv',
   'fpv.wiring_answer': 'fpv',
+  'weather.forecast': 'weather',
   'pilots.create': 'pilots',
   'pilots.promote': 'pilots',
   'pilots.split': 'pilots',
@@ -647,6 +654,13 @@ const rawToolDocs: ToolDoc[] = [
     args: '{"item"?: string, "documentId"?: string}',
   },
   {
+    name: 'weather.forecast',
+    effect: 'read',
+    about:
+      "Reads one day's forecast for a spot from Open-Meteo (a third-party call that sends the spot rounded to about 1 km): wind, gusts, rain chance and temperature, with a line in the owner's language. Only for coordinates the owner gave; never guess a spot. available false means no forecast: say so, never invent one.",
+    args: '{"lat": number -90..90, "lon": number -180..180, "date": YYYY-MM-DD, today to 15 days ahead}',
+  },
+  {
     name: 'desktop.record',
     effect: 'write-local',
     about:
@@ -800,6 +814,7 @@ export const READ_TOOL_RESULT_SHAPES: Record<string, ResultShape> = {
   'batteries.list': { kind: 'array' },
   'batteries.due': { kind: 'array' },
   'pantry.check': { kind: 'object', required: {} },
+  'weather.forecast': { kind: 'object', required: { available: 'boolean', date: 'string', line: 'string' } },
   'fpv.blackbox_report': { kind: 'object', required: { sampleCount: 'number', axes: 'array' } },
   'fpv.wiring_answer': { kind: 'object', required: { known: 'boolean', connections: 'array', citations: 'array' } },
 };
@@ -1536,6 +1551,11 @@ function executeRaw(
         return { found: true, document: doc, warnings: backend.pantry.recallDocumentWarnings(doc, context.now) };
       }
       return backend.pantry.checkIngredient(text(args, 'item'), context.now);
+    }
+    case 'weather.forecast': {
+      if (!backend.weather) throw new Error('The weather forecast is not available here.');
+      const d = backend.reminderDefaults?.() ?? { timeZone: 'Europe/Rome', language: 'en' as const };
+      return backend.weather.read(args, d.timeZone, d.language);
     }
     case 'gmail.search': {
       only(args, ['query', 'maxResults']);

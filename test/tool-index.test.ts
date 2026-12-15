@@ -107,7 +107,7 @@ test('F-113-T02: tools.read returns one subject’s full tool docs and validates
   assert.equal(add.args, doc.args);
   assert.equal(add.about, doc.about);
   assert.equal(out.tools.find((t) => t.name === 'reminders.list')!.returns, 'array');
-  assert.throws(() => execute(backend, TOOL_INDEX_READ, { subject: 'weather' }), /subject must be one of/);
+  assert.throws(() => execute(backend, TOOL_INDEX_READ, { subject: 'astronomy' }), /subject must be one of/);
   assert.throws(() => execute(backend, TOOL_INDEX_READ, { subject: 'docs', extra: 1 }), /Arguments allowed/);
 });
 

@@ -10,6 +10,8 @@ import { execute, toolDocs } from '../src/executors.ts';
 import { builtinPackRegistry } from '../src/packs.ts';
 import { compactToolCatalogue } from '../src/tool-index.ts';
 import { WeatherForecast } from '../src/weather.ts';
+import { setModuleOn } from '../src/modules.ts';
+import { readConfig } from '../src/config.ts';
 
 const NOW = new Date('2030-03-01T09:00:00.000Z');
 const answer = {
@@ -109,7 +111,7 @@ test('F-146-T02: refuses bad coordinates and a day out of range; a source that i
       { lat: 45, lon: 12, date: 'tomorrow' },
       { lat: 45, lon: 12, date: '2030-03-02', place: 'x' },
     ]) {
-      await assert.rejects(async () => execute(store, 'weather.forecast', args), undefined, JSON.stringify(args));
+      await assert.rejects(async () => execute(store, 'weather.forecast', args), Error, JSON.stringify(args));
     }
     assert.equal(urls.length, 0, 'nothing is sent for a refused request');
   });
@@ -124,4 +126,14 @@ test('F-146-T02: refuses bad coordinates and a day out of range; a source that i
     },
     false,
   );
+});
+
+test('F-146-T02: nerv modules on weather turns the pack on in config.json; off turns it off again', async () => {
+  await withStore({}, async (store) => {
+    const home = store.home!;
+    assert.equal(setModuleOn(home, 'weather', true).on, true);
+    assert.deepEqual(readConfig(home).packs, { weather: true });
+    assert.equal(setModuleOn(home, 'weather', false).on, false);
+    assert.deepEqual(readConfig(home).packs, { weather: false });
+  });
 });
