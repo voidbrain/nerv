@@ -42,7 +42,12 @@
     "agentHours": 3
   },
   "category": "code",
-  "prs": [],
+  "prs": [
+    {
+      "pr": 1809,
+      "note": "B-424-T01 fix"
+    }
+  ],
   "areas": [
     "old-dashboard-migration"
   ]
