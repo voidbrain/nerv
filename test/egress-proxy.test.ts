@@ -55,6 +55,7 @@ async function startNeutralTcpServer(): Promise<{
 async function viaHttpProxy(
   proxyPort: number,
   targetUrl: string,
+  auth?: string,
 ): Promise<{ status: number; headers: Record<string, string | string[] | undefined>; body: string }> {
   return new Promise((resolve, reject) => {
     const req = httpRequest(
@@ -63,6 +64,7 @@ async function viaHttpProxy(
         port: proxyPort,
         method: 'GET',
         path: targetUrl,
+        headers: auth === undefined ? {} : { 'proxy-authorization': auth },
       },
       (res) => {
         const chunks: Buffer[] = [];
@@ -81,10 +83,15 @@ async function viaHttpProxy(
   });
 }
 
-async function viaConnectProxy(proxyPort: number, authority: string): Promise<{ statusLine: string; payload: string }> {
+async function viaConnectProxy(
+  proxyPort: number,
+  authority: string,
+  auth?: string,
+): Promise<{ statusLine: string; payload: string }> {
   return new Promise((resolve, reject) => {
     const sock = netConnect(proxyPort, '127.0.0.1', () => {
-      sock.write(`CONNECT ${authority} HTTP/1.1\r\nHost: ${authority}\r\n\r\n`);
+      const header = auth === undefined ? '' : `Proxy-Authorization: ${auth}\r\n`;
+      sock.write(`CONNECT ${authority} HTTP/1.1\r\nHost: ${authority}\r\n${header}\r\n`);
     });
     const chunks: Buffer[] = [];
     sock.on('data', (c: Buffer) => chunks.push(c));
@@ -476,4 +483,71 @@ describe('F-027-T02: Scrolls egress validation and proxy enforcement', () => {
       }
     },
   );
+});
+
+/** The Proxy-Authorization a client sends for a proxy URL with credentials (curl, undici and requests do the same). */
+const proxyAuth = (url: string) => {
+  const u = new URL(url);
+  return `Basic ${Buffer.from(`${decodeURIComponent(u.username)}:${decodeURIComponent(u.password)}`).toString('base64')}`;
+};
+
+describe("B-378-T04: an EVA run's egress proxy answers only the run that holds its token", () => {
+  it('refuses a request without the token, with a wrong one or a malformed one; the right one passes', async () => {
+    const seen: (string | undefined)[] = [];
+    const allowed = await startNeutralHttpServer((_u, res) => {
+      res.writeHead(200);
+      res.end('ok');
+    });
+    allowed.server.prependListener('request', (req) => seen.push(req.headers['proxy-authorization']));
+    const tcp = await startNeutralTcpServer();
+    const decisions: EgressDecision[] = [];
+    const proxy = await startEgressProxy({
+      allowedDestinations: [`127.0.0.1:${allowed.port}`, `127.0.0.1:${tcp.port}`],
+      onDecision: (d) => decisions.push(d),
+    });
+    const other = await startEgressProxy({ allowedDestinations: [] });
+    try {
+      const u = new URL(proxy.url);
+      assert.equal(u.hostname, '127.0.0.1');
+      assert.ok(u.password.length >= 32, 'the URL carries a token made for this run');
+      assert.notEqual(new URL(other.url).password, u.password, 'each run has its own token');
+      const right = proxyAuth(proxy.url);
+      const target = `http://127.0.0.1:${allowed.port}/x`;
+      const authority = `127.0.0.1:${tcp.port}`;
+      const wrong = [
+        undefined,
+        `Basic ${Buffer.from(`${u.username}:wrong-token-wrong-token-wrong-token`).toString('base64')}`,
+        proxyAuth(other.url),
+        `Bearer ${decodeURIComponent(u.password)}`,
+        'Basic !!!not-base64!!!',
+        `Basic ${Buffer.from('no-colon').toString('base64')}`,
+        `Basic ${Buffer.from(`someone:${decodeURIComponent(u.password)}`).toString('base64')}`,
+        'Basic',
+        `Basic ${'A'.repeat(8000)}`,
+      ];
+      for (const auth of wrong) {
+        const r = await viaHttpProxy(proxy.port, target, auth);
+        assert.equal(r.status, 407, `HTTP with ${String(auth).slice(0, 30)}`);
+        assert.ok(!r.body.includes(decodeURIComponent(u.password)), 'the refusal never shows the token');
+        const c = await viaConnectProxy(proxy.port, authority, auth);
+        assert.match(c.statusLine, /^HTTP\/1\.1 407/, `CONNECT with ${String(auth).slice(0, 30)}`);
+      }
+      assert.equal(allowed.hits(), 0, 'nothing reached the allowed server without the token');
+      assert.equal(tcp.hits(), 0);
+      assert.ok(decisions.length >= wrong.length * 2 && decisions.every((d) => !d.allowed));
+
+      const ok = await viaHttpProxy(proxy.port, target, right);
+      assert.equal(ok.status, 200);
+      assert.equal(ok.body, 'ok');
+      assert.deepEqual(seen, [undefined], 'the token is not forwarded upstream');
+      const c = await viaConnectProxy(proxy.port, authority, right);
+      assert.match(c.statusLine, /^HTTP\/1\.1 200/);
+      assert.equal(c.payload, 'OK');
+    } finally {
+      await proxy.close();
+      await other.close();
+      await allowed.close();
+      await tcp.close();
+    }
+  });
 });
