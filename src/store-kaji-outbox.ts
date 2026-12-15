@@ -4,7 +4,7 @@ import type { Decision, Ledger } from './ledger.ts';
 import { transaction } from './sqlite-transaction.ts';
 import type { Watch } from './watch.ts';
 import { WORKER_LEASE_MS, WORKER_RESULT_BYTES, type WorkerJobs } from './worker-jobs.ts';
-import { builtinTools } from './executors.ts';
+import { builtinTools, ERROR_FROM_GITHUB, TAINTED_BY_CONTENT } from './executors.ts';
 
 export interface StoreKajiOutboxHost {
   readonly db: DatabaseSync;
@@ -19,12 +19,6 @@ export interface StoreKajiOutboxHost {
   ): unknown;
   verifyWatchOutboxAuthority(sortieId: string): boolean;
 }
-
-/**
- * B-413-T01: the built-in tools whose result src/store-sorties.ts taints by what it holds (stored reminder text, recalled
- * facts, other sorties' trust); another base's answer for one cannot be checked here, so it taints the sortie.
- */
-const TAINTED_BY_CONTENT = new Set(['reminders.list', 'memory.recall', 'sorties.explain', 'approvals.list']);
 
 /**
  * Kaji outbox queueing, cancellation, spear revocation, legacy reconciliation, and worker-result recording
@@ -347,9 +341,15 @@ export class StoreKajiOutbox {
           text: said.text.slice(0, 600),
         });
         // F-021-T04: what another base's MCP tool returned is outside content here as it is there: the sortie is tainted.
-        // B-413-T01: so is what its outside readers returned, and what it taints by content, whose provenance is there.
+        // B-413-T01: so is what its outside readers returned, and what it taints by content, whose provenance is there;
+        // review of #1749: and an error that can carry GitHub's text.
         const builtin = builtinTools.find((t) => t.name === row.tool);
-        if (!builtin || builtin.outside || TAINTED_BY_CONTENT.has(row.tool))
+        if (
+          !builtin ||
+          builtin.outside ||
+          TAINTED_BY_CONTENT.has(row.tool) ||
+          (ERROR_FROM_GITHUB.has(row.tool) && typeof (result as { error?: unknown }).error === 'string')
+        )
           this.host.ledger.taintLate(row.sortie_id, `kaji:${said.base}:${row.tool}`.slice(0, 100));
       }
       return true;

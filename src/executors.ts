@@ -130,6 +130,26 @@ export interface ReminderBackend {
     pilot?: string,
   ): { id: string };
 }
+/**
+ * B-413-T01: the built-in tools whose result src/store-sorties.ts taints by what it holds (stored reminder text,
+ * recalled facts, other sorties' trust); another base's answer for one cannot be checked here, so it taints the sortie.
+ * test/external-readers.test.ts compares this list with store-sorties.ts.
+ */
+export const TAINTED_BY_CONTENT: ReadonlySet<string> = new Set([
+  'reminders.list',
+  'memory.recall',
+  'sorties.explain',
+  'approvals.list',
+]);
+/** Review of #1749: the tools whose error can carry GitHub's text (gh's or git's stderr, a branch name); it taints. */
+export const ERROR_FROM_GITHUB: ReadonlySet<string> = new Set([
+  'coding.push_pr',
+  'coding.approve_pr',
+  'github.update_branch',
+  'github.rerun_failed',
+  'github.land_pr',
+  'github.train_add',
+]);
 export const builtinTools: Tool[] = [
   { name: 'reminders.list', effect: 'read' },
   { name: 'reminders.add', effect: 'write-local', inverse: 'reminders.cancel' },
