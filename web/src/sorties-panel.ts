@@ -98,6 +98,11 @@ import { Panel } from './ui.ts';
       font-size: 0.8rem;
       cursor: pointer;
     }
+    /* B-405: under EVA the old dashboard's small button. */
+    :host-context([data-theme='eva']) .so-btn {
+      padding: 2px 6px;
+      font-size: 10px;
+    }
     .so-btn[aria-pressed='true'],
     .so-btn:hover,
     .so-btn:focus-visible {

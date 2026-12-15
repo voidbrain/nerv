@@ -285,6 +285,22 @@ const ACCENT_KEY = {
       font-family: system-ui, sans-serif;
       padding: 16px;
     }
+    /* B-405 (owner 2026-12-14: "must have exact old eva style"): EVA is the old dashboard's type and spacing
+       (web/public/dashboard): Share Tech Mono when installed, 12 px on 1.4 lines, 10 px around the page. */
+    :host([data-theme='eva']) {
+      --font: 'Share Tech Mono', ui-monospace, monospace;
+      font: 12px/1.4 var(--font);
+      padding: 10px;
+    }
+    :host([data-theme='eva']) .dash-head {
+      border-radius: 0;
+      padding: 10px 12px;
+      font-size: 12px;
+    }
+    /* Share Tech Mono is wider than the system font: on a phone a header label wraps its select under its text. */
+    :host([data-theme='eva']) .theme label {
+      flex-wrap: wrap;
+    }
     /* On a wide screen the Workshop page is the window's height and never scrolls; its card takes the
        height the header leaves, and its panels scroll inside themselves. The phone keeps one scrolling column.
        Positioned, so visually hidden text out of view in a panel is clipped here instead of stretching the page. */
@@ -318,6 +334,9 @@ const ACCENT_KEY = {
       --bx-stat-padding: 10px 12px;
       --bx-stat-radius: 6px;
       --bx-line-height-tight: normal;
+    }
+    :host([data-theme='eva']) bx-stat {
+      --bx-stat-radius: 0;
     }
     .dash-head {
       display: flex;

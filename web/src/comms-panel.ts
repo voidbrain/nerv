@@ -103,6 +103,11 @@ interface Shown extends CommsLine {
       font-size: 13px;
       cursor: pointer;
     }
+    /* B-405: under EVA the old dashboard's button. */
+    :host-context([data-theme='eva']) .fresh {
+      padding: 4px 8px;
+      font-size: 11px;
+    }
   `,
 })
 export class CommsPanel {

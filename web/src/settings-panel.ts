@@ -221,6 +221,13 @@ type Note = {
       gap: 4px 8px;
       align-items: center;
     }
+    /* B-405: EVA's Share Tech Mono is wider; on a phone the names column wraps instead of pushing the fields out. */
+    :host-context([data-theme='eva']) .grid {
+      grid-template-columns: minmax(min-content, max-content) minmax(min-content, 1fr);
+    }
+    :host-context([data-theme='eva']) .grid > select {
+      width: 100%;
+    }
     .hour {
       display: flex;
       gap: 4px;

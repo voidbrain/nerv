@@ -26,3 +26,11 @@ bx-sortable-list{--bx-sortable-item-bg:var(--panel);--bx-control-bg:var(--panel2
 bx-draft-bar{--bx-danger:var(--warn)}
 /* F-194-T01: under Mono (Bricks' mono) emoji take their text glyph where the platform has one, and pictures render in greys. */
 .dash[data-accent='mono']{font-variant-emoji:text}.dash[data-accent='mono'] :is(img,picture,video,canvas){filter:grayscale(1)}
+/* B-405 (owner 2026-12-14: "must have exact old eva style"): under EVA every control is square in the page's Share Tech Mono on 1.4 lines, fields at 11 px as on the old dashboard (--control-font on a phone, B-182), and Bricks parts take the old spacing; these mirror 🧱 Bricks' eva.css (bricks branch fix/b-405-eva-old-look) until NERV pins that release. */
+.dash[data-theme='eva']{--bx-font:var(--font);--bx-radius:0;--bx-control-radius:0;--bx-card-radius:0;--bx-alert-radius:0;--bx-stat-radius:0;--bx-radius-badge:1px;--bx-badge-radius:1px;--bx-line-height-tight:1.4;--bx-control-padding:4px 8px;--bx-control-padding-sm:2px 6px;--bx-badge-padding:1px 6px;--bx-card-padding:8px;--bx-card-header-padding:5px 10px}
+.dash[data-theme='eva'] bx-button{--bx-font-size-md:11px;--bx-font-size-sm:10px}
+.dash[data-theme='eva'] :is(button,input,select,textarea){font-family:var(--font);border-radius:0;line-height:1.4}
+.dash[data-theme='eva'] :is(input,select,textarea){font-size:11px}
+@media(max-width:850px),(pointer:coarse){.dash[data-theme='eva'] :is(input,select,textarea){font-size:var(--control-font)}}
+/* B-405: what a section puts on its EVA header bar (panel-meta) is the old dashboard's .hdr .sub chip, so its text keeps AA on the filled bar. */
+.dash[data-theme='eva'] nerv-panel>.panel-head>[panel-meta]{padding:1px 6px;background:var(--panel2);color:var(--orange);font-size:10px;letter-spacing:.04em}

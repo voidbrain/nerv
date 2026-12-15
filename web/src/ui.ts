@@ -41,6 +41,26 @@ import { Component, input } from '@angular/core';
       text-transform: uppercase;
       color: var(--title);
     }
+    /* B-405: under EVA the old dashboard's panel: square, an inset glow, a header bar filled with --hdr-bg over an 8 px body. */
+    :host-context([data-theme='eva']) {
+      border-radius: 0;
+      padding: 0 8px 8px;
+      box-shadow: inset 0 0 14px color-mix(in srgb, var(--accent) 7%, transparent);
+    }
+    :host-context([data-theme='eva']) .panel-head {
+      align-items: center;
+      margin: 0 -8px 8px;
+      padding: 5px 10px;
+      background: var(--hdr-bg);
+      color: var(--hdr-fg);
+      border-bottom: 1px solid var(--border);
+    }
+    :host-context([data-theme='eva']) h2 {
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.12em;
+      color: var(--hdr-fg);
+    }
   `,
 })
 export class Panel {
