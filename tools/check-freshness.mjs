@@ -656,6 +656,46 @@ if (existsSync(new URL('../docs/ui-baseline.json', import.meta.url))) {
   }
 }
 
+// 4e. F-146-T01: workflows that run on the default branch after a merge or on a schedule (mainWorkflows in
+// .harness.json, file names). Listed when the last finished run there is red, or when none ran in the last day.
+const mainWorkflows = stamp.mainWorkflows;
+const mainListValid = Array.isArray(mainWorkflows) && mainWorkflows.every((w) => typeof w === 'string' && w.trim());
+if (mainWorkflows !== undefined && !mainListValid)
+  warn('mainWorkflows in .harness.json must be a list of workflow file names; ignored.');
+if (mainListValid) {
+  const now = new Date(process.env.FRESHNESS_TODAY ?? Date.now());
+  for (const workflow of mainWorkflows) {
+    const listed = gh(
+      'run',
+      'list',
+      '--workflow',
+      workflow,
+      '--branch',
+      branch,
+      '--limit',
+      '20',
+      '--json',
+      'status,conclusion,createdAt,url',
+    );
+    if (listed === null) {
+      warn(
+        `${workflow}'s runs on ${branch} could not be read (gh unavailable or no such workflow): check the name in mainWorkflows, then npm run ci:status.`,
+      );
+      continue;
+    }
+    const runs = JSON.parse(listed);
+    const done = runs.find((r) => r.status === 'completed');
+    if (done && !['success', 'skipped', 'neutral'].includes(done.conclusion))
+      warn(
+        `${workflow}'s last run on ${branch} failed (${done.createdAt}): read ${done.url}, then fix it or record why.`,
+      );
+    if (!runs.length || now - new Date(runs[0].createdAt) > 86_400_000)
+      warn(
+        `${workflow} has no run on ${branch} in the last day (last: ${runs[0]?.createdAt ?? 'none'}): check its trigger and its runs (gh run list --workflow ${workflow}).`,
+      );
+  }
+}
+
 for (const i of infos) console.log(i);
 if (!notes.length && !infos.length && !errors.length)
   console.log(
