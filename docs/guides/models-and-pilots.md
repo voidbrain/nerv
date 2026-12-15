@@ -17,15 +17,17 @@ Every command validates before writing and updates the running service without a
 ```json
 {
   "models": {
-    "local": { "baseUrl": "http://127.0.0.1:11434/v1", "model": "gemma4:12b" },
+    "local": { "baseUrl": "http://127.0.0.1:11434/v1", "model": "inkling-2-mini:26b-a5b-nvfp4" },
     "cloud": { "provider": "anthropic", "enabled": true },
     "roles": {
       "misato": { "route": "cloud" },
-      "casper": { "model": "gemma4:12b" }
+      "casper": { "model": "qwen3-coder:30b" }
     }
   }
 }
 ```
+
+- **The chosen local models** (owner 2026-12-03, F-126-T04): `inkling-2-mini:26b-a5b-nvfp4` for chat and planning (Misato, the consultant) and `qwen3-coder:30b` for code and review (Casper, coding agents). `init` sets them when Ollama has them, else Ollama's largest model. Evidence: [the Gauntlet nights](../evaluations/2026-11-26-f126-t02-gemma4-26b-gauntlet.md).
 
 - **S² (local):** any loopback OpenAI-compatible endpoint (Ollama `11434/v1`, LM Studio `1234/v1`).
 - **Keep the model warm:** every local call asks Ollama to keep that model loaded for `models.local.keepAlive` afterwards (default `30m`; from `1m` to `24h`, for example `"keepAlive": "2h"` next to `model`), so the next reply after a pause does not wait for the model to load. `"alwaysLoaded": true` keeps it loaded until Ollama stops (it holds the model's memory, about 16 GB for `gemma4:26b`). Both are in the dashboard Settings. Why and how: [keep the local model warm](../decisions/keep-model-warm.md).

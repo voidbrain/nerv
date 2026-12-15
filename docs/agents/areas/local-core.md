@@ -20,8 +20,8 @@
   |---|---|---|---|
   | `effort` | cloud | Trades answer depth for cost and latency; current Claude models no longer accept temperature or top_p, so validation refuses them on a cloud route | Haiku 5.5 and Opus 5.5 `medium`, Sonnet 5.5 `high` (owner decision 2026-11-27, F-154) |
   | `think` | local | Thinking on or off decides whether a long answer is cut off: the 26b cad-3d and coding cases ran out of reply with thinking on | `gemma4:26b` off (2026-11-29 night, F-126-T06: coding 4/4 without thinking, 2/4 with) |
-  | `numPredict` | local | Reply cap (`num_predict`): whether a long answer is cut off | `gemma4:26b` 4096, `gemma4:12b` 2048 (the F-126-T06/T07 night profiles) |
-  | `numCtx` | local | Context size (`num_ctx`): bounds memory use and what fits in a prompt | `gemma4:26b` 8192 (the F-126-T06 night profiles) |
+  | `numPredict` | local | Reply cap (`num_predict`): whether a long answer is cut off | `gemma4:26b` 4096, `gemma4:12b` 2048 (the F-126-T06/T07 night profiles), `inkling-2-mini:26b-a5b-nvfp4` 4096 (the F-126-T08 night profile) |
+  | `numCtx` | local | Context size (`num_ctx`): bounds memory use and what fits in a prompt | `gemma4:26b` 8192 (the F-126-T06 night profiles), `inkling-2-mini:26b-a5b-nvfp4` 8192 (the F-126-T08 night profile) |
   | `temperature` | local | Sampling temperature, only where the model honours it and it changes the result | unset (engine default); no night varied it |
 - Executors (`src/executors.ts`) live in the scheduler process next to the grant: `Store.runAction` and `Store.decide` call `authorize` and then the executor, so grant IDs never leave that process and a repeated decision never runs a tool twice.
 - Misato (`src/misato.ts`) plans in the brain process, one JSON step per model call, and never executes: `Runtime.chat` gates each proposed action, feeds the outcome back, and stops at a reply or `MAX_STEPS`. Facts the model handles badly are computed in code (`dueLocal`, waiting steps are not done, identical waiting proposals never reach the gate twice). Reply language follows the request.
