@@ -4,7 +4,7 @@
   "parent": "B-259",
   "title": "Verify: B-165 passes under load once B-280 is fixed",
   "goal": "Verify: B-165 passes under load once B-280 is fixed",
-  "status": "implemented",
+  "status": "planned",
   "acceptance": [
     "After B-280-T01, a full npm test on a loaded Mac and the main CI runs pass test/gauntlet-ledger.test.mjs (B-165); then B-259-T01 closes"
   ],
