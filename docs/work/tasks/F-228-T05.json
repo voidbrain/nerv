@@ -1,0 +1,39 @@
+{
+  "version": 1,
+  "id": "F-228-T05",
+  "parent": "F-228",
+  "title": "Telegram card for an unknown package: the owner's tap approves or refuses",
+  "goal": "Telegram card for an unknown package: the owner's tap approves or refuses",
+  "status": "planned",
+  "acceptance": [
+    "An unknown package request becomes a Telegram card (package, exact version, why, repository and job); the owner's tap approves or refuses it, a refusal ends the request and tells the job; no approval, no install; the card shows in the approvals view; tests for approve, refuse and no answer"
+  ],
+  "dependsOn": [
+    "F-228-T03"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "3 h agent",
+    "basis": "Estimated 2026-12-14 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-14",
+    "agentHours": 3
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "security"
+  ]
+}

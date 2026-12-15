@@ -14,7 +14,8 @@ import { ThemeService } from '../theme.ts';
 import { WorkshopStatus } from '../workshop-status.ts';
 import { UsageRings } from '../usage-rings.ts';
 import { RunningAgents } from '../running-agents.ts';
-import { BxSpinner, BxStat } from '@voidbrain/bricks/components';
+import { BxSpinner, BxStat, BxToolbarOverflow } from '@voidbrain/bricks/components';
+import { NgTemplateOutlet } from '@angular/common';
 import { Panel } from '../ui.ts';
 import { ACCENTS, type Accent, type Theme, type ThemeSetting } from '../../../src/dashboard-theme.ts';
 import { UpdatePrompt } from '../update-prompt';
@@ -69,6 +70,8 @@ const ACCENT_KEY = {
   selector: 'nerv-dashboard',
   imports: [
     BxSpinner,
+    BxToolbarOverflow,
+    NgTemplateOutlet,
     RouterLink,
     SignIn,
     Panel,
@@ -102,12 +105,15 @@ const ACCENT_KEY = {
     class: 'dash',
     '[class.ws]': 'workshop',
     '[style]': 'theme.tokens()',
+    '[style.color-scheme]': 'theme.mode()',
     '[attr.data-theme]': 'theme.choice().theme',
     '[attr.data-accent]': 'theme.choice().accent',
   },
   template: `
     <header class="dash-head">
-      <a class="dash-brand" routerLink="/">NERV <span>{{ workshop ? t().wsBrand : t().dashBrand }}</span></a>
+      <a class="dash-brand" routerLink="/"
+        >NERV <span>{{ workshop ? t().wsBrand : coding ? t().codingBrand : t().dashBrand }}</span></a
+      >
       <p class="feed" role="status">{{ feedLabel() }}</p>
       @if (workshop && session.token()) {
         <!-- The Workshop's snapshot age, index screen and Refresh on the header line. -->
@@ -141,13 +147,31 @@ const ACCENT_KEY = {
         <nerv-running-agents />
       }
       <nav [attr.aria-label]="t().dashViews">
-        @if (workshop) {
+        @if (workshop || coding) {
           <a routerLink="/full" class="ws-back" data-testid="ws-back" [title]="t().wsBack">{{ t().wsDashboard }}</a>
+        }
+        @if (!workshop) {
+          <!-- Owner 2026-12-14: "Workshop link yes". -->
+          <a routerLink="/workshop" data-testid="nav-workshop">{{ t().wsBrand }}</a>
+        }
+        @if (!coding) {
+          <a routerLink="/coding" data-testid="nav-coding">{{ t().codingBrand }}</a>
         }
         <a routerLink="/">{{ t().simpleView }}</a>
         <a href="/dashboard/">{{ t().oldDashboard }}</a>
       </nav>
-      <div class="theme" role="group" [attr.aria-label]="t().themeLabel">
+      <!-- Owner 2026-12-15, "fold into one Display menu": on the Workshop the language, theme, mode and
+           colour controls sit in one Display menu (Bricks bx-toolbar-overflow), so the header keeps one line. -->
+      @if (workshop) {
+        <bx-toolbar-overflow class="ws-display" data-testid="ws-display" [label]="t().displayLabel">
+          <ng-container [ngTemplateOutlet]="display" />
+        </bx-toolbar-overflow>
+      } @else {
+        <div class="theme" role="group" [attr.aria-label]="t().themeLabel">
+          <ng-container [ngTemplateOutlet]="display" />
+        </div>
+      }
+      <ng-template #display>
         <nerv-language-control />
         <label
           >{{ t().themeLabel }}
@@ -184,7 +208,7 @@ const ACCENT_KEY = {
             CRT
           </button>
         }
-      </div>
+      </ng-template>
       <p class="clock" data-testid="dash-clock">
         <b>{{ clock().time }}</b>
         @if (build(); as b) {
@@ -205,7 +229,7 @@ const ACCENT_KEY = {
     <nerv-crt-overlay />
     <main>
       <nerv-update-prompt [t]="t()" />
-      <h1 class="sr-only">{{ workshop ? t().wsTitle : t().dashTitle }}</h1>
+      <h1 class="sr-only">{{ workshop ? t().wsTitle : coding ? t().codingTitle : t().dashTitle }}</h1>
       @if (!session.token()) {
         <nerv-sign-in />
       } @else if (workshop) {
@@ -215,10 +239,15 @@ const ACCENT_KEY = {
         @if (!modules.loaded()) {
           <p class="meta" role="status">{{ t().modLoading }}</p>
         } @else if (modules.shown('coordinator')) {
-          <nerv-live-index-card page [openStep]="openStep" />
+          <nerv-live-index-card page [openStep]="openStep" [openLanding]="openLanding" />
         } @else {
           <p class="meta">{{ t().wsOff }}</p>
         }
+      } @else if (coding) {
+        @if (problemText(); as text) {
+          <p role="alert" class="problem">{{ text }}</p>
+        }
+        <nerv-coding-jobs-card />
       } @else {
         @if (problemText(); as text) {
           <p role="alert" class="problem">{{ text }}</p>
@@ -247,7 +276,7 @@ const ACCENT_KEY = {
           <nerv-agenda-card />
           <nerv-live-index-card />
         }
-        <nerv-coding-jobs-card id="coding-jobs" />
+        <nerv-running-agents lines />
         <nerv-comms-panel />
         <nerv-health-panel />
         <nerv-settings-panel />
@@ -416,6 +445,19 @@ const ACCENT_KEY = {
     .clock b {
       font-variant-numeric: tabular-nums;
     }
+    /* The Workshop's Display menu: its button on the header colours, its popover on the panel's (Bricks tokens mapped). */
+    .ws-display {
+      --bx-control-bg: transparent;
+      --bx-control-fg: var(--hdr-fg);
+      --bx-control-border: currentColor;
+      --bx-text: var(--text);
+      --bx-border: var(--border);
+      --bx-surface-raised: var(--panel2);
+      --bx-accent: var(--accent);
+    }
+    .ws-display label {
+      color: var(--text);
+    }
     .theme {
       display: flex;
       flex-wrap: wrap;
@@ -502,8 +544,12 @@ export class DashboardShell {
   /** F-164-T30: /workshop shows only the Workshop, in this same shell (sign-in, language, theme). */
   private readonly route = inject(ActivatedRoute);
   protected readonly workshop = this.route.snapshot.data['workshop'] === true;
+  /** F-174-T11: /coding shows only the coding jobs and their job view, in this same shell. */
+  protected readonly coding = this.route.snapshot.data['coding'] === true;
   /** F-171-T02: a step the agenda links to (`/workshop?step=…`) opens in the task panel. */
   protected readonly openStep = this.route.snapshot.queryParamMap.get('step') ?? '';
+  /** F-191-T13: the agenda's train line (`/workshop?river=landing`) opens the river at its Landing zone. */
+  protected readonly openLanding = this.route.snapshot.queryParamMap.get('river') === 'landing';
   protected readonly session = inject(Session);
   protected readonly feed = inject(LiveFeed);
   protected readonly modules = inject(Modules);

@@ -2,7 +2,16 @@ import { randomUUID } from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
 import { readConfig } from './config.ts';
 import { activeDrain, EvaDrainingError } from './eva-jobs.ts';
-import { execute, hasExecutor, lateExecutorMs, type AgencyBaseSnapshot, type AgencySnapshot } from './executors.ts';
+import {
+  builtinTools,
+  CONTENT_TRUST,
+  ERROR_FROM_GITHUB,
+  execute,
+  hasExecutor,
+  lateExecutorMs,
+  type AgencyBaseSnapshot,
+  type AgencySnapshot,
+} from './executors.ts';
 import type { InstrumentalityRuns } from './instrumentality-runs.ts';
 import { Registry } from './kaji.ts';
 import type { Decision, Ledger, Proposal } from './ledger.ts';
@@ -30,6 +39,9 @@ export interface StoreSortiesHost {
 
 /** F-172-T03: the tools whose result is outside content the agent reads (a page, a screen, mail). */
 const OUTSIDE_READS = new Set(['browser.click', 'desktop.replay', 'gmail.search', 'gmail.read']);
+/** B-163-T04: a tool the registry marks as an outside reader; its result taints its sortie. Read at call time (the
+ * modules import each other, so the registry is not there yet when this one loads). */
+const outsideReader = (tool: string): boolean => builtinTools.some((t) => t.name === tool && t.outside);
 
 /**
  * Approval delivery, action gating/execution, worker lease fencing, expiry, and sortie/event queries
@@ -513,37 +525,19 @@ export class StoreSorties {
     } catch (e) {
       console.error(`Attack alert failed: ${e instanceof Error ? e.message : String(e)}`);
     }
-    // F-089-T06: page text is data from outside: the sortie is tainted from here on.
-    if ('result' in outcome && tool === 'browser.click') this.host.ledger.intake(sortieId, 'tool:' + tool, 'tainted');
-    // F-092-T05: a replay reads the front window's text back; screen text is data from outside.
-    if ('result' in outcome && tool === 'desktop.replay') this.host.ledger.intake(sortieId, 'tool:' + tool, 'tainted');
-    if ('result' in outcome && tool === 'memory.recall') {
-      const facts = outcome.result as { tainted: boolean }[];
-      this.host.ledger.intake(sortieId, 'tool:' + tool, facts.some((f) => f.tainted) ? 'tainted' : 'trusted');
-    }
-    // F-086-T05: mail is data from outside (a sent message's read-back too): the sortie is tainted from here on.
-    if ('result' in outcome && (tool === 'gmail.search' || tool === 'gmail.read' || tool === 'gmail.send'))
-      this.host.ledger.intake(sortieId, 'tool:' + tool, 'tainted');
-    // Reminder text predates per-item provenance; treat recalled stored text conservatively.
-    if ('result' in outcome && tool === 'reminders.list') this.host.ledger.intake(sortieId, 'tool:' + tool, 'tainted');
-    if ('result' in outcome && tool === 'sorties.explain') {
-      const res = outcome.result as { id?: string } | { id: string }[];
-      const ids = Array.isArray(res) ? res.map((s) => s.id) : res.id ? [res.id] : [];
+    // B-163-T04: a tool the registry marks `outside` returns data from outside (a page, F-089-T06; screen text,
+    // F-092-T05; mail and a sent message's read-back, F-086-T05): the sortie is tainted from here on.
+    if ('result' in outcome && outsideReader(tool)) this.host.ledger.intake(sortieId, 'tool:' + tool, 'tainted');
+    // Review of #1749: an error reaches the planner too, and one from GitHub can carry its text (gh's stderr, a branch).
+    if ('error' in outcome && ERROR_FROM_GITHUB.has(tool)) this.host.ledger.intake(sortieId, 'tool:' + tool, 'tainted');
+    // B-413-T01: one list (CONTENT_TRUST, src/executors.ts) for these rules and another base's answers.
+    const judge = CONTENT_TRUST[tool];
+    if ('result' in outcome && judge)
       this.host.ledger.intake(
         sortieId,
         'tool:' + tool,
-        ids.some((id) => this.host.ledger.trust(id) === 'tainted') ? 'tainted' : 'trusted',
+        judge(outcome.result, (id) => this.host.ledger.trust(id)),
       );
-    }
-    if ('result' in outcome && tool === 'approvals.list') {
-      const res = outcome.result as { approvals: { sortieId: string }[]; questions: { sortieId: string }[] };
-      const ids = [...res.approvals.map((a) => a.sortieId), ...res.questions.map((q) => q.sortieId)];
-      this.host.ledger.intake(
-        sortieId,
-        'tool:' + tool,
-        ids.some((id) => this.host.ledger.trust(id) === 'tainted') ? 'tainted' : 'trusted',
-      );
-    }
     if ('result' in outcome && tool === 'agency.status') this.host.ledger.intake(sortieId, 'tool:' + tool, 'trusted');
     if (tool === 'fleet.print' && 'result' in outcome && isPendingRemotePrint(outcome.result)) {
       if (deferRemote) return outcome;

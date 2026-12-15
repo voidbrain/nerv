@@ -232,6 +232,14 @@ export interface StoreApi {
   landingZone?(): Promise<import('./landing-zone.ts').LandingZoneView>;
   /** F-181-T07: each queue's latest batch, for the batch river. */
   queueBatches?(): import('./queue-store.ts').ServedQueueBatch[];
+  /** F-181-T31: the batches before each queue's latest that ended in the last day, for the River's past. */
+  queuePast?(): import('./queue-store.ts').PastQueueBatch[];
+  /** F-185-T12: the open PR wait before a batch's next step, from the last count; null while nothing waits. */
+  queuePrWait?(b: import('./queue-store.ts').QueueBatch): import('./queues.ts').PrWait | null;
+  /** F-170-T15: the queue state, for the night queues' settings and drafts. */
+  queues?(): import('./queue-store.ts').QueueStore;
+  /** F-170-T15: Confirm batch: the night queue's drafts that fit the next night become its batch. */
+  queueConfirm?(queue: number): Promise<import('./queue-store.ts').QueueBatch>;
   /** F-185-T14: freezes the queue's next batch once its batch is closed. */
   queueNext?(queue: number): Promise<import('./queue-store.ts').QueueNext>;
   /** F-169-T06: plain words on a step that waits on the owner, from the local model. */
@@ -243,7 +251,10 @@ export interface StoreApi {
   /** F-185-T03: a runner proposed for steps from the Gauntlet coding pack; writes nothing. */
   suggestRunners?(
     input: unknown,
-  ): Promise<{ ok: true; runners: import('./step-runner.ts').RunnerSuggestion[] } | { ok: false; message: string }>;
+  ): Promise<
+    | { ok: true; runners: import('./step-runner.ts').RunnerSuggestion[]; passed: number; cases: number }
+    | { ok: false; message: string; noRuns?: true }
+  >;
   /** F-169-T07: checks a new record's project against its origin before the Orange card. */
   proposeNewRecord?(input: unknown): Promise<{ ok: true; id: string; title: string } | { ok: false; message: string }>;
   /** F-164-T27: checks an area edit with the coordinator's area-edit job against origin. */

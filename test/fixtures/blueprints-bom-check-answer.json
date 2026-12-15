@@ -1,0 +1,10 @@
+{
+  "blueprint": "toy-glider",
+  "version": "1.10",
+  "missing": [
+    { "model": "Invented motor 2207", "need": 4, "have": 3, "source": "fpvbuddy" },
+    { "model": "Invented VTX", "need": 1, "have": 0, "source": "fpvbuddy" },
+    { "model": "Invented glue", "need": 1, "have": 0, "source": "owned" }
+  ],
+  "inbox": "Toy glider v1.10 still lacks 3 parts:\n- Invented motor 2207: need 4, have 3\n- Invented VTX: need 1, have 0\n- Invented glue: need 1, have 0"
+}

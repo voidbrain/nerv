@@ -7,7 +7,7 @@
 // among its step's neighbours while scoring below the look-alikes a fixed threshold would flag. new.mjs shows the same
 // neighbours when it writes a step (F-129-T02).
 // Across repositories the solution coordinator's cross-project audit looks (docs/backlog/review.md, "Overlapping plans").
-import { existsSync, readFileSync, readdirSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync, realpathSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
@@ -100,17 +100,29 @@ export function neighbours(steps, subjects) {
 /** Steps added or reworded (title, goal or acceptance) since `base`; null when the base cannot be read. */
 function changedSince(root, base, tasksDir, byId) {
   const cwd = fileURLToPath(root);
-  const git = (...a) => execFileSync('git', a, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
+  // B-188: past Node's 1 MiB default; a read that still overflows fails, never reads as missing
+  const git = (...a) =>
+    execFileSync('git', a, {
+      cwd,
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'ignore'],
+      maxBuffer: 256 * 1024 * 1024,
+    });
+  const tooLarge = (e, what) => {
+    if (e.code === 'ENOBUFS') throw Error(`${what}: the output is over 256 MiB, too large to read`);
+  };
   let out;
   try {
     out = git('diff', '--name-only', `${base}...HEAD`, '--', tasksDir);
-  } catch {
+  } catch (e) {
+    tooLarge(e, `git diff ${base}...HEAD`);
     return null;
   }
   const before = (id) => {
     try {
       return stepText(JSON.parse(git('show', `${base}:${tasksDir}/${id}.json`)));
-    } catch {
+    } catch (e) {
+      tooLarge(e, `git show ${base}:${tasksDir}/${id}.json`);
       return null;
     }
   };
@@ -175,7 +187,14 @@ export function check(root, { all = false, base = 'origin/main' } = {}) {
   return { ok: !findings.length, lines };
 }
 
-if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
+const isMain = () => {
+  try {
+    return realpathSync(fileURLToPath(import.meta.url)) === realpathSync(process.argv[1] ?? '');
+  } catch {
+    return false;
+  }
+};
+if (isMain()) {
   const args = process.argv.slice(2);
   const at = args.indexOf('--base');
   const r = check(new URL('../', import.meta.url), {

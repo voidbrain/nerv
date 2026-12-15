@@ -742,10 +742,10 @@ test('every pack the pinned Gauntlet release ships is consumed unless excluded w
     );
     assert.ok(shipped.includes('general-assistant-expanded'), '0.5.0+ ships the expanded pack');
     // F-120-T09 (owner decision 2026-11-26, "ok to all"): NERV's own model pack nerv-planner joins its system pack.
-    // F-172-T01 adds the prompt-injection pack nerv-injection.
+    // F-172-T01 adds the prompt-injection pack nerv-injection; F-155-T08 the printer pilot's pack nerv-printer.
     assert.deepEqual(
       listed.filter((p) => p.source === 'nerv').map((p) => p.id),
-      ['nerv-planner', 'nerv-chronicle', 'nerv-injection', 'nerv-system-flows'],
+      ['nerv-planner', 'nerv-chronicle', 'nerv-injection', 'nerv-printer', 'nerv-system-flows'],
     );
     // The index lists every consumed pack.
     const index = readFileSync('docs/test-capability-index.md', 'utf8');
@@ -1188,10 +1188,11 @@ test(
     // F-120-T09: 126 cases plus nerv-planner's 36; F-120-T02 adds 7 system cases; F-154-T04 grows nerv-planner to 42;
     // F-155-T04's coding-pilot pair makes 44 (177); F-171-T04's agenda pair makes 46 (179); F-151-T06 adds 3 chronicle cases (182);
     // F-182-T01 adds 2 extended browser system cases (184); F-172-T01 adds 8 prompt-injection cases (192); B-350-T01 adds 4 browser groups (196);
-    // F-185-T03's step-runner planner pair makes 198; B-369-T01's browser-workshop-g makes 199; B-403-T01's browser-workshop-h makes 200.
-    // F-120-T11 consumes the project pack grover-v1-1.3.0 (37 cases): 237.
-    // F-120-T12's pin 0.12.0 adds 77 release cases: 314.
-    assert.equal(listed.stdout.trim().split('\n').length, 314);
+    // F-185-T03's step-runner planner pair makes 198; B-369-T01's browser-workshop-g makes 199; B-403-T01's browser-workshop-h makes 200;
+    // F-155-T08's eight printer-pilot cases make 208.
+    // F-120-T11 consumes the project pack grover-v1-1.3.0 (37 cases): 245.
+    // F-120-T12's pin 0.12.0 adds 77 release cases: 322.
+    assert.equal(listed.stdout.trim().split('\n').length, 322);
     assert.match(listed.stdout, /^nerv-system-flows\/policy \(new\)$/m);
     assert.equal(cli(['pending', '--max-age-days=x']).status, 2);
     writeFileSync(join(dir, 'bad.json'), '{"schemaVersion":1,"entries":[{"x":1}]}');
@@ -1552,18 +1553,19 @@ test(
       // common case but multi-step-agent's scripted runner); F-120-T09 adds nerv-planner's 36 model cases,
       // F-154-T04 six more, F-155-T04 two more, F-171-T04 two more and F-151-T06 three chronicle cases (163);
       // F-172-T01 eight prompt-injection cases (171); F-185-T03's step-runner planner pair (173);
-      // F-120-T11 the project pack grover-v1-1.3.0's 37 model cases (210).
-      // F-120-T12: the 0.12.0 pin's new and grown model cases (281; image-generation's runner is not registered in NERV, so its six do not follow the model).
-      assert.equal(modelChanged.pendingLines.length, 281);
+      // F-155-T08 eight printer-pilot cases (181).
+      // F-120-T11 the project pack grover-v1-1.3.0's 37 model cases (218).
+      // F-120-T12: the 0.12.0 pin's new and grown model cases (289; image-generation's runner is not registered in NERV, so its six do not follow the model).
+      assert.equal(modelChanged.pendingLines.length, 289);
       assert.ok(modelChanged.pendingLines.every((l) => l.endsWith('(model-changed)')));
       const runtimeChanged = await main(['pending', '--profile=' + profilePath, '--runtime-hash=' + '8'.repeat(64)]);
       // F-172-T01: the runtime and scenario counts grow by the same eight injection cases; F-120-T11 by grover's 37.
-      assert.equal(runtimeChanged.pendingLines.length, 281);
+      assert.equal(runtimeChanged.pendingLines.length, 289);
       assert.ok(runtimeChanged.pendingLines.every((l) => l.endsWith('(runtime-changed)')));
       const scenarioChanged = await main(['pending', '--profile=' + profilePath, '--scenario-hash=' + '7'.repeat(64)]);
-      // B-350-T01: the four new browser system cases follow the scenario hash too (192); F-185-T03's pair (194); B-369-T01's group G (195); B-403-T01's group H (196); F-120-T11's grover cases (233);
-      // F-120-T12's 0.12.0 pin (304).
-      assert.equal(scenarioChanged.pendingLines.length, 304);
+      // B-350-T01: the four new browser system cases follow the scenario hash too (192); F-185-T03's pair (194); B-369-T01's group G (195); B-403-T01's group H (196);
+      // F-155-T08's printer-pilot cases (204); F-120-T11's grover cases (241); F-120-T12's 0.12.0 pin (312).
+      assert.equal(scenarioChanged.pendingLines.length, 312);
       assert.ok(scenarioChanged.pendingLines.every((l) => l.endsWith('(scenario-changed)')));
       // Recording a system report via `ledger` binds NERV's systemSourceKey automatically.
       const reportPath = join(dir, 'sys-report.json');

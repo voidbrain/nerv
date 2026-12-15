@@ -22,7 +22,8 @@ async function fixture(existing = false) {
     JSON.stringify({ models: { local: { baseUrl: 'http://127.0.0.1:9/v1', model: 'unreachable-fixture' } } }),
   );
   const store = new Store(path);
-  if (existing) store.addBrief('Existing daily brief');
+  // B-401: a daily brief is written for its day; a brief with no day is an owner notice and is not the checkpoint.
+  if (existing) store.addBrief('Existing daily brief', new Date(), new Date().toISOString().slice(0, 10));
   store.close();
   const runtime = new Runtime(path, undefined, home);
   await runtime.ready();

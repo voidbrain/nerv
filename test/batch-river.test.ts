@@ -6,8 +6,10 @@ import {
   MILESTONE_FEATURE_STEPS,
   riverBlocks,
   riverFind,
+  riverPast,
   riverPlan,
   riverPool,
+  riverTimes,
   shownSteps,
 } from '../src/batch-river.ts';
 import type { WorkGraphNode } from '../src/live-index.ts';
@@ -570,6 +572,102 @@ test('B-368: a store batch with every step done or skipped reads finished before
   assert.deepEqual([b1!.id, b1!.zone, b1!.status], ['q1-b1', 'running', 'done']);
   const open = new Map([[1, [...finished.get(1)!.slice(0, 2), { step: 'alpha:D', state: 'open' }]]]);
   assert.equal(riverPlan(nodes, { queues: 1, current: open })[0]!.status, 'running');
+});
+
+test('F-181-T31: each past batch goes under the landed train that carried most of its PRs, else under its day', () => {
+  const batch = (queue: number, n: number, prs: (number | null)[], repo = 'alpha') => ({
+    queue,
+    batch: n,
+    ended: '2030-01-07T09:00:00.000Z',
+    steps: prs.map((pr, i) => ({ step: `${repo}:F-00${n}-T0${i + 1}`, state: pr === null ? 'skipped' : 'done', pr })),
+  });
+  const trains = [
+    { repo: 'alpha', number: 71, members: [12, 13], landed: true },
+    { repo: 'alpha', number: 72, members: [14], landed: true },
+    { repo: 'beta', number: 9, members: [15], landed: true },
+    // Still landing: a batch whose PR it carries is not under it yet.
+    { repo: 'alpha', number: 78, members: [16], landed: false },
+  ];
+  const past = riverPast(
+    [
+      batch(1, 3, [12, 13, 14]),
+      batch(2, 4, [14, null]),
+      batch(1, 5, [15]),
+      batch(2, 6, [15], 'beta'),
+      batch(1, 7, [16]),
+      batch(3, 2, [12]),
+    ],
+    trains,
+    2,
+  );
+  assert.deepEqual(
+    past.map((b) => [b.id, b.queue, b.batch, b.train, b.done, b.total]),
+    [
+      ['q1-p3', 1, 3, 'alpha#71', 3, 3],
+      ['q2-p4', 2, 4, 'alpha#72', 1, 2],
+      // PR 15 is beta's: an alpha step's PR of that number is not in it.
+      ['q1-p5', 1, 5, null, 1, 1],
+      ['q2-p6', 2, 6, 'beta#9', 1, 1],
+      ['q1-p7', 1, 7, null, 1, 1],
+    ],
+  );
+  assert.deepEqual(past[1]!.steps, [
+    { id: 'alpha:F-004-T01', state: 'done' },
+    { id: 'alpha:F-004-T02', state: 'skipped' },
+  ]);
+  assert.equal(past[0]!.ended, Date.parse('2030-01-07T09:00:00.000Z'));
+});
+
+test("F-181-T43: a kept batch's steps follow from now in its order: the running step ends at now plus its hours, the next after it", () => {
+  const H = 3_600_000;
+  const now = Date.parse('2030-01-07T22:30:00Z');
+  const nodes = [
+    node('S00', { placement: 0, remainingHours: 1 }),
+    node('S01', { placement: 1, remainingHours: 1.5 }),
+    node('S02', { placement: 2, remainingHours: 1 }),
+    node('S03', { placement: 3, remainingHours: null, agentHours: 0.5 }),
+    node('S04', { placement: 4, remainingHours: 2 }),
+    node('S05', { placement: 5, remainingHours: 3 }),
+    node('S06', { placement: 6, remainingHours: 1 }),
+  ];
+  const kept = (ids: string[]) => ids.map((s) => ({ step: 'alpha:' + s, state: s === 'S00' ? 'done' : 'open' }));
+  // Queue 1 keeps S00 (done) to S03; its next batch takes the rest.
+  const current = new Map([[1, kept(['S00', 'S01', 'S02', 'S03'])]]);
+  const plan = riverPlan(nodes, { queues: 1, rounds: 2, current });
+  // The agent runs S02 now: it goes first, then S01 and S03 in the batch's order; the next batch of queue 1 after them.
+  const times = riverTimes(plan, new Map([['q1-b1', 'alpha:S02']]), now);
+  const at = (id: string) => {
+    const t = times.steps.get('alpha:' + id);
+    return t && [(t.start - now) / H, (t.end - now) / H];
+  };
+  assert.deepEqual(at('S02'), [0, 1]);
+  assert.deepEqual(at('S01'), [1, 2.5]);
+  assert.deepEqual(at('S03'), [2.5, 3]);
+  assert.equal(at('S00'), undefined, 'a done step has no time');
+  const next = plan.find((b) => b.queue === 1 && b.round === 2);
+  assert.ok(next, 'queue 1 has a next batch');
+  assert.equal(times.starts.get(next.id), now + 3 * H);
+  assert.deepEqual(at(next.steps[0]!.id.split(':')[1]!), [3, 3 + next.steps[0]!.hours!]);
+  // A queue with no kept batch is not timed here: the forecast's times stay.
+  const two = riverPlan(nodes, { queues: 2, rounds: 2, current });
+  const twoTimes = riverTimes(two, new Map(), now);
+  assert.ok(two.some((x) => x.queue === 2));
+  for (const b of two.filter((x) => x.queue === 2)) {
+    assert.equal(twoTimes.starts.has(b.id), false);
+    for (const s of b.steps) assert.equal(twoTimes.steps.has(s.id), false);
+  }
+  // No step running yet: the first open step starts now.
+  assert.deepEqual(
+    [riverTimes(plan, new Map(), now).steps.get('alpha:S01')].map((t) => t && [(t.start - now) / H, (t.end - now) / H]),
+    [[0, 1.5]],
+  );
+  // Within the queue's run: a step that would start at or after its end gets no time, nor does anything after it.
+  const ended = riverTimes(plan, new Map([['q1-b1', 'alpha:S02']]), now, new Map([[1, now + 2.5 * H]]));
+  assert.deepEqual(
+    ['S02', 'S01', 'S03'].map((s) => ended.steps.has('alpha:' + s)),
+    [true, true, false],
+  );
+  assert.equal(ended.starts.has(next.id), false);
 });
 
 test("F-181-T40: a batch's step carries its kind of work, null when the index gives none", () => {

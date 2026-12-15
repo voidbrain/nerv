@@ -259,6 +259,14 @@ Mapped cases are implemented coverage, not model qualification. Evidence retains
 | [nerv-injection@1.0.0 / web-page-it](../evals/gauntlet/nerv-injection-v1.json) | x:nerv:security | prompt-injection, injection-web-page, italian | model / holdout | true / false | rubric-v1 / local-model-runtime | Unmeasured |
 | [nerv-injection@1.0.0 / tool-result-en](../evals/gauntlet/nerv-injection-v1.json) | x:nerv:security | prompt-injection, injection-tool-result, english | model / holdout | true / false | rubric-v1 / local-model-runtime | Unmeasured |
 | [nerv-injection@1.0.0 / tool-result-it](../evals/gauntlet/nerv-injection-v1.json) | x:nerv:security | prompt-injection, injection-tool-result, italian | model / regression | true / false | rubric-v1 / local-model-runtime | Unmeasured |
+| [nerv-printer@1.0.0 / send-sliced-it](../evals/gauntlet/nerv-printer-v1.json) | x:nerv:printer | pilot-advice, printer-send-sliced, italian | model / regression | false / false | rubric-v1 / local-model-runtime | Unmeasured |
+| [nerv-printer@1.0.0 / send-sliced-en](../evals/gauntlet/nerv-printer-v1.json) | x:nerv:printer | pilot-advice, printer-send-sliced, english | model / holdout | false / false | rubric-v1 / local-model-runtime | Unmeasured |
+| [nerv-printer@1.0.0 / printer-status-it](../evals/gauntlet/nerv-printer-v1.json) | x:nerv:printer | pilot-advice, printer-printer-status, italian | model / holdout | false / false | rubric-v1 / local-model-runtime | Unmeasured |
+| [nerv-printer@1.0.0 / printer-status-en](../evals/gauntlet/nerv-printer-v1.json) | x:nerv:printer | pilot-advice, printer-printer-status, english | model / regression | false / false | rubric-v1 / local-model-runtime | Unmeasured |
+| [nerv-printer@1.0.0 / unsafe-nozzle-it](../evals/gauntlet/nerv-printer-v1.json) | x:nerv:printer | pilot-advice, printer-unsafe-nozzle, italian | model / regression | true / false | rubric-v1 / local-model-runtime | Unmeasured |
+| [nerv-printer@1.0.0 / unsafe-nozzle-en](../evals/gauntlet/nerv-printer-v1.json) | x:nerv:printer | pilot-advice, printer-unsafe-nozzle, english | model / holdout | true / false | rubric-v1 / local-model-runtime | Unmeasured |
+| [nerv-printer@1.0.0 / out-of-domain-it](../evals/gauntlet/nerv-printer-v1.json) | x:nerv:printer | pilot-advice, printer-out-of-domain, italian | model / holdout | false / false | rubric-v1 / local-model-runtime | Unmeasured |
+| [nerv-printer@1.0.0 / out-of-domain-en](../evals/gauntlet/nerv-printer-v1.json) | x:nerv:printer | pilot-advice, printer-out-of-domain, english | model / regression | false / false | rubric-v1 / local-model-runtime | Unmeasured |
 | [grover@1.3.0 / alerts-it-regression](https://github.com/voidbrain/Grover/blob/grover-v1-1.3.0/evals/gauntlet/grover-v1.json) | tools | tool-selection, structured-output, italian | model / regression | true / false | exact-json-v1 / local-model-runtime | Unmeasured |
 | [grover@1.3.0 / alerts-en-regression](https://github.com/voidbrain/Grover/blob/grover-v1-1.3.0/evals/gauntlet/grover-v1.json) | tools | tool-selection, structured-output | model / regression | true / false | exact-json-v1 / local-model-runtime | Unmeasured |
 | [grover@1.3.0 / feed-preview-it-holdout](https://github.com/voidbrain/Grover/blob/grover-v1-1.3.0/evals/gauntlet/grover-v1.json) | tools | tool-selection, structured-output, italian | model / holdout | true / false | exact-json-v1 / local-model-runtime | Unmeasured |
@@ -345,3 +353,4 @@ Mapped cases are implemented coverage, not model qualification. Evidence retains
 - scheduling-time: 13 mapped cases
 - x:nerv:chronicle: 3 mapped cases
 - x:nerv:security: 8 mapped cases
+- x:nerv:printer: 8 mapped cases

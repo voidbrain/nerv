@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { describe, it } from 'node:test';
-import { QueueStore } from '../src/queue-store.ts';
+import { QueueStore, queueBatchText } from '../src/queue-store.ts';
 import { Store } from '../src/store.ts';
 import { databasePath } from '../src/config.ts';
 import { makeServer } from '../src/server.ts';
@@ -112,6 +112,40 @@ describe('F-185-T05 closing sweep and report', () => {
     });
   });
 
+  it('F-185-T07: a freeze takes a batch note and a brief per step, checked, and reads them back', () => {
+    const q = new QueueStore(new DatabaseSync(':memory:'));
+    const bad: [Parameters<QueueStore['freeze']>[3], RegExp][] = [
+      [{ note: 'n'.repeat(501) }, /A batch note is up to 500 characters/],
+      [{ note: 'one\ntwo' }, /A batch note is one line/],
+      [{ briefs: { 'gamma:F-009-T01': 'x' } }, /gamma:F-009-T01 is not in the batch/],
+      [{ briefs: { [steps[0]!]: 'b'.repeat(201) } }, /A brief is up to 200 characters/],
+      [{ briefs: { [steps[0]!]: 'a\tb' } }, /A brief is one line/],
+      [{ briefs: { [steps[0]!]: ' ' } }, /A brief is up to 200 characters/],
+    ];
+    for (const [opts, why] of bad) assert.throws(() => q.freeze(1, steps, at, opts), why, JSON.stringify(opts));
+    assert.equal(q.current(1), null, 'a refused freeze keeps nothing');
+    const b = q.freeze(1, steps, at, {
+      note: 'harness code: PR, no landing',
+      briefs: { [steps[1]!]: 'after item 1; may roll to the next batch' },
+    });
+    assert.equal(b.note, 'harness code: PR, no landing');
+    assert.deepEqual(
+      b.steps.map((x) => x.brief ?? null),
+      [null, 'after item 1; may roll to the next batch'],
+    );
+    assert.match(queueBatchText(b, 1), /^Queue 1, batch 1: 2 steps, frozen .*\nNote: harness code: PR, no landing\n/);
+    assert.match(queueBatchText(b, 1), /2\. \[ \] beta:F-002-T01 · brief: after item 1; may roll to the next batch/);
+    // A batch frozen with neither has no note and no brief fields, as before.
+    q.progress(1, steps[0]!, { state: 'done', pr: 1 }, at);
+    q.progress(1, steps[1]!, { state: 'done', pr: 2 }, at);
+    q.sweep(1, 'done', '#3', at);
+    q.report(1, REPORT, at);
+    const plain = q.freeze(1, ['alpha:F-001-T02'], at);
+    assert.equal('note' in plain, false);
+    assert.equal('brief' in plain.steps[0]!, false);
+    assert.equal(q.current(1, 1)!.note, 'harness code: PR, no landing');
+  });
+
   it('the report is plain text with the four headings, replaced while the batch is the latest, kept once it is closed', () => {
     const q = settled();
     for (const bad of ['', 'r'.repeat(8001), 'Landed: x\nFailed: none\nNext batch: y'])
@@ -180,9 +214,31 @@ it('F-185-T01 across the join: nerv queue freezes, shows and takes progress; the
   const home = mkdtempSync(join(tmpdir(), 'nerv-queue-cli-'));
   const cli = cliIn(home);
   try {
-    const frozen = await cli('queue', '2', 'freeze', ...steps);
+    // F-185-T07: the freeze takes the batch note and a brief per step, which the queue file used to hold.
+    const refused = await cli('queue', '2', 'freeze', ...steps, '--brief', 'no equals sign');
+    assert.match(refused.stderr, /--brief is STEP=TEXT/);
+    const frozen = await cli(
+      'queue',
+      '2',
+      'freeze',
+      ...steps,
+      '--note',
+      'harness code: PR, no landing',
+      '--brief',
+      `${steps[1]}=after item 1`,
+    );
     assert.equal(frozen.status, 0, frozen.stderr);
     assert.match(frozen.stdout, /Queue 2, batch 1: 2 steps/);
+    assert.match(frozen.stdout, /Note: harness code: PR, no landing/);
+    assert.match(frozen.stdout, /beta:F-002-T01 · brief: after item 1/);
+    const briefed = JSON.parse((await cli('queue', '2', '--json')).stdout) as {
+      note: string;
+      steps: { brief?: string }[];
+    };
+    assert.deepEqual(
+      [briefed.note, briefed.steps.map((x) => x.brief ?? null)],
+      ['harness code: PR, no landing', [null, 'after item 1']],
+    );
     assert.equal((await cli('queue', '2', 'done', steps[0]!, '--pr', '12')).status, 0);
     const skipped = await cli('queue', '2', 'skip', steps[1]!);
     assert.notEqual(skipped.status, 0);
@@ -363,6 +419,85 @@ describe("B-368-T02 a queue's agent outside NERV's runner", () => {
       }
     } finally {
       rmSync(home, { recursive: true, force: true });
+    }
+  });
+});
+
+describe('F-181-T31 the past batches for the River', () => {
+  const t = (h: number) => new Date(at.getTime() + h * 3_600_000);
+  const settled = (q: QueueStore, queue: number, list: string[], from: number) => {
+    q.freeze(queue, list, t(from));
+    list.forEach((s, i) => q.progress(queue, s, { state: 'done', pr: 20 + i }, t(from + 1)));
+    q.sweep(queue, 'done', 'sweep PRs alpha#30', t(from + 2));
+    q.report(queue, REPORT, t(from + 3));
+  };
+
+  it('lists the batches before each queue latest that ended in the last day, oldest first, with when they ended', () => {
+    const q = new QueueStore(new DatabaseSync(':memory:'));
+    settled(q, 1, ['alpha:F-001-T01'], 0);
+    settled(q, 2, ['alpha:F-002-T01', 'alpha:F-002-T02'], 30);
+    q.freeze(1, ['alpha:F-001-T02'], t(31));
+    q.freeze(2, ['alpha:F-002-T03'], t(34));
+    // Queue 1's first batch ended 31 h before: out of the day; queue 2's ended at 33 h; each latest batch is not past.
+    assert.deepEqual(q.past(t(35)), [
+      {
+        queue: 2,
+        batch: 1,
+        frozen: t(30).toISOString(),
+        ended: t(33).toISOString(),
+        steps: [
+          { step: 'alpha:F-002-T01', state: 'done', pr: 20, note: null, updated: t(31).toISOString() },
+          { step: 'alpha:F-002-T02', state: 'done', pr: 21, note: null, updated: t(31).toISOString() },
+        ],
+      },
+    ]);
+    assert.deepEqual(
+      q.past(t(35), 2).map((b) => [b.queue, b.batch, b.ended]),
+      [
+        [1, 1, t(3).toISOString()],
+        [2, 1, t(33).toISOString()],
+      ],
+    );
+    assert.deepEqual(new QueueStore(new DatabaseSync(':memory:')).past(t(35)), []);
+  });
+
+  it('is served with the latest batches: GET /api/live-index/queue-batches answers past too', async () => {
+    const store = new Store(':memory:');
+    const now = new Date();
+    const ago = (h: number) => new Date(now.getTime() - h * 3_600_000);
+    const q = store.queues();
+    q.freeze(1, ['alpha:F-001-T01'], ago(5));
+    q.progress(1, 'alpha:F-001-T01', { state: 'done', pr: 12 }, ago(4));
+    q.sweep(1, 'done', 'sweep PRs alpha#13', ago(3));
+    q.report(1, REPORT, ago(3));
+    q.freeze(1, ['alpha:F-001-T02'], ago(2));
+    const token = 'p'.repeat(32);
+    const server = makeServer(store, token, { language: 'en', timeZone: 'Europe/Rome' });
+    await new Promise((done) => server.listen(0, '127.0.0.1', () => done(undefined)));
+    const origin = `http://127.0.0.1:${(server.address() as import('node:net').AddressInfo).port}`;
+    try {
+      const r = await fetch(origin + '/api/live-index/queue-batches', {
+        headers: { authorization: 'Bearer ' + token },
+      });
+      assert.equal(r.status, 200);
+      const body = (await r.json()) as {
+        batches: { batch: number }[];
+        past: { queue: number; batch: number; ended: string; steps: { step: string; pr: number | null }[] }[];
+      };
+      assert.deepEqual(
+        body.batches.map((b) => b.batch),
+        [2],
+      );
+      assert.deepEqual(
+        body.past.map((b) => [b.queue, b.batch, b.ended, b.steps.map((s) => [s.step, s.pr])]),
+        [[1, 1, ago(3).toISOString(), [['alpha:F-001-T01', 12]]]],
+      );
+    } finally {
+      await new Promise((done) => {
+        server.close(() => done(undefined));
+        server.closeAllConnections();
+      });
+      store.close();
     }
   });
 });
