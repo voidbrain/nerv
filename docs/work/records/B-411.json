@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "B-411",
+  "kind": "bug",
+  "title": "Tools started through a symlinked path skip their command line: the main-module check compares paths without realpath",
+  "priority": "P3",
+  "opened": "2026-12-15",
+  "reviewed": "2026-12-15"
+}

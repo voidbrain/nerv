@@ -7,7 +7,8 @@
   "status": "planned",
   "acceptance": [
     "2026-12-12: the owner's pilot table says file-management (pack multi-step-agent) has no choice: gemma4:26b, Qwen3.8-27B Q4_K_M and inkling-2-mini have no ledger run. Run the pack on each through tools/gauntlet.mjs (heavy-test lock), record the rows in the ledger, and show the new table; the owner confirms the choice in F-155-T05's way",
-    "2026-12-14 (Queue N5, branch feat/f-170-t25-provider-whatif), skipped: it runs real local models (the multi-step-agent pack on gemma4:26b, Qwen3.8-27B Q4_K_M and inkling-2-mini), an evaluation that needs the owner's approval"
+    "2026-12-14 (Queue N5, branch feat/f-170-t25-provider-whatif), skipped: it runs real local models (the multi-step-agent pack on gemma4:26b, Qwen3.8-27B Q4_K_M and inkling-2-mini), an evaluation that needs the owner's approval",
+    "2026-12-15 (Queue ND), skipped: the run is a real model run on three local models, which needs the owner's approval; no model was run. Owner copy-paste in a development checkout once approved, once per candidate: npm run gauntlet:model-run -- --pack=multi-step-agent --profile=<candidate profile> --allow-models --execute --out=/private/tmp/nerv-msa-<model>.json && npm run gauntlet:ledger -- --report=/private/tmp/nerv-msa-<model>.json --pack=multi-step-agent; expected: npm run gauntlet:pending lists no multi-step-agent/ line for that model, and nerv models pilot-choice shows a choice for file-management"
   ],
   "dependsOn": [],
   "resources": [
@@ -35,6 +36,10 @@
     {
       "pr": 1543,
       "note": "recorded"
+    },
+    {
+      "pr": 1743,
+      "note": "Queue ND: skipped"
     }
   ],
   "areas": [

@@ -1,0 +1,43 @@
+{
+  "version": 1,
+  "parent": "B-378",
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "category": "code",
+  "areas": [
+    "coding-agents"
+  ],
+  "id": "B-378-T03",
+  "title": "Decide how a job's code reaches loopback: off, a container per job, or tokens on NERV's own loopback services",
+  "goal": "Choose A, B or C of docs/design/B-378-T01.md, \"Loopback\"",
+  "status": "closed",
+  "acceptance": [
+    "Owner question (docs/design/B-378-T01.md, \"Loopback\"): A, loopback off (tests that start a local server run in CI only); B, a Linux container per job with its own network (a container runtime to install); or C, keep loopback and give NERV's own loopback services a token (Ollama stays open). Claude Code's sandbox has no per-port rule, so \"only the ports its own tests open\" cannot be said with it. Recommended: A now, B later if jobs need local servers",
+    "Copy-paste answer in chat: \"B-378: A\" (or B, or C); the agent then plans the build step",
+    "2026-12-15, closed: owner answered in chat, \"B-378: C\" = keep loopback and give NERV's own loopback services a token (Ollama stays open). The build step is B-378-T04."
+  ],
+  "dependsOn": [
+    "B-378-T01"
+  ],
+  "resources": [
+    "docs/design/B-378-T01.md"
+  ],
+  "capabilities": [
+    "architecture-review"
+  ],
+  "validation": [
+    "npm run check:backlog"
+  ],
+  "escalation": [
+    "Security semantics need the owner's explicit choice"
+  ],
+  "ownerLink": "docs/design/B-378-T01.md",
+  "effort": {
+    "size": "small",
+    "estimate": "0 remaining",
+    "basis": "Reading the design's table and answering. Not a measurement. Closed 2026-12-15: owner decided C.",
+    "reviewed": "2026-12-14",
+    "agentHours": 0,
+    "ownerHours": 0,
+    "ownerKind": "decision"
+  }
+}
