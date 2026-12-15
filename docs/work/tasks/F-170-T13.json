@@ -73,6 +73,10 @@
     {
       "pr": 1658,
       "note": "waits on Bricks:F-029-T05 and F-170-T32"
+    },
+    {
+      "pr": 1798,
+      "note": "Queue R3: skipped, waits on a Bricks release with F-029-T05"
     }
   ]
 }
