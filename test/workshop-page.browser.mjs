@@ -45,12 +45,17 @@ test(
     });
     const store = new Store(':memory:', undefined, { home });
     Object.assign(store, {
-      liveIndex: () => ({
-        state: 'ready',
-        screen: 'http://127.0.0.1:7380/',
-        snapshot: new Date(Date.now() - 5 * 60_000).toISOString(),
-        unknown: [{ repo: 'gamma', reason: 'no BACKLOG.md' }],
-      }),
+      // B-277: the status read answers late, as on the loaded CI runner of #1279, so a test that reads the card
+      // once, right after its link appears, misses the status. The snapshot is five minutes before the answer.
+      liveIndex: async () => {
+        await new Promise((done) => setTimeout(done, 1_500));
+        return {
+          state: 'ready',
+          screen: 'http://127.0.0.1:7380/',
+          snapshot: new Date(Date.now() - 5 * 60_000).toISOString(),
+          unknown: [{ repo: 'gamma', reason: 'no BACKLOG.md' }],
+        };
+      },
       liveIndexGraph: () => ({ state: 'ready', screen: 'http://127.0.0.1/', snapshot, unknown, graph }),
       liveIndexAreas: () => ({ state: 'ready', problems: [], areas: [] }),
     });

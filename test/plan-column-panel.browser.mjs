@@ -67,6 +67,17 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
       });
       const token = 'p'.repeat(32);
       const server = makeServer(store, token, { webRoot: root, language, timeZone: 'Europe/Rome' });
+      // B-336-T01: no state is shared between these files: the page starts in English and takes NERV's saved language
+      // from the live feed's first doctor answer, which a combined run (river, timeline, plan column) delivers late.
+      // The first answer is held back here so the race is lost every run (as B-345 did for the river).
+      const [serve] = server.listeners('request');
+      let lateDoctor = true;
+      server.removeAllListeners('request');
+      server.on('request', (req, res) => {
+        if (!lateDoctor || !req.url?.startsWith('/api/doctor')) return serve.call(server, req, res);
+        lateDoctor = false;
+        setTimeout(() => serve.call(server, req, res), 1500);
+      });
       await new Promise((done) => server.listen(0, '127.0.0.1', () => done(undefined)));
       const origin = `http://127.0.0.1:${/** @type {import('node:net').AddressInfo} */ (server.address()).port}`;
       const plan = `document.querySelector('[data-testid="rv-plan"]')`;
@@ -85,6 +96,8 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           ).json();
           await page('Page.navigate', { url: origin + '/workshop#code=' + login.code });
           await until(`!!document.querySelector('[data-testid="wg-view-river"] button')`, 30000);
+          // B-336-T01: the page follows NERV's saved language once the live feed's doctor answer arrives.
+          await until(`document.documentElement.lang === '${language}'`, 10000);
           await evaluate(`document.querySelector('[data-testid="wg-view-river"] button').click()`);
           await evaluate(AXE_SOURCE);
           for (const size of SIZES) {

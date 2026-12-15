@@ -51,7 +51,12 @@
     "estimateAgentHours": 1
   },
   "category": "code",
-  "prs": [],
+  "prs": [
+    {
+      "pr": 947,
+      "note": "found from git log by B-370-T01"
+    }
+  ],
   "areas": [
     "workshop-and-planning"
   ]
