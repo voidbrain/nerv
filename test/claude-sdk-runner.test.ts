@@ -278,6 +278,29 @@ describe('F-213-T02: a queue step on the Claude Agent SDK, billed to the API cre
     assert.equal(spend.spentOn('2026-12-13'), 1);
   });
 
+  it('B-383: adds the counted cost and the settled mark to a spend table from before them', () => {
+    const db = new DatabaseSync(':memory:');
+    db.exec(
+      "CREATE TABLE api_credit_spend(day TEXT NOT NULL, usd REAL NOT NULL); INSERT INTO api_credit_spend VALUES('2026-12-13', 1)",
+    );
+    const spend = new ApiCreditSpend(db);
+    new ApiCreditSpend(db); // a second open changes nothing
+    spend.settle(spend.add('2026-12-13', 1), 0.25);
+    spend.leaveUnsettled(spend.add('2026-12-13', 1), 0.4);
+    assert.deepEqual(
+      db
+        .prepare('SELECT usd, counted_usd, settled FROM api_credit_spend ORDER BY rowid')
+        .all()
+        .map((r) => ({ ...r })),
+      [
+        { usd: 1, counted_usd: null, settled: null },
+        { usd: 0.25, counted_usd: 0.25, settled: 1 },
+        { usd: 1, counted_usd: 0.4, settled: 0 },
+      ],
+    );
+    assert.equal(spend.spentOn('2026-12-13'), 2.25);
+  });
+
   it('two jobs started together share what is left of the day, never both the same', async () => {
     const { deps } = setup({ spent: 4.5 });
     const budgets: number[] = [];
