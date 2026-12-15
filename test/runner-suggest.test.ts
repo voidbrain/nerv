@@ -3,7 +3,7 @@
 // Neutral invented data.
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, it } from 'node:test';
@@ -12,6 +12,7 @@ import type { ChoiceCandidate, LedgerRow } from '../src/pilot-model-choice.ts';
 import { Runtime } from '../src/runtime.ts';
 import { makeServer } from '../src/server.ts';
 import { Store } from '../src/store.ts';
+import { builtinTools, execute, toolDocs, type ReminderBackend } from '../src/executors.ts';
 
 const NOW = '2026-12-13T10:00:00.000Z';
 const local: ChoiceCandidate = { model: 'coder:30b', route: 'local', digest: 'coder:30b', paramsMillions: 30 };
@@ -141,5 +142,54 @@ describe('F-185-T03 the join: HTTP -> Runtime.suggestRunners -> the Gauntlet led
       store.close();
       rmSync(home, { recursive: true, force: true });
     }
+  });
+});
+
+// F-185-T27: Misato's "propose a runner for nerv:F-101-T01" reads the same proposal through a planner read tool, which
+// writes nothing; the owner's solution.runner_pr card does. Neutral invented data.
+describe('F-185-T27 the planner reads the runner suggestion', () => {
+  it('is a read tool that answers as the Workshop route does, and refuses a malformed request', async () => {
+    const tool = builtinTools.find((t) => t.name === 'solution.runner_suggest');
+    assert.equal(tool?.effect, 'read');
+    assert.match(toolDocs.find((d) => d.name === 'solution.runner_suggest')?.about ?? '', /solution\.runner_pr/);
+    const home = mkdtempSync(join(tmpdir(), 'nerv-runner-read-'));
+    const profiles = join(home, 'gauntlet', 'profiles');
+    mkdirSync(profiles, { recursive: true });
+    const profile = { schemaVersion: 1, id: 'coder', model: 'coder:30b' };
+    writeFileSync(join(profiles, 'coder.json'), JSON.stringify(profile));
+    const hash = createHash('sha256').update(JSON.stringify(profile)).digest('hex');
+    const finished = new Date(Date.now() - 86_400_000).toISOString();
+    const ledger = join(home, 'gauntlet', 'ledger.json');
+    writeFileSync(
+      ledger,
+      JSON.stringify({
+        schemaVersion: 2,
+        entries: ['c1', 'c2'].map((c) => ({ pack: 'coding', case: c, profileHash: hash, status: 'passed', finished })),
+      }),
+    );
+    const saved = process.env.NERV_GAUNTLET_LEDGER;
+    try {
+      process.env.NERV_GAUNTLET_LEDGER = ledger;
+      const backend = { home } as ReminderBackend;
+      const refs = { refs: ['alpha:F-001-T01'] };
+      const read = await execute(backend, 'solution.runner_suggest', refs);
+      assert.deepEqual(read, await Runtime.prototype.suggestRunners.call({ home } as Runtime, refs));
+      assert.equal((read as { ok: boolean }).ok, true);
+      assert.throws(() => execute(backend, 'solution.runner_suggest', { refs: [] }), /1 to 50 steps/);
+      assert.throws(() => execute(backend, 'solution.runner_suggest', { refs: ['x'], runner: 'claude' }), /takes refs/);
+    } finally {
+      if (saved === undefined) delete process.env.NERV_GAUNTLET_LEDGER;
+      else process.env.NERV_GAUNTLET_LEDGER = saved;
+      rmSync(home, { recursive: true, force: true });
+    }
+  });
+
+  it('has Italian and English Gauntlet cases for Misato', () => {
+    const cases = (
+      JSON.parse(readFileSync('evals/gauntlet/nerv-planner-v1.cases.json', 'utf8')) as {
+        cases: { language: string; expected: { tool?: string; args?: unknown } }[];
+      }
+    ).cases.filter((c) => c.expected.tool === 'solution.runner_suggest');
+    assert.deepEqual(cases.map((c) => c.language).sort(), ['en', 'it']);
   });
 });
