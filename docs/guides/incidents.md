@@ -83,6 +83,21 @@ On the base that holds it (NERV-01 for all of them today):
 
 A leaked backup key cannot be rotated: make a new one with `nerv backup keygen --out PATH` and delete the old copies.
 
+## A credential was refused or is old
+
+`nerv credentials list` prints each credential's name, where it lives and when it was last rotated, never a value. The
+dashboard's Doctor view has a **Credentials** row with each credential's age in days; it turns to a warning and names the
+credential (`telegram refused on 2026-12-14`) while the last use was refused (HTTP 401 or 403, `invalid_grant`, a
+rejected Web Push JWT). NERV also tells you once per streak in the inbox. A later success clears the warning.
+
+| Credential | Why it is refused | Rotate it, on NERV-01 | Expect |
+|---|---|---|---|
+| `admin` | rotated elsewhere, or `NERV_TOKEN` changed | `nerv credentials rotate admin` (with `NERV_TOKEN` set, change it there instead) | `Admin credential rotated; the running service uses it now.` |
+| `telegram` | revoked at BotFather | BotFather `/token`, then `nerv credentials rotate telegram` | `Telegram credential rotated; no secret was printed.` |
+| `cloud` | key deleted or expired at the provider | a new key in the provider's console, then `nerv credentials rotate cloud` | `Cloud credential rotated; …` |
+| `gmail` | grant revoked or expired (`invalid_grant`) | `nerv gmail connect` | `nerv gmail status` shows connected |
+| `web-push` | the push service rejected the JWT, so far always its subject (B-134) | check `push.subject` in `config.json`, then `nerv reload` | the next push arrives; the row is no longer a warning |
+
 ## Two bases both act as main
 
 Symptom: Telegram answers twice, or the log shows `refused: this base is not the active coordinator`. NERV fences the

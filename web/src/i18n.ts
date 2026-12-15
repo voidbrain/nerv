@@ -86,6 +86,11 @@ export const messages = {
     checkReminders: 'Promemoria e inbox',
     checkBase: 'Identità del nodo',
     checkUpdate: 'Aggiornamenti',
+    checkCredentials: 'Credenziali',
+    credentialRefused: 'rifiutata il',
+    credentialNotSet: 'non impostata',
+    credentialsFixHint:
+      'Sostituisci la credenziale rifiutata: "nerv credentials list" mostra dove si trova; la guida Incidenti («A credential was refused or is old») spiega come ruotarla.',
     dbFixHint: 'Esegui il controllo di integrità del database o ripristina da backup.',
     schedulerFixHint: 'Avvia il servizio con "nerv launch" o tramite launchctl.',
     brainFixHint: 'Controlla il server dei modelli e riavvia con "nerv reload".',
@@ -1485,6 +1490,11 @@ export const messages = {
     checkReminders: 'Reminders and inbox',
     checkBase: 'Node identity',
     checkUpdate: 'Updates',
+    checkCredentials: 'Credentials',
+    credentialRefused: 'refused on',
+    credentialNotSet: 'not set',
+    credentialsFixHint:
+      'Replace the refused credential: "nerv credentials list" shows where it lives; the Incidents guide ("A credential was refused or is old") says how to rotate it.',
     dbFixHint: 'Run database integrity check or restore from backup.',
     schedulerFixHint: 'Start the service with "nerv launch" or launchctl.',
     brainFixHint: 'Check model server and restart with "nerv reload".',
