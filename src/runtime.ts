@@ -8,6 +8,7 @@ import type { WorkerContext, WorkerLease } from './worker-jobs.ts';
 import type { InstrumentalityRun } from './instrumentality-runs.ts';
 import type { KeyObject } from 'node:crypto';
 import { join } from 'node:path';
+import { AUTH_FAILURES_FILE, authFailures } from './auth-failures.ts';
 import { type UsageRecord } from './model-usage.ts';
 import { REFUSED_BEFORE_GATE, RpcFault, type Method } from './rpc.ts';
 import { gateCallTimeoutMs } from './executors.ts';
@@ -80,6 +81,7 @@ import {
   readLiveIndexHealth,
   readLiveIndexGaps,
   readLiveIndexRecord,
+  readLiveIndexProposals,
   liveIndexRecordDocument,
   readLiveIndexSearch,
   readModules,
@@ -94,10 +96,12 @@ import { localClock } from './brief.ts';
 import { setModuleOn, type ModuleRow } from './modules.ts';
 import { regrantChangedTools, type RegrantResult } from './tools-regrant.ts';
 import { connect as connectMcp } from './mcp.ts';
+import { AlertPoller, readGrantedAlerts } from './alert-poller.ts';
 import type {
   LiveIndexGraphQuery,
   LiveIndexGraphView,
   LiveIndexRecordView,
+  LiveIndexProposalsView,
   LiveIndexSearchView,
   LiveIndexView,
 } from './live-index.ts';
@@ -158,8 +162,12 @@ import { LiveIndexCache } from './live-index-cache.ts';
 import { LandingZoneReader, type LandingZoneView } from './landing-zone.ts';
 import { PrStateReader, type PrStateView } from './pr-state.ts';
 import { QueueStore, type QueueNext, type ServedQueueBatch } from './queue-store.ts';
-import { scanStalls } from './stall-notices.ts';
-import { checkStalls, readStallInput, StallLedger } from './stall-watch.ts';
+import { QueueSupervisor, type StartStepReply } from './queue-supervisor.ts';
+import { DEFAULT_QUEUE_RUNNER } from './queue-runs.ts';
+import { countOpenPrs, ghList } from './open-prs.ts';
+import type { OpenPrCount } from './queues.ts';
+import { scanStalls, type StallsView } from './stall-notices.ts';
+import { checkStalls, readStallInput, StallLedger, stallsView } from './stall-watch.ts';
 import { ReviewMarkStore } from './review-marks.ts';
 import { parseNewRecordRequest } from './new-record.ts';
 import { readWorkshopDoc, workshopDocText, type WorkshopDoc } from './workshop-doc.ts';
@@ -195,10 +203,18 @@ export class Runtime implements StoreApi {
     database: string,
     brainEntry = new URL('./brain-process.ts', import.meta.url),
     home?: string,
-    test: { bambuLaunchLog?: string; browserCdp?: boolean } = {},
+    test: {
+      bambuLaunchLog?: string;
+      browserCdp?: boolean;
+      /** F-185-T04 (tests only): coding jobs run a fake agent that writes each start to this file. */
+      codingAgentLog?: string;
+      /** F-185-T04 (tests only): the queue supervisor's open PR count instead of `gh`. */
+      openPrs?: (repo: string) => OpenPrCount;
+    } = {},
   ) {
     this.database = database;
     this.home = home;
+    this.testOpenPrs = test.openPrs;
     if (test.bambuLaunchLog && !home) throw new Error('bambuLaunchLog needs a data home.');
     this.nervous = new ProcessClient(
       new URL('./nervous-process.ts', import.meta.url),
@@ -208,6 +224,7 @@ export class Runtime implements StoreApi {
             home,
             ...(test.bambuLaunchLog ? [`--bambu-launch-log=${test.bambuLaunchLog}`] : []),
             ...(test.browserCdp ? ['--browser-cdp-test'] : []),
+            ...(test.codingAgentLog ? [`--coding-agent-log=${test.codingAgentLog}`] : []),
           ]
         : [database],
       'nervous',
@@ -216,6 +233,11 @@ export class Runtime implements StoreApi {
     // F-148-T02: the service mirrors the brain's thinking list; a brain that ends leaves nothing thinking.
     this.brain.onThinking = (entries) => this.thinkingNow.replace(entries);
     this.brain.child.once('exit', () => this.thinkingNow.clear());
+    // F-138-T02: a refused cloud key is recorded and told to the owner once per streak.
+    if (home) {
+      const auth = authFailures(join(home, AUTH_FAILURES_FILE), (message) => void this.notice(message).catch(() => {}));
+      this.brain.onCloudKey = (ok) => (ok ? auth.succeeded('cloud') : auth.failed('cloud', 'HTTP 401'));
+    }
   }
   private readonly thinkingNow = new ThinkingRegistry();
   /** F-148: the model calls in flight (pilot, role, model, sortie, start), for the dashboard; no prompt or answer. */
@@ -740,9 +762,27 @@ export class Runtime implements StoreApi {
       );
     return this.toolsClient;
   }
+  private alertPoller?: AlertPoller;
+  /** F-122-T04: reads each configured alert producer at its interval and hands every read to the ledger. */
+  startAlerts(everyMs = 5_000): void {
+    const home = this.home;
+    if (!home || this.alertPoller) return;
+    this.alertPoller = new AlertPoller({
+      producers: () => readConfig(home).alerts?.producers ?? [],
+      read: (p) =>
+        readGrantedAlerts(p, { externalTools: () => this.externalTools(), toolsProcess: () => this.toolsProcess() }),
+      ingest: (server, read) =>
+        this.nervous.call('alerts.ingest', { instance: server, ...read, language: readConfig(home).language }),
+    });
+    this.alertPoller.start(everyMs);
+  }
   /** F-147: the coordinator's live index for the dashboard card, through the read grants and the tools process. */
   modules(): Promise<ModuleRow[]> {
-    return readModules({ home: this.home, toolsProcess: () => this.toolsProcess() });
+    return readModules({
+      home: this.home,
+      toolsProcess: () => this.toolsProcess(),
+      alertReads: async () => (await this.nervous.call('alerts.reads')) as { instance: string; okAt: string | null }[],
+    });
   }
   async setModule(id: string, on: boolean): Promise<ModuleRow[]> {
     if (!this.home) throw new Error('No NERV home: modules live in its config.json.');
@@ -776,6 +816,10 @@ export class Runtime implements StoreApi {
   }
   liveIndexRecord(ref: unknown): Promise<LiveIndexRecordView> {
     return readLiveIndexRecord({ home: this.home, toolsProcess: () => this.toolsProcess() }, ref);
+  }
+  /** F-164-T11: a step's open proposals, from the live index. */
+  liveIndexProposals(ref: unknown): Promise<LiveIndexProposalsView> {
+    return readLiveIndexProposals({ home: this.home, toolsProcess: () => this.toolsProcess() }, ref);
   }
   /** F-164-T25: the solution's areas in order with progress, from the live index. */
   liveIndexAreas(): Promise<LiveIndexAreasView> {
@@ -1673,10 +1717,72 @@ export class Runtime implements StoreApi {
     const q = (this.queueStore ??= new QueueStore(this.healthDb!));
     return readQueueNext({ home: this.home, toolsProcess: () => this.toolsProcess() }, q, queue);
   }
+  private readonly testOpenPrs?: (repo: string) => OpenPrCount;
+  private queueSupervisorValue?: QueueSupervisor;
+  /**
+   * F-185-T04: the queue supervisor (docs/design/F-185-T04.md): cards through this runtime's gate, steps started in the
+   * nervous process over `queue.startStep`, on the same connection as the order draft.
+   */
+  private queueSupervisor(): QueueSupervisor {
+    if (this.queueSupervisorValue) return this.queueSupervisorValue;
+    this.orderDrafts();
+    const db = this.healthDb!;
+    const home = this.home;
+    const config = () => (home ? readConfig(home) : undefined);
+    this.queueSupervisorValue = new QueueSupervisor({
+      db,
+      settings: () => this.forecastSettings().get(),
+      nodes: async () => {
+        const view = await this.liveIndexGraph();
+        return view.state === 'ready' ? view.graph.nodes : null;
+      },
+      repos: () => (config()?.codingRepos ?? []).map((r) => r.id),
+      queueRunner: () => config()?.queueRunner ?? DEFAULT_QUEUE_RUNNER,
+      localModel: () => config()?.models?.local?.model,
+      language: () => ownerLanguage(home),
+      note: (ref) => {
+        const n = this.stepNotes()
+          .list()
+          .find((x) => x.ref === ref);
+        return n && `The owner's note on this step (${n.updated.slice(0, 10)}): ${n.text}`;
+      },
+      approval: (id) =>
+        (db.prepare('SELECT decision, expires FROM approvals WHERE id = ?').get(id) as
+          { decision: string | null; expires: string } | undefined) ?? null,
+      act: (action) => this.act(action),
+      startStep: (params) => this.nervous.call('queue.startStep', { ...params }) as Promise<StartStepReply>,
+      openPrs: this.testOpenPrs ?? ((repo) => countOpenPrs(repo, (a) => ghList(a, 5_000))),
+      ...(config()?.queueOpenPrLimit !== undefined ? { prLimit: config()!.queueOpenPrLimit! } : {}),
+    });
+    return this.queueSupervisorValue;
+  }
+  /** F-185-T04: the service ticks the queue supervisor every minute (`serve` only). */
+  startQueueSupervisor(everyMs = 60_000): void {
+    this.queueSupervisor().start(everyMs);
+    void this.queueSupervisor()
+      .tick()
+      .catch(() => console.error('Queue supervisor tick failed.'));
+  }
+  /**
+   * F-185-T04: the owner saved the forecast settings: the supervisor ticks at once; only a changed queue count lets a
+   * declined or expired card be asked again.
+   */
+  queuesSaved(countChanged: boolean): Promise<void> {
+    return countChanged ? this.queueSupervisor().saved() : this.queueSupervisor().tick();
+  }
   private stallLedger?: StallLedger;
   private stallTimer?: NodeJS.Timeout;
+  /** F-191-T17: whether this base is the active main (coordinator lease); set by startStallWatch. */
+  private stallAuthority?: (() => boolean) & { close(): void };
   /** F-191-T01: one check for stalled work; each stall due goes to the owner once, together (src/stall-watch.ts). */
-  checkStalls(now = new Date()): Promise<string[]> {
+  async checkStalls(now = new Date()): Promise<string[]> {
+    // F-191-T17: only the active main checks and says stalls; a standby would read the same sources and say them twice.
+    if (this.stallAuthority && !this.stallAuthority()) return [];
+    // A base with no coordinator state of its own keeps quiet while another base is the main one and online, as Telegram.
+    if (this.stallAuthority) {
+      const main = await this.mainBase();
+      if (main && !main.self && main.online) return [];
+    }
     this.orderDrafts();
     const db = this.healthDb!;
     const timeZone = this.scheduleSettings().timeZone;
@@ -1700,8 +1806,15 @@ export class Runtime implements StoreApi {
       now,
     });
   }
-  /** F-191-T01: the stall check every 5 minutes, one at a time. */
-  startStallWatch(everyMs = 5 * 60_000) {
+  /** F-191-T16: the stalls said, for Your turn, in the page's language. */
+  stalls(language: 'en' | 'it', now = new Date()): StallsView {
+    this.orderDrafts();
+    const ledger = (this.stallLedger ??= new StallLedger(this.healthDb!));
+    return stallsView(ledger, language, { now, timeZone: this.scheduleSettings().timeZone });
+  }
+  /** F-191-T01: the stall check every 5 minutes, one at a time; F-191-T17: while `authority` says this base is the main. */
+  startStallWatch(authority: (() => boolean) & { close(): void }, everyMs = 5 * 60_000) {
+    this.stallAuthority = authority;
     let busy = false;
     const tick = () => {
       if (busy) return;
@@ -1738,9 +1851,13 @@ export class Runtime implements StoreApi {
   /** B-118: the child processes are always stopped (bounded by ProcessClient.close), even when a step before throws. */
   async close() {
     try {
+      this.queueSupervisorValue?.stop();
+      this.queueSupervisorValue = undefined;
       if (this.stallTimer) clearInterval(this.stallTimer);
       this.stallTimer = undefined;
       this.stallLedger = undefined;
+      this.stallAuthority?.close();
+      this.stallAuthority = undefined;
       this.healthDb?.close();
       this.healthDb = undefined;
       this.orderDraftStore = undefined;
@@ -1749,6 +1866,7 @@ export class Runtime implements StoreApi {
       this.reviewMarkStore = undefined;
       this.workshopViewStore = undefined;
       this.requestQueue.close();
+      this.alertPoller?.stop();
       this.instrumentalityController.stopTimers();
       this.peersController.stopTimers();
       this.approvalsController.stopTimers();

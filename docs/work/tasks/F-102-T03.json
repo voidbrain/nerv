@@ -48,6 +48,7 @@
     "baselineAgentHours": 0.75,
     "estimateAgentHours": 0.75
   },
+  "category": "code",
   "areas": [
     "updates-and-reliability"
   ]

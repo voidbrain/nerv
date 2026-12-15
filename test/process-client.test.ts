@@ -118,7 +118,13 @@ test('B-126: the real nervous child reports its start-up steps before READY', as
   });
   try {
     await c.call('runtime.ping');
-    assert.deepEqual(steps, ['modules loaded', 'opening the database', 'first scheduler tick']);
+    // F-185-T04: the nervous child recovers interrupted jobs before its first tick.
+    assert.deepEqual(steps, [
+      'modules loaded',
+      'opening the database',
+      'recovering interrupted jobs',
+      'first scheduler tick',
+    ]);
   } finally {
     await c.close();
     rmSync(dir, { recursive: true, force: true });

@@ -118,6 +118,17 @@ test('B-282: a step never starts before its blocker, even one placed after it', 
   assert.equal(by['alpha:C']!.start, by['alpha:A']!.end, 'the rest keeps its order');
 });
 
+test('B-314: a Pinned step that waits on an unpinned one starts at its real forecast start, never now', () => {
+  // P is pinned (the Timeline's Pinned row) and waits on Q, which is not; the row is drawn from P's start.
+  const nodes = [node('P', { placement: 1, pinned: true, dependsOn: ['alpha:Q'] }), node('Q', { placement: 2 })];
+  const f = forecast(nodes, { queues: 1, hoursPerDay: 8 }, flat, now);
+  const by = Object.fromEntries(f.items.map((i) => [i.id, i]));
+  assert.equal(by['alpha:P']!.pinned, true);
+  assert.equal(by['alpha:Q']!.start, now, 'the prerequisite runs first');
+  assert.equal(by['alpha:P']!.start, by['alpha:Q']!.end, 'the Pinned step starts when its prerequisite lands');
+  assert.ok(by['alpha:P']!.start > now, 'not drawn from now');
+});
+
 test("F-170-T02: the owner's steps go into 30-minute evening sessions; a step with no estimate makes what follows 'at least'", () => {
   const nodes = [
     node('O1', { placement: 1, ownerKind: 'check', agentHours: 0, ownerHours: 0.25 }),

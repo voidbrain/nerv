@@ -117,6 +117,10 @@ const note = (c: RouteChange | undefined) => {
 };
 const configured = () =>
   watch.configure({ local: !!models.local, cloud: !!models.cloud?.enabled && !!key }).forEach(note);
+/** F-138-T02: the cloud key's outcome goes to the service, which records it and tells the owner of a refusal once. */
+function reportCloudKey(ok: boolean): void {
+  if (process.connected) process.send?.({ nerv: 'auth', credential: 'cloud', ok });
+}
 /** complete() with the outcome recorded against the route it used; a configuration error (no route) is not an outage. */
 async function run(ask: Ask, m: Models): Promise<Reply> {
   let route;
@@ -168,9 +172,11 @@ async function run(ask: Ask, m: Models): Promise<Reply> {
     });
     note(watch.record(route, true));
     if (route === 'local' && modelName) lastLocalUse.set(modelName, Date.now());
+    if (route === 'cloud') reportCloudKey(true);
     return reply;
   } catch (e) {
     if (e instanceof ModelError) note(watch.record(route, false, e.message));
+    if (route === 'cloud' && e instanceof ModelError && e.credentialRefused) reportCloudKey(false);
     throw e;
   } finally {
     lease?.release();
