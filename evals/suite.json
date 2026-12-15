@@ -163,6 +163,7 @@
         "test/workshop-eva-area.browser.mjs",
         "test/workshop-explain.browser.mjs",
         "test/workshop-header.browser.mjs",
+        "test/workshop-top.browser.mjs",
         "test/workshop-highlight-switch.browser.mjs",
         "test/workshop-highlight.browser.mjs",
         "test/workshop-kept-focus.browser.mjs",
