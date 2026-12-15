@@ -1,4 +1,5 @@
 import { Component, computed, DestroyRef, inject, signal } from '@angular/core';
+import { BxSwipeConfirm } from '@voidbrain/bricks/components';
 import { expiresIn, needCards, type NeedCard } from '../../src/needs-view.ts';
 import { Language } from './language.ts';
 import { LiveFeed } from './live-feed.ts';
@@ -15,7 +16,7 @@ type Decision = 'approve' | 'reject' | 'edit' | 'use-fix';
  */
 @Component({
   selector: 'nerv-needs-panel',
-  imports: [Panel],
+  imports: [Panel, BxSwipeConfirm],
   host: { '(document:keydown)': 'key($event)' },
   template: `
     <nerv-panel [heading]="t().ndTitle" headingId="dash-needs" id="needs">
@@ -74,7 +75,17 @@ type Decision = 'approve' | 'reject' | 'edit' | 'use-fix';
           }
           <p class="nd-acts">
             @if (c.kind === 'single') {
-              <button type="button" class="nd-btn nd-primary" [disabled]="busy()" aria-keyshortcuts="a" (click)="decide([c.id], 'approve')">{{ t().ndApprove }}</button>
+              @if (c.land) {
+                <!-- F-191-T10: on a phone the Land card is a swipe (Bricks), its button the tap; Approve on a wide screen. -->
+                <bx-swipe-confirm
+                  class="nd-swipe"
+                  [label]="t().ndLand.replace('{pr}', '#' + c.land)"
+                  [hint]="t().ndSwipeLand"
+                  [disabled]="busy()"
+                  (confirm)="decide([c.id], 'approve')"
+                />
+              }
+              <button type="button" class="nd-btn nd-primary" [class.nd-wide]="c.land" [disabled]="busy()" aria-keyshortcuts="a" (click)="decide([c.id], 'approve')">{{ t().ndApprove }}</button>
               <button type="button" class="nd-btn" [disabled]="busy()" (click)="decide([c.id], 'edit')">{{ t().ndEditMisato }}</button>
               <button type="button" class="nd-btn nd-danger" [disabled]="busy()" aria-keyshortcuts="r" (click)="decide([c.id], 'reject')">{{ t().ndReject }}</button>
             } @else {
@@ -110,6 +121,19 @@ type Decision = 'approve' | 'reject' | 'edit' | 'use-fix';
     }
     .nd-card[data-pattern='orange'] {
       border-left-color: var(--warn);
+    }
+    /* F-191-T10: the Land card's swipe shows on a phone only, where it stands in for Approve once. */
+    .nd-swipe {
+      display: none;
+    }
+    @media (max-width: 640px) {
+      .nd-swipe {
+        display: block;
+        margin-block-end: 6px;
+      }
+      .nd-wide {
+        display: none;
+      }
     }
     .nd-card.nd-armed {
       outline: 2px solid var(--warn);
