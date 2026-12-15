@@ -4,7 +4,7 @@
   "parent": "B-380",
   "title": "Settle tools/verification.mjs: carry the B-155-T03 JSDoc into the template, or mark the file forked",
   "goal": "Settle tools/verification.mjs: carry the B-155-T03 JSDoc into the template, or mark the file forked",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "check-harness --strict matches the template: the JSDoc NERV added to the copied tools/verification.mjs (B-155-T03) is either released in 🦺 Harness core/tools/verification.mjs or the file moves to forked with its base"
   ],
