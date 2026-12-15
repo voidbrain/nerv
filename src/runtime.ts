@@ -86,6 +86,7 @@ import {
   readLiveIndexSearch,
   readModules,
   readAgenda,
+  readQueueConfirm,
   readQueueNext,
   readQueuePreview,
   type AgendaView,
@@ -95,7 +96,7 @@ import {
 import { localClock } from './brief.ts';
 import { setModuleOn, type ModuleRow } from './modules.ts';
 import { regrantChangedTools, type RegrantResult } from './tools-regrant.ts';
-import { connect as connectMcp } from './mcp.ts';
+import { connectWithToken } from './mcp-token.ts';
 import { AlertPoller, readGrantedAlerts } from './alert-poller.ts';
 import type {
   LiveIndexGraphQuery,
@@ -161,7 +162,7 @@ import { ForecastSettingsStore } from './forecast-settings-store.ts';
 import { LiveIndexCache } from './live-index-cache.ts';
 import { LandingZoneReader, type LandingZoneView } from './landing-zone.ts';
 import { PrStateReader, type PrStateView } from './pr-state.ts';
-import { QueueStore, type QueueNext, type ServedQueueBatch } from './queue-store.ts';
+import { QueueStore, type QueueBatch, type QueueNext, type ServedQueueBatch } from './queue-store.ts';
 import { QueueSupervisor, type StartStepReply } from './queue-supervisor.ts';
 import { DEFAULT_QUEUE_RUNNER } from './queue-runs.ts';
 import { countOpenPrs, ghList } from './open-prs.ts';
@@ -793,7 +794,7 @@ export class Runtime implements StoreApi {
     const res = await regrantChangedTools({
       home: this.home,
       listTools: async (srv) => {
-        const c = connectMcp(srv);
+        const c = connectWithToken(this.home!, srv);
         try {
           return await c.listTools();
         } finally {
@@ -1713,6 +1714,15 @@ export class Runtime implements StoreApi {
     const q = (this.queueStore ??= new QueueStore(this.healthDb!));
     return readQueueNext({ home: this.home, toolsProcess: () => this.toolsProcess() }, q, queue);
   }
+  /** F-170-T15: the queue state, for the night queues' settings and drafts. */
+  queues(): QueueStore {
+    this.orderDrafts();
+    return (this.queueStore ??= new QueueStore(this.healthDb!));
+  }
+  /** F-170-T15: Confirm batch, packed by the hours the live index gives the drafts. */
+  queueConfirm(queue: number): Promise<QueueBatch> {
+    return readQueueConfirm({ home: this.home, toolsProcess: () => this.toolsProcess() }, this.queues(), queue);
+  }
   private readonly testOpenPrs?: (repo: string) => OpenPrCount;
   private queueSupervisorValue?: QueueSupervisor;
   /**
@@ -1788,7 +1798,8 @@ export class Runtime implements StoreApi {
       jobs: () => this.codingJobList(),
       health: () => this.liveIndexHealth(),
       queueAgents: () => this.queueBatches().flatMap((b) => (b.agent ? [b.agent] : [])),
-      settings: () => this.forecastSettings().get(),
+      // F-170-T15: the night queues live in the queue state, beside the settings.
+      settings: () => ({ ...this.forecastSettings().get(), nights: this.queues().nightPlans() }),
       allowlist: () => (this.home ? (readConfig(this.home).codingRepos ?? []) : []).map((r) => r.id),
     };
     return checkStalls({

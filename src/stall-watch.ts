@@ -234,7 +234,7 @@ export interface StallSources {
   jobs: () => Promise<CodingJobSummary[]>;
   health: () => Promise<LiveIndexHealthView>;
   queueAgents: () => readonly { since: string; ended: string | null }[];
-  settings: () => Pick<ForecastSettings, 'night' | 'runs'>;
+  settings: () => Pick<ForecastSettings, 'nights' | 'runs'>;
   /** The repositories in the owner's coding allowlist. */
   allowlist: () => string[];
   green?: (repo: string) => Promise<number[]>;

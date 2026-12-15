@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
 import { readConfig } from './config.ts';
 import { transaction } from './sqlite-transaction.ts';
@@ -112,6 +113,26 @@ export class StoreWatch {
         .run('completion:' + sortieId, sortieId, reply);
       this.releaseWatch(now);
       return true;
+    });
+  }
+
+  /**
+   * F-159-T07: a notice a granted tool returned (Blueprints' bom_check), queued with the watch notices so the daily brief
+   * never counts it (`lastBrief`) and quiet hours hold it; the same text on the same day is queued once. False when
+   * it was already queued.
+   */
+  toolNotice(sortieId: string, message: string, now = new Date()): boolean {
+    if (typeof message !== 'string' || !message.trim() || message.length > 4000)
+      throw Error('A notice is 1–4000 characters.');
+    const id = `tool:${now.toISOString().slice(0, 10)}:${createHash('sha256').update(message).digest('hex').slice(0, 32)}`;
+    return transaction(this.host.db, () => {
+      const queued =
+        Number(
+          this.host.db.prepare('INSERT OR IGNORE INTO watch_notices VALUES(?,?,?,NULL)').run(id, sortieId, message)
+            .changes,
+        ) > 0;
+      this.releaseWatch(now);
+      return queued;
     });
   }
 
