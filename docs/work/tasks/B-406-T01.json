@@ -1,0 +1,37 @@
+{
+  "version": 1,
+  "id": "B-406-T01",
+  "parent": "B-406",
+  "title": "Name and fix the coding runner adapter error, then rerun the qwen3.8 coding pack",
+  "goal": "Name and fix the coding runner adapter error, then rerun the qwen3.8 coding pack",
+  "status": "planned",
+  "acceptance": [
+    "A failing test or a scripted reproduction names why the runner adapter fails (profile identity with think off, the runner's own error, or a changed gauntlet-protocol contract); the adapter prints the runner's own error instead of the generic line; the coding pack runs its four cases; then the qwen3.8 coding cases are measured (owner OK for this model given 2026-12-15)."
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "2 h agent",
+    "basis": "Estimated 2026-12-15 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-15",
+    "agentHours": 2
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "models-and-pilots"
+  ]
+}

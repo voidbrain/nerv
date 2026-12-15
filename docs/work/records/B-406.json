@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "B-406",
+  "kind": "bug",
+  "title": "Gauntlet coding and cad-3d runner cases end in an adapter error and skip the rest of the pack",
+  "priority": "P2",
+  "opened": "2026-12-15",
+  "reviewed": "2026-12-15"
+}

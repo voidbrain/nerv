@@ -4,10 +4,11 @@
   "parent": "F-126",
   "title": "Night: qwen3.8 27B with thinking off, gauntlet all",
   "goal": "Night: qwen3.8 27B with thinking off, gauntlet all",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Owner 2026-12-15 in chat: \"test Qwen3.8-27B\" (after asking for the best local coder). The 2026-12-01 run (F-126-T09) with thinking on hit the case time limit on seven packs, so this run turns thinking off (profile qwen3.8-27b-q4km-8192-out4096-nothink.json)",
-    "gauntlet all on a quiet Mac (load under 8, caffeinate), results added to docs/evaluations/2026-11-26-f126-t02-gemma4-26b-gauntlet.md beside qwen3-coder:30b and inkling-2-mini, coding, code-review and multi-step-agent compared first"
+    "gauntlet all on a quiet Mac (load under 8, caffeinate), results added to docs/evaluations/2026-11-26-f126-t02-gemma4-26b-gauntlet.md beside qwen3-coder:30b and inkling-2-mini, coding, code-review and multi-step-agent compared first",
+    "2026-12-15 night, 01:13 to 01:51: run done, results in docs/evaluations/2026-11-26-f126-t02-gemma4-26b-gauntlet.md (\"Night 2026-12-15\"): thinking off answers every pack in time; 111 passed, 65 failed; coding not measured because of the runner adapter error B-406, so the coding comparison is still open there"
   ],
   "dependsOn": [],
   "resources": [
