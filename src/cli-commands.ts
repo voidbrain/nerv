@@ -1124,7 +1124,7 @@ export async function tryRunCliCommand(
         const effect = opt('effect', 'read'),
           eva = opt('eva', effect === 'read' ? '00' : '01');
         const srv = tools.mcp.find((x) => x.id === server)!;
-        const no = grantRefusal(t, effect, eva, isHttpServer(srv));
+        const no = grantRefusal(t, effect, eva, isHttpServer(srv), server);
         if (no) throw new Error(`${toolName(server, tool)} not granted: ${no}.`);
         saveTools(home, {
           ...tools,

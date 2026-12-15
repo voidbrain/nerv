@@ -11,6 +11,7 @@ import { spawn, type ChildProcess } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { accessSync, constants, statSync } from 'node:fs';
 import { delimiter, dirname, isAbsolute, join } from 'node:path';
+import { BLUEPRINTS_READS, BLUEPRINTS_SERVER } from './blueprints-bom.ts';
 import { effects, type Effect } from './policy.ts';
 
 export interface McpTool {
@@ -213,10 +214,18 @@ export function urlRefusal(value: unknown): string | undefined {
   return 'an https:// url (plain http only on 127.0.0.1 or localhost)';
 }
 /** Why a tool may not be granted with this effect class, or undefined when it may. */
-export function grantRefusal(t: McpTool, effect: string, eva: string, remote = false): string | undefined {
+export function grantRefusal(
+  t: McpTool,
+  effect: string,
+  eva: string,
+  remote = false,
+  server?: string,
+): string | undefined {
   if (!effects.includes(effect as Effect)) return `effect is one of ${effects.join(', ')}`;
   if (effect === 'read' && (t.annotations?.destructiveHint === true || t.annotations?.readOnlyHint === false))
     return 'the server says this tool changes or removes things: it cannot be granted as a read';
+  if (effect === 'read' && server === BLUEPRINTS_SERVER && !BLUEPRINTS_READS.includes(t.name))
+    return `${t.name} is not one of Blueprints' read tools (${BLUEPRINTS_READS.join(', ')}): grant it as a change, so the gate decides each call`;
   // The server's own word that a call may destroy something: every call is the owner's (Pattern Blue).
   if (t.annotations?.destructiveHint === true && effect !== 'irreversible' && effect !== 'physical')
     return 'the server says this tool may destroy or change things for good: grant it as irreversible or physical, so the owner approves each call';

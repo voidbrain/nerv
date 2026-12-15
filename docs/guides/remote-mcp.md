@@ -85,6 +85,19 @@ nerv tools grant coordinator/runway
 
 The full dashboard (open it with `nerv open full`: typing `/full` in the address bar reloads the page and asks to sign in again) then shows a short status card with a link to the Workshop page (`/workshop`, the one planning page, in the same signed-in app and filling the window). The Workshop's Steps tab is the dependency graph read from `work_graph` (`GET /api/live-index/graph`), with Graph, List and Tree views; Order and Charts are its other tabs. List shows every open step marked for you (decisions, checks, purchases, hardware) in queue order, with its project, step and record IDs, kind, area and your hours; a click opens the task panel, which renders the record and links the step's procedure inside NERV, with Open on GitHub beside it. The card also says how old the index's snapshot is and which projects it could not read (their work is unknown, not none). It reads the index through these grants every 5 minutes and on Refresh, and keeps only the last good answer of each read in NERV's database: when a read fails, the page shows that answer with one line on top saying how old it is and why the index could not be read, retries in the background (after 30 seconds, then up to every 5 minutes), and actions that open a PR or a record wait for a fresh index (F-196). The grants: `waiting_on_me` for the snapshot's age and the unreadable projects, `work_graph` for the Workshop, `record_document` for the task panel, `project_health` and `runway` for the Workshop's Summary tab (each project's open steps, agent runway, harness version, last audit and periodic reviews, an overdue one said in words), `gap_review` for its Gap review (proposals only, each with what is wrong, where, the evidence and the project that would fix it; nothing is written from them), `search` for the search box at the top of the Workshop (it finds open records and steps of every project by their text, in any language they are written in, and a result opens the task panel; when nothing matches, New record drafts a record with the query as its title in the project you pick, as one PR to that project behind your Orange card, written only after you approve); `blocked_by` and `record_lookup` are for questions in chat. Until the server and grants exist, the card shows the commands still to run; a grant other than `read` is not used; when the index is not running and no earlier answer is kept, it says so, never that nothing waits.
 
+## Blueprints
+
+🏗️ Blueprints (designs, their parts lists and part files) is an MCP server over stdio on this machine: NERV starts it. Register it under the id `blueprints`, with the absolute paths of its checkout, its data folder and its files folder (and, for `bom_check`, FPVBuddy's MCP address), then grant its three read tools as reads:
+
+```bash
+nerv tools add blueprints node <blueprints-checkout>/src/mcp.ts <data-folder> <files-folder> [<fpvbuddy-mcp-url>]
+nerv tools grant blueprints/blueprint_lookup
+nerv tools grant blueprints/bom_check
+nerv tools grant blueprints/part_file
+```
+
+Misato is then offered them with no card (Pattern Green); what they return is outside text, so the conversation that read it is tainted, as for any MCP tool. Only these three are granted as reads: a tool Blueprints may offer later that changes things (upload, unlink) is refused as a read and can only be granted as a change, so the gate decides each call. `nerv modules` lists it as Blueprints, and `nerv modules off blueprints` turns it off like Grover.
+
 ## Modules
 
 `nerv modules` lists every module with on or off, whether it answers and how many tools it gives Misato: each MCP server, and the built-in packs. FPVBuddy is one module: today it is the built-in FPV pack (batteries, fleet); when the FPVBuddy server is registered as `fpvbuddy` it joins the same switch. Cooking is its own module.
