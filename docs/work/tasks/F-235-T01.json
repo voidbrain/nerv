@@ -1,0 +1,45 @@
+{
+  "version": 1,
+  "id": "F-235-T01",
+  "parent": "F-235",
+  "title": "Map each Workshop card mark and control to bx-work-graph or bx-step-card",
+  "goal": "Map each Workshop card mark and control to bx-work-graph or bx-step-card",
+  "status": "planned",
+  "acceptance": [
+    "Every NERV card mark and control (search marks in titles, List row recap, start tooltips, working and queue marks, waiting stripes, Eva skin, move buttons, Select checkbox, card menu, category icon, lineage) is mapped to bx-work-graph or bx-step-card inputs; each gap is a 🧱 Bricks step"
+  ],
+  "dependsOn": [
+    "F-164-T46",
+    "bricks:F-031-T02"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "4 h agent",
+    "basis": "Estimated 2026-12-15 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-15",
+    "agentHours": 4
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 1734,
+      "note": "recorded"
+    }
+  ],
+  "areas": [
+    "workshop-and-planning"
+  ]
+}

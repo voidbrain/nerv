@@ -36,7 +36,7 @@
 - Tools carrying `removes` stay intent-checked (`intentChecked` in `src/policy.ts`) and always go to Casper; no verdict means the owner decides, a reject refuses it. Green is not a licence for side tasks: Misato's prompt forbids changing anything the request does not ask for.
 - Casper gets the last three conversation exchanges (`earlier`) as data; peer seats get the request alone. For `kaji.run`, Casper, consultant, and pilots get `baseNames` as data. Peer seats wire via `Runtime.usePeerSeats`; the gate waits only for Casper and veto seats (shadow votes record `ballot.shadow` without changing outcomes).
 - On restart, open Misato sorties not waiting for owner approval are closed as interrupted (`Runtime.closeInterrupted`); sorties waiting for approval resume normally.
-- MCP tools are deny-by-default (`tools.grants`, reads only until `EVA-03` sandboxing ships). An offered tool outside `tools.grants` returns to Misato as invalid, never as an owner card.
+- MCP tools are deny-by-default (`tools.grants`, reads only until `EVA-03` sandboxing ships). An offered tool outside `tools.grants` returns to Misato as invalid, never as an owner card. One read grant writes (F-159-T07): a granted `blueprints` `bom_check` queues its `inbox` text as a watch notice (`inbox.notice`: outside the daily brief's `lastBrief`, held by quiet hours, once a day per text), prefixed `Blueprints:` because the text is the server's; a call made for another base (`runtime-peers`) delivers nothing. No other tool's answer reaches the inbox.
 
 ## Context provenance & proactive planner binding
 

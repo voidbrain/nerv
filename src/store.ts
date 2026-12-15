@@ -1,4 +1,4 @@
-import { QueueStore, type ServedQueueBatch } from './queue-store.ts';
+import { QueueStore, type PastQueueBatch, type ServedQueueBatch } from './queue-store.ts';
 import { OrderDraftStore, PositionsDraftStore, WorkshopViewStore } from './order-draft.ts';
 import { StepNoteStore } from './step-notes.ts';
 import { ReviewMarkStore } from './review-marks.ts';
@@ -272,8 +272,9 @@ export class Store {
           )
           .run(randomUUID(), message, new Date().toISOString()),
       sessionLimits: this.sessionLimits,
+      packageAllowlist: () => readConfig(home).codingPackages ?? [],
       // F-185-T04: the nervous process writes a queue job's end, never the supervisor.
-      onJobEnd: (runId, state, reason) => this.queues().grants.endJob(runId, state, reason),
+      onJobEnd: (runId, state, reason, end) => this.queues().grants.endJob(runId, state, reason, new Date(), end),
       proposePr: (proposal) => this.proposeCodingPr(proposal),
     });
     return this.codingJobsValue;
@@ -571,6 +572,9 @@ export class Store {
   }
   watchPoll(now = new Date()): number {
     return this.watchController.watchPoll(now);
+  }
+  toolNotice(sortieId: string, message: string, now = new Date()): boolean {
+    return this.watchController.toolNotice(sortieId, message, now);
   }
   /** Same-connection writes plus external SQLite commits, without scanning events or running integrity checks. */
   dashboardRevision(): string {
@@ -1255,6 +1259,10 @@ export class Store {
   /** F-181-T07: each queue's latest batch, for the batch river; F-185-T14 with its closing and the report before. */
   queueBatches(): ServedQueueBatch[] {
     return this.queues().served();
+  }
+  /** F-181-T31: the batches before each queue's latest that ended in the last day, for the River's past. */
+  queuePast(): PastQueueBatch[] {
+    return this.queues().past();
   }
   private orderDraftStore?: OrderDraftStore;
   /** F-164: a step's record Markdown for the task panel, from config.json `codingRepos`. */

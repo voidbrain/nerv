@@ -6,6 +6,7 @@ import { sortieRef } from './brief.ts';
 import { recordedMilestones } from './milestones.ts';
 import { ROUTE_NAME } from './route-health.ts';
 import type { RouteName } from './model.ts';
+import { enteredChronicleLine } from './update-notes.ts';
 /**
  * The base chronicle (F-054): one entry per local day, built only from milestones the agency recorded, never from a
  * model, so it cannot invent anything. This is the Simple version; the Eva retelling (F-054-T02) works from the same
@@ -29,7 +30,8 @@ export type MilestoneKind =
   | 'base.back'
   | 'route.down'
   | 'route.back'
-  | 'pilot.promoted';
+  | 'pilot.promoted'
+  | 'nerv.updated';
 export interface Milestone {
   /** When it happened, ISO 8601. */
   at: string;
@@ -59,6 +61,7 @@ const KINDS = new Set<MilestoneKind>([
   'route.down',
   'route.back',
   'pilot.promoted',
+  'nerv.updated',
 ]);
 /** The owner's local calendar date of an instant. */
 export function localDay(at: string, timeZone: string): string {
@@ -97,6 +100,7 @@ const words = {
       'route.down': (m: Milestone) => `The ${m.subject} went down.`,
       'route.back': (m: Milestone) => `The ${m.subject} came back after ${m.detail} min.`,
       'pilot.promoted': (m: Milestone) => `Pilot ${m.subject} promoted: ${m.detail.replace('>', ' to ')}.`,
+      'nerv.updated': (m: Milestone) => enteredChronicleLine(m.subject, m.detail, 'en'),
     },
   },
   it: {
@@ -116,6 +120,7 @@ const words = {
       'route.down': (m: Milestone) => `La ${m.subject} è caduta.`,
       'route.back': (m: Milestone) => `La ${m.subject} è tornata dopo ${m.detail} min.`,
       'pilot.promoted': (m: Milestone) => `Il pilota ${m.subject} è promosso: ${m.detail.replace('>', ' a ')}.`,
+      'nerv.updated': (m: Milestone) => enteredChronicleLine(m.subject, m.detail, 'it'),
     },
   },
 };
@@ -558,6 +563,8 @@ export function gatherMilestones(db: DatabaseSync, root?: string): Milestone[] {
     const source = `milestone:${r.id}`;
     if (r.kind === 'pilot.promoted')
       out.push({ at: r.at, kind: r.kind, subject: clip(r.label || r.subject, 40), detail: r.detail, source });
+    else if (r.kind === 'nerv.updated')
+      out.push({ at: r.at, kind: r.kind, subject: r.subject.slice(0, 7), detail: r.detail, source });
     else if (r.kind === 'route.down' || r.kind === 'route.back')
       out.push({
         at: r.at,
