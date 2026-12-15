@@ -135,6 +135,8 @@ async function setup(pushReplyMs = 0) {
       store.tick();
       await until(() => push.received.length === before + 1);
       const id = store.inboxPage(0, 20).items.find((i) => i.message.includes(title))!.id;
+      // B-281: the send is recorded once the push service has answered; wait for the record, not the service's count.
+      await until(() => store.deliveryState(id).push?.state === 'sent');
       return { id, payload: push.received.at(-1)! };
     },
     state: (id: string) => store.deliveryState(id).push?.state,
