@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
-import { describe, it } from 'node:test';
+import { describe, it, mock } from 'node:test';
 import {
   ApiCreditSpend,
   createClaudeSdkRunner,
@@ -278,6 +278,37 @@ describe('F-213-T02: a queue step on the Claude Agent SDK, billed to the API cre
       })();
     await assert.rejects(createClaudeSdkRunner({ ...deps, query })('/tmp/wt', 'p', new AbortController().signal));
     assert.deepEqual(spend.usedOn('2026-12-13'), { settled: 0.3, held: 0 });
+  });
+
+  it('B-383, B-387: requests still in flight after the 15 s wait leave the reservation unsettled', async () => {
+    const { deps, spend, credit } = setup({ cost: 0.3 });
+    const grant = credit.grant;
+    // A request that never ends: the proxy never goes idle.
+    credit.grant = async (budgetUsd: number) => ({
+      ...(await grant(budgetUsd)),
+      idle: () => new Promise<void>(() => {}),
+    });
+    const query: SdkQuery = () =>
+      (async function* () {
+        yield* [] as never[];
+        throw new Error('network down');
+      })();
+    mock.timers.enable({ apis: ['setTimeout'] });
+    try {
+      const run = createClaudeSdkRunner({ ...deps, query })('/tmp/wt', 'p', new AbortController().signal);
+      const failed = assert.rejects(run, (e: Error & { spend?: unknown }) => {
+        assert.deepEqual(e.spend, { tokens: 1160, costUsd: 0.3, unsettledUsd: 1 });
+        return true;
+      });
+      for (let i = 0; i < 20; i++) {
+        await new Promise((r) => setImmediate(r));
+        mock.timers.tick(15_000);
+      }
+      await failed;
+    } finally {
+      mock.timers.reset();
+    }
+    assert.deepEqual(spend.usedOn('2026-12-13'), { settled: 1, held: 0 });
   });
 
   it('B-387: a timed-out job settles its reservation to its real usage, zero when none is known', async () => {
