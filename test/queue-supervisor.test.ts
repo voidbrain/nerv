@@ -9,8 +9,9 @@ import { EvaJobs } from '../src/eva-jobs.ts';
 import type { WorkGraphNode } from '../src/live-index.ts';
 import { DEFAULT_QUEUE_RUNNER, type QueueRun } from '../src/queue-runs.ts';
 import { approveStartBatch, QUEUE_PROMPT, type StartBatchCard } from '../src/queue-start.ts';
+import type { JobEndCause } from '../src/queue-grants.ts';
 import { QueueStore } from '../src/queue-store.ts';
-import { QueueSupervisor, type StartStepReply } from '../src/queue-supervisor.ts';
+import { QueueSupervisor, type QueueSupervisorDeps, type StartStepReply } from '../src/queue-supervisor.ts';
 import type { AllowanceSnapshot } from '../src/usage-allowance.ts';
 
 const node = (id: string, extra: Partial<WorkGraphNode> = {}): WorkGraphNode =>
@@ -75,7 +76,7 @@ function harness(
   const notes: string[] = [];
   let startFails: string | null = null;
   const nodes = options.nodes ?? [node(A1), node(A2), node(B1), node(B2)];
-  const supervisor = new QueueSupervisor({
+  const deps: QueueSupervisorDeps = {
     db,
     settings: () => settings,
     nodes: async () => nodes,
@@ -104,15 +105,20 @@ function harness(
     notify: (message) => notes.push(message),
     allowances: () => options.allowances ?? [],
     now: () => clock,
-  });
+  };
+  const supervisor = new QueueSupervisor(deps);
   const approve = (i: number) =>
     approveStartBatch(
       { grants: queues.grants, queues, count: settings.queues ?? 0 },
       cards[i]!.args as unknown as Record<string, unknown>,
       cards[i]!.id,
     );
-  const endJob = (jobId: string, state: 'ended' | 'failed' = 'ended', reason = 'invented outcome') =>
-    queues.grants.endJob(jobId, state, reason, clock);
+  const endJob = (
+    jobId: string,
+    state: 'ended' | 'failed' = 'ended',
+    reason = 'invented outcome',
+    end: { cause?: JobEndCause; resetAt?: string } = {},
+  ) => queues.grants.endJob(jobId, state, reason, clock, end);
   return {
     db,
     queues,
@@ -122,6 +128,7 @@ function harness(
     fakes,
     starts,
     notes,
+    deps,
     supervisor,
     approve,
     endJob,
@@ -493,5 +500,91 @@ describe('F-221-T01 QueueSupervisor: run failures (F-164-T92)', () => {
     await h.supervisor.tick();
     assert.deepEqual(h.starts[1], { queue: 1, batch: 1, step: A1, approval: 'ap-1', retry: true });
     assert.equal(h.status(1).state, 'running');
+  });
+});
+
+describe('F-221-T01 review: what the job’s own end says comes first', () => {
+  const approved = async (h: ReturnType<typeof harness>) => {
+    h.queues.freeze(1, [A1, A2]);
+    await h.supervisor.tick();
+    h.approve(0);
+    await h.supervisor.tick();
+  };
+  const reset = '2030-01-08T12:00:00.000Z';
+
+  it('a limited session that resumes itself is never retried by the queue, and nobody is asked to act', async () => {
+    const h = harness({ queues: 1 });
+    await approved(h);
+    h.endJob('job-1', 'failed', 'Coding job job-1 stopped at its usage limit; session sess-1 resumes once', {
+      cause: 'session-resume',
+      resetAt: reset,
+    });
+    await h.supervisor.tick();
+    assert.equal(h.status(1).state, 'waiting');
+    assert.match(h.status(1).wait!, /resumes on its own/);
+    h.advance(4 * 3_600_000);
+    await h.supervisor.tick();
+    await h.supervisor.tick();
+    assert.equal(h.starts.length, 1, 'one run on the repository: the session’s own resume');
+    assert.equal(h.notes.length, 0);
+  });
+
+  it('a job the owner stopped is never retried and sends no message', async () => {
+    const h = harness({ queues: 1 });
+    await approved(h);
+    h.endJob('job-1', 'failed', 'cancelled: Cancelled before completion', { cause: 'cancelled' });
+    await h.supervisor.tick();
+    await h.supervisor.tick();
+    assert.equal(h.starts.length, 1);
+    assert.equal(h.notes.length, 0);
+    assert.notEqual(h.status(1).state, 'stuck');
+  });
+
+  it('the cause on the job row wins over words in the reason (an agent summary saying ENOENT is a crash)', async () => {
+    const h = harness({ queues: 1 });
+    await approved(h);
+    h.endJob('job-1', 'failed', 'failed: tests fail ENOENT fixture', { cause: 'crash' });
+    await h.supervisor.tick();
+    assert.deepEqual(h.starts[1], { queue: 1, batch: 1, step: A1, approval: 'ap-1', retry: true });
+    assert.equal(h.notes.length, 0);
+  });
+
+  it('a Stuck queue’s message is sent once, also across a restart of the supervisor', async () => {
+    const h = harness({ queues: 1 });
+    await approved(h);
+    h.endJob('job-1', 'failed', 'setup: claude is not installed or not on PATH (claude)', { cause: 'runner-missing' });
+    await h.supervisor.tick();
+    assert.equal(h.notes.length, 1);
+    assert.match(h.notes[0]!, /save the queue count/, 'what the owner does today, not a Resume button');
+    assert.doesNotMatch(h.notes[0]!, /Resume/);
+    const notes: string[] = [];
+    const again = new QueueSupervisor({ ...h.deps, notify: (m) => notes.push(m) });
+    await again.tick();
+    await again.tick();
+    assert.equal(notes.length, 0);
+    assert.equal(again.status().find((s) => s.queue === 1)!.state, 'stuck');
+  });
+
+  it('a limit’s reset kept on the job row holds across a restart and after the snapshot no longer shows it', async () => {
+    const h = harness({ queues: 1 });
+    await approved(h);
+    h.endJob('job-1', 'failed', 'claude exit 1: Claude AI usage limit reached', { cause: 'quota', resetAt: reset });
+    const again = new QueueSupervisor({ ...h.deps, allowances: () => [] });
+    await again.tick();
+    assert.equal(again.status().find((s) => s.queue === 1)!.state, 'waiting');
+    assert.equal(h.starts.length, 1);
+    h.advance(3 * 3_600_000);
+    await again.tick();
+    assert.equal(h.starts.length, 2);
+  });
+
+  it('saving the queue count after Stuck asks for a new start card', async () => {
+    const h = harness({ queues: 1 });
+    await approved(h);
+    h.endJob('job-1', 'failed', 'setup: claude is not installed or not on PATH (claude)', { cause: 'runner-missing' });
+    await h.supervisor.tick();
+    assert.equal(h.cards.length, 1);
+    await h.supervisor.saved();
+    assert.equal(h.cards.length, 2);
   });
 });
