@@ -154,7 +154,13 @@ test('F-193-T02 review: a cancelled or failed run cancels its open pieces; appro
     store.move(run, 'd', 'coding');
     store.move(run, 'd', 'failed', { reason: 'uncertain_effect' });
     store.setRunStatus(run, end);
-    assert.deepEqual(status(store, run), { a: 'approved', b: 'cancelled', c: 'cancelled', d: 'failed', e: 'cancelled' });
+    assert.deepEqual(status(store, run), {
+      a: 'approved',
+      b: 'cancelled',
+      c: 'cancelled',
+      d: 'failed',
+      e: 'cancelled',
+    });
     const b = store.run(run)!.chunks.find((c) => c.chunkId === 'b')!;
     assert.equal(b.mutationStartedAt !== null, true, 'the started mutation stays on record');
     assert.equal(store.run(run)!.chunks.find((c) => c.chunkId === 'd')!.reason, 'uncertain_effect');

@@ -85,6 +85,30 @@ test(
   },
 );
 
+// Review of #1761: the guard follows the server, not the id it is registered under. A stdio server that names itself
+// blueprints (its initialize answer's serverInfo.name) gets the same refusal under any id.
+test(
+  'F-159-T06 review: Blueprints registered under another id still has only its read tools granted as reads',
+  {
+    timeout: 60000,
+  },
+  async () => {
+    const home = mkdtempSync(join(tmpdir(), 'nerv-blueprints-id-'));
+    const cli = cliIn(home);
+    try {
+      assert.equal((await cli('init')).status, 0);
+      assert.equal((await cli('tools', 'add', 'plans', process.execPath, FAKE)).status, 0);
+      const upload = await cli('tools', 'grant', 'plans/upload');
+      assert.notEqual(upload.status, 0, upload.stdout);
+      assert.match(upload.stderr, /plans\.upload not granted: .*not one of Blueprints' read tools/);
+      const read = await cli('tools', 'grant', 'plans/bom_check');
+      assert.equal(read.status, 0, read.stderr);
+    } finally {
+      rmSync(home, { recursive: true, force: true });
+    }
+  },
+);
+
 /** A fake local model: Misato follows its script; every system prompt (the tools she is offered) is kept. */
 async function model(script: string[]) {
   const systems: string[] = [];
