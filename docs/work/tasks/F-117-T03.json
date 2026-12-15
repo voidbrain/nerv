@@ -44,5 +44,11 @@
   "category": "code",
   "areas": [
     "updates-and-reliability"
+  ],
+  "prs": [
+    {
+      "pr": 1724,
+      "note": "recorded"
+    }
   ]
 }
