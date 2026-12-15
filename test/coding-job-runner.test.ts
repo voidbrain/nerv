@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, it } from 'node:test';
@@ -100,6 +100,49 @@ describe('F-090-T07 coding job from NERV', () => {
     // The lock is released once the job ended.
     const second = store.codingJobs!.start({ repoId: 'sample', agent: 'claude', prompt: 'other' }, sortie);
     await store.codingJobs!.settled(second.jobId);
+  });
+
+  it("F-128-T04: admits each job against its route's window; a refused job reaches the inbox with the numbers and no worktree", async () => {
+    const { root, repo } = makeRepo();
+    // About 50,000 instruction tokens (characters ÷ 4): more than a 40,000-token window holds.
+    writeFileSync(join(repo, 'AGENTS.md'), 'x'.repeat(200_000));
+    const store = new Store(join(root, 'nerv.db'));
+    stores.push(store);
+    const ran: string[] = [];
+    const asked: string[] = [];
+    const inbox: string[] = [];
+    const jobs = new CodingJobs({
+      db: store.db,
+      allowlist: () => [{ id: 'sample', localPath: repo, defaultBranch: 'main' }],
+      runnerFor: (agent) => async () => {
+        ran.push(agent);
+        return { testPassed: true, testSummary: 'ok', tokens: 1, costUsd: 0 };
+      },
+      contextWindow: async (agent, model) => {
+        asked.push(`${agent}:${model}`);
+        return agent === 'opencode' ? 40_000 : agent === 'codex' ? undefined : 200_000;
+      },
+      notify: (message) => inbox.push(message),
+    });
+    const sortie = store.ledger.openSortie('owner', 'x', 'trusted');
+    const refused = jobs.start({ repoId: 'sample', agent: 'opencode', model: 'small:7b', prompt: 'Bump a.txt' }, sortie);
+    assert.equal(await jobs.settled(refused.jobId), undefined);
+    assert.deepEqual(ran, [], 'the agent never ran');
+    assert.equal(existsSync(join(root, 'sample.worktrees', `job-${refused.jobId}`)), false, 'no worktree');
+    assert.equal(inbox.length, 1);
+    assert.match(
+      inbox[0]!,
+      /could not run: Coding route refused: 50,000 instruction tokens \+ 3 task tokens \+ 16,384 headroom need 66,387, but the route's context window holds 40,000/,
+    );
+
+    const unknown = jobs.start({ repoId: 'sample', agent: 'codex', prompt: 'Bump a.txt' }, sortie);
+    await jobs.settled(unknown.jobId);
+    assert.match(inbox[1]!, /could not run: .*context window of codex is not known.*codingContextWindows/);
+
+    const admitted = jobs.start({ repoId: 'sample', agent: 'claude', prompt: 'Bump a.txt' }, sortie);
+    assert.equal((await jobs.settled(admitted.jobId))?.status, 'completed');
+    assert.deepEqual(ran, ['claude']);
+    assert.deepEqual(asked, ['opencode:small:7b', 'codex:undefined', 'claude:undefined']);
   });
 
   it('refuses a repository outside the allowlist, a bad agent, a bad step id and an empty prompt', () => {

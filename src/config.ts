@@ -35,6 +35,7 @@ import { validateVapidSubject } from './push.ts';
 import { validateAlertsConfig, type AlertsConfig } from './alerts.ts';
 import { isLoopbackBase, pairingBase } from './pairing-address.ts';
 import { validateQueueRunner, type RunnerChoice } from './queue-runs.ts';
+import { validateCodingContextWindows, type CodingContextWindows } from './coding-route-window.ts';
 /** telegram.chatId: the one private chat (the owner's) the Aoba bot answers; set by `telegram link`. */
 export interface Config {
   port: number;
@@ -53,6 +54,8 @@ export interface Config {
   codingRepos?: { id: string; localPath: string; defaultBranch: string }[];
   /** F-228-T03: npm packages (`name@1.2.3`) a coding job may get without the owner's tap. */
   codingPackages?: string[];
+  /** F-128-T04: a coding route's context window per agent and model; it wins over the model's reported length. */
+  codingContextWindows?: CodingContextWindows;
   /** F-213-T02: cost caps of claude-sdk jobs on the owner's Console API credit (default DEFAULT_API_CREDIT_CAPS). */
   apiCredit?: ApiCreditCaps;
   pilots?: Pilot[];
@@ -291,6 +294,7 @@ export function readConfig(home: string): Config {
       throw new Error('Invalid codingPackages: a list of npm packages at an exact version, like "left-pad@1.3.0".');
     config.codingPackages = [...list] as string[];
   }
+  if ('codingContextWindows' in raw) config.codingContextWindows = validateCodingContextWindows(raw.codingContextWindows);
   if ('apiCredit' in raw) config.apiCredit = validateApiCredit(raw.apiCredit);
   if ('brief' in raw) {
     const b = raw.brief as Record<string, unknown>;

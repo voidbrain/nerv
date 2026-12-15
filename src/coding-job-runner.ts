@@ -7,6 +7,7 @@ import {
   type AllowedCodingRepo,
   type CodingJobAgentRunner,
   type CodingJobResult,
+  type CodingRoute,
 } from './coding-job.ts';
 import { EvaJobs } from './eva-jobs.ts';
 import { SDK_MODELS } from './claude-sdk-runner.ts';
@@ -55,6 +56,11 @@ export interface CodingJobDeps {
   installPackage?: (input: InstallInput) => Promise<InstallOutcome>;
   /** F-185-T04: hears each run's end (completed: ended; anything else: failed, with why), so a queue job's row ends. */
   onJobEnd?: (runId: string, state: 'ended' | 'failed', reason: string, end?: JobEnd) => void;
+  /**
+   * F-128-T04: the context window each job is admitted against (config first, then the model's reported length);
+   * undefined refuses the job. Absent, jobs run unadmitted (tests that do not exercise admission).
+   */
+  contextWindow?: (agent: CodingJobAgent, model: string | undefined) => Promise<number | undefined>;
   /** F-224: makes the job's Open PR card (once per job); absent, the owner opens it from the job view. */
   proposePr?: (proposal: CodingPrProposal) => void;
 }
@@ -209,6 +215,18 @@ export class CodingJobs {
     return { jobId, approved: location.branch };
   }
 
+  /** F-128-T04: the route a job is admitted against; a window no source knows refuses the job, naming the setting. */
+  private async routeFor(agent: CodingJobAgent, model: string | undefined): Promise<CodingRoute | undefined> {
+    if (!this.deps.contextWindow) return undefined;
+    const contextTokens = await this.deps.contextWindow(agent, model);
+    if (contextTokens === undefined)
+      throw new Error(
+        `Coding route refused: the context window of ${agent}${model ? ' ' + model : ''} is not known; set it in ` +
+          `config.json codingContextWindows.${agent}["${model ?? 'default'}"].`,
+      );
+    return { contextTokens };
+  }
+
   private runningOn(jobId: string): boolean {
     return [...this.recent.values()].some((r) => r.summary.worktreeJob === jobId && r.summary.state === 'running');
   }
@@ -255,12 +273,16 @@ export class CodingJobs {
       output.end();
       this.controllers.delete(runId);
     };
-    const run = runCodingJobInWorktree(
-      { repoId: repo.id, jobId, prompt: input.prompt },
-      this.deps.allowlist(),
-      this.deps.runnerFor(input.agent, input.model),
-      { onOutput: (chunk) => output.append(chunk), signal: controller.signal },
-    ).then(
+    const run = this.routeFor(input.agent, input.model)
+      .then((route) =>
+        runCodingJobInWorktree(
+          { repoId: repo.id, jobId, prompt: input.prompt },
+          this.deps.allowlist(),
+          this.deps.runnerFor(input.agent, input.model),
+          { onOutput: (chunk) => output.append(chunk), signal: controller.signal, ...(route ? { route } : {}) },
+        ),
+      )
+      .then(
       async (res) => {
         freeLease();
         // F-228: a job that asked for a package: the gate, then the install, while the repository lock is held.
