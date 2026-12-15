@@ -144,7 +144,7 @@ const BADGE_TONE: Record<PilotTab, 'info' | 'warn' | 'ok' | 'neutral'> = {
       margin: 0;
       font-size: 14px;
     }
-    /* F-109-T04: the neutral silhouette, the same size on every card, before the call name. */
+    /* The neutral silhouette, the same size on every card, before the call name. */
     .who {
       display: inline-flex;
       align-items: center;
