@@ -4,9 +4,10 @@
   "parent": "F-140",
   "title": "Current cloud spend and limit options",
   "goal": "A short page shows measured spend per route from the usage ledger and proposes daily and monthly limits",
-  "status": "ready",
+  "status": "implemented",
   "acceptance": [
-    "Options for the owner with the measured month so far; unknown usage shown as unknown"
+    "Options for the owner with the measured month so far; unknown usage shown as unknown",
+    "2026-12-14 (Queue N5), implemented on branch feat/f-170-t25-provider-whatif: docs/design/F-140-T01.md gives the measured spend per route and month from the usage ledger (read-only aggregates: local only, no cloud call, 5 records unknown and shown as unknown) and options A to D (cloud off, or monthly and daily limits) for F-140-T02"
   ],
   "dependsOn": [],
   "resources": [
@@ -37,7 +38,12 @@
     "estimateAgentHours": 0.5
   },
   "category": "code",
-  "prs": [],
+  "prs": [
+    {
+      "pr": 1726,
+      "note": "recorded"
+    }
+  ],
   "areas": [
     "models-and-pilots"
   ]

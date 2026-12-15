@@ -16,7 +16,10 @@ export const JOB_RULES =
   'redirection, $ or globs, and only: npm test, npm run <script>, npm ci --offline, node <file>, node --test <files>, and git ' +
   "status, diff, add, commit, log, show, restore, rm, mv, ls-files, rev-parse. npx is refused: run the repository's checks " +
   'through its own npm scripts (npm run <script>, the names in package.json). Browser and e2e tests run in CI only: ' +
-  "do not run them in a job (no browser starts in its sandbox); the PR's CI runs them.";
+  "do not run them in a job (no browser starts in its sandbox); the PR's CI runs them. If the step needs an npm " +
+  'package the repository does not have, do not edit package.json or the lockfile: stop and end your final reply ' +
+  'with one line, NERV-PACKAGE-REQUEST {"name":"<package>","version":"<exact version, 1.2.3>","dev":<true|false>,' +
+  '"why":"<one sentence>"}. NERV decides, installs it on this branch and starts you again.';
 
 const WORD = /^[A-Za-z0-9_@%+=:,./^-]+$/;
 
@@ -289,6 +292,47 @@ function ancestorsWithin(top: string, path: string): string[] {
   return out;
 }
 
+/** B-377: the read tools a job has; each is kept inside the worktree by a hook, whatever allow rules exist. */
+export const READ_TOOLS = ['Read', 'Glob', 'Grep'] as const;
+
+/** A path or glob pattern that leaves the worktree: absolute, from the home folder, or climbing out with "..". */
+const leaves = (worktree: string, value: string) =>
+  value.startsWith('~') || value.split(/[\\/]/).includes('..') || !insideWorktree(worktree, value);
+
+/** B-377: whether a Read, Glob or Grep call stays inside the worktree: its path, and a glob's pattern. */
+export function jobReadVerdict(tool: string, input: Record<string, unknown>, worktree: string): JobCommandVerdict {
+  const paths: unknown[] =
+    tool === 'Read'
+      ? [input.file_path]
+      : tool === 'Glob'
+        ? [input.path ?? '.', input.pattern]
+        : tool === 'Grep'
+          ? [input.path ?? '.', ...(input.glob === undefined ? [] : [input.glob])]
+          : [];
+  if (!paths.length) return { ok: false, why: `${tool} is not a read tool of a NERV job.` };
+  for (const p of paths) {
+    if (typeof p !== 'string' || !p) return { ok: false, why: `${tool} names no path.` };
+    if (leaves(worktree, p)) return { ok: false, why: `${p} is outside the job's worktree.` };
+  }
+  return { ok: true };
+}
+
+/** B-377: the `PreToolUse` decision for a Read, Glob or Grep call. */
+export function jobReadHookOutput(tool: unknown, input: unknown, worktree: string) {
+  const v = jobReadVerdict(
+    String(tool),
+    input && typeof input === 'object' ? (input as Record<string, unknown>) : {},
+    worktree,
+  );
+  return {
+    hookSpecificOutput: {
+      hookEventName: 'PreToolUse' as const,
+      permissionDecision: v.ok ? ('allow' as const) : ('deny' as const),
+      permissionDecisionReason: v.ok ? 'Inside the job worktree.' : v.why,
+    },
+  };
+}
+
 /** The `PreToolUse` decision for a Bash call, in the shape Claude Code reads from a hook. */
 export function jobHookOutput(command: unknown, worktree: string) {
   const v =
@@ -311,6 +355,11 @@ export function jobCliSettings(worktree: string): string {
       PreToolUse: [
         {
           matcher: 'Bash',
+          hooks: [{ type: 'command', command: `${q(process.execPath)} ${q(hook)} ${q(worktree)}`, onFailure: 'block' }],
+        },
+        // B-377: the same hook keeps Read, Glob and Grep inside the worktree.
+        {
+          matcher: READ_TOOLS.join('|'),
           hooks: [{ type: 'command', command: `${q(process.execPath)} ${q(hook)} ${q(worktree)}`, onFailure: 'block' }],
         },
       ],

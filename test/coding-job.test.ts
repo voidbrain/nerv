@@ -430,6 +430,87 @@ describe('B-196 gh is found from a service PATH without Homebrew, and a missing 
   });
 });
 
+// B-312-T01: three reorder branches stayed on the coordinator with no PR: the job pushed, the opener failed, and only
+// the local branch was removed. When the PR is not opened, the pushed branch is deleted from the remote too.
+describe('B-312 a branch pushed for a PR that is not opened is deleted from the remote', () => {
+  const setup = async (jobId: string) => {
+    const { repoPath, remotePath } = makeRepoWithBareRemote();
+    const job = await runCodingJobInWorktree(
+      { repoId: 'sample', jobId, prompt: 'Bump value' },
+      [{ id: 'sample', localPath: repoPath, defaultBranch: 'main' }],
+      async (worktreePath) => {
+        writeFileSync(join(worktreePath, 'index.ts'), 'export const value = 7;\n', 'utf8');
+        execFileSync('git', ['-C', worktreePath, 'add', '.'], { stdio: 'pipe' });
+        execFileSync('git', ['-C', worktreePath, 'commit', '-m', 'bump value'], { stdio: 'pipe' });
+        return { testPassed: true, testSummary: '1/1 passed', tokens: 1, costUsd: 0 };
+      },
+    );
+    const onRemote = () =>
+      execFileSync('git', ['-C', remotePath, 'branch', '--list', job.branch], { encoding: 'utf8' }).trim() !== '';
+    const request = { worktreePath: job.worktreePath, branch: job.branch, baseBranch: 'main', title: 'Bump value' };
+    return { onRemote, request };
+  };
+
+  it('an opener that throws: the error reaches the caller and the branch is gone from the remote', async () => {
+    const { onRemote, request } = await setup('b312a');
+    assert.throws(
+      () =>
+        pushBranchAndOpenPr(request, () => {
+          throw new Error('invented opener failure');
+        }),
+      /invented opener failure/,
+    );
+    assert.equal(onRemote(), false);
+  });
+
+  it('an opener that returns no URL: refused, and the branch is gone from the remote', async () => {
+    const { onRemote, request } = await setup('b312b');
+    assert.throws(() => pushBranchAndOpenPr(request, () => ''), /did not return a pull request URL/);
+    assert.equal(onRemote(), false);
+  });
+
+  it('an opened PR keeps its branch', async () => {
+    const { onRemote, request } = await setup('b312c');
+    assert.equal(
+      pushBranchAndOpenPr(request, () => 'https://example.invalid/pull/1').prUrl,
+      'https://example.invalid/pull/1',
+    );
+    assert.equal(onRemote(), true);
+  });
+});
+
+// B-389-T01: a Codex or OpenCode job is not sandboxed like a Claude one: it could plant a program in the repository's
+// shared Git config that NERV's own git commands on its branch then run. NERV puts the config back before any of them.
+describe('B-389 a job cannot leave a change in the shared Git config for NERV to run', () => {
+  it(
+    'a planted core.fsmonitor program does not run in NERV and the config is put back',
+    { skip: process.platform === 'win32' },
+    async () => {
+      const repoPath = makeRepo();
+      const marker = join(repoPath, '..', 'planted-ran');
+      const script = join(repoPath, '..', 'planted.sh');
+      writeFileSync(script, `#!/bin/sh\ntouch '${marker}'\n`, 'utf8');
+      chmodSync(script, 0o755);
+      const config = join(repoPath, '.git', 'config');
+      const before = readFileSync(config, 'utf8');
+      const job = await runCodingJobInWorktree(
+        { repoId: 'sample', jobId: 'b389', prompt: 'Bump value' },
+        [{ id: 'sample', localPath: repoPath, defaultBranch: 'main' }],
+        async (worktreePath) => {
+          // As an unsandboxed agent can: the shared config, not the worktree's own.
+          execFileSync('git', ['-C', worktreePath, 'config', 'core.fsmonitor', script], { stdio: 'pipe' });
+          writeFileSync(join(worktreePath, 'index.ts'), 'export const value = 8;\n', 'utf8');
+          return { testPassed: true, testSummary: '1/1 passed', tokens: 1, costUsd: 0 };
+        },
+      );
+      assert.equal(existsSync(marker), false, 'the planted program never ran in NERV');
+      assert.equal(readFileSync(config, 'utf8'), before, 'the shared config is as it was before the job');
+      assert.equal(job.testResult.passed, false, 'the job fails');
+      assert.match(job.testResult.summary, /Git config/);
+    },
+  );
+});
+
 describe('F-091-T01 harness job template', () => {
   it('refuses untagged or branch template references before creating a worktree', async () => {
     const repoPath = makeRepo();

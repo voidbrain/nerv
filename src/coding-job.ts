@@ -74,6 +74,8 @@ export interface CodingJobResult {
     unsettledUsd?: number;
   };
   limit?: { sessionId: string; resetAt: number };
+  /** F-221-T01: a failed run's runner error (what the runner threw), apart from the agent's own summary. */
+  error?: string;
 }
 
 export interface CodingJobPushRequest {
@@ -389,11 +391,27 @@ export function pushBranchAndOpenPr(
     encoding: 'utf8',
     env: repositoryGitEnv(repoPath),
   });
-  const prUrl = opener({ worktreePath, repoPath, branch, baseBranch, remote, title, body }).trim();
-  if (!prUrl) {
-    throw new Error('PR opener did not return a pull request URL.');
+  try {
+    const prUrl = opener({ worktreePath, repoPath, branch, baseBranch, remote, title, body }).trim();
+    if (!prUrl) {
+      throw new Error('PR opener did not return a pull request URL.');
+    }
+    return { branch, remote, prUrl };
+  } catch (e) {
+    // B-312: no PR names the pushed branch: delete it from the remote too, then report the opener's error. B-376: from
+    // the repository's own checkout, like the push.
+    try {
+      execFileSync('git', ['push', remote, '--delete', branch], {
+        cwd: repoPath,
+        stdio: ['ignore', 'pipe', 'pipe'],
+        encoding: 'utf8',
+        env: repositoryGitEnv(repoPath),
+      });
+    } catch {
+      // The opener's error is the one to report; a branch left behind is what happened before.
+    }
+    throw e;
   }
-  return { branch, remote, prUrl };
 }
 
 function summarizeWorktreeDiff(worktreePath: string): string {
@@ -572,23 +590,57 @@ export async function runCodingJobInWorktree(
     else options.signal.addEventListener('abort', onAbort, { once: true });
   }
 
+  // B-389: a Codex or OpenCode agent is not sandboxed like a Claude one and could plant a program in the repository's
+  // shared Git config (core.fsmonitor, gpg.program, …) that NERV's own git commands then run: it is put back first.
+  const sharedConfig = join(
+    resolve(
+      repoPath,
+      execFileSync('git', ['-C', repoPath, 'rev-parse', '--git-common-dir'], {
+        encoding: 'utf8',
+        stdio: 'pipe',
+        env: repositoryGitEnv(repoPath),
+      }).trim(),
+    ),
+    'config',
+  );
+  const savedConfig = readFileSync(sharedConfig);
+  // B-376: a config the job replaced with a link is replaced by renaming, never written through.
+  const configChanged = () => {
+    if (lstatSync(sharedConfig, { throwIfNoEntry: false })?.isFile() && readFileSync(sharedConfig).equals(savedConfig))
+      return false;
+    replaceAdminFile(dirname(sharedConfig), 'config', savedConfig);
+    return true;
+  };
+  const CONFIG_CHANGED = "The job changed the repository's shared Git config; NERV put it back and failed the job.";
+
   try {
     detachJobHead(worktreePath);
     // B-392: the job's commits are taken after every run, also a failed or cancelled one; the agent's own error stays
-    // first when NERV refuses them too.
-    const out = await runner(worktreePath, request.prompt, controller.signal, options.onOutput).then(
-      async (done) => {
-        await adoptJobCommits(worktreePath);
-        return done;
-      },
-      async (err: unknown) => {
-        const why = await adoptJobCommits(worktreePath).then(
-          () => '',
-          (e: unknown) => `; ${e instanceof Error ? e.message : String(e)}`,
-        );
-        throw why ? new Error(`${err instanceof Error ? err.message : String(err)}${why}`) : err;
-      },
-    );
+    // first when NERV refuses them too. B-389: the shared config is put back before NERV runs git on the job's objects.
+    const adopted = () =>
+      adoptJobCommits(worktreePath).then(
+        () => '',
+        (e: unknown) => `; ${e instanceof Error ? e.message : String(e)}`,
+      );
+    let out: CodingJobAgentOutput;
+    try {
+      out = await runner(worktreePath, request.prompt, controller.signal, options.onOutput);
+    } catch (err) {
+      const first = configChanged() ? new Error(CONFIG_CHANGED) : err;
+      const why = await adopted();
+      throw why ? new Error(`${first instanceof Error ? first.message : String(first)}${why}`) : first;
+    }
+    if (configChanged())
+      return {
+        status: 'failed',
+        repoId: repo.id,
+        worktreePath,
+        branch,
+        diffSummary: summarizeWorktreeDiff(worktreePath),
+        testResult: { passed: false, summary: `${CONFIG_CHANGED}${await adopted()}` },
+        spend: { tokens: out.tokens, costUsd: out.costUsd },
+      };
+    await adoptJobCommits(worktreePath);
     if (controller.signal.aborted) {
       return {
         status: 'cancelled',
@@ -639,6 +691,7 @@ export async function runCodingJobInWorktree(
         summary: `${why}. ${keepWork(worktreePath, branch, /timed out after \d+ ms/.test(why))}`,
       },
       spend: err instanceof CodingAgentError ? err.spend : { tokens: 0, costUsd: 0 },
+      error: why,
     };
   } finally {
     options.signal?.removeEventListener('abort', onAbort);

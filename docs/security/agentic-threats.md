@@ -11,7 +11,7 @@ This map ties OWASP **ASI01–10** (Agentic Applications), **LLM01–10 (2026)**
 | ASI01 | Agent Goal Hijack | `v1.01-C5.1.1`, `v1.01-C10.2.1` | `src/misato.ts`, `src/model.ts` | `test/provenance.test.ts` |
 | ASI02 | Tool Misuse & Exploitation | `v1.01-C9.1.1`, `v1.01-C9.2.1` | `src/executors.ts`, `src/policy.ts` | `test/gate.test.ts` |
 | ASI03 | Identity & Privilege Abuse | `v1.01-C8.1.1`, `v1.01-C8.2.1` | `src/kaji-auth.ts`, `src/native-auth.ts` | `test/native-auth.test.ts`, `test/credential-rotation.test.ts` |
-| ASI04 | Agentic Supply Chain Vulnerabilities | `v1.01-C12.1.1`, `v1.01-C12.2.1` | `src/skills.ts`, `src/mcp.ts` | `test/skills.test.ts`, `test/ci-pins.test.mjs` |
+| ASI04 | Agentic Supply Chain Vulnerabilities | `v1.01-C12.1.1`, `v1.01-C12.2.1` | `src/skills.ts`, `src/mcp.ts`, `src/package-install.ts` | `test/skills.test.ts`, `test/ci-pins.test.mjs`, `test/package-install.test.ts` |
 | ASI05 | Unexpected Code Execution (RCE) | `v1.01-C9.3.1`, `v1.01-C10.3.1` | `src/tools-process.ts`, `src/brain-process.ts`, `src/job-commands.ts` (a coding job's Bash: command list and Claude Code's sandbox, B-375) | `test/isolation.test.ts`, `test/job-commands.test.ts`, `test/api-credit-proxy.test.ts` (OS sandbox: gap, `F-049`; a job's push runs its own hook code: gap, `B-376`; loopback services and unlisted secrets: gap, `B-378`) |
 | ASI06 | Memory & Context Poisoning | `v1.01-C5.2.1`, `v1.01-C10.2.2` | `src/memory.ts`, `src/misato.ts` | `test/memory.test.ts`, `test/provenance.test.ts` |
 | ASI07 | Insecure Inter-Agent Communication | `v1.01-C8.3.1`, `v1.01-C10.1.1` | `src/kaji-link.ts`, `src/kaji-auth.ts` | `test/kaji-link.test.ts` |
@@ -25,12 +25,12 @@ This map ties OWASP **ASI01–10** (Agentic Applications), **LLM01–10 (2026)**
 |---|---|---|---|---|
 | LLM01 | Prompt Injection | `v1.01-C5.1.1`, `v1.01-C10.2.1` | `src/misato.ts`, `src/model.ts` | `test/provenance.test.ts` |
 | LLM02 | Sensitive Information Disclosure | `v1.01-C5.3.1`, `v1.01-C8.2.2` | `src/misato.ts`, `src/model.ts` | `test/consultant.test.ts`, `test/provenance.test.ts` |
-| LLM03 | Supply Chain | `v1.01-C12.1.1` | `src/upgrade-contract.ts`, `src/skills.ts` | `test/ci-pins.test.mjs`, `test/skills.test.ts` |
+| LLM03 | Supply Chain | `v1.01-C12.1.1` | `src/upgrade-contract.ts`, `src/skills.ts`, `src/package-request.ts` | `test/ci-pins.test.mjs`, `test/skills.test.ts`, `test/package-request.test.ts` |
 | LLM04 | Data & Model Poisoning | `v1.01-C5.2.1` | `src/memory.ts` (tainted provenance) | `test/memory.test.ts`, `test/provenance.test.ts` |
 | LLM05 | Improper Output Handling | `v1.01-C5.1.2`, `v1.01-C9.1.1` | `src/misato.ts`, `src/executors.ts` | `test/misato.test.ts`, `test/gate.test.ts` |
 | LLM06 | Excessive Agency / Unbounded Consumption | `v1.01-C9.2.1`, `v1.01-C10.4.3` | `src/policy.ts`, `src/model-budget.ts` | `test/gate.test.ts`, `test/model-usage.test.ts` (hard spend limit: gap, `F-140`) |
 | LLM07 | System Prompt Leakage | `v1.01-C5.3.2` | `src/misato.ts`, `src/brain-process.ts` | `test/consultant.test.ts` |
-| LLM08 | Vector & Embedding Weaknesses / Hidden Context | `v1.01-C5.2.2`, `v1.01-C10.2.2` | `src/mcp.ts`, `src/memory.ts` | `test/mcp.test.ts`, `test/provenance.test.ts` (every external reader tainted: gap, `B-163`; owner-accepted exception: `allowTainted` read grants on local servers and `.ts.net` url servers, trusted by the name ending alone, [decision](../decisions/tainted-mcp-reads.md)) |
+| LLM08 | Vector & Embedding Weaknesses / Hidden Context | `v1.01-C5.2.2`, `v1.01-C10.2.2` | `src/mcp.ts`, `src/memory.ts` | `test/mcp.test.ts`, `test/provenance.test.ts`, `test/external-readers.test.ts` (every built-in outside reader is marked `outside` and taints its sortie; `npm run check:threats` fails on an executor that reaches mail, the browser or the screen without the mark (a text scan: it cannot follow a helper of another name, such as `readMail(backend)`, into those sources); owner-accepted exception: `allowTainted` read grants on local servers and `.ts.net` url servers, trusted by the name ending alone, [decision](../decisions/tainted-mcp-reads.md)) |
 | LLM09 | Misinformation / Embedding Drift | `v1.01-C5.2.3` | N/A (no vector embeddings; Lilith uses deterministic SQLite FTS5 in `src/memory.ts`) | `test/memory.test.ts` |
 | LLM10 | Unbounded Consumption (Inference) | `v1.01-C10.4.3` | `src/model-budget.ts`, `src/model-usage.ts` | `test/model-usage.test.ts` (global budget caps: gap, `F-140`) |
 

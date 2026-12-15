@@ -4,7 +4,7 @@
   "parent": "B-289",
   "title": "Refuse a stop plan while a foreground NERV server runs outside the service",
   "goal": "Refuse a stop plan while a foreground NERV server runs outside the service",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "B-289-T01: a stop, update or uninstall plan refuses at plan time while a foreground root outside the service manager's tree runs, naming its pid and folder and saying to stop it first; nothing is stopped; a test committed failing first"
   ],
@@ -35,6 +35,10 @@
   "prs": [
     {
       "pr": 1378,
+      "note": "recorded"
+    },
+    {
+      "pr": 1724,
       "note": "recorded"
     }
   ],

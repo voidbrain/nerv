@@ -1,5 +1,13 @@
 import { processAlive, releaseObservedService } from './node-lifecycle-apply.ts';
-import { held, journal, planOf, stored, type ServiceHost, type ServiceReceipt } from './node-lifecycle-execution.ts';
+import {
+  held,
+  journal,
+  planOf,
+  processIdentity,
+  stored,
+  type ServiceHost,
+  type ServiceReceipt,
+} from './node-lifecycle-execution.ts';
 
 /**
  * B-270: a stop that ended uncertain or whose handler died holds the lifecycle resource, so every later update and
@@ -24,14 +32,24 @@ export async function unresolvedStop(host: ServiceHost): Promise<UnresolvedStop 
     if (!receipt || !row || !['running', 'uncertain'].includes(receipt.state)) return undefined;
     const plan = planOf(JSON.parse(row.plan), host);
     if (plan.action !== 'stop') return undefined;
-    planned = plan.before.pids;
+    planned = receipt.planned?.map((p) => p.pid) ?? plan.before.pids;
   } finally {
     db?.close();
   }
   const now = await host.inspect();
+  // B-290-T01: a planned pid whose identity was recorded is alive only while it is still that process; a pid the
+  // system gave to another program counts as gone. One recorded without an identity is compared by number.
+  const identity = host.identity ?? processIdentity;
+  const recorded = new Map((receipt.planned ?? []).map((p) => [p.pid, p.identity]));
+  const stillPlanned: number[] = [];
+  for (const pid of planned) {
+    if (!processAlive(pid)) continue;
+    const was = recorded.get(pid);
+    if (!was || (await identity(pid)) === was) stillPlanned.push(pid);
+  }
   const alive = [
     ...(processAlive(receipt.pid) ? [`the process that ran the stop (pid ${receipt.pid})`] : []),
-    ...planned.filter(processAlive).map((pid) => `planned process pid ${pid}`),
+    ...stillPlanned.map((pid) => `planned process pid ${pid}`),
     ...(now.registration !== 'absent' || now.runtime !== 'stopped' || now.pids.length
       ? ['the service, registered or running again']
       : []),

@@ -169,10 +169,11 @@ export const builtinTools: Tool[] = [
   { name: 'lists.set_done', effect: 'write-local', inverse: 'lists.set_done' },
   { name: 'lists.remove_item', effect: 'write-local', inverse: 'lists.add_items' },
   // F-086: read-only Gmail search and read are Green; returned mail content is tainted data.
-  { name: 'gmail.search', effect: 'read' },
-  { name: 'gmail.read', effect: 'read' },
+  // B-163-T04: `outside` marks a tool whose result is outside data; the sortie it runs in is tainted (store-sorties.ts).
+  { name: 'gmail.search', effect: 'read', outside: true },
+  { name: 'gmail.read', effect: 'read', outside: true },
   { name: 'gmail.draft', effect: 'write-external' },
-  { name: 'gmail.send', effect: 'irreversible', owner: true },
+  { name: 'gmail.send', effect: 'irreversible', owner: true, outside: true },
   // F-036 slice 3b: one action on another base. Owner-only for now (always a card); that base's own gate reviews it again.
   { name: 'kaji.run', effect: 'write-external', owner: true },
   // F-008-T07 & F-008-T08: FPV battery state, cycles, and resistance checks.
@@ -191,8 +192,8 @@ export const builtinTools: Tool[] = [
   { name: 'fpv.blackbox_report', effect: 'read' },
   // F-092-T03: desktop input replay is always Blue (owner confirmation + precondition check).
   // F-092-T05: recording observes the owner's pointer, so it starts only from the owner's approved card.
-  { name: 'desktop.record', effect: 'write-local', owner: true },
-  { name: 'desktop.replay', effect: 'physical', owner: true },
+  { name: 'desktop.record', effect: 'write-local', owner: true, outside: true },
+  { name: 'desktop.replay', effect: 'physical', owner: true, outside: true },
   // F-099-T03: FPV build notes and cited wiring answers.
   { name: 'fpv.import_build', effect: 'write-local' },
   { name: 'fpv.add_doc', effect: 'write-local' },
@@ -228,7 +229,7 @@ export const builtinTools: Tool[] = [
   { name: 'bambu.handoff', effect: 'write-external', owner: true },
   // F-089-T06 (owner decision F-089-T05: A): one click on the allowed browser page is Orange, and every click waits for
   // the owner's approval card, whatever the Sync Ratio.
-  { name: 'browser.click', effect: 'write-external', card: true },
+  { name: 'browser.click', effect: 'write-external', card: true, outside: true },
   // F-191-T06: a PR's Update from main and Rerun failed check, each bound to the head the card shows; every call waits
   // for the owner's card, whatever the Sync Ratio.
   { name: 'github.update_branch', effect: 'write-external', card: true },
@@ -705,7 +706,7 @@ const rawToolDocs: ToolDoc[] = [
     effect: 'write-external',
     about:
       'Drafts a new record with its first step in the project the owner picked, from words the Workshop search found nowhere or from a Gap review proposal the owner accepted, or a record per review finding the owner accepted in one Summary panel, behind Orange owner approval: one PR to that project from a temporary worktree of origin, with the next free record IDs; never merges.',
-    args: '{"repo": string, "title": string, "gap"?: {"key": 16 hex characters, "evidence": string}} or {"repo": string, "findings": [{"key", "review", "text", "evidence": string|null}]}',
+    args: '{"repo": string, "title": string, "gap"?: {"key": 16 hex characters, "evidence": string}} or {"repo": string, "findings": [{"key", "review", "text", "evidence": string|null, "measure"?: "findings"|"skill"|"tokens", "skill"?: string, "last"?: run day YYYY-MM-DD, with a measure}]}',
   },
   {
     name: 'coding.start_job',
@@ -1657,12 +1658,8 @@ function executeRaw(
       const out = openNewRecordPr({ checkout: solutionCheckout(backend), ...request, opener: backend.codingPrOpener });
       // F-166-T17: an accepted Gap review proposal keeps its PR, so its row shows it.
       if (request.gap) backend.gapDecisions?.().accepted(request.gap.key, out.prUrl);
-      // F-166-T18: the accepted findings keep the PR, so each shows it.
-      if (request.findings)
-        backend.findingDecisions?.().accepted(
-          request.findings.map((f) => f.key),
-          out.prUrl,
-        );
+      // F-166-T18: the accepted findings keep the PR, so each shows it; F-166-T36: and the measure the card showed.
+      if (request.findings) backend.findingDecisions?.().accepted(request.repo, request.findings, out.prUrl);
       return out;
     }
     case 'coding.stop_job': {

@@ -6,6 +6,8 @@
  * saves the declines only once the card is proposed, so a failing send saves nothing and keeps every choice.
  */
 
+import type { Measure } from './review-marks.ts';
+
 /** Per send: accepted findings (one PR), declines, and characters per finding text, evidence and reason. */
 export const SEND_LIMITS = { accepted: 10, declined: 20, text: 600, evidence: 300, reason: 500 } as const;
 
@@ -15,6 +17,10 @@ export interface FindingDraft {
   finding: { key?: string; text: string; evidence: string | null };
   decision: 'accepted' | 'declined';
   reason: string;
+  /** F-166-T36: an accepted finding's measure ('' for none), its skill, and the run day the finding is from. */
+  measure?: Measure;
+  skill?: string;
+  last?: string;
 }
 
 /** The choices not sent yet, by finding key (the key names the project, review, id, text and evidence). */
@@ -74,6 +80,9 @@ export async function sendFindingDecisions(
       review: d.review,
       text: requestText(d.finding.text),
       evidence: d.finding.evidence,
+      // F-166-T36: on the card the owner approves.
+      ...(d.measure && d.last ? { measure: d.measure, last: d.last } : {}),
+      ...(d.measure === 'skill' && d.last ? { skill: (d.skill ?? '').trim() } : {}),
     }));
   const declined = list
     .filter((d) => d.decision === 'declined')
