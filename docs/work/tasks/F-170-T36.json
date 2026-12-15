@@ -54,6 +54,10 @@
     {
       "pr": 1746,
       "note": "implemented, branch queue/ne-1215"
+    },
+    {
+      "pr": 1786,
+      "note": "owner \"ok colours\"; closed"
     }
   ]
 }

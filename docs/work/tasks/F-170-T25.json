@@ -64,6 +64,10 @@
     {
       "pr": 1726,
       "note": "duplicate implementation dropped"
+    },
+    {
+      "pr": 1786,
+      "note": "owner \"hours stay\""
     }
   ],
   "areas": [
