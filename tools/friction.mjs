@@ -161,7 +161,14 @@ export function friction(root, args, now = () => Date.now()) {
   }
   return report;
 }
-if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+const isMain = () => {
+  try {
+    return realpathSync(fileURLToPath(import.meta.url)) === realpathSync(process.argv[1] ?? '');
+  } catch {
+    return false;
+  }
+};
+if (isMain()) {
   try {
     console.log(
       JSON.stringify(friction(fileURLToPath(new URL('..', import.meta.url)), process.argv.slice(2)), null, 2),

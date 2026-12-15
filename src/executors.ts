@@ -1,4 +1,4 @@
-import type { Tool } from './policy.ts';
+import type { Tool, Trust } from './policy.ts';
 import { CODING_AGENTS, isCodingAgent } from './coding-agents.ts';
 import { laneCardArgs } from './lanes.ts';
 import { parsePrTarget, readForWrite, rerunFailed, updateBranch } from './github-actions.ts';
@@ -133,6 +133,43 @@ export interface ReminderBackend {
     pilot?: string,
   ): { id: string };
 }
+/** A sortie's trust, for a rule that judges a result by the sorties it names. */
+type TrustOf = (sortieId: string) => Trust;
+const anyTainted = (ids: (string | undefined)[], trustOf: TrustOf): Trust =>
+  ids.some((id) => !!id && trustOf(id) === 'tainted') ? 'tainted' : 'trusted';
+/**
+ * The built-in tools whose result src/store-sorties.ts judges by what it holds, and how. B-413-T01: another base's
+ * answer for one cannot be judged here (its facts and sorties are there), so it taints the sortie (TAINTED_BY_CONTENT).
+ */
+export const CONTENT_TRUST: Readonly<Record<string, (result: unknown, trustOf: TrustOf) => Trust>> = {
+  'memory.recall': (result) => ((result as { tainted: boolean }[]).some((f) => f.tainted) ? 'tainted' : 'trusted'),
+  // Reminder text predates per-item provenance; treat recalled stored text conservatively.
+  'reminders.list': () => 'tainted',
+  'sorties.explain': (result, trustOf) => {
+    const res = result as { id?: string } | { id: string }[];
+    return anyTainted(Array.isArray(res) ? res.map((s) => s.id) : [res.id], trustOf);
+  },
+  'approvals.list': (result, trustOf) => {
+    const res = result as { approvals: { sortieId: string }[]; questions: { sortieId: string }[] };
+    return anyTainted([...res.approvals.map((a) => a.sortieId), ...res.questions.map((q) => q.sortieId)], trustOf);
+  },
+};
+export const TAINTED_BY_CONTENT: ReadonlySet<string> = new Set(Object.keys(CONTENT_TRUST));
+/** Review of #1749: the tools whose error can carry GitHub's text (gh's or git's stderr, a branch name); it taints. */
+export const ERROR_FROM_GITHUB: ReadonlySet<string> = new Set([
+  'coding.push_pr',
+  'coding.approve_pr',
+  'solution.reorder_pr',
+  'solution.positions_pr',
+  'solution.area_edit_pr',
+  'solution.notes_pr',
+  'solution.runner_pr',
+  'solution.new_record_pr',
+  'github.update_branch',
+  'github.rerun_failed',
+  'github.land_pr',
+  'github.train_add',
+]);
 export const builtinTools: Tool[] = [
   { name: 'reminders.list', effect: 'read' },
   { name: 'reminders.add', effect: 'write-local', inverse: 'reminders.cancel' },
@@ -1709,7 +1746,10 @@ function executeRaw(
       // at execution, as update_branch: open, not a draft or fork, on the default branch, at the card head
       readForWrite(target, repos.find((r) => r.id === target.repo)!.defaultBranch);
       const row = backend.lander.request(target, tool === 'github.land_pr' ? 'one' : 'train');
-      return { repo: row.repo, pr: row.pr, head: row.head, state: row.state };
+      return { repo: row.repo, pr: row.pr, head: row.head, state: row.state } satisfies Pick<
+        import('./lander.ts').LandingRow,
+        'repo' | 'pr' | 'head' | 'state'
+      >;
     }
     case 'coding.approve_pr': {
       only(args, ['jobId']);

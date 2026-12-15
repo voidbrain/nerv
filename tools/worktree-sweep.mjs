@@ -27,7 +27,8 @@ import { fileURLToPath } from 'node:url';
 
 const INSTALLS = ['node_modules', 'dist', join('.angular', 'cache')];
 const git = (cwd, ...args) => {
-  const r = spawnSync('git', ['-C', cwd, ...args], { encoding: 'utf8' });
+  const r = spawnSync('git', ['-C', cwd, ...args], { encoding: 'utf8', maxBuffer: 256 * 1024 * 1024 }); // B-188
+  if (r.error?.code === 'ENOBUFS') throw Error(`git ${args.join(' ')}: the output is over 256 MiB, too large to read`);
   return r.status === 0 ? r.stdout.trim() : null;
 };
 const real = (p) => {

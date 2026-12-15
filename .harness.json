@@ -3,7 +3,7 @@
     "path": "../project-harness",
     "repo": "https://github.com/voidbrain/project-harness"
   },
-  "version": "14.5.1",
+  "version": "14.5.3",
   "stacks": [
     "core",
     "angular"
@@ -89,8 +89,8 @@
     },
     "tools/check-source-sizes.mjs": {
       "from": "core/tools/check-source-sizes.mjs",
-      "base": "14.0.0",
-      "why": "B-275-T01: NERV keeps its own walk and budget, which test/source-sizes.test.mjs pins; the template copy (warn only, off without sourceSize settings) fails that test."
+      "base": "14.5.3",
+      "why": "B-275-T01: NERV keeps its own walk and budget, which test/source-sizes.test.mjs pins; the template copy (warn only, off without sourceSize settings) fails that test. Base 14.5.3 (F-237-T01): the template change since 14.0.0 (B-188, a 256 MiB maxBuffer on git ls-files) does not apply, because this fork walks the folders itself and runs no git."
     },
     "tools/install-deps.mjs": {
       "from": "core/tools/install-deps.mjs",

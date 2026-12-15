@@ -4,6 +4,8 @@ import { readConfig } from './config.ts';
 import { activeDrain, EvaDrainingError } from './eva-jobs.ts';
 import {
   builtinTools,
+  CONTENT_TRUST,
+  ERROR_FROM_GITHUB,
   execute,
   hasExecutor,
   lateExecutorMs,
@@ -537,30 +539,16 @@ export class StoreSorties {
     // B-163-T04: a tool the registry marks `outside` returns data from outside (a page, F-089-T06; screen text,
     // F-092-T05; mail and a sent message's read-back, F-086-T05): the sortie is tainted from here on.
     if ('result' in outcome && outsideReader(tool)) this.host.ledger.intake(sortieId, 'tool:' + tool, 'tainted');
-    if ('result' in outcome && tool === 'memory.recall') {
-      const facts = outcome.result as { tainted: boolean }[];
-      this.host.ledger.intake(sortieId, 'tool:' + tool, facts.some((f) => f.tainted) ? 'tainted' : 'trusted');
-    }
-    // Reminder text predates per-item provenance; treat recalled stored text conservatively.
-    if ('result' in outcome && tool === 'reminders.list') this.host.ledger.intake(sortieId, 'tool:' + tool, 'tainted');
-    if ('result' in outcome && tool === 'sorties.explain') {
-      const res = outcome.result as { id?: string } | { id: string }[];
-      const ids = Array.isArray(res) ? res.map((s) => s.id) : res.id ? [res.id] : [];
+    // Review of #1749: an error reaches the planner too, and one from GitHub can carry its text (gh's stderr, a branch).
+    if ('error' in outcome && ERROR_FROM_GITHUB.has(tool)) this.host.ledger.intake(sortieId, 'tool:' + tool, 'tainted');
+    // B-413-T01: one list (CONTENT_TRUST, src/executors.ts) for these rules and another base's answers.
+    const judge = CONTENT_TRUST[tool];
+    if ('result' in outcome && judge)
       this.host.ledger.intake(
         sortieId,
         'tool:' + tool,
-        ids.some((id) => this.host.ledger.trust(id) === 'tainted') ? 'tainted' : 'trusted',
+        judge(outcome.result, (id) => this.host.ledger.trust(id)),
       );
-    }
-    if ('result' in outcome && tool === 'approvals.list') {
-      const res = outcome.result as { approvals: { sortieId: string }[]; questions: { sortieId: string }[] };
-      const ids = [...res.approvals.map((a) => a.sortieId), ...res.questions.map((q) => q.sortieId)];
-      this.host.ledger.intake(
-        sortieId,
-        'tool:' + tool,
-        ids.some((id) => this.host.ledger.trust(id) === 'tainted') ? 'tainted' : 'trusted',
-      );
-    }
     if ('result' in outcome && tool === 'agency.status') this.host.ledger.intake(sortieId, 'tool:' + tool, 'trusted');
     if (tool === 'fleet.print' && 'result' in outcome && isPendingRemotePrint(outcome.result)) {
       if (deferRemote) return outcome;

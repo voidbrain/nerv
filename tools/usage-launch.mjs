@@ -1,8 +1,9 @@
 // Explicit optional process launcher. Never installs a hook, records a command or collects transcripts.
 import { spawnSync } from 'node:child_process';
+import { realpathSync } from 'node:fs';
 import { resolve, join } from 'node:path';
 import { homedir } from 'node:os';
-import { pathToFileURL } from 'node:url';
+import { fileURLToPath } from 'node:url';
 import { main as usage } from './work-usage.mjs';
 export function launch(args = process.argv.slice(2), cwd = process.cwd()) {
   const split = args.indexOf('--');
@@ -35,7 +36,14 @@ export function launch(args = process.argv.slice(2), cwd = process.cwd()) {
   usage(['finish', '--store=' + store, '--job=' + job, '--coverage=unavailable', '--outcome=' + outcome], cwd);
   return { status: result.status ?? 1, job, coverage: 'unavailable', outcome };
 }
-if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
+const isMain = () => {
+  try {
+    return realpathSync(fileURLToPath(import.meta.url)) === realpathSync(process.argv[1] ?? '');
+  } catch {
+    return false;
+  }
+};
+if (isMain()) {
   try {
     process.exitCode = launch().status;
   } catch {

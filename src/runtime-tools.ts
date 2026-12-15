@@ -8,6 +8,7 @@ import { pasteTexts } from './live-index.ts';
 import { failedRead } from './live-index-cache.ts';
 import { freezeBatch, nextInQueue, type QueueWait } from './queues.ts';
 import { nextActionOf } from './step-recap.ts';
+import { decisionOptions, problemOf } from './owner-brief.ts';
 import type { CodingJobSummary } from './coding-job-output.ts';
 import type { RepoName } from './workshop-cards.ts';
 import { readSolutionAreasAnswer, type LiveIndexAreasView } from './workshop-areas.ts';
@@ -628,6 +629,9 @@ export async function readLiveIndexRecord(
     ownerLink: doc.format === 'json' ? ownerLinkOf(doc.text) : null,
     nextAction: doc.format === 'markdown' ? nextActionOf(doc.text) : null,
     acceptance: doc.format === 'json' ? acceptanceOf(doc.text) : [],
+    problem: doc.format === 'markdown' ? problemOf(doc.text) : null,
+    paste: doc.format === 'json' ? pasteTexts(doc.text) : [],
+    options: doc.format === 'json' ? decisionOptions(doc.text) : [],
   };
 }
 
