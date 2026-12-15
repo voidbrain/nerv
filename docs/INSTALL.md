@@ -7,7 +7,7 @@ Requires **Node 24+**. Keep the checkout at a stable absolute path:
 ```bash
 npm ci
 npm run build
-npm link            # optional: adds `nerv` (otherwise use `npm start -- …`)
+npm link            # development only: `nerv` runs this checkout (otherwise use `npm start -- …`)
 npm start -- init --base NERV-01 --name "Neo Tokyo-3"
 npm start -- doctor
 npm start -- launch # starts service and opens the signed-in dashboard
@@ -37,10 +37,21 @@ nerv service uninstall # remove service definition (keeps data)
 | **Linux** | `systemd --user` (`~/.config/systemd/user/nerv.service`) | `journalctl --user -u nerv.service`. Requires user systemd session; enable linger deliberately if needed. |
 | **Windows 11** | Task Scheduler (`NERV Agency`) | `NERV_HOME/service.log`, `service-error.log`. Keep data home private to your Windows account; run `git config core.autocrlf false` if needed. |
 
+### The `nerv` command (launcher)
+
+An installed base runs `nerv` through a small generated launcher, not `npm link` (B-169): the same Node binary, flags and `src/cli.ts` as the service, with the service's `NERV_HOME`, so a shell command never runs another checkout than the service.
+
+- **Where:** `~/.local/bin/nerv` on macOS and Linux (no sudo); `%USERPROFILE%\.nerv\bin\nerv.cmd` on Windows.
+- **When:** `nerv service install` writes it and prints its path; `nerv service move` and `nerv update` rewrite it when the Node path or the install folder changes; `nerv service uninstall` removes it. `nerv service launcher` rewrites only the launcher and touches no service definition.
+- **PATH:** NERV never edits a shell profile or the user PATH. When the launcher's folder is not on PATH, `service install` prints the one line to add (`export PATH="$HOME/.local/bin:$PATH"`, or the PowerShell line on Windows).
+- **Not ours:** a `nerv` file without the generated-by marker, or a symbolic link such as an old `npm link`, is never overwritten; the install reports it and leaves it as it was.
+- **Doctor:** `nerv doctor` reports `nervCommand`: ok with the launcher's path, or a warning (missing, another checkout, a foreign file or old `npm link`, its folder not on PATH or another `nerv` earlier on PATH) with the one command that fixes it, run by full path since `nerv` itself may be the problem.
+- **`npm link` is for development only:** it points `nerv` at the checkout it ran in, not the installed copy the service runs. On an installed base remove it (`npm unlink -g nerv-agency`) and run `nerv service launcher` from the installed copy.
+
 ## Updating, migration, and troubleshooting
 
 - **Updating:** Stop the service, pull, run `npm ci && npm run build`, then start again. Uninstall/reinstall the service if Node or checkout paths change. (For the managed Mac default profile, use the fenced `nerv nodes lifecycle-inspect` / `lifecycle-apply` flow in [Kaji & Nodes](guides/kaji-and-nodes.md#service-lifecycle-and-local-mac-updates); never `git pull` a running managed service checkout.) [Updating NERV](guides/updates.md) covers `nerv update --check` and `nerv update`. `nerv update` and the dashboard's Update now update the install folder only when NERV runs as the service: a foreground `nerv launch` or `nerv serve` is refused with its pid, so stop it (Ctrl-C) and run `nerv update`. With the service installed, open the dashboard with `nerv open`, not `nerv launch`.
-- **Agents and scripts (no `nerv` alias):** `nerv` in the owner's shell is an alias. An agent or script calls the installed CLI by its path, `~/.nerv-app/src/cli.ts <command>` (for example `~/.nerv-app/src/cli.ts queue 2 done nerv:F-001-T01 --pr 12`): the file is executable and starts `node --use-system-ca` from `PATH`, so it survives a Node upgrade. Every command on the service's data folder (`~/.nerv`) except `help`, `nodes`, `backup` and `service status` first checks the service lifecycle journal (`~/.nerv-lifecycle`); a command given another data folder (`NERV_HOME`, `--home`) skips it, except `nerv service`, which drives the one OS service whatever the folder (B-365). While an update or install is unfinished it answers "Lifecycle operation is unresolved; inspect its receipt before startup." and changes nothing (B-317). Wait for the update to finish, or let the owner resolve it with `nerv service status` and the lifecycle flow; never edit the journal by hand.
+- **Agents and scripts:** an agent or script calls the installed CLI by its path, `~/.nerv-app/src/cli.ts <command>` (for example `~/.nerv-app/src/cli.ts queue 2 done nerv:F-001-T01 --pr 12`): the file is executable and starts `node --use-system-ca` from `PATH`, so it survives a Node upgrade. Every command on the service's data folder (`~/.nerv`) except `help`, `nodes`, `backup` and `service status` first checks the service lifecycle journal (`~/.nerv-lifecycle`); a command given another data folder (`NERV_HOME`, `--home`) skips it, except `nerv service`, which drives the one OS service whatever the folder (B-365). While an update or install is unfinished it answers "Lifecycle operation is unresolved; inspect its receipt before startup." and changes nothing (B-317). Wait for the update to finish, or let the owner resolve it with `nerv service status` and the lifecycle flow; never edit the journal by hand.
 - **Legacy 0.1 / Nodo data:** Existing `~/.nodo` directories and `NODO_*` env vars remain supported; `service install` replaces older `io.nodo.agent` / `nodo.service` units. Legacy checkout-local `.nodo` databases trigger migration guidance rather than silent overwrite.
 - **Database upgrades:** Schema upgrades are one-way; back up `nerv.sqlite` before updating if you may roll back.
 - **Frontend dev (`4318`) & Native companion (`4319`):** `npm run dev` proxies API calls to `4317` for Angular work; `npm run test:browser` runs Chrome/axe checks after build. For the macOS SwiftUI menu-bar preview, see [native/README.md](../native/README.md).
