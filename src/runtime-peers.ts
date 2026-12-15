@@ -265,6 +265,7 @@ export class RuntimePeers {
       granted,
       args: item.args,
       finishBestEffort: true,
+      deliverInbox: false,
     });
     // No planner closes this sortie here: the job is over, so it closes with the call's outcome.
     await this.host.nervous
