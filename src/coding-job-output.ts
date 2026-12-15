@@ -1,3 +1,4 @@
+import type { Actor } from './actor.ts';
 /**
  * F-090-T10: a coding job's live output (docs/decisions/coding-jobs.md, Stage 2): read-only, bounded to the newest
  * OUTPUT_BOUND characters, with tokens and secrets redacted before anything is kept. Text is kept by whole lines so a
@@ -18,6 +19,8 @@ export interface CodingJobSummary {
   stepId: string | null;
   started: string;
   state: 'running' | 'completed' | 'failed' | 'cancelled';
+  /** F-173-T04: who acted, from the job record. */
+  actor?: Actor;
 }
 
 /** The newest output kept per job, in characters. */

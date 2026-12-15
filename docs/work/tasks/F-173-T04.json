@@ -4,7 +4,7 @@
   "parent": "F-173",
   "title": "Agent identity everywhere: agent, model and on whose behalf",
   "goal": "Every line says who acted",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "PR bodies, comments, inbox items and ledger lines name the agent and model and the person it acts for (e.g. \"Opus via owner, job 42\"), from the job record, never typed by the model",
     "The dashboard shows it consistently in Italian and English",

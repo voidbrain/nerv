@@ -8,6 +8,7 @@ import {
   type CodingJobAgentRunner,
   type CodingJobResult,
 } from './coding-job.ts';
+import { actorLine, codingJobActor, type Actor } from './actor.ts';
 import { CodingJobSteps, MAX_CODING_STEPS, runCodingJobSteps } from './coding-job-steps.ts';
 import { EvaJobs } from './eva-jobs.ts';
 import { SDK_MODELS } from './claude-sdk-runner.ts';
@@ -28,6 +29,8 @@ export interface CodingJobStart {
   prompt: string;
   model?: string;
   stepId?: string;
+  /** F-173-T04: who the job acts for: `owner` (the default) or the queue that started it (`queue 2`). */
+  onBehalfOf?: string;
   /** F-128-T02: a job longer than one step: each runs in a fresh session from the handoffs persisted before it. */
   steps?: string[];
 }
@@ -35,15 +38,15 @@ export interface CodingJobStart {
 /** F-224: the `coding.push_pr` card a finished job proposes; the owner's approval still decides the push. */
 export interface CodingPrProposal {
   jobId: string;
-  args: { worktreePath: string; branch: string; baseBranch: string; title: string; diffSummary: string };
+  args: { worktreePath: string; branch: string; baseBranch: string; title: string; body: string; diffSummary: string };
 }
 
 export interface CodingJobDeps {
   db: DatabaseSync;
   allowlist: () => readonly AllowedCodingRepo[];
   runnerFor: (agent: CodingJobAgent, model?: string) => CodingJobAgentRunner;
-  /** Writes one line to the owner's inbox. */
-  notify: (message: string) => void;
+  /** Writes one line to the owner's inbox; F-173-T04: with the job's actor when a job wrote it. */
+  notify: (message: string, actor?: Actor) => void;
   /** F-090-T12: runs `gh` for the job's PR (tests pass a fake); the owner's login, read and review only. */
   gh?: GhRunner;
   /** F-090-T14: the F-090-T04 resume path a job stopped at its usage limit is handed to, once. */
@@ -71,6 +74,7 @@ export const CODING_JOB_TIMEOUT_MS = 30 * 60_000;
 const KEEP_RECENT = 20;
 
 const STEP_ID = /^[A-Z]-\d{3}(-T\d{2})?$/;
+const ON_BEHALF_OF = /^(owner|queue \d{1,2})$/;
 
 export class CodingJobs {
   private readonly jobs: EvaJobs;
@@ -131,6 +135,8 @@ export class CodingJobs {
       throw new Error(
         'stepId must be a backlog step id: a letter, a dash, three digits, optionally -T and two digits.',
       );
+    if (input.onBehalfOf !== undefined && !ON_BEHALF_OF.test(input.onBehalfOf))
+      throw new Error('onBehalfOf must be owner or a queue name such as "queue 2".');
     const repo = this.deps.allowlist().find((r) => r.id === input.repoId);
     if (!repo)
       throw new Error(`Repository "${input.repoId}" is not in the owner's coding allowlist (config codingRepos).`);
@@ -177,6 +183,7 @@ export class CodingJobs {
         prompt,
         ...(first.model ? { model: first.model } : {}),
         ...(first.stepId ? { stepId: first.stepId } : {}),
+        ...(first.actor ? { onBehalfOf: first.actor.onBehalfOf } : {}),
         jobId: input.jobId,
         runId,
       },
@@ -252,6 +259,13 @@ export class CodingJobs {
       if (leased) this.deps.db.prepare('DELETE FROM coding_model_leases WHERE job_id = ?').run(runId);
     };
     const output = new JobOutput();
+    const actor = codingJobActor({
+      agent: input.agent,
+      model: input.model ?? null,
+      jobId: runId,
+      ...(input.onBehalfOf ? { onBehalfOf: input.onBehalfOf } : {}),
+    });
+    const actedBy = `Acted by: ${actorLine(actor)}.`;
     const summary: CodingJobSummary = {
       jobId: runId,
       worktreeJob: jobId,
@@ -262,6 +276,7 @@ export class CodingJobs {
       stepId: input.stepId ?? null,
       started: new Date().toISOString(),
       state: 'running',
+      actor,
     };
     this.recent.set(runId, { summary, output });
     for (const old of [...this.recent.keys()].slice(0, Math.max(0, this.recent.size - KEEP_RECENT)))
@@ -295,7 +310,7 @@ export class CodingJobs {
             ? res.testResult.summary
             : `${res.testResult.summary} API credit: $${res.spend.costUsd.toFixed(2)} counted by the proxy; the ` +
               `$${unsettled.toFixed(2)} reservation stays unsettled for the day cap (no result).`;
-        if (res.status !== 'completed' || unsettled !== undefined) output.append(`\n${detail}\n`);
+        if (res.status !== 'completed' || unsettled !== undefined) output.append(`\n${detail} ${actedBy}\n`);
         ended(res.limit ? 'failed' : res.status);
         const limited = this.handOff(runId, res);
         this.jobEnded(
@@ -304,21 +319,22 @@ export class CodingJobs {
           limited ?? `${res.status}: ${res.testResult.summary}`,
         );
         if (limited) {
-          this.jobs.finish(`coding-${runId}`, 'failed', 'usage limit');
-          this.deps.notify(limited);
+          this.jobs.finish(`coding-${runId}`, 'failed', `usage limit. ${actedBy}`);
+          this.deps.notify(limited, actor);
           return res;
         }
         this.jobs.finish(
           `coding-${runId}`,
           res.status === 'completed' ? 'completed' : res.status === 'cancelled' ? 'cancelled' : 'failed',
-          detail,
+          `${detail} ${actedBy}`,
         );
         this.deps.notify(
           `Coding job ${runId} (${repo.id}, ${input.agent}${input.model ? ' ' + input.model : ''}${input.agent === 'claude-sdk' ? ', API credit' : ''}) ${res.status}: ` +
             `${res.testResult.passed ? 'agent reports success' : 'agent reports a problem'}; branch ${res.branch}; ` +
             `${res.spend.tokens} tokens${res.spend.costUsd ? `, $${res.spend.costUsd.toFixed(2)}` : ''}. ${res.testResult.summary.slice(0, 300)}`,
+          actor,
         );
-        this.proposePr(repo, jobId, input.stepId, res);
+        this.proposePr(repo, jobId, input.stepId, res, actedBy);
         return res;
       },
       (err: unknown) => {
@@ -326,8 +342,8 @@ export class CodingJobs {
         ended('failed');
         const why = err instanceof Error ? err.message : String(err);
         this.jobEnded(runId, 'failed', why);
-        this.jobs.finish(`coding-${runId}`, 'failed', why);
-        this.deps.notify(`Coding job ${runId} (${repo.id}, ${input.agent}) could not run: ${why.slice(0, 300)}`);
+        this.jobs.finish(`coding-${runId}`, 'failed', `${why} ${actedBy}`);
+        this.deps.notify(`Coding job ${runId} (${repo.id}, ${input.agent}) could not run: ${why.slice(0, 300)}`, actor);
         return undefined;
       },
     );
@@ -348,7 +364,13 @@ export class CodingJobs {
    * cancelled or limited run proposes none, and neither does a branch whose newest commit is NERV's WIP commit of a
    * stopped run (B-383): the owner opens that one from the job view if they want it.
    */
-  private proposePr(repo: AllowedCodingRepo, jobId: string, stepId: string | undefined, res: CodingJobResult): void {
+  private proposePr(
+    repo: AllowedCodingRepo,
+    jobId: string,
+    stepId: string | undefined,
+    res: CodingJobResult,
+    actedBy: string,
+  ): void {
     if (!this.deps.proposePr || res.status !== 'completed' || res.limit || !res.testResult.passed) return;
     try {
       const branch = jobBranchCommits(repo, res.branch);
@@ -360,6 +382,7 @@ export class CodingJobs {
           branch: res.branch,
           baseBranch: repo.defaultBranch,
           title: `${stepId ?? jobId}: coding job ${jobId}`,
+          body: actedBy,
           diffSummary: branch.stat.slice(0, 4000) || `${branch.count} commit(s)`,
         },
       });

@@ -41,6 +41,7 @@ import {
   type ReplicationBatch,
 } from './coordinator-replication.ts';
 import { transaction } from './sqlite-transaction.ts';
+import type { Actor } from './actor.ts';
 import { StoreAlerts } from './store-alerts.ts';
 import {
   DeliveryChannels,
@@ -141,6 +142,8 @@ export interface InboxEntry {
   read_at?: string | null;
   kind: 'reminder' | 'brief' | 'approval' | 'alert' | 'alert_inbox';
   approval?: { id: string; expires: string; pending: boolean };
+  /** F-173-T04: who acted, for a line a coding job wrote. */
+  actor?: Actor;
 }
 export interface InboxPage {
   items: InboxEntry[];
@@ -264,18 +267,26 @@ export class Store {
               maxBudgetUsd: 2,
               ...(model ? { model } : {}),
             })),
-      notify: (message) =>
-        this.db
-          .prepare(
-            "INSERT INTO deliveries(id,reminder_id,kind,message,created,read_at) VALUES(?,NULL,'coding_job',?,?,NULL)",
-          )
-          .run(randomUUID(), message, new Date().toISOString()),
+      notify: (message, actor) => this.addCodingJobNotice(message, actor),
       sessionLimits: this.sessionLimits,
       // F-185-T04: the nervous process writes a queue job's end, never the supervisor.
       onJobEnd: (runId, state, reason) => this.queues().grants.endJob(runId, state, reason),
       proposePr: (proposal) => this.proposeCodingPr(proposal),
     });
     return this.codingJobsValue;
+  }
+  /** A coding job's inbox line; F-173-T04: with who acted, kept beside it (the inbox shows it in the page's language). */
+  addCodingJobNotice(message: string, actor?: Actor): void {
+    transaction(this.db, () => {
+      const id = randomUUID();
+      this.db
+        .prepare(
+          "INSERT INTO deliveries(id,reminder_id,kind,message,created,read_at) VALUES(?,NULL,'coding_job',?,?,NULL)",
+        )
+        .run(id, message, new Date().toISOString());
+      if (actor)
+        this.db.prepare('INSERT INTO delivery_actors(delivery_id, actor) VALUES(?, ?)').run(id, JSON.stringify(actor));
+    });
   }
   /**
    * F-224: a finished job's Open PR card, through the same gate as the job view's button; `coding.push_pr` is a card
@@ -458,6 +469,10 @@ export class Store {
     // Additive daily identities preserve the inbox's existing rowids and UUIDs.
     this.db.exec(
       'CREATE TABLE IF NOT EXISTS daily_briefs(day TEXT PRIMARY KEY,delivery_id TEXT NOT NULL UNIQUE REFERENCES deliveries(id))',
+    );
+    // F-173-T04: who acted for an inbox line, additive beside it so rowids and channel cursors stay as they are.
+    this.db.exec(
+      'CREATE TABLE IF NOT EXISTS delivery_actors(delivery_id TEXT PRIMARY KEY REFERENCES deliveries(id), actor TEXT NOT NULL)',
     );
     // Approval delivery identities are additive: existing reminder/brief rowids remain channel cursors.
     this.db.exec(

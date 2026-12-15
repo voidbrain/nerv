@@ -83,6 +83,7 @@ One **actor** value names who acted:
   - every ledger note a job writes;
   - every PR a job opens, as one line in the body and a commit trailer (`Acted-By: claude claude-opus-5-5 for owner, job <id>`).
 - F-173-T04 adds the field and a test across job → ledger → inbox → PR body.
+- **Code** (F-173-T04): `src/actor.ts` (`Actor`, `codingJobActor`, `actorLine` in English and Italian). `CodingJobs` builds the actor from the job record (`onBehalfOf` is `owner`, or `queue <n>` from `startQueueStep`) and keeps it on the job summary; the EVA receipt's detail, the job view's closing line and the Open PR card's body end with "Acted by: …"; the inbox line keeps it in `delivery_actors` (base-local, not in the replicated coordinator tables) and the simple page's inbox shows it under the line in the page's language. Not done yet: the commit trailer (the agent makes its own commits) and thread messages (F-173-T02).
 
 ## 5. Privacy: nothing leaves the machine
 

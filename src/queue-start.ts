@@ -210,6 +210,7 @@ export function startQueueStep(
         prompt: stepPrompt(card, entry),
         ...(entry.model === 'default' ? {} : { model: entry.model }),
         stepId: step.slice(step.indexOf(':') + 1),
+        onBehalfOf: `queue ${queue}`,
       },
       sortieId,
     );

@@ -1,3 +1,4 @@
+import { parseActor } from './actor.ts';
 import { randomUUID } from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
 import { checkHistory, historyPage, type HistoryPage } from './history.ts';
@@ -58,10 +59,19 @@ export class StoreInbox {
 
   inboxHistory(before = 0, limit = 20): HistoryPage<InboxEntry> {
     checkHistory(before, limit);
+    // F-173-T04: a coding job's line carries who acted.
+    const rows = this.host.db
+      .prepare(
+        'SELECT d.rowid AS sequence,d.*,a.actor AS actor FROM deliveries d LEFT JOIN delivery_actors a ON a.delivery_id=d.id WHERE d.rowid<? ORDER BY d.rowid DESC LIMIT ?',
+      )
+      .all(before || Number.MAX_SAFE_INTEGER, limit + 1) as unknown as (Omit<InboxEntry, 'actor'> & {
+      actor: string | null;
+    })[];
     return historyPage(
-      this.host.db
-        .prepare('SELECT rowid AS sequence,* FROM deliveries WHERE rowid<? ORDER BY rowid DESC LIMIT ?')
-        .all(before || Number.MAX_SAFE_INTEGER, limit + 1) as unknown as InboxEntry[],
+      rows.map(({ actor, ...row }) => {
+        const parsed = parseActor(actor);
+        return parsed ? { ...row, actor: parsed } : row;
+      }),
       limit,
     );
   }
