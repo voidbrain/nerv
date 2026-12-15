@@ -1609,6 +1609,8 @@ export class RiverView {
       },
       reruns: t.rvReruns,
       rerun: t.rvRerun,
+      // 🧱 Bricks 0.34.0 (B-055-T01): a train's PR links open in a new tab and say so.
+      newTab: t.rvNewTab,
     };
   });
 }

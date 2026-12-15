@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { forecast, type ForecastSettings } from '../src/forecast.ts';
 import type { WorkGraphNode } from '../src/live-index.ts';
 import { localInstant, readTimelineRows, timelineBars, type TimelineRows } from '../src/timeline-rows.ts';
+import { areaTokens } from '../src/workshop-cards.ts';
 
 const now = new Date(2030, 0, 7, 9, 0).getTime();
 const node = (id: string, over: Partial<WorkGraphNode> = {}): WorkGraphNode => ({
@@ -71,6 +72,7 @@ const bars = (
     forecast: forecast(nodes, settings, speed, now),
     nodes,
     rows,
+    areaTokens: areaTokens(nodes),
     words,
     areaTitle: (repo, area) => ({ core: 'Core work', docs: 'Documents' })[area] ?? area,
     icon: (repo) => (repo === 'alpha' ? '🅰' : null),
@@ -170,6 +172,27 @@ test('bars start at their instant: a queue when it frees, your session at 19:00,
     ],
   });
   assert.equal(night[0]!.start, '2030-01-07T23:00', 'the night run');
+});
+
+test('a bar, open or closed, takes the colour its area has on the cards (F-170-T36)', () => {
+  const nodes = [
+    node('F-001-T01', { placement: 1 }),
+    node('F-001-T02', { placement: 2, area: 'docs', areas: ['docs'], areaRank: 2 }),
+    node('F-002-T01', {
+      state: 'done',
+      status: 'closed',
+      area: 'later',
+      areas: ['later'],
+      areaRank: 3,
+      closedOn: '2029-12-20',
+    }),
+  ];
+  // The cards' colours (B-213): the 2nd area is --eva01, which bx-gantt's own slot order drew green.
+  const cards = areaTokens(nodes);
+  assert.equal(cards.get('docs'), '--eva01');
+  for (const rows of ['step', 'queue', 'area'] as const)
+    for (const b of bars(nodes, rows)) assert.equal(b.colorToken, cards.get(b.colorKey!), `${rows}: ${b.id}`);
+  assert.ok(bars(nodes, 'area').some((b) => b.id === 'closed:later' && b.colorToken === '--orange'));
 });
 
 test('the rows choice reads back, areas by default', () => {
