@@ -11,6 +11,7 @@ import {
   isStalePositionsMessage,
   laneOf,
   NOW_DIVIDER,
+  orderAfterPositions,
   parsePositionsRequest,
   positionsAfterLane,
   positionsAfterPark,
@@ -419,5 +420,39 @@ describe('F-185-T02 queues and parked in the positions file', () => {
     ];
     const r = positionsAfterPrioritise(withParked, nodes, ['alpha:F-001-T05', 'alpha:F-001-T04']);
     assert.deepEqual([r.positions.now, r.added], [['alpha:F-001-T05', 'alpha:F-001-T01'], []]);
+  });
+});
+
+describe('F-170-T32 a draft area order moves its areas in the order the views and the forecast read', () => {
+  const nodes = [
+    node('alpha:F-001-T01', 'core'),
+    node('alpha:F-001-T02', 'core'),
+    node('alpha:F-002-T01', 'docs'),
+    node('alpha:F-002-T02', 'docs'),
+    node('alpha:F-003-T01', 'web'),
+  ];
+  const order = ['alpha:F-001-T01', 'alpha:F-001-T02', 'alpha:F-002-T01', 'alpha:F-002-T02', 'alpha:F-003-T01'];
+
+  it('the Now pins first, then area by area in the draft area order, each area in its own order', () => {
+    const positions: Positions = { now: ['alpha:F-001-T02'], areas: { 'alpha:docs': ['alpha:F-002-T02'] } };
+    assert.deepEqual(orderAfterPositions(order, nodes, positions, ['alpha:docs', 'alpha:core', 'alpha:web']), [
+      'alpha:F-001-T02',
+      'alpha:F-002-T02',
+      'alpha:F-002-T01',
+      'alpha:F-001-T01',
+      'alpha:F-003-T01',
+    ]);
+  });
+
+  it('an area missing from the area order keeps its place after the ordered ones; no area order changes nothing', () => {
+    const positions: Positions = { now: [], areas: {} };
+    assert.deepEqual(orderAfterPositions(order, nodes, positions, ['alpha:web', 'alpha:core']), [
+      'alpha:F-003-T01',
+      'alpha:F-001-T01',
+      'alpha:F-001-T02',
+      'alpha:F-002-T01',
+      'alpha:F-002-T02',
+    ]);
+    assert.deepEqual(orderAfterPositions(order, nodes, positions), order);
   });
 });
