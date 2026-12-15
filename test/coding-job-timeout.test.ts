@@ -159,6 +159,8 @@ describe('B-383 review: what the agent leaves cannot steer NERV, and a run with 
         const fake = join(dirname(marker), 'fake');
         execFileSync('git', ['init', '-q', fake]);
         execFileSync('git', ['-C', fake, 'config', 'core.fsmonitor', `touch ${marker}`]);
+        // Git for Windows hides the .git file, and Windows refuses to open a hidden file for writing: replace it.
+        rmSync(join(wt, '.git'));
         writeFileSync(join(wt, '.git'), `gitdir: ${join(fake, '.git')}\n`);
         writeFileSync(join(wt, 'a.txt'), '2\n');
         await hang(options.abortController!.signal);
