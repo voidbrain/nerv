@@ -692,6 +692,7 @@ try {
         }, sentBefore);
         runtime.startWatch();
         runtime.startRouteLog();
+        runtime.startAlerts();
         // F-191-T01: what stalls unseen (no agent, no lander, a queue that did not start, a procedure overdue).
         // F-191-T17: only on the active main base (the coordinator lease), as Telegram polls.
         runtime.startStallWatch(
