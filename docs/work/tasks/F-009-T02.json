@@ -36,5 +36,6 @@
     "agentHours": 0,
     "ownerKind": "procedure"
   },
+  "category": "owner-check",
   "ownerLink": "docs/acceptance/f009-service-login-procedure.md#part-1--mac-loginlogout-acceptance-neo-tokyo-3-terminal"
 }

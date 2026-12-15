@@ -1,0 +1,46 @@
+{
+  "version": 1,
+  "id": "F-230-T01",
+  "parent": "F-230",
+  "title": "Replace the protocol half of src/push.ts with @voidbrain/web-push",
+  "goal": "NERV imports the shared protocol instead of keeping a private copy; payloads, subscriptions, StorePush and the default subject stay in NERV.",
+  "status": "planned",
+  "acceptance": [
+    "Add @voidbrain/web-push at an exact version (the first published, 0.1.0 or later); src/push.ts re-exports or calls its generateVapidKeys, validateVapidSubject, buildVapidHeader, encryptPayload and sendWebPush and drops its own copies; NERV passes DEFAULT_VAPID_SUBJECT (or config push.subject) as the now-required subject",
+    "Tests: the NERV-only push tests (payloads, store, server API, dispatch, B-134 logging and Health line) pass unchanged; protocol tests that only re-test the package move out or stay as join tests across NERV and the package",
+    "Device check (owner, iPhone): a reminder push still arrives after the change"
+  ],
+  "dependsOn": [
+    "blocks:F-001-T06"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-14 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-14",
+    "agentHours": 1
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 1702,
+      "note": "recorded"
+    }
+  ],
+  "areas": [
+    "one-version"
+  ]
+}

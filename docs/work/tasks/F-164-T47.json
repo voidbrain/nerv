@@ -46,6 +46,7 @@
     "ownerKind": "decision",
     "ownerHours": 0
   },
+  "category": "owner-check",
   "areas": [
     "workshop-and-planning"
   ]

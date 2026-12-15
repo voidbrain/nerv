@@ -8,6 +8,7 @@ import {
   bridgeHidden,
   filterOptions,
   keepsQueue,
+  queueRows,
   narrowGraph,
   readHiddenCategories,
   stepQueues,
@@ -82,6 +83,33 @@ it('keeps a step for a queue pick: all, one queue, or the steps in no queue', ()
   assert.equal(keepsQueue('2', undefined), false);
   assert.equal(keepsQueue('none', undefined), true);
   assert.equal(keepsQueue('none', 1), false);
+});
+
+it('F-164-T81: keeps the parked steps, and the not ranked ones (in no queue and not parked)', () => {
+  assert.equal(keepsQueue('parked', undefined, true), true);
+  assert.equal(keepsQueue('parked', undefined, false), false);
+  assert.equal(keepsQueue('unranked', undefined, false), true);
+  assert.equal(keepsQueue('unranked', undefined, true), false);
+  assert.equal(keepsQueue('unranked', 1, false), false);
+  assert.equal(keepsQueue('none', undefined, true), true, 'In no queue still holds the parked steps');
+});
+
+it('F-164-T81: counts each queue, Parked and Not ranked as their filter keeps them', () => {
+  const rows = queueRows(
+    ['a:1', 'a:2', 'a:3', 'a:4', 'a:5'],
+    new Map([
+      ['a:1', 2],
+      ['a:2', 1],
+      ['a:3', 2],
+    ]),
+    new Set(['a:4']),
+  );
+  assert.deepEqual(rows, [
+    { pick: '1', queue: 1, count: 1 },
+    { pick: '2', queue: 2, count: 2 },
+    { pick: 'parked', queue: 'parked', count: 1 },
+    { pick: 'unranked', queue: 'unranked', count: 1 },
+  ]);
 });
 
 it('narrows a graph to the kept steps, joining the lines through the others', () => {
