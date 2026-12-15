@@ -332,7 +332,8 @@ describe('Openverse client (F-143-T02)', () => {
         (await client.search('risotto')).map((c) => c.id),
         ['ok1'],
       );
-      for (let i = 0; i < bad.length; i++) await assert.rejects(() => client.download(`s${i}`), /not from a recent search/);
+      for (let i = 0; i < bad.length; i++)
+        await assert.rejects(() => client.download(`s${i}`), /not from a recent search/);
     } finally {
       await fake.close();
     }
@@ -460,7 +461,11 @@ describe('Openverse client (F-143-T02)', () => {
     const get = (path: string) => fetch(`${origin}${path}`, { headers: { authorization: `Bearer ${token}` } });
     try {
       const [candidate] = await openverse.search('cannoli');
-      for (const bad of ['/api/openverse/thumbnails/..%2Fx', '/api/openverse/thumbnails/k1%00', '/api/openverse/thumbnails/'])
+      for (const bad of [
+        '/api/openverse/thumbnails/..%2Fx',
+        '/api/openverse/thumbnails/k1%00',
+        '/api/openverse/thumbnails/',
+      ])
         assert.equal((await get(bad)).status, 404, bad);
       const before = fake.requests.length;
       busy = true;

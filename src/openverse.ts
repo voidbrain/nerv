@@ -2,7 +2,7 @@ import { request as httpRequest, type IncomingMessage } from 'node:http';
 import { request as httpsRequest } from 'node:https';
 import { isIP } from 'node:net';
 import { connect as tlsConnect } from 'node:tls';
-import { startEgressProxy } from './egress-proxy.ts';
+import { startEgressProxy, type EgressProxyOptions } from './egress-proxy.ts';
 import { detectPhotoMime, MAX_PHOTO_BYTES, type PhotoMimeType } from './photos.ts';
 
 /**
@@ -46,6 +46,11 @@ export interface OpenverseClientOptions {
   readonly now?: () => number;
   /** Extra trusted certificate (tests). */
   readonly ca?: string;
+  /**
+   * Test-only egress hook for full-image downloads: a `lookup` that maps an invented host to a local fake, and
+   * `loopback: 'any'` to reach it. Unset in production, where a download never reaches loopback.
+   */
+  readonly imageEgress?: Pick<EgressProxyOptions, 'lookup' | 'loopback'>;
 }
 
 export class OpenverseBusyError extends Error {
@@ -66,12 +71,33 @@ interface Recent {
 
 const text = (v: unknown): string => (typeof v === 'string' ? v.trim() : '');
 
+/**
+ * An image URL from Openverse is outside data: only http(s) on a DNS name, never an IP literal or localhost, so a
+ * result cannot point NERV at a local or private service (the egress proxy also refuses names resolving there).
+ */
+function publicImageUrl(raw: string): string {
+  let url: URL;
+  try {
+    url = new URL(raw);
+  } catch {
+    return '';
+  }
+  if (url.protocol !== 'http:' && url.protocol !== 'https:') return '';
+  const host = url.hostname
+    .replace(/^\[|\]$/g, '')
+    .replace(/\.$/, '')
+    .toLowerCase();
+  if (!host || isIP(host) !== 0 || host === 'localhost' || host.endsWith('.localhost')) return '';
+  return url.href;
+}
+
 export class OpenverseClient {
   private readonly baseUrl: string;
   private readonly token: string | undefined;
   private readonly timeoutMs: number;
   private readonly now: () => number;
   private readonly ca: string | undefined;
+  private readonly imageEgress: Pick<EgressProxyOptions, 'lookup' | 'loopback'>;
   private readonly recent = new Map<string, Recent>();
   private busyUntil = 0;
 
@@ -81,6 +107,7 @@ export class OpenverseClient {
     this.timeoutMs = options.timeoutMs ?? 15_000;
     this.now = options.now ?? Date.now;
     this.ca = options.ca;
+    this.imageEgress = { loopback: 'never', ...options.imageEgress };
   }
 
   /** Up to 6 licensed, attributed candidates; results without a licence or attribution are dropped. */
@@ -111,8 +138,8 @@ export class OpenverseClient {
       const license = text(raw?.license).toLowerCase();
       const licenseUrl = text(raw?.license_url);
       const attribution = text(raw?.attribution);
-      const imageUrl = text(raw?.url);
-      if (!/^[\w-]{1,64}$/.test(id) || !licenseUrl || !attribution || !/^https?:\/\//.test(imageUrl)) continue;
+      const imageUrl = publicImageUrl(text(raw?.url));
+      if (!/^[\w-]{1,64}$/.test(id) || !licenseUrl || !attribution || !imageUrl) continue;
       if (!(ALLOWED_LICENSES as readonly string[]).includes(license)) continue;
       const candidate: OpenverseCandidate = {
         id,
@@ -145,7 +172,14 @@ export class OpenverseClient {
   /** The full image of an accepted candidate: called only after the owner's approval; 5 MiB, JPEG, PNG or WebP. */
   async download(id: string): Promise<OpenverseImage & { readonly candidate: OpenverseCandidate }> {
     const entry = this.recentEntry(id);
-    const res = await egressGet(new URL(entry.imageUrl), {}, MAX_PHOTO_BYTES, this.timeoutMs, this.ca);
+    const res = await egressGet(
+      new URL(entry.imageUrl),
+      {},
+      MAX_PHOTO_BYTES,
+      this.timeoutMs,
+      this.ca,
+      this.imageEgress,
+    );
     if (res.status !== 200) throw new Error(`Image download failed with HTTP ${res.status}.`);
     return { ...image(res.body), candidate: entry.candidate };
   }
@@ -202,11 +236,12 @@ async function egressGet(
   maxBytes: number,
   timeoutMs: number,
   ca: string | undefined,
+  proxyOptions: Pick<EgressProxyOptions, 'lookup' | 'loopback'> = {},
 ): Promise<EgressResponse> {
   if (target.protocol !== 'http:' && target.protocol !== 'https:')
     throw new Error(`Unsupported protocol ${target.protocol}`);
   const port = Number(target.port) || (target.protocol === 'https:' ? 443 : 80);
-  const proxy = await startEgressProxy({ allowedDestinations: [`${target.hostname}:${port}`] });
+  const proxy = await startEgressProxy({ ...proxyOptions, allowedDestinations: [`${target.hostname}:${port}`] });
   const signal = AbortSignal.timeout(timeoutMs);
   try {
     const res = await new Promise<IncomingMessage>((resolve, reject) => {
