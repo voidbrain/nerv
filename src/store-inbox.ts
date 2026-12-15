@@ -150,13 +150,16 @@ export class StoreInbox {
     });
   }
 
-  /** When the latest brief was written, if any: the next brief covers what happened since. */
+  /**
+   * When the latest daily brief was written, if any: the next brief covers what happened since. B-401: only a brief
+   * written for a day counts; owner notices (Runtime.notice, watch, session-limit) are briefs with no day.
+   */
   lastBrief(): string | null {
     return (
       (
         this.host.db
           .prepare(
-            "SELECT created FROM deliveries WHERE kind='brief' AND id NOT IN (SELECT delivery_id FROM watch_notices WHERE delivery_id IS NOT NULL) AND id NOT IN (SELECT notice_id FROM session_limit_targets WHERE notice_id IS NOT NULL) ORDER BY rowid DESC LIMIT 1",
+            'SELECT d.created FROM deliveries d JOIN daily_briefs b ON b.delivery_id=d.id ORDER BY d.rowid DESC LIMIT 1',
           )
           .get() as { created: string } | undefined
       )?.created ?? null

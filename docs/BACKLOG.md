@@ -40,7 +40,7 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 <!-- recap:end -->
 
 <!-- totals:start -->
-**Remaining effort:** 955.75 h agent + 29.5 h owner across 711 open steps of 120 features and 132 other records. 178.5 h of actual effort recorded on 156 steps. Generated from the task files.
+**Remaining effort:** 958.25 h agent + 29.5 h owner across 713 open steps of 120 features and 132 other records. 178.5 h of actual effort recorded on 156 steps. Generated from the task files.
 <!-- totals:end -->
 
 ## Work items
@@ -3810,56 +3810,15 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 ---
 
-### <a id="b-401"></a>[🐞 B-401](#top)
-
-**A service notice written as a brief can make the day's daily brief look already sent**
-
-| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
-|---|---|---|---|---|---|:---:|:---:|:---:|
-| 🔴 Open | 🔶 P2 | 🟢 Small | 1 h | — | — | 🤖 | — | — |
-
-💻 **→** Next: B-401-T01 — Failing test, then keep notices out of lastBrief (Planned).
-
-| | |
-|---|---|
-| **Issue** | Runtime.notice (src/runtime.ts) writes owner notices with inbox.brief and no day, so they are stored as kind brief; lastBrief (src/store-inbox.ts) skips only watch and session-limit notices, and briefDue (src/brief.ts) then treats the day's brief as sent once such a notice was written today, and a later brief's since-window starts at the notice. Found by the F-159-T07 design review, 2026-12-14; F-159-T07 itself queues its notice as a watch notice instead. |
-| **Reproduce** | Unconfirmed by a test: set the brief for 18:00, cause a Runtime.notice at 10:00 (for example an update notice), and check whether the 18:00 brief is written. |
-| **Check** | A committed test that fails first: a Runtime.notice before brief time leaves the daily brief due and its since-window unchanged. |
-
-**Steps**
-
-| Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
-|---|---|---|---|---|---|---|---|
-| 🟢 Small | <a id="b-401-t01"></a>B-401-T01 — Failing test, then keep notices out of lastBrief | — | 0 h | 1 h | Planned | updates-and-reliability | [PR #1695](https://github.com/voidbrain/nerv/pull/1695) recorded |
-| 🟢 Small | **Total** | — | 0 h (0 of 1 steps recorded) | 1 h | 0 of 1 completed | | |
-
-<details>
-<summary>Next action, estimates and evidence</summary>
-
-[Full notes & evidence](work/records/B-401.md)
-
-| Field | Value |
-|---|---|
-| PR / evidence | Steps: B-401-T01: [PR #1695](https://github.com/voidbrain/nerv/pull/1695) recorded. — |
-| Components | — |
-| Decisions | — |
-| Opened | 2026-12-14 |
-| Verification | Pending |
-| Reviewed | 2026-12-14 |
-
-</details>
-
----
-
 ### <a id="b-404"></a>[🐞 B-404](#top)
 
 **Usage rings and provider allowances never read the work-usage store's allowance snapshots**
 
 | Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
 |---|---|---|---|---|---|:---:|:---:|:---:|
-| 🔴 Open | 🔶 P2 | 🟢 Small | 0.5 h | — | — | 🤖 | — | — |
+| 🟡 Implemented | 🔶 P2 | 🟢 Small | 0.5 h | — | — | 🤖 | — | — |
 
-💻 **→** Next: B-404-T01 — Usage rings and provider allowances never read the work-usage store's allowance snapshots (Planned).
+💻 **→** Next: B-404-T01 — Usage rings and provider allowances never read the work-usage store's allowance snapshots (Implemented; verification pending).
 
 | | |
 |---|---|
@@ -3869,10 +3828,10 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 **Steps**
 
-| Effort | Step | Estimate | Actual | Remaining | Status | Areas |
-|---|---|---|---|---|---|---|
-| 🟢 Small | <a id="b-404-t01"></a>B-404-T01 — Usage rings and provider allowances never read the work-usage store's allowance snapshots | — | 0 h | 0.5 h | Planned | workshop-and-planning |
-| 🟢 Small | **Total** | — | 0 h (0 of 1 steps recorded) | 0.5 h | 0 of 1 completed | |
+| Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
+|---|---|---|---|---|---|---|---|
+| 🟢 Small | <a id="b-404-t01"></a>B-404-T01 — Usage rings and provider allowances never read the work-usage store's allowance snapshots | — | 0 h | 0.5 h | Implemented; verification pending | workshop-and-planning | [PR #1749](https://github.com/voidbrain/nerv/pull/1749) recorded |
+| 🟢 Small | **Total** | — | 0 h (0 of 1 steps recorded) | 0.5 h | 0 of 1 completed | | |
 
 <details>
 <summary>Next action, estimates and evidence</summary>
@@ -3881,7 +3840,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | — |
+| PR / evidence | Steps: B-404-T01: [PR #1749](https://github.com/voidbrain/nerv/pull/1749) recorded. — |
 | Components | — |
 | Decisions | — |
 | Opened | 2026-12-14 |
@@ -5302,15 +5261,57 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 ---
 
+### <a id="b-401"></a>[🐞 B-401](#top)
+
+**A service notice written as a brief can make the day's daily brief look already sent**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🔴 Open | 🔶 P2 | 🟡 Medium | 2 h | — | — | 🤖 | — | — |
+
+💻 **→** Next: B-401-T01 — Failing test, then keep notices out of lastBrief (Implemented; verification pending).
+
+| | |
+|---|---|
+| **Issue** | Runtime.notice (src/runtime.ts) writes owner notices with inbox.brief and no day, so they are stored as kind brief; lastBrief (src/store-inbox.ts) skips only watch and session-limit notices, and briefDue (src/brief.ts) then treats the day's brief as sent once such a notice was written today, and a later brief's since-window starts at the notice. Found by the F-159-T07 design review, 2026-12-14; F-159-T07 itself queues its notice as a watch notice instead. |
+| **Reproduce** | Unconfirmed by a test: set the brief for 18:00, cause a Runtime.notice at 10:00 (for example an update notice), and check whether the 18:00 brief is written. |
+| **Check** | A committed test that fails first: a Runtime.notice before brief time leaves the daily brief due and its since-window unchanged. |
+
+**Steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
+|---|---|---|---|---|---|---|---|
+| 🟢 Small | <a id="b-401-t01"></a>B-401-T01 — Failing test, then keep notices out of lastBrief | — | 0 h | 1 h | Implemented; verification pending | updates-and-reliability | [PR #1695](https://github.com/voidbrain/nerv/pull/1695) recorded; [PR #1741](https://github.com/voidbrain/nerv/pull/1741) implemented (Queue NB) |
+| 🟢 Small | <a id="b-401-t02"></a>B-401-T02 — Failing test, then the dashboard's latest brief skips owner notices | — | 0 h | 1 h | Planned | updates-and-reliability | — |
+| 🟡 Medium | **Total** | — | 0 h (0 of 2 steps recorded) | 2 h | 0 of 2 completed | | |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/B-401.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: B-401-T01: [PR #1695](https://github.com/voidbrain/nerv/pull/1695) recorded; [PR #1741](https://github.com/voidbrain/nerv/pull/1741) implemented (Queue NB). — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-14 |
+| Verification | Pending |
+| Reviewed | 2026-12-14 |
+
+</details>
+
+---
+
 ### <a id="b-413"></a>[🐞 B-413](#top)
 
 **Reads that may carry outside text are not tainted: kaji.run, fpv.import_build, fpv.add_doc, coding.* and github.* results**
 
 | Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
 |---|---|---|---|---|---|:---:|:---:|:---:|
-| 🔴 Open | 🔶 P2 | 🟡 Medium | 2 h | — | — | 🤖 | — | — |
+| 🔴 Open | 🔶 P2 | 🟡 Medium | 3.5 h | — | — | 🤖 | — | — |
 
-💻 **→** Next: B-413-T01 — Decide and mark kaji.run, fpv.import&#95;build, fpv.add&#95;doc, coding.&#42; and github.&#42; results, with tests (Planned).
+💻 **→** Next: B-413-T01 — Decide and mark kaji.run, fpv.import&#95;build, fpv.add&#95;doc, coding.&#42; and github.&#42; results, with tests (Implemented; verification pending).
 
 | | |
 |---|---|
@@ -5320,10 +5321,11 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 **Steps**
 
-| Effort | Step | Estimate | Actual | Remaining | Status | Areas |
-|---|---|---|---|---|---|---|
-| 🟡 Medium | <a id="b-413-t01"></a>B-413-T01 — Decide and mark kaji.run, fpv.import&#95;build, fpv.add&#95;doc, coding.&#42; and github.&#42; results, with tests | — | 0 h | 2 h | Planned | security |
-| 🟡 Medium | **Total** | — | 0 h (0 of 1 steps recorded) | 2 h | 0 of 1 completed | |
+| Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
+|---|---|---|---|---|---|---|---|
+| 🟡 Medium | <a id="b-413-t01"></a>B-413-T01 — Decide and mark kaji.run, fpv.import&#95;build, fpv.add&#95;doc, coding.&#42; and github.&#42; results, with tests | — | 0 h | 2 h | Implemented; verification pending | security | [PR #1749](https://github.com/voidbrain/nerv/pull/1749) recorded |
+| 🟡 Medium | <a id="b-413-t02"></a>B-413-T02 — Decide and taint errors from outside readers (gmail.&#42;, browser.&#42;, desktop.&#42;) | — | 0 h | 1.5 h | Planned | security | [PR #1749](https://github.com/voidbrain/nerv/pull/1749) recorded |
+| 🟡 Medium | **Total** | — | 0 h (0 of 2 steps recorded) | 3.5 h | 0 of 2 completed | | |
 
 <details>
 <summary>Next action, estimates and evidence</summary>
@@ -5332,7 +5334,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | — |
+| PR / evidence | Steps: B-413-T01: [PR #1749](https://github.com/voidbrain/nerv/pull/1749) recorded · B-413-T02: [PR #1749](https://github.com/voidbrain/nerv/pull/1749) recorded. — |
 | Components | — |
 | Decisions | — |
 | Opened | 2026-12-15 |
@@ -5999,9 +6001,9 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
 |---|---|---|---|---|---|:---:|:---:|:---:|
-| 🔴 Open | 🔶 P2 | 🟡 Medium | 2 h | — | — | 🤖 | — | — |
+| 🟡 Implemented | 🔶 P2 | 🟡 Medium | 2 h | — | — | 🤖 | — | — |
 
-💻 **→** Next: F-208-T01 — Step details: what to do or decide first, Needs and Waits on removed, Acceptance folded (Planned).
+💻 **→** Next: F-208-T01 — Step details: what to do or decide first, Needs and Waits on removed, Acceptance folded (Implemented; verification pending).
 
 | | |
 |---|---|
@@ -6013,7 +6015,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Effort | Step | Estimate | Actual | Remaining | Status | Areas | Who | PRs |
 |---|---|---|---|---|---|---|:---:|---|
-| 🟡 Medium | <a id="f-208-t01"></a>F-208-T01 — Step details: what to do or decide first, Needs and Waits on removed, Acceptance folded | — | 0 h | 2 h | Planned | workshop-and-planning | 🤖 | [PR #1518](https://github.com/voidbrain/nerv/pull/1518) owner UI feedback 2026-12-11 |
+| 🟡 Medium | <a id="f-208-t01"></a>F-208-T01 — Step details: what to do or decide first, Needs and Waits on removed, Acceptance folded | — | 0 h | 2 h | Implemented; verification pending | workshop-and-planning | 🤖 | [PR #1518](https://github.com/voidbrain/nerv/pull/1518) owner UI feedback 2026-12-11; [PR #1741](https://github.com/voidbrain/nerv/pull/1741) implemented (Queue NB) |
 | 🟡 Medium | **Total** | — | 0 h (0 of 2 steps recorded) | 2 h | 1 of 2 completed | | | |
 
 <details><summary>Done steps (1)</summary>
@@ -6031,7 +6033,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | Steps: F-208-T01: [PR #1518](https://github.com/voidbrain/nerv/pull/1518) owner UI feedback 2026-12-11 · F-208-T02: [PR #1518](https://github.com/voidbrain/nerv/pull/1518) owner UI feedback 2026-12-11. — |
+| PR / evidence | Steps: F-208-T01: [PR #1518](https://github.com/voidbrain/nerv/pull/1518) owner UI feedback 2026-12-11; [PR #1741](https://github.com/voidbrain/nerv/pull/1741) implemented (Queue NB) · F-208-T02: [PR #1518](https://github.com/voidbrain/nerv/pull/1518) owner UI feedback 2026-12-11. — |
 | Components | — |
 | Decisions | — |
 | Opened | 2026-12-11 |
