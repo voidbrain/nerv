@@ -25,5 +25,6 @@
     "actualAgentHours": 0.25,
     "actualSource": "stated",
     "baselineAgentHours": 1
-  }
+  },
+  "category": "code"
 }

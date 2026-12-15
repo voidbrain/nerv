@@ -54,5 +54,6 @@
     "estimate": "0 remaining",
     "basis": "Closed with existing dated acceptance; original per-step effort was not measured and is not reconstructed.",
     "reviewed": "2026-11-10"
-  }
+  },
+  "category": "code"
 }
