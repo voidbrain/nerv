@@ -81,6 +81,64 @@ describe('B-424 a failed action reads as a plain reason', () => {
   });
 });
 
+describe('B-424 review: a followed sortie that ends without the reorder running', () => {
+  it('a Casper veto on a slow bus stops the follow with the refusal reason', () => {
+    const events = [
+      { kind: 'ballot', actionId: 'a1', payload: { outcome: 'reject', reason: 'casper: Not what the owner asked.' } },
+      { kind: 'sortie.failed', actionId: null, payload: {} },
+    ];
+    assert.deepEqual(reorderOutcome(events, null, null), {
+      state: 'stopped',
+      reason: 'casper: Not what the owner asked.',
+    });
+  });
+
+  it('a sortie that ended failed with no action outcome stops the follow', () => {
+    assert.deepEqual(reorderOutcome([{ kind: 'sortie.failed', actionId: null, payload: {} }], null, null), {
+      state: 'stopped',
+      reason: null,
+    });
+  });
+
+  it('a timeout before the action exists (actions.preview) is an error, never "still running"', async () => {
+    const fake = makeFakeCoordinator();
+    const home = writeSolutionHome(fake.root, fake.checkout);
+    const runtime = new Runtime(join(home, 'nerv.sqlite'), undefined, home);
+    const real = runtime.nervous.call.bind(runtime.nervous);
+    runtime.nervous.call = (method, params, timeoutMs) =>
+      real(method, params, method === 'actions.preview' ? 1 : timeoutMs);
+    const token = 'p'.repeat(32);
+    const server = makeServer(runtime, token);
+    try {
+      await runtime.ready();
+      await new Promise<void>((done) => server.listen(0, '127.0.0.1', done));
+      const view = fakeLiveIndexOrder(fake.checkout);
+      if (view.state !== 'ready') throw new Error('order not ready');
+      const res = await fetch(`http://127.0.0.1:${(server.address() as { port: number }).port}/api/actions`, {
+        method: 'POST',
+        headers: { authorization: 'Bearer ' + token, 'content-type': 'application/json' },
+        body: JSON.stringify({
+          request: 'Reorder the solution order',
+          tool: 'solution.reorder_pr',
+          args: { refs: MOVED, base: view.base, deps: {} },
+          stage: 'production',
+        }),
+      });
+      const data = (await res.json()) as Record<string, unknown>;
+      assert.notEqual(res.status, 202, JSON.stringify(data));
+      assert.notEqual(data.outcome, 'running');
+      assert.match(String(data.error), /actions\.preview timed out/);
+    } finally {
+      await new Promise<void>((done) => {
+        server.close(() => done());
+        server.closeAllConnections();
+      });
+      await runtime.close();
+      rmSync(fake.root, { recursive: true, force: true });
+    }
+  });
+});
+
 describe('B-424 the join: Order tab POST /api/actions -> nervous actions.act slower than the bus -> sortie outcome', () => {
   const roots: string[] = [];
   after(() => {

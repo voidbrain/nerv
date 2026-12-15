@@ -16,7 +16,8 @@ import { fakeLiveIndexOrder, makeFakeCoordinator, writeSolutionHome } from './fi
 
 const note = `document.querySelector('nerv-live-index-card [data-testid="li-order-commit-note"]')?.textContent ?? ''`;
 
-test('a Commit order slower than the bus follows its sortie to the plain failure', { timeout: 180000 }, async () => {
+/** The Order tab over a test service whose gate answers after the bus gave up; `casper` is the intent seat's vote. */
+async function slowGate(casper, work) {
   const root = mkdtempSync(join(tmpdir(), 'nerv-reorder-follow-web-'));
   const fake = makeFakeCoordinator();
   const home = writeSolutionHome(fake.root, fake.checkout);
@@ -33,7 +34,12 @@ test('a Commit order slower than the bus follows its sortie to the plain failure
     // The gate records the action, but its reply comes after the bus gave up (runtime.act's ActionStillRunning).
     act: async (action) => {
       const sortieId = store.ledger.openSortie('owner', action.request.slice(0, 500), 'trusted');
-      store.runAction(sortieId, { tool: action.tool, args: action.args, stage: action.stage ?? 'production' });
+      store.runAction(sortieId, {
+        tool: action.tool,
+        args: action.args,
+        stage: action.stage ?? 'production',
+        ...(casper ? { casper } : {}),
+      });
       throw new ActionStillRunning(sortieId, 'nervous actions.act timed out after 5000 ms; outcome may be unknown.');
     },
   });
@@ -42,7 +48,8 @@ test('a Commit order slower than the bus follows its sortie to the plain failure
   await new Promise((done) => server.listen(0, '127.0.0.1', () => done(undefined)));
   const origin = `http://127.0.0.1:${/** @type {import('node:net').AddressInfo} */ (server.address()).port}`;
   try {
-    await browser(async ({ page, evaluate, until, errors }) => {
+    await browser(async (b) => {
+      const { page, evaluate, until } = b;
       const login = await (
         await fetch(origin + '/api/session/codes', { method: 'POST', headers: { authorization: 'Bearer ' + token } })
       ).json();
@@ -57,27 +64,7 @@ test('a Commit order slower than the bus follows its sortie to the plain failure
         );
       await until(`document.querySelector('[data-testid="li-order-save"] button')?.disabled === false`, 10000);
       await evaluate(`document.querySelector('[data-testid="li-order-save"] button').click()`);
-      await until(`(${note}).includes('still deciding')`, 30000);
-      assert.doesNotMatch(await evaluate(note), /timed out/);
-
-      const [card] = store.ledger.pendingApprovals();
-      assert.ok(card, 'the reorder waits on its Orange card');
-      const res = await fetch(`${origin}/api/approvals/${card.id}`, {
-        method: 'POST',
-        headers: { authorization: 'Bearer ' + token, 'content-type': 'application/json' },
-        body: JSON.stringify({ decision: 'approve' }),
-      });
-      assert.equal(res.status, 200);
-      const failed = `document.querySelector('[data-testid="li-order-failed"]')?.textContent.replace(/\\s+/g, ' ').trim() ?? ''`;
-      await until(`(${failed}).includes('Node.js')`, 30000);
-      const shown = await evaluate(failed);
-      assert.match(shown, /Approved, but sending the order failed\. .*Node\.js.*Update NERV/);
-      assert.doesNotMatch(shown, /pre-push|not found|timed out/);
-      if (process.env.B424_SHOT) {
-        const { data } = await page('Page.captureScreenshot', { format: 'png' });
-        writeFileSync(process.env.B424_SHOT, Buffer.from(data, 'base64'));
-      }
-      assert.deepEqual(errors, []);
+      await work({ ...b, store, origin, token });
     });
   } finally {
     await new Promise((done) => {
@@ -88,4 +75,45 @@ test('a Commit order slower than the bus follows its sortie to the plain failure
     rmSync(root, { recursive: true, force: true });
     rmSync(fake.root, { recursive: true, force: true });
   }
-});
+}
+
+const bar = `document.querySelector('nerv-live-index-card bx-draft-bar')?.textContent.replace(/\\s+/g, ' ') ?? ''`;
+
+test('a Casper veto on a slow bus ends the follow with the refusal, never "still deciding"', { timeout: 180000 }, () =>
+  slowGate(
+    { seat: 'casper', vote: 'reject', reason: 'Not what the owner asked.' },
+    async ({ until, evaluate, errors }) => {
+      await until(`(${bar}).includes('Not what the owner asked')`, 30000);
+      const shown = await evaluate(bar);
+      assert.match(shown, /The MAGI refused the new order/);
+      assert.doesNotMatch(shown, /still deciding|timed out/);
+      assert.deepEqual(errors, []);
+    },
+  ),
+);
+
+test('a Commit order slower than the bus follows its sortie to the plain failure', { timeout: 180000 }, () =>
+  slowGate(undefined, async ({ page, evaluate, until, errors, store, origin, token }) => {
+    await until(`(${note}).includes('still deciding')`, 30000);
+    assert.doesNotMatch(await evaluate(note), /timed out/);
+
+    const [card] = store.ledger.pendingApprovals();
+    assert.ok(card, 'the reorder waits on its Orange card');
+    const res = await fetch(`${origin}/api/approvals/${card.id}`, {
+      method: 'POST',
+      headers: { authorization: 'Bearer ' + token, 'content-type': 'application/json' },
+      body: JSON.stringify({ decision: 'approve' }),
+    });
+    assert.equal(res.status, 200);
+    const failed = `document.querySelector('[data-testid="li-order-failed"]')?.textContent.replace(/\\s+/g, ' ').trim() ?? ''`;
+    await until(`(${failed}).includes('Node.js')`, 30000);
+    const shown = await evaluate(failed);
+    assert.match(shown, /Approved, but sending the order failed\. .*Node\.js.*Update NERV/);
+    assert.doesNotMatch(shown, /pre-push|not found|timed out/);
+    if (process.env.B424_SHOT) {
+      const { data } = await page('Page.captureScreenshot', { format: 'png' });
+      writeFileSync(process.env.B424_SHOT, Buffer.from(data, 'base64'));
+    }
+    assert.deepEqual(errors, []);
+  }),
+);
