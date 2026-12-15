@@ -595,8 +595,12 @@ test(
           applyPlan: (host, plan, confirm) => {
             if (plan.action === 'stop') stopDigest = plan.digest;
             return applyService(host, plan, confirm, (step) => {
+              // F-226-T01: the update's drain makes EvaJobs.begin refuse this job, so the late start comes from an
+              // older service without the gate, written straight to the table; the stop must still refuse.
               if (step === 'accepted')
-                jobs.begin({ id: 'job-late-neutral', sortieId: 'S-NEUTRAL', key: 'worktree:neutral', hash: 'neutral' });
+                db.prepare(
+                  "INSERT INTO eva_jobs(id,sortie_id,lock_key,hash,state,started) VALUES(?,?,?,?,'running',?)",
+                ).run('job-late-neutral', 'S-NEUTRAL', 'worktree:neutral', 'neutral', new Date().toISOString());
             });
           },
         },

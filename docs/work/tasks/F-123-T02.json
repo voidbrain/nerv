@@ -40,6 +40,7 @@
     "ownerHours": 0,
     "ownerKind": "procedure"
   },
+  "category": "owner-check",
   "ownerLink": "docs/acceptance/f123-t02-grover-tools.md",
   "prs": [
     {
