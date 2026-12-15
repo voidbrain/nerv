@@ -1,3 +1,4 @@
+// @ts-check
 // B-424: Commit order whose gate reply outlives the bus timeout. The Order tab says it is still deciding (never "timed
 // out after 5000 ms"), follows the sortie, and once the approved push fails shows the plain reason and next step.
 // Neutral invented data; a fake coordinator whose pre-push hook fails as B-192 saw it.

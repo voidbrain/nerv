@@ -8,6 +8,7 @@ import { join } from 'node:path';
 import { after, describe, it } from 'node:test';
 import { builtinTools } from '../src/executors.ts';
 import { ballot, defaultPolicy } from '../src/policy.ts';
+import { RpcFault } from '../src/rpc.ts';
 import { Runtime } from '../src/runtime.ts';
 import { makeServer } from '../src/server.ts';
 import { reorderOutcome } from '../src/solution-order.ts';
@@ -105,8 +106,11 @@ describe('B-424 review: a followed sortie that ends without the reorder running'
     const home = writeSolutionHome(fake.root, fake.checkout);
     const runtime = new Runtime(join(home, 'nerv.sqlite'), undefined, home);
     const real = runtime.nervous.call.bind(runtime.nervous);
+    // The bus timeout on actions.preview, raised as process-client does: a real 1 ms timer lost the race on Windows.
     runtime.nervous.call = (method, params, timeoutMs) =>
-      real(method, params, method === 'actions.preview' ? 1 : timeoutMs);
+      method === 'actions.preview'
+        ? Promise.reject(new RpcFault(-32001, 'nervous actions.preview timed out after 1 ms; outcome may be unknown.'))
+        : real(method, params, timeoutMs);
     const token = 'p'.repeat(32);
     const server = makeServer(runtime, token);
     try {
