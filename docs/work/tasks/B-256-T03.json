@@ -44,7 +44,12 @@
     "estimateAgentHours": 1
   },
   "category": "code",
-  "prs": [],
+  "prs": [
+    {
+      "pr": 1728,
+      "note": "recorded"
+    }
+  ],
   "relates": [
     {
       "step": "B-256-T01",
