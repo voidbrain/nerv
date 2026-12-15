@@ -44,5 +44,6 @@
    "pr": 632,
    "note": "Push branch and open PR behind Orange approval (F-084-T03)"
   }
- ]
+ ],
+  "category": "code"
 }
