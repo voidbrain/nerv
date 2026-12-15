@@ -134,10 +134,10 @@ export const HELP_GROUPS: HelpGroup[] = [
       },
       {
         name: 'tools',
-        args: '[add|remove|grant|revoke|regrant]',
-        about: 'MCP servers and owner grants',
+        args: '[add|remove|token|grant|revoke|regrant]',
+        about: 'MCP servers, their tokens and owner grants',
         usage: [
-          'tools | tools add ID COMMAND [ARGS…] | tools remove ID',
+          'tools | tools add ID COMMAND [ARGS…] | tools remove ID | tools token ID [status]',
           'tools grant SERVER/TOOL [--effect read] [--eva 00|01|02|03] | tools revoke SERVER/TOOL | tools regrant',
         ],
       },

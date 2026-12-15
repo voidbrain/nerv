@@ -6,7 +6,8 @@
   "goal": "Failing tests, then both Claude runners load no settings file",
   "status": "implemented",
   "acceptance": [
-    "A Claude job loads no settings file: the owner's user hooks do not run in a job session (unit tests for both runners, a real-CLI test on macOS)"
+    "A Claude job loads no settings file: the owner's user hooks do not run in a job session (unit tests for both runners, a real-CLI test on macOS)",
+    "2026-12-14, kept implemented (closing sweep): its acceptance names a real-CLI test on macOS that CI does not show running"
   ],
   "dependsOn": [],
   "resources": [

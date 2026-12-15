@@ -103,8 +103,8 @@ import {
 } from './config.ts';
 import { STAGES, addPilot, describePilots, setPilotFlag, updatePilot, type EvaClass, type Stage } from './pilots.ts';
 import { DEFAULT_UPDATE_SCHEDULE, defaultAutoUpdatePolicy } from './update-policy.ts';
+import { connectWithToken, mcpTokenStatus, removeMcpTokens, writeMcpToken } from './mcp-token.ts';
 import {
-  connect as connectMcp,
   fingerprint as toolFingerprint,
   grantRefusal,
   isHttpServer,
@@ -991,12 +991,12 @@ export async function tryRunCliCommand(
       const i = rest.indexOf('--' + name);
       return i >= 0 ? (rest[i + 1] ?? d) : d;
     };
-    const usage = `Usage: tools | tools add ID COMMAND [ARGS…] | tools add ID https://HOST/mcp | tools remove ID | tools grant SERVER/TOOL [--effect ${effects.join('|')}] [--eva 00|01|02|03] | tools revoke SERVER/TOOL | tools regrant`;
+    const usage = `Usage: tools | tools add ID COMMAND [ARGS…] | tools add ID https://HOST/mcp | tools remove ID | tools token ID [status] | tools grant SERVER/TOOL [--effect ${effects.join('|')}] [--eva 00|01|02|03] | tools revoke SERVER/TOOL | tools regrant`;
     const listOf = async (id: string) => {
       const s = tools.mcp.find((x) => x.id === id);
       if (!s) throw new Error(`No MCP server ${id}: nerv tools add ${id} COMMAND …`);
       if (s.off) throw new Error(`${id} is off: nerv modules on ${id}, then grant.`);
-      const c = connectMcp(s);
+      const c = connectWithToken(home, s);
       try {
         return await c.listTools();
       } finally {
@@ -1069,19 +1069,34 @@ export async function tryRunCliCommand(
       console.log(
         `MCP server ${target} added. Its tools are not offered to Misato until you grant them: nerv tools${remote ? '\nNothing is sent to it until NERV lists or calls its tools.' : ''}`,
       );
+    } else if (sub === 'token') {
+      // F-229: a url server's bearer token, typed at a hidden prompt into the private key store; status says only
+      // whether it is set.
+      const s = tools.mcp.find((x) => x.id === target);
+      const extra = rest.filter((a) => a !== '--stdin');
+      if (!s || !isHttpServer(s) || extra.length > 1 || (extra[0] !== undefined && extra[0] !== 'status'))
+        throw new Error(`${usage}\ntools token ID is for a server added by URL.`);
+      if (extra[0] === 'status') console.log(mcpTokenStatus(home, s));
+      else {
+        writeMcpToken(home, s, await ctx.readSecret(`Token for ${s.id} (not shown): `));
+        console.log(
+          `Saved to NERV's private key store (readable only by you), sent only to ${new URL(s.url).host}. ${mcpTokenStatus(home, s)}.`,
+        );
+      }
     } else if (sub === 'remove') {
       if (!target || !tools.mcp.some((x) => x.id === target)) throw new Error(usage);
       saveTools(home, {
         mcp: tools.mcp.filter((x) => x.id !== target),
         grants: tools.grants.filter((g) => g.server !== target),
       });
-      console.log(`MCP server ${target} removed, with its grants.`);
+      removeMcpTokens(home, target);
+      console.log(`MCP server ${target} removed, with its grants and token.`);
     } else if (sub === 'regrant') {
       if (target) throw new Error(usage);
       const res = await regrantChangedTools({
         home,
         listTools: async (srv) => {
-          const c = connectMcp(srv);
+          const c = connectWithToken(home, srv);
           try {
             return await c.listTools();
           } finally {
@@ -1135,14 +1150,15 @@ export async function tryRunCliCommand(
       const listing: ServerListing = [];
       for (const s of config.tools?.mcp ?? []) {
         if (s.off) continue;
-        const c = connectMcp(s);
+        let c: ReturnType<typeof connectWithToken> | undefined;
         try {
+          c = connectWithToken(home, s);
           await c.listTools();
           listing.push({ server: s.id });
         } catch (e) {
           listing.push({ server: s.id, error: e instanceof Error ? e.message : 'could not list its tools' });
         } finally {
-          c.close();
+          c?.close();
         }
       }
       for (const m of listModules(config, builtinPackRegistry, listing)) {
