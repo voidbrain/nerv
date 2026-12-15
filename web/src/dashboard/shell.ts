@@ -317,7 +317,7 @@ const ACCENT_KEY = {
       font-family: system-ui, sans-serif;
       padding: 16px;
     }
-    /* B-405 (owner 2026-12-14: "must have exact old eva style"): EVA is the old dashboard's type and spacing
+    /* Owner 2026-12-14, "must have exact old eva style": EVA is the old dashboard's type and spacing
        (web/public/dashboard): Share Tech Mono when installed, 12 px on 1.4 lines, 10 px around the page. */
     :host([data-theme='eva']) {
       --font: 'Share Tech Mono', ui-monospace, monospace;

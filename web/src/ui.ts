@@ -41,7 +41,7 @@ import { Component, input } from '@angular/core';
       text-transform: uppercase;
       color: var(--title);
     }
-    /* B-405: under EVA the old dashboard's panel: square, an inset glow, a header bar filled with --hdr-bg over an 8 px body. */
+    /* Under EVA the old dashboard's panel: square, an inset glow, a header bar filled with --hdr-bg over an 8 px body. */
     :host-context([data-theme='eva']) {
       border-radius: 0;
       padding: 0 8px 8px;
