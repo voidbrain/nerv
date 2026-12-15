@@ -10,6 +10,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { Store } from '../src/store.ts';
 import { makeServer } from '../src/server.ts';
+import { toChecklistSurface } from '../src/lists.ts';
 import { browser } from './fixtures/browser.mjs';
 import { AXE_SOURCE, axeRun } from './fixtures/axe.mjs';
 
@@ -19,6 +20,15 @@ test('F-130-T26 join: the Comms trace and the away debrief show the service even
   cpSync(resolve('dist/web/browser'), root, { recursive: true });
   const store = new Store(':memory:', undefined, { home });
   const walk = store.ledger.openSortie('owner', 'Plan a neutral walk', 'trusted');
+  // Review of #1773: the checklist a granted step produced, as the list tools make it, shows under the reply.
+  const now = new Date().toISOString();
+  const surface = toChecklistSurface({
+    list: { id: 'list-1', name: 'Neutral walk kit', created: now, updated: now },
+    items: [
+      { id: 'item-1', listId: 'list-1', text: 'Water bottle', done: false, position: 0, created: now, updated: now },
+    ],
+  });
+  store.ledger.note(walk, 'misato.step', /** @type {any} */ ({ step: { outcome: 'grant', result: { surface } } }));
   store.ledger.reply(walk, 'Walk planned for nine');
   store.ledger.remoteResult(walk, {
     base: 'base-two',
@@ -65,6 +75,11 @@ test('F-130-T26 join: the Comms trace and the away debrief show the service even
       // The first read loads the newest sorties' traces: Misato's reply and the Kaji line, each with its sortie.
       await until(`${said}.some((l) => l.startsWith('misato:') && l.includes('Walk planned for nine'))`, 30000);
       const lines = await evaluate(said);
+      await until(`${comms}.querySelector('bx-surface')?.textContent.includes('Water bottle')`, 10000);
+      assert.ok(
+        !(await evaluate(`${comms}.querySelector('bx-surface').textContent.includes('REJECTED')`)),
+        'bx-surface accepts the checklist',
+      );
       assert.ok(
         lines.some((l) => l.startsWith('maya:') && l.includes('Kaji line · Base Two added the reminder')),
         lines.join('\n'),

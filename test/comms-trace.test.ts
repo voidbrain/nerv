@@ -13,6 +13,8 @@ import {
 } from '../src/comms-trace.ts';
 import { awayDebrief, lastReplies, seenIds } from '../src/away-view.ts';
 import type { SortieRow } from '../src/dashboard-view.ts';
+import { toChecklistSurface } from '../src/lists.ts';
+import { validateSurfaceResult } from '../shared/surface.ts';
 
 const A = 'aaaa1111-0000-0000-0000-000000000000';
 const B = 'bbbb2222-0000-0000-0000-000000000000';
@@ -85,6 +87,38 @@ test("F-130-T26: a reply carries the checklist its sortie's granted step produce
     'en',
   );
   assert.equal(refused[0]!.surface, undefined, 'a refused step shows no card');
+});
+
+test('F-130-T26 review: the checklist the list tools produce reaches the reply whole, so bx-surface accepts it', () => {
+  const now = at(0);
+  const surface = toChecklistSurface({
+    list: { id: 'l1', name: 'Groceries', created: now, updated: now },
+    items: [{ id: 'i1', listId: 'l1', text: 'Bread', done: false, position: 0, created: now, updated: now }],
+  });
+  const [reply] = traceLines(
+    [
+      ev(A, 1, 'misato.step', { step: { outcome: 'grant', result: { list: {}, surface } } }),
+      ev(A, 2, 'misato.reply', { text: 'List ready' }),
+    ],
+    'en',
+  );
+  assert.deepEqual(reply!.surface, surface);
+  assert.equal(validateSurfaceResult(reply!.surface).ok, true, 'the surface contract accepts it');
+});
+
+test('F-130-T26 review: lines at the same moment keep the order the events happened in, across sorties', () => {
+  const same = (sortieId: string, sequence: number, text: string): TraceEvent => ({
+    sortieId,
+    sequence,
+    kind: 'misato.reply',
+    created: at(5),
+    payload: { text },
+  });
+  const lines = traceLines([same(A, 8, 'second'), same(B, 7, 'first'), same(A, 9, 'third')], 'en');
+  assert.deepEqual(
+    lines.map((l) => l.text),
+    ['first', 'second', 'third'],
+  );
 });
 
 test('F-130-T26: the All, This sortie and Chat only filter, as live.js', () => {
