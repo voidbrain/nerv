@@ -1,0 +1,39 @@
+{
+  "version": 1,
+  "id": "F-228-T07",
+  "parent": "F-228",
+  "title": "Package requests in a repository with npm workspaces",
+  "goal": "Package requests in a repository with npm workspaces",
+  "status": "planned",
+  "acceptance": [
+    "A job in a workspaces repository (Grover) can ask for a package: the install copies the workspace package.json files it needs, the checks still allow only the named package and its gated new entries, and a test covers it; today such a request stops with 'not supported yet'"
+  ],
+  "dependsOn": [
+    "F-228-T04"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "2 h agent",
+    "basis": "Estimated 2026-12-14 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-14",
+    "agentHours": 2
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "security"
+  ]
+}

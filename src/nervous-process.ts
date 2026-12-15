@@ -272,6 +272,8 @@ process.on('message', (value: unknown) => {
         });
       case 'inbox.lastBrief':
         return store.lastBrief();
+      case 'inbox.notice':
+        return store.toolNotice(params.sortieId as string, params.message as string);
       case 'alerts.ingest':
         return store.ingestAlerts(
           params.instance as string,
