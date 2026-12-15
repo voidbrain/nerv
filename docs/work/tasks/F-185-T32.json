@@ -36,7 +36,12 @@
     "agentHours": 3
   },
   "category": "code",
-  "prs": [],
+  "prs": [
+    {
+      "pr": 1800,
+      "note": "queue R1, recorded"
+    }
+  ],
   "areas": [
     "coding-agents"
   ]

@@ -36,7 +36,12 @@
     "agentHours": 4
   },
   "category": "code",
-  "prs": [],
+  "prs": [
+    {
+      "pr": 1800,
+      "note": "queue R1, recorded"
+    }
+  ],
   "areas": [
     "workshop-and-planning"
   ]
