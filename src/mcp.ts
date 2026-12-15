@@ -316,6 +316,8 @@ export class McpClient implements McpConnection {
   private closed = false;
   private readonly timeoutMs: number;
   private stderr = '';
+  /** The name the server gives itself (initialize's `serverInfo.name`), once it has answered. */
+  serverName?: string;
   constructor(server: McpStdioServer, timeoutMs = 20_000) {
     this.timeoutMs = timeoutMs;
     // B-148: an absolute file from known folders, never a shell; a command found nowhere is not started at all.
@@ -381,7 +383,9 @@ export class McpClient implements McpConnection {
       protocolVersion: '2025-06-18',
       capabilities: {},
       clientInfo: { name: 'nerv-agency', version: '1' },
-    }).then(() => {
+    }).then((r) => {
+      const name = (r as { serverInfo?: { name?: unknown } } | undefined)?.serverInfo?.name;
+      if (typeof name === 'string') this.serverName = name;
       this.notify('notifications/initialized');
     });
   }
@@ -447,6 +451,8 @@ export class McpClient implements McpConnection {
 
 /** What NERV needs from any MCP server, whatever carries it. */
 export interface McpConnection {
+  /** A stdio server's own name, known after listTools: the Blueprints guard follows it under any id (F-159-T06). */
+  readonly serverName?: string;
   listTools(): Promise<McpTool[]>;
   callTool(name: string, args: Record<string, unknown>): Promise<ToolResult>;
   close(): void;

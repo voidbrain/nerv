@@ -96,7 +96,7 @@ nerv tools grant blueprints/bom_check
 nerv tools grant blueprints/part_file
 ```
 
-Misato is then offered them with no card (Pattern Green); what they return is outside text, so the conversation that read it is tainted, as for any MCP tool. Only these three are granted as reads: a tool Blueprints may offer later that changes things (upload, unlink) is refused as a read and can only be granted as a change, so the gate decides each call. `nerv modules` lists it as Blueprints, and `nerv modules off blueprints` turns it off like Grover.
+Misato is then offered them with no card (Pattern Green); what they return is outside text, so the conversation that read it is tainted, as for any MCP tool. Only these three are granted as reads: a tool Blueprints may offer later that changes things (upload, unlink) is refused as a read and can only be granted as a change, so the gate decides each call. The guard follows the server: registered under another id, a server that names itself `blueprints` gets the same refusal at `nerv tools grant` (a grant written by hand in config.json is not checked, so keep the id `blueprints`). `nerv modules` lists it as Blueprints, and `nerv modules off blueprints` turns it off like Grover.
 
 ## Modules
 
