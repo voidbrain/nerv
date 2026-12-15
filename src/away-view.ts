@@ -9,8 +9,6 @@ import type { TraceEvent } from './comms-trace.ts';
 
 /** At most this many ended sorties are listed, as live.js. */
 export const AWAY_LISTED = 8;
-/** live.js counts from 12 hours ago when the browser has no visit kept. */
-export const FIRST_VISIT_MS = 12 * 3_600_000;
 
 export interface AwayRow {
   realId: string;
