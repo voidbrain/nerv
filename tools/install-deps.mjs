@@ -49,7 +49,14 @@ export function installDependencies({ cwd = process.cwd(), args = [], runner } =
   }
 }
 
-if (process.argv[1] && realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url))) {
+const direct = (() => {
+  try {
+    return realpathSync(fileURLToPath(import.meta.url)) === realpathSync(process.argv[1] ?? '');
+  } catch {
+    return false;
+  }
+})();
+if (direct) {
   try {
     // The project root (the folder above tools/), wherever it is started, as the template's install-deps does.
     installDependencies({ cwd: fileURLToPath(new URL('..', import.meta.url)), args: process.argv.slice(2) });

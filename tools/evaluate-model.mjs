@@ -582,4 +582,5 @@ export function compareCombinationRuns(soloEvidence,pairedEvidence){
   recommendReviewerPair:pairBeatsSolo,
  };
 }
-if(process.argv[1]&&realpathSync(process.argv[1])===realpathSync(fileURLToPath(import.meta.url)))try{const result=await run(process.argv.slice(2));console.log(JSON.stringify(result,null,2));if(!result.passed)process.exitCode=1;}catch(error){console.error(error.message);process.exitCode=1;}
+const direct=(()=>{try{return realpathSync(fileURLToPath(import.meta.url))===realpathSync(process.argv[1]??'');}catch{return false;}})();
+if(direct)try{const result=await run(process.argv.slice(2));console.log(JSON.stringify(result,null,2));if(!result.passed)process.exitCode=1;}catch(error){console.error(error.message);process.exitCode=1;}

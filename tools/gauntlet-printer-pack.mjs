@@ -54,7 +54,14 @@ export function buildPrinterPack(source) {
   };
 }
 
-if (process.argv[1] && realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url))) {
+const direct = (() => {
+  try {
+    return realpathSync(fileURLToPath(import.meta.url)) === realpathSync(process.argv[1] ?? '');
+  } catch {
+    return false;
+  }
+})();
+if (direct) {
   const text = JSON.stringify(buildPrinterPack(readPrinterSource()), null, 2) + '\n';
   if (process.argv.includes('--check')) {
     if (readFileSync(printerPackFile, 'utf8') !== text) {

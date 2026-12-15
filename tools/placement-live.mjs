@@ -502,7 +502,14 @@ async function main(args) {
   throw Error('Use smoke|roles|combination --transport=… --execute, or probe P2|P3');
 }
 
-if (process.argv[1] && realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url)))
+const direct = (() => {
+  try {
+    return realpathSync(fileURLToPath(import.meta.url)) === realpathSync(process.argv[1] ?? '');
+  } catch {
+    return false;
+  }
+})();
+if (direct)
   main(process.argv.slice(2)).then(
     (result) => result && console.log(JSON.stringify(result, null, 2)),
     (error) => {

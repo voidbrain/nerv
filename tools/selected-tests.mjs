@@ -17,7 +17,8 @@ export function selectedTests(config,groups,changed,{expand=pattern=>globSync(pa
  for(const file of selected)if(!/^test\/[a-zA-Z0-9.-]+\.test\.(ts|mjs)$/.test(file)||!exists(file))throw Error('Invalid selected test file');
  return [...selected].sort();
 }
-if(process.argv[1]&&realpathSync(process.argv[1])===realpathSync(fileURLToPath(import.meta.url))){
+const direct=(()=>{try{return realpathSync(fileURLToPath(import.meta.url))===realpathSync(process.argv[1]??'');}catch{return false;}})();
+if(direct){
  const config=JSON.parse(readFileSync('.harness.json','utf8')),groups=(process.env.NERV_VERIFY_GROUPS||'').split(',').filter(Boolean),changed=JSON.parse(process.env.NERV_VERIFY_PATHS||'[]');
  const tests=selectedTests(config,groups,changed);if(!tests.length)throw Error('No targeted tests selected');console.log('Selected regressions: '+tests.join(', '));execFileSync(process.execPath,['--test','--import','./test/fixtures/exit-guard.ts','--import','./test/fixtures/sqlite-no-fsync.ts','--test-timeout=60000',...tests],{stdio:'inherit'});
 }

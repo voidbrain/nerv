@@ -36,7 +36,14 @@ export function filterSarif(sarif) {
   return removed;
 }
 
-if (process.argv[1] && realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url))) {
+const direct = (() => {
+  try {
+    return realpathSync(fileURLToPath(import.meta.url)) === realpathSync(process.argv[1] ?? '');
+  } catch {
+    return false;
+  }
+})();
+if (direct) {
   const dir = process.argv[2];
   if (!dir) throw new Error('usage: node tools/codeql-sarif-filter.mjs <directory of .sarif files>');
   const files = readdirSync(dir).filter((name) => name.endsWith('.sarif'));

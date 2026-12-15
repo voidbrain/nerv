@@ -63,7 +63,14 @@ export function summarize(text) {
   return { done, unfinished: [...started].map(([file, at]) => ({ file, at })), failed, end };
 }
 
-if (process.argv[1] && realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url))) {
+const direct = (() => {
+  try {
+    return realpathSync(fileURLToPath(import.meta.url)) === realpathSync(process.argv[1] ?? '');
+  } catch {
+    return false;
+  }
+})();
+if (direct) {
   const path = process.argv[2] || LOG;
   let text;
   try {

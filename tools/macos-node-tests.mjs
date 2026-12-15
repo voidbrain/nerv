@@ -47,7 +47,14 @@ export function verdict(tap) {
   return { ok: true, why: `${tests} passed` };
 }
 
-if (process.argv[1] && realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url))) {
+const direct = (() => {
+  try {
+    return realpathSync(fileURLToPath(import.meta.url)) === realpathSync(process.argv[1] ?? '');
+  } catch {
+    return false;
+  }
+})();
+if (direct) {
   if (process.platform !== 'darwin') {
     console.error('macos-node-tests: run on macOS; these tests skip elsewhere');
     process.exit(1);

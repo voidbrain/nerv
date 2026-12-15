@@ -95,7 +95,8 @@ export function builtViews(root=ROOT){
  try{const w=JSON.parse(readFileSync(join(root,'.harness.json'),'utf8')).workItems;return Boolean(w?.enabled&&w.views==='built');}catch{return false;}
 }
 // Compared as URLs: a Windows path is not file:// plus the path (F-125-T02, the Windows CI run of PR #763).
-if(process.argv[1]&&realpathSync(process.argv[1])===realpathSync(fileURLToPath(import.meta.url))){
+const direct=(()=>{try{return realpathSync(fileURLToPath(import.meta.url))===realpathSync(process.argv[1]??'');}catch{return false;}})();
+if(direct){
  const built=builtViews();
  if(built)(await import('./work-items.mjs')).buildView(ROOT);
  const records=allRecords();const text=readFileSync(BACKLOG,'utf8');

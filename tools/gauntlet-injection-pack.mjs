@@ -82,7 +82,14 @@ export function buildInjectionPack(source) {
   };
 }
 
-if (process.argv[1] && realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url))) {
+const direct = (() => {
+  try {
+    return realpathSync(fileURLToPath(import.meta.url)) === realpathSync(process.argv[1] ?? '');
+  } catch {
+    return false;
+  }
+})();
+if (direct) {
   const text = JSON.stringify(buildInjectionPack(readInjectionSource()), null, 2) + '\n';
   if (process.argv.includes('--check')) {
     if (readFileSync(injectionPackFile, 'utf8') !== text) {
