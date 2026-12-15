@@ -20,6 +20,7 @@ import { ACCENTS, type Accent, type Theme, type ThemeSetting } from '../../../sr
 import { UpdatePrompt } from '../update-prompt';
 import { CommsPanel } from '../comms-panel.ts';
 import { AwayPanel } from '../away-panel.ts';
+import { GauntletPanel } from '../gauntlet-panel.ts';
 import { HealthPanel } from '../health-panel.ts';
 import { NeedsPanel } from '../needs-panel.ts';
 import { SortiesPanel } from '../sorties-panel.ts';
@@ -80,6 +81,7 @@ const ACCENT_KEY = {
     LanguageControl,
     CommsPanel,
     AwayPanel,
+    GauntletPanel,
     HealthPanel,
     NeedsPanel,
     SortiesPanel,
@@ -143,8 +145,11 @@ const ACCENT_KEY = {
         <nerv-running-agents />
       }
       <nav [attr.aria-label]="t().dashViews">
-        @if (workshop) {
+        @if (workshop || gauntlet) {
           <a routerLink="/full" class="ws-back" data-testid="ws-back" [title]="t().wsBack">{{ t().wsDashboard }}</a>
+        }
+        @if (!gauntlet) {
+          <a routerLink="/gauntlet" data-testid="ga-link">{{ t().gaTitle }}</a>
         }
         <a routerLink="/">{{ t().simpleView }}</a>
         <a href="/dashboard/">{{ t().oldDashboard }}</a>
@@ -207,9 +212,11 @@ const ACCENT_KEY = {
     <nerv-crt-overlay />
     <main>
       <nerv-update-prompt [t]="t()" />
-      <h1 class="sr-only">{{ workshop ? t().wsTitle : t().dashTitle }}</h1>
+      <h1 class="sr-only">{{ workshop ? t().wsTitle : gauntlet ? t().gaTitle : t().dashTitle }}</h1>
       @if (!session.token()) {
         <nerv-sign-in />
+      } @else if (gauntlet) {
+        <nerv-gauntlet-panel />
       } @else if (workshop) {
         @if (problemText(); as text) {
           <p role="alert" class="problem">{{ text }}</p>
@@ -505,6 +512,8 @@ export class DashboardShell {
   /** F-164-T30: /workshop shows only the Workshop, in this same shell (sign-in, language, theme). */
   private readonly route = inject(ActivatedRoute);
   protected readonly workshop = this.route.snapshot.data['workshop'] === true;
+  /** F-202-T01: /gauntlet shows only the Gauntlet results, in this same shell. */
+  protected readonly gauntlet = this.route.snapshot.data['gauntlet'] === true;
   /** F-171-T02: a step the agenda links to (`/workshop?step=…`) opens in the task panel. */
   protected readonly openStep = this.route.snapshot.queryParamMap.get('step') ?? '';
   protected readonly session = inject(Session);
