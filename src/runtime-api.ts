@@ -178,12 +178,16 @@ export interface StoreApi {
   ): Promise<import('./live-index.ts').LiveIndexGraphView>;
   /** F-164-T14: a record or step of any repository, read through the `record_document` read grant and rendered. */
   liveIndexRecord?(ref: unknown): Promise<import('./live-index.ts').LiveIndexRecordView>;
+  /** F-164-T11: a step's open proposals, through the index's record_lookup read grant. */
+  liveIndexProposals?(ref: unknown): Promise<import('./live-index.ts').LiveIndexProposalsView>;
   /** F-169-T01: open records and steps of every repository by their text, through the `search` read grant. */
   liveIndexSearch?(query: unknown, scope?: unknown): Promise<import('./live-index.ts').LiveIndexSearchView>;
   /** F-164-T25: the solution's areas in order with progress, read through the `solution_areas` read grant. */
   liveIndexAreas?(): Promise<import('./workshop-areas.ts').LiveIndexAreasView>;
   /** F-171-T01: the agenda of the day, from the live index and NERV's coding jobs. */
   agenda?(): Promise<import('./runtime-tools.ts').AgendaView>;
+  /** F-191-T16: the stalls said, each in a line in the language asked, for Your turn. */
+  stalls?(language: 'en' | 'it'): import('./stall-notices.ts').StallsView;
   /** F-164-T12: the batches `count` queues would freeze now, from the live index (nothing stored or started). */
   queuePreview?(count: number): Promise<import('./runtime-tools.ts').QueuePreviewView>;
   /** F-164-T31: the agent runway per repository, read through the `runway` read grant. */
@@ -220,12 +224,22 @@ export interface StoreApi {
   baselines?(): import('./forecast-baseline.ts').BaselineStore;
   /** F-170-T10: the forecast settings the owner saved. */
   forecastSettings?(): import('./forecast-settings-store.ts').ForecastSettingsStore;
+  /** F-185-T04: the owner saved the forecast settings; `countChanged` when Queues in parallel changed. */
+  queuesSaved?(countChanged: boolean): Promise<void>;
   /** B-283-T02: the average number of queues that ran a day over the last 14 days. */
   queuesRan?(): number;
   /** F-191-T03: the merge trains for the river's Landing zone. */
   landingZone?(): Promise<import('./landing-zone.ts').LandingZoneView>;
   /** F-181-T07: each queue's latest batch, for the batch river. */
   queueBatches?(): import('./queue-store.ts').ServedQueueBatch[];
+  /** F-181-T31: the batches before each queue's latest that ended in the last day, for the River's past. */
+  queuePast?(): import('./queue-store.ts').PastQueueBatch[];
+  /** F-185-T12: the open PR wait before a batch's next step, from the last count; null while nothing waits. */
+  queuePrWait?(b: import('./queue-store.ts').QueueBatch): import('./queues.ts').PrWait | null;
+  /** F-170-T15: the queue state, for the night queues' settings and drafts. */
+  queues?(): import('./queue-store.ts').QueueStore;
+  /** F-170-T15: Confirm batch: the night queue's drafts that fit the next night become its batch. */
+  queueConfirm?(queue: number): Promise<import('./queue-store.ts').QueueBatch>;
   /** F-185-T14: freezes the queue's next batch once its batch is closed. */
   queueNext?(queue: number): Promise<import('./queue-store.ts').QueueNext>;
   /** F-169-T06: plain words on a step that waits on the owner, from the local model. */
@@ -237,7 +251,10 @@ export interface StoreApi {
   /** F-185-T03: a runner proposed for steps from the Gauntlet coding pack; writes nothing. */
   suggestRunners?(
     input: unknown,
-  ): Promise<{ ok: true; runners: import('./step-runner.ts').RunnerSuggestion[] } | { ok: false; message: string }>;
+  ): Promise<
+    | { ok: true; runners: import('./step-runner.ts').RunnerSuggestion[]; passed: number; cases: number }
+    | { ok: false; message: string; noRuns?: true }
+  >;
   /** F-169-T07: checks a new record's project against its origin before the Orange card. */
   proposeNewRecord?(input: unknown): Promise<{ ok: true; id: string; title: string } | { ok: false; message: string }>;
   /** F-164-T27: checks an area edit with the coordinator's area-edit job against origin. */

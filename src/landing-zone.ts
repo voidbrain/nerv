@@ -28,6 +28,30 @@ export interface LandingTrainView {
   startedAt: string | null;
   /** Each member PR, from the same list: its title and its own checks (null when the list does not hold it). */
   prs: LandingMemberView[];
+  /** F-191-T13: the train PR's CI jobs, each with its state in words (a lander before its train has none). */
+  jobs?: LandingJobView[];
+  /** F-191-T13: the reruns of the train's workflow runs so far (open trains). */
+  reruns?: number;
+  /** F-191-T13: NERV's own landing (the landings table of F-191-T07), before a lander holds its repository. */
+  nerv?: boolean;
+}
+
+export type LandingJobState = 'queued' | 'running' | 'passed' | 'failed' | 'rerun' | 'cancelled';
+
+export interface LandingJobView {
+  name: string;
+  state: LandingJobState;
+  /** The run a failed job opens; '' otherwise. */
+  url: string;
+}
+
+/** F-191-T13: a row of NERV's landings table, as the Landing zone reads it. */
+export interface OwnLanding {
+  repo: string;
+  pr: number;
+  state: string;
+  requested: string;
+  updated: string;
 }
 
 export interface LandingMemberView {
@@ -40,11 +64,55 @@ export interface LandingMemberView {
 export type LandingZoneView = { state: 'ready'; trains: LandingTrainView[] } | { state: 'failed'; reason: string };
 
 const TRAIN = /^train\/(\d+(?:-\d+)*)$/;
+/** A repository's gh PR list, and each open train's latest run attempt by workflow (F-191-T13). */
+type RepoList = [repo: string, list: unknown, runs: Record<number, Record<string, number>>];
 const DAY_MS = 24 * 60 * 60_000;
 const CACHE_MS = 5 * 60_000;
 /** A failed read is kept too, briefly, so a down gh is not asked again at every view. */
 const FAILED_CACHE_MS = 60_000;
 const WORD = { passed: 'passed', pending: 'running', failed: 'failed', none: 'waiting' } as const;
+
+const FAILED = new Set(['FAILURE', 'TIMED_OUT', 'ACTION_REQUIRED', 'STARTUP_FAILURE', 'ERROR', 'STALE']);
+const PASSED = new Set(['SUCCESS', 'NEUTRAL']);
+
+/**
+ * F-191-T13: a train PR's CI jobs from its statusCheckRollup, each by name with its state in words; a skipped job did
+ * not run and is left out. `attempts` is each workflow's latest run attempt (`gh run list`): a job queued or running
+ * in a workflow past its first attempt is a rerun, and the reruns are the attempts past the first.
+ */
+export function trainJobs(
+  raw: unknown,
+  attempts: Readonly<Record<string, number>>,
+): { jobs: LandingJobView[]; reruns: number } {
+  const rollup = (raw as { statusCheckRollup?: unknown } | null)?.statusCheckRollup;
+  const jobs: LandingJobView[] = [];
+  for (const c of Array.isArray(rollup) ? (rollup as Record<string, unknown>[]) : []) {
+    if (!c) continue;
+    const name = String(c.name ?? c.context ?? '');
+    const result = String(c.conclusion || c.state || '').toUpperCase();
+    const status = String(c.status ?? '').toUpperCase();
+    if (!name || result === 'SKIPPED') continue;
+    const done = status === 'COMPLETED' || (!status && result !== 'PENDING' && result !== 'EXPECTED');
+    const again = (attempts[String(c.workflowName ?? '')] ?? 1) > 1;
+    const state: LandingJobState = !done
+      ? again
+        ? 'rerun'
+        : status === 'IN_PROGRESS'
+          ? 'running'
+          : 'queued'
+      : result === 'CANCELLED'
+        ? 'cancelled'
+        : FAILED.has(result)
+          ? 'failed'
+          : PASSED.has(result)
+            ? 'passed'
+            : 'queued';
+    const link = String(c.detailsUrl ?? c.targetUrl ?? '');
+    jobs.push({ name, state, url: state === 'failed' && /^https:\/\/\S+$/.test(link) ? link : '' });
+  }
+  const reruns = Object.values(attempts).reduce((n, a) => n + Math.max(0, a - 1), 0);
+  return { jobs, reruns };
+}
 
 /** B-368-T02: the PRs a running lander holds, and since when. */
 export interface LanderHold {
@@ -152,30 +220,55 @@ const ghListAsync = async (args: string[]): Promise<string> =>
 
 export class LandingZoneReader {
   /** B-368-T02: the gh lists are kept, not the trains: the running landers are read at every view. */
-  private kept?: { at: number; view: { state: 'ready'; lists: [string, unknown][] } | LandingZoneView };
+  private kept?: { at: number; view: { state: 'ready'; lists: RepoList[] } | LandingZoneView };
+  /** F-191-T13: NERV's own landings at the last gh read: when they change, the lists are read again at once. */
+  private ownSeen = '';
   private readonly run: (args: string[]) => string | Promise<string>;
   private readonly now: () => number;
   private readonly held: (repo: string) => LanderHold | null;
+  private readonly own: () => OwnLanding[];
   constructor(
     run: (args: string[]) => string | Promise<string> = ghListAsync,
     now: () => number = Date.now,
     held: (repo: string) => LanderHold | null = heldLanding,
+    own: () => OwnLanding[] = () => [],
   ) {
     this.run = run;
     this.now = now;
     this.held = held;
+    this.own = own;
   }
 
   async read(repos: PrRepos): Promise<LandingZoneView> {
     const now = this.now();
+    const own = this.own().filter((r) => r.state === 'waiting' || r.state === 'running');
+    const seen = own.map((r) => `${r.repo}#${r.pr}:${r.state}:${r.updated}`).join(' ');
+    const changed = seen !== this.ownSeen;
+    this.ownSeen = seen;
     const fresh =
-      this.kept && now - this.kept.at < (this.kept.view.state === 'ready' ? CACHE_MS : FAILED_CACHE_MS)
+      !changed && this.kept && now - this.kept.at < (this.kept.view.state === 'ready' ? CACHE_MS : FAILED_CACHE_MS)
         ? this.kept.view
         : await this.readLists(repos, now);
     if (!('lists' in fresh)) return fresh;
     return {
       state: 'ready',
-      trains: fresh.lists.flatMap(([repo, list]) => landingTrains(repo, list, now, this.held(repo))),
+      trains: fresh.lists.flatMap(([repo, list, runs]) => {
+        const rows = new Map(
+          (list as Record<string, unknown>[]).flatMap((r) =>
+            typeof r?.number === 'number' ? [[r.number, r] as const] : [],
+          ),
+        );
+        const trains = landingTrains(repo, list, now, this.held(repo)).map((t) =>
+          t.number === null ? t : { ...t, ...trainJobs(rows.get(t.number), runs[t.number] ?? {}) },
+        );
+        // F-191-T13: NERV's own landings no train or lander carries yet, as one NERV landing of the repository.
+        const carried = new Set(trains.filter((t) => !t.landed).flatMap((t) => t.members));
+        const mine = own.filter((r) => r.repo === repo && !carried.has(r.pr));
+        if (!mine.length) return trains;
+        const since = mine.map((r) => r.requested).sort()[0]!;
+        const [nerv] = landingTrains(repo, list, now, { prs: mine.map((r) => r.pr), since });
+        return [{ ...nerv!, nerv: true }, ...trains];
+      }),
     };
   }
 
@@ -190,7 +283,7 @@ export class LandingZoneReader {
         reason: `The solution's repositories cannot be read: ${why}`.slice(0, 300),
       });
     }
-    const lists: [string, unknown][] = [];
+    const lists: RepoList[] = [];
     for (const repo of repos.allowlist().filter((r) => solution.includes(r))) {
       try {
         const out = await this.run([
@@ -206,8 +299,36 @@ export class LandingZoneReader {
           `number,title,createdAt,mergedAt,${PR_VIEW_FIELDS}`,
         ]);
         const list: unknown = JSON.parse(out);
-        landingTrains(repo, list, now);
-        lists.push([repo, list]);
+        // F-191-T13: each open train's workflow runs, for its reruns; a failed read leaves them uncounted
+        const runs: RepoList[2] = {};
+        for (const t of landingTrains(repo, list, now)) {
+          if (t.landed || t.number === null) continue;
+          try {
+            const answer: unknown = JSON.parse(
+              await this.run([
+                'run',
+                'list',
+                '--repo',
+                `voidbrain/${repo}`,
+                '--branch',
+                `train/${t.members.join('-')}`,
+                '--limit',
+                '20',
+                '--json',
+                'workflowName,attempt',
+              ]),
+            );
+            const latest: Record<string, number> = {};
+            for (const r of Array.isArray(answer) ? (answer as Record<string, unknown>[]) : []) {
+              const name = String(r?.workflowName ?? '');
+              if (name && Number.isInteger(r.attempt)) latest[name] = Math.max(latest[name] ?? 0, r.attempt as number);
+            }
+            runs[t.number] = latest;
+          } catch {
+            /* reruns not counted for this train */
+          }
+        }
+        lists.push([repo, list, runs]);
       } catch (e) {
         const first = String((e as { stderr?: string }).stderr || (e as Error).message).split('\n')[0]!;
         return this.keep(now, { state: 'failed', reason: `gh failed for ${repo}: ${first.slice(0, 200)}` });

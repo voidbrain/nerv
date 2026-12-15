@@ -31,6 +31,8 @@ function files() {
     log: join(dir, 'timings.txt'),
     quick: write('quick.test.mjs', "test('quick', () => {});"),
     slow: write('slow.test.mjs', "test('slow', () => new Promise((done) => setTimeout(done, 300)));"),
+    // B-280: a file whose one test is instant but whose process starts late, as on a loaded host; its time counts the start.
+    late: write('late.test.mjs', "await new Promise((done) => setTimeout(done, 600));\ntest('late', () => {});"),
     // Its test passes, but a leaked timer keeps the file's process alive: the run never ends on its own.
     hung: write('hung.test.mjs', `${exitWithOwner()}\ntest('leaks a timer', () => { setInterval(() => {}, 1000); });`),
     // Fails one test (and a subtest) while the hung file, started first, still holds the run.
@@ -101,24 +103,37 @@ async function stopGroup(/** @type {import('node:child_process').ChildProcess} *
 describe('B-118 test timing reporter', () => {
   it('lists each finished file with its time, slowest first, and the run end', () => {
     const f = files();
-    const res = spawnSync(process.execPath, args(f.quick, f.slow), { encoding: 'utf8', env: env(f.log) });
+    const res = spawnSync(process.execPath, args(f.quick, f.slow, f.late), { encoding: 'utf8', env: env(f.log) });
     assert.equal(res.status, 0, res.stderr);
     assert.equal(res.stdout, '', 'the reporter itself prints nothing');
     const { done, unfinished, end } = summarize(readFileSync(f.log, 'utf8'));
+    // B-280: slowest first by the measured times, never by which file the test meant to be slow: a loaded host
+    // starts any file late.
+    assert.deepEqual(done.map((d) => [d.file.split('/').pop(), d.result]).sort(), [
+      ['late.test.mjs', 'pass'],
+      ['quick.test.mjs', 'pass'],
+      ['slow.test.mjs', 'pass'],
+    ]);
     assert.deepEqual(
-      done.map((d) => [d.file.split('/').pop(), d.result]),
-      [
-        ['slow.test.mjs', 'pass'],
-        ['quick.test.mjs', 'pass'],
-      ],
+      done.map((d) => d.seconds),
+      done.map((d) => d.seconds).sort((a, b) => b - a),
     );
-    assert.ok(done[0].seconds >= 0.3, `slow file took ${done[0].seconds} s`);
+    const slow = done.find((d) => d.file.endsWith('slow.test.mjs'));
+    assert.ok(slow && slow.seconds >= 0.3, `slow file took ${slow?.seconds} s`);
     assert.deepEqual(unfinished, []);
     assert.equal(typeof end, 'number');
 
     const printed = spawnSync(process.execPath, ['tools/test-timing-reporter.mjs', f.log], { encoding: 'utf8' });
-    assert.match(printed.stdout, /^2 files finished; .* wall \d+ s\.\n/);
-    assert.match(printed.stdout, /s {2}.*slow\.test\.mjs\n.*quick\.test\.mjs/);
+    assert.match(printed.stdout, /^3 files finished; .* wall \d+ s\.\n/);
+    const order = done
+      .map((d) =>
+        d.file
+          .split('/')
+          .pop()
+          ?.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'),
+      )
+      .join('\\n.*');
+    assert.match(printed.stdout, new RegExp('s {2}.*' + order));
   });
 
   it('names the file that never finished when the run is stopped from outside', async () => {

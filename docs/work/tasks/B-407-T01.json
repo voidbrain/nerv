@@ -1,0 +1,43 @@
+{
+  "version": 1,
+  "id": "B-407-T01",
+  "parent": "B-407",
+  "title": "installDependencies() refuses below disk.minFreeGB, reusing the template's diskCheck",
+  "goal": "installDependencies() refuses below disk.minFreeGB, reusing the template's diskCheck",
+  "status": "implemented",
+  "acceptance": [
+    "test/install-deps.test.mjs: installDependencies() refuses below disk.minFreeGB naming npm run worktree:sweep, runs at 0, names a bad value; the B-098 tests pass unchanged."
+  ],
+  "dependsOn": [],
+  "resources": [
+    "tools/install-deps.mjs",
+    "test/install-deps.test.mjs"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-15 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-15",
+    "agentHours": 1
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 1733,
+      "note": "recorded"
+    }
+  ],
+  "areas": [
+    "ci-and-tests"
+  ]
+}

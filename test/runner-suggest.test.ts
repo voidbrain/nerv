@@ -75,6 +75,24 @@ describe('F-185-T03 a runner proposed from the coding pack', () => {
     assert.match(!old.ok ? old.message : '', /coder:30b: stale ledger entry/);
   });
 
+  it("F-185-T28: the answer counts the winner's fresh coding cases; no coding run at all says noRuns", () => {
+    const out = suggestRunners(refs, {
+      ...base,
+      candidates: [local, claude],
+      entries: [...runs('coder:30b', 9, 1), ...runs('coder:30b', 0, 3, '2026-11-01T08:00:00.000Z')],
+    });
+    assert.ok(out.ok);
+    assert.deepEqual([out.passed, out.cases], [9, 10]);
+    const empty = suggestRunners(refs, {
+      ...base,
+      candidates: [local],
+      entries: [{ pack: 'embedded', status: 'passed', finished: NOW, modelDigest: 'coder:30b' }],
+    });
+    assert.deepEqual(empty, { ok: false, message: 'No Gauntlet runs yet on the coding pack.', noRuns: true });
+    const failing = suggestRunners(refs, { ...base, candidates: [local], entries: runs('coder:30b', 1, 9) });
+    assert.equal(!failing.ok && failing.noRuns, undefined, 'runs that do not pass are evidence, not none');
+  });
+
   it('takes 1 to 50 distinct step refs and refuses anything else', () => {
     assert.deepEqual(parseRunnerSuggestRequest({ refs }), { refs });
     for (const bad of [{ refs: [] }, { refs: ['alpha:F-001'] }, { refs: [refs[0], refs[0]] }, { refs, x: 1 }, null])
@@ -125,12 +143,15 @@ describe('F-185-T03 the join: HTTP -> Runtime.suggestRunners -> the Gauntlet led
             evidence: `coding pack: coder:30b 1.00, ${finished.slice(0, 10)}, pilot-choice table; the same for every step until steps carry a tier`,
           },
         ],
+        passed: 2,
+        cases: 2,
       });
       assert.equal((await ask({ refs: [] })).status, 400);
       process.env.NERV_GAUNTLET_LEDGER = join(home, 'none.json');
       const missing = (await ask({ refs: ['alpha:F-001-T01'] })).data;
       assert.equal(missing.ok, false);
       assert.match(String(missing.message), /No Gauntlet ledger at/);
+      assert.equal(missing.noRuns, true, 'F-185-T28: no ledger is no Gauntlet runs yet');
     } finally {
       if (saved === undefined) delete process.env.NERV_GAUNTLET_LEDGER;
       else process.env.NERV_GAUNTLET_LEDGER = saved;

@@ -9,7 +9,8 @@
     "The F-006 placement probes (neutral-smoke, Casper, Misato, repeat 3, as in the F-006-T31 report) run with gemma4:26b, local models only, holding the shared machine lock",
     "The relevant gauntlet cases (Casper and Misato role bundle) run with gemma4:26b within the owner-approved budget of docs/evaluations/gauntlet.md",
     "A report in docs/evaluations/ compares both models: pass counts, invalid replies, latency, memory",
-    "Progress 2026-11-27: the Gauntlet part ran (evening 2026-11-26 under load, night 2026-11-27 on a quiet Mac) and is reported in docs/evaluations/2026-11-26-f126-t02-gemma4-26b-gauntlet.md next to gemma4:12b, qwen3-coder:30b and devstral-small-2:24b; validating reports are in evals/gauntlet/ledger.json under evals/gauntlet/profiles/gemma4-26b.json. Remaining: the F-006 placement probes with gemma4:26b; the 6 cad-3d cases left are F-126-T05"
+    "Progress 2026-11-27: the Gauntlet part ran (evening 2026-11-26 under load, night 2026-11-27 on a quiet Mac) and is reported in docs/evaluations/2026-11-26-f126-t02-gemma4-26b-gauntlet.md next to gemma4:12b, qwen3-coder:30b and devstral-small-2:24b; validating reports are in evals/gauntlet/ledger.json under evals/gauntlet/profiles/gemma4-26b.json. Remaining: the F-006 placement probes with gemma4:26b; the 6 cad-3d cases left are F-126-T05",
+    "2026-12-14 (Queue N5, branch feat/f-170-t25-provider-whatif), skipped: the remaining F-006 placement probes run gemma4:26b for real, an evaluation that needs the owner's approval"
   ],
   "dependsOn": [
     "F-126-T01"
@@ -44,6 +45,7 @@
     "baselineAgentHours": 2,
     "estimateAgentHours": 2.5
   },
+  "category": "evaluation",
   "prs": [
     {
       "pr": 751

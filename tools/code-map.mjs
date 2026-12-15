@@ -2,9 +2,9 @@
 // instead of a whole file. On demand only; nothing is written.
 // Usage: npm run code:map [-- <file or folder>…]   (default: codeMap.folders in .harness.json, else src)
 // Ranges assume formatted code (Prettier): a top-level declaration starts at column 0 and runs until the next one.
-import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync, statSync, realpathSync } from 'node:fs';
 import { extname, join, relative, resolve } from 'node:path';
-import { pathToFileURL } from 'node:url';
+import { fileURLToPath } from 'node:url';
 
 const EXTENSIONS = new Set(['.ts', '.mts', '.cts', '.tsx', '.js', '.mjs', '.cjs', '.jsx']);
 const SKIP = new Set(['node_modules', 'dist', 'build', 'coverage', '.git', '.angular']);
@@ -77,7 +77,14 @@ function files(path, out = []) {
   return out;
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
+const isMain = () => {
+  try {
+    return realpathSync(fileURLToPath(import.meta.url)) === realpathSync(process.argv[1] ?? '');
+  } catch {
+    return false;
+  }
+};
+if (isMain()) {
   const root = process.cwd();
   let config = {};
   try {

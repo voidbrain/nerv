@@ -3,7 +3,7 @@ import { readFileSync, writeFileSync, mkdirSync, lstatSync, readdirSync, realpat
 import { resolve, join, dirname, relative, isAbsolute, sep } from 'node:path';
 import { homedir } from 'node:os';
 import { randomUUID, createHash } from 'node:crypto';
-import { pathToFileURL } from 'node:url';
+import { fileURLToPath } from 'node:url';
 import { spawn } from 'node:child_process';
 import { createInterface } from 'node:readline';
 const phases = ['planning', 'coding', 'tests', 'review', 'documentation', 'backlog', 'harness', 'unallocated'];
@@ -1299,7 +1299,14 @@ export function main(args = process.argv.slice(2), cwd = process.cwd(), stdin = 
     return { imported: false, event: key };
   }
 }
-if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
+const isMain = () => {
+  try {
+    return realpathSync(fileURLToPath(import.meta.url)) === realpathSync(process.argv[1] ?? '');
+  } catch {
+    return false;
+  }
+};
+if (isMain()) {
   try {
     const args = process.argv.slice(2);
     if (args[0] === 'collect-codex')

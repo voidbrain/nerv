@@ -11,7 +11,7 @@ import { Store } from '../src/store.ts';
 import { makeServer } from '../src/server.ts';
 import { fingerprint } from '../src/mcp.ts';
 import { ProcessClient } from '../src/process-client.ts';
-import { readLiveIndexRecord } from '../src/runtime-tools.ts';
+import { readLiveIndexProposals, readLiveIndexRecord } from '../src/runtime-tools.ts';
 import { readRecordDocumentAnswer } from '../src/live-index.ts';
 
 const STR = { type: 'string' };
@@ -20,6 +20,39 @@ const TOOL = {
   description: "One record's Markdown or one step's JSON by repo:ID.",
   inputSchema: { type: 'object', properties: { ref: STR }, required: ['ref'] },
   annotations: { readOnlyHint: true, destructiveHint: false },
+};
+// F-164-T11: the step's proposals come from record_lookup (coordinator:F-042-T01).
+const LOOKUP = {
+  name: 'record_lookup',
+  description: 'A record or step by repo:ID, with its proposals.',
+  inputSchema: { type: 'object', properties: { ref: STR }, required: ['ref'] },
+  annotations: { readOnlyHint: true, destructiveHint: false },
+};
+const PROPOSALS: Record<string, unknown[]> = {
+  'beta:F-002-T01': [
+    {
+      id: 'C1',
+      title: 'Invented open proposal',
+      detail: 'A **short** detail <script>alert(1)</script>',
+      doc: 'reviews/invented.md#proposals',
+      status: 'open',
+      decided: null,
+      until: null,
+      evidence: null,
+      file: 'docs/work/records/F-002.md',
+    },
+    {
+      id: 'C2',
+      title: 'Invented accepted proposal',
+      detail: null,
+      doc: null,
+      status: 'accepted',
+      decided: '2026-12-01',
+      until: null,
+      evidence: 'ok',
+      file: 'docs/work/records/F-002.md',
+    },
+  ],
 };
 const source = (repo: string, file: string) => ({
   repo,
@@ -49,6 +82,24 @@ const DOCS: Record<string, unknown> = {
     text: '{"id": "F-002-T01", "title": "<b>step</b>"}\n',
     truncated: false,
     source: source('beta', 'docs/work/tasks/F-002-T01.json'),
+  },
+  // F-208-T01: an owner step's details open with the problem (the record's Issue) and what to do or decide.
+  'beta:F-004': {
+    kind: 'record',
+    format: 'markdown',
+    text: '# F-004\n\n## Issue\n\nThe gate squeaks at night. Neighbours noticed.\n\n## Check\n\nQuiet.\n',
+    truncated: false,
+    source: source('beta', 'docs/work/records/F-004.md'),
+  },
+  'beta:F-004-T01': {
+    kind: 'step',
+    format: 'json',
+    text: JSON.stringify({
+      id: 'F-004-T01',
+      acceptance: ['Run `gate oil --night` then decide: (A) oil the hinge; (B) replace the hinge.'],
+    }),
+    truncated: false,
+    source: source('beta', 'docs/work/tasks/F-004-T01.json'),
   },
   // F-164-T23: an owner step names its procedure; only a docs/ Markdown path of the same repository is passed on.
   'beta:F-002-T02': {
@@ -84,8 +135,16 @@ function fakeIndex(): Promise<Server> {
       const json = (result: unknown) =>
         res.setHeader('content-type', 'application/json').end(JSON.stringify({ jsonrpc: '2.0', id: m.id, result }));
       if (m.method === 'initialize') return json({ protocolVersion: '2025-06-18', capabilities: { tools: {} } });
-      if (m.method === 'tools/list') return json({ tools: [TOOL] });
+      if (m.method === 'tools/list') return json({ tools: [TOOL, LOOKUP] });
       const ref = String(m.params.arguments?.ref);
+      if (m.params.name === 'record_lookup') {
+        if (ref === 'beta:F-002-T02')
+          return res
+            .setHeader('content-type', 'application/json')
+            .end(JSON.stringify({ jsonrpc: '2.0', id: m.id, error: { code: -32000, message: 'index failed' } }));
+        const l = { version: 1, ref, item: { kind: 'step', proposals: PROPOSALS[ref] ?? [] }, steps: [] };
+        return json({ content: [{ type: 'text', text: JSON.stringify(l) }], structuredContent: l });
+      }
       const a = { version: 1, snapshot: new Date().toISOString(), unknown: [], ref, document: DOCS[ref] ?? null };
       json({ content: [{ type: 'text', text: JSON.stringify(a) }], structuredContent: a });
     });
@@ -119,7 +178,7 @@ describe('F-164-T14 the join: the task panel reads any repository through record
   const roots: string[] = [];
   after(() => roots.forEach((r) => rmSync(r, { recursive: true, force: true })));
 
-  async function setup(granted: boolean) {
+  async function setup(granted: boolean, lookup = false) {
     const home = mkdtempSync(join(tmpdir(), 'nerv-recdoc-'));
     roots.push(home);
     const index = await fakeIndex();
@@ -139,6 +198,17 @@ describe('F-164-T14 the join: the task panel reads any repository through record
                   eva: '00',
                   fingerprint: fingerprint(TOOL),
                 },
+                ...(lookup
+                  ? [
+                      {
+                        server: 'coordinator',
+                        tool: 'record_lookup',
+                        effect: 'read',
+                        eva: '00',
+                        fingerprint: fingerprint(LOOKUP),
+                      },
+                    ]
+                  : []),
               ]
             : [],
         },
@@ -147,13 +217,14 @@ describe('F-164-T14 the join: the task panel reads any repository through record
     const tools = new ProcessClient(new URL('../src/tools-process.ts', import.meta.url), [home], 'tools', 30_000);
     const store = Object.assign(new Store(':memory:', undefined, { home }), {
       liveIndexRecord: (ref: unknown) => readLiveIndexRecord({ home, toolsProcess: () => tools }, ref),
+      liveIndexProposals: (ref: unknown) => readLiveIndexProposals({ home, toolsProcess: () => tools }, ref),
     });
     const token = 'r'.repeat(32);
     const api = makeServer(store, token, { language: 'en', timeZone: 'Europe/Rome' });
     await new Promise<void>((done) => api.listen(0, '127.0.0.1', () => done()));
     const origin = `http://127.0.0.1:${(api.address() as import('node:net').AddressInfo).port}`;
-    const get = async (query: string) => {
-      const res = await fetch(`${origin}/api/live-index/record?${query}`, {
+    const get = async (query: string, route = 'record') => {
+      const res = await fetch(`${origin}/api/live-index/${route}?${query}`, {
         headers: { authorization: 'Bearer ' + token },
       });
       return { status: res.status, data: (await res.json()) as Record<string, unknown> };
@@ -172,6 +243,21 @@ describe('F-164-T14 the join: the task panel reads any repository through record
     };
     return { get, close };
   }
+
+  it('F-208-T01: serves the problem of a record and the paste text and options of a step', async () => {
+    const { get, close } = await setup(true);
+    try {
+      const record = await get('ref=beta:F-004');
+      assert.equal(record.data.problem, 'The gate squeaks at night.');
+      const step = await get('ref=beta:F-004-T01');
+      assert.deepEqual(step.data.paste, ['gate oil --night']);
+      assert.deepEqual(step.data.options, ['A: oil the hinge', 'B: replace the hinge.']);
+      assert.equal(step.data.problem, null);
+      assert.deepEqual(record.data.options, []);
+    } finally {
+      await close();
+    }
+  });
 
   it('renders a record sanitised with its truncation, a step as JSON text, and says when no record exists', async () => {
     const { get, close } = await setup(true);
@@ -218,6 +304,59 @@ describe('F-164-T14 the join: the task panel reads any repository through record
       });
       assert.equal((await get('ref=beta:F-002')).data.nextAction, null);
       assert.equal((await get('ref=beta:F-002-T01')).data.nextAction, null);
+    } finally {
+      await close();
+    }
+  });
+
+  it("F-164-T11: serves a step's open proposals from record_lookup, the detail rendered and sanitised", async () => {
+    const { get, close } = await setup(true, true);
+    try {
+      const step = await get('ref=beta:F-002-T01', 'proposals');
+      assert.equal(step.data.state, 'ready');
+      const list = step.data.proposals as { id: string; title: string; detailHtml: string | null; doc: string }[];
+      assert.deepEqual(
+        list.map((p) => p.id),
+        ['C1'],
+        'only the open one',
+      );
+      assert.equal(list[0]!.title, 'Invented open proposal');
+      assert.match(String(list[0]!.detailHtml), /<strong>short<\/strong>/);
+      assert.doesNotMatch(String(list[0]!.detailHtml), /<script/);
+      assert.equal(list[0]!.doc, 'reviews/invented.md#proposals');
+      assert.deepEqual(
+        (await get('ref=beta:F-002', 'proposals')).data.proposals,
+        [],
+        'none for an item without proposals',
+      );
+      assert.equal((await get('ref=../etc', 'proposals')).status, 400);
+      assert.equal((await get('ref=beta:F-002&x=1', 'proposals')).status, 400);
+      assert.equal((await get('ref=beta:F-002-T01')).data.proposals, undefined, 'the record view never waits on them');
+    } finally {
+      await close();
+    }
+  });
+
+  it('F-164-T11: without the record_lookup grant the proposals name the grant command; the record still shows', async () => {
+    const { get, close } = await setup(true);
+    try {
+      const p = await get('ref=beta:F-002-T01', 'proposals');
+      assert.equal(p.data.state, 'missing');
+      assert.match(String(p.data.reason), /nerv tools grant coordinator\/record_lookup/);
+      assert.equal((await get('ref=beta:F-002-T01')).data.state, 'ready');
+    } finally {
+      await close();
+    }
+  });
+
+  it('F-164-T11: a failed record_lookup is marked failed, never served as no proposals; the record still shows', async () => {
+    const { get, close } = await setup(true, true);
+    try {
+      const p = await get('ref=beta:F-002-T02', 'proposals');
+      assert.notEqual(p.data.state, 'ready');
+      assert.equal(p.data.failed, true);
+      assert.equal(p.data.proposals, undefined);
+      assert.equal((await get('ref=beta:F-002-T02')).data.state, 'ready');
     } finally {
       await close();
     }

@@ -4,11 +4,12 @@
   "parent": "F-049",
   "title": "Actions run in EVA instances; the in-process executor goes",
   "goal": "The scheduler no longer runs actions in process: each runs in an instance of its class, and the in-process path and its tests are removed",
-  "status": "planned",
+  "status": "closed",
   "acceptance": [
     "Every action runs in an EVA instance of its admitted class, with its receipt, events and limits; the scheduler runs none in process",
     "The dead in-process path and its tests go",
-    "Planned in steps of at most a day before work starts (owner rule), including the Linux and Windows bases"
+    "Planned in steps of at most a day before work starts (owner rule), including the Linux and Windows bases",
+    "2026-12-15, closed as superseded by F-049-T15, F-049-T16, F-049-T17, F-049-T18 (Owner 2026-12-15 in chat: \"split both\"): the same acceptance in steps of at most two days, the Linux and Windows bases included. Nothing was built under this step."
   ],
   "dependsOn": [
     "F-049-T07",
@@ -40,13 +41,14 @@
   ],
   "effort": {
     "size": "large",
-    "estimate": "16 h agent",
+    "estimate": "0 remaining (superseded)",
     "basis": "Estimated 2026-11-19 when split from F-049-T07 (owner decision): every executor leaves the nervous process, which runs them today with direct database access. Not a measurement.",
-    "reviewed": "2026-11-19",
-    "agentHours": 16,
+    "reviewed": "2026-12-15",
+    "agentHours": 0,
     "baselineAgentHours": 16,
     "estimateAgentHours": 16
   },
+  "category": "code",
   "prs": [],
   "areas": [
     "coding-agents"

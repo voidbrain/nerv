@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "id": "B-398-T01",
+  "parent": "B-398",
+  "title": "Failing axe check, then the tooltip tokens mapped",
+  "goal": "Failing axe check, then the tooltip tokens mapped",
+  "status": "implemented",
+  "acceptance": [
+    "B-398-T01: an axe contrast check committed failing first on a shown card tooltip in dark and light; the fix maps the surface token"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.5 h agent",
+    "basis": "Estimated 2026-12-14 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-14",
+    "agentHours": 0.5
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 1693,
+      "note": "recorded"
+    }
+  ],
+  "areas": [
+    "workshop-and-planning"
+  ]
+}

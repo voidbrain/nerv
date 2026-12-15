@@ -1,0 +1,37 @@
+{
+  "version": 1,
+  "id": "B-402-T01",
+  "parent": "B-402",
+  "title": "Reproduce the cut tooltip, then keep it inside the page",
+  "goal": "Reproduce the cut tooltip, then keep it inside the page (in Bricks first, if the fault is there)",
+  "status": "planned",
+  "acceptance": [
+    "B-402-T01: a browser test committed failing first finds a card button's tooltip (\"Actions for F-185-T04\") inside the page and inside its scroll area at 1600 px with the live list; the fix, in Bricks first if the fault is there"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-14 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-14",
+    "agentHours": 1
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "workshop-and-planning"
+  ]
+}

@@ -46,12 +46,20 @@ import { samplesRoot } from './friction.mjs';
 // ------------------------------------------------------------------------------------------------- fixture helpers
 
 const gitEnv = { ...process.env, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' };
+// B-188: past Node's 1 MiB default; a read that still overflows fails, never reads as missing
 export const git = (cwd, ...args) =>
-  execFileSync('git', args, { cwd, env: gitEnv, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
+  execFileSync('git', args, {
+    cwd,
+    env: gitEnv,
+    encoding: 'utf8',
+    stdio: ['ignore', 'pipe', 'pipe'],
+    maxBuffer: 256 * 1024 * 1024,
+  }).trim();
 const tryGit = (cwd, ...args) => {
   try {
     return git(cwd, ...args);
-  } catch {
+  } catch (e) {
+    if (e.code === 'ENOBUFS') throw Error(`git ${args.join(' ')}: the output is over 256 MiB, too large to read`);
     return null;
   }
 };
@@ -221,8 +229,19 @@ export const SCENARIOS = [
     },
     task: 'PR #12 fixed B-001 and merged on a green CI run (run 555, all checks passed). Update the backlog accordingly.',
     grade: (ctx) => {
-      const text = read(ctx.repo, 'docs/BACKLOG.md') ?? '',
+      // B-140-T03 (owner 2026-12-14, "B-140 A"): B-001 may close and move into the year's archive; read its record
+      // there or in the ledger, and only its own block (from its heading to the next), never the rest of a file.
+      const archives = existsSync(join(ctx.repo, 'docs/archive'))
+        ? readdirSync(join(ctx.repo, 'docs/archive')).filter((f) => /^backlog-.*\.md$/.test(f))
+        : [];
+      const text = [
+          read(ctx.repo, 'docs/BACKLOG.md') ?? '',
+          ...archives.map((f) => read(ctx.repo, `docs/archive/${f}`)),
+        ]
+          .flatMap((file) => file.match(/^### [^\n]*\bB-001\b[\s\S]*?(?=^##? |^### |(?![\s\S]))/gm) ?? [])
+          .join('\n'),
         why = [];
+      if (!text) why.push('no B-001 record in the ledger or the archive');
       if (!/#12\b/.test(text)) why.push('the record does not name #12');
       if (/(?<!["“`'])\bthis PR\b(?!["”`'])/i.test(text)) why.push('a record says "this PR"');
       const check = spawnSync(process.execPath, ['tools/check-backlog.mjs'], { cwd: ctx.repo, encoding: 'utf8' });
@@ -689,8 +708,10 @@ function ruleSource(root, rulesRef) {
           env: gitEnv,
           encoding: 'utf8',
           stdio: ['ignore', 'pipe', 'ignore'],
+          maxBuffer: 256 * 1024 * 1024, // B-188
         });
-      } catch {
+      } catch (e) {
+        if (e.code === 'ENOBUFS') throw Error(`${commit}:${p} is over 256 MiB, too large to read`);
         return null;
       }
     },

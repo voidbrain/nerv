@@ -11,7 +11,7 @@ Closed records in this archive, grouped by closing date (Monday–Sunday). Links
 
 | Closing week | Features closed | Bugs closed |
 |---|---:|---:|
-| [2026-12-14 – 2026-12-20](#archive-week-2026-12-14) | 2 | 12 |
+| [2026-12-14 – 2026-12-20](#archive-week-2026-12-14) | 4 | 23 |
 | [2026-12-07 – 2026-12-13](#archive-week-2026-12-07) | 10 | 91 |
 | [2026-11-30 – 2026-12-06](#archive-week-2026-11-30) | 8 | 23 |
 | [2026-11-23 – 2026-11-29](#archive-week-2026-11-23) | 11 | 34 |
@@ -12989,6 +12989,476 @@ Merged evidence: [PR #424](https://github.com/voidbrain/nerv/pull/424) delivered
 | Opened | 2026-12-12 |
 | Verification | Pending |
 | Reviewed | 2026-12-12 |
+
+</details>
+
+---
+
+### F-150
+
+**Reorder the solution order by drag and drop on the live index card**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P3 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-14: PRs #857, #902 merged (F-150-T01, closed in #1609); F-150-T02 verified: test/sortable-order.browser.mjs passed in the CI browser suite, run 49153333135 (tree of main a6564a6d7) and group D again in run 49371444099; the owner's try of the reorder is Coordinator:F-025-T04, not a NERV condition.
+
+| | |
+|---|---|
+| **Issue** | Owner request 2026-11-26 (late evening): reorder the coordinator's working list (`docs/solution-order.md`) by drag and drop. Planned in 🚦 coordinator:F-025 (the write path: a reorder becomes a reviewed PR, never a silent write), with the 🧱 bricks:F-015 sortable list; NERV owns the card side here, on the live index card F-147. Waits on F-147, bricks:F-015-T02 and the owner's decision in coordinator:F-025-T02. |
+| **Reproduce** | The F-147 card plan is read-only; the order changes only by a hand-edited PR in the coordinator. |
+| **Check** | The live index card shows the solution order in a bricks sortable list; a reorder is sent by the path coordinator:F-025 chose, the card shows the PR link it gets back (or the stale-list message and reloads), and nothing is written by NERV itself unless F-025 chose that (F-150-T01); the owner tries it (coordinator:F-025-T04). |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-14: PRs #857, #902 merged (F-150-T01, closed in #1609); F-150-T02 verified: test/sortable-order.browser.mjs passed in the CI browser suite, run 49153333135 (tree of main a6564a6d7) and group D again in run 49371444099; the owner's try of the reorder is Coordinator:F-025-T04, not a NERV condition. 2026-12-10 (𖣂 NERV:F-195-T05 closing sweep): the code steps merged green, but test/sortable-order.browser.mjs, the test for this step, is not in the CI browser suite yet (test/browser-suite-coverage.test.ts AWAITING_FIX, until B-256-T02 makes the draft bar Bricks), so the UI check ran only locally; F-150-T02 verifies once B-256-T02 lands. The owner's try of the reorder is 🚦 Coordinator:F-025-T04, not a NERV condition. 2026-12-02: F-150-T01 in progress on [#902](https://github.com/voidbrain/nerv/pull/902) (open, not merged); the record stays open until it lands and the owner tries the reorder. 2026-11-26: opened as a planned reference to coordinator:F-025, no code changed. Planning note 2026-11-27: the owner chose coordinator:F-025's path (b), so NERV opens the reorder PR itself with its existing PR tool behind an approval card (the owner approves the new order); the coordinator's live index stays read-only. Starts after F-147-T01, bricks:F-015-T02 and coordinator:F-025-T02. **Next action / closure evidence:** 2026-12-01: validation note: the darwin-only test eva-job-user.test.ts (runtime copy) fails on this Mac on origin/main itself; recorded as B-185, not fixed here; the local coverage run excluded that one file, matching CI (Ubuntu skips it). Estimates before the JSON migration (F-190-T01): 2026-11-26: 2 h agent over 1 steps (T01 2). Not a measurement. PR / evidence: Plan: [#857](https://github.com/voidbrain/nerv/pull/857); [#902](https://github.com/voidbrain/nerv/pull/902) (T01, open — not merged) ; reconciliation: [#915](https://github.com/voidbrain/nerv/pull/915) ; implementation: branch `feat/f-150-sortable-order` (2026-12-01)
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-11-26 |
+| Verification | Pending |
+| Reviewed | 2026-12-02 |
+
+</details>
+
+---
+
+## Closed 2026-12-15
+
+### B-372
+
+**Timeline what-if browser test fails on Monday just after midnight**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P1 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-15: fix #1612 merged on green CI; B-372-T01 closed in the 2026-12-14 closing sweep (#1679); the pinned-clock test runs in CI.
+
+| | |
+|---|---|
+| **Issue** | test/workshop-timeline.browser.mjs ("the Timeline forecasts every open step with a what-if", en and it) reads the real clock. After the night switch (6 h nights from 23:00) the forecast puts the agent work in the night that began yesterday at 23:00, drawn on yesterday's day (src/forecast.ts nightRun). On a Monday between 00:00 and 05:00 that day is Sunday, outside the week view (Monday first), so the wait for 'local' on the calendar times out (CI job 151302272613, PR #1603, 2026-12-14T00:26Z, a change unrelated to the Timeline). B-347 pinned the clock of seven other browser tests; this one was not in its list. |
+| **Reproduce** | Pin the test's clock (page and server) to 2026-12-14T00:26Z, npm run build, then TZ=UTC node --test test/workshop-timeline.browser.mjs: both cases time out on the 'local' wait. |
+| **Check** | The test uses test/fixtures/clock.mjs (pinClock, Monday 7 Dec 2026 10:00 UTC) in the page and the server and passes with the machine clock at any time, with the same assertions. |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-15: fix #1612 merged on green CI; B-372-T01 closed in the 2026-12-14 closing sweep (#1679); the pinned-clock test runs in CI. 2026-12-14: opened; first step B-372-T01; fix in PR #1612. 2026-12-14: B-372-T01 implemented. Committed failing first: the test pinned to 2026-12-14T00:26Z timed out on the 'local' wait in en and it (TZ UTC and Europe/Rome). The test now pins the shared clock (test/fixtures/clock.mjs, as B-347-T02), assertions unchanged; passes with the machine clock simulated (node and Chrome) at Mon 14 Dec 00:26Z, Sun 13 Dec 23:30Z, Sat 12 Dec 22:00Z and Wed 16 Dec 03:00Z under TZ UTC, Europe/Rome and America/Los_Angeles (24 of 24). Cause confirmed with src/forecast.ts: with 6 h nights, at Monday 00:26 UTC every night hour goes to the night of 2026-12-13 (Sunday); at Monday 10:00 to the night of 2026-12-14. Not changed here, a design note for the owner: the night running now is drawn on the day it began, so on a Monday from 00:00 to 05:00 the current week view does not show it (it is in last week's Sunday column).
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-14 |
+| Verification | Pending |
+| Reviewed | 2026-12-14 |
+
+</details>
+
+---
+
+### B-374
+
+**A coding job starts from the local checkout's main, not origin/main**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P1 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-15: fix #1620 merged on green CI (train #1638); B-374-T01 closed in the 2026-12-14 closing sweep (#1679); the stale-local-main test runs in CI.
+
+| | |
+|---|---|
+| **Issue** | src/coding-job.ts:238 sets startRef to repo.defaultBranch ('main'), the local branch of the configured checkout. The development checkout ~/Projects/NERV/NERV is kept on main but not pulled, so job f-213-t03-e2da13a6 (2026-12-14) started from b49d77076, many merges behind, and could not find F-213's records. |
+| **Reproduce** | nerv job start nerv F-213-T03 --agent claude-sdk: the job's worktree HEAD is the local main, not origin/main |
+| **Check** | A job worktree starts from origin/<default> after a git fetch of that remote; a test with a stale local main proves it |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-15: fix #1620 merged on green CI (train #1638); B-374-T01 closed in the 2026-12-14 closing sweep (#1679); the stale-local-main test runs in CI. 2026-12-14: opened; first step B-374-T01. 2026-12-14: B-374-T01 implemented in #1620 (fetch origin, start from origin/<default>; test with a stale local main).
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-14 |
+| Verification | Pending |
+| Reviewed | 2026-12-14 |
+
+</details>
+
+---
+
+### B-379
+
+**The F-083-T05 pantry test fails since 2026-12-14: pantry.check reads the clock**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P1 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-15: fix #1629 merged on green CI; B-379-T01 closed in the 2026-12-14 closing sweep (#1679); the pantry test takes a fixed now.
+
+| | |
+|---|---|
+| **Issue** | test/pantry.test.ts:54 buys yeast on 2026-11-14 with a 30-day shelf life and expects pantry.check to say fresh; pantry.check uses the current time, so from 2026-12-14 it says might-be-expired and CI fails on every branch (seen on #1620, run 49240249462, Linux and Windows). |
+| **Reproduce** | node --test test/pantry.test.ts on or after 2026-12-14 |
+| **Check** | The pantry test passes on any date: the check takes a fixed now in the test |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-15: fix #1629 merged on green CI; B-379-T01 closed in the 2026-12-14 closing sweep (#1679); the pantry test takes a fixed now. 2026-12-14: opened; first step B-379-T01.
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-14 |
+| Verification | Pending |
+| Reviewed | 2026-12-14 |
+
+</details>
+
+---
+
+### B-273
+
+**CLI tests depend on the developer's real NERV service: every command checks ~/.nerv-lifecycle whatever data folder it is given**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P2 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-15: fix #1603 merged on green CI (train #1615, with B-365); B-273-T01 closed in the 2026-12-14 closing sweep (#1679).
+
+| | |
+|---|---|
+| **Issue** | Queue 2 report 2026-12-08: 14 tests that run the CLI failed once on this Mac with "Lifecycle operation is unresolved" while the owner's installed service was stuck after nerv update (B-270); they passed once it was released. src/cli.ts calls guardLocalService for nearly every command, and guardLocalService (src/node-lifecycle-execution.ts) reads join(homedir(), '.nerv-lifecycle') and the real service host, ignoring the data folder the command was given, so a test run reads the developer's live service journal |
+| **Reproduce** | With an unresolved operation in the real ~/.nerv-lifecycle journal, run npm test: CLI tests with a temporary data folder fail with 'Lifecycle operation is unresolved; inspect its receipt before startup.' |
+| **Check** | B-273-T01: a failing test first: a CLI command given a temporary data folder, with an unresolved operation in a fake user home, still runs; the guard reads the lifecycle area of the service the command would act on (or the test fixture sets an isolated user home), and the installed service keeps its guard |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-15: fix #1603 merged on green CI (train #1615, with B-365); B-273-T01 closed in the 2026-12-14 closing sweep (#1679). 2026-12-08: opened; first step B-273-T01. 2026-12-14: fixed with B-365-T01 in #1603 (same cause); B-273-T01 implemented.
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-08 |
+| Verification | Pending |
+| Reviewed | 2026-12-08 |
+
+</details>
+
+---
+
+### B-365
+
+**Tests read the real HOME's lifecycle journal, so an unresolved lifecycle operation on the Mac fails 36 unrelated tests**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P2 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-15: fix #1603 merged on green CI (train #1615); B-365-T01 closed in the 2026-12-14 closing sweep (#1679); the serve/launch port note stays as recorded history.
+
+| | |
+|---|---|
+| **Issue** | 2026-12-13 (Queue C batch 5): npm test failed 36 tests in 29 files (every CLI test, and two River browser tests) with 'Lifecycle operation is unresolved; inspect its receipt before startup.': src/node-lifecycle-execution.ts reads the service journal under the real home (join(homedir(), '.nerv-lifecycle')), so tests that start the CLI or the server read the live Mac's journal, and an unresolved operation of the live service fails them |
+| **Reproduce** | With ~/.nerv-lifecycle holding an unresolved operation, run npm test: the CLI tests fail; the same 29 files pass 309/309 with HOME set to an empty temporary folder |
+| **Check** | A failing test first: a test run never reads the real home's lifecycle journal (tests point the lifecycle journal at their own temporary home, or the code takes it from NERV's home or an injected path); with an unresolved operation in the real journal, npm test passes |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-15: fix #1603 merged on green CI (train #1615); B-365-T01 closed in the 2026-12-14 closing sweep (#1679); the serve/launch port note stays as recorded history. 2026-12-13: opened; first step B-365-T01. 2026-12-14: B-365-T01 implemented in #1603 (failing test first, then the guard reads the journal only for the service's own ~/.nerv); same cause and fix as B-273. Design review: `nerv service` stays fenced for every folder and ~/.nerv is compared by file identity (a symlink or another case stays fenced). Left open on purpose: `serve`/`launch` on another folder may now take the default port while an update has the service stopped; the candidate's health check should catch it (not traced).
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-13 |
+| Verification | Pending |
+| Reviewed | 2026-12-13 |
+
+</details>
+
+---
+
+### B-371
+
+**Reconcile to 🦺 Harness 13.2.0**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P2 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-15: Harness 13.2.0 reconciled in #1604 on green CI; B-371-T01 closed in the 2026-12-14 closing sweep (#1679); since superseded by later harness releases.
+
+| | |
+|---|---|
+| **Issue** | Harness v13.2.0 (2026-12-14) changes copied tools (backlog-index tar from a file, merged-worktree warning, record-number clashes, work-items refusals) and three adapted backlog pages; this repository is on 13.1.1 |
+| **Reproduce** | node tools/check-harness.mjs lists 10 copied files to update and 3 adapted pages to reconcile |
+| **Check** | check-harness matches v13.2.0 except tools/verification.mjs (B-275-T02); CI's work-items check step has GH_TOKEN; checks and CI green |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-15: Harness 13.2.0 reconciled in #1604 on green CI; B-371-T01 closed in the 2026-12-14 closing sweep (#1679); since superseded by later harness releases. 2026-12-13: opened; first step B-371-T01.
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-13 |
+| Verification | Pending |
+| Reviewed | 2026-12-13 |
+
+</details>
+
+---
+
+### B-373
+
+**Reconcile Harness v14.0.0 (archive check in CI)**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P2 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-15: Harness 14.0.0 reconciled in #1617 on green CI (train #1622); B-373-T01 closed in the 2026-12-14 closing sweep (#1679).
+
+| | |
+|---|---|
+| **Issue** | Harness v14.0.0 (2026-12-14, with 13.2.1) is a major: check:tooling fails while a project carrying tools/archive-recap.mjs has no check:archive-recap CI step; the archive check refuses interleaved record blocks; copied tools changed and adapted pages gain the UI-library bullet and UI families. NERV is on 13.2.0 |
+| **Reproduce** | node tools/check-harness.mjs lists the copied files to update and the adapted pages to reconcile |
+| **Check** | check-harness matches v14.0.0; CI runs check:archive-recap; checks and CI green |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-15: Harness 14.0.0 reconciled in #1617 on green CI (train #1622); B-373-T01 closed in the 2026-12-14 closing sweep (#1679). 2026-12-14: opened; first step B-373-T01.
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-14 |
+| Verification | Pending |
+| Reviewed | 2026-12-14 |
+
+</details>
+
+---
+
+### B-382
+
+**Test fixtures outlive a test process that is killed or times out**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P2 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-15: fix #1641 merged on green CI (train #1651); B-382-T01 closed in the 2026-12-14 closing sweep (#1679); test/test-fixture-orphans.test.ts runs in CI.
+
+| | |
+|---|---|
+| **Issue** | Owner 2026-12-14: 28 node processes 12-15 h old were left on the Mac by test runs: most ran nerv-timing-XXXX/hung.test.mjs (test/test-timing-reporter.test.mjs), 2 were the B-270-T01 'eva' fixture in nerv-service-XXXX (test/lifecycle-stop-descendants.test.ts). Both spawn detached fixture processes (their own process group) and stop them only in a finally block, so when the test process itself is killed (Ctrl-C, a CI step limit, the B-363 check's spawnSync timeout, a parent run stopped from outside) the finally never runs and the fixtures run forever. B-363 fixed only the normal path. |
+| **Reproduce** | Start node --test test/lifecycle-stop-descendants.test.ts (or test/test-timing-reporter.test.mjs) and SIGKILL its process group while a fixture runs: ps -axo etime,command \| grep -E 'T/nerv-(timing\|service)-' still lists the fixture afterwards |
+| **Check** | test/test-fixture-orphans.test.ts, committed failing first, kills each suite's run mid-test and finds no fixture process left; each fixture exits on its own once the test process that started it is gone; the affected suites run twice leave nothing in ps |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-15: fix #1641 merged on green CI (train #1651); B-382-T01 closed in the 2026-12-14 closing sweep (#1679); test/test-fixture-orphans.test.ts runs in CI. 2026-12-14: opened; first step B-382-T01, implemented in #1641.
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-14 |
+| Verification | Pending |
+| Reviewed | 2026-12-14 |
+
+</details>
+
+---
+
+### B-384
+
+**A job reaches for npx, which is refused, instead of the repository's npm scripts**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P2 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-15: fix #1648 merged on green CI (train #1651); B-384-T01 closed in the 2026-12-14 closing sweep (#1679).
+
+| | |
+|---|---|
+| **Issue** | Job f-024-t01-2d76c714 (OpenBando, claude-sdk Sonnet, 2026-12-14) ran npx tsc -p tsconfig.app.json --noEmit twice; the B-375 command list refused it ('npx is not on a job's command list') and the agent reported it could not run tsc, lint or format, though npm run <script> runs them. JOB_RULES (src/job-commands.ts) lists what runs but does not say npx is refused or that checks go through the repository's npm scripts. |
+| **Reproduce** | In a job, the agent runs npx tsc: the refusal names no way that works |
+| **Check** | The job rules say npx is refused and checks run through npm run <script>; a refused npx command answers with that hint; tests for both |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-15: fix #1648 merged on green CI (train #1651); B-384-T01 closed in the 2026-12-14 closing sweep (#1679). 2026-12-14: opened (owner 2026-12-14, 'record job gaps': '1 2 yes'); first step B-384-T01. 2026-12-14: B-384-T01 implemented in #1648.
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-14 |
+| Verification | Pending |
+| Reviewed | 2026-12-14 |
+
+</details>
+
+---
+
+### B-386
+
+**A job cannot run the repository's browser tests: the Claude Code sandbox refuses the browser's Mach service**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P2 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-15: owner chose CI only (B-386-T01, #1648); job rules say so (B-386-T02, #1648 on green CI, closed in the 2026-12-14 closing sweep #1679).
+
+| | |
+|---|---|
+| **Issue** | Job f-024-t01-2d76c714 (OpenBando, 2026-12-14) did not run its e2e case and reported that Playwright cannot be launched from a job. Probed 2026-12-14 with a real claude-sdk job on macOS (bundled CLI, fake API): npm run e2e runs, its script binds and fetches 127.0.0.1, and the installed browsers in ~/Library/Caches/ms-playwright are readable; but Chromium (headless shell 1259) dies with 'bootstrap_check_in org.chromium.Chromium.MachPortRendezvousServer.<pid>: Permission denied (1100)' and Firefox 1488 with 'parent bootstrap_check_in failed (Error:1100)'. Both need to register a Mach service (Seatbelt mach-register); the sandbox settings expose only network.allowMachLookup, and allowMachLookup ['org.chromium.*'] did not help. |
+| **Reproduce** | In a job, npm run e2e whose script launches the installed Chromium against a 127.0.0.1 server: the browser exits with bootstrap_check_in Permission denied (1100) |
+| **Check** | The owner chose how a job's browser tests run (or that CI alone runs them), and the job rules say so |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-15: owner chose CI only (B-386-T01, #1648); job rules say so (B-386-T02, #1648 on green CI, closed in the 2026-12-14 closing sweep #1679). 2026-12-14: opened (owner 'record job gaps': '1 2 yes'). The brief allowed a change only if it let the installed browser and localhost through; the sandbox has no setting for that (it would need Mach service registration), so it stops here for the owner's decision. Options and what each opens up: 1. CI only (no change): job rules say a job does not run browser tests and the PR's CI is the evidence. Opens nothing; the job cannot see a failing e2e before the PR. 2. sandbox.excludedCommands for npm run e2e: the whole e2e script, the dev server and whatever the agent wrote into it run outside the sandbox, with the owner's file access and network; the agent can edit package.json, so whatever the e2e script says runs unsandboxed, and it is unconfirmed that excludedCommands works while allowUnsandboxedCommands is false. Opens everything for that command; not recommended. 3. NERV runs the e2e itself after the agent ends, outside the agent's session, under a Seatbelt profile of NERV's own (sandbox-exec as EVA does) that allows only mach-register for the browser's org.chromium.* / org.mozilla.* names, reads of the browser cache, writes to the worktree and a temporary profile, and loopback network; the result goes into the job summary. It still runs the agent's test and dev-server code, with loopback access to unauthenticated local services (as job commands have today). Opens Mach registration for those names to the e2e run only; needs a design note and review. 4. Ask upstream for a Claude Code sandbox setting that allows Mach registration for named services; then a one-line jobSandbox change. Opens the same as 3 inside the agent's own sandbox; waits on Anthropic. 2026-12-14: recorded in #1648. 2026-12-14: owner decision in chat: "browser tests stay in CI only" (option 1); B-386-T01 closed. B-386-T02 implemented in #1648: the job rules say so.
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-14 |
+| Verification | Pending |
+| Reviewed | 2026-12-14 |
+
+</details>
+
+---
+
+### B-197
+
+**The Order tab buried the ranked list under a wall of "Not ranked" steps (done ones included, none rankable), Commit order gave no visible feedback, and dragging showed only a drop line**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P2 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-15: #941 and #945 merged on green CI; their browser cases passed in CI run 49340681657 once in the CI browser suite; B-197-T01..T03 closed by #1699 (train #1717).
+
+| | |
+|---|---|
+| **Issue** | Owner report 2026-12-03 on F-164's first part (live NERV 139d0fe7): the Order tab shows "Not ranked · 865" as a long plain list of steps first, so the draggable list sits far below and dragging looks gone; done records are listed as unranked; an unranked record cannot be ranked. Ranking needs no category or type first. Same day: (a) Drop the draft sat lower than Commit order; (b) Commit order greyed, then re-enabled with no feedback (its outcome was written in the status line far above the long list, out of sight; no reorder sortie that day); (c) while dragging only a drop line showed, the other rows should move out of the way live. |
+| **Reproduce** | With a solution order that lists few records, open /full → Workshop → Order: every step of every unlisted record is one row above the ranked list. |
+| **Check** | `test/workshop-unranked.test.ts` (committed failing first): unranked work grouped per record, done steps and done records left out, steps and hours counted; newly ranked refs named. `test/sortable-order.browser.mjs`: one folded "Not ranked · N records · M steps · H h" stack above the list, expanded on click, "Add to the end" puts the record into the draft, Commit order then opens the approval card with the new record (B-197-T02); axe; (a) the two buttons share one line; (b) the outcome ("waits for your approval card", the Coordinator message) and, when disabled, "Nothing to commit" appear right beside Commit order; (c) a pointer drag slides the passed rows by the row's height (`gapShifts`, `test/sortable-list.test.ts`) and they return on cancel or drop. |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-15: #941 and #945 merged on green CI; their browser cases passed in CI run 49340681657 once in the CI browser suite; B-197-T01..T03 closed by #1699 (train #1717). Land the PR on green CI. 2026-12-10 (𖣂 NERV:F-195-T02 closing sweep): the code steps merged green, but test/sortable-order.browser.mjs, the test for this step, is not in the CI browser suite yet (test/browser-suite-coverage.test.ts AWAITING_FIX, until B-256-T02 makes the draft bar Bricks), so the UI check ran only locally; B-197-T03 verifies once B-256-T02 lands. 2026-12-03: B-197-T02 implemented: Commit order sends the records ranked with "Add to the end" as `added` (`parseReorderRequest`, `proposeSolutionOrder` passes `--added`, moves read `from: null`, PR body says "add X at N"); the needs-the-Coordinator-update message is gone (deliberate expectation change in `test/sortable-order.browser.mjs`: Commit order with a new record now opens the approval card). The nerv-planner pack is rebuilt for the tool's new `added` argument. B-197-T01 implemented. `unrankedRecords` and `newlyRanked` in `src/workshop-order.ts`; the Order tab folds unranked work into one stack with "Add to the end" per record (into the draft, then dragged into place); Commit order refuses newly ranked records with the plain Coordinator message before any card. Commit order's outcome moved from the top status line to a polite live region beside the buttons, plus a "Nothing to commit" reason; the buttons align. The sortable list slides the passed rows during a pointer drag. Deliberate expectation changes: the drop line of B-194 is replaced by the live gap (owner 2026-12-03), and the browser test's first item no longer ranks 1 (unranked work ranks first, as the design says). **Coordinator hand-off:** Done by the Coordinator (coordinator:F-025-T05, Coordinator #174): `tools/reorder.mjs propose --added <a,b>` places refs its order file does not list, moves `from: null`, PR title "add X at N". B-197-T02: Commit order passes the records ranked with "Add to the end" as `added` and opens the reorder PR behind the Orange card like any move. Estimates before the JSON migration (F-190-T01): 🟢 Small, estimated 2026-12-03 at agent speed: 1 h agent (B-197-T01), 1 h agent (B-197-T02). Not a measurement. PR / evidence: [#941](https://github.com/voidbrain/nerv/pull/941); [#945](https://github.com/voidbrain/nerv/pull/945)
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-03 |
+| Verification | Pending |
+| Reviewed | 2026-12-03 |
+
+</details>
+
+---
+
+### F-209
+
+**Where the evaluation button shows: an owner decision**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P3 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-15: owner decision 2026-12-11 in chat: keep the Graph's Hide category: Evaluation toggle; nothing to build (F-209-T01, #1518).
+
+| | |
+|---|---|
+| **Issue** | Owner 2026-12-11 (~18:40): "hide evaluation button in graph? other pages?". In web/src today the only evaluation control is the Workshop toolbar toggle "Hide category: Evaluation" (one Hide toggle per category, work-graph.ts, shown with Graph and Tree); no other page has one. The planned "Mark as evaluated" of F-166-T36 is a review-result mark on the Summary, not yet built |
+| **Reproduce** | Workshop, Graph: the toolbar Categories group has a Hide toggle for each category, Evaluation among them |
+| **Check** | F-209-T01: the owner answers which button is meant and where it shows; the answer is recorded and the build step written |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-15: owner decision 2026-12-11 in chat: keep the Graph's Hide category: Evaluation toggle; nothing to build (F-209-T01, #1518). 2026-12-11: opened; first step F-209-T01.
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-11 |
+| Verification | Pending |
+| Reviewed | 2026-12-11 |
 
 </details>
 

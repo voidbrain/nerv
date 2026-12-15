@@ -49,7 +49,14 @@
     "actualAgentHours": 1.5,
     "actualSource": "stated"
   },
+  "category": "code",
   "areas": [
     "assistant-skills"
+  ],
+  "prs": [
+    {
+      "pr": 885,
+      "note": "found from git log by B-370-T01"
+    }
   ]
 }

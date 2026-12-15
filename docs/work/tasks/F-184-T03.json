@@ -34,6 +34,7 @@
     "ownerKind": "decision",
     "agentHours": 0
   },
+  "category": "owner-check",
   "prs": [
     {
       "pr": 1236

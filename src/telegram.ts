@@ -12,6 +12,7 @@ import { readCommand, telegramCommands } from './chat-command.ts';
 import { requestLanguage } from './misato.ts';
 import { githubCardText } from './needs-view.ts';
 import { formatQueuedMessage, formatQueueFullMessage, QueueCancelledError, QueueFullError } from './request-queue.ts';
+import type { AuthFailures } from './auth-failures.ts';
 /**
  * Aoba, the Telegram channel (F-003), with Pen Pen's deliveries (F-023). Outbound HTTPS only (long polling): no open
  * port, no mesh. It answers exactly one private chat, the owner's; everything else is ignored. Messages go to Misato,
@@ -79,9 +80,12 @@ function withoutToken(e: unknown, token: string): Error {
 export class TelegramApi {
   private readonly token: string | (() => string);
   readonly base: string;
-  constructor(token: string | (() => string), base = TELEGRAM_API) {
+  /** F-138-T02: where a refused bot token (HTTP 401) is recorded and told to the owner once; none in tests and setup. */
+  private readonly auth?: AuthFailures;
+  constructor(token: string | (() => string), base = TELEGRAM_API, auth?: AuthFailures) {
     this.token = token;
     this.base = base;
+    this.auth = auth;
   }
   async call<T>(method: string, body: object, signal?: AbortSignal): Promise<T> {
     const token = typeof this.token === 'function' ? this.token() : this.token;
@@ -95,6 +99,8 @@ export class TelegramApi {
       throw withoutToken(e, token);
     });
     const value = (await response.json().catch(() => ({}))) as { ok?: boolean; result?: T; description?: string };
+    if (response.status === 401) this.auth?.failed('telegram', `HTTP 401 ${value.description ?? ''}`.trim());
+    else if (response.ok && value.ok) this.auth?.succeeded('telegram');
     // Never echo the URL: it contains the token.
     if (!response.ok || !value.ok)
       throw withoutToken(
@@ -322,6 +328,9 @@ export interface RemoteDecide {
   pendingApprovalIds?(baseId: string, ids: string[]): Promise<string[]>;
   decide(baseId: string, approvalId: string, decision: 'approve' | 'reject'): Promise<string>;
 }
+/** A brief or an alert keeps its own text on Telegram; any other inbox item reads as a reminder. */
+const plainKind = (kind: string) => kind === 'brief' || kind === 'alert';
+
 export class TelegramChannel {
   readonly api: TelegramApi;
   readonly store: StoreApi;
@@ -1035,14 +1044,15 @@ export class TelegramChannel {
         const page = await this.store.inboxPage(at.sequence, 5, at.id);
         // Checkpoint after every message: a stop or crash resends at most the one in flight.
         for (const item of page.items) {
-          // F-004-T09, F-133: a reminder or brief queued for the phone first is Telegram's only as the fallback, below.
+          // F-004-T09, F-133, F-122-T04: a reminder, brief or alert queued for the phone first is Telegram's only as the
+          // fallback, below. An alert_inbox item (a clear the owner caused, F-122-T06) stays in the inbox.
           const pushFirst =
-            (item.kind === 'reminder' || item.kind === 'brief') &&
+            (item.kind === 'reminder' || item.kind === 'brief' || item.kind === 'alert') &&
             !!this.store.pushFallback &&
             !!(await this.store.deliveryState?.(item.id))?.push;
-          if (item.kind !== 'approval' && !pushFirst) {
+          if (item.kind !== 'approval' && item.kind !== 'alert_inbox' && !pushFirst) {
             try {
-              await this.out(item.kind === 'brief' ? item.message : `⏰ ${item.message}`);
+              await this.out(plainKind(item.kind) ? item.message : `⏰ ${item.message}`);
             } catch (e) {
               await this.recordDelivery(item.id, 'failed', e instanceof Error ? e.message : 'send failed');
               throw e;
@@ -1080,7 +1090,7 @@ export class TelegramChannel {
       let failed = false;
       for (const item of due) {
         try {
-          await this.out(item.kind === 'brief' ? item.message : `⏰ ${item.message}`);
+          await this.out(plainKind(item.kind) ? item.message : `⏰ ${item.message}`);
           await this.recordDelivery(item.id, 'sent');
         } catch (e) {
           failed = true;
