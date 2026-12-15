@@ -4,7 +4,7 @@
   "parent": "B-374",
   "title": "Failing test, then fetch the remote and start the job worktree from origin/<default>",
   "goal": "Failing test, then fetch the remote and start the job worktree from origin/<default>",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "A job worktree starts from origin/<default> after a git fetch of that remote; a test with a stale local main proves it"
   ],
@@ -24,10 +24,10 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "1 h agent",
-    "basis": "Estimated 2026-12-14 at agent speed. Not a measurement.",
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-14 at agent speed. Not a measurement. Closed 2026-12-14 (closing sweep #1679): PRs #1618, #1620 merged with CI green on their merge run, tests in the PR cover the acceptance, no owner, model or live check in it, and the merge commit is in the live install (~/.nerv-app at 19cd68aa4). No actual: a records sweep cannot tell when the step started.",
     "reviewed": "2026-12-14",
-    "agentHours": 1
+    "agentHours": 0
   },
   "category": "code",
   "prs": [
@@ -38,6 +38,10 @@
     {
       "pr": 1620,
       "note": "built: fetch origin, start the job worktree from origin/<default>"
+    },
+    {
+      "pr": 1679,
+      "note": "closing sweep"
     }
   ],
   "areas": [
