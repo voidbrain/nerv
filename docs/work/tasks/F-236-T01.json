@@ -1,0 +1,65 @@
+{
+  "version": 1,
+  "id": "F-236-T01",
+  "parent": "F-236",
+  "title": "Copy the changed files from v14.4.0, v14.5.0 and v14.5.1 and move the stamp",
+  "goal": "Copy the changed files from v14.4.0, v14.5.0 and v14.5.1 and move the stamp",
+  "status": "implemented",
+  "acceptance": [
+    "check-harness --strict matches v14.5.1; checks and CI green",
+    "2026-12-15, implemented: 14.3.0 -> 14.4.0 -> 14.5.0 (F-147) -> 14.5.1 (B-184) in one PR; check-harness --strict matches v14.5.1. Copied byte for byte from the tags, with tools/worktree-sweep.mjs newly listed as copied; docs/agents/parallel-work.md copied byte for byte, docs/agents/angular.md reconciled by hand; the forked tools/install-deps.mjs carries the B-407 disk guard (B-407-T01)"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.5 h agent",
+    "basis": "Estimated 2026-12-15 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-15",
+    "agentHours": 0.5
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 1733,
+      "note": "recorded"
+    }
+  ],
+  "areas": [
+    "ci-and-tests"
+  ],
+  "relates": [
+    {
+      "step": "F-222-T01",
+      "kind": "distinct",
+      "why": "A reconcile to another Harness release: a different release, different copied files."
+    },
+    {
+      "step": "F-227-T01",
+      "kind": "distinct",
+      "why": "A reconcile to another Harness release: a different release, different copied files."
+    },
+    {
+      "step": "F-231-T01",
+      "kind": "distinct",
+      "why": "A reconcile to another Harness release: a different release, different copied files."
+    },
+    {
+      "step": "B-380-T01",
+      "kind": "distinct",
+      "why": "A reconcile to another Harness release: a different release, different copied files."
+    }
+  ]
+}
