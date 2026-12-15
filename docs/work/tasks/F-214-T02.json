@@ -4,10 +4,11 @@
   "parent": "F-214",
   "title": "Load open pages first, done pages in the background",
   "goal": "Load open pages first, done pages in the background",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "The live-index client reads work_graph's open part page by page (cursor), renders, then reads the done part in the background; views that show done work (River past zone, Show done, Done filters) fill in when it arrives and say it is loading meanwhile",
-    "Tests across the client and a view, with an invented answer over 1000 nodes in pages: open views render before any done page is read; nothing shown today is missing once all pages arrived"
+    "Tests across the client and a view, with an invented answer over 1000 nodes in pages: open views render before any done page is read; nothing shown today is missing once all pages arrived",
+    "2026-12-14, closed (closing sweep): #1610 merged with every PR check green and no rerun or failed run on the final head; the PRs' files are still on main (3 test and 8 source files); main CI green on its first attempt in each of the last 30 runs since 2026-12-13 20:06"
   ],
   "dependsOn": [
     "F-214-T01",
@@ -28,10 +29,10 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "4 h agent",
-    "basis": "Estimated 2026-12-13 at agent speed. Not a measurement.",
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-13 at agent speed. Not a measurement. Closed 2026-12-14.",
     "reviewed": "2026-12-13",
-    "agentHours": 4
+    "agentHours": 0
   },
   "category": "code",
   "prs": [

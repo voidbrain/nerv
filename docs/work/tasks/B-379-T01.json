@@ -6,7 +6,8 @@
   "goal": "Give pantry.check a now the test fixes, then the test passes on any date",
   "status": "closed",
   "acceptance": [
-    "The pantry test passes on any date: the check takes a fixed now in the test"
+    "The pantry test passes on any date: the check takes a fixed now in the test",
+    "2026-12-14, closed (closing sweep): #1629 merged with every PR check green and no rerun or failed run on the final head; the PRs' files are still on main (2 test and 1 source files); main CI green on its first attempt in each of the last 30 runs since 2026-12-13 20:06"
   ],
   "dependsOn": [],
   "resources": [

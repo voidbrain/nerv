@@ -7,7 +7,8 @@
   "status": "closed",
   "acceptance": [
     "test/test-fixture-orphans.test.ts, committed failing first, kills each suite's run mid-test and finds no fixture process left; each fixture exits on its own once the test process that started it is gone; the affected suites run twice leave nothing in ps",
-    "Implemented 2026-12-14 (#1641): test/test-fixture-orphans.test.ts committed failing first (a224f7569); test/fixtures/exit-with-owner.ts gives every fixture of test/test-timing-reporter.test.mjs and test/lifecycle-stop-descendants.test.ts an unref'd watch that exits it once its test process is gone."
+    "Implemented 2026-12-14 (#1641): test/test-fixture-orphans.test.ts committed failing first (a224f7569); test/fixtures/exit-with-owner.ts gives every fixture of test/test-timing-reporter.test.mjs and test/lifecycle-stop-descendants.test.ts an unref'd watch that exits it once its test process is gone.",
+    "2026-12-14, closed (closing sweep): #1641 merged with every PR check green and no rerun or failed run on the final head; the PRs' files are still on main (4 test and 0 source files); main CI green on its first attempt in each of the last 30 runs since 2026-12-13 20:06"
   ],
   "dependsOn": [],
   "resources": [
