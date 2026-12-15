@@ -275,15 +275,26 @@ describe('F-084-T03 push and open the PR behind approval', () => {
 
     const decided = store.decide(proposal.approvalId!, 'approve', 'owner');
     assert.equal(decided.decision, 'approve');
+    // F-191-T19: the result names the head it pushed, so automatic landing (F-191-T11) lands only that head.
+    const head = execFileSync('git', ['-C', job.worktreePath, 'rev-parse', 'HEAD'], { encoding: 'utf8' }).trim();
     assert.deepEqual(decided.result, {
       branch: job.branch,
       remote: 'origin',
       prUrl: 'https://example.invalid/org/repo/pull/99',
+      head,
     });
     assert.match(
       execFileSync('git', ['ls-remote', '--heads', remotePath, job.branch], { encoding: 'utf8' }),
-      new RegExp(`refs/heads/${job.branch}`),
+      new RegExp(`^${head}\\trefs/heads/${job.branch}`),
     );
+    // F-191-T19: the Ledger keeps the pushed head with the approved action.
+    const done = store.db
+      .prepare(
+        "SELECT e.payload AS payload FROM events e JOIN actions x ON x.id=e.action_id WHERE e.kind='action.done' AND x.tool='coding.push_pr'",
+      )
+      .all() as { payload: string }[];
+    assert.equal(done.length, 1);
+    assert.equal((JSON.parse(done[0]!.payload) as { result: { head: string } }).result.head, head);
     store.close();
   });
 });
