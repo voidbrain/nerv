@@ -246,7 +246,9 @@ test('F-193-T02: restart recovery after a crash mid-run never replays an effect'
   `;
   try {
     const crashed = spawnSync(process.execPath, ['--input-type=module', '-e', script, path], { encoding: 'utf8' });
-    assert.equal(crashed.signal, 'SIGKILL', crashed.stderr);
+    // Windows has no signals: the same kill ends the process at once with exit code 1 and no signal name.
+    if (process.platform === 'win32') assert.equal(crashed.status, 1, crashed.stderr);
+    else assert.equal(crashed.signal, 'SIGKILL', crashed.stderr);
     const db = new DatabaseSync(path);
     const store = new OrchestrationStore(db);
     const before = store.handoffs('r1', 'c').length;
