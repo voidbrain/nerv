@@ -8,7 +8,8 @@
   "acceptance": [
     "Design: blueprints F-002's 2026-12-14 note (bom_check stays read-only and returns the one inbox item's text; NERV delivers it); producer blueprints:F-002-T02",
     "A granted call of bom_check on the server registered as blueprints (F-159-T06) whose structured answer has a non-empty string inbox adds one brief with that text (cut to the 4000-character inbox bound) before the action is finished; inbox null, a malformed answer or another server or tool delivers nothing; a brief that cannot be written makes the call an error the ledger records",
-    "A test across the join: NERV's McpClient against a stand-in Blueprints server answering test/fixtures/blueprints-bom-check-answer.json, a byte copy of Blueprints' test/fixtures/bom-check-answer.json"
+    "A test across the join: NERV's McpClient against a stand-in Blueprints server answering test/fixtures/blueprints-bom-check-answer.json, a byte copy of Blueprints' test/fixtures/bom-check-answer.json",
+    "2026-12-15 (Queue RED, #1695): browser-extended failed on group F's time budget (B-403, fixed on main by #1701); merged main. Windows failed once in test/misato.test.ts F-098-T06 (fleet.chat outcome invalid): no file of this PR is on that path and it passes locally; left to the new run."
   ],
   "dependsOn": [],
   "resources": [
