@@ -36,7 +36,7 @@ const TOOLS = [
 ];
 
 /** A stand-in hub: streamable HTTP MCP at /mcp, a session id after initialize, the pump's answer as an SSE stream. */
-async function fakeHub() {
+async function fakeHub(resets = 0) {
   const calls: { name: string; args: Record<string, unknown> }[] = [];
   const sessions: (string | undefined)[] = [];
   const body = (req: IncomingMessage) =>
@@ -45,6 +45,8 @@ async function fakeHub() {
       req.on('data', (d) => (raw += d)).on('end', () => done(raw));
     });
   const s: Server = createServer((req, res) => {
+    // B-360: the first `resets` requests lose their connection, as a kept-alive socket the server closed.
+    if (resets-- > 0) return void req.socket.destroy();
     void (async () => {
       if (req.url !== '/mcp' || req.method !== 'POST') {
         res.statusCode = 404;
@@ -490,3 +492,41 @@ test(
     }
   },
 );
+
+test('B-360: a loopback server that does not answer is a service on this Mac, never the tailnet', () => {
+  const cause = (code: string) => Object.assign(new TypeError('fetch failed'), { cause: { code } });
+  for (const host of ['127.0.0.1:7380', 'localhost:7380', '[::1]:7380'])
+    for (const code of ['ECONNRESET', 'ECONNREFUSED', 'UND_ERR_SOCKET']) {
+      const words = httpFailure(host, cause(code), 'coordinator');
+      assert.match(
+        words,
+        new RegExp(
+          `^${host.replace(/[[\].]/g, '\\$&')} is unreachable \\(${code}\\): the Coordinator service on this Mac did not answer`,
+        ),
+      );
+      assert.match(words, /launchctl list \| grep coordinator/);
+      assert.doesNotMatch(words, /tailnet|that machine/);
+    }
+  assert.match(httpFailure('hub.example', cause('ECONNRESET'), 'hub'), UNREACHABLE);
+});
+
+test('B-360: one reset connection is retried at once before anything shows; a second is reported', async () => {
+  const once = await fakeHub(1);
+  try {
+    assert.deepEqual(
+      (await new McpHttpClient({ id: 'coordinator', url: once.url }).listTools()).map((t) => t.name),
+      ['hub_overview', 'hub_run_pump'],
+    );
+  } finally {
+    await once.close();
+  }
+  const twice = await fakeHub(2);
+  try {
+    await assert.rejects(
+      new McpHttpClient({ id: 'coordinator', url: twice.url }).listTools(),
+      /the Coordinator service on this Mac did not answer/,
+    );
+  } finally {
+    await twice.close();
+  }
+});
