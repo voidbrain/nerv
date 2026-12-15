@@ -569,13 +569,16 @@ process.on('message', (value: unknown) => {
       case 'actions.act':
         store.ledger.setExternal(external());
         return store
-          .prepareProposal({
-            tool: params.tool as string,
-            args: params.args as Record<string, unknown>,
-            stage: params.stage as 'production',
-            ...(params.casper ? { casper: params.casper as Verdict } : {}),
-            ...(Array.isArray(params.extras) ? { extras: params.extras as Verdict[] } : {}),
-          })
+          .prepareProposal(
+            {
+              tool: params.tool as string,
+              args: params.args as Record<string, unknown>,
+              stage: params.stage as 'production',
+              ...(params.casper ? { casper: params.casper as Verdict } : {}),
+              ...(Array.isArray(params.extras) ? { extras: params.extras as Verdict[] } : {}),
+            },
+            params.sortieId as string,
+          )
           .catch((e: unknown) => {
             throw new RpcFault(REFUSED_BEFORE_GATE, e instanceof Error ? e.message.slice(0, 500) : 'Refused.');
           })
