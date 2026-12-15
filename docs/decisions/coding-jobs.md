@@ -175,6 +175,18 @@ times per job.
 - **Starting** a job is an owner approval card (repo, step, agent, model, limits, the prompt's first lines). A local
   model job (OpenCode on Ollama) still asks: it writes code and runs commands.
 - **Pushing** is `coding.push_pr` (Orange), unchanged.
+- **NERV proposes the push card itself** (F-224, 2026-12-14). A job that completes, whose agent reports success (NERV runs
+  no checks of its own here), with commits beyond its base (`origin/<default>` when the repository has it) creates its `coding.push_pr` card at once,
+  so the owner approves one card instead of pressing Open PR first. Nothing pushes before that approval. A failed,
+  cancelled or usage-limited run proposes none. A branch whose newest commit is NERV's `WIP:` commit of a stopped run
+  (B-383) proposes none either, even after a follow-up ends with no new commit: a WIP branch is not offered as a PR;
+  the owner can still press Open PR in the job view. One live card per job branch: while the ledger holds a
+  waiting or approved `coding.push_pr` card for the branch, a follow-up run or a restart adds none; after a rejected
+  or expired card (this card waits 24 hours, the owner's decision of
+  2026-12-14, "cards 24h"; other cards keep the approval TTL, 1 h by default) the next finished run proposes again, and the
+  job view's button stays. `coding.push_pr` is a card tool, so no verdict can grant it without the owner. Git reads the
+  branch from the repository's own checkout, never through the job worktree's `.git` file (B-383), and reads the tip
+  subject with `for-each-ref`, which runs no signature program.
 - The ledger records: job id, repo, step, agent, model, start and end, outcome (tests passed, failed, timeout,
   cancelled, setup error), tokens and cost when known, the branch and the PR when one is opened. No prompt text
   beyond the step id; no output beyond a bounded summary.
@@ -190,6 +202,16 @@ times per job.
 - Chat phrases are read without a model (`src/coding-job-start.ts`): a start verb, one step ID, the agent, and the
   repository ("su nerv", "in nerv", "nerv:F-…", or the only allowlisted one); OpenCode with no model named uses the
   owner's local model. A missing part is one question, never a guess.
+
+## Queue jobs
+
+The number of queues that run is the Timeline's Queues in parallel (none saved: none run). For each queue the service's
+queue supervisor proposes one Blue `queue.start_batch` card per batch: each open step with its repository, runner and
+model (the step's runner, else the queue's + Queue run, else `config.json` `queueRunner`, default `claude` with its
+default model) and the fixed prompt every agent is told. Approving it starts those steps one at a time, each a coding job
+as above, through the nervous process (`queue.startStep`, re-checked before every step). A lower count lets the running
+step finish and starts nothing more; after a restart a job whose runner is gone stays uncertain until `nerv eva
+reconcile`, and the batch asks for a new card. Design: [F-185-T04](../design/F-185-T04.md).
 
 ## Stage 2: the job view
 

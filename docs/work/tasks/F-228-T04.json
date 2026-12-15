@@ -6,7 +6,8 @@
   "goal": "Install outside the sandbox: --ignore-scripts, lockfile commit on the job branch, restart the job",
   "status": "implemented",
   "acceptance": [
-    "For an approved request NERV runs npm install <name>@<version> --ignore-scripts from the public registry outside the job sandbox, commits only the package.json and lockfile change on the job branch, and restarts the job; a failed install, a lockfile change beyond the named package or a registry integrity mismatch stops with the reason; no install script runs; a join test across request, gate, install and restart"
+    "For an approved request NERV runs npm install <name>@<version> --ignore-scripts from the public registry outside the job sandbox, commits only the package.json and lockfile change on the job branch, and restarts the job; a failed install, a lockfile change beyond the named package or a registry integrity mismatch stops with the reason; no install script runs; a join test across request, gate, install and restart",
+    "2026-12-15 (Queue RED, #1678): merged main (conflicts in src/coding-job-runner.ts and src/store.ts: the package gate kept beside main's onJobEnd and proposePr); check:overlap failed on F-228-T01 and F-228-T04, which now carry a distinct relates note."
   ],
   "dependsOn": [
     "F-228-T03"
@@ -40,5 +41,12 @@
   ],
   "areas": [
     "security"
+  ],
+  "relates": [
+    {
+      "step": "F-228-T01",
+      "kind": "distinct",
+      "why": "F-228-T01 writes the design note and threat model; F-228-T04 builds the install outside the sandbox that note describes"
+    }
   ]
 }
