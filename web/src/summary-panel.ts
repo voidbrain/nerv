@@ -71,6 +71,7 @@ import {
   type ReviewJobTokens,
   type ReviewMark,
 } from '../../src/review-marks.ts';
+import type { FindingMeasure } from '../../src/finding-decisions.ts';
 import type { LiveIndexRunwayView } from '../../src/workshop-runway.ts';
 import type { LiveIndexGapsView } from '../../src/workshop-gaps.ts';
 import { gapProject, gapRecordParts, gapRecordRef } from '../../src/workshop-gap-view.ts';
@@ -517,7 +518,7 @@ export const underDialog = (html: string): string =>
                                   class="open"
                                   data-testid="li-summary-finding-accept"
                                   [attr.aria-pressed]="draftOf(f.key)?.decision === 'accepted'"
-                                  (click)="choose(r.repo, v.kind, f, 'accepted')"
+                                  (click)="choose(r.repo, v, f, 'accepted')"
                                 >
                                   {{ t().smAccept }}
                                 </button>
@@ -526,7 +527,7 @@ export const underDialog = (html: string): string =>
                                   class="open"
                                   data-testid="li-summary-finding-decline"
                                   [attr.aria-pressed]="draftOf(f.key)?.decision === 'declined'"
-                                  (click)="choose(r.repo, v.kind, f, 'declined')"
+                                  (click)="choose(r.repo, v, f, 'declined')"
                                 >
                                   {{ t().smDecline }}
                                 </button>
@@ -548,6 +549,28 @@ export const underDialog = (html: string): string =>
                                   [value]="draftOf(f.key)?.reason ?? ''"
                                   (valueChange)="setReason(f.key, $event)"
                                 />
+                              }
+                              @if (draftOf(f.key)?.decision === 'accepted') {
+                                <!-- How this finding's adoption is measured at the next run, on the card. -->
+                                <bx-select
+                                  class="finding-reason"
+                                  data-testid="li-summary-finding-measure"
+                                  [selectId]="'li-summary-measure-' + f.key"
+                                  [ariaLabel]="t().smMeasure + ' · ' + f.text"
+                                  [options]="measureOptions()"
+                                  [value]="draftOf(f.key)?.measure ?? ''"
+                                  (valueChange)="setMeasure(f.key, $any($event))"
+                                />
+                                @if (draftOf(f.key)?.measure === 'skill') {
+                                  <bx-input
+                                    class="finding-reason"
+                                    data-testid="li-summary-finding-measure-skill"
+                                    [ariaLabel]="t().smMeasureSkillName"
+                                    [placeholder]="t().smMeasureSkillName"
+                                    [value]="draftOf(f.key)?.skill ?? ''"
+                                    (valueChange)="setSkill(f.key, $event)"
+                                  />
+                                }
                               }
                               @if (inspecting() === f.key) {
                                 <!-- Inspect only reads the evidence: a link opens outside, a document in the dialog. -->
@@ -670,28 +693,9 @@ export const underDialog = (html: string): string =>
               [value]="markNote()"
               (valueChange)="markNote.set($event)"
             />
-            <bx-select
-              data-testid="li-summary-measure"
-              selectId="li-summary-measure"
-              [ariaLabel]="t().smMeasure"
-              [options]="measureOptions()"
-              [value]="markMeasure()"
-              (valueChange)="markMeasure.set($any($event))"
-            />
-            @if (markMeasure() === 'skill') {
-              <bx-input
-                data-testid="li-summary-measure-skill"
-                [ariaLabel]="t().smMeasureSkillName"
-                [placeholder]="t().smMeasureSkillName"
-                [value]="markSkill()"
-                (valueChange)="markSkill.set($event)"
-              />
-            }
-            <button type="button" class="open" data-testid="li-summary-accept" (click)="mark('accepted')">
-              {{ t().smAccept }}
-            </button>
-            <button type="button" class="open" data-testid="li-summary-decline" (click)="mark('declined')">
-              {{ t().smDecline }}
+            <!-- One mark per result, whatever was decided on its findings. -->
+            <button type="button" class="open" data-testid="li-summary-evaluate" (click)="evaluate()">
+              {{ t().smMarkEvaluated }}
             </button>
           </div>
         }
@@ -1585,14 +1589,14 @@ export class SummaryPanel {
     html: string;
     note: string;
   } | null>(null);
-  /** F-166-T10: the owner's marks on review results, and the note typed beside Accept and Decline. */
+  /** F-166-T10: the owner's marks on review results, and the note typed beside Mark as evaluated (F-166-T36). */
   private readonly marks = signal<readonly ReviewMark[]>([]);
+  /** F-166-T36: the accepted findings' measures, one per run. */
+  private readonly measures = signal<readonly FindingMeasure[]>([]);
   /** F-166-T21: the counted review jobs of this Mac's work-usage store, for the tokens measure. */
   private readonly reviewTokens = signal<readonly ReviewJobTokens[]>([]);
   protected readonly markNote = signal('');
-  /** F-166-T12: how an accepted result is measured at the next run, and the skill when that is the measure. */
-  protected readonly markMeasure = signal<Measure>('');
-  protected readonly markSkill = signal('');
+  /** F-166-T12, F-166-T36: how an accepted finding is measured at the next run. */
   protected readonly measureOptions = computed(() => {
     const t = this.t();
     return [
@@ -1643,8 +1647,10 @@ export class SummaryPanel {
       const answer = (await this.session.request('live-index/review-marks')) as {
         marks: ReviewMark[];
         tokens?: ReviewJobTokens[];
+        measures?: FindingMeasure[];
       };
       this.marks.set(answer.marks);
+      this.measures.set(answer.measures ?? []);
       this.reviewTokens.set(answer.tokens ?? []);
     } catch {
       // without marks every result reads To check
@@ -1655,25 +1661,30 @@ export class SummaryPanel {
     return markOf(this.marks(), repo, review);
   }
 
-  /** To check, or Accepted / Declined with the owner's note. */
+  /** To check, or Evaluated with the owner's note; F-166-T36: a mark from before, Accepted or Declined, too. */
   protected markText(repo: string, review: { last: string | null; result?: string }): string {
     const m = this.markOf(repo, review);
     if (!m) return this.t().smToCheck;
-    const word = m.mark === 'accepted' ? this.t().smAccepted : this.t().smDeclined;
-    return m.note ? `${word}: ${m.note}` : word;
+    return m.note ? `${this.t().smEvaluated}: ${m.note}` : this.t().smEvaluated;
   }
 
   /**
-   * F-166-T12: the effect of the newest accepted result with a measure among this review's runs, compared with the run
-   * after it: "Adoption worked: 4 → 1 findings still open"; null when no accepted result names a measure.
+   * F-166-T12: the effect of the newest measure among this review's runs, compared with the run after it: "Adoption
+   * worked: 4 → 1 findings still open"; null when none names a measure. F-166-T36: an accepted finding's measure, or
+   * a result's from before.
    */
   protected effectText(repo: string, review: Review): string | null {
     const runs = review.runs;
     if (!runs) return null;
     const t = this.t();
-    const m = this.marks()
-      .filter((x) => x.repo === repo && x.measure && runs.some((r) => r.date === x.last && r.result === x.file))
-      .sort((a, b) => b.last.localeCompare(a.last))[0];
+    const m = [
+      ...this.marks().filter(
+        (x) => x.repo === repo && x.measure && runs.some((r) => r.date === x.last && r.result === x.file),
+      ),
+      ...this.measures().filter(
+        (x) => x.repo === repo && x.review === review.kind && runs.some((r) => r.date === x.last),
+      ),
+    ].sort((a, b) => b.last.localeCompare(a.last))[0];
     const e = m ? adoptionEffect(runs, m, this.reviewTokens()) : null;
     if (!m || !e) return null;
     const what =
@@ -1688,8 +1699,8 @@ export class SummaryPanel {
     return `${t.smEffect} (${what}): ${word}, ${e.before} → ${e.after}`;
   }
 
-  /** Saves the mark on the open result's run and closes the dialog; a refusal is said in the dialog. */
-  protected async mark(mark: 'accepted' | 'declined'): Promise<void> {
+  /** Marks the open result's run as evaluated and closes the dialog; a refusal is said in the dialog. */
+  protected async evaluate(): Promise<void> {
     const d = this.shown();
     if (!d?.last) return;
     try {
@@ -1699,10 +1710,8 @@ export class SummaryPanel {
           repo: d.repo,
           file: d.file,
           last: d.last,
-          mark,
+          mark: 'evaluated',
           note: this.markNote(),
-          ...(mark === 'accepted' && this.markMeasure() ? { measure: this.markMeasure() } : {}),
-          ...(mark === 'accepted' && this.markMeasure() === 'skill' ? { skill: this.markSkill().trim() } : {}),
         }),
       });
       this.shown.set(null);
@@ -1742,8 +1751,20 @@ export class SummaryPanel {
   protected draftOf(key: string) {
     return this.findingDrafts().get(key);
   }
-  protected choose(repo: string, review: string, finding: Finding, decision: 'accepted' | 'declined'): void {
-    this.findingDrafts.update((m) => toggleDraft(m, { repo, review, finding, decision, reason: '' }));
+  /** F-166-T36: the draft keeps the run day of the finding, for its measure. */
+  protected choose(repo: string, review: Review, finding: Finding, decision: 'accepted' | 'declined'): void {
+    const last = review.runs?.at(-1)?.date;
+    this.findingDrafts.update((m) =>
+      toggleDraft(m, { repo, review: review.kind, finding, decision, reason: '', ...(last ? { last } : {}) }),
+    );
+  }
+  protected setMeasure(key: string, measure: Measure): void {
+    const d = this.findingDrafts().get(key);
+    if (d) this.findingDrafts.update((m) => new Map(m).set(key, { ...d, measure }));
+  }
+  protected setSkill(key: string, skill: string): void {
+    const d = this.findingDrafts().get(key);
+    if (d) this.findingDrafts.update((m) => new Map(m).set(key, { ...d, skill }));
   }
   protected setReason(key: string, reason: string): void {
     const d = this.findingDrafts().get(key);
@@ -1813,9 +1834,8 @@ export class SummaryPanel {
 
   protected async openResult(repo: string, file: string, last: string | null, event: Event | null): Promise<void> {
     this.markNote.set('');
-    this.markMeasure.set('');
-    this.markSkill.set('');
-    this.markState.set('');
+    // F-166-T36: a result marked before, Accepted or Declined included, reads Evaluated.
+    this.markState.set(markOf(this.marks(), repo, { last, result: file }) ? this.t().smEvaluated : '');
     // The dialog returns focus to what had it when it opened; Safari does not focus a clicked button by itself.
     (event?.currentTarget as HTMLElement | undefined)?.focus();
     this.shown.set({ repo, file, last, html: '', note: this.t().wgDocLoading });

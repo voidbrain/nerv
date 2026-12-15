@@ -1,5 +1,6 @@
 import type { DatabaseSync } from 'node:sqlite';
 import { STAGES, type Stage } from './pilots.ts';
+import { ENTERED_FOLD, type UpdateEntered } from './update-notes.ts';
 /**
  * Milestones the agency did not store before F-054-T04, recorded from the change onward (no backfill): a base seen
  * online for the first time, a base or a model route going down and coming back, and a pilot promoted to a later stage.
@@ -10,7 +11,8 @@ export const MILESTONE_SCHEMA = `
  CREATE INDEX IF NOT EXISTS milestones_subject ON milestones(subject,kind,id);
  CREATE TRIGGER IF NOT EXISTS milestones_no_update BEFORE UPDATE ON milestones BEGIN SELECT RAISE(ABORT,'milestones are append-only'); END;
  CREATE TRIGGER IF NOT EXISTS milestones_no_delete BEFORE DELETE ON milestones BEGIN SELECT RAISE(ABORT,'milestones are append-only'); END;`;
-export type RecordedKind = 'base.online' | 'base.down' | 'base.back' | 'route.down' | 'route.back' | 'pilot.promoted';
+export type RecordedKind =
+  'base.online' | 'base.down' | 'base.back' | 'route.down' | 'route.back' | 'pilot.promoted' | 'nerv.updated';
 export interface RecordedMilestone {
   id: number;
   at: string;
@@ -85,6 +87,15 @@ export function recordPromotion(
     b = STAGES.indexOf(to as Stage);
   if (a < 0 || b <= a || !hasMilestones(db)) return false;
   add(db, at, 'pilot.promoted', pilot.id, pilot.name, `${from}>${to}`);
+  return true;
+}
+/**
+ * F-179-T01: an update that brought merged PRs: subject the new commit, detail the PR count then the newest ten PR
+ * numbers. An update with nothing to name (none merged, or the range unreadable) is not news.
+ */
+export function recordUpdate(db: DatabaseSync, at: string, e: UpdateEntered): boolean {
+  if (!e.prs.length || !hasMilestones(db) || !Number.isFinite(Date.parse(at))) return false;
+  add(db, at, 'nerv.updated', e.to, '', [e.prs.length, ...e.prs.slice(0, ENTERED_FOLD).map((p) => p.pr)].join(','));
   return true;
 }
 export function recordedMilestones(db: DatabaseSync): RecordedMilestone[] {
