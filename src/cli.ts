@@ -84,7 +84,7 @@ import {
   retellChronicleDayWithPilot,
 } from './chronicle.ts';
 import { composeBrief, gatherBrief } from './brief.ts';
-import { MAIN_SILENCE_MS } from './main-watcher.ts';
+import { MAIN_SILENCE_MS, mainWatchQuiet } from './main-watcher.ts';
 import { failureTracker, FAILURES_FILE } from './failure-tracker.ts';
 import { KajiLink } from './kaji-link.ts';
 import {
@@ -1032,6 +1032,7 @@ try {
               notify: (message) => runtime.notice(message),
               language: () => (live().language === 'it' ? 'it' : 'en'),
               timeZone: () => live().timeZone,
+              quiet: (now) => mainWatchQuiet(now, live().timeZone ?? Intl.DateTimeFormat().resolvedOptions().timeZone),
             },
           });
           runtime.setLinkMetricsProvider(() => kaji?.linkMetrics() ?? []);

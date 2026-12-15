@@ -4,10 +4,11 @@
   "parent": "F-135",
   "title": "At night the silent-main notice waits for the 07:00 summary",
   "goal": "At night the silent-main notice waits for the 07:00 summary",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Owner 2026-12-09 in chat: the 15-minute limit stays (\"15min is ok\"); at night the notice waits for a 07:00 summary instead of arriving at once (\"wait for a 07:00 summary\"); a main that answers again before 07:00 is still named in the summary, with how long it was silent",
-    "Night hours as the brief's quiet hours; tests committed failing first; Italian and English"
+    "Night hours as the brief's quiet hours; tests committed failing first; Italian and English",
+    "2026-12-15, implemented on branch queue/nx-1215 (Queue NX, PR opened later by the coordinator): src/main-watcher.ts mainWatchQuiet (23:00 to 07:00 in the owner's time zone, the quiet window of docs/design/main-base-watcher.md) and the watcher's quiet option, wired in src/cli.ts; at night a silence past the 15-minute limit and a return are held; the first round from 07:00 sends one summary per ended silence (from, to, minutes) or the usual notice for a main still silent. Tests, failing first: test/main-watcher.test.ts (F-135-T06, English and Italian). Not verified: a real night on two bases (F-135-T04 is the owner's check)."
   ],
   "dependsOn": [
     "F-135-T02"
