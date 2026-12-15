@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
-import { mkdirSync, mkdtempSync, rmSync, symlinkSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { delimiter, join } from 'node:path';
 import { after, describe, it } from 'node:test';
-import { JOB_RULES, jobCommandVerdict } from '../src/job-commands.ts';
+import { JOB_RULES, jobCommandVerdict, jobSandbox, jobToolchainReads } from '../src/job-commands.ts';
 
 const root = mkdtempSync(join(tmpdir(), 'nerv-job-commands-'));
 const worktree = join(root, 'wt');
@@ -93,5 +93,64 @@ describe('B-384: a job runs its checks through npm scripts, not npx', () => {
 
   it('B-386: the job rules say browser and e2e tests run in CI only (owner decision 2026-12-14)', () => {
     assert.match(JOB_RULES, /Browser and e2e tests run in CI only: do not run them in a job/);
+  });
+});
+
+describe('B-378-T02: a job reads in the home folder only its worktree and toolchain', () => {
+  const home = realpathSync(mkdtempSync(join(tmpdir(), 'nerv-reads-')));
+  after(() => rmSync(home, { recursive: true, force: true }));
+  const nerv = join(home, '.nerv');
+
+  it('denies the home folder and NERV_HOME elsewhere; reads again the worktree and the toolchain', () => {
+    const elsewhere = join(home, '..', 'nerv-data-elsewhere');
+    const box = jobSandbox(join(home, 'wt'), { HOME: home, NERV_HOME: elsewhere, PATH: '/usr/bin' });
+    assert.deepEqual(box.filesystem.denyRead, [home, join(home, '..', 'nerv-data-elsewhere')]);
+    assert.ok(box.filesystem.allowRead.includes(join(home, 'wt')));
+    assert.ok(box.filesystem.allowRead.includes(join(home, '.npm')));
+    assert.ok(box.filesystem.allowRead.includes(join(home, '.gitconfig')));
+    assert.ok(!('jobDenyRead' in box));
+  });
+
+  it("drops a PATH entry that is the home folder, holds NERV's data or a credential store, or lies inside one", () => {
+    const path = [
+      home,
+      join(home, '.config'),
+      join(home, '.nerv-app', 'bin'),
+      join(nerv, 'bin'),
+      join(home, '.ssh'),
+      join(home, '.claude'),
+      join(home, 'bin'),
+      '/usr/bin',
+      'relative/bin',
+    ].join(delimiter);
+    const reads = jobToolchainReads({ HOME: home, NERV_HOME: nerv, PATH: path }, []);
+    assert.ok(reads.includes(join(home, 'bin')), 'a tool folder under the home folder');
+    for (const p of [
+      home,
+      join(home, '.config'),
+      join(home, '.nerv-app', 'bin'),
+      join(nerv, 'bin'),
+      join(home, '.ssh'),
+    ])
+      assert.ok(!reads.includes(p), `${p} stays denied`);
+    // ~/.claude holds the CLI's sign-in tokens.
+    assert.ok(!reads.includes(join(home, '.claude')));
+    // Outside the home folder nothing needs reading again, and a relative entry names nothing.
+    assert.ok(!reads.includes('/usr/bin') && !reads.some((p) => p.includes('relative')));
+  });
+
+  it('keeps the credential files beside the Git config denied', () => {
+    const reads = jobToolchainReads({ HOME: home, PATH: '' }, []);
+    assert.ok(reads.includes(join(home, '.config', 'git', 'config')));
+    for (const p of [
+      join(home, '.git-credentials'),
+      join(home, '.config', 'git'),
+      join(home, '.config', 'git', 'credentials'),
+    ])
+      assert.ok(!reads.some((r) => r === p), `${p} stays denied`);
+  });
+
+  it('reads nothing again without a home folder', () => {
+    assert.deepEqual(jobToolchainReads({ PATH: '/usr/bin' }, []), []);
   });
 });

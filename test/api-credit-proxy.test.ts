@@ -541,7 +541,11 @@ describe('B-378-T02: a real claude-sdk job reads nothing in the home folder but 
         );
         assert.ok(existsSync(join(worktree, 'node_modules', 'dep')), `npm ci --offline ran: ${results.slice(-3000)}`);
         assert.equal(readFileSync(join(worktree, 'tested.txt'), 'utf8'), 'ok', `npm test ran: ${results.slice(-3000)}`);
-        assert.equal(git('-C', repo, 'log', '-1', '--format=%s %ae', 'coding/reads'), 'Probe test@example.invalid');
+        assert.equal(
+          git('-C', repo, 'log', '-1', '--format=%s %ae', 'coding/reads'),
+          'Probe test@example.invalid',
+          `git commit ran: ${results.slice(-3000)}`,
+        );
       } finally {
         proxy.close();
         api.close();
