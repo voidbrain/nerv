@@ -6,8 +6,10 @@
 import type { DatabaseSync } from 'node:sqlite';
 import { agentCanStart, isOwnersStep, type WorkGraphNode } from './live-index.ts';
 import {
+  BATCH_HOURS,
   BATCH_SIZE,
   awaitsVerification,
+  stepAgentHours,
   freezeBatch,
   OPEN_PR_LIMIT,
   prWait,
@@ -16,7 +18,7 @@ import {
 } from './queues.ts';
 import { RUNNERS, type Runner } from './queue-runs.ts';
 import { nightAfter, packNights, parseNightQueue, type NightPlan, type NightQueue } from './night-queue.ts';
-import { stepHours } from './forecast.ts';
+import { measuredSpeed, stepHours } from './forecast.ts';
 import { QueueGrants } from './queue-grants.ts';
 
 export const QUEUE_STEP_STATES = ['open', 'done', 'skipped'] as const;
@@ -474,7 +476,14 @@ export class QueueStore {
     carry.forEach((s) => taken.add(s));
     // B-323: a step awaiting verification (merged, only its closing left) is not work to freeze; the river still shows it.
     const open = nodes.filter((n) => !awaitsVerification(n));
-    const steps = [...carry, ...freezeBatch(open, { taken, size: BATCH_SIZE - carry.length })];
+    // F-185-T23: capped by calibrated agent hours (the ratio of actual to estimated hours the forecast measures).
+    const ratio = measuredSpeed(nodes, now.getTime()).medianRatio;
+    const carried = carry.reduce((sum, id) => sum + (node.get(id) ? stepAgentHours(node.get(id)!) : 1) * ratio, 0);
+    const fresh =
+      carry.length && carried >= BATCH_HOURS
+        ? []
+        : freezeBatch(open, { taken, size: BATCH_SIZE - carry.length, hours: BATCH_HOURS - carried, ratio });
+    const steps = [...carry, ...fresh];
     const said = notes.length ? ` ${notes.join('; ')}.` : '';
     if (!steps.length) return { frozen: false, batch: last, note: `no step can start now: nothing frozen.${said}` };
     const batch = this.freeze(queue, steps, now);

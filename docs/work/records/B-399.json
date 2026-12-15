@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "B-399",
+  "kind": "bug",
+  "title": "In light mode an unticked Select checkbox looks ticked: drawn dark on the light card",
+  "priority": "P3",
+  "opened": "2026-12-14",
+  "reviewed": "2026-12-14"
+}
