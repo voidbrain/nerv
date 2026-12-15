@@ -4,13 +4,14 @@
   "parent": "F-213",
   "title": "A queue step runs on the Claude Agent SDK with the API key and a chosen model",
   "goal": "A queue step runs on the Claude Agent SDK with the API key and a chosen model",
-  "status": "planned",
+  "status": "closed",
   "acceptance": [
     "2026-12-13 (found with the owner): the Console promotional credit ($267.65: $100 expires 2026-12-23, $167.65 expires 2027-01-13) applies to the Agent SDK, API, Batch API, Playground and Managed Agents; a workspace-scoped key works on the Messages API, but the Claude Code CLI with ANTHROPIC_API_KEY gets \"Credit balance too low\": the credit does not cover Claude Code. So this step runs on the Claude Agent SDK (TypeScript), not the Claude Code CLI.",
     "The key is set at a hidden prompt (nerv job key) into NERV's private key store and nerv job key status says only whether it is set; never logged, in a job's output or in a repository. Owner decision 2026-12-13 (\"1 proxy\", review of #1587): the key stays in NERV's process; each job reaches the API through a loopback proxy with a per-job token, revoked when the job ends, and the proxy counts the job's cost",
     "A coding job with agent claude-sdk runs a queue step through the Agent SDK in the step's worktree, with Sonnet (claude-sonnet-5-5, default) or Haiku (claude-haiku-5-5), the Claude runner's boundary (read, edit, bash; acceptEdits; other calls denied) and the queue's step prompt; tokens and cost recorded per job; the job view names the model and \"API credit\"",
     "A per-job and a per-day cost cap from config.json apiCredit (default $1 and $5) stop the job, with the reason in words",
-    "Tests with a fake SDK and a fake key check the environment and model passed, the caps, and that no key reaches the output"
+    "Tests with a fake SDK and a fake key check the environment and model passed, the caps, and that no key reaches the output",
+    "2026-12-15, closed (lane AK): the runner ran real queue steps on 2026-12-14 06:22-15:28Z, through the coding.start_job cards on the live install (#1587 on ~/.nerv-app): 84 claude-sdk cards in 8 repositories (83 claude-sonnet-5-5, 1 claude-opus-5-5 that never started), 83 jobs ran, 80 completed and 3 failed (the 30 min timeout, B-383; a failing user SessionEnd hook, B-385; a git fetch without network); api_credit_spend holds 77 rows for 2026-12-14, $24.16 in all; no claude-sdk job since. Caps now from ~/.nerv/config.json apiCredit jobUsd 3 / dayUsd 50. The fake-SDK tests are test/claude-sdk-runner.test.ts and test/api-credit-proxy.test.ts; the job view label is web/src/i18n.ts cjApiCredit. The jobs list is in memory, so the job view itself was not seen again for this closure. The design-review follow-ups in F-213 Notes stay open there; the credit report is F-213-T05"
   ],
   "dependsOn": [
     "F-213-T01"

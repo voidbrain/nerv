@@ -6,7 +6,8 @@
   "goal": "A Gauntlet run against the real Claude API, cost recorded",
   "status": "planned",
   "acceptance": [
-    "One Gauntlet pack (Italian cases included) runs against the real API with the owner's key; the run's tokens and cost are recorded with the result; report the credit left; done before 2026-12-23"
+    "One Gauntlet pack (Italian cases included) runs against the real API with the owner's key; the run's tokens and cost are recorded with the result; report the credit left; done before 2026-12-23",
+    "2026-12-15 (lane AK), not run: no path reaches the Claude API from a Gauntlet run today. The pinned Gauntlet runtimes are ollama, llama.cpp and mlx-lm, with credential-free loopback endpoints only (gauntlet-protocol docs/RUNTIMES.md, src/runtimes.ts), and NERV tools/gauntlet.mjs runs those profiles; NERV api-credit-proxy.ts serves claude-sdk jobs only, with a per-job token. Needs a decision before the code: (a) a Gauntlet anthropic backend that reaches the Messages API through NERV loopback api-credit proxy (a 🤖 Gauntlet record and release, then a NERV profile and proxy grant for the run), or (b) a NERV-side registered Gauntlet runner that asks Claude through the proxy for one pack. Searched the Gauntlet backlog on 2026-12-15: no record yet. A run of italian-quality-v1 (6 cases) on Sonnet costs cents, within jobUsd 3"
   ],
   "dependsOn": [
     "F-213-T01"
