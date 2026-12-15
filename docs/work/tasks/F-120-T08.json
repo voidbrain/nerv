@@ -9,7 +9,8 @@
     "nerv-system-flows/stress and nerv-system-flows/browser run with --allow-expensive --execute (no model; local fixtures and the worktree's npm run build) and are recorded in evals/gauntlet/ledger.json",
     "Any other nerv-system-flows/* or multi-step-agent/* case that a later NERV source change makes pending is rerun in the same campaign (the cheap ones need no --allow-expensive)",
     "node tools/gauntlet.mjs pending no longer lists them",
-    "Run in the development checkout, never ~/.nerv-app"
+    "Run in the development checkout, never ~/.nerv-app",
+    "Owner 2026-12-15 in chat, relayed by the coordinator: \"F-120-T08: ok\": the --allow-expensive run is approved for the night of 2026-12-15 (not run in Queue CI2, branch queue/ci2-1215). The set has grown: pending lists 23 nerv-system-flows/* cases (10 expensive, 8 new browser-workshop-a..h) and the four multi-step-agent/* cases."
   ],
   "dependsOn": [
     "F-120-T07"
