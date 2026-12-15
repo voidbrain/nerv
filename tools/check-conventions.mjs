@@ -12,7 +12,7 @@ import {
 } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { createRequire } from 'node:module';
-import { isAbsolute, join, relative, sep } from 'node:path';
+import { dirname, isAbsolute, join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
@@ -47,6 +47,25 @@ if (
   process.exit(1);
 }
 const sourceRoots = SOURCE_DIRS.map((dir) => join(root, dir) + sep);
+// B-182: files the project declares as its public API besides package.json's (conventions.publicEntries), relative to
+// the repository root, e.g. ["src/index.ts"].
+const PUBLIC_ENTRIES = conventions?.publicEntries ?? [];
+if (
+  !Array.isArray(PUBLIC_ENTRIES) ||
+  PUBLIC_ENTRIES.some(
+    (f) =>
+      typeof f !== 'string' ||
+      !f ||
+      isAbsolute(f) ||
+      f.includes('\\') ||
+      f.split('/').includes('..'),
+  )
+) {
+  console.error(
+    `conventions.publicEntries in .harness.json must list files inside the repository: ${JSON.stringify(PUBLIC_ENTRIES)}`,
+  );
+  process.exit(1);
+}
 // Version-specific defaults must not reject explicit settings on older supported projects.
 const packageFile = join(root, 'package.json');
 const pkg = existsSync(packageFile) ? JSON.parse(readFileSync(packageFile, 'utf8')) : {};
@@ -168,6 +187,55 @@ for (const file of app) {
       report(file, m.index, 'use inject() instead of constructor injection');
 }
 
+// B-182: a package's API is used outside the repository. What its declared entries export (the files package.json's
+// exports and types name in a package that is not private, a .js path read as its .ts source, and
+// conventions.publicEntries) is public, with what they re-export: all of a module's exports through `export *`, the
+// named ones through `export { … } from`. A source folder's index.ts and a private app's main are not API.
+const sourceOf = (path) =>
+  [path, path.replace(/\.m?js$/, '.ts'), `${path}.ts`, join(path, 'index.ts')].find(
+    (f) => text[f] !== undefined,
+  );
+const reexports = (file) =>
+  [...text[file].matchAll(/^\s*export\s+(?:\*|\{([^}]*)\})\s*from\s*['"](\.[^'"]*)['"]/gm)].map(
+    (m) => ({
+      target: sourceOf(join(dirname(file), m[2])),
+      // the exported name and the name it has in the target; none: export *
+      names: m[1]
+        ?.split(',')
+        .map((n) => n.trim().replace(/^type\s+/, ''))
+        .filter(Boolean)
+        .map((n) => n.split(/\s+as\s+/))
+        .map(([local, exported = local]) => ({ local, exported })),
+    }),
+  );
+const publicFiles = new Set();
+const publicNames = new Set();
+const seen = new Set();
+// name: one exported name of the file; undefined: all of them
+const publish = (file, name) => {
+  const key = `${file}\0${name ?? '*'}`;
+  if (!file || seen.has(key)) return;
+  seen.add(key);
+  if (name === undefined) publicFiles.add(file);
+  else publicNames.add(`${file}\0${name}`);
+  for (const { target, names } of reexports(file))
+    if (!names) publish(target, name);
+    else
+      for (const n of names)
+        if (name === undefined || n.exported === name) publish(target, n.local);
+};
+const declared = (value) =>
+  typeof value === 'string'
+    ? [value]
+    : value && typeof value === 'object'
+      ? Object.values(value).flatMap(declared)
+      : [];
+for (const entry of [
+  ...(pkg.private === true ? [] : [pkg.exports, pkg.types, pkg.typings].flatMap(declared)),
+  ...PUBLIC_ENTRIES,
+])
+  publish(sourceOf(join(root, entry)));
+
 // An exported function, class or constant whose name appears nowhere but its own declaration is dead code.
 for (const file of app.filter((f) => f.endsWith('.ts'))) {
   const source = ts.createSourceFile(file, text[file], ts.ScriptTarget.Latest, true);
@@ -184,7 +252,8 @@ for (const file of app.filter((f) => f.endsWith('.ts'))) {
     for (const name of names) {
       const word = new RegExp(`\\b${name.text}\\b`, 'g');
       const uses = files.reduce((n, f) => n + (text[f].match(word)?.length ?? 0), 0);
-      if (uses <= 1) report(file, name.getStart(), `${name.text} is exported but never used`);
+      if (uses <= 1 && !publicFiles.has(file) && !publicNames.has(`${file}\0${name.text}`))
+        report(file, name.getStart(), `${name.text} is exported but never used`);
     }
   }
 }

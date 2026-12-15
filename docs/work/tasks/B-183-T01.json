@@ -44,5 +44,11 @@
   ],
   "areas": [
     "companion-and-phone"
+  ],
+  "prs": [
+    {
+      "pr": 881,
+      "note": "found from git log by B-370-T01"
+    }
   ]
 }

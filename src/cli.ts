@@ -986,6 +986,7 @@ try {
             onAttack: (detail) => attackAlert('kaji-signature', detail),
             health: () => runtime.baseHealth(),
             onHealth: (id, h) => runtime.notePeerHealth(id, h),
+            alive: () => runtime.deliveryAlive(),
             onReachable: (id, peers) => runtime.notePeerReachable(id, peers),
             channel: () => runtime.channelState(),
             onChannel: (id, c) => runtime.notePeerChannel(id, c),

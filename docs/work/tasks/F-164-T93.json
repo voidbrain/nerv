@@ -32,7 +32,8 @@
     "Browser test: pause from the Timeline, see Paused in the panel and the graph; stop from the panel; en and it, axe",
     "Owner 2026-12-09 in chat (\"header yes, longinus no\"): the header also has one \"Pause all agents\" button (with Resume all), the same Pause for every queue at once; the Spear of Longinus stays the emergency stop of one Misato sortie and does not stop coding agents",
     "2026-12-09: the owner asked again from the batch river (\"stop whole queue already planned? stop agents yes i think\"): this step is that answer, the river included",
-    "2026-12-14: narrowed to part a (Owner 2026-12-14 in chat: \"ok split T92 T93\"): the stored controls, their API and the supervisor obeying them (Pause finishes the step, Stop ends the job keeping its branch, a paused night run does not start). Buttons: Timeline, night lane and header F-221-T03; river and Workshop graph F-221-T04; agents panel F-221-T05"
+    "2026-12-14: narrowed to part a (Owner 2026-12-14 in chat: \"ok split T92 T93\"): the stored controls, their API and the supervisor obeying them (Pause finishes the step, Stop ends the job keeping its branch, a paused night run does not start). Buttons: Timeline, night lane and header F-221-T03; river and Workshop graph F-221-T04; agents panel F-221-T05",
+    "2026-12-15 (from F-221-T01, #1637): when Resume is built, change the Stuck fix texts in src/queue-health.ts ('then save the queue count to ask for a new start card', en and it) to name Resume, and let Resume clear a Stuck queue's refused grant."
   ],
   "dependsOn": [
     "F-164-T12",
@@ -70,6 +71,5 @@
     "baselineAgentHours": 3,
     "estimateAgentHours": 2,
     "ownerHours": 0
-  },
-  "category": "code"
+  }
 }

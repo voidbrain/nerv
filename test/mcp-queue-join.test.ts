@@ -37,7 +37,8 @@ it('F-185-T08: an MCP client reads its batch and writes progress, and the CLI sh
     assert.equal(frozen.status, 0, frozen.stderr);
     assert.deepEqual(
       (await client.listTools()).map((t) => t.name),
-      ['queue_batch', 'queue_progress'],
+      // F-185-T15 (deliberate): queue_report joins the two tools.
+      ['queue_batch', 'queue_progress', 'queue_report'],
     );
     const batch = await client.callTool('queue_batch', {});
     assert.match(batch.text, /Queue 1, batch 1: 2 steps/);
@@ -59,6 +60,22 @@ it('F-185-T08: an MCP client reads its batch and writes progress, and the CLI sh
     const after = JSON.parse((await cli('queue', '1', '--json')).stdout) as { steps: { state: string }[] };
     assert.equal(after.steps[1]!.state, 'open');
     assert.equal(existsSync(join(root, '.nerv', 'nerv.sqlite')), true);
+    // F-185-T15: the closing sweep and the report through the same door, and the CLI shows them.
+    const skip = await client.callTool('queue_progress', {
+      step: steps[1],
+      state: 'skipped',
+      note: 'waits on a design',
+    });
+    assert.equal(skip.isError, false, skip.text);
+    const swept = await client.callTool('queue_progress', { step: 'sweep', state: 'done', note: '#20' });
+    assert.equal(swept.isError, false, swept.text);
+    const report = 'Landed: #12\nFailed: none\nWaiting on the owner: none\nNext batch: the rest';
+    const reported = await client.callTool('queue_report', { text: report });
+    assert.equal(reported.isError, false, reported.text);
+    const closed = JSON.parse((await cli('queue', '1', '--json')).stdout) as {
+      closing: { sweep: string; note: string | null; report: string | null };
+    };
+    assert.deepEqual([closed.closing.sweep, closed.closing.note, closed.closing.report], ['done', '#20', report]);
   } finally {
     client.close();
     process.env.HOME = realHome;

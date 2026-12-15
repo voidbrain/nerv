@@ -205,3 +205,69 @@ test('F-135-T06: night is 23:00 to 07:00 in the owner time zone', () => {
   assert.equal(mainWatchQuiet(new Date('2026-03-03T05:59:00.000Z'), 'Europe/Rome'), true);
   assert.equal(mainWatchQuiet(new Date('2026-03-03T06:00:00.000Z'), 'Europe/Rome'), false);
 });
+
+test('F-135-T03: a main base whose reminder delivery hangs stops its heartbeat: the other base tells the owner, then that it is back', async () => {
+  const A = keys(),
+    B = keys();
+  const pa = await freePort(),
+    pb = await freePort();
+  const sa = new Store(':memory:'),
+    sb = new Store(':memory:');
+  const ra = new Registry(sa.db, root.publicKey),
+    rb = new Registry(sb.db, root.publicKey);
+  for (const r of [
+    rec({ kind: 'enrol', baseId: 'NERV-01', name: 'Alpha', publicKey: A.publicKey, address: `127.0.0.1:${pa}` }),
+    rec({ kind: 'enrol', baseId: 'NERV-02', name: 'Beta', publicKey: B.publicKey, address: `127.0.0.1:${pb}` }),
+    rec({ kind: 'main', baseId: 'NERV-01' }),
+  ]) {
+    ra.add(r);
+    rb.add(r);
+  }
+  // The part that delivers reminders (the scheduler in the nervous process) answers or not; the socket stays up.
+  let delivering = true;
+  const main = new KajiLink({
+    baseId: 'NERV-01',
+    key: A.privateKey,
+    publicKey: A.publicKey,
+    registry: port(ra),
+    log: () => {},
+    alive: async () => delivering,
+  });
+  const other = new KajiLink({
+    baseId: 'NERV-02',
+    key: B.privateKey,
+    publicKey: B.publicKey,
+    registry: port(rb),
+    log: () => {},
+    watchMain: { limitMs: LIMIT_MS, notify: (message) => void sb.addBrief(message) },
+  });
+  const notices = () => sb.inboxPage(0, 20).items.map((i) => i.message);
+  try {
+    await main.start(60_000);
+    await other.heartbeat();
+    assert.ok(rb.lastSeen()['NERV-01'], 'the other base hears the main while it delivers');
+
+    // The scheduler hangs while the Kaji socket still answers: the main stops its heartbeat, sending and answering.
+    delivering = false;
+    await main.heartbeat();
+    await other.heartbeat();
+    await wait(LIMIT_MS + 100);
+    await main.heartbeat();
+    await other.heartbeat();
+    await other.heartbeat();
+    const down = notices();
+    assert.equal(down.length, 1, 'one notice while the main hangs');
+    assert.match(down[0]!, /The main base Alpha \(NERV-01\) has not answered since/);
+
+    delivering = true;
+    await main.heartbeat();
+    await other.heartbeat();
+    assert.equal(notices().length, 2);
+    assert.match(notices()[1]!, /answers again/);
+  } finally {
+    await main.stop();
+    await other.stop();
+    sa.close();
+    sb.close();
+  }
+});

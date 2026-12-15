@@ -14,7 +14,7 @@ const esc = (s) =>
     .replaceAll("'", '&#39;');
 
 /** The Models panel code from live.js, run against a parsed page with the API replaced by a recorder. */
-function panel(modelsData) {
+function panel(modelsData, doctor) {
   const { document, window } = parseHTML(
     '<html><body><span id="models-sub"></span><div id="models"></div></body></html>',
   );
@@ -39,6 +39,7 @@ function panel(modelsData) {
     'loadModels',
     'poll',
     'renderModels',
+    'state',
     `let modelsDraft = false, modelsBusy = false;\n${code}\nreturn window.renderModels;`,
   );
   const render = run(
@@ -54,6 +55,7 @@ function panel(modelsData) {
     async () => {},
     () => {},
     () => render(),
+    { doctor },
   );
   render();
   const submit = () => {
@@ -116,4 +118,18 @@ test('F-144: from always loaded back to a duration; a duration set by hand stays
     cloudKey: false,
   });
   assert.equal(none.document.getElementById('m-warm'), null);
+});
+
+test("F-144-T07: the Models panel shows the local model's first reply cold and warm, from doctor", () => {
+  const figures = (doctor) => panel(data({}), doctor).document.querySelector('[data-first-token]')?.textContent;
+  assert.equal(
+    figures({ firstToken: { gemma: { cold: { medianMs: 12400, samples: 3 }, warm: { medianMs: 850, samples: 9 } } } }),
+    'First reply on gemma: cold 12.4 s (3 replies), warm 0.9 s (9 replies)',
+  );
+  assert.equal(
+    figures({ firstToken: { gemma: { cold: { medianMs: null, samples: 0 }, warm: { medianMs: 1000, samples: 1 } } } }),
+    'First reply on gemma: cold no data yet, warm 1.0 s (1 reply)',
+  );
+  assert.equal(figures({ firstToken: 'no data yet' }), 'First reply on gemma: no data yet');
+  assert.equal(figures(undefined), 'First reply on gemma: no data yet', 'doctor not read yet');
 });

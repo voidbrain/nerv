@@ -1,8 +1,8 @@
 // Optional archive index: Monday–Sunday closure cohorts derived from immutable records.
 import assert from 'node:assert/strict';
 import { existsSync, lstatSync, readdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
-import { join, resolve, sep } from 'node:path';
-import { pathToFileURL } from 'node:url';
+import { join, sep } from 'node:path';
+import { fileURLToPath } from 'node:url';
 export const START = '<!-- archive-recap:start -->',
   END = '<!-- archive-recap:end -->';
 const DAY = 86400000,
@@ -165,7 +165,14 @@ export function run(root, args) {
   else for (const c of changes) writeFileSync(c.path, c.next);
   return files.length;
 }
-if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
+const isMain = () => {
+  try {
+    return realpathSync(fileURLToPath(import.meta.url)) === realpathSync(process.argv[1] ?? '');
+  } catch {
+    return false;
+  }
+};
+if (isMain()) {
   try {
     console.log(
       `${run(process.cwd(), process.argv.slice(2))} archive recap(s) ${process.argv.includes('--check') ? 'checked' : 'written'}.`,

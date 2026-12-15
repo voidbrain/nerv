@@ -1,0 +1,75 @@
+{
+  "version": 1,
+  "id": "F-237-T01",
+  "parent": "F-237",
+  "title": "Copy the changed files from v14.5.2 and v14.5.3 and move the stamp",
+  "goal": "Copy the changed files from v14.5.2 and v14.5.3 and move the stamp",
+  "status": "implemented",
+  "acceptance": [
+    "check-harness --strict matches v14.5.3; checks and CI green",
+    "2026-12-15, implemented: 14.5.1 -> 14.5.2 (B-186) -> 14.5.3 (B-188) in one PR; check-harness --strict matches v14.5.3. 24 copied tools copied byte for byte from v14.5.3; the forked tools/check-source-sizes.mjs keeps its own walk (no git ls-files, so the B-188 maxBuffer change does not apply) and its base moves to 14.5.3; the other forks have no template change since their base; no adapted file changed"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.5 h agent",
+    "basis": "Estimated 2026-12-15 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-15",
+    "agentHours": 0.5
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 1748,
+      "note": "recorded"
+    }
+  ],
+  "areas": [
+    "ci-and-tests"
+  ],
+  "relates": [
+    {
+      "step": "F-222-T01",
+      "kind": "distinct",
+      "why": "A reconcile to another Harness release: a different release, different copied files."
+    },
+    {
+      "step": "F-227-T01",
+      "kind": "distinct",
+      "why": "A reconcile to another Harness release: a different release, different copied files."
+    },
+    {
+      "step": "F-231-T01",
+      "kind": "distinct",
+      "why": "A reconcile to another Harness release: a different release, different copied files."
+    },
+    {
+      "step": "B-380-T01",
+      "kind": "distinct",
+      "why": "A reconcile to another Harness release: a different release, different copied files."
+    },
+    {
+      "step": "F-236-T01",
+      "kind": "distinct",
+      "why": "A reconcile to another Harness release: a different release, different copied files."
+    },
+    {
+      "step": "B-411-T01",
+      "kind": "distinct",
+      "why": "B-411 fixes the main-module check of NERV-owned and forked tools; this step only re-copies the template-owned copied tools that Harness fixed in 14.5.2 (B-186)."
+    }
+  ]
+}
