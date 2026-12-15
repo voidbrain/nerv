@@ -4,11 +4,12 @@
   "parent": "F-144",
   "title": "Dashboard Settings: keep-warm duration and the \"always loaded\" toggle with a memory warning",
   "goal": "Dashboard Settings: keep-warm duration and the \"always loaded\" toggle with a memory warning",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Owner decision 2026-11-26 in chat: \"ollama a+b, c as option in dashboard\".",
     "Read docs/STYLE-GUIDE.md first. A Settings block in web/public/dashboard/index.html (.settings-head, .field-grid, var(--...) tokens only, no new colour) shows keep-warm duration (select), the keep loaded always toggle (off by default) with a warning that it pins the model in memory (about 16 GB for gemma4:26b) and conflicts with VMs and image runs, and the cold/warm first-token figures",
-    "Strings: the dashboard is English only today (html lang=\"en\", no locale mechanism), so the strings are English; if a locale mechanism exists by then they get Italian forms in the same change. Keyboard and label checks; a browser check of phone width"
+    "Strings: the dashboard is English only today (html lang=\"en\", no locale mechanism), so the strings are English; if a locale mechanism exists by then they get Italian forms in the same change. Keyboard and label checks; a browser check of phone width",
+    "2026-12-14 (Queue N5), implemented on branch feat/f-170-t25-provider-whatif: the Keep loaded select, Always and its memory note were already in the old dashboard's Models panel (F-144-T01 to T04, the record's assumption: Models panel rather than a Settings block); this adds the cold and warm first-token figures under them from GET /api/doctor firstToken ('First reply on MODEL: cold 12.4 s (3 replies), warm 0.9 s (9 replies)', or 'no data yet'), English as the dashboard is (no locale mechanism there). Test: test/keep-warm-dashboard.test.mjs F-144-T07 (committed failing first). Not done here: a browser check at phone width (the new line is plain text under the existing labelled select)"
   ],
   "dependsOn": [
     "F-144-T04",
@@ -48,6 +49,10 @@
     {
       "pr": 826,
       "note": "plan"
+    },
+    {
+      "pr": 1726,
+      "note": "recorded"
     }
   ],
   "areas": [

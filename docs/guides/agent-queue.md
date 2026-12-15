@@ -4,6 +4,10 @@ A coding agent works through its queue's batch: it reads which steps the batch h
 
 A Codex session's MCP servers run outside its sandbox (checked 2026-12-11 with Codex CLI 0.171: a server started under `workspace-write` wrote outside the workspace), so the server can update NERV's database while the agent's shell cannot.
 
+## The batch note and step briefs
+
+What a hand-edited queue file used to say beside its steps lives in NERV since F-185-T07, so no file in `~/nerv-nights` is written for a batch: `nerv queue N freeze STEP… --note "harness code: PR, no landing" --brief "alpha:F-001-T02=after item 1"` keeps a one-line batch note (up to 500 characters) and a one-line brief per step (up to 200, `--brief` once per step). `nerv queue N`, `--json`, `queue_batch` and the River's running batch show them (the note in the batch's head, each brief on its step's card). The rules an agent follows stay in each repository's `AGENTS.md`. A batch the service freezes on its own has neither.
+
 ## Showing an agent outside NERV's runner
 
 An agent NERV did not start (a Claude Code session's subagent, say) shows in the River while it runs when it says so: `nerv queue N start STEP --runner R` when it starts a step of the batch, again with the next step when it moves on, and `nerv queue N end` when it stops. The queue's head names that runner and its step runs now; after `end` the head still names who ran the batch. A lander shows in the Landing zone on its own: NERV reads the lock every merge-when-green run holds for its repository, so the PRs it waits on show before any train branch exists.
@@ -26,5 +30,7 @@ The server reads `NERV_HOME`, else `~/.nerv`; add `"--home", "<path>"` when the 
 
 - `queue_batch`: the queue's latest batch, as `nerv queue N --json` prints it, with the wait for open PRs.
 - `queue_progress`: `step` (`repository:ID` of this batch), `state` (`done`, `skipped` or `open`), optional `pr` and `note` (one line, at most 500 characters; required for `skipped`).
+- `queue_progress` with `step: "sweep"`: the closing sweep once every step is done or skipped, with `nerv queue N sweep`'s rules: `done` names its PRs in `note`, `skipped` says why, no `pr`.
+- `queue_report`: `text`, the batch report (1 to 8000 characters, with the headings Landed, Failed, Waiting on the owner and Next batch), as `nerv queue N report` takes it. Unlike the command it does not ask the service to freeze the next batch; `nerv queue N` then says "Next batch not frozen" until `nerv queue N next` asks for it.
 
 Refused input comes back as a tool error with the reason. The queue is fixed when the server starts; freezing a batch, changing its steps or another queue's progress stay with the owner and `nerv queue`. Each call opens the database after NERV's start-up checks run again, so an update or promotion that starts during the session refuses the next call. Queue progress is the agent reporting on its own work: like `nerv queue`, it does not go through the Ledger.
