@@ -3,7 +3,7 @@
 // request, built by misatoAsk over the tool index as the brain offers it (switched-off packs removed, granted MCP
 // tools added, tools filtered by intent, subjects compacted until read). A tool-index change changes the prompts, so
 // the committed pack must be rebuilt and its cases run again. `--check` fails when the committed pack is stale.
-import { readFileSync, writeFileSync } from 'node:fs';
+import { readFileSync, writeFileSync, realpathSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { misatoAsk, requestLanguage, detectToolDomains, filterToolsByIntent } from '../src/misato.ts';
@@ -154,7 +154,7 @@ export function buildPlannerPack(source) {
   };
 }
 
-if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+if (process.argv[1] && realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url))) {
   const text = JSON.stringify(buildPlannerPack(readPlannerSource()), null, 2) + '\n';
   if (process.argv.includes('--check')) {
     if (readFileSync(plannerPackFile, 'utf8') !== text) {

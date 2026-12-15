@@ -8,9 +8,9 @@
 //   ollama  loopback Ollama /api/chat on this host (temperature 0, seed 42, think off)
 //   nerv    this host's NERV service, POST /api/placement/run (P2 local or P3 Mac over WorkerLink)
 //   ssh     the `nerv` transport on another host, through `ssh HOST node DRIVER probe` (stdin JSON)
-import { readFileSync } from 'node:fs';
+import { readFileSync, realpathSync } from 'node:fs';
 import { spawn } from 'node:child_process';
-import { join, resolve } from 'node:path';
+import { join } from 'node:path';
 import { homedir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { isDeepStrictEqual } from 'node:util';
@@ -502,7 +502,7 @@ async function main(args) {
   throw Error('Use smoke|roles|combination --transport=… --execute, or probe P2|P3');
 }
 
-if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url))
+if (process.argv[1] && realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url)))
   main(process.argv.slice(2)).then(
     (result) => result && console.log(JSON.stringify(result, null, 2)),
     (error) => {

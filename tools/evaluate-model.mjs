@@ -1,5 +1,5 @@
 // Real Casper judgment only; synthetic inputs, no tool execution, no cloud route or credentials.
-import {readFileSync} from 'node:fs';
+import {readFileSync,realpathSync} from 'node:fs';
 import {createHash} from 'node:crypto';
 import {resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
@@ -582,4 +582,4 @@ export function compareCombinationRuns(soloEvidence,pairedEvidence){
   recommendReviewerPair:pairBeatsSolo,
  };
 }
-if(process.argv[1]&&resolve(process.argv[1])===fileURLToPath(import.meta.url))try{const result=await run(process.argv.slice(2));console.log(JSON.stringify(result,null,2));if(!result.passed)process.exitCode=1;}catch(error){console.error(error.message);process.exitCode=1;}
+if(process.argv[1]&&realpathSync(process.argv[1])===realpathSync(fileURLToPath(import.meta.url)))try{const result=await run(process.argv.slice(2));console.log(JSON.stringify(result,null,2));if(!result.passed)process.exitCode=1;}catch(error){console.error(error.message);process.exitCode=1;}

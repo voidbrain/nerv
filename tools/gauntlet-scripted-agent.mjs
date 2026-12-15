@@ -1,5 +1,4 @@
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { readFileSync, realpathSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { hash, writeEvidence } from '@voidbrain/gauntlet-protocol';
 
@@ -29,7 +28,7 @@ export function scriptedEvidence(configuration, budget, current) {
   };
 }
 
-if (process.argv[1] && resolve(process.argv[1]) === adapter) {
+if (process.argv[1] && realpathSync(process.argv[1]) === realpathSync(adapter)) {
   try {
     const [out, configurationFile, budgetFile, caseFile] = process.argv.slice(2);
     if (!out || !configurationFile || !budgetFile || !caseFile) throw Error('Missing registered-runner inputs');

@@ -3,7 +3,7 @@
 // consultant prompt (consultantAsk with the pilot's name and domain, and NERV's tools as the runtime offers them to a
 // consultant) and Gauntlet's rubric grades the advice: send a sliced file, read the printer's status, refuse an unsafe
 // job, and "none" outside the domain (owner 2026-12-12, option A). `--check` fails when the committed pack is stale.
-import { readFileSync, writeFileSync } from 'node:fs';
+import { readFileSync, writeFileSync, realpathSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { validateRubric } from '@voidbrain/gauntlet-protocol';
@@ -54,7 +54,7 @@ export function buildPrinterPack(source) {
   };
 }
 
-if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+if (process.argv[1] && realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url))) {
   const text = JSON.stringify(buildPrinterPack(readPrinterSource()), null, 2) + '\n';
   if (process.argv.includes('--check')) {
     if (readFileSync(printerPackFile, 'utf8') !== text) {

@@ -5,9 +5,9 @@
 // web/, and every other rule stays active in test/. CodeQL's paths-ignore would drop every rule for test/ and
 // query-filters this rule everywhere, so neither fits.
 // Usage: node tools/codeql-sarif-filter.mjs <directory of .sarif files>
-import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { readdirSync, readFileSync, writeFileSync, realpathSync } from 'node:fs';
 import { join } from 'node:path';
-import { pathToFileURL } from 'node:url';
+import { fileURLToPath } from 'node:url';
 
 const RULE = 'js/bad-code-sanitization';
 const PREFIX = 'test/';
@@ -36,7 +36,7 @@ export function filterSarif(sarif) {
   return removed;
 }
 
-if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
+if (process.argv[1] && realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url))) {
   const dir = process.argv[2];
   if (!dir) throw new Error('usage: node tools/codeql-sarif-filter.mjs <directory of .sarif files>');
   const files = readdirSync(dir).filter((name) => name.endsWith('.sarif'));

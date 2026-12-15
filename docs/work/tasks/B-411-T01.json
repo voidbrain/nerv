@@ -4,7 +4,7 @@
   "parent": "B-411",
   "title": "Failing test through a symlinked path, then realpath on both sides in every project and forked tool with the check; name the copied ones for a Harness record",
   "goal": "Failing test through a symlinked path, then realpath on both sides in every project and forked tool with the check; name the copied ones for a Harness record",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "A test, committed failing first, starts the NERV-owned tools through a symlinked path and sees each one run",
     "Project tools fixed with realpathSync on both sides: backlog-recap, check-gauntlet-ledger, check-threat-map, codeql-sarif-filter, evaluate-model, evaluate, gauntlet-adapter, gauntlet-injection-pack, gauntlet-planner-pack, gauntlet-scripted-agent, gauntlet, macos-node-tests, placement-live, selected-tests (tools/*.mjs)",

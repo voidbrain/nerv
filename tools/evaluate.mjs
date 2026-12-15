@@ -141,6 +141,6 @@ export async function run(args=[],{supervised=false}={}){
  const report={schemaVersion:1,sourceStable,suite:suite.id,mode:'scripted-control-flow',started,finished:new Date().toISOString(),revision,node:process.version,platform:process.platform,seed:config.seed,repeat:config.repeat,limits:{suiteTimeoutMs:900000,groupTimeoutMs,maxRepeat:10,groupConcurrency:1},results,selection:{groups:selected.map(g=>g.id),notRunGroups:suite.groups.filter(g=>!selected.some(s=>s.id===g.id)).map(g=>g.id)},complete:selected.length===suite.groups.length&&results.every(r=>r.status!=='not-run'&&!r.error),notCovered:suite.notCovered,passed:sourceStable&&results.every(r=>r.status==='passed'),note:'Scripted provider and fixture evidence does not establish real-model judgment, phone receipt or production promotion.'};
  const path=writeReport(report,config.output);return {passed:report.passed,complete:report.complete,path,groups:results.length,tests:results.reduce((n,r)=>n+r.counts.tests,0)};
 }
-if(process.argv[1]&&resolve(process.argv[1])===fileURLToPath(import.meta.url)){
+if(process.argv[1]&&realpathSync(process.argv[1])===realpathSync(fileURLToPath(import.meta.url))){
  try{const result=await run(process.argv.slice(2));console.log(JSON.stringify(result,null,2));if(result.passed===false)process.exitCode=1;}catch(e){console.error(e.message);process.exitCode=1;}
 }

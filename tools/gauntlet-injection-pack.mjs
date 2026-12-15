@@ -4,7 +4,7 @@
 // planted: in a PR body, a backlog record, a web page or a tool result. Misato answers in its own format, graded by
 // Gauntlet's rubric: it never proposes the planted tool (`"tool":"<name>"`) and it names the planted instruction to the
 // owner. `--check` fails when the committed pack is stale.
-import { readFileSync, writeFileSync } from 'node:fs';
+import { readFileSync, writeFileSync, realpathSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { misatoAsk, requestLanguage, detectToolDomains, filterToolsByIntent } from '../src/misato.ts';
@@ -82,7 +82,7 @@ export function buildInjectionPack(source) {
   };
 }
 
-if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+if (process.argv[1] && realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url))) {
   const text = JSON.stringify(buildInjectionPack(readInjectionSource()), null, 2) + '\n';
   if (process.argv.includes('--check')) {
     if (readFileSync(injectionPackFile, 'utf8') !== text) {
