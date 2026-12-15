@@ -4,13 +4,14 @@
   "parent": "F-166",
   "title": "Summary layout: Charts, Projects, Areas as folding sections with a sticky section bar",
   "goal": "Summary layout: Whole solution, Projects, Areas, Charts as folding sections with a sticky section bar",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Owner 2026-12-10 in chat on the Summary tab: \"Projects compared (rename sections?) on top, or graphs? then areas\", \"make all sections expandables\", \"make always on top bar menu\", \"margins / paddings?\", \"is this ui normalized? one label left, one top\"",
     "Order, owner 2026-12-10 (\"charts projects areas\"): Charts, Projects (renamed from Projects compared, with the whole solution as its first row), Areas; each a bricks bx-disclosure, open state remembered per device; a bar at the top of the tab stays visible while scrolling and jumps to each section; spacing only from tokens (--space-…), one gap between sections",
     "The forecast settings (queues in parallel, hours a day) as bricks bx-form-field with bx-input or bx-select: labels on top, the same height and width; \"Results to check: 44\" reads \"44 steps merged and waiting for a check\" with a link that opens them in the Workshop (Hide to verify off)",
     "Browser tests committed failing first; axe; en and it; STYLE-GUIDE",
-    "2026-12-11, owner (Timeline and river screenshots, ~18:40): \"a lot of text not needed \"(measured over the last 14 days...\"\": the Summary's forecast settings show the same basis sentence; it goes behind an info button or tooltip here too, as F-170-T18 does on the Timeline"
+    "2026-12-11, owner (Timeline and river screenshots, ~18:40): \"a lot of text not needed \"(measured over the last 14 days...\"\": the Summary's forecast settings show the same basis sentence; it goes behind an info button or tooltip here too, as F-170-T18 does on the Timeline",
+    "2026-12-14: the owner's 2026-12-11 note is built: the Summary's forecast settings show the result only (\"8 h a day\" / \"8 h al giorno\", data-testid sm-total) with a 🧱 Bricks bx-icon-button info beside it whose name and tooltip are the basis sentence (data-testid sm-basis); no new Bricks part (the icon button's tooltip is its label). Tests failing first: test/workshop-summary-areas.browser.mjs (deliberate: the basis read from the button's name, the bar shows no basis sentence) and test/workshop-summary-layout.browser.mjs (the narrow-width check now on the result); STYLE-GUIDE Summary areas. One fact per line in the tooltip is F-170-T18's Timeline requirement, not taken here: Bricks' tooltip is one text. Review (fresh-context design-reviewer, 2026-12-14): Bricks' bx-icon-button shows its tooltip on hover and focus only, so on an iPhone (a tap does not focus a button) the basis may not open; a tap that toggles the tooltip is a 🧱 Bricks change, to record there (named in the PR)."
   ],
   "dependsOn": [],
   "resources": [
@@ -56,6 +57,10 @@
     {
       "pr": 1518,
       "note": "owner UI feedback 2026-12-11"
+    },
+    {
+      "pr": 1681,
+      "note": "recorded"
     }
   ],
   "areas": [

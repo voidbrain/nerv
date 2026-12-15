@@ -97,6 +97,17 @@ export const methodSchemas = {
     },
     additionalProperties: false,
   },
+  'queue.startStep': {
+    type: 'object',
+    required: ['queue', 'batch', 'step', 'approval'],
+    properties: {
+      queue: { type: 'integer', minimum: 1, maximum: 8 },
+      batch: { type: 'integer', minimum: 1 },
+      step: { type: 'string', pattern: '^[a-z0-9][a-z0-9-]{0,40}:[A-Z]-\\d{3}-T\\d{2}$' },
+      approval: { type: 'string', pattern: '^[a-zA-Z0-9-]{1,80}$' },
+    },
+    additionalProperties: false,
+  },
   'usage.cloudSpend': {
     type: 'object',
     required: ['since'],
@@ -337,6 +348,18 @@ export const methodSchemas = {
     additionalProperties: false,
   },
   'inbox.lastBrief': empty,
+  'alerts.ingest': {
+    type: 'object',
+    required: ['instance', 'language'],
+    properties: {
+      instance: { type: 'string', pattern: '^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$' },
+      text: { type: 'string', maxLength: 65536 },
+      error: { type: 'string', minLength: 1, maxLength: 1000 },
+      language: { enum: ['it', 'en'] },
+    },
+    additionalProperties: false,
+  },
+  'alerts.reads': empty,
   'approvals.expired': {
     type: 'object',
     required: ['since'],

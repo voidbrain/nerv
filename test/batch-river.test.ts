@@ -2,7 +2,14 @@
 // after it, from the Workshop order, with their forecast start. Invented steps only.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { MILESTONE_FEATURE_STEPS, riverBlocks, riverFind, riverPlan, riverPool } from '../src/batch-river.ts';
+import {
+  MILESTONE_FEATURE_STEPS,
+  riverBlocks,
+  riverFind,
+  riverPlan,
+  riverPool,
+  shownSteps,
+} from '../src/batch-river.ts';
 import type { WorkGraphNode } from '../src/live-index.ts';
 
 const node = (id: string, over: Partial<WorkGraphNode> = {}): WorkGraphNode => ({
@@ -575,4 +582,22 @@ test("F-181-T40: a batch's step carries its kind of work, null when the index gi
       ['alpha:N', null],
     ],
   );
+});
+
+test("F-166-T37: Show done off leaves a running batch's done steps out, on keeps them in their order", () => {
+  const steps = [
+    { id: 'alpha:F-001-T01', done: true },
+    { id: 'alpha:F-001-T02', done: false },
+    { id: 'alpha:F-001-T03', done: true },
+    { id: 'alpha:F-001-T04', done: false },
+  ];
+  assert.deepEqual(
+    shownSteps(steps, false).map((s) => s.id),
+    ['alpha:F-001-T02', 'alpha:F-001-T04'],
+  );
+  assert.deepEqual(
+    shownSteps(steps, true).map((s) => s.id),
+    steps.map((s) => s.id),
+  );
+  assert.deepEqual(shownSteps([], false), []);
 });

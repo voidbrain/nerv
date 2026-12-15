@@ -19,6 +19,9 @@ export interface Review {
   result?: string;
   /** F-166-T12: each run, oldest first, when the index sends them (coordinator:F-033-T32). */
   runs?: ReviewRun[];
+  /** F-166-T32: the review's guide in its repository (under docs/) and its first sentence (coordinator:F-033-T36). */
+  guide?: string;
+  guideSentence?: string | null;
 }
 
 /** One run of a review: its day, result, the skills it recorded and the records still naming it; null when unknown. */
@@ -109,7 +112,40 @@ export interface ProjectHealth {
   /** F-166-T11: the `@voidbrain/bricks` version the project depends on (null: no Bricks), and the newest release. */
   bricksVersion?: string | null;
   latestBricks?: string | null;
+  /** F-166-T25: the newest release of the harness template the project follows (absent when the index does not say). */
+  latestHarness?: string | null;
+  /** F-166-T38: each harness opt-in (coordinator:F-033-T35); null for a cache from before it, absent when not served. */
+  harnessOptIns?: Record<OptIn, OptInState> | null;
 }
+
+/** F-166-T38: the harness opt-ins project_health names, in its order. */
+export const optInColumns = [
+  'builtViews',
+  'jsonRecords',
+  'axePerRoute',
+  'entities',
+  'auditEnforced',
+  'coverageEnforced',
+  'pinnedCiActions',
+  'workOrder',
+  'estimates',
+] as const;
+export type OptIn = (typeof optInColumns)[number];
+export type OptInState = 'on' | 'off' | 'absent';
+
+/**
+ * F-166-T38: the opt-ins NERV knows; one the index does not name, or names with a state NERV does not know, reads absent
+ * (an optional column never takes the Summary down); anything but an object is refused.
+ */
+const readOptIns = (v: unknown): Record<OptIn, OptInState> | null => {
+  if (v === null) return null;
+  if (!v || typeof v !== 'object' || Array.isArray(v)) throw new Error('the index sent malformed opt-ins');
+  const o = v as Record<string, unknown>;
+  return Object.fromEntries(optInColumns.map((k) => [k, o[k] === 'on' || o[k] === 'off' ? o[k] : 'absent'])) as Record<
+    OptIn,
+    OptInState
+  >;
+};
 
 /** A version string the index may send, or null; refuses anything else. */
 const versionOrNull = (v: unknown): string | null => {
@@ -131,8 +167,19 @@ export function bricksBehind(version: string | null | undefined, latest: string 
   return false;
 }
 
+/**
+ * F-166-T25: a version against the newest release: latest, behind, unused (the project does not use it), or unknown
+ * when the index does not say the version or the newest release.
+ */
+export type VersionMark = 'latest' | 'behind' | 'unused' | 'unknown';
+export function versionMark(version: string | null | undefined, latest: string | null | undefined): VersionMark {
+  if (version === null) return 'unused';
+  if (version === undefined || !latest) return 'unknown';
+  return bricksBehind(version, latest) ? 'behind' : 'latest';
+}
+
 export type LiveIndexHealthView =
-  | { state: 'ready'; projects: ProjectHealth[]; solution?: Activity[] }
+  | { state: 'ready'; projects: ProjectHealth[]; solution?: Activity[]; solutionRepo?: string }
   | { state: 'not-set-up'; commands: string[] }
   | { state: 'failed'; reason: string };
 
@@ -159,10 +206,16 @@ const readActivity = (v: unknown): Activity => {
 };
 
 /** Parses a `project_health` structured answer; refuses anything outside the contract shape. */
-export function readHealthAnswer(value: unknown): { projects: ProjectHealth[]; solution?: Activity[] } {
+export function readHealthAnswer(value: unknown): {
+  projects: ProjectHealth[];
+  solution?: Activity[];
+  solutionRepo?: string;
+} {
   const a = value as Record<string, unknown> | null;
   if (!a || typeof a !== 'object' || typeof a.version !== 'number' || !Array.isArray(a.projects))
     throw new Error('not a project_health answer');
+  // F-166-T25: the newest Bricks release comes once beside the projects (coordinator:F-033-T31); each project gets it.
+  const latestBricks = 'latestBricks' in a ? { latestBricks: versionOrNull(a.latestBricks) } : {};
   const projects = a.projects.map((p: unknown): ProjectHealth => {
     const x = p as Record<string, unknown> | null;
     if (!x || typeof x.repo !== 'string' || !REPO.test(x.repo) || !Array.isArray(x.reviews))
@@ -172,7 +225,10 @@ export function readHealthAnswer(value: unknown): { projects: ProjectHealth[]; s
     return {
       ...(Array.isArray(x.activities) ? { activities: x.activities.map(readActivity) } : {}),
       ...('bricksVersion' in x ? { bricksVersion: versionOrNull(x.bricksVersion) } : {}),
+      ...latestBricks,
       ...('latestBricks' in x ? { latestBricks: versionOrNull(x.latestBricks) } : {}),
+      ...('latestRelease' in x ? { latestHarness: versionOrNull(x.latestRelease) } : {}),
+      ...('harnessOptIns' in x ? { harnessOptIns: readOptIns(x.harnessOptIns) } : {}),
       repo: x.repo,
       harnessVersion: x.harnessVersion === null ? null : String(x.harnessVersion).slice(0, 40),
       lastAudit: dayOrNull(x.lastAudit),
@@ -181,10 +237,22 @@ export function readHealthAnswer(value: unknown): { projects: ProjectHealth[]; s
         if (!y || typeof y.kind !== 'string' || !REPO.test(y.kind))
           throw new Error('the index sent a malformed review');
         const result = y.result ?? null;
+        // F-166-T32: a guide is linked only as a Markdown file under docs/ (what the page can read); a sentence that is
+        // not text is left out. Neither takes the Summary down.
+        const sentence = typeof y.guideSentence === 'string' ? y.guideSentence : null;
+        const guide =
+          typeof y.guide === 'string' &&
+          RESULT.test(y.guide) &&
+          y.guide.endsWith('.md') &&
+          !y.guide.split('/').includes('..')
+            ? y.guide
+            : null;
         if (result !== null && (typeof result !== 'string' || !RESULT.test(result) || result.split('/').includes('..')))
           throw new Error('the index sent a malformed result path');
         return {
           ...(result ? { result } : {}),
+          ...(guide ? { guide } : {}),
+          ...('guideSentence' in y ? { guideSentence: sentence === null ? null : sentence.slice(0, 300) } : {}),
           ...(Array.isArray(y.runs) ? { runs: y.runs.map(readRun) } : {}),
           kind: y.kind,
           last: dayOrNull(y.last),
@@ -195,8 +263,30 @@ export function readHealthAnswer(value: unknown): { projects: ProjectHealth[]; s
       }),
     };
   });
-  const solution = (a.solution as Record<string, unknown> | null | undefined)?.activities;
-  return { projects, ...(Array.isArray(solution) ? { solution: solution.map(readActivity) } : {}) };
+  const row = a.solution as Record<string, unknown> | null | undefined;
+  const solution = row?.activities;
+  return {
+    projects,
+    ...(Array.isArray(solution) ? { solution: solution.map(readActivity) } : {}),
+    // F-166-T32: the repository the solution checks come from, whose reviews name their guides.
+    ...(typeof row?.repo === 'string' && REPO.test(row.repo) ? { solutionRepo: row.repo } : {}),
+  };
+}
+
+/** F-166-T32: the solution check `cross-project-audit` is the coordinator's `cross-project` review. */
+const SOLUTION_REVIEW: Record<string, string> = { 'cross-project-audit': 'cross-project' };
+
+/** F-166-T32: a solution-wide check's guide and first sentence, from the solution repository's review of that kind. */
+export function solutionGuide(
+  projects: readonly ProjectHealth[],
+  solutionRepo: string | undefined,
+  kind: string,
+): { repo: string; guide: string; sentence: string | null } | null {
+  const want = Object.hasOwn(SOLUTION_REVIEW, kind) ? SOLUTION_REVIEW[kind] : kind;
+  const review = projects.find((p) => p.repo === solutionRepo)?.reviews.find((r) => r.kind === want);
+  return solutionRepo && review?.guide
+    ? { repo: solutionRepo, guide: review.guide, sentence: review.guideSentence ?? null }
+    : null;
 }
 
 /** F-166-T07: one procedure column of the project table: a review or activity kind, shared when every project runs it. */
@@ -223,13 +313,32 @@ export function procedureCell(p: ProjectHealth, kind: string): { state: Activity
   return a ? { state: a.state, last: a.last } : null;
 }
 
+/** F-166-T24: one procedure of a project's panel: its state, last run and next one (a review's due day). */
+export interface ProjectProcedure {
+  kind: string;
+  state: ActivityState;
+  last: string | null;
+  next: string | null;
+}
+
+/** F-166-T24: every procedure a project runs, in the Projects table's column order. */
+export function projectProcedures(p: ProjectHealth, columns: readonly ProcedureColumn[]): ProjectProcedure[] {
+  return columns.flatMap(({ kind }) => {
+    const cell = procedureCell(p, kind);
+    if (!cell) return [];
+    const next =
+      p.reviews.find((r) => r.kind === kind)?.due ?? (p.activities ?? []).find((a) => a.kind === kind)?.next ?? null;
+    return [{ kind, ...cell, next }];
+  });
+}
+
 /** One Summary row: a project's health with its open work from the graph and its agent runway. */
 export interface SummaryRow extends ProjectHealth {
   label: string;
   emoji: string | null;
   openSteps: number;
   ownerSteps: number;
-  /** Agent hours before work reaches a block; null when the runway does not name the project. */
+  /** Agent hours before work reaches a block; 0 when the runway does not name the project, null before it is read. */
   agentHours: number | null;
   atLeast: boolean;
   /** Reviews past their due date. */
@@ -239,7 +348,7 @@ export interface SummaryRow extends ProjectHealth {
 /** Each project of `project_health` with its label (or its id capitalised), open and owner steps, and runway. */
 export function summaryRows(
   projects: readonly ProjectHealth[],
-  runway: readonly RepoRunway[],
+  runway: readonly RepoRunway[] | null,
   nodes: readonly {
     repo: string;
     state: string;
@@ -254,14 +363,15 @@ export function summaryRows(
   return projects.map((p) => {
     const name = repos.find((r) => r.id === p.repo);
     const open = nodes.filter((n) => n.repo === p.repo && n.state !== 'done');
-    const run = runway.find((r) => r.repo === p.repo);
+    const run = runway?.find((r) => r.repo === p.repo);
     return {
       ...p,
       label: name?.label ?? p.repo.charAt(0).toUpperCase() + p.repo.slice(1),
       emoji: name?.emoji ?? null,
       openSteps: open.length,
       ownerSteps: open.filter((n) => isOwnersStep(n)).length,
-      agentHours: run ? run.agentHours : null,
+      // F-166-T25: a read runway that does not name the project leaves it no agent work before a block: 0 h.
+      agentHours: run ? run.agentHours : runway ? 0 : null,
       atLeast: run?.atLeast ?? false,
       overdue: p.reviews.filter((r) => r.overdue).length,
     };

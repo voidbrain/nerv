@@ -67,7 +67,7 @@ test('F-172-T02 probe: the API listener refuses what a foreign page or an unsign
         415,
         path,
       );
-    // A guessed login code, with a foreign Host, logs nobody in.
+    // A guessed login code, with a foreign Host, logs nobody in: since B-287 the foreign Host is refused before routing.
     const guess = await send(
       port,
       'POST',
@@ -75,7 +75,7 @@ test('F-172-T02 probe: the API listener refuses what a foreign page or an unsign
       { ...json, host: 'evil.example.test' },
       '{"code":"x"}',
     );
-    assert.equal(guess.status, 401);
+    assert.equal(guess.status, 421);
     assert.doesNotMatch(guess.body, /token/);
     // An oversized body to an unauthenticated route is refused, not read whole.
     const big = await send(port, 'POST', '/api/session/exchange', json, JSON.stringify({ code: 'a'.repeat(1 << 20) }));

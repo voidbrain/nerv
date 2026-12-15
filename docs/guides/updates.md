@@ -34,7 +34,16 @@ It ends with `Outcome: completed.` and the revision, or with the outcome, `Why:`
 
 ### A stop that did not finish
 
-While a coding-agent job runs, `nerv update` refuses before stopping anything and names the job: wait for it to finish (`nerv eva jobs` lists it), then run `nerv update` again. An update never ends running agent work.
+While coding-agent jobs run, `nerv update` drains NERV (F-226): no new coding job starts (a job card approved meanwhile stays pending), the running ones finish, then the update runs and NERV starts jobs again. It prints the jobs it waits for and the latest time it waits (each job's 30-minute limit plus 5 minutes); past that it gives up and changes nothing. An update never ends running agent work. The Health page shows the drain as the update's step. A job started without a card while NERV drains is refused with the reason; an approval card still expires after its hour, so approve it again if the drain outlasted it. `--cancel-drain` works only while the update waits: once it has begun to stop NERV, the update ends the drain itself.
+
+```bash
+nerv update --background    # the same update in its own session; output in ~/.nerv/updater.log
+nerv update --cancel-drain  # NERV starts jobs again; the waiting update stops without changing anything
+```
+
+When a drain has jobs to wait for, NERV tells you on Telegram once: the jobs, the latest time and how to cancel. It tells you once more when the drain ends; after `nerv service stop` that comes when the service next starts, and after an uninstall never. During the watch's quiet hours (`watch.quietHours`) both notices wait until the quiet hours end.
+
+Stopping or removing the service drains the same way (F-226-T02): `nerv service stop`, `nerv service uninstall`, and `nerv nodes lifecycle-inspect` and `lifecycle-apply` with `--action stop` or `uninstall`. They wait for the running jobs, then stop. Past the time limit, or after `nerv update --cancel-drain`, they stop nothing. `lifecycle-inspect` plans once the jobs have ended and `lifecycle-apply` holds the drain again through the stop. A job that starts between the two makes the apply wait for it, or refuse with "make a fresh plan". A job whose runner has stopped never finishes, so no drain waits for it (`nerv eva jobs` reconciles it). During an unfinished coordinator promotion `nerv service stop` does not drain: no command opens the database then.
 
 The stop gives the processes it planned to stop a few seconds to exit, then sends SIGTERM, then SIGKILL, only to the service's own processes and only while each is still the process it saw before the stop. A detached agent job or a foreground `nerv serve` and its children never get a signal. If a planned process still runs, the stop fails and every later update or start is refused until it is released. `nerv update` then says so: while a planned process is alive it names its pid; once nothing is alive it prints the command to run:
 
