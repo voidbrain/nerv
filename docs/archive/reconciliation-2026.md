@@ -1041,6 +1041,6 @@ Merge train #1756: #1741, #1749, merged together from main and tested by one CI 
 
 Merge train #1759: #1746, #1753, #1750, #1751, merged together from main and tested by one CI run; each PR keeps its own merge commit and its own record names.
 
-## 2026-12-15 — 🦺 Harness 14.6.1 reconcile
+## 2026-12-15 — 🦺 Harness 14.6.1 reconcile (#1805)
 
 14.5.3 → 14.6.1 (B-188 work-items buffer, B-189 note fragments and style guide entries, B-191 lander gate jobs, F-148 parallel-work split). Copied from the tag: check-backlog, check-freshness, merge-when-green, new, reconcile-draft, work-items, parallel-work and procedures; new copied page docs/agents/parallel-work-tasks.md. Fork tools/check-pr-record.mjs merged to base 14.6.1: NERV's places (records .md and .json, the reconciliation log) kept, the template's note fragments added. Template diffs carried into AGENTS (style guide line), BACKLOG-RULES, backlog/records and STYLE-GUIDE (## Components with the `<!-- style-entries -->` line). `.harness.json` `lander.gateJobs: ["validate"]` (validate becomes the gate job with #1788). Existing ## Notes are not migrated (14.6.0: nothing to migrate). NERV's readers of record notes (task panel, step recap next action) read the Coordinator's record_document, which serves the raw record file without fragments: recorded as B-425.
