@@ -5,6 +5,8 @@ import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
 import type { ServerResponse } from 'node:http';
 import { DashboardFeed } from '../src/dashboard-feed.ts';
+import { makeServer } from '../src/server.ts';
+import { Store } from '../src/store.ts';
 
 class FakeResponse extends EventEmitter {
   readonly writes: string[] = [];
@@ -119,7 +121,11 @@ test('B-300-T02: two clients with different `since` each get their own history p
     assert.deepEqual(JSON.parse(b.refreshes()[1]!), { parts: ['history'] });
     assert.equal(a.refreshes().length, 1);
     assert.equal(c.refreshes().length, 1);
-    assert.equal(reads.filter((r) => r.startsWith('history')).length, 1, 'a shared since is read once');
+    assert.equal(
+      reads.filter((r) => r === 'history 2026-11-25T00:00:00.000Z').length,
+      1,
+      'a shared since is read once',
+    );
   } finally {
     feed.close();
   }
@@ -152,5 +158,26 @@ test('B-300-T02: a failing page read closes every stream (the clients fall back 
     await until(() => a.destroyed && b.destroyed);
   } finally {
     feed.close();
+  }
+});
+
+test('B-300-T02: the stream takes only a valid `since`', async () => {
+  const store = new Store(':memory:');
+  const token = 'f'.repeat(32);
+  const server = makeServer(store, token);
+  await new Promise<void>((done) => server.listen(0, '127.0.0.1', done));
+  const base = `http://127.0.0.1:${(server.address() as { port: number }).port}/api/dashboard/stream`;
+  const headers = { authorization: 'Bearer ' + token };
+  try {
+    for (const query of ['?since=', '?since=not-a-time', '?since=2026-11-25T00%3A00%3A00Z&limit=5', '?limit=5'])
+      assert.equal((await fetch(base + query, { headers })).status, 400, query);
+    const controller = new AbortController();
+    const ok = await fetch(base + '?since=2026-11-25T00%3A00%3A00Z', { headers, signal: controller.signal });
+    assert.equal(ok.status, 200);
+    controller.abort();
+  } finally {
+    server.closeAllConnections();
+    server.close();
+    store.close();
   }
 });
