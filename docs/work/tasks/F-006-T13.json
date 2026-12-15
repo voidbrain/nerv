@@ -45,6 +45,7 @@
     "agentHours": 0,
     "ownerKind": "procedure"
   },
+  "category": "owner-check",
   "ownerLink": "docs/acceptance/f006-mac-runs.md",
   "prs": [
     {

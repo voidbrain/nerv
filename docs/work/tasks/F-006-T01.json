@@ -45,5 +45,6 @@
     "actualSource": "stated",
     "estimateAgentHours": 0.5,
     "ownerKind": "decision"
-  }
+  },
+  "category": "owner-check"
 }

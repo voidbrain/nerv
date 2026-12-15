@@ -42,5 +42,6 @@
     "estimateAgentHours": 0.5
   },
   "prs": [{ "pr": 410, "note": "stream S² replies so long answers failure does not trip route health" }],
-  "review": "CI run 43622463226 passed all 5 jobs before merge."
+  "review": "CI run 43622463226 passed all 5 jobs before merge.",
+  "category": "code"
 }

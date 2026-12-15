@@ -19,6 +19,7 @@ import {
 import { RUNNERS, type Runner } from './queue-runs.ts';
 import { parseNight, type NightBatch, type NightQueue } from './night-queues.ts';
 import { measuredSpeed } from './forecast.ts';
+import { QueueGrants } from './queue-grants.ts';
 
 export const QUEUE_STEP_STATES = ['open', 'done', 'skipped'] as const;
 export type QueueStepState = (typeof QUEUE_STEP_STATES)[number];
@@ -105,6 +106,8 @@ function checkQueue(queue: number): void {
 
 export class QueueStore {
   private readonly db: DatabaseSync;
+  /** F-185-T04: the owner's start cards and the coding jobs started under them (tables created when missing). */
+  readonly grants: QueueGrants;
   constructor(db: DatabaseSync) {
     this.db = db;
     db.exec(
@@ -125,6 +128,7 @@ export class QueueStore {
         'CREATE TABLE IF NOT EXISTS queue_drafts(queue INTEGER NOT NULL, position INTEGER NOT NULL, step TEXT NOT NULL, ' +
         'PRIMARY KEY(queue, step))',
     );
+    this.grants = new QueueGrants(db);
   }
 
   /** F-170-T15: the queues marked night, by number. */

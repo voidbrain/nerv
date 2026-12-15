@@ -37,16 +37,19 @@ for (const [language, words] of /** @type {const} */ ([
     'en',
     {
       tab: 'Summary',
+      builtViews: 'Built views',
+      notAdopted: 'not adopted',
+      guide: 'Open guide',
       overdue: 'overdue',
       open: 'Open steps',
+      runway: 'Agent runway',
       kind: 'Keep the rules working',
       audit: 'Health check',
       lastAudit: 'Last audit',
       help: "Whether the project's rules and checks still catch what they should",
       gap: 'Gap review',
       behind: 'behind',
-      noBricks: 'none',
-      gapHelp: 'What one project lacks that the others have',
+      latest: 'latest',
       models: 'Suitable models',
       notServed: 'not served yet',
       dec2: /\b2 Dec\b/,
@@ -63,16 +66,19 @@ for (const [language, words] of /** @type {const} */ ([
     'it',
     {
       tab: 'Riepilogo',
+      builtViews: 'Viste generate',
+      notAdopted: 'non adottato',
+      guide: 'Apri guida',
       overdue: 'in ritardo',
       open: 'Passi aperti',
+      runway: 'Autonomia degli agenti',
       kind: 'Regole in ordine',
       audit: 'Controllo generale',
       lastAudit: 'Ultimo audit',
       help: 'Se regole e controlli del progetto colgono ancora ciò che devono',
       gap: 'Revisione delle lacune',
       behind: 'indietro',
-      noBricks: 'nessuna',
-      gapHelp: 'Cosa manca a un progetto che gli altri hanno',
+      latest: 'l’ultima',
       models: 'Modelli adatti',
       notServed: 'non ancora fornito',
       dec2: /\b2 dic\b/,
@@ -143,11 +149,31 @@ for (const [language, words] of /** @type {const} */ ([
           {
             repo: 'alpha',
             harnessVersion: '11.1.0',
+            latestHarness: '12.0.0',
+            harnessOptIns: {
+              builtViews: 'on',
+              jsonRecords: 'absent',
+              axePerRoute: 'absent',
+              entities: 'absent',
+              auditEnforced: 'absent',
+              coverageEnforced: 'absent',
+              pinnedCiActions: 'absent',
+              workOrder: 'absent',
+              estimates: 'off',
+            },
             bricksVersion: '0.9.2',
             latestBricks: '0.10.0',
             lastAudit: '2026-12-02',
             reviews: [
-              { kind: 'audit', last: '2026-12-02', days: 7, due: '2026-12-09', overdue: false },
+              {
+                kind: 'audit',
+                last: '2026-12-02',
+                days: 7,
+                due: '2026-12-09',
+                overdue: false,
+                guide: 'docs/agents/audit.md',
+                guideSentence: 'Invented guide sentence.',
+              },
               { kind: 'maintenance', last: '2026-11-20', days: 7, due: '2026-11-27', overdue: true },
             ],
             activities: [
@@ -160,9 +186,21 @@ for (const [language, words] of /** @type {const} */ ([
             bricksVersion: null,
             latestBricks: '0.10.0',
             lastAudit: null,
-            reviews: [{ kind: 'audit', last: null, days: 7, due: null, overdue: true }],
+            reviews: [
+              { kind: 'audit', last: null, days: 7, due: null, overdue: true },
+              {
+                kind: 'gap-review',
+                last: null,
+                days: 7,
+                due: null,
+                overdue: true,
+                guide: 'docs/agents/gap-review.md',
+                guideSentence: 'Invented gap sentence.',
+              },
+            ],
           },
         ],
+        solutionRepo: 'beta',
         solution: [{ kind: 'gap-review', last: '2026-12-05', next: null, state: 'due', evidence: null, gaps: 2 }],
       }),
     });
@@ -244,7 +282,40 @@ for (const [language, words] of /** @type {const} */ ([
         // F-166-T11: the Bricks version beside the harness version, marked when behind the newest release
         assert.ok(heads.includes('Bricks'), `a Bricks column: ${heads}`);
         assert.ok(alpha.includes(`0.9.2 · ${words.behind} 0.10.0`), `alpha is behind: ${alpha}`);
-        assert.ok((await evaluate(`${row('Beta')}.textContent`)).includes(words.noBricks), 'beta uses no Bricks');
+        // F-166-T25 (owner 2026-12-08: "✓ if last, ✗ if old, - if not used"; "^0.14.1 dont break"): Harness and Bricks
+        // as marks with the version on hover and for screen readers; "–" for a project that does not use it.
+        const cellOf = (repo, head) =>
+          `${row(repo)}.children[[...${table}.querySelectorAll('th')].findIndex((h) => h.textContent.includes(${JSON.stringify(head)}))]`;
+        assert.deepEqual(
+          await evaluate(
+            `[${cellOf('Alpha', 'Harness')}.querySelector('[data-state]')?.dataset.state, ${cellOf('Alpha', 'Harness')}.querySelector('[data-state]')?.title]`,
+          ),
+          ['overdue', `11.1.0 · ${words.behind} 12.0.0`],
+          'an older harness reads ✗ with its version on hover',
+        );
+        assert.equal(
+          await evaluate(`${cellOf('Alpha', 'Bricks')}.querySelector('[data-state]')?.dataset.state`),
+          'overdue',
+        );
+        assert.deepEqual(
+          await evaluate(
+            `[${cellOf('Beta', 'Harness')}.textContent.trim(), ${cellOf('Beta', 'Bricks')}.textContent.trim()]`,
+          ),
+          ['–', '–'],
+          'beta uses neither',
+        );
+        // "openbando at least 0 h": a project the runway does not name has 0 h of agent runway, never a blank cell.
+        assert.equal(await evaluate(`${cellOf('Beta', words.runway)}.textContent.trim()`), '0 h');
+        // F-166-T38: a column per harness opt-in, as marks: on ✓, off •, not named "not adopted", never blank; a
+        // project whose index row does not serve them reads ?.
+        assert.ok(heads.includes(words.builtViews), `an opt-in column: ${heads}`);
+        const optIn = (repo) => `${cellOf(repo, words.builtViews)}.querySelector('[data-state]')`;
+        assert.equal(await evaluate(`${optIn('Alpha')}?.dataset.state`), 'fine');
+        assert.equal(await evaluate(`${optIn('Beta')}?.dataset.state`), 'unknown');
+        assert.ok(
+          (await evaluate(`${row('Alpha')}.textContent`)).includes(words.notAdopted),
+          'an opt-in the project does not name reads not adopted',
+        );
         const solution = await evaluate(
           `document.querySelector('[data-testid="li-summary-solution"]').textContent.replace(/\\s+/g, ' ')`,
         );
@@ -422,18 +493,53 @@ for (const [language, words] of /** @type {const} */ ([
           /\d{4}-\d{2}-\d{2}/,
           'the reviews show no ISO date',
         );
-        assert.match(
-          await evaluate(`${card('alpha')}.querySelector('time')?.getAttribute('title') ?? ''`),
-          words.december,
-          'the full date on hover',
+        // F-166-T24 (owner 2026-12-08: "where are the details of all the fields after find skills? a table in the
+        // details would be better ordered"): every procedure of the row, activities too, as a table in the columns'
+        // order: name, what it checks, last, next, state, actions.
+        const procs = `${card('alpha')}.querySelector('[data-testid="li-summary-procedures"]')`;
+        const procHeads = await evaluate(`[...${procs}.querySelectorAll('th')].map((h) => h.textContent.trim())`);
+        const projectHeads = heads.map((h) => h.replace(/ \*$/, ''));
+        assert.equal(procHeads.length, 6, `six columns: ${procHeads}`);
+        const names = await evaluate(
+          `[...${procs}.querySelectorAll('tbody tr')].filter((r) => r.querySelector('td')).map((r) => r.cells[0].textContent.trim())`,
+        );
+        assert.deepEqual(
+          names,
+          projectHeads.filter((h) => names.includes(h)),
+          `in the columns' order: ${names} / ${projectHeads}`,
+        );
+        assert.equal(names.length, 3, `audit, maintenance and the CI activity: ${names}`);
+        // F-166-T32: a review's line is its guide's first sentence, and Open guide reads the guide in the dialog.
+        assert.ok(
+          (await evaluate(`${procs}.textContent`)).includes('Invented guide sentence.'),
+          'the guide sentence explains the review',
         );
         assert.equal(
-          await evaluate(`${card('alpha')}.querySelector('.overdue .flag')?.textContent.trim()`),
-          words.overdue,
+          await evaluate(
+            `[...${procs}.querySelectorAll('button.action')].filter((b) => b.textContent.trim() === ${JSON.stringify(words.guide)}).length`,
+          ),
+          1,
+          'Open guide where the index names a guide',
+        );
+        await evaluate(
+          `[...${procs}.querySelectorAll('button.action')].find((b) => b.textContent.trim() === ${JSON.stringify(words.guide)}).click()`,
+        );
+        await until(`document.querySelector('dialog[open]')?.textContent.includes('docs/agents/audit.md')`, 10000);
+        await evaluate(`document.querySelector('dialog[open] [data-testid="li-summary-doc-close"]').click()`);
+        await until(`!document.querySelector('dialog[open]')`, 10000);
+        assert.ok(
+          (await evaluate(`${procs}.querySelector('[data-state="overdue"]')?.textContent ?? ''`)).includes(
+            words.overdue,
+          ),
           'an overdue review is said in words',
         );
         await evaluate(AXE_SOURCE);
         assert.deepEqual(await evaluate(AXE), NO_FINDINGS, 'axe on the Summary tab');
+        assert.deepEqual(
+          await evaluate(textContrast('[data-testid="li-summary-procedures"]')),
+          [],
+          'the panel table contrast, marks included',
+        );
         // Escape closes the panel and focus returns to the mark that opened it.
         await evaluate(
           `${card('alpha')}.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))`,
@@ -474,7 +580,12 @@ for (const [language, words] of /** @type {const} */ ([
           'the panel opens in place under its row',
         );
         const said = await evaluate(`${check}.textContent.replace(/\\s+/g, ' ')`);
-        assert.ok(said.includes(words.gapHelp) && said.includes('2'), said);
+        assert.ok(said.includes('Invented gap sentence.') && said.includes('2'), said);
+        // F-166-T32: the solution check's guide, from the solution repository's review of that kind.
+        assert.equal(
+          await evaluate(`${check}.querySelector('[data-testid="li-summary-check-guide"]')?.textContent.trim()`),
+          words.guide,
+        );
         assert.match(
           await evaluate(`${check}.querySelector('time [aria-hidden="true"]')?.textContent ?? ''`),
           words.dec5,

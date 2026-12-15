@@ -47,6 +47,7 @@
     "estimateAgentHours": 1.5,
     "baselineAgentHours": 0.5
   },
+  "category": "code",
   "areas": [
     "coding-agents"
   ]

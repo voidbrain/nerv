@@ -209,6 +209,11 @@ export function stallLine(
   }
 }
 
+/** F-191-T16: the stalls said, each in a line, as Your turn reads them (GET /api/stalls). */
+export interface StallsView {
+  stalls: { key: string; line: string }[];
+}
+
 /** Every stall said in one check, in one message: one push. */
 export function stallMessage(lines: readonly string[], language: DateLanguage): string {
   return [language === 'it' ? 'Niente si muove:' : 'Nothing is moving:', ...lines.map((l) => `• ${l}`)].join('\n');

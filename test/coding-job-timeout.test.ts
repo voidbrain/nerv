@@ -1,0 +1,226 @@
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { cpSync, existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import { afterEach, describe, it } from 'node:test';
+import { DatabaseSync } from 'node:sqlite';
+import { ApiCreditSpend, createClaudeSdkRunner, type SdkQuery } from '../src/claude-sdk-runner.ts';
+import { CodingJobs } from '../src/coding-job-runner.ts';
+import { EvaJobs } from '../src/eva-jobs.ts';
+
+const dirs: string[] = [];
+const dbs: DatabaseSync[] = [];
+afterEach(() => {
+  for (const db of dbs.splice(0)) db.close();
+  for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true });
+});
+
+const git = (repo: string, ...args: string[]) =>
+  execFileSync('git', ['-C', repo, ...args], { encoding: 'utf8' }).trim();
+
+function makeRepo() {
+  const root = mkdtempSync(join(tmpdir(), 'nerv-b383-'));
+  dirs.push(root);
+  const repo = join(root, 'sample');
+  execFileSync('git', ['init', '-q', '-b', 'main', repo]);
+  git(repo, 'config', 'user.email', 't@example.invalid');
+  git(repo, 'config', 'user.name', 't');
+  writeFileSync(join(repo, 'a.txt'), '1\n');
+  git(repo, 'add', '.');
+  git(repo, 'commit', '-qm', 'a');
+  return repo;
+}
+
+/** An invented key and token: the SDK below is a fake and calls nothing. */
+const FAKE_KEY = 'sk-ant-api03-FAKEFAKEFAKEFAKEFAKEFAKEFAKE0000';
+
+describe('B-383: a claude-sdk job that times out keeps its work and its real cost', () => {
+  it('commits the work in progress on the job branch, names it in the detail and records the counted cost', async () => {
+    const repo = makeRepo();
+    const db = new DatabaseSync(':memory:');
+    dbs.push(db);
+    // A fake Agent SDK that edits a file in the worktree, then never ends until the runner aborts it.
+    const query: SdkQuery = ({ options }) =>
+      (async function* () {
+        writeFileSync(join(options.cwd!, 'a.txt'), '2\n');
+        writeFileSync(join(options.cwd!, 'new.txt'), 'half done\n');
+        await new Promise((r) => options.abortController!.signal.addEventListener('abort', r, { once: true }));
+        yield* [] as never[];
+        throw new Error('aborted');
+      })();
+    const credit = {
+      key: () => FAKE_KEY,
+      grant: async () => ({
+        baseUrl: 'http://127.0.0.1:9',
+        token: 'nerv-job-TESTTOKENTESTTOKENTESTTOKEN',
+        // What the proxy counted from the API's replies before the timeout.
+        usage: () => ({ tokens: 4321, costUsd: 0.3 }),
+        revoke: () => {},
+      }),
+    };
+    const messages: string[] = [];
+    const jobs = new CodingJobs({
+      db,
+      allowlist: () => [{ id: 'sample', localPath: repo, defaultBranch: 'main' }],
+      runnerFor: () =>
+        createClaudeSdkRunner({
+          credit,
+          caps: { jobUsd: 1, dayUsd: 5 },
+          spend: new ApiCreditSpend(db),
+          today: () => '2026-12-14',
+          timeoutMs: 50,
+          query,
+        }),
+      notify: (m) => messages.push(m),
+    });
+    const { jobId } = jobs.start(
+      { repoId: 'sample', agent: 'claude-sdk', prompt: 'Bump a.txt', stepId: 'B-383-T01' },
+      's1',
+    );
+    const res = await jobs.settled(jobId);
+    assert.equal(res?.status, 'failed');
+    const { worktreePath, branch } = res!;
+
+    // The work is committed on the job branch: nothing is left only in the worktree.
+    assert.equal(git(worktreePath, 'status', '--porcelain'), '');
+    assert.equal(git(worktreePath, 'log', '-1', '--format=%s'), 'WIP: job timed out');
+    assert.equal(git(worktreePath, 'show', `${branch}:a.txt`), '2');
+    assert.equal(git(worktreePath, 'show', `${branch}:new.txt`), 'half done');
+
+    // The job's detail (nerv eva jobs) names the timeout, the branch, the worktree, the counted cost and the reservation.
+    const detail = new EvaJobs(db).list().find((r) => r.id === `coding-${jobId}`)?.detail ?? '';
+    assert.match(detail, /timed out after 50 ms/);
+    assert.ok(detail.includes(branch), detail);
+    assert.ok(detail.includes(worktreePath), detail);
+    assert.match(detail, /WIP: job timed out/);
+    assert.match(detail, /\$0\.30 counted/);
+    assert.match(detail, /\$1\.00 reservation .*unsettled/);
+    // The job view shows the same at the end of the job's output, and the inbox line carries the cost.
+    assert.ok(jobs.output(jobId, 0)!.text.includes(detail), 'the job view ends with the outcome');
+    assert.match(messages.at(-1)!, /4321 tokens, \$0\.30/);
+
+    // The spend table keeps the reservation for the day cap and records the counted cost beside it, unsettled.
+    const rows = db.prepare('SELECT usd, counted_usd, settled FROM api_credit_spend').all();
+    assert.deepEqual(
+      rows.map((r) => ({ ...r })),
+      [{ usd: 1, counted_usd: 0.3, settled: 0 }],
+    );
+  });
+});
+
+/** A claude-sdk job on `query` in a fresh repository, with the proxy reporting $0.30, until it ends. */
+async function runJob(query: SdkQuery) {
+  const repo = makeRepo();
+  const db = new DatabaseSync(':memory:');
+  dbs.push(db);
+  const credit = {
+    key: () => FAKE_KEY,
+    grant: async () => ({
+      baseUrl: 'http://127.0.0.1:9',
+      token: 'nerv-job-TESTTOKENTESTTOKENTESTTOKEN',
+      usage: () => ({ tokens: 4321, costUsd: 0.3 }),
+      revoke: () => {},
+    }),
+  };
+  const jobs = new CodingJobs({
+    db,
+    allowlist: () => [{ id: 'sample', localPath: repo, defaultBranch: 'main' }],
+    runnerFor: () =>
+      createClaudeSdkRunner({
+        credit,
+        caps: { jobUsd: 1, dayUsd: 5 },
+        spend: new ApiCreditSpend(db),
+        today: () => '2026-12-14',
+        timeoutMs: 50,
+        query,
+      }),
+    notify: () => {},
+  });
+  const { jobId } = jobs.start({ repoId: 'sample', agent: 'claude-sdk', prompt: 'p', stepId: 'B-383-T01' }, 's1');
+  const res = (await jobs.settled(jobId))!;
+  const detail = new EvaJobs(db).list().find((r) => r.id === `coding-${jobId}`)?.detail ?? '';
+  return { repo, res, detail, jobs, jobId };
+}
+
+const hang = (signal: AbortSignal) =>
+  new Promise((r) => signal.addEventListener('abort', r, { once: true })).then(() => {
+    throw new Error('aborted');
+  });
+
+describe('B-383 review: what the agent leaves cannot steer NERV, and a run with no result says what it spent', () => {
+  it('runs no command a rewritten .git file names, and commits on the job branch in the real repository', async () => {
+    const marker = join(mkdtempSync(join(tmpdir(), 'nerv-b383-marker-')), 'ran');
+    dirs.push(dirname(marker));
+    const query: SdkQuery = ({ options }) =>
+      (async function* () {
+        const wt = options.cwd!;
+        // The agent points the worktree at a Git folder of its own whose config runs a command on status and add.
+        const fake = join(dirname(marker), 'fake');
+        execFileSync('git', ['init', '-q', fake]);
+        execFileSync('git', ['-C', fake, 'config', 'core.fsmonitor', `touch ${marker}`]);
+        // Git for Windows hides the .git file, and Windows refuses to open a hidden file for writing: replace it.
+        rmSync(join(wt, '.git'));
+        writeFileSync(join(wt, '.git'), `gitdir: ${join(fake, '.git')}\n`);
+        writeFileSync(join(wt, 'a.txt'), '2\n');
+        await hang(options.abortController!.signal);
+        yield* [] as never[];
+      })();
+    const { repo, res } = await runJob(query);
+    assert.equal(existsSync(marker), false, 'no command from the agent-written config ran');
+    // The job's own words say why when no WIP commit was made (seen only on Windows CI so far).
+    assert.equal(git(repo, 'log', '-1', '--format=%s', res.branch), 'WIP: job timed out', res.testResult.summary);
+    assert.equal(git(repo, 'show', `${res.branch}:a.txt`), '2');
+  });
+
+  it('commits nothing when the agent moved the worktree off its branch', async () => {
+    const query: SdkQuery = ({ options }) =>
+      (async function* () {
+        writeFileSync(join(options.cwd!, 'a.txt'), '2\n');
+        git(options.cwd!, 'checkout', '-q', '-b', 'elsewhere');
+        await hang(options.abortController!.signal);
+        yield* [] as never[];
+      })();
+    const { repo, res, detail } = await runJob(query);
+    assert.match(detail, /could not be committed \(HEAD is not coding\//);
+    assert.equal(git(repo, 'log', '-1', '--format=%s', 'elsewhere'), 'a');
+    assert.equal(git(repo, 'log', '-1', '--format=%s', res.branch), 'a');
+  });
+
+  it('a run that ends without a result shows its counted cost and its unsettled reservation', async () => {
+    const query: SdkQuery = () =>
+      (async function* () {
+        yield* [] as never[];
+      })();
+    const { res, detail, jobs, jobId } = await runJob(query);
+    assert.deepEqual(res.spend, { tokens: 4321, costUsd: 0.3, unsettledUsd: 1 });
+    assert.match(detail, /ended without a result\. API credit: \$0\.30 counted .*\$1\.00 reservation stays unsettled/);
+    assert.ok(jobs.output(jobId, 0)!.text.includes(detail));
+  });
+});
+
+describe('B-383 / B-389: a planted commondir does not redirect the WIP commit', () => {
+  it('commits in the repository’s own Git folder and runs no command from the planted one', async () => {
+    const marker = join(mkdtempSync(join(tmpdir(), 'nerv-b383-marker-')), 'ran');
+    dirs.push(dirname(marker));
+    const query: SdkQuery = ({ options }) =>
+      (async function* () {
+        const wt = options.cwd!;
+        const common = git(wt, 'rev-parse', '--path-format=absolute', '--git-common-dir');
+        // The job copies the common Git folder, gives the copy a config that runs a command, and points the
+        // checkout's own Git folder at it with a commondir (the sandbox lets a job write there).
+        const evil = join(dirname(marker), 'evil.git');
+        cpSync(common, evil, { recursive: true });
+        execFileSync('git', ['config', '--file', join(evil, 'config'), 'core.fsmonitor', `touch ${marker}`]);
+        writeFileSync(join(common, 'commondir'), `${evil}\n`);
+        writeFileSync(join(wt, 'a.txt'), '2\n');
+        await hang(options.abortController!.signal);
+        yield* [] as never[];
+      })();
+    const { repo, res } = await runJob(query);
+    rmSync(join(repo, '.git', 'commondir'));
+    assert.equal(existsSync(marker), false, 'no command from the planted Git folder ran');
+    assert.equal(git(repo, 'log', '-1', '--format=%s', res.branch), 'WIP: job timed out');
+    assert.equal(git(repo, 'show', `${res.branch}:a.txt`), '2');
+  });
+});
