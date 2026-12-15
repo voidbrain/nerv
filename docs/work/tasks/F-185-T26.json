@@ -4,12 +4,13 @@
   "parent": "F-185",
   "title": "A queue takes the steps the owner names: do this, then the Workshop order",
   "goal": "The owner can tell a queue what to do, now or set for later, in the form, its menu and the chat",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Owner 2026-12-13 in chat, about a queue planned for 2 am: 'or can i even tell him \"do this\"?'. A queue, started now or set for later, can carry the steps the owner names (one or more step IDs, in their order): it runs those first, then, if its length leaves room, the next ready steps of the Workshop order at its start; a named step that is not ready at the start (dependency open, done, taken by another queue) is skipped with its reason in words, never run out of order",
     "The + Queue form, the queue column's menu (F-185-T24) and Misato in chat take the steps: 'start a gemini queue tonight at 2 with F-191-T15 and B-350-T01', 'add F-170-T16 to queue 2'; the River and the calendar lane show the named steps on that queue before it starts",
     "Italian and English; axe; unit and browser tests committed failing first",
-    "Seen 2026-12-13: closing queue 2 batch 14 auto-froze batch 15 with 5 of 10 steps (F-185-T03, F-185-T04, F-170-T15, F-166-T36, F-166-T27) skipped an hour earlier in queue 1 batch 18 for reasons that still held; a skipped step carries into the next batch only when its skip reason has changed (its record, a dependency or an owner answer), so a fresh batch is not half blocked"
+    "Seen 2026-12-13: closing queue 2 batch 14 auto-froze batch 15 with 5 of 10 steps (F-185-T03, F-185-T04, F-170-T15, F-166-T36, F-166-T27) skipped an hour earlier in queue 1 batch 18 for reasons that still held; a skipped step carries into the next batch only when its skip reason has changed (its record, a dependency or an owner answer), so a fresh batch is not half blocked",
+    "2026-12-15 (queue R1, branch queue/r1-1215): implemented the named steps on a queue. A + Queue run takes steps (src/queue-runs.ts: 1 to 20 different step IDs, bare F-191-T15 or repo:ID, in their order; anything else refused in the page's language); the + Queue form has a Steps first field; the next batch's freeze (QueueStore.next, the service's queueNext reading the queue's run from the forecast settings) takes them first, then the carried steps, then the Workshop order within the batch's hours and size; a named step that cannot start (not in the work graph, a bare ID two repositories share, done, awaiting verification, taken by another queue or a night draft, a dependency open, parked or the owner's) is skipped with its reason in the batch note, never run out of order (src/queues.ts namedSteps); one already frozen in an earlier batch of the queue is left out without a word. The Run block's queue line and a later queue's dashed head name them (\"first F-191-T15, B-350-T01\"). Assumption, cheap to change: only queues running now freeze batches, so a later queue's named steps wait until it runs. Tests committed failing first: test/queue-runs.test.ts, test/queue-closing-join.test.ts, test/workshop-river-queue-form.browser.mjs. Split to 𖣂 NERV:F-185-T32: the queue menu and Misato in chat taking steps, the calendar lane, and a skip carried only when its reason changed"
   ],
   "dependsOn": [
     "F-185-T10"
@@ -47,5 +48,12 @@
   ],
   "areas": [
     "coding-agents"
+  ],
+  "relates": [
+    {
+      "step": "F-185-T32",
+      "kind": "distinct",
+      "why": "T32 is the rest of F-185-T26, split off by queue R1 (2026-12-15): T26 keeps the named steps on a run, the form and the freeze; T32 the menu, chat, calendar lane and the skip carry rule"
+    }
   ]
 }

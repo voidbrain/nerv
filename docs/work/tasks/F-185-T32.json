@@ -1,0 +1,43 @@
+{
+  "version": 1,
+  "id": "F-185-T32",
+  "parent": "F-185",
+  "title": "Named steps, the rest: the queue menu and the chat take them, the calendar lane shows them, a skip carries only when its reason changed",
+  "goal": "The owner names a queue's steps from its menu or in chat, sees them in the calendar, and a fresh batch is not half blocked",
+  "status": "planned",
+  "acceptance": [
+    "Split from F-185-T26 (queue R1, 2026-12-15): F-185-T26 built the named steps on a + Queue run (src/queue-runs.ts steps), the + Queue form's field, the freeze taking them first with each not-ready one skipped with its reason (src/queues.ts namedSteps, QueueStore.next), and the Run block and the later queue's head naming them; the rest of its acceptance is here",
+    "The queue column's menu (F-185-T24) and Misato in chat (F-185-T31) take the steps: 'start a gemini queue tonight at 2 with F-191-T15 and B-350-T01', 'add F-170-T16 to queue 2'; the calendar lane shows the named steps on that queue before it starts",
+    "Seen 2026-12-13: closing queue 2 batch 14 auto-froze batch 15 with 5 of 10 steps (F-185-T03, F-185-T04, F-170-T15, F-166-T36, F-166-T27) skipped an hour earlier in queue 1 batch 18 for reasons that still held; a skipped step carries into the next batch only when its skip reason has changed (its record, a dependency or an owner answer), so a fresh batch is not half blocked",
+    "Italian and English; axe; unit and browser tests committed failing first"
+  ],
+  "dependsOn": [
+    "F-185-T26",
+    "F-185-T31"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "3 h agent",
+    "basis": "Estimated 2026-12-15 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-15",
+    "agentHours": 3
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "coding-agents"
+  ]
+}
