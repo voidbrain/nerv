@@ -74,11 +74,34 @@
     "tools/new.mjs": "core/tools/new.mjs",
     "tools/dependency-audit.mjs": "core/tools/dependency-audit.mjs",
     "tools/axe-routes.mjs": "angular/tools/axe-routes.mjs",
+    "tools/check-conflict-markers.mjs": "core/tools/check-conflict-markers.mjs",
+    "tools/lcov-summary.mjs": "core/tools/lcov-summary.mjs",
     "docs/agents/parallel-work-landing.md": "core/docs/agents/parallel-work-landing.md",
     "docs/agents/parallel-work-queues.md": "core/docs/agents/parallel-work-queues.md",
     "docs/agents/audit-outputs.md": "core/docs/agents/audit-outputs.md"
   },
-  "forked": {},
+  "forked": {
+    "tools/check-pr-record.mjs": {
+      "from": "core/tools/check-pr-record.mjs",
+      "base": "14.0.0",
+      "why": "B-275-T01: since F-190-T01 NERV reads JSON-and-prose records (prose Notes, JSON verification evidence, a malformed record read as text); the template copy at v14.0.0 does not, and test/check-pr-record.test.mjs fails with it. Back to copied once Harness reads record .json."
+    },
+    "tools/check-source-sizes.mjs": {
+      "from": "core/tools/check-source-sizes.mjs",
+      "base": "14.0.0",
+      "why": "B-275-T01: NERV keeps its own walk and budget, which test/source-sizes.test.mjs pins; the template copy (warn only, off without sourceSize settings) fails that test."
+    },
+    "tools/install-deps.mjs": {
+      "from": "core/tools/install-deps.mjs",
+      "base": "14.0.0",
+      "why": "B-275-T01: NERV exports installDependencies() with an injectable runner and names the link target in its refusal (B-098), which test/install-deps.test.mjs drives; the template copy is a script without that export."
+    },
+    "tools/test-timing-reporter.mjs": {
+      "from": "core/tools/test-timing-reporter.mjs",
+      "base": "14.0.0",
+      "why": "B-275-T01: NERV writes each file start and finish synchronously and logs a failed test as it ends (B-118), which CI (ci.yml) and test/test-timing-reporter*.test.* rely on; the template copy has another output format and fails those tests."
+    }
+  },
   "freshness": {
     "auditDays": 7
   },

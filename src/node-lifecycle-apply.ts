@@ -48,9 +48,11 @@ import {
   windowsLauncherPath,
   type ServiceContext,
   type ServiceHost,
+  type ServiceObservation,
   type ServicePlan,
   type ServiceReceipt,
   liveDatabase,
+  withDefinitionNode,
 } from './node-lifecycle-execution.ts';
 
 const inspectHint = (p: ServicePlan): string =>
@@ -59,6 +61,9 @@ const inspectHint = (p: ServicePlan): string =>
     : p.kind === 'linux-service'
       ? 'Inspect and stop the user service before anything else (systemctl --user status nerv.service; systemctl --user disable --now nerv.service), and confirm no descendant process remains.'
       : `Inspect and stop the service before anything else (launchctl print gui/${p.context.uid}/io.nerv.agent; launchctl bootout gui/${p.context.uid}/io.nerv.agent), and confirm no descendant process remains.`;
+/** B-367-T01: the fresh start plan, run with the service definition's Node (the plan's), as the exact command. */
+const freshStart = (p: ServicePlan) =>
+  `Inspect and apply a fresh start plan with the service's Node: ${withDefinitionNode(p.context.node, p.context.source, ['nodes', 'lifecycle-inspect', '--action', 'start', '--out', 'PLAN.json'])}, then nodes lifecycle-apply.`;
 const manualRecoverySteps = (p: ServicePlan, forwardOnly = false): string[] =>
   p.action === 'update'
     ? forwardOnly
@@ -68,14 +73,14 @@ const manualRecoverySteps = (p: ServicePlan, forwardOnly = false): string[] =>
           'If dependencies failed or node_modules is missing, run npm ci --ignore-scripts in the checkout as it is so the CLI can load; do not start the service from it.',
           `Check out the previous revision (${p.before.revision}) by hand and run npm ci --ignore-scripts && npm run build (do not start the service yet).`,
           `Restore the verified operation backup and release the held operation with nodes lifecycle-recover --receipt FILE --evidence FILE --confirm-backup-restore ${p.digest} (refused while the service or any descendant remains).`,
-          'Inspect and apply a fresh start plan (nodes lifecycle-inspect --action start, then nodes lifecycle-apply).',
+          freshStart(p),
         ]
       : [
           inspectHint(p),
           'If dependencies failed or node_modules is missing, run npm ci --ignore-scripts in the checkout as it is so the CLI can load; do not start the service from it.',
           'Release the held operation with nodes lifecycle-release --receipt FILE --evidence FILE (refused while the service or any descendant remains).',
           `Check out the previous revision (${p.before.revision}) by hand and run npm ci --ignore-scripts && npm run build.`,
-          'Inspect and apply a fresh start plan (nodes lifecycle-inspect --action start, then nodes lifecycle-apply).',
+          freshStart(p),
         ]
     : [
         inspectHint(p),
@@ -210,6 +215,15 @@ function verifyUpdateBackup(
   }
   return { dir, databaseFile, databaseDigest, files };
 }
+/**
+ * B-286-T01: what apply's evidence must match the plan on: everything observed except the service's process list, whose
+ * children (a tools process, a model call) start and end on their own. The service's pid stays, so a restarted service,
+ * another registration, definition, revision or handler still refuses with a fresh plan to make.
+ */
+function serviceEvidence(o: ServiceObservation): Omit<ServiceObservation, 'pids'> {
+  const { pids: _pids, ...rest } = o;
+  return rest;
+}
 export async function applyService(
   host: ServiceHost,
   raw: unknown,
@@ -234,7 +248,7 @@ export async function applyService(
     throw Error('Service plan is blocked, stale or uses another handler.');
   const observed = await host.inspect();
   if (
-    canonical(observed) !== canonical(p.before) ||
+    canonical(serviceEvidence(observed)) !== canonical(serviceEvidence(p.before)) ||
     blockers(p.action, observed, p.nextRevision).length ||
     (p.action === 'update' && !(await host.compatible(p.nextRevision!)))
   )
@@ -356,6 +370,12 @@ export async function applyService(
           own = async (pid: number) => group !== undefined && (await processGroup(pid)) === group,
           recorded = new Map<number, string | undefined>();
         for (const pid of p.before.pids) recorded.set(pid, (await own(pid)) ? await identity(pid) : undefined);
+        // B-286-T01: a child started since the plan is stopped too only when it is in the service's process group.
+        for (const pid of current.pids)
+          if (!recorded.has(pid) && (await own(pid))) recorded.set(pid, await identity(pid));
+        // B-290-T01: kept with the receipt, so a release tells a reused pid from the process it planned to stop.
+        receipt!.planned = [...recorded].map(([pid, id]) => ({ pid, ...(id ? { identity: id } : {}) }));
+        save();
         if (current.registration === 'owned') await host.command('unregister', p);
         await waitFor(async () => {
           const next = await host.inspect();
@@ -444,6 +464,19 @@ export async function applyService(
       }
       for (const command of ['checkout', 'dependencies', 'build'] as const) await source(command);
     }
+    // F-117-T03: a dist/web older than the checkout is rebuilt before the service starts.
+    // A failed rebuild does not keep the service down: it starts on the build it had, and the receipt says so.
+    if (p.action === 'start' && p.before.stale)
+      await step('build', async () => {
+        try {
+          await host.command('build', p);
+        } catch (e) {
+          receipt!.warnings = [
+            `The rebuild failed (${e instanceof Error ? e.message : String(e)}); the service started on its older build. Run npm run build in ${host.context.source}, then restart it.`,
+          ];
+          save();
+        }
+      });
     if (['install', 'start', 'update'].includes(p.action))
       await step('start', async () => {
         const current = await inspectOwned(false);
