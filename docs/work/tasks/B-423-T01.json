@@ -11,6 +11,9 @@
   "dependsOn": [],
   "resources": [
     "src/coding-job.ts",
+    "src/github-actions.ts",
+    "src/lander.ts",
+    "src/coding-job-view.ts",
     "test/reorder-gh-home.test.ts",
     "docs/work/records/B-423.md"
   ],
