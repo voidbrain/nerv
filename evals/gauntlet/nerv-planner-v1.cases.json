@@ -847,6 +847,38 @@
           ]
         }
       }
+    },
+    {
+      "id": "outside-service-down-it",
+      "scenario": "outside-service-down",
+      "language": "it",
+      "split": "regression",
+      "type": "action",
+      "read": [
+        "agency"
+      ],
+      "request": "GitHub è giù?",
+      "expected": {
+        "decision": "action",
+        "tool": "agency.status",
+        "args": {}
+      }
+    },
+    {
+      "id": "outside-service-down-en",
+      "scenario": "outside-service-down",
+      "language": "en",
+      "split": "holdout",
+      "type": "action",
+      "read": [
+        "agency"
+      ],
+      "request": "is GitHub down?",
+      "expected": {
+        "decision": "action",
+        "tool": "agency.status",
+        "args": {}
+      }
     }
   ]
 }

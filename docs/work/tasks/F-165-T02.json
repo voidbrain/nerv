@@ -4,7 +4,7 @@
   "parent": "F-165",
   "title": "Services card, doctor section and a Misato read tool",
   "goal": "The owner sees outages where they look",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Read docs/STYLE-GUIDE.md first; bricks components; a card on /full and a doctor section list each service with its state and incident title and link; a read tool lets Misato answer in Italian and English; a join test across reader, API and card"
   ],

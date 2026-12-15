@@ -1,4 +1,5 @@
 import { gateCallTimeoutMs, hasExecutor, type AgencySnapshot } from './executors.ts';
+import type { ServiceStatus } from './service-status.ts';
 import { callGrantedMcp } from './runtime-tools.ts';
 import { ItemLockManager, itemKeysForTool } from './item-locks.ts';
 import type { Verdict } from './policy.ts';
@@ -82,6 +83,8 @@ export interface RuntimeApprovalsHost {
   toolsProcess?(): ProcessClient;
   /** F-171-T04: the agenda of the day (GET /api/agenda's answer), read here because the live index is read here. */
   agenda?(): Promise<unknown>;
+  /** F-165-T02: the public status of outside services, given to agency.status with the bases. */
+  serviceStatus?(): Promise<ServiceStatus[]>;
   /** F-191-T06: a PR's state, read afresh when a GitHub write card is proposed (the live index is read here). */
   githubPr?(repo: string, pr: number, opts: { fresh: boolean }): Promise<PrStateView>;
 }
@@ -346,8 +349,10 @@ export class RuntimeApprovals {
             this.host.routes().catch((): { routes?: Record<RouteName, RouteHealth>; degraded: string[] } => ({
               degraded: [],
             })),
-          ]).then(([bases, health, routes]) => ({
+            this.host.serviceStatus ? this.host.serviceStatus().catch(() => undefined) : undefined,
+          ]).then(([bases, health, routes, services]) => ({
             health: { state: health.state, reasons: health.reasons },
+            ...(services ? { services } : {}),
             ...(routes.routes ? { routes: routes.routes as Record<string, unknown> } : {}),
             bases: bases.map((b) => ({
               baseId: b.baseId,

@@ -373,3 +373,41 @@ test('F-025-T03: filterConsultantInput and Runtime.useRemoteConsultant pass only
     await f.close();
   }
 });
+
+test('F-165-T02: "GitHub è giù?" and "is GitHub down?": Misato reads the outside services through agency.status (Green)', async () => {
+  const f = await fake('none', [
+    '{"action":{"tool":"agency.status","args":{}}}',
+    '{"reply":"Sì: GitHub ha un disservizio parziale (Invented incident on Actions)."}',
+    '{"action":{"tool":"agency.status","args":{}}}',
+    '{"reply":"Yes: GitHub has a minor outage (Invented incident on Actions)."}',
+  ]);
+  const { r, close } = await runtimeWith(f.url, false);
+  const services = [
+    {
+      id: 'github',
+      name: 'GitHub',
+      state: 'minor' as const,
+      description: 'Partial System Outage',
+      incident: { title: 'Invented incident on Actions', url: 'https://stspg.io/invented' },
+      page: 'https://www.githubstatus.com/',
+      checked: '2030-01-15T12:00:00.000Z',
+    },
+  ];
+  Object.assign(r, { serviceStatus: async () => services });
+  try {
+    for (const [ask, reply, seen] of [
+      ['GitHub è giù?', /disservizio parziale/, 1],
+      ['is GitHub down?', /minor outage/, 3],
+    ] as const) {
+      const out = await r.chat(ask);
+      assert.equal(out.steps[0]?.tool, 'agency.status');
+      assert.equal(out.steps[0]?.outcome, 'grant');
+      assert.match(out.reply ?? '', reply);
+      const result = JSON.parse(f.asked.misato[seen]!).steps[0].result as { services: typeof services };
+      assert.deepEqual(result.services, services, 'Misato sees the services the reader gave');
+    }
+  } finally {
+    await close();
+    await f.close();
+  }
+});

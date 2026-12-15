@@ -20,6 +20,7 @@ import { ACCENTS, type Accent, type Theme, type ThemeSetting } from '../../../sr
 import { UpdatePrompt } from '../update-prompt';
 import { CommsPanel } from '../comms-panel.ts';
 import { HealthPanel } from '../health-panel.ts';
+import { ServicesCard } from '../services-card.ts';
 import { NeedsPanel } from '../needs-panel.ts';
 import { SortiesPanel } from '../sorties-panel.ts';
 import { SortieDetail } from '../sortie-detail.ts';
@@ -79,6 +80,7 @@ const ACCENT_KEY = {
     LanguageControl,
     CommsPanel,
     HealthPanel,
+    ServicesCard,
     NeedsPanel,
     SortiesPanel,
     SortieDetail,
@@ -253,6 +255,7 @@ const ACCENT_KEY = {
         <nerv-coding-jobs-card id="coding-jobs" />
         <nerv-comms-panel />
         <nerv-health-panel />
+        <nerv-services-card />
         <nerv-settings-panel />
         <nerv-push-panel />
         <nerv-models-panel />

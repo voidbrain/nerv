@@ -2,7 +2,7 @@
 // 10-minute cache; a page that fails or answers garbage reads "unknown", never an error. Recorded fixtures, no network.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { STATUS_PROVIDERS, createStatusReader } from '../src/service-status.ts';
+import { NO_STATUS_PAGE, STATUS_PROVIDERS, createStatusReader } from '../src/service-status.ts';
 
 const page = (indicator: string, description: string) =>
   new Response(JSON.stringify({ page: { id: 'x', name: 'Invented' }, status: { indicator, description } }), {
@@ -61,4 +61,37 @@ test('F-165-T01: a read within 10 minutes comes from the cache; after that the p
   await reader.read();
   assert.equal(calls, 2 * STATUS_PROVIDERS.length, 'asked again after 10 minutes');
   assert.equal(first[0]!.checked, '2030-01-15T12:00:00.000Z');
+});
+
+test('F-165-T02: the summary names the open incident with its https link, and each service links its status page', async () => {
+  const summary = (incidents: unknown) =>
+    new Response(
+      JSON.stringify({
+        page: { id: 'x', name: 'Invented' },
+        status: { indicator: 'minor', description: 'Partial System Outage' },
+        incidents,
+      }),
+      { status: 200, headers: { 'content-type': 'application/json' } },
+    );
+  const answers: Record<string, () => Response> = {
+    github: () =>
+      summary([{ name: 'Invented incident on Actions', status: 'investigating', shortlink: 'https://stspg.io/abc' }]),
+    anthropic: () =>
+      summary([{ name: 'Invented resolved one', status: 'resolved', shortlink: 'https://stspg.io/old' }]),
+    openai: () =>
+      summary([{ name: 'Invented incident, odd link', status: 'identified', shortlink: 'javascript:alert(1)' }]),
+    tailscale: () => summary([]),
+    npm: () => summary('not a list'),
+  };
+  const reader = createStatusReader({
+    fetch: (async (url: string) => answers[STATUS_PROVIDERS.find((x) => x.url === url)!.id]!()) as typeof fetch,
+  });
+  const read = Object.fromEntries((await reader.read()).map((s) => [s.id, s]));
+  assert.deepEqual(read.github!.incident, { title: 'Invented incident on Actions', url: 'https://stspg.io/abc' });
+  assert.equal(read.anthropic!.incident, null, 'a resolved incident is not open');
+  assert.deepEqual(read.openai!.incident, { title: 'Invented incident, odd link', url: 'https://status.openai.com/' });
+  assert.equal(read.tailscale!.incident, null);
+  assert.equal(read.npm!.incident, null);
+  for (const s of Object.values(read)) assert.match(s.page, /^https:\/\/[^/]+\/$/);
+  assert.deepEqual([...NO_STATUS_PAGE], ['Google', 'Alibaba Cloud', 'Hugging Face', 'Telegram']);
 });

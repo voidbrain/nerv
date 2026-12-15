@@ -128,6 +128,7 @@ export class StoreSorties {
       health,
       bases: filtered,
       ...(target && !filtered.length ? { notFound: target } : {}),
+      ...(live?.services ? { services: live.services } : {}),
     };
   }
 

@@ -1,4 +1,5 @@
 import { explainActionFailure } from './action-failure.ts';
+import { NO_STATUS_PAGE } from './service-status.ts';
 import { SessionBook } from './session-book.ts';
 import { DEVICE_IDLE_MS, DeviceBook, deviceName, PairingCodes, QR_PAIRING_CODE_TTL_MS } from './device-book.ts';
 import {
@@ -406,6 +407,7 @@ export function makeServer(
         ([
           '/api/status',
           '/api/doctor',
+          '/api/services',
           '/api/health/metrics',
           '/api/update',
           '/api/update/policy',
@@ -1274,6 +1276,13 @@ export function makeServer(
           if (f) reply(200, f);
           else reply(404, { error: 'No active fact with that ID.' });
         } else reply(404, { error: 'Unknown operation.' });
+      } else if (req.method === 'GET' && path === '/api/services') {
+        // F-165-T02: the public status of outside services (cached by the reader), and those with no status page.
+        if (!store.serviceStatus) {
+          reply(503, { error: 'Service status unavailable.' });
+          return;
+        }
+        reply(200, { services: await store.serviceStatus(), noStatusPage: NO_STATUS_PAGE });
       } else if (req.method === 'GET' && path === '/api/bases') {
         if (!store.bases) {
           reply(503, { error: 'Kaji unavailable.' });

@@ -178,6 +178,7 @@ import {
   type HealthThresholds,
 } from './health-samples.ts';
 import type { BaseLinkMetrics } from './link-load.ts';
+import { createStatusReader, type ServiceStatus } from './service-status.ts';
 import type { PendingRemotePrint, PrintPartReply } from './print-job.ts';
 export class Runtime implements StoreApi {
   readonly nervous: ProcessClient;
@@ -512,6 +513,7 @@ export class Runtime implements StoreApi {
       externalTools: (force) => this.externalTools(force),
       toolsProcess: () => this.toolsProcess(),
       agenda: () => this.agenda(),
+      serviceStatus: () => this.serviceStatus(),
     }));
   }
   useExtraSeat(spec: ExtraSeatSpec): () => void {
@@ -834,6 +836,12 @@ export class Runtime implements StoreApi {
   /** F-164-T12: the batches `count` queues would freeze now. */
   queuePreview(count: number): Promise<QueuePreviewView> {
     return readQueuePreview({ home: this.home, toolsProcess: () => this.toolsProcess() }, count);
+  }
+  private statusReader?: ReturnType<typeof createStatusReader>;
+  /** F-165-T02: the public status of outside services, read without credentials and cached 10 minutes. */
+  serviceStatus(): Promise<ServiceStatus[]> {
+    this.statusReader ??= createStatusReader();
+    return this.statusReader.read();
   }
   async agenda(): Promise<AgendaView> {
     const jobs = await this.codingJobList().catch(() => []);

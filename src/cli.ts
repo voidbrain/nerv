@@ -586,6 +586,17 @@ try {
         let desktopControl: unknown = 'not checked: the service is not running here';
         // F-144-T05: the local model's time to first token, cold and warm, lives in the running service's brain.
         let firstToken: unknown = 'not checked: the service is not running here';
+        // F-165-T02: the public status of outside services, from the running service's 10-minute cache.
+        let services: unknown = 'not checked: the service is not running here';
+        try {
+          const res = await fetch(`http://127.0.0.1:${config.port}/api/services`, {
+            headers: { authorization: `Bearer ${readToken(home)}` },
+            signal: AbortSignal.timeout(8000),
+          });
+          if (res.ok) services = await res.json();
+        } catch {
+          /* service not running locally: no outside status */
+        }
         try {
           const res = await fetch(`http://127.0.0.1:${config.port}/api/doctor`, {
             headers: { authorization: `Bearer ${readToken(home)}` },
@@ -621,6 +632,7 @@ try {
               mcp,
               desktopControl,
               firstToken,
+              services,
               update: await checkUpdateAvailability({ offline: true }),
               delivery: 'Durable local inbox; phone notifications not configured.',
               workers: {

@@ -425,6 +425,8 @@ export interface StoreApi {
   updatePilot?(id: string, patch: PilotPatch): Promise<Pilot[]>;
   setPilotFlag?(id: string, flag: 'pinned' | 'retired', on: boolean): Promise<Pilot[]>;
   changeModels?(change: ModelChange): Promise<{ error?: string; kept?: boolean; models: unknown }>;
+  /** F-165-T02: the public status of outside services (src/service-status.ts), cached 10 minutes. */
+  serviceStatus?(): Promise<import('./service-status.ts').ServiceStatus[]>;
   /** Kaji bases with their live status (F-036): online when heard from within the last 90 s. */
   bases?(): Promise<(BaseEntry & { lastSeen: string | null; online: boolean; self: boolean })[]>;
   /** F-070: authenticated public operator directory (no private channel IDs). */

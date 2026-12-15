@@ -1,4 +1,5 @@
 import type { Tool } from './policy.ts';
+import type { ServiceStatus } from './service-status.ts';
 import { CODING_AGENTS, isCodingAgent } from './coding-agents.ts';
 import { parsePrTarget, readForWrite, rerunFailed, updateBranch } from './github-actions.ts';
 import type { Approval, SortieSummary } from './ledger.ts';
@@ -64,6 +65,8 @@ export interface AgencySnapshot {
   health: { state: 'online' | 'degraded'; reasons: string[] };
   routes?: Record<string, unknown>;
   bases?: AgencyBaseSnapshot[];
+  /** F-165-T02: the public status of outside services (GitHub, Anthropic, …), read by the service. */
+  services?: ServiceStatus[];
 }
 /**
  * Built-in tools with an executor in the scheduler process (F-017). Each declares its effect class for the gate; an
@@ -525,7 +528,7 @@ const rawToolDocs: ToolDoc[] = [
     name: 'agency.status',
     effect: 'read',
     about:
-      "Reads this base's health (state, degraded reasons, model routes and pending reminders) and the status of all enrolled NERV bases (id, name, whether it is this base or the main base, online or offline, last seen, health state and reasons, and channel).",
+      'Reads this base\'s health (state, degraded reasons, model routes and pending reminders), the status of all enrolled NERV bases (id, name, whether it is this base or the main base, online or offline, last seen, health state and reasons, and channel) and the public status of the outside services NERV depends on (GitHub, Anthropic, OpenAI, Tailscale, npm: ok, minor, major or unknown, the page\'s summary, the open incident\'s title and link, the status page). Use it for questions such as "is GitHub down?" or "GitHub è giù?".',
     args: '{"base"?: base id or name}',
   },
   {
