@@ -82,7 +82,6 @@ import {
   areasToShow,
   forecast,
   forecastBasis,
-  forecastSettings,
   macroAreaForecast,
   sortAreaGroups,
   AREA_SORT_VALUES,
