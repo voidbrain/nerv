@@ -58,6 +58,8 @@ import {
   type PromotionServiceControl,
 } from '../src/coordinator-promote.ts';
 import { Store } from '../src/store.ts';
+import { activeDrain, EvaDrainingError, EvaJobs } from '../src/eva-jobs.ts';
+import { stopDrain } from '../src/update-drain.ts';
 
 const PASS = 'neutral test passphrase';
 const ROOT_FP = 'root-fp-relocation';
@@ -992,6 +994,110 @@ describe('F-016-T17: nerv kaji promote stops the service, derives its inputs fro
       });
       assert.deepEqual(f.events, ['stop:standby-present', 'start:active']);
       assert.equal(f.state()?.coordinatorEpoch, 3);
+    } finally {
+      f.cleanup();
+    }
+  });
+
+  /** F-226-T03: the live store of the promotion home, opened and closed for each use (the swap renames it). */
+  const live = <T>(home: string, work: (jobs: EvaJobs, db: DatabaseSync) => T): T => {
+    const db = new DatabaseSync(join(home, 'nerv.sqlite'));
+    try {
+      return work(new EvaJobs(db), db);
+    } finally {
+      db.close();
+    }
+  };
+
+  it('F-226-T03: the join, kaji promote drains the running coding job before the marker exists, then stops', async () => {
+    const f = await promotionHome();
+    try {
+      live(f.home, (jobs) => jobs.begin({ id: 'running-job', sortieId: 's', key: 'coding:nerv', hash: 'h' }));
+      const config = { kaji: { root: f.rootPub, rootBinding: true }, base: { id: 'NERV-02' } } as unknown as Parameters<
+        typeof runKajiCommand
+      >[3];
+      const store = new Store(join(f.home, 'nerv.sqlite'), undefined, { home: f.home });
+      store.close();
+      let polls = 0;
+      const service = {
+        stop: async () => {
+          live(f.home, (jobs, db) => {
+            f.events.push(`stop draining=${!!activeDrain(db)}`);
+            assert.throws(
+              () => jobs.begin({ id: 'late-job', sortieId: 's', key: 'coding:x', hash: 'h' }),
+              EvaDrainingError,
+            );
+          });
+          await f.service.stop();
+        },
+        start: f.service.start,
+      };
+      await runKajiCommand(['promote', '--drain-receipt', f.receiptFile], f.home, store, config, {
+        readSecret: async () => PASS,
+        flag: (n: string) => (n === '--drain-receipt' ? f.receiptFile : undefined),
+        promotion: {
+          service,
+          clock: f.clock,
+          drainOptions: {
+            sleep: async () => {
+              polls++;
+              assert.ok(!existsSync(join(f.home, PROMOTION_MARKER_FILE)), 'no marker while it waits');
+              assert.deepEqual(f.events, [], 'nothing stopped while the job runs');
+              // The job ends on its own: the promotion never kills it.
+              live(f.home, (jobs) => {
+                assert.throws(
+                  () => jobs.begin({ id: 'new-job', sortieId: 's', key: 'coding:other', hash: 'h' }),
+                  EvaDrainingError,
+                );
+                jobs.finish('running-job', 'completed');
+              });
+            },
+          },
+        },
+      });
+      assert.equal(polls, 1);
+      assert.deepEqual(f.events, ['stop draining=true', 'stop:standby-present', 'start:active']);
+      assert.equal(f.state()?.coordinatorEpoch, 3);
+      // The drain was released on the old store before the swap archived it.
+      const archived = new DatabaseSync(join(f.home, 'nerv.sqlite.pre-standby'));
+      try {
+        assert.equal(activeDrain(archived), undefined);
+        assert.equal(new EvaJobs(archived).receipt('running-job')!.state, 'completed');
+      } finally {
+        archived.close();
+      }
+    } finally {
+      f.cleanup();
+    }
+  });
+
+  it('F-226-T03: a job past its time limit refuses kaji promote with no marker and the service untouched', async () => {
+    const f = await promotionHome();
+    try {
+      live(f.home, (jobs) =>
+        jobs.begin(
+          { id: 'stuck-job', sortieId: 's', key: 'coding:nerv', hash: 'h' },
+          new Date(Date.now() - 3 * 3600_000),
+        ),
+      );
+      await assert.rejects(
+        promoteCoordinator({
+          home: f.home,
+          rootPublicKey: f.rootPub,
+          ownPublicKey: f.ownPublicKey,
+          service: f.service,
+          clock: f.clock,
+          drainReceiptFile: f.receiptFile,
+          drain: () => stopDrain(f.home, { sleep: async () => {} }),
+        }),
+        /past their time limit: stuck-job/,
+      );
+      assert.deepEqual(f.events, []);
+      assert.ok(!existsSync(join(f.home, PROMOTION_MARKER_FILE)));
+      live(f.home, (jobs, db) => {
+        assert.equal(activeDrain(db), undefined);
+        assert.equal(jobs.receipt('stuck-job')!.state, 'running');
+      });
     } finally {
       f.cleanup();
     }

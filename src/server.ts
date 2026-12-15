@@ -24,6 +24,7 @@ import type { StoreApi } from './runtime.ts';
 import { QueueCancelledError, QueueFullError, validChatConversation } from './request-queue.ts';
 import type { Pilot, PilotPatch } from './pilots.ts';
 import { attachRpcSocket } from './socket.ts';
+import { servesHost, type HostNames } from './host-check.ts';
 import { toChecklistSurface } from './lists.ts';
 import { buildInfo, checkRevisionSkew } from './build.ts';
 import type { UpdateAvailability } from './update-availability.ts';
@@ -126,6 +127,10 @@ export function makeServer(
     healthSampleIntervalMs?: number;
     /** F-170-T06: the harness work-usage store whose allowance snapshots feed the header's usage rings. */
     usageStore?: string;
+    /** B-287: the names this base serves besides loopback and IP literals; none by default (tests inject them). */
+    hostNames?: HostNames;
+    /** F-172-T03: a refused cross-site request (a browser page's shape, not a stale session) is an attack signal. */
+    onAttack?: (detail: string) => void;
   } = {},
 ) {
   if (options.native && !options.tls) throw new Error('Native pairing requires TLS.');
@@ -194,9 +199,16 @@ export function makeServer(
       res.writeHead(status);
       res.end(JSON.stringify(value));
     };
+    // B-287: a Host this listener does not serve (a DNS-rebinding name) is refused before routing.
+    const host = req.headers.host;
+    if (!servesHost(host, []) && !(host && options.hostNames && servesHost(host, await options.hostNames()))) {
+      reply(421, { error: 'Unknown host.' });
+      return;
+    }
     const url = new URL(req.url ?? '/', 'http://localhost');
     const path = url.pathname;
     if (options.native && req.headers.origin) {
+      options.onAttack?.(`${req.method} ${path.slice(0, 60)} from ${req.headers.origin.slice(0, 60)}`);
       reply(403, { error: 'Native clients only.' });
       return;
     }
@@ -299,6 +311,7 @@ export function makeServer(
       (path === '/api/session/exchange' || path === '/api/device/pair' || path === '/api/push/opened') &&
       (req.headers['content-type'] ?? '').split(';')[0]!.trim().toLowerCase() !== 'application/json'
     ) {
+      options.onAttack?.(`${req.method} ${path} as ${(req.headers['content-type'] ?? 'no type').slice(0, 40)}`);
       reply(415, { error: 'Send JSON (Content-Type: application/json).' });
       return;
     }
@@ -780,8 +793,14 @@ export function makeServer(
           return;
         }
         if (req.method === 'GET') reply(200, store.forecastSettings().get());
-        else if (req.method === 'PUT') reply(200, store.forecastSettings().save(await body(req, 200000)));
-        else reply(405, { error: 'Method not allowed.' });
+        else if (req.method === 'PUT') {
+          const before = store.forecastSettings().get().queues;
+          const saved = store.forecastSettings().save(await body(req, 200000));
+          reply(200, saved);
+          // F-185-T04: the queue count is the number of queues that run: the supervisor proposes or drains at once;
+          // only a changed count asks again for a declined card (the page saves every setting at each change).
+          void store.queuesSaved?.(saved.queues !== before).catch(() => console.error('Queue supervisor tick failed.'));
+        } else reply(405, { error: 'Method not allowed.' });
       } else if (req.method === 'GET' && path === '/api/live-index/queues-ran') {
         // B-283-T02: the average number of queues that ran a day, so the forecast splits the measured speed.
         if (url.search) throw new Error('Unknown queues query.');
@@ -841,6 +860,16 @@ export function makeServer(
           return;
         }
         reply(200, await store.queuePreview(Number(url.searchParams.get('count') ?? 1)));
+      } else if (req.method === 'GET' && path === '/api/stalls') {
+        // F-191-T16: the stall notices said (src/stall-watch.ts), for the top of Your turn, in the page's language.
+        const language = url.searchParams.get('language');
+        if ([...url.searchParams.keys()].some((k) => k !== 'language') || (language !== 'en' && language !== 'it'))
+          throw new Error('Give only ?language=en or ?language=it.');
+        if (!store.stalls) {
+          reply(404, { error: 'Stall notices unavailable.' });
+          return;
+        }
+        reply(200, store.stalls(language));
       } else if (req.method === 'GET' && path === '/api/agenda') {
         // F-171-T01: the agenda of the day.
         if (url.search) throw new Error('Unknown agenda query.');
@@ -884,6 +913,15 @@ export function makeServer(
         }
         const ref = url.searchParams.get('ref');
         reply(200, await fromIndex('record', ref ?? '', () => store.liveIndexRecord!(ref)));
+      } else if (req.method === 'GET' && path === '/api/live-index/proposals') {
+        // F-164-T11: a step's open proposals, through the index's record_lookup read grant.
+        if ([...url.searchParams.keys()].some((k) => k !== 'ref')) throw new Error('Unknown proposals query.');
+        if (!store.liveIndexProposals) {
+          reply(404, { error: 'Proposals unavailable.' });
+          return;
+        }
+        const ref = url.searchParams.get('ref');
+        reply(200, await fromIndex('proposals', ref ?? '', () => store.liveIndexProposals!(ref)));
       } else if (req.method === 'GET' && path === '/api/live-index/search') {
         // F-169-T01: the Work across projects search box, through the index's search read grant.
         if ([...url.searchParams.keys()].some((k) => !['q', 'kinds', 'fields'].includes(k)))

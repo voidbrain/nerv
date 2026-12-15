@@ -39,7 +39,13 @@
     "baselineAgentHours": 0.5,
     "estimateAgentHours": 0.5
   },
-  "prs": [],
+  "category": "code",
+  "prs": [
+    {
+      "pr": 1712,
+      "note": "recorded"
+    }
+  ],
   "areas": [
     "security"
   ]
