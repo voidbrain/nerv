@@ -1,0 +1,196 @@
+// F-164-T93: Pause, Stop and Resume stored per queue (with Pause all), the one source every page reads; served at
+// /api/queues/controls; and obeyed across the join: the supervisor's Stop reaches the nervous side's running job
+// (queue.stopJob), whose end is cancelled with its worktree kept, and Resume starts that step again. Invented data.
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import type { AddressInfo } from 'node:net';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
+import { after, describe, it } from 'node:test';
+import type { CodingJobAgentRunner } from '../src/coding-job.ts';
+import type { WorkGraphNode } from '../src/live-index.ts';
+import { DEFAULT_QUEUE_RUNNER } from '../src/queue-runs.ts';
+import { QueueStore, type QueueControlRow } from '../src/queue-store.ts';
+import { QueueSupervisor } from '../src/queue-supervisor.ts';
+import { makeServer } from '../src/server.ts';
+import { Store } from '../src/store.ts';
+
+const roots: string[] = [];
+after(() => roots.forEach((r) => rmSync(r, { recursive: true, force: true })));
+
+const AT = new Date('2030-01-08T09:00:00.000Z');
+
+describe('F-164-T93 queue controls in the store', () => {
+  it('Pause, Stop and Resume one queue; a Pause never softens a Stop', () => {
+    const q = new QueueStore(new DatabaseSync(':memory:'));
+    assert.equal(q.control(1), null);
+    q.setControl(1, 'paused', AT);
+    assert.equal(q.control(1), 'paused');
+    q.setControl(1, 'stopped', AT);
+    q.setControl(1, 'paused', AT);
+    assert.equal(q.control(1), 'stopped');
+    q.setControl(1, null);
+    assert.equal(q.control(1), null);
+    assert.deepEqual(q.controls(), []);
+  });
+
+  it('Pause all pauses every queue not already stopped; Resume all clears them and says which were held', () => {
+    const q = new QueueStore(new DatabaseSync(':memory:'));
+    q.setControl(3, 'stopped', AT);
+    q.pauseAll(AT);
+    const rows = q.controls();
+    assert.equal(rows.length, 8);
+    assert.deepEqual(
+      rows.filter((r) => r.control === 'stopped').map((r) => r.queue),
+      [3],
+    );
+    assert.deepEqual(q.resumeAll(), [1, 2, 3, 4, 5, 6, 7, 8]);
+    assert.deepEqual(q.controls(), []);
+  });
+
+  it('refuses a queue outside 1 to 8 and an unknown control', () => {
+    const q = new QueueStore(new DatabaseSync(':memory:'));
+    assert.throws(() => q.setControl(0, 'paused'), /A queue is a whole number from 1 to 8/);
+    assert.throws(() => q.setControl(9, null), /A queue is a whole number from 1 to 8/);
+    assert.throws(() => q.setControl(1, 'halted' as 'paused'), /A queue control is paused or stopped/);
+    assert.deepEqual(q.controls(), []);
+  });
+});
+
+describe('F-164-T93 /api/queues/controls', () => {
+  it('GET lists the controls; POST takes a queue or "all" and pause, stop or resume; anything else is refused', async () => {
+    const store = new Store(':memory:');
+    const calls: [number | 'all', string][] = [];
+    const rows: QueueControlRow[] = [{ queue: 1, control: 'paused', since: AT.toISOString() }];
+    Object.assign(store, {
+      queueControls: () => rows,
+      queueControl: async (queue: number | 'all', action: string) => {
+        calls.push([queue, action]);
+        return rows;
+      },
+    });
+    const token = 'c'.repeat(32);
+    const server = makeServer(store, token, { language: 'en', timeZone: 'Europe/Rome' });
+    await new Promise((done) => server.listen(0, '127.0.0.1', () => done(undefined)));
+    const origin = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+    const call = async (method: string, body?: unknown, auth = true) => {
+      const r = await fetch(origin + '/api/queues/controls', {
+        method,
+        headers: { ...(auth ? { authorization: 'Bearer ' + token } : {}), 'content-type': 'application/json' },
+        ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+      });
+      return { status: r.status, json: (await r.json()) as unknown };
+    };
+    try {
+      assert.deepEqual((await call('GET')).json, { controls: rows });
+      assert.deepEqual((await call('POST', { queue: 2, action: 'stop' })).json, { controls: rows });
+      assert.equal((await call('POST', { queue: 'all', action: 'pause' })).status, 200);
+      for (const bad of [
+        { queue: 2, action: 'halt' },
+        { queue: '2', action: 'pause' },
+        { queue: 2 },
+        { queue: 2, action: 'pause', extra: true },
+      ])
+        assert.equal((await call('POST', bad)).status, 400, JSON.stringify(bad));
+      assert.equal((await call('POST', { queue: 2, action: 'pause' }, false)).status, 401);
+      assert.deepEqual(calls, [
+        [2, 'stop'],
+        ['all', 'pause'],
+      ]);
+    } finally {
+      await new Promise((done) => {
+        server.close(() => done(undefined));
+        server.closeAllConnections();
+      });
+      store.close();
+    }
+  });
+});
+
+// codingRepos takes only POSIX absolute paths (src/config.ts), so coding jobs, and this join, run on macOS and Linux.
+describe('F-164-T93 Stop and Resume across the join', { skip: process.platform === 'win32' }, () => {
+  it('Stop reaches the running job through queue.stopJob; Resume starts its step again on the same card', async () => {
+    const home = mkdtempSync(join(tmpdir(), 'nerv-queue-controls-'));
+    roots.push(home);
+    const repo = join(home, 'repos', 'alpha');
+    mkdirSync(repo, { recursive: true });
+    execFileSync('git', ['init', '-q', '-b', 'main', repo]);
+    writeFileSync(join(repo, 'a.txt'), '1\n');
+    execFileSync('git', ['-C', repo, 'add', '.']);
+    execFileSync('git', ['-C', repo, '-c', 'user.email=t@example.invalid', '-c', 'user.name=t', 'commit', '-qm', 'a']);
+    writeFileSync(
+      join(home, 'config.json'),
+      JSON.stringify({
+        port: 4317,
+        language: 'en',
+        timeZone: 'Europe/Rome',
+        codingRepos: [{ id: 'alpha', localPath: repo, defaultBranch: 'main' }],
+      }),
+    );
+    const store = new Store(join(home, 'nerv.db'), undefined, { home });
+    try {
+      // The first run waits until it is stopped; the second finishes.
+      let runs = 0;
+      store.codingAgentRunner = (): CodingJobAgentRunner => (_worktree, _prompt, signal) => {
+        runs++;
+        if (runs > 1) return Promise.resolve({ testPassed: true, testSummary: 'invented: ok', tokens: 1, costUsd: 0 });
+        return new Promise((_, fail) => signal.addEventListener('abort', () => fail(new Error('aborted'))));
+      };
+      store.forecastSettings().save({ queues: 1 });
+      const q = store.queues();
+      const step = 'alpha:F-001-T01';
+      q.freeze(1, [step]);
+      const node = { id: step, repo: 'alpha', stepId: 'F-001-T01', kind: 'step', state: 'available', dependsOn: [] };
+      const sortieId = store.ledger.openSortie('owner', 'Queue A', 'trusted');
+      const supervisor = new QueueSupervisor({
+        db: store.db,
+        settings: () => ({ queues: 1 }),
+        nodes: async () => [node as unknown as WorkGraphNode],
+        repos: () => ['alpha'],
+        queueRunner: () => DEFAULT_QUEUE_RUNNER,
+        localModel: () => undefined,
+        language: () => 'en',
+        note: () => undefined,
+        approval: (id) =>
+          (store.db.prepare('SELECT decision, expires FROM approvals WHERE id = ?').get(id) as
+            { decision: string | null; expires: string } | undefined) ?? null,
+        act: async (action) => {
+          const res = store.runAction(sortieId, { tool: action.tool, args: action.args, stage: 'production' });
+          return { outcome: 'approval', reason: '', ...(res.approvalId ? { approvalId: res.approvalId } : {}) };
+        },
+        // The nervous RPCs, called in place.
+        startStep: async (params) => store.queueStartStep(params),
+        stopJob: async (queue) => store.queueStopJob(queue),
+      });
+      await supervisor.tick();
+      const approval = q.grants.get(1, 1)!.approval!;
+      assert.equal(store.decide(approval, 'approve', 'owner').error, undefined);
+      await supervisor.tick();
+      const first = q.grants.running(1)!;
+      assert.equal(first.step, step);
+
+      await supervisor.control(1, 'stop');
+      await store.codingJobs!.settled(first.jobId);
+      const stopped = q.grants.jobs(1, 1)[0]!;
+      assert.deepEqual([stopped.state, stopped.cause], ['failed', 'cancelled']);
+      assert.ok(stopped.stopped, 'the job row says the queue stopped it');
+      assert.match(String(stopped.reason), /worktree preserved/);
+      await supervisor.tick();
+      assert.equal(q.grants.jobs(1, 1).length, 1, 'a stopped queue starts nothing');
+      assert.equal(supervisor.status()[0]!.state, 'paused');
+
+      await supervisor.control(1, 'resume');
+      const again = q.grants.jobs(1, 1)[1]!;
+      assert.equal(again.step, step);
+      await store.codingJobs!.settled(again.jobId);
+      assert.deepEqual(
+        q.grants.jobs(1, 1).map((j) => j.state),
+        ['failed', 'ended'],
+      );
+    } finally {
+      store.close();
+    }
+  });
+});

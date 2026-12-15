@@ -1242,6 +1242,17 @@ export class Store {
     );
   }
   /**
+   * F-164-T93: the nervous RPC queue.stopJob: the queue's Stop stops its running job (its work kept on its branch) and
+   * marks the job row, so Resume starts its step again; null when no job of the queue runs.
+   */
+  queueStopJob(queue: number): { jobId: string } | null {
+    const job = this.queues().grants.running(queue);
+    if (!job || !this.codingJobs) return null;
+    this.queues().grants.markStopped(job.jobId);
+    this.codingJobs.stop(job.jobId);
+    return { jobId: job.jobId };
+  }
+  /**
    * F-185-T04 (design item 10): at nervous start, before any job begins: a running EVA receipt whose runner is gone
    * becomes uncertain (its lock kept until `nerv eva reconcile`), then running queue jobs and approved grants are
    * interrupted.

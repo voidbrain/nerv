@@ -23,7 +23,7 @@
   "parent": "F-164",
   "title": "Pause, Stop and Resume stored per queue, with Pause all, and obeyed by the queue supervisor",
   "goal": "One stored control per queue (and Pause all) that the supervisor obeys and every page reads, so a button anywhere acts on the same state",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Owner 2026-12-07 in chat: \"also a stop / pause? in the flows pages (calendar? river? graph?)\"",
     "Pause: the agent finishes its current step and takes no more. Stop: the agent stops now; the step goes back to Ready with its work kept on its branch. Resume: the queue takes its next ready step. A paused or stopped night run does not start that night",
@@ -33,7 +33,8 @@
     "Owner 2026-12-09 in chat (\"header yes, longinus no\"): the header also has one \"Pause all agents\" button (with Resume all), the same Pause for every queue at once; the Spear of Longinus stays the emergency stop of one Misato sortie and does not stop coding agents",
     "2026-12-09: the owner asked again from the batch river (\"stop whole queue already planned? stop agents yes i think\"): this step is that answer, the river included",
     "2026-12-14: narrowed to part a (Owner 2026-12-14 in chat: \"ok split T92 T93\"): the stored controls, their API and the supervisor obeying them (Pause finishes the step, Stop ends the job keeping its branch, a paused night run does not start). Buttons: Timeline, night lane and header F-221-T03; river and Workshop graph F-221-T04; agents panel F-221-T05",
-    "2026-12-15 (from F-221-T01, #1637): when Resume is built, change the Stuck fix texts in src/queue-health.ts ('then save the queue count to ask for a new start card', en and it) to name Resume, and let Resume clear a Stuck queue's refused grant."
+    "2026-12-15 (from F-221-T01, #1637): when Resume is built, change the Stuck fix texts in src/queue-health.ts ('then save the queue count to ask for a new start card', en and it) to name Resume, and let Resume clear a Stuck queue's refused grant.",
+    "2026-12-15 (queue NU, branch queue/nu-1215), part a implemented: one stored control per queue in NERV SQLite (queue_controls: paused or stopped; a Pause never softens a Stop; Pause all pauses queues 1 to 8, those added later included, and Resume all clears every one). QueueSupervisor.control(queue or all, pause, stop or resume) obeys it at once: Pause lets the running step finish and starts nothing more, no card either; Stop stops the running job through a new nervous RPC queue.stopJob (the job row is marked stopped, the job ends cancelled with its worktree and branch kept); Resume takes the next ready step, starts a stopped step again as a fresh-session retry (a stopped run is not counted as the crash retry) and asks for a new start card when the grant was refused, a Stuck queue included. A paused or stopped queue shows the state Paused (QueueStatus.control and state); a night queue is a numbered queue, so a paused or stopped one does not start that night. API: GET /api/queues/controls (the one source every page reads) and POST /api/queues/controls {queue: 1 to 8 or \"all\", action: pause, stop or resume} (admin token or owner session). Tests: test/queue-controls.test.ts (store, API, and the join from the supervisor Stop through queue.stopJob to the cancelled job and its restart on Resume, a real Store and a fake agent) and test/queue-supervisor.test.ts (Pause, Stop, Resume, Pause all with a night queue, Resume of a Stuck queue, en and it). Assumption, cheap to undo: the Stuck fix texts in src/queue-health.ts still say to save the queue count, because no Resume button exists yet; naming Resume there moved to F-221-T03 with the buttons."
   ],
   "dependsOn": [
     "F-164-T12",
@@ -58,7 +59,9 @@
   ],
   "resources": [
     "src/queue-store.ts",
+    "src/queue-supervisor.ts",
     "test/queue-controls.test.ts",
+    "test/queue-supervisor.test.ts",
     "docs/work/records/F-164.md",
     "generated:backlog-views"
   ],

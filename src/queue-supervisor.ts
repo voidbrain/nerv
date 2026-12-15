@@ -27,7 +27,7 @@ import {
   type StartStepParams,
   type StartStepReply,
 } from './queue-start.ts';
-import { QueueStore, type QueueBatch } from './queue-store.ts';
+import { QueueStore, type QueueBatch, type QueueControl } from './queue-store.ts';
 import { nextInQueue, type OpenPrCount, type PrWait, type QueueWait, type RunningJob } from './queues.ts';
 import type { AllowanceSnapshot } from './usage-allowance.ts';
 export type { StartStepReply } from './queue-start.ts';
@@ -58,6 +58,8 @@ export interface QueueSupervisorDeps {
   }): Promise<{ approvalId?: string; outcome: string; reason: string }>;
   /** The nervous RPC `queue.startStep`. */
   startStep(params: StartStepParams): Promise<StartStepReply>;
+  /** F-164-T93: the nervous RPC `queue.stopJob`: stops the queue's running job, its step back to Ready. */
+  stopJob?(queue: number): Promise<unknown>;
   /** F-185-T11: a repository's open PR count (absent: not checked). */
   openPrs?(repo: string): OpenPrCount;
   prLimit?: number;
@@ -71,8 +73,10 @@ export interface QueueSupervisorDeps {
 /** What a queue is doing, for the views (F-185-T21). */
 export interface QueueStatus {
   queue: number;
-  /** F-221-T01: Running, Waiting, Stuck or Idle (Paused comes with F-164-T93). */
+  /** F-221-T01: Running, Waiting, Stuck or Idle; F-164-T93: Paused while the owner's control holds it. */
   state: QueueState;
+  /** F-164-T93: the owner's Pause or Stop, or null while it runs. */
+  control: QueueControl | null;
   batch: number | null;
   grant: GrantState | null;
   job: { step: string; jobId: string; runner: string } | null;
@@ -121,6 +125,9 @@ const WORDS = {
     selfResume: (at: string) => `the job's own session resumes on its own at ${at}`,
     stuck: (letter: string, step: string, why: string) => `Queue ${letter} is stuck on ${step}: ${why}`,
     log: 'Last lines of the log:',
+    paused: 'paused: Resume takes its next ready step',
+    pausing: 'pauses after this step',
+    stopped: 'stopped: Resume starts its step again',
   },
   it: {
     noBatch: 'nessun lotto congelato',
@@ -152,6 +159,9 @@ const WORDS = {
     selfResume: (at: string) => `la sessione del job riparte da sola alle ${at}`,
     stuck: (letter: string, step: string, why: string) => `La coda ${letter} è bloccata su ${step}: ${why}`,
     log: 'Ultime righe del log:',
+    paused: 'in pausa: Riprendi prende il suo prossimo passo pronto',
+    pausing: 'va in pausa dopo questo passo',
+    stopped: 'fermata: Riprendi riavvia il suo passo',
   },
 } as const;
 
@@ -163,6 +173,8 @@ export class QueueSupervisor {
   private again = false;
   /** A settings save since the last pass: a refused card may be proposed again. */
   private resaved = false;
+  /** F-164-T93: queues resumed since the last pass: a refused card (a Stuck queue's included) is proposed again. */
+  private readonly resumed = new Set<number>();
   private timer?: NodeJS.Timeout;
   constructor(deps: QueueSupervisorDeps) {
     this.deps = deps;
@@ -204,6 +216,28 @@ export class QueueSupervisor {
     return countChanged || this.statuses.some((s) => s.state === 'stuck') ? this.saved() : this.tick();
   }
 
+  /**
+   * F-164-T93: the owner's Pause, Stop or Resume of one queue, or Pause all and Resume all. Pause lets the running
+   * step finish and takes no more; Stop stops the running job now, its work kept on its branch and its step back to
+   * Ready; Resume takes the next ready step, the stopped one first, and asks for a new card when the grant was refused.
+   */
+  async control(queue: number | 'all', action: 'pause' | 'stop' | 'resume'): Promise<void> {
+    const now = this.deps.now?.() ?? new Date();
+    if (queue === 'all') {
+      if (action === 'pause') this.store.pauseAll(now);
+      else if (action === 'resume') for (const q of this.store.resumeAll()) this.resumed.add(q);
+      else throw new Error('Stop acts on one queue; all queues take Pause or Resume.');
+    } else if (action === 'resume') {
+      this.store.setControl(queue, null);
+      this.resumed.add(queue);
+    } else if (action === 'pause') this.store.setControl(queue, 'paused', now);
+    else if (action === 'stop') {
+      this.store.setControl(queue, 'stopped', now);
+      if (this.store.grants.running(queue)) await this.deps.stopJob?.(queue);
+    } else throw new Error('A queue takes pause, stop or resume.');
+    return this.tick();
+  }
+
   /** One pass at a time; a tick asked for during a pass runs once after it. */
   tick(): Promise<void> {
     if (this.ticking) {
@@ -233,13 +267,24 @@ export class QueueSupervisor {
     const count = settings.queues ?? 0;
     const resaved = this.resaved;
     this.resaved = false;
+    const resumed = new Set(this.resumed);
+    this.resumed.clear();
     let nodes: readonly WorkGraphNode[] | null | undefined;
     const graph = async () => (nodes === undefined ? (nodes = await this.deps.nodes().catch(() => null)) : nodes);
     const queues = new Set([...this.store.batches().keys(), ...Array.from({ length: count }, (_, i) => i + 1)]);
     const out: QueueStatus[] = [];
     const healths = new Map<QueueStatus, Health>();
     for (const queue of [...queues].sort((a, b) => a - b)) {
-      const st: QueueStatus = { queue, state: 'idle', batch: null, grant: null, job: null, wait: null, waiting: [] };
+      const st: QueueStatus = {
+        queue,
+        state: 'idle',
+        control: this.store.control(queue),
+        batch: null,
+        grant: null,
+        job: null,
+        wait: null,
+        waiting: [],
+      };
       out.push(st);
       const health: Health = { stuck: null, until: null };
       healths.set(st, health);
@@ -253,6 +298,11 @@ export class QueueSupervisor {
       st.batch = b.batch;
       const g = this.store.grants.get(queue, b.batch);
       st.grant = g?.state ?? null;
+      if (st.control) {
+        // F-164-T93: a paused queue lets its running step finish and takes no more; a stopped one starts nothing.
+        st.wait = st.control === 'stopped' ? this.words.stopped : running ? this.words.pausing : this.words.paused;
+        continue;
+      }
       if (queue > count) {
         // Draining: the running job finishes; nothing new starts until the count rises again.
         st.wait = running ? this.words.drains : g?.state === 'approved' ? this.words.above : null;
@@ -263,11 +313,11 @@ export class QueueSupervisor {
         st.wait = this.words.outside(outside.runner);
         continue;
       }
-      await this.queuePass(queue, b, g, { now, settings, resaved, graph, st, health });
+      await this.queuePass(queue, b, g, { now, settings, resaved: resaved || resumed.has(queue), graph, st, health });
     }
     for (const [st, h] of healths)
       st.state = queueState({
-        paused: false,
+        paused: st.control !== null,
         stuck: h.stuck,
         running: st.job !== null,
         waits: h.until ? { until: h.until } : st.waiting.length ? { on: st.waiting.map((w) => w.on) } : null,
@@ -439,6 +489,12 @@ export class QueueSupervisor {
     for (const s of open) {
       const mine = jobs.filter((j) => j.step === s.step);
       const last = mine.at(-1);
+      // F-164-T93: a job the queue's Stop stopped: its step went back to Ready and starts again in a fresh session.
+      if (last?.state === 'failed' && last.stopped) {
+        retry.add(s.step);
+        tried.delete(s.step);
+        continue;
+      }
       // A stop by the owner is never retried; neither is a job whose own session resumes after its limit (F-090-T04):
       // the queue waits for that reset, then leaves the step to the resumed session.
       // A row from before the cause column says a stop only in its reason (`cancelled: …`).
@@ -449,7 +505,8 @@ export class QueueSupervisor {
         return void (st.wait = this.words.selfResume(last.resetAt));
       }
       const failure = this.failure(last);
-      const action = afterRunFailure(failure, mine.length, last.reason ?? '', Date.parse(last.ended ?? last.started));
+      const runs = mine.filter((j) => !j.stopped).length;
+      const action = afterRunFailure(failure, runs, last.reason ?? '', Date.parse(last.ended ?? last.started));
       if (action.do === 'retry' || (action.do === 'wait' && Date.parse(action.until) <= ctx.now.getTime())) {
         retry.add(s.step);
         tried.delete(s.step);
