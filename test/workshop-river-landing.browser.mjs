@@ -17,12 +17,19 @@ import { AXE_SOURCE, axeRun } from './fixtures/axe.mjs';
 
 const RUN = 'https://github.com/voidbrain/alpha/actions/runs/7/job/8';
 const WORDS = {
-  en: { landing: 'Landing', train: 'Train #101', failed: 'check failed', landed: 'Train #99 · landed ' },
+  en: {
+    landing: 'Landing',
+    train: 'Train #101',
+    failed: 'check failed',
+    landed: 'Train #99 · landed ',
+    newTab: 'opens in a new tab',
+  },
   it: {
     landing: 'Atterraggio',
     train: 'Treno #101',
     failed: 'controllo fallito',
     landed: 'Treno #99 · atterrato alle ',
+    newTab: 'si apre in una nuova scheda',
   },
 };
 
@@ -126,6 +133,13 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
             ),
             RUN,
             'the failed check opens its run',
+          );
+          // 🧱 Bricks 0.34.0 (B-055-T01): a PR link opens a new tab and says so in the page's words.
+          assert.equal(
+            await evaluate(
+              `[...document.querySelectorAll(${JSON.stringify(zone + ' a[target="_blank"] .bx-sr-only')})][0]?.textContent.trim() ?? null`,
+            ),
+            w.newTab,
           );
           assert.ok((await evaluate(text('[data-testid="wg-river"] [data-zone="past"]'))).includes(w.landed));
           // F-181-T18: the past is grouped by train, each day line starting with a calendar icon before its day in words.
