@@ -196,6 +196,14 @@ export class QueueSupervisor {
     return this.tick();
   }
 
+  /**
+   * The owner saved the forecast settings: a changed queue count, or any save while a queue is Stuck (its fix text
+   * says to save the count), asks for a refused card again; any other save only ticks.
+   */
+  settingsSaved(countChanged: boolean): Promise<void> {
+    return countChanged || this.statuses.some((s) => s.state === 'stuck') ? this.saved() : this.tick();
+  }
+
   /** One pass at a time; a tick asked for during a pass runs once after it. */
   tick(): Promise<void> {
     if (this.ticking) {
@@ -433,7 +441,8 @@ export class QueueSupervisor {
       const last = mine.at(-1);
       // A stop by the owner is never retried; neither is a job whose own session resumes after its limit (F-090-T04):
       // the queue waits for that reset, then leaves the step to the resumed session.
-      if (last?.state !== 'failed' || last.cause === 'cancelled') continue;
+      // A row from before the cause column says a stop only in its reason (`cancelled: …`).
+      if (last?.state !== 'failed' || (last.cause ?? last.reason?.split(':')[0]) === 'cancelled') continue;
       if (last.cause === 'session-resume') {
         if (!last.resetAt || Date.parse(last.resetAt) <= ctx.now.getTime()) continue;
         ctx.health.until = last.resetAt;

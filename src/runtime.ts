@@ -1770,11 +1770,11 @@ export class Runtime implements StoreApi {
       .catch(() => console.error('Queue supervisor tick failed.'));
   }
   /**
-   * F-185-T04: the owner saved the forecast settings: the supervisor ticks at once; only a changed queue count lets a
-   * declined or expired card be asked again.
+   * F-185-T04: the owner saved the forecast settings: the supervisor ticks at once; a changed queue count, or a save
+   * while a queue is Stuck (F-221-T01), lets a refused card be asked again.
    */
   queuesSaved(countChanged: boolean): Promise<void> {
-    return countChanged ? this.queueSupervisor().saved() : this.queueSupervisor().tick();
+    return this.queueSupervisor().settingsSaved(countChanged);
   }
   private stallLedger?: StallLedger;
   private stallTimer?: NodeJS.Timeout;
