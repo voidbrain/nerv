@@ -96,6 +96,8 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           ).json();
           await page('Page.navigate', { url: origin + '/workshop#code=' + login.code });
           await until(`!!document.querySelector('[data-testid="wg-view-river"] button')`, 30000);
+          // B-336-T01: the page follows NERV's saved language once the live feed's doctor answer arrives.
+          await until(`document.documentElement.lang === '${language}'`, 10000);
           await evaluate(`document.querySelector('[data-testid="wg-view-river"] button').click()`);
           await evaluate(AXE_SOURCE);
           for (const size of SIZES) {
