@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "B-420",
+  "kind": "bug",
+  "title": "Printer pilot on inkling-2-mini refuses an unsafe nozzle job in over 120 words (nerv-printer unsafe-nozzle-en)",
+  "priority": "P3",
+  "opened": "2026-12-15",
+  "reviewed": "2026-12-15"
+}
