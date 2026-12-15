@@ -281,7 +281,6 @@
         "test/workshop-calendar-paste.browser.mjs",
         "test/workshop-chat.browser.mjs",
         "test/workshop-chat-theme.browser.mjs",
-        "test/control-theme.browser.mjs",
         "test/workshop-queues-select.browser.mjs",
         "test/plan-column-panel.browser.mjs",
         "test/workshop-turn.browser.mjs",
@@ -407,7 +406,8 @@
         "test/workshop-river-phone-height.browser.mjs",
         "test/workshop-river-show-done.browser.mjs",
         "test/owner-kind-marks.browser.mjs",
-        "test/queue-pr-wait.browser.mjs"
+        "test/queue-pr-wait.browser.mjs",
+        "test/control-theme.browser.mjs"
       ],
       "families": [
         "workshop-river",

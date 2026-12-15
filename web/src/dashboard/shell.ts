@@ -444,15 +444,11 @@ const ACCENT_KEY = {
     .clock b {
       font-variant-numeric: tabular-nums;
     }
-    /* The Workshop's Display menu: its button on the header colours, its popover on the panel's (Bricks tokens mapped). */
+    /* The Workshop's Display menu: its button on the header colours; its popover reads the one Bricks token map. */
     .ws-display {
       --bx-control-bg: transparent;
       --bx-control-fg: var(--hdr-fg);
       --bx-control-border: currentColor;
-      --bx-text: var(--text);
-      --bx-border: var(--border);
-      --bx-surface-raised: var(--panel2);
-      --bx-accent: var(--accent);
     }
     .ws-display label {
       color: var(--text);
