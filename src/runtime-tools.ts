@@ -8,6 +8,7 @@ import { pasteTexts } from './live-index.ts';
 import { failedRead } from './live-index-cache.ts';
 import { freezeBatch, nextInQueue, type QueueWait } from './queues.ts';
 import { nextActionOf } from './step-recap.ts';
+import { decisionOptions, problemOf } from './owner-brief.ts';
 import type { CodingJobSummary } from './coding-job-output.ts';
 import type { RepoName } from './workshop-cards.ts';
 import { readSolutionAreasAnswer, type LiveIndexAreasView } from './workshop-areas.ts';
@@ -16,6 +17,7 @@ import { readMergedAnswer, type LiveIndexMergedView } from './workshop-merged.ts
 import { landingByRepo, readLandingAnswer, type LiveIndexLandingView } from './workshop-landing.ts';
 import { readHealthAnswer, type LiveIndexHealthView } from './workshop-health.ts';
 import { readGapAnswer, type LiveIndexGapsView } from './workshop-gaps.ts';
+import { bomCheckInbox } from './blueprints-bom.ts';
 import { isHttpServer, toolName, type McpTool } from './mcp.ts';
 import {
   readLiveIndexAnswer,
@@ -25,6 +27,8 @@ import {
   SEARCH_FIELDS,
   SEARCH_KINDS,
   acceptanceOf,
+  openProposalsOf,
+  type LiveIndexProposalsView,
   ownerLinkOf,
   readWorkGraphAnswer,
   mergeWorkGraphParts,
@@ -40,7 +44,7 @@ import { builtinPackRegistry } from './packs.ts';
 import { monthStart, type CloudSpend } from './cloud-budget.ts';
 import { parsePrices, type Price, type UsageObservation } from './model-usage.ts';
 import type { ProcessClient } from './process-client.ts';
-import type { QueueNext, QueueStore } from './queue-store.ts';
+import type { QueueBatch, QueueNext, QueueStore } from './queue-store.ts';
 import type { PromptMetrics } from './prompt-samples.ts';
 import { RpcFault, type Method } from './rpc.ts';
 import type { ExternalTools } from './runtime-api.ts';
@@ -210,10 +214,12 @@ export async function callGrantedMcp(options: {
   args: Record<string, unknown>;
   /** Report the call's outcome even when recording it fails (a job for another base, already done). */
   finishBestEffort?: boolean;
+  /** F-159-T07: false for a call made for another base: its answer never writes into this base's inbox. */
+  deliverInbox?: boolean;
 }): Promise<{ text?: string; error?: string }> {
   const t0 = performance.now();
   const { granted } = options;
-  const out = (await options
+  let out = (await options
     .toolsProcess()
     .call(
       'tools.call',
@@ -223,7 +229,17 @@ export async function callGrantedMcp(options: {
     .catch((e) => ({ error: e instanceof Error ? e.message : 'The tools process did not answer.' }))) as {
     text?: string;
     error?: string;
+    structured?: unknown;
   };
+  // F-159-T07: Blueprints' bom_check returns the text of one inbox item; NERV queues it before the action finishes.
+  const inbox = out.error || options.deliverInbox === false ? undefined : bomCheckInbox(granted, out.structured);
+  if (inbox)
+    out = await options.nervous.call('inbox.notice', { sortieId: options.sortieId, message: inbox }).then(
+      () => out,
+      (e: unknown) => ({
+        error: `${granted.tool} answered, but its inbox item could not be written: ${e instanceof Error ? e.message : 'no reason given'}`,
+      }),
+    );
   const finished = options.nervous.call('actions.finished', {
     sortieId: options.sortieId,
     actionId: options.actionId,
@@ -239,7 +255,12 @@ export async function callGrantedMcp(options: {
  * F-159: every module with on/off, reachable and tools, for the dashboard. Only servers that are on are listed (so
  * asked); a tools process that does not answer leaves reachability unknown, never "unreachable".
  */
-export async function readModules(options: { home?: string; toolsProcess: () => ProcessClient }): Promise<ModuleRow[]> {
+export async function readModules(options: {
+  home?: string;
+  toolsProcess: () => ProcessClient;
+  /** F-122-T04: each alert producer's last successful read, shown on its module. */
+  alertReads?: () => Promise<{ instance: string; okAt: string | null }[]>;
+}): Promise<ModuleRow[]> {
   const config = options.home ? readConfig(options.home) : undefined;
   if (!config) return [];
   const listing = (config.tools?.mcp ?? []).some((s) => !s.off)
@@ -248,7 +269,8 @@ export async function readModules(options: { home?: string; toolsProcess: () => 
         .call('tools.list', {}, 30_000)
         .catch(() => undefined)) as ServerListing | undefined)
     : [];
-  return listModules(config, builtinPackRegistry, listing);
+  const reads = config.alerts ? await options.alertReads?.().catch(() => []) : [];
+  return listModules(config, builtinPackRegistry, listing, reads);
 }
 
 /** F-147: the server id and address the live index is registered under (`nerv tools add`). */
@@ -491,6 +513,18 @@ export async function readQueueNext(
   return queues.next(queue, view.graph.nodes);
 }
 
+/** F-170-T15: Confirm batch: the night queue's drafts packed by their hours from `work_graph`; refused unread. */
+export async function readQueueConfirm(
+  options: { home?: string; toolsProcess: () => ProcessClient },
+  queues: QueueStore,
+  queue: number,
+): Promise<QueueBatch> {
+  const view = await readLiveIndexGraph(options);
+  if (view.state !== 'ready')
+    throw new Error(`The live index cannot be read (${'reason' in view ? view.reason : view.state}): nothing frozen.`);
+  return queues.confirmNight(queue, view.graph.nodes);
+}
+
 /** F-171-T01: the agenda of the day, or why the work graph it is built from cannot be read. */
 export type AgendaView =
   | { state: 'ready'; agenda: Agenda; snapshot: string | null; commands: string[]; repos: RepoName[] }
@@ -595,6 +629,50 @@ export async function readLiveIndexRecord(
     ownerLink: doc.format === 'json' ? ownerLinkOf(doc.text) : null,
     nextAction: doc.format === 'markdown' ? nextActionOf(doc.text) : null,
     acceptance: doc.format === 'json' ? acceptanceOf(doc.text) : [],
+    problem: doc.format === 'markdown' ? problemOf(doc.text) : null,
+    paste: doc.format === 'json' ? pasteTexts(doc.text) : [],
+    options: doc.format === 'json' ? decisionOptions(doc.text) : [],
+  };
+}
+
+/**
+ * F-164-T11: a step's open proposals through `record_lookup` (coordinator:F-042-T01), apart from its record so the
+ * record never waits on them; the detail rendered and sanitised. A failed call is marked `failed`, so the service
+ * answers its last good copy.
+ */
+export async function readLiveIndexProposals(
+  options: { home?: string; toolsProcess: () => ProcessClient },
+  ref: unknown,
+): Promise<LiveIndexProposalsView> {
+  if (typeof ref !== 'string' || !RECORD_REF.test(ref)) throw new Error('ref must be repo:ID, a record or a step.');
+  const tools = options.home ? readConfig(options.home).tools : undefined;
+  const server = tools?.mcp.find((s) => s.id === LIVE_INDEX_SERVER);
+  const grant = (tools?.grants ?? []).find((g) => g.server === LIVE_INDEX_SERVER && g.tool === 'record_lookup');
+  if (!server || server.off || !isHttpServer(server))
+    return { state: 'missing', reason: 'the live index is not set up on this Mac' };
+  if (!grant || grant.effect !== 'read')
+    return {
+      state: 'missing',
+      reason: `NERV may not read proposals yet: run nerv tools grant ${LIVE_INDEX_SERVER}/record_lookup`,
+    };
+  const out = (await options
+    .toolsProcess()
+    .call(
+      'tools.call',
+      { server: LIVE_INDEX_SERVER, tool: 'record_lookup', args: { ref }, fingerprint: grant.fingerprint },
+      10_000,
+    )
+    .catch((e: unknown) => ({ error: e instanceof Error ? e.message : 'The tools process did not answer.' }))) as {
+    error?: string;
+    structured?: unknown;
+  };
+  if (out.error) return { state: 'missing', reason: out.error.slice(0, 300), failed: true };
+  return {
+    state: 'ready',
+    proposals: openProposalsOf(out.structured).map(({ detail, ...p }) => ({
+      ...p,
+      detailHtml: detail ? renderMarkdown(detail) : null,
+    })),
   };
 }
 

@@ -638,6 +638,18 @@ test(
       assert.ok(calls.some((r) => r.program === 'npm' && r.args.includes('--engine-strict')));
       const stopped = await planService(host, 'stop');
       await applyService(host, stopped, stopped.digest);
+      // B-367-T01: run with another Node than the definition's, the start plan names both paths and the command to use.
+      const otherNode = join(f.directory, 'other-node');
+      const otherStart = await planService(macServiceAdapter({ ...c, node: otherNode }, run), 'start');
+      const nodeLine = otherStart.blockers.find((b) => b.includes(otherNode)) ?? '';
+      assert.ok(
+        nodeLine.includes(c.node),
+        `the blocker names the definition's Node: ${otherStart.blockers.join(' | ')}`,
+      );
+      assert.ok(
+        nodeLine.includes(`'${c.node}' --use-system-ca '${join(c.source, 'src/cli.ts')}'`),
+        'the blocker gives the command with the definition Node',
+      );
       const uninstall = await planService(host, 'uninstall');
       await applyService(host, uninstall, uninstall.digest);
       assert.equal(existsSync(f.definition), false);

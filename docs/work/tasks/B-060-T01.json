@@ -40,5 +40,6 @@
     "estimateAgentHours": 0.5
   },
   "prs": [{ "pr": 384, "note": "update-health fixture keeps kernel-chosen port" }],
-  "review": "Verified in PR #384 and PR #411 full CI."
+  "review": "Verified in PR #384 and PR #411 full CI.",
+  "category": "code"
 }

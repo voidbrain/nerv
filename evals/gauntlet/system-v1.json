@@ -412,6 +412,39 @@
         "test/dashboard-shell.browser.mjs",
         "test/live-index.browser.mjs",
         "test/health-diagnostics.browser.mjs",
+        "test/workshop-mock.browser.mjs",
+        "test/timeline-step-cards.browser.mjs",
+        "test/workshop-runner.browser.mjs",
+        "test/fixtures/browser.mjs"
+      ]
+    },
+    {
+      "id": "browser-workshop-h",
+      "layer": "system",
+      "split": "regression",
+      "capabilities": [
+        "dashboard-operator",
+        "accessibility"
+      ],
+      "critical": true,
+      "expensive": true,
+      "runner": "browser-workshop-h",
+      "area": "ui-visual",
+      "requirements": [
+        "posix-process-groups",
+        "built-browser-assets"
+      ],
+      "inputs": [
+        "evals/suite.json",
+        "evals/gauntlet/system-v1.json",
+        "src/",
+        "shared/",
+        "web/",
+        "test/workshop-river.browser.mjs",
+        "test/workshop-river-folds.browser.mjs",
+        "test/workshop-river-mock.browser.mjs",
+        "test/workshop-river-tabs.browser.mjs",
+        "test/workshop-river-phone-height.browser.mjs",
         "test/fixtures/browser.mjs"
       ]
     },

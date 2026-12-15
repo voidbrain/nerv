@@ -24,6 +24,8 @@ const CHART_SVG = 'measured by textContrast against the chart background';
 const AXE = axeRun('nerv-live-index-card', {
   // F-166-T14: a mark glyph beside its screen-reader word; axe cannot decide symbols, textContrast measures them.
   '[data-testid="li-summary-projects"] .mark-btn': 'measured by textContrast in test/workshop-summary.browser.mjs',
+  // F-166-T24: the project panel's table of procedures takes the same marks.
+  '[data-testid="li-summary-procedures"] .mark': 'measured by textContrast in test/workshop-summary.browser.mjs',
   'bx-donut-chart svg': CHART_SVG,
   'bx-stacked-bar-chart svg': CHART_SVG,
   'bx-sunburst-chart svg': CHART_SVG,
@@ -168,7 +170,9 @@ for (const [language, words] of /** @type {const} */ ([
     // decided before: A1 accepted with its PR, A2 declined with a reason, the maintenance finding declined
     const key = (/** @type {{ id: string; text: string; evidence: string | null }} */ f, review = 'audit') =>
       findingKey('alpha', review, f);
-    store.findingDecisions().accepted([key(AUDIT[0])], 'https://github.com/example/alpha/pull/41');
+    store
+      .findingDecisions()
+      .accepted('alpha', [{ key: key(AUDIT[0]), review: 'audit' }], 'https://github.com/example/alpha/pull/41');
     store.findingDecisions().decline({
       declines: [
         { key: key(AUDIT[1]), reason: 'fine as is' },
@@ -234,7 +238,7 @@ for (const [language, words] of /** @type {const} */ ([
         const doc = `document.querySelector('dialog[open] [data-testid="li-summary-doc"]')`;
         await until(`!!${doc}?.querySelector('h3')`, 10000);
         assert.equal(
-          await evaluate(`document.querySelector('dialog[open] [data-testid="li-summary-accept"]')`),
+          await evaluate(`document.querySelector('dialog[open] [data-testid="li-summary-evaluate"]')`),
           null,
           'Inspect only reads',
         );

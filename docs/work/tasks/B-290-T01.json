@@ -4,7 +4,7 @@
   "parent": "B-290",
   "title": "Compare identities, not pid numbers, when releasing an unresolved stop",
   "goal": "Compare identities, not pid numbers, when releasing an unresolved stop",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "B-290-T01: release compares each planned pid's identity (start time and arguments, as the receipt records) and treats a pid with another identity as gone; a test committed failing first; the decision doc's release paragraph says so"
   ],
@@ -35,6 +35,10 @@
   "prs": [
     {
       "pr": 1378,
+      "note": "recorded"
+    },
+    {
+      "pr": 1724,
       "note": "recorded"
     }
   ],

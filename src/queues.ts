@@ -1,7 +1,7 @@
 // F-164-T12: the one queue model (docs/decisions/workshop-v2.md, 5c). Plain TypeScript: which steps a queue's closed
 // batch holds, and which of them it starts next. Where the state lives (F-185-T01), who runs a step (F-185-T03) and
 // starting agents (F-185-T04) build on this module.
-import { agentCanStart, type WorkGraphNode } from './live-index.ts';
+import { agentCanStart, isOwnersStep, type WorkGraphNode } from './live-index.ts';
 import { toVerify } from './step-state.ts';
 
 /** A closed batch holds this many steps, frozen when it starts (owner 2026-12-05). */
@@ -41,6 +41,13 @@ export function prWait(repo: string, count: OpenPrCount, limit = OPEN_PR_LIMIT):
   return count.open > limit ? { repo, open: count.open, limit } : null;
 }
 
+/** F-185-T12: a queue's open PR wait in the page's words, its repository by `name`. */
+export function prWaitText(w: PrWait, name: string, words: { rvPrWait: string; rvPrWaitUnknown: string }): string {
+  return w.open === null
+    ? words.rvPrWaitUnknown.replace('{repo}', name).replace('{why}', w.why ?? '')
+    : words.rvPrWait.replace('{repo}', name).replace('{n}', String(w.open)).replace('{limit}', String(w.limit));
+}
+
 export interface NextInQueue {
   /** The step the queue starts next, or null. */
   step: string | null;
@@ -61,7 +68,11 @@ const byOrder = (a: WorkGraphNode, b: WorkGraphNode) =>
 
 /**
  * The next closed batch: up to `size` steps an agent can start now, in the committed order, leaving out steps already
- * in another queue's batch (`taken`) and parked steps.
+ * in another queue's batch (`taken`) and parked steps. F-185-T23 (owner 2026-12-12): the first such step sets the
+ * batch's affinity, and only steps of a record or an area already in the batch join it, in order, so unrelated work
+ * waits for the next batch; with `hours`, the batch stops before its agent hours times `ratio` (the calibrated
+ * estimate) pass that cap, the first step always taken; a step with an owner part (an answer, a check or a review)
+ * goes alone.
  */
 export function freezeBatch(
   nodes: readonly WorkGraphNode[],
@@ -69,14 +80,41 @@ export function freezeBatch(
     taken,
     parked = new Set(),
     size = BATCH_SIZE,
-  }: { taken: ReadonlySet<string>; parked?: ReadonlySet<string>; size?: number },
+    hours = Infinity,
+    ratio = 1,
+  }: { taken: ReadonlySet<string>; parked?: ReadonlySet<string>; size?: number; hours?: number; ratio?: number },
 ): string[] {
-  return nodes
+  const ready = nodes
     .filter((n) => n.kind === 'step' && agentCanStart(n) && !taken.has(n.id) && !parked.has(n.id))
-    .sort(byOrder)
-    .slice(0, size)
-    .map((n) => n.id);
+    .sort(byOrder);
+  const first = ready[0];
+  if (!first || size < 1) return [];
+  if (first.ownerKind !== null) return [first.id];
+  const batch = [first];
+  const records = new Set<string | null>(first.parent === null ? [] : [first.parent]);
+  const areas = new Set([first.area]);
+  let used = stepAgentHours(first) * ratio;
+  for (const n of ready.slice(1)) {
+    if (batch.length >= size) break;
+    if (n.ownerKind !== null || !(records.has(n.parent) || areas.has(n.area))) continue;
+    const h = stepAgentHours(n) * ratio;
+    if (used + h > hours + 1e-9) continue;
+    batch.push(n);
+    if (n.parent !== null) records.add(n.parent);
+    areas.add(n.area);
+    used += h;
+  }
+  return batch.map((n) => n.id);
 }
+
+/**
+ * F-185-T23: the calibrated agent hours a frozen batch holds at most (the 5 or 6 steps that ran out of context held
+ * about 8 to 15 calibrated hours): an assumption, set here once.
+ */
+export const BATCH_HOURS = 6;
+
+/** F-185-T23: a step's agent hours left for the batch cap; one hour when it has no estimate. */
+export const stepAgentHours = (n: WorkGraphNode) => n.remainingHours ?? n.agentHours ?? 1;
 
 /**
  * The step queue `queue` starts next: the first of its batch that is not done, not waiting for verification (B-294),
@@ -124,4 +162,83 @@ export function nextInQueue(
     return { step: id, waiting, done: false };
   }
   return { step: null, waiting, done: open.length === 0 };
+}
+
+/** F-164-T63: why Generate queue N took a step, or skipped one in its way. */
+export type GeneratedNote =
+  | { step: string; kind: 'taken'; why: 'next' | 'otherRepo' | 'docsOnly' }
+  | { step: string; kind: 'skipped'; why: 'sameRepo' | 'waits'; queue: number | 'parked'; on: string };
+
+export interface GeneratedQueue {
+  /** The new queue's number. */
+  queue: number;
+  steps: string[];
+  hours: number;
+  /** The other queues' mean agent hours ahead, the hours the new one fills to; null when there is no other queue. */
+  target: number | null;
+  notes: GeneratedNote[];
+}
+
+/**
+ * F-164-T63: a new queue filled from the order as a draft: in the committed order, the next ready agent steps not
+ * queued or parked, until it holds about the other queues' mean hours ahead (or `size` steps). The queue rules
+ * (F-164-T12) hold: a step whose repository another queue holds an open step in is skipped, unless both are docs-only;
+ * a step whose open prerequisite is in another queue, or parked, is skipped, not waited on. A locked step joins when its
+ * open prerequisites are earlier in the new queue. Owner steps and steps waiting for verification stay out.
+ */
+export function generateQueue(
+  nodes: readonly WorkGraphNode[],
+  {
+    queues,
+    parked = [],
+    size = BATCH_SIZE,
+  }: { queues: readonly (readonly string[])[]; parked?: readonly string[]; size?: number },
+): GeneratedQueue {
+  const byId = new Map(nodes.map((n) => [n.id, n]));
+  const isOpen = (id: string) => byId.has(id) && byId.get(id)!.state !== 'done';
+  const hoursOf = (n: WorkGraphNode) => n.remainingHours ?? n.agentHours ?? 0;
+  const queueOf = new Map<string, number>();
+  queues.forEach((q, i) => q.forEach((id) => queueOf.set(id, i + 1)));
+  const parkedSet = new Set(parked);
+  const ahead = queues.map((q) => q.filter(isOpen).reduce((sum, id) => sum + hoursOf(byId.get(id)!), 0));
+  const target = ahead.length ? ahead.reduce((a, b) => a + b, 0) / ahead.length : null;
+  /** Each repository's first open step in another queue, which a step of that repository would run beside. */
+  const held = new Map<string, WorkGraphNode & { queue: number }>();
+  for (const [id, queue] of queueOf) {
+    const n = byId.get(id);
+    if (n && n.state !== 'done' && !held.has(n.repo)) held.set(n.repo, { ...n, queue });
+  }
+  const steps: string[] = [];
+  const notes: GeneratedNote[] = [];
+  let hours = 0;
+  const candidates = nodes
+    .filter(
+      (n) =>
+        n.kind === 'step' &&
+        (n.state === 'available' ? agentCanStart(n) : n.state === 'locked' && !isOwnersStep(n)) &&
+        !awaitsVerification(n) &&
+        !queueOf.has(n.id) &&
+        !parkedSet.has(n.id),
+    )
+    .sort(byOrder);
+  for (const n of candidates) {
+    if (steps.length >= size || (target !== null && hours >= target)) break;
+    const open = n.dependsOn.filter((d) => isOpen(d) && !steps.includes(d));
+    const away = open.find((d) => queueOf.has(d) || parkedSet.has(d));
+    if (away) {
+      notes.push({ step: n.id, kind: 'skipped', why: 'waits', queue: queueOf.get(away) ?? 'parked', on: away });
+      continue;
+    }
+    if (open.length) continue;
+    const other = held.get(n.repo);
+    const docs = n.category === 'docs' && other?.category === 'docs';
+    if (other && !docs) {
+      notes.push({ step: n.id, kind: 'skipped', why: 'sameRepo', queue: other.queue, on: other.id });
+      continue;
+    }
+    steps.push(n.id);
+    hours += hoursOf(n);
+    notes.push({ step: n.id, kind: 'taken', why: docs ? 'docsOnly' : held.size ? 'otherRepo' : 'next' });
+  }
+  return { queue: queues.length + 1, steps, hours, target, notes };
 }

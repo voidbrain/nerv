@@ -1,6 +1,6 @@
 /**
  * F-164-T69, F-164-T42: which of the Workshop's side column sections are open, kept on this device. Now and Areas
- * start open; Done, Runway and Arrange start folded. F-166-T31: the Summary tab's Charts, Projects and Areas too, open.
+ * start open; Done, Runway, Arrange and Queues (F-164-T81) start folded. F-166-T31: the Summary tab's Charts, Projects and Areas too, open.
  */
 export type SideSection =
   | 'now'
@@ -9,6 +9,7 @@ export type SideSection =
   | 'finishedAreas'
   | 'runway'
   | 'arrange'
+  | 'queues'
   | 'turnNow'
   | 'summaryCharts'
   | 'summaryProjects'
@@ -22,6 +23,7 @@ const DEFAULTS: Record<SideSection, boolean> = {
   finishedAreas: false,
   runway: false,
   arrange: false,
+  queues: false,
   turnNow: true,
   summaryCharts: true,
   summaryProjects: true,

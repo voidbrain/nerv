@@ -4,7 +4,7 @@
   "parent": "F-164",
   "title": "The Workshop draws with the Bricks graph component",
   "goal": "One graph component across NERV (owner: \"yes, Bricks\")",
-  "status": "planned",
+  "status": "closed",
   "acceptance": [
     "Owner 2026-12-04 in chat (F-164-T47): the Workshop's cards, lines and highlight come from the released bricks graph component (bricks:F-017-T05 with T08 to T10); web/src/work-graph.ts keeps only the Workshop's data and controls; the replaced code and its tests are removed",
     "The browser tests pass unchanged in behaviour; axe clean",
@@ -18,7 +18,9 @@
     "Owner 2026-12-11: \"force adoption\": moved up; Queue A takes it right after the river lines (F-181-T08), the first forced replacement under F-178-T11; the Graph then draws its lines with bx-work-graph's style, the same one bx-river adopts (🧱 Bricks:B-040)",
     "2026-12-12 (Queue A batch 36): skipped again, gaps checked against @voidbrain/bricks 0.23.0. The Graph tab's own stage (web/src/work-graph.ts, about 4,700 lines with web/src/work-graph-layout.ts; the canvas lines, the heads, zoom, move buttons and card marks) is used by the situation tree, matrix, treemap and list layouts, and the browser suites test them by their wg- hooks (workshop-fold, -layouts, -queues, -done-column, -kanban-fit, -working, -verify-column). bx-work-graph 0.23.0 lacks what these need: folding a matrix row or column head (F-164 fold), the To verify Kanban column (WorkGraphKanbanColumn is in-progress, in-pr, planned, done), treemap colour by category and box size by hours or steps (WorkGraphTreemapColorBy is project, area, project-area), and the per-card move earlier/later buttons (a handleTemplate slot exists, no move control). Removing the interim line from F-178 waits on those Bricks pieces (no 🧱 Bricks step records them yet; a Bricks PR is needed, not opened in this batch) and on a plan of small steps. Owner question: adopt layout by layout, list rows first (no folding, no lines), then situation tree, Kanban once bx-work-graph folds heads and has To verify, treemap last; or move the missing pieces into Bricks first and switch the whole Graph tab at once?",
     "2026-12-12 (Queue A batch 42), not started, re-estimated: the gaps the batch 36 note named are now in 🧱 Bricks 0.26.0 (bx-work-graph has matrixFolded and foldChange, showToVerify, treemapColorBy category and treemapSizeBy hours or steps, movable and move), but the switch itself is far larger than one batch: the Graph tab's own stage is web/src/work-graph.ts (4,702 lines) and web/src/work-graph-layout.ts (755 lines), and 67 browser suites reach it by its wg- hooks (wg-node, wg-layout-*, wg-tm, wg-row and others). Option A (owner \"a a\": switch the whole Graph at once) leaves no coherent part to land alone, and this batch had the context for neither the switch nor its suites, so nothing was pushed. Re-estimate: about 24 agent hours (Not a measurement), in about six sittings on one branch that lands once, when every suite passes: (1) map each NERV card mark and control to bx-work-graph or bx-step-card inputs (search marks in titles, the List row recap, start tooltips, working and queue marks, waiting stripes, the Eva skin) and record any Bricks gap as a 🧱 Bricks step; (2) situation tree and lines; (3) Kanban with fold and To verify; (4) treemap; (5) list rows; (6) remove the stage, work-graph-layout.ts's replaced parts, their unit tests and the F-178 interim line, and move each suite's hooks to bx-work-graph's with a named reason. Owner question: is one branch landed once, over about six batches, what \"switch the whole Graph at once\" meant, or should the step be split into one step per sitting with dependsOn so the Workshop order shows each?",
-    "Owner 2026-12-12 in chat, asked how to build option A (\"switch the whole Graph at once\") now that it is about 24 h over six sittings: \"a1\": one long-lived branch (graph/bricks-switch) built over the six sittings, merging origin/main after each, landed once when every Graph browser suite passes; nothing lands in between, so the tab never mixes NERV and Bricks drawing"
+    "Owner 2026-12-12 in chat, asked how to build option A (\"switch the whole Graph at once\") now that it is about 24 h over six sittings: \"a1\": one long-lived branch (graph/bricks-switch) built over the six sittings, merging origin/main after each, landed once when every Graph browser suite passes; nothing lands in between, so the tab never mixes NERV and Bricks drawing",
+    "2026-12-15, closed as superseded by F-235-T01, F-235-T02, F-235-T03, F-235-T04, F-235-T05, F-235-T06 (Owner 2026-12-15 in chat: \"split both\"): the same acceptance in six sittings (the owner answered the batch 42 question: one step per sitting with dependsOn). Nothing was built under this step.",
+    "Original acceptance kept above as the record of what the new steps F-235-T01 to F-235-T06 cover."
   ],
   "dependsOn": [
     "F-164-T46",
@@ -50,13 +52,14 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "24 h agent",
+    "estimate": "0 remaining (superseded)",
     "basis": "Re-estimated 2026-12-12 (Queue A batch 42) from the stage size and the 67 browser suites that reach it. Not a measurement.",
-    "reviewed": "2026-12-12",
-    "agentHours": 24,
+    "reviewed": "2026-12-15",
+    "agentHours": 0,
     "baselineAgentHours": 3,
     "estimateAgentHours": 24
   },
+  "category": "code",
   "areas": [
     "workshop-and-planning"
   ],

@@ -39,6 +39,7 @@
     "reviewed": "2026-12-07",
     "agentHours": 2
   },
+  "category": "code",
   "areas": [
     "ci-and-tests"
   ],

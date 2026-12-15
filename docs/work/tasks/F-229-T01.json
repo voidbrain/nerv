@@ -1,0 +1,48 @@
+{
+  "version": 1,
+  "id": "F-229-T01",
+  "parent": "F-229",
+  "title": "Bearer token for a url MCP server, kept out of config.json",
+  "goal": "Bearer token for a url MCP server, kept out of config.json",
+  "status": "planned",
+  "acceptance": [
+    "A url MCP server can carry a bearer token kept outside Git and outside config.json (a secret file or the keychain, like the other NERV secrets), set once by one command; NERV sends it on every call to that server only, never logs or shows it; a test across the join with a fake MCP server that requires the header (401 without it, tools listed with it).",
+    "2026-12-15 (Queue RED, #1700): check:pr-record failed (the PR was named in no record: now in this step's prs); Windows failed in test/mcp-token.test.ts on the 0600 file-mode checks, which Windows cannot keep: they run on macOS and Linux only, as test/device-pairing.test.ts. Merged main.",
+    "2026-12-15 (Queue RED, #1700): merged main; src/runtime.ts imports this PR's connectWithToken beside main's AlertPoller (main's only connectMcp call is the one this PR replaced)."
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "3 h agent",
+    "basis": "Estimated 2026-12-14 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-14",
+    "agentHours": 3
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 1696,
+      "note": "record"
+    },
+    {
+      "pr": 1700,
+      "note": "implementation"
+    }
+  ],
+  "areas": [
+    "grover-alerts"
+  ]
+}

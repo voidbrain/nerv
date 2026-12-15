@@ -22,11 +22,16 @@ export interface AcceptedFinding {
   review: string;
   text: string;
   evidence: string | null;
+  /** F-166-T36: how its adoption is measured at the review's next run, and the run day it was found in. */
+  measure?: Measure;
+  skill?: string;
+  last?: string;
 }
 
 import { GAP_KEY } from './gap-decisions.ts';
 import { FINDING_KEY } from './finding-decisions.ts';
 import { SEND_LIMITS } from './finding-send.ts';
+import { parseMeasure, RUN_DAY, type Measure } from './review-marks.ts';
 
 const REPO = /^[a-z][a-z0-9-]{0,39}$/;
 const CONTROL = /[\u0000-\u001f\u007f]/;
@@ -63,6 +68,8 @@ export function parseNewRecordRequest(value: unknown): NewRecordRequest {
   return { repo: v.repo, title, gap: { key: g.key, evidence: g.evidence.trim().replace(/\s+/g, ' ') } };
 }
 
+const ITEM_KEYS = ['key', 'review', 'text', 'evidence', 'measure', 'skill', 'last'];
+
 /** F-166-T18: one panel's accepted findings, 1 to SEND_LIMITS.accepted, each named by its key, within the shared limits. */
 function parseFindings(value: unknown): AcceptedFinding[] {
   const bad = (why: string) => new Error(`findings ${why}.`);
@@ -70,8 +77,8 @@ function parseFindings(value: unknown): AcceptedFinding[] {
     throw bad(`lists 1 to ${SEND_LIMITS.accepted} accepted findings`);
   return value.map((f: unknown) => {
     const x = f as Record<string, unknown> | null;
-    if (!x || typeof x !== 'object' || Object.keys(x).some((k) => !['key', 'review', 'text', 'evidence'].includes(k)))
-      throw bad('items take key, review, text and evidence');
+    if (!x || typeof x !== 'object' || Object.keys(x).some((k) => !ITEM_KEYS.includes(k)))
+      throw bad('items take key, review, text, evidence and optionally measure, skill and last');
     if (typeof x.key !== 'string' || !FINDING_KEY.test(x.key)) throw bad('items name a finding by its key');
     if (typeof x.review !== 'string' || !REPO.test(x.review)) throw bad('items name their review');
     const text = typeof x.text === 'string' ? x.text.trim().replace(/\s+/g, ' ') : '';
@@ -82,7 +89,12 @@ function parseFindings(value: unknown): AcceptedFinding[] {
       (typeof evidence !== 'string' || !evidence.trim() || evidence.length > SEND_LIMITS.evidence)
     )
       throw bad('evidence is a path, a URL or null');
-    return { key: x.key, review: x.review, text, evidence: evidence === null ? null : evidence.trim() };
+    const item = { key: x.key, review: x.review, text, evidence: evidence === null ? null : evidence.trim() };
+    if (x.measure === undefined && x.skill === undefined && x.last === undefined) return item;
+    const { measure, skill } = parseMeasure(x.measure, x.skill);
+    if (!measure || typeof x.last !== 'string' || !RUN_DAY.test(x.last))
+      throw bad('items measured name a measure and their run day, last');
+    return { ...item, measure, ...(skill ? { skill } : {}), last: x.last };
   });
 }
 

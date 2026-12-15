@@ -557,6 +557,11 @@ export type LiveIndexRecordView =
       nextAction: { day: string | null; text: string } | null;
       /** F-164-T10: a step's acceptance list, for the panel's checklist; empty for a record. */
       acceptance?: string[];
+      /** F-208-T01: a record's problem, the first sentence of its Issue; null for a step. */
+      problem?: string | null;
+      /** F-208-T01: an owner step's text to paste and its decision options; empty for a record. */
+      paste?: string[];
+      options?: string[];
     }
   /** F-196-T01: `failed` when the index did not answer, so the service serves its last good copy. */
   | { state: 'missing'; reason: string; failed?: true };
@@ -586,6 +591,43 @@ export function acceptanceOf(json: string): string[] {
   } catch {
     return [];
   }
+}
+
+/** F-164-T11: an open proposal of a step or record (docs/decisions/workshop-v2.md §7), as record_lookup serves it. */
+export interface OpenProposal {
+  id: string;
+  title: string;
+  /** Short Markdown, at most 4,000 characters. */
+  detail: string | null;
+  /** A link: a path relative to `file`, or a web address. */
+  doc: string | null;
+  /** The file the proposals block was read from. */
+  file: string;
+}
+/** F-164-T11: an open proposal for the task panel, its detail rendered. */
+export type ProposalView = Omit<OpenProposal, 'detail'> & { detailHtml: string | null };
+/** F-164-T11: a step's open proposals, or why they cannot be read (`failed`: the service answers its last good copy). */
+export type LiveIndexProposalsView =
+  { state: 'ready'; proposals: ProposalView[] } | { state: 'missing'; reason: string; failed?: true };
+
+/**
+ * F-164-T11: the open proposals in a record_lookup answer (coordinator:F-042-T01): at most 40; one with a field of the
+ * wrong type is left out. A decided or postponed one is not open (Accept, Decline, Postpone are F-220).
+ */
+export function openProposalsOf(value: unknown): OpenProposal[] {
+  const list = (value as { item?: { proposals?: unknown } | null } | null)?.item?.proposals;
+  if (!Array.isArray(list)) return [];
+  const text = (v: unknown, max: number) => (typeof v === 'string' && v.trim() ? v.trim().slice(0, max) : null);
+  const out: OpenProposal[] = [];
+  for (const p of list as Record<string, unknown>[]) {
+    if (!p || typeof p !== 'object' || p.status !== 'open') continue;
+    const id = text(p.id, 40);
+    const title = text(p.title, 300);
+    const file = text(p.file, 300);
+    if (!id || !title || !file) continue;
+    out.push({ id, title, detail: text(p.detail, 4000), doc: text(p.doc, 500), file });
+  }
+  return out.slice(0, 40);
 }
 
 /** F-164-T10: a PR's page from a step's GitHub source URL (https://github.com/<owner>/<repo>/blob/…); else null. */
