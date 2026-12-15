@@ -506,11 +506,12 @@ export async function readQueueNext(
   options: { home?: string; toolsProcess: () => ProcessClient },
   queues: QueueStore,
   queue: number,
+  named: readonly string[] = [],
 ): Promise<QueueNext> {
   const view = await readLiveIndexGraph(options);
   if (view.state !== 'ready')
     throw new Error(`The live index cannot be read (${'reason' in view ? view.reason : view.state}): nothing frozen.`);
-  return queues.next(queue, view.graph.nodes);
+  return queues.next(queue, view.graph.nodes, new Date(), named);
 }
 
 /** F-170-T15: Confirm batch: the night queue's drafts packed by their hours from `work_graph`; refused unread. */

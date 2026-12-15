@@ -172,7 +172,7 @@ import {
 } from './queue-store.ts';
 import { QueueSupervisor, type StartStepReply } from './queue-supervisor.ts';
 import { readAllowances, workUsageStore } from './usage-allowance.ts';
-import { DEFAULT_QUEUE_RUNNER } from './queue-runs.ts';
+import { DEFAULT_QUEUE_RUNNER, runRows } from './queue-runs.ts';
 import { OpenPrCounts, countOpenPrs, ghList } from './open-prs.ts';
 import type { OpenPrCount } from './queues.ts';
 import type { PrWait } from './queues.ts';
@@ -1767,7 +1767,10 @@ export class Runtime implements StoreApi {
   queueNext(queue: number): Promise<QueueNext> {
     this.orderDrafts();
     const q = (this.queueStore ??= new QueueStore(this.healthDb!));
-    return readQueueNext({ home: this.home, toolsProcess: () => this.toolsProcess() }, q, queue);
+    // F-185-T26: the steps the owner named on the queue's + Queue run go first.
+    const named =
+      runRows(this.forecastSettings().get(), Date.now())[0]!.agents.find((a) => a.queue === queue)?.run?.steps ?? [];
+    return readQueueNext({ home: this.home, toolsProcess: () => this.toolsProcess() }, q, queue, named);
   }
   /** F-170-T15: the queue state, for the night queues' settings and drafts. */
   queues(): QueueStore {

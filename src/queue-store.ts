@@ -11,6 +11,7 @@ import {
   awaitsVerification,
   stepAgentHours,
   freezeBatch,
+  namedSteps,
   OPEN_PR_LIMIT,
   prWait,
   type OpenPrCount,
@@ -441,8 +442,9 @@ export class QueueStore {
    * steps of every other queue's stored batch. Nothing to do while its latest batch is open; an empty plan freezes
    * nothing and says so. F-185-T16: the closed batch's skipped steps go first, in their order, unless the graph no
    * longer lets an agent start them (blocked or parked); a step skipped twice stays out, and the note says why.
+   * F-185-T26: the steps the owner named for the queue (its + Queue run's `steps`) go first, in their order.
    */
-  next(queue: number, nodes: readonly WorkGraphNode[], now = new Date()): QueueNext {
+  next(queue: number, nodes: readonly WorkGraphNode[], now = new Date(), named: readonly string[] = []): QueueNext {
     checkQueue(queue);
     // F-170-T15: a night queue runs only what the owner confirmed (Confirm batch), never a batch planned for it.
     if (this.night(queue))
@@ -459,6 +461,14 @@ export class QueueStore {
       taken.add(step);
     const carry: string[] = [];
     const notes: string[] = [];
+    const earlier = new Set(
+      (this.db.prepare('SELECT step FROM queue_steps WHERE queue = ?').all(queue) as { step: string }[]).map(
+        (r) => r.step,
+      ),
+    );
+    const first = namedSteps(named, nodes, { taken, earlier });
+    notes.push(...first.skipped);
+    first.steps.forEach((s) => taken.add(s));
     const before = last && last.batch > 1 ? this.current(queue, last.batch - 1) : null;
     const node = new Map(nodes.map((n) => [n.id, n]));
     for (const s of last?.steps ?? []) {
@@ -474,16 +484,17 @@ export class QueueStore {
       else carry.push(s.step);
     }
     carry.forEach((s) => taken.add(s));
+    const lead = [...first.steps, ...carry];
     // B-323: a step awaiting verification (merged, only its closing left) is not work to freeze; the river still shows it.
     const open = nodes.filter((n) => !awaitsVerification(n));
     // F-185-T23: capped by calibrated agent hours (the ratio of actual to estimated hours the forecast measures).
     const ratio = measuredSpeed(nodes, now.getTime()).medianRatio;
-    const carried = carry.reduce((sum, id) => sum + (node.get(id) ? stepAgentHours(node.get(id)!) : 1) * ratio, 0);
+    const carried = lead.reduce((sum, id) => sum + (node.get(id) ? stepAgentHours(node.get(id)!) : 1) * ratio, 0);
     const fresh =
-      carry.length && carried >= BATCH_HOURS
+      lead.length && carried >= BATCH_HOURS
         ? []
-        : freezeBatch(open, { taken, size: BATCH_SIZE - carry.length, hours: BATCH_HOURS - carried, ratio });
-    const steps = [...carry, ...fresh];
+        : freezeBatch(open, { taken, size: BATCH_SIZE - lead.length, hours: BATCH_HOURS - carried, ratio });
+    const steps = [...lead, ...fresh];
     const said = notes.length ? ` ${notes.join('; ')}.` : '';
     if (!steps.length) return { frozen: false, batch: last, note: `no step can start now: nothing frozen.${said}` };
     const batch = this.freeze(queue, steps, now);

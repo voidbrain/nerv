@@ -1041,7 +1041,11 @@ export class RiverView {
       }),
       ...laterRuns(this.store.saved(), this.now).map((r, i) => ({
         name: this.queueName(names.length + i + 1),
-        start: this.t().qfStarts.replace('{when}', this.when(r.start as number)),
+        // F-185-T26: the steps the owner named for it, before it starts.
+        start: [
+          this.t().qfStarts.replace('{when}', this.when(r.start as number)),
+          ...(r.steps ? [this.t().rvRunFirst.replace('{steps}', r.steps.join(', '))] : []),
+        ].join(' · '),
       })),
     ];
   }

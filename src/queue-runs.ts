@@ -67,7 +67,7 @@ export function stepRunner(step: string | null, run: QueueRun | null, fallback: 
 }
 
 /** What a refused queue run got wrong; the + Queue form says it in the page's language (F-185-T24). */
-export type QueueRunProblem = 'shape' | 'runner' | 'model' | 'start' | 'until' | 'runs' | 'parallel';
+export type QueueRunProblem = 'shape' | 'runner' | 'model' | 'start' | 'until' | 'runs' | 'parallel' | 'steps';
 
 /** A refused queue run: its message in English for the API, its problem and values for the form's words. */
 export class QueueRunError extends Error {
@@ -80,6 +80,7 @@ export class QueueRunError extends Error {
     until: 'qfErrUntil',
     runs: 'qfErrRuns',
     parallel: 'qfErrParallel',
+    steps: 'qfErrSteps',
   } as const;
   readonly problem: QueueRunProblem;
   readonly values: Readonly<Record<string, string>>;
@@ -99,7 +100,13 @@ export interface QueueRun {
   /** "now", or when it starts (epoch ms). */
   start: 'now' | number;
   until?: RunUntil;
+  /** F-185-T26: the steps it runs first, in their order: a bare step ID or repo:ID; then the Workshop order. */
+  steps?: string[];
 }
+
+/** F-185-T26: at most this many named steps on one queue. */
+export const MAX_NAMED_STEPS = 20;
+const STEP_ID = /^(?:[a-z][a-z0-9-]*:)?[BF]-\d{3}-T\d{2}$/;
 
 /** At most this many queues run in parallel (the forecast settings' range). */
 export const MAX_QUEUES = 8;
@@ -125,12 +132,12 @@ export function modelChoice(runner: Runner, runs: readonly QueueRun[], named?: s
 
 const isTime = (v: unknown): v is number => Number.isInteger(v) && (v as number) > 0;
 
-const RUN_KEYS = new Set(['runner', 'model', 'start', 'until']);
+const RUN_KEYS = new Set(['runner', 'model', 'start', 'until', 'steps']);
 
 function parseRun(value: unknown): QueueRun {
   const v = value as Record<string, unknown> | null;
   if (!v || typeof v !== 'object' || Array.isArray(v) || Object.keys(v).some((k) => !RUN_KEYS.has(k)))
-    throw new QueueRunError('shape', 'A queue run takes runner, model, start and until.');
+    throw new QueueRunError('shape', 'A queue run takes runner, model, start, until and steps.');
   if (!RUNNERS.includes(v.runner as Runner))
     throw new QueueRunError('runner', `runner is one of ${RUNNERS.join(', ')}.`, { list: RUNNERS.join(', ') });
   const runner = v.runner as Runner;
@@ -157,6 +164,20 @@ function parseRun(value: unknown): QueueRun {
     else if (keys.length === 1 && keys[0] === 'at' && isTime(u!.at) && (v.start === 'now' || u!.at > v.start))
       run.until = { at: u!.at as number };
     else throw new QueueRunError('until', 'until is a number of steps, from 1 to 1000, or a time after the start.');
+  }
+  if (v.steps !== undefined) {
+    const steps = v.steps;
+    if (
+      !Array.isArray(steps) ||
+      steps.length < 1 ||
+      steps.length > MAX_NAMED_STEPS ||
+      new Set(steps).size !== steps.length ||
+      steps.some((x) => typeof x !== 'string' || !STEP_ID.test(x))
+    )
+      throw new QueueRunError('steps', `steps lists 1 to ${MAX_NAMED_STEPS} different step IDs, e.g. F-191-T15.`, {
+        n: String(MAX_NAMED_STEPS),
+      });
+    run.steps = steps as string[];
   }
   return run;
 }
