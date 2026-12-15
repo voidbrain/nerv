@@ -28,6 +28,44 @@ export function runnerModels(runner: Runner): readonly string[] {
   return MODELS[runner];
 }
 
+/** F-185-T04: the coding job agent a runner starts; null for antigravity, which has no headless job adapter. */
+export function runnerAgent(runner: Runner): 'claude' | 'codex' | 'opencode' | null {
+  return ({ claude: 'claude', codex: 'codex', 'opencode-local': 'opencode', antigravity: null } as const)[runner];
+}
+
+/** F-185-T04: a runner and one of its models. */
+export interface RunnerChoice {
+  runner: Runner;
+  model: string;
+}
+
+/** F-185-T04: config.json `queueRunner` when absent: the runner a queue job takes when nothing else names one. */
+export const DEFAULT_QUEUE_RUNNER: RunnerChoice = { runner: 'claude', model: 'default' };
+
+/** F-185-T04: config.json `queueRunner`, checked: a runner from the list and a model it offers. */
+export function validateQueueRunner(value: unknown): RunnerChoice {
+  const v = value as Record<string, unknown> | null;
+  if (!v || typeof v !== 'object' || Array.isArray(v) || Object.keys(v).some((k) => k !== 'runner' && k !== 'model'))
+    throw new Error('queueRunner takes runner and model, e.g. {"runner": "claude", "model": "default"}.');
+  if (!RUNNERS.includes(v.runner as Runner)) throw new Error(`queueRunner: runner is one of ${RUNNERS.join(', ')}.`);
+  const runner = v.runner as Runner;
+  if (typeof v.model !== 'string' || !runnerModels(runner).includes(v.model))
+    throw new Error(`queueRunner: ${runner} offers: ${runnerModels(runner).join(', ')}.`);
+  return { runner, model: v.model };
+}
+
+/**
+ * F-185-T04: the runner a queue job takes for a step: the step's own runner (F-185-T03) when it is one of
+ * {@link RUNNERS}, else the queue's + Queue run, else config `queueRunner`. The model is the queue's or the default's
+ * when its runner is the same, else the runner's default.
+ */
+export function stepRunner(step: string | null, run: QueueRun | null, fallback: RunnerChoice): RunnerChoice {
+  const base = run ? { runner: run.runner, model: run.model } : fallback;
+  if (!RUNNERS.includes(step as Runner) || step === base.runner) return base;
+  const runner = step as Runner;
+  return { runner, model: fallback.runner === runner ? fallback.model : 'default' };
+}
+
 /** What a refused queue run got wrong; the + Queue form says it in the page's language (F-185-T24). */
 export type QueueRunProblem = 'shape' | 'runner' | 'model' | 'start' | 'until' | 'runs' | 'parallel';
 
