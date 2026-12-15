@@ -2,12 +2,12 @@
   "version": 1,
   "id": "F-174-T19",
   "parent": "F-174",
-  "title": "Coding page: schema diagram and result charts",
+  "title": "Coding page: schema diagram of a database",
   "goal": "Coding page: schema diagram and result charts",
   "status": "planned",
   "acceptance": [
     "Owner 2026-12-15 in chat, on the Coding page: \"db connect, query, view tables, visual (tables, lines)\"",
-    "Tables as boxes with their columns, foreign keys as lines, laid out automatically, click a table to browse it; a result's two chosen columns as a line chart (Bricks bx-line-chart); Bricks first (diagram part)"
+    "Owner 2026-12-15, asked whether \"visual (tables, lines)\" meant a schema diagram or line charts of query results: \"the diagram\". Tables as boxes with their columns, foreign keys as lines, laid out automatically, click a table to browse it; no result charts. Bricks first (diagram part); browser test with axe"
   ],
   "dependsOn": [
     "F-174-T18"
@@ -36,5 +36,6 @@
   "prs": [],
   "areas": [
     "coding-agents"
-  ]
+  ],
+  "hours": null
 }
