@@ -16,6 +16,7 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { spawnSync } from 'node:child_process';
 import { describe, it } from 'node:test';
 import { applyService, planService } from '../src/node-lifecycle-execution.ts';
 import { serviceFixture } from './mac-service-fixture.ts';
@@ -242,6 +243,21 @@ describe('B-169-T03 doctor checks the nerv command', { skip: process.platform ==
       const r = t.check(`${nvm}:${t.bin}`);
       assert.ok(!r.ok && r.warning.includes(join(nvm, 'nerv')), JSON.stringify(r));
       assert.ok(!r.ok && r.fix === `export PATH="${t.bin}:$PATH"`, JSON.stringify(r));
+    } finally {
+      rmSync(t.userHome, { recursive: true, force: true });
+    }
+  });
+  it('the fix it names works: `service launcher` writes the launcher the check then passes', async () => {
+    const t = await setup();
+    try {
+      const { launcherCheck } = (await import('../src/service.ts')) as unknown as {
+        launcherCheck: (platform: string, context: CheckContext) => Check;
+      };
+      const env = { ...process.env, HOME: t.userHome, NERV_HOME: t.context.home, NERV_PORT: '4429' };
+      const r = spawnSync(process.execPath, ['src/cli.ts', 'service', 'launcher'], { env, encoding: 'utf8' });
+      assert.equal(r.status, 0, r.stderr);
+      const context = { ...t.context, source: process.cwd(), node: process.execPath, pathEnv: t.bin };
+      assert.deepEqual(launcherCheck(process.platform, context), { ok: true, path: t.launcher });
     } finally {
       rmSync(t.userHome, { recursive: true, force: true });
     }
