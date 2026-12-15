@@ -125,7 +125,14 @@ describe('B-118 test timing reporter', () => {
 
     const printed = spawnSync(process.execPath, ['tools/test-timing-reporter.mjs', f.log], { encoding: 'utf8' });
     assert.match(printed.stdout, /^3 files finished; .* wall \d+ s\.\n/);
-    const order = done.map((d) => d.file.split('/').pop()?.replace(/\./g, '\\.')).join('\\n.*');
+    const order = done
+      .map((d) =>
+        d.file
+          .split('/')
+          .pop()
+          ?.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'),
+      )
+      .join('\\n.*');
     assert.match(printed.stdout, new RegExp('s {2}.*' + order));
   });
 
