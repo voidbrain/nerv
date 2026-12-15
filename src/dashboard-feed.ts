@@ -63,7 +63,16 @@ export class DashboardFeed {
     try {
       const revision = await this.revision();
       if (!/^\d+:\d+$/.test(revision)) throw new Error('Invalid dashboard revision.');
-      const hashes = await this.hashes(revision);
+      // Review of #1795: a failed page read closes the narrowing streams only (they fall back to the poll); a client
+      // that asked for no page reads (the old dashboard) keeps its stream and hears the change.
+      const hashes = await this.hashes(revision).catch(() => {
+        for (const [res, c] of this.clients)
+          if (c.since !== undefined) {
+            res.destroy();
+            this.clients.delete(res);
+          }
+        return new Map<string, Hashes>();
+      });
       for (const [res, c] of this.clients) {
         // Recheck after the asynchronous database read: an expiry/revocation must not receive another notification.
         if (!c.authorized()) {

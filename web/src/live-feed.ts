@@ -80,6 +80,8 @@ export class LiveFeed {
   private pollTimer: unknown = null;
   private retryTimer: unknown = null;
   private readFailures = 0;
+  /** Review of #1795: the parts whose last read failed; the problem clears only once each is read again. */
+  private readonly stale = new Set<DashboardPart>();
   private streamFailures = 0;
 
   constructor(session: Session, fetcher: typeof fetch, timers: FeedTimers, since: string) {
@@ -184,8 +186,11 @@ export class LiveFeed {
           reminders: (history.reminders ?? []).map((r) => ({ id: r.id, title: r.title, due: r.due })),
           recent: (history.recent ?? []).map((r) => ({ id: r.id, title: r.title, due: r.due })),
         });
-      this.problem.set(null);
-      this.readFailures = 0;
+      for (const p of parts) this.stale.delete(p);
+      if (!this.stale.size) {
+        this.problem.set(null);
+        this.readFailures = 0;
+      }
     } catch (e) {
       const status = e instanceof RequestError ? e.status : 0;
       if (status === 401) {
@@ -195,6 +200,7 @@ export class LiveFeed {
         return;
       }
       this.readFailures++;
+      for (const p of parts) this.stale.add(p);
       this.problem.set(
         status === 0
           ? { kind: 'offline' }
@@ -240,7 +246,8 @@ export class LiveFeed {
           const read = readStream(pending, decoder.decode(next.value, { stream: true }));
           pending = read.pending;
           if (read.parts.length) {
-            if (!withRead || this.readFailures) void this.refresh(read.parts);
+            // Review of #1795: after a failed read every page is read again, so no failed page stays stale.
+            if (!withRead || this.readFailures) void this.refresh(this.readFailures ? DASHBOARD_PARTS : read.parts);
             withRead = false;
           }
         }
