@@ -70,6 +70,8 @@ export interface CodingJobPushRequest {
   title: string;
   body?: string;
   remote?: string;
+  /** F-191-T19: the commit the owner approved (the one the card's diff describes); only this commit is pushed. */
+  head: string;
 }
 
 export type CodingJobPrOpener = (opts: {
@@ -85,6 +87,8 @@ export interface CodingJobPushResult {
   branch: string;
   remote: string;
   prUrl: string;
+  /** F-191-T19: the commit SHA pushed; the Ledger keeps it with the approved action, and landing binds to it. */
+  head: string;
 }
 
 /**
@@ -153,7 +157,16 @@ export function pushBranchAndOpenPr(
   if (!branch || !baseBranch || !title) {
     throw new Error('branch, baseBranch, and title are required to push and open a PR.');
   }
-  execFileSync('git', ['-C', worktreePath, 'push', '-u', remote, branch], {
+  const head = request.head.trim();
+  if (!/^[0-9a-f]{40}$/.test(head)) throw new Error('head must be the 40-character commit SHA the card approves.');
+  // F-191-T19: the branch must still be at the approved commit: newer commits were never on the owner's card.
+  const now = branchHead(worktreePath, branch);
+  if (now !== head)
+    throw new Error(
+      `${branch} moved past the approved commit ${head.slice(0, 8)} (now ${now.slice(0, 8)}): nothing was pushed. Open a new PR card for the newer commits.`,
+    );
+  // Push the approved SHA itself, not the branch name; with a SHA source `-u` would set no upstream, so none is asked.
+  execFileSync('git', ['-C', worktreePath, 'push', remote, `${head}:refs/heads/${branch}`], {
     stdio: ['ignore', 'pipe', 'pipe'],
     encoding: 'utf8',
     env: gitCommandEnv(),
@@ -163,7 +176,7 @@ export function pushBranchAndOpenPr(
     if (!prUrl) {
       throw new Error('PR opener did not return a pull request URL.');
     }
-    return { branch, remote, prUrl };
+    return { branch, remote, prUrl, head };
   } catch (e) {
     // B-312: no PR names the pushed branch: delete it from the remote too, then report the opener's error.
     try {
@@ -177,6 +190,15 @@ export function pushBranchAndOpenPr(
     }
     throw e;
   }
+}
+
+/** F-191-T19: the commit a branch points at now. */
+export function branchHead(worktreePath: string, branch: string): string {
+  return execFileSync('git', ['-C', worktreePath, 'rev-parse', '--verify', `refs/heads/${branch}^{commit}`], {
+    stdio: ['ignore', 'pipe', 'pipe'],
+    encoding: 'utf8',
+    env: gitCommandEnv(),
+  }).trim();
 }
 
 function summarizeWorktreeDiff(repoPath: string, worktreePath: string): string {
@@ -535,6 +557,7 @@ export function buildHarnessPushProposal(
     title: string;
     body: string;
     diffSummary: string;
+    head: string;
     remote?: string;
   };
 } {
@@ -550,6 +573,8 @@ export function buildHarnessPushProposal(
         options.body?.trim() ||
         `Applied ${result.templateRepo} @ ${result.templateTag} via ${result.applyProcedurePath}.\nChecks: ${result.testResult.summary}`,
       diffSummary: result.diffSummary,
+      // F-191-T19: the commit the job left on its branch, which the card approves.
+      head: branchHead(result.worktreePath, result.branch),
       ...(options.remote ? { remote: options.remote } : {}),
     },
   };
@@ -565,6 +590,8 @@ export interface JobBranchCommits {
   tip: string;
   /** `git diff --stat` of the branch against the base, for the card. */
   stat: string;
+  /** F-191-T19: the commit that stat describes, which the card approves. */
+  head: string;
 }
 
 /**
@@ -590,5 +617,6 @@ export function jobBranchCommits(repo: AllowedCodingRepo, branch: string): JobBr
     // for-each-ref, not log: log honours log.showSignature and gpg.program from the shared config a job can write.
     tip: run(['for-each-ref', '--format=%(subject)', ref]),
     stat: run(['diff', '--stat', `${base}...${ref}`]),
+    head: run(['rev-parse', '--verify', `${ref}^{commit}`]),
   };
 }
