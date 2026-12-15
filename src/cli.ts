@@ -1049,8 +1049,8 @@ try {
           if (kaji) {
             const link = kaji;
             // F-121-T04: a print request sends the part to the slicing base (`prints.slicer`) over this line.
-            runtime.useRemotePrint((pending) =>
-              completeRemotePrint(home, pending, (base, message) => link.sendPartTransfer(base, message)),
+            runtime.useRemotePrint((pending, content) =>
+              completeRemotePrint(home, pending, (base, message) => link.sendPartTransfer(base, message), content),
             );
             runtime.setRemoteSortie(
               (baseId, sortieId) =>
