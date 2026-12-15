@@ -123,6 +123,8 @@ export const communicationGraph = [
       'inbox.brief',
       'inbox.lastBrief',
       'inbox.notice',
+      'alerts.ingest',
+      'alerts.reads',
       'inbox.page',
       'approvals.pending',
       'approvals.pendingIds',
