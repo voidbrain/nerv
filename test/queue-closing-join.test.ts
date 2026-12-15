@@ -315,7 +315,7 @@ describe('F-185-T14 the join: the next batch is frozen by the service once the b
         step('alpha:F-001-T02', 2),
         step('alpha:F-001-T05', 5),
         step('alpha:F-001-T06', 6, { state: 'blocked', agentReady: false }),
-        step('alpha:F-001-T07', 7, { state: 'done', status: 'closed' }),
+        step('alpha:F-001-T07', 7, { state: 'done', status: 'closed', agentReady: false }),
         step('alpha:F-001-T09', 9),
         step('beta:F-001-T05', 10),
       ];

@@ -109,7 +109,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         await evaluate(
           `(() => { const s = document.querySelector('[data-testid="rv-model-select"] select'); s.value = 'gemini-4-neon-medium'; s.dispatchEvent(new Event('change', { bubbles: true })); })()`,
         );
-        await evaluate(`document.querySelector('[data-testid="rv-model-save"]').click()`);
+        await evaluate(`document.querySelector('[data-testid="rv-model-save"] button').click()`);
         await until(`!document.querySelector('[data-testid="rv-model-select"]')`, 5000);
         await until(
           `[...document.querySelectorAll('[data-testid="rv-run-agent"]')].some((r) => r.textContent.includes('gemini-4-neon-medium'))`,
