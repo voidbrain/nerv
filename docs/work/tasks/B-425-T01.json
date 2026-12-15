@@ -1,0 +1,37 @@
+{
+  "version": 1,
+  "id": "B-425-T01",
+  "parent": "B-425",
+  "title": "Show note fragments in the task panel and step recap once record_document serves them",
+  "goal": "Show note fragments in the task panel and step recap once record_document serves them",
+  "status": "planned",
+  "acceptance": [
+    "The task panel record and the recap next action show the newest note fragment first, from a record_document answer that carries the fragments (a test across record_document's answer and nextActionOf / the panel)."
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "2 h agent",
+    "basis": "Estimated 2026-12-15 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-15",
+    "agentHours": 2
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "workshop-and-planning"
+  ]
+}

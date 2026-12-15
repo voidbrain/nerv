@@ -90,6 +90,14 @@
 - **Live views** (B-145): render once, then update only the values that changed (`setText`, `setAttr`, `patchHTML` in `dashboard.js`); lists are keyed rows (`data-key` or `id`): add, remove, move or patch a row, never rebuild the list; no innerHTML on a polled section after its first render. Markup built from data is escaped with `esc`. New UI goes in the Angular workspace (F-130), not the dashboard.
 - **Module-owned cards** (F-159): a card that belongs to a module (an MCP server or a built-in pack: the live index card, the FPV battery cards) renders inside `@if (modules.shown('<id>'))` (`web/src/modules-panel.ts`), so an off module's card is never created and never polls. The Modules panel uses native checkboxes with `role="switch"` and states the result in words (On / Off, Eva: Connected / Ejected).
 
+## Components
+
+<!-- harness: one short entry per shared component: what it is for, its source file, its variants, what not to do. Each entry is a file of its own, docs/style-guide/entries/<slug>.md holding one list item (`npm run new -- style-entry --name N --text T`), so parallel PRs that add or change entries do not edit the same file; they show at the line below in name order, and `npm run new -- style-guide` prints the guide with them. Split a long one into docs/style-guide/<Component>.md. -->
+
+Component entries live one per file in `docs/style-guide/entries/`; `npm run new -- style-guide` prints this guide with them in place of the line below.
+
+<!-- style-entries -->
+
 ## UI families
 
 <!-- harness: a project with UI. One row per family of drawn things: a step or item, a group of them, a panel, a side panel or dialog, a table, a chart, a status mark. Name the one shared part that draws it (the shared library's part first, else this project's), its sizes or variants, and any project-local exception with its reason (also in the work's record). The audit's code area reads this list; a shared library keeps its own list, which consuming projects point at. A project without UI deletes this section. -->
