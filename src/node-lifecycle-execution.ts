@@ -187,7 +187,7 @@ export const handler = () =>
   );
 export const object = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
 export const hostKind = (host: ServiceHost): ServiceKind => host.kind ?? 'mac-service';
-const platformOf = (kind: ServiceKind): 'darwin' | 'linux' | 'win32' =>
+export const platformOf = (kind: ServiceKind): 'darwin' | 'linux' | 'win32' =>
   kind === 'windows-service' ? 'win32' : kind === 'linux-service' ? 'linux' : 'darwin';
 export const definition = (c: ServiceContext, kind: ServiceKind = 'mac-service', overridePath?: string) =>
   overridePath ??

@@ -9,8 +9,10 @@ import { EvaJobs } from '../src/eva-jobs.ts';
 import type { WorkGraphNode } from '../src/live-index.ts';
 import { DEFAULT_QUEUE_RUNNER, type QueueRun } from '../src/queue-runs.ts';
 import { approveStartBatch, QUEUE_PROMPT, type StartBatchCard } from '../src/queue-start.ts';
+import type { JobEndCause } from '../src/queue-grants.ts';
 import { QueueStore } from '../src/queue-store.ts';
-import { QueueSupervisor, type StartStepReply } from '../src/queue-supervisor.ts';
+import { QueueSupervisor, type QueueSupervisorDeps, type StartStepReply } from '../src/queue-supervisor.ts';
+import type { AllowanceSnapshot } from '../src/usage-allowance.ts';
 
 const node = (id: string, extra: Partial<WorkGraphNode> = {}): WorkGraphNode =>
   ({
@@ -49,6 +51,7 @@ function harness(
     runs?: QueueRun[];
     language?: 'en' | 'it';
     note?: (ref: string) => string | undefined;
+    allowances?: AllowanceSnapshot[];
   } = {},
 ) {
   const db = new DatabaseSync(':memory:');
@@ -69,10 +72,11 @@ function harness(
       return { approvalId: id, outcome: 'approval', reason: 'Pattern Blue always needs the owner.' };
     },
   };
-  const starts: { queue: number; batch: number; step: string; approval: string }[] = [];
+  const starts: { queue: number; batch: number; step: string; approval: string; retry?: boolean }[] = [];
+  const notes: string[] = [];
   let startFails: string | null = null;
   const nodes = options.nodes ?? [node(A1), node(A2), node(B1), node(B2)];
-  const supervisor = new QueueSupervisor({
+  const deps: QueueSupervisorDeps = {
     db,
     settings: () => settings,
     nodes: async () => nodes,
@@ -85,25 +89,36 @@ function harness(
     act: (action) => fakes.act(action),
     startStep: async (p): Promise<StartStepReply> => {
       starts.push(p);
-      if (startFails) return { state: 'failed', reason: startFails };
       const grant = queues.grants.get(p.queue, p.batch)!;
       const card = cards.find((c) => c.id === p.approval)!.args;
       const entry = card.steps.find((s) => s.step === p.step)!;
       const jobId = `job-${starts.length}`;
       const claim = queues.grants.claimJob({ ...p, runner: entry.runner, model: entry.model, round: grant.round });
+      // As queue.startStep does: a start that throws leaves a failed row with the reason.
+      if (startFails) {
+        queues.grants.endJob(claim, 'failed', startFails);
+        return { state: 'failed', reason: startFails };
+      }
       queues.grants.setJobId(claim, jobId);
       return { state: 'running', jobId };
     },
+    notify: (message) => notes.push(message),
+    allowances: () => options.allowances ?? [],
     now: () => clock,
-  });
+  };
+  const supervisor = new QueueSupervisor(deps);
   const approve = (i: number) =>
     approveStartBatch(
       { grants: queues.grants, queues, count: settings.queues ?? 0 },
       cards[i]!.args as unknown as Record<string, unknown>,
       cards[i]!.id,
     );
-  const endJob = (jobId: string, state: 'ended' | 'failed' = 'ended') =>
-    queues.grants.endJob(jobId, state, 'invented outcome');
+  const endJob = (
+    jobId: string,
+    state: 'ended' | 'failed' = 'ended',
+    reason = 'invented outcome',
+    end: { cause?: JobEndCause; resetAt?: string } = {},
+  ) => queues.grants.endJob(jobId, state, reason, clock, end);
   return {
     db,
     queues,
@@ -112,6 +127,8 @@ function harness(
     decisions,
     fakes,
     starts,
+    notes,
+    deps,
     supervisor,
     approve,
     endJob,
@@ -276,7 +293,8 @@ describe('F-185-T04 QueueSupervisor: starting steps', () => {
     await h.supervisor.tick();
     h.approve(0);
     await h.supervisor.tick();
-    h.endJob('job-1', 'failed');
+    // F-221-T01 changed this deliberately: a failed job is retried once (below); a job that ended is not.
+    h.endJob('job-1');
     await h.supervisor.tick();
     await h.supervisor.tick();
     assert.equal(h.starts.length, 1);
@@ -403,5 +421,226 @@ describe('F-185-T04 QueueSupervisor: starting steps', () => {
       runner: 'opencode-local',
       model: 'gemma4:26b',
     });
+  });
+});
+
+describe('F-221-T01 QueueSupervisor: run failures (F-164-T92)', () => {
+  const approved = async (h: ReturnType<typeof harness>, steps = [A1, A2]) => {
+    h.queues.freeze(1, steps);
+    await h.supervisor.tick();
+    h.approve(0);
+    await h.supervisor.tick();
+  };
+
+  it('a runner that cannot start makes the queue Stuck, keeps its step open and tells the inbox once', async () => {
+    const h = harness({ queues: 1 });
+    await approved(h);
+    h.endJob('job-1', 'failed', 'setup: claude is not installed or not on PATH (claude)');
+    for (let i = 0; i < 3; i++) await h.supervisor.tick();
+    assert.equal(h.starts.length, 1, 'a Stuck queue starts nothing, not even its next step');
+    assert.equal(h.status(1).state, 'stuck');
+    assert.match(h.status(1).wait!, /claude is not installed/);
+    assert.equal(h.queues.current(1)!.steps.find((s) => s.step === A1)!.state, 'open');
+    assert.equal(h.notes.length, 1);
+    assert.match(h.notes[0]!, /^Queue A is stuck on alpha:F-001-T01: claude is not installed/);
+    assert.match(h.notes[0]!, /claude --version/);
+  });
+
+  it('a start that fails is a run failure too: from the runner error to Stuck and one message, in Italian', async () => {
+    const h = harness({ queues: 1, language: 'it' });
+    h.queues.freeze(1, [A1]);
+    await h.supervisor.tick();
+    h.approve(0);
+    h.failStarts('claude exit 1: Invalid API key · Please run /login');
+    await h.supervisor.tick();
+    await h.supervisor.tick();
+    assert.equal(h.starts.length, 1);
+    assert.equal(h.status(1).state, 'stuck');
+    assert.equal(h.notes.length, 1);
+    assert.match(h.notes[0]!, /^La coda A è bloccata su alpha:F-001-T01: claude non ha un accesso attivo/);
+    assert.match(h.notes[0]!, /claude \/login/);
+  });
+
+  it('a crash is retried once in a fresh session, then the queue is Stuck with the log’s last lines', async () => {
+    const h = harness({ queues: 1 });
+    await approved(h);
+    h.endJob('job-1', 'failed', 'claude exit 1: invented first crash');
+    await h.supervisor.tick();
+    assert.deepEqual(h.starts[1], { queue: 1, batch: 1, step: A1, approval: 'ap-1', retry: true });
+    assert.equal(h.notes.length, 0);
+    h.endJob('job-2', 'failed', 'invented line 1\nclaude exit 1: invented second crash');
+    await h.supervisor.tick();
+    await h.supervisor.tick();
+    assert.equal(h.starts.length, 2, 'nothing retries in a loop');
+    assert.equal(h.status(1).state, 'stuck');
+    assert.equal(h.notes.length, 1);
+    assert.match(h.notes[0]!, /invented second crash/);
+  });
+
+  it('a usage limit waits for the provider’s reset with no message, then resumes the step on its own', async () => {
+    const reset = '2030-01-08T12:00:00.000Z';
+    const h = harness({
+      queues: 1,
+      allowances: [
+        {
+          provider: 'claude',
+          observedAt: '2030-01-08T09:00:00.000Z',
+          buckets: [{ bucket: 'five_hour', usedPercent: 100, windowMinutes: 300, resetsAt: reset }],
+        },
+      ],
+    });
+    await approved(h);
+    h.endJob('job-1', 'failed', 'claude exit 1: Claude AI usage limit reached');
+    await h.supervisor.tick();
+    assert.equal(h.starts.length, 1);
+    assert.equal(h.status(1).state, 'waiting');
+    assert.match(h.status(1).wait!, new RegExp(reset));
+    assert.equal(h.notes.length, 0);
+    h.advance(3 * 3_600_000);
+    await h.supervisor.tick();
+    assert.deepEqual(h.starts[1], { queue: 1, batch: 1, step: A1, approval: 'ap-1', retry: true });
+    assert.equal(h.status(1).state, 'running');
+  });
+});
+
+describe('F-221-T01 review: what the job’s own end says comes first', () => {
+  const approved = async (h: ReturnType<typeof harness>) => {
+    h.queues.freeze(1, [A1, A2]);
+    await h.supervisor.tick();
+    h.approve(0);
+    await h.supervisor.tick();
+  };
+  const reset = '2030-01-08T12:00:00.000Z';
+
+  it('a limited session that resumes itself is never retried by the queue, and nobody is asked to act', async () => {
+    const h = harness({ queues: 1 });
+    await approved(h);
+    h.endJob('job-1', 'failed', 'Coding job job-1 stopped at its usage limit; session sess-1 resumes once', {
+      cause: 'session-resume',
+      resetAt: reset,
+    });
+    await h.supervisor.tick();
+    assert.equal(h.status(1).state, 'waiting');
+    assert.match(h.status(1).wait!, /resumes on its own/);
+    h.advance(4 * 3_600_000);
+    await h.supervisor.tick();
+    await h.supervisor.tick();
+    assert.equal(
+      h.starts.filter((x) => x.step === A1).length,
+      1,
+      'one run of the step: the session’s own resume (in its own worktree); the next step may start',
+    );
+    assert.equal(h.notes.length, 0);
+  });
+
+  it('a job the owner stopped is never retried and sends no message', async () => {
+    const h = harness({ queues: 1 });
+    await approved(h);
+    h.endJob('job-1', 'failed', 'cancelled: Cancelled before completion', { cause: 'cancelled' });
+    await h.supervisor.tick();
+    await h.supervisor.tick();
+    // Stopping one job is not stopping the queue (that is F-164-T93): the next step may start, the stopped one never.
+    assert.equal(h.starts.filter((x) => x.step === A1).length, 1);
+    assert.equal(h.notes.length, 0);
+    assert.notEqual(h.status(1).state, 'stuck');
+  });
+
+  it('the cause on the job row wins over words in the reason (an agent summary saying ENOENT is a crash)', async () => {
+    const h = harness({ queues: 1 });
+    await approved(h);
+    h.endJob('job-1', 'failed', 'failed: tests fail ENOENT fixture', { cause: 'crash' });
+    await h.supervisor.tick();
+    assert.deepEqual(h.starts[1], { queue: 1, batch: 1, step: A1, approval: 'ap-1', retry: true });
+    assert.equal(h.notes.length, 0);
+  });
+
+  it('a Stuck queue’s message is sent once, also across a restart of the supervisor', async () => {
+    const h = harness({ queues: 1 });
+    await approved(h);
+    h.endJob('job-1', 'failed', 'setup: claude is not installed or not on PATH (claude)', { cause: 'runner-missing' });
+    await h.supervisor.tick();
+    assert.equal(h.notes.length, 1);
+    assert.match(h.notes[0]!, /save the queue count/, 'what the owner does today, not a Resume button');
+    assert.doesNotMatch(h.notes[0]!, /Resume/);
+    const notes: string[] = [];
+    const again = new QueueSupervisor({ ...h.deps, notify: (m) => notes.push(m) });
+    await again.tick();
+    await again.tick();
+    assert.equal(notes.length, 0);
+    assert.equal(again.status().find((s) => s.queue === 1)!.state, 'stuck');
+  });
+
+  it('a limit’s reset kept on the job row holds across a restart and after the snapshot no longer shows it', async () => {
+    const h = harness({ queues: 1 });
+    await approved(h);
+    h.endJob('job-1', 'failed', 'claude exit 1: Claude AI usage limit reached', { cause: 'quota', resetAt: reset });
+    const again = new QueueSupervisor({ ...h.deps, allowances: () => [] });
+    await again.tick();
+    assert.equal(again.status().find((s) => s.queue === 1)!.state, 'waiting');
+    assert.equal(h.starts.length, 1);
+    h.advance(3 * 3_600_000);
+    await again.tick();
+    assert.equal(h.starts.length, 2);
+  });
+
+  it('saving the queue count after Stuck asks for a new start card', async () => {
+    const h = harness({ queues: 1 });
+    await approved(h);
+    h.endJob('job-1', 'failed', 'setup: claude is not installed or not on PATH (claude)', { cause: 'runner-missing' });
+    await h.supervisor.tick();
+    assert.equal(h.cards.length, 1);
+    await h.supervisor.saved();
+    assert.equal(h.cards.length, 2);
+  });
+
+  it('a settings save with the same queue count asks again while a queue is Stuck, and only then', async () => {
+    const h = harness({ queues: 1 });
+    h.queues.freeze(2, [B1]);
+    h.settings.queues = 2;
+    await approved(h);
+    const before = h.cards.length;
+    // Runtime.queuesSaved(false): the page saved the same count.
+    await h.supervisor.settingsSaved(false);
+    assert.equal(h.cards.length, before, 'nothing Stuck: an unchanged count is no queue-count save');
+    h.endJob('job-1', 'failed', 'setup: claude is not installed or not on PATH (claude)', { cause: 'runner-missing' });
+    await h.supervisor.tick();
+    assert.equal(h.status(1).state, 'stuck');
+    await h.supervisor.settingsSaved(false);
+    assert.equal(h.cards.length, before + 1);
+    assert.equal(h.cards.at(-1)!.args.queue, 1);
+  });
+});
+
+describe('F-221-T01 queue_jobs columns added in place', () => {
+  it('an old queue_jobs table keeps its rows; the new columns are null; building twice changes nothing', () => {
+    const db = new DatabaseSync(':memory:');
+    db.exec(
+      'CREATE TABLE queue_jobs(queue INTEGER NOT NULL, batch INTEGER NOT NULL, step TEXT NOT NULL, ' +
+        "job_id TEXT PRIMARY KEY, runner TEXT NOT NULL, model TEXT NOT NULL, state TEXT NOT NULL CHECK(state IN ('running','ended','failed','interrupted')), " +
+        'round INTEGER NOT NULL, reason TEXT, started TEXT NOT NULL, ended TEXT)',
+    );
+    db.prepare(
+      "INSERT INTO queue_jobs VALUES(1, 1, ?, 'job-old', 'claude', 'default', 'failed', 1, 'claude exit 1: invented', '2030-01-08T09:00:00.000Z', '2030-01-08T09:10:00.000Z')",
+    ).run(A1);
+    new QueueStore(db);
+    const grants = new QueueStore(db).grants;
+    const [row] = grants.jobs(1, 1);
+    assert.deepEqual(
+      [row!.jobId, row!.state, row!.reason, row!.cause, row!.resetAt, row!.notified],
+      ['job-old', 'failed', 'claude exit 1: invented', null, null, null],
+    );
+  });
+
+  it('a row from before the cause column whose reason says cancelled is a stop, never retried', async () => {
+    const h = harness({ queues: 1 });
+    h.queues.freeze(1, [A1]);
+    await h.supervisor.tick();
+    h.approve(0);
+    await h.supervisor.tick();
+    h.endJob('job-1', 'failed', 'cancelled: Cancelled before completion');
+    await h.supervisor.tick();
+    await h.supervisor.tick();
+    assert.equal(h.starts.length, 1);
+    assert.equal(h.notes.length, 0);
   });
 });

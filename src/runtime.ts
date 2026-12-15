@@ -164,6 +164,7 @@ import { LandingZoneReader, type LandingZoneView, type OwnLanding } from './land
 import { PrStateReader, type PrStateView } from './pr-state.ts';
 import { QueueStore, batchPrWait, type QueueBatch, type QueueNext, type ServedQueueBatch } from './queue-store.ts';
 import { QueueSupervisor, type StartStepReply } from './queue-supervisor.ts';
+import { readAllowances, workUsageStore } from './usage-allowance.ts';
 import { DEFAULT_QUEUE_RUNNER } from './queue-runs.ts';
 import { OpenPrCounts, countOpenPrs, ghList } from './open-prs.ts';
 import type { OpenPrCount } from './queues.ts';
@@ -1801,6 +1802,15 @@ export class Runtime implements StoreApi {
       startStep: (params) => this.nervous.call('queue.startStep', { ...params }) as Promise<StartStepReply>,
       openPrs: this.testOpenPrs ?? ((repo) => countOpenPrs(repo, (a) => ghList(a, 5_000))),
       ...(config()?.queueOpenPrLimit !== undefined ? { prLimit: config()!.queueOpenPrLimit! } : {}),
+      // F-221-T01: a Stuck queue tells the inbox once; a usage limit's reset comes from the allowance snapshots.
+      notify: (message) => void this.notice(message).catch(() => console.error('Queue stuck notice failed.')),
+      allowances: () => {
+        try {
+          return readAllowances(workUsageStore());
+        } catch {
+          return [];
+        }
+      },
     });
     return this.queueSupervisorValue;
   }
@@ -1812,11 +1822,11 @@ export class Runtime implements StoreApi {
       .catch(() => console.error('Queue supervisor tick failed.'));
   }
   /**
-   * F-185-T04: the owner saved the forecast settings: the supervisor ticks at once; only a changed queue count lets a
-   * declined or expired card be asked again.
+   * F-185-T04: the owner saved the forecast settings: the supervisor ticks at once; a changed queue count, or a save
+   * while a queue is Stuck (F-221-T01), lets a refused card be asked again.
    */
   queuesSaved(countChanged: boolean): Promise<void> {
-    return countChanged ? this.queueSupervisor().saved() : this.queueSupervisor().tick();
+    return this.queueSupervisor().settingsSaved(countChanged);
   }
   private stallLedger?: StallLedger;
   private stallTimer?: NodeJS.Timeout;
