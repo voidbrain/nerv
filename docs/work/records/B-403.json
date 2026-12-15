@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "B-403",
+  "kind": "bug",
+  "title": "Browser group F runs past half its time budget on busy CI runners",
+  "priority": "P1",
+  "opened": "2026-12-14",
+  "reviewed": "2026-12-14"
+}

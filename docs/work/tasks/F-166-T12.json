@@ -39,6 +39,7 @@
     "estimateAgentHours": 2,
     "ownerHours": 0
   },
+  "category": "code",
   "dependsOn": [
     "F-166-T10"
   ],

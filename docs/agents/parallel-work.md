@@ -16,43 +16,19 @@ Store one JSON file per task in the configured tasks directory. Fields: `version
 
 ## Landing queue
 
-Parallel agents build in parallel; they land one at a time. Landing several PRs at once multiplies work: each merge puts every other open PR in conflict on the generated views, each update restarts its CI, and the runners and the shared machine fill up, so timing-sensitive tests fail that pass alone (observed 2026-11-23: up to 12 queued CI runs, about N×(N−1)/2 extra runs for N PRs, and failures that passed when rerun alone).
-
-- **Each worktree installs its own dependencies.** Run `npm run deps:install` (`npm ci --prefer-offline`: from the npm cache when it can, so it is quick) in every new worktree, one `node_modules` per worktree; never link `node_modules` from another checkout: a linked install runs this branch against another branch's packages, and an install here deletes the other checkout's modules (the tool refuses a link, F-108-T02, F-117-T01).
-- **Agents stop at ready.** Brief a sub-agent with `npm run new -- brief …` (the standard rules). An agent builds in its own worktree, runs the fast checks and the tests of what it changed, pushes, opens its PR with its evidence and marks it ready. It does not merge it, rerun CI on it or update it from `main` while it waits.
-- **One lander.** One session (or the project's landing script) takes ready PRs in order: updates the next one from `main`, regenerates the generated views (resolving their conflicts by regenerating from all accepted sources, never by keeping one side), runs the slow checks the project requires (full tests, evaluations), lets CI run, reruns a known flake once, and merges when every check passed on a head that is up to date with `main`: checks that ran against an older `main` do not count (`merge-when-green.mjs` updates a PR that is behind and waits for its new checks). Then the next one; by default the lander does this for several ready PRs at once, as a merge train (below). One landing queue per repository (F-141): `merge-when-green.mjs` takes one lock per repository on the machine (`~/.cache/merge-when-green/<owner>@<repo>.lock`, under `$XDG_CACHE_HOME` when set, and the older `<owner>-<repo>.lock` that landers of older releases take, until the next major release), whatever clone, worktree or folder it runs in, and a second lander started meanwhile lands nothing and names the running one's PID, PRs and lock file (exit 10): give it the PRs once it ends, or start one lander with all of them. A lander given one ready PR first takes the repository's other ready or running PRs (with checks) into its train, and names them; a joined PR lands only on the head it joined with, is left to its owner once pending for ten rounds or once the given PRs are settled, and never sets the exit. `--expect <PR>=<sha>` lands a PR only on the head someone approved (or GitHub's update-branch merge of it that the lander asked for).
-- **Merge trains.** The lander lands ready PRs in trains by default: it takes the ready PRs in queue order, up to about 5 (it never waits to fill a train; a train of one is a plain merge), merges each into one branch made from `main` with its own merge commit, regenerates the generated views once, and opens one train PR that names its members. One CI run tests them together; when every check passes the train lands and GitHub marks each member merged. The train PR has no record of its own, so the reconciliation log (`docs/archive/reconciliation-<year>.md`) names it and its members. A failing train is split in halves and each half rerun until the PR that broke it is found; that PR goes back to its owner and the rest land. A PR that conflicts with the train is left out and goes back to its owner too: the lander exits 8 once the rest has landed. The train merges only while each member is still open on the head merged into it; a member closed, made a draft or given a new head meanwhile closes the train unmerged (exit 6). Every failing train is closed and its branch deleted, and a train branch left on the remote by a killed or failed run stops the next run that shares a member (exit 9), as does a push rejected because one appeared meanwhile, until someone removes it: it may be another lander's live train. `node tools/merge-when-green.mjs <PR>…` builds and lands trains of up to 5 by default (`--train N` sets the size), waiting while a listed PR's checks run; `--one` lands the listed PRs one at a time, for exceptions (B-152). Trains are built from the checkout the lander runs in, so run it from a checkout of the repository: outside one, or in a checkout of another repository, it says so and lands the ready PRs one at a time, without the leftover check, as `--one` does (B-154). In a checkout, once a PR has merged the lander removes the worktree whose branch is on the merged head, with that local branch, when it has nothing uncommitted (one with uncommitted work is kept and named; never the primary checkout or the one the lander runs in; its ignored files, such as `node_modules` or a local env file, go with it, so keep nothing there you need and stop your processes in it before the PR is ready) (B-163).
-- **At most two PRs in CI.** The one being merged and the next one warming up. Order is the order PRs became ready, unless the owner reorders it.
-- **One heavy local run per machine.** Full test suites and evaluations that share one machine run one at a time (a lock file names the holder); fast checks may run in parallel.
-- **A real failure goes back.** A failure that is not a known flake takes the PR out of the queue and back to its owner with the failing output; the queue goes on with the next one. A flake that recurs gets its own bug record.
+Moved to [landing queue](parallel-work-landing.md): "Landing queue" (F-133).
 
 ## Batches
 
-- **Closed batches of ~10 steps.** An agent queue works in closed batches of about 10 steps, taken from the solution order (the coordinator's `work_graph` order, shown in the Workshop). Skip the steps another running batch holds and the steps that depend on them, and prefer steps that touch different files.
-- **One PR per batch.** A queue batch opens one branch and one PR per repository it touches, opened when the batch ends or stops, with each step in its own commits and the PR named in each step's `prs`; per-step PRs multiply CI runs and view conflicts. Records-only changes travel the same way: a batch's records ride in its one PR, and a session's records-only PRs land in trains. Records are never held back in a container branch to batch them: a record must reach the live views while it still matters (a new step, an owner decision), and a records-only PR's CI is short.
-- **Frozen at start.** A batch is frozen when it starts; new work goes to the next batch. A second or third agent gets the next ~10 steps; the whole list is not split up front.
-- **Closing sweep.** Each batch ends with a closing sweep: one records-only PR per repository that closes the batch's steps whose acceptance is automated and whose PR merged on green CI, citing the PR and the CI run. It lists the steps kept `implemented`, with the reason (a live, visual, device or owner check). Closing sweeps and verify sweeps also close a record, whoever created it, once every one of its steps is closed and the record's Check row is met, citing the steps' evidence in the record; a record whose Check needs the owner, a device or a live check stays open, with that reason.
-- **Clean up.** Remove the batch's worktrees and merged branches, local and remote, only those the batch created.
-- **Report.** Report per step: its PR and status, the follow-ups, changed test expectations and owner questions.
+Moved to [queues and handover](parallel-work-queues.md): "Batches" (F-133).
 
 ## Where a queue lives
 
-- A project names where its agent queues live in a project line. Which steps a queue holds is a plan: it lives in git (the solution order or the project's order file) and changes by PR. Progress (running, done, questions) is operational state, kept by a tool. Who holds a step is the claims branch.
-- Queue data is JSON or a tool's store; prose (the handover note, the report) is Markdown. A queue links each repository's AGENTS.md and copies none of its rules.
+Moved to [queues and handover](parallel-work-queues.md): "Where a queue lives" (F-133).
 
 ## Handover
 
-- **Batch boundary only.** A queue moves to another agent only at a batch boundary, once the outgoing agent's batch has its closing sweep, clean-up and report done.
-- **Handover note.** The outgoing agent writes a handover note in the queue file listing:
-  - the repositories handed over;
-  - its open PRs and worktrees, if any, with their state;
-  - steps blocked, with what they wait on;
-  - the owner questions still open;
-  - the next batch, taken from the solution order;
-  - anything the incoming agent must leave untouched (for example a live service install folder, the owner's tokens or a primary checkout).
-- **Repository rules win.** The incoming agent reads each repository's `AGENTS.md` and session-start procedure before its first task there; those rules win over the queue file's general rules.
-- **Confirm takeover.** The incoming agent confirms the takeover in the queue file before starting.
-- **One agent per queue.** One agent runs a queue at a time; two agents do not work on the same repository's batch.
+Moved to [queues and handover](parallel-work-queues.md): "Handover" (F-133).
 
 ## Model suitability and delegation
 
