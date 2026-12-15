@@ -1,5 +1,6 @@
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { homedir } from 'node:os';
 import { delimiter, dirname, join, resolve } from 'node:path';
 
 export interface AllowedCodingRepo {
@@ -114,7 +115,11 @@ export function gitCommandEnv(
 export const GH_MISSING =
   'The GitHub CLI (gh) is not installed or not found on this Mac, so the pull request could not be opened.';
 
-/** Opens the PR with the GitHub CLI; a missing `gh` is a plain setup message, never ENOENT (B-196). */
+/**
+ * Opens the PR with the GitHub CLI; a missing `gh` is a plain setup message, never ENOENT (B-196). B-423: the gated
+ * action runs in the scheduler process, forked without HOME, and gh finds its own sign-in only under the user's home:
+ * that one gh child gets HOME (the account's home when unset). NERV reads and passes no token.
+ */
 export function defaultPrOpener(
   opts: { worktreePath: string; branch: string; baseBranch: string; title: string; body: string },
   dirs: readonly string[] = toolDirs(),
@@ -127,7 +132,7 @@ export function defaultPrOpener(
         cwd: opts.worktreePath,
         stdio: ['ignore', 'pipe', 'pipe'],
         encoding: 'utf8',
-        env: gitCommandEnv(process.env, dirs),
+        env: { ...gitCommandEnv(process.env, dirs), HOME: process.env.HOME || homedir() },
       },
     ).trim();
   } catch (e) {
