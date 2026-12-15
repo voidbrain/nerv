@@ -4,7 +4,7 @@
   "parent": "B-303",
   "title": "Put the old dashboard's simulation banner inside a landmark",
   "goal": "Put the old dashboard's simulation banner inside a landmark",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "test/axe-routes.browser.mjs prints no reported region line for /dashboard/; the banner's note and buttons are still read and reachable by keyboard."
   ],
