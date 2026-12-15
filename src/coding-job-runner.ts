@@ -252,6 +252,15 @@ export class CodingJobs {
           res.status === 'completed' && !res.limit ? parsePackageRequest(res.testResult.summary) : undefined;
         const pkg = asked && 'error' in asked ? undefined : asked;
         const installed = pkg ? await this.packageFor(input, res, pkg, controller.signal) : undefined;
+        // B-383: a run with no result says what it counted and that its reservation stays; nerv eva jobs and the job
+        // view (the end of its output) both show it, with where the work is.
+        const unsettled = res.spend.unsettledUsd;
+        const detail =
+          unsettled === undefined
+            ? res.testResult.summary
+            : `${res.testResult.summary} API credit: $${res.spend.costUsd.toFixed(2)} counted by the proxy; the ` +
+              `$${unsettled.toFixed(2)} reservation stays unsettled for the day cap (no result).`;
+        if (res.status !== 'completed' || unsettled !== undefined) output.append(`\n${detail}\n`);
         ended(res.limit ? 'failed' : res.status);
         const limited = this.handOff(runId, res);
         this.jobEnded(
@@ -267,7 +276,7 @@ export class CodingJobs {
         this.jobs.finish(
           `coding-${runId}`,
           res.status === 'completed' ? 'completed' : res.status === 'cancelled' ? 'cancelled' : 'failed',
-          res.testResult.summary,
+          detail,
         );
         if (asked && 'error' in asked) {
           this.deps.notify(`Coding job ${runId} (${repo.id}) made a package request NERV cannot read: ${asked.error}.`);

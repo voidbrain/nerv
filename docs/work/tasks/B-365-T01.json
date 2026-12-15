@@ -4,7 +4,7 @@
   "parent": "B-365",
   "title": "Failing test first: a test never reads the real HOME's lifecycle journal; then the fix",
   "goal": "Failing test first: a test never reads the real HOME's lifecycle journal; then the fix",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "A failing test first: a test run never reads the real home's lifecycle journal (tests point the lifecycle journal at their own temporary home, or the code takes it from NERV's home or an injected path); with an unresolved operation in the real journal, npm test passes"
   ],
@@ -25,8 +25,8 @@
   "effort": {
     "size": "medium",
     "estimate": "0 remaining",
-    "basis": "Estimated 2026-12-13 at agent speed. Not a measurement. 2026-12-14: implemented in #1603; closes on merge with green CI.",
-    "reviewed": "2026-12-13",
+    "basis": "Estimated 2026-12-13 at agent speed. Not a measurement. 2026-12-14: implemented in #1603; closes on merge with green CI. Closed 2026-12-14 (closing sweep #1679): PRs #1578, #1603 merged with CI green on their merge run, tests in the PR cover the acceptance, no owner, model or live check in it, and the merge commit is in the live install (~/.nerv-app at 19cd68aa4). No actual: a records sweep cannot tell when the step started.",
+    "reviewed": "2026-12-14",
     "agentHours": 0
   },
   "category": "code",
@@ -38,6 +38,10 @@
     {
       "pr": 1603,
       "note": "fix"
+    },
+    {
+      "pr": 1679,
+      "note": "closing sweep"
     }
   ],
   "areas": [
