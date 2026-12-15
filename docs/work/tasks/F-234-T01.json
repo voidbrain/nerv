@@ -1,0 +1,37 @@
+{
+  "version": 1,
+  "id": "F-234-T01",
+  "parent": "F-234",
+  "title": "Design note: sandbox and permission rules for MCP App pages, with a fresh-context review",
+  "goal": "Design note: sandbox and permission rules for MCP App pages, with a fresh-context review",
+  "status": "planned",
+  "acceptance": [
+    "NERV shows an MCP App page a tool returns in a sandboxed frame in chat and in quick commands (F-131), with a permission and size policy; Bricks genUI surfaces stay for native cards, MCP Apps are for rich views Bricks lacks (the owner asked whether this connects to genUI: it complements it, one card per surface kind, no copy of either); tests across the renderer and the chat and quick-command wiring; a Gauntlet or browser check."
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "4 h agent",
+    "basis": "Estimated 2026-12-15 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-15",
+    "agentHours": 4
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "assistant-skills"
+  ]
+}

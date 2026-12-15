@@ -1,0 +1,41 @@
+{
+  "version": 1,
+  "id": "F-049-T15",
+  "parent": "F-049",
+  "title": "Action classes and base plan for running actions in EVA instances",
+  "goal": "Action classes and base plan for running actions in EVA instances",
+  "status": "planned",
+  "acceptance": [
+    "A note maps every action and tool to its admitted EVA class, receipt, events and limits, and plans the macOS, Linux (bwrap) and Windows bases; any change to which bases can run actions goes to the owner first"
+  ],
+  "dependsOn": [
+    "F-049-T07",
+    "B-099-T02",
+    "F-049-T10"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "4 h agent",
+    "basis": "Estimated 2026-12-15 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-15",
+    "agentHours": 4
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "coding-agents"
+  ]
+}
