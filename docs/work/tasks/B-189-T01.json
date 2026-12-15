@@ -43,6 +43,7 @@
     "baselineAgentHours": 1,
     "estimateAgentHours": 1
   },
+  "category": "code",
   "dependsOn": [],
   "privacy": "Neutral invented fixtures only; the live coordinator read was read-only and no personal data, tokens or private reports are in Git.",
   "escalation": [

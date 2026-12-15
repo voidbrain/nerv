@@ -39,6 +39,7 @@
     "estimateAgentHours": 2,
     "ownerHours": 0
   },
+  "category": "code",
   "dependsOn": [
     "F-166-T10"
   ],
@@ -46,7 +47,12 @@
   "escalation": [
     "A material scope or effort increase goes to the owner"
   ],
-  "prs": [],
+  "prs": [
+    {
+      "pr": 1190,
+      "note": "found from git log by B-370-T01"
+    }
+  ],
   "areas": [
     "backlog-integration"
   ]

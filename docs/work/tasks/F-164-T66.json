@@ -50,8 +50,14 @@
     "baselineAgentHours": 1.5,
     "estimateAgentHours": 1.5
   },
+  "category": "code",
   "areas": [
     "workshop-and-planning"
   ],
-  "prs": []
+  "prs": [
+    {
+      "pr": 1110,
+      "note": "found from git log by B-370-T01"
+    }
+  ]
 }

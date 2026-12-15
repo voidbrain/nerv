@@ -10,7 +10,8 @@
     "Labels in both voices and both languages the card already has; tokens only; narrow width shows the text list",
     "Browser test across the API and the built card with a fake index: both lane switches, node click and source link, the unreachable state, phone width, axe",
     "The plain look is the default in Simple and in Eva until T04",
-    "2026-12-06, kept implemented (verify sweep): its browser test is not in the CI browser suite (evals/suite.json; B-221-T02), so the UI check ran only locally"
+    "2026-12-06, kept implemented (verify sweep): its browser test is not in the CI browser suite (evals/suite.json; B-221-T02), so the UI check ran only locally",
+    "2026-12-14, kept implemented (closing sweep): acceptance names an owner, visual, device or live check: phone; CI needed a rerun or had a failed run on #901 (flake history, not proof)"
   ],
   "dependsOn": [
     "F-160-T01",
@@ -47,6 +48,7 @@
     "baselineAgentHours": 2.5,
     "estimateAgentHours": 2.5
   },
+  "category": "code",
   "prs": [
     {
       "pr": 886,

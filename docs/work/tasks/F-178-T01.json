@@ -8,7 +8,8 @@
   "acceptance": [
     "Owner 2026-12-04 in chat: \"bricks is the shared ui and should be always the base for components. why did you miss it? other duplicated loose in the way? calendar? gantt? kanban? don't loose the domains of things\"",
     "The Frontend area note and the style guide say Bricks first and name the domains; the F-178 record lists every NERV-local UI piece with the Bricks step that replaces it; no calendar or Gantt is built yet, but F-170-T02 plans a Gantt-style timeline and week view and F-170-T03 a calendar of owner sessions and night slots: both are built in Bricks first (bricks:F-024); forecast weeks are a matrix column mode (F-164-T38); panels, modals and dialogs, in the Workshop and in every old dashboard section F-130 converts, come from Bricks (card, dialog, disclosure)",
-    "2026-12-06, kept implemented (verify sweep): its PRs change no test that CI runs"
+    "2026-12-06, kept implemented (verify sweep): its PRs change no test that CI runs",
+    "2026-12-14, kept implemented (closing sweep): earlier sweep kept it: kept implemented (verify sweep): its PRs change no test that CI runs"
   ],
   "resources": [
     "web/src/**",
@@ -37,6 +38,7 @@
     "baselineAgentHours": 1,
     "estimateAgentHours": 1
   },
+  "category": "code",
   "dependsOn": [],
   "privacy": "Neutral fixtures and invented data only; no secrets, tokens or personal data in Git.",
   "escalation": [

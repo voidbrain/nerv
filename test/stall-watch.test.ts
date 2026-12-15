@@ -17,8 +17,11 @@ import {
   landerHeld,
   readStallInput,
   StallLedger,
+  stallsView,
   type StallSources,
 } from '../src/stall-watch.ts';
+import { makeServer } from '../src/server.ts';
+import type { AddressInfo } from 'node:net';
 
 const T0 = new Date('2026-12-14T09:00:00Z');
 const at = (min: number) => new Date(T0.getTime() + min * 60_000);
@@ -358,6 +361,289 @@ describe('Runtime.checkStalls (F-191-T01)', () => {
           ['Nothing is moving:\n• No agent running since today 09:00: 1 ready step waits (alpha:S01).'],
         );
       } finally {
+        await r.close();
+        rmSync(home, { recursive: true, force: true });
+      }
+    },
+  );
+});
+
+describe('F-191-T17: only the active main base checks and says stalls', () => {
+  it(
+    'the join: the coordinator state and lease decide whether the service reads its sources and says a stall',
+    { timeout: 30_000 },
+    async () => {
+      const { Runtime } = await import('../src/runtime.ts');
+      const { coordinatorChannelAuthority } = await import('../src/coordinator-serve.ts');
+      const { COORDINATOR_STATE_SCHEMA } = await import('../src/coordinator-snapshot.ts');
+      const home = mkdtempSync(join(tmpdir(), 'nerv-stalls-main-'));
+      writeFileSync(
+        join(home, 'config.json'),
+        JSON.stringify({
+          timeZone: 'UTC',
+          base: { id: 'NERV-01', name: 'Fixture' },
+          watch: { triggers: [] },
+          models: { local: { baseUrl: 'http://127.0.0.1:9', model: 'm' }, roles: { misato: { route: 'local' } } },
+        }),
+      );
+      const r = new Runtime(join(home, 'nerv.sqlite'), undefined, home);
+      await r.ready();
+      type Graph = Awaited<ReturnType<typeof r.liveIndexGraph>>;
+      const step = { id: 'alpha:S01', kind: 'step', state: 'available', status: 'planned', prs: [], claim: null };
+      let reads = 0;
+      r.liveIndexGraph = async () => {
+        reads++;
+        return { state: 'ready', graph: { repos: [{ id: 'alpha' }], nodes: [step] } } as unknown as Graph;
+      };
+      r.codingJobList = async () => [];
+      r.liveIndexHealth = async () => ({ state: 'ready', projects: [] });
+      const db = new DatabaseSync(join(home, 'nerv.sqlite'));
+      db.exec(COORDINATOR_STATE_SCHEMA);
+      const state = (mode: string, leaseExpiresAt: number) =>
+        db
+          .prepare(
+            `INSERT INTO coordinator_state(id, coordinator_epoch, coordinator_fence, replication_mode, head_seq, state_digest, lease_expires_at)
+             VALUES (1, 2, 3, ?, 7, 'digest-7', ?)
+             ON CONFLICT(id) DO UPDATE SET replication_mode = excluded.replication_mode, lease_expires_at = excluded.lease_expires_at`,
+          )
+          .run(mode, leaseExpiresAt);
+      try {
+        r.startStallWatch(
+          coordinatorChannelAuthority({
+            home,
+            databasePath: join(home, 'nerv.sqlite'),
+            baseId: 'NERV-01',
+            root: undefined,
+          }),
+          3_600_000,
+        );
+        // The active main under a live lease: it checks.
+        state('active', Date.now() + 50_000);
+        assert.deepEqual(await r.checkStalls(T0), []);
+        assert.equal(reads, 1);
+        // Fenced, and active with a lease that passed: no check, nothing said, though the idle stall is due.
+        state('fenced', Date.now() + 50_000);
+        assert.deepEqual(await r.checkStalls(at(180)), []);
+        state('active', Date.now() - 1_000);
+        assert.deepEqual(await r.checkStalls(at(181)), []);
+        assert.equal(reads, 1, 'a base that is not the active main reads no source');
+        // Active again: the due stall is said once.
+        state('active', Date.now() + 50_000);
+        assert.deepEqual(await r.checkStalls(at(182)), ['idle']);
+        const rows = db.prepare("SELECT message FROM deliveries WHERE kind='brief'").all() as { message: string }[];
+        assert.equal(rows.length, 1);
+      } finally {
+        db.close();
+        await r.close();
+        rmSync(home, { recursive: true, force: true });
+      }
+    },
+  );
+
+  it(
+    'a base keeping a standby store, with no coordinator state of its own, says nothing',
+    { timeout: 30_000 },
+    async () => {
+      const { Runtime } = await import('../src/runtime.ts');
+      const { coordinatorChannelAuthority } = await import('../src/coordinator-serve.ts');
+      const { STANDBY_DB_FILE } = await import('../src/coordinator-relocation.ts');
+      const home = mkdtempSync(join(tmpdir(), 'nerv-stalls-standby-'));
+      writeFileSync(
+        join(home, 'config.json'),
+        JSON.stringify({
+          timeZone: 'UTC',
+          base: { id: 'NERV-02', name: 'Fixture' },
+          watch: { triggers: [] },
+          models: { local: { baseUrl: 'http://127.0.0.1:9', model: 'm' }, roles: { misato: { route: 'local' } } },
+        }),
+      );
+      writeFileSync(join(home, STANDBY_DB_FILE), '');
+      const r = new Runtime(join(home, 'nerv.sqlite'), undefined, home);
+      await r.ready();
+      let reads = 0;
+      r.liveIndexGraph = async () => {
+        reads++;
+        throw new Error('not read');
+      };
+      try {
+        r.startStallWatch(
+          coordinatorChannelAuthority({
+            home,
+            databasePath: join(home, 'nerv.sqlite'),
+            baseId: 'NERV-02',
+            root: undefined,
+          }),
+          3_600_000,
+        );
+        assert.deepEqual(await r.checkStalls(at(180)), []);
+        assert.equal(reads, 0);
+      } finally {
+        await r.close();
+        rmSync(home, { recursive: true, force: true });
+      }
+    },
+  );
+});
+
+describe('F-191-T17 review: a base with no coordinator state of its own', () => {
+  it(
+    'says stalls when it is the only base, and nothing while another base is the main one and online',
+    { timeout: 30_000 },
+    async () => {
+      const { Runtime } = await import('../src/runtime.ts');
+      const { coordinatorChannelAuthority } = await import('../src/coordinator-serve.ts');
+      const home = mkdtempSync(join(tmpdir(), 'nerv-stalls-other-'));
+      writeFileSync(
+        join(home, 'config.json'),
+        JSON.stringify({
+          timeZone: 'UTC',
+          base: { id: 'NERV-03', name: 'Fixture' },
+          watch: { triggers: [] },
+          models: { local: { baseUrl: 'http://127.0.0.1:9', model: 'm' }, roles: { misato: { route: 'local' } } },
+        }),
+      );
+      const r = new Runtime(join(home, 'nerv.sqlite'), undefined, home);
+      await r.ready();
+      type Graph = Awaited<ReturnType<typeof r.liveIndexGraph>>;
+      const step = { id: 'alpha:S01', kind: 'step', state: 'available', status: 'planned', prs: [], claim: null };
+      let reads = 0;
+      r.liveIndexGraph = async () => {
+        reads++;
+        return { state: 'ready', graph: { repos: [{ id: 'alpha' }], nodes: [step] } } as unknown as Graph;
+      };
+      r.codingJobList = async () => [];
+      r.liveIndexHealth = async () => ({ state: 'ready', projects: [] });
+      let main: { baseId: string; self: boolean; online: boolean } | undefined = {
+        baseId: 'NERV-01',
+        self: false,
+        online: true,
+      };
+      r.mainBase = async () => main;
+      try {
+        r.startStallWatch(
+          coordinatorChannelAuthority({
+            home,
+            databasePath: join(home, 'nerv.sqlite'),
+            baseId: 'NERV-03',
+            root: undefined,
+          }),
+          3_600_000,
+        );
+        assert.deepEqual(await r.checkStalls(at(180)), []);
+        assert.equal(reads, 0, 'another online main: no source read');
+        main = undefined;
+        assert.deepEqual(await r.checkStalls(T0), []);
+        assert.deepEqual(await r.checkStalls(at(180)), ['idle'], 'the only base says its stalls');
+      } finally {
+        await r.close();
+        rmSync(home, { recursive: true, force: true });
+      }
+    },
+  );
+});
+
+describe('Your turn reads the stalls said (F-191-T16)', () => {
+  it('stallsView lists only the stalls said, oldest first, in the language asked', async () => {
+    const store = new Store(':memory:');
+    try {
+      const ledger = new StallLedger(store.db);
+      const scan: StallScan = {
+        stalls: [
+          { key: 'idle', kind: 'idle', what: ['alpha:S01'] },
+          { key: 'no-lander:beta', kind: 'no-lander', repo: 'beta', what: ['#7', '#9'] },
+        ],
+        unread: [],
+      };
+      const run = (now: Date) =>
+        checkStalls({
+          ledger,
+          scan: async () => scan,
+          notify: async () => undefined,
+          language: 'en',
+          timeZone: 'UTC',
+          now,
+        });
+      await run(at(0));
+      // The lander notice is due after 30 min, the idle one after 2 h: only what was said is listed.
+      await run(at(30));
+      assert.deepEqual(stallsView(ledger, 'en', { now: at(30), timeZone: 'UTC' }), {
+        stalls: [{ key: 'no-lander:beta', line: 'Beta: 2 green PRs wait for a lander since today 09:00 (#7, #9).' }],
+      });
+      await run(at(120));
+      assert.deepEqual(stallsView(ledger, 'it', { now: at(120), timeZone: 'UTC' }), {
+        stalls: [
+          { key: 'idle', line: 'Nessun agente al lavoro da oggi 09:00: 1 passo pronto aspetta (alpha:S01).' },
+          { key: 'no-lander:beta', line: 'Beta: 2 PR verdi aspettano un lander da oggi 09:00 (#7, #9).' },
+        ],
+      });
+    } finally {
+      store.close();
+    }
+  });
+
+  it(
+    'GET /api/stalls answers what the service said, in the page language, and drops it once it clears',
+    { timeout: 30_000 },
+    async () => {
+      const { Runtime } = await import('../src/runtime.ts');
+      const home = mkdtempSync(join(tmpdir(), 'nerv-stalls-route-'));
+      writeFileSync(
+        join(home, 'config.json'),
+        JSON.stringify({
+          timeZone: 'UTC',
+          models: { local: { baseUrl: 'http://127.0.0.1:9', model: 'm' }, roles: { misato: { route: 'local' } } },
+        }),
+      );
+      const r = new Runtime(join(home, 'nerv.sqlite'), undefined, home);
+      await r.ready();
+      type Graph = Awaited<ReturnType<typeof r.liveIndexGraph>>;
+      let state = 'available';
+      r.liveIndexGraph = async () =>
+        ({
+          state: 'ready',
+          graph: {
+            repos: [{ id: 'alpha' }],
+            nodes: [{ id: 'alpha:S01', kind: 'step', state, status: 'planned', prs: [], claim: null }],
+          },
+        }) as unknown as Graph;
+      r.codingJobList = async () => [];
+      r.liveIndexHealth = async () => ({ state: 'ready', projects: [] });
+      const token = 'r'.repeat(32);
+      const api = makeServer(r, token, { language: 'en', timeZone: 'UTC' });
+      await new Promise<void>((done) => api.listen(0, '127.0.0.1', () => done()));
+      const origin = `http://127.0.0.1:${(api.address() as AddressInfo).port}`;
+      const get = async (query: string) => {
+        const res = await fetch(`${origin}/api/stalls${query}`, { headers: { authorization: 'Bearer ' + token } });
+        return { status: res.status, data: (await res.json()) as { stalls?: { key: string; line: string }[] } };
+      };
+      try {
+        await r.checkStalls(T0);
+        // Found but not yet due: not said, so not listed.
+        assert.deepEqual((await get('?language=en')).data, { stalls: [] });
+        await r.checkStalls(at(120));
+        const en = await get('?language=en');
+        assert.equal(en.status, 200);
+        assert.deepEqual(
+          en.data.stalls?.map((s) => s.key),
+          ['idle'],
+        );
+        assert.match(en.data.stalls![0]!.line, /^No agent running since .+: 1 ready step waits \(alpha:S01\)\.$/);
+        const it = await get('?language=it');
+        assert.match(
+          it.data.stalls![0]!.line,
+          /^Nessun agente al lavoro da .+: 1 passo pronto aspetta \(alpha:S01\)\.$/,
+        );
+        assert.equal((await get('?language=fr')).status, 400);
+        assert.equal((await get('')).status, 400);
+        // The step is taken: the next check clears the stall and the next read no longer lists it.
+        state = 'done';
+        await r.checkStalls(at(125));
+        assert.deepEqual((await get('?language=en')).data, { stalls: [] });
+      } finally {
+        await new Promise<void>((done) => {
+          api.close(() => done());
+          api.closeAllConnections();
+        });
         await r.close();
         rmSync(home, { recursive: true, force: true });
       }

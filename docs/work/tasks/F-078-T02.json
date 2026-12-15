@@ -44,5 +44,6 @@
   "baselineAgentHours": 0.25,
   "estimateAgentHours": 0.25,
   "ownerKind": "decision"
- }
+ },
+  "category": "code"
 }

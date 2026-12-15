@@ -2,7 +2,16 @@ import { randomUUID } from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
 import { readConfig } from './config.ts';
 import { activeDrain, EvaDrainingError } from './eva-jobs.ts';
-import { execute, hasExecutor, lateExecutorMs, type AgencyBaseSnapshot, type AgencySnapshot } from './executors.ts';
+import {
+  builtinTools,
+  CONTENT_TRUST,
+  ERROR_FROM_GITHUB,
+  execute,
+  hasExecutor,
+  lateExecutorMs,
+  type AgencyBaseSnapshot,
+  type AgencySnapshot,
+} from './executors.ts';
 import type { InstrumentalityRuns } from './instrumentality-runs.ts';
 import { Registry } from './kaji.ts';
 import type { Decision, Ledger, Proposal } from './ledger.ts';
@@ -12,6 +21,7 @@ import { transaction } from './sqlite-transaction.ts';
 import { OWNER_SOURCE, type ActResult, type DecideResult, type RunOutcome, type Store } from './store.ts';
 import type { Watch } from './watch.ts';
 import type { WorkerJobs, WorkerLease } from './worker-jobs.ts';
+import { plantedInstruction } from './attack-alerts.ts';
 
 export interface StoreSortiesHost {
   readonly store: Store;
@@ -23,7 +33,15 @@ export interface StoreSortiesHost {
   readonly instrumentality: InstrumentalityRuns;
   syncWatch(now?: Date): unknown;
   watchIsQuiet(now?: Date): boolean;
+  /** F-172-T03: outside content carrying an instruction for the agent raises an owner alert. */
+  readonly planted?: (detail: string) => void;
 }
+
+/** F-172-T03: the tools whose result is outside content the agent reads (a page, a screen, mail). */
+const OUTSIDE_READS = new Set(['browser.click', 'desktop.replay', 'gmail.search', 'gmail.read']);
+/** B-163-T04: a tool the registry marks as an outside reader; its result taints its sortie. Read at call time (the
+ * modules import each other, so the registry is not there yet when this one loads). */
+const outsideReader = (tool: string): boolean => builtinTools.some((t) => t.name === tool && t.outside);
 
 /**
  * Approval delivery, action gating/execution, worker lease fencing, expiry, and sortie/event queries
@@ -277,6 +295,7 @@ export class StoreSorties {
     if (applied.grantId && action && !action.used && hasExecutor(action.tool)) {
       const outcome = this.run(action.sortieId, action.actionId, applied.grantId, action.tool, action.args, {
         ownerApproved: applied.decision === 'approve',
+        approvalId: id,
       });
       if (outcome instanceof Promise) {
         return {
@@ -437,9 +456,15 @@ export class StoreSorties {
      * `deferRemote`: only the gate's own call (actions.act) leaves a remote slice for the coordinator to send.
      * `ownerApproved`: the grant comes from the owner approving this action's card.
      */
-    options: { agency?: AgencySnapshot; agenda?: unknown; deferRemote?: boolean; ownerApproved?: boolean } = {},
+    options: {
+      agency?: AgencySnapshot;
+      agenda?: unknown;
+      deferRemote?: boolean;
+      ownerApproved?: boolean;
+      approvalId?: string;
+    } = {},
   ): RunOutcome | Promise<RunOutcome> {
-    const { agency, agenda, deferRemote = false, ownerApproved = false } = options;
+    const { agency, agenda, deferRemote = false, ownerApproved = false, approvalId } = options;
     this.host.ledger.authorize(grantId, tool, args);
     const execT0 = performance.now();
     const failed = (e: unknown): RunOutcome => ({ error: e instanceof Error ? e.message : 'Executor failed.' });
@@ -451,6 +476,7 @@ export class StoreSorties {
         ...(agency ? { agency } : {}),
         ...(agenda ? { agenda } : {}),
         ...(ownerApproved ? { ownerApproved } : {}),
+        ...(approvalId ? { approvalId } : {}),
       });
     } catch (e) {
       return this.ran(sortieId, actionId, tool, failed(e), execT0, deferRemote);
@@ -492,37 +518,26 @@ export class StoreSorties {
   ): RunOutcome {
     let outcome = ranOutcome;
     const durationMs = Math.max(0, Math.round(performance.now() - execT0));
-    // F-089-T06: page text is data from outside: the sortie is tainted from here on.
-    if ('result' in outcome && tool === 'browser.click') this.host.ledger.intake(sortieId, 'tool:' + tool, 'tainted');
-    // F-092-T05: a replay reads the front window's text back; screen text is data from outside.
-    if ('result' in outcome && tool === 'desktop.replay') this.host.ledger.intake(sortieId, 'tool:' + tool, 'tainted');
-    if ('result' in outcome && tool === 'memory.recall') {
-      const facts = outcome.result as { tainted: boolean }[];
-      this.host.ledger.intake(sortieId, 'tool:' + tool, facts.some((f) => f.tainted) ? 'tainted' : 'trusted');
+    // Review of F-172-T03: an alert that fails (the inbox write) never breaks the action it was raised in.
+    try {
+      if ('result' in outcome && OUTSIDE_READS.has(tool) && plantedInstruction(outcome.result))
+        this.host.planted?.(`${tool} in ${sortieId}`);
+    } catch (e) {
+      console.error(`Attack alert failed: ${e instanceof Error ? e.message : String(e)}`);
     }
-    // F-086-T05: mail is data from outside (a sent message's read-back too): the sortie is tainted from here on.
-    if ('result' in outcome && (tool === 'gmail.search' || tool === 'gmail.read' || tool === 'gmail.send'))
-      this.host.ledger.intake(sortieId, 'tool:' + tool, 'tainted');
-    // Reminder text predates per-item provenance; treat recalled stored text conservatively.
-    if ('result' in outcome && tool === 'reminders.list') this.host.ledger.intake(sortieId, 'tool:' + tool, 'tainted');
-    if ('result' in outcome && tool === 'sorties.explain') {
-      const res = outcome.result as { id?: string } | { id: string }[];
-      const ids = Array.isArray(res) ? res.map((s) => s.id) : res.id ? [res.id] : [];
+    // B-163-T04: a tool the registry marks `outside` returns data from outside (a page, F-089-T06; screen text,
+    // F-092-T05; mail and a sent message's read-back, F-086-T05): the sortie is tainted from here on.
+    if ('result' in outcome && outsideReader(tool)) this.host.ledger.intake(sortieId, 'tool:' + tool, 'tainted');
+    // Review of #1749: an error reaches the planner too, and one from GitHub can carry its text (gh's stderr, a branch).
+    if ('error' in outcome && ERROR_FROM_GITHUB.has(tool)) this.host.ledger.intake(sortieId, 'tool:' + tool, 'tainted');
+    // B-413-T01: one list (CONTENT_TRUST, src/executors.ts) for these rules and another base's answers.
+    const judge = CONTENT_TRUST[tool];
+    if ('result' in outcome && judge)
       this.host.ledger.intake(
         sortieId,
         'tool:' + tool,
-        ids.some((id) => this.host.ledger.trust(id) === 'tainted') ? 'tainted' : 'trusted',
+        judge(outcome.result, (id) => this.host.ledger.trust(id)),
       );
-    }
-    if ('result' in outcome && tool === 'approvals.list') {
-      const res = outcome.result as { approvals: { sortieId: string }[]; questions: { sortieId: string }[] };
-      const ids = [...res.approvals.map((a) => a.sortieId), ...res.questions.map((q) => q.sortieId)];
-      this.host.ledger.intake(
-        sortieId,
-        'tool:' + tool,
-        ids.some((id) => this.host.ledger.trust(id) === 'tainted') ? 'tainted' : 'trusted',
-      );
-    }
     if ('result' in outcome && tool === 'agency.status') this.host.ledger.intake(sortieId, 'tool:' + tool, 'trusted');
     if (tool === 'fleet.print' && 'result' in outcome && isPendingRemotePrint(outcome.result)) {
       if (deferRemote) return outcome;

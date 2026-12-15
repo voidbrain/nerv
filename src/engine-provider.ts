@@ -474,7 +474,7 @@ export async function completeAnthropicCompatible(
       messages: [{ role: 'user', content: ask.prompt }],
     });
   } catch (e) {
-    if (e instanceof SDK.AuthenticationError) throw new ModelError(`${label} rejected the API key.`);
+    if (e instanceof SDK.AuthenticationError) throw new ModelError(`${label} rejected the API key.`, true);
     if (e instanceof SDK.RateLimitError) throw new ModelError(`${label} is rate limited; try later.`);
     if (e instanceof SDK.APIConnectionTimeoutError) throw new ModelError(`${label} timed out.`);
     if (e instanceof SDK.APIConnectionError) throw new ModelError(`${label} unreachable.`);

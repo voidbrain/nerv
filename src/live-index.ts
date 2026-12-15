@@ -557,6 +557,11 @@ export type LiveIndexRecordView =
       nextAction: { day: string | null; text: string } | null;
       /** F-164-T10: a step's acceptance list, for the panel's checklist; empty for a record. */
       acceptance?: string[];
+      /** F-208-T01: a record's problem, the first sentence of its Issue; null for a step. */
+      problem?: string | null;
+      /** F-208-T01: an owner step's text to paste and its decision options; empty for a record. */
+      paste?: string[];
+      options?: string[];
     }
   /** F-196-T01: `failed` when the index did not answer, so the service serves its last good copy. */
   | { state: 'missing'; reason: string; failed?: true };

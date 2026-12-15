@@ -1,8 +1,10 @@
-import { Component, DestroyRef, inject, signal } from '@angular/core';
+import { Component, computed, DestroyRef, inject, signal } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
 import { RouterLink } from '@angular/router';
 import type { Agenda } from '../../src/agenda.ts';
+import type { LandingTrainView } from '../../src/landing-zone.ts';
 import { formatDate, type FormattedDate } from '../../src/dates.ts';
+import { ownerFace, ownerKindWord } from '../../src/owner-kind.ts';
 import { repoMark, type RepoName } from '../../src/workshop-cards.ts';
 import { Language } from './language.ts';
 import { Session } from './session.ts';
@@ -96,7 +98,16 @@ const EVERY_MS = 60_000;
                     <span class="meta">{{ t().agInPr.replace('{n}', s.prs.join(', #')) }}</span>
                   </li>
                 }
-                @if (!r.agenda.running.length && !r.agenda.inReview.length) {
+                <!-- One line per train in flight; it opens the river at its Landing zone. -->
+                @for (x of trains(); track x.key) {
+                  <li [attr.data-key]="x.key">
+                    <a class="title" data-testid="ag-train" routerLink="/workshop" [queryParams]="{ river: 'landing' }">{{
+                      x.name
+                    }}</a>
+                    <span class="meta">{{ x.meta }}</span>
+                  </li>
+                }
+                @if (!r.agenda.running.length && !r.agenda.inReview.length && !trains().length) {
                   <li class="empty">{{ t().agProgressNone }}</li>
                 }
               </ul>
@@ -127,6 +138,11 @@ const EVERY_MS = 60_000;
       <a class="title" data-testid="ag-step" routerLink="/workshop" [queryParams]="{ step: s.id }">{{ label(s.id) }} · {{ s.title }}</a>
       @if (s.hours !== null) {
         <span class="meta">{{ s.hours }} h</span>
+      }
+      @if (kindWords(s.ownerKind); as words) {
+        <span class="meta"
+          ><span data-testid="owner-face" aria-hidden="true">{{ ownerFace(s.ownerKind) }}</span> {{ words }}</span
+        >
       }
     </ng-template>
   `,
@@ -197,12 +213,48 @@ export class AgendaCard {
   }
 
   private async load(): Promise<void> {
+    void this.session
+      .request('landing-zone')
+      .then((r) => this.landing.set((r as { trains?: LandingTrainView[] }).trains ?? []))
+      .catch(() => this.landing.set([]));
     try {
       this.read.set((await this.session.request('agenda')) as AgendaRead);
     } catch (e) {
       this.read.set({ state: 'failed', reason: e instanceof Error ? e.message : '' });
     }
   }
+
+  /** F-191-T13: the Landing zone's trains (GET /api/landing-zone); those in flight get a line in In progress. */
+  private readonly landing = signal<readonly LandingTrainView[]>([]);
+  protected readonly trains = computed(() => {
+    const t = this.t();
+    const checks = {
+      passed: t.rvCheckPassed,
+      running: t.rvCheckRunning,
+      failed: t.rvCheckFailed,
+      waiting: t.rvCheckWaiting,
+    };
+    return this.landing()
+      .filter((x) => !x.landed)
+      .map((x) => {
+        const project = this.repoName(x.repo);
+        // The project leads, as on the agenda's other lines: "🚦 Alpha · Train #101".
+        const train = (
+          x.nerv ? t.rvNervLanding : x.number === null ? t.rvLander : t.rvTrain.replace('{n}', String(x.number))
+        )
+          .replace('{project}', '')
+          .trim();
+        const name = `${project} · ${train}`;
+        const merged = t.rvMergedOf
+          .replace('{merged}', String(x.prs.filter((p) => p.merged).length))
+          .replace('{total}', String(x.prs.length));
+        return {
+          key: `${x.repo}#${x.number ?? (x.nerv ? 'nerv' : 'lander')}`,
+          name,
+          meta: `${checks[x.checks]} · ${merged}`,
+        };
+      });
+  });
 
   private repos(): RepoName[] {
     const r = this.read();
@@ -217,6 +269,11 @@ export class AgendaCard {
   protected label(id: string): string {
     const at = id.indexOf(':');
     return at < 0 ? id : `${this.repoName(id.slice(0, at))}:${id.slice(at + 1)}`;
+  }
+  /** F-178-T10: an owner step's face (🧑‍🔧 to do, 🤔 to decide), beside its words. */
+  protected readonly ownerFace = ownerFace;
+  protected kindWords(kind: string | null): string | null {
+    return ownerKindWord(kind, this.t());
   }
   protected day(value: string): FormattedDate {
     return formatDate(value, this.language.lang());

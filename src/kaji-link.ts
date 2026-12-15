@@ -248,6 +248,11 @@ export class KajiLink {
     onChannel?: (baseId: string, channel: HeardChannel | null) => void;
     health?: () => Promise<BaseHealth>;
     onHealth?: (baseId: string, health: HeardHealth) => void;
+    /**
+     * F-135-T03: whether the part that delivers reminders (the scheduler) answers. While it does not, this base sends
+     * no heartbeat and answers none, so a hung main base goes silent to its watcher, as a stopped one does.
+     */
+    alive?: () => Promise<boolean>;
     onRelay?: (from: string, relay: Relay) => Promise<boolean>;
     onChat?: (from: string, message: string, conversation?: string) => Promise<DispatchedReply>;
     offers?: () => string[];
@@ -260,6 +265,8 @@ export class KajiLink {
     onPendingApprovals?: (ids: string[]) => Promise<string[]>;
     onDecide?: (approvalId: string, decision: 'approve' | 'reject') => Promise<string>;
     onSortie?: (from: string, sortieId: string) => Promise<{ sortie: unknown; events: unknown[] } | null>;
+    /** F-172-T03: a request that fails its signature check (not a clock skew) is an attack signal. */
+    onAttack?: (detail: string) => void;
     /** F-107-T02: reachable peers reported first-hand by a base in its heartbeat (enrolled base IDs). */
     onReachable?: (baseId: string, peers: string[]) => void;
     /** F-062-T06: stores an encrypted backup copy from an enrolled base, if this base accepts copies from it. */
@@ -300,6 +307,7 @@ export class KajiLink {
     this.channel = options.channel;
     this.onChannel = options.onChannel;
     this.health = options.health;
+    this.alive = options.alive;
     this.onHealth = options.onHealth;
     this.onReachable = options.onReachable;
     this.onRelay = options.onRelay;
@@ -318,6 +326,7 @@ export class KajiLink {
     this.onDecide = options.onDecide;
     this.onPendingApprovals = options.onPendingApprovals;
     this.onSortie = options.onSortie;
+    this.onAttack = options.onAttack;
     this.onChat = options.onChat;
     this.offers = options.offers;
     this.onOffers = options.onOffers;
@@ -421,9 +430,12 @@ export class KajiLink {
   }
   private readonly onLeaseRenew: ((from: string, req: LeaseRenewRequest) => Promise<LeaseRenewResult>) | undefined;
   private readonly onDecide: ((approvalId: string, decision: 'approve' | 'reject') => Promise<string>) | undefined;
+  private readonly onAttack: ((detail: string) => void) | undefined;
   private readonly onSortie:
     ((from: string, sortieId: string) => Promise<{ sortie: unknown; events: unknown[] } | null>) | undefined;
   private readonly health: (() => Promise<BaseHealth>) | undefined;
+  private readonly alive: (() => Promise<boolean>) | undefined;
+  private deliveryDown = false;
   private readonly onHealth: ((baseId: string, health: HeardHealth) => void) | undefined;
   private readonly onReachable: ((baseId: string, peers: string[]) => void) | undefined;
   /** F-107-T02: enrolled peer base IDs this base currently reaches. */
@@ -604,19 +616,36 @@ export class KajiLink {
       }
       reqBytes = Buffer.byteLength(body);
       const bases = await this.bases();
-      const from = verifySigned(
-        req.headers as Record<string, string>,
-        'req',
-        req.method ?? '',
-        req.url ?? '',
-        body,
-        bases,
-        this.nonces,
-        undefined,
-        this.trust,
-      );
+      let from: string;
+      try {
+        from = verifySigned(
+          req.headers as Record<string, string>,
+          'req',
+          req.method ?? '',
+          req.url ?? '',
+          body,
+          bases,
+          this.nonces,
+          undefined,
+          this.trust,
+        );
+      } catch (e) {
+        const why = e instanceof Error ? e.message : 'invalid';
+        // Only what no enrolled base sends by mistake: no signature, a bad one, a replay. A drifting clock, an unknown or
+        // revoked base still heartbeating, a root rotation in progress and a full replay cache are faults, not attacks.
+        if (why === 'unsigned' || why === 'bad signature' || why === 'replayed') {
+          const claimed = String(req.headers['x-kaji-base'] ?? 'no base').slice(0, 40);
+          this.onAttack?.(`${claimed} ${(req.url ?? '').slice(0, 60)}: ${why}`);
+        }
+        throw e;
+      }
       fromBase = from;
       if (req.method === 'POST' && req.url === '/kaji/heartbeat') {
+        // F-135-T03: a base whose reminder delivery hangs answers no heartbeat: its watcher hears it as silent.
+        if (this.alive && !(await this.alive())) {
+          reply(503, { error: 'reminder delivery not answering' });
+          return;
+        }
         const hb = JSON.parse(body) as {
           seen?: Record<string, string>;
           health?: unknown;
@@ -1352,6 +1381,16 @@ export class KajiLink {
   async heartbeat(): Promise<void> {
     const me = await this.me();
     if (!me) return;
+    const delivering = !this.alive || (await this.alive());
+    if (delivering === this.deliveryDown) {
+      this.deliveryDown = !delivering;
+      this.log(
+        delivering
+          ? 'Kaji: reminder delivery answers again; heartbeats resume.'
+          : 'Kaji: reminder delivery is not answering; no heartbeat is sent or answered.',
+      );
+    }
+    if (!delivering) return;
     const bases = await this.bases();
     const main = this.watcher ? await this.port.main?.() : undefined;
     await this.port.seen({ [this.baseId]: new Date().toISOString() });

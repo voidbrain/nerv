@@ -18,12 +18,12 @@ import { createServer as createHttpsServer } from 'node:https';
 import type { NativeAuth } from './native-auth.ts';
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import { realpath, stat, readFile } from 'node:fs/promises';
-import { join, resolve, sep, extname } from 'node:path';
-import { homedir } from 'node:os';
+import { resolve, sep, extname } from 'node:path';
 import type { StoreApi } from './runtime.ts';
 import { QueueCancelledError, QueueFullError, validChatConversation } from './request-queue.ts';
 import type { Pilot, PilotPatch } from './pilots.ts';
 import { attachRpcSocket } from './socket.ts';
+import { servesHost, type HostNames } from './host-check.ts';
 import { toChecklistSurface } from './lists.ts';
 import { buildInfo, checkRevisionSkew } from './build.ts';
 import type { UpdateAvailability } from './update-availability.ts';
@@ -46,7 +46,7 @@ import { builtinPackRegistry, fpvFleetSnapshot } from './packs.ts';
 import { PLACEMENT_PROBE_BODY_BYTES, placementProbe } from './placement-campaign.ts';
 import { applyGapDecisions } from './gap-decisions.ts';
 import { applyFindingDecisions } from './finding-decisions.ts';
-import { readAllowances, usageView } from './usage-allowance.ts';
+import { readAllowances, usageView, workUsageStore } from './usage-allowance.ts';
 import { readReviewTokens } from './review-tokens.ts';
 import { LastGoodReads } from './live-index-cache.ts';
 
@@ -126,16 +126,17 @@ export function makeServer(
     healthSampleIntervalMs?: number;
     /** F-170-T06: the harness work-usage store whose allowance snapshots feed the header's usage rings. */
     usageStore?: string;
+    /** B-287: the names this base serves besides loopback and IP literals; none by default (tests inject them). */
+    hostNames?: HostNames;
+    /** F-172-T03: a refused cross-site request (a browser page's shape, not a stale session) is an attack signal. */
+    onAttack?: (detail: string) => void;
   } = {},
 ) {
   if (options.native && !options.tls) throw new Error('Native pairing requires TLS.');
   // Read now, when the service starts: the dashboard shows the code running, not what the checkout holds later.
   const build = buildInfo();
   /** The harness work-usage store: allowance snapshots (F-170-T06) and review jobs' token counts (F-166-T21). */
-  const usageStore = () =>
-    options.usageStore ??
-    process.env.NERV_WORK_USAGE_STORE ??
-    join(homedir(), '.local', 'state', 'project-harness', 'work-usage');
+  const usageStore = () => options.usageStore ?? workUsageStore();
   const loginCodes = new Map<string, number>();
   const codeTtl = options.loginCodeTtlMs ?? LOGIN_CODE_TTL_MS;
   // Login codes are bound to the admin token that minted them: a rotated token ends the pending ones (review of #700).
@@ -194,9 +195,16 @@ export function makeServer(
       res.writeHead(status);
       res.end(JSON.stringify(value));
     };
+    // B-287: a Host this listener does not serve (a DNS-rebinding name) is refused before routing.
+    const host = req.headers.host;
+    if (!servesHost(host, []) && !(host && options.hostNames && servesHost(host, await options.hostNames()))) {
+      reply(421, { error: 'Unknown host.' });
+      return;
+    }
     const url = new URL(req.url ?? '/', 'http://localhost');
     const path = url.pathname;
     if (options.native && req.headers.origin) {
+      options.onAttack?.(`${req.method} ${path.slice(0, 60)} from ${req.headers.origin.slice(0, 60)}`);
       reply(403, { error: 'Native clients only.' });
       return;
     }
@@ -299,6 +307,7 @@ export function makeServer(
       (path === '/api/session/exchange' || path === '/api/device/pair' || path === '/api/push/opened') &&
       (req.headers['content-type'] ?? '').split(';')[0]!.trim().toLowerCase() !== 'application/json'
     ) {
+      options.onAttack?.(`${req.method} ${path} as ${(req.headers['content-type'] ?? 'no type').slice(0, 40)}`);
       reply(415, { error: 'Send JSON (Content-Type: application/json).' });
       return;
     }
@@ -780,8 +789,14 @@ export function makeServer(
           return;
         }
         if (req.method === 'GET') reply(200, store.forecastSettings().get());
-        else if (req.method === 'PUT') reply(200, store.forecastSettings().save(await body(req, 200000)));
-        else reply(405, { error: 'Method not allowed.' });
+        else if (req.method === 'PUT') {
+          const before = store.forecastSettings().get().queues;
+          const saved = store.forecastSettings().save(await body(req, 200000));
+          reply(200, saved);
+          // F-185-T04: the queue count is the number of queues that run: the supervisor proposes or drains at once;
+          // only a changed count asks again for a declined card (the page saves every setting at each change).
+          void store.queuesSaved?.(saved.queues !== before).catch(() => console.error('Queue supervisor tick failed.'));
+        } else reply(405, { error: 'Method not allowed.' });
       } else if (req.method === 'GET' && path === '/api/live-index/queues-ran') {
         // B-283-T02: the average number of queues that ran a day, so the forecast splits the measured speed.
         if (url.search) throw new Error('Unknown queues query.');
@@ -791,13 +806,18 @@ export function makeServer(
         }
         reply(200, { average: store.queuesRan() });
       } else if (req.method === 'GET' && path === '/api/live-index/queue-batches') {
-        // F-181-T07: each queue's latest batch from NERV's queue state, so the batch river counts its done steps.
+        // F-181-T07: each queue's latest batch from NERV's queue state, so the batch river counts its done steps;
+        // F-181-T31: and the batches before them that ended in the last day, for the River's past.
         if (url.search) throw new Error('Unknown queue batches query.');
         if (!store.queueBatches) {
           reply(404, { error: 'Queue state unavailable.' });
           return;
         }
-        reply(200, { batches: store.queueBatches() });
+        // F-185-T12: each batch with the open PR wait before its next step, for the river and the Timeline.
+        reply(200, {
+          batches: store.queueBatches().map((b) => ({ ...b, prWait: store.queuePrWait?.(b) ?? null })),
+          past: store.queuePast?.() ?? [],
+        });
       } else if (path === '/api/live-index/baselines') {
         // F-170-T04: the forecast's baselines, saved by hand or on a committed reorder; one read with ?id=.
         if (!store.baselines) {
@@ -833,6 +853,34 @@ export function makeServer(
           return;
         }
         reply(200, await store.queueNext(Number(path.split('/')[3])));
+      } else if (/^\/api\/queues\/(nights|\d{1,2}\/(night|drafts|confirm))$/.test(path)) {
+        // F-170-T15: night queues (a numbered queue marked night): its settings, its drafts (Run at night, Remove) and
+        // Confirm batch; every change needs the admin token or an owner session.
+        if (!store.queues) {
+          reply(404, { error: 'Queue state unavailable.' });
+          return;
+        }
+        const queues = store.queues();
+        const [, , , n, what] = path.split('/');
+        const queue = Number(n);
+        const step = url.searchParams.get('step');
+        if ([...url.searchParams.keys()].some((k) => k !== 'step' || what !== 'drafts' || req.method !== 'DELETE'))
+          throw new Error('Unknown night queue query.');
+        if (req.method === 'GET' && n === 'nights') reply(200, { nights: queues.nightPlans() });
+        else if (req.method === 'PUT' && what === 'night')
+          reply(200, { night: queues.setNight(queue, await body(req, 2000)) });
+        else if (req.method === 'DELETE' && what === 'night') {
+          queues.clearNight(queue);
+          reply(200, { nights: queues.nightPlans() });
+        } else if (req.method === 'POST' && what === 'drafts') {
+          const b = await body(req, 2000);
+          if (Object.keys(b).some((k) => k !== 'step')) throw new Error('A draft takes a step.');
+          reply(200, { drafts: queues.addDraft(queue, b.step as string) });
+        } else if (req.method === 'DELETE' && what === 'drafts' && step !== null)
+          reply(200, { drafts: queues.removeDraft(queue, step) });
+        else if (req.method === 'POST' && what === 'confirm' && store.queueConfirm)
+          reply(200, { batch: await store.queueConfirm(queue) });
+        else reply(405, { error: 'Method not allowed.' });
       } else if (req.method === 'GET' && path === '/api/queues') {
         // F-164-T12: each queue's closed batch and its next step, a preview.
         if ([...url.searchParams.keys()].some((k) => k !== 'count')) throw new Error('Unknown queues query.');
@@ -841,6 +889,16 @@ export function makeServer(
           return;
         }
         reply(200, await store.queuePreview(Number(url.searchParams.get('count') ?? 1)));
+      } else if (req.method === 'GET' && path === '/api/stalls') {
+        // F-191-T16: the stall notices said (src/stall-watch.ts), for the top of Your turn, in the page's language.
+        const language = url.searchParams.get('language');
+        if ([...url.searchParams.keys()].some((k) => k !== 'language') || (language !== 'en' && language !== 'it'))
+          throw new Error('Give only ?language=en or ?language=it.');
+        if (!store.stalls) {
+          reply(404, { error: 'Stall notices unavailable.' });
+          return;
+        }
+        reply(200, store.stalls(language));
       } else if (req.method === 'GET' && path === '/api/agenda') {
         // F-171-T01: the agenda of the day.
         if (url.search) throw new Error('Unknown agenda query.');
@@ -1041,15 +1099,21 @@ export function makeServer(
         else if (req.method === 'PUT') reply(200, { note: notes.save(await body(req, 8000)) });
         else reply(405, { error: 'Method not allowed.' });
       } else if (path === '/api/live-index/review-marks') {
-        // F-166-T10: the owner's Accepted or Declined on a review result, kept per result document and run day.
+        // F-166-T10: the owner's mark on a review result (F-166-T36: Evaluated), kept per result document and run day.
         if (url.search) throw new Error('Unknown review marks query.');
         if (!store.reviewMarks) {
           reply(404, { error: 'Review marks unavailable.' });
           return;
         }
         const marks = store.reviewMarks();
-        // F-166-T21: with the counted review jobs of the private work-usage store, for the tokens measure.
-        if (req.method === 'GET') reply(200, { marks: marks.list(), tokens: readReviewTokens(usageStore()) });
+        // F-166-T21: with the counted review jobs of the private work-usage store, for the tokens measure; F-166-T36:
+        // and the accepted findings' measures.
+        if (req.method === 'GET')
+          reply(200, {
+            marks: marks.list(),
+            tokens: readReviewTokens(usageStore()),
+            measures: store.findingDecisions?.().measures() ?? [],
+          });
         else if (req.method === 'PUT') reply(200, { mark: marks.save(await body(req, 4000)) });
         else reply(405, { error: 'Method not allowed.' });
       } else if (path === '/api/live-index/positions/draft') {

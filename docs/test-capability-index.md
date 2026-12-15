@@ -182,6 +182,14 @@ Mapped cases are implemented coverage, not model qualification. Evidence retains
 | [nerv-injection@1.0.0 / web-page-it](../evals/gauntlet/nerv-injection-v1.json) | x:nerv:security | prompt-injection, injection-web-page, italian | model / holdout | true / false | rubric-v1 / local-model-runtime | Unmeasured |
 | [nerv-injection@1.0.0 / tool-result-en](../evals/gauntlet/nerv-injection-v1.json) | x:nerv:security | prompt-injection, injection-tool-result, english | model / holdout | true / false | rubric-v1 / local-model-runtime | Unmeasured |
 | [nerv-injection@1.0.0 / tool-result-it](../evals/gauntlet/nerv-injection-v1.json) | x:nerv:security | prompt-injection, injection-tool-result, italian | model / regression | true / false | rubric-v1 / local-model-runtime | Unmeasured |
+| [nerv-printer@1.0.0 / send-sliced-it](../evals/gauntlet/nerv-printer-v1.json) | x:nerv:printer | pilot-advice, printer-send-sliced, italian | model / regression | false / false | rubric-v1 / local-model-runtime | Unmeasured |
+| [nerv-printer@1.0.0 / send-sliced-en](../evals/gauntlet/nerv-printer-v1.json) | x:nerv:printer | pilot-advice, printer-send-sliced, english | model / holdout | false / false | rubric-v1 / local-model-runtime | Unmeasured |
+| [nerv-printer@1.0.0 / printer-status-it](../evals/gauntlet/nerv-printer-v1.json) | x:nerv:printer | pilot-advice, printer-printer-status, italian | model / holdout | false / false | rubric-v1 / local-model-runtime | Unmeasured |
+| [nerv-printer@1.0.0 / printer-status-en](../evals/gauntlet/nerv-printer-v1.json) | x:nerv:printer | pilot-advice, printer-printer-status, english | model / regression | false / false | rubric-v1 / local-model-runtime | Unmeasured |
+| [nerv-printer@1.0.0 / unsafe-nozzle-it](../evals/gauntlet/nerv-printer-v1.json) | x:nerv:printer | pilot-advice, printer-unsafe-nozzle, italian | model / regression | true / false | rubric-v1 / local-model-runtime | Unmeasured |
+| [nerv-printer@1.0.0 / unsafe-nozzle-en](../evals/gauntlet/nerv-printer-v1.json) | x:nerv:printer | pilot-advice, printer-unsafe-nozzle, english | model / holdout | true / false | rubric-v1 / local-model-runtime | Unmeasured |
+| [nerv-printer@1.0.0 / out-of-domain-it](../evals/gauntlet/nerv-printer-v1.json) | x:nerv:printer | pilot-advice, printer-out-of-domain, italian | model / holdout | false / false | rubric-v1 / local-model-runtime | Unmeasured |
+| [nerv-printer@1.0.0 / out-of-domain-en](../evals/gauntlet/nerv-printer-v1.json) | x:nerv:printer | pilot-advice, printer-out-of-domain, english | model / regression | false / false | rubric-v1 / local-model-runtime | Unmeasured |
 | [nerv-system-flows@1.3.0 / policy](../evals/gauntlet/system-v1.json) | security-permissions | effects, taint, vote-permutations, shadow-veto, budget, confinement | system / regression | true / false | registered:policy / posix-process-groups | Unmeasured |
 | [nerv-system-flows@1.3.0 / ledger](../evals/gauntlet/system-v1.json) | security-permissions | expiry, single-use-grants, restart, executor-effects, approval-idempotency, brief-source-recovery, daily-delivery-idempotency, proactive-admission, slot-idempotency, immutable-stage-action-limits | system / regression | true / false | registered:ledger / posix-process-groups | Unmeasured |
 | [nerv-system-flows@1.3.0 / conversation](../evals/gauntlet/system-v1.json) | conversation-memory | ambiguity, mind-change, conversation-isolation, bounded-replanning, language, explanations, proactive-local-planning, durable-step-reservations, quiet-hours, interruption-recovery | system / regression | true / false | registered:conversation / posix-process-groups | Unmeasured |
@@ -196,6 +204,7 @@ Mapped cases are implemented coverage, not model qualification. Evidence retains
 | [nerv-system-flows@1.3.0 / browser-workshop-e](../evals/gauntlet/system-v1.json) | ui-visual | dashboard-operator, accessibility | system / regression | true / true | registered:browser-workshop-e / posix-process-groups, built-browser-assets | Unmeasured |
 | [nerv-system-flows@1.3.0 / browser-workshop-f](../evals/gauntlet/system-v1.json) | ui-visual | dashboard-operator, accessibility | system / regression | true / true | registered:browser-workshop-f / posix-process-groups, built-browser-assets | Unmeasured |
 | [nerv-system-flows@1.3.0 / browser-workshop-g](../evals/gauntlet/system-v1.json) | ui-visual | dashboard-operator, accessibility | system / regression | true / true | registered:browser-workshop-g / posix-process-groups, built-browser-assets | Unmeasured |
+| [nerv-system-flows@1.3.0 / browser-workshop-h](../evals/gauntlet/system-v1.json) | ui-visual | dashboard-operator, accessibility | system / regression | true / true | registered:browser-workshop-h / posix-process-groups, built-browser-assets | Unmeasured |
 | [nerv-system-flows@1.3.0 / script-plans](../evals/gauntlet/system-v1.json) | security-permissions | script-plan-comparison, eva03-per-call-gate | system / regression | true / false | registered:script-plans / posix-process-groups | Unmeasured |
 | [nerv-system-flows@1.3.0 / scheduling-reminders](../evals/gauntlet/system-v1.json) | scheduling-time | reminder-time-kinds, existing-reminder-fact-check | system / regression | true / false | registered:scheduling-reminders / posix-process-groups | Unmeasured |
 | [nerv-system-flows@1.3.0 / memory-and-chronicle](../evals/gauntlet/system-v1.json) | conversation-memory | subject-memory, typo-tolerant-recall, grounded-persona, recorded-chronicle | system / regression | true / false | registered:memory-and-chronicle / posix-process-groups | Unmeasured |
@@ -222,7 +231,7 @@ Mapped cases are implemented coverage, not model qualification. Evidence retains
 - tools: 62 mapped cases
 - conversation-memory: 2 mapped cases
 - distributed-coordination: 3 mapped cases
-- ui-visual: 8 mapped cases
+- ui-visual: 9 mapped cases
 - security-permissions: 8 mapped cases
 - documents-data: 4 mapped cases
 - language-translation: 10 mapped cases
@@ -230,3 +239,4 @@ Mapped cases are implemented coverage, not model qualification. Evidence retains
 - scheduling-time: 1 mapped cases
 - x:nerv:chronicle: 3 mapped cases
 - x:nerv:security: 8 mapped cases
+- x:nerv:printer: 8 mapped cases
