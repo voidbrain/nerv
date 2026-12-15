@@ -160,13 +160,14 @@ import { FindingDecisionStore } from './finding-decisions.ts';
 import { BaselineStore } from './forecast-baseline.ts';
 import { ForecastSettingsStore } from './forecast-settings-store.ts';
 import { LiveIndexCache } from './live-index-cache.ts';
-import { LandingZoneReader, type LandingZoneView } from './landing-zone.ts';
+import { LandingZoneReader, type LandingZoneView, type OwnLanding } from './landing-zone.ts';
 import { PrStateReader, type PrStateView } from './pr-state.ts';
-import { QueueStore, type QueueBatch, type QueueNext, type ServedQueueBatch } from './queue-store.ts';
+import { QueueStore, batchPrWait, type QueueBatch, type QueueNext, type ServedQueueBatch } from './queue-store.ts';
 import { QueueSupervisor, type StartStepReply } from './queue-supervisor.ts';
 import { DEFAULT_QUEUE_RUNNER } from './queue-runs.ts';
-import { countOpenPrs, ghList } from './open-prs.ts';
+import { OpenPrCounts, countOpenPrs, ghList } from './open-prs.ts';
 import type { OpenPrCount } from './queues.ts';
+import type { PrWait } from './queues.ts';
 import { scanStalls, type StallsView } from './stall-notices.ts';
 import { checkStalls, readStallInput, StallLedger, stallsView } from './stall-watch.ts';
 import { ReviewMarkStore } from './review-marks.ts';
@@ -186,6 +187,7 @@ import {
 } from './health-samples.ts';
 import type { BaseLinkMetrics } from './link-load.ts';
 import type { PendingRemotePrint, PrintPartReply } from './print-job.ts';
+import { warmWhenFree, type WarmOutcome } from './model-warmup.ts';
 export class Runtime implements StoreApi {
   readonly nervous: ProcessClient;
   readonly brain: ProcessClient;
@@ -834,9 +836,22 @@ export class Runtime implements StoreApi {
     return readLiveIndexMerged({ home: this.home, toolsProcess: () => this.toolsProcess() });
   }
   private landingTrains?: LandingZoneReader;
+  /** F-191-T13: NERV's landings waiting or running, on the serving process's own connection; none before the table. */
+  private ownLandings(): OwnLanding[] {
+    if (this.database === ':memory:') return [];
+    this.orderDrafts();
+    try {
+      return this.healthDb!.prepare(
+        "SELECT repo, pr, state, requested, updated FROM landings WHERE state IN ('waiting','running') ORDER BY id",
+      ).all() as unknown as OwnLanding[];
+    } catch {
+      return [];
+    }
+  }
   /** F-191-T03: the merge trains of the solution's repositories in the coding allowlist, read through gh. */
   landingZone(): Promise<LandingZoneView> {
-    this.landingTrains ??= new LandingZoneReader();
+    // F-191-T13: NERV's own landings (src/lander.ts) show before a lander holds their repository, and a change re-reads.
+    this.landingTrains ??= new LandingZoneReader(undefined, undefined, undefined, () => this.ownLandings());
     return this.landingTrains.read({
       allowlist: () => (this.home ? (readConfig(this.home).codingRepos ?? []) : []).map((r) => r.id),
       solution: async () => {
@@ -928,7 +943,9 @@ export class Runtime implements StoreApi {
         now: new Date().toISOString(),
       });
     } catch (e) {
-      return { ok: false, message: e instanceof Error ? e.message : String(e) };
+      const message = e instanceof Error ? e.message : String(e);
+      // F-185-T28: an install with no ledger yet has no Gauntlet runs: the menu item says so, disabled.
+      return /^No Gauntlet ledger at /.test(message) ? { ok: false, message, noRuns: true } : { ok: false, message };
     }
   }
   /** F-169-T07: checks a new record's project against its origin before the Orange card. */
@@ -1229,6 +1246,18 @@ export class Runtime implements StoreApi {
     this.updatePostpone = fn;
   }
   /** An owner notice into the inbox: every channel (Telegram, web push, dashboard) delivers it from there, once. */
+  /**
+   * F-135-T03: whether the part that delivers reminders lives: the nervous process answers its ping within 5 s and its
+   * scheduler finished a tick in the last minute. The Kaji heartbeat stops while it does not.
+   */
+  async deliveryAlive(): Promise<boolean> {
+    try {
+      const p = (await this.nervous.call('runtime.ping', {}, 5000)) as { tick?: unknown };
+      return typeof p.tick !== 'number' || Date.now() - p.tick < 60_000;
+    } catch {
+      return false;
+    }
+  }
   async notice(message: string, options: { beforeStop?: boolean } = {}): Promise<void> {
     // F-133 review: a notice written just before NERV stops goes to Telegram at once, not push first.
     await this.nervous.call('inbox.brief', { message, ...(options.beforeStop ? { beforeStop: true } : {}) });
@@ -1397,11 +1426,14 @@ export class Runtime implements StoreApi {
       )) as Fact | null,
     history: async (id: string) => (await this.nervous.call('memory.history', { id })) as unknown[],
   };
-  /** F-144-T03: the brain loads the local model now (skipped when resident or busy); the outcome goes to the log only,
+  /** F-144-T03: the brain loads the local model now (skipped when resident, busy or during an image run); the outcome goes to the log only,
    and a failure never reaches the caller. */
   async warmModel(moment: string): Promise<void> {
     try {
-      const { outcome } = (await this.brain.call('model.warm', {}, 200_000)) as { outcome: string };
+      // F-144-T06: held by an image run, it tries again when the run ends (at most 30 minutes).
+      const outcome = await warmWhenFree(
+        async () => ((await this.brain.call('model.warm', {}, 200_000)) as { outcome: WarmOutcome }).outcome,
+      );
       console.error(`Local model warm-up (${moment}): ${outcome}.`);
     } catch {
       console.error(`Local model warm-up (${moment}): the brain did not answer.`);
@@ -1707,6 +1739,16 @@ export class Runtime implements StoreApi {
   queueBatches(): ServedQueueBatch[] {
     this.orderDrafts();
     return (this.queueStore ??= new QueueStore(this.healthDb!)).served();
+  }
+  private openPrCounts?: OpenPrCounts;
+  /**
+   * F-185-T12: the open PR wait before a batch's next step, from the last count (refreshed in the background, so the
+   * river's read never waits on gh); null while nothing waits or before the first count.
+   */
+  queuePrWait(b: QueueBatch): PrWait | null {
+    const counts = (this.openPrCounts ??= new OpenPrCounts());
+    const limit = this.home ? readConfig(this.home).queueOpenPrLimit : undefined;
+    return batchPrWait(b, (repo) => counts.get(repo) ?? { open: 0 }, limit);
   }
   /** F-185-T14: the queue's next batch from the live index, once its batch is closed. */
   queueNext(queue: number): Promise<QueueNext> {

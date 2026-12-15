@@ -705,7 +705,7 @@ const rawToolDocs: ToolDoc[] = [
     effect: 'write-external',
     about:
       'Drafts a new record with its first step in the project the owner picked, from words the Workshop search found nowhere or from a Gap review proposal the owner accepted, or a record per review finding the owner accepted in one Summary panel, behind Orange owner approval: one PR to that project from a temporary worktree of origin, with the next free record IDs; never merges.',
-    args: '{"repo": string, "title": string, "gap"?: {"key": 16 hex characters, "evidence": string}} or {"repo": string, "findings": [{"key", "review", "text", "evidence": string|null}]}',
+    args: '{"repo": string, "title": string, "gap"?: {"key": 16 hex characters, "evidence": string}} or {"repo": string, "findings": [{"key", "review", "text", "evidence": string|null, "measure"?: "findings"|"skill"|"tokens", "skill"?: string, "last"?: run day YYYY-MM-DD, with a measure}]}',
   },
   {
     name: 'coding.start_job',
@@ -1657,12 +1657,8 @@ function executeRaw(
       const out = openNewRecordPr({ checkout: solutionCheckout(backend), ...request, opener: backend.codingPrOpener });
       // F-166-T17: an accepted Gap review proposal keeps its PR, so its row shows it.
       if (request.gap) backend.gapDecisions?.().accepted(request.gap.key, out.prUrl);
-      // F-166-T18: the accepted findings keep the PR, so each shows it.
-      if (request.findings)
-        backend.findingDecisions?.().accepted(
-          request.findings.map((f) => f.key),
-          out.prUrl,
-        );
+      // F-166-T18: the accepted findings keep the PR, so each shows it; F-166-T36: and the measure the card showed.
+      if (request.findings) backend.findingDecisions?.().accepted(request.repo, request.findings, out.prUrl);
       return out;
     }
     case 'coding.stop_job': {
