@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "id": "B-412-T03",
+  "parent": "B-412",
+  "title": "Only the size error reads as a too-large part file",
+  "goal": "Only the size error reads as a too-large part file",
+  "status": "planned",
+  "acceptance": [
+    "src/blueprint-print.ts's bytesOf catch reports 'too large to read through Blueprints' only for the size error (the IPC bound, or a reply whose structured answer was dropped for its size), not for a small malformed reply, which keeps its own reason; tests for both, failing first"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.5 h agent",
+    "basis": "Estimated 2026-12-15 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-15",
+    "agentHours": 0.5
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 1736,
+      "note": "planned (review notes on #1736)"
+    }
+  ],
+  "areas": [
+    "fpv"
+  ]
+}
