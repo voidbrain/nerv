@@ -98,6 +98,8 @@ test('F-135-T02: the other base tells the owner once that the main is silent, on
     const down = notices(sb);
     assert.equal(down.length, 1, 'one notice for the whole outage');
     assert.match(down[0]!, /The main base Alpha \(NERV-01\) has not answered since \d{2}:\d{2}/);
+    // F-135-T07: module alerts go through the main base, so they stop with it.
+    assert.match(down[0]!, /Grover and FPVBuddy alerts are not being delivered while it is silent\./);
 
     // It answers again: one recovery notice; the main itself never reports its own silence.
     await main.start(60_000);
@@ -131,6 +133,7 @@ test('F-135-T02: the notice in Italian names the day when the main was last hear
   await w.beat(main, false, last, new Date('2026-03-01T23:30:00.000Z'));
   assert.equal(sent.length, 1);
   assert.match(sent[0]!, /^⚠️ La base principale Alpha \(NERV-01\) non risponde dalle 1 mar 23:50 \(15 minuti\)\./);
+  assert.match(sent[0]!, /Gli avvisi di Grover e FPVBuddy non vengono consegnati finché tace\./);
   await w.beat(main, true, '2026-03-01T23:31:00.000Z', new Date('2026-03-01T23:31:00.000Z'));
   assert.equal(sent[1], '✅ La base principale Alpha (NERV-01) risponde di nuovo, dopo 41 minuti di silenzio.');
   await w.beat(main, true, '2026-03-01T23:32:00.000Z', new Date('2026-03-01T23:32:00.000Z'));
