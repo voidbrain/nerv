@@ -1,0 +1,44 @@
+{
+  "version": 1,
+  "id": "F-235-T02",
+  "parent": "F-235",
+  "title": "Workshop situation tree and lines on bx-work-graph",
+  "goal": "Workshop situation tree and lines on bx-work-graph",
+  "status": "planned",
+  "acceptance": [
+    "The situation tree and the canvas lines draw through bx-work-graph with the one step card (bx-step-card, bricks:F-031); its browser suites pass in behaviour with hooks moved and named"
+  ],
+  "dependsOn": [
+    "F-235-T01"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "4 h agent",
+    "basis": "Estimated 2026-12-15 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-15",
+    "agentHours": 4
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 1734,
+      "note": "recorded"
+    }
+  ],
+  "areas": [
+    "workshop-and-planning"
+  ]
+}
