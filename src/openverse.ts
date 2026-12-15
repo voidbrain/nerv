@@ -19,6 +19,9 @@ const RECENT_MS = 30 * 60_000;
 const DEFAULT_RETRY_AFTER_S = 60;
 const MAX_SEARCH_BYTES = 1024 * 1024;
 const MAX_THUMBNAIL_BYTES = 1024 * 1024;
+const MAX_LABEL_CHARS = 300;
+/** Recent candidates kept in memory (20 searches): the oldest is forgotten first. */
+const MAX_RECENT = 120;
 
 export interface OpenverseCandidate {
   readonly id: string;
@@ -70,6 +73,26 @@ interface Recent {
 }
 
 const text = (v: unknown): string => (typeof v === 'string' ? v.trim() : '');
+
+/** Outside text shown to the owner: control and bidi-override characters become spaces, at most 300 characters. */
+function label(v: unknown): string {
+  const clean = text(v)
+    .replace(/[\p{Cc}\u202a-\u202e\u2066-\u2069]+/gu, ' ')
+    .replace(/ {2,}/g, ' ')
+    .trim();
+  return Array.from(clean).slice(0, MAX_LABEL_CHARS).join('');
+}
+
+/** A link shown to the owner: http(s) only, anything else is dropped. */
+function webUrl(v: unknown): string {
+  const raw = text(v);
+  try {
+    const url = new URL(raw);
+    return url.protocol === 'http:' || url.protocol === 'https:' ? url.href : '';
+  } catch {
+    return '';
+  }
+}
 
 /**
  * An image URL from Openverse is outside data: only http(s) on a DNS name, never an IP literal or localhost, so a
@@ -136,23 +159,25 @@ export class OpenverseClient {
       if (found.length === PAGE_SIZE) break;
       const id = text(raw?.id);
       const license = text(raw?.license).toLowerCase();
-      const licenseUrl = text(raw?.license_url);
-      const attribution = text(raw?.attribution);
+      const licenseUrl = webUrl(raw?.license_url);
+      const attribution = label(raw?.attribution);
       const imageUrl = publicImageUrl(text(raw?.url));
       if (!/^[\w-]{1,64}$/.test(id) || !licenseUrl || !attribution || !imageUrl) continue;
       if (!(ALLOWED_LICENSES as readonly string[]).includes(license)) continue;
       const candidate: OpenverseCandidate = {
         id,
-        title: text(raw.title),
+        title: label(raw.title),
         thumbnail: `/api/openverse/thumbnails/${id}`,
-        sourceUrl: text(raw.foreign_landing_url),
+        sourceUrl: webUrl(raw.foreign_landing_url),
         license,
         licenseUrl,
-        creator: text(raw.creator),
+        creator: label(raw.creator),
         attribution,
         tainted: true,
       };
+      this.recent.delete(id);
       this.recent.set(id, { candidate, imageUrl, until });
+      if (this.recent.size > MAX_RECENT) this.recent.delete(this.recent.keys().next().value!);
       found.push(candidate);
     }
     return found;
