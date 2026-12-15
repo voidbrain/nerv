@@ -2,6 +2,7 @@ import type { DatabaseSync } from 'node:sqlite';
 import { transaction } from './sqlite-transaction.ts';
 import {
   formatBriefPushPayload,
+  formatAlertPushPayload,
   formatReminderPushPayload,
   generateVapidKeys,
   sendWebPush,
@@ -10,6 +11,7 @@ import {
 import type { Reminder } from './store.ts';
 import type { DeliveryChannels } from './delivery-state.ts';
 import type { FailureTracker } from './failure-tracker.ts';
+import type { AuthFailures } from './auth-failures.ts';
 
 const PUSH_LABEL = 'Push delivery to the phone';
 export interface StorePushHost {
@@ -19,6 +21,8 @@ export interface StorePushHost {
   getPushSubject(): string | undefined;
   /** B-161-T03: the repeat-failure tracker of the data home; none without one. */
   readonly failures?: FailureTracker;
+  /** F-138-T02: a push service refusing the Web Push key (401/403, Apple's BadJwtToken) tells the owner once. */
+  readonly auth?: AuthFailures;
 }
 
 /**
@@ -143,19 +147,20 @@ export class StorePush {
     );
   }
 
-  /** F-133: brief-kind inbox items queued for the phone first (`queuePushFirst`), pushed like reminders. */
+  /** F-133, F-122-T04: brief- and alert-kind inbox items queued for the phone first (`queuePushFirst`), pushed like reminders. */
   async dispatchPushBriefs(deliveryIds: string[]): Promise<void> {
     if (deliveryIds.length === 0) return;
     await this.pushQueued(
       deliveryIds.map((id) => {
         const delivery = this.host.db
           .prepare(
-            "SELECT d.id, d.message FROM deliveries d JOIN delivery_channels p ON p.delivery_id=d.id AND p.channel='push' WHERE d.id=? AND d.kind='brief'",
+            "SELECT d.id, d.kind, d.message FROM deliveries d JOIN delivery_channels p ON p.delivery_id=d.id AND p.channel='push' WHERE d.id=? AND d.kind IN ('brief','alert')",
           )
-          .get(id) as { id: string; message: string } | undefined;
+          .get(id) as { id: string; kind: string; message: string } | undefined;
         return {
           deliveryId: delivery?.id,
-          payload: (receipt?: string) => formatBriefPushPayload(delivery!, receipt),
+          payload: (receipt?: string) =>
+            (delivery!.kind === 'alert' ? formatAlertPushPayload : formatBriefPushPayload)(delivery!, receipt),
         };
       }),
     );
@@ -191,11 +196,14 @@ export class StorePush {
       // F-124-T01: the push service accepted it for at least one device (sent), or for none (failed, last reason).
       let accepted = false;
       let lastReason = 'send failed';
+      let keyRefused: string | undefined;
       for (const sub of subs) {
         const host = endpointHost(sub.endpoint);
         try {
           const res = await sendWebPush(sub, payload, { ...vapid, subject }, pushFetch);
           this.recordResult(res.ok, res.status, res.reason);
+          if (keyRefusal(res.status, res.reason))
+            keyRefused = `HTTP ${res.status}${res.reason ? ` ${res.reason}` : ''}`;
           if (res.ok) accepted = true;
           else {
             lastReason = `HTTP ${res.status}${res.reason ? ` ${res.reason}` : ''}`;
@@ -219,6 +227,9 @@ export class StorePush {
         new Date(),
         accepted ? undefined : lastReason,
       );
+      // Review of F-138-T02: one outcome per send, so a stale device refused beside one that accepts is no key failure.
+      if (accepted) this.host.auth?.succeeded('web-push');
+      else if (keyRefused) this.host.auth?.failed('web-push', keyRefused);
       if (accepted) this.host.failures?.succeeded('push', PUSH_LABEL);
       else
         this.host.failures?.failed('push', deliveryId, PUSH_LABEL, lastReason, {
@@ -274,4 +285,14 @@ function endpointHost(endpoint: string): string {
   } catch {
     return 'unknown host';
   }
+}
+
+/**
+ * F-138-T02: the push service refused the Web Push key itself: a 401, or a 403 with one of Apple's JWT reasons. Any other
+ * 403 (FCM's key mismatch for one old subscription, a policy refusal) is about that subscription, not the key.
+ */
+function keyRefusal(status: number, reason: string | undefined): boolean {
+  return (
+    status === 401 || (status === 403 && /^(BadJwtToken|ExpiredProviderToken|InvalidProviderToken)$/.test(reason ?? ''))
+  );
 }
