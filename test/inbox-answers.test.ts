@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { Store } from '../src/store.ts';
 import { makeServer } from '../src/server.ts';
+import { validateParams } from '../src/rpc.ts';
 
 // F-004-T11: an inbox item can carry one of bricks' five input surfaces; the owner's answer is checked against that
 // surface (bricks' validateSurfaceAnswer) and stored as validated data. Nothing acts on it from here: an action it
@@ -234,6 +235,93 @@ test('F-004-T11 join: the owner answers through POST /api/inbox/:id/answer; inva
     assert.deepEqual(page.items.find((i) => i.id === item.id)!.answer, body.answer);
   } finally {
     await new Promise<void>((done) => server.close(() => done()));
+    s.close();
+  }
+});
+
+test('F-004-T11 review: the answer route refuses an extra key, a missing answer and bad JSON with 400', async () => {
+  const s = new Store(':memory:');
+  const server = makeServer(s, ADMIN);
+  await new Promise<void>((done) => server.listen(0, '127.0.0.1', done));
+  const origin = `http://127.0.0.1:${(server.address() as { port: number }).port}`;
+  const raw = (id: string, body: string) =>
+    fetch(`${origin}/api/inbox/${id}/answer`, {
+      method: 'POST',
+      headers: { Authorization: 'Bearer ' + ADMIN, 'Content-Type': 'application/json' },
+      body,
+    });
+  try {
+    const item = s.addInboxQuestion('Controlla il servizio.', ownerCheck);
+    const valid = { result: 'pass', note: null };
+    for (const body of [
+      JSON.stringify({ answer: valid, action: 'deploy' }),
+      JSON.stringify({}),
+      JSON.stringify({ reply: valid }),
+      '{"answer":',
+      'not json',
+      JSON.stringify([valid]),
+    ]) {
+      const res = await raw(item.id, body);
+      assert.equal(res.status, 400, body);
+    }
+    assert.equal(s.inboxPage(0, 5).items[0]!.answer, null, 'nothing stored');
+  } finally {
+    await new Promise<void>((done) => server.close(() => done()));
+    s.close();
+  }
+});
+
+test('F-004-T11 review: the nervous RPC inbox.answer takes only an answer of the five shapes within their bounds', () => {
+  const ok = [
+    { optionIds: ['a1'], other: null },
+    { order: ['one', 'two'] },
+    { decision: 'postpone', until: '2030-03-10', reason: 'Dopo il rilascio.' },
+    { result: 'fail', note: 'Non risponde.' },
+    { values: { cells: 4, name: 'Lipo', day: null } },
+  ];
+  for (const answer of ok) validateParams('inbox.answer', { id: 'abc', answer });
+  const bad: unknown[] = [
+    'mk4',
+    ['mk4'],
+    42,
+    null,
+    { optionIds: ['a1'], other: null, action: 'print' },
+    { optionIds: Array.from({ length: 21 }, (_, i) => 'o' + i), other: null },
+    { order: Array.from({ length: 51 }, (_, i) => 'i' + i) },
+    { order: ['x'.repeat(121)] },
+    { decision: 'accept', until: null, reason: 'r'.repeat(501) },
+    { result: 'pass', note: 'n'.repeat(1001) },
+    { values: Object.fromEntries(Array.from({ length: 13 }, (_, i) => ['f' + i, 1])) },
+    { values: { name: 't'.repeat(2001) } },
+    { values: { nested: { a: 1 } } },
+  ];
+  for (const answer of bad)
+    assert.throws(() => validateParams('inbox.answer', { id: 'abc', answer }), JSON.stringify(answer).slice(0, 60));
+});
+
+test('F-004-T11 review: an answer over the route body bound (8 KB) is refused even when each value is within bricks', () => {
+  const s = new Store(':memory:');
+  try {
+    const long = {
+      version: 1,
+      component: 'nerv-form-card',
+      props: {
+        title: 'Note lunghe',
+        fields: Array.from({ length: 5 }, (_, i) => ({
+          kind: 'text',
+          id: 'n' + i,
+          label: 'Nota ' + i,
+          required: true,
+          maxLength: 2000,
+        })),
+      },
+    };
+    const item = s.addInboxQuestion('Scrivi le note.', long, NOW);
+    const answer = { values: Object.fromEntries(Array.from({ length: 5 }, (_, i) => ['n' + i, 'x'.repeat(2000)])) };
+    const result = s.inboxAnswer(item.id, answer, NOW);
+    assert.equal(result.ok ? null : result.error, 'invalid');
+    assert.match(result.ok ? '' : result.reason, /too large/);
+  } finally {
     s.close();
   }
 });
