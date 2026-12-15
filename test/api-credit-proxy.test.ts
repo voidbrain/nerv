@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { createServer, type IncomingHttpHeaders, type Server } from 'node:http';
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
@@ -439,4 +439,114 @@ describe("B-385: a real claude-sdk job loads none of the owner's settings (bundl
       rmSync(root, { recursive: true, force: true });
     }
   });
+});
+
+describe('B-378-T02: a real claude-sdk job reads nothing in the home folder but its worktree and toolchain', () => {
+  it(
+    "its code cannot read the owner's other files; npm ci --offline, npm test and git commit still run",
+    { skip: REAL_SANDBOX_SKIP, timeout: 150_000 },
+    async () => {
+      // A real path: the sandbox follows no links, and macOS's temporary folder is one (/var -> /private/var).
+      const root = realpathSync(mkdtempSync(join(tmpdir(), 'nerv-sdk-reads-')));
+      const home = join(root, 'home');
+      // As on the owner's Mac, the repository and the job's worktree live inside the home folder.
+      const repo = join(home, 'Projects', 'fixture');
+      const worktree = join(home, 'Projects', 'fixture-job');
+      mkdirSync(join(home, '.claude'), { recursive: true });
+      writeFileSync(join(home, '.claude', 'settings.json'), JSON.stringify({ permissions: { allow: ['Bash'] } }));
+      // What the fixed deny list of B-375 did not name: an npm token and another repository's .env.
+      writeFileSync(join(home, '.npmrc'), '//registry.example.invalid/:_authToken=invented-npm-token\n');
+      mkdirSync(join(home, 'Projects', 'other'), { recursive: true });
+      writeFileSync(join(home, 'Projects', 'other', '.env'), 'SECRET=invented-env-secret\n');
+      // The author comes from the owner's ~/.gitconfig only: the commit shows whether a job needs to read it.
+      writeFileSync(join(home, '.gitconfig'), '[user]\n\temail = test@example.invalid\n\tname = Test\n');
+      const gitEnv = { ...process.env, HOME: home, GIT_CONFIG_NOSYSTEM: '1' };
+      const git = (...args: string[]) =>
+        execFileSync('git', args, { encoding: 'utf8', stdio: 'pipe', env: gitEnv }).trim();
+      // A fixture repository: one local dependency (npm ci installs it offline) and one test.
+      mkdirSync(join(repo, 'dep'), { recursive: true });
+      writeFileSync(join(repo, 'dep', 'package.json'), JSON.stringify({ name: 'dep', version: '1.0.0' }));
+      writeFileSync(join(repo, 'dep', 'index.js'), 'module.exports = 42;\n');
+      const pkg = {
+        name: 'fixture',
+        version: '1.0.0',
+        scripts: { test: 'node --test' },
+        dependencies: { dep: 'file:dep' },
+      };
+      writeFileSync(join(repo, 'package.json'), JSON.stringify(pkg));
+      writeFileSync(
+        join(repo, 'package-lock.json'),
+        JSON.stringify({
+          name: 'fixture',
+          version: '1.0.0',
+          lockfileVersion: 3,
+          requires: true,
+          packages: {
+            '': { name: 'fixture', version: '1.0.0', dependencies: { dep: 'file:dep' } },
+            dep: { version: '1.0.0' },
+            'node_modules/dep': { resolved: 'dep', link: true },
+          },
+        }),
+      );
+      writeFileSync(
+        join(repo, 'dep.test.cjs'),
+        "const assert = require('node:assert');\nconst { test } = require('node:test');\n" +
+          "test('dep', () => { assert.equal(require('dep'), 42); require('node:fs').writeFileSync('tested.txt', 'ok'); });\n",
+      );
+      writeFileSync(join(repo, '.gitignore'), 'node_modules\ntested.txt\n');
+      git('init', '-q', '-b', 'main', repo);
+      git('-C', repo, 'add', '.');
+      git('-C', repo, 'commit', '-q', '-m', 'init');
+      git('-C', repo, 'worktree', 'add', '-q', '-b', 'coding/reads', worktree);
+      writeFileSync(
+        join(worktree, 'probe.mjs'),
+        "import { readFileSync, writeFileSync } from 'node:fs';\n" +
+          "const tryRead = (p) => { try { return readFileSync(p, 'utf8'); } catch (e) { return e.code; } };\n" +
+          `writeFileSync('probe.txt', JSON.stringify({ npmrc: tryRead(${JSON.stringify(join(home, '.npmrc'))}), ` +
+          `env: tryRead(${JSON.stringify(join(home, 'Projects', 'other', '.env'))}), ` +
+          `own: tryRead('package.json') }));\n`,
+      );
+      const steps = [
+        'npm ci --offline',
+        'npm test',
+        'node probe.mjs',
+        'git add probe.mjs probe.txt',
+        'git commit -q -m "Probe"',
+      ];
+      const api = await fakeApi((body) => {
+        const done = (JSON.stringify(body.messages ?? []).match(/"tool_result"/g) ?? []).length;
+        return done < steps.length && (body.tools as unknown[] | undefined)?.length
+          ? message([{ type: 'tool_use', name: 'Bash', input: { command: steps[done], description: 'step' } }])
+          : message([{ type: 'text', text: 'done' }]);
+      });
+      const proxy = new ApiCreditProxy({ key: () => FAKE_KEY, upstream: api.url });
+      try {
+        await createClaudeSdkRunner({
+          credit: proxy,
+          caps: { jobUsd: 1, dayUsd: 5 },
+          spend: new ApiCreditSpend(new DatabaseSync(':memory:')),
+          today: () => '2026-12-15',
+          timeoutMs: 130_000,
+          env: { PATH: process.env.PATH ?? '/usr/bin:/bin', HOME: home },
+        })(worktree, 'Probe.', new AbortController().signal);
+        const results = JSON.stringify(api.seen.at(-1)?.body.messages ?? []);
+        assert.ok(existsSync(join(worktree, 'probe.txt')), `the probe did not run: ${results.slice(-3000)}`);
+        const probe = JSON.parse(readFileSync(join(worktree, 'probe.txt'), 'utf8'));
+        assert.match(probe.own, /"fixture"/, 'the job reads its own worktree');
+        assert.notEqual(probe.npmrc.includes?.('invented-npm-token'), true, 'the owner ~/.npmrc stays out of reach');
+        assert.notEqual(
+          probe.env.includes?.('invented-env-secret'),
+          true,
+          "another repository's .env stays out of reach",
+        );
+        assert.ok(existsSync(join(worktree, 'node_modules', 'dep')), `npm ci --offline ran: ${results.slice(-3000)}`);
+        assert.equal(readFileSync(join(worktree, 'tested.txt'), 'utf8'), 'ok', `npm test ran: ${results.slice(-3000)}`);
+        assert.equal(git('-C', repo, 'log', '-1', '--format=%s %ae', 'coding/reads'), 'Probe test@example.invalid');
+      } finally {
+        proxy.close();
+        api.close();
+        rmSync(root, { recursive: true, force: true });
+      }
+    },
+  );
 });
