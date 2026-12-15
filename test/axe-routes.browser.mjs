@@ -19,6 +19,7 @@ const ROUTES = {
   '/': `!!document.querySelector('nerv-nodo header') && !document.querySelector('nerv-nodo .connect')`,
   '/full': `document.querySelector('nerv-dashboard [role=status]')?.textContent.trim() === 'Connected · live'`,
   '/workshop': `document.querySelectorAll('nerv-work-graph .wg-node[data-node-id]').length === 2`,
+  '/gauntlet': `!!document.querySelector('nerv-gauntlet-panel [data-testid="ga-results"] tbody tr')`,
   '/dashboard/': `!!document.getElementById('clock-date')?.textContent`,
 };
 
