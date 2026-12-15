@@ -102,6 +102,7 @@ import {
   type FindingDrafts,
 } from '../../src/finding-send.ts';
 import { Session } from './session.ts';
+import { ownerFace, ownerKindCounts } from '../../src/owner-kind.ts';
 import { WorkshopViewsStore } from './workshop-views.ts';
 import { sameValue } from '../../src/dashboard-view.ts';
 import { sectionOpen, setSectionOpen } from './side-sections.ts';
@@ -1322,10 +1323,22 @@ export class SummaryPanel {
     for (const n of this.nodes()) if (n.macroArea) macroOf.set(`${n.repo}:${n.area}`, n.macroArea);
     const words = this.macroWords();
     const colours = areaTokens(this.nodes());
-    const cells = (a: Omit<AreaForecast, 'ref' | 'repo' | 'title'>) => {
+    // F-178-T10 (owner 2026-12-11): an end that waits on the owner says on what, by kind, as BACKLOG.md marks it:
+    // "waits on you: 🧑‍🔧 1 to do, 🤔 1 to decide"; the old words when its owner steps name no kind.
+    const waits = (refs: readonly string[]) => {
+      const c = refs.map((r) => ownerKindCounts(this.nodes(), r));
+      const todo = c.reduce((n, x) => n + x.todo, 0);
+      const decide = c.reduce((n, x) => n + x.decide, 0);
+      const kinds = [
+        ...(todo ? [`${ownerFace('procedure')} ${todo} ${t.ownerTodo}`] : []),
+        ...(decide ? [`${ownerFace('decision')} ${decide} ${t.ownerDecide}`] : []),
+      ];
+      return kinds.length ? `${t.smAreaWaits} ${kinds.join(', ')}` : t.smAreaOwner;
+    };
+    const cells = (a: Omit<AreaForecast, 'ref' | 'repo' | 'title'>, refs: readonly string[]) => {
       let end = '–';
       if (a.end !== null && a.endHigh !== null)
-        end = `${a.atLeast ? t.wgAtLeast + ' ' : ''}${when(a.end, a.endHigh)}${a.owner ? ` · ${t.smAreaOwner}` : ''}`;
+        end = `${a.atLeast ? t.wgAtLeast + ' ' : ''}${when(a.end, a.endHigh)}${a.owner ? ` · ${waits(refs)}` : ''}`;
       return {
         // F-166-T34: implemented steps count as finished and are said apart, as work_graph counts them.
         done: `${a.done + a.implemented} / ${a.total}${a.implemented ? ` · ${t.wgCountVerify.replace('{n}', String(a.implemented))}` : ''}`,
@@ -1365,7 +1378,16 @@ export class SummaryPanel {
         {
           id: 'macro:' + g.macro,
           sort: sort(),
-          cells: { order: '', macro, project: '', area: t.smMacroAll, ...cells(g.total) },
+          cells: {
+            order: '',
+            macro,
+            project: '',
+            area: t.smMacroAll,
+            ...cells(
+              g.total,
+              g.areas.map((a) => a.ref),
+            ),
+          },
         },
         ...g.areas.map((a) => ({
           sort: sort(),
@@ -1380,7 +1402,7 @@ export class SummaryPanel {
               label: a.title,
               colorToken: colours.get(a.ref.slice(a.repo.length + 1)) ?? '--muted',
             },
-            ...cells(a),
+            ...cells(a, [a.ref]),
             open: { kind: 'actions' as const, actions: [{ id: 'open', label: t.smAreaOpen }] },
           },
         })),
