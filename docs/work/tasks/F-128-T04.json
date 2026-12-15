@@ -4,7 +4,7 @@
   "parent": "F-128",
   "title": "Give each coding route its context window, so admission runs on every coding job",
   "goal": "Every coding job is admitted against its route's real context window",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Owner question first: where a coding route's window comes from: (a) a per-agent and per-model value in config.json, (b) the model's reported context length (Ollama /api/show for opencode on a local model) and a fixed known window for claude and codex, or (c) both, config overriding; recommendation (b)",
     "CodingJobs passes the window as runCodingJobInWorktree's route for every job; a test across CodingJobs → runCodingJobInWorktree shows a refused job lands in the inbox with the measured numbers and no worktree"
