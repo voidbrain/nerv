@@ -8,10 +8,12 @@
   "acceptance": [
     "/api/eva/instances matches live.js; heartbeats keep animating",
     "B-144's check holds in Angular: two polls with the same state keep the cage images and canvases (test)",
-    "A pilot's call name and second name are edited on its card as live.js does (PATCH /api/pilots/<id>), with a test across the handler and the component"
+    "A pilot's call name and second name are edited on its card as live.js does (PATCH /api/pilots/<id>), with a test across the handler and the component",
+    "Owner 2026-12-15 in chat: \"bricks\" = this step waits for the Bricks part, with no NERV interim: the heartbeat trace is bricks:F-076-T01 (bx-heartbeat-trace); the cages and name fields are built on it"
   ],
   "dependsOn": [
-    "F-130-T29"
+    "F-130-T29",
+    "bricks:F-076-T01"
   ],
   "resources": [
     "web/src/**",
@@ -64,6 +66,10 @@
     {
       "pr": 1451,
       "note": "re-estimate 2026-12-10"
+    },
+    {
+      "pr": 1734,
+      "note": "recorded"
     }
   ]
 }

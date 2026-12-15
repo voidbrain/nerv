@@ -1,0 +1,44 @@
+{
+  "version": 1,
+  "id": "F-235-T06",
+  "parent": "F-235",
+  "title": "Remove the Workshop stage and its tests, adopt the Bricks hooks",
+  "goal": "Remove the Workshop stage and its tests, adopt the Bricks hooks",
+  "status": "planned",
+  "acceptance": [
+    "web/src/work-graph.ts keeps only the Workshop data and controls; work-graph-layout.ts replaced parts, their unit tests and the F-178 interim line are removed with no dead code; each suite hook moves to bx-work-graph with a named reason; browser tests pass in behaviour; axe clean; npm run check:fast, npm test and npm run build pass"
+  ],
+  "dependsOn": [
+    "F-235-T05"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "4 h agent",
+    "basis": "Estimated 2026-12-15 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-15",
+    "agentHours": 4
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 1734,
+      "note": "recorded"
+    }
+  ],
+  "areas": [
+    "workshop-and-planning"
+  ]
+}

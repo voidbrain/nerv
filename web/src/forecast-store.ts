@@ -7,7 +7,9 @@ import {
   forecastBasis,
   landingText,
   SESSION_HOUR,
+  type ForecastBasis,
   type ForecastSettings,
+  type LandingReason,
   type Speed,
 } from '../../src/forecast.ts';
 import { forecastPlan } from '../../src/forecast-plan.ts';
@@ -241,16 +243,55 @@ export function plannedText(queues: number, t: Record<'tlPlanned' | 'tlPlannedOn
 /** B-283: the queues and hours a day a forecast uses, and where the hours come from, in words (Timeline, Summary). */
 export function basisText(speed: Speed, settings: ForecastSettings, t: BasisWords): string {
   const b = forecastBasis(speed, settings);
+  const landing = landingText(speed, t);
+  return `${totalText(b, t)} (${basisFrom(speed, b, t).join('; ')})${landing ? ' · ' + landing : ''}`;
+}
+
+/** F-170-T18 (owner 2026-12-11, "a lot of text not needed"): the same basis, one fact a line, for the Timeline's info. */
+export function basisLines(speed: Speed, settings: ForecastSettings, t: BasisWords): string[] {
+  const b = forecastBasis(speed, settings);
+  return [totalText(b, t), ...basisFrom(speed, b, t), landingText(speed, t)].filter(Boolean);
+}
+
+/** F-170-T18: the agent hours a day all queues run, the result the Timeline's bar shows. */
+export function perDayText(speed: Speed, settings: ForecastSettings, t: Pick<BasisWords, 'tlPerDay'>): string {
+  return `${forecastBasis(speed, settings).totalPerDay} h ${t.tlPerDay}`;
+}
+
+const totalText = (b: ForecastBasis, t: BasisWords) =>
+  `${t.tlQueues}: ${b.queues} × ${b.hoursPerDay} h = ${b.totalPerDay} h ${t.tlPerDay}`;
+
+function basisFrom(speed: Speed, b: ForecastBasis, t: BasisWords): string[] {
   const measured =
     b.measuredTotal === null
       ? `${t.tlAssumed} ${ASSUMED_HOURS_PER_DAY} h`
       : `${t.tlMeasured} ${b.measuredTotal} h ÷ ${b.queuesRan} ${t.tlQueuesRan} = ${speed.hoursPerDay} h`;
-  const from =
-    b.source === 'measured'
-      ? `${measured}, ${t.tlBasisEach}`
-      : b.source === 'assumed'
-        ? measured
-        : `${t.tlBasisSet}; ${measured}`;
-  const landing = landingText(speed, t);
-  return `${t.tlQueues}: ${b.queues} × ${b.hoursPerDay} h = ${b.totalPerDay} h ${t.tlPerDay} (${from})${landing ? ' · ' + landing : ''}`;
+  return b.source === 'measured'
+    ? [`${measured}, ${t.tlBasisEach}`]
+    : b.source === 'assumed'
+      ? [measured]
+      : [t.tlBasisSet, measured];
+}
+
+/**
+ * F-170-T18 (owner 2026-12-07, "2 queues what if 21 Feb, 3 queues what if 21 Feb?"): what one more queue does to the
+ * last landing, and what sets it when it cannot bring it in; `step` names a step, `day` writes a date.
+ */
+export function reasonText(
+  r: LandingReason,
+  step: (id: string) => string,
+  day: (t: number) => string,
+  t: Record<'tlReasonQueues' | 'tlReasonChain' | 'tlReasonSessions' | 'tlReasonSessionsOne', string>,
+): string {
+  const ids = r.kind === 'chain' ? r.chain.map(step) : [];
+  const chain = ids.length > 3 ? `${ids[0]} → … → ${ids.at(-1)} (${ids.length})` : ids.join(' → ');
+  const text =
+    r.kind === 'queues'
+      ? t.tlReasonQueues
+      : r.kind === 'sessions'
+        ? r.evenings === 1
+          ? t.tlReasonSessionsOne
+          : t.tlReasonSessions.replace('{e}', String(r.evenings))
+        : t.tlReasonChain.replace('{chain}', chain).replace('{h}', String(r.hours));
+  return text.replace('{n}', String(r.queues)).replace('{d}', day(r.more));
 }
