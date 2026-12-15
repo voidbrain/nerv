@@ -16,7 +16,8 @@
     "Owner 2026-12-14, after the trade-off was explained (cap vs replace; the Mac running hours are not a limit): \"b\": the weekly allowance replaces hours a day.",
     "Owner 2026-12-14 in chat, \"T25 ok\", accepting the three answers: (1) each queue names its agent (claude, codex, antigravity), so a queue's hours count against that agent's provider, and the landed hours are split by the jobs' provider; (2) a week whose allowance runs out slows the forecast down, and hours a day stays as it is; (3) a provider with no landed work yet shows \"allowance unknown\", and the forecast keeps today's speed",
     "2026-12-14 (agent): implemented in #1676, tests failing first (test/provider-allowance.test.ts; test/timeline-providers.browser.mjs in en and it with axe and text contrast). src/provider-allowance.ts: the hours landed in 7 days by the newest job's provider, the allowance as those hours over the week's share used ('allowance unknown' with none), and an AllowanceBook the forecast books each queue's hours in: a week that runs out moves the queue's next step to the week after; hours a day stay. The Timeline's 'Providers: what if' section shows each allowance in words, each queue's agent (day and night queues; a local model has no allowance) and a plan upgrade (× allowance, from a week, for N weeks). Assumptions, cheap to undo: a day queue with no + Queue run, an owner's queue past the set, and a step no NERV job ran count for Claude; a job billed to API credit and a local agent count for no provider; a snapshot whose week already reset counts from the next reset with nothing used; the agent and upgrade what-ifs are never saved (a queue's agent is its + Queue run's). Only the Timeline caps for now: the other views are F-170-T34. Design review (fresh context) fixes are in the PR.",
-    "Owner 2026-12-14 in chat, answering the PR's two questions: (1) a step no NERV job ran counts for Claude: \"Claude's allowance yes\"; (2) \"delay nights too\": when a provider's weekly allowance is used up, a night queue's step moves to the first night after the reset; nights are no longer exempt. Built with a test failing first (test/provider-allowance.test.ts), on #1650's branch"
+    "Owner 2026-12-14 in chat, answering the PR's two questions: (1) a step no NERV job ran counts for Claude: \"Claude's allowance yes\"; (2) \"delay nights too\": when a provider's weekly allowance is used up, a night queue's step moves to the first night after the reset; nights are no longer exempt. Built with a test failing first (test/provider-allowance.test.ts), on #1650's branch",
+    "2026-12-15: #1726's own F-170-T25 (branch feat/f-170-t25-provider-whatif) was dropped as a duplicate of #1676, which main already has (reviewed); #1726 keeps F-109-T04, F-144-T06, F-144-T07, F-140-T01 and B-404. Compared with main's acceptance: #1726 recorded an owner answer that the weekly allowance replaces hours a day (\"b\"), while main's version follows the later \"T25 ok\" (a week that runs out slows the forecast; hours a day stay). No code was ported; if the owner still wants \"replaces hours a day\", that is a new step. #1726's provider select per queue and saved upgrade are what-ifs in main too (never saved); every view reading the allowance is F-170-T34 (#1682)."
   ],
   "dependsOn": [
     "F-170-T02"
@@ -61,6 +62,10 @@
     {
       "pr": 1676,
       "note": "implemented (stacked on #1650)"
+    },
+    {
+      "pr": 1726,
+      "note": "duplicate implementation dropped"
     }
   ],
   "areas": [
