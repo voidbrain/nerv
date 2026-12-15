@@ -503,7 +503,7 @@ test('B-360: a loopback server that does not answer is a service on this Mac, ne
       assert.match(
         words,
         new RegExp(
-          `^${host.replace(/[[\].]/g, '\\$&')} is unreachable \\(${code}\\): the Coordinator service on this Mac did not answer`,
+          `^${host.replace(/[\\^$.*+?()[\]{}|]/g, '\\$&')} is unreachable \\(${code}\\): the Coordinator service on this Mac did not answer`,
         ),
       );
       assert.match(words, /launchctl list \| grep coordinator/);
