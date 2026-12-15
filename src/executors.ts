@@ -110,6 +110,8 @@ export interface ReminderBackend {
   codingJobs?: import('./coding-job-runner.ts').CodingJobs;
   /** F-223-T03: the owner's lanes (Store builds them on its database). */
   lanes?: import('./lanes.ts').Lanes;
+  /** F-185-T04: approves a queue's batch grant from its start card (the store's queue tables). */
+  queueStartBatch?(args: Record<string, unknown>, approvalId: string | undefined): unknown;
   /** F-191-T07: NERV's lander (Store builds it from config codingRepos; tests inject one). */
   lander?: import('./lander.ts').Lander;
   bambuLauncher?: BambuConnectLauncher;
@@ -214,6 +216,9 @@ export const builtinTools: Tool[] = [
   { name: 'solution.runner_pr', effect: 'write-external', card: true },
   // F-169-T07: a draft record from the Workshop search into the picked project, one PR, Orange; never merges.
   { name: 'solution.new_record_pr', effect: 'write-external' },
+  // F-185-T04: a queue's batch of coding jobs starts only from the owner's card (Blue), one card per queue per batch;
+  // only the service's queue supervisor proposes it.
+  { name: 'queue.start_batch', effect: 'write-local', owner: true },
   // F-090-T07: starting a headless coding job is always the owner's card (Blue): it writes code and runs commands.
   { name: 'coding.start_job', effect: 'write-local', owner: true },
   // F-090-T12: the job view's actions, each the owner's card: stop a running job, ask for changes (a follow-up run on the
@@ -328,6 +333,7 @@ export const BUILTIN_TOOL_SUBJECTS: Readonly<Record<string, ToolSubject>> = {
   'solution.new_record_pr': 'agency',
   'coding.start_job': 'agency',
   'lane.approve': 'agency',
+  'queue.start_batch': 'agency',
   'coding.stop_job': 'agency',
   'coding.followup_job': 'agency',
   'coding.approve_pr': 'agency',
@@ -854,12 +860,20 @@ export const toolDocs: ToolDoc[] = rawToolDocs.map((doc) => {
     subject: BUILTIN_TOOL_SUBJECTS[doc.name],
   };
 });
-/** The tool Misato is not told of, with its descriptor: kaji.run (live offers supply its tools). */
+/**
+ * The tools Misato is not told of, with their descriptors: kaji.run (live offers supply its tools) and
+ * queue.start_batch (F-185-T04: only the service's queue supervisor proposes it).
+ */
 const UNLISTED_DESCRIPTORS: Record<string, { about: string; args: string }> = {
   'lane.approve': {
     about:
       'Turns on a lane the owner proposed with nerv lane propose: its listed claude-sdk (or local opencode) coding jobs start without a card each, inside its dollar cap (or job count) and expiry.',
     args: '{"laneId": string, "steps": [repo:STEP-ID], "runner"?: "opencode", "model": string, "capUsd"?: number, "jobs"?: number, "until": ISO time}',
+  },
+  'queue.start_batch': {
+    about:
+      "Starts a queue's batch of coding jobs, one step at a time, with the runners and the prompt the card lists, after the owner's card; proposed only by the service.",
+    args: '{"queue": 1-8, "batch": number, "frozen": string, "template": string, "steps": [{"step", "repo", "runner", "model", "note"?}]}',
   },
   'kaji.run': {
     about: "Runs one gated action on another of the owner's enrolled bases; live offers supply the available tools.",
@@ -984,6 +998,8 @@ export interface ExecuteContext {
   /** F-171-T04: the agenda the service read for work.agenda (GET /api/agenda's answer). */
   agenda?: unknown;
   ownerApproved?: boolean;
+  /** F-185-T04: the card the owner approved, when the grant came from one. */
+  approvalId?: string;
   /** B-379: the request's time, for tools that compare dates (pantry); the clock when absent. */
   now?: Date;
 }
@@ -1702,6 +1718,11 @@ function executeRaw(
       only(args, ['jobId']);
       if (!backend.codingJobs) throw new Error('Coding jobs are not available on this base.');
       return backend.codingJobs.approvePr(text(args, 'jobId'));
+    }
+    case 'queue.start_batch': {
+      if (!backend.queueStartBatch) throw new Error('Queues are not available on this base.');
+      if (!context.ownerApproved) throw new Error('queue.start_batch runs only from the owner’s approved card.');
+      return backend.queueStartBatch(args, context.approvalId);
     }
     case 'coding.start_job': {
       only(args, ['repoId', 'agent', 'prompt', 'model', 'stepId', 'laneId', 'startRef']);
