@@ -115,6 +115,7 @@ import {
   type StepCategory,
 } from '../../src/live-index.ts';
 import { bridgeHidden, readHiddenCategories } from '../../src/workshop-filters.ts';
+import { StallAlerts } from './stall-alerts.ts';
 import {
   BxDraftBar,
   BxDisclosure,
@@ -295,6 +296,7 @@ function readRiverLines(): boolean {
     BacklogView,
     BxDraftBar,
     WorkshopChat,
+    StallAlerts,
   ],
   template: `
     <nerv-workshop-chat [context]="selectedId()" />
@@ -535,6 +537,9 @@ function readRiverLines(): boolean {
         </p>
       } @else if (mode() === 'list') {
         <div class="wg-list-wrap" data-testid="wg-list">
+          @if (todo()) {
+            <nerv-stall-alerts />
+          }
           <label class="wg-bar-label">
             {{ t().wgListKind }}
             <select class="wg-btn" data-testid="wg-list-kind" [value]="listKind()" (change)="onListKind($event)">

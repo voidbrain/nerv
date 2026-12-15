@@ -40,7 +40,12 @@
     "estimateAgentHours": 0.5
   },
   "category": "code",
-  "prs": [],
+  "prs": [
+    {
+      "pr": 1712,
+      "note": "recorded"
+    }
+  ],
   "areas": [
     "security"
   ]
