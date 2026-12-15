@@ -1,7 +1,7 @@
 // @ts-check
 // F-090-T12 adds the job view: PR, checks, changes, and the actions as the owner's cards (Stop, Open PR, Approve,
 // Ask for changes), with no merge button; an approved Approve card runs gh pr review --approve.
-// F-090-T10: the Coding jobs card on /full end to end in Chrome (run `npm run build` first): a running job's output
+// F-090-T10: the Coding jobs card end to end (on /coding since F-174-T11, moved from /full) in Chrome (run `npm run build` first): a running job's output
 // streams from the service, redacted; it ends with the job; a reload shows it again; Italian, axe in Simple and Eva,
 // dark and light, and at 320 px. Neutral invented data and an invented secret only.
 import { test } from 'node:test';
@@ -107,7 +107,7 @@ test('the Coding jobs card streams a running job’s redacted output until it en
         const login = await (
           await fetch(origin + '/api/session/codes', { method: 'POST', headers: { authorization: 'Bearer ' + token } })
         ).json();
-        await page('Page.navigate', { url: origin + '/full#code=' + login.code });
+        await page('Page.navigate', { url: origin + '/coding#code=' + login.code });
         await until(`!!document.querySelector('nerv-coding-jobs-card li[data-job="${jobId}"] .toggle')`, 30000);
       };
       await open();

@@ -20,6 +20,8 @@ FPVBuddy and Grover get no page: chat cards link to each project's own app (coor
 
 The Dashboard keeps one line per running job (agent, step, state) that links to `/coding`; the full card moves.
 
+Built in F-174-T11 (2026-12-14): the route, its nav entry, the job list and job view moved, and the Dashboard's lines.
+
 ## 2. Transport: a pty per session, on the owner's base only
 
 - **Terminal host.** A child process of the service (`nerv terminal-host`) owns every pty. The service talks to it over
