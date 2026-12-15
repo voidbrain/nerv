@@ -6,7 +6,8 @@
   "goal": "Owner: decide whether packages already used in the owner's repositories are pre-approved",
   "status": "closed",
   "acceptance": [
-    "The owner answers in chat, in plain words: pre-approve packages already used in your repos, yes or no; the answer and its date go in F-228's Notes and in the design note (F-228-T01). Answered 2026-12-14 in chat: \"yes\" (packages already used at that exact version in another of the owner's repositories are pre-approved; any other package needs a Telegram tap)"
+    "The owner answers in chat, in plain words: pre-approve packages already used in your repos, yes or no; the answer and its date go in F-228's Notes and in the design note (F-228-T01). Answered 2026-12-14 in chat: \"yes\" (packages already used at that exact version in another of the owner's repositories are pre-approved; any other package needs a Telegram tap)",
+    "2026-12-15 (Queue RED, #1678): merged main; src/coding-job-runner.ts keeps this PR's package request gate and main's B-383 unsettled-credit detail, both before the job ends."
   ],
   "dependsOn": [
     "F-228-T01"
