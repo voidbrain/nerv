@@ -4,10 +4,11 @@
   "parent": "F-170",
   "title": "Fastest order also pins the heads of the goal's longest chains in Now",
   "goal": "Fastest order also pins the heads of the goal's longest chains in Now",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Owner 2026-12-10 (on F-170-T20's question \"should it also pin the first steps of the goal's longest chains in Now?\"): \"dunno, yes?\". When the owner lets the order move, Fastest order also pins in Now the first open step of each of the goal's longest chains (owner steps on them first), so the proposal can reach the mixed order that ended 29 Jan in the 2026-12-09 measure; the draft shows the pins it adds and the days gained per area; Confirm sends the pins with the reorder proposal; tests on a fixed graph",
-    "2026-12-14, implemented: when \"Let the area order move\" is ticked, fastestOrder (src/fastest-order.ts) also pins in Now, after the kept pins, the first open step of each area's longest chain (the owner's steps first); the draft status lists the pins it adds (the days gained per area table is unchanged); Confirm sends them as part of the positions. Assumption: one chain head per area in the goal. Test: test/fastest-order.test.ts (fixed graph); the F-170-T20 record-goal test now expects the added pin, a deliberate change. Finished 2026-12-14 from the work a claude-sdk job left uncommitted when it timed out: test/workshop-fastest-order.browser.mjs (en and it) now checks the pins line, the draft's Now and Confirm to the PR link; passed locally. Not checked: a real Timeline screenshot on the live graph, where with Everything one head per area can add many pins."
+    "2026-12-14, implemented: when \"Let the area order move\" is ticked, fastestOrder (src/fastest-order.ts) also pins in Now, after the kept pins, the first open step of each area's longest chain (the owner's steps first); the draft status lists the pins it adds (the days gained per area table is unchanged); Confirm sends them as part of the positions. Assumption: one chain head per area in the goal. Test: test/fastest-order.test.ts (fixed graph); the F-170-T20 record-goal test now expects the added pin, a deliberate change. Finished 2026-12-14 from the work a claude-sdk job left uncommitted when it timed out: test/workshop-fastest-order.browser.mjs (en and it) now checks the pins line, the draft's Now and Confirm to the PR link; passed locally. Not checked: a real Timeline screenshot on the live graph, where with Everything one head per area can add many pins.",
+    "2026-12-14, closed (closing sweep): #1452, #1646 merged with every PR check green and no rerun or failed run on the final head; the PRs' files are still on main (2 test and 3 source files); main CI green on its first attempt in each of the last 30 runs since 2026-12-13 20:06"
   ],
   "dependsOn": [
     "F-170-T20"
@@ -28,7 +29,7 @@
   "effort": {
     "size": "medium",
     "estimate": "0 remaining",
-    "basis": "Estimated 2026-12-10 at agent speed. Not a measurement.",
+    "basis": "Estimated 2026-12-10 at agent speed. Not a measurement. Closed 2026-12-14.",
     "reviewed": "2026-12-14",
     "agentHours": 0,
     "baselineAgentHours": 3

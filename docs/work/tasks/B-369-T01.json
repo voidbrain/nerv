@@ -4,9 +4,10 @@
   "parent": "B-369",
   "title": "Measure each browser suite on CI, then split or speed up the slowest, as B-350 did for group B",
   "goal": "Measure each browser suite on CI, then split or speed up the slowest, as B-350 did for group B",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
-    "The browser group runs under ~120 s on CI across 5 runs, with the per-group guard kept."
+    "The browser group runs under ~120 s on CI across 5 runs, with the per-group guard kept.",
+    "2026-12-14, closed (closing sweep): #1613, #1616 merged with every PR check green and no rerun or failed run on the final head; the PRs' files are still on main (2 test and 0 source files); main CI green on its first attempt in each of the last 30 runs since 2026-12-13 20:06"
   ],
   "dependsOn": [],
   "resources": [
@@ -24,10 +25,10 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "2 h agent",
-    "basis": "Estimated 2026-12-14 at agent speed. Not a measurement.",
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-14 at agent speed. Not a measurement. Closed 2026-12-14.",
     "reviewed": "2026-12-14",
-    "agentHours": 2
+    "agentHours": 0
   },
   "category": "code",
   "prs": [

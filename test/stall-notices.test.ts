@@ -49,6 +49,16 @@ const node = (id: string, over: Partial<WorkGraphNode> = {}): WorkGraphNode => (
 });
 
 const NOW = new Date('2026-12-14T15:00:00Z');
+// F-170-T15: a night queue, 23:00 to 05:00, with a confirmed batch.
+const NIGHT = {
+  queue: 3,
+  runner: 'claude' as const,
+  model: 'default',
+  from: '23:00',
+  to: '05:00',
+  batch: { frozen: '2026-12-14T12:00:00Z', steps: ['nerv:S01'] },
+  drafts: [],
+};
 const input = (over: Partial<StallInput> = {}): StallInput => ({
   now: NOW,
   timeZone: 'UTC',
@@ -113,7 +123,7 @@ describe('scanStalls (F-191-T01)', () => {
     const start = Date.parse('2026-12-14T14:00:00Z');
     const settings = {
       runs: [{ runner: 'claude' as const, model: 'default', start }],
-      night: { hours: 6, model: 'm' },
+      nights: [NIGHT],
     };
     assert.deepEqual(keys(input({ nodes: null, settings })), []);
   });
@@ -157,21 +167,24 @@ describe('scanStalls (F-191-T01)', () => {
     assert.deepEqual(queueKeys(input({ settings: later })), []);
   });
 
-  it('the night queue that did not start at 23:00 is a stall during its hours', () => {
-    const settings = { night: { hours: 6, model: 'default' } };
+  it('a night queue with a confirmed batch that did not start at its From is a stall during its hours', () => {
+    const settings = { nights: [NIGHT] };
     const at = (iso: string, over: Partial<StallInput> = {}) =>
       scanStalls(input({ now: new Date(iso), settings, ...over })).stalls.filter((s) => s.kind === 'queue');
     assert.deepEqual(at('2026-12-14T23:30:00Z'), [
-      { key: 'night:2026-12-14', kind: 'queue', night: true, since: '2026-12-14T23:00:00.000Z', what: [] },
+      { key: 'night:3:2026-12-14', kind: 'queue', night: true, since: '2026-12-14T23:00:00.000Z', what: [] },
     ]);
     assert.deepEqual(
       at('2026-12-15T02:00:00Z').map((s) => s.key),
-      ['night:2026-12-14'],
+      ['night:3:2026-12-14'],
     );
     assert.deepEqual(at('2026-12-15T06:00:00Z'), []);
     assert.deepEqual(at('2026-12-14T22:00:00Z'), []);
     const jobs = [{ state: 'running' as const, started: '2026-12-14T23:01:00Z' }];
     assert.deepEqual(at('2026-12-15T02:00:00Z', { jobs }), []);
+    // Only drafts, no confirmed batch: nothing is due to start.
+    const drafts = { nights: [{ ...NIGHT, batch: null, drafts: ['nerv:S01'] }] };
+    assert.deepEqual(at('2026-12-14T23:30:00Z', { settings: drafts }), []);
   });
 
   it('a late queue says it alone: no idle notice beside it', () => {
