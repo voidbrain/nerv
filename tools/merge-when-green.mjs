@@ -438,7 +438,12 @@ const watch = (pr, heads) =>
     });
   });
 const run = (cwd, cmd, ...a) =>
-  execFileSync(cmd, a, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
+  execFileSync(cmd, a, {
+    cwd,
+    encoding: 'utf8',
+    stdio: ['ignore', 'pipe', 'pipe'],
+    maxBuffer: 256 * 1024 * 1024,
+  }).trim(); // B-188
 /** B-163: in a checkout, removes the worktree (never the primary one, nor the one it runs in) and the local branch
  *  whose head is the head that merged, when it has nothing uncommitted; one with uncommitted work is kept and named. */
 const tidy = (pr, head) => {

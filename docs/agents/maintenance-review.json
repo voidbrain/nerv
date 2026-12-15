@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "reviewed": "2026-12-15T11:16:52.233Z",
+  "reviewed": "2026-12-15T14:34:07.317Z",
   "policy": "56639743e78e09f9aadfc1fb403fd3f7a491215ec5fa9d4189bdf9104ec44744",
   "inputs": {
     "AGENTS.md": "f2280de380e6bbb9116baa24c598934f8efeb6a345da85542b2073a7dc4f3fa3",
@@ -41,10 +41,10 @@
     "docs/backlog/review.md": "9f492461b0b4162000926ccbefe01d8c43572bf9ad000bfbf7bbfbb5e7f61244",
     "docs/backlog/step-fields.md": "b6e31d9eab0ca16969f18e0a0b2143a3abe94a9f0a7e0db06c43ff8660d826c0",
     "docs/backlog/steps.md": "2932359c4ec6f3c6551576d7336c1d865f703d3b7ba8be5f3ef80b91a6be3ea6",
-    "tools/task-claims.mjs": "31ca11a11fbc489fe041f5afb59b330d7855d3519098002707f14628e22715f7",
-    "tools/usage-launch.mjs": "51dea30282a89f7efa8fa0291679447d8f25a1b4b2aeb805173db603d093d6f5",
-    "tools/work-items.mjs": "0fc8c2714f4b27e462eb3407ad88e6768cf6a95ca7d93e3be6034f44b0ba1d62",
-    "tools/work-usage.mjs": "54c813415605b36b50628d00f121cc8598d113cb6e08434215a4a6c98d6d8385"
+    "tools/task-claims.mjs": "38e261747c07a61846dc2a215ad3355f2c4556bca08317cf999a75728580953e",
+    "tools/usage-launch.mjs": "f4e77eca2eedddad6d7297a73513cd7345ec262e6fc413935e51c6a494254ee6",
+    "tools/work-items.mjs": "fbd9c3c2297931b8bc37bd2f39967fedc3e4309463c14ddcce7179a505a5abe7",
+    "tools/work-usage.mjs": "dce1d86985bebe45ab0885608d76ef5cf9d0d15e422e52c9939991383d58df20"
   },
   "measurements": {
     "samples": 27,
@@ -146,6 +146,12 @@
       "disposition": "no-change",
       "target": "docs/agents/parallel-work-landing.md",
       "evidence": "Harness 14.5.0 -> 14.5.1 copied tools/merge-when-green.mjs and docs/agents/parallel-work-landing.md (ready PRs land within ten rounds while others get new heads, B-184) byte for byte; no project rule changes."
+    },
+    {
+      "kind": "none",
+      "disposition": "no-change",
+      "target": "docs/agents/maintenance.md",
+      "evidence": "Harness 14.5.1 -> 14.5.3 (F-237-T01): 24 copied tools copied byte for byte from v14.5.3; they compare real paths in their main-module check (B-186) and read git and gh answers up to 256 MiB (B-188). The forked tools/check-source-sizes.mjs runs no git, so B-188 does not apply; no project rule or setting changes."
     }
   ]
 }

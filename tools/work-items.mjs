@@ -1805,7 +1805,12 @@ function assertViewUncommitted(root, views = 'built') {
 // It assumes branches land as merge commits (the lander merges with --merge): after a squash merge, a branch started
 // from another unlanded branch would find that branch's records on main under new commits and be refused.
 function assertNewIdsFree(root, config) {
-  const git = (...args) => spawnSync('git', ['-C', root, ...args], { encoding: 'utf8' });
+  const git = (...args) => {
+    const r = spawnSync('git', ['-C', root, ...args], { encoding: 'utf8', maxBuffer: 256 * 1024 * 1024 }); // B-188
+    if (r.error?.code === 'ENOBUFS')
+      throw Error(`git ${args.join(' ')}: the output is over 256 MiB, too large to read`);
+    return r;
+  };
   const stamp = readJSON(join(root, '.harness.json'));
   const branch =
     stamp.defaultBranch ??
@@ -2526,7 +2531,14 @@ export async function openPr(
   if (commit(renamed, `docs(${label}): the PR is #${actual}, not #${predicted}`)) git(['push']);
   return { number: actual, url, predicted, followUp: true, trailers: trailers.length };
 }
-if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+const isMain = () => {
+  try {
+    return realpathSync(fileURLToPath(import.meta.url)) === realpathSync(process.argv[1] ?? '');
+  } catch {
+    return false;
+  }
+};
+if (isMain()) {
   try {
     const [command, ...extra] = process.argv.slice(2);
     if (command === 'pr') {

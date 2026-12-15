@@ -1,0 +1,46 @@
+{
+  "version": 1,
+  "id": "F-181-T42",
+  "parent": "F-181",
+  "title": "River: adopt Bricks' compact Landing, its merged count at the zone head's right",
+  "goal": "The Landing zone reads as the mock's: one compact train box, \"1 of 3 merged\" at the head's right",
+  "status": "planned",
+  "acceptance": [
+    "Found 2026-12-14 by F-181-T33 (Queue A batch 58) comparing built-2026-12-13-1440.png with the approved docs/design/river-v2/mock2-1440.png: the mock's Landing head reads \"Landing … train #1478 · 1 of 3 merged\" at its right end and the train is one compact box (head over a row of PR chips); built: the train head, a meter with \"1 of 3 merged\" under it and the chips on a third row. The expected merge (\"about 22:40\") still has no source (F-181-T33)",
+    "On 🧱 Bricks:F-033-T27: NERV passes the zone head's words in Italian and English; the meter kept or dropped as the owner's 2026-12-11 choice (F-181-T16) says, stated in the PR; the mock suite's zone 3 asserts it; browser test failing first, en and it; axe clean"
+  ],
+  "dependsOn": [
+    "F-181-T33",
+    "bricks:F-033-T27"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-14 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-14",
+    "agentHours": 1
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 1614,
+      "note": "Queue A batch 58"
+    }
+  ],
+  "areas": [
+    "workshop-and-planning"
+  ]
+}
