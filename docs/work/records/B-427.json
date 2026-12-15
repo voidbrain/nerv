@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "id": "B-426",
+  "id": "B-427",
   "kind": "bug",
   "title": "API-credit spend rows have no timestamps, so the day cap cannot be audited",
   "priority": "P2",

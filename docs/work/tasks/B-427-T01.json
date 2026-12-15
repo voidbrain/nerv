@@ -1,7 +1,7 @@
 {
   "version": 1,
-  "id": "B-426-T01",
-  "parent": "B-426",
+  "id": "B-427-T01",
+  "parent": "B-427",
   "title": "Add a timestamp per spend row and a test that the day cap refuses a job past it (failing first)",
   "goal": "Add a timestamp per spend row and a test that the day cap refuses a job past it (failing first)",
   "status": "planned",
