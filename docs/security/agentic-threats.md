@@ -11,7 +11,7 @@ This map ties OWASP **ASI01–10** (Agentic Applications), **LLM01–10 (2026)**
 | ASI01 | Agent Goal Hijack | `v1.01-C5.1.1`, `v1.01-C10.2.1` | `src/misato.ts`, `src/model.ts` | `test/provenance.test.ts` |
 | ASI02 | Tool Misuse & Exploitation | `v1.01-C9.1.1`, `v1.01-C9.2.1` | `src/executors.ts`, `src/policy.ts` | `test/gate.test.ts` |
 | ASI03 | Identity & Privilege Abuse | `v1.01-C8.1.1`, `v1.01-C8.2.1` | `src/kaji-auth.ts`, `src/native-auth.ts` | `test/native-auth.test.ts`, `test/credential-rotation.test.ts` |
-| ASI04 | Agentic Supply Chain Vulnerabilities | `v1.01-C12.1.1`, `v1.01-C12.2.1` | `src/skills.ts`, `src/mcp.ts` | `test/skills.test.ts`, `test/ci-pins.test.mjs` |
+| ASI04 | Agentic Supply Chain Vulnerabilities | `v1.01-C12.1.1`, `v1.01-C12.2.1` | `src/skills.ts`, `src/mcp.ts`, `src/package-install.ts` | `test/skills.test.ts`, `test/ci-pins.test.mjs`, `test/package-install.test.ts` |
 | ASI05 | Unexpected Code Execution (RCE) | `v1.01-C9.3.1`, `v1.01-C10.3.1` | `src/tools-process.ts`, `src/brain-process.ts`, `src/job-commands.ts` (a coding job's Bash: command list and Claude Code's sandbox, B-375) | `test/isolation.test.ts`, `test/job-commands.test.ts`, `test/api-credit-proxy.test.ts` (OS sandbox: gap, `F-049`; a job's push runs its own hook code: gap, `B-376`; loopback services and unlisted secrets: gap, `B-378`) |
 | ASI06 | Memory & Context Poisoning | `v1.01-C5.2.1`, `v1.01-C10.2.2` | `src/memory.ts`, `src/misato.ts` | `test/memory.test.ts`, `test/provenance.test.ts` |
 | ASI07 | Insecure Inter-Agent Communication | `v1.01-C8.3.1`, `v1.01-C10.1.1` | `src/kaji-link.ts`, `src/kaji-auth.ts` | `test/kaji-link.test.ts` |
@@ -25,7 +25,7 @@ This map ties OWASP **ASI01–10** (Agentic Applications), **LLM01–10 (2026)**
 |---|---|---|---|---|
 | LLM01 | Prompt Injection | `v1.01-C5.1.1`, `v1.01-C10.2.1` | `src/misato.ts`, `src/model.ts` | `test/provenance.test.ts` |
 | LLM02 | Sensitive Information Disclosure | `v1.01-C5.3.1`, `v1.01-C8.2.2` | `src/misato.ts`, `src/model.ts` | `test/consultant.test.ts`, `test/provenance.test.ts` |
-| LLM03 | Supply Chain | `v1.01-C12.1.1` | `src/upgrade-contract.ts`, `src/skills.ts` | `test/ci-pins.test.mjs`, `test/skills.test.ts` |
+| LLM03 | Supply Chain | `v1.01-C12.1.1` | `src/upgrade-contract.ts`, `src/skills.ts`, `src/package-request.ts` | `test/ci-pins.test.mjs`, `test/skills.test.ts`, `test/package-request.test.ts` |
 | LLM04 | Data & Model Poisoning | `v1.01-C5.2.1` | `src/memory.ts` (tainted provenance) | `test/memory.test.ts`, `test/provenance.test.ts` |
 | LLM05 | Improper Output Handling | `v1.01-C5.1.2`, `v1.01-C9.1.1` | `src/misato.ts`, `src/executors.ts` | `test/misato.test.ts`, `test/gate.test.ts` |
 | LLM06 | Excessive Agency / Unbounded Consumption | `v1.01-C9.2.1`, `v1.01-C10.4.3` | `src/policy.ts`, `src/model-budget.ts` | `test/gate.test.ts`, `test/model-usage.test.ts` (hard spend limit: gap, `F-140`) |
