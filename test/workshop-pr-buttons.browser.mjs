@@ -165,13 +165,13 @@ for (const [language, words] of /** @type {const} */ ([
         await until(`${said(12)}.includes(${JSON.stringify(words.waiting)})`, 10000);
         const land = pending('github.land_pr');
         assert.equal(land.length, 1);
-        assert.deepEqual(JSON.parse(land[0].args), { repo: 'alpha', pr: 12, head: HEAD });
+        assert.deepEqual(JSON.parse(String(land[0].args)), { repo: 'alpha', pr: 12, head: HEAD });
         // Send to an agent proposes a coding job on the PR's repository, the owner's card.
         await evaluate(`document.querySelector('${row(13)} [data-testid="pr-agent"]').click()`);
         await until(`${said(13)}.includes(${JSON.stringify(words.waiting)})`, 10000);
         const job = pending('coding.start_job');
         assert.equal(job.length, 1);
-        const args = JSON.parse(job[0].args);
+        const args = JSON.parse(String(job[0].args));
         assert.equal(args.repoId, 'alpha');
         assert.match(args.prompt, /alpha#13/);
 
