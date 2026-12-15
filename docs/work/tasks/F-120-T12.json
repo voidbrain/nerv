@@ -4,12 +4,13 @@
   "parent": "F-120",
   "title": "Adopt scheduling-time, estimation and research packs on release",
   "goal": "New general packs reach NERV's campaign when gauntlet-protocol tags them",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Owner decision 2026-11-26 in chat: \"ok to all\" (accepts proposal from coordinator:F-016, docs/reviews/2026-11-shared-assets/gauntlet-nerv.md); same message: \"nerv and all modules will need to work with Italian\".",
     "When gauntlet-protocol tags scheduling-time-v1, estimation-v1 or research-v1 (F-023-T02, F-024-T02, F-025-T02) the pin moves and the pack runs in the next owner-approved campaign",
     "Each pack run includes its Italian cases (owner 2026-11-26); if a release has none, a gauntlet-protocol record is opened for them",
-    "Covers B-143, F-083, F-085 (external-project-intake)"
+    "Covers B-143, F-083, F-085 (external-project-intake)",
+    "Owner 2026-12-15 in chat, relayed by the coordinator: \"gauntlet 0.12: ok\". 2026-12-15, implemented on branch queue/ci2-1215 (Queue CI2): the pin moved to gauntlet-protocol 0.12.0 (vendor/voidbrain-gauntlet-protocol-0.12.0.tgz packed from tag v0.12.0, commit 757b91a, release PR gauntlet-protocol#206, CI run 49417828752). scheduling-time/* (12), estimation/* (8) and research/* (8) are consumed, each with Italian and English cases, so no gauntlet-protocol record is needed. The same pin also brings aero-design/* (15), search-memory/* (14) and image-generation/* (6) as new packs and changes bilingual-it-en/* (2.1.0) and tool-use/* (2.1.0, six native tool-calling cases added); all of these run in the next owner-approved campaign. image-generation's runner image-generation-reference is not in evals/gauntlet/runners.json and its cases are expensive, so they stay unrun until the owner asks for them. Found with the pin: cad-3d 1.1.0's 18 slow-host cases scaled the suite budget to 67.5 min, which Gauntlet refuses (over one hour), so modelLimits in tools/gauntlet.mjs caps the suite at one hour (every case keeps its 180 s); caught by the existing F-120-T03 test. Count assertions in test/gauntlet.test.mjs follow the new packs (deliberate). No model ran."
   ],
   "dependsOn": [
     "F-120-T03"

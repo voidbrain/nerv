@@ -289,9 +289,11 @@ test('generated index joins common model cases and NERV system cases with truthf
   assert.match(current, /neutral-smoke@1\.1\.0 \/ exact-json/);
   assert.match(current, /nerv-system-flows@1\.3\.0 \/ policy/);
   // F-120-T03: the 0.10/0.11 domain packs map the math, coding, embedded, code-review and cad-3d areas.
-  assert.match(current, /math: 4 mapped cases/);
-  assert.match(current, /cad-3d: 10 mapped cases/);
-  assert.match(current, /audio-video: 0 mapped cases/);
+  // F-120-T12 (owner "gauntlet 0.12: ok", 2026-12-15): 0.12.0 adds aero-design (math 16, cad-3d 21 with cad-3d 1.1.0)
+  // and image-generation (audio-video 6).
+  assert.match(current, /math: 16 mapped cases/);
+  assert.match(current, /cad-3d: 21 mapped cases/);
+  assert.match(current, /audio-video: 6 mapped cases/);
   assert.equal((await main(['index', '--check'])).indexCurrent, true);
 });
 test('NERV model command reuses common exact evidence without repeating generation or pretending telemetry is fresh', async () => {
@@ -948,7 +950,19 @@ test(
       consumption,
       JSON.stringify({
         schemaVersion: 1,
-        exclude: { coding: 'toolchain', embedded: 'toolchain', 'cad-3d': 'toolchain' },
+        // F-120-T12: the packs new in 0.12.0 stay out of this fixture run (aero-design and image-generation need
+        // toolchains too); the index and pending tests cover them.
+        exclude: {
+          coding: 'toolchain',
+          embedded: 'toolchain',
+          'cad-3d': 'toolchain',
+          'aero-design': 'toolchain',
+          'image-generation': 'toolchain',
+          estimation: 'new in 0.12.0',
+          research: 'new in 0.12.0',
+          'scheduling-time': 'new in 0.12.0',
+          'search-memory': 'new in 0.12.0',
+        },
       }),
     );
     const settings = {
@@ -978,7 +992,8 @@ test(
           }),
         );
         const schema1Pending = await main(['pending']);
-        assert.equal(schema1Pending.pendingLines.length, 96 + system.cases.length);
+        // F-120-T12: tool-use 2.1.0 adds six native tool-calling cases (102).
+        assert.equal(schema1Pending.pendingLines.length, 102 + system.cases.length);
         assert.equal(
           schema1Pending.pendingLines.filter(
             (l) => l.startsWith('nerv-system-flows/') && l.endsWith('(source-changed)'),
@@ -1007,7 +1022,7 @@ test(
           }),
         );
         const before = await main(['pending']);
-        assert.equal(before.pendingLines.length, 96);
+        assert.equal(before.pendingLines.length, 102);
         assert.equal(before.pendingLines.filter((l) => l.startsWith('general-assistant-expanded/')).length, 28);
         // Named by an unfinished task (the fixture lists the common packs as pack/*), so the CI check passes.
         assert.deepEqual((await main(['pending', '--check-records'])).pendingLines, []);
@@ -1033,7 +1048,7 @@ test(
             ['neutral-smoke-schema', 10, 0, 10],
             ['neutral-smoke', 10, 0, 10],
             ['structured-output-robustness', 6, 0, 6],
-            ['tool-use', 6, 0, 6],
+            ['tool-use', 12, 0, 12],
             ['nerv-system-flows', 0, system.cases.length, 0],
           ],
         );
@@ -1087,7 +1102,7 @@ test(
           services,
         );
         assert.deepEqual(systemRuns, []);
-        assert.equal(chats, 92);
+        assert.equal(chats, 98); // F-120-T12: tool-use 2.1.0's six native cases (102 pending above).
         assert.deepEqual(
           run.results.map((r) => [r.pack, r.cases.length]),
           [
@@ -1102,7 +1117,7 @@ test(
             ['neutral-smoke-schema', 10],
             ['neutral-smoke', 10],
             ['structured-output-robustness', 6],
-            ['tool-use', 6],
+            ['tool-use', 12],
           ],
         );
         // External runner supervision requires POSIX process groups, so multi-step-agent errors on win32 and stays pending.
@@ -1119,7 +1134,7 @@ test(
         const written = JSON.parse(readFileSync(ledger, 'utf8'));
         const recorded = written.entries;
         // B-350-T01: four more browser groups (browser-workshop-c..f) are system cases; B-369-T01 adds browser-workshop-g; B-403-T01 browser-workshop-h.
-        assert.equal(recorded.length, win32 ? 115 : 119);
+        assert.equal(recorded.length, win32 ? 121 : 125);
         const scriptedEntries = recorded.filter((entry) => entry.pack === 'multi-step-agent');
         assert.equal(scriptedEntries.length, win32 ? 0 : 4);
         assert.ok(scriptedEntries.every((entry) => entry.status === 'passed' && entry.modelDigest === null));
@@ -1175,7 +1190,8 @@ test(
     // F-182-T01 adds 2 extended browser system cases (184); F-172-T01 adds 8 prompt-injection cases (192); B-350-T01 adds 4 browser groups (196);
     // F-185-T03's step-runner planner pair makes 198; B-369-T01's browser-workshop-g makes 199; B-403-T01's browser-workshop-h makes 200.
     // F-120-T11 consumes the project pack grover-v1-1.3.0 (37 cases): 237.
-    assert.equal(listed.stdout.trim().split('\n').length, 237);
+    // F-120-T12's pin 0.12.0 adds 77 release cases: 314.
+    assert.equal(listed.stdout.trim().split('\n').length, 314);
     assert.match(listed.stdout, /^nerv-system-flows\/policy \(new\)$/m);
     assert.equal(cli(['pending', '--max-age-days=x']).status, 2);
     writeFileSync(join(dir, 'bad.json'), '{"schemaVersion":1,"entries":[{"x":1}]}');
@@ -1204,7 +1220,8 @@ test(
     const packs = Object.fromEntries((await main(['packs'])).packs.map((p) => [p.id, p.cases]));
     assert.deepEqual(
       ['coding', 'logic-math', 'embedded', 'italian-quality', 'cad-3d', 'code-review'].map((id) => packs[id]),
-      [4, 8, 8, 6, 10, 6],
+      // F-120-T12: 0.12.0 ships cad-3d 1.1.0 (18 cases).
+      [4, 8, 8, 6, 18, 6],
     );
     // Release-runner cases follow the pin and registry, not NERV's source; NERV's own runners follow NERV's source.
     const coding = commonPacks().find((p) => p.pack.id === 'coding').pack;
@@ -1526,7 +1543,8 @@ test(
       assert.ok(sourceChanged.plan.find((p) => p.pack === system.id).run.every((r) => r.reason === 'source-changed'));
       assert.deepEqual(
         sourceChanged.plan.filter((p) => p.run.length > 0).map((p) => p.pack),
-        ['cad-3d', 'coding', 'embedded', 'multi-step-agent', system.id],
+        // F-120-T12: 0.12.0's aero-design and image-generation run on release runners too.
+        ['aero-design', 'cad-3d', 'coding', 'embedded', 'image-generation', 'multi-step-agent', system.id],
       );
       // Different model digest / runtime / scenario make affected cases pending with the exact reason.
       const modelChanged = await main(['pending', '--profile=' + profilePath, '--model-digest=' + '9'.repeat(64)]);
@@ -1535,15 +1553,17 @@ test(
       // F-154-T04 six more, F-155-T04 two more, F-171-T04 two more and F-151-T06 three chronicle cases (163);
       // F-172-T01 eight prompt-injection cases (171); F-185-T03's step-runner planner pair (173);
       // F-120-T11 the project pack grover-v1-1.3.0's 37 model cases (210).
-      assert.equal(modelChanged.pendingLines.length, 210);
+      // F-120-T12: the 0.12.0 pin's new and grown model cases (281; image-generation's runner is not registered in NERV, so its six do not follow the model).
+      assert.equal(modelChanged.pendingLines.length, 281);
       assert.ok(modelChanged.pendingLines.every((l) => l.endsWith('(model-changed)')));
       const runtimeChanged = await main(['pending', '--profile=' + profilePath, '--runtime-hash=' + '8'.repeat(64)]);
       // F-172-T01: the runtime and scenario counts grow by the same eight injection cases; F-120-T11 by grover's 37.
-      assert.equal(runtimeChanged.pendingLines.length, 210);
+      assert.equal(runtimeChanged.pendingLines.length, 281);
       assert.ok(runtimeChanged.pendingLines.every((l) => l.endsWith('(runtime-changed)')));
       const scenarioChanged = await main(['pending', '--profile=' + profilePath, '--scenario-hash=' + '7'.repeat(64)]);
-      // B-350-T01: the four new browser system cases follow the scenario hash too (192); F-185-T03's pair (194); B-369-T01's group G (195); B-403-T01's group H (196); F-120-T11's grover cases (233).
-      assert.equal(scenarioChanged.pendingLines.length, 233);
+      // B-350-T01: the four new browser system cases follow the scenario hash too (192); F-185-T03's pair (194); B-369-T01's group G (195); B-403-T01's group H (196); F-120-T11's grover cases (233);
+      // F-120-T12's 0.12.0 pin (304).
+      assert.equal(scenarioChanged.pendingLines.length, 304);
       assert.ok(scenarioChanged.pendingLines.every((l) => l.endsWith('(scenario-changed)')));
       // Recording a system report via `ledger` binds NERV's systemSourceKey automatically.
       const reportPath = join(dir, 'sys-report.json');
@@ -1987,7 +2007,10 @@ test(
     for (const id of ['coding', 'embedded', 'cad-3d']) {
       const limits = modelLimits(pack(id));
       assert.equal(limits.caseMs, slow.caseMs, id);
-      assert.equal(limits.suiteMs, Math.round((slow.suiteMs / slow.maxCases) * pack(id).cases.length), id);
+      // F-120-T12: capped at Gauntlet's one-hour suite maximum (cad-3d 1.1.0's 18 cases), still 180 s for each case.
+      const scaled = Math.round((slow.suiteMs / slow.maxCases) * pack(id).cases.length);
+      assert.equal(limits.suiteMs, Math.min(scaled, 3600000), id);
+      assert.ok(limits.suiteMs >= limits.caseMs * pack(id).cases.length, id);
     }
     // Deliberate change, owner decision 2026-11-27 (F-120-T19): the other packs get MODEL_TIMEOUT_MS, not the day 30 s.
     for (const id of ['logic-math', 'italian-quality', 'code-review', 'multi-step-agent'])
@@ -2182,8 +2205,9 @@ test(
       assert.equal(mk({ tests: minTests - 1, passed: minTests - 1, failed: 0, skipped: 0 }).complete, false, id);
       assert.equal(mk({ tests: minTests, passed: minTests - 1, failed: 0, skipped: 1 }).complete, false, id);
     }
-    assert.match(index, /scheduling-time: 1 mapped cases/);
-    assert.match(index, /research: 1 mapped cases/);
+    // F-120-T12: 0.12.0's scheduling-time (12) and research (8) packs join the one system case each.
+    assert.match(index, /scheduling-time: 13 mapped cases/);
+    assert.match(index, /research: 9 mapped cases/);
     assert.equal((await main(['index', '--check'])).indexCurrent, true);
 
     // Per-case inputs keep pilot-routing and tool-contracts independent.

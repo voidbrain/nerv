@@ -172,6 +172,7 @@ const allPacks = () => [...modelPacks(), ...systemPacks()];
 // call (MODEL_TIMEOUT_MS, 120 s), not the day limits' 30 s: on 2026-11-27 nerv-planner's pilot-promote-it,
 // italian-quality and devstral's code-review timed out at 30 s (a cold first load), and a timeout leaves consumption
 // unverified, so Gauntlet skipped every case after it. The suite and output budgets stay the day limits'.
+const MAX_SUITE_MS = 3600000;
 const SLOW_HOST_RUNNERS = new Set(['coding-reference', 'embedded-reference', 'cad-3d-reference']);
 export function modelLimits(pack) {
   const slowHost = pack.cases.some((c) => SLOW_HOST_RUNNERS.has(c.runner));
@@ -179,7 +180,9 @@ export function modelLimits(pack) {
   const n = pack.cases.length;
   return {
     caseMs: Math.max(base.caseMs, MODEL_TIMEOUT_MS),
-    suiteMs: Math.round((base.suiteMs / base.maxCases) * n),
+    // F-120-T12: Gauntlet refuses a suite over an hour; cad-3d 1.1.0's 18 slow-host cases scaled to 67.5 min. One hour
+    // still gives each of them its full 180 s case time.
+    suiteMs: Math.min(Math.round((base.suiteMs / base.maxCases) * n), MAX_SUITE_MS),
     maxCases: n,
     repeat: base.repeat,
     outputTokens: codingPack(pack) ? CODING_REPLY_TOKENS * n : Math.round((base.outputTokens / base.maxCases) * n),
