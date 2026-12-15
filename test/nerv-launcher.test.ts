@@ -4,7 +4,7 @@
 // B-169-T02 added renderLauncher, launcherPath and writeLauncher to src/service.ts and removed the todo marks; the last
 // test joins them to the service lifecycle (install, start, uninstall). Neutral invented paths.
 import assert from 'node:assert/strict';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, it } from 'node:test';
@@ -114,4 +114,20 @@ describe('B-169 the nerv launcher', () => {
       }
     },
   );
+
+  it('a launcher whose path is not absolute here (a Windows fixture on macOS or Linux) is not written', async () => {
+    const { syncLauncher } = (await import('../src/service.ts')) as unknown as {
+      syncLauncher: (p: string, c: { userHome: string; home: string; source: string; node: string }) => string[];
+    };
+    if (process.platform === 'win32') return;
+    const before = readdirSync('.');
+    const notes = syncLauncher('win32', {
+      userHome: '/tmp/ada',
+      home: '/tmp/ada/.nerv',
+      source: '/tmp/app',
+      node: '/n',
+    });
+    assert.deepEqual(readdirSync('.'), before, 'no file appears in the working folder');
+    assert.match(notes.join('\n'), /not an absolute path/);
+  });
 });
