@@ -316,6 +316,16 @@ test(
     const m = await heldModel();
     const t = await service(m.url);
     const token = 'f'.repeat(32);
+    // B-278: on the loaded Windows runner of #1281 the server closed the stream ('terminated: other side closed'):
+    // the feed closes every stream when one revision read fails (a nervous call past its 5 s limit). One read
+    // fails here on purpose, as the page meets it; the test must survive it as the page's reconnect does.
+    let failNextRevision = false;
+    const realRevision = t.r.dashboardRevision.bind(t.r);
+    t.r.dashboardRevision = async () => {
+      if (!failNextRevision) return realRevision();
+      failNextRevision = false;
+      throw new Error('nervous dashboard.revision timed out after 5000 ms; outcome may be unknown.');
+    };
     const server = makeServer(t.r, token);
     await new Promise<void>((d) => server.listen(0, '127.0.0.1', d));
     const base = `http://127.0.0.1:${(server.address() as { port: number }).port}`;
@@ -340,6 +350,7 @@ test(
       );
       assert.equal(typeof now[0]!.sortieId, 'string');
       // The consultant ends with no advice; Misato's turn begins: both are changes the feed announces.
+      failNextRevision = true;
       m.answer(consult.res, consult.model, 'none');
       await nextRefresh(reader);
       const plan = await m.next();
