@@ -207,6 +207,7 @@
         "test/workshop-search-id-hit.browser.mjs",
         "test/workshop-search-tabs.browser.mjs",
         "test/workshop-search.browser.mjs",
+        "test/workshop-queues-side.browser.mjs",
         "test/workshop-side-folds.browser.mjs",
         "test/workshop-side-sticky.browser.mjs",
         "test/workshop-side-toggle.browser.mjs",
@@ -290,6 +291,7 @@
         "test/workshop-area-legend.browser.mjs",
         "test/workshop-area-pick.browser.mjs",
         "test/workshop-baseline.browser.mjs",
+        "test/workshop-plan-scroll.browser.mjs",
         "test/sortable-order.browser.mjs"
       ],
       "families": [
