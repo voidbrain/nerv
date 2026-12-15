@@ -787,6 +787,12 @@ export const messages = {
     tlPlannedOne: 'Prevista: 1 coda (impostata qui, non letta dagli agenti in esecuzione)',
     tlPlanned: 'Previste: {n} code (impostate qui, non lette dagli agenti in esecuzione)',
     tlRatio: 'ore reali / stimate',
+    // F-185-T17: each queue's batch budget and its basis, in the Timeline's info.
+    tlBudget:
+      'Lotto di {queue}: fino a {h} ore agente, la mediana delle ore fatte nei suoi ultimi lotti misurati ({list})',
+    tlBudgetDefault:
+      'Lotto di {queue}: fino a {h} ore agente, il valore predefinito finché un resoconto non registra le ore fatte',
+    decimalMark: ',',
     tlFewSamples: 'troppo pochi passi misurati',
     tlLast: 'Ultimo arrivo',
     tlReasonQueues: '{n} code: {d}, più code lo anticipano',
@@ -2248,6 +2254,10 @@ export const messages = {
     tlPlannedOne: 'Planned: 1 queue (set here, not read from running agents)',
     tlPlanned: 'Planned: {n} queues (set here, not read from running agents)',
     tlRatio: 'actual / estimated hours',
+    tlBudget:
+      '{queue} batch: up to {h} agent hours, the median of the hours done in its last measured batches ({list})',
+    tlBudgetDefault: '{queue} batch: up to {h} agent hours, the default until a batch report records its hours done',
+    decimalMark: '.',
     tlFewSamples: 'too few measured steps',
     tlLast: 'Last landing',
     tlReasonQueues: '{n} queues: {d}, more queues bring it in',

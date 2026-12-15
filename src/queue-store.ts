@@ -6,8 +6,9 @@
 import type { DatabaseSync } from 'node:sqlite';
 import { agentCanStart, isOwnersStep, type WorkGraphNode } from './live-index.ts';
 import {
-  BATCH_HOURS,
   BATCH_SIZE,
+  batchBudget,
+  type BatchBudget,
   awaitsVerification,
   stepAgentHours,
   freezeBatch,
@@ -82,6 +83,16 @@ export interface ServedQueueBatch extends QueueBatch {
   previous: QueueClosing | null;
   /** F-185-T16: the steps skipped in the batch before and carried into this one, with that skip's reason. */
   carried: { step: string; from: number; reason: string | null }[];
+  /** F-185-T17: the queue's batch budget and its basis, which the Timeline shows. */
+  budget: BatchBudget;
+}
+
+/** F-185-T17: what a batch report says of the batch's effort. */
+export interface BatchEffort {
+  /** The agent hours the batch took. */
+  hours: number;
+  /** The agent's context ran out before the batch ended. */
+  contextOut: boolean;
 }
 
 /** F-181-T31: a batch before its queue's latest, with when it ended. */
@@ -147,6 +158,9 @@ export class QueueStore {
         // F-170-T15: a queue marked night, with its runner, model and hours; its drafts wait for the owner's Confirm.
         'CREATE TABLE IF NOT EXISTS queue_nights(queue INTEGER PRIMARY KEY, runner TEXT NOT NULL, model TEXT NOT NULL, ' +
         'from_time TEXT NOT NULL, to_time TEXT NOT NULL);' +
+        // F-185-T17: a batch report's hours done and whether the agent's context ran out, for the batch budget.
+        'CREATE TABLE IF NOT EXISTS queue_batch_effort(queue INTEGER NOT NULL, batch INTEGER NOT NULL, hours REAL NOT NULL, ' +
+        'context_out INTEGER NOT NULL, PRIMARY KEY(queue, batch));' +
         'CREATE TABLE IF NOT EXISTS queue_drafts(queue INTEGER NOT NULL, step TEXT NOT NULL, position INTEGER NOT NULL, ' +
         'PRIMARY KEY(queue, step))',
     );
@@ -314,11 +328,19 @@ export class QueueStore {
     return this.closing(queue)!;
   }
 
-  /** The batch report, plain text with the four headings; replaced while its batch is the latest. */
-  report(queue: number, text: string, now = new Date()): QueueClosing {
+  /**
+   * The batch report, plain text with the four headings; replaced while its batch is the latest. F-185-T17: with the
+   * agent hours the batch took and whether the agent's context ran out, which the next batches' budget measures.
+   */
+  report(queue: number, text: string, now = new Date(), effort?: BatchEffort): QueueClosing {
     const b = this.settled(queue, 'report');
     if (typeof text !== 'string' || !text.trim() || text.length > REPORT_MAX)
       throw new Error(`A report is 1 to ${REPORT_MAX} characters.`);
+    if (effort !== undefined) {
+      if (typeof effort.hours !== 'number' || !(effort.hours > 0 && effort.hours <= 24))
+        throw new Error('The hours done are a number above 0, up to 24.');
+      if (typeof effort.contextOut !== 'boolean') throw new Error('Whether the context ran out is true or false.');
+    }
     const lower = text.toLowerCase();
     const missing = REPORT_HEADINGS.filter((h) => !lower.includes(h.toLowerCase()));
     if (missing.length) throw new Error(`A report holds ${REPORT_HEADINGS.join(', ')}: missing ${missing.join(', ')}.`);
@@ -326,7 +348,34 @@ export class QueueStore {
     this.db
       .prepare('UPDATE queue_closings SET report = ?, report_written = ? WHERE queue = ? AND batch = ?')
       .run(text, now.toISOString(), queue, b.batch);
+    if (effort)
+      this.db
+        .prepare('INSERT OR REPLACE INTO queue_batch_effort(queue, batch, hours, context_out) VALUES(?, ?, ?, ?)')
+        .run(queue, b.batch, effort.hours, effort.contextOut ? 1 : 0);
     return this.closing(queue)!;
+  }
+
+  /** F-185-T17: the hours done and the context of a batch's report, or null when its report recorded none. */
+  effort(queue: number, batch: number): BatchEffort | null {
+    const r = this.db
+      .prepare('SELECT hours, context_out FROM queue_batch_effort WHERE queue = ? AND batch = ?')
+      .get(queue, batch) as { hours: number; context_out: number } | undefined;
+    return r ? { hours: r.hours, contextOut: r.context_out === 1 } : null;
+  }
+
+  /**
+   * F-185-T17: the queue's batch budget: the median of the hours done in its last batches that ended short of context
+   * or finished every step (a batch that stopped for another reason measures nothing); the default with none.
+   */
+  budget(queue: number): BatchBudget {
+    const rows = this.db
+      .prepare(
+        'SELECT e.hours, e.context_out, ' +
+          "(SELECT count(*) FROM queue_steps s WHERE s.queue = e.queue AND s.batch = e.batch AND s.state <> 'done') AS undone " +
+          'FROM queue_batch_effort e WHERE e.queue = ? ORDER BY e.batch DESC',
+      )
+      .all(queue) as { hours: number; context_out: number; undone: number }[];
+    return batchBudget(rows.filter((r) => r.context_out === 1 || r.undone === 0).map((r) => r.hours));
   }
 
   /** The queue's latest batch (or batch `n`), or null before its first. */
@@ -478,11 +527,13 @@ export class QueueStore {
     const open = nodes.filter((n) => !awaitsVerification(n));
     // F-185-T23: capped by calibrated agent hours (the ratio of actual to estimated hours the forecast measures).
     const ratio = measuredSpeed(nodes, now.getTime()).medianRatio;
+    // F-185-T17: up to the queue's budget, measured from its past batches' reports.
+    const budget = this.budget(queue).hours;
     const carried = carry.reduce((sum, id) => sum + (node.get(id) ? stepAgentHours(node.get(id)!) : 1) * ratio, 0);
     const fresh =
-      carry.length && carried >= BATCH_HOURS
+      carry.length && carried >= budget
         ? []
-        : freezeBatch(open, { taken, size: BATCH_SIZE - carry.length, hours: BATCH_HOURS - carried, ratio });
+        : freezeBatch(open, { taken, size: BATCH_SIZE - carry.length, hours: budget - carried, ratio });
     const steps = [...carry, ...fresh];
     const said = notes.length ? ` ${notes.join('; ')}.` : '';
     if (!steps.length) return { frozen: false, batch: last, note: `no step can start now: nothing frozen.${said}` };
@@ -540,6 +591,7 @@ export class QueueStore {
         carried: b.steps
           .filter((s) => skipped.has(s.step))
           .map((s) => ({ step: s.step, from: before!.batch, reason: skipped.get(s.step) ?? null })),
+        budget: this.budget(n),
       };
     });
   }

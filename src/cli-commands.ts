@@ -278,7 +278,7 @@ export async function tryRunCliCommand(
     const usage =
       'Usage: queue N [--json] | queue N freeze STEP… [--note TEXT] [--brief STEP=TEXT]… | queue N done|skip|open STEP [--pr N] [--note TEXT]' +
       ' | queue N start STEP --runner R | queue N end' +
-      ' | queue N sweep done|skip|open [--note TEXT] | queue N report --file PATH|- | queue N report --template' +
+      ' | queue N sweep done|skip|open [--note TEXT] | queue N report --file PATH|- [--hours H [--context-out]] | queue N report --template' +
       ' | queue N sweep [--json] | queue N next | queue N brief';
     const json = args.includes('--json');
     const rest = args.filter((a) => a !== '--json');
@@ -294,6 +294,13 @@ export async function tryRunCliCommand(
     const note = flag('note');
     const file = flag('file');
     const runner = flag('runner');
+    // F-185-T17: the report's hours done and whether the agent's context ran out, for the batch budget.
+    const hours = flag('hours');
+    const contextOut = rest.includes('--context-out');
+    if (contextOut) rest.splice(rest.indexOf('--context-out'), 1);
+    if ((hours !== null || contextOut) && rest[1] !== 'report') throw new Error(usage);
+    if (contextOut && hours === null) throw new Error('--context-out goes with --hours H.');
+    if (hours !== null && !/^\d+(\.\d+)?$/.test(hours)) throw new Error('--hours is a number of hours, as 3.5.');
     // F-185-T07: a freeze's brief per step, --brief STEP=TEXT, as often as there are steps to brief.
     const briefs: Record<string, string> = {};
     for (let b = flag('brief'); b !== null; b = flag('brief')) {
@@ -361,7 +368,12 @@ export async function tryRunCliCommand(
       else if (sub === 'sweep' && steps.length === 1 && ['done', 'skip', 'open'].includes(steps[0]!) && pr === null)
         q.sweep(queue, steps[0] === 'skip' ? 'skipped' : (steps[0] as 'done' | 'open'), note);
       else if (sub === 'report' && !steps.length && file !== null && pr === null && note === null) {
-        q.report(queue, readFileSync(file === '-' ? 0 : file, 'utf8'));
+        q.report(
+          queue,
+          readFileSync(file === '-' ? 0 : file, 'utf8'),
+          new Date(),
+          hours === null ? undefined : { hours: Number(hours), contextOut },
+        );
         said = await next().catch((e: Error) => e.message);
       } else if (sub === 'next' && !steps.length && pr === null && note === null && file === null) said = await next();
       else if (sub !== undefined || pr !== null || note !== null || file !== null || template) throw new Error(usage);

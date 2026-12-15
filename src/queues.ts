@@ -109,9 +109,45 @@ export function freezeBatch(
 
 /**
  * F-185-T23: the calibrated agent hours a frozen batch holds at most (the 5 or 6 steps that ran out of context held
- * about 8 to 15 calibrated hours): an assumption, set here once.
+ * about 8 to 15 calibrated hours): an assumption, set here once. F-185-T17: the default until a queue's batch reports
+ * record their hours done.
  */
 export const BATCH_HOURS = 6;
+
+/**
+ * F-185-T17: a queue's batch budget in agent hours, and its basis: the hours done of the batches it is the median of,
+ * newest first (none: the default, BATCH_HOURS).
+ */
+export interface BatchBudget {
+  hours: number;
+  batches: number[];
+}
+
+/** F-185-T17: the budget measures this many of a queue's last batches that ran out of context or finished. */
+export const BUDGET_BATCHES = 5;
+
+/** F-185-T17: the median of the hours done (newest first; the last BUDGET_BATCHES count), or the default with none. */
+export function batchBudget(hoursDone: readonly number[]): BatchBudget {
+  const batches = hoursDone.slice(0, BUDGET_BATCHES);
+  if (!batches.length) return { hours: BATCH_HOURS, batches: [] };
+  const sorted = [...batches].sort((a, b) => a - b);
+  const mid = sorted.length >> 1;
+  const hours = sorted.length % 2 ? sorted[mid]! : (sorted[mid - 1]! + sorted[mid]!) / 2;
+  return { hours: Math.round(hours * 100) / 100, batches };
+}
+
+/** F-185-T17: the budget and its basis in the page's words, the queue by `name`. */
+export function batchBudgetText(
+  b: BatchBudget,
+  name: string,
+  words: { tlBudget: string; tlBudgetDefault: string; decimalMark: string },
+): string {
+  const num = (h: number) => String(Math.round(h * 100) / 100).replace('.', words.decimalMark);
+  return (b.batches.length ? words.tlBudget : words.tlBudgetDefault)
+    .replace('{queue}', name)
+    .replace('{h}', num(b.hours))
+    .replace('{list}', b.batches.map(num).join(', '));
+}
 
 /** F-185-T23: a step's agent hours left for the batch cap; one hour when it has no estimate. */
 export const stepAgentHours = (n: WorkGraphNode) => n.remainingHours ?? n.agentHours ?? 1;

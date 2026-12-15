@@ -13,6 +13,7 @@ import {
   type QueueStepState,
   type QueueStore,
   type SweepState,
+  type BatchEffort,
 } from './queue-store.ts';
 import type { OpenPrCount } from './queues.ts';
 import { batchBrief } from './batch-brief.ts';
@@ -67,7 +68,12 @@ const TOOLS = [
       "The batch report, once every step is done or skipped: plain text with the headings Landed, Failed, Waiting on the owner and Next batch; it replaces the latest batch's report.",
     inputSchema: {
       type: 'object',
-      properties: { text: { type: 'string', minLength: 1, maxLength: 8000 } },
+      properties: {
+        text: { type: 'string', minLength: 1, maxLength: 8000 },
+        // F-185-T17: what the next batches' budget measures.
+        hours: { type: 'number', exclusiveMinimum: 0, maximum: 24, description: 'The agent hours the batch took.' },
+        contextOut: { type: 'boolean', description: "Your context ran out before the batch's end." },
+      },
       required: ['text'],
       additionalProperties: false,
     },
@@ -77,7 +83,7 @@ const TOOLS = [
 const ARGUMENTS: Record<string, string[]> = {
   queue_batch: [],
   queue_progress: ['step', 'state', 'pr', 'note'],
-  queue_report: ['text'],
+  queue_report: ['text', 'hours', 'contextOut'],
 };
 
 /** The progress a queue_progress call asks for, or why it is refused. */
@@ -95,6 +101,13 @@ function progressInput(args: Record<string, unknown>): {
     throw new Error(`pr is a whole number from 1 to ${MAX_PR}.`);
   if (note !== undefined && typeof note !== 'string') throw new Error('note is text.');
   return { step, state: state as QueueStepState, pr: (pr as number | undefined) ?? null, note: note ?? null };
+}
+
+/** F-185-T17: a queue_report's hours done and context, both or neither; the store checks their values. */
+function reportEffort(args: Record<string, unknown>): BatchEffort | undefined {
+  if (args.hours === undefined && args.contextOut === undefined) return undefined;
+  if (args.hours === undefined) throw new Error('contextOut goes with hours.');
+  return { hours: args.hours as number, contextOut: (args.contextOut ?? false) as boolean };
 }
 
 /** Serves one MCP client until its input ends or a line is too long. */
@@ -124,7 +137,7 @@ export function serveQueueMcp(input: Readable, output: Writable, deps: QueueServ
         if (progress?.step === 'sweep') q.sweep(deps.queue, progress.state as unknown as SweepState, progress.note);
         else if (progress) q.progress(deps.queue, progress.step, progress);
         // F-185-T15: the store checks the report (1 to 8000 characters, the four headings, after the steps).
-        if (name === 'queue_report') q.report(deps.queue, args.text as string);
+        if (name === 'queue_report') q.report(deps.queue, args.text as string, new Date(), reportEffort(args));
         const b = q.current(deps.queue);
         const closing = q.closing(deps.queue);
         const wait = batchPrWait(b, deps.openPrs, deps.limit);
