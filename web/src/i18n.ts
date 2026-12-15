@@ -644,6 +644,8 @@ export const messages = {
     liOrderFailed: 'Impossibile leggere l’ordine:',
     liOrderSaving: 'Preparazione dell’ordine…',
     liOrderWaiting: 'Il nuovo ordine attende la tua scheda di approvazione.',
+    liOrderRunning:
+      'NERV sta ancora decidendo sul nuovo ordine: l’esito comparirà qui. Se serve il tuo sì, la scheda è in Serve a te.',
     liOrderPr: 'Apri la PR di riordino',
     liOrderStale: 'L’ordine è cambiato da quando l’hai caricato: l’elenco è stato ricaricato, riprova.',
     liOrderSendFailed: 'Approvato, ma l’invio dell’ordine non è riuscito.',
@@ -2106,6 +2108,8 @@ export const messages = {
     liOrderFailed: 'The order could not be read:',
     liOrderSaving: 'Preparing the order…',
     liOrderWaiting: 'The new order waits for your approval card.',
+    liOrderRunning:
+      'NERV is still deciding on the new order; the outcome appears here. If it needs your yes, the card is in Needs you.',
     liOrderPr: 'Open the reorder PR',
     liOrderStale: 'The order changed since you loaded it: the list was reloaded, try again.',
     liOrderSendFailed: 'Approved, but sending the order failed.',

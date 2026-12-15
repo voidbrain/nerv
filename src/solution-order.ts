@@ -153,28 +153,31 @@ export type ReorderOutcome =
   | { state: 'rejected' }
   | { state: 'expired' };
 
-/** What became of the reorder action, from the sortie events the card polls (action.done/failed, the card's decision). */
+/**
+ * What became of the reorder action, from the sortie events the card polls (action.done/failed, the card's decision).
+ * B-424: `actionId` null follows a sortie whose gate reply never came (the reorder is its only action).
+ */
 export function reorderOutcome(
   events: readonly { kind: string; actionId: string | null; payload: unknown }[],
-  actionId: string,
+  actionId: string | null,
   approvalId: string | null,
 ): ReorderOutcome {
   for (const e of events) {
     const payload = (e.payload ?? {}) as Record<string, unknown>;
-    if (e.actionId === actionId && e.kind === 'action.done') {
+    const ours = actionId === null || e.actionId === actionId;
+    if (ours && e.kind === 'action.done') {
       const result = (payload.result ?? {}) as Record<string, unknown>;
       const prUrl = typeof result.prUrl === 'string' && /^https:\/\/\S+$/.test(result.prUrl) ? result.prUrl : null;
       return prUrl
         ? { state: 'done', prUrl }
         : { state: 'failed', message: 'the reorder finished without a PR link', stale: false };
     }
-    if (e.actionId === actionId && e.kind === 'action.failed') {
+    if (ours && e.kind === 'action.failed') {
       const message = typeof payload.error === 'string' && payload.error ? payload.error : 'the reorder failed';
       return { state: 'failed', message, stale: isStaleOrderMessage(message), failure: explainActionFailure(message) };
     }
     if (
-      approvalId &&
-      payload.approvalId === approvalId &&
+      (approvalId ? payload.approvalId === approvalId : actionId === null) &&
       (e.kind === 'approval.reject' || e.kind === 'approval.expired')
     )
       return { state: e.kind === 'approval.reject' ? 'rejected' : 'expired' };

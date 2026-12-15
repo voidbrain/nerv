@@ -298,7 +298,8 @@
         "test/workshop-area-pick.browser.mjs",
         "test/workshop-baseline.browser.mjs",
         "test/workshop-plan-scroll.browser.mjs",
-        "test/sortable-order.browser.mjs"
+        "test/sortable-order.browser.mjs",
+        "test/reorder-follow.browser.mjs"
       ],
       "families": [
         "workshop-turn",

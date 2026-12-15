@@ -10,7 +10,7 @@ import type { KeyObject } from 'node:crypto';
 import { join } from 'node:path';
 import { AUTH_FAILURES_FILE, authFailures } from './auth-failures.ts';
 import { type UsageRecord } from './model-usage.ts';
-import { REFUSED_BEFORE_GATE, RpcFault, type Method } from './rpc.ts';
+import { ActionStillRunning, REFUSED_BEFORE_GATE, RpcFault, type Method } from './rpc.ts';
 import { gateCallTimeoutMs } from './executors.ts';
 import type { HistoryPage } from './history.ts';
 import type { ChannelState, HeardChannel } from './channel-state.ts';
@@ -517,6 +517,8 @@ export class Runtime implements StoreApi {
         await this.nervous
           .call('sorties.finish', { sortieId, status: 'failed', reply: e.message.slice(0, 4000) })
           .catch(() => undefined);
+      // B-424: the bus gave up first; the action goes on in its sortie, whose events say how it ends.
+      if (e instanceof RpcFault && e.code === -32001) throw new ActionStillRunning(sortieId, e.message);
       throw e;
     }
   }

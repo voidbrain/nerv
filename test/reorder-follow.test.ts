@@ -75,11 +75,7 @@ describe('B-424 a failed action reads as a plain reason', () => {
     assert.match(outcome.failure!.en.reason, /sign-in/);
     assert.match(outcome.failure!.it.reason, /accesso/);
     assert.deepEqual(
-      reorderOutcome(
-        [{ sequence: 1, kind: 'approval.reject', actionId: null, payload: { approvalId: 'p1' } }],
-        null,
-        null,
-      ),
+      reorderOutcome([{ kind: 'approval.reject', actionId: null, payload: { approvalId: 'p1' } }], null, null),
       { state: 'rejected' },
     );
   });
