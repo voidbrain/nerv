@@ -8,7 +8,7 @@
   "acceptance": [
     "The task panel record and the recap next action show the newest note fragment first, from a record_document answer that carries the fragments (a test across record_document's answer and nextActionOf / the panel)."
   ],
-  "dependsOn": [],
+  "dependsOn": ["coordinator:B-032-T01"],
   "resources": [
     "AGENTS.md"
   ],
