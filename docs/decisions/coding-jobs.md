@@ -108,13 +108,15 @@ that fails blocks the command.
    `enabled`, `failIfUnavailable` (no sandbox, no job), `allowUnsandboxedCommands: false`; network: no domain allowed
    (`strictAllowlist`); writes: the worktree and, in the repository's Git folder, only what `git add`
    and `git commit` there write, all in the job's admin folder `worktrees/job-<id>/` (B-390, B-392): its `index`,
-   `HEAD`, `ORIG_HEAD`, `COMMIT_EDITMSG` and `logs/`, its own ref tables `reftable/` in a reftable repository, and its
+   `HEAD`, `ORIG_HEAD`, `COMMIT_EDITMSG` and `logs/`, its own ref tables `reftable/` in a reftable repository (which NERV now refuses, below), and its
    objects in `objects/` there: the job's git gets `GIT_OBJECT_DIRECTORY` naming that folder, with the repository's
    objects as alternates. Nothing in the shared Git folder is the job's: no object, no ref (its own branch included),
    made before the run or during it. NERV never writes through a file the job can write in its admin folder, since
    it may be a link to a file elsewhere (B-376): it writes `HEAD` and `index` there only by renaming a file of its own
    over them, writes no reflog line there (`core.logAllRefUpdates=false`, `HEAD` replaced, not updated by git), and
-   never runs `git commit` there (no `COMMIT_EDITMSG`). Before each run NERV detaches the job's `HEAD` at
+   never runs `git commit` there (no `COMMIT_EDITMSG`). A repository with `extensions.refStorage` (reftable) is
+   refused before any worktree is made, as one with `extensions.worktreeConfig` is: its job `HEAD` would live in ref
+   tables the job writes, and git follows `../` in a table name there, up to deleting a shared table. Before each run NERV detaches the job's `HEAD` at
    `refs/heads/coding/<id>`; after a failed run the work left uncommitted becomes a WIP commit built with plumbing
    (`add -A` into an index in a temporary folder of NERV's own, `write-tree`, `commit-tree` on the branch tip,
    `update-ref` from that tip through a Git folder of NERV's own), so a `HEAD` the job re-points meanwhile moves no

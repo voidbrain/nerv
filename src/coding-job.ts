@@ -172,14 +172,20 @@ export function repositoryGitEnv(repoPath: string, base: NodeJS.ProcessEnv = git
   const gitDir = join(resolve(repoPath), '.git');
   if (!existsSync(gitDir) || !statSync(gitDir).isDirectory())
     throw new Error(`${repoPath} has no .git folder: NERV pushes only from a repository's own checkout.`);
-  const worktreeConfig = execFileSync(
-    'git',
-    ['config', '--file', join(gitDir, 'config'), '--type=bool', '--default=false', 'extensions.worktreeConfig'],
-    { encoding: 'utf8', stdio: 'pipe' },
-  ).trim();
-  if (worktreeConfig === 'true')
+  const config = (key: string, fallback: string, ...type: string[]) =>
+    execFileSync('git', ['config', '--file', join(gitDir, 'config'), ...type, `--default=${fallback}`, key], {
+      encoding: 'utf8',
+      stdio: 'pipe',
+    }).trim();
+  if (config('extensions.worktreeConfig', 'false', '--type=bool') === 'true')
     throw new Error(
       `${repoPath} sets extensions.worktreeConfig: a coding job could write the config git reads, so NERV does not push from it.`,
+    );
+  // B-376: a reftable repository keeps a job's HEAD in ref tables in its admin folder, which the job writes, and git
+  // follows `../` in a table name there (up to deleting a shared table after compaction).
+  if (config('extensions.refStorage', 'files') !== 'files')
+    throw new Error(
+      `${repoPath} sets extensions.refStorage (reftable): a coding job could write the ref tables git reads, so NERV runs no coding job in it.`,
     );
   // No fsmonitor, and no recursion into a submodule the job's index names (git would run it with that submodule's own
   // Git folder and config).
@@ -260,20 +266,13 @@ function replaceAdminFile(admin: string, name: string, data: string | Buffer): v
 }
 
 /**
- * B-392, B-376: detaches the job's HEAD at `commit` with no reflog line, since the job can write its `logs/`. A files
- * repository gets its HEAD file replaced (`replaceAdminFile`); a reftable one keeps HEAD in the job's own ref tables,
- * which git replaces by renaming as well.
+ * B-392, B-376: detaches the job's HEAD at `commit` with no reflog line, since the job can write its `logs/`: the HEAD
+ * file is replaced (`replaceAdminFile`). A reftable repository, whose HEAD would be in the job's ref tables, is refused
+ * (`repositoryGitEnv`).
  */
 function pointJobHead(worktreePath: string, commit: string): void {
-  const env = jobWorktreeGitEnv(worktreePath);
-  const { common, admin } = jobGitDirs(worktreePath);
-  const refStorage = execFileSync(
-    'git',
-    ['config', '--file', join(common, 'config'), '--default=files', 'extensions.refStorage'],
-    { encoding: 'utf8', stdio: 'pipe' },
-  ).trim();
-  if (refStorage === 'files') replaceAdminFile(admin, 'HEAD', `${commit}\n`);
-  else execFileSync('git', ['update-ref', '--no-deref', 'HEAD', commit], { cwd: worktreePath, stdio: 'pipe', env });
+  jobWorktreeGitEnv(worktreePath); // refuses a folder that is no job worktree of an accepted repository
+  replaceAdminFile(jobGitDirs(worktreePath).admin, 'HEAD', `${commit}\n`);
 }
 
 /**
@@ -550,6 +549,8 @@ export async function runCodingJobInWorktree(
   }
 
   const repoPath = resolve(repo.localPath);
+  // B-376: a repository NERV runs no job in (per-worktree config, reftable) is refused before any worktree is made.
+  repositoryGitEnv(repoPath);
   if (options.route) admitCodingRoute(repoPath, request.prompt, options.route);
   const worktreesDir = join(dirname(repoPath), `${repoPath.split(/[\\/]/).pop()}.worktrees`);
   mkdirSync(worktreesDir, { recursive: true });
