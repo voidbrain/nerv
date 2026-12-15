@@ -743,6 +743,9 @@
     "browserJobs": "e2e|browser",
     "logNotes": []
   },
+  "mainWorkflows": [
+    "native.yml"
+  ],
   "maintenance": {
     "enabled": true,
     "reviewDays": 7,
