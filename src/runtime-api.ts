@@ -232,6 +232,8 @@ export interface StoreApi {
   landingZone?(): Promise<import('./landing-zone.ts').LandingZoneView>;
   /** F-181-T07: each queue's latest batch, for the batch river. */
   queueBatches?(): import('./queue-store.ts').ServedQueueBatch[];
+  /** F-185-T12: the open PR wait before a batch's next step, from the last count; null while nothing waits. */
+  queuePrWait?(b: import('./queue-store.ts').QueueBatch): import('./queues.ts').PrWait | null;
   /** F-170-T15: the queue state, for the night queues' settings and drafts. */
   queues?(): import('./queue-store.ts').QueueStore;
   /** F-170-T15: Confirm batch: the night queue's drafts that fit the next night become its batch. */
