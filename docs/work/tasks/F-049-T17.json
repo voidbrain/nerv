@@ -35,5 +35,17 @@
   "prs": [],
   "areas": [
     "coding-agents"
+  ],
+  "relates": [
+    {
+      "step": "F-049-T15",
+      "kind": "distinct",
+      "why": "T15 writes the class map and the base plan; T17 runs the remaining classes on the Linux and Windows bases it names."
+    },
+    {
+      "step": "F-049-T16",
+      "kind": "distinct",
+      "why": "T16 covers the read-only and local classes on macOS; T17 the remaining classes on Linux and Windows."
+    }
   ]
 }

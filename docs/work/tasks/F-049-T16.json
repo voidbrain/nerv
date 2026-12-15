@@ -35,5 +35,12 @@
   "prs": [],
   "areas": [
     "coding-agents"
+  ],
+  "relates": [
+    {
+      "step": "F-049-T15",
+      "kind": "distinct",
+      "why": "T15 writes the class map and the base plan; T16 runs the read-only and local classes on the macOS base from that plan."
+    }
   ]
 }
