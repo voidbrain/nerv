@@ -3,7 +3,6 @@ import assert from 'node:assert/strict';
 import { createHash, generateKeyPairSync } from 'node:crypto';
 import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
-import { execFileSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { delimiter, join } from 'node:path';
 import {
@@ -19,6 +18,7 @@ import { toolDocs } from '../src/executors.ts';
 import { KajiLink } from '../src/kaji-link.ts';
 import { Registry, createRootKey, signRecord, unlockRootKey, type RegistryBody } from '../src/kaji.ts';
 import { completeRemotePrint, receivePartTransfer, type PartTransfer } from '../src/print-transfer.ts';
+import { fingerprint } from '../src/mcp.ts';
 import { Runtime } from '../src/runtime.ts';
 import { activateSkillVersion, stageSkillPackage } from '../src/skills.ts';
 import { makeServer } from '../src/server.ts';
@@ -1480,6 +1480,12 @@ async function fakeMcp(
   answer: (tool: string, args: Record<string, unknown>) => unknown,
 ) {
   const calls: { tool: string; args: Record<string, unknown> }[] = [];
+  const descriptors = tools.map((t) => ({
+    name: t,
+    description: `${name} ${t}, invented.`,
+    inputSchema: { type: 'object', properties: {} },
+    annotations: { readOnlyHint: true, destructiveHint: false },
+  }));
   const s = createServer((req, res) => {
     let raw = '';
     req
@@ -1502,12 +1508,7 @@ async function fakeMcp(
           return json({ protocolVersion: '2025-06-18', capabilities: { tools: {} }, serverInfo: { name } });
         if (m.method === 'tools/list')
           return json({
-            tools: tools.map((t) => ({
-              name: t,
-              description: `${name} ${t}, invented.`,
-              inputSchema: { type: 'object', properties: {} },
-              annotations: { readOnlyHint: true, destructiveHint: false },
-            })),
+            tools: descriptors,
           });
         const tool = m.params!.name!,
           args = m.params!.arguments ?? {};
@@ -1524,6 +1525,14 @@ async function fakeMcp(
   return {
     url: `http://127.0.0.1:${(s.address() as { port: number }).port}/mcp`,
     calls,
+    /** The read grants `nerv tools grant` writes for these tools. */
+    grants: descriptors.map((t) => ({
+      server: name,
+      tool: t.name,
+      effect: 'read',
+      eva: '00',
+      fingerprint: fingerprint(t),
+    })),
     close: () =>
       new Promise<void>((d) => {
         s.close(() => d());
@@ -1588,10 +1597,6 @@ test(
     );
     const path = process.env.PATH;
     process.env.PATH = `${bin}${delimiter}${path ?? ''}`;
-    const cli = (home: string, ...a: string[]) =>
-      execFileSync(process.execPath, ['src/cli.ts', ...a], {
-        env: { ...process.env, NERV_HOME: home, NERV_PORT: '9' },
-      });
     const setup = (home: string) => {
       writeFileSync(
         join(home, 'slicer-profiles.json'),
@@ -1599,11 +1604,16 @@ test(
           { name: 'Test TPU 0.4', machineProfile: 'test-machine.json', materialProfile: 'test-tpu.json' },
         ]),
       );
-      cli(home, 'tools', 'add', 'fpvbuddy', fpv.url);
-      cli(home, 'tools', 'add', 'blueprints', bp.url);
-      cli(home, 'tools', 'grant', 'fpvbuddy/get_drone');
-      cli(home, 'tools', 'grant', 'blueprints/blueprint_lookup');
-      cli(home, 'tools', 'grant', 'blueprints/part_file');
+      // As `nerv tools add` and `nerv tools grant` write them: the CLI, run synchronously, could not reach this process's servers.
+      const config = JSON.parse(readFileSync(join(home, 'config.json'), 'utf8')) as Record<string, unknown>;
+      config.tools = {
+        mcp: [
+          { id: 'fpvbuddy', url: fpv.url },
+          { id: 'blueprints', url: bp.url },
+        ],
+        grants: [...fpv.grants, ...bp.grants],
+      };
+      writeFileSync(join(home, 'config.json'), JSON.stringify(config));
     };
     try {
       await agent(
