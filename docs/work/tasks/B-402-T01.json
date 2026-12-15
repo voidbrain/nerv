@@ -31,7 +31,12 @@
     "agentHours": 1
   },
   "category": "code",
-  "prs": [],
+  "prs": [
+    {
+      "pr": 1775,
+      "note": "Queue NP, skipped"
+    }
+  ],
   "areas": [
     "workshop-and-planning"
   ]

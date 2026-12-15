@@ -41,6 +41,10 @@
     {
       "pr": 1503,
       "note": "batch 9"
+    },
+    {
+      "pr": 1775,
+      "note": "Queue NP, skipped"
     }
   ],
   "areas": [
