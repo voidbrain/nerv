@@ -42,5 +42,12 @@
   ],
   "areas": [
     "coding-agents"
+  ],
+  "relates": [
+    {
+      "step": "F-174-T17",
+      "kind": "distinct",
+      "why": "F-174-T17 designs the whole database panel (connect, query, browse, diagram); F-174-T19 builds only its schema diagram from that design"
+    }
   ]
 }
