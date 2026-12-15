@@ -4,9 +4,10 @@
   "parent": "B-368",
   "title": "Failing test, then a finished batch reads Finished and the queue head names the real runner",
   "goal": "Failing test, then a finished batch reads Finished and the queue head names the real runner",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
-    "Every agent and lander the main session starts shows in NERV as it runs (the job view and the River's queue head, runner, current step; the Landing zone with the train, its PRs and checks), through one small reporting command or the lander writing NERV's landings table; a batch whose steps are all done or skipped reads Finished, not Running, even before its sweep; the queue head names the runner that actually ran; a browser test covers a running external agent, a train from merge-when-green, and a finished batch"
+    "Every agent and lander the main session starts shows in NERV as it runs (the job view and the River's queue head, runner, current step; the Landing zone with the train, its PRs and checks), through one small reporting command or the lander writing NERV's landings table; a batch whose steps are all done or skipped reads Finished, not Running, even before its sweep; the queue head names the runner that actually ran; a browser test covers a running external agent, a train from merge-when-green, and a finished batch",
+    "2026-12-14, implemented on branch fix/b368-river-real-work, merged as #1590 (merge 1c2b4ba07; CI green: validate, browser-extended, windows, full-suite). A store batch with every step done or skipped reads Finished before its sweep (test/batch-river.test.ts, \"B-368: a store batch with every step done or skipped reads finished before its sweep\"); the queue head names the runner given with `nerv queue N start STEP --runner R` (test/queue-store.test.ts, test/queue-runs.test.ts); test/workshop-river-live.browser.mjs covers a finished batch, an agent outside NERV and a running merge-when-green lander in Italian and English. Rechecked 2026-12-14 on origin/main d9ea7a951: the four unit files pass (55 tests). The job view part of the Check is B-368-T03; record branch stw/b-368-t01-implemented"
   ],
   "dependsOn": [],
   "resources": [
@@ -24,10 +25,10 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "2 h agent",
+    "estimate": "0 remaining",
     "basis": "Estimated 2026-12-13 at agent speed. Not a measurement.",
     "reviewed": "2026-12-13",
-    "agentHours": 2
+    "agentHours": 0
   },
   "category": "code",
   "prs": [
@@ -42,6 +43,10 @@
     {
       "pr": 1590,
       "note": "reopened #1589 against main"
+    },
+    {
+      "pr": 1769,
+      "note": "recorded"
     }
   ],
   "areas": [
