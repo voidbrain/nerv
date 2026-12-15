@@ -4,7 +4,7 @@
   "parent": "F-185",
   "title": "Queues added with + Queue, the rest: the queue menu, Misato in chat, the calendar lanes, after a step and until a step",
   "goal": "The owner changes, pauses or stops an added queue from its menu or in chat, and sees every queue in the calendar too",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Split from F-185-T10 (Queue A batch 49, 2026-12-12): F-185-T10 built the queue runs (src/queue-runs.ts, kept with the forecast settings), the + Queue form on the river and the Timeline (runner, model pick list, now or a day and time, without end, a number of steps or until a time) and the dashed head of a queue set for later; the rest of F-185-T10's acceptance is here",
     "Each queue column has a ⋯ menu, the same on right click (🧱 Bricks bx-menu): change the model, pause, resume, stop; a stopped later queue leaves the river",
@@ -14,7 +14,8 @@
     "Answered (owner, Sat 12 Dec ~23:15, in chat): \"Antigravity gemini 4 pro / flash\" · \"Codex chatgpt\" · \"should go with the best fitting not wasting, like you do, possible?\". Done in Queue A batch 51: codex offers default, gpt-6-luna and gpt-5.6-luna (the models the installed codex CLI 0.171 lists as visible; its configured default gpt-5.6-terra is hidden there); the form's refusals are words of the page's language (QueueRunError, en and it). Still open, owner question in plain words: the installed Antigravity CLI (agy models) lists no model called Pro or Flash; it lists Gemini 4 Neon, Carbon and Hydrogen (each Low to XHigh). Which of these is Gemini 4 Pro and which is Flash? Until then Antigravity offers its default alone. \"Best fitting, not wasting\" is the tier step 𖣂 NERV:F-185-T25.",
     "Answered (owner, Sun 13 Dec, in chat, via the main session): \"antigravity: yes, they are the right names. Gemini 4 Neon (middle / high-efficiency frontier) $3 / 1M input tokens and $15 / 1M output tokens. Gemini 4 Carbon (heavy / deep-reasoning model) $4 / 1M input tokens and $20 / 1M output tokens. Gemini 4 Hydrogen (fast / everyday workhorse) $1.50 / 1M input tokens and $7.50 / 1M output tokens. don't know if prices useful, should be right\". Question closed. Done in Queue A batch 52: Antigravity offers default, gemini-4-hydrogen-medium, gemini-4-neon-medium and gemini-4-carbon-medium (agy models prints each tier only with an effort level, Low to XHigh, never alone; the medium one is listed, an assumption: say if another level, or every level, should be offered). The prices go to F-185-T25's cost line",
     "Italian and English; axe; unit and browser tests committed failing first",
-    "Owner 2026-12-13 in chat, \"1 oK\" to: Antigravity effort per tier = small → Gemini 4 Hydrogen at Medium, middle → Gemini 4 Neon at Medium, strong → Gemini 4 Carbon at High. This closes batch 52's effort question: + Queue lists default, gemini-4-hydrogen-medium, gemini-4-neon-medium and gemini-4-carbon-high (Queue A batch 53, unit and browser expectations changed first)"
+    "Owner 2026-12-13 in chat, \"1 oK\" to: Antigravity effort per tier = small → Gemini 4 Hydrogen at Medium, middle → Gemini 4 Neon at Medium, strong → Gemini 4 Carbon at High. This closes batch 52's effort question: + Queue lists default, gemini-4-hydrogen-medium, gemini-4-neon-medium and gemini-4-carbon-high (Queue A batch 53, unit and browser expectations changed first)",
+    "2026-12-15 (queue R1, branch queue/r1-1215): implemented the queue menu. Each River queue head's ⋯ (🧱 Bricks bx-menu; the same on right click) offers, for a queue + Queue added, Change model… (a 🧱 Bricks bx-dialog with its runner's models), for a queue running now Pause or Resume, for the last queue running now (while another runs) Stop, and for a queue set for later Change model… and Remove (a stopped later queue leaves the river). src/queue-runs.ts queueControls, changeQueueModel, pauseQueue, stopQueue; the paused queues are kept in the forecast settings (paused); the queue supervisor treats a paused queue like one above the count: its running job finishes, nothing new starts, its state is Paused and its wait says so. Assumptions, cheap to change: only the last queue running now stops (stopping another would renumber the queues' batches; pause the others); a queue with no run of its own (its runner is config queueRunner) offers no Change model; a what-if preview queue keeps Stack and Ask Misato only. Tests committed failing first: test/queue-runs.test.ts, test/queue-supervisor.test.ts, test/workshop-river-queue-menu.browser.mjs (its menu expectations changed on purpose: the menu grew). Split to 𖣂 NERV:F-185-T31: Misato in chat, start after a step and until a step, the calendar lanes"
   ],
   "dependsOn": [
     "F-185-T10"
@@ -66,6 +67,11 @@
       "step": "F-185-T10",
       "kind": "distinct",
       "why": "T24 is the rest of F-185-T10, split off by Queue A batch 49 (#1557): T10 keeps the + Queue form, T24 the menu, chat, calendar lanes and step-bound starts and ends"
+    },
+    {
+      "step": "F-185-T31",
+      "kind": "distinct",
+      "why": "T31 is the rest of F-185-T24, split off by queue R1 (2026-12-15): T24 keeps the queue menu, T31 the chat, the calendar lanes and step-bound starts and ends"
     }
   ]
 }
