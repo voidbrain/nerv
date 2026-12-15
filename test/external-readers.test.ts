@@ -168,7 +168,7 @@ const pinned: [
   Same<ReturnType<CodingJobs['followUp']>, { jobId: string; runId: string; state: 'running' }>,
   Same<ReturnType<CodingJobs['stop']>, { jobId: string; stopping: string[] }>,
   Same<ReturnType<CodingJobs['approvePr']>, { jobId: string; approved: string }>,
-  Same<CodingJobPushResult, { branch: string; remote: string; prUrl: string }>,
+  Same<CodingJobPushResult, { branch: string; remote: string; prUrl: string; head: string }>,
   Same<ReturnType<typeof updateBranch>, { repo: string; pr: number; head: string }>,
   Same<ReturnType<typeof rerunFailed>, { repo: string; pr: number; reran: number[] }>,
   // github.land_pr and github.train_add return these four fields of the lander's row (src/executors.ts).
