@@ -127,6 +127,12 @@ interface Said extends TraceLine {
       --bx-listbox-bg: var(--panel);
       --bx-listbox-border: var(--border);
       --bx-listbox-active: var(--accent);
+      /* A reply's checklist (bx-surface in a bx-card): Bricks declares the card tokens on :root, so map them here. */
+      --bx-card-bg: var(--panel2);
+      --bx-card-fg: var(--text);
+      --bx-card-border: var(--border);
+      --bx-card-title: var(--text);
+      --bx-card-header-fg: var(--muted);
     }
     /* bx-message-log keeps the end in view while the reader is there, and stays put once they scroll up. */
     bx-message-log {
