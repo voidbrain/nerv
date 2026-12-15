@@ -42,10 +42,10 @@ function phone(origin: string) {
   };
 }
 
-async function setup(opts: { device?: boolean; fallbackMs: number }) {
+async function setup(opts: { device?: boolean; fallbackMs: number; botReplyMs?: number }) {
   const dir = mkdtempSync(join(tmpdir(), 'nerv-push-briefs-'));
   const push = await fakePushService(201);
-  const bot = await fakeBotApi(TOKEN);
+  const bot = await fakeBotApi(TOKEN, opts.botReplyMs);
   const store = new Store(join(dir, 'nerv.sqlite'));
   if (opts.device !== false) store.savePushSubscription(push.subscription);
   const server = makeServer(store, ADMIN);
@@ -119,7 +119,9 @@ test('F-133 join: a brief and an update notice go to the phone first; a tap or a
 });
 
 test('F-133: with no device a brief goes to Telegram at once, as before', async () => {
-  const t = await setup({ device: false, fallbackMs: 60_000 });
+  // B-280: the bot counts the message before it answers, and the channel records the send only after the answer;
+  // a loaded host widens that gap, so the bot answers late here.
+  const t = await setup({ device: false, fallbackMs: 60_000, botReplyMs: 300 });
   try {
     const notice = t.store.addBrief('Update 5d6e7f8 applied.');
     await until(() => t.telegrams('Update 5d6e7f8 applied.') === 1);

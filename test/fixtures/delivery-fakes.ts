@@ -65,7 +65,8 @@ function decrypt(body: Buffer, devicePublic: Buffer, device: ReturnType<typeof c
 }
 
 /** A Bot API that accepts sendMessage (or fails it while `failSends(true)`) and answers getUpdates with nothing. */
-export async function fakeBotApi(token: string) {
+/** `replyMs`: how long a sendMessage waits for its answer after the message is counted (a loaded host, B-280). */
+export async function fakeBotApi(token: string, replyMs = 0) {
   let failing = false;
   const sent: string[] = [];
   const server = createServer((req, res) => {
@@ -87,7 +88,8 @@ export async function fakeBotApi(token: string) {
             return;
           }
           sent.push(String((JSON.parse(raw || '{}') as { text?: unknown }).text ?? ''));
-          res.end(JSON.stringify({ ok: true, result: { message_id: sent.length } }));
+          const reply = JSON.stringify({ ok: true, result: { message_id: sent.length } });
+          setTimeout(() => res.end(reply), replyMs);
           return;
         }
         if (m[2] === 'getUpdates') {
