@@ -1,0 +1,41 @@
+{
+  "version": 1,
+  "id": "F-004-T13",
+  "parent": "F-004",
+  "title": "Replicate inbox questions' surfaces and answers to a standby",
+  "goal": "A standby coordinator holds an inbox question's surface and the owner's answer, not only its text",
+  "status": "planned",
+  "acceptance": [
+    "Found 2026-12-15 by F-004-T11 (queue R4): deliveries is a replicated coordinator table (src/coordinator-snapshot.ts) but the new additive inbox_surfaces table is base-local, so a standby shows a question as plain text and loses its answer",
+    "inbox_surfaces joins REPLICATED_COORDINATOR_TABLES after deliveries, with the snapshot, shipping and replication tests updated; an older standby that lacks the table is handled as the replication contract requires (docs/decisions/coordinator-relocation.md)",
+    "A test seeds a question and its answer on the main and reads both on the restored standby"
+  ],
+  "dependsOn": [
+    "F-004-T11"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-15 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-15",
+    "agentHours": 1
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "updates-and-reliability"
+  ]
+}

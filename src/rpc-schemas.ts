@@ -331,6 +331,12 @@ export const methodSchemas = {
     properties: { id: { type: 'string', minLength: 1, maxLength: 64, pattern: '^[A-Za-z0-9_-]+$' } },
     additionalProperties: false,
   },
+  'inbox.answer': {
+    type: 'object',
+    required: ['id', 'answer'],
+    properties: { id: { type: 'string', minLength: 1, maxLength: 64, pattern: '^[A-Za-z0-9_-]+$' }, answer: {} },
+    additionalProperties: false,
+  },
   'deliveries.state': {
     type: 'object',
     required: ['id'],

@@ -94,6 +94,7 @@ import {
   type ExternalToolsCache,
 } from './runtime-tools.ts';
 import { localClock } from './brief.ts';
+import type { InboxAnswerResult } from './inbox-surfaces.ts';
 import { setModuleOn, type ModuleRow } from './modules.ts';
 import { regrantChangedTools, type RegrantResult } from './tools-regrant.ts';
 import { connectWithToken } from './mcp-token.ts';
@@ -399,6 +400,10 @@ export class Runtime implements StoreApi {
   /** B-149: the owner read an inbox item in the app. */
   async inboxRead(id: string) {
     return (await this.nervous.call('inbox.read', { id })) as boolean;
+  }
+  /** F-004-T11: the owner's answer to an inbox question. */
+  async inboxAnswer(id: string, answer: unknown) {
+    return (await this.nervous.call('inbox.answer', { id, answer })) as InboxAnswerResult;
   }
   async deliveryState(id: string) {
     return (await this.nervous.call('deliveries.state', { id })) as DeliveryState;
