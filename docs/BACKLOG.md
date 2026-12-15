@@ -9,11 +9,11 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 | | Features | | Bugs | |
 |---|---:|---:|---:|---:|
 | | **Opened** | **Closed** | **Opened** | **Closed** |
-| **This week** | 15 | 3 | 25 | 12 |
+| **This week** | 16 | 3 | 35 | 12 |
 
 | Status | Features | Bugs |
 |---|---:|---:|
-| **Open** | 118 | 138 |
+| **Open** | 119 | 148 |
 | **Require Human 🧑** | 19 | 16 |
 
 ### Require Human 🧑
@@ -40,7 +40,7 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 <!-- recap:end -->
 
 <!-- totals:start -->
-**Remaining effort:** 907.75 h agent + 29.5 h owner across 678 open steps of 116 features and 120 other records. 178.5 h of actual effort recorded on 156 steps. Generated from the task files.
+**Remaining effort:** 918.25 h agent + 29.5 h owner across 689 open steps of 117 features and 130 other records. 178.5 h of actual effort recorded on 156 steps. Generated from the task files.
 <!-- totals:end -->
 
 ## Work items
@@ -4169,6 +4169,129 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 ---
 
+### <a id="b-395"></a>[🐞 B-395](#top)
+
+**In the Workshop List a row's state word sits under its move and menu buttons**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🟡 Implemented | 🔶 P2 | 🟢 Small | 1 h | — | — | 🤖 | — | — |
+
+💻 **→** Next: B-395-T01 — Failing browser test, then the List row keeps room for its buttons (Implemented; verification pending).
+
+| | |
+|---|---|
+| **Issue** | Owner 2026-12-14, two screenshots of the Workshop List in Select mode: the state word (Available) at a row's top right is half covered by the ↑ ↓ ··· buttons, which sit on the row's bottom-right corner; a long title also runs under them. The row keeps no room for the buttons. |
+| **Reproduce** | Workshop, Steps, List layout: a row with a one-line title shows its state word under the buttons |
+| **Check** | B-395-T01: a browser test committed failing first finds the state word and the title clear of the buttons on every row; the fix keeps room for them |
+
+**Steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
+|---|---|---|---|---|---|---|---|
+| 🟢 Small | <a id="b-395-t01"></a>B-395-T01 — Failing browser test, then the List row keeps room for its buttons | — | 0 h | 1 h | Implemented; verification pending | workshop-and-planning | [PR #1693](https://github.com/voidbrain/nerv/pull/1693) recorded |
+| 🟢 Small | **Total** | — | 0 h (0 of 1 steps recorded) | 1 h | 0 of 1 completed | | |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/B-395.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: B-395-T01: [PR #1693](https://github.com/voidbrain/nerv/pull/1693) recorded. — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-14 |
+| Verification | Pending |
+| Reviewed | 2026-12-14 |
+
+</details>
+
+---
+
+### <a id="b-396"></a>[🐞 B-396](#top)
+
+**In Select mode a card's checkbox sits half outside the card, on its bottom border**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🟡 Implemented | 🔶 P2 | 🟢 Small | 0.5 h | — | — | 🤖 | — | — |
+
+💻 **→** Next: B-396-T01 — Failing browser test, then the checkbox inside its card (Implemented; verification pending).
+
+| | |
+|---|---|
+| **Issue** | Owner 2026-12-14, two screenshots of the Workshop List in Select mode: the pick checkbox of each card sits on the card's bottom-left border, half outside it. The page's global label style (margin 20px 0) pushes the absolutely placed checkbox 20 px down, onto the area edge and below the card. |
+| **Reproduce** | Workshop, Steps, List layout, Select: each checkbox hangs below its row |
+| **Check** | B-396-T01: a browser test committed failing first finds every pick checkbox inside its card; the fix |
+
+**Steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
+|---|---|---|---|---|---|---|---|
+| 🟢 Small | <a id="b-396-t01"></a>B-396-T01 — Failing browser test, then the checkbox inside its card | — | 0 h | 0.5 h | Implemented; verification pending | workshop-and-planning | [PR #1693](https://github.com/voidbrain/nerv/pull/1693) recorded |
+| 🟢 Small | **Total** | — | 0 h (0 of 1 steps recorded) | 0.5 h | 0 of 1 completed | | |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/B-396.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: B-396-T01: [PR #1693](https://github.com/voidbrain/nerv/pull/1693) recorded. — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-14 |
+| Verification | Pending |
+| Reviewed | 2026-12-14 |
+
+</details>
+
+---
+
+### <a id="b-398"></a>[🐞 B-398](#top)
+
+**A card's move and menu tooltips are light grey on light grey in the dark Workshop**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🟡 Implemented | 🔶 P2 | 🟢 Small | 0.5 h | — | — | 🤖 | — | — |
+
+💻 **→** Next: B-398-T01 — Failing axe check, then the tooltip tokens mapped (Implemented; verification pending).
+
+| | |
+|---|---|
+| **Issue** | Owner 2026-12-14, two screenshots of the Workshop List in Select mode: the tooltip 'Actions for F-185-T04' has light text on a light background. The card's buttons map the Bricks --bx-text token to the page's text colour but not --bx-surface, which the Bricks tooltip uses for its text; NERV does not set the Bricks dark mode, so --bx-surface stays Bricks' light default. |
+| **Reproduce** | Workshop in dark mode, any card: hover the ··· or a move button |
+| **Check** | B-398-T01: an axe contrast check committed failing first on a shown card tooltip in dark and light; the fix maps the surface token |
+
+**Steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
+|---|---|---|---|---|---|---|---|
+| 🟢 Small | <a id="b-398-t01"></a>B-398-T01 — Failing axe check, then the tooltip tokens mapped | — | 0 h | 0.5 h | Implemented; verification pending | workshop-and-planning | [PR #1693](https://github.com/voidbrain/nerv/pull/1693) recorded |
+| 🟢 Small | **Total** | — | 0 h (0 of 1 steps recorded) | 0.5 h | 0 of 1 completed | | |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/B-398.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: B-398-T01: [PR #1693](https://github.com/voidbrain/nerv/pull/1693) recorded. — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-14 |
+| Verification | Pending |
+| Reviewed | 2026-12-14 |
+
+</details>
+
+---
+
 ### <a id="b-401"></a>[🐞 B-401](#top)
 
 **A service notice written as a brief can make the day's daily brief look already sent**
@@ -4246,6 +4369,47 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Opened | 2026-12-14 |
 | Verification | Pending |
 | Reviewed | 2026-12-14 |
+
+</details>
+
+---
+
+### <a id="b-407"></a>[🐞 B-407](#top)
+
+**NERV's install-deps fork skips the Harness free-disk guard**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🟡 Implemented | 🔶 P2 | 🟢 Small | 1 h | — | — | 🤖 | — | — |
+
+💻 **→** Next: B-407-T01 — installDependencies() refuses below disk.minFreeGB, reusing the template's diskCheck (Implemented; verification pending).
+
+| | |
+|---|---|
+| **Issue** | NERV's forked tools/install-deps.mjs (B-098, fork recorded by B-275) does not apply Harness F-147's free-disk guard (disk.minFreeGB in .harness.json), so a NERV lane can still run npm ci and fill the disk, as twenty idle lanes did on 2026-12-15. |
+| **Reproduce** | Set disk.minFreeGB in .harness.json above the free space, run npm run deps:install in a NERV worktree: npm ci starts instead of refusing. |
+| **Check** | test/install-deps.test.mjs: installDependencies() refuses below disk.minFreeGB naming npm run worktree:sweep, runs at 0, names a bad value; the B-098 tests pass unchanged. |
+
+**Steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
+|---|---|---|---|---|---|---|---|
+| 🟢 Small | <a id="b-407-t01"></a>B-407-T01 — installDependencies() refuses below disk.minFreeGB, reusing the template's diskCheck | — | 0 h | 1 h | Implemented; verification pending | ci-and-tests | [PR #1733](https://github.com/voidbrain/nerv/pull/1733) recorded |
+| 🟢 Small | **Total** | — | 0 h (0 of 1 steps recorded) | 1 h | 0 of 1 completed | | |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/B-407.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: B-407-T01: [PR #1733](https://github.com/voidbrain/nerv/pull/1733) recorded. — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-15 |
+| Verification | Pending |
+| Reviewed | 2026-12-15 |
 
 </details>
 
@@ -4713,6 +4877,47 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Opened | 2026-12-13 |
 | Verification | Pending |
 | Reviewed | 2026-12-13 |
+
+</details>
+
+---
+
+### <a id="f-236"></a>[✨ F-236](#top)
+
+**Reconcile Harness 14.3.0 -> 14.5.1**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🟡 Implemented | 🔶 P2 | 🟢 Small | 0.5 h | — | — | 🤖 | — | — |
+
+💻 **→** Next: F-236-T01 — Copy the changed files from v14.4.0, v14.5.0 and v14.5.1 and move the stamp (Implemented; verification pending).
+
+| | |
+|---|---|
+| **Issue** | Harness v14.4.0, v14.5.0 and v14.5.1 (2026-12-15) are released: lane disk hygiene (worktree-sweep), the lander starvation fix in merge-when-green, and the F-146/F-147/B-184 copies. This repository is on 14.3.0 |
+| **Reproduce** | node tools/check-harness.mjs lists the copied files to update |
+| **Check** | check-harness --strict matches v14.5.1; checks and CI green |
+
+**Feature steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
+|---|---|---|---|---|---|---|---|
+| 🟢 Small | <a id="f-236-t01"></a>F-236-T01 — Copy the changed files from v14.4.0, v14.5.0 and v14.5.1 and move the stamp | — | 0 h | 0.5 h | Implemented; verification pending | ci-and-tests | [PR #1733](https://github.com/voidbrain/nerv/pull/1733) recorded |
+| 🟢 Small | **Total** | — | 0 h (0 of 1 steps recorded) | 0.5 h | 0 of 1 completed | | |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/F-236.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: F-236-T01: [PR #1733](https://github.com/voidbrain/nerv/pull/1733) recorded. — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-15 |
+| Verification | Pending |
+| Reviewed | 2026-12-15 |
 
 </details>
 
@@ -5569,6 +5774,47 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Field | Value |
 |---|---|
 | PR / evidence | — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-15 |
+| Verification | Pending |
+| Reviewed | 2026-12-15 |
+
+</details>
+
+---
+
+### <a id="b-414"></a>[🐞 B-414](#top)
+
+**Flaky Kaji refusal test: a 403 refusal reported as 'cannot be reached'**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🔴 Open | 🔶 P2 | 🟡 Medium | 3 h | — | — | 🤖 | — | — |
+
+💻 **→** Next: B-414-T01 — Reproduce the Kaji refusal flake under load, then fix it (Planned).
+
+| | |
+|---|---|
+| **Issue** | test/offhost-kaji.test.ts 'a base that does not accept copies refuses them' logged 'cannot be reached' instead of the 403 refusal in CI run 49528268113 (validate, test:coverage) on #1733 (2026-12-15); passes 3/3 locally. It can fail any PR or merge train's validate. |
+| **Reproduce** | Run test/offhost-kaji.test.ts under load (e.g. with --experimental-test-coverage and parallel CPU load) until the line reads 'waits: the base cannot be reached over the Kaji line; trying again later.' instead of 'was refused (403); next attempt tomorrow.' |
+| **Check** | The test passes repeatedly under load; a real 403 is never classified as EUNREACHABLE by KajiLink.sendBackup |
+
+**Steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
+|---|---|---|---|---|---|---|---|
+| 🟡 Medium | <a id="b-414-t01"></a>B-414-T01 — Reproduce the Kaji refusal flake under load, then fix it | — | 0 h | 3 h | Planned | ci-and-tests | [PR #1745](https://github.com/voidbrain/nerv/pull/1745) recorded |
+| 🟡 Medium | **Total** | — | 0 h (0 of 1 steps recorded) | 3 h | 0 of 1 completed | | |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/B-414.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: B-414-T01: [PR #1745](https://github.com/voidbrain/nerv/pull/1745) recorded. — |
 | Components | — |
 | Decisions | — |
 | Opened | 2026-12-15 |
@@ -9848,6 +10094,211 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Opened | 2026-12-14 |
 | Verification | Pending |
 | Reviewed | 2026-12-14 |
+
+</details>
+
+---
+
+### <a id="b-397"></a>[🐞 B-397](#top)
+
+**The List's dependency lines hug the rows' right edge and read as extra stacked borders**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🟡 Implemented | 🔹 P3 | 🟢 Small | 0.5 h | — | — | 🤖 | — | — |
+
+💻 **→** Next: B-397-T01 — Failing layout test, then gutter lines set apart from the rows (Implemented; verification pending).
+
+| | |
+|---|---|
+| **Issue** | Owner 2026-12-14, two screenshots of the Workshop List in Select mode: the right edge of the rows shows 2 or 3 offset outlines. They are the B-238 dependency lines in the gutter: drawn in the border colour, their first lane only 8 px from the row edge with 4 px corners, so they look like stacked card borders cut off. |
+| **Reproduce** | Workshop, Steps, List layout with lines on and every step shown: the lines beside the first rows look like borders |
+| **Check** | B-397-T01: a layout test committed failing first keeps every gutter lane clearly apart from the rows' edge; a real screenshot shows lines, not borders |
+
+**Steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
+|---|---|---|---|---|---|---|---|
+| 🟢 Small | <a id="b-397-t01"></a>B-397-T01 — Failing layout test, then gutter lines set apart from the rows | — | 0 h | 0.5 h | Implemented; verification pending | workshop-and-planning | [PR #1693](https://github.com/voidbrain/nerv/pull/1693) recorded |
+| 🟢 Small | **Total** | — | 0 h (0 of 1 steps recorded) | 0.5 h | 0 of 1 completed | | |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/B-397.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: B-397-T01: [PR #1693](https://github.com/voidbrain/nerv/pull/1693) recorded. — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-14 |
+| Verification | Pending |
+| Reviewed | 2026-12-14 |
+
+</details>
+
+---
+
+### <a id="b-399"></a>[🐞 B-399](#top)
+
+**In light mode an unticked Select checkbox looks ticked: drawn dark on the light card**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🟡 Implemented | 🔹 P3 | 🟢 Small | 0.5 h | — | — | 🤖 | — | — |
+
+💻 **→** Next: B-399-T01 — Failing browser test, then native controls follow the light mode (Implemented; verification pending).
+
+| | |
+|---|---|
+| **Issue** | Found 2026-12-14 while checking B-396 in light mode: the Workshop's pick checkboxes draw as dark filled squares on light cards, which reads as ticked. The page's root style sets color-scheme: dark for every mode, so native controls keep the dark look. |
+| **Reproduce** | Workshop in light mode, List, Select: every unticked checkbox is a dark square |
+| **Check** | B-399-T01: a browser test committed failing first finds an unticked checkbox drawn light in light mode; the fix |
+
+**Steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
+|---|---|---|---|---|---|---|---|
+| 🟢 Small | <a id="b-399-t01"></a>B-399-T01 — Failing browser test, then native controls follow the light mode | — | 0 h | 0.5 h | Implemented; verification pending | workshop-and-planning | [PR #1697](https://github.com/voidbrain/nerv/pull/1697) recorded |
+| 🟢 Small | **Total** | — | 0 h (0 of 1 steps recorded) | 0.5 h | 0 of 1 completed | | |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/B-399.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: B-399-T01: [PR #1697](https://github.com/voidbrain/nerv/pull/1697) recorded. — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-14 |
+| Verification | Pending |
+| Reviewed | 2026-12-14 |
+
+</details>
+
+---
+
+### <a id="b-400"></a>[🐞 B-400](#top)
+
+**On a touch screen a Workshop card's move buttons run past its right edge**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🟡 Implemented | 🔹 P3 | 🟢 Small | 1 h | — | — | 🤖 | — | — |
+
+💻 **→** Next: B-400-T01 — Failing coarse-pointer browser test, then the controls placed for 44 px buttons (Implemented; verification pending).
+
+| | |
+|---|---|
+| **Issue** | Found 2026-12-14 in the B-395 review: Bricks grows sm icon buttons to 44 px on a coarse pointer, so a card's move group is 140 px wide but is placed 86 px from the card's right edge, and the List keeps only 90 px (140 in Select) for it; the buttons overflow the row and cover its text on a phone or tablet. |
+| **Reproduce** | Workshop on a touch device (or pointer: coarse emulated), List: the ↑ ↓ ··· buttons stick out of each row |
+| **Check** | B-400-T01: a browser test committed failing first, with a coarse pointer emulated, finds the buttons inside the row and clear of its text; the fix |
+
+**Steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
+|---|---|---|---|---|---|---|---|
+| 🟢 Small | <a id="b-400-t01"></a>B-400-T01 — Failing coarse-pointer browser test, then the controls placed for 44 px buttons | — | 0 h | 1 h | Implemented; verification pending | workshop-and-planning | [PR #1697](https://github.com/voidbrain/nerv/pull/1697) recorded |
+| 🟢 Small | **Total** | — | 0 h (0 of 1 steps recorded) | 1 h | 0 of 1 completed | | |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/B-400.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: B-400-T01: [PR #1697](https://github.com/voidbrain/nerv/pull/1697) recorded. — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-14 |
+| Verification | Pending |
+| Reviewed | 2026-12-14 |
+
+</details>
+
+---
+
+### <a id="b-402"></a>[🐞 B-402](#top)
+
+**A Workshop card's button tooltip is cut off at the page's right edge**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🔴 Open | 🔹 P3 | 🟢 Small | 1 h | — | — | 🤖 | — | — |
+
+💻 **→** Next: B-402-T01 — Reproduce the cut tooltip, then keep it inside the page (Planned).
+
+| | |
+|---|---|
+| **Issue** | Found 2026-12-14 in the owner's comparison of the Workshop List (NERV#1693): the "Actions for F-185-T04" tooltip of a row's ··· button starts at the button's left edge and is cut off at the right edge of the scroll area. Bricks 0.33.0's `bx-icon-button` already places its tooltip inside its nearest clipping container and the screen (Bricks B-038), and NERV's test with invented data at 1100, 1280, 1440, 1584, 1600 and 1920 px (4, 80, 300 and 811 rows) finds the tooltip placed at the button's end, inside the page. So the cause is not yet known: the live list differs in some way the invented data does not. |
+| **Reproduce** | The live Workshop at about 1600 px, List, Select: hover the first row's ··· button. The tooltip's left edge sits on the button's left edge (the placement Bricks gives a button in the start half of its container, or before it has placed it) and its right end is clipped. |
+| **Check** | B-402-T01: reproduce it (the live graph's rows, or the one detail that differs), commit a failing browser test, then fix it; if the fault is in Bricks' `place()`, record it in Bricks and fix it there first |
+
+**Steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Areas |
+|---|---|---|---|---|---|---|
+| 🟢 Small | <a id="b-402-t01"></a>B-402-T01 — Reproduce the cut tooltip, then keep it inside the page | — | 0 h | 1 h | Planned | workshop-and-planning |
+| 🟢 Small | **Total** | — | 0 h (0 of 1 steps recorded) | 1 h | 0 of 1 completed | |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/B-402.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-14 |
+| Verification | Pending |
+| Reviewed | 2026-12-14 |
+
+</details>
+
+---
+
+### <a id="b-411"></a>[🐞 B-411](#top)
+
+**Tools started through a symlinked path skip their command line: the main-module check compares paths without realpath**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🔴 Open | 🔹 P3 | 🟢 Small | 1 h | — | — | 🤖 | — | — |
+
+💻 **→** Next: B-411-T01 — Failing test through a symlinked path, then realpath on both sides in every project and forked tool with the check; name the copied ones for a Harness record (Planned).
+
+| | |
+|---|---|
+| **Issue** | Most tools decide whether they were started as a script by comparing process.argv[1] with import.meta.url without resolving links (pathToFileURL(argv[1]) === import.meta.url, resolve(argv[1]) === fileURLToPath(import.meta.url), or plain ===). Node resolves import.meta.url to the real path, so a tool started through a link (macOS /var -> /private/var, or a checkout whose path contains a symlink) exits 0 and does nothing. Found in the #1733 review: the install-deps CLI did not run from a /var temporary folder. Some copied tools already compare realpathSync on both sides (behaviour, guard, rule-load, worktree-sweep and others) |
+| **Reproduce** | ln -s "$PWD" /tmp/nerv-link && node tools/check-source-sizes.mjs \| wc -c && node /tmp/nerv-link/tools/check-source-sizes.mjs \| wc -c; rm /tmp/nerv-link: the direct run prints its report (2533 bytes on 2026-12-15), the run through the link prints nothing and exits 0 |
+| **Check** | A test runs each affected NERV-owned tool through a symlinked path and sees it run; every project and forked tool with the check compares realpathSync on both sides; the copied tools without it are named in a Harness record |
+
+**Steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
+|---|---|---|---|---|---|---|---|
+| 🟢 Small | <a id="b-411-t01"></a>B-411-T01 — Failing test through a symlinked path, then realpath on both sides in every project and forked tool with the check; name the copied ones for a Harness record | — | 0 h | 1 h | Planned | ci-and-tests | [PR #1733](https://github.com/voidbrain/nerv/pull/1733) recorded |
+| 🟢 Small | **Total** | — | 0 h (0 of 1 steps recorded) | 1 h | 0 of 1 completed | | |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/B-411.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: B-411-T01: [PR #1733](https://github.com/voidbrain/nerv/pull/1733) recorded. — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-15 |
+| Verification | Pending |
+| Reviewed | 2026-12-15 |
 
 </details>
 
