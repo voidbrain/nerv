@@ -8,6 +8,7 @@ import { pasteTexts } from './live-index.ts';
 import { failedRead } from './live-index-cache.ts';
 import { freezeBatch, nextInQueue, type QueueWait } from './queues.ts';
 import { nextActionOf } from './step-recap.ts';
+import { decisionOptions, problemOf } from './owner-brief.ts';
 import type { CodingJobSummary } from './coding-job-output.ts';
 import type { RepoName } from './workshop-cards.ts';
 import { readSolutionAreasAnswer, type LiveIndexAreasView } from './workshop-areas.ts';
@@ -16,6 +17,7 @@ import { readMergedAnswer, type LiveIndexMergedView } from './workshop-merged.ts
 import { landingByRepo, readLandingAnswer, type LiveIndexLandingView } from './workshop-landing.ts';
 import { readHealthAnswer, type LiveIndexHealthView } from './workshop-health.ts';
 import { readGapAnswer, type LiveIndexGapsView } from './workshop-gaps.ts';
+import { bomCheckInbox } from './blueprints-bom.ts';
 import { isHttpServer, toolName, type McpTool } from './mcp.ts';
 import {
   readLiveIndexAnswer,
@@ -42,7 +44,7 @@ import { builtinPackRegistry } from './packs.ts';
 import { monthStart, type CloudSpend } from './cloud-budget.ts';
 import { parsePrices, type Price, type UsageObservation } from './model-usage.ts';
 import type { ProcessClient } from './process-client.ts';
-import type { QueueNext, QueueStore } from './queue-store.ts';
+import type { QueueBatch, QueueNext, QueueStore } from './queue-store.ts';
 import type { PromptMetrics } from './prompt-samples.ts';
 import { RpcFault, type Method } from './rpc.ts';
 import type { ExternalTools } from './runtime-api.ts';
@@ -212,10 +214,12 @@ export async function callGrantedMcp(options: {
   args: Record<string, unknown>;
   /** Report the call's outcome even when recording it fails (a job for another base, already done). */
   finishBestEffort?: boolean;
+  /** F-159-T07: false for a call made for another base: its answer never writes into this base's inbox. */
+  deliverInbox?: boolean;
 }): Promise<{ text?: string; error?: string }> {
   const t0 = performance.now();
   const { granted } = options;
-  const out = (await options
+  let out = (await options
     .toolsProcess()
     .call(
       'tools.call',
@@ -225,7 +229,17 @@ export async function callGrantedMcp(options: {
     .catch((e) => ({ error: e instanceof Error ? e.message : 'The tools process did not answer.' }))) as {
     text?: string;
     error?: string;
+    structured?: unknown;
   };
+  // F-159-T07: Blueprints' bom_check returns the text of one inbox item; NERV queues it before the action finishes.
+  const inbox = out.error || options.deliverInbox === false ? undefined : bomCheckInbox(granted, out.structured);
+  if (inbox)
+    out = await options.nervous.call('inbox.notice', { sortieId: options.sortieId, message: inbox }).then(
+      () => out,
+      (e: unknown) => ({
+        error: `${granted.tool} answered, but its inbox item could not be written: ${e instanceof Error ? e.message : 'no reason given'}`,
+      }),
+    );
   const finished = options.nervous.call('actions.finished', {
     sortieId: options.sortieId,
     actionId: options.actionId,
@@ -499,6 +513,18 @@ export async function readQueueNext(
   return queues.next(queue, view.graph.nodes);
 }
 
+/** F-170-T15: Confirm batch: the night queue's drafts packed by their hours from `work_graph`; refused unread. */
+export async function readQueueConfirm(
+  options: { home?: string; toolsProcess: () => ProcessClient },
+  queues: QueueStore,
+  queue: number,
+): Promise<QueueBatch> {
+  const view = await readLiveIndexGraph(options);
+  if (view.state !== 'ready')
+    throw new Error(`The live index cannot be read (${'reason' in view ? view.reason : view.state}): nothing frozen.`);
+  return queues.confirmNight(queue, view.graph.nodes);
+}
+
 /** F-171-T01: the agenda of the day, or why the work graph it is built from cannot be read. */
 export type AgendaView =
   | { state: 'ready'; agenda: Agenda; snapshot: string | null; commands: string[]; repos: RepoName[] }
@@ -603,6 +629,9 @@ export async function readLiveIndexRecord(
     ownerLink: doc.format === 'json' ? ownerLinkOf(doc.text) : null,
     nextAction: doc.format === 'markdown' ? nextActionOf(doc.text) : null,
     acceptance: doc.format === 'json' ? acceptanceOf(doc.text) : [],
+    problem: doc.format === 'markdown' ? problemOf(doc.text) : null,
+    paste: doc.format === 'json' ? pasteTexts(doc.text) : [],
+    options: doc.format === 'json' ? decisionOptions(doc.text) : [],
   };
 }
 

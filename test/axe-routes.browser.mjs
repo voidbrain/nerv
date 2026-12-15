@@ -20,6 +20,7 @@ const ROUTES = {
   '/full': `document.querySelector('nerv-dashboard [role=status]')?.textContent.trim() === 'Connected · live'`,
   '/workshop': `document.querySelectorAll('nerv-work-graph .wg-node[data-node-id]').length === 2`,
   '/gauntlet': `!!document.querySelector('nerv-gauntlet-panel [data-testid="ga-results"] tbody tr')`,
+  '/coding': `!!document.querySelector('nerv-coding-jobs-card .empty')`,
   '/dashboard/': `!!document.getElementById('clock-date')?.textContent`,
 };
 

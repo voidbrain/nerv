@@ -4,9 +4,10 @@
   "parent": "B-389",
   "title": "Failing test, then a Codex or OpenCode job cannot change the repository's shared Git config",
   "goal": "Failing test, then a Codex or OpenCode job cannot change the repository's shared Git config",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
-    "A Codex or OpenCode job cannot change <common git dir>/config (as jobSandbox denies it for Claude jobs), or NERV's git commands on job branches ignore the repository config; a test proves a planted gpg.program or hook path does not run"
+    "A Codex or OpenCode job cannot change <common git dir>/config (as jobSandbox denies it for Claude jobs), or NERV's git commands on job branches ignore the repository config; a test proves a planted gpg.program or hook path does not run",
+    "2026-12-14: B-389-T01 implemented on branch work/f-170-t15 (Queue N1; PR freeze, the main session opens it): runCodingJobInWorktree keeps the repository's shared Git config (<common git dir>/config) as it was before the agent ran; when the agent (any runner: Codex and OpenCode are not sandboxed) changed it, NERV writes it back before its own git commands and fails the job with the reason. Test committed failing first: test/coding-job.test.ts, \"B-389\" (a planted core.fsmonitor program ran in NERV's git diff; now it does not and the config is back). Not covered: hooks planted in <common>/hooks (B-376)."
   ],
   "dependsOn": [],
   "resources": [
@@ -33,6 +34,10 @@
   "prs": [
     {
       "pr": 1660,
+      "note": "recorded"
+    },
+    {
+      "pr": 1722,
       "note": "recorded"
     }
   ],

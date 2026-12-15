@@ -34,6 +34,13 @@ export const routes: Routes = [
     data: { gauntlet: true },
     title: 'NERV · Gauntlet',
   },
+  {
+    // F-174-T11: the Coding page, the coding jobs and their job view, in the same signed-in shell.
+    path: 'coding',
+    loadComponent: () => import('./dashboard/shell.ts').then((m) => m.DashboardShell),
+    data: { coding: true },
+    title: 'NERV · Coding',
+  },
   { path: '**', redirectTo: '' },
 ];
 

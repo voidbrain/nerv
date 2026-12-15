@@ -2,6 +2,10 @@ import { existsSync, readFileSync, renameSync, rmSync, writeFileSync } from 'nod
 import { join } from 'node:path';
 import type { ManualUpdateResult } from './manual-update.ts';
 import { resultText } from './update-scheduler.ts';
+import { DatabaseSync } from 'node:sqlite';
+import { databasePath } from './config.ts';
+import { recordUpdate } from './milestones.ts';
+import { enteredLines } from './update-notes.ts';
 import { markUpdaterFinished } from './updater-status.ts';
 
 /**
@@ -60,6 +64,20 @@ export async function reportUpdaterResult(
       timeZone,
       language,
     );
+    // F-179-T01: what entered, in the report and kept in the chronicle.
+    if (result.entered) {
+      message += '\n\n' + enteredLines(result.entered, language).join('\n');
+      try {
+        const db = new DatabaseSync(databasePath(home));
+        try {
+          recordUpdate(db, at, result.entered);
+        } finally {
+          db.close();
+        }
+      } catch {
+        /* the report still goes out */
+      }
+    }
   } catch {
     message =
       language === 'it'

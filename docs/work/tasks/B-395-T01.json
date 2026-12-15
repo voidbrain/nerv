@@ -1,0 +1,43 @@
+{
+  "version": 1,
+  "id": "B-395-T01",
+  "parent": "B-395",
+  "title": "Failing browser test, then the List row keeps room for its buttons",
+  "goal": "Failing browser test, then the List row keeps room for its buttons",
+  "status": "implemented",
+  "acceptance": [
+    "B-395-T01: a browser test committed failing first finds the state word and the title clear of the buttons on every row; the fix keeps room for them",
+    "2026-12-15 (#1697 CI, browser-extended): at phone width the room kept beside a List row's text for its buttons (98 px of a 240 px row) wrapped its top line, so the title ran past the row into the next (axe: overlapped). A narrow List row (640 px and less) now keeps its buttons in a 28 px band under its text instead (ROW_BAND_NARROW); test/workshop-list-layout.browser.mjs, failing before, passes with test/workshop-list-controls.browser.mjs"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-14 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-14",
+    "agentHours": 1
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 1693,
+      "note": "recorded"
+    }
+  ],
+  "areas": [
+    "workshop-and-planning"
+  ]
+}

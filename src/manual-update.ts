@@ -1,3 +1,4 @@
+import type { UpdateEntered } from './update-notes.ts';
 import { dataHome } from './config.ts';
 import {
   AGENT_JOBS_RUNNING,
@@ -23,6 +24,8 @@ export interface ManualUpdateResult {
   reasons: string[];
   recovery: string[];
   receipt?: ServiceReceipt;
+  /** F-179-T01: what entered with a completed update (`nerv update`). */
+  entered?: UpdateEntered;
 }
 
 export interface ManualUpdateDeps {
