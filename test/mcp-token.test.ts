@@ -152,7 +152,8 @@ test(
       assert.ok(!readFileSync(join(home, 'config.json'), 'utf8').includes(TOKEN));
       const [file] = readdirSync(join(home, 'mcp-tokens'));
       const tokenFile = join(home, 'mcp-tokens', file!);
-      assert.equal(statSync(tokenFile).mode & 0o777, 0o600);
+      // Windows keeps no POSIX file modes (as test/device-pairing.test.ts).
+      if (process.platform !== 'win32') assert.equal(statSync(tokenFile).mode & 0o777, 0o600);
 
       assert.match(seen(await cli('tools')).stdout, /grover · http:\/\/127\.0\.0\.1:\d+\/mcp · 1 tool\(s\)/);
       // The service's tools process (Grover reads, the alert poller, doctor) reads the same token.
@@ -181,12 +182,14 @@ test(
       seen(await run('src/cli.ts', ['tools', 'token', 'grover', '--stdin'], `${TOKEN}\n`));
       assert.notEqual(mcpTokenStamp(home, { id: 'grover', url: hub.url }), before);
 
-      // A token file others can read: modules lists the server with the fix, never stops.
-      chmodSync(tokenFile, 0o644);
-      const modules = seen(await cli('modules'));
-      assert.equal(modules.status, 0, modules.stderr);
-      assert.match(seen(await cli('tools')).stdout, /The token file for grover must be private: chmod 600 /);
-      chmodSync(tokenFile, 0o600);
+      // A token file others can read: modules lists the server with the fix, never stops (no file modes on Windows).
+      if (process.platform !== 'win32') {
+        chmodSync(tokenFile, 0o644);
+        const modules = seen(await cli('modules'));
+        assert.equal(modules.status, 0, modules.stderr);
+        assert.match(seen(await cli('tools')).stdout, /The token file for grover must be private: chmod 600 /);
+        chmodSync(tokenFile, 0o600);
+      }
 
       // Re-pointed at another host, the server has no token there: it is never sent to the new host.
       assert.equal((await cli('tools', 'add', 'grover', `http://localhost:${hub.port}/mcp`)).status, 0);
