@@ -86,6 +86,18 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         );
         assert.equal(await evaluate(`document.querySelectorAll('${gantt} [data-testid="bx-gantt-swatch"]').length`), 2);
         assert.equal(await evaluate(`document.querySelectorAll('${gantt} [data-testid="bx-gantt-bar"]').length`), 0);
+        // F-170-T36: each area's swatch is its card colour (areaTokens, B-213): core --blue, docs --eva01, the 2nd
+        // area, which bx-gantt's own slots drew green.
+        const drawn = (group) =>
+          evaluate(
+            `getComputedStyle(${q(`${gantt} [data-gantt-group="${group}"] [data-testid="bx-gantt-swatch"]`)}).backgroundColor`,
+          );
+        const token = (name) =>
+          evaluate(`(() => { const p = document.createElement('span'); p.style.background = 'var(${name})';
+            ${q('nerv-timeline')}.append(p); const c = getComputedStyle(p).backgroundColor; p.remove(); return c; })()`);
+        assert.equal(await drawn('core'), await token('--blue'), 'core takes its card colour');
+        assert.equal(await drawn('docs'), await token('--eva01'), 'docs takes its card colour');
+        assert.notEqual(await token('--eva01'), await token('--green'), 'the card colour is not the old slot');
         // Expand all opens every area; a bar's row shows the project icon and the step ID.
         await evaluate(`${q('[data-testid="wg-expand-all"] button')}.click()`);
         await until(`document.querySelectorAll('${gantt} [data-testid="bx-gantt-bar"]').length === 3`, 5000);

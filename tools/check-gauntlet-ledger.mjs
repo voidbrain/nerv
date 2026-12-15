@@ -6,8 +6,8 @@
 // run) is not a drop, so a fixture run recorded over a real one passes; the test-runner guard in gauntlet.mjs covers
 // that path.
 import { execFileSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
-import { pathToFileURL } from 'node:url';
+import { readFileSync, realpathSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { commonPacks, nervModelPacks, projectPacks, systemPacks } from './gauntlet.mjs';
 
 const ledgerFile = 'evals/gauntlet/ledger.json';
@@ -56,4 +56,11 @@ function main(args) {
   return 0;
 }
 
-if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) process.exitCode = main(process.argv.slice(2));
+const direct = (() => {
+  try {
+    return realpathSync(fileURLToPath(import.meta.url)) === realpathSync(process.argv[1] ?? '');
+  } catch {
+    return false;
+  }
+})();
+if (direct) process.exitCode = main(process.argv.slice(2));
