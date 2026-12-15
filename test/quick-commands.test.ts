@@ -118,7 +118,7 @@ test(
       // Auth (review test 6): nothing without a token.
       assert.equal((await call('', 'GET', undefined, null)).status, 401);
       assert.equal((await call('/shelf/run', 'POST', {}, null)).status, 401);
-      const approvalsBefore = (await b.r.approvals(50)).length;
+      const approvalsBefore = (await b.r.approvals()).length;
       const saved = await call('', 'PUT', { commands: [shelf] });
       assert.equal(saved.status, 200, JSON.stringify(saved.value));
       const listed = await call('');
@@ -148,7 +148,7 @@ test(
       assert.deepEqual(b.calls(), ['show_shelf'], 'a widened request never reaches the tools process');
       assert.equal((await call('/nope/run', 'POST', {})).status, 404);
       // Review test 7: no approval card from a button.
-      assert.equal((await b.r.approvals(50)).length, approvalsBefore);
+      assert.equal((await b.r.approvals()).length, approvalsBefore);
     } finally {
       await new Promise<void>((done) => server.close(() => done()));
       await b.close();
@@ -199,7 +199,7 @@ test(
   async () => {
     const b = await base({ blue: ['notes.read_note'], deny: ['notes.show_trip'] });
     try {
-      const approvalsBefore = (await b.r.approvals(50)).length;
+      const approvalsBefore = (await b.r.approvals()).length;
       const note = { id: 'note', label: 'Read note', server: 'notes', tool: 'read_note', args: { name: 'shelf' } };
       const trip = { id: 'trip', label: 'Show trip', server: 'notes', tool: 'show_trip', args: {} };
       await b.r.saveQuickCommands([shelf, trip]);
@@ -239,7 +239,7 @@ test(
       b.write({ ...b.initial, mcp: b.initial.mcp.map((s) => (s.id === 'notes' ? { ...s, off: true } : s)) });
       await refused('shelf', /module is off/);
       assert.deepEqual(b.calls(), [], 'no refused command reached the tools process');
-      assert.equal((await b.r.approvals(50)).length, approvalsBefore, 'no approval card from a button');
+      assert.equal((await b.r.approvals()).length, approvalsBefore, 'no approval card from a button');
     } finally {
       await b.close();
     }
@@ -252,7 +252,7 @@ test(
   async () => {
     const b = await base();
     try {
-      const approvalsBefore = (await b.r.approvals(50)).length;
+      const approvalsBefore = (await b.r.approvals()).length;
       await b.r.saveQuickCommands([
         { id: 'slow', label: 'Slow', server: 'notes', tool: 'slow_read', args: {} },
         { id: 'fail', label: 'Fail', server: 'notes', tool: 'fail_read', args: {} },
@@ -266,7 +266,7 @@ test(
       const fail = await b.r.runQuickCommand('fail');
       assert.equal(fail.error, 'The shelf sensor is offline.');
       assert.equal((await b.r.sortie(fail.sortieId!))?.status, 'failed');
-      assert.equal((await b.r.approvals(50)).length, approvalsBefore);
+      assert.equal((await b.r.approvals()).length, approvalsBefore);
     } finally {
       await b.close();
     }

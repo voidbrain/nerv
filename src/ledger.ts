@@ -104,7 +104,7 @@ export interface Proposed {
 }
 export type Decision = 'approve' | 'reject' | 'edit';
 /** Bounded so a page of approval cards fits one IPC frame (rpc.ts MAX_FRAME_BYTES). */
-const MAX_ARGS_BYTES = 8192;
+export const MAX_ARGS_BYTES = 8192;
 /** A verdict reason is shown to the owner, not scored: long model text is cut so the ballot event stays bounded. */
 const MAX_REASON_CHARS = 500;
 /** Payload bytes per event page, so a page fits one IPC frame (rpc.ts MAX_FRAME_BYTES) with room for the envelope. */

@@ -216,7 +216,9 @@ export async function callGrantedMcp(options: {
   finishBestEffort?: boolean;
   /** F-159-T07: false for a call made for another base: its answer never writes into this base's inbox. */
   deliverInbox?: boolean;
-}): Promise<{ text?: string; error?: string }> {
+  /** F-131-T01: a quick command waits about 20 s, as the live index does; every other caller keeps 120 s. */
+  timeoutMs?: number;
+}): Promise<{ text?: string; error?: string; structured?: unknown }> {
   const t0 = performance.now();
   const { granted } = options;
   let out = (await options
@@ -224,7 +226,7 @@ export async function callGrantedMcp(options: {
     .call(
       'tools.call',
       { server: granted.server, tool: granted.tool, args: options.args, fingerprint: granted.fingerprint },
-      120_000,
+      options.timeoutMs ?? 120_000,
     )
     .catch((e) => ({ error: e instanceof Error ? e.message : 'The tools process did not answer.' }))) as {
     text?: string;

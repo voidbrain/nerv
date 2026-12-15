@@ -170,6 +170,12 @@ export interface StoreApi {
   /** Regrant MCP tools whose description changed since their grant, keeping effect and EVA. */
   regrantTools?(): Promise<import('./tools-regrant.ts').RegrantResult>;
   /** F-147: the coordinator's live index, read through its granted MCP read tools. */
+  /** F-131-T01: the saved quick commands, each marked available or why not. */
+  quickCommands?(): Promise<import('./quick-command-run.ts').QuickCommandView[]>;
+  /** F-131-T01: replace the list; a new or changed command must be a granted read that can run now. */
+  saveQuickCommands?(list: unknown): Promise<import('./quick-command-run.ts').QuickCommandView[]>;
+  /** F-131-T01: run one saved command by id through the gate; unknown ids throw UnknownQuickCommand. */
+  runQuickCommand?(id: string): Promise<import('./quick-command-run.ts').QuickRunReply>;
   liveIndex?(): Promise<import('./live-index.ts').LiveIndexView>;
   /** F-160-T01: the coordinator's work graph, read through the `work_graph` read grant. */
   liveIndexGraph?(
