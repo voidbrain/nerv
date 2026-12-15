@@ -88,3 +88,74 @@ describe('B-098: dependency install guard for symlinked node_modules', () => {
     }
   });
 });
+
+describe('B-407: dependency install refuses below disk.minFreeGB (Harness F-147)', () => {
+  /** @param {unknown} disk */
+  const project = (disk) => {
+    const root = mkdtempSync(join(tmpdir(), 'nerv-b407-'));
+    writeFileSync(join(root, '.harness.json'), JSON.stringify({ disk }));
+    return root;
+  };
+
+  it('refuses below disk.minFreeGB, names npm run worktree:sweep and never runs npm ci', async () => {
+    const root = project({ minFreeGB: 1e9 });
+    try {
+      const { installDependencies } = await import('../tools/install-deps.mjs');
+      let called = false;
+      assert.throws(
+        () =>
+          installDependencies({
+            cwd: root,
+            runner: () => {
+              called = true;
+              return { status: 0 };
+            },
+          }),
+        (err) => /below disk\.minFreeGB/.test(String(err)) && /npm run worktree:sweep/.test(String(err)),
+      );
+      assert.equal(called, false);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it('runs npm ci when disk.minFreeGB is 0 (the guard off)', async () => {
+    const root = project({ minFreeGB: 0 });
+    try {
+      const { installDependencies } = await import('../tools/install-deps.mjs');
+      let called = false;
+      installDependencies({
+        cwd: root,
+        runner: () => {
+          called = true;
+          return { status: 0 };
+        },
+      });
+      assert.equal(called, true);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it('names a bad disk.minFreeGB value and never runs npm ci', async () => {
+    const root = project({ minFreeGB: 'ten' });
+    try {
+      const { installDependencies } = await import('../tools/install-deps.mjs');
+      let called = false;
+      assert.throws(
+        () =>
+          installDependencies({
+            cwd: root,
+            runner: () => {
+              called = true;
+              return { status: 0 };
+            },
+          }),
+        (err) => /disk\.minFreeGB/.test(String(err)) && /"ten"/.test(String(err)),
+      );
+      assert.equal(called, false);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+});
