@@ -1,0 +1,45 @@
+{
+  "version": 1,
+  "id": "F-155-T10",
+  "parent": "F-155",
+  "title": "Run nerv-printer on the local candidates so the printer pilot has a choice",
+  "goal": "Run nerv-printer on the local candidates so the printer pilot has a choice",
+  "status": "planned",
+  "acceptance": [
+    "One owner-approved run of nerv-printer/* (8 cases, Italian and English, built in F-155-T08) on the local candidates (gemma4:26b, Qwen3.8-27B Q4_K_M and inkling-2-mini) with npm run gauntlet:model-run -- --pack=nerv-printer (heavy-test lock); the reports recorded in evals/gauntlet/ledger.json; then the owner sets nerv pilots set printer --pack nerv-printer and confirms the choice in F-155-T05's way; each failing case becomes a B- record"
+  ],
+  "dependsOn": [
+    "F-155-T08"
+  ],
+  "resources": [
+    "AGENTS.md",
+    "docs/evaluations/gauntlet.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-15 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-15",
+    "agentHours": 1
+  },
+  "category": "night-run",
+  "areas": [
+    "models-and-pilots"
+  ],
+  "prs": [
+    {
+      "pr": 1743,
+      "note": "recorded"
+    }
+  ]
+}

@@ -15,10 +15,19 @@ import {
   queueLetter,
   runRows,
   batchRunner,
+  removeLaterRun,
+  DEFAULT_QUEUE_RUNNER,
+  runnerAgent,
+  stepRunner,
+  validateQueueRunner,
   runRowSummary,
   runLine,
   runAbout,
 } from '../src/queue-runs.ts';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { readConfig } from '../src/config.ts';
 import { messages } from '../web/src/i18n.ts';
 
 const AT = Date.UTC(2030, 0, 8, 0, 0);
@@ -123,6 +132,28 @@ describe('F-185-T10 queue runs', () => {
   });
 });
 
+describe('F-181-T39 a later queue removed from its queue head menu', () => {
+  it('removes the later queue at that place, keeping the queues now and the other runs', () => {
+    const now = AT - 3_600_000;
+    const first = { runner: 'claude', model: 'default', start: AT } as const;
+    const second = { runner: 'codex', model: 'default', start: AT + 7_200_000 } as const;
+    const nowRun = { runner: 'antigravity', model: 'default', start: 'now' } as const;
+    const passed = { runner: 'opencode-local', model: 'default', start: now - 1 } as const;
+    const settings = { queues: 3, hoursPerDay: 4, runs: [first, nowRun, passed, second] };
+    const out = removeLaterRun(settings, now, 1);
+    assert.deepEqual(out, { queues: 3, hoursPerDay: 4, runs: [first, nowRun, passed] });
+    assert.deepEqual(laterRuns(out, now), [first]);
+    assert.deepEqual(removeLaterRun(settings, now, 0).runs, [nowRun, passed, second]);
+  });
+
+  it('refuses a place that names no later queue', () => {
+    const now = AT - 3_600_000;
+    const settings = { queues: 1, runs: [{ runner: 'claude', model: 'default', start: AT } as const] };
+    for (const bad of [-1, 1, 0.5, Number.NaN]) assert.throws(() => removeLaterRun(settings, now, bad), /later queue/);
+    assert.throws(() => removeLaterRun({ queues: 1 }, now, 0), /later queue/);
+  });
+});
+
 describe('F-181-T17 the Run block rows', () => {
   it('runs the queues in parallel now, the ones + Queue added last with their runner; then each later queue', () => {
     const now = AT - 3600_000;
@@ -170,6 +201,63 @@ describe('B-368: the runner that ran a batch', () => {
     assert.equal(batchRunner(steps, jobs, 'antigravity'), 'antigravity');
     assert.equal(batchRunner(steps, jobs, null), 'claude');
     assert.equal(batchRunner(steps, [jobs[2]!, jobs[3]!], null), null);
+  });
+});
+
+describe('F-185-T04: the runner a queue job uses', () => {
+  it('runnerAgent: each runner to its coding job agent; antigravity has none', () => {
+    assert.deepEqual(
+      RUNNERS.map((r) => [r, runnerAgent(r)]),
+      [
+        ['claude', 'claude'],
+        ['antigravity', null],
+        ['codex', 'codex'],
+        ['opencode-local', 'opencode'],
+      ],
+    );
+  });
+
+  it("the order: the step's runner, else the queue's + Queue run, else config queueRunner", () => {
+    const run = { runner: 'claude' as const, model: 'claude-opus-5-5', start: 'now' as const };
+    assert.deepEqual(stepRunner('codex', run, DEFAULT_QUEUE_RUNNER), { runner: 'codex', model: 'default' });
+    // The step's runner keeps the queue's model when the runners agree.
+    assert.deepEqual(stepRunner('claude', run, DEFAULT_QUEUE_RUNNER), { runner: 'claude', model: 'claude-opus-5-5' });
+    assert.deepEqual(stepRunner('antigravity', run, DEFAULT_QUEUE_RUNNER), { runner: 'antigravity', model: 'default' });
+    assert.deepEqual(stepRunner(null, run, DEFAULT_QUEUE_RUNNER), { runner: 'claude', model: 'claude-opus-5-5' });
+    const fallback = { runner: 'codex' as const, model: 'gpt-6-luna' };
+    assert.deepEqual(stepRunner(null, null, fallback), fallback);
+    // The harness's by-hand labels are not a runner a queue job takes.
+    assert.deepEqual(stepRunner('owner', null, fallback), fallback);
+    assert.deepEqual(DEFAULT_QUEUE_RUNNER, { runner: 'claude', model: 'default' });
+  });
+
+  it('queueRunner is checked: an unknown runner, a model the runner does not offer, other keys are refused', () => {
+    assert.deepEqual(validateQueueRunner({ runner: 'codex', model: 'gpt-6-luna' }), {
+      runner: 'codex',
+      model: 'gpt-6-luna',
+    });
+    assert.throws(() => validateQueueRunner({ runner: 'gemini', model: 'default' }), /queueRunner: runner is one of/);
+    assert.throws(() => validateQueueRunner({ runner: 'codex', model: 'claude-opus-5-5' }), /codex offers/);
+    assert.throws(() => validateQueueRunner({ runner: 'claude', model: 'default', extra: 1 }), /queueRunner takes/);
+    assert.throws(() => validateQueueRunner('claude'), /queueRunner takes/);
+    const home = mkdtempSync(join(tmpdir(), 'nerv-queue-runner-'));
+    const base = { port: 4317, language: 'en', timeZone: 'Europe/Rome' };
+    try {
+      writeFileSync(join(home, 'config.json'), JSON.stringify(base));
+      assert.equal(readConfig(home).queueRunner, undefined);
+      writeFileSync(
+        join(home, 'config.json'),
+        JSON.stringify({ ...base, queueRunner: { runner: 'codex', model: 'default' } }),
+      );
+      assert.deepEqual(readConfig(home).queueRunner, { runner: 'codex', model: 'default' });
+      writeFileSync(
+        join(home, 'config.json'),
+        JSON.stringify({ ...base, queueRunner: { runner: 'claude', model: 'gpt-6-luna' } }),
+      );
+      assert.throws(() => readConfig(home), /claude offers/);
+    } finally {
+      rmSync(home, { recursive: true, force: true });
+    }
   });
 });
 

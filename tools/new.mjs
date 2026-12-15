@@ -1,7 +1,7 @@
 // One generator for the documents the rules used to describe in prose (F-119): `node tools/new.mjs <kind> [options]`.
 // Each kind is one template below; the checks (check:work, check:backlog) still enforce every format.
-import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
-import { basename, join, relative, resolve } from 'node:path';
+import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync, realpathSync } from 'node:fs';
+import { basename, join, relative } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { settings, TASK_CATEGORIES, MARK_KINDS, validMarks } from './work-items.mjs';
@@ -52,6 +52,7 @@ function openPrNames(root) {
     cwd: root,
     encoding: 'utf8',
     timeout: 20_000,
+    maxBuffer: 256 * 1024 * 1024, // B-188: 200 PRs' file lists pass Node's 1 MiB default
   });
   try {
     if (r.status !== 0) throw Error();
@@ -67,23 +68,31 @@ function openPrNames(root) {
   return openPrFiles;
 }
 
+// The default branch's name: .harness.json's defaultBranch, else origin's HEAD, else main.
+function defaultBranch(root) {
+  try {
+    const branch = JSON.parse(readFileSync(join(root, '.harness.json'), 'utf8')).defaultBranch;
+    if (branch) return branch;
+  } catch {
+    /* no stamp: the remote's HEAD, else main */
+  }
+  return (
+    spawnSync('git', ['-C', root, 'symbolic-ref', '--short', 'refs/remotes/origin/HEAD'], { encoding: 'utf8' })
+      .stdout?.trim()
+      .replace(/^origin\//, '') || 'main'
+  );
+}
 // B-167: the record and step files on origin's default branch (as last fetched), so a branch behind it does not take
 // a number main already has; none without git or the remote branch.
 function originNames(root) {
   const { records, tasks } = paths(root);
-  const git = (...a) => spawnSync('git', ['-C', root, ...a], { encoding: 'utf8' });
-  let branch;
-  try {
-    branch = JSON.parse(readFileSync(join(root, '.harness.json'), 'utf8')).defaultBranch;
-  } catch {
-    /* no stamp: the remote's HEAD, else main */
-  }
-  branch ??=
-    git('symbolic-ref', '--short', 'refs/remotes/origin/HEAD')
-      .stdout?.trim()
-      .replace(/^origin\//, '') || 'main';
   const dirs = [records, tasks].map((d) => relative(root, d).split('\\').join('/') + '/');
-  const r = git('ls-tree', '--name-only', `origin/${branch}`, '--', ...dirs);
+  const r = spawnSync('git', ['-C', root, 'ls-tree', '--name-only', `origin/${defaultBranch(root)}`, '--', ...dirs], {
+    encoding: 'utf8',
+    maxBuffer: 256 * 1024 * 1024, // B-188: past Node's 1 MiB default; an overflow fails, never reads as no names
+  });
+  if (r.error?.code === 'ENOBUFS')
+    throw Error('git ls-tree: the record and step names are over 256 MiB, too many to read');
   return r.status === 0
     ? r.stdout
         .split('\n')
@@ -91,14 +100,75 @@ function originNames(root) {
         .map((f) => basename(f))
     : [];
 }
+// B-181: the record and step files the remote branches pushed in the last 30 days and not merged add or change against
+// the default branch (as last fetched), so a branch pushed without a PR keeps its IDs. A branch with no history in
+// common with it (an orphan) is skipped; one git cannot read, or not reached within 5 s in all, is named, once.
+let pushedFiles;
+function pushedNames(root) {
+  if (pushedFiles !== undefined) return pushedFiles;
+  const { records, tasks } = paths(root);
+  const dirs = [records, tasks].map((d) => relative(root, d).split('\\').join('/') + '/');
+  const deadline = Date.now() + 5_000;
+  const git = (...a) => {
+    const r = spawnSync('git', ['-C', root, ...a], {
+      encoding: 'utf8',
+      timeout: Math.max(1, deadline - Date.now()),
+      maxBuffer: 256 * 1024 * 1024, // B-188
+    });
+    if (r.error?.code === 'ENOBUFS') throw Error(`git ${a.join(' ')}: the output is over 256 MiB, too large to read`);
+    return r;
+  };
+  const since = Date.now() / 1000 - 30 * 86_400;
+  const base = `refs/remotes/origin/${defaultBranch(root)}`;
+  const refs = git(
+    'for-each-ref',
+    '--no-merged',
+    base,
+    '--format=%(committerdate:unix) %(symref) %(refname)',
+    'refs/remotes',
+  );
+  const unread = refs.status === 0 ? [] : ['refs/remotes'];
+  const late = [];
+  pushedFiles = [];
+  for (const line of refs.status === 0 ? refs.stdout.split('\n').filter(Boolean) : []) {
+    const [date, symref, ref] = line.split(' ');
+    if (symref || ref === base || Number(date) < since) continue;
+    const name = ref.replace('refs/remotes/', '');
+    if (Date.now() >= deadline) {
+      late.push(name);
+      continue;
+    }
+    const diff = git('diff', '--name-only', `${base}...${ref}`, '--', ...dirs);
+    if (diff.error || diff.signal) late.push(name);
+    else if (/no merge base/.test(diff.stderr)) continue;
+    else if (diff.status !== 0) unread.push(name);
+    else
+      pushedFiles.push(
+        ...diff.stdout
+          .split('\n')
+          .filter(Boolean)
+          .map((f) => basename(f)),
+      );
+  }
+  if (unread.length)
+    process.stderr.write(
+      `! new.mjs could not read the pushed branches ${unread.join(', ')}: a branch without a PR may already use this ID.\n`,
+    );
+  if (late.length)
+    process.stderr.write(
+      `! new.mjs read no further pushed branches after 5 s: ${late.join(', ')}: a branch without a PR may already use this ID.\n`,
+    );
+  return pushedFiles;
+}
 // The next unused number for B or F: record sources, step files, the ledger and archive headings all count, so an ID
-// is never reused; B-162: so do the record and step files open PRs add.
+// is never reused; B-162: so do the record and step files open PRs add; B-181: and recently pushed branches.
 export function nextId(root, kind) {
   const { records, tasks } = paths(root);
   let max = 0;
   const see = (id) => id?.startsWith(kind + '-') && (max = Math.max(max, Number(id.slice(2, 5))));
   for (const dir of [records, tasks]) if (existsSync(dir)) for (const f of readdirSync(dir)) see(f);
   for (const f of openPrNames(root) ?? []) see(f);
+  for (const f of pushedNames(root)) see(f);
   for (const f of originNames(root)) see(f);
   const texts = [join(root, 'docs/BACKLOG.md')];
   const archive = join(root, 'docs/archive');
@@ -152,8 +222,9 @@ export function step(root, parent, args, date = today()) {
   if (!/^[BF]-\d{3}$/.test(parent) || !existsSync(join(records, parent + '.md')))
     throw Error(`No record ${parent} to add a step to`);
   const taken = existsSync(tasks) ? readdirSync(tasks).filter((f) => f.startsWith(parent + '-T')) : [];
-  // B-162: a step number an open PR adds is taken too (its area is not inherited: that step is not on this branch).
-  const pending = (openPrNames(root) ?? []).filter(
+  // B-162: a step number an open PR adds is taken too (its area is not inherited: that step is not on this branch);
+  // B-181: so is one a recently pushed branch adds.
+  const pending = [...(openPrNames(root) ?? []), ...pushedNames(root)].filter(
     (f) => /^[BF]-\d{3}-T\d{2}\.json$/.test(f) && f.startsWith(parent + '-T'),
   );
   const inherited = taken
@@ -392,6 +463,8 @@ export function pr(args) {
 export const BRIEF_RULES = [
   'Work in your own git worktree created from origin/main after `git fetch`; never edit the primary checkout.',
   'Install with `npm ci --prefer-offline`; never symlink node_modules.',
+  // F-147-T01: idle installs in parallel worktrees filled a disk; each lane frees its own.
+  "Once your work is committed and pushed, delete your worktree's installs and build output (node_modules, dist, .angular/cache and the like); remove the worktree itself once its branch is merged.",
   'Never touch live services or their install folders.',
   'Never print or commit secrets, tokens or personal data.',
   'A bug fix starts with a committed test that fails without the fix; never edit that test to pass.',
@@ -906,7 +979,14 @@ const USAGE = `node tools/new.mjs <kind> [options]
              prints the handoff note (each list once per item, or "none")
 Then run npm run work:build and the checks (record, step).`;
 
-if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+const isMain = () => {
+  try {
+    return realpathSync(fileURLToPath(import.meta.url)) === realpathSync(process.argv[1] ?? '');
+  } catch {
+    return false;
+  }
+};
+if (isMain()) {
   const [kind, target, ...rest] = process.argv.slice(2);
   try {
     if (kind === 'record') {

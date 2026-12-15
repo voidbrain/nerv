@@ -1,7 +1,7 @@
 // F-164-T12: the one queue model (docs/decisions/workshop-v2.md, 5c). Invented steps only.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { BATCH_SIZE, awaitsVerification, freezeBatch, nextInQueue } from '../src/queues.ts';
+import { BATCH_SIZE, awaitsVerification, freezeBatch, generateQueue, nextInQueue } from '../src/queues.ts';
 import type { WorkGraphNode } from '../src/live-index.ts';
 
 const node = (id: string, over: Partial<WorkGraphNode> = {}): WorkGraphNode => ({
@@ -65,6 +65,47 @@ test('F-164-T12: a batch freezes the next ten ready agent steps in the committed
     parked: new Set(['alpha:S01']),
   });
   assert.deepEqual(ids(second), ['S00', 'U1', 'U2']);
+});
+
+// F-185-T23 (owner 2026-12-12, "ok fixes"): a batch of 5 or 6 unrelated steps ran out of context and its estimates ran
+// 1.5 to 3 times over. The freeze groups steps of the first one's record or area, caps the batch by calibrated agent
+// hours instead of a count alone, and a step with an owner part goes alone.
+test("F-185-T23: a batch takes the first step's record and area, in order, up to the calibrated hours", () => {
+  const nodes = [
+    node('A1', { placement: 1, area: 'river', parent: 'F-1', agentHours: 2 }),
+    node('B1', { placement: 2, area: 'chat', parent: 'F-2', agentHours: 1 }),
+    node('A2', { placement: 3, area: 'river', parent: 'F-3', agentHours: 2 }),
+    node('C1', { placement: 4, area: 'docs', parent: 'F-1', agentHours: 1 }),
+    node('A3', { placement: 5, area: 'river', parent: 'F-4', agentHours: 2 }),
+  ];
+  // With a 6-hour cap at a ratio of 1.5: A1 (3 h), A2 (3 h); C1 shares A1's record but would pass the cap.
+  assert.deepEqual(ids(freezeBatch(nodes, { taken: new Set(), hours: 6, ratio: 1.5 })), ['A1', 'A2']);
+  // A larger cap: the whole river area and A1's record, never the unrelated chat step.
+  assert.deepEqual(ids(freezeBatch(nodes, { taken: new Set(), hours: 20, ratio: 1 })), ['A1', 'A2', 'C1', 'A3']);
+  // The next batch starts from the next step in order: the chat step.
+  assert.deepEqual(
+    ids(freezeBatch(nodes, { taken: new Set(['alpha:A1', 'alpha:A2', 'alpha:A3', 'alpha:C1']), hours: 6 })),
+    ['B1'],
+  );
+  // A first step over the cap still runs, alone.
+  const big = [
+    node('BIG', { placement: 1, area: 'river', agentHours: 9 }),
+    node('A9', { placement: 2, area: 'river' }),
+  ];
+  assert.deepEqual(ids(freezeBatch(big, { taken: new Set(), hours: 6 })), ['BIG']);
+});
+
+test("F-185-T23: a step that needs the owner's answer or a review goes alone, first when it is first", () => {
+  const nodes = [
+    node('GATE', { placement: 1, area: 'river', ownerKind: 'decision', agentReady: true, agentHours: 1 }),
+    node('A1', { placement: 2, area: 'river', agentHours: 1 }),
+    node('A2', { placement: 3, area: 'river', agentHours: 1 }),
+  ];
+  assert.deepEqual(ids(freezeBatch(nodes, { taken: new Set(), hours: 6 })), ['GATE']);
+  assert.deepEqual(ids(freezeBatch(nodes, { taken: new Set(['alpha:GATE']), hours: 6 })), ['A1', 'A2']);
+  // Not first: it waits for a batch of its own.
+  const later = [nodes[1]!, nodes[0]!, nodes[2]!].map((n, i) => ({ ...n, placement: i + 1 }));
+  assert.deepEqual(ids(freezeBatch(later, { taken: new Set(), hours: 6 })), ['A1', 'A2']);
 });
 
 test('F-164-T12: the next step of a queue is the first of its batch that can start', () => {
@@ -133,4 +174,62 @@ test('B-294: a merged (Implemented) step, or one with 0 h left, is never next; t
   assert.equal(awaitsVerification(nodes[0]!), true);
   assert.equal(awaitsVerification(nodes[1]!), true);
   assert.equal(awaitsVerification(nodes[2]!), false);
+});
+
+test('F-164-T63: a generated queue takes the next ready steps in order from repositories the other queues leave free', () => {
+  const nodes = [
+    node('Q1', { placement: 1, remainingHours: 6 }),
+    node('A2', { placement: 2, remainingHours: 2 }),
+    node('B1', { repo: 'beta', placement: 3, remainingHours: 2 }),
+    node('OWN', { repo: 'beta', placement: 4, ownerKind: 'procedure', lane: 'owner' }),
+    node('PARK', { repo: 'beta', placement: 5 }),
+    node('DONE', { repo: 'beta', placement: 6, state: 'done' }),
+    node('VER', { repo: 'beta', placement: 7, status: 'implemented', remainingHours: 0 }),
+    node('B2', { repo: 'beta', placement: 8, remainingHours: 3 }),
+    node('B3', { repo: 'beta', placement: 9, remainingHours: 3 }),
+  ];
+  const g = generateQueue(nodes, { queues: [['alpha:Q1', 'alpha:A2']], parked: ['beta:PARK'] });
+  assert.equal(g.queue, 2);
+  assert.deepEqual(ids(g.steps), ['B1', 'B2', 'B3']);
+  assert.equal(g.target, 8);
+  assert.equal(g.hours, 8);
+  assert.deepEqual(g.notes, [
+    { step: 'beta:B1', kind: 'taken', why: 'otherRepo' },
+    { step: 'beta:B2', kind: 'taken', why: 'otherRepo' },
+    { step: 'beta:B3', kind: 'taken', why: 'otherRepo' },
+  ]);
+});
+
+test('F-164-T63: a step in a busy repository or waiting on another queue is skipped, with the reason', () => {
+  const nodes = [
+    node('Q1', { placement: 1, remainingHours: 10, category: 'docs' }),
+    node('G1', { repo: 'gamma', placement: 1, remainingHours: 6 }),
+    node('A2', { placement: 2 }),
+    node('DOC', { placement: 3, category: 'docs' }),
+    node('B1', { repo: 'beta', placement: 4, state: 'locked', dependsOn: ['alpha:Q1'] }),
+    node('B2', { repo: 'beta', placement: 5, remainingHours: 2 }),
+    node('B3', { repo: 'beta', placement: 6, state: 'locked', dependsOn: ['beta:B2'], remainingHours: 2 }),
+    node('B4', { repo: 'beta', placement: 7, state: 'locked', dependsOn: ['beta:NOPE'], remainingHours: 2 }),
+    node('NOPE', { repo: 'beta', placement: 8, state: 'blocked' }),
+  ];
+  const g = generateQueue(nodes, { queues: [['alpha:Q1'], ['gamma:G1']] });
+  assert.equal(g.queue, 3);
+  assert.equal(g.target, 8);
+  assert.deepEqual(ids(g.steps), ['DOC', 'B2', 'B3']);
+  assert.deepEqual(g.notes, [
+    { step: 'alpha:A2', kind: 'skipped', why: 'sameRepo', queue: 1, on: 'alpha:Q1' },
+    { step: 'alpha:DOC', kind: 'taken', why: 'docsOnly' },
+    { step: 'beta:B1', kind: 'skipped', why: 'waits', queue: 1, on: 'alpha:Q1' },
+    { step: 'beta:B2', kind: 'taken', why: 'otherRepo' },
+    { step: 'beta:B3', kind: 'taken', why: 'otherRepo' },
+  ]);
+});
+
+test('F-164-T63: with no queue yet, the generated one takes the next ten ready steps', () => {
+  const nodes = Array.from({ length: 12 }, (_, i) => node('S' + String(i).padStart(2, '0'), { placement: i }));
+  const g = generateQueue(nodes, { queues: [] });
+  assert.equal(g.queue, 1);
+  assert.equal(g.target, null);
+  assert.equal(g.steps.length, BATCH_SIZE);
+  assert.deepEqual(g.notes[0], { step: 'alpha:S00', kind: 'taken', why: 'next' });
 });
