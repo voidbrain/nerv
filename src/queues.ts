@@ -1,7 +1,7 @@
 // F-164-T12: the one queue model (docs/decisions/workshop-v2.md, 5c). Plain TypeScript: which steps a queue's closed
 // batch holds, and which of them it starts next. Where the state lives (F-185-T01), who runs a step (F-185-T03) and
 // starting agents (F-185-T04) build on this module.
-import { agentCanStart, type WorkGraphNode } from './live-index.ts';
+import { agentCanStart, isOwnersStep, type WorkGraphNode } from './live-index.ts';
 import { toVerify } from './step-state.ts';
 
 /** A closed batch holds this many steps, frozen when it starts (owner 2026-12-05). */
@@ -124,4 +124,83 @@ export function nextInQueue(
     return { step: id, waiting, done: false };
   }
   return { step: null, waiting, done: open.length === 0 };
+}
+
+/** F-164-T63: why Generate queue N took a step, or skipped one in its way. */
+export type GeneratedNote =
+  | { step: string; kind: 'taken'; why: 'next' | 'otherRepo' | 'docsOnly' }
+  | { step: string; kind: 'skipped'; why: 'sameRepo' | 'waits'; queue: number | 'parked'; on: string };
+
+export interface GeneratedQueue {
+  /** The new queue's number. */
+  queue: number;
+  steps: string[];
+  hours: number;
+  /** The other queues' mean agent hours ahead, the hours the new one fills to; null when there is no other queue. */
+  target: number | null;
+  notes: GeneratedNote[];
+}
+
+/**
+ * F-164-T63: a new queue filled from the order as a draft: in the committed order, the next ready agent steps not
+ * queued or parked, until it holds about the other queues' mean hours ahead (or `size` steps). The queue rules
+ * (F-164-T12) hold: a step whose repository another queue holds an open step in is skipped, unless both are docs-only;
+ * a step whose open prerequisite is in another queue, or parked, is skipped, not waited on. A locked step joins when its
+ * open prerequisites are earlier in the new queue. Owner steps and steps waiting for verification stay out.
+ */
+export function generateQueue(
+  nodes: readonly WorkGraphNode[],
+  {
+    queues,
+    parked = [],
+    size = BATCH_SIZE,
+  }: { queues: readonly (readonly string[])[]; parked?: readonly string[]; size?: number },
+): GeneratedQueue {
+  const byId = new Map(nodes.map((n) => [n.id, n]));
+  const isOpen = (id: string) => byId.has(id) && byId.get(id)!.state !== 'done';
+  const hoursOf = (n: WorkGraphNode) => n.remainingHours ?? n.agentHours ?? 0;
+  const queueOf = new Map<string, number>();
+  queues.forEach((q, i) => q.forEach((id) => queueOf.set(id, i + 1)));
+  const parkedSet = new Set(parked);
+  const ahead = queues.map((q) => q.filter(isOpen).reduce((sum, id) => sum + hoursOf(byId.get(id)!), 0));
+  const target = ahead.length ? ahead.reduce((a, b) => a + b, 0) / ahead.length : null;
+  /** Each repository's first open step in another queue, which a step of that repository would run beside. */
+  const held = new Map<string, WorkGraphNode & { queue: number }>();
+  for (const [id, queue] of queueOf) {
+    const n = byId.get(id);
+    if (n && n.state !== 'done' && !held.has(n.repo)) held.set(n.repo, { ...n, queue });
+  }
+  const steps: string[] = [];
+  const notes: GeneratedNote[] = [];
+  let hours = 0;
+  const candidates = nodes
+    .filter(
+      (n) =>
+        n.kind === 'step' &&
+        (n.state === 'available' ? agentCanStart(n) : n.state === 'locked' && !isOwnersStep(n)) &&
+        !awaitsVerification(n) &&
+        !queueOf.has(n.id) &&
+        !parkedSet.has(n.id),
+    )
+    .sort(byOrder);
+  for (const n of candidates) {
+    if (steps.length >= size || (target !== null && hours >= target)) break;
+    const open = n.dependsOn.filter((d) => isOpen(d) && !steps.includes(d));
+    const away = open.find((d) => queueOf.has(d) || parkedSet.has(d));
+    if (away) {
+      notes.push({ step: n.id, kind: 'skipped', why: 'waits', queue: queueOf.get(away) ?? 'parked', on: away });
+      continue;
+    }
+    if (open.length) continue;
+    const other = held.get(n.repo);
+    const docs = n.category === 'docs' && other?.category === 'docs';
+    if (other && !docs) {
+      notes.push({ step: n.id, kind: 'skipped', why: 'sameRepo', queue: other.queue, on: other.id });
+      continue;
+    }
+    steps.push(n.id);
+    hours += hoursOf(n);
+    notes.push({ step: n.id, kind: 'taken', why: docs ? 'docsOnly' : held.size ? 'otherRepo' : 'next' });
+  }
+  return { queue: queues.length + 1, steps, hours, target, notes };
 }

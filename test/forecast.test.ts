@@ -117,6 +117,17 @@ test('B-282: a step never starts before its blocker, even one placed after it', 
   assert.equal(by['alpha:C']!.start, by['alpha:A']!.end, 'the rest keeps its order');
 });
 
+test('B-314: a Pinned step that waits on an unpinned one starts at its real forecast start, never now', () => {
+  // P is pinned (the Timeline's Pinned row) and waits on Q, which is not; the row is drawn from P's start.
+  const nodes = [node('P', { placement: 1, pinned: true, dependsOn: ['alpha:Q'] }), node('Q', { placement: 2 })];
+  const f = forecast(nodes, { queues: 1, hoursPerDay: 8 }, flat, now);
+  const by = Object.fromEntries(f.items.map((i) => [i.id, i]));
+  assert.equal(by['alpha:P']!.pinned, true);
+  assert.equal(by['alpha:Q']!.start, now, 'the prerequisite runs first');
+  assert.equal(by['alpha:P']!.start, by['alpha:Q']!.end, 'the Pinned step starts when its prerequisite lands');
+  assert.ok(by['alpha:P']!.start > now, 'not drawn from now');
+});
+
 test("F-170-T02: the owner's steps go into 30-minute evening sessions; a step with no estimate makes what follows 'at least'", () => {
   const nodes = [
     node('O1', { placement: 1, ownerKind: 'check', agentHours: 0, ownerHours: 0.25 }),
@@ -222,6 +233,35 @@ test('F-164-T37: the forecast day each open step can start, weekends counted, fr
   assert.equal(isoDay(starts.get('alpha:A')!), '2030-01-11');
   assert.equal(isoDay(starts.get('alpha:B')!), '2030-01-12');
   assert.equal(starts.has('alpha:D'), false, 'a done step has no start');
+});
+
+test('B-311: a step with a not-before day starts no earlier than it, holds nothing back, and ends its area after it', () => {
+  const nodes = [node('A', { placement: 1, notBefore: '2030-01-11' }), node('B', { placement: 2 })];
+  const f = forecast(nodes, { queues: 1, hoursPerDay: 24 }, flat, now);
+  const by = Object.fromEntries(f.items.map((i) => [i.id, i]));
+  const day = new Date(2030, 0, 11, SESSION_HOUR).getTime();
+  assert.equal(by['alpha:A']!.start, day, 'starts that day at the session hour');
+  assert.equal(by['alpha:B']!.start, now, 'the step after it on the queue is not held back');
+  const area = { ref: 'alpha:misc', repo: 'alpha', id: 'misc', title: 'Misc', rank: 0, known: true };
+  const [row] = areaForecast([{ ...area, done: 0, implemented: 0, open: 2, hoursLeft: 8 }], f);
+  assert.ok(row!.end! >= day, 'the area ends no earlier than that day');
+  // A past not-before day changes nothing.
+  const past = forecast(
+    [node('A', { placement: 1, notBefore: '2030-01-01' })],
+    { queues: 1, hoursPerDay: 24 },
+    flat,
+    now,
+  );
+  assert.equal(past.items[0]!.start, now);
+  // A step that depends on the waiting one starts only after it ends.
+  const chain = forecast(
+    [node('A', { placement: 1, notBefore: '2030-01-11' }), node('C', { placement: 2, dependsOn: ['alpha:A'] })],
+    { queues: 1, hoursPerDay: 24 },
+    flat,
+    now,
+  );
+  const [a, c] = chain.items;
+  assert.ok(c!.start >= a!.end && a!.end > day, 'the dependent waits for the waiting step');
 });
 
 test('F-170-T23: a step third in a one-queue order with two 4 h steps ahead starts 8 h ahead, not now', () => {

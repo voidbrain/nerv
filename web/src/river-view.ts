@@ -38,6 +38,7 @@ import {
   riverPlan,
   riverPool,
   riverTimes,
+  shownSteps,
   type KeptStep,
   type PastBatchInput,
   type RiverStepTime,
@@ -69,6 +70,7 @@ import { QueueMenu, type QueueAction } from './queue-menu.ts';
 import { QueueForm } from './queue-form.ts';
 import { RunBlock } from './run-block.ts';
 import { RiverTools } from './river-tools.ts';
+import { WorkshopViewsStore } from './workshop-views.ts';
 import { batchRunner, laterRuns, queueLetter, removeLaterRun, runLine, runRows } from '../../src/queue-runs.ts';
 
 /** B-368-T02: how often the River reads its queues, their agents and the landers again. */
@@ -223,8 +225,18 @@ function storedFlag(key: string): boolean {
         {{ t().rvStackAll }}
       </button>
     </ng-template>
-    <!-- The dependency lines switch, the one Workshop control the River uses. -->
+    <!-- The Workshop switches the River uses: the dependency lines and Show done (the Workshop's one saved
+         value: off, a running batch's done step cards leave its stacked band; the ticks stay). -->
     <ng-template #lines>
+      <bx-icon-button
+        kind="switch"
+        size="sm"
+        data-testid="rv-show-done"
+        icon="show-done"
+        [label]="t().wgShowDone"
+        [on]="showDone()"
+        (pressed)="viewsStore.set({ showDone: !showDone() })"
+      />
       <bx-icon-button
         kind="switch"
         size="sm"
@@ -656,6 +668,9 @@ export class RiverView {
   private readonly planClose = viewChild<ElementRef<HTMLButtonElement>>('planClose');
   /** F-181-T35: the toolbar row, given to the Workshop panel's head. */
   protected readonly riverTools = inject(RiverTools);
+  /** F-166-T37: the Workshop's one saved Show done, switched here, in the Workshop, the Summary and Settings. */
+  protected readonly viewsStore = inject(WorkshopViewsStore);
+  protected readonly showDone = computed(() => this.viewsStore.views().showDone);
   private readonly toolsTemplate = viewChild.required<TemplateRef<unknown>>('tools');
   /** F-181-T15: Assign to… for the pool's chips and the plan column. */
   protected readonly assign = viewChild(AssignMenu);
@@ -663,6 +678,7 @@ export class RiverView {
 
   constructor() {
     effect(() => this.riverTools.template.set(this.toolsTemplate()));
+    void this.viewsStore.read();
     inject(DestroyRef).onDestroy(() => this.riverTools.template.set(null));
     afterNextRender(() => {
       const media = matchMedia('(min-width: 900px)');
@@ -1084,6 +1100,9 @@ export class RiverView {
       // B-330, F-181-T33 (the mock): a running batch's start is since when it runs, a planned one's its forecast start;
       // the time rail and the band's head say it (🧱 Bricks 0.32.0, F-033-T20).
       const start = b.since ?? times.starts.get(b.id) ?? b.start;
+      // F-166-T37: Show done off leaves the batch's done step cards out of its stacked band (owner 2026-12-13); a
+      // folded band's ticks always show its done steps, as in the approved mock (owner 2026-12-14).
+      const steps = shownSteps(b.steps, this.showDone());
       return {
         id: b.id,
         label: this.label(b),
@@ -1099,7 +1118,8 @@ export class RiverView {
         // the ticks, a stacked one (🧱 Bricks:F-033-T30) folds the done cards into "✓ N done" and shows the next ones
         // on two lines: ID and title, then kind and state on the left, hours and finish on the right, edged in its
         // area's colour and pattern (owner 2026-12-14, "try area", B-213; the kind is in the words).
-        steps: b.steps.map((s) => {
+        // F-166-T37: Show done off leaves a stacked band's done cards out; a folded band's ticks keep them all.
+        steps: (this.folded().includes(b.id) ? b.steps : steps).map((s) => {
           const repoId = s.id.slice(0, s.id.indexOf(':'));
           const kind = s.category ?? (s.owner ? 'owner-check' : null);
           const now = active.get(b.id) === s.id;
@@ -1119,16 +1139,20 @@ export class RiverView {
               title: s.title,
               projectMark: repos.find((r) => r.id === repoId)?.emoji ?? undefined,
               projectLabel: repoMark(repos, repoId).name,
+              areaStyle: area,
               owner: s.owner,
               stateWord: [
                 ...(kind ? [kinds[kind].toLocaleLowerCase(this.language())] : []),
                 s.done ? t.rvBandDone : now ? t.rvActive : t.rvBandTodo,
                 ...(!s.owner && s.waitsOnOwner && !s.done ? [t.rvBandWaitsOnOwner] : []),
               ].join(' · '),
-              meta: [
-                ...(s.hours === null ? [] : [s.hours + ' h']),
-                ...(end === undefined || s.done ? [] : ['~' + cardWhen(end, this.now, this.language())]),
-              ].join(' · '),
+              // F-166-T37: a done card says done in place of its hours and finish.
+              meta: s.done
+                ? ''
+                : [
+                    ...(s.hours === null ? [] : [s.hours + ' h']),
+                    ...(end === undefined ? [] : ['~' + cardWhen(end, this.now, this.language())]),
+                  ].join(' · '),
             },
           };
         }),

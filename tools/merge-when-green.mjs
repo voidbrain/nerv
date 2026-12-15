@@ -49,7 +49,8 @@
 // twice on the same head. It merges
 // each into a worktree made from the base branch with its own merge commit (a PR that conflicts with the train is left
 // out and goes back to its owner; a conflict only on the committed ledger is settled by rebuilding it), rebuilds the
-// views once (`node tools/work-items.mjs build`, when `workItems` is enabled with committed views), names the train in
+// views once (`node tools/work-items.mjs build`, when `workItems` is enabled with committed views) and the archive
+// recap (`node tools/archive-recap.mjs`, when the project has it; B-177), names the train in
 // docs/archive/reconciliation-<year>.md under the PR number GitHub will give it (predicted as work:pr does), pushes
 // `train/<numbers>` once (one CI run; a second only when someone took that number meanwhile and a follow-up commit
 // names the real one), opens one PR naming the members, and watches it as above. Just before the train merges, each
@@ -571,6 +572,20 @@ const buildTrain = async (members, t) => {
       if (git('status', '--porcelain')) {
         git('add', '-A');
         git('commit', '-q', '-m', 'Regenerate the views (merge train)');
+      }
+    }
+    // B-177: the archive recap is derived from the archive files members append to (merge=union); merged together it
+    // is stale (Bricks train #384), so the train rebuilds it with the project's own tool. A tool that refuses (an
+    // interleaved archive, B-160) writes nothing: the train's CI names it.
+    if (existsSync(join(dir, 'tools/archive-recap.mjs'))) {
+      try {
+        run(dir, process.execPath, 'tools/archive-recap.mjs');
+      } catch (e) {
+        console.log(`archive recap not rebuilt: ${String(e.stderr || e.message).trim()}`);
+      }
+      if (git('status', '--porcelain')) {
+        git('add', '-A');
+        git('commit', '-q', '-m', 'Regenerate the archive recap (merge train)');
       }
     }
     const branch = `train/${t.members.map((m) => m.n).join('-')}`,

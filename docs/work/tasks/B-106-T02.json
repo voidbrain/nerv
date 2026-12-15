@@ -34,5 +34,6 @@
     "ownerKind": "procedure",
     "agentHours": 0,
     "ownerHours": 0
-  }
+  },
+  "category": "owner-check"
 }

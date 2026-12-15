@@ -48,6 +48,7 @@
     "actualAgentHours": 0.5,
     "actualSource": "stated"
   },
+  "category": "code",
   "areas": [
     "assistant-skills"
   ]

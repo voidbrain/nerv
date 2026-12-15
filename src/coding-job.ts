@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, statSync } from 'node:fs';
 import { delimiter, dirname, join, resolve } from 'node:path';
 
 export interface AllowedCodingRepo {
@@ -21,6 +21,8 @@ export interface CodingJobAgentOutput {
   costUsd: number;
   /** F-090-T14: the agent stopped at its usage or session limit (Claude). */
   limit?: { sessionId: string; resetAt: number };
+  /** B-383: an API-credit run with no result: the reservation it left unsettled. */
+  unsettledUsd?: number;
 }
 
 export type CodingJobAgentRunner = (
@@ -30,6 +32,15 @@ export type CodingJobAgentRunner = (
   /** F-090-T10: the agent's output as it comes, for the live view. */
   onOutput?: (chunk: string) => void,
 ) => Promise<CodingJobAgentOutput>;
+
+/** B-383: a runner failure that still knows what the run spent (an API-credit job counts it at the proxy). */
+export class CodingAgentError extends Error {
+  readonly spend: CodingJobResult['spend'];
+  constructor(message: string, spend: CodingJobResult['spend']) {
+    super(message);
+    this.spend = spend;
+  }
+}
 
 export interface CodingJobResult {
   status: 'completed' | 'cancelled' | 'failed';
@@ -44,6 +55,8 @@ export interface CodingJobResult {
   spend: {
     tokens: number;
     costUsd: number;
+    /** B-383: the API-credit reservation a run with no result left in place (its cost is not known for sure). */
+    unsettledUsd?: number;
   };
   limit?: { sessionId: string; resetAt: number };
 }
@@ -150,16 +163,13 @@ export function pushBranchAndOpenPr(
   return { branch, remote, prUrl };
 }
 
-function summarizeWorktreeDiff(worktreePath: string): string {
-  const diffStat = execFileSync('git', ['-C', worktreePath, 'diff', '--stat'], {
-    stdio: ['ignore', 'pipe', 'ignore'],
-    encoding: 'utf8',
-  }).trim();
-  const untracked = execFileSync('git', ['-C', worktreePath, 'status', '--short'], {
-    stdio: ['ignore', 'pipe', 'ignore'],
-    encoding: 'utf8',
-  }).trim();
-  return [diffStat, untracked].filter(Boolean).join('\n') || '(no changes)';
+function summarizeWorktreeDiff(repoPath: string, worktreePath: string): string {
+  try {
+    const run = worktreeGit(repoPath, worktreePath);
+    return [run('diff', '--stat'), run('status', '--short')].filter(Boolean).join('\n') || '(no changes)';
+  } catch (e) {
+    return `(no diff summary: ${e instanceof Error ? e.message.split('\n')[0] : String(e)})`;
+  }
 }
 
 /** F-128-T01: the model route a coding job would run on: its context window, and its token counter when it has one. */
@@ -224,6 +234,65 @@ function freshDefaultRef(repoPath: string, defaultBranch: string): string {
 }
 
 /**
+ * B-383: git in a job's worktree after the agent ran. The worktree's files are the agent's, its `.git` file and its admin
+ * folder's `commondir` too (the sandbox lets a job write there): git is pointed at the repository's own Git folders, not
+ * at what they name, no hook, fsmonitor or signing runs, and only PATH and HOME come from NERV's environment. As B-376's
+ * push path (#1661): the common folder is the checkout's `.git` folder itself, never found through git, which would
+ * follow a `commondir` the job planted there; a repository that reads per-worktree config, which the job could write,
+ * is refused, and git does not recurse into a submodule the job wrote into the index.
+ */
+function worktreeGit(repoPath: string, worktreePath: string): (...args: string[]) => string {
+  const common = join(resolve(repoPath), '.git');
+  if (!existsSync(common) || !statSync(common).isDirectory())
+    throw new Error(`${repoPath} has no .git folder, so its Git folder cannot be named`);
+  const worktreeConfig = execFileSync(
+    'git',
+    ['config', '--file', join(common, 'config'), '--type=bool', '--default=false', 'extensions.worktreeConfig'],
+    { encoding: 'utf8', stdio: 'pipe' },
+  ).trim();
+  if (worktreeConfig === 'true')
+    throw new Error(`${repoPath} sets extensions.worktreeConfig, which the job could write`);
+  const gitDir = join(common, 'worktrees', worktreePath.split(/[\\/]/).pop()!);
+  const { PATH, HOME } = gitCommandEnv();
+  const env = { PATH, HOME, GIT_DIR: gitDir, GIT_COMMON_DIR: common, GIT_WORK_TREE: worktreePath };
+  const safe = [
+    'core.hooksPath=/dev/null',
+    'core.fsmonitor=false',
+    'core.untrackedCache=false',
+    'diff.ignoreSubmodules=all',
+    'commit.gpgsign=false',
+  ];
+  return (...args) =>
+    execFileSync('git', [...safe.flatMap((c) => ['-c', c]), ...args], {
+      cwd: worktreePath,
+      encoding: 'utf8',
+      stdio: 'pipe',
+      env,
+    }).trim();
+}
+
+/**
+ * B-383: a run that failed after it began (a timeout, an SDK error) keeps its work: whatever the agent left uncommitted
+ * is committed on the job branch as work in progress, never pushed. Returns what the job's detail says about it.
+ */
+function keepWork(repoPath: string, worktreePath: string, branch: string, timedOut: boolean): string {
+  const where = `branch ${branch}, worktree ${worktreePath}`;
+  const message = `WIP: job ${timedOut ? 'timed out' : 'failed'}`;
+  try {
+    const run = worktreeGit(repoPath, worktreePath);
+    // The admin folder's HEAD is the agent's to write as well: commit only on the job's own branch.
+    if (run('symbolic-ref', 'HEAD') !== `refs/heads/${branch}`) throw new Error(`HEAD is not ${branch}`);
+    if (!run('status', '--porcelain')) return `No uncommitted work was left (${where}).`;
+    run('add', '-A');
+    run('commit', '--no-verify', '-q', '-m', message);
+    return `The work in progress is committed as "${message}" (${where}); nothing was pushed.`;
+  } catch (e) {
+    const why = e instanceof Error ? e.message.split('\n')[0] : String(e);
+    return `The work in progress could not be committed (${why}): it stays uncommitted in ${where}.`;
+  }
+}
+
+/**
  * Runs a coding-agent change inside a fresh git worktree branched from the repository's default branch,
  * keeping the primary checkout untouched, reporting diff/test/spend, and leaving the worktree for inspection
  * if cancelled (F-084-T02).
@@ -273,7 +342,7 @@ export async function runCodingJobInWorktree(
         repoId: repo.id,
         worktreePath,
         branch,
-        diffSummary: summarizeWorktreeDiff(worktreePath),
+        diffSummary: summarizeWorktreeDiff(repoPath, worktreePath),
         testResult: { passed: false, summary: 'Cancelled before completion' },
         spend: { tokens: out.tokens, costUsd: out.costUsd },
       };
@@ -283,9 +352,13 @@ export async function runCodingJobInWorktree(
       repoId: repo.id,
       worktreePath,
       branch,
-      diffSummary: summarizeWorktreeDiff(worktreePath),
+      diffSummary: summarizeWorktreeDiff(repoPath, worktreePath),
       testResult: { passed: out.testPassed, summary: out.testSummary },
-      spend: { tokens: out.tokens, costUsd: out.costUsd },
+      spend: {
+        tokens: out.tokens,
+        costUsd: out.costUsd,
+        ...(out.unsettledUsd === undefined ? {} : { unsettledUsd: out.unsettledUsd }),
+      },
       ...(out.limit ? { limit: out.limit } : {}),
     };
   } catch (err) {
@@ -295,19 +368,24 @@ export async function runCodingJobInWorktree(
         repoId: repo.id,
         worktreePath,
         branch,
-        diffSummary: summarizeWorktreeDiff(worktreePath),
+        diffSummary: summarizeWorktreeDiff(repoPath, worktreePath),
         testResult: { passed: false, summary: 'Cancelled; worktree preserved for inspection' },
-        spend: { tokens: 0, costUsd: 0 },
+        spend: err instanceof CodingAgentError ? err.spend : { tokens: 0, costUsd: 0 },
       };
     }
+    const why = err instanceof Error ? err.message : String(err);
+    const diffSummary = summarizeWorktreeDiff(repoPath, worktreePath);
     return {
       status: 'failed',
       repoId: repo.id,
       worktreePath,
       branch,
-      diffSummary: summarizeWorktreeDiff(worktreePath),
-      testResult: { passed: false, summary: err instanceof Error ? err.message : String(err) },
-      spend: { tokens: 0, costUsd: 0 },
+      diffSummary,
+      testResult: {
+        passed: false,
+        summary: `${why}. ${keepWork(repoPath, worktreePath, branch, /timed out after \d+ ms/.test(why))}`,
+      },
+      spend: err instanceof CodingAgentError ? err.spend : { tokens: 0, costUsd: 0 },
     };
   } finally {
     options.signal?.removeEventListener('abort', onAbort);
@@ -420,5 +498,43 @@ export function buildHarnessPushProposal(
       diffSummary: result.diffSummary,
       ...(options.remote ? { remote: options.remote } : {}),
     },
+  };
+}
+
+/** What F-224's automatic Open PR card needs to know about a finished job's branch. */
+export interface JobBranchCommits {
+  /** The ref the job started from: `origin/<default>` when the repository has it (B-374), else `<default>`. */
+  base: string;
+  /** Commits on the branch that the base does not have. */
+  count: number;
+  /** The newest commit's subject. */
+  tip: string;
+  /** `git diff --stat` of the branch against the base, for the card. */
+  stat: string;
+}
+
+/**
+ * F-224: the commits a job's branch holds beyond its base. Git runs in the repository's own checkout, never in the job
+ * worktree whose `.git` file the agent can rewrite (B-383), with only PATH and HOME from NERV's environment.
+ */
+export function jobBranchCommits(repo: AllowedCodingRepo, branch: string): JobBranchCommits {
+  const repoPath = resolve(repo.localPath);
+  const env = { PATH: process.env.PATH ?? '', HOME: process.env.HOME ?? '' };
+  const run = (args: string[]) =>
+    execFileSync('git', ['-C', repoPath, ...args], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], env }).trim();
+  let base = repo.defaultBranch;
+  try {
+    run(['rev-parse', '--verify', '--quiet', `refs/remotes/origin/${repo.defaultBranch}`]);
+    base = `origin/${repo.defaultBranch}`;
+  } catch {
+    // No origin copy of the default branch: the job started from the local one.
+  }
+  const ref = `refs/heads/${branch}`;
+  return {
+    base,
+    count: Number(run(['rev-list', '--count', `${base}..${ref}`])),
+    // for-each-ref, not log: log honours log.showSignature and gpg.program from the shared config a job can write.
+    tip: run(['for-each-ref', '--format=%(subject)', ref]),
+    stat: run(['diff', '--stat', `${base}...${ref}`]),
   };
 }
