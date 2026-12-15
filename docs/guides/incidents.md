@@ -104,12 +104,12 @@ Symptom: Telegram answers twice, or the log shows `refused: this base is not the
 older main by its coordinator epoch, so writes are refused on the base that lost; the steps decide which base keeps the
 role.
 
-1. On each base: `nerv kaji main`: expect the same `Main base: ID` everywhere. A base that names another main is
-   behind.
+1. On each base: `nerv kaji main`: expect the same `Main base: ID` everywhere, and under it the base's own coordinator
+   epoch and fence beside the newest epoch in the registry (`nerv doctor` shows them as `coordinator`). A base that
+   names another main, or whose epoch is lower than the newest, is behind: the base with the highest epoch holds the
+   later state.
 2. On the base that should not be main: `nerv service stop`; Telegram now answers once.
 3. If the relocation stopped halfway (the target was refused after the old main was drained), on the machine with the
    root key: `nerv kaji relocate OLD-ID back.json`, then on the old main `nerv kaji promote --relocation back.json`:
    expect it to take its state back once every other base answers with no later epoch.
 4. Start the stopped base again (`nerv service start`) only after `nerv kaji main` agrees everywhere.
-
-No command prints a base's coordinator epoch, so step 1 compares the named main only.
