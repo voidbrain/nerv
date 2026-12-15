@@ -379,6 +379,11 @@ describe('F-185-T24 the queue menu: change the model, pause, resume, stop', () =
     assert.deepEqual(queueControls({ queues: 2 }, 1, now).models, []);
   });
 
+  it('clears the pause of a queue the queue count no longer runs (review of #1800)', () => {
+    assert.deepEqual(parseForecastSettings({ queues: 1, paused: [1, 2] }), { queues: 1, paused: [1] });
+    assert.deepEqual(parseForecastSettings({ queues: 1, paused: [2] }), { queues: 1 });
+  });
+
   it('keeps the paused queues in the forecast settings, checked', () => {
     assert.deepEqual(parseForecastSettings({ queues: 2, paused: [1, 2] }), { queues: 2, paused: [1, 2] });
     for (const paused of [[0], [9], [1, 1], ['1'], {}])
