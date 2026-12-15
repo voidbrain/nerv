@@ -75,6 +75,7 @@ import {
   type LayoutRecap,
   type MatrixCols,
   type MatrixRows,
+  type WorkGroup,
 } from './work-graph-layout.ts';
 import type { WorkshopViews } from '../../src/order-draft.ts';
 import { WorkshopViewsStore } from './workshop-views.ts';
@@ -144,6 +145,7 @@ import {
 import { NgTemplateOutlet } from '@angular/common';
 import { StepNote } from './step-note.ts';
 import { MockCompare } from './mock-compare.ts';
+import { PrButtons } from './pr-buttons.ts';
 import type { FeatureMockView } from '../../src/feature-mock.ts';
 import type { StepBlock } from '../../src/workshop-runway.ts';
 import { blockText } from './runway-panel.ts';
@@ -174,6 +176,8 @@ interface LayoutChoice {
   colour: TreemapColour;
   /** F-164-T84: what sizes the treemap's boxes: hours left (the default) or the number of steps. */
   size: TreemapSize;
+  /** F-198-T03: what the Treemap and the Tree start from: projects (the default) or macro-areas. */
+  group: WorkGroup;
 }
 const LAYOUT_KEY = 'nerv.workshop.layout';
 /** F-164-T99: how long a touch holds a card before its menu opens. */
@@ -194,15 +198,26 @@ function readHighlight(): HighlightMode {
 }
 
 function readLayoutChoice(): LayoutChoice {
-  const fallback: LayoutChoice = { kind: 'tree', rows: 'area', cols: 'state', colour: 'area', size: 'hours' };
+  const fallback: LayoutChoice = {
+    kind: 'tree',
+    rows: 'area',
+    cols: 'state',
+    colour: 'area',
+    size: 'hours',
+    group: 'project',
+  };
   try {
     const v = JSON.parse(localStorage.getItem(LAYOUT_KEY) ?? 'null') as Partial<LayoutChoice> | null;
     return {
       kind: v?.kind === 'matrix' || v?.kind === 'treemap' || v?.kind === 'list' ? v.kind : fallback.kind,
-      rows: v?.rows === 'project' || v?.rows === 'queue' || v?.rows === 'lane' ? v.rows : fallback.rows,
+      rows:
+        v?.rows === 'project' || v?.rows === 'queue' || v?.rows === 'lane' || v?.rows === 'macro'
+          ? v.rows
+          : fallback.rows,
       cols: v?.cols === 'kanban' ? 'kanban' : fallback.cols,
       colour: v?.colour === 'project' || v?.colour === 'category' ? v.colour : fallback.colour,
       size: v?.size === 'steps' ? 'steps' : fallback.size,
+      group: v?.group === 'macro' ? 'macro' : fallback.group,
     };
   } catch {
     return fallback;
@@ -288,6 +303,7 @@ function readRiverLines(): boolean {
   imports: [
     StepNote,
     MockCompare,
+    PrButtons,
     BxDisclosure,
     BxIcon,
     BxIconButton,
@@ -726,6 +742,7 @@ function readRiverLines(): boolean {
         <nerv-backlog [graph]="graph()" (stepOpen)="openKeepingFocus($event)" />
       } @else if (mode() === 'tree') {
         <div class="wg-tree-wrap" data-testid="wg-tree">
+          <div class="wg-legend"><ng-container *ngTemplateOutlet="groupByTpl" /></div>
           <ng-container *ngTemplateOutlet="catLegendTpl" />
           <ul class="wg-tree" [attr.aria-label]="t().wgViewTree">
             @for (r of tree(); track r.key) {
@@ -900,6 +917,7 @@ function readRiverLines(): boolean {
                   </button>
                 }
               </nav>
+              <ng-container *ngTemplateOutlet="groupByTpl" />
               <label class="wg-bar-label">
                 {{ t().wgTmColour }}
                 <select class="wg-btn" data-testid="wg-tm-colour" [value]="layoutChoice().colour" (change)="onTreemapColour($event)">
@@ -937,6 +955,7 @@ function readRiverLines(): boolean {
                   <option value="project">{{ t().wgByProject }}</option>
                   <option value="queue">{{ t().wgFilterQueue }}</option>
                   <option value="lane">{{ t().wgFilterLane }}</option>
+                  <option value="macro">{{ t().wgFilterMacro }}</option>
                 </select>
               </label>
               <label class="wg-bar-label">
@@ -1535,6 +1554,10 @@ function readRiverLines(): boolean {
                   } @else {
                     <span class="wg-pr" data-testid="wg-pr">#{{ p.number }} · {{ prStateWord(p.state) }}</span>
                   }
+                  @if (p.state === 'open') {
+                    <!-- The open PR's buttons, each the owner's card. -->
+                    <nerv-pr-buttons [repo]="sel.repo" [pr]="p.number" [about]="sel.id" />
+                  }
                 }
               </dd>
             }
@@ -1676,6 +1699,16 @@ function readRiverLines(): boolean {
           }
         </p>
       }
+    </ng-template>
+    <!-- What the Treemap and the Tree start from. -->
+    <ng-template #groupByTpl>
+      <label class="wg-bar-label">
+        {{ t().wgGroupBy }}
+        <select class="wg-btn" data-testid="wg-group-by" [value]="layoutChoice().group" (change)="onGroup($event)">
+          <option value="project">{{ t().wgByProject }}</option>
+          <option value="macro">{{ t().wgFilterMacro }}</option>
+        </select>
+      </label>
     </ng-template>
   `,
   styles: `
@@ -3648,6 +3681,7 @@ export class WorkGraphView {
         this.treemapHeight(),
         this.treemapPath(),
         c.size,
+        c.group,
       );
     return layoutSituationTree(nodes, this.edges(), this.order(), this.narrow() ? 1 : this.columns());
   });
@@ -3958,7 +3992,9 @@ export class WorkGraphView {
   }
   /** F-197-T01: the rows the owner opened; the Tree lists what the filters leave (the toolbar's Goal filter included). */
   private readonly treeToggled = signal<ReadonlySet<string>>(new Set());
-  protected readonly tree = computed(() => treeRows(this.filtered(), this.rankOf(), this.treeToggled()));
+  protected readonly tree = computed(() =>
+    treeRows(this.filtered(), this.rankOf(), this.treeToggled(), this.layoutChoice().group),
+  );
 
   private readonly edgesCanvas = viewChild<ElementRef<HTMLCanvasElement>>('edges');
   private readonly wrap = viewChild<ElementRef<HTMLElement>>('wrap');
@@ -4194,6 +4230,7 @@ export class WorkGraphView {
   /** F-197-T01: a group row's name: the project's, the area's title, or the record's ID and title. */
   protected groupName(r: Extract<TreeRow<WorkGraphNode>, { kind: 'group' }>): string {
     const [, repo = '', area = ''] = r.key.split(':');
+    if (r.level === 'macro') return this.macroName(r.name);
     if (r.level === 'project') return repoMark(this.graph().repos, r.name).name;
     if (r.level === 'area') return this.areaList().find((a) => a.repo === repo && a.id === area)?.title ?? r.name;
     const title = this.graph().records.find((x) => x.repo === repo && x.recordId === r.name)?.title;
@@ -5047,7 +5084,10 @@ export class WorkGraphView {
 
   protected onMatrix(which: 'rows' | 'cols', ev: Event): void {
     const value = (ev.target as HTMLSelectElement).value;
-    if (which === 'rows' && (value === 'area' || value === 'project' || value === 'queue' || value === 'lane'))
+    if (
+      which === 'rows' &&
+      (value === 'area' || value === 'project' || value === 'queue' || value === 'lane' || value === 'macro')
+    )
       this.setLayout({ rows: value });
     if (which === 'cols' && (value === 'state' || value === 'kanban')) this.setLayout({ cols: value });
   }
@@ -5062,7 +5102,8 @@ export class WorkGraphView {
   protected readonly treemapPath = signal<string[]>([]);
 
   protected crumbText(level: number, key: string): string {
-    const kind = (['project', 'area', 'record'] as const)[level]!;
+    const kinds = ['project', 'area', 'record'] as const;
+    const kind = this.layoutChoice().group === 'macro' ? (['macro', ...kinds] as const)[level]! : kinds[level]!;
     return this.headText({ kind, key, x: 0, y: 0, width: 0, height: 0 });
   }
 
@@ -5087,6 +5128,8 @@ export class WorkGraphView {
     const rows = this.layoutChoice().rows;
     if (h.kind === 'row' && rows === 'queue') return h.key === 'none' ? t.wgQueueNone : this.queueWord(Number(h.key));
     if (h.kind === 'row' && rows === 'lane') return h.key;
+    // F-198-T03: a macro-area row or box by its full name.
+    if (h.kind === 'macro' || (h.kind === 'row' && rows === 'macro')) return this.macroName(h.key);
     if (h.kind === 'project' || (h.kind === 'row' && !h.key.includes(':')))
       return repoMark(this.graph().repos, h.key).name;
     return h.kind === 'row' ? h.key : h.key.slice(h.key.indexOf(':') + 1);
@@ -5099,6 +5142,18 @@ export class WorkGraphView {
   }
   protected macroFull(n: WorkGraphNode): string {
     return n.macroArea ? (this.macroWords()[n.macroArea as MacroAreaKey]?.full ?? '') : '';
+  }
+  /** F-198-T03: a macro-area group's name ("unmapped" for the steps with none). */
+  protected macroName(key: string): string {
+    return this.macroWords()[key as MacroAreaKey]?.full ?? key;
+  }
+
+  /** F-198-T03: the Treemap and the Tree start from projects or macro-areas; the Treemap reopens at its top. */
+  protected onGroup(ev: Event): void {
+    const value = (ev.target as HTMLSelectElement).value;
+    if (value !== 'project' && value !== 'macro') return;
+    this.treemapPath.set([]);
+    this.setLayout({ group: value });
   }
 
   /** F-185-T06: a queue's name, "Queue 1". */
