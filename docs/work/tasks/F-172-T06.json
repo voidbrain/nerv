@@ -36,5 +36,11 @@
   "category": "owner-check",
   "areas": [
     "security"
+  ],
+  "prs": [
+    {
+      "pr": 1813,
+      "note": "recorded"
+    }
   ]
 }
