@@ -49,6 +49,7 @@
     "estimateAgentHours": 0,
     "ownerHours": 0
   },
+  "category": "code",
   "areas": [
     "models-and-pilots"
   ],

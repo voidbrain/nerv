@@ -4,7 +4,7 @@
   "parent": "B-197",
   "title": "Fold unranked work into one stack per record and let the owner rank it into the draft",
   "goal": "The Order tab shows unranked open work as one folded stack of records above the ranked list, each rankable into the order draft; done work is never unranked; Commit order explains that new records need the Coordinator update",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Tests committed first fail without the fix: unranked steps grouped by record with steps and hours, done steps and done records left out, newly ranked refs named",
     "One folded stack above the draggable list; expanding lists records with Add to the end; ranking saves the draft at once",
@@ -12,7 +12,8 @@
     "Commit order and Drop the draft align; Commit order's outcome or the reason it is disabled shows beside it, in Italian and English",
     "A pointer drag moves the passed rows out of the way live (no drop line), back on cancel or drop",
     "2026-12-06, kept implemented (verify sweep): its browser test is not in the CI browser suite (evals/suite.json; B-221-T02), so the UI check ran only locally",
-    "2026-12-10, kept implemented (𖣂 NERV:F-195-T02): #941 merged with every check green; test/sortable-order.browser.mjs, the test for this step, is not in the CI browser suite yet (test/browser-suite-coverage.test.ts AWAITING_FIX, until B-256-T02 makes the draft bar Bricks), so the UI check ran only locally; the check moves to B-197-T03"
+    "2026-12-10, kept implemented (𖣂 NERV:F-195-T02): #941 merged with every check green; test/sortable-order.browser.mjs, the test for this step, is not in the CI browser suite yet (test/browser-suite-coverage.test.ts AWAITING_FIX, until B-256-T02 makes the draft bar Bricks), so the UI check ran only locally; the check moves to B-197-T03",
+    "2026-12-14, closed (closing sweep): web/src/sortable-list.ts and its layout helper left main for Bricks' bx-sortable-list (F-130-T20, dad094919); the behaviour is still live through it: on main the Order tab (web/src/live-index-card.ts) keeps the folded unranked stack with Add to the end (unrankedRecords, newlyRanked in src/workshop-order.ts; test/workshop-unranked.test.ts), passes newly ranked records as added to the approval card (B-197-T02), and draws the list with bx-sortable-list and bx-draft-bar; test/sortable-order.browser.mjs drives that Bricks list in Chrome (folded stack, Add to the end, Commit order and Drop the draft on one line, the outcome and Nothing to commit beside them, the live gap and same-height placeholder during a pointer drag, keyboard grab, touch drag, axe, Italian) and now runs in the CI browser suite (evals/suite.json group browser-workshop-d; B-256 removed it from AWAITING_FIX); CI run 49340681657 (PR head 104eed9ad, which differs from main 2f188efbe in web/, src/ and test/ only in src/cli.ts, src/runtime.ts and test/stall-watch.test.ts) passed browser-extended group D"
   ],
   "resources": [
     "src/workshop-order.ts",
@@ -38,13 +39,14 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "0 h remaining",
-    "basis": "Estimated 2026-12-03 at agent speed: two pure helpers, one folded stack and its tests. Not a measurement.",
-    "reviewed": "2026-12-03",
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-03 at agent speed: two pure helpers, one folded stack and its tests. Not a measurement. Closed 2026-12-14 (closing sweep): evidence in the last acceptance line. No actual: a records sweep cannot tell when the step started.",
+    "reviewed": "2026-12-14",
     "agentHours": 0,
     "baselineAgentHours": 1,
     "estimateAgentHours": 1
   },
+  "category": "code",
   "dependsOn": [],
   "privacy": "Neutral invented data only.",
   "escalation": [
@@ -54,6 +56,10 @@
     {
       "pr": 941,
       "note": "found by the closing sweep"
+    },
+    {
+      "pr": 1699,
+      "note": "closing sweep"
     }
   ],
   "areas": [

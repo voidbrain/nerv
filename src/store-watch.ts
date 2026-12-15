@@ -3,6 +3,7 @@ import type { DatabaseSync } from 'node:sqlite';
 import { readConfig } from './config.ts';
 import { transaction } from './sqlite-transaction.ts';
 import { watchQuiet, type Watch, type WatchWork } from './watch.ts';
+import { drainNotices } from './drain-notices.ts';
 
 export interface StoreWatchHost {
   readonly db: DatabaseSync;
@@ -136,8 +137,16 @@ export class StoreWatch {
   }
 
   watchPoll(now = new Date()): number {
-    this.syncWatch(now);
-    return this.releaseWatch(now);
+    const settings = this.syncWatch(now);
+    const released = this.releaseWatch(now);
+    // F-226-T02: a drain and its end reach the owner once each, outside the quiet hours.
+    drainNotices(this.host.db, {
+      quiet: this.watchIsQuiet(now),
+      language: settings.language,
+      timeZone: settings.timeZone,
+      send: (message) => this.host.addBrief(message, now).id,
+    });
+    return released;
   }
 
   private releaseWatch(now: Date): number {

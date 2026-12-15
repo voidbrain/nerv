@@ -60,6 +60,7 @@
     "actualAgentHours": 5,
     "actualSource": "stated"
   },
+  "category": "code",
   "prs": [
     {
       "pr": 553,
