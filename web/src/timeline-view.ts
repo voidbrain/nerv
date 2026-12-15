@@ -697,6 +697,7 @@ export class TimelineView {
         return `${dayLabel(isoDay(at), lang)} ${d.time}`;
       },
       day: (d) => dayLabel(d, lang),
+      queueLabel: (q) => this.queueRow(q),
       you: (id) => {
         // F-178-T10: an owner step says its kind with its face (🧑‍🔧 to do, 🤔 to decide).
         const k = this.nodes().find((n) => n.id === id)?.ownerKind;
