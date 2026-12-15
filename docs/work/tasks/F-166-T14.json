@@ -40,6 +40,7 @@
     "estimateAgentHours": 2.5,
     "ownerHours": 0
   },
+  "category": "code",
   "dependsOn": [
     "F-166-T15",
     "bricks:F-006-T15"

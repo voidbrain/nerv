@@ -1,0 +1,223 @@
+/**
+ * F-185-T04 (docs/design/F-185-T04.md, items 4 to 6 and 8): the queue.start_batch card and what the nervous process
+ * does with it. The card lists each step of a queue's batch with its runner, model and the fixed prompt every agent is
+ * told; approving it approves that batch's grant, re-checked; `startQueueStep` (the nervous RPC `queue.startStep`)
+ * re-checks again and starts one step through the store's own CodingJobs. Plain TypeScript.
+ */
+import type { DatabaseSync } from 'node:sqlite';
+import type { CodingJobStart } from './coding-job-runner.ts';
+import type { CardStep, QueueGrants } from './queue-grants.ts';
+import { RUNNERS, queueLetter, runnerAgent, runnerModels, type Runner } from './queue-runs.ts';
+import { BATCH_SIZE } from './queues.ts';
+import type { QueueStore } from './queue-store.ts';
+import { transaction } from './sqlite-transaction.ts';
+
+/** The prompt every queue job gets, its placeholders filled per step; the owner's note on the step follows it. */
+export const QUEUE_PROMPT =
+  "Work on backlog step <step> in <repo> (queue <queue>, batch <batch>): follow the repository's AGENTS.md, commit on the job branch, never push, and report the step's state with queue_progress.";
+
+/** The arguments of a queue.start_batch card. */
+export interface StartBatchCard {
+  queue: number;
+  batch: number;
+  frozen: string;
+  template: string;
+  steps: CardStep[];
+}
+
+const STEP_REF = /^([a-z0-9][a-z0-9-]{0,40}):([A-Z]-\d{3}-T\d{2})$/;
+const NOTE_MAX = 2100;
+const MODEL_MAX = 100;
+
+/** A queue.start_batch card's arguments, checked. */
+export function parseStartBatchCard(value: unknown): StartBatchCard {
+  const v = value as Record<string, unknown> | null;
+  const keys = ['queue', 'batch', 'frozen', 'template', 'steps'];
+  if (!v || typeof v !== 'object' || Array.isArray(v) || Object.keys(v).some((k) => !keys.includes(k)))
+    throw new Error('A start card takes queue, batch, frozen, template and steps.');
+  if (!Number.isInteger(v.queue) || (v.queue as number) < 1 || (v.queue as number) > 8)
+    throw new Error('queue is a whole number from 1 to 8.');
+  if (!Number.isInteger(v.batch) || (v.batch as number) < 1) throw new Error('batch is a positive whole number.');
+  if (typeof v.frozen !== 'string' || !v.frozen) throw new Error('frozen is the time the batch was frozen.');
+  if (v.template !== QUEUE_PROMPT) throw new Error('template is the fixed queue prompt.');
+  if (!Array.isArray(v.steps) || !v.steps.length || v.steps.length > BATCH_SIZE)
+    throw new Error(`steps lists 1 to ${BATCH_SIZE} steps.`);
+  const steps = v.steps.map((raw: unknown): CardStep => {
+    const s = raw as Record<string, unknown> | null;
+    if (
+      !s ||
+      typeof s !== 'object' ||
+      Object.keys(s).some((k) => !['step', 'repo', 'runner', 'model', 'note'].includes(k))
+    )
+      throw new Error('A card step takes step, repo, runner, model and note.');
+    const ref = typeof s.step === 'string' ? STEP_REF.exec(s.step) : null;
+    if (!ref || s.repo !== ref[1]) throw new Error('A card step names its step (repository:ID) and its repository.');
+    if (!RUNNERS.includes(s.runner as Runner)) throw new Error(`runner is one of ${RUNNERS.join(', ')}.`);
+    const runner = s.runner as Runner;
+    // opencode-local runs on the owner's local model, named on the card.
+    const modelOk =
+      typeof s.model === 'string' &&
+      (runnerModels(runner).includes(s.model) ||
+        (runner === 'opencode-local' && /^[\w.:/-]{1,100}$/.test(s.model) && s.model.length <= MODEL_MAX));
+    if (!modelOk) throw new Error(`model is one of ${runner}'s models.`);
+    if (s.note !== undefined && (typeof s.note !== 'string' || !s.note || s.note.length > NOTE_MAX))
+      throw new Error(`note has 1 to ${NOTE_MAX} characters.`);
+    return {
+      step: s.step as string,
+      repo: s.repo as string,
+      runner,
+      model: s.model as string,
+      ...(s.note !== undefined ? { note: s.note as string } : {}),
+    };
+  });
+  if (new Set(steps.map((s) => s.step)).size !== steps.length) throw new Error('A step is on the card twice.');
+  return {
+    queue: v.queue as number,
+    batch: v.batch as number,
+    frozen: v.frozen,
+    template: QUEUE_PROMPT,
+    steps,
+  };
+}
+
+/** The prompt one step's agent is told: the card's template filled for the step, then the owner's note, if any. */
+export function stepPrompt(card: Pick<StartBatchCard, 'queue' | 'batch' | 'template'>, step: CardStep): string {
+  const text = card.template
+    .replace('<step>', step.step.slice(step.step.indexOf(':') + 1))
+    .replace('<repo>', step.repo)
+    .replace('<queue>', String(card.queue))
+    .replace('<batch>', String(card.batch));
+  return step.note ? `${text}\n\n${step.note}` : text;
+}
+
+/** The card's title, in NERV's language: the queue, its batch, each step with its runner, and the limits. */
+export function cardRequest(card: StartBatchCard, language: 'en' | 'it'): string {
+  const steps = card.steps.map((s) => `${s.step} ${s.runner}${s.model === 'default' ? '' : ` ${s.model}`}`).join(', ');
+  const n = card.steps.length;
+  const letter = queueLetter(card.queue);
+  return language === 'it'
+    ? `Coda ${letter}, lotto ${card.batch}: ${n} ${n === 1 ? 'passo' : 'passi'} — ${steps}. Ogni passo: 30 min, limite $2; ogni push è la tua carta arancione.`
+    : `Queue ${letter}, batch ${card.batch}: ${n} ${n === 1 ? 'step' : 'steps'} — ${steps}. Each step: 30 min, $2 limit; every push is your Orange card.`;
+}
+
+interface Stores {
+  grants: QueueGrants;
+  queues: QueueStore;
+  /** The number of queues that run (forecast_settings.queues; none saved: 0). */
+  count: number;
+}
+
+/** The batch is still one that may start: the queue within the count, its current batch as frozen, a step open. */
+function checkBatch(stores: Stores, queue: number, batch: number, frozen: string) {
+  if (queue > stores.count)
+    throw new Error(
+      `queue ${queue} is above the ${stores.count} ${stores.count === 1 ? 'queue' : 'queues'} that run: nothing starts.`,
+    );
+  const current = stores.queues.current(queue);
+  if (!current || current.batch !== batch)
+    throw new Error(`batch ${batch} is no longer queue ${queue}'s current batch: nothing starts.`);
+  if (current.frozen !== frozen)
+    throw new Error(`batch ${batch} of queue ${queue} was refrozen since its card: nothing starts.`);
+  if (!current.steps.some((s) => s.state === 'open'))
+    throw new Error(`every step of batch ${batch} is done: nothing starts.`);
+  return current;
+}
+
+/**
+ * The queue.start_batch executor (item 6): approves only the grant proposed with this very card, re-checked; a stale,
+ * changed or outdated card is refused with the reason and approves nothing.
+ */
+export function approveStartBatch(
+  stores: Stores,
+  args: Record<string, unknown>,
+  approvalId: string | undefined,
+): { queue: number; batch: number; approved: true; steps: number } {
+  const card = parseStartBatchCard(args);
+  const stale = new Error(
+    `This card is not the card queue ${card.queue} waits for (a newer card replaced it, or it was decided): nothing starts.`,
+  );
+  const grant = stores.grants.get(card.queue, card.batch);
+  if (!grant || grant.state !== 'proposed' || !approvalId || grant.approval !== approvalId) throw stale;
+  checkBatch(stores, card.queue, card.batch, card.frozen);
+  if (grant.frozen !== card.frozen || JSON.stringify(grant.steps) !== JSON.stringify(card.steps))
+    throw new Error("The card's steps differ from the ones proposed for this batch: nothing starts.");
+  if (!stores.grants.approve(card.queue, card.batch, approvalId)) throw stale;
+  return { queue: card.queue, batch: card.batch, approved: true, steps: card.steps.length };
+}
+
+export interface StartStepParams {
+  queue: number;
+  batch: number;
+  step: string;
+  approval: string;
+}
+
+/** What `queue.startStep` did: the job it started, or why the start failed (the job row says it too). */
+export type StartStepReply = { state: 'running'; jobId: string } | { state: 'failed'; reason: string };
+
+/**
+ * `queue.startStep` (item 5), in the nervous process: in one transaction it re-checks the grant (approved, this card,
+ * the queue within the count, the same frozen batch, the step open and not tried under this card, no job of the queue
+ * running) and writes the running row; then it starts the step with the card's runner and prompt on the card's sortie.
+ * A refusal throws and writes nothing; a start that throws leaves a failed row with the reason.
+ */
+export function startQueueStep(
+  deps: Stores & {
+    db: DatabaseSync;
+    start: (input: CodingJobStart, sortieId: string) => { jobId: string };
+  },
+  params: StartStepParams,
+): StartStepReply {
+  const { queue, batch, step, approval } = params;
+  const claimed = transaction(deps.db, () => {
+    const grant = deps.grants.get(queue, batch);
+    if (!grant || grant.state !== 'approved' || grant.approval !== approval)
+      throw new Error(`queue ${queue} has no approved card for batch ${batch}: nothing starts.`);
+    const current = checkBatch(deps, queue, batch, grant.frozen);
+    if (current.steps.find((s) => s.step === step)?.state !== 'open')
+      throw new Error(`${step} is not open in queue ${queue}'s batch ${batch}.`);
+    const row = deps.db
+      .prepare(
+        "SELECT x.args, x.sortie_id AS sortieId FROM approvals a JOIN actions x ON x.id = a.action_id WHERE a.id = ? AND a.decision = 'approve' AND x.tool = 'queue.start_batch'",
+      )
+      .get(approval) as { args: string; sortieId: string } | undefined;
+    if (!row) throw new Error(`No approved start card ${approval}.`);
+    const card = parseStartBatchCard(JSON.parse(row.args));
+    const entry = card.steps.find((s) => s.step === step);
+    if (!entry) throw new Error(`${step} is not on the card.`);
+    const agent = runnerAgent(entry.runner);
+    if (!agent) throw new Error(`${step}: ${entry.runner} has no headless job adapter.`);
+    const running = deps.grants.running(queue);
+    if (running) throw new Error(`queue ${queue} already runs ${running.step}.`);
+    if (deps.grants.jobs(queue, batch, grant.round).some((j) => j.step === step))
+      throw new Error(`${step} was already tried under this card.`);
+    const claim = deps.grants.claimJob({
+      queue,
+      batch,
+      step,
+      runner: entry.runner,
+      model: entry.model,
+      round: grant.round,
+    });
+    return { claim, card, entry, agent, sortieId: row.sortieId };
+  });
+  const { claim, card, entry, agent, sortieId } = claimed;
+  try {
+    const out = deps.start(
+      {
+        repoId: entry.repo,
+        agent,
+        prompt: stepPrompt(card, entry),
+        ...(entry.model === 'default' ? {} : { model: entry.model }),
+        stepId: step.slice(step.indexOf(':') + 1),
+      },
+      sortieId,
+    );
+    deps.grants.setJobId(claim, out.jobId);
+    return { state: 'running', jobId: out.jobId };
+  } catch (e) {
+    const reason = e instanceof Error ? e.message : String(e);
+    deps.grants.endJob(claim, 'failed', reason);
+    return { state: 'failed', reason: reason.slice(0, 500) };
+  }
+}

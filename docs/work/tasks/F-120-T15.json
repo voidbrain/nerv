@@ -39,6 +39,7 @@
     "baselineAgentHours": 0,
     "estimateAgentHours": 0
   },
+  "category": "owner-check",
   "prs": [
     {
       "pr": 843,
