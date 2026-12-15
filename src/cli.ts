@@ -44,6 +44,7 @@ import { storeReceived } from './offhost.ts';
 import { admitPartTransfer, completeRemotePrint, receivePartTransfer } from './print-transfer.ts';
 
 import { checkUpdateAvailability } from './update-availability.ts';
+import { checkCoordinatorLiveness } from './coordinator-liveness.ts';
 
 import { spawnSync } from 'node:child_process';
 
@@ -590,6 +591,8 @@ try {
         let desktopControl: unknown = 'not checked: the service is not running here';
         // F-144-T05: the local model's time to first token, cold and warm, lives in the running service's brain.
         let firstToken: unknown = 'not checked: the service is not running here';
+        // F-204-T01: the service fetches the Coordinator's checkout; without it, main as last fetched.
+        let coordinator: unknown;
         try {
           const res = await fetch(`http://127.0.0.1:${config.port}/api/doctor`, {
             headers: { authorization: `Bearer ${readToken(home)}` },
@@ -601,8 +604,10 @@ try {
               mcp?: unknown;
               desktopControl?: unknown;
               firstToken?: unknown;
+              coordinator?: unknown;
             };
             if (live.build) runningBuild = live.build;
+            if (live.coordinator !== undefined) coordinator = live.coordinator;
             if (live.firstToken !== undefined) firstToken = live.firstToken;
             if (live.mcp !== undefined) mcp = live.mcp;
             if (live.desktopControl !== undefined) desktopControl = live.desktopControl;
@@ -610,6 +615,8 @@ try {
         } catch {
           /* service not running locally: compare against local buildInfo */
         }
+        if (coordinator === undefined && config.solution?.checkout)
+          coordinator = await checkCoordinatorLiveness(config.solution.checkout, { fetch: false });
         console.log(
           JSON.stringify(
             {
@@ -626,6 +633,7 @@ try {
               desktopControl,
               firstToken,
               update: await checkUpdateAvailability({ offline: true }),
+              ...(coordinator ? { coordinator } : {}),
               delivery: 'Durable local inbox; phone notifications not configured.',
               workers: {
                 protocol: 1,

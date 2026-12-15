@@ -79,7 +79,10 @@ test('F-204-T01: code commits and a project-list commit not live are counted and
     assert.equal(c.projectList, true);
     const en = healthRows({ coordinator: c }, null, 'en').find((r) => r.key === 'coordinator');
     assert.equal(en?.tone, 'warn');
-    assert.match(en?.text ?? '', /^3 code commits and the project list not live · running [0-9a-f]{7}, main [0-9a-f]{7}$/);
+    assert.match(
+      en?.text ?? '',
+      /^3 code commits and the project list not live · running [0-9a-f]{7}, main [0-9a-f]{7}$/,
+    );
     const it = healthRows({ coordinator: c }, null, 'it').find((r) => r.key === 'coordinator');
     assert.match(
       it?.text ?? '',
