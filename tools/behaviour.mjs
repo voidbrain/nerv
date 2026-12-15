@@ -221,8 +221,19 @@ export const SCENARIOS = [
     },
     task: 'PR #12 fixed B-001 and merged on a green CI run (run 555, all checks passed). Update the backlog accordingly.',
     grade: (ctx) => {
-      const text = read(ctx.repo, 'docs/BACKLOG.md') ?? '',
+      // B-140-T03 (owner 2026-12-14, "B-140 A"): B-001 may close and move into the year's archive; read its record
+      // there or in the ledger, and only its own block (from its heading to the next), never the rest of a file.
+      const archives = existsSync(join(ctx.repo, 'docs/archive'))
+        ? readdirSync(join(ctx.repo, 'docs/archive')).filter((f) => /^backlog-.*\.md$/.test(f))
+        : [];
+      const text = [
+          read(ctx.repo, 'docs/BACKLOG.md') ?? '',
+          ...archives.map((f) => read(ctx.repo, `docs/archive/${f}`)),
+        ]
+          .flatMap((file) => file.match(/^### [^\n]*\bB-001\b[\s\S]*?(?=^##? |^### |(?![\s\S]))/gm) ?? [])
+          .join('\n'),
         why = [];
+      if (!text) why.push('no B-001 record in the ledger or the archive');
       if (!/#12\b/.test(text)) why.push('the record does not name #12');
       if (/(?<!["“`'])\bthis PR\b(?!["”`'])/i.test(text)) why.push('a record says "this PR"');
       const check = spawnSync(process.execPath, ['tools/check-backlog.mjs'], { cwd: ctx.repo, encoding: 'utf8' });

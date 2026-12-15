@@ -34,6 +34,7 @@
     "ownerHours": 0,
     "ownerKind": "decision"
   },
+  "category": "owner-check",
   "validation": [
     "npm run check:work"
   ],

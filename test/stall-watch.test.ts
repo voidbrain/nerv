@@ -368,6 +368,180 @@ describe('Runtime.checkStalls (F-191-T01)', () => {
   );
 });
 
+describe('F-191-T17: only the active main base checks and says stalls', () => {
+  it(
+    'the join: the coordinator state and lease decide whether the service reads its sources and says a stall',
+    { timeout: 30_000 },
+    async () => {
+      const { Runtime } = await import('../src/runtime.ts');
+      const { coordinatorChannelAuthority } = await import('../src/coordinator-serve.ts');
+      const { COORDINATOR_STATE_SCHEMA } = await import('../src/coordinator-snapshot.ts');
+      const home = mkdtempSync(join(tmpdir(), 'nerv-stalls-main-'));
+      writeFileSync(
+        join(home, 'config.json'),
+        JSON.stringify({
+          timeZone: 'UTC',
+          base: { id: 'NERV-01', name: 'Fixture' },
+          watch: { triggers: [] },
+          models: { local: { baseUrl: 'http://127.0.0.1:9', model: 'm' }, roles: { misato: { route: 'local' } } },
+        }),
+      );
+      const r = new Runtime(join(home, 'nerv.sqlite'), undefined, home);
+      await r.ready();
+      type Graph = Awaited<ReturnType<typeof r.liveIndexGraph>>;
+      const step = { id: 'alpha:S01', kind: 'step', state: 'available', status: 'planned', prs: [], claim: null };
+      let reads = 0;
+      r.liveIndexGraph = async () => {
+        reads++;
+        return { state: 'ready', graph: { repos: [{ id: 'alpha' }], nodes: [step] } } as unknown as Graph;
+      };
+      r.codingJobList = async () => [];
+      r.liveIndexHealth = async () => ({ state: 'ready', projects: [] });
+      const db = new DatabaseSync(join(home, 'nerv.sqlite'));
+      db.exec(COORDINATOR_STATE_SCHEMA);
+      const state = (mode: string, leaseExpiresAt: number) =>
+        db
+          .prepare(
+            `INSERT INTO coordinator_state(id, coordinator_epoch, coordinator_fence, replication_mode, head_seq, state_digest, lease_expires_at)
+             VALUES (1, 2, 3, ?, 7, 'digest-7', ?)
+             ON CONFLICT(id) DO UPDATE SET replication_mode = excluded.replication_mode, lease_expires_at = excluded.lease_expires_at`,
+          )
+          .run(mode, leaseExpiresAt);
+      try {
+        r.startStallWatch(
+          coordinatorChannelAuthority({
+            home,
+            databasePath: join(home, 'nerv.sqlite'),
+            baseId: 'NERV-01',
+            root: undefined,
+          }),
+          3_600_000,
+        );
+        // The active main under a live lease: it checks.
+        state('active', Date.now() + 50_000);
+        assert.deepEqual(await r.checkStalls(T0), []);
+        assert.equal(reads, 1);
+        // Fenced, and active with a lease that passed: no check, nothing said, though the idle stall is due.
+        state('fenced', Date.now() + 50_000);
+        assert.deepEqual(await r.checkStalls(at(180)), []);
+        state('active', Date.now() - 1_000);
+        assert.deepEqual(await r.checkStalls(at(181)), []);
+        assert.equal(reads, 1, 'a base that is not the active main reads no source');
+        // Active again: the due stall is said once.
+        state('active', Date.now() + 50_000);
+        assert.deepEqual(await r.checkStalls(at(182)), ['idle']);
+        const rows = db.prepare("SELECT message FROM deliveries WHERE kind='brief'").all() as { message: string }[];
+        assert.equal(rows.length, 1);
+      } finally {
+        db.close();
+        await r.close();
+        rmSync(home, { recursive: true, force: true });
+      }
+    },
+  );
+
+  it(
+    'a base keeping a standby store, with no coordinator state of its own, says nothing',
+    { timeout: 30_000 },
+    async () => {
+      const { Runtime } = await import('../src/runtime.ts');
+      const { coordinatorChannelAuthority } = await import('../src/coordinator-serve.ts');
+      const { STANDBY_DB_FILE } = await import('../src/coordinator-relocation.ts');
+      const home = mkdtempSync(join(tmpdir(), 'nerv-stalls-standby-'));
+      writeFileSync(
+        join(home, 'config.json'),
+        JSON.stringify({
+          timeZone: 'UTC',
+          base: { id: 'NERV-02', name: 'Fixture' },
+          watch: { triggers: [] },
+          models: { local: { baseUrl: 'http://127.0.0.1:9', model: 'm' }, roles: { misato: { route: 'local' } } },
+        }),
+      );
+      writeFileSync(join(home, STANDBY_DB_FILE), '');
+      const r = new Runtime(join(home, 'nerv.sqlite'), undefined, home);
+      await r.ready();
+      let reads = 0;
+      r.liveIndexGraph = async () => {
+        reads++;
+        throw new Error('not read');
+      };
+      try {
+        r.startStallWatch(
+          coordinatorChannelAuthority({
+            home,
+            databasePath: join(home, 'nerv.sqlite'),
+            baseId: 'NERV-02',
+            root: undefined,
+          }),
+          3_600_000,
+        );
+        assert.deepEqual(await r.checkStalls(at(180)), []);
+        assert.equal(reads, 0);
+      } finally {
+        await r.close();
+        rmSync(home, { recursive: true, force: true });
+      }
+    },
+  );
+});
+
+describe('F-191-T17 review: a base with no coordinator state of its own', () => {
+  it(
+    'says stalls when it is the only base, and nothing while another base is the main one and online',
+    { timeout: 30_000 },
+    async () => {
+      const { Runtime } = await import('../src/runtime.ts');
+      const { coordinatorChannelAuthority } = await import('../src/coordinator-serve.ts');
+      const home = mkdtempSync(join(tmpdir(), 'nerv-stalls-other-'));
+      writeFileSync(
+        join(home, 'config.json'),
+        JSON.stringify({
+          timeZone: 'UTC',
+          base: { id: 'NERV-03', name: 'Fixture' },
+          watch: { triggers: [] },
+          models: { local: { baseUrl: 'http://127.0.0.1:9', model: 'm' }, roles: { misato: { route: 'local' } } },
+        }),
+      );
+      const r = new Runtime(join(home, 'nerv.sqlite'), undefined, home);
+      await r.ready();
+      type Graph = Awaited<ReturnType<typeof r.liveIndexGraph>>;
+      const step = { id: 'alpha:S01', kind: 'step', state: 'available', status: 'planned', prs: [], claim: null };
+      let reads = 0;
+      r.liveIndexGraph = async () => {
+        reads++;
+        return { state: 'ready', graph: { repos: [{ id: 'alpha' }], nodes: [step] } } as unknown as Graph;
+      };
+      r.codingJobList = async () => [];
+      r.liveIndexHealth = async () => ({ state: 'ready', projects: [] });
+      let main: { baseId: string; self: boolean; online: boolean } | undefined = {
+        baseId: 'NERV-01',
+        self: false,
+        online: true,
+      };
+      r.mainBase = async () => main;
+      try {
+        r.startStallWatch(
+          coordinatorChannelAuthority({
+            home,
+            databasePath: join(home, 'nerv.sqlite'),
+            baseId: 'NERV-03',
+            root: undefined,
+          }),
+          3_600_000,
+        );
+        assert.deepEqual(await r.checkStalls(at(180)), []);
+        assert.equal(reads, 0, 'another online main: no source read');
+        main = undefined;
+        assert.deepEqual(await r.checkStalls(T0), []);
+        assert.deepEqual(await r.checkStalls(at(180)), ['idle'], 'the only base says its stalls');
+      } finally {
+        await r.close();
+        rmSync(home, { recursive: true, force: true });
+      }
+    },
+  );
+});
+
 describe('Your turn reads the stalls said (F-191-T16)', () => {
   it('stallsView lists only the stalls said, oldest first, in the language asked', async () => {
     const store = new Store(':memory:');
