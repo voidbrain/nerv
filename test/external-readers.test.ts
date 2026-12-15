@@ -46,3 +46,26 @@ test('every built-in tool that reads outside data is marked and taints its sorti
     store.close();
   }
 });
+
+// B-413-T01: kaji.run's own result is a receipt, but another base's answer to it reaches this sortie later (B-094, the
+// planner's reply) as text. An outside reader run there (mail, page, screen; reminders and recalled memory, which this
+// base taints by content) carries outside text here too, so the late answer taints the sortie as an MCP one does
+// (F-021-T04); a built-in tool that reads nothing from outside leaves it trusted. Committed failing first: only
+// another base's MCP tools tainted.
+test('another base answering kaji.run with an outside reader taints the sortie; a plain built-in does not', () => {
+  const store = new Store(':memory:');
+  try {
+    const answer = (tool: string) => {
+      const sortie = store.ledger.openSortie('misato', 'Fixture remote read', 'trusted');
+      const q = store.queueRemote(sortie, 'NERV-02', tool, {});
+      store.outboxDone(q.id, { outcome: 'grant', result: {} }, { base: 'NERV-02', text: 'Tabgha ran ' + tool + '.' });
+      return store.ledger.trust(sortie);
+    };
+    for (const tool of [...OUTSIDE_READERS, 'reminders.list', 'memory.recall'])
+      assert.equal(answer(tool), 'tainted', `${tool} answered by another base taints the sortie`);
+    assert.equal(answer('lists.add_items'), 'trusted', 'a built-in that reads nothing from outside');
+    assert.equal(answer('notes.read_note'), 'tainted', 'an MCP tool there, as before (F-021-T04)');
+  } finally {
+    store.close();
+  }
+});
