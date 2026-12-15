@@ -41,6 +41,7 @@
     "ownerKind": "decision",
     "reviewed": "2026-11-27"
   },
+  "category": "owner-check",
   "prs": [
     {
       "pr": 751

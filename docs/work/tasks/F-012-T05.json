@@ -42,6 +42,7 @@
     "agentHours": 0,
     "ownerKind": "procedure"
   },
+  "category": "owner-check",
   "areas": [
     "coding-agents"
   ]

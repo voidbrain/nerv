@@ -37,6 +37,7 @@
     "baselineAgentHours": 0.5,
     "estimateAgentHours": 0.5
   },
+  "category": "code",
   "dependsOn": [],
   "privacy": "The kept entry is a short-lived dashboard session token with an expiry, never the admin token; no personal data is in Git.",
   "escalation": [
