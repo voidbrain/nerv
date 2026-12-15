@@ -3,6 +3,7 @@ import { NgTemplateOutlet } from '@angular/common';
 import { RouterLink } from '@angular/router';
 import type { Agenda } from '../../src/agenda.ts';
 import { formatDate, type FormattedDate } from '../../src/dates.ts';
+import { ownerFace, ownerKindWord } from '../../src/owner-kind.ts';
 import { repoMark, type RepoName } from '../../src/workshop-cards.ts';
 import { Language } from './language.ts';
 import { Session } from './session.ts';
@@ -128,6 +129,11 @@ const EVERY_MS = 60_000;
       @if (s.hours !== null) {
         <span class="meta">{{ s.hours }} h</span>
       }
+      @if (kindWords(s.ownerKind); as words) {
+        <span class="meta"
+          ><span data-testid="owner-face" aria-hidden="true">{{ ownerFace(s.ownerKind) }}</span> {{ words }}</span
+        >
+      }
     </ng-template>
   `,
   styles: `
@@ -217,6 +223,11 @@ export class AgendaCard {
   protected label(id: string): string {
     const at = id.indexOf(':');
     return at < 0 ? id : `${this.repoName(id.slice(0, at))}:${id.slice(at + 1)}`;
+  }
+  /** F-178-T10: an owner step's face (🧑‍🔧 to do, 🤔 to decide), beside its words. */
+  protected readonly ownerFace = ownerFace;
+  protected kindWords(kind: string | null): string | null {
+    return ownerKindWord(kind, this.t());
   }
   protected day(value: string): FormattedDate {
     return formatDate(value, this.language.lang());

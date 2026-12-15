@@ -7,7 +7,8 @@
   "status": "planned",
   "acceptance": [
     "Owner 2026-12-13 in chat, \"ok go a\": a NERV approval card for a release publish (\"Publish 🧱 Bricks 0.30.0?\"): the owner taps it (phone too) and NERV approves the waiting GitHub environment deployment for that tag; until then the main session approves after the owner's chat ok",
-    "Searched first (2026-12-13, Queue A batch 53): F-191-T06 (approval-card actions bound to a PR head) and F-191-T10 (Approve on the phone) are the nearest; none approves an environment deployment. The card is bound to the repository, the tag and the run's pending deployment, and approves only that one; a new GitHub write path, so a fresh-context design review comes before the build; tests committed failing first; Italian and English"
+    "Searched first (2026-12-13, Queue A batch 53): F-191-T06 (approval-card actions bound to a PR head) and F-191-T10 (Approve on the phone) are the nearest; none approves an environment deployment. The card is bound to the repository, the tag and the run's pending deployment, and approves only that one; a new GitHub write path, so a fresh-context design review comes before the build; tests committed failing first; Italian and English",
+    "2026-12-14 (Queue N2, not started): a new GitHub write path that approves a release's environment deployment; the step asks for a fresh-context design review before the build, and the queue run was told to leave release publishes alone. Next: the design review, then the build"
   ],
   "dependsOn": [],
   "resources": [

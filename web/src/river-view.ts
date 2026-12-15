@@ -66,6 +66,8 @@ import { RunBlock } from './run-block.ts';
 import { RiverTools } from './river-tools.ts';
 import { WorkshopViewsStore } from './workshop-views.ts';
 import { batchRunner, laterRuns, queueLetter, runLine, runRows } from '../../src/queue-runs.ts';
+import { ownerFace, ownerKindWord } from '../../src/owner-kind.ts';
+import { prWaitText, type PrWait } from '../../src/queues.ts';
 
 /** B-368-T02: how often the River reads its queues, their agents and the landers again. */
 const LIVE_EVERY_MS = 30_000;
@@ -628,6 +630,11 @@ export class RiverView {
   private readonly kept = signal<ReadonlyMap<number, readonly KeptStep[]>>(new Map());
   /** B-330: each store batch's frozen time (ms), by queue. */
   private readonly frozenAt = signal<ReadonlyMap<number, number>>(new Map());
+  /** F-185-T07: each store batch's note and its steps' briefs from the freeze, by queue and by step. */
+  private readonly batchNotes = signal<ReadonlyMap<number, string>>(new Map());
+  private readonly briefs = signal<ReadonlyMap<string, string>>(new Map());
+  /** F-185-T12: each queue's open PR wait before its next step, from the same read. */
+  private readonly prWaits = signal<ReadonlyMap<number, PrWait>>(new Map());
   /** B-368-T02: the agent outside NERV's runner on each store batch (`nerv queue N start`), by queue. */
   private readonly agents = signal<ReadonlyMap<number, QueueAgent>>(new Map());
 
@@ -749,8 +756,23 @@ export class RiverView {
       .request('live-index/queue-batches')
       .then((r) => {
         const batches =
-          (r as { batches?: { queue: number; frozen: string; steps: KeptStep[]; agent?: QueueAgent | null }[] })
-            .batches ?? [];
+          (
+            r as {
+              batches?: {
+                queue: number;
+                frozen: string;
+                note?: string;
+                prWait?: PrWait | null;
+                steps: (KeptStep & { brief?: string })[];
+                agent?: QueueAgent | null;
+              }[];
+            }
+          ).batches ?? [];
+        this.prWaits.set(new Map(batches.flatMap((b) => (b.prWait ? [[b.queue, b.prWait] as const] : []))));
+        this.batchNotes.set(new Map(batches.flatMap((b) => (b.note ? [[b.queue, b.note] as const] : []))));
+        this.briefs.set(
+          new Map(batches.flatMap((b) => b.steps.flatMap((s) => (s.brief ? [[s.step, s.brief] as const] : [])))),
+        );
         this.kept.set(new Map(batches.map((b) => [b.queue, b.steps])));
         this.frozenAt.set(new Map(batches.map((b) => [b.queue, Date.parse(b.frozen)])));
         this.agents.set(new Map(batches.flatMap((b) => (b.agent ? [[b.queue, b.agent] as const] : []))));
@@ -994,6 +1016,14 @@ export class RiverView {
     return formatDate(new Date(at).toISOString(), this.language()).time;
   }
   /** F-181-T40: a time today as its clock, a later one with its day too ("Tue 8 Dec 11:00"). */
+  private prWaitWords(w: PrWait): string {
+    return prWaitText(w, repoMark(this.repos(), w.repo).name, this.t());
+  }
+  /** F-178-T10: an owner step's face and its kind in words, "🧑‍🔧 to do", "🤔 to decide"; null for another kind. */
+  private ownerWords(kind: string | null): string | null {
+    const word = ownerKindWord(kind, this.t());
+    return word && `${ownerFace(kind)} ${word}`;
+  }
   private eta(at: number): string {
     const day = isoDay(at);
     return (day === isoDay(this.now) ? '' : dayLabel(day, this.language()) + ' ') + this.clock(at);
@@ -1012,6 +1042,10 @@ export class RiverView {
       const next = open[0];
       const at = next ? this.forecast().items.find((i) => i.id === next.id)?.start : undefined;
       const parts = [
+        // F-185-T12: the queue takes no new step while merging catches up, or while the count cannot be read.
+        ...(this.prWaits().has(b.queue) ? [this.prWaitWords(this.prWaits().get(b.queue)!)] : []),
+        // F-185-T07: the freeze's batch note, which the queue file used to hold.
+        ...(this.batchNotes().has(b.queue) ? [this.batchNotes().get(b.queue)!] : []),
         ...(now ? [t.rvRunStepNow.replace('{step}', refName(repos, now))] : []),
         ...(next && at !== undefined && at !== null
           ? [t.rvNoteNext.replace('{step}', refName(repos, next.id)).replace('{time}', this.clock(at))]
@@ -1071,6 +1105,8 @@ export class RiverView {
               // F-181-T40 (the mock): kind and state, hours and the forecast's expected finish ("code · to do ·
               // 1 h · ~01:00", its day named when not today); an owner step with no kind is an owner check.
               const kind = s.category ?? (s.owner ? 'owner-check' : null);
+              // F-178-T10: an owner step says its kind with its face (🧑‍🔧 to do, 🤔 to decide).
+              const face = s.owner ? this.ownerWords(s.ownerKind) : null;
               const end = this.forecast().items.find((i) => i.id === s.id)?.end;
               return {
                 id: refName(repos, s.id),
@@ -1086,7 +1122,7 @@ export class RiverView {
                   areaStyle: area,
                   // The owner's marks (owner 2026-12-10) in words on the card: an agent step waiting on one.
                   meta: [
-                    ...(kind ? [kinds[kind].toLocaleLowerCase(this.language())] : []),
+                    ...(face ? [face] : kind ? [kinds[kind].toLocaleLowerCase(this.language())] : []),
                     // F-166-T37: a done card says done in place of its waits, hours and finish, as the group panel.
                     ...(s.done
                       ? [t.rvBandDone]
@@ -1095,6 +1131,8 @@ export class RiverView {
                           ...(!s.owner && s.waitsOnOwner ? [t.rvBandWaitsOnOwner] : []),
                           ...(s.hours === null ? [] : [s.hours + ' h']),
                           ...(end === undefined ? [] : ['~' + this.eta(end)]),
+                          // F-185-T07: the step's brief from the freeze, on the running batch's card.
+                          ...(b.zone === 'running' && this.briefs().has(s.id) ? [this.briefs().get(s.id)!] : []),
                         ]),
                   ].join(' · '),
                 },
@@ -1254,6 +1292,8 @@ export class RiverView {
         ...(g.folded ? { count: g.steps.length } : {}),
         steps: g.steps.map((s) => {
           const repoId = s.id.slice(0, s.id.indexOf(':'));
+          // F-178-T10: an owner step says its kind with its face beside its hours (🧑‍🔧 to do, 🤔 to decide).
+          const face = s.owner ? this.ownerWords(s.ownerKind) : null;
           return {
             id: refName(repos, s.id),
             title: s.title,
@@ -1261,7 +1301,7 @@ export class RiverView {
             projectLabel: repoMark(repos, repoId).name,
             area: s.area,
             areaStyle: workGraphAreaStyle(s.area, this.areas()),
-            meta: s.hours === null ? undefined : s.hours + ' h',
+            meta: [...(face ? [face] : []), ...(s.hours === null ? [] : [s.hours + ' h'])].join(' · ') || undefined,
             owner: s.owner,
             dependsOn: this.dependencyLines() ? s.dependsOn.map((d) => refName(repos, d)) : [],
           };
