@@ -50,6 +50,7 @@ test('F-193-T02: a run is created from a validated plan, its pieces pending; an 
 test('F-193-T02: only the decision moves are allowed; a coder hands off before review; a verdict before it ends', () => {
   const { store } = fresh();
   const run = store.createRun({ sortieId: 's1', plan: { pieces: [piece('a'), piece('b', ['a'])] } });
+  store.setRunStatus(run, 'running');
   assert.throws(() => store.move(run, 'a', 'coding'), /a: pending → coding is not an allowed move/);
   assert.throws(() => store.move(run, 'b', 'queued'), /b waits for a/, 'queued only once every dependency is approved');
   store.move(run, 'a', 'queued');
@@ -77,6 +78,7 @@ test('F-193-T02: review rounds are bounded; a blocked or failed piece cancels it
     plan: { pieces: [piece('a'), piece('b', ['a']), piece('c', ['b']), piece('d')] },
     limits: { maxReviewRounds: 1 },
   });
+  store.setRunStatus(run, 'running');
   store.move(run, 'a', 'queued');
   store.move(run, 'a', 'coding');
   store.move(run, 'a', 'reviewing', { handoff: coderHandoff });
@@ -110,6 +112,7 @@ test('F-193-T02: run states move only as the decision says; completed only when 
 test('F-193-T02: handoffs are append-only and bounded', () => {
   const { db, store } = fresh();
   const run = store.createRun({ sortieId: 's1', plan: { pieces: [piece('a')] } });
+  store.setRunStatus(run, 'running');
   store.move(run, 'a', 'queued');
   store.move(run, 'a', 'coding');
   assert.throws(
@@ -121,6 +124,92 @@ test('F-193-T02: handoffs are append-only and bounded', () => {
   assert.deepEqual(store.handoffs(run, 'a')[0]!.artifactRefs, ['diff:1']);
   assert.throws(() => db.exec("UPDATE orchestration_handoffs SET summary='x'"), /handoffs are append-only/);
   assert.throws(() => db.exec('DELETE FROM orchestration_handoffs'), /handoffs are append-only/);
+});
+
+test('F-193-T02 review: a piece moves only while its run is running', () => {
+  const { store } = fresh();
+  const run = store.createRun({ sortieId: 's1', plan: { pieces: [piece('a')] } });
+  assert.throws(() => store.move(run, 'a', 'queued'), /a: the run is planned, not running/);
+  store.setRunStatus(run, 'running');
+  store.move(run, 'a', 'queued');
+  store.setRunStatus(run, 'blocked');
+  assert.throws(() => store.move(run, 'a', 'coding'), /a: the run is blocked, not running/);
+  assert.equal(status(store, run).a, 'queued');
+});
+
+test('F-193-T02 review: a cancelled or failed run cancels its open pieces; approved and stopped pieces stay', () => {
+  for (const end of ['cancelled', 'failed'] as const) {
+    const { store } = fresh();
+    const run = store.createRun({
+      sortieId: 's1',
+      plan: { pieces: [piece('a'), piece('b'), piece('c'), piece('d'), piece('e', ['a'])] },
+    });
+    store.setRunStatus(run, 'running');
+    for (const id of ['a', 'b', 'c', 'd']) store.move(run, id, 'queued');
+    store.move(run, 'a', 'coding');
+    store.move(run, 'a', 'reviewing', { handoff: coderHandoff });
+    store.move(run, 'a', 'approved', { handoff: verdict('approve') });
+    store.move(run, 'b', 'coding');
+    store.mutationStarted(run, 'b');
+    store.move(run, 'd', 'coding');
+    store.move(run, 'd', 'failed', { reason: 'uncertain_effect' });
+    store.setRunStatus(run, end);
+    assert.deepEqual(status(store, run), { a: 'approved', b: 'cancelled', c: 'cancelled', d: 'failed', e: 'cancelled' });
+    const b = store.run(run)!.chunks.find((c) => c.chunkId === 'b')!;
+    assert.equal(b.mutationStartedAt !== null, true, 'the started mutation stays on record');
+    assert.equal(store.run(run)!.chunks.find((c) => c.chunkId === 'd')!.reason, 'uncertain_effect');
+    assert.deepEqual(store.recover(), { reviews: [], queued: [], blocked: [] }, 'nothing is left for recovery');
+  }
+});
+
+test('F-193-T02 review: a blocked run resumes after an owner decision or is cancelled', () => {
+  const { store } = fresh();
+  const run = store.createRun({ sortieId: 's1', plan: { pieces: [piece('a'), piece('b')] } });
+  store.setRunStatus(run, 'running');
+  store.move(run, 'a', 'queued');
+  store.move(run, 'a', 'coding');
+  store.move(run, 'a', 'blocked', { reason: 'owner_decision_required' });
+  store.setRunStatus(run, 'blocked');
+  assert.throws(() => store.setRunStatus(run, 'completed'), /blocked → completed is not an allowed move/);
+  store.setRunStatus(run, 'running');
+  store.move(run, 'b', 'queued');
+  store.setRunStatus(run, 'blocked');
+  store.setRunStatus(run, 'cancelled');
+  assert.deepEqual(status(store, run), { a: 'blocked', b: 'cancelled' });
+  assert.equal(store.run(run)!.status, 'cancelled');
+});
+
+test('F-193-T02 review: a reason is one of the stop reasons, and only on blocked or failed', () => {
+  const { db, store } = fresh();
+  const run = store.createRun({ sortieId: 's1', plan: { pieces: [piece('a')] } });
+  store.setRunStatus(run, 'running');
+  assert.throws(
+    () => store.move(run, 'a', 'queued', { reason: 'owner_decision_required' }),
+    /a: only blocked and failed take a reason/,
+  );
+  store.move(run, 'a', 'queued');
+  store.move(run, 'a', 'coding');
+  assert.throws(
+    () => store.move(run, 'a', 'failed', { reason: 'bogus' as never }),
+    /a: a reason is one of review_budget_exhausted, owner_decision_required, uncertain_effect, interrupted_during_mutation, upstream_failed/,
+  );
+  assert.equal(status(store, run).a, 'coding');
+  assert.equal(store.run(run)!.chunks[0]!.reason, null);
+  assert.throws(() => db.exec("UPDATE orchestration_chunks SET reason='bogus'"), /CHECK constraint failed/);
+});
+
+// A blocked run (paused for the owner) with a piece left coding at a crash: recovery treats the piece as for a running
+// run, so it is not left coding when the owner resumes the run.
+test('F-193-T02 review: recovery also settles the pieces of a blocked run', () => {
+  const { store } = fresh();
+  const run = store.createRun({ sortieId: 's1', plan: { pieces: [piece('a')] } });
+  store.setRunStatus(run, 'running');
+  store.move(run, 'a', 'queued');
+  store.move(run, 'a', 'coding');
+  store.setRunStatus(run, 'blocked');
+  const out = store.recover();
+  assert.deepEqual(out.queued, [{ runId: run, chunkId: 'a' }]);
+  assert.equal(status(store, run).a, 'queued');
 });
 
 // A writer that dies mid-run (SIGKILL: no close, no cleanup) after committing each move; recovery then runs on a fresh
