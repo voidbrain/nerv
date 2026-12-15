@@ -11,7 +11,8 @@
     "Owner 2026-12-09: \"i ran update\" at that time, so the unresolved operation was a real nerv update in progress; the tests must not read the owner's journal",
     "2026-12-09 afternoon, again: 7 CLI tests (runtime, telegram, root-migration) failed in a records-only worktree with 'Lifecycle operation is unresolved'; the same files passed when rerun minutes later",
     "Owner 2026-12-09: the afternoon failure was a manual nerv update too, not an unknown writer. Cause, read in the code: guardLocalService (src/node-lifecycle-execution.ts) checks join(homedir(), '.nerv-lifecycle') for every CLI command (src/cli.ts:218), whatever data folder the command is given, so a test's temporary home still meets the owner's journal while an update holds it. CI machines have no ~/.nerv-lifecycle, so CI never fails; only local runs on the owner's Mac do",
-    "2026-12-15 (Queue RED, #1679): GitHub showed the sweep as conflicting with main; merged main (no conflict left)."
+    "2026-12-15 (Queue RED, #1679): GitHub showed the sweep as conflicting with main; merged main (no conflict left).",
+    "2026-12-15 (Queue RED, #1694): merged main; the ten steps #1679's sweep had closed already (B-273-T01, B-365-T01, B-371 to B-374, B-379, B-382, B-384, B-386-T02) keep main's closure text."
   ],
   "dependsOn": [],
   "resources": [

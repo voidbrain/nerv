@@ -348,6 +348,15 @@ export const methodSchemas = {
     additionalProperties: false,
   },
   'inbox.lastBrief': empty,
+  'inbox.notice': {
+    type: 'object',
+    required: ['sortieId', 'message'],
+    properties: {
+      sortieId: { type: 'string', minLength: 1, maxLength: 100 },
+      message: { type: 'string', minLength: 1, maxLength: 4000 },
+    },
+    additionalProperties: false,
+  },
   'alerts.ingest': {
     type: 'object',
     required: ['instance', 'language'],
