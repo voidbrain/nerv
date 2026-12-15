@@ -14,7 +14,8 @@ import { ThemeService } from '../theme.ts';
 import { WorkshopStatus } from '../workshop-status.ts';
 import { UsageRings } from '../usage-rings.ts';
 import { RunningAgents } from '../running-agents.ts';
-import { BxSpinner, BxStat } from '@voidbrain/bricks/components';
+import { BxSpinner, BxStat, BxToolbarOverflow } from '@voidbrain/bricks/components';
+import { NgTemplateOutlet } from '@angular/common';
 import { Panel } from '../ui.ts';
 import { ACCENTS, type Accent, type Theme, type ThemeSetting } from '../../../src/dashboard-theme.ts';
 import { UpdatePrompt } from '../update-prompt';
@@ -69,6 +70,8 @@ const ACCENT_KEY = {
   selector: 'nerv-dashboard',
   imports: [
     BxSpinner,
+    BxToolbarOverflow,
+    NgTemplateOutlet,
     RouterLink,
     SignIn,
     Panel,
@@ -147,7 +150,18 @@ const ACCENT_KEY = {
         <a routerLink="/">{{ t().simpleView }}</a>
         <a href="/dashboard/">{{ t().oldDashboard }}</a>
       </nav>
-      <div class="theme" role="group" [attr.aria-label]="t().themeLabel">
+      <!-- B-256-T03 (owner 2026-12-15, "fold into one Display menu"): on the Workshop the language, theme, mode and
+           colour controls sit in one Display menu (Bricks bx-toolbar-overflow), so the header keeps one line. -->
+      @if (workshop) {
+        <bx-toolbar-overflow class="ws-display" data-testid="ws-display" [label]="t().displayLabel">
+          <ng-container [ngTemplateOutlet]="display" />
+        </bx-toolbar-overflow>
+      } @else {
+        <div class="theme" role="group" [attr.aria-label]="t().themeLabel">
+          <ng-container [ngTemplateOutlet]="display" />
+        </div>
+      }
+      <ng-template #display>
         <nerv-language-control />
         <label
           >{{ t().themeLabel }}
@@ -184,7 +198,7 @@ const ACCENT_KEY = {
             CRT
           </button>
         }
-      </div>
+      </ng-template>
       <p class="clock" data-testid="dash-clock">
         <b>{{ clock().time }}</b>
         @if (build(); as b) {
@@ -415,6 +429,19 @@ const ACCENT_KEY = {
     }
     .clock b {
       font-variant-numeric: tabular-nums;
+    }
+    /* The Workshop's Display menu: its button on the header colours, its popover on the panel's (Bricks tokens mapped). */
+    .ws-display {
+      --bx-control-bg: transparent;
+      --bx-control-fg: var(--hdr-fg);
+      --bx-control-border: currentColor;
+      --bx-text: var(--text);
+      --bx-border: var(--border);
+      --bx-surface-raised: var(--panel2);
+      --bx-accent: var(--accent);
+    }
+    .ws-display label {
+      color: var(--text);
     }
     .theme {
       display: flex;
