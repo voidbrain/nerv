@@ -107,20 +107,26 @@ describe('B-118 test timing reporter', () => {
     assert.equal(res.status, 0, res.stderr);
     assert.equal(res.stdout, '', 'the reporter itself prints nothing');
     const { done, unfinished, end } = summarize(readFileSync(f.log, 'utf8'));
+    // B-280: slowest first by the measured times, never by which file the test meant to be slow: a loaded host
+    // starts any file late.
+    assert.deepEqual(done.map((d) => [d.file.split('/').pop(), d.result]).sort(), [
+      ['late.test.mjs', 'pass'],
+      ['quick.test.mjs', 'pass'],
+      ['slow.test.mjs', 'pass'],
+    ]);
     assert.deepEqual(
-      done.map((d) => [d.file.split('/').pop(), d.result]),
-      [
-        ['slow.test.mjs', 'pass'],
-        ['quick.test.mjs', 'pass'],
-      ],
+      done.map((d) => d.seconds),
+      done.map((d) => d.seconds).sort((a, b) => b - a),
     );
-    assert.ok(done[0].seconds >= 0.3, `slow file took ${done[0].seconds} s`);
+    const slow = done.find((d) => d.file.endsWith('slow.test.mjs'));
+    assert.ok(slow && slow.seconds >= 0.3, `slow file took ${slow?.seconds} s`);
     assert.deepEqual(unfinished, []);
     assert.equal(typeof end, 'number');
 
     const printed = spawnSync(process.execPath, ['tools/test-timing-reporter.mjs', f.log], { encoding: 'utf8' });
-    assert.match(printed.stdout, /^2 files finished; .* wall \d+ s\.\n/);
-    assert.match(printed.stdout, /s {2}.*slow\.test\.mjs\n.*quick\.test\.mjs/);
+    assert.match(printed.stdout, /^3 files finished; .* wall \d+ s\.\n/);
+    const order = done.map((d) => d.file.split('/').pop()?.replace(/\./g, '\\.')).join('\\n.*');
+    assert.match(printed.stdout, new RegExp('s {2}.*' + order));
   });
 
   it('names the file that never finished when the run is stopped from outside', async () => {

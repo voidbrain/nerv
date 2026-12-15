@@ -125,6 +125,8 @@ test('F-133: with no device a brief goes to Telegram at once, as before', async 
   try {
     const notice = t.store.addBrief('Update 5d6e7f8 applied.');
     await until(() => t.telegrams('Update 5d6e7f8 applied.') === 1);
+    // B-280: the send is recorded once the bot has answered; wait for the record, not for the bot's count.
+    await until(() => t.store.deliveryState(notice.id).telegram?.state === 'sent');
     assert.deepEqual(Object.keys(t.store.deliveryState(notice.id)), ['telegram'], 'push off: Telegram only');
     assert.equal(t.push.received.length, 0);
   } finally {
