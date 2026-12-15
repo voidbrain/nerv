@@ -22,6 +22,8 @@ export interface CodingJobAgentOutput {
   costUsd: number;
   /** F-090-T14: the agent stopped at its usage or session limit (Claude). */
   limit?: { sessionId: string; resetAt: number };
+  /** B-383: an API-credit run with no result: the reservation it left unsettled. */
+  unsettledUsd?: number;
 }
 
 export type CodingJobAgentRunner = (
@@ -31,6 +33,15 @@ export type CodingJobAgentRunner = (
   /** F-090-T10: the agent's output as it comes, for the live view. */
   onOutput?: (chunk: string) => void,
 ) => Promise<CodingJobAgentOutput>;
+
+/** B-383: a runner failure that still knows what the run spent (an API-credit job counts it at the proxy). */
+export class CodingAgentError extends Error {
+  readonly spend: CodingJobResult['spend'];
+  constructor(message: string, spend: CodingJobResult['spend']) {
+    super(message);
+    this.spend = spend;
+  }
+}
 
 export interface CodingJobResult {
   status: 'completed' | 'cancelled' | 'failed';
@@ -45,6 +56,8 @@ export interface CodingJobResult {
   spend: {
     tokens: number;
     costUsd: number;
+    /** B-383: the API-credit reservation a run with no result left in place (its cost is not known for sure). */
+    unsettledUsd?: number;
   };
   limit?: { sessionId: string; resetAt: number };
 }
@@ -187,11 +200,13 @@ export function jobGitDirs(worktreePath: string): { repoPath: string; common: st
 }
 
 /**
- * B-390: the environment for git about a coding job's worktree (status, diff, ls-files, log), as on the push path
- * (B-376): its Git folders are named outright, so a `.git` file or `commondir` the job wrote is not followed, and no
- * fsmonitor, hook, signing or submodule runs. Run it with the worktree as the working directory.
+ * B-390, B-383: the one environment for git about a coding job's worktree (status, diff, ls-files, log, the WIP commit),
+ * as on the push path (B-376): its Git folders are named outright, so a `.git` file or `commondir` the job wrote is not
+ * followed; a repository that reads per-worktree config, which the job could write, is refused; no fsmonitor, hook,
+ * signing or submodule runs; and only PATH and HOME come from NERV's environment. Run it with the worktree as the
+ * working directory.
  */
-export function jobWorktreeGitEnv(worktreePath: string, base: NodeJS.ProcessEnv = gitCommandEnv()): NodeJS.ProcessEnv {
+export function jobWorktreeGitEnv(worktreePath: string): NodeJS.ProcessEnv {
   const { repoPath, admin } = jobGitDirs(worktreePath);
   const gitdir = join(admin, 'gitdir');
   if (
@@ -200,8 +215,9 @@ export function jobWorktreeGitEnv(worktreePath: string, base: NodeJS.ProcessEnv 
     realpathSync.native(dirname(readFileSync(gitdir, 'utf8').trim())) !== realpathSync.native(worktreePath)
   )
     throw new Error(`${worktreePath} is not a worktree of ${repoPath}.`);
+  const { PATH, HOME } = gitCommandEnv();
   return withGitConfig(
-    { ...repositoryGitEnv(repoPath, base), GIT_DIR: admin, GIT_WORK_TREE: resolve(worktreePath) },
+    { ...repositoryGitEnv(repoPath, { PATH, HOME }), GIT_DIR: admin, GIT_WORK_TREE: resolve(worktreePath) },
     {
       'core.hooksPath': '/dev/null',
       'core.untrackedCache': 'false',
@@ -338,21 +354,12 @@ export function pushBranchAndOpenPr(
 }
 
 function summarizeWorktreeDiff(worktreePath: string): string {
-  // B-390: git about the job never follows the Git folders the job could rewrite.
-  const run = (args: string[]) =>
-    execFileSync('git', args, {
-      cwd: worktreePath,
-      stdio: ['ignore', 'pipe', 'ignore'],
-      encoding: 'utf8',
-      env: jobWorktreeGitEnv(worktreePath),
-    }).trim();
   try {
-    const diffStat = run(['diff', '--stat']);
-    const untracked = run(['status', '--short']);
-    return [diffStat, untracked].filter(Boolean).join('\n') || '(no changes)';
-  } catch {
-    // B-392: after NERV refused a job's commits, its index names objects the repository does not have.
-    return '(no diff: git could not read the worktree)';
+    const run = worktreeGit(worktreePath);
+    return [run('diff', '--stat'), run('status', '--short')].filter(Boolean).join('\n') || '(no changes)';
+  } catch (e) {
+    // B-392: after NERV refused a job's commits, its index may name objects the repository does not have.
+    return `(no diff summary: ${e instanceof Error ? e.message.split('\n')[0] : String(e)})`;
   }
 }
 
@@ -415,6 +422,44 @@ function freshDefaultRef(repoPath: string, defaultBranch: string): string {
     env: gitCommandEnv(),
   });
   return `origin/${defaultBranch}`;
+}
+
+/** B-383: git in a job's worktree after the agent ran, through the one job environment (`jobWorktreeGitEnv`). */
+function worktreeGit(worktreePath: string): (...args: string[]) => string {
+  const env = jobWorktreeGitEnv(worktreePath);
+  return (...args) => execFileSync('git', args, { cwd: worktreePath, encoding: 'utf8', stdio: 'pipe', env }).trim();
+}
+
+/**
+ * B-383: a run that failed after it began (a timeout, an SDK error) keeps its work: whatever the agent left uncommitted
+ * is committed on the job branch as work in progress, never pushed. Returns what the job's detail says about it.
+ * B-392: the job's HEAD is detached for the run and NERV has moved the branch to it (`adoptJobCommits`), so the WIP
+ * commit is made only when HEAD is still detached at the branch's tip, and the branch moves to it only from that tip.
+ */
+function keepWork(worktreePath: string, branch: string, timedOut: boolean): string {
+  const where = `branch ${branch}, worktree ${worktreePath}`;
+  const message = `WIP: job ${timedOut ? 'timed out' : 'failed'}`;
+  try {
+    const run = worktreeGit(worktreePath);
+    // The admin folder's HEAD is the agent's to write as well: a HEAD that names a branch, or a commit NERV refused to
+    // adopt, gets no WIP commit.
+    const tip = run('rev-parse', '--verify', '--end-of-options', `refs/heads/${branch}^{commit}`);
+    let attached = true;
+    try {
+      run('symbolic-ref', '-q', 'HEAD');
+    } catch {
+      attached = false;
+    }
+    if (attached || run('rev-parse', '--verify', 'HEAD^{commit}') !== tip) throw new Error(`HEAD is not ${branch}`);
+    if (!run('status', '--porcelain')) return `No uncommitted work was left (${where}).`;
+    run('add', '-A');
+    run('commit', '--no-verify', '-q', '-m', message);
+    run('update-ref', `refs/heads/${branch}`, run('rev-parse', 'HEAD'), tip);
+    return `The work in progress is committed as "${message}" (${where}); nothing was pushed.`;
+  } catch (e) {
+    const why = e instanceof Error ? e.message.split('\n')[0] : String(e);
+    return `The work in progress could not be committed (${why}): it stays uncommitted in ${where}.`;
+  }
 }
 
 /**
@@ -494,7 +539,11 @@ export async function runCodingJobInWorktree(
       branch,
       diffSummary: summarizeWorktreeDiff(worktreePath),
       testResult: { passed: out.testPassed, summary: out.testSummary },
-      spend: { tokens: out.tokens, costUsd: out.costUsd },
+      spend: {
+        tokens: out.tokens,
+        costUsd: out.costUsd,
+        ...(out.unsettledUsd === undefined ? {} : { unsettledUsd: out.unsettledUsd }),
+      },
       ...(out.limit ? { limit: out.limit } : {}),
     };
   } catch (err) {
@@ -506,17 +555,22 @@ export async function runCodingJobInWorktree(
         branch,
         diffSummary: summarizeWorktreeDiff(worktreePath),
         testResult: { passed: false, summary: 'Cancelled; worktree preserved for inspection' },
-        spend: { tokens: 0, costUsd: 0 },
+        spend: err instanceof CodingAgentError ? err.spend : { tokens: 0, costUsd: 0 },
       };
     }
+    const why = err instanceof Error ? err.message : String(err);
+    const diffSummary = summarizeWorktreeDiff(worktreePath);
     return {
       status: 'failed',
       repoId: repo.id,
       worktreePath,
       branch,
-      diffSummary: summarizeWorktreeDiff(worktreePath),
-      testResult: { passed: false, summary: err instanceof Error ? err.message : String(err) },
-      spend: { tokens: 0, costUsd: 0 },
+      diffSummary,
+      testResult: {
+        passed: false,
+        summary: `${why}. ${keepWork(worktreePath, branch, /timed out after \d+ ms/.test(why))}`,
+      },
+      spend: err instanceof CodingAgentError ? err.spend : { tokens: 0, costUsd: 0 },
     };
   } finally {
     options.signal?.removeEventListener('abort', onAbort);

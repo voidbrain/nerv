@@ -35,7 +35,9 @@ requests once that cost reaches its budget. The credit covers the Agent SDK but 
 Code CLI (2026-12-13). Each job stops at `apiCredit.jobUsd` and no job starts past `apiCredit.dayUsd` for the owner's
 day (config.json; default $1 and $5), with the reason in words. A job reserves its budget for the day when it starts
 and settles to the proxy's count; a job with no result (cancel, timeout, SDK error) keeps the reservation unless the
-proxy counted more. The SDK's `maxBudgetUsd` and the proxy both check the budget before a model call and count after
+proxy counted more, marked unsettled with the proxy's count beside it (`api_credit_spend.counted_usd`, `settled = 0`;
+B-383): a call cut mid-stream may cost more than was counted, so the day cap keeps the reservation, and the job's
+detail (`nerv eva jobs`, the end of its output in the job view) names the counted cost and the unsettled reservation. The SDK's `maxBudgetUsd` and the proxy both check the budget before a model call and count after
 it, so a job can pass its cap by the cost of the calls it has in flight (one, unless it makes several at once). A stream
 cut before its last event counts only the output tokens reported so far.
 
@@ -60,8 +62,16 @@ Adopted 2026-12-14 (B-375-T01, design review before code). The first API-credit 
 its first Bash call: every command the owner's user allow rules do not allow was denied, so it could not run the tests
 or commit.
 
-**Who commits.** The agent commits its change on the job branch (as "What a job is" above says). NERV never commits for
-it and the agent never pushes: NERV pushes the branch and opens the PR only through the approved `coding.push_pr` card.
+**Who commits.** The agent commits its change on the job branch (as "What a job is" above says). NERV commits for it
+only when a run fails after it began (any agent's timeout, an SDK error; B-383): whatever is left uncommitted is
+committed on the job branch as "WIP: job timed out" (or "WIP: job failed"), and the job's detail names the branch and
+the worktree; a cancelled job's worktree is left as it is. That commit, and the diff summary NERV reads after every run,
+run git against the repository's own Git folders (`GIT_DIR`, `GIT_COMMON_DIR`: the checkout's `.git` folder, named
+outright as B-376's push does, never found through git, which follows a planted `commondir`), never the ones the
+worktree's `.git` file or a `commondir` name (the job can write both), with no hook, fsmonitor, submodule recursion or
+signing and only PATH and HOME (one helper, `jobWorktreeGitEnv`, with every other git call about a job); a repository
+with `extensions.worktreeConfig` is refused, and NERV commits only when the job's HEAD is still detached at the branch
+tip NERV adopted after the run (B-392), then moves the branch from that tip to the WIP commit. The agent never pushes: NERV pushes the branch and opens the PR only through the approved `coding.push_pr` card.
 The two Claude runners give the agent these rules with the system prompt (`JOB_RULES`); the task prompt stays as it is
 (F-128-T01). A job fetches `origin` first and starts from `origin/<default>` (B-374); when the fetch fails the job
 fails before the agent starts, never from a stale branch. The push and `gh pr create` never run in the job's worktree (B-376): the job can write its files and its `.git` file, and a commit writes in the common Git folder. They run in the repository's own checkout with its Git folder named outright (`GIT_DIR`/`GIT_COMMON_DIR`, so a planted `commondir` is ignored) and no fsmonitor, so the pre-push hook and the push guard it runs are the checkout's, on the default branch. A repository with `extensions.worktreeConfig` is refused, since the job could write the config it reads, and so is a checkout whose `.git` is a file (a linked worktree), whose Git folder could not be named without following it; `diff.ignoreSubmodules=all` keeps git from running a submodule the job wrote into the index. Every other git call about a job (the diff summary, the job view's diff and file list) names the job's Git folders the same way (`jobWorktreeGitEnv`: `GIT_DIR` is `<repo>/.git/worktrees/job-<id>`, found from the layout and checked against its `gitdir`) with no hooks, fsmonitor, untracked cache or signing; the job view diffs the branch NERV pushes, `refs/heads/coding/<id>`, never the worktree's `HEAD`, which the job can move; `gh` for the job view and the approve card runs in the checkout (B-390).
@@ -147,7 +157,8 @@ Read, Glob and Grep outside the worktree: B-377 (since B-385 no owner allow rule
 - Environment: an allowlist (`PATH`, `HOME`, `LANG`, the agent's own config variables); NERV's own secrets and
   variables are not passed.
 - Limits per job: wall clock (default 30 min), the Claude dollar limit (default 2 USD), and the per-model concurrency
-  budget (`src/model-budget.ts`). Cancel kills the process tree; a timeout is a result, not a retry.
+  budget (`src/model-budget.ts`). Cancel kills the process tree; a timeout is a result, not a retry. A timed-out job
+  keeps its work as a WIP commit on its branch (B-383); asking for changes continues on that branch.
 - A session limit (the agent reports its plan limit) hands the job to the F-090-T04 resume path once, never a loop:
   the same session limited again, or a resumed run limited again, is Needs attention (F-090-T14).
 - A job on a local model holds a lease on that model for its whole run, written in NERV's SQLite; the brain counts it
