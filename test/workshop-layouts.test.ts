@@ -277,3 +277,59 @@ describe('F-164-T06 collapsed columns and lanes', () => {
     assert.ok(lane.height <= m.recaps[0]!.height, 'one block high');
   });
 });
+
+// F-198-T03 (owner 2026-12-09): Kanban rows, the Treemap and the Tree group by macro-area beside project and area; a
+// step with no macro-area stands under "unmapped". Neutral invented data.
+describe('F-198-T03 grouping by macro-area', () => {
+  const M1 = node('alpha:F-001-T01', { macroArea: 'ui-bricks' });
+  const M2 = node('beta:F-010-T01', { macroArea: 'ui-bricks', remainingHours: 4 });
+  const M3 = node('alpha:F-002-T01', { macroArea: 'index-planning', areas: ['docs'] });
+  const M4 = node('gamma:F-020-T01');
+  const ALL = [M1, M2, M3, M4];
+  const IDS = ALL.map((n) => n.id);
+
+  it('rows by macro-area in queue order, a step with none under unmapped', () => {
+    const m = layoutMatrix(ALL, [], IDS, 'macro', 'state', RUNNING);
+    assert.deepEqual(
+      m.heads.filter((h) => h.kind === 'row').map((h) => h.key),
+      ['ui-bricks', 'index-planning', 'unmapped'],
+    );
+  });
+
+  it('a treemap by macro-area opens a macro-area to its projects, then areas, records and steps', () => {
+    const top = layoutTreemap(ALL, 800, 400, [], 'hours', 'macro');
+    assert.deepEqual(top.heads.map((h) => `${h.kind} ${h.key}`).sort(), [
+      'macro index-planning',
+      'macro ui-bricks',
+      'macro unmapped',
+    ]);
+    const projects = layoutTreemap(ALL, 800, 400, ['ui-bricks'], 'hours', 'macro');
+    assert.deepEqual(projects.heads.map((h) => `${h.kind} ${h.key}`).sort(), ['project alpha', 'project beta']);
+    const areas = layoutTreemap(ALL, 800, 400, ['ui-bricks', 'alpha'], 'hours', 'macro');
+    assert.deepEqual(
+      areas.heads.map((h) => `${h.kind} ${h.key}`),
+      ['area alpha:core'],
+    );
+    const steps = layoutTreemap(ALL, 800, 400, ['ui-bricks', 'alpha', 'alpha:core', 'alpha:F-001'], 'hours', 'macro');
+    assert.deepEqual(
+      steps.nodes.map((p) => p.node.id),
+      ['alpha:F-001-T01'],
+    );
+    // By project (the default) the levels stay project › area › record.
+    assert.deepEqual(
+      layoutTreemap(ALL, 800, 400, ['alpha']).heads.map((h) => h.kind),
+      ['area', 'area'],
+    );
+  });
+
+  it('colours a macro-area box by category from its steps, and by area from the area level under it', () => {
+    assert.equal(treemapColourKey('project', { kind: 'macro', key: 'ui-bricks' }, []), null);
+    assert.equal(treemapColourKey('area', { kind: 'macro', key: 'ui-bricks' }, []), null);
+    assert.equal(
+      treemapColourKey('area', { kind: 'record', key: 'alpha:F-001' }, ['ui-bricks', 'alpha', 'alpha:core']),
+      'core',
+    );
+    const coded = [node('alpha:F-001-T01', { macroArea: 'ui-bricks', category: 'code' })];
+    assert.equal(treemapColourKey('category', { kind: 'macro', key: 'ui-bricks' }, [], coded), 'code');
+  });
+});

@@ -1,6 +1,5 @@
 // F-073: NERV owns native evaluation semantics; Gauntlet owns the evidence contract.
-import {readFileSync} from 'node:fs';
-import {resolve} from 'node:path';
+import {readFileSync,realpathSync} from 'node:fs';
 import {fileURLToPath} from 'node:url';
 import {hash,writeEvidence} from '@voidbrain/gauntlet-protocol';
 import {run,readSuite} from './evaluate.mjs';
@@ -25,7 +24,8 @@ export async function execute(group,out){
  writeEvidence(out,evidence);
  return {passed:evidence.results.every(x=>x.status==='passed'),native:result.path};
 }
-if(process.argv[1]&&resolve(process.argv[1])===adapter){
+const direct=(()=>{try{return realpathSync(fileURLToPath(import.meta.url))===realpathSync(process.argv[1]??'');}catch{return false;}})();
+if(direct){
  try{const args=process.argv.slice(2);if(args.length!==2||!/^--group=[a-z-]+$/.test(args[0])||!args[1].startsWith('--out='))throw Error('Use --group=ID --out=new.json');await execute(args[0].slice(8),args[1].slice(6));}
  catch{console.error('NERV Gauntlet adapter failed; inspect private native evaluation evidence.');process.exitCode=1;}
 }
