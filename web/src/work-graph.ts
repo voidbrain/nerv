@@ -2060,7 +2060,7 @@ function readRiverLines(): boolean {
       min-width: 0;
     }
     /* The done steps Show done hides, counted in the Done column head with the switch in place: on its own line under
-       the column's name, so the name stays whole (B-391). */
+       the column's name, so the name stays whole. */
     .wg-done-hidden {
       flex-basis: 100%;
       display: inline-flex;
@@ -2796,7 +2796,7 @@ function readRiverLines(): boolean {
       align-items: center;
       gap: 4px;
     }
-    /* F-197-T02: the row a dragged Tree row would land on. */
+    /* The row a dragged Tree row would land on. */
     .wg-tree-row.wg-drop {
       outline: 2px dashed var(--accent);
       outline-offset: -2px;
