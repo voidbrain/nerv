@@ -116,6 +116,46 @@ describe('F-090-T14 session-limit hand-off', () => {
     assert.match(notes.at(-1)!, new RegExp(`^${NEEDS_ATTENTION}`));
   });
 
+  it('F-221-T01: a job’s end carries its cause: a self-resuming limit, a limit again, a stop, a runner error', async () => {
+    const { repo, store } = sample();
+    const ends: { reason: string; end: { cause?: string; resetAt?: string } }[] = [];
+    const resetAt = Date.now() + 3_600_000;
+    let behave: 'limit' | 'stop' | 'missing' | 'crash' = 'limit';
+    store.codingJobs = new CodingJobs({
+      db: store.db,
+      allowlist: () => [{ id: 'sample', localPath: repo, defaultBranch: 'main' }],
+      runnerFor: () => async (_wt, _prompt, signal) => {
+        if (behave === 'missing') throw new Error('setup: claude is not installed or not on PATH (claude)');
+        if (behave === 'crash') throw new Error('claude exit 1: invented crash');
+        if (behave === 'stop')
+          await new Promise((resolve) => signal?.addEventListener('abort', resolve, { once: true }));
+        return {
+          testPassed: false,
+          testSummary: 'tests fail ENOENT fixture',
+          tokens: 1,
+          costUsd: 0,
+          ...(behave === 'limit' ? { limit: { sessionId: 'sess-def456', resetAt } } : {}),
+        };
+      },
+      notify: () => {},
+      sessionLimits: store.sessionLimits,
+      onJobEnd: (_id, _state, reason, end) => ends.push({ reason, end: end ?? {} }),
+    });
+    const sortie = store.ledger.openSortie('owner', 'x', 'trusted');
+    const run = async (b: typeof behave) => {
+      behave = b;
+      const job = store.codingJobs!.start({ repoId: 'sample', agent: 'claude', prompt: 'p' }, sortie);
+      if (b === 'stop') setTimeout(() => store.codingJobs!.stop(job.jobId), 50);
+      await store.codingJobs!.settled(job.jobId);
+      return ends.at(-1)!.end;
+    };
+    assert.deepEqual(await run('limit'), { cause: 'session-resume', resetAt: new Date(resetAt).toISOString() });
+    assert.deepEqual(await run('limit'), { cause: 'quota', resetAt: new Date(resetAt).toISOString() });
+    assert.equal((await run('stop')).cause, 'cancelled');
+    assert.equal((await run('missing')).cause, 'runner-missing');
+    assert.equal((await run('crash')).cause, 'crash');
+  });
+
   it('a resumed session that hits the limit again is reported as needing attention', () => {
     const intent = {
       id: 'i1',

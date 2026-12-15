@@ -59,6 +59,8 @@ export interface CodingJobResult {
     unsettledUsd?: number;
   };
   limit?: { sessionId: string; resetAt: number };
+  /** F-221-T01: a failed run's runner error (what the runner threw), apart from the agent's own summary. */
+  error?: string;
 }
 
 export interface CodingJobPushRequest {
@@ -386,6 +388,7 @@ export async function runCodingJobInWorktree(
         summary: `${why}. ${keepWork(repoPath, worktreePath, branch, /timed out after \d+ ms/.test(why))}`,
       },
       spend: err instanceof CodingAgentError ? err.spend : { tokens: 0, costUsd: 0 },
+      error: why,
     };
   } finally {
     options.signal?.removeEventListener('abort', onAbort);
