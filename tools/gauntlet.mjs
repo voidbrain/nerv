@@ -819,7 +819,14 @@ async function all(options, { profile, execute, limitsFor, maxAgeDays, intended 
   };
 }
 
-if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+const direct = (() => {
+  try {
+    return realpathSync(fileURLToPath(import.meta.url)) === realpathSync(process.argv[1] ?? '');
+  } catch {
+    return false;
+  }
+})();
+if (direct) {
   const command = process.argv[2];
   try {
     const result = await main();

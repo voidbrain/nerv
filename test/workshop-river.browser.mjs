@@ -320,11 +320,24 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           // B-338 (owner 2026-12-12, ten › marks and no step on every batch card): each band lists its open steps as
           // step cards (project, ID, title), never a bare row of icons; its done steps are counted on its meter line.
           // The Steps toggle on a queue head folds that queue's batches to their count; kept on this device.
+          // 🧱 Bricks 0.34.0 (F-033-T26, NERV:F-181-T33's approved mock): a stacked band shows at most 4 open steps as
+          // cards and folds the rest into "+ N more"; every step card stays in the band, folded or open.
           const cards = (b) =>
-            `[...${river}.querySelectorAll('[data-batch-id="${b}"] .bx-bb-stack > bx-step-card')].map((c) => c.innerText.replace(/\\s+/g, ' ').trim())`;
+            `[...${river}.querySelectorAll('[data-batch-id="${b}"] .bx-bb-stack bx-step-card')].map((c) => c.textContent.replace(/\\s+/g, ' ').trim())`;
           await until(
-            `${river}.querySelectorAll('[data-batch-id="q1-b1"] .bx-bb-stack > bx-step-card').length === 9`,
+            `${river}.querySelectorAll('[data-batch-id="q1-b1"] .bx-bb-stack bx-step-card').length === 9`,
             5000,
+          );
+          assert.equal(
+            await evaluate(`${river}.querySelectorAll('[data-batch-id="q1-b1"] .bx-bb-stack > bx-step-card').length`),
+            4,
+            'four open steps as cards, the rest folded',
+          );
+          assert.match(
+            await evaluate(
+              `${river}.querySelector('[data-batch-id="q1-b1"] .bx-bb-stack > bx-disclosure').textContent.replace(/\\s+/g, ' ')`,
+            ),
+            /\+ 5 /,
           );
           assert.equal(await evaluate(`${river}.querySelectorAll('.bx-bb-steps').length`), 0, 'no bare icon row');
           const q1 = await evaluate(cards('q1-b1'));
@@ -363,8 +376,9 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           await evaluate(`${all}.click()`);
           await until(`${stackOf(1)}.getAttribute('aria-pressed') === 'true'`, 5000);
 
-          // F-181-T24: a stacked band's step card opens that step's task panel (🧱 Bricks:B-041 passes its click on).
-          const stacked = `[...${river}.querySelectorAll('[data-batch-id="q2-b1"] .bx-bb-stack > bx-step-card')].at(-1)`;
+          // F-181-T24: a stacked band's step card opens that step's task panel (🧱 Bricks:B-041 passes its click on); an
+          // open card, since 🧱 Bricks 0.34.0 folds a queued band's cards (F-033-T26).
+          const stacked = `[...${river}.querySelectorAll('[data-batch-id="q1-b1"] .bx-bb-stack > bx-step-card')].at(-1)`;
           const stackedId = await evaluate(`${stacked}.querySelector('button').innerText.match(/F-\\d+-T\\d+/)[0]`);
           await evaluate(`${stacked}.querySelector('button').click()`);
           await until(
