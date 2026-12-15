@@ -4,7 +4,7 @@
   "parent": "B-426",
   "title": "Add a timestamp per spend row and a test that the day cap refuses a job past it (failing first)",
   "goal": "Add a timestamp per spend row and a test that the day cap refuses a job past it (failing first)",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Each api_credit_spend row records when it was written; a test with a fake SDK shows a job refused with the day-cap reason once the day's spend reaches dayUsd, written to fail first"
   ],
