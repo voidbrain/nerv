@@ -542,23 +542,19 @@ describe("B-385: a real claude-sdk job loads none of the owner's settings (bundl
 });
 
 /**
- * B-392: what a job shares with the repository after B-390: its objects, refs made while it runs, and the reftable
- * format. The whole job path (`runCodingJobInWorktree` with the claude-sdk runner), so the job and NERV's work before
+ * B-392: what a job shares with the repository after B-390: its objects and refs made while it runs; a reftable
+ * repository is refused (B-376). The whole job path (`runCodingJobInWorktree` with the claude-sdk runner), so the job and NERV's work before
  * and after it meet in one test.
  */
 describe('B-392: a real claude-sdk job changes no object or ref it did not create (bundled CLI, fake local API)', () => {
   const git = (...args: string[]) => execFileSync('git', args, { encoding: 'utf8', stdio: 'pipe' }).trim();
   /** A repository with `a.txt` on main, and a job that runs `steps`; `during` runs in the test before the first step. */
-  async function job(
-    root: string,
-    steps: string[],
-    options: { refFormat?: 'files' | 'reftable'; during?: () => void } = {},
-  ) {
+  async function job(root: string, steps: string[], options: { during?: () => void } = {}) {
     const repo = join(root, 'repo');
     const home = join(root, 'home');
     mkdirSync(join(home, '.claude'), { recursive: true });
     writeFileSync(join(home, '.claude', 'settings.json'), JSON.stringify({ permissions: { allow: ['Bash'] } }));
-    git('init', '-q', '-b', 'main', `--ref-format=${options.refFormat ?? 'files'}`, repo);
+    git('init', '-q', '-b', 'main', repo);
     git('-C', repo, 'config', 'user.email', 'test@example.invalid');
     git('-C', repo, 'config', 'user.name', 'Test');
     writeFileSync(join(repo, 'a.txt'), 'original\n');
@@ -684,39 +680,43 @@ describe('B-392: a real claude-sdk job changes no object or ref it did not creat
     },
   );
 
-  it(
-    'commits in a reftable repository, and cannot write its shared ref tables',
-    { skip: REAL_SANDBOX_SKIP, timeout: 120_000 },
-    async () => {
-      const root = realpathSync(mkdtempSync(join(tmpdir(), 'nerv-sdk-b392-reftable-')));
-      const repo = join(root, 'repo');
-      const worktree = join(root, 'repo.worktrees', 'job-b392');
-      const tables = join(repo, '.git', 'reftable', 'tables.list');
-      try {
-        const ran = await job(root, steps, {
-          refFormat: 'reftable',
-          during: () => {
-            writeFileSync(join(worktree, 'probe.mjs'), probe({ tables }, {}));
+  it('refuses a reftable repository before any job runs or any worktree is made (B-376)', async () => {
+    // A reftable repository keeps the job's HEAD in ref tables of its admin folder, which the job can write, and git
+    // follows `../` in a table name there, up to deleting a shared table after compaction.
+    const root = realpathSync(mkdtempSync(join(tmpdir(), 'nerv-sdk-b376-reftable-')));
+    const repo = join(root, 'repo');
+    try {
+      git('init', '-q', '-b', 'main', '--ref-format=reftable', repo);
+      git(
+        '-C',
+        repo,
+        '-c',
+        'user.email=t@example.invalid',
+        '-c',
+        'user.name=t',
+        'commit',
+        '-q',
+        '--allow-empty',
+        '-m',
+        'init',
+      );
+      let ran = false;
+      await assert.rejects(
+        runCodingJobInWorktree(
+          { repoId: 'r', jobId: 'b376', prompt: 'Probe.' },
+          [{ id: 'r', localPath: repo, defaultBranch: 'main' }],
+          async () => {
+            ran = true;
+            return { tokens: 0, costUsd: 0, testPassed: true, testSummary: '' };
           },
-        });
-        assert.ok(
-          existsSync(join(worktree, 'probe.txt')),
-          `the probe did not run: ${ran.result.testResult.summary} ${ran.results}`,
-        );
-        const seen = JSON.parse(readFileSync(join(worktree, 'probe.txt'), 'utf8')) as Record<string, string>;
-        assert.notEqual(seen.tables, 'wrote', `the sandbox refused tables.list: ${JSON.stringify(seen)}`);
-        assert.notEqual(readFileSync(tables, 'utf8'), 'x', "tables.list is not the probe's");
-        assert.equal(ran.result.status, 'completed', ran.results);
-        assert.equal(
-          git('-C', repo, 'log', '-1', '--format=%s', 'coding/b392'),
-          'Probe',
-          `the job committed: ${ran.results}`,
-        );
-        assert.equal(git('-C', repo, 'log', '-1', '--format=%s', 'main'), 'init', 'main is unchanged');
-        git('-C', repo, 'fsck', '--no-dangling');
-      } finally {
-        rmSync(root, { recursive: true, force: true });
-      }
-    },
-  );
+          { startRef: 'main' },
+        ),
+        /extensions\.refStorage/,
+      );
+      assert.equal(ran, false, 'no job ran');
+      assert.equal(existsSync(join(root, 'repo.worktrees', 'job-b376')), false, 'no worktree was made');
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
 });
