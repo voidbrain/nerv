@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "B-423",
+  "kind": "bug",
+  "title": "A reorder from the Order tab fails at gh pr create: the service's gh is not signed in",
+  "priority": "P2",
+  "opened": "2026-12-15",
+  "reviewed": "2026-12-15"
+}

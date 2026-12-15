@@ -1,0 +1,37 @@
+{
+  "version": 1,
+  "id": "B-423-T01",
+  "parent": "B-423",
+  "title": "Name why gh is not signed in from the service and fix it, failing test first",
+  "goal": "Name why gh is not signed in from the service and fix it, failing test first",
+  "status": "planned",
+  "acceptance": [
+    "A test that fails first reproduces the service's gh environment; an approved reorder from the live service opens its coordinator PR; a gh that is not signed in keeps its plain sign-in message"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "2 h agent",
+    "basis": "Estimated 2026-12-15 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-15",
+    "agentHours": 2
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "backlog-integration"
+  ]
+}

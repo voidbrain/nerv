@@ -4,10 +4,11 @@
   "parent": "F-049",
   "title": "Run the first EVA job on the Linux host",
   "goal": "Run the first EVA job on the Linux host",
-  "status": "planned",
+  "status": "closed",
   "acceptance": [
     "The agent runs the first EVA job on the Linux host (Calvary, NERV-03; owner decision 2026-11-18) and the result is recorded",
-    "2026-12-14 (Queue N1, branch work/f-170-t15): skipped, not started. Running the first EVA job on the Linux host (Calvary, NERV-03) goes through the live NERV service and that host, which a queue agent in a worktree may not touch; it needs a session with the owner's go-ahead on the live base."
+    "2026-12-14 (Queue N1, branch work/f-170-t15): skipped, not started. Running the first EVA job on the Linux host (Calvary, NERV-03) goes through the live NERV service and that host, which a queue agent in a worktree may not touch; it needs a session with the owner's go-ahead on the live base.",
+    "2026-12-15, agent live check on the owner's chat OK of 2026-12-15: on Calvary (NERV-03) `nerv eva run-tools-03` exited 0; EVA-03 job cli-3f9f6976 completed with eva03.started/eva03.completed on sortie be8740c0 (containment best-effort); evidence in the F-049 record"
   ],
   "dependsOn": [
     "F-049-T10"
@@ -43,9 +44,11 @@
     "reviewed": "2026-11-20",
     "baselineDays": 2,
     "ownerHours": 0,
-    "agentHours": 1.5,
+    "agentHours": 0,
     "estimateAgentHours": 1.5,
-    "baselineAgentHours": 0.5
+    "baselineAgentHours": 0.5,
+    "actualAgentHours": 0.25,
+    "actualSource": "stated"
   },
   "category": "code",
   "areas": [
