@@ -358,3 +358,50 @@ test('F-130-T26: the live feed loads the sortie events of the trace from the rea
     store.close();
   }
 });
+
+test('F-130-T26 review: trace reads run side by side, the history does not wait for them, a first load is bounded', async () => {
+  const long = 'aaaa0000-0000-0000-0000-000000000000';
+  const short = 'bbbb0000-0000-0000-0000-000000000000';
+  const asked: string[] = [];
+  let inFlight = 0,
+    most = 0;
+  let release!: () => void;
+  const held = new Promise<void>((done) => (release = done));
+  const fetcher: typeof fetch = async (input) => {
+    const url = String(input);
+    const json = (body: unknown) => new Response(JSON.stringify(body), { status: 200 });
+    const events = /\/api\/sorties\/([^/]+)\/events\?after=(\d+)/.exec(url);
+    if (!events) {
+      if (url.startsWith('/api/sorties')) {
+        const sortie = (id: string) => ({ id, status: 'done', title: 'Neutral', created: '2026-12-15T09:00:00.000Z' });
+        return json([sortie(long), sortie(short)]);
+      }
+      if (url.startsWith('/api/approvals')) return json([]);
+      if (url.startsWith('/api/dashboard/history')) return json({ delivered: 0, pending: 0, brief: null });
+      return json({});
+    }
+    asked.push(url);
+    inFlight++;
+    most = Math.max(most, inFlight);
+    await held;
+    inFlight--;
+    const after = Number(events[2]);
+    // The long sortie never runs out of events; the short one has one.
+    if (events[1] === short)
+      return json(after ? [] : [{ sequence: 1, kind: 'misato.reply', created: '', payload: {} }]);
+    return json(
+      Array.from({ length: 50 }, (_, i) => ({ sequence: after + i + 1, kind: 'ballot', created: '', payload: {} })),
+    );
+  };
+  const { feed } = await feedWith(fetcher);
+  const reading = feed.refresh();
+  await until(() => !!feed.history());
+  assert.equal(feed.trace().length, 0, 'the history is set while the trace reads wait');
+  await until(() => most === 2);
+  release();
+  await reading;
+  assert.equal(most, 2, 'both sorties are read at once');
+  const longPages = asked.filter((u) => u.includes(long)).length;
+  assert.ok(longPages > 1 && longPages <= 6, `a first load reads a bounded number of pages (${longPages})`);
+  assert.equal(feed.trace().filter((e) => e.sortieId === short).length, 1);
+});
