@@ -32,6 +32,8 @@ export const REPLICATED_COORDINATOR_TABLES = [
   'reminders',
   'reminder_times',
   'deliveries',
+  'alert_episodes',
+  'alert_reads',
   'daily_briefs',
   'approval_deliveries',
   'kaji_outbox',

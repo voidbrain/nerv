@@ -1,0 +1,28 @@
+{
+  "$comment": "What grover_alerts answers (MCP text content, parsed): a bare array, the legacy form of alerts/1 (docs/DESIGN.md, \"Alert contract\"). Compact: a null potId is left out. A probe alert carries context.probeKind (F-008-T06). apps/hub/test/alert-contract.test.ts checks the hub's real answer against this file; NERV's poller tests read it (nerv:F-122). Invented data.",
+  "answer": [
+    {
+      "key": "probe:tank-grow:below",
+      "roomId": "grow-1",
+      "level": "warn",
+      "message": "Grow tank low (2.9, alert below 3): refill it. Feeds that need it are refused until then.",
+      "since": 1765700000000,
+      "context": { "probeKind": "water_level" }
+    },
+    {
+      "key": "probe:air-temp:above",
+      "roomId": "grow-1",
+      "level": "warn",
+      "message": "Air temperature at 40, above 32.",
+      "since": 1765700000000,
+      "context": { "probeKind": "air_temperature" }
+    },
+    {
+      "key": "agent:pi-1",
+      "roomId": "grow-1",
+      "level": "bad",
+      "message": "Agent pi-1 is offline: the tent runs on its own schedules, no feeds.",
+      "since": 1765700000000
+    }
+  ]
+}
