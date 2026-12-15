@@ -694,8 +694,7 @@ const rawToolDocs: ToolDoc[] = [
   {
     name: 'weather.forecast',
     effect: 'read',
-    about:
-      "One day's Open-Meteo forecast at coordinates the owner gave, never guessed (third-party; sent rounded to ~1 km): wind, gusts, rain chance, temperature. available false: say there is none.",
+    about: 'Meteo for one day at coordinates the owner gave, never guessed: wind, gusts, rain chance, temperature.',
     args: '{"lat": -90..90, "lon": -180..180, "date": YYYY-MM-DD, up to 15 days ahead}',
   },
   {
