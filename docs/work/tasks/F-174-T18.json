@@ -1,0 +1,40 @@
+{
+  "version": 1,
+  "id": "F-174-T18",
+  "parent": "F-174",
+  "title": "Coding page: database panel, query editor and table browser",
+  "goal": "Coding page: database panel, query editor and table browser",
+  "status": "planned",
+  "acceptance": [
+    "Owner 2026-12-15 in chat, on the Coding page: \"db connect, query, view tables, visual (tables, lines)\"",
+    "Built as the F-174 database design says: connection list, table list with row counts, a table's rows paged and sortable, a query editor with results as a table, limits on rows and time, errors in words; Bricks first (bx-data-table, editor); browser test with axe"
+  ],
+  "dependsOn": [
+    "F-174-T17"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "large",
+    "estimate": "6 h agent",
+    "basis": "Estimated 2026-12-15 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-15",
+    "agentHours": 6
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "coding-agents"
+  ]
+}

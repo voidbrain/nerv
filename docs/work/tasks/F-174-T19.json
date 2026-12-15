@@ -1,0 +1,40 @@
+{
+  "version": 1,
+  "id": "F-174-T19",
+  "parent": "F-174",
+  "title": "Coding page: schema diagram and result charts",
+  "goal": "Coding page: schema diagram and result charts",
+  "status": "planned",
+  "acceptance": [
+    "Owner 2026-12-15 in chat, on the Coding page: \"db connect, query, view tables, visual (tables, lines)\"",
+    "Tables as boxes with their columns, foreign keys as lines, laid out automatically, click a table to browse it; a result's two chosen columns as a line chart (Bricks bx-line-chart); Bricks first (diagram part)"
+  ],
+  "dependsOn": [
+    "F-174-T18"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "large",
+    "estimate": "5 h agent",
+    "basis": "Estimated 2026-12-15 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-15",
+    "agentHours": 5
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "coding-agents"
+  ]
+}

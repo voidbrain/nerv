@@ -1,0 +1,38 @@
+{
+  "version": 1,
+  "id": "F-174-T17",
+  "parent": "F-174",
+  "title": "Design: database panel on the Coding page (connect, query, browse tables, schema diagram)",
+  "goal": "Design: database panel on the Coding page (connect, query, browse tables, schema diagram)",
+  "status": "planned",
+  "acceptance": [
+    "Owner 2026-12-15 in chat, on the Coding page: \"db connect, query, view tables, visual (tables, lines)\"",
+    "Connections: local SQLite files (NERV's own and the projects'), then PostgreSQL and MySQL, remote ones through the F-174-T14 SSH hosts; passwords in the macOS Keychain, never in NERV's database or logs. Read-only by default: NERV's own databases only read-only (writes go through NERV), other connections ask before any write. Assumption, open to the owner: \"visual (tables, lines)\" means a schema diagram, tables as boxes and foreign keys as lines; query results show as a table, and a line chart when the owner picks two columns. The owner approves before code"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "2 h agent",
+    "basis": "Estimated 2026-12-15 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-15",
+    "agentHours": 2
+  },
+  "category": "docs",
+  "prs": [],
+  "areas": [
+    "coding-agents"
+  ]
+}
