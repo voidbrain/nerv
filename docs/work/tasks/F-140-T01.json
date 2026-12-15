@@ -38,7 +38,12 @@
     "estimateAgentHours": 0.5
   },
   "category": "code",
-  "prs": [],
+  "prs": [
+    {
+      "pr": 1726,
+      "note": "recorded"
+    }
+  ],
   "areas": [
     "models-and-pilots"
   ]
