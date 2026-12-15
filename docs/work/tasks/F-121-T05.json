@@ -10,7 +10,8 @@
     "Serves blueprints:F-002-T01 (part_file) and fpvbuddy:F-027-T03 (printed spares name the blueprint part): fleet.print resolves the build in FPVBuddy (blueprint id and version, colour), asks Blueprints' part_file (part, side, position, count, material, profile name) and asks which part when a position names more than one",
     "A test across the join with fake FPVBuddy and Blueprints MCP servers: a chat request resolves the part file and reaches the slice and approval card; an unreachable server or an unknown part replies with nothing sliced and no hand-off",
     "Printing (slicer, profile allowlist of F-087, Kaji transfer by SHA-256, Bambu hand-off, approval) stays in NERV; the drone model's printed parts retire with NERV's FPV data (F-101-T11), with no dead code left",
-    "2026-12-15: implemented (Queue NZ on wip/nz-1215-f121-t05, carried in branch queue/nf-1215): src/blueprint-print.ts; the join test in test/misato.test.ts writes the grants into config.json as `nerv tools grant` does, so no synchronous CLI child blocks the in-process fake MCP servers"
+    "2026-12-15: implemented (Queue NZ on wip/nz-1215-f121-t05, carried in branch queue/nf-1215): src/blueprint-print.ts; the join test in test/misato.test.ts writes the grants into config.json as `nerv tools grant` does, so no synchronous CLI child blocks the in-process fake MCP servers",
+    "2026-12-15 (#1736 review fix): a part file past the tools reply bound (about 3 MB, 4 MB as base64) replies '<file> is too large to read through Blueprints (limit about 3 MB); nothing was sliced.' instead of the IPC error; test/blueprint-print.test.ts"
   ],
   "dependsOn": [],
   "resources": [

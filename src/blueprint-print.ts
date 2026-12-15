@@ -176,11 +176,22 @@ async function preparePart(
     } catch (e) {
       return notSliced(`${part.name} for ${who}: ${(e as Error).message}`);
     }
-    const withBytes = (await read('blueprints', 'part_file', {
-      ...target,
-      part: part.part,
-      bytesOf: file.name,
-    })) as PartFile;
+    let withBytes: PartFile;
+    try {
+      withBytes = (await read('blueprints', 'part_file', {
+        ...target,
+        part: part.part,
+        bytesOf: file.name,
+      })) as PartFile;
+    } catch (e) {
+      // A file past the tools reply bound (4 MB as base64) arrives as a bound error, or with its structured answer
+      // dropped, so its text cannot be read: either way the owner reads the size, not the IPC wording.
+      if (/IPC bound|cannot read/.test((e as Error).message))
+        return notSliced(
+          `${file.name} is too large to read through Blueprints (limit about 3 MB); nothing was sliced.`,
+        );
+      throw e;
+    }
     const base64 = withBytes.files.find((f) => f.name === file.name)?.base64;
     if (!base64) return notSliced(`Blueprints sent no bytes for ${file.name}; nothing was sliced.`);
     const content = Buffer.from(base64, 'base64');

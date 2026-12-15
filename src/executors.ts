@@ -668,7 +668,7 @@ const rawToolDocs: ToolDoc[] = [
     name: 'coding.push_pr',
     effect: 'write-external',
     about: 'Pushes a coding-job branch and opens a PR after Orange approval.',
-    args: '{"worktreePath": string, "branch": string, "baseBranch": string, "title": string, "body"?: string, "diffSummary": string, "remote"?: string}',
+    args: '{"worktreePath": string, "branch": string, "baseBranch": string, "title": string, "body"?: string, "diffSummary": string, "head": commit SHA the diffSummary describes, "remote"?: string}',
   },
   {
     name: 'solution.reorder_pr',
@@ -1624,7 +1624,7 @@ function executeRaw(
       return desktop.replay(home, bound, context.ownerApproved === true);
     }
     case 'coding.push_pr': {
-      only(args, ['worktreePath', 'branch', 'baseBranch', 'title', 'body', 'diffSummary', 'remote']);
+      only(args, ['worktreePath', 'branch', 'baseBranch', 'title', 'body', 'diffSummary', 'remote', 'head']);
       text(args, 'diffSummary');
       return pushBranchAndOpenPr(
         {
@@ -1632,6 +1632,7 @@ function executeRaw(
           branch: text(args, 'branch'),
           baseBranch: text(args, 'baseBranch'),
           title: text(args, 'title'),
+          head: text(args, 'head'),
           ...(args.body !== undefined ? { body: text(args, 'body') } : {}),
           ...(args.remote !== undefined ? { remote: text(args, 'remote') } : {}),
         },

@@ -11,6 +11,8 @@ interface JobView {
   branch: string;
   baseBranch: string;
   worktreePath: string;
+  /** F-191-T19: the commit the diff describes; the Open PR card approves it. */
+  head: string;
   pr: { number: number; state: string; url: string } | null;
   checks: { name: string; status: string; conclusion: string }[];
   comments: { author: string; state?: string; body: string }[];
@@ -341,6 +343,7 @@ export class CodingJobsCard {
         baseBranch: v.baseBranch,
         title: `${job.stepId ?? job.worktreeJob}: coding job ${job.worktreeJob}`,
         diffSummary: v.changedFiles.join(', ') || 'no changed files',
+        head: v.head,
       },
       job,
     );

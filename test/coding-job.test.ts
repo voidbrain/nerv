@@ -499,6 +499,8 @@ describe('B-196 gh is found from a service PATH without Homebrew, and a missing 
     branch: job.branch,
     baseBranch: 'main',
     title: 'Bump value',
+    // F-191-T19: every push names the approved commit (requirement changed).
+    head: headOf(job.worktreePath),
   });
   const withPath = <T>(path: string, run: () => T): T => {
     const saved = process.env.PATH;
