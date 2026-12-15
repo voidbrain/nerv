@@ -35,5 +35,11 @@
   "category": "night-run",
   "areas": [
     "models-and-pilots"
+  ],
+  "prs": [
+    {
+      "pr": 1743,
+      "note": "recorded"
+    }
   ]
 }
