@@ -112,6 +112,10 @@ for (const [language, words] of /** @type {const} */ ([
       const items = `[...document.querySelectorAll('[role="menu"] [role="menuitem"]')].map((i) => i.textContent.trim())`;
       const item = (n) => `document.querySelectorAll('[role="menu"] [role="menuitem"]')[${n}]`;
       const inMenu = `document.activeElement?.getAttribute('role') === 'menuitem'`;
+      // F-185-T28: the menu redraws once its Suggest runner item settles (bx-menu places itself once), so a click or key
+      // waits for the settled item, not only for the open menu.
+      const settled = `${items}.includes(${JSON.stringify(words.items[6])})`;
+      const open = `!!${menu} && ${inMenu} && ${settled}`;
       const key = (target, k, shift = false) =>
         `${target}.dispatchEvent(new KeyboardEvent('keydown', { key: ${JSON.stringify(k)}, shiftKey: ${shift}, bubbles: true, cancelable: true }))`;
       const node = (id) => `document.querySelector('nerv-work-graph ${card(id)}')`;
@@ -133,7 +137,7 @@ for (const [language, words] of /** @type {const} */ ([
 
           // The ⋯ button: the menu opens with the three items, focus moves in; Escape closes it and focus comes back.
           await evaluate(`${more('alpha:F-001-T01')}.focus(); ${more('alpha:F-001-T01')}.click()`);
-          await until(`!!${menu} && ${inMenu}`, 10000);
+          await until(open, 10000);
           assert.equal(await evaluate(`${menu}.getAttribute('aria-label')`), words.menu);
           await until(`${items}.length === ${words.items.length}`, 10000);
           assert.deepEqual(await evaluate(items), words.items);
@@ -151,7 +155,7 @@ for (const [language, words] of /** @type {const} */ ([
           await evaluate(
             `${node('alpha:F-001-T02')}.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 40, clientY: 40 }))`,
           );
-          await until(`!!${menu} && ${inMenu}`, 10000);
+          await until(open, 10000);
           await evaluate(`${item(2)}.click()`);
           await until(`!${menu}`, 5000);
           await until(`${draft}.then((p) => p?.now.join() === 'alpha:F-001-T02')`, 10000);
@@ -159,7 +163,7 @@ for (const [language, words] of /** @type {const} */ ([
           // The Menu key on a focused card; Prioritise this puts the step first in Now.
           await evaluate(`${node('alpha:F-002-T01')}.focus()`);
           await evaluate(key(node('alpha:F-002-T01'), 'ContextMenu'));
-          await until(`!!${menu} && ${inMenu}`, 10000);
+          await until(open, 10000);
           await evaluate(`${item(1)}.click()`);
           await until(`${draft}.then((p) => p?.now[0] === 'alpha:F-002-T01')`, 10000);
           assert.equal(
@@ -171,18 +175,18 @@ for (const [language, words] of /** @type {const} */ ([
           // F-185-T02 (requirement changed: the menu also queues and parks): Add to new queue puts the step in queue 1;
           // Park takes it out of the queue and Now, and its menu then offers only Select and Unpark.
           await evaluate(`${more('alpha:F-002-T01')}.click()`);
-          await until(`!!${menu} && ${inMenu}`, 10000);
+          await until(open, 10000);
           await evaluate(`${item(3)}.click()`);
           await until(`${draft}.then((p) => p?.queues?.[0]?.join() === 'alpha:F-002-T01')`, 10000);
           await evaluate(`${more('alpha:F-002-T01')}.click()`);
-          await until(`!!${menu} && ${inMenu}`, 10000);
+          await until(open, 10000);
           await evaluate(`${item(4)}.click()`);
           await until(
             `${draft}.then((p) => p?.parked?.join() === 'alpha:F-002-T01' && !p.queues.length && !p.now.includes('alpha:F-002-T01'))`,
             10000,
           );
           await evaluate(`${more('alpha:F-002-T01')}.click()`);
-          await until(`!!${menu} && ${inMenu}`, 10000);
+          await until(open, 10000);
           // F-185-T03 (requirement changed: the menu also sets a runner, parked steps included).
           await until(`${items}.length === ${words.items.length - 3}`, 10000);
           assert.deepEqual(await evaluate(items), [words.items[0], words.unpark, ...words.items.slice(5)]);
@@ -220,7 +224,7 @@ for (const [language, words] of /** @type {const} */ ([
           );
           await evaluate(`${row}.focus()`);
           await evaluate(key(row, 'F10', true));
-          await until(`!!${menu} && ${inMenu}`, 10000);
+          await until(open, 10000);
           await evaluate(key('document.activeElement', 'Escape'));
           await until(`!${menu}`, 5000);
           assert.equal(await evaluate(`document.activeElement === ${row}`), true, 'focus back on the row');
@@ -236,7 +240,7 @@ for (const [language, words] of /** @type {const} */ ([
           await evaluate(click('[data-testid="wg-view-graph"] button'));
           await until(`!!${more('alpha:F-002-T01')}`, 10000);
           await evaluate(`${more('alpha:F-002-T01')}.click()`);
-          await until(`!!${menu}`, 5000);
+          await until(`!!${menu} && ${settled}`, 5000);
           const box = await evaluate(
             `(() => { const r = ${menu}.getBoundingClientRect(); return [r.left >= 0, r.right <= innerWidth]; })()`,
           );
