@@ -4,10 +4,11 @@
   "parent": "B-336",
   "title": "Name the shared state that makes the river, timeline and plan-column browser suites fail together, fix it, 20 combined runs",
   "goal": "Name the shared state that makes the river, timeline and plan-column browser suites fail together, fix it, 20 combined runs",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "The shared state named (what the river, timeline and plan-column browser files share that leaves the page in the wrong language: a saved language, a server or browser context, a fixture), shown by a test committed failing first that runs them together",
-    "Fixed at the cause, never by a longer wait or by running the files apart; then the three files pass 20 combined runs in a row, locally and in CI"
+    "Fixed at the cause, never by a longer wait or by running the files apart; then the three files pass 20 combined runs in a row, locally and in CI",
+    "2026-12-15, implemented on branch queue/nci-flaky-tests (PR opened later by the coordinator): cause named: no state is shared between the files (each has its own home, server, store and Chrome profile); the page starts in English and takes NERV's saved language from the live feed's first doctor answer, which the load of a combined run delivers late, so the Italian plan-column and Timeline tests read English words (the river suite got the same fix in B-345-T01). test/plan-column-panel.browser.mjs and test/workshop-timeline.browser.mjs hold the first doctor answer back 1.5 s (committed failing first: both Italian cases fail on English text), then each waits for the page's language before reading words: a condition, not a longer wait, and the files still run together. Evidence: 20 combined runs of the river, timeline and plan-column files in a row, 6/6 each, load average 42 to 70. Left: the 20 combined runs in CI, and whether the page should start in the saved language (owner flash of English) is not decided here."
   ],
   "dependsOn": [],
   "resources": [
@@ -37,6 +38,10 @@
   "prs": [
     {
       "pr": 1536,
+      "note": "recorded"
+    },
+    {
+      "pr": 1729,
       "note": "recorded"
     }
   ],
