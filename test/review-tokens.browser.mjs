@@ -24,8 +24,9 @@ const AXE = axeRun('nerv-live-index-card', {
 });
 
 for (const [language, words] of /** @type {const} */ ([
-  ['en', 'Adoption (Tokens per session): worked, 1800 → 1000'],
-  ['it', 'Adozione (Token per sessione): ha funzionato, 1800 → 1000'],
+  // F-166-T27 (requirement changed, owner 2026-12-14): the tokens are also shown split by activity.
+  ['en', 'Adoption (Tokens per session): worked, 1800 → 1000 (review 1800 → 1000)'],
+  ['it', 'Adozione (Token per sessione): ha funzionato, 1800 → 1000 (revisione 1800 → 1000)'],
 ])) {
   test(`tokens per session for an accepted result (${language})`, { timeout: 180000 }, async () => {
     const root = mkdtempSync(join(tmpdir(), 'nerv-adopt-web-'));
