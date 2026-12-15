@@ -68,7 +68,11 @@ const byOrder = (a: WorkGraphNode, b: WorkGraphNode) =>
 
 /**
  * The next closed batch: up to `size` steps an agent can start now, in the committed order, leaving out steps already
- * in another queue's batch (`taken`) and parked steps.
+ * in another queue's batch (`taken`) and parked steps. F-185-T23 (owner 2026-12-12): the first such step sets the
+ * batch's affinity, and only steps of a record or an area already in the batch join it, in order, so unrelated work
+ * waits for the next batch; with `hours`, the batch stops before its agent hours times `ratio` (the calibrated
+ * estimate) pass that cap, the first step always taken; a step with an owner part (an answer, a check or a review)
+ * goes alone.
  */
 export function freezeBatch(
   nodes: readonly WorkGraphNode[],
@@ -76,14 +80,41 @@ export function freezeBatch(
     taken,
     parked = new Set(),
     size = BATCH_SIZE,
-  }: { taken: ReadonlySet<string>; parked?: ReadonlySet<string>; size?: number },
+    hours = Infinity,
+    ratio = 1,
+  }: { taken: ReadonlySet<string>; parked?: ReadonlySet<string>; size?: number; hours?: number; ratio?: number },
 ): string[] {
-  return nodes
+  const ready = nodes
     .filter((n) => n.kind === 'step' && agentCanStart(n) && !taken.has(n.id) && !parked.has(n.id))
-    .sort(byOrder)
-    .slice(0, size)
-    .map((n) => n.id);
+    .sort(byOrder);
+  const first = ready[0];
+  if (!first || size < 1) return [];
+  if (first.ownerKind !== null) return [first.id];
+  const batch = [first];
+  const records = new Set<string | null>(first.parent === null ? [] : [first.parent]);
+  const areas = new Set([first.area]);
+  let used = stepAgentHours(first) * ratio;
+  for (const n of ready.slice(1)) {
+    if (batch.length >= size) break;
+    if (n.ownerKind !== null || !(records.has(n.parent) || areas.has(n.area))) continue;
+    const h = stepAgentHours(n) * ratio;
+    if (used + h > hours + 1e-9) continue;
+    batch.push(n);
+    if (n.parent !== null) records.add(n.parent);
+    areas.add(n.area);
+    used += h;
+  }
+  return batch.map((n) => n.id);
 }
+
+/**
+ * F-185-T23: the calibrated agent hours a frozen batch holds at most (the 5 or 6 steps that ran out of context held
+ * about 8 to 15 calibrated hours): an assumption, set here once.
+ */
+export const BATCH_HOURS = 6;
+
+/** F-185-T23: a step's agent hours left for the batch cap; one hour when it has no estimate. */
+export const stepAgentHours = (n: WorkGraphNode) => n.remainingHours ?? n.agentHours ?? 1;
 
 /**
  * The step queue `queue` starts next: the first of its batch that is not done, not waiting for verification (B-294),
