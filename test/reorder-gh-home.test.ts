@@ -5,9 +5,11 @@
 // No token is read or passed by NERV: gh reads its own sign-in. Neutral invented data.
 import assert from 'node:assert/strict';
 import { chmodSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { userInfo } from 'node:os';
+import { mkdtempSync } from 'node:fs';
+import { tmpdir, userInfo } from 'node:os';
 import { join } from 'node:path';
 import { after, describe, it } from 'node:test';
+import { toolDirs } from '../src/coding-job.ts';
 import { Runtime } from '../src/runtime.ts';
 import { fakeLiveIndexOrder, makeFakeCoordinator, writeSolutionHome } from './fixtures/solution-order.ts';
 
@@ -80,5 +82,85 @@ describe('B-423 the reorder PR is opened by a gh that finds its sign-in from the
   it('a gh that is not signed in keeps its plain sign-in message', { skip: process.platform === 'win32' }, async () => {
     const { decided } = await approveReorder(false);
     assert.match(String(decided.error), /gh auth login/);
+  });
+});
+
+// Security review of #1806: every gh call that runs in the scheduler process gets the user home, not only the reorder's.
+describe('B-423 other gh calls from the scheduler process find the sign-in too', () => {
+  const HEAD = 'c'.repeat(40);
+
+  it(
+    'an approved Update from main runs gh pr view and gh api with the user home',
+    { skip: process.platform === 'win32' },
+    async () => {
+      const root = mkdtempSync(join(tmpdir(), 'nerv-b423-update-'));
+      const bin = join(root, 'bin');
+      mkdirSync(bin);
+      const seen = join(root, 'gh-seen');
+      const prJson = JSON.stringify({
+        state: 'OPEN',
+        isDraft: false,
+        isCrossRepository: false,
+        mergeable: 'MERGEABLE',
+        mergeStateStatus: 'BEHIND',
+        headRefOid: HEAD,
+        headRefName: 'feature/invented',
+        baseRefName: 'main',
+        headRepositoryOwner: { login: 'voidbrain' },
+        statusCheckRollup: [],
+      });
+      writeFileSync(join(root, 'pr.json'), prJson);
+      writeFileSync(
+        join(bin, 'gh'),
+        [
+          '#!/bin/sh',
+          `printf '%s %s\\n' "$1" "$HOME" >> '${seen}'`,
+          `if [ -z "$HOME" ]; then echo '${SIGN_IN}' >&2; exit 4; fi`,
+          `if [ "$1" = pr ]; then cat '${join(root, 'pr.json')}'; else echo '{"message":"Updating pull request branch."}'; fi`,
+        ].join('\n') + '\n',
+      );
+      chmodSync(join(bin, 'gh'), 0o755);
+      writeFileSync(
+        join(root, 'config.json'),
+        JSON.stringify({ codingRepos: [{ id: 'alpha', localPath: '/invented/alpha', defaultBranch: 'main' }] }),
+      );
+      const savedPath = process.env.PATH;
+      process.env.PATH = `${bin}:${savedPath ?? ''}`;
+      const runtime = new Runtime(join(root, 'nerv.sqlite'), undefined, root);
+      try {
+        await runtime.ready();
+        runtime.liveIndexGraph = async () =>
+          ({ state: 'ready', graph: { repos: [{ id: 'alpha' }] } }) as Awaited<ReturnType<Runtime['liveIndexGraph']>>;
+        const act = await runtime.act({
+          request: 'update it',
+          tool: 'github.update_branch',
+          args: { repo: 'alpha', pr: 7, head: HEAD },
+        });
+        assert.equal(act.outcome, 'approval');
+        writeFileSync(seen, '');
+        const decided = await runtime.decide(act.approvalId!, 'approve', 'api');
+        assert.equal(decided.error, undefined);
+        const lines = readFileSync(seen, 'utf8').trim().split('\n');
+        assert.deepEqual(
+          lines,
+          [`pr ${userInfo().homedir}`, `api ${userInfo().homedir}`],
+          'both gh calls of the approved action ran with the user home',
+        );
+      } finally {
+        process.env.PATH = savedPath;
+        await runtime.close();
+        rmSync(root, { recursive: true, force: true });
+      }
+    },
+  );
+
+  it('the known tool folders include the user home ones when HOME is unset', () => {
+    const saved = process.env.HOME;
+    delete process.env.HOME;
+    try {
+      assert.ok(toolDirs().includes(join(userInfo().homedir, '.local', 'bin')));
+    } finally {
+      process.env.HOME = saved;
+    }
   });
 });
