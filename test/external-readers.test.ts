@@ -7,7 +7,16 @@ import { builtinTools } from '../src/executors.ts';
 import { Store } from '../src/store.ts';
 
 /** The built-in tools whose result carries outside data: mail (a sent message's read-back too), page and screen text. */
-const OUTSIDE_READERS = ['browser.click', 'desktop.replay', 'gmail.read', 'gmail.search', 'gmail.send'];
+// B-163-T04 review (requirement changed deliberately): desktop.record joins, its result names the front window, whose
+// title can be a page title or a mail subject.
+const OUTSIDE_READERS = [
+  'browser.click',
+  'desktop.record',
+  'desktop.replay',
+  'gmail.read',
+  'gmail.search',
+  'gmail.send',
+];
 
 test('every built-in tool that reads outside data is marked and taints its sortie', () => {
   const marked = builtinTools

@@ -178,3 +178,46 @@ test('B-163-T04: a registered tool that reaches an outside source without the ou
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test('B-163-T04 review: each spelling of an outside source in an unmarked executor fails the check', () => {
+  const spellings = [
+    'const { gmail } = backend; return gmail.read(id);',
+    'const { desktop, home } = backend; return desktop.replay(home);',
+    'const {\n  browserDriver,\n} = backend; return browserDriver(9222);',
+    'return backend?.gmail?.read(id);',
+    "return backend['gmail'].read(id);",
+    'return backend?.["desktop"].record(home);',
+    'return backend.browserDriver(9222);',
+    'return backend . gmail.read(id);',
+    'return desktopOf( backend ).desktop.replay(home);',
+    'return browserDriverFor(\n  backend, 9222);',
+  ];
+  const dir = mkdtempSync(join(tmpdir(), 'nerv-threat-map-'));
+  try {
+    mkdirSync(join(dir, 'src'), { recursive: true });
+    for (const spelling of spellings) {
+      writeFileSync(
+        join(dir, 'src/executors.ts'),
+        [
+          'export const builtinTools: Tool[] = [',
+          "  { name: 'mail.peek', effect: 'read' },",
+          '];',
+          'function executeRaw(tool: string) {',
+          '  switch (tool) {',
+          "    case 'mail.peek': {",
+          `      ${spelling}`,
+          '    }',
+          '  }',
+          '}',
+        ].join('\n'),
+      );
+      assert.deepEqual(
+        checkOutsideReaders(dir),
+        ['src/executors.ts: mail.peek reaches an outside source but is not marked outside: true in builtinTools'],
+        spelling,
+      );
+    }
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
