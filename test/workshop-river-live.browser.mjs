@@ -20,8 +20,8 @@ import { AXE_SOURCE, axeRun } from './fixtures/axe.mjs';
 
 // F-181-T33 (the mock, 🧱 Bricks 0.32.0): a queue head is its name with the runner muted beside it, no middle dot.
 const WORDS = {
-  en: { finished: 'Finished', head: 'Queue B claude', now: 'running now', lander: 'Lander · started' },
-  it: { finished: 'Finito', head: 'Coda B claude', now: 'in corso ora', lander: 'Lander · partito alle' },
+  en: { finished: 'Finished', head: 'Queue B claude', now: 'running now', lander: 'Lander', started: 'started ' },
+  it: { finished: 'Finito', head: 'Coda B claude', now: 'in corso ora', lander: 'Lander', started: 'partito alle ' },
 };
 const id = (n) => `F-001-T0${n}`;
 
@@ -128,6 +128,8 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           assert.ok(all.includes(w.now), 'the reported step runs now');
           const landing = await evaluate(text(`${river} [data-zone="landing"]`));
           assert.ok(landing.includes(w.lander), landing);
+          // F-181-T42: the start follows the train's name in its head (🧱 Bricks F-033-T27), no longer inside the name.
+          assert.ok(landing.includes(w.started), landing);
           assert.ok(landing.includes('#7') && landing.includes('#8'), landing);
           await evaluate(AXE_SOURCE);
           assert.deepEqual(

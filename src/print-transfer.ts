@@ -284,10 +284,14 @@ export async function completeRemotePrint(
   home: string,
   pending: PendingRemotePrint,
   send: PartTransferSend | undefined,
+  /** F-121-T05: a part read from Blueprints, already checked against its SHA-256; not in the print library. */
+  content?: Buffer,
 ): Promise<PrintPartReply> {
   const { base, prepared } = pending;
   const { request } = prepared;
-  const read = readLibraryPart(home, request.part.file);
+  const read = content
+    ? { status: 'ok' as const, content, sha256: request.part.sha256 }
+    : readLibraryPart(home, request.part.file);
   if (read.status !== 'ok') return notSliced(pending, read.reason);
   if (read.sha256 !== request.part.sha256 || read.content.length !== request.part.bytes) {
     return notSliced(

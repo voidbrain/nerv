@@ -161,6 +161,7 @@ export const communicationGraph = [
       'memory.recall',
       'kaji.bases',
       'documents.find',
+      'documents.matches',
       'kaji.records',
       'kaji.lastSeen',
       'kaji.main',

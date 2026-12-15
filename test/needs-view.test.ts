@@ -1,7 +1,7 @@
 // F-130-T05: Misato's apartment and the at-a-glance strip of the workspace. The view model against the real approval
 // handler (the join: the service's cards become the cards the panel shows, and a decision posted from them goes
 // through the service's Scrolls), and the strip's tiles as the old page's renderQuestions. Neutral invented data.
-import { test } from 'node:test';
+import { describe, it, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { makeServer } from '../src/server.ts';
 import { Store } from '../src/store.ts';
@@ -214,4 +214,32 @@ test('F-223-T04: a lane card keeps Approve, disabled, with the reason "Approve i
     assert.equal(lane.approveOnlyIn, words);
     assert.equal(other.approveOnlyIn, null);
   }
+});
+
+// F-191-T10: the Land card names its PR, so on a phone it is confirmed by a swipe (🧱 Bricks bx-swipe-confirm) with a
+// tap as the other way; every other card has none. Neutral invented data.
+describe('F-191-T10 the Land card', () => {
+  const row = (tool: string) => ({
+    id: 'a1',
+    sortie: 'S-0001',
+    sortieId: 's1',
+    tool,
+    args: { repo: 'alpha', pr: 12, head: 'c'.repeat(40) },
+    effect: 'write-external',
+    pattern: 'blue',
+    reason: 'Every call of this tool waits for the owner.',
+    expires: Date.now() + 60_000,
+    sync: null,
+    verdicts: [],
+  });
+  it('a github.land_pr card carries its PR number; Add to train and the others none', () => {
+    const [land] = needCards([row('github.land_pr')], [], 'en');
+    assert.ok(land?.kind === 'single');
+    assert.equal(land.land, 12);
+    for (const tool of ['github.train_add', 'github.update_branch']) {
+      const [other] = needCards([row(tool)], [], 'en');
+      assert.ok(other?.kind === 'single');
+      assert.equal(other.land, null, tool);
+    }
+  });
 });
