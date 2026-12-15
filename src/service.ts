@@ -13,7 +13,7 @@ import {
   unlinkSync,
   writeFileSync,
 } from 'node:fs';
-import { delimiter, dirname, join, posix, resolve, win32 } from 'node:path';
+import { delimiter, dirname, isAbsolute, join, posix, resolve, win32 } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { homedir } from 'node:os';
 import { NODE_FLAGS } from './process-client.ts';
@@ -218,6 +218,8 @@ export function syncLauncher(
   remove = false,
 ): string[] {
   const path = launcherPath(platform, context.userHome);
+  // A Windows path on macOS or Linux (a test fixture) would land in the working folder under a backslashed name.
+  if (!isAbsolute(path)) return [`The nerv command was not updated: ${path} is not an absolute path on this machine.`];
   try {
     const result = remove
       ? removeLauncher(path)
