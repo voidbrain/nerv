@@ -59,6 +59,7 @@ import {
   layoutTreemap,
   TITLE_CHAR_W,
   ROW_BAND_COARSE,
+  ROW_BAND_NARROW,
   treemapColourKey,
   type TreemapColour,
   type TreemapSize,
@@ -3376,9 +3377,9 @@ export class WorkGraphView {
   protected readonly listCoarse = computed(() => this.coarse() && this.layoutChoice().kind === 'list');
   /** A card's move group: three buttons and two gaps (24 px each, 44 px on a touch screen), and 6 px from the edge. */
   protected readonly moveW = computed(() => (this.listCoarse() ? 146 : 86));
-  /** B-395, B-396: the room a List row keeps on its right for its move and menu buttons, and its checkbox in Select. */
+  /** B-395, B-396: the room a List row keeps on its right for its move and menu buttons, and its checkbox in Select; at phone width none, they sit in a band under the text. */
   protected readonly listControls = computed(() =>
-    this.moveUsed() && !this.listCoarse() ? this.moveW() + 4 + (this.picking() ? 50 : 0) : 0,
+    this.moveUsed() && !this.listCoarse() && !this.narrow() ? this.moveW() + 4 + (this.picking() ? 50 : 0) : 0,
   );
   /** F-164-T39: the picked areas ("repo:area"): only their cards show, each with its place in its area. */
   readonly areas = input<readonly string[]>([]);
@@ -3591,7 +3592,7 @@ export class WorkGraphView {
         this.order(),
         Math.max(280, this.wrapWidth() - 12),
         this.listControls(),
-        this.listCoarse() ? ROW_BAND_COARSE : 0,
+        this.listCoarse() ? ROW_BAND_COARSE : this.moveUsed() && this.narrow() ? ROW_BAND_NARROW : 0,
       );
     if (c.kind === 'matrix')
       return layoutMatrix(

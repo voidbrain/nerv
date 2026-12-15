@@ -121,6 +121,8 @@ const LINE_H = 18;
 const ROW_PAD = 6;
 /** B-400: a List row on a touch screen keeps a band under its text for its 44 px buttons, and a line more for the top line that wraps in a narrow row. */
 export const ROW_BAND_COARSE = 68;
+/** B-395 at phone width: a narrow List row keeps its buttons in a band under its text, not beside it, so its top line does not wrap. */
+export const ROW_BAND_NARROW = 28;
 /** The title's widest average letter, so the estimate never leaves a title cut; F-169-T13 fits the recap with it. */
 export const TITLE_CHAR_W = 7.5;
 const ROW_GAP_LIST = 12;
