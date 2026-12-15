@@ -263,7 +263,7 @@ export const messages = {
     stUnsaved: 'Modifiche non salvate',
     stWorkshop: 'Workshop',
     stShowDoneHelp:
-      'Mostra i passi e le aree finiti nel Workshop e nel Riepilogo; è la stessa scelta del loro interruttore.',
+      'Mostra i passi e le aree finiti nel Workshop, nel Riepilogo e nei lotti in corso del Fiume dei lotti; è la stessa scelta del loro interruttore.',
     stDevices: 'Dispositivi associati',
     stPair: 'Associa un dispositivo',
     stRefresh: 'Aggiorna',
@@ -1660,7 +1660,8 @@ export const messages = {
     stSaved: 'Settings saved.',
     stUnsaved: 'Unsaved changes',
     stWorkshop: 'Workshop',
-    stShowDoneHelp: 'Shows finished steps and areas in the Workshop and the Summary; the same choice as their switch.',
+    stShowDoneHelp:
+      'Shows finished steps and areas in the Workshop, the Summary and the running batches of the Batch river; the same choice as their switch.',
     stDevices: 'Paired devices',
     stPair: 'Pair a device',
     stRefresh: 'Refresh',
