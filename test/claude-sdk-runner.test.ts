@@ -311,6 +311,56 @@ describe('F-213-T02: a queue step on the Claude Agent SDK, billed to the API cre
     assert.deepEqual(new ApiCreditSpend(db).usedOn('2026-12-13'), { settled: 1, held: 0 });
   });
 
+  it('B-383: adds the counted cost and the settled mark to a spend table from before them', () => {
+    const db = new DatabaseSync(':memory:');
+    db.exec(
+      "CREATE TABLE api_credit_spend(day TEXT NOT NULL, usd REAL NOT NULL); INSERT INTO api_credit_spend VALUES('2026-12-13', 1)",
+    );
+    const spend = new ApiCreditSpend(db);
+    new ApiCreditSpend(db); // a second open changes nothing
+    spend.settle(spend.add('2026-12-13', 1), 0.25);
+    spend.leaveUnsettled(spend.add('2026-12-13', 1), 0.4);
+    assert.deepEqual(
+      db
+        .prepare('SELECT usd, counted_usd, settled FROM api_credit_spend ORDER BY rowid')
+        .all()
+        .map((r) => ({ ...r })),
+      [
+        { usd: 1, counted_usd: null, settled: null },
+        { usd: 0.25, counted_usd: 0.25, settled: 1 },
+        { usd: 1, counted_usd: 0.4, settled: 0 },
+      ],
+    );
+    assert.equal(spend.spentOn('2026-12-13'), 2.25);
+  });
+
+  it('B-387, F-223-T03: adds the holder and the lane to a spend table from B-383, its rows spent and in no lane', () => {
+    const db = new DatabaseSync(':memory:');
+    db.exec(
+      'CREATE TABLE api_credit_spend(day TEXT NOT NULL, usd REAL NOT NULL, counted_usd REAL, settled INTEGER);' +
+        "INSERT INTO api_credit_spend VALUES('2026-12-13', 1, 0.4, 0), ('2026-12-13', 0.25, 0.25, 1)",
+    );
+    const spend = new ApiCreditSpend(db, () => true);
+    new ApiCreditSpend(db); // a second open changes nothing
+    const held = spend.reserve('2026-12-13', 2, 'L-1');
+    assert.deepEqual(spend.usedOn('2026-12-13'), { settled: 1.25, held: 2 });
+    assert.equal(spend.laneUsed('L-1'), 2);
+    spend.settle(held, 0.5);
+    assert.deepEqual(spend.usedOn('2026-12-13'), { settled: 1.75, held: 0 });
+    assert.equal(spend.laneUsed('L-1'), 0.5);
+    assert.deepEqual(
+      db
+        .prepare('SELECT usd, counted_usd, settled, holder, lane_id FROM api_credit_spend ORDER BY rowid')
+        .all()
+        .map((r) => ({ ...r })),
+      [
+        { usd: 1, counted_usd: 0.4, settled: 0, holder: null, lane_id: null },
+        { usd: 0.25, counted_usd: 0.25, settled: 1, holder: null, lane_id: null },
+        { usd: 0.5, counted_usd: 0.5, settled: 1, holder: null, lane_id: 'L-1' },
+      ],
+    );
+  });
+
   it('two jobs started together share what is left of the day, never both the same', async () => {
     const { deps } = setup({ spent: 4.5 });
     const budgets: number[] = [];

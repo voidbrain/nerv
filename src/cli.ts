@@ -3,6 +3,8 @@ import { createStatusReader } from './service-status.ts';
 import { decideApproval } from './coding-job-start.ts';
 import { offersOn } from './modules.ts';
 import { phoneBaseFor, tryRunCliCommand } from './cli-commands.ts';
+import { servedHostNames } from './host-check.ts';
+import { tailnetBase } from './pairing-qr.ts';
 import { createAgentRunner } from './coding-agents.ts';
 import { runKajiCommand, runKajiPromoteCommand } from './cli-kaji.ts';
 import { startSnapshots } from './snapshots.ts';
@@ -46,6 +48,7 @@ import { checkUpdateAvailability } from './update-availability.ts';
 import { spawnSync } from 'node:child_process';
 
 import { join, resolve } from 'node:path';
+import { AUTH_FAILURES_FILE, authFailures } from './auth-failures.ts';
 import { attackAlerts } from './attack-alerts.ts';
 
 import { chmodSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
@@ -694,6 +697,7 @@ try {
         }, sentBefore);
         runtime.startWatch();
         runtime.startRouteLog();
+        runtime.startAlerts();
         // F-191-T01: what stalls unseen (no agent, no lander, a queue that did not start, a procedure overdue).
         // F-191-T17: only on the active main base (the coordinator lease), as Telegram polls.
         runtime.startStallWatch(
@@ -751,11 +755,17 @@ try {
         let native: ReturnType<typeof makeServer> | undefined;
         let close: () => void = () => {};
         let updateControl: UpdateControl | undefined;
+        // B-287: the names the listeners answer besides loopback: config phone.url and this machine's tailnet name.
+        const hostNames = servedHostNames({
+          configured: () => readConfig(home).phone?.url,
+          tailnet: () => tailnetBase(config.port),
+        });
         // F-172-T03: attack signals of the service's listeners reach the owner through the inbox, at most hourly each.
         const attackAlert = attackAlerts((message) => void runtime.notice(message).catch(() => {}));
         const onAttack = (detail: string) => attackAlert('local-request', detail);
         try {
           server = makeServer(runtime, () => readToken(home), {
+            hostNames,
             onAttack,
             webRoot,
             ...config,
@@ -786,6 +796,7 @@ try {
             nativeTLS && nativeAuth
               ? makeServer(runtime, () => readToken(home), {
                   ...config,
+                  hostNames,
                   onAttack,
                   tls: nativeTLS,
                   native: {
@@ -903,7 +914,12 @@ try {
         // Aoba starts only when both the private bot token and the linked owner chat exist.
         if (botToken && config.telegram) {
           aoba = new TelegramChannel({
-            api: new TelegramApi(() => readTelegramToken(home) ?? '', telegramBase()),
+            // F-138-T02: a refused bot token is recorded and told to the owner once (push or the dashboard carry it).
+            api: new TelegramApi(
+              () => readTelegramToken(home) ?? '',
+              telegramBase(),
+              authFailures(join(home, AUTH_FAILURES_FILE), (message) => void runtime.notice(message).catch(() => {})),
+            ),
             store: runtime,
             chatId: config.telegram.chatId,
             statePath: join(home, 'telegram-state.json'),

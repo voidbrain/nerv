@@ -17,7 +17,7 @@ Bricks part: **`bx-step-card`**, sizes `full`, `row`, `block` (calendar and Time
 | Workshop, Tree view | dot, ID and title on a tree line | `wg-tree-row` in `web/src/work-graph.ts` | none | `row` |
 | Workshop, Your turn (now, waiting, blocked) | ID, title, why it waits, session kept or missed | `wg-tc` (the `turnCard` template) and `wg-list-row` in `web/src/work-graph.ts`; laid out by `bx-work-graph` when there are lines | `bx-work-graph` lays them out; the card is NERV's | `row` |
 | Workshop, task panel | everything of one step: goal, acceptance, PRs, dependencies, note | `wg-detail` in `web/src/work-graph.ts` | none (see 4) | `full` inside the side panel |
-| Workshop side column, Now lane | pinned steps in order with their home area | `web/src/areas-panel.ts` | `bx-disclosure` around it | `row` |
+| Workshop side column, Pinned lane (formerly Now, B-314) | pinned steps in order with their home area | `web/src/areas-panel.ts` | `bx-disclosure` around it | `row` |
 | Workshop, arrange mode | the Now pins and an area's open steps to drag | `web/src/positions-arranger.ts` | `bx-sortable-list` (rows are its own) | `row` inside `bx-sortable-list` |
 | Workshop, Runway | a block that is a step | `web/src/runway-panel.ts` | `bx-disclosure` | `row` |
 | Workshop, Backlog view | a record's steps | `web/src/backlog-view.ts` | `bx-step-card size="row"` | `row` (done) |

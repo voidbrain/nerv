@@ -268,6 +268,15 @@ export class CodingJobs {
     ).then(
       (res) => {
         freeLease();
+        // B-383: a run with no result says what it counted and that its reservation stays; nerv eva jobs and the job
+        // view (the end of its output) both show it, with where the work is.
+        const unsettled = res.spend.unsettledUsd;
+        const detail =
+          unsettled === undefined
+            ? res.testResult.summary
+            : `${res.testResult.summary} API credit: $${res.spend.costUsd.toFixed(2)} counted by the proxy; the ` +
+              `$${unsettled.toFixed(2)} reservation stays unsettled for the day cap (no result).`;
+        if (res.status !== 'completed' || unsettled !== undefined) output.append(`\n${detail}\n`);
         ended(res.limit ? 'failed' : res.status);
         const limited = this.handOff(runId, res);
         this.jobEnded(
@@ -281,7 +290,7 @@ export class CodingJobs {
           end({ result: res });
           return res;
         }
-        this.jobs.finish(`coding-${runId}`, res.status, res.testResult.summary);
+        this.jobs.finish(`coding-${runId}`, res.status, detail);
         // B-387: a refused job never ran; it does not read as a completed one.
         if (res.status === 'not_started')
           this.deps.notify(`Coding job ${runId} (${repo.id}, ${input.agent}) did not start. ${res.testResult.summary}`);
