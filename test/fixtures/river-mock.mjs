@@ -67,13 +67,16 @@ export async function riverMock({ language, clock }) {
   store.forecastSettings().save({
     queues: 2,
     hoursPerDay: 4,
-    night: { hours: 3, model: 'local' },
     runs: [
       { runner: 'claude', model: 'default', start: 'now' },
       { runner: 'antigravity', model: 'default', start: 'now' },
       { runner: 'claude', model: 'default', start: Date.now() + 14 * 3_600_000 },
     ],
   });
+  // F-170-T15: the night queue lives in the queue state, not the settings: two drafted steps, one hour a night.
+  store.queues().setNight(8, { runner: 'claude', from: '23:00', to: '00:00' });
+  store.queues().addDraft(8, `alpha:${id(60)}`);
+  store.queues().addDraft(8, `alpha:${id(61)}`);
   const at = (/** @type {number} */ min) => new Date(Date.now() - min * 60_000).toISOString();
   Object.assign(store, {
     liveIndexGraph: () => ({ state: 'ready', screen: 'http://127.0.0.1/', snapshot, unknown, graph }),
