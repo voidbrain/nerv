@@ -71,8 +71,13 @@ import { WorkshopViewsStore } from './workshop-views.ts';
 import { areaPositions, type WorkshopArea } from '../../src/workshop-areas.ts';
 import { turnLines, yourTurn } from '../../src/workshop-turn.ts';
 import {
+  areaOrderAfterMove,
+  orderAfterAreaOrder,
   orderAfterPositions,
+  positionsAfterDrop,
   positionsAfterMove,
+  positionsAfterRecordMove,
+  type Positions,
   positionsAfterPark,
   positionsAfterPin,
   positionsAfterPrioritise,
@@ -150,6 +155,9 @@ import {
   SESSION_HOUR,
   sureToStart,
 } from '../../src/forecast.ts';
+
+/** F-197-T02: a Tree row that groups steps: a project, an area or a record. */
+type TreeGroupRow = Extract<TreeRow<WorkGraphNode>, { kind: 'group' }>;
 
 /**
  * F-160-T02 & F-160-T04, F-164: plain SVG dependency graph laid out by queue order (SVG edges + native focusable HTML node
@@ -705,7 +713,17 @@ function readRiverLines(): boolean {
           <ng-container *ngTemplateOutlet="catLegendTpl" />
           <ul class="wg-tree" [attr.aria-label]="t().wgViewTree">
             @for (r of tree(); track r.key) {
-              <li class="wg-tree-row" [style.padding-inline-start.px]="r.depth * 18">
+              <li
+                class="wg-tree-row"
+                [style.padding-inline-start.px]="r.depth * 18"
+                [class.wg-drop]="dropOn() === r.key"
+                [attr.draggable]="treeDraggable(r) ? 'true' : null"
+                (dragstart)="treeDragStart($event, r)"
+                (dragover)="treeDragOver($event, r)"
+                (dragleave)="dropOn.set('')"
+                (drop)="treeDrop($event, r)"
+                (dragend)="treeDragEnd()"
+              >
                 @if (r.kind === 'node') {
                   <span class="wg-tree-gap" aria-hidden="true"></span>
                   <button
@@ -799,6 +817,7 @@ function readRiverLines(): boolean {
                     [attr.data-key]="r.key"
                     [class.critical]="r.critical"
                     [attr.aria-expanded]="r.expanded"
+                    [attr.title]="r.level === 'project' ? t().wgTreeProjectNoMove : null"
                     (click)="toggleTree(r.key)"
                   >
                     <span class="wg-tree-chev" [class.open]="r.expanded" aria-hidden="true"></span>
@@ -808,6 +827,32 @@ function readRiverLines(): boolean {
                     }
                     {{ groupName(r) }} · {{ groupText(r) }}
                   </button>
+                  @if (r.level !== 'project' && r.open) {
+                    <span
+                      class="wg-move wg-move-row"
+                      data-testid="wg-tree-move"
+                      role="group"
+                      [attr.data-key]="r.key"
+                      [attr.aria-label]="t().wgMove + ' ' + r.name"
+                    >
+                      <bx-icon-button
+                        size="sm"
+                        data-testid="wg-move-earlier"
+                        icon="chevron-up"
+                        [label]="t().wgMoveEarlier + ' ' + r.name"
+                        [disabled]="!canMoveGroup(r, -1)"
+                        (pressed)="moveGroup(r, -1)"
+                      />
+                      <bx-icon-button
+                        size="sm"
+                        data-testid="wg-move-later"
+                        icon="chevron-down"
+                        [label]="t().wgMoveLater + ' ' + r.name"
+                        [disabled]="!canMoveGroup(r, 1)"
+                        (pressed)="moveGroup(r, 1)"
+                      />
+                    </span>
+                  }
                 } @else {
                   <button
                     type="button"
@@ -2719,6 +2764,11 @@ function readRiverLines(): boolean {
       align-items: center;
       gap: 4px;
     }
+    /* F-197-T02: the row a dragged Tree row would land on. */
+    .wg-tree-row.wg-drop {
+      outline: 2px dashed var(--accent);
+      outline-offset: -2px;
+    }
     .wg-tree-gap {
       flex: none;
       width: 24px;
@@ -3129,8 +3179,15 @@ export class WorkGraphView {
   protected readonly positionsDraft = inject(PositionsDraft);
   /** F-164-T41: the order the views draw and number: the placement, with the uncommitted draft applied at once. */
   protected readonly order = computed(() => {
-    const d = this.positionsDraft.draft()?.positions;
-    return d ? orderAfterPositions(this.placed(), this.graph().nodes, d) : this.placed();
+    const draft = this.positionsDraft.draft();
+    const d = draft?.positions;
+    const placed = d ? orderAfterPositions(this.placed(), this.graph().nodes, d) : this.placed();
+    // F-197-T02: an area order the draft changed is followed at once too.
+    const view = this.positionsDraft.view();
+    const was = view?.state === 'ready' ? view.areaOrder : [];
+    return d && draft?.areaOrder && draft.areaOrder.join() !== was.join()
+      ? orderAfterAreaOrder(placed, this.graph().nodes, d, draft.areaOrder)
+      : placed;
   });
   /** F-164-T41: a card's Move earlier (-1) or later (+1): one place inside its area, or inside Now when pinned. */
   protected async move(id: string, by: -1 | 1): Promise<void> {
@@ -3142,6 +3199,98 @@ export class WorkGraphView {
   protected canMove(id: string, by: -1 | 1): boolean {
     if (this.positionsDraft.view()?.state !== 'ready') return true;
     return !!positionsAfterMove(this.positionsDraft.positions(), this.graph().nodes, id, by);
+  }
+  /** F-197-T02: the Tree's area or record rows beside `r` under the same parent row, in the Tree's order. */
+  private treeSiblings(r: TreeGroupRow): string[] {
+    const prefix = r.key.slice(0, r.key.lastIndexOf(':') + 1);
+    return this.tree()
+      .filter((x): x is TreeGroupRow => x.kind === 'group' && x.level === r.level && x.key.startsWith(prefix))
+      .map((x) => x.key);
+  }
+  /** F-197-T02: an area row's move (the solution's area order) or a record row's (its open steps as one block). */
+  private groupMoved(r: TreeGroupRow, by: -1 | 1): { positions?: Positions; areaOrder?: string[] } | null {
+    const [, repo = '', area = ''] = r.key.split(':');
+    if (r.level === 'record') {
+      const next = positionsAfterRecordMove(
+        this.positionsDraft.positions(),
+        this.graph().nodes,
+        `${repo}:${area}`,
+        r.name,
+        by,
+      );
+      return next && { positions: next };
+    }
+    if (r.level !== 'area') return null;
+    const siblings = this.treeSiblings(r);
+    const neighbour = siblings[siblings.indexOf(r.key) + by];
+    if (!neighbour) return null;
+    return {
+      areaOrder: areaOrderAfterMove(this.positionsDraft.areaOrder(), `${repo}:${area}`, neighbour.slice(2), by),
+    };
+  }
+  protected async moveGroup(r: TreeGroupRow, by: -1 | 1): Promise<void> {
+    if (!(await this.positionsDraft.ready())) return;
+    const next = this.groupMoved(r, by);
+    if (next) await this.positionsDraft.save(next);
+  }
+  protected canMoveGroup(r: TreeGroupRow, by: -1 | 1): boolean {
+    if (this.positionsDraft.view()?.state !== 'ready') return true;
+    return !!this.groupMoved(r, by);
+  }
+  /** F-197-T02: the Tree row being dragged and the row a drop would land on (NERV's own rows: the Tree is not Bricks'). */
+  private dragged: TreeRow<WorkGraphNode> | null = null;
+  protected readonly dropOn = signal('');
+  protected treeDraggable(r: TreeRow<WorkGraphNode>): boolean {
+    return r.kind === 'node' ? r.node.state !== 'done' : r.kind === 'group' && r.level !== 'project' && r.open > 0;
+  }
+  protected treeDragStart(e: DragEvent, r: TreeRow<WorkGraphNode>): void {
+    if (!this.treeDraggable(r)) return;
+    this.dragged = r;
+    e.dataTransfer?.setData('text/plain', r.key);
+    if (e.dataTransfer) e.dataTransfer.effectAllowed = 'move';
+  }
+  /** F-197-T02: where the dragged row would go if dropped on `r`, or null when it cannot go there. */
+  private dropped(r: TreeRow<WorkGraphNode>): { positions?: Positions; areaOrder?: string[] } | null {
+    const d = this.dragged;
+    if (!d || d.key === r.key || d.kind !== r.kind) return null;
+    if (d.kind === 'node' && r.kind === 'node') {
+      const next = positionsAfterDrop(this.positionsDraft.positions(), this.graph().nodes, {
+        kind: 'step',
+        id: d.node.id,
+        target: r.node.id,
+      });
+      return next && { positions: next };
+    }
+    if (d.kind !== 'group' || r.kind !== 'group' || d.level !== r.level || !this.treeSiblings(d).includes(r.key))
+      return null;
+    const [, repo = '', area = ''] = d.key.split(':');
+    if (d.level === 'area') {
+      const siblings = this.treeSiblings(d);
+      const by = siblings.indexOf(r.key) < siblings.indexOf(d.key) ? -1 : 1;
+      return { areaOrder: areaOrderAfterMove(this.positionsDraft.areaOrder(), `${repo}:${area}`, r.key.slice(2), by) };
+    }
+    const next = positionsAfterDrop(this.positionsDraft.positions(), this.graph().nodes, {
+      kind: 'record',
+      areaRef: `${repo}:${area}`,
+      record: d.name,
+      target: r.name,
+    });
+    return next && { positions: next };
+  }
+  protected treeDragOver(e: DragEvent, r: TreeRow<WorkGraphNode>): void {
+    if (this.positionsDraft.view()?.state !== 'ready' || !this.dropped(r)) return;
+    e.preventDefault();
+    this.dropOn.set(r.key);
+  }
+  protected async treeDrop(e: DragEvent, r: TreeRow<WorkGraphNode>): Promise<void> {
+    e.preventDefault();
+    const next = this.dropped(r);
+    this.treeDragEnd();
+    if (next) await this.positionsDraft.save(next);
+  }
+  protected treeDragEnd(): void {
+    this.dragged = null;
+    this.dropOn.set('');
   }
   protected pinned(id: string): boolean {
     return this.positionsDraft.positions().now.includes(id);
