@@ -11,12 +11,15 @@
   "id": "B-169-T03",
   "title": "doctor warns when nerv is missing or not the installed copy",
   "goal": "Doctor names the problem and the one fixing command",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Doctor names the problem and the one fixing command"
   ],
   "resources": [
+    "src/service.ts",
     "src/cli.ts",
+    "src/cli-help.ts",
+    "test/nerv-launcher.test.ts",
     "docs/work/records/B-169.md",
     "generated:backlog-views"
   ],
@@ -40,5 +43,11 @@
   "category": "code",
   "areas": [
     "updates-and-reliability"
+  ],
+  "prs": [
+    {
+      "pr": 1751,
+      "note": "recorded"
+    }
   ]
 }
