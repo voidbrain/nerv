@@ -3,6 +3,7 @@ import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { applyService, command, journal, planService, type ServiceHost } from './node-lifecycle-execution.ts';
 import { SERVICE_STOPPED } from './service.ts';
+import { drainLive, type DrainWait } from './update-drain.ts';
 import { releaseUnresolvedStop, unresolvedStop } from './lifecycle-unresolved-stop.ts';
 import { enteredLines, readEntered } from './update-notes.ts';
 import {
@@ -31,6 +32,10 @@ export interface NervUpdateDeps {
   channel?: string;
   /** F-179-T01: the language of what entered; English by default. */
   language?: 'en' | 'it';
+  /** F-226: the update begins (shown on the Health page). */
+  onStart?: (run: { channel: string; revision: string }) => void;
+  /** F-226: on each poll while the update drains running coding jobs. */
+  onDrainWait?: (wait: DrainWait) => void;
 }
 
 export interface NervUpdateReport {
@@ -57,9 +62,13 @@ export const lifecycleGit: UpdateGitRunner = retryFetchOnce(async (args, cwd) =>
 });
 
 /** The dependencies of the updater outside the service, shared by `nodes self-update` and `nerv update`. */
-export function outsideUpdaterDeps(deps: Omit<NervUpdateDeps, 'writeResult' | 'channel'>): ManualUpdateDeps {
+export function outsideUpdaterDeps(
+  deps: Omit<NervUpdateDeps, 'writeResult' | 'channel' | 'onStart'>,
+): ManualUpdateDeps {
   const source = deps.host.context.source;
   return {
+    // F-226: wait for running coding jobs, with no new one starting, instead of refusing.
+    drain: () => drainLive(deps.host.context.home, 'update', deps.onDrainWait ? { onWait: deps.onDrainWait } : {}),
     resolveUpdate: (channel, refresh) =>
       checkUpdateAvailability({ source, channel, offline: !refresh, runningRevision: null, git: deps.git }),
     lifecycleHost: () => deps.host,
@@ -239,6 +248,7 @@ export async function nervUpdate(
   lines.push(
     `Updating to ${short(target)}: fetch, preview, stop, lifecycle update (backup, rehearsal, build, start, verify).`,
   );
+  deps.onStart?.({ channel: status.availability.channel, revision: target });
   const result = await executeManualUpdate(outsideUpdaterDeps(deps), {
     revision: target,
     channel: status.availability.channel,

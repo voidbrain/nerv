@@ -43,6 +43,8 @@ export class ProcessClient {
   private lastStep?: { step: string; atMs: number };
   /** F-148-T02: the brain's list of model calls in flight, sent on every change without being asked. */
   onThinking?: (entries: unknown) => void;
+  /** F-138-T02: the brain's cloud key accepted (ok) or refused by the provider. */
+  onCloudKey?: (ok: boolean) => void;
   constructor(
     entry: URL,
     args: string[],
@@ -85,6 +87,12 @@ export class ProcessClient {
       const step = (value as { nerv?: unknown; step?: unknown }).step;
       if ((value as { nerv?: unknown }).nerv === 'starting' && typeof step === 'string') {
         this.lastStep = { step: step.slice(0, 80), atMs: Date.now() - this.startedAt };
+        return;
+      }
+      const auth = value as { nerv?: unknown; credential?: unknown; ok?: unknown };
+      if (auth.nerv === 'auth') {
+        if (this.role === 'brain' && auth.credential === 'cloud' && typeof auth.ok === 'boolean')
+          this.onCloudKey?.(auth.ok);
         return;
       }
       if ((value as { nerv?: unknown }).nerv === 'thinking') {

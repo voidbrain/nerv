@@ -17,8 +17,8 @@ const AXE = axeRun('nerv-live-index-card');
 const NO_FINDINGS = { violations: [], undecided: [] };
 
 for (const [language, words] of /** @type {const} */ ([
-  ['en', { now: 'Now', areas: 'Areas', runway: 'Agent runway' }],
-  ['it', { now: 'Adesso', areas: 'Aree', runway: 'Autonomia degli agenti' }],
+  ['en', { now: 'Pinned', areas: 'Areas', runway: 'Agent runway' }],
+  ['it', { now: 'Fissati', areas: 'Aree', runway: 'Autonomia degli agenti' }],
 ])) {
   test(`the side column sections fold and stay as left (${language})`, { timeout: 180000 }, async () => {
     const root = mkdtempSync(join(tmpdir(), 'nerv-folds-web-'));

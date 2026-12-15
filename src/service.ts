@@ -18,6 +18,8 @@ import { homedir } from 'node:os';
 import { NODE_FLAGS } from './process-client.ts';
 import { readConfig, readToken } from './config.ts';
 import { serviceSource } from './install-source.ts';
+import { lifecycleDrained, type DrainOptions } from './update-drain.ts';
+import { PROMOTION_MARKER_FILE } from './coordinator-promote.ts';
 const label = 'io.nerv.agent',
   unit = 'nerv.service';
 const unixServicePath = posix.join;
@@ -168,6 +170,20 @@ export function windowsTaskXml(home: string, root: string, user: string): string
 }
 /** F-117-T03 review: the marker `nerv service stop` leaves in the data home; `nerv service start` and install remove it. */
 export const SERVICE_STOPPED = 'service-stopped';
+/**
+ * `nerv service <action>`. F-226-T02: stop and uninstall wait for the running coding jobs, with no new one starting,
+ * instead of ending them with the service (owner 2026-12-14: running agent work is never killed).
+ */
+export async function serviceCommand(
+  action: string,
+  home: string,
+  run: (action: string, home: string) => void = service,
+  options: DrainOptions = {},
+): Promise<void> {
+  // F-016-T17: mid-promotion no command opens the store (the swap may leave no nerv.sqlite), so the stop runs as is.
+  if (existsSync(join(home, PROMOTION_MARKER_FILE))) return run(action, home);
+  await lifecycleDrained(home, action, async () => run(action, home), options);
+}
 export function service(action: string, home: string): void {
   const platform = process.platform;
   // F-117: the install folder once it holds NERV, otherwise this checkout.

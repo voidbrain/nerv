@@ -32,7 +32,7 @@ for (const [language, words] of /** @type {const} */ ([
       items: [
         'Select',
         'Prioritise this',
-        'Pin to Now',
+        'Pin',
         'Add to new queue',
         'Park',
         'Runner ▸',
@@ -50,7 +50,7 @@ for (const [language, words] of /** @type {const} */ ([
       items: [
         'Seleziona',
         'Dai priorità a questo',
-        'Fissa in Ora',
+        'Fissa',
         'Aggiungi a una nuova coda',
         'Parcheggia',
         'Esecutore ▸',
@@ -241,6 +241,20 @@ for (const [language, words] of /** @type {const} */ ([
             `(() => { const r = ${menu}.getBoundingClientRect(); return [r.left >= 0, r.right <= innerWidth]; })()`,
           );
           assert.deepEqual(box, [true, true], 'the menu inside the screen');
+          // B-313: opened right of centre, the menu keeps its natural width, so no label wraps and no item overlaps
+          // the next (Italian wrapped on macOS fonts while bx-menu shrank to the room left of its anchor).
+          const rows = await evaluate(
+            `[...document.querySelectorAll('[role="menu"] [role="menuitem"]')].map((i) => { const r = i.getBoundingClientRect(); const lh = parseFloat(getComputedStyle(i).lineHeight) || 0; return { top: r.top, bottom: r.bottom, oneLine: i.scrollWidth <= i.clientWidth && (!lh || r.height < lh * 2) }; })`,
+          );
+          assert.ok(rows.length > 1, 'menu items at 390 px');
+          assert.deepEqual(
+            rows.map((r) => r.oneLine),
+            rows.map(() => true),
+            'every menu label on one line at 390 px',
+          );
+          for (let n = 1; n < rows.length; n += 1) {
+            assert.ok(rows[n].top >= rows[n - 1].bottom - 0.5, `menu item ${n + 1} clear of item ${n} at 390 px`);
+          }
           await evaluate(AXE_SOURCE);
           assert.deepEqual(await evaluate(AXE), NO_FINDINGS, 'axe with the menu open at 390 px');
           assert.deepEqual(errors, [], 'no page errors');

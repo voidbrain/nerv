@@ -1,0 +1,45 @@
+{
+  "version": 1,
+  "id": "F-166-T43",
+  "parent": "F-166",
+  "title": "The project panel highlights the review row it was opened from again",
+  "goal": "The project panel highlights the review row it was opened from again",
+  "status": "planned",
+  "acceptance": [
+    "Owner 2026-12-14 in chat, on the highlight F-166-T24 dropped: \"ask Bricks selected-row state\". With 🧱 Bricks:F-044-T07 (bx-data-table selected-row state, bricks#369), opening the panel from a procedure mark marks that procedure's row in the panel table as selected, as the list did before F-166-T24",
+    "Italian and English; axe; browser test committed failing first"
+  ],
+  "dependsOn": [
+    "bricks:F-044-T07"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.5 h agent",
+    "basis": "Estimated 2026-12-14 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-14",
+    "agentHours": 0.5
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 1673,
+      "note": "recorded"
+    }
+  ],
+  "areas": [
+    "workshop-and-planning"
+  ]
+}

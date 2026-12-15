@@ -265,6 +265,8 @@ export class KajiLink {
     onPendingApprovals?: (ids: string[]) => Promise<string[]>;
     onDecide?: (approvalId: string, decision: 'approve' | 'reject') => Promise<string>;
     onSortie?: (from: string, sortieId: string) => Promise<{ sortie: unknown; events: unknown[] } | null>;
+    /** F-172-T03: a request that fails its signature check (not a clock skew) is an attack signal. */
+    onAttack?: (detail: string) => void;
     /** F-107-T02: reachable peers reported first-hand by a base in its heartbeat (enrolled base IDs). */
     onReachable?: (baseId: string, peers: string[]) => void;
     /** F-062-T06: stores an encrypted backup copy from an enrolled base, if this base accepts copies from it. */
@@ -324,6 +326,7 @@ export class KajiLink {
     this.onDecide = options.onDecide;
     this.onPendingApprovals = options.onPendingApprovals;
     this.onSortie = options.onSortie;
+    this.onAttack = options.onAttack;
     this.onChat = options.onChat;
     this.offers = options.offers;
     this.onOffers = options.onOffers;
@@ -427,6 +430,7 @@ export class KajiLink {
   }
   private readonly onLeaseRenew: ((from: string, req: LeaseRenewRequest) => Promise<LeaseRenewResult>) | undefined;
   private readonly onDecide: ((approvalId: string, decision: 'approve' | 'reject') => Promise<string>) | undefined;
+  private readonly onAttack: ((detail: string) => void) | undefined;
   private readonly onSortie:
     ((from: string, sortieId: string) => Promise<{ sortie: unknown; events: unknown[] } | null>) | undefined;
   private readonly health: (() => Promise<BaseHealth>) | undefined;
@@ -612,17 +616,29 @@ export class KajiLink {
       }
       reqBytes = Buffer.byteLength(body);
       const bases = await this.bases();
-      const from = verifySigned(
-        req.headers as Record<string, string>,
-        'req',
-        req.method ?? '',
-        req.url ?? '',
-        body,
-        bases,
-        this.nonces,
-        undefined,
-        this.trust,
-      );
+      let from: string;
+      try {
+        from = verifySigned(
+          req.headers as Record<string, string>,
+          'req',
+          req.method ?? '',
+          req.url ?? '',
+          body,
+          bases,
+          this.nonces,
+          undefined,
+          this.trust,
+        );
+      } catch (e) {
+        const why = e instanceof Error ? e.message : 'invalid';
+        // Only what no enrolled base sends by mistake: no signature, a bad one, a replay. A drifting clock, an unknown or
+        // revoked base still heartbeating, a root rotation in progress and a full replay cache are faults, not attacks.
+        if (why === 'unsigned' || why === 'bad signature' || why === 'replayed') {
+          const claimed = String(req.headers['x-kaji-base'] ?? 'no base').slice(0, 40);
+          this.onAttack?.(`${claimed} ${(req.url ?? '').slice(0, 60)}: ${why}`);
+        }
+        throw e;
+      }
       fromBase = from;
       if (req.method === 'POST' && req.url === '/kaji/heartbeat') {
         // F-135-T03: a base whose reminder delivery hangs answers no heartbeat: its watcher hears it as silent.
