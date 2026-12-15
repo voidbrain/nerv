@@ -167,7 +167,7 @@ export function parseQueueRuns(value: unknown): QueueRun[] {
   return value.map(parseRun);
 }
 
-interface RunSettings {
+export interface RunSettings {
   queues?: number;
   runs?: readonly QueueRun[];
 }
@@ -190,6 +190,17 @@ export function addRun<S extends RunSettings>(settings: S, run: QueueRun): S & {
  */
 export function laterRuns(settings: RunSettings, now: number): QueueRun[] {
   return (settings.runs ?? []).filter((r) => r.start !== 'now' && r.start > now);
+}
+
+/**
+ * F-181-T39: the later queue at `index` among {@link laterRuns} (the river's dashed heads, in that order) removed from
+ * the saved runs, from its queue head's ⋯ menu; every other run kept.
+ */
+export function removeLaterRun<S extends RunSettings>(settings: S, now: number, index: number): S {
+  const later = laterRuns(settings, now);
+  if (!Number.isInteger(index) || index < 0 || index >= later.length) throw new Error('index names no later queue.');
+  const gone = later[index];
+  return { ...settings, runs: (settings.runs ?? []).filter((r) => r !== gone) };
 }
 
 /** F-181-T17: one queue of a Run block row, with the run + Queue added for it, if any. */

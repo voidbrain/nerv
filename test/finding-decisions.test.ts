@@ -13,13 +13,15 @@ import { after, describe, it } from 'node:test';
 import {
   applyFindingDecisions,
   FindingDecisionStore,
+  type FindingMeasure,
   findingKey,
   parseFindingDeclines,
 } from '../src/finding-decisions.ts';
 import { draftRecord, parseNewRecordRequest } from '../src/new-record.ts';
 import { proposeNewRecordFromOrigin } from '../src/solution-order-job.ts';
-import { readHealthAnswer, type LiveIndexHealthView } from '../src/workshop-health.ts';
-import { resultsToCheck } from '../src/review-marks.ts';
+import { readHealthAnswer, type LiveIndexHealthView, type ReviewRun } from '../src/workshop-health.ts';
+import { adoptionEffect, resultsToCheck } from '../src/review-marks.ts';
+import { argsHash, type Approval } from '../src/ledger.ts';
 import { SEND_LIMITS } from '../src/finding-send.ts';
 import { makeServer } from '../src/server.ts';
 import { Store } from '../src/store.ts';
@@ -149,9 +151,12 @@ describe('F-166-T18 the findings of a review run', () => {
     const store = new FindingDecisionStore(db);
     const [a, b] = FINDINGS.map((f) => findingKey('alpha', 'audit', f));
     store.decline({ declines: [{ key: a, reason: 'fine as is' }] });
-    store.accepted([b!], 'https://github.com/example/alpha/pull/41');
-    assert.throws(() => store.accepted([b!], 'not a link'), Error);
-    assert.throws(() => store.accepted(['x'], 'https://github.com/example/alpha/pull/41'), Error);
+    store.accepted('alpha', [{ key: b!, review: 'audit' }], 'https://github.com/example/alpha/pull/41');
+    assert.throws(() => store.accepted('alpha', [{ key: b!, review: 'audit' }], 'not a link'), Error);
+    assert.throws(
+      () => store.accepted('alpha', [{ key: 'x', review: 'audit' }], 'https://github.com/example/alpha/pull/41'),
+      Error,
+    );
     const view = applyFindingDecisions({ state: 'ready', ...readHealthAnswer(answer('list')) }, store.list());
     assert.equal(view.state, 'ready');
     const findings = view.state === 'ready' ? view.projects[0]!.reviews[0]!.runs![0]!.findings : null;
@@ -225,6 +230,82 @@ describe('F-166-T18 the findings of a review run', () => {
     ])
       assert.throws(() => parseNewRecordRequest({ repo: 'alpha', findings }), Error, JSON.stringify(findings));
     assert.throws(() => parseNewRecordRequest({ repo: 'alpha', title: 'Both', findings: [ok] }), Error);
+  });
+
+  it('F-166-T36: an accepted finding may carry a measure with its run day, checked as a result mark was', () => {
+    const [a, b] = FINDINGS.map((f) => findingKey('alpha', 'audit', f));
+    const ok = { key: a!, review: 'audit', text: 'x', evidence: null };
+    assert.deepEqual(
+      parseNewRecordRequest({
+        repo: 'alpha',
+        findings: [
+          { ...ok, measure: 'skill', skill: 'tidy-records', last: '2026-12-01' },
+          { ...ok, key: b!, measure: 'findings', last: '2026-12-01' },
+        ],
+      }).findings,
+      [
+        { ...ok, measure: 'skill', skill: 'tidy-records', last: '2026-12-01' },
+        { ...ok, key: b!, measure: 'findings', last: '2026-12-01' },
+      ],
+    );
+    for (const bad of [
+      { ...ok, measure: 'mood', last: '2026-12-01' },
+      { ...ok, measure: 'findings' },
+      { ...ok, measure: 'findings', last: 'soon' },
+      { ...ok, last: '2026-12-01' },
+      { ...ok, measure: 'skill', last: '2026-12-01' },
+      { ...ok, measure: 'findings', skill: 'tidy-records', last: '2026-12-01' },
+      { ...ok, skill: 'tidy-records' },
+    ])
+      assert.throws(() => parseNewRecordRequest({ repo: 'alpha', findings: [bad] }), Error, JSON.stringify(bad));
+  });
+
+  it("F-166-T36: keeps an accepted finding's measure with its run, one per run; a decline clears it", () => {
+    const db = new DatabaseSync(':memory:');
+    // As F-166-T18 made the table: the new columns are added once, a second store changes nothing.
+    db.exec(
+      'CREATE TABLE workshop_finding_decisions(key TEXT PRIMARY KEY, decision TEXT NOT NULL, ' +
+        'reason TEXT NOT NULL, pr TEXT, updated TEXT NOT NULL)',
+    );
+    db.prepare('INSERT INTO workshop_finding_decisions VALUES(?, ?, ?, ?, ?)').run(
+      '0123456789abcdef',
+      'accepted',
+      '',
+      'https://github.com/example/alpha/pull/7',
+      '2026-12-01T00:00:00Z',
+    );
+    new FindingDecisionStore(db);
+    const store = new FindingDecisionStore(db);
+    const [a, b, c] = FINDINGS.map((f) => findingKey('alpha', 'audit', f));
+    const pr = 'https://github.com/example/alpha/pull/41';
+    store.accepted(
+      'alpha',
+      [
+        { key: a!, review: 'audit', measure: 'findings', last: '2026-12-01' },
+        { key: b!, review: 'audit', measure: 'findings', last: '2026-12-01' },
+        { key: c!, review: 'audit' },
+      ],
+      pr,
+    );
+    assert.deepEqual(store.measures(), [
+      { repo: 'alpha', review: 'audit', last: '2026-12-01', measure: 'findings', skill: '' },
+    ]);
+    // A second card naming a measured finding with no measure keeps the measure; a decline clears it.
+    store.accepted(
+      'alpha',
+      [
+        { key: a!, review: 'audit' },
+        { key: b!, review: 'audit' },
+      ],
+      pr,
+    );
+    assert.deepEqual(store.measures(), [
+      { repo: 'alpha', review: 'audit', last: '2026-12-01', measure: 'findings', skill: '' },
+    ]);
+    store.decline({ declines: [{ key: a! }, { key: b! }] });
+    assert.deepEqual(store.measures(), []);
+    assert.equal(store.list().length, 4, 'the row from before is kept');
+    db.close();
   });
 
   it('drafts a record from an accepted finding: a short title, the whole finding and its evidence in the Issue', () => {
@@ -361,6 +442,110 @@ describe('F-166-T18 the join: findings -> Decline, Accept -> one Orange card -> 
         (await findings()).map((f) => f.decision),
         ['accepted', undefined],
       );
+    } finally {
+      await new Promise<void>((done) => {
+        server.close(() => done());
+        server.closeAllConnections();
+      });
+      store.close();
+    }
+  });
+  it('F-166-T36: a measure chosen before Send is on the card, kept on approval, and measured after the next run', async () => {
+    const fake = makeFakeSolution();
+    roots.push(fake.root);
+    const git = (...args: string[]) => execFileSync('git', ['-C', fake.alpha.dir, ...args], { encoding: 'utf8' });
+    mkdirSync(join(fake.alpha.dir, 'docs/work/records'), { recursive: true });
+    writeFileSync(join(fake.alpha.dir, '.harness.json'), JSON.stringify({ workItems: { enabled: true } }) + '\n');
+    writeFileSync(join(fake.alpha.dir, 'docs/work/records/F-001.md'), '### F-001\n\n**Paint the fence**\n');
+    git('add', '.');
+    git('commit', '-qm', 'records');
+    git('push', '-q', 'origin', 'main');
+
+    const home = writeSolutionHome(fake.root, fake.coordinator.dir);
+    const store = new Store(':memory:', undefined, { home });
+    store.codingPrOpener = () => 'https://github.com/example/alpha/pull/42';
+    const run = (date: string, openFindings: number) => ({
+      date,
+      result: `docs/audits/${date}-audit.md`,
+      skills: null,
+      openFindings,
+      findings: FINDINGS,
+    });
+    const served: { projects: { reviews: { runs: unknown[] }[] }[] } = answer('list');
+    served.projects[0]!.reviews[0]!.runs = [run('2026-12-01', 3)];
+    Object.assign(store, {
+      liveIndexHealth: async () => ({ state: 'ready', ...readHealthAnswer(served) }),
+      proposeNewRecord: async (input: unknown) =>
+        proposeNewRecordFromOrigin({ checkout: fake.coordinator.dir, ...parseNewRecordRequest(input) }),
+      act: (action: OwnerAction) => {
+        const sortieId = store.ledger.openSortie('owner', action.request.slice(0, 500), 'trusted');
+        return store.runAction(sortieId, { tool: action.tool, args: action.args, stage: action.stage ?? 'production' });
+      },
+    });
+    const token = 'g'.repeat(32);
+    const usageStore = join(fake.root, 'no-usage');
+    const server = makeServer(store, token, { language: 'en', timeZone: 'Europe/Rome', usageStore });
+    await new Promise<void>((done) => server.listen(0, '127.0.0.1', () => done()));
+    const origin = `http://127.0.0.1:${(server.address() as import('node:net').AddressInfo).port}`;
+    const call = async (method: string, path: string, body?: unknown) => {
+      const res = await fetch(origin + path, {
+        method,
+        headers: { authorization: 'Bearer ' + token, 'content-type': 'application/json' },
+        ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
+      });
+      return { status: res.status, data: (await res.json()) as Record<string, unknown> };
+    };
+    type Health = {
+      projects: { reviews: { runs: (ReviewRun & { findings: { key: string; text: string }[] })[] }[] }[];
+    };
+    const review = async () => ((await call('GET', '/api/live-index/health')).data as Health).projects[0]!.reviews[0]!;
+    try {
+      const [a, , c] = (await review()).runs.at(-1)!.findings;
+      assert.ok(a && c);
+      const item = (f: { key: string; text: string }) => ({
+        key: f.key,
+        review: 'audit',
+        text: f.text,
+        evidence: FINDINGS.find((x) => x.text === f.text)!.evidence,
+      });
+      // Both accepted findings measured by the findings still open: one measure for the run.
+      const args = {
+        repo: 'alpha',
+        findings: [a, c].map((f) => ({ ...item(f), measure: 'findings', last: '2026-12-01' })),
+      };
+      const unmeasured = { repo: 'alpha', findings: [a, c].map(item) };
+      assert.notEqual(argsHash(args), argsHash(unmeasured), 'the measure is part of the gated payload');
+      const missingDay = { repo: 'alpha', findings: [{ ...item(a), measure: 'findings' }] };
+      assert.equal((await call('POST', '/api/live-index/records/propose', missingDay)).status, 400);
+      const proposal = (await call('POST', '/api/live-index/records/propose', args)).data;
+      assert.equal(proposal.ok, true);
+      const act = await call('POST', '/api/actions', {
+        request: String(proposal.title),
+        tool: 'solution.new_record_pr',
+        args,
+        stage: 'production',
+      });
+      assert.equal(act.data.outcome, 'approval');
+      // The card the owner approves shows the measure.
+      const cards = (await call('GET', '/api/approvals?limit=5')).data as unknown as Approval[];
+      const card = cards.find((x) => x.id === act.data.approvalId)!.card;
+      assert.deepEqual(card.args, args);
+      assert.deepEqual(
+        (await call('GET', '/api/live-index/review-marks')).data.measures,
+        [],
+        'nothing before approval',
+      );
+
+      await call('POST', `/api/approvals/${String(act.data.approvalId)}`, { decision: 'approve' });
+      const measures = (await call('GET', '/api/live-index/review-marks')).data.measures as FindingMeasure[];
+      assert.deepEqual(measures, [
+        { repo: 'alpha', review: 'audit', last: '2026-12-01', measure: 'findings', skill: '' },
+      ]);
+      assert.deepEqual(adoptionEffect((await review()).runs, measures[0]!), { state: 'waiting' });
+
+      // The next run: one finding still open instead of three.
+      served.projects[0]!.reviews[0]!.runs = [run('2026-12-01', 3), run('2026-12-08', 1)];
+      assert.deepEqual(adoptionEffect((await review()).runs, measures[0]!), { state: 'worked', before: 3, after: 1 });
     } finally {
       await new Promise<void>((done) => {
         server.close(() => done());

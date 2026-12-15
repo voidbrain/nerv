@@ -261,3 +261,119 @@ test(
     }
   },
 );
+
+test(
+  'B-286-T01: a child the service starts or ends between preview and apply does not refuse the stop; a new child is stopped too',
+  supported,
+  async () => {
+    const f = serviceFixture();
+    const mark = (name: string) => join(f.directory, name);
+    const s = await tree([{ code: onTerm(mark('ends'), true) }, { code: onTerm(mark('later'), true) }]);
+    const [ends, later] = s.pids as [number, number];
+    try {
+      await running(f);
+      f.setPids([s.root, ends], s.root);
+      const stop = await planService(f.host, 'stop');
+      assert.deepEqual(stop.blockers, []);
+      // Between preview and apply one child ends and another starts (a tools process, a model call).
+      f.setPids([s.root, later], s.root);
+      assert.equal((await applyService(f.host, stop, stop.digest)).state, 'completed');
+      assert.equal(readFileSync(mark('later'), 'utf8'), 'term', 'the child started after the plan was stopped too');
+      assert.equal(alive(later), false);
+    } finally {
+      end([s.root, ...s.pids]);
+      f.close();
+    }
+  },
+);
+
+test(
+  'B-286-T01: another service process (a restart between preview and apply) still refuses the stop',
+  supported,
+  async () => {
+    const f = serviceFixture();
+    const first = await tree([]);
+    const second = await tree([]);
+    try {
+      await running(f);
+      f.setPids([first.root], first.root);
+      const stop = await planService(f.host, 'stop');
+      f.setPids([second.root], second.root);
+      await assert.rejects(applyService(f.host, stop, stop.digest), /Service evidence changed; make a fresh plan/);
+    } finally {
+      end([first.root, second.root]);
+      f.close();
+    }
+  },
+);
+
+test(
+  'B-290-T01: release compares each planned pid by the identity recorded before the stop; a pid now another process counts as gone',
+  supported,
+  async () => {
+    const f = serviceFixture();
+    const s = await tree([{ code: 'setInterval(() => {}, 1000)' }]);
+    const reused = s.pids[0]!;
+    try {
+      await running(f);
+      f.setPids([s.root, reused], s.root);
+      const stop = await planService(f.host, 'stop'),
+        path = join(f.directory, 'stop.json');
+      writeFileSync(path, JSON.stringify(stop));
+      // The stop runs in another process (its handler then exits). The planned child reads as the recorded process
+      // before the stop and as another one at the signal (pid reuse), so it is not signalled and the stop fails.
+      const code =
+        'const {serviceFixture}=await import(' +
+        JSON.stringify(new URL('./mac-service-fixture.ts', import.meta.url).href) +
+        ');const {applyService}=await import(' +
+        JSON.stringify(new URL('../src/node-lifecycle-execution.ts', import.meta.url).href) +
+        ");const {readFileSync}=await import('node:fs');const f=serviceFixture(" +
+        JSON.stringify(f.directory) +
+        ');let reads=0;f.host.identity=async(pid)=>pid===process.pid?"neutral-handler":pid===' +
+        reused +
+        '?(reads++?"another process":"the recorded process"):pid===' +
+        s.root +
+        '?"the service root":undefined;const p=JSON.parse(readFileSync(' +
+        JSON.stringify(path) +
+        ",'utf8'));await applyService(f.host,p,p.digest);";
+      assert.throws(
+        () => execFileSync(process.execPath, ['--input-type=module', '-e', code], { stdio: 'pipe' }),
+        /A selected descendant remains alive/,
+      );
+      const failed = serviceReceipt(f.host, stop.digest) as ServiceReceipt;
+      assert.equal(failed.state, 'uncertain');
+      assert.equal(alive(reused), true, 'the pid still runs, now as another process');
+      // Here the pid's identity is the real one, not the one recorded: it is another process, so the stop releases.
+      const released = await releaseUnresolvedStop(f.host, failed.fence);
+      assert.equal(released.state, 'released');
+    } finally {
+      end([s.root, ...s.pids]);
+      f.close();
+    }
+  },
+);
+
+test(
+  "B-286-T01 review: a detached child started between preview and apply is not the service's: the stop completes and leaves it",
+  supported,
+  async () => {
+    const f = serviceFixture();
+    const mark = (name: string) => join(f.directory, name);
+    // Its own process group (setsid), as an EVA job's sandbox gets.
+    const s = await tree([{ code: onTerm(mark('detached'), false), detached: true }]);
+    const detached = s.pids[0]!;
+    try {
+      await running(f);
+      f.setPids([s.root], s.root);
+      const stop = await planService(f.host, 'stop');
+      assert.deepEqual(stop.blockers, []);
+      f.setPids([s.root, detached], s.root);
+      assert.equal((await applyService(f.host, stop, stop.digest)).state, 'completed');
+      assert.equal(existsSync(mark('detached')), false, 'the detached child got no signal');
+      assert.equal(alive(detached), true);
+    } finally {
+      end([s.root, ...s.pids]);
+      f.close();
+    }
+  },
+);

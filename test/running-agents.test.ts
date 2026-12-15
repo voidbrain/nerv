@@ -1,6 +1,7 @@
 // F-170-T07 (owner 2026-12-05: "planned agents status bar? just in code page or in workshop too?", then "yes"): the
 // header strip lists the running coding jobs, project and step each, oldest first; finished jobs and jobs without a
-// step name their project only. Neutral invented data.
+// step name their project only. F-174-T11: each also carries its job id and agent, for the Dashboard's one line per
+// running job. Neutral invented data.
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { projectName, runningAgents } from '../src/running-agents.ts';
@@ -26,9 +27,9 @@ describe('F-170-T07 running agents', () => {
         job('grover', null, '2026-12-06T10:10:00Z'),
       ]),
       [
-        { project: 'NERV', step: 'F-164-T53' },
-        { project: 'Harness', step: 'F-119-T12' },
-        { project: 'Grover', step: '' },
+        { jobId: 'nerv2026-12-06T10:00:00Z', project: 'NERV', step: 'F-164-T53', agent: 'claude' },
+        { jobId: 'project-harness2026-12-06T10:05:00Z', project: 'Harness', step: 'F-119-T12', agent: 'claude' },
+        { jobId: 'grover2026-12-06T10:10:00Z', project: 'Grover', step: '', agent: 'claude' },
       ],
     );
     assert.deepEqual(runningAgents([]), []);

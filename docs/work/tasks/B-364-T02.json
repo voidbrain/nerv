@@ -1,0 +1,44 @@
+{
+  "version": 1,
+  "id": "B-364-T02",
+  "parent": "B-364",
+  "title": "Live check: an update on a warming-up service ends healthy, not uncertain",
+  "goal": "Live check: an update on a warming-up service ends healthy, not uncertain",
+  "status": "planned",
+  "acceptance": [
+    "After the next nerv update or scheduled apply that runs a build containing #1593, the lifecycle journal under ~/.nerv-app (read only) shows the outcome healthy with the waited time named, not uncertain; if the service answered at once, the record says the slow-start path was not exercised live and the unit tests with a slow and a silent doctor stay the evidence; journal line recorded in the record"
+  ],
+  "dependsOn": [
+    "B-364-T01"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.25 h agent",
+    "basis": "Estimated 2026-12-15 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-15",
+    "agentHours": 0.25
+  },
+  "category": "evaluation",
+  "prs": [
+    {
+      "pr": 1734,
+      "note": "recorded"
+    }
+  ],
+  "areas": [
+    "updates-and-reliability"
+  ]
+}

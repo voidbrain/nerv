@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "id": "B-400-T01",
+  "parent": "B-400",
+  "title": "Failing coarse-pointer browser test, then the controls placed for 44 px buttons",
+  "goal": "Failing coarse-pointer browser test, then the controls placed for 44 px buttons",
+  "status": "implemented",
+  "acceptance": [
+    "B-400-T01: a browser test committed failing first, with a coarse pointer emulated, finds the buttons inside the row and clear of its text; the fix"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-14 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-14",
+    "agentHours": 1
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 1697,
+      "note": "recorded"
+    }
+  ],
+  "areas": [
+    "workshop-and-planning"
+  ]
+}
