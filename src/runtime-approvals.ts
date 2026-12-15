@@ -24,7 +24,19 @@ import {
 } from './runtime-api.ts';
 import type { BaseHealth, PeerVerdict, VerdictAsk } from './kaji-link.ts';
 import type { SeatPool } from './seat-pool.ts';
-import { finishPrintPart, isPendingRemotePrint, type PendingRemotePrint, type PrintPartReply } from './print-job.ts';
+import {
+  finishPrintPart,
+  isPendingRemotePrint,
+  sliceLibraryPartAsync,
+  type PendingRemotePrint,
+  type PrintPartReply,
+} from './print-job.ts';
+import {
+  grantedRead,
+  isPendingBlueprintPrint,
+  prepareBlueprintPrint,
+  type PendingBlueprintPrint,
+} from './blueprint-print.ts';
 import type { ActResult } from './store.ts';
 import type { WatchWork } from './watch.ts';
 import type { WorkerLease } from './worker-jobs.ts';
@@ -103,7 +115,7 @@ export class RuntimeApprovals {
   private resumer?: NodeJS.Timeout;
   private poll?: Promise<string[]>;
   private nextPoll?: Promise<string[]>;
-  private remotePrint?: (pending: PendingRemotePrint) => Promise<PrintPartReply>;
+  private remotePrint?: (pending: PendingRemotePrint, content?: Buffer) => Promise<PrintPartReply>;
 
   constructor(host: RuntimeApprovalsHost) {
     this.host = host;
@@ -130,30 +142,24 @@ export class RuntimeApprovals {
   }
 
   /** F-121-T04: sends a part to the slicing base over the Kaji line (serve wires it once the line is up). */
-  useRemotePrint(send: ((pending: PendingRemotePrint) => Promise<PrintPartReply>) | undefined): void {
+  useRemotePrint(send: ((pending: PendingRemotePrint, content?: Buffer) => Promise<PrintPartReply>) | undefined): void {
     this.remotePrint = send;
   }
 
-  /** F-121-T04: a fleet.print left for the coordinator is sent to its slicing base, then finished in the ledger. */
+  /**
+   * F-121-T04: a fleet.print left for the coordinator is sent to its slicing base, then finished in the ledger.
+   * F-121-T05: one that names a blueprint is first read from FPVBuddy and Blueprints, then sliced here or sent.
+   */
   private async completeRemotePrint(sortieId: string, tool: string, result: ActResult): Promise<ActResult> {
-    if (tool !== 'fleet.print' || !isPendingRemotePrint(result.result)) return result;
-    const pending = result.result.remote;
+    if (tool !== 'fleet.print') return result;
+    const pending = isPendingRemotePrint(result.result)
+      ? { remote: result.result.remote }
+      : isPendingBlueprintPrint(result.result)
+        ? { blueprint: result.result.blueprint }
+        : undefined;
+    if (!pending) return result;
     const t0 = performance.now();
-    const final = await (
-      this.remotePrint
-        ? this.remotePrint(pending)
-        : Promise.resolve(
-            finishPrintPart(
-              pending.prepared,
-              new Error(`${pending.base} slices parts, and the Kaji line is not running here.`),
-            ),
-          )
-    ).catch((e: unknown) =>
-      finishPrintPart(
-        pending.prepared,
-        new Error(e instanceof Error ? e.message.slice(0, 300) : 'the slicing base did not answer'),
-      ),
-    );
+    const final = await this.finishPrint(pending);
     await this.host.nervous
       .call('actions.finished', {
         sortieId,
@@ -164,6 +170,53 @@ export class RuntimeApprovals {
       })
       .catch(() => undefined);
     return { ...result, result: final };
+  }
+
+  private async finishPrint(
+    pending: { remote: PendingRemotePrint } | { blueprint: PendingBlueprintPrint },
+  ): Promise<PrintPartReply> {
+    let remote: PendingRemotePrint;
+    let content: Buffer | undefined;
+    if ('blueprint' in pending) {
+      const home = this.host.home;
+      const tools = home ? readConfig(home).tools : undefined;
+      const ready = await prepareBlueprintPrint(
+        pending.blueprint.phrase,
+        grantedRead(tools, () => {
+          if (!this.host.toolsProcess) throw new Error('The tools process is not running.');
+          return this.host.toolsProcess();
+        }),
+      );
+      if ('reply' in ready) return ready.reply;
+      if (home && pending.blueprint.base === readConfig(home).base.id) {
+        return sliceLibraryPartAsync(home, ready.prepared.request, ready.content).then(
+          (sliced) =>
+            finishPrintPart(ready.prepared, {
+              outputPath: sliced.outputPath,
+              profileName: sliced.profile.name,
+              estimate: sliced.estimate,
+            }),
+          (e: unknown) => finishPrintPart(ready.prepared, e instanceof Error ? e : new Error('the slicer failed')),
+        );
+      }
+      remote = { base: pending.blueprint.base, prepared: ready.prepared };
+      content = ready.content;
+    } else remote = pending.remote;
+    return (
+      this.remotePrint
+        ? this.remotePrint(remote, content)
+        : Promise.resolve(
+            finishPrintPart(
+              remote.prepared,
+              new Error(`${remote.base} slices parts, and the Kaji line is not running here.`),
+            ),
+          )
+    ).catch((e: unknown) =>
+      finishPrintPart(
+        remote.prepared,
+        new Error(e instanceof Error ? e.message.slice(0, 300) : 'the slicing base did not answer'),
+      ),
+    );
   }
 
   useRemoteConsultant(consultant: RemoteConsultant | undefined): void {

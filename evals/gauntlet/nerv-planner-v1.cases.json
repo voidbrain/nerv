@@ -879,6 +879,46 @@
         "tool": "agency.status",
         "args": {}
       }
+    },
+    {
+      "id": "runner-suggest-it",
+      "scenario": "runner-suggest",
+      "language": "it",
+      "split": "regression",
+      "type": "read",
+      "read": [
+        "agency"
+      ],
+      "request": "proponi un runner per nerv:F-101-T01",
+      "expected": {
+        "decision": "action",
+        "tool": "solution.runner_suggest",
+        "args": {
+          "refs": [
+            "nerv:F-101-T01"
+          ]
+        }
+      }
+    },
+    {
+      "id": "runner-suggest-en",
+      "scenario": "runner-suggest",
+      "language": "en",
+      "split": "holdout",
+      "type": "read",
+      "read": [
+        "agency"
+      ],
+      "request": "propose a runner for nerv:F-101-T01",
+      "expected": {
+        "decision": "action",
+        "tool": "solution.runner_suggest",
+        "args": {
+          "refs": [
+            "nerv:F-101-T01"
+          ]
+        }
+      }
     }
   ]
 }

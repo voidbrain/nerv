@@ -7,7 +7,8 @@
   "status": "planned",
   "acceptance": [
     "Owner 2026-12-10 in chat (\"standalone + page in nerv\"; \"Clay, capital, 🗿, public\"; \"plan but dont change priority\"): NERV adds a Clay page through @voidbrain/clay: the repository's boards and mocks open in the Workshop; a mock names its backlog step, and the step's panel opens it; approving a mock marks the step's design as approved so its build can start",
-    "Italian and English; axe clean; browser tests committed failing first"
+    "Italian and English; axe clean; browser tests committed failing first",
+    "2026-12-15 (Queue W2, branch queue/w2-1215), skipped, not started: the library it adds does not exist yet as a package. 🗿 Clay's workspace is private at 0.0.0 with no tag, and @voidbrain/clay is not on the registry (npm view: 404); 🗿 Clay:F-001-T02 and Clay:F-002-T01 are implemented, not closed. This step starts once Clay publishes @voidbrain/clay with the renderer and the board"
   ],
   "dependsOn": [
     "clay:F-001-T02",

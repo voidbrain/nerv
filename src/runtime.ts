@@ -115,8 +115,7 @@ import {
   showPositionsFromOrigin,
 } from './solution-order-job.ts';
 import { parseAreaEditRequest, type AreaEditProposal } from './area-edit.ts';
-import { parseRunnerSuggestRequest, suggestRunners } from './step-runner.ts';
-import { pilotChoiceEvidence } from './pilot-choice-cli.ts';
+import { suggestRunnersFromEvidence } from './step-runner.ts';
 import { parsePositionsRequest, type PositionsProposal, type PositionsView } from './workshop-positions.ts';
 import { parseReorderRequest, type OrderProposal, type SolutionOrderView } from './solution-order.ts';
 import type { LiveIndexAreasView } from './workshop-areas.ts';
@@ -551,7 +550,7 @@ export class Runtime implements StoreApi {
     return this.approvalsController.useExtraSeat(spec);
   }
   /** F-121-T04: how this base sends a part to its slicing base (`prints.slicer`); serve wires the Kaji line. */
-  useRemotePrint(send: ((pending: PendingRemotePrint) => Promise<PrintPartReply>) | undefined): void {
+  useRemotePrint(send: ((pending: PendingRemotePrint, content?: Buffer) => Promise<PrintPartReply>) | undefined): void {
     this.approvalsController.useRemotePrint(send);
   }
   /** External/remote consultant without a vote (F-025-T03): receives only Scrolls-allowed data. */
@@ -634,6 +633,7 @@ export class Runtime implements StoreApi {
       channelFreshMs: () => this.channelFreshMs(),
       updatePostpone: (text) => this.updatePostpone?.(text),
       notice: (message) => this.notice(message),
+      toolsProcess: () => this.toolsProcess(),
       resolveOperator: (query, opts) => this.resolveOperator(query, opts),
       loop: (sortieId, request, steps, context, opts) => this.loop(sortieId, request, steps, context, opts),
     }));
@@ -945,24 +945,8 @@ export class Runtime implements StoreApi {
    * F-185-T03: a runner proposed for steps from the Gauntlet coding pack (F-155 selector, the CLI's 0.9 threshold and
    * 30-day age limit); it writes nothing: the client posts the owner's card.
    */
-  async suggestRunners(input: unknown): Promise<ReturnType<typeof suggestRunners>> {
-    const { refs } = parseRunnerSuggestRequest(input);
-    try {
-      const { candidates, entries } = pilotChoiceEvidence(
-        this.home ? { pricesPath: join(this.home, 'model-prices.json') } : {},
-      );
-      return suggestRunners(refs, {
-        candidates: [...candidates.values()],
-        entries,
-        threshold: 0.9,
-        maxAgeDays: 30,
-        now: new Date().toISOString(),
-      });
-    } catch (e) {
-      const message = e instanceof Error ? e.message : String(e);
-      // F-185-T28: an install with no ledger yet has no Gauntlet runs: the menu item says so, disabled.
-      return /^No Gauntlet ledger at /.test(message) ? { ok: false, message, noRuns: true } : { ok: false, message };
-    }
+  async suggestRunners(input: unknown): Promise<ReturnType<typeof suggestRunnersFromEvidence>> {
+    return suggestRunnersFromEvidence(input, this.home);
   }
   /** F-169-T07: checks a new record's project against its origin before the Orange card. */
   async proposeNewRecord(
