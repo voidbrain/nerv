@@ -24,12 +24,22 @@ function openRecord(rootDir, id) {
   return !!row && !/\|\s*Closed\s*\|/i.test(row);
 }
 
-// B-163-T04: an executor that reaches one of these outside sources returns outside data unless it is exempt below.
-const OUTSIDE_SOURCE_RE = /\bbackend\.gmail\b|\bdesktopOf\(backend\)|\bbrowserDriverFor\(backend\b/;
+// B-163-T04: an executor that reaches one of these outside sources (mail, the screen, the browser) returns outside
+// data unless it is exempt below: member access with or without optional chaining, bracket access, destructuring from
+// `backend`, and the desktopOf/browserDriverFor helpers, whitespace allowed. A text scan cannot follow calls: a helper
+// of another name that reaches them (say `readMail(backend)`) is not seen; review catches it.
+const SOURCES = '(?:gmail|desktop|browserDriver)';
+const OUTSIDE_SOURCE_RE = new RegExp(
+  [
+    `\\bbackend\\s*\\??\\.\\s*${SOURCES}\\b`,
+    `\\bbackend\\s*(?:\\?\\.)?\\s*\\[\\s*['"\`]${SOURCES}['"\`]\\s*\\]`,
+    `\\{[^{}]*\\b${SOURCES}\\b[^{}]*\\}\\s*=\\s*backend\\b`,
+    `\\b(?:desktopOf|browserDriverFor)\\s*\\(\\s*backend\\b`,
+  ].join('|'),
+);
 /** Executors that reach an outside source but return no outside data, each with its reason. */
 const NOT_OUTSIDE_READERS = {
   'gmail.draft': 'returns the new draft id and the recipient and subject it was given',
-  'desktop.record': "returns the recording's summary (event count, length, app, window and display names)",
 };
 
 /**

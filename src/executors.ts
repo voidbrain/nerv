@@ -192,7 +192,7 @@ export const builtinTools: Tool[] = [
   { name: 'fpv.blackbox_report', effect: 'read' },
   // F-092-T03: desktop input replay is always Blue (owner confirmation + precondition check).
   // F-092-T05: recording observes the owner's pointer, so it starts only from the owner's approved card.
-  { name: 'desktop.record', effect: 'write-local', owner: true },
+  { name: 'desktop.record', effect: 'write-local', owner: true, outside: true },
   { name: 'desktop.replay', effect: 'physical', owner: true, outside: true },
   // F-099-T03: FPV build notes and cited wiring answers.
   { name: 'fpv.import_build', effect: 'write-local' },
