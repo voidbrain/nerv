@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "B-405",
+  "kind": "bug",
+  "title": "The new dashboard's Eva theme looks exactly like the old dashboard's Eva",
+  "priority": "P2",
+  "opened": "2026-12-14",
+  "reviewed": "2026-12-14"
+}

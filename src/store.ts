@@ -55,7 +55,7 @@ import { ApiCreditSpend, createClaudeSdkRunner, readApiCreditKey } from './claud
 import { ApiCreditProxy } from './api-credit-proxy.ts';
 import { Lander } from './lander.ts';
 import { CodingUsageLedger, workUsageStore } from './coding-usage.ts';
-import { CodingJobs, type CodingPrProposal } from './coding-job-runner.ts';
+import { CODING_JOB_TIMEOUT_MS, CodingJobs, type CodingPrProposal } from './coding-job-runner.ts';
 import { randomUUID } from 'node:crypto';
 import { GmailClient } from './gmail.ts';
 import { GmailTokenSource, readGmailCredentials } from './gmail-auth.ts';
@@ -249,10 +249,14 @@ export class Store {
               caps: readConfig(home).apiCredit ?? DEFAULT_API_CREDIT_CAPS,
               spend: new ApiCreditSpend(this.db),
               today: () => localDay(new Date().toISOString(), readConfig(home).timeZone),
-              timeoutMs: 30 * 60_000,
+              timeoutMs: CODING_JOB_TIMEOUT_MS,
               ...(model ? { model } : {}),
             })
-          : createAgentRunner(agent, { timeoutMs: 30 * 60_000, maxBudgetUsd: 2, ...(model ? { model } : {}) }),
+          : createAgentRunner(agent, {
+              timeoutMs: CODING_JOB_TIMEOUT_MS,
+              maxBudgetUsd: 2,
+              ...(model ? { model } : {}),
+            }),
       // F-166-T27: the store the server reads (workUsageStore); a store error is logged, never the job's.
       usage: new CodingUsageLedger({ db: this.db, store: workUsageStore(), log: (m) => console.error(m) }),
       notify: (message) =>
