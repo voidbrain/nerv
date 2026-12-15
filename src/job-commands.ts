@@ -183,7 +183,8 @@ function protectedPaths(env: NodeJS.ProcessEnv): string[] {
  * B-378-T02 (docs/design/B-378-T01.md, "Reads"): the home folder is denied whole (and NERV's data home when it lives
  * elsewhere); inside it a job's code reads again only its worktree and Git directory (added by `jobSandbox`) and what its
  * toolchain needs, each with its reason:
- * - the Node install that runs the job (`npm` lives in it; under the home folder with nvm, Volta or fnm);
+ * - the Node install that runs the job, its `bin` and `lib/node_modules` only (`node` and `npm`; under the home folder
+ *   with nvm, Volta or fnm): never the whole prefix, which can be a generic folder such as `~/.local`;
  * - the npm cache, `~/.npm`, which `npm ci --offline` reads;
  * - the tool folders on the job's PATH and `toolDirs` that lie under the home folder (`~/.local/bin`, …);
  * - the owner's global Git config, `~/.gitconfig` and `~/.config/git/config` (the files only): git stops on a config
@@ -192,15 +193,20 @@ function protectedPaths(env: NodeJS.ProcessEnv): string[] {
  * None of them may be the home folder, hold a protected path or lie inside one: such an entry is dropped, so the job
  * fails visibly instead of reading NERV's data or the owner's keys.
  */
-export function jobToolchainReads(env: NodeJS.ProcessEnv, dirs: readonly string[]): string[] {
+export function jobToolchainReads(
+  env: NodeJS.ProcessEnv,
+  dirs: readonly string[],
+  execPath = process.execPath,
+): string[] {
   const home = env.HOME ? real(env.HOME) : undefined;
   if (!home) return [];
-  const node = dirname(dirname(real(process.execPath)));
+  const prefix = dirname(dirname(real(execPath)));
+  const node = [join(prefix, 'bin'), join(prefix, 'lib', 'node_modules')];
   const onPath = (env.PATH ?? '').split(delimiter).filter((d) => isAbsolute(d));
   const guarded = protectedPaths(env);
   const out: string[] = [];
   const gitConfig = [join(home, '.gitconfig'), join(home, '.config', 'git', 'config')];
-  for (const p of [node, join(home, '.npm'), ...onPath, ...dirs, ...gitConfig].map(real)) {
+  for (const p of [...node, join(home, '.npm'), ...onPath, ...dirs, ...gitConfig].map(real)) {
     if (!within(p, home) || p === home || out.includes(p)) continue;
     if (guarded.some((g) => within(p, g) || within(g, p))) continue;
     out.push(p);
