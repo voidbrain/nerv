@@ -29,12 +29,8 @@ const EVERY_MS = 60_000;
     }
   `,
   styles: `
-    /* bx-alert reads the Bricks tokens: map them to the workspace's, as the group panel does, never Bricks' light defaults. */
     :host {
       display: block;
-      --bx-alert-fg: var(--text);
-      --bx-surface-raised: var(--panel2);
-      --bx-warn: var(--warn);
     }
     .stalls {
       list-style: none;

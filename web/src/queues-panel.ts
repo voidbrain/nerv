@@ -22,16 +22,17 @@ import { sectionOpen, setSectionOpen } from './side-sections.ts';
         <ul class="rows">
           @for (r of rows(); track r.pick) {
             <li>
-              <button
-                type="button"
+              <bx-button
                 class="row"
+                size="sm"
+                [variant]="pick() === r.pick ? 'primary' : 'secondary'"
                 data-testid="wg-queue-row"
                 [attr.aria-pressed]="pick() === r.pick"
-                (click)="pickChange.emit(pick() === r.pick ? '' : r.pick)"
+                (pressed)="pickChange.emit(pick() === r.pick ? '' : r.pick)"
               >
                 <span class="name">{{ label(r) }}</span>{{ ' ' }}
                 <span class="count">{{ r.count }}</span>
-              </button>
+              </bx-button>
             </li>
           }
         </ul>
@@ -67,15 +68,6 @@ import { sectionOpen, setSectionOpen } from './side-sections.ts';
     :host {
       display: block;
       min-width: 0;
-      /* bx-button reads the Bricks tokens: map them to the workspace's, as the group panel does. */
-      --bx-text: var(--text);
-      --bx-text-muted: var(--muted);
-      --bx-border: var(--border);
-      --bx-control-border: var(--border);
-      --bx-surface: var(--panel);
-      --bx-surface-raised: var(--panel2);
-      --bx-accent: var(--accent);
-      --bx-on-accent: var(--brand-fg);
     }
     bx-disclosure {
       --bx-disclosure-fg: var(--muted);
@@ -94,24 +86,7 @@ import { sectionOpen, setSectionOpen } from './side-sections.ts';
       gap: 4px;
     }
     .row {
-      display: flex;
-      justify-content: space-between;
-      gap: 8px;
-      inline-size: 100%;
-      min-block-size: 32px;
-      padding: 4px 8px;
-      font: inherit;
-      font-size: 0.85rem;
-      color: var(--text);
-      background: var(--panel2);
-      border: 1px solid var(--border);
-      border-radius: 4px;
-      cursor: pointer;
-    }
-    .row:hover,
-    .row:focus-visible,
-    .row[aria-pressed='true'] {
-      border-color: var(--accent);
+      display: block;
     }
     .count {
       color: var(--muted);
