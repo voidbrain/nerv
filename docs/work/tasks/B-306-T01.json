@@ -4,10 +4,11 @@
   "parent": "B-306",
   "title": "Take the fixed guard from 🦺 Harness and push the F-195 sweep without an override",
   "goal": "Take the fixed guard from 🦺 Harness and push the F-195 sweep without an override",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "B-306-T01: once 🦺 Harness's guard reads archives with a buffer that fits them (or streams them), with a test on an archive over 1 MiB that only grows, NERV takes that copy (tools/guard.mjs is a copied file) and the F-195 sweep branch (qa/f195-t02) pushes without HARNESS_GUARD_ALLOW",
-    "The fix itself is 🦺 Harness's: a record there is opened by the session that may change the template (AGENTS.md, \"Changing a harness file\"); until then an owner-approved HARNESS_GUARD_ALLOW=archive push is the only way through"
+    "The fix itself is 🦺 Harness's: a record there is opened by the session that may change the template (AGENTS.md, \"Changing a harness file\"); until then an owner-approved HARNESS_GUARD_ALLOW=archive push is the only way through",
+    "2026-12-15, implemented on branch queue/ci-1215: 🦺 Harness fixed it as its B-157 (12.9.1: the guard reads archives with a 256 MiB buffer and reports an unread one by name); NERV's tools/guard.mjs is that copy (identical to Harness origin/main, Harness 14.3.0). The F-195 sweep branch qa/f195-t02 has since merged (#1441), so the check was made on this branch: with docs/archive/backlog-2026.md at 1,265,558 bytes (over 1 MiB), the installed pre-push guard let git push origin queue/ci-1215 through with no HARNESS_GUARD_ALLOW set, and node tools/guard.mjs pre-push origin exits 0"
   ],
   "dependsOn": [],
   "resources": [
