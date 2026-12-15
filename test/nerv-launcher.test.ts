@@ -4,7 +4,16 @@
 // B-169-T02 added renderLauncher, launcherPath and writeLauncher to src/service.ts and removed the todo marks; the last
 // test joins them to the service lifecycle (install, start, uninstall). Neutral invented paths.
 import assert from 'node:assert/strict';
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, it } from 'node:test';
@@ -129,5 +138,112 @@ describe('B-169 the nerv launcher', () => {
     });
     assert.deepEqual(readdirSync('.'), before, 'no file appears in the working folder');
     assert.match(notes.join('\n'), /not an absolute path/);
+  });
+});
+
+// B-169-T03: doctor says whether `nerv` on PATH is the launcher of the installed copy, and names the one fixing command.
+type Check = { ok: true; path: string } | { ok: false; warning: string; fix: string };
+type CheckContext = { userHome: string; home: string; source: string; node: string; pathEnv: string };
+describe('B-169-T03 doctor checks the nerv command', { skip: process.platform === 'win32' }, () => {
+  const setup = async () => {
+    const mod = (await import('../src/service.ts')) as unknown as Partial<Launcher> & {
+      launcherCheck?: (platform: string, context: CheckContext) => Check;
+    };
+    assert.equal(typeof mod.launcherCheck, 'function', 'launcherCheck exists');
+    const userHome = mkdtempSync(join(tmpdir(), 'nerv-b169-t03-'));
+    const context = {
+      userHome,
+      home: join(userHome, '.nerv'),
+      source: join(userHome, '.nerv-app'),
+      node: '/opt/node/bin/node',
+    };
+    const bin = join(userHome, '.local', 'bin');
+    const launcher = join(bin, 'nerv');
+    const writeOurs = (source = context.source) => {
+      mkdirSync(bin, { recursive: true });
+      writeFileSync(launcher, mod.renderLauncher!('linux', context.home, source, context.node));
+    };
+    const check = (pathEnv: string) => mod.launcherCheck!('linux', { ...context, pathEnv });
+    return { userHome, context, bin, launcher, writeOurs, check };
+  };
+
+  it('passes when the first nerv on PATH is the launcher for the installed copy', async () => {
+    const t = await setup();
+    try {
+      t.writeOurs();
+      assert.deepEqual(t.check(`${t.bin}:/usr/bin`), { ok: true, path: t.launcher });
+    } finally {
+      rmSync(t.userHome, { recursive: true, force: true });
+    }
+  });
+
+  it('missing launcher: names it and the command that writes it, by full path', async () => {
+    const t = await setup();
+    try {
+      const r = t.check(`${t.bin}:/usr/bin`);
+      assert.equal(r.ok, false);
+      assert.ok(!r.ok && r.warning.includes('missing') && r.warning.includes(t.launcher), JSON.stringify(r));
+      assert.ok(!r.ok && r.fix.endsWith(`'${join(t.context.source, 'src/cli.ts')}' service launcher`), r.ok || r.fix);
+      assert.ok(!r.ok && r.fix.startsWith(`NERV_HOME='${t.context.home}' '/opt/node/bin/node'`), r.ok || r.fix);
+    } finally {
+      rmSync(t.userHome, { recursive: true, force: true });
+    }
+  });
+
+  it('a launcher of ours for another checkout is stale', async () => {
+    const t = await setup();
+    try {
+      t.writeOurs(join(t.userHome, 'Projects', 'nerv-dev'));
+      const r = t.check(`${t.bin}:/usr/bin`);
+      assert.ok(!r.ok && r.warning.includes(t.context.source) && r.fix.endsWith('service launcher'), JSON.stringify(r));
+    } finally {
+      rmSync(t.userHome, { recursive: true, force: true });
+    }
+  });
+
+  it('an old npm link at the launcher path is foreign: remove it, then write the launcher', async () => {
+    const t = await setup();
+    try {
+      const dev = join(t.userHome, 'Projects', 'nerv-dev', 'src');
+      mkdirSync(dev, { recursive: true });
+      writeFileSync(join(dev, 'cli.ts'), '');
+      mkdirSync(t.bin, { recursive: true });
+      symlinkSync(join(dev, 'cli.ts'), t.launcher);
+      const r = t.check(`${t.bin}:/usr/bin`);
+      assert.ok(!r.ok && r.warning.includes("not NERV's launcher"), JSON.stringify(r));
+      assert.ok(
+        !r.ok && r.fix.startsWith(`rm '${t.launcher}' && `) && r.fix.endsWith('service launcher'),
+        JSON.stringify(r),
+      );
+    } finally {
+      rmSync(t.userHome, { recursive: true, force: true });
+    }
+  });
+
+  it('launcher folder not on PATH: the one export line', async () => {
+    const t = await setup();
+    try {
+      t.writeOurs();
+      const r = t.check('/usr/bin:/bin');
+      assert.ok(!r.ok && r.warning.includes('not on PATH'), JSON.stringify(r));
+      assert.ok(!r.ok && r.fix === `export PATH="${t.bin}:$PATH"`, JSON.stringify(r));
+    } finally {
+      rmSync(t.userHome, { recursive: true, force: true });
+    }
+  });
+
+  it('another nerv earlier on PATH (an old npm link) shadows the launcher: names it and the export line', async () => {
+    const t = await setup();
+    try {
+      t.writeOurs();
+      const nvm = join(t.userHome, '.nvm', 'bin');
+      mkdirSync(nvm, { recursive: true });
+      writeFileSync(join(nvm, 'nerv'), '#!/bin/sh\n');
+      const r = t.check(`${nvm}:${t.bin}`);
+      assert.ok(!r.ok && r.warning.includes(join(nvm, 'nerv')), JSON.stringify(r));
+      assert.ok(!r.ok && r.fix === `export PATH="${t.bin}:$PATH"`, JSON.stringify(r));
+    } finally {
+      rmSync(t.userHome, { recursive: true, force: true });
+    }
   });
 });
