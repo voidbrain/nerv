@@ -630,7 +630,8 @@ test('schema 5: the inbox holds briefs too; a schema 4 inbox keeps every row and
         page.items.map((i) => [i.sequence, i.id, i.kind]),
         [[9, 'd2', 'reminder']],
       );
-      const b = store.addBrief("☀️ Good morning. Hyuga's brief", new Date('2030-01-03T07:00:00Z'));
+      // B-401: the daily brief is written for its day; only that one is the checkpoint.
+      const b = store.addBrief("☀️ Good morning. Hyuga's brief", new Date('2030-01-03T07:00:00Z'), '2030-01-03');
       assert.deepEqual(
         store.inboxPage(9, 5, 'd2').items.map((i) => [i.id, i.kind, i.message]),
         [[b.id, 'brief', "☀️ Good morning. Hyuga's brief"]],

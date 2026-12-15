@@ -13,9 +13,10 @@ import { readWorkGraphAnswer } from '../../src/live-index.ts';
 
 /**
  * Serves the built Workshop on the fixture; `open` logs a page in and shows the River.
- * @param {{ language: 'en' | 'it', clock: string }} o
+ * @param {{ language: 'en' | 'it', clock: string, past?: (now: number) => object[] }} o `past` (F-181-T31): the store's
+ *   past batches, from the page's time.
  */
-export async function riverMock({ language, clock }) {
+export async function riverMock({ language, clock, past }) {
   const root = mkdtempSync(join(tmpdir(), 'nerv-river-mock-web-'));
   const home = mkdtempSync(join(tmpdir(), 'nerv-river-mock-home-'));
   cpSync(resolve('dist/web/browser'), root, { recursive: true });
@@ -67,15 +68,19 @@ export async function riverMock({ language, clock }) {
   store.forecastSettings().save({
     queues: 2,
     hoursPerDay: 4,
-    night: { hours: 3, model: 'local' },
     runs: [
       { runner: 'claude', model: 'default', start: 'now' },
       { runner: 'antigravity', model: 'default', start: 'now' },
       { runner: 'claude', model: 'default', start: Date.now() + 14 * 3_600_000 },
     ],
   });
+  // F-170-T15: the night queue lives in the queue state, not the settings: two drafted steps, one hour a night.
+  store.queues().setNight(8, { runner: 'claude', from: '23:00', to: '00:00' });
+  store.queues().addDraft(8, `alpha:${id(60)}`);
+  store.queues().addDraft(8, `alpha:${id(61)}`);
   const at = (/** @type {number} */ min) => new Date(Date.now() - min * 60_000).toISOString();
   Object.assign(store, {
+    ...(past ? { queuePast: () => past(Date.now()) } : {}),
     liveIndexGraph: () => ({ state: 'ready', screen: 'http://127.0.0.1/', snapshot, unknown, graph }),
     landingZone: async () => ({
       state: 'ready',

@@ -4,7 +4,7 @@
   "parent": "F-170",
   "title": "Timeline: say what sets the last landing, and fit the chosen window to the page",
   "goal": "You can see why more queues do or do not bring the date in, and a week or month fits the page without scrolling",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Owner 2026-12-07 (screenshot): \"maybe needs a refinement / explanation. 2 queues what if 21 Feb, 3 queues what if 21 Feb?\"; \"a way to see all the selection (week, month) in page without scroll\"",
     "Beside the last landing, what sets it: the longest chain of prerequisites (named, with its hours), your sessions (how many evenings your steps need), or the queues (more would help). When more queues cannot help, say so: \"3 queues: the same 21 Feb, set by <chain>\"",
@@ -65,6 +65,10 @@
     {
       "pr": 1518,
       "note": "owner UI feedback 2026-12-11"
+    },
+    {
+      "pr": 1739,
+      "note": "implemented (queue NA, branch queue/na-1215)"
     }
   ]
 }

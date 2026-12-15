@@ -266,17 +266,27 @@ export function positionsWithoutDonePins(
 /**
  * F-164-T41: the views' numbers follow a positions draft at once, before the coordinator places it: the open Now pins
  * first, in their order; then each area's other steps take the places its steps hold in the order, in the draft's
- * order for that area (a local approximation of the coordinator's placement until the PR merges).
+ * order for that area (a local approximation of the coordinator's placement until the PR merges). F-170-T32: with a
+ * draft area order, the other steps go area by area in that order first (as the coordinator places them); an area it
+ * does not name keeps its place after the named ones.
  */
 export function orderAfterPositions(
   order: readonly string[],
   nodes: readonly LaneNode[],
   positions: Positions,
+  areaOrder?: readonly string[],
 ): string[] {
   const open = new Set(nodes.filter((n) => n.state !== 'done').map((n) => n.id));
   const now = positions.now.filter((id) => open.has(id) && order.includes(id));
-  const rest = order.filter((id) => !now.includes(id));
   const areaOf = new Map(nodes.map((n) => [n.id, `${n.repo}:${n.area}`]));
+  const rest = order.filter((id) => !now.includes(id));
+  if (areaOrder) {
+    const at = (id: string) => {
+      const i = areaOrder.indexOf(areaOf.get(id) ?? '');
+      return i === -1 ? areaOrder.length : i;
+    };
+    rest.sort((x, y) => at(x) - at(y));
+  }
   const out = [...rest];
   for (const ref of new Set(rest.filter((id) => open.has(id)).map((id) => areaOf.get(id)!))) {
     const slots = rest.flatMap((id, i) => (open.has(id) && areaOf.get(id) === ref ? [i] : []));

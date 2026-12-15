@@ -1,4 +1,5 @@
 // F-105: a pull request names itself in the backlog before it merges, so the ledger never falls behind main.
+// B-370: and no implemented step is left naming no PR, on every run.
 // Reads the PR number from the GitHub event (or --pr N) and looks for it in the record sources, the task files'
 // `prs` entries and the reconciliation log on the branch. Skips runs with no PR and bot-authored PRs.
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
@@ -40,6 +41,21 @@ export function findPrReferences(root, pr) {
   return found;
 }
 
+/** B-370: the implemented steps that name no PR in `prs`, which no sweep can match to a merge and its CI. */
+export function implementedWithoutPr(root) {
+  const bare = [];
+  for (const path of files(join(root, 'docs/work/tasks'), /\.json$/)) {
+    let task;
+    try {
+      task = JSON.parse(readFileSync(path, 'utf8'));
+    } catch {
+      continue;
+    }
+    if (task.status === 'implemented' && !(Array.isArray(task.prs) && task.prs.length)) bare.push(task.id);
+  }
+  return bare;
+}
+
 /** A path relative to the root with `/` separators, the same on Windows (F-105, Windows CI 2026-11-18). */
 const shown = (root, path) => relative(root, path).split(sep).join('/');
 
@@ -52,6 +68,14 @@ export function prFromEvent(event) {
 }
 
 function main(argv, env) {
+  const bare = implementedWithoutPr(process.cwd());
+  if (bare.length) {
+    console.error(
+      `${bare.join(', ')}: implemented but names no PR in "prs". Name the PR that implemented each step, or set it back ` +
+        'to planned with the reason (B-370).',
+    );
+    return 1;
+  }
   const flag = argv.indexOf('--pr');
   let target;
   if (flag >= 0) target = { pr: Number(argv[flag + 1]) };

@@ -170,7 +170,9 @@ for (const [language, words] of /** @type {const} */ ([
     // decided before: A1 accepted with its PR, A2 declined with a reason, the maintenance finding declined
     const key = (/** @type {{ id: string; text: string; evidence: string | null }} */ f, review = 'audit') =>
       findingKey('alpha', review, f);
-    store.findingDecisions().accepted([key(AUDIT[0])], 'https://github.com/example/alpha/pull/41');
+    store
+      .findingDecisions()
+      .accepted('alpha', [{ key: key(AUDIT[0]), review: 'audit' }], 'https://github.com/example/alpha/pull/41');
     store.findingDecisions().decline({
       declines: [
         { key: key(AUDIT[1]), reason: 'fine as is' },
@@ -236,7 +238,7 @@ for (const [language, words] of /** @type {const} */ ([
         const doc = `document.querySelector('dialog[open] [data-testid="li-summary-doc"]')`;
         await until(`!!${doc}?.querySelector('h3')`, 10000);
         assert.equal(
-          await evaluate(`document.querySelector('dialog[open] [data-testid="li-summary-accept"]')`),
+          await evaluate(`document.querySelector('dialog[open] [data-testid="li-summary-evaluate"]')`),
           null,
           'Inspect only reads',
         );

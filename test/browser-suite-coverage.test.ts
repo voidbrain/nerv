@@ -6,9 +6,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { it } from 'node:test';
 
 /** Failing on main and not yet in CI: B-256 fixes each and moves it into a group. */
-const AWAITING_FIX: Readonly<Record<string, string>> = {
-  'workshop-top.browser.mjs': 'B-256',
-};
+const AWAITING_FIX: Readonly<Record<string, string>> = {};
 
 it('every browser test runs in CI: evals/suite.json lists it, or it awaits a named fix', () => {
   const suite = JSON.parse(readFileSync('evals/suite.json', 'utf8')) as { groups: { files: string[] }[] };

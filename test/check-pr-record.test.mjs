@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { findPrReferences, prFromEvent } from '../tools/check-pr-record.mjs';
+import { findPrReferences, implementedWithoutPr, prFromEvent } from '../tools/check-pr-record.mjs';
 
 const tool = fileURLToPath(new URL('../tools/check-pr-record.mjs', import.meta.url));
 const dirs = [];
@@ -89,5 +89,22 @@ describe('F-105: a pull request names itself in the backlog', () => {
       skip: 'opened by dependabot[bot]',
     });
     assert.equal(run(repo(), pull(9, { login: 'dependabot[bot]', type: 'Bot' })).status, 0);
+  });
+
+  it('B-370: an implemented step that names no PR fails the check on every run, the push and the PR alike', () => {
+    const bare = repo({ task: { status: 'implemented', prs: [] } });
+    assert.deepEqual(implementedWithoutPr(bare), ['F-001-T01']);
+    assert.deepEqual(implementedWithoutPr(repo({ task: { status: 'implemented' } })), ['F-001-T01']);
+    assert.deepEqual(implementedWithoutPr(repo({ task: { status: 'implemented', prs: [{ pr: 3 }] } })), []);
+    assert.deepEqual(implementedWithoutPr(repo({ task: { status: 'planned', prs: [] } })), []);
+    for (const event of [{ ref: 'refs/heads/main' }, pull(7)]) {
+      const res = run(bare, event);
+      assert.equal(res.status, 1);
+      assert.match(res.stderr, /F-001-T01: implemented but names no PR in "prs"/);
+    }
+  });
+
+  it("B-370: this repository's implemented steps each name a PR", () => {
+    assert.deepEqual(implementedWithoutPr(process.cwd()), []);
   });
 });
