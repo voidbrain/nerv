@@ -1244,11 +1244,14 @@ export class Store {
   /**
    * F-185-T04 (design item 10): at nervous start, before any job begins: a running EVA receipt whose runner is gone
    * becomes uncertain (its lock kept until `nerv eva reconcile`), then running queue jobs and approved grants are
-   * interrupted.
+   * interrupted. B-415: one transaction, so the step's table creation and recovery commit once: at the connection's
+   * own durability each commit waits for the disk, and 17 separate commits stalled a loaded Windows runner for 10 s.
    */
   recoverQueues(now = new Date()): void {
-    new EvaJobs(this.db).recover(this.ledger, now);
-    this.queues().grants.recover(now);
+    transaction(this.db, () => {
+      new EvaJobs(this.db).recover(this.ledger, now);
+      this.queues().grants.recover(now);
+    });
   }
   /** B-283-T02: the queues that ran, for the forecast's speed per queue. */
   queuesRan(): number {
