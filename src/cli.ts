@@ -3,6 +3,8 @@ import { createStatusReader } from './service-status.ts';
 import { decideApproval } from './coding-job-start.ts';
 import { offersOn } from './modules.ts';
 import { phoneBaseFor, tryRunCliCommand } from './cli-commands.ts';
+import { servedHostNames } from './host-check.ts';
+import { tailnetBase } from './pairing-qr.ts';
 import { createAgentRunner } from './coding-agents.ts';
 import { runKajiCommand, runKajiPromoteCommand } from './cli-kaji.ts';
 import { startSnapshots } from './snapshots.ts';
@@ -750,11 +752,17 @@ try {
         let native: ReturnType<typeof makeServer> | undefined;
         let close: () => void = () => {};
         let updateControl: UpdateControl | undefined;
+        // B-287: the names the listeners answer besides loopback: config phone.url and this machine's tailnet name.
+        const hostNames = servedHostNames({
+          configured: () => readConfig(home).phone?.url,
+          tailnet: () => tailnetBase(config.port),
+        });
         // F-172-T03: attack signals of the service's listeners reach the owner through the inbox, at most hourly each.
         const attackAlert = attackAlerts((message) => void runtime.notice(message).catch(() => {}));
         const onAttack = (detail: string) => attackAlert('local-request', detail);
         try {
           server = makeServer(runtime, () => readToken(home), {
+            hostNames,
             onAttack,
             webRoot,
             ...config,
@@ -785,6 +793,7 @@ try {
             nativeTLS && nativeAuth
               ? makeServer(runtime, () => readToken(home), {
                   ...config,
+                  hostNames,
                   onAttack,
                   tls: nativeTLS,
                   native: {

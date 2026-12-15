@@ -24,6 +24,7 @@ import type { StoreApi } from './runtime.ts';
 import { QueueCancelledError, QueueFullError, validChatConversation } from './request-queue.ts';
 import type { Pilot, PilotPatch } from './pilots.ts';
 import { attachRpcSocket } from './socket.ts';
+import { servesHost, type HostNames } from './host-check.ts';
 import { toChecklistSurface } from './lists.ts';
 import { buildInfo, checkRevisionSkew } from './build.ts';
 import type { UpdateAvailability } from './update-availability.ts';
@@ -126,6 +127,8 @@ export function makeServer(
     healthSampleIntervalMs?: number;
     /** F-170-T06: the harness work-usage store whose allowance snapshots feed the header's usage rings. */
     usageStore?: string;
+    /** B-287: the names this base serves besides loopback and IP literals; none by default (tests inject them). */
+    hostNames?: HostNames;
     /** F-172-T03: a refused cross-site request (a browser page's shape, not a stale session) is an attack signal. */
     onAttack?: (detail: string) => void;
   } = {},
@@ -196,6 +199,12 @@ export function makeServer(
       res.writeHead(status);
       res.end(JSON.stringify(value));
     };
+    // B-287: a Host this listener does not serve (a DNS-rebinding name) is refused before routing.
+    const host = req.headers.host;
+    if (!servesHost(host, []) && !(host && options.hostNames && servesHost(host, await options.hostNames()))) {
+      reply(421, { error: 'Unknown host.' });
+      return;
+    }
     const url = new URL(req.url ?? '/', 'http://localhost');
     const path = url.pathname;
     if (options.native && req.headers.origin) {
