@@ -196,6 +196,7 @@
         "test/workshop-list-lines.browser.mjs",
         "test/workshop-move.browser.mjs",
         "test/workshop-prioritise.browser.mjs",
+        "test/workshop-bulk-select.browser.mjs",
         "test/workshop-new-record.browser.mjs",
         "test/workshop-page.browser.mjs",
         "test/workshop-placement.browser.mjs",
@@ -208,6 +209,7 @@
         "test/workshop-search-id-hit.browser.mjs",
         "test/workshop-search-tabs.browser.mjs",
         "test/workshop-search.browser.mjs",
+        "test/workshop-queues-side.browser.mjs",
         "test/workshop-side-folds.browser.mjs",
         "test/workshop-side-sticky.browser.mjs",
         "test/workshop-side-toggle.browser.mjs",
@@ -272,6 +274,7 @@
         "test/workshop-category-icons.browser.mjs",
         "test/workshop-category-filter.browser.mjs",
         "test/workshop-missed-session.browser.mjs",
+        "test/workshop-stall-alerts.browser.mjs",
         "test/workshop-keep-time.browser.mjs",
         "test/workshop-calendar-paste.browser.mjs",
         "test/workshop-chat.browser.mjs",
@@ -292,6 +295,7 @@
         "test/workshop-area-legend.browser.mjs",
         "test/workshop-area-pick.browser.mjs",
         "test/workshop-baseline.browser.mjs",
+        "test/workshop-plan-scroll.browser.mjs",
         "test/sortable-order.browser.mjs"
       ],
       "families": [
@@ -396,7 +400,8 @@
         "test/workshop-river-folds.browser.mjs",
         "test/workshop-river-mock.browser.mjs",
         "test/workshop-river-tabs.browser.mjs",
-        "test/workshop-river-phone-height.browser.mjs"
+        "test/workshop-river-phone-height.browser.mjs",
+        "test/workshop-river-show-done.browser.mjs"
       ],
       "families": [
         "workshop-river",
