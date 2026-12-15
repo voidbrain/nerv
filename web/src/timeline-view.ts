@@ -108,7 +108,7 @@ function readKept(): { zoom: GanttZoom; rows: TimelineRows } {
           </select></label
         >
       </p>
-      <!-- F-170-T18: the result only (hours a day, the last landing and what sets it); the basis behind the info. -->
+      <!-- The result only (hours a day, the last landing and what sets it); the basis behind the info. -->
       <p class="tl-sum" role="status" data-testid="tl-summary">
         <span data-testid="tl-per-day">{{ perDay() }}</span> · {{ t().tlLast }} <b>{{ day(current().last) }}</b>
         @if (reason(); as r) {
@@ -510,7 +510,7 @@ function readKept(): { zoom: GanttZoom; rows: TimelineRows } {
     .tl-prov label :is(select, input) {
       margin: 0;
     }
-    /* F-170-T18: the forecast's basis, one fact a line, folded under the result. */
+    /* The forecast's basis, one fact a line, folded under the result. */
     .tl-info {
       margin: 0 0 8px;
       --bx-disclosure-fg: var(--muted);
