@@ -47,6 +47,7 @@
     "reviewed": "2026-12-09",
     "agentHours": 2
   },
+  "category": "code",
   "areas": [
     "old-dashboard-migration"
   ],

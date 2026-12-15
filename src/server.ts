@@ -126,6 +126,8 @@ export function makeServer(
     healthSampleIntervalMs?: number;
     /** F-170-T06: the harness work-usage store whose allowance snapshots feed the header's usage rings. */
     usageStore?: string;
+    /** F-172-T03: a refused cross-site request (a browser page's shape, not a stale session) is an attack signal. */
+    onAttack?: (detail: string) => void;
   } = {},
 ) {
   if (options.native && !options.tls) throw new Error('Native pairing requires TLS.');
@@ -197,6 +199,7 @@ export function makeServer(
     const url = new URL(req.url ?? '/', 'http://localhost');
     const path = url.pathname;
     if (options.native && req.headers.origin) {
+      options.onAttack?.(`${req.method} ${path.slice(0, 60)} from ${req.headers.origin.slice(0, 60)}`);
       reply(403, { error: 'Native clients only.' });
       return;
     }
@@ -299,6 +302,7 @@ export function makeServer(
       (path === '/api/session/exchange' || path === '/api/device/pair' || path === '/api/push/opened') &&
       (req.headers['content-type'] ?? '').split(';')[0]!.trim().toLowerCase() !== 'application/json'
     ) {
+      options.onAttack?.(`${req.method} ${path} as ${(req.headers['content-type'] ?? 'no type').slice(0, 40)}`);
       reply(415, { error: 'Send JSON (Content-Type: application/json).' });
       return;
     }
@@ -780,8 +784,14 @@ export function makeServer(
           return;
         }
         if (req.method === 'GET') reply(200, store.forecastSettings().get());
-        else if (req.method === 'PUT') reply(200, store.forecastSettings().save(await body(req, 200000)));
-        else reply(405, { error: 'Method not allowed.' });
+        else if (req.method === 'PUT') {
+          const before = store.forecastSettings().get().queues;
+          const saved = store.forecastSettings().save(await body(req, 200000));
+          reply(200, saved);
+          // F-185-T04: the queue count is the number of queues that run: the supervisor proposes or drains at once;
+          // only a changed count asks again for a declined card (the page saves every setting at each change).
+          void store.queuesSaved?.(saved.queues !== before).catch(() => console.error('Queue supervisor tick failed.'));
+        } else reply(405, { error: 'Method not allowed.' });
       } else if (req.method === 'GET' && path === '/api/live-index/queues-ran') {
         // B-283-T02: the average number of queues that ran a day, so the forecast splits the measured speed.
         if (url.search) throw new Error('Unknown queues query.');
@@ -912,6 +922,15 @@ export function makeServer(
         }
         const ref = url.searchParams.get('ref');
         reply(200, await fromIndex('record', ref ?? '', () => store.liveIndexRecord!(ref)));
+      } else if (req.method === 'GET' && path === '/api/live-index/proposals') {
+        // F-164-T11: a step's open proposals, through the index's record_lookup read grant.
+        if ([...url.searchParams.keys()].some((k) => k !== 'ref')) throw new Error('Unknown proposals query.');
+        if (!store.liveIndexProposals) {
+          reply(404, { error: 'Proposals unavailable.' });
+          return;
+        }
+        const ref = url.searchParams.get('ref');
+        reply(200, await fromIndex('proposals', ref ?? '', () => store.liveIndexProposals!(ref)));
       } else if (req.method === 'GET' && path === '/api/live-index/search') {
         // F-169-T01: the Work across projects search box, through the index's search read grant.
         if ([...url.searchParams.keys()].some((k) => !['q', 'kinds', 'fields'].includes(k)))

@@ -285,6 +285,10 @@ function schedule(
         atLeast ||= d.atLeast;
       }
     }
+    // B-311: a calendar wait (notBefore) holds the step itself to that day at the session hour, never the queue.
+    const waitUntil = n.notBefore ? sessionOn(n.notBefore) : 0;
+    const depsReady = ready;
+    ready = Math.max(ready, waitUntil);
     const hours = stepHours(n);
     const unknown = hours === null || n.estimateMissing;
     if (isOwnersStep(n)) {
@@ -323,7 +327,9 @@ function schedule(
     book.book(q + 1, start, work);
     const end = start + work * msPerHour;
     const less = atLeast || unknown || free[q]!.atLeast;
-    free[q] = { at: end + landed(q, n.repo), atLeast: less };
+    // B-311: a step held only by its calendar wait leaves the queue free for the steps after it.
+    const waiting = waitUntil > Math.max(free[q]!.at, depsReady);
+    free[q] = { at: waiting ? free[q]!.at : end + landed(q, n.repo), atLeast: waiting ? free[q]!.atLeast : less };
     out.set(n.id, { start, end, queue: q + 1, atLeast: less });
   }
   return out;
