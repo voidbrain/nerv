@@ -8,6 +8,7 @@ import type { WorkerContext, WorkerLease } from './worker-jobs.ts';
 import type { InstrumentalityRun } from './instrumentality-runs.ts';
 import type { KeyObject } from 'node:crypto';
 import { join } from 'node:path';
+import { AUTH_FAILURES_FILE, authFailures } from './auth-failures.ts';
 import { type UsageRecord } from './model-usage.ts';
 import { REFUSED_BEFORE_GATE, RpcFault, type Method } from './rpc.ts';
 import { gateCallTimeoutMs } from './executors.ts';
@@ -165,8 +166,8 @@ import { QueueSupervisor, type StartStepReply } from './queue-supervisor.ts';
 import { DEFAULT_QUEUE_RUNNER } from './queue-runs.ts';
 import { countOpenPrs, ghList } from './open-prs.ts';
 import type { OpenPrCount } from './queues.ts';
-import { scanStalls } from './stall-notices.ts';
-import { checkStalls, readStallInput, StallLedger } from './stall-watch.ts';
+import { scanStalls, type StallsView } from './stall-notices.ts';
+import { checkStalls, readStallInput, StallLedger, stallsView } from './stall-watch.ts';
 import { ReviewMarkStore } from './review-marks.ts';
 import { parseNewRecordRequest } from './new-record.ts';
 import { readWorkshopDoc, workshopDocText, type WorkshopDoc } from './workshop-doc.ts';
@@ -231,6 +232,11 @@ export class Runtime implements StoreApi {
     // F-148-T02: the service mirrors the brain's thinking list; a brain that ends leaves nothing thinking.
     this.brain.onThinking = (entries) => this.thinkingNow.replace(entries);
     this.brain.child.once('exit', () => this.thinkingNow.clear());
+    // F-138-T02: a refused cloud key is recorded and told to the owner once per streak.
+    if (home) {
+      const auth = authFailures(join(home, AUTH_FAILURES_FILE), (message) => void this.notice(message).catch(() => {}));
+      this.brain.onCloudKey = (ok) => (ok ? auth.succeeded('cloud') : auth.failed('cloud', 'HTTP 401'));
+    }
   }
   private readonly thinkingNow = new ThinkingRegistry();
   /** F-148: the model calls in flight (pilot, role, model, sortie, start), for the dashboard; no prompt or answer. */
@@ -1795,6 +1801,12 @@ export class Runtime implements StoreApi {
       timeZone,
       now,
     });
+  }
+  /** F-191-T16: the stalls said, for Your turn, in the page's language. */
+  stalls(language: 'en' | 'it', now = new Date()): StallsView {
+    this.orderDrafts();
+    const ledger = (this.stallLedger ??= new StallLedger(this.healthDb!));
+    return stallsView(ledger, language, { now, timeZone: this.scheduleSettings().timeZone });
   }
   /** F-191-T01: the stall check every 5 minutes, one at a time; F-191-T17: while `authority` says this base is the main. */
   startStallWatch(authority: (() => boolean) & { close(): void }, everyMs = 5 * 60_000) {

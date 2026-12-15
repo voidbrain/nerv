@@ -272,6 +272,7 @@
         "test/workshop-category-icons.browser.mjs",
         "test/workshop-category-filter.browser.mjs",
         "test/workshop-missed-session.browser.mjs",
+        "test/workshop-stall-alerts.browser.mjs",
         "test/workshop-keep-time.browser.mjs",
         "test/workshop-calendar-paste.browser.mjs",
         "test/workshop-chat.browser.mjs",
@@ -397,7 +398,8 @@
         "test/workshop-river-folds.browser.mjs",
         "test/workshop-river-mock.browser.mjs",
         "test/workshop-river-tabs.browser.mjs",
-        "test/workshop-river-phone-height.browser.mjs"
+        "test/workshop-river-phone-height.browser.mjs",
+        "test/workshop-river-show-done.browser.mjs"
       ],
       "families": [
         "workshop-river",
