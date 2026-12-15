@@ -190,8 +190,9 @@ function protectedPaths(env: NodeJS.ProcessEnv): string[] {
  * - the owner's global Git config, `~/.gitconfig` and `~/.config/git/config` (the files only): git stops on a config
  *   file it cannot read ("unable to access … Operation not permitted", B-378-T02's real test), and a commit takes its
  *   author from there. `~/.git-credentials` and `~/.config/git/credentials` stay denied.
- * None of them may be the home folder, hold a protected path or lie inside one: such an entry is dropped, so the job
- * fails visibly instead of reading NERV's data or the owner's keys.
+ * Each must exist and is resolved to its real path; a missing entry or a dangling link is dropped, never allowed
+ * unresolved. None of them may be the home folder, hold a protected path or lie inside one: such an entry is dropped,
+ * so the job fails visibly instead of reading NERV's data or the owner's keys.
  */
 export function jobToolchainReads(
   env: NodeJS.ProcessEnv,
@@ -206,7 +207,9 @@ export function jobToolchainReads(
   const guarded = protectedPaths(env);
   const out: string[] = [];
   const gitConfig = [join(home, '.gitconfig'), join(home, '.config', 'git', 'config')];
-  for (const p of [...node, join(home, '.npm'), ...onPath, ...dirs, ...gitConfig].map(real)) {
+  for (const p of [...node, join(home, '.npm'), ...onPath, ...dirs, ...gitConfig]
+    .filter((p) => existsSync(p))
+    .map((p) => realpathSync(p))) {
     if (!within(p, home) || p === home || out.includes(p)) continue;
     if (guarded.some((g) => within(p, g) || within(g, p))) continue;
     out.push(p);
