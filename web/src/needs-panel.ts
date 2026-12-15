@@ -13,6 +13,7 @@ type Decision = 'approve' | 'reject' | 'edit' | 'use-fix';
  * why it stopped and when it expires; several facts of one sortie make one memory card. A decision posts to
  * /api/approvals/:id (the service applies its Scrolls) and the feed re-reads. Keys as on the old page: a approves, r
  * rejects, each pressed twice within 5 seconds (the focused card, else the first); any other key disarms.
+ * F-191-T10: on a phone the Land card is a swipe (Bricks) that stands in for Approve once; Approve on a wide screen.
  */
 @Component({
   selector: 'nerv-needs-panel',
@@ -76,7 +77,7 @@ type Decision = 'approve' | 'reject' | 'edit' | 'use-fix';
           <p class="nd-acts">
             @if (c.kind === 'single') {
               @if (c.land) {
-                <!-- F-191-T10: on a phone the Land card is a swipe (Bricks), its button the tap; Approve on a wide screen. -->
+                <!-- On a phone the Land card is a swipe (Bricks), its button the tap; Approve on a wide screen. -->
                 <bx-swipe-confirm
                   class="nd-swipe"
                   [label]="t().ndLand.replace('{pr}', '#' + c.land)"
@@ -122,7 +123,7 @@ type Decision = 'approve' | 'reject' | 'edit' | 'use-fix';
     .nd-card[data-pattern='orange'] {
       border-left-color: var(--warn);
     }
-    /* F-191-T10: the Land card's swipe shows on a phone only, where it stands in for Approve once. */
+    /* The Land card's swipe shows on a phone only, where it stands in for Approve once. */
     .nd-swipe {
       display: none;
     }

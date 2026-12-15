@@ -110,7 +110,7 @@ const LIST_EVERY_MS = 10_000;
                     @if (v.pr) {
                       <a [href]="v.pr.url" target="_blank" rel="noopener">#{{ v.pr.number }}</a> · {{ v.pr.state }}
                       @if (v.pr.state === 'OPEN') {
-                        <!-- F-191-T08: Land, Add to train, Update, Rerun, or Send to an agent on a conflict. -->
+                        <!-- Land, Add to train, Update, Rerun, or Send to an agent on a conflict. -->
                         <nerv-pr-buttons [repo]="j.repoId" [pr]="v.pr.number" [about]="j.stepId ?? j.jobId" />
                       }
                     } @else {

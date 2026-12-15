@@ -1500,7 +1500,7 @@ function readRiverLines(): boolean {
                     <span class="wg-pr" data-testid="wg-pr">#{{ p.number }} · {{ prStateWord(p.state) }}</span>
                   }
                   @if (p.state === 'open') {
-                    <!-- F-191-T08: the open PR's buttons, each the owner's card. -->
+                    <!-- The open PR's buttons, each the owner's card. -->
                     <nerv-pr-buttons [repo]="sel.repo" [pr]="p.number" [about]="sel.id" />
                   }
                 }
@@ -1675,7 +1675,7 @@ function readRiverLines(): boolean {
         </p>
       }
     </ng-template>
-    <!-- F-198-T03: what the Treemap and the Tree start from. -->
+    <!-- What the Treemap and the Tree start from. -->
     <ng-template #groupByTpl>
       <label class="wg-bar-label">
         {{ t().wgGroupBy }}
