@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { delimiter, join } from 'node:path';
 import { after, describe, it } from 'node:test';
@@ -100,6 +100,10 @@ describe('B-378-T02: a job reads in the home folder only its worktree and toolch
   const home = realpathSync(mkdtempSync(join(tmpdir(), 'nerv-reads-')));
   after(() => rmSync(home, { recursive: true, force: true }));
   const nerv = join(home, '.nerv');
+  // Every allowed path exists: an entry that does not is dropped (B-378-T02 review, item 2).
+  for (const d of ['.npm', '.config/git', '.config/gh', '.nerv-app/bin', '.nerv/bin', '.ssh', '.claude', 'bin'])
+    mkdirSync(join(home, d), { recursive: true });
+  for (const f of ['.gitconfig', '.config/git/config']) writeFileSync(join(home, f), '');
 
   it('denies the home folder and NERV_HOME elsewhere; reads again the worktree and the toolchain', () => {
     const elsewhere = join(home, '..', 'nerv-data-elsewhere');
@@ -148,6 +152,28 @@ describe('B-378-T02: a job reads in the home folder only its worktree and toolch
       join(home, '.config', 'git', 'credentials'),
     ])
       assert.ok(!reads.some((r) => r === p), `${p} stays denied`);
+  });
+
+  it("reads again only the Node install's bin and lib/node_modules, not a generic prefix such as ~/.local", () => {
+    const prefix = join(home, '.local');
+    mkdirSync(join(prefix, 'bin'), { recursive: true });
+    mkdirSync(join(prefix, 'lib', 'node_modules', 'npm'), { recursive: true });
+    mkdirSync(join(prefix, 'share', 'keyrings'), { recursive: true });
+    writeFileSync(join(prefix, 'bin', 'node'), '');
+    const reads = jobToolchainReads({ HOME: home, PATH: '' }, [], join(prefix, 'bin', 'node'));
+    assert.ok(reads.includes(join(prefix, 'bin')));
+    assert.ok(reads.includes(join(prefix, 'lib', 'node_modules')));
+    assert.ok(!reads.includes(prefix), 'the whole prefix stays denied');
+    assert.ok(!reads.some((p) => p.startsWith(join(prefix, 'share'))));
+  });
+
+  it('drops a PATH entry that does not exist or is a dangling link, instead of allowing it unresolved', () => {
+    symlinkSync(join(home, '.aws'), join(home, 'awslink'));
+    const path = [join(home, 'awslink'), join(home, 'not-there'), join(home, 'bin')].join(delimiter);
+    const reads = jobToolchainReads({ HOME: home, PATH: path }, [join(home, 'gone')]);
+    assert.ok(reads.includes(join(home, 'bin')));
+    for (const p of ['awslink', 'not-there', 'gone', '.aws'])
+      assert.ok(!reads.includes(join(home, p)), `${p} is not on the allow list`);
   });
 
   it('reads nothing again without a home folder', () => {
