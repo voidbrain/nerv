@@ -1,6 +1,7 @@
 import { Component, computed, DestroyRef, effect, inject, input, linkedSignal, output, signal } from '@angular/core';
 import {
   BxCalendar,
+  BxDisclosure,
   BxGantt,
   type CalendarNightSlot,
   type CalendarSession,
@@ -13,6 +14,7 @@ import {
   forecast,
   goalLanding,
   isoDay,
+  landingReason,
   ownerSessions,
   SESSION_HOUR,
   type ForecastSettings,
@@ -27,7 +29,7 @@ import type { WorkshopArea } from '../../src/workshop-areas.ts';
 import { readTimelineRows, timelineBars, type TimelineRows } from '../../src/timeline-rows.ts';
 import { Session } from './session.ts';
 import { dayLabel, formatDate } from '../../src/dates.ts';
-import { basisText, ForecastStore, plannedText } from './forecast-store.ts';
+import { basisLines, basisText, ForecastStore, perDayText, plannedText, reasonText } from './forecast-store.ts';
 import { Language } from './language.ts';
 import { calendarMarks } from '../../src/availability.ts';
 import { FastestOrderPanel } from './fastest-order-panel.ts';
@@ -73,7 +75,7 @@ function readKept(): { zoom: GanttZoom; rows: TimelineRows } {
 
 @Component({
   selector: 'nerv-timeline',
-  imports: [BxGantt, BxCalendar, BxDataTable, FastestOrderPanel, GroupPanel, QueueForm],
+  imports: [BxGantt, BxCalendar, BxDataTable, BxDisclosure, FastestOrderPanel, GroupPanel, QueueForm],
   template: `
     <div class="tl" data-testid="wg-timeline">
       <p class="tl-bar tl-settings">
@@ -105,11 +107,13 @@ function readKept(): { zoom: GanttZoom; rows: TimelineRows } {
             <option value="area" [selected]="rowsBy() === 'area'">{{ t().tlRowsArea }}</option>
           </select></label
         >
-        <span class="meta" data-testid="tl-speed">{{ speedText() }}</span>
-        <span class="meta" data-testid="tl-planned">{{ planned() }}</span>
       </p>
+      <!-- The result only (hours a day, the last landing and what sets it); the basis behind the info. -->
       <p class="tl-sum" role="status" data-testid="tl-summary">
-        {{ t().tlLast }} <b>{{ day(current().last) }}</b>
+        <span data-testid="tl-per-day">{{ perDay() }}</span> · {{ t().tlLast }} <b>{{ day(current().last) }}</b>
+        @if (reason(); as r) {
+          · <span class="meta" data-testid="tl-reason">{{ r }}</span>
+        }
         @if (changed()) {
           · {{ t().tlWhatIf }} <b data-testid="tl-whatif">{{ day(whatIf().last) }}</b>
           @if (settingsChanged()) {
@@ -121,6 +125,14 @@ function readKept(): { zoom: GanttZoom; rows: TimelineRows } {
           · <span data-testid="tl-unsaved">{{ t().tlUnsaved }}</span>
         }
       </p>
+      <bx-disclosure class="tl-info" data-testid="tl-info" [summary]="t().tlBasisInfo">
+        <ul class="meta tl-info-lines" data-testid="tl-speed">
+          @for (line of infoLines(); track $index) {
+            <li>{{ line }}</li>
+          }
+          <li data-testid="tl-planned">{{ planned() }}</li>
+        </ul>
+      </bx-disclosure>
       <!-- Each provider's weekly allowance, and the what-if: each queue's agent and a plan upgrade. -->
       <details class="tl-sec tl-prov" data-testid="tl-sec-providers">
         <summary class="tl-h">{{ t().tlProviders }}</summary>
@@ -479,6 +491,15 @@ function readKept(): { zoom: GanttZoom; rows: TimelineRows } {
     .tl-prov label :is(select, input) {
       margin: 0;
     }
+    /* The forecast's basis, one fact a line, folded under the result. */
+    .tl-info {
+      margin: 0 0 8px;
+      --bx-disclosure-fg: var(--muted);
+    }
+    .tl-info-lines {
+      margin: 4px 0 0;
+      padding-inline-start: 16px;
+    }
     .tl-allow {
       display: flex;
       flex-wrap: wrap;
@@ -716,14 +737,30 @@ export class TimelineView {
   protected readonly basisText = computed(() => basisText(this.speed(), this.draft(), this.t()));
   protected readonly planned = computed(() => plannedText(this.draft().queues, this.t()));
 
-  protected readonly speedText = computed(() => {
+  /** F-170-T18: the hours a day all queues run, then the basis one fact a line behind the info. */
+  protected readonly perDay = computed(() => perDayText(this.speed(), this.draft(), this.t()));
+  protected readonly infoLines = computed(() => {
     const s = this.speed();
     const t = this.t();
     const ratios =
       s.samples >= 5
         ? `${t.tlRatio} ×${s.medianRatio.toFixed(2)}–×${s.highRatio.toFixed(2)} (${s.samples})`
         : `${t.tlRatio} ×1–×1.5 (${t.tlFewSamples})`;
-    return `${this.basisText()} · ${ratios}`;
+    return [...basisLines(s, this.draft(), t), ratios];
+  });
+  /** F-170-T18: what one more queue does to the last landing shown, and what sets it. */
+  protected readonly reason = computed(() => {
+    const r = landingReason(this.nodes(), this.changed() ? this.draft() : this.settings(), this.speed(), this.now);
+    const steps = new Map(this.nodes().map((n) => [n.id, n.stepId]));
+    return (
+      r &&
+      reasonText(
+        r,
+        (id) => steps.get(id) ?? id,
+        (at) => this.day(at),
+        this.t(),
+      )
+    );
   });
 
   protected day(t: number | null): string {
