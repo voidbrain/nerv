@@ -1,0 +1,44 @@
+{
+  "version": 1,
+  "id": "F-049-T18",
+  "parent": "F-049",
+  "title": "Remove the in-process executor path and its tests",
+  "goal": "Remove the in-process executor path and its tests",
+  "status": "planned",
+  "acceptance": [
+    "The scheduler runs no action in process; the dead in-process path and its tests are removed; npm test passes"
+  ],
+  "dependsOn": [
+    "F-049-T17"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "3 h agent",
+    "basis": "Estimated 2026-12-15 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-15",
+    "agentHours": 3
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 1734,
+      "note": "recorded"
+    }
+  ],
+  "areas": [
+    "coding-agents"
+  ]
+}
