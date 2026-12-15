@@ -135,7 +135,7 @@ for (const [language, words] of /** @type {const} */ ([
 
         // A click filters the steps view through the one Queue filter; again shows every step.
         await until(`${cards}.split(' ').length === 6`, 10000);
-        await evaluate(`${rows}[2].click()`);
+        await evaluate(`${rows}[2].querySelector("button").click()`);
         await until(`${cards} === 'alpha:F-001-T03'`, 10000);
         assert.equal(await evaluate(`${rows}[2].getAttribute('aria-pressed')`), 'true');
         assert.equal(
@@ -143,9 +143,9 @@ for (const [language, words] of /** @type {const} */ ([
           words.rows[2].replace(/ \d+$/, ''),
           'the toolbar Queue filter shows the same pick',
         );
-        await evaluate(`${rows}[3].click()`);
+        await evaluate(`${rows}[3].querySelector("button").click()`);
         await until(`${cards} === 'alpha:F-001-T02 gamma:F-003-T01 gamma:F-003-T02'`, 10000);
-        await evaluate(`${rows}[3].click()`);
+        await evaluate(`${rows}[3].querySelector("button").click()`);
         await until(`${cards}.split(' ').length === 6`, 10000);
 
         // Generate queue 3: a draft, not yet committed, each choice in words.
