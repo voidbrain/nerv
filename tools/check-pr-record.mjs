@@ -2,7 +2,7 @@
 // B-370: and no implemented step is left naming no PR, on every run.
 // Reads the PR number from the GitHub event (or --pr N) and looks for it in the record sources, the task files'
 // `prs` entries and the reconciliation log on the branch. Skips runs with no PR and bot-authored PRs.
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, realpathSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -99,4 +99,11 @@ function main(argv, env) {
   return 1;
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) process.exitCode = main(process.argv.slice(2), process.env);
+const direct = (() => {
+  try {
+    return realpathSync(fileURLToPath(import.meta.url)) === realpathSync(process.argv[1] ?? '');
+  } catch {
+    return false;
+  }
+})();
+if (direct) process.exitCode = main(process.argv.slice(2), process.env);
