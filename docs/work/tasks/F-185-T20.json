@@ -4,7 +4,7 @@
   "parent": "F-185",
   "title": "Queue jobs: the queue's MCP server in the claude and codex job configuration (part b of docs/design/F-185-T04.md)",
   "goal": "Queue jobs: the queue's MCP server in the claude and codex job configuration (part b of docs/design/F-185-T04.md)",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Owner 2026-12-12: F-185-T04 split in three; part b as the design says, tests committed failing first"
   ],

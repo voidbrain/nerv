@@ -44,7 +44,8 @@ export interface CodingPrProposal {
 export interface CodingJobDeps {
   db: DatabaseSync;
   allowlist: () => readonly AllowedCodingRepo[];
-  runnerFor: (agent: CodingJobAgent, model?: string) => CodingJobAgentRunner;
+  /** F-185-T20: `queue` is the queue that started the job, whose MCP server its agent gets. */
+  runnerFor: (agent: CodingJobAgent, model?: string, queue?: number) => CodingJobAgentRunner;
   /** Writes one line to the owner's inbox; F-173-T04: with the job's actor when a job wrote it. */
   notify: (message: string, actor?: Actor) => void;
   /** F-090-T12: runs `gh` for the job's PR (tests pass a fake); the owner's login, read and review only. */
@@ -288,7 +289,8 @@ export class CodingJobs {
       output.end();
       this.controllers.delete(runId);
     };
-    const runner = this.deps.runnerFor(input.agent, input.model);
+    const queue = /^queue (\d+)$/.exec(input.onBehalfOf ?? '')?.[1];
+    const runner = this.deps.runnerFor(input.agent, input.model, queue === undefined ? undefined : Number(queue));
     const options = { onOutput: (chunk: string) => output.append(chunk), signal: controller.signal };
     const run = (
       input.stepped

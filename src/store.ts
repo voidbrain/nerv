@@ -59,6 +59,7 @@ import { ApiCreditProxy } from './api-credit-proxy.ts';
 import { Lander } from './lander.ts';
 import { CODING_JOB_TIMEOUT_MS, CodingJobs, type CodingPrProposal } from './coding-job-runner.ts';
 import { randomUUID } from 'node:crypto';
+import { fileURLToPath } from 'node:url';
 import { GmailClient } from './gmail.ts';
 import { GmailTokenSource, readGmailCredentials } from './gmail-auth.ts';
 import { UPGRADE_CONTRACT } from './upgrade-contract.ts';
@@ -251,7 +252,7 @@ export class Store {
     this.codingJobsValue = new CodingJobs({
       db: this.db,
       allowlist: () => readConfig(home).codingRepos ?? [],
-      runnerFor: (agent, model) =>
+      runnerFor: (agent, model, queue) =>
         this.codingAgentRunner?.(agent, model) ??
         (agent === 'claude-sdk'
           ? createClaudeSdkRunner({
@@ -266,6 +267,22 @@ export class Store {
               timeoutMs: CODING_JOB_TIMEOUT_MS,
               maxBudgetUsd: 2,
               ...(model ? { model } : {}),
+              // F-185-T20: a queue job's agent reports through `nerv mcp-queue`, this checkout's CLI on this node.
+              ...(queue === undefined
+                ? {}
+                : {
+                    queueMcp: {
+                      command: process.execPath,
+                      args: [
+                        fileURLToPath(new URL('./cli.ts', import.meta.url)),
+                        'mcp-queue',
+                        '--queue',
+                        String(queue),
+                        '--home',
+                        home,
+                      ],
+                    },
+                  }),
             })),
       notify: (message, actor) => this.addCodingJobNotice(message, actor),
       sessionLimits: this.sessionLimits,
