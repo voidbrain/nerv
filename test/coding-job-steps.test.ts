@@ -37,11 +37,13 @@ const openStore = (root: string) => {
 };
 
 /** A runner that records each session's prompt and answers with a handoff naming the step it saw. */
-const recording = (prompts: string[]): CodingJobAgentRunner => async (_worktree, prompt) => {
-  prompts.push(prompt);
-  const step = /Step (\d+):/.exec(prompt.split('\n\n').at(-2) ?? '')?.[1];
-  return { testPassed: true, testSummary: `step ${step} wrote notes.md`, tokens: 10, costUsd: 0 };
-};
+const recording =
+  (prompts: string[]): CodingJobAgentRunner =>
+  async (_worktree, prompt) => {
+    prompts.push(prompt);
+    const step = /Step (\d+):/.exec(prompt.split('\n\n').at(-2) ?? '')?.[1];
+    return { testPassed: true, testSummary: `step ${step} wrote notes.md`, tokens: 10, costUsd: 0 };
+  };
 
 describe('F-128-T02 coding jobs as steps with a persisted handoff', () => {
   it('runs step 2 in a fresh session whose prompt holds step 1 handoff and the full instruction load', async () => {
@@ -109,10 +111,10 @@ describe('F-128-T02 coding jobs as steps with a persisted handoff', () => {
     const { root, allowlist } = makeRepo();
     const store = openStore(root);
     const steps = new CodingJobSteps(store.db);
-    steps.plan(
-      { jobId: 'job-2', repoId: 'sample', agent: 'claude', model: null, stepId: null, prompt: 'p' },
-      ['one', 'two'],
-    );
+    steps.plan({ jobId: 'job-2', repoId: 'sample', agent: 'claude', model: null, stepId: null, prompt: 'p' }, [
+      'one',
+      'two',
+    ]);
     steps.claim('job-2', 0);
     const prompts: string[] = [];
     await assert.rejects(runCodingJobSteps(steps, 'job-2', allowlist, recording(prompts)), /not run again/);
@@ -129,10 +131,10 @@ describe('F-128-T02 coding jobs as steps with a persisted handoff', () => {
     const { root, allowlist } = makeRepo();
     const store = openStore(root);
     const steps = new CodingJobSteps(store.db);
-    steps.plan(
-      { jobId: 'job-3', repoId: 'sample', agent: 'claude', model: null, stepId: null, prompt: 'p' },
-      ['one', 'two'],
-    );
+    steps.plan({ jobId: 'job-3', repoId: 'sample', agent: 'claude', model: null, stepId: null, prompt: 'p' }, [
+      'one',
+      'two',
+    ]);
     const prompts: string[] = [];
     const big: CodingJobAgentRunner = async (_w, prompt) => {
       prompts.push(prompt);
@@ -146,6 +148,31 @@ describe('F-128-T02 coding jobs as steps with a persisted handoff', () => {
       steps.steps('job-3').map((s) => s.state),
       ['done', 'failed'],
     );
+  });
+
+  it('coding.start_job takes steps as a list of strings only', async () => {
+    const { root, allowlist } = makeRepo();
+    const store = openStore(root);
+    const prompts: string[] = [];
+    store.codingJobs = new CodingJobs({
+      db: store.db,
+      allowlist: () => allowlist,
+      runnerFor: () => recording(prompts),
+      notify: () => {},
+    });
+    const card = (steps: unknown) =>
+      store.runAction(store.ledger.openSortie('owner', 'Start', 'trusted'), {
+        tool: 'coding.start_job',
+        stage: 'production',
+        args: { repoId: 'sample', agent: 'claude', prompt: 'p', steps },
+      });
+    for (const bad of ['one', [1]]) {
+      assert.match(String(store.decide(card(bad).approvalId!, 'approve', 'owner').error), /steps must be a list/);
+    }
+    const decided = store.decide(card(['one', 'two']).approvalId!, 'approve', 'owner');
+    const job = decided.result as { jobId: string };
+    await store.codingJobs.settled(job.jobId);
+    assert.equal(prompts.length, 2);
   });
 
   it('refuses a plan with an empty or over-long step list', () => {

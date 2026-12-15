@@ -8,6 +8,7 @@ import {
   type CodingJobAgentRunner,
   type CodingJobResult,
 } from './coding-job.ts';
+import { CodingJobSteps, MAX_CODING_STEPS, runCodingJobSteps } from './coding-job-steps.ts';
 import { EvaJobs } from './eva-jobs.ts';
 import { SDK_MODELS } from './claude-sdk-runner.ts';
 import { defaultGh, findCodingJob, type GhRunner } from './coding-job-view.ts';
@@ -27,6 +28,8 @@ export interface CodingJobStart {
   prompt: string;
   model?: string;
   stepId?: string;
+  /** F-128-T02: a job longer than one step: each runs in a fresh session from the handoffs persisted before it. */
+  steps?: string[];
 }
 
 /** F-224: the `coding.push_pr` card a finished job proposes; the owner's approval still decides the push. */
@@ -71,6 +74,7 @@ const STEP_ID = /^[A-Z]-\d{3}(-T\d{2})?$/;
 
 export class CodingJobs {
   private readonly jobs: EvaJobs;
+  private readonly plans: CodingJobSteps;
   private readonly runs = new Map<string, Promise<CodingJobResult | undefined>>();
   /** F-090-T10: live output and a short summary of the newest jobs this service ran (operational, in memory). */
   private readonly controllers = new Map<string, AbortController>();
@@ -79,6 +83,7 @@ export class CodingJobs {
   constructor(deps: CodingJobDeps) {
     this.deps = deps;
     this.jobs = new EvaJobs(deps.db);
+    this.plans = new CodingJobSteps(deps.db);
     deps.db.exec(LEASES_SCHEMA);
     // No job outlives the process that ran it: leases left by a stopped service hold nothing.
     deps.db.exec('DELETE FROM coding_model_leases');
@@ -131,8 +136,23 @@ export class CodingJobs {
       throw new Error(`Repository "${input.repoId}" is not in the owner's coding allowlist (config codingRepos).`);
     const prompt = input.prompt.trim();
     if (!prompt) throw new Error('A coding job needs a prompt.');
+    const steps = input.steps?.map((s) => (typeof s === 'string' ? s.trim() : ''));
+    if (steps && (!steps.length || steps.length > MAX_CODING_STEPS || steps.some((s) => !s)))
+      throw new Error(`steps must list 1 to ${MAX_CODING_STEPS} step instructions, none empty.`);
     const jobId = `${(input.stepId ?? 'job').toLowerCase()}-${randomUUID().slice(0, 8)}`;
-    this.launch({ ...input, prompt, repoId: repo.id, jobId, runId: jobId }, sortieId);
+    if (steps)
+      this.plans.plan(
+        {
+          jobId,
+          repoId: repo.id,
+          agent: input.agent,
+          model: input.model ?? null,
+          stepId: input.stepId ?? null,
+          prompt,
+        },
+        steps,
+      );
+    this.launch({ ...input, prompt, repoId: repo.id, jobId, runId: jobId, stepped: !!steps }, sortieId);
     return { jobId, repoId: repo.id, agent: input.agent, state: 'running' };
   }
 
@@ -165,6 +185,33 @@ export class CodingJobs {
     return { jobId: input.jobId, runId, state: 'running' };
   }
 
+  /**
+   * F-128-T02: runs a stepped job's remaining steps in a new run, from the handoffs persisted before it (after a NERV
+   * restart, or once a parked step is answered). A step that ran is never run again.
+   */
+  resume(jobId: string, sortieId: string): { jobId: string; runId: string; state: 'running' } {
+    const plan = this.plans.find(jobId);
+    if (!plan) throw new Error(`Coding job ${jobId} has no step plan to resume.`);
+    if (this.runningOn(jobId)) throw new Error(`Coding job ${jobId} is still running; stop it or wait.`);
+    if (!this.plans.steps(jobId).some((s) => s.state === 'pending' || s.state === 'running'))
+      throw new Error(`Coding job ${jobId} has no step left to run.`);
+    const runId = `${jobId}-r${randomUUID().slice(0, 4)}`;
+    this.launch(
+      {
+        repoId: plan.repoId,
+        agent: plan.agent as CodingJobAgent,
+        prompt: plan.prompt,
+        ...(plan.model ? { model: plan.model } : {}),
+        ...(plan.stepId ? { stepId: plan.stepId } : {}),
+        jobId,
+        runId,
+        stepped: true,
+      },
+      sortieId,
+    );
+    return { jobId, runId, state: 'running' };
+  }
+
   /** F-090-T12: stops a running job (its whole process group); the result is cancelled, never retried. */
   stop(jobId: string): { jobId: string; stopping: string[] } {
     const running = [...this.recent.values()].filter(
@@ -187,7 +234,7 @@ export class CodingJobs {
     return [...this.recent.values()].some((r) => r.summary.worktreeJob === jobId && r.summary.state === 'running');
   }
 
-  private launch(input: CodingJobStart & { jobId: string; runId: string }, sortieId: string): void {
+  private launch(input: CodingJobStart & { jobId: string; runId: string; stepped?: boolean }, sortieId: string): void {
     const { jobId, runId } = input;
     const repo = this.deps.allowlist().find((r) => r.id === input.repoId)!;
     this.jobs.begin({
@@ -226,11 +273,17 @@ export class CodingJobs {
       output.end();
       this.controllers.delete(runId);
     };
-    const run = runCodingJobInWorktree(
-      { repoId: repo.id, jobId, prompt: input.prompt },
-      this.deps.allowlist(),
-      this.deps.runnerFor(input.agent, input.model),
-      { onOutput: (chunk) => output.append(chunk), signal: controller.signal },
+    const runner = this.deps.runnerFor(input.agent, input.model);
+    const options = { onOutput: (chunk: string) => output.append(chunk), signal: controller.signal };
+    const run = (
+      input.stepped
+        ? runCodingJobSteps(this.plans, jobId, this.deps.allowlist(), runner, options)
+        : runCodingJobInWorktree(
+            { repoId: repo.id, jobId, prompt: input.prompt },
+            this.deps.allowlist(),
+            runner,
+            options,
+          )
     ).then(
       (res) => {
         freeLease();

@@ -711,7 +711,7 @@ const rawToolDocs: ToolDoc[] = [
     name: 'coding.start_job',
     effect: 'write-local',
     about: 'Runs a coding agent in a fresh worktree after approval. Never pushes.',
-    args: '{"repoId": string, "agent": "claude"|"claude-sdk"|"codex"|"opencode", "prompt": string, "model"?: string, "stepId"?: step id}',
+    args: '{"repoId": string, "agent": "claude"|"claude-sdk"|"codex"|"opencode", "prompt": string, "model"?: string, "stepId"?: step id, "steps"?: [string] (one fresh session per step, F-128-T02)}',
   },
   {
     name: 'coding.stop_job',
@@ -1713,7 +1713,9 @@ function executeRaw(
       return backend.queueStartBatch(args, context.approvalId);
     }
     case 'coding.start_job': {
-      only(args, ['repoId', 'agent', 'prompt', 'model', 'stepId']);
+      only(args, ['repoId', 'agent', 'prompt', 'model', 'stepId', 'steps']);
+      if (args.steps !== undefined && (!Array.isArray(args.steps) || args.steps.some((x) => typeof x !== 'string')))
+        throw new Error('steps must be a list of step instructions.');
       if (!backend.codingJobs) throw new Error('Coding jobs are not available on this base.');
       if (!context.sortieId) throw new Error('coding.start_job needs a sortie.');
       const agent = text(args, 'agent');
@@ -1725,6 +1727,7 @@ function executeRaw(
           prompt: text(args, 'prompt'),
           ...(args.model !== undefined ? { model: text(args, 'model') } : {}),
           ...(args.stepId !== undefined ? { stepId: text(args, 'stepId') } : {}),
+          ...(args.steps !== undefined ? { steps: args.steps as string[] } : {}),
         },
         context.sortieId,
       );
