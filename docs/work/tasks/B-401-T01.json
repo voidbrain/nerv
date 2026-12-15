@@ -35,6 +35,10 @@
     {
       "pr": 1695,
       "note": "recorded"
+    },
+    {
+      "pr": 1741,
+      "note": "implemented (Queue NB)"
     }
   ],
   "areas": [
