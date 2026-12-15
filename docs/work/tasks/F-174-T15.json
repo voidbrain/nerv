@@ -1,0 +1,40 @@
+{
+  "version": 1,
+  "id": "F-174-T15",
+  "parent": "F-174",
+  "title": "Coding page: edit and save files in the file viewer",
+  "goal": "Coding page: edit and save files in the file viewer",
+  "status": "planned",
+  "acceptance": [
+    "Owner 2026-12-15 in chat: \"read-only file viewer. readonly needed?\"; on 2026-12-04 the owner chose the full editor, starting read-only. Editing comes after F-174-T13",
+    "Edit and save in repositories and worktrees; never in ~/.nerv-app or the primary checkouts (shown read-only); a file a running coding job may change warns before editing; a file changed on disk since it was opened asks before overwriting; Bricks first (editor part); browser test with axe"
+  ],
+  "dependsOn": [
+    "F-174-T13"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "large",
+    "estimate": "6 h agent",
+    "basis": "Estimated 2026-12-15 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-15",
+    "agentHours": 6
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "coding-agents"
+  ]
+}
