@@ -7,6 +7,7 @@ import { Language } from './language.ts';
 import { RequestError, Session } from './session.ts';
 import { ThemeService } from './theme.ts';
 import { Panel } from './ui.ts';
+import { BasesMap } from './bases-map.ts';
 
 /** Heartbeats arrive every few seconds: read the bases as often as the old page's feed. */
 const POLL_MS = 10_000;
@@ -16,11 +17,11 @@ const POLL_MS = 10_000;
  * MAIN, address, key and when it was last heard, a peer's health reasons, and its Telegram route with Midori's API
  * state, route check and last send; revoked bases folded away; the header counts the bases online and Midori's state.
  * The Chronicle tab says planned: the old page has no live milestones either. This base's phone push and role models
- * are in Health and Models. The topology map is F-130-T32. Rows and words in src/bases-view.ts.
+ * are in Health and Models. F-130-T32: the topology map heads the Bases tab (web/src/bases-map.ts). Rows and words in src/bases-view.ts.
  */
 @Component({
   selector: 'nerv-bases-panel',
-  imports: [Panel, BxBadge, BxDisclosure, BxTabs, BxTabPanel, NgTemplateOutlet],
+  imports: [Panel, BasesMap, BxBadge, BxDisclosure, BxTabs, BxTabPanel, NgTemplateOutlet],
   template: `
     <nerv-panel [heading]="w().title" headingId="dash-bases" id="bases">
       <span panel-meta class="meta" data-testid="ba-sub">
@@ -31,6 +32,7 @@ const POLL_MS = 10_000;
       }
       <bx-tabs [label]="w().title" [tabs]="tabs()" [(selected)]="tab" data-testid="ba-tabs">
         <ng-template bxTabPanel="bases">
+          <nerv-bases-map [body]="body()" [language]="language.lang()" />
           @for (b of view().rows; track b.id) {
             <ng-container *ngTemplateOutlet="base; context: { $implicit: b }" />
           } @empty {
@@ -124,10 +126,10 @@ const POLL_MS = 10_000;
 })
 export class BasesPanel {
   private readonly session = inject(Session);
-  private readonly language = inject(Language);
+  protected readonly language = inject(Language);
   private readonly theme = inject(ThemeService);
   protected readonly tab = signal<string>('bases');
-  private readonly body = signal<unknown>(null, { equal: sameValue });
+  protected readonly body = signal<unknown>(null, { equal: sameValue });
   private readonly now = signal(Date.now());
   protected readonly read = signal(false);
   protected readonly failure = signal('');
