@@ -160,7 +160,7 @@ import { FindingDecisionStore } from './finding-decisions.ts';
 import { BaselineStore } from './forecast-baseline.ts';
 import { ForecastSettingsStore } from './forecast-settings-store.ts';
 import { LiveIndexCache } from './live-index-cache.ts';
-import { LandingZoneReader, type LandingZoneView } from './landing-zone.ts';
+import { LandingZoneReader, type LandingZoneView, type OwnLanding } from './landing-zone.ts';
 import { PrStateReader, type PrStateView } from './pr-state.ts';
 import {
   QueueStore,
@@ -843,9 +843,22 @@ export class Runtime implements StoreApi {
     return readLiveIndexMerged({ home: this.home, toolsProcess: () => this.toolsProcess() });
   }
   private landingTrains?: LandingZoneReader;
+  /** F-191-T13: NERV's landings waiting or running, on the serving process's own connection; none before the table. */
+  private ownLandings(): OwnLanding[] {
+    if (this.database === ':memory:') return [];
+    this.orderDrafts();
+    try {
+      return this.healthDb!.prepare(
+        "SELECT repo, pr, state, requested, updated FROM landings WHERE state IN ('waiting','running') ORDER BY id",
+      ).all() as unknown as OwnLanding[];
+    } catch {
+      return [];
+    }
+  }
   /** F-191-T03: the merge trains of the solution's repositories in the coding allowlist, read through gh. */
   landingZone(): Promise<LandingZoneView> {
-    this.landingTrains ??= new LandingZoneReader();
+    // F-191-T13: NERV's own landings (src/lander.ts) show before a lander holds their repository, and a change re-reads.
+    this.landingTrains ??= new LandingZoneReader(undefined, undefined, undefined, () => this.ownLandings());
     return this.landingTrains.read({
       allowlist: () => (this.home ? (readConfig(this.home).codingRepos ?? []) : []).map((r) => r.id),
       solution: async () => {
