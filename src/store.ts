@@ -9,7 +9,7 @@ import { ForecastSettingsStore } from './forecast-settings-store.ts';
 import { LiveIndexCache } from './live-index-cache.ts';
 import { readWorkshopDoc, type WorkshopDoc } from './workshop-doc.ts';
 import { readFeatureMock, type FeatureMockView } from './feature-mock.ts';
-import type { CodingJobPrOpener } from './coding-job.ts';
+import type { CodingJobAgentRunner, CodingJobPrOpener } from './coding-job.ts';
 import type { BambuConnectLauncher, SlicerExecFn } from './slicer.ts';
 import type { BrowserAdapterDriver } from './browser-control.ts';
 import { Watch, type WatchWork } from './watch.ts';
@@ -50,11 +50,12 @@ import {
 } from './delivery-state.ts';
 import type { WorkerLease } from './worker-jobs.ts';
 import { credentialAges, DEFAULT_API_CREDIT_CAPS, readConfig } from './config.ts';
-import { createAgentRunner } from './coding-agents.ts';
+import { createAgentRunner, type CodingJobAgent } from './coding-agents.ts';
+import { approveStartBatch, startQueueStep, type StartStepParams, type StartStepReply } from './queue-start.ts';
 import { ApiCreditSpend, createClaudeSdkRunner, readApiCreditKey } from './claude-sdk-runner.ts';
 import { ApiCreditProxy } from './api-credit-proxy.ts';
 import { Lander } from './lander.ts';
-import { CodingJobs, type CodingPrProposal } from './coding-job-runner.ts';
+import { CODING_JOB_TIMEOUT_MS, CodingJobs, type CodingPrProposal } from './coding-job-runner.ts';
 import { randomUUID } from 'node:crypto';
 import { GmailClient } from './gmail.ts';
 import { GmailTokenSource, readGmailCredentials } from './gmail-auth.ts';
@@ -106,6 +107,7 @@ import { StorePush } from './store-push.ts';
 import { StoreKajiOutbox } from './store-kaji-outbox.ts';
 import { StoreInbox, type BriefOptions } from './store-inbox.ts';
 import { StoreSorties } from './store-sorties.ts';
+import { attackAlerts } from './attack-alerts.ts';
 export { REMINDER_KINDS, normalizeReminderKind, type ReminderKind } from './reminder-time.ts';
 export type { PushSubscriptionRecord } from './push.ts';
 export type Reminder = {
@@ -233,6 +235,8 @@ export class Store {
     return new GmailClient({ accessToken: () => tokens.accessToken(), scopes: credentials.scopes, fetchFn });
   }
   codingPrOpener?: CodingJobPrOpener;
+  /** F-185-T04: tests (and the nervous process under the test runner only) replace the agent here; never the service. */
+  codingAgentRunner?: (agent: CodingJobAgent, model?: string) => CodingJobAgentRunner;
   private codingJobsValue?: CodingJobs;
   /** F-090-T07: headless coding jobs over config.json codingRepos; results land in the inbox. Tests may assign one. */
   get codingJobs(): CodingJobs | undefined {
@@ -242,16 +246,21 @@ export class Store {
       db: this.db,
       allowlist: () => readConfig(home).codingRepos ?? [],
       runnerFor: (agent, model) =>
-        agent === 'claude-sdk'
+        this.codingAgentRunner?.(agent, model) ??
+        (agent === 'claude-sdk'
           ? createClaudeSdkRunner({
               credit: (this.apiCredit ??= new ApiCreditProxy({ key: () => readApiCreditKey(home) })),
               caps: readConfig(home).apiCredit ?? DEFAULT_API_CREDIT_CAPS,
               spend: new ApiCreditSpend(this.db),
               today: () => localDay(new Date().toISOString(), readConfig(home).timeZone),
-              timeoutMs: 30 * 60_000,
+              timeoutMs: CODING_JOB_TIMEOUT_MS,
               ...(model ? { model } : {}),
             })
-          : createAgentRunner(agent, { timeoutMs: 30 * 60_000, maxBudgetUsd: 2, ...(model ? { model } : {}) }),
+          : createAgentRunner(agent, {
+              timeoutMs: CODING_JOB_TIMEOUT_MS,
+              maxBudgetUsd: 2,
+              ...(model ? { model } : {}),
+            })),
       notify: (message) =>
         this.db
           .prepare(
@@ -259,6 +268,8 @@ export class Store {
           )
           .run(randomUUID(), message, new Date().toISOString()),
       sessionLimits: this.sessionLimits,
+      // F-185-T04: the nervous process writes a queue job's end, never the supervisor.
+      onJobEnd: (runId, state, reason) => this.queues().grants.endJob(runId, state, reason),
       proposePr: (proposal) => this.proposeCodingPr(proposal),
     });
     return this.codingJobsValue;
@@ -836,6 +847,8 @@ export class Store {
   waitingQuestions(now = new Date()) {
     return this.inboxController.waitingQuestions(now);
   }
+  /** F-172-T03: attack alerts raised in this process, told to the owner through the inbox. */
+  private readonly attackAlert = attackAlerts((message) => void this.addBrief(message));
   private _sortiesController?: StoreSorties;
   private get sortiesController(): StoreSorties {
     return (this._sortiesController ??= new StoreSorties({
@@ -848,6 +861,7 @@ export class Store {
       instrumentality: this.instrumentality,
       syncWatch: (now) => this.watchController.syncWatch(now),
       watchIsQuiet: (now) => this.watchController.watchIsQuiet(now),
+      planted: (detail) => this.attackAlert('planted-instruction', detail),
     }));
   }
   agencyStatus(target?: string, live?: AgencySnapshot) {
@@ -1154,6 +1168,42 @@ export class Store {
   queues(): QueueStore {
     this.queueStore ??= new QueueStore(this.db);
     return this.queueStore;
+  }
+  /** F-185-T04: the number of queues that run: the saved Queues in parallel; none saved, none run. */
+  private queueCount(): number {
+    return this.forecastSettings().get().queues ?? 0;
+  }
+  /** F-185-T04: the queue.start_batch executor: approves the batch's grant proposed with this card, re-checked. */
+  queueStartBatch(args: Record<string, unknown>, approvalId: string | undefined) {
+    return approveStartBatch(
+      { grants: this.queues().grants, queues: this.queues(), count: this.queueCount() },
+      args,
+      approvalId,
+    );
+  }
+  /** F-185-T04: the nervous RPC queue.startStep: one step of an approved batch, started through this store's jobs. */
+  queueStartStep(params: StartStepParams): StartStepReply {
+    const jobs = this.codingJobs;
+    if (!jobs) throw new Error('Coding jobs are not available on this base.');
+    return startQueueStep(
+      {
+        db: this.db,
+        grants: this.queues().grants,
+        queues: this.queues(),
+        count: this.queueCount(),
+        start: (input, sortieId) => jobs.start(input, sortieId),
+      },
+      params,
+    );
+  }
+  /**
+   * F-185-T04 (design item 10): at nervous start, before any job begins: a running EVA receipt whose runner is gone
+   * becomes uncertain (its lock kept until `nerv eva reconcile`), then running queue jobs and approved grants are
+   * interrupted.
+   */
+  recoverQueues(now = new Date()): void {
+    new EvaJobs(this.db).recover(this.ledger, now);
+    this.queues().grants.recover(now);
   }
   /** B-283-T02: the queues that ran, for the forecast's speed per queue. */
   queuesRan(): number {
