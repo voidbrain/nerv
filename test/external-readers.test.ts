@@ -252,3 +252,41 @@ test('TAINTED_BY_CONTENT names every tool store-sorties.ts judges by content', (
   const judged = [...source.matchAll(/'result' in outcome && tool === '([^']+)'/g)].map((m) => m[1]).sort();
   assert.deepEqual(judged, [...TAINTED_BY_CONTENT, 'agency.status'].sort());
 });
+
+// Re-review of #1749: the solution.*_pr tools push and open PRs through gh too, and pass its error (full stderr) on.
+test('an error from a solution PR tool taints the sortie, here and from another base', () => {
+  const store = new Store(':memory:');
+  try {
+    const sorties = (
+      store as unknown as {
+        sortiesController: {
+          ran: (s: string, a: string, t: string, o: { error: string }, t0: number, d: boolean) => unknown;
+        };
+      }
+    ).sortiesController;
+    const sortie = store.ledger.openSortie('misato', 'Fixture failed reorder', 'trusted');
+    try {
+      sorties.ran(
+        sortie,
+        'fixture-action',
+        'solution.reorder_pr',
+        { error: 'gh: fixture text' },
+        performance.now(),
+        false,
+      );
+    } catch {
+      // the fixture action is not in the ledger; the taint is taken before the action is closed
+    }
+    assert.equal(store.ledger.trust(sortie), 'tainted');
+    const there = store.ledger.openSortie('misato', 'Fixture remote reorder', 'trusted');
+    const q = store.queueRemote(there, 'NERV-02', 'solution.notes_pr', {});
+    store.outboxDone(
+      q.id,
+      { outcome: 'grant', error: 'gh: fixture text' },
+      { base: 'NERV-02', text: 'Tabgha failed.' },
+    );
+    assert.equal(store.ledger.trust(there), 'tainted');
+  } finally {
+    store.close();
+  }
+});
