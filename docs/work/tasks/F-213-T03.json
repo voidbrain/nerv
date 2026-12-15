@@ -37,6 +37,10 @@
     {
       "pr": 1583,
       "note": "recorded"
+    },
+    {
+      "pr": 1810,
+      "note": "not run: needs a Gauntlet path to the API"
     }
   ],
   "areas": [
