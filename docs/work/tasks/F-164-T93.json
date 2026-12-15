@@ -70,5 +70,6 @@
     "baselineAgentHours": 3,
     "estimateAgentHours": 2,
     "ownerHours": 0
-  }
+  },
+  "category": "code"
 }

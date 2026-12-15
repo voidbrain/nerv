@@ -56,7 +56,9 @@ test('F-138-T02: a Telegram 401 tells the owner once per streak, never the token
       /Telegram bot token was refused \(HTTP 401 Unauthorized\).*nerv credentials rotate telegram/,
     );
     assert.ok(!notices[0]!.includes(TOKEN));
-    assert.equal(statSync(join(dir, AUTH_FAILURES_FILE)).mode & 0o077, 0, 'private file');
+    // Windows keeps no POSIX file modes (as test/device-pairing.test.ts).
+    if (process.platform !== 'win32')
+      assert.equal(statSync(join(dir, AUTH_FAILURES_FILE)).mode & 0o077, 0, 'private file');
     assert.ok(!readFileSync(join(dir, AUTH_FAILURES_FILE), 'utf8').includes('invented-bot-token'));
     refused = false;
     await api.call('getMe', {});
