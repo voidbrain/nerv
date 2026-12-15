@@ -125,6 +125,18 @@ test('root activation scopes trusted records/last-seen by root and preserves imm
   }
 });
 
+// B-204-T02: CI run 49117214810 (Linux, 2026-12-13): the interruption child failed its first port reservation (status 1,
+// "port is in use"): the fixture freed an ephemeral port and another test file's listen(0) was handed it. A port below
+// every ephemeral range (Linux from 32768, macOS and Windows from 49152) is never handed out by listen(0).
+test('B-204-T02: the fixture runtime port is below every ephemeral range, so no listen(0) elsewhere can take it', async () => {
+  const f = await fixture();
+  try {
+    assert.ok(f.port >= 1024 && f.port < 32768, `port ${f.port}`);
+  } finally {
+    rmSync(f.root, { recursive: true, force: true });
+  }
+});
+
 test('activation requires exact digest, independent backup/stopped attestations and an unused runtime port', async () => {
   const f = await fixture();
   try {
