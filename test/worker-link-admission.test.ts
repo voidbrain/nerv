@@ -264,7 +264,8 @@ test(
       f.ra.startOutbox(
         async (base, i, dispatching) => {
           await dispatching();
-          return { reached: true, result: await f.main.run(base, i, 5000) };
+          // B-262: the delivery's budget covers the gate's hold; serve gives it MODEL_TIMEOUT_MS * 2 (src/cli.ts).
+          return { reached: true, result: await f.main.run(base, i, 20000) };
         },
         30,
         (base, id, reason) => f.main.cancel(base, id, reason),
