@@ -859,7 +859,7 @@ export function makeServer(
           if (
             Object.keys(b).some((k) => k !== 'queue' && k !== 'action') ||
             (action !== 'pause' && action !== 'stop' && action !== 'resume') ||
-            !(b.queue === 'all' || Number.isInteger(b.queue))
+            !(b.queue === 'all' || (Number.isInteger(b.queue) && (b.queue as number) >= 1 && (b.queue as number) <= 8))
           )
             throw new Error('Give a queue (a number or "all") and an action: pause, stop or resume.');
           reply(200, { controls: await store.queueControl(b.queue as number | 'all', action) });

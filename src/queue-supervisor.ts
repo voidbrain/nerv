@@ -159,7 +159,7 @@ const WORDS = {
     selfResume: (at: string) => `la sessione del job riparte da sola alle ${at}`,
     stuck: (letter: string, step: string, why: string) => `La coda ${letter} è bloccata su ${step}: ${why}`,
     log: 'Ultime righe del log:',
-    paused: 'in pausa: Riprendi prende il suo prossimo passo pronto',
+    paused: 'in pausa: Riprendi avvia il prossimo passo pronto',
     pausing: 'va in pausa dopo questo passo',
     stopped: 'fermata: Riprendi riavvia il suo passo',
   },
@@ -173,7 +173,7 @@ export class QueueSupervisor {
   private again = false;
   /** A settings save since the last pass: a refused card may be proposed again. */
   private resaved = false;
-  /** F-164-T93: queues resumed since the last pass: a refused card (a Stuck queue's included) is proposed again. */
+  /** F-164-T93: queues resumed since the last pass: a Stuck queue's refused card is proposed again. */
   private readonly resumed = new Set<number>();
   private timer?: NodeJS.Timeout;
   constructor(deps: QueueSupervisorDeps) {
@@ -219,7 +219,9 @@ export class QueueSupervisor {
   /**
    * F-164-T93: the owner's Pause, Stop or Resume of one queue, or Pause all and Resume all. Pause lets the running
    * step finish and takes no more; Stop stops the running job now, its work kept on its branch and its step back to
-   * Ready; Resume takes the next ready step, the stopped one first, and asks for a new card when the grant was refused.
+   * Ready; Resume takes the next ready step, the stopped one first, and asks for a new card when the queue was Stuck
+   * (a card the owner declined stays declined). The Stop reaches the running job in the pass that follows, and again in
+   * every pass until the job is marked stopped, so a Stop stored mid-pass or a failed call still stops it.
    */
   async control(queue: number | 'all', action: 'pause' | 'stop' | 'resume'): Promise<void> {
     const now = this.deps.now?.() ?? new Date();
@@ -231,10 +233,8 @@ export class QueueSupervisor {
       this.store.setControl(queue, null);
       this.resumed.add(queue);
     } else if (action === 'pause') this.store.setControl(queue, 'paused', now);
-    else if (action === 'stop') {
-      this.store.setControl(queue, 'stopped', now);
-      if (this.store.grants.running(queue)) await this.deps.stopJob?.(queue);
-    } else throw new Error('A queue takes pause, stop or resume.');
+    else if (action === 'stop') this.store.setControl(queue, 'stopped', now);
+    else throw new Error('A queue takes pause, stop or resume.');
     return this.tick();
   }
 
@@ -245,6 +245,8 @@ export class QueueSupervisor {
       return this.ticking;
     }
     this.ticking = (async () => {
+      // Yield first, so `ticking` is set before the pass runs: a tick asked for from inside it waits its turn.
+      await null;
       try {
         do {
           this.again = false;
@@ -290,6 +292,11 @@ export class QueueSupervisor {
       healths.set(st, health);
       const running = this.store.grants.running(queue);
       if (running) st.job = { step: running.step, jobId: running.jobId, runner: running.runner };
+      // F-164-T93: a stopped queue's job that no Stop has reached yet (the nervous side marks it once it stops it).
+      if (st.control === 'stopped' && running && !running.stopped)
+        await this.deps
+          .stopJob?.(queue)
+          .catch(() => console.error(`Queue ${queue} stop failed; the next pass retries.`));
       const b = this.store.current(queue);
       if (!b) {
         st.wait = this.words.noBatch;
@@ -313,7 +320,7 @@ export class QueueSupervisor {
         st.wait = this.words.outside(outside.runner);
         continue;
       }
-      await this.queuePass(queue, b, g, { now, settings, resaved: resaved || resumed.has(queue), graph, st, health });
+      await this.queuePass(queue, b, g, { now, settings, resaved, resumed: resumed.has(queue), graph, st, health });
     }
     for (const [st, h] of healths)
       st.state = queueState({
@@ -334,6 +341,7 @@ export class QueueSupervisor {
       now: Date;
       settings: { runs?: readonly QueueRun[]; queues?: number };
       resaved: boolean;
+      resumed: boolean;
       graph: () => Promise<readonly WorkGraphNode[] | null>;
       st: QueueStatus;
       health: Health;
@@ -352,10 +360,12 @@ export class QueueSupervisor {
       return propose();
     }
     if (g.state === 'refused') {
-      if (ctx.resaved) return propose();
-      // F-221-T01: a grant refused by a Stuck run stays Stuck until the owner saves the queue count.
-      const stuck = this.store.grants.jobs(queue, b.batch, g.round).at(-1);
-      if (stuck?.state === 'failed' && stuck.notified) ctx.health.stuck = this.failure(stuck);
+      // F-221-T01: a grant refused by a Stuck run stays Stuck until the owner saves the queue count, or (F-164-T93)
+      // resumes the queue; a declined or expired card is asked again only by a save.
+      const last = this.store.grants.jobs(queue, b.batch, g.round).at(-1);
+      const stuck = last?.state === 'failed' && last.notified !== null;
+      if (ctx.resaved || (ctx.resumed && stuck)) return propose();
+      if (stuck) ctx.health.stuck = this.failure(last);
       return void (st.wait = g.reason);
     }
     if (g.state === 'interrupted') {
@@ -490,7 +500,7 @@ export class QueueSupervisor {
       const mine = jobs.filter((j) => j.step === s.step);
       const last = mine.at(-1);
       // F-164-T93: a job the queue's Stop stopped: its step went back to Ready and starts again in a fresh session.
-      if (last?.state === 'failed' && last.stopped) {
+      if (last?.state === 'failed' && last.stopped && last.cause === 'cancelled') {
         retry.add(s.step);
         tried.delete(s.step);
         continue;
@@ -563,6 +573,8 @@ export class QueueSupervisor {
     st.waiting = next.waiting;
     if (next.step) {
       const entry = g.steps.find((e) => e.step === next.step)!;
+      // F-164-T93: a Pause or Stop stored while this pass read the graph: nothing starts (queue.startStep checks too).
+      if (this.store.control(queue)) return;
       let reply: StartStepReply;
       try {
         reply = await this.deps.startStep({

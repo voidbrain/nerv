@@ -61,7 +61,7 @@ export interface QueueJob {
   resetAt: string | null;
   /** F-221-T01: when the owner was told the queue is Stuck on this job (once, across restarts). */
   notified: string | null;
-  /** F-164-T93: when the owner's Stop of the queue stopped this job: its step goes back to Ready for Resume. */
+  /** F-164-T93: when the queue's Stop reached this job; ended cancelled, its step goes back to Ready for Resume. */
   stopped: string | null;
 }
 
