@@ -1,12 +1,11 @@
 /**
- * F-170-T10: the forecast settings the owner saves (queues, hours a day, the night queue, the kept sessions; F-186-T02:
- * days off, holidays and emptied evenings; F-170-T25: each queue's provider and a plan upgrade) in NERV's
+ * F-170-T10: the forecast settings the owner saves (queues, hours a day, the kept sessions; F-186-T02:
+ * days off, holidays and emptied evenings) in NERV's
  * SQLite, so the Mac, the phone and the service read one calendar. Operational state, not git. Plain TypeScript.
  */
 import type { DatabaseSync } from 'node:sqlite';
 import type { ForecastSettings } from './forecast.ts';
-import { MAX_QUEUES, parseQueueRuns } from './queue-runs.ts';
-import { PROVIDERS, type Provider } from './provider-allowance.ts';
+import { parseQueueRuns } from './queue-runs.ts';
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
@@ -22,8 +21,6 @@ const KEYS = new Set([
   'holidays',
   'emptied',
   'runs',
-  'providers',
-  'upgrade',
 ]);
 const inRange = (v: unknown, lo: number, hi: number) =>
   typeof v === 'number' && Number.isFinite(v) && v >= lo && v <= hi;
@@ -33,7 +30,7 @@ export function parseForecastSettings(value: unknown): Partial<ForecastSettings>
   const v = value as Record<string, unknown> | null;
   if (!v || typeof v !== 'object' || Array.isArray(v) || Object.keys(v).some((k) => !KEYS.has(k)))
     throw new Error(
-      'Forecast settings take queues, hoursPerDay, night, confirmed, times, off, weeklyOff, holidays, emptied, runs, providers and upgrade.',
+      'Forecast settings take queues, hoursPerDay, confirmed, times, off, weeklyOff, holidays, emptied and runs.',
     );
   const out: Partial<ForecastSettings> = {};
   if (v.queues !== undefined) {
@@ -45,21 +42,7 @@ export function parseForecastSettings(value: unknown): Partial<ForecastSettings>
     if (!inRange(v.hoursPerDay, 0.5, 24)) throw new Error('hoursPerDay is from 0.5 to 24.');
     out.hoursPerDay = v.hoursPerDay as number;
   }
-  if (v.night !== undefined) {
-    const n = v.night as Record<string, unknown> | null;
-    if (n === null) out.night = null;
-    else if (
-      !n ||
-      typeof n !== 'object' ||
-      Object.keys(n).some((k) => k !== 'hours' && k !== 'model') ||
-      !inRange(n.hours, 0.5, 10) ||
-      typeof n.model !== 'string' ||
-      !n.model.trim() ||
-      n.model.length > 60
-    )
-      throw new Error('night is null, or hours from 0.5 to 10 and a model name of up to 60 characters.');
-    else out.night = { hours: n.hours as number, model: n.model.trim() };
-  }
+  // F-170-T15: the night queue moved to NERV's queue state (src/queue-store.ts): an older page's `night` is dropped.
   if (v.confirmed !== undefined) {
     const c = v.confirmed as Record<string, unknown> | null;
     if (!c || typeof c !== 'object' || Array.isArray(c) || Object.keys(c).length > MAX_KEPT)
@@ -115,31 +98,6 @@ export function parseForecastSettings(value: unknown): Partial<ForecastSettings>
   }
   // F-185-T10: the queues added with their runner, model, start and length.
   if (v.runs !== undefined) out.runs = parseQueueRuns(v.runs);
-  // F-170-T25: each queue's provider, and a plan upgrade for chosen weeks.
-  const isProvider = (p: unknown): p is Provider => PROVIDERS.includes(p as Provider);
-  if (v.providers !== undefined) {
-    const p = v.providers;
-    if (!Array.isArray(p) || p.length > MAX_QUEUES || p.some((x) => x !== null && !isProvider(x)))
-      throw new Error(`providers lists at most ${MAX_QUEUES} queues, each null or one of ${PROVIDERS.join(', ')}.`);
-    out.providers = p as (Provider | null)[];
-  }
-  if (v.upgrade !== undefined) {
-    const u = v.upgrade as Record<string, unknown> | null;
-    if (u === null) out.upgrade = null;
-    else if (
-      !u ||
-      typeof u !== 'object' ||
-      Object.keys(u).some((k) => !['provider', 'factor', 'from', 'weeks'].includes(k)) ||
-      !isProvider(u.provider) ||
-      !inRange(u.factor, 1.1, 20) ||
-      typeof u.from !== 'string' ||
-      !DAY.test(u.from) ||
-      !Number.isInteger(u.weeks) ||
-      !inRange(u.weeks, 1, 52)
-    )
-      throw new Error('upgrade is null, or a provider, a factor from 1.1 to 20, a YYYY-MM-DD from and 1 to 52 weeks.');
-    else out.upgrade = { provider: u.provider, factor: u.factor as number, from: u.from, weeks: u.weeks as number };
-  }
   return out;
 }
 
@@ -156,7 +114,10 @@ export class ForecastSettingsStore {
   get(): Partial<ForecastSettings> {
     const row = this.db.prepare('SELECT settings FROM forecast_settings WHERE id = 1').get() as
       { settings: string } | undefined;
-    return row ? (JSON.parse(row.settings) as Partial<ForecastSettings>) : {};
+    if (!row) return {};
+    // F-170-T15: settings saved before night queues keep everything but their night.
+    const { night: _, ...saved } = JSON.parse(row.settings) as Partial<ForecastSettings> & { night?: unknown };
+    return saved;
   }
 
   /** Replaces the saved settings with checked ones. */

@@ -10,7 +10,6 @@ import { Store } from '../src/store.ts';
 const good = {
   queues: 2,
   hoursPerDay: 6,
-  night: { hours: 5, model: 'local' },
   confirmed: { 'alpha:F-001-T02': '2030-01-08' },
   // F-170-T30: a kept step's time of day.
   times: { 'alpha:F-001-T02': '09:00' },
@@ -19,17 +18,15 @@ const good = {
   weeklyOff: [0, 6],
   holidays: { '2030-01-06': false, '2030-01-11': true },
   emptied: ['2030-01-07'],
-  // F-170-T25: each queue's provider (null: none named) and a plan upgrade for chosen weeks.
-  providers: ['claude', null, 'local'],
-  upgrade: { provider: 'claude', factor: 4, from: '2030-01-13', weeks: 2 },
 };
 
 describe('F-170-T10 forecast settings', () => {
   it('takes each setting in its range, and refuses anything else', () => {
     assert.deepEqual(parseForecastSettings(good), good);
     assert.deepEqual(parseForecastSettings({}), {});
-    assert.deepEqual(parseForecastSettings({ night: null }), { night: null });
-    assert.deepEqual(parseForecastSettings({ upgrade: null }), { upgrade: null });
+    // F-170-T15: the night queue moved to NERV's queue state; an older page's night setting is dropped, not saved.
+    assert.deepEqual(parseForecastSettings({ ...good, night: { hours: 5, model: 'local' } }), good);
+    assert.deepEqual(parseForecastSettings({ night: null }), {});
     for (const bad of [
       null,
       [],
@@ -38,10 +35,7 @@ describe('F-170-T10 forecast settings', () => {
       { queues: 9 },
       { hoursPerDay: 0 },
       { hoursPerDay: 25 },
-      { night: { hours: 11, model: 'local' } },
-      { night: { hours: 5, model: '' } },
-      { night: { hours: 5, model: 'm'.repeat(61) } },
-      { night: { hours: 5, model: 'local', extra: 1 } },
+      { nights: [] },
       { confirmed: { 'alpha:F-001-T02': 'Tuesday' } },
       { confirmed: [] },
       { times: { 'alpha:F-001-T02': '9am' } },
@@ -56,15 +50,6 @@ describe('F-170-T10 forecast settings', () => {
       { weeklyOff: [1, 1] },
       { holidays: { '2030-01-06': 1 } },
       { emptied: ['soon'] },
-      { providers: ['gemini'] },
-      { providers: 'claude' },
-      { providers: Array(9).fill('claude') },
-      { upgrade: { provider: 'claude', factor: 1, from: '2030-01-13', weeks: 2 } },
-      { upgrade: { provider: 'claude', factor: 4, from: 'soon', weeks: 2 } },
-      { upgrade: { provider: 'claude', factor: 4, from: '2030-01-13', weeks: 0 } },
-      { upgrade: { provider: 'claude', factor: 4, from: '2030-01-13', weeks: 1.5 } },
-      { upgrade: { provider: 'other', factor: 4, from: '2030-01-13', weeks: 2 } },
-      { upgrade: { provider: 'claude', factor: 4, from: '2030-01-13', weeks: 2, extra: 1 } },
     ])
       assert.throws(() => parseForecastSettings(bad), Error, JSON.stringify(bad));
   });
@@ -76,6 +61,13 @@ describe('F-170-T10 forecast settings', () => {
     assert.deepEqual(store.get(), good);
     store.save({ queues: 1 });
     assert.deepEqual(store.get(), { queues: 1 });
+    // F-170-T15: settings saved before night queues keep everything but their night.
+    const db = new DatabaseSync(':memory:');
+    const before = new ForecastSettingsStore(db);
+    db.prepare('INSERT INTO forecast_settings(id, settings) VALUES(1, ?)').run(
+      JSON.stringify({ queues: 2, night: { hours: 5, model: 'local' } }),
+    );
+    assert.deepEqual(before.get(), { queues: 2 });
   });
 
   it('is served: GET and PUT /api/live-index/forecast-settings; a bad PUT is refused', async () => {

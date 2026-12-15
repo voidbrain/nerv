@@ -7,7 +7,8 @@
   "status": "implemented",
   "acceptance": [
     "B-310-T01: test/dashboard.test.ts, committed failing first: the unreadable file answers 404 once, with no unhandled rejection.",
-    "2026-12-10: src/server.ts reads the file before writeHead(200); the test failed with ERR_HTTP_HEADERS_SENT before the fix and passes after it. #1419"
+    "2026-12-10: src/server.ts reads the file before writeHead(200); the test failed with ERR_HTTP_HEADERS_SENT before the fix and passes after it. #1419",
+    "2026-12-14, kept implemented (closing sweep): CI needed a rerun or had a failed run on #1419 (flake history, not proof)"
   ],
   "dependsOn": [],
   "resources": [

@@ -82,7 +82,6 @@ import {
   areasToShow,
   forecast,
   forecastBasis,
-  forecastSettings,
   macroAreaForecast,
   sortAreaGroups,
   AREA_SORT_VALUES,
@@ -1277,9 +1276,10 @@ export class SummaryPanel {
   readonly openArea = output<string>();
   private readonly forecastStore = inject(ForecastStore);
   private readonly now = Date.now();
-  private readonly speed = computed(() => this.forecastStore.speed(this.nodes(), this.now));
-  /** The Timeline's saved settings, so the ends match the Timeline and the Calendar. */
-  protected readonly settings = computed(() => forecastSettings(this.speed(), this.forecastStore.saved()));
+  /** F-170-T34: the Timeline's forecast plan (its saved settings and allowances), so the ends match the Timeline. */
+  private readonly plan = computed(() => this.forecastStore.plan(this.nodes(), this.now));
+  private readonly speed = computed(() => this.plan().speed);
+  protected readonly settings = computed(() => this.plan().settings);
   protected readonly basis = computed(() => basisText(this.speed(), this.settings(), this.t()));
   protected readonly total = computed(
     () => `${forecastBasis(this.speed(), this.settings()).totalPerDay} h ${this.t().tlPerDay}`,

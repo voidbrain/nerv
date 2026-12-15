@@ -5,17 +5,16 @@ import {
   ASSUMED_HOURS_PER_DAY,
   forecast,
   forecastBasis,
-  forecastSettings,
   landingText,
-  measuredSpeed,
   SESSION_HOUR,
   type ForecastSettings,
   type Speed,
 } from '../../src/forecast.ts';
-import type { WorkGraphGoal, WorkGraphNode } from '../../src/live-index.ts';
+import { forecastPlan } from '../../src/forecast-plan.ts';
 import type { CodingJobSummary } from '../../src/coding-job-output.ts';
-import { landedByProvider, providerAllowances, weeklyUsed } from '../../src/provider-allowance.ts';
-import type { UsageView } from '../../src/usage-allowance.ts';
+import type { WorkGraphGoal, WorkGraphNode } from '../../src/live-index.ts';
+import type { NightPlan } from '../../src/night-queue.ts';
+import type { UsageProvider, UsageView } from '../../src/usage-allowance.ts';
 import { Session } from './session.ts';
 
 /** Where the settings lived on this device before F-170-T10: read once, moved to the service, then removed. */
@@ -31,14 +30,17 @@ function legacy(): Partial<ForecastSettings> {
 }
 
 /**
- * F-170-T17, F-170-T10: the forecast settings the owner saved (queues, hours a day, the night queue, kept sessions),
+ * F-170-T17, F-170-T10: the forecast settings the owner saved (queues, hours a day, kept sessions),
  * shared by the Timeline and Your turn, so a session kept or moved in one shows in the other at once, and kept in
  * NERV's SQLite (`/api/live-index/forecast-settings`), so every device and the service read one calendar.
  */
 @Service()
 export class ForecastStore {
   private readonly session = inject(Session);
+  /** F-170-T15: with the night queues read from NERV's queue state (`nights`), never saved with the settings. */
   readonly saved = signal<Partial<ForecastSettings>>({});
+  /** F-170-T15: why the last night queue change was refused, in the service's words; empty when it went through. */
+  readonly nightError = signal('');
   /** The last save did not reach the service: the change holds on this page only. */
   readonly unsaved = signal(false);
   /** F-170-T04: counts the baselines saved on this page, so the Timeline reads the list again. */
@@ -49,9 +51,12 @@ export class ForecastStore {
   readonly landingHours = signal<number | null | undefined>(undefined);
   /** F-170-T31: each repository's own median (null: fewer than 4 weeks, it uses landingHours); undefined until read. */
   readonly landingRepos = signal<Readonly<Record<string, number | null>> | undefined>(undefined);
-  /** F-170-T25: the week's share used by provider (the usage rings' snapshots); empty until read or without them. */
-  readonly weekUsed = signal<Readonly<Record<string, number>>>({});
-  /** F-170-T25: the newest coding jobs, whose provider the landed hours are split by. */
+  /** F-170-T25: each provider's allowance windows (GET /api/usage); none until read or with no snapshot. */
+  readonly usage = signal<readonly UsageProvider[]>([]);
+  /**
+   * F-170-T34: the coding jobs, whose agents say which provider each landed step's hours count against; the Workshop
+   * sets them when it reads the job list. None: every landed step counts for Claude.
+   */
   readonly jobs = signal<readonly CodingJobSummary[]>([]);
 
   constructor() {
@@ -73,38 +78,63 @@ export class ForecastStore {
         if (v.state === 'ready' && v.repos) this.landingRepos.set(v.repos);
       })
       .catch(() => this.landingHours.set(null));
+    void this.loadNights();
     void this.session
       .request('usage')
-      .then((r) => this.weekUsed.set(weeklyUsed(r as UsageView)))
+      .then((r) => {
+        const v = r as UsageView;
+        if (v.state === 'ready') this.usage.set(v.providers);
+      })
       .catch(() => {
-        /* not read: every provider's allowance is unknown */
-      });
-    void this.session
-      .request('coding/jobs')
-      .then((r) => this.jobs.set((r as { jobs?: CodingJobSummary[] }).jobs ?? []))
-      .catch(() => {
-        /* not read: no landed hours by provider */
+        /* not read: every provider's allowance is unknown and nothing caps the forecast */
       });
     try {
       const stored = (await this.session.request('live-index/forecast-settings')) as Partial<ForecastSettings>;
       const old = legacy();
       if (!Object.keys(stored).length && Object.keys(old).length) await this.put(old);
-      else this.saved.set(stored);
+      else this.saved.update((s) => ({ ...stored, ...(s.nights ? { nights: s.nights } : {}) }));
       localStorage.removeItem(LEGACY_KEY);
     } catch {
       /* not read: the forecast uses its measured defaults until a save */
     }
   }
 
+  /** F-170-T15: the night queues with their batch and drafts (GET /api/queues/nights), beside the saved settings. */
+  private async loadNights(): Promise<void> {
+    try {
+      const { nights } = (await this.session.request('queues/nights')) as { nights: NightPlan[] };
+      this.saved.update((s) => ({ ...s, nights }));
+    } catch {
+      /* not read: no night queue is drawn */
+    }
+  }
+
+  /** F-170-T15: marks a queue night with its runner, model and hours, or (null) makes it a day queue again. */
+  async setNight(queue: number, night: Pick<NightPlan, 'runner' | 'model' | 'from' | 'to'> | null): Promise<void> {
+    try {
+      await this.session.request(
+        `queues/${queue}/night`,
+        night ? { method: 'PUT', body: JSON.stringify(night) } : { method: 'DELETE' },
+      );
+      this.nightError.set('');
+    } catch (e) {
+      this.nightError.set(e instanceof Error ? e.message : String(e));
+    }
+    await this.loadNights();
+  }
+
   private async put(next: Partial<ForecastSettings>): Promise<void> {
     this.saved.set(next);
+    // F-170-T15: the night queues are the queue state's, not the settings'.
+    const { nights, ...settings } = next;
     try {
-      this.saved.set(
-        (await this.session.request('live-index/forecast-settings', {
+      this.saved.set({
+        ...((await this.session.request('live-index/forecast-settings', {
           method: 'PUT',
-          body: JSON.stringify(next),
-        })) as Partial<ForecastSettings>,
-      );
+          body: JSON.stringify(settings),
+        })) as Partial<ForecastSettings>),
+        ...(nights ? { nights } : {}),
+      });
       this.unsaved.set(false);
     } catch {
       this.unsaved.set(true);
@@ -112,14 +142,22 @@ export class ForecastStore {
   }
 
   /**
-   * The forecast's speed: measured from the graph with the queues that ran and the landing times, and (F-170-T25) each
-   * provider's weekly allowance in agent hours, so every view forecasts with the same numbers.
+   * F-170-T34: the one forecast plan every view reads (src/forecast-plan.ts): the speed and the saved settings with each
+   * provider's allowance, measured on every node of the graph. Read inside a computed, it follows every source.
    */
-  speed(nodes: readonly WorkGraphNode[], now: number): Speed {
-    return {
-      ...measuredSpeed(nodes, now, this.queuesRan(), this.landingHours(), this.landingRepos()),
-      allowances: providerAllowances(landedByProvider(nodes, this.jobs(), now), this.weekUsed()),
-    };
+  plan(nodes: readonly WorkGraphNode[], now: number) {
+    return forecastPlan(
+      nodes,
+      {
+        saved: this.saved(),
+        queuesRan: this.queuesRan(),
+        landingHours: this.landingHours(),
+        landingRepos: this.landingRepos(),
+        usage: this.usage(),
+        jobs: this.jobs(),
+      },
+      now,
+    );
   }
 
   keep(next: Partial<ForecastSettings>): void {
@@ -166,8 +204,8 @@ export class ForecastStore {
     reason: BaselineReason,
   ): Promise<void> {
     const now = Date.now();
-    const speed = this.speed(nodes, now);
-    const f = forecast(nodes, forecastSettings(speed, this.saved()), speed, now);
+    const { speed, settings } = this.plan(nodes, now);
+    const f = forecast(nodes, settings, speed, now);
     await this.session.request('live-index/baselines', {
       method: 'POST',
       body: JSON.stringify({ reason, items: baselineItems(f, nodes, goal) }),
