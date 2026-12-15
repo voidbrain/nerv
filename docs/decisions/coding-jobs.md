@@ -36,9 +36,11 @@ Code CLI (2026-12-13). Each job stops at `apiCredit.jobUsd` and no job starts pa
 day (config.json; default $1 and $5), with the reason in words. A job reserves its budget for the day when it starts
 and settles to the proxy's count (`api_credit_spend.counted_usd`, `settled = 1`). A job with no result (cancel,
 timeout, SDK error) waits up to 15 s for the requests it still has in flight to be counted, then settles to that count
-(B-387: a reservation held forever filled the day cap with spend that never happened); a call cut mid-stream counts
-only the output reported so far, so that count can be a little short. If the requests do not end in time, the job
-keeps the reservation unless the proxy counted more, marked unsettled with the count beside it (`settled = 0`; B-383).
+when every reply ended whole (B-387: a reservation held forever filled the day cap with spend that never happened). A
+reply cut mid-stream (the hang-up stops the upstream call) has counted its input but not the output it streamed, which
+the API reports only at the end, so the proxy marks it cut. If a reply was cut or the requests do not end in time, the
+job keeps the reservation unless the proxy counted more, marked unsettled with the count beside it (`settled = 0`;
+B-383).
 The job's detail (`nerv eva jobs`, the end of its output in the job view) names the counted cost and whether the
 reservation settled to it or stays unsettled. A running job's row names its process (`holder`), so a refusal names
 spend and the reservations of running jobs apart; a reservation whose process is gone counts as spent in full. The SDK's `maxBudgetUsd` and the proxy both check the budget before a model call and count after

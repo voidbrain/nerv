@@ -43,9 +43,9 @@ export function apiCreditKeyStatus(home: string): string {
 /**
  * Each API-credit job's cost by the owner's local day, for the day cap: one row per job. A job reserves its budget when
  * it starts (`settled` 0, `holder` its process) and settles to the proxy's count of its real usage when it ends: on a
- * result, and without one (a cancel, a timeout, an error) once the requests still in flight are counted (B-387). If they
- * do not end in time the reservation stays unsettled (or the count, if more), with the count beside it in `counted_usd`
- * (B-383). The cap counts every row in full; only the reservations of jobs still running are reported as held, and a
+ * result, and without one (a cancel, a timeout, an error) once the requests still in flight are counted, every reply
+ * whole (B-387). If they do not end in time, or a reply was cut, the reservation stays unsettled (or the count, if
+ * more), with the count beside it in `counted_usd` (B-383). The cap counts every row in full; only the reservations of jobs still running are reported as held, and a
  * reservation left by a process that is gone counts as spent.
  */
 export class ApiCreditSpend {
@@ -72,12 +72,6 @@ export class ApiCreditSpend {
           // The CLI and the service may open the database together: the other one added it first.
           if (!/duplicate column/.test(String(e))) throw e;
         }
-  }
-  /** Reserves `usd` for a job: unsettled until the job ends. */
-  add(day: string, usd: number): number {
-    return Number(
-      this.db.prepare('INSERT INTO api_credit_spend(day, usd, settled) VALUES(?, ?, 0)').run(day, usd).lastInsertRowid,
-    );
   }
   /** B-387: a running job's reservation, held by this process until it settles; a lane job's names its lane. */
   reserve(day: string, usd: number, laneId?: string): number {
@@ -167,8 +161,6 @@ export interface ClaudeSdkRunnerOptions {
   env?: NodeJS.ProcessEnv;
   /** Tests pass a fake SDK. */
   query?: SdkQuery;
-  /** Tests: how long a run with no result waits for its last requests to be counted (`IDLE_WAIT_MS`). */
-  idleWaitMs?: number;
 }
 
 /** How long a job that ended without a result waits for its last requests to be counted. */
@@ -280,16 +272,18 @@ export function createClaudeSdkRunner(options: ClaudeSdkRunnerOptions): CodingJo
     const env = options.env ?? process.env;
     /**
      * B-387 on B-383's ledger: a run with no result settles to what the proxy counted once its requests still in flight
-     * are counted, and its summary says so; if they do not end in time the reservation stays unsettled (`unsettledUsd`).
+     * are counted, and its summary says so; if they do not end in time, or a reply was cut before its end (its output is
+     * not counted), the reservation stays unsettled (`unsettledUsd`, B-383).
      */
     const endWithoutResult = async () => {
       grant.revoke();
       const idle = await Promise.race([
         grant.idle().then(() => true),
-        new Promise<false>((done) => setTimeout(() => done(false), options.idleWaitMs ?? IDLE_WAIT_MS).unref()),
+        new Promise<false>((done) => setTimeout(() => done(false), IDLE_WAIT_MS).unref()),
       ]);
-      const { tokens, costUsd } = grant.usage();
-      if (idle) {
+      const { tokens, costUsd, cut } = grant.usage();
+      // B-387 review: a reply cut mid-stream counted its input, not the output it streamed: the count is no cost.
+      if (idle && !cut) {
         options.spend.settle(reservation, costUsd);
         return {
           tokens,
