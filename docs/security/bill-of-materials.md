@@ -4,7 +4,7 @@ F-067 provides two separate CycloneDX JSON documents.
 
 ## Locked dependency inventory
 
-The Linux CI validate job runs `npm sbom --package-lock-only --sbom-format cyclonedx` and publishes `dependencies.cdx.json` as the `dependency-sbom` artifact. It includes production and development dependencies from the committed lock, including transitive packages; it is not an inventory of an installed native app, host operating system or live models. The npm command currently emits CycloneDX 1.5. The regression validates its document against the official vendored schema and checks exact locked versions of every direct dependency. See [npm sbom](https://docs.npmjs.com/cli/commands/npm-sbom/).
+The Linux CI checks job (part of the required validate check, B-416) runs `npm sbom --package-lock-only --sbom-format cyclonedx` and publishes `dependencies.cdx.json` as the `dependency-sbom` artifact. It includes production and development dependencies from the committed lock, including transitive packages; it is not an inventory of an installed native app, host operating system or live models. The npm command currently emits CycloneDX 1.5. The regression validates its document against the official vendored schema and checks exact locked versions of every direct dependency. See [npm sbom](https://docs.npmjs.com/cli/commands/npm-sbom/).
 
 ## Runtime configuration inventory
 

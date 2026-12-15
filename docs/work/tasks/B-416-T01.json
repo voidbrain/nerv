@@ -4,7 +4,7 @@
   "parent": "B-416",
   "title": "Measure validate's step times over the last 20 green runs, find what grew in test:coverage, then split or speed it up",
   "goal": "Measure validate's step times over the last 20 green runs, find what grew in test:coverage, then split or speed it up",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "validate finishes well inside its limit on a green run, with the step times recorded; the limit is raised only with those measurements as the reason"
   ],
