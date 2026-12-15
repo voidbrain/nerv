@@ -9,7 +9,7 @@
   "id": "B-169-T01",
   "title": "Failing tests: launcher content, target and not overwriting a foreign nerv",
   "goal": "Tests fail on main: no launcher is rendered or written",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Tests fail on main: no launcher is rendered or written"
   ],
@@ -38,5 +38,11 @@
   "category": "code",
   "areas": [
     "updates-and-reliability"
+  ],
+  "prs": [
+    {
+      "pr": 1724,
+      "note": "recorded"
+    }
   ]
 }
