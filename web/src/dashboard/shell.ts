@@ -147,7 +147,7 @@ const ACCENT_KEY = {
           <a routerLink="/full" class="ws-back" data-testid="ws-back" [title]="t().wsBack">{{ t().wsDashboard }}</a>
         }
         @if (!workshop) {
-          <!-- Owner 2026-12-14 (F-174-T11): "Workshop link yes". -->
+          <!-- Owner 2026-12-14: "Workshop link yes". -->
           <a routerLink="/workshop" data-testid="nav-workshop">{{ t().wsBrand }}</a>
         }
         @if (!coding) {
