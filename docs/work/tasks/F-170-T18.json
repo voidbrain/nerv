@@ -65,6 +65,10 @@
     {
       "pr": 1518,
       "note": "owner UI feedback 2026-12-11"
+    },
+    {
+      "pr": 1739,
+      "note": "implemented (queue NA, branch queue/na-1215)"
     }
   ]
 }
