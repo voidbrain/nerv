@@ -538,7 +538,7 @@ export class Runtime implements StoreApi {
     return this.approvalsController.useExtraSeat(spec);
   }
   /** F-121-T04: how this base sends a part to its slicing base (`prints.slicer`); serve wires the Kaji line. */
-  useRemotePrint(send: ((pending: PendingRemotePrint) => Promise<PrintPartReply>) | undefined): void {
+  useRemotePrint(send: ((pending: PendingRemotePrint, content?: Buffer) => Promise<PrintPartReply>) | undefined): void {
     this.approvalsController.useRemotePrint(send);
   }
   /** External/remote consultant without a vote (F-025-T03): receives only Scrolls-allowed data. */

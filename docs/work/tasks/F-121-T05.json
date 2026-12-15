@@ -4,7 +4,7 @@
   "parent": "F-121",
   "title": "Print by chat reads the part file through FPVBuddy and Blueprints' part_file",
   "goal": "\"Print Smoke's left foot\" asks FPVBuddy for the drone's blueprint and colour and Blueprints' part_file for the file, count, material and profile name, then slices and hands off as today",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Owner 2026-12-10 in chat: \"blueprints all yes\", yes to Q5 of the Blueprints evaluation (coordinator docs/ideas/blueprints.md, \"Evaluation (F-027-T05, 2026-12-10)\"): \"Printing stays in NERV, the file to print comes from the blueprint, and you enter the AOS 5 parts there instead of in NERV\"",
     "Serves blueprints:F-002-T01 (part_file) and fpvbuddy:F-027-T03 (printed spares name the blueprint part): fleet.print resolves the build in FPVBuddy (blueprint id and version, colour), asks Blueprints' part_file (part, side, position, count, material, profile name) and asks which part when a position names more than one",
