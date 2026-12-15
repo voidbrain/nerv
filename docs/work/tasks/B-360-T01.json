@@ -4,9 +4,10 @@
   "parent": "B-360",
   "title": "Say this Mac for a loopback Coordinator and retry one reset before showing it",
   "goal": "Say this Mac for a loopback Coordinator and retry one reset before showing it",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
-    "For a loopback host the words say the Coordinator service on this Mac did not answer (and how to check it), never the tailnet; a single ECONNRESET or UND_ERR_SOCKET is retried once at once before anything shows; tests for both, committed failing first, en and it if the words show in the page"
+    "For a loopback host the words say the Coordinator service on this Mac did not answer (and how to check it), never the tailnet; a single ECONNRESET or UND_ERR_SOCKET is retried once at once before anything shows; tests for both, committed failing first, en and it if the words show in the page",
+    "2026-12-15, implemented (Queue MN, branch queue/mn-1215): src/mcp.ts httpFailure takes the server's id; for a loopback host (127.x, localhost, [::1]) it says '<host> is unreachable (<code>): the Coordinator service on this Mac did not answer; is it running? (launchctl list | grep coordinator)' (another id names itself), never the tailnet; McpHttpClient.post retries one ECONNRESET or UND_ERR_SOCKET at once, for the reads before a call (initialize, tools/list) only, as B-243's timeout retry: a tools/call is never repeated (assumption: a stale kept-alive socket fails the first request of a connection, which is initialize). Tests, committed failing first: test/mcp-remote.test.ts, B-360 (words for three loopback hosts and three codes; one reset retried, two reported). Expectation changed on purpose by this record: the F-123 tests' stand-in hub listens on 127.0.0.1, so its failure now reads as a service on this Mac (LOOPBACK_DOWN). The words are the backend reason the Workshop shows inside liStale in both languages, as the tailnet words were; no page string changed. Not verified: the owner's Workshop on a live reset."
   ],
   "dependsOn": [],
   "resources": [

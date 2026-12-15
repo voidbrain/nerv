@@ -453,7 +453,7 @@ const MAX_BODY = 4 * 1024 * 1024;
  * F-123: why a request to a remote server failed, in the owner's words: which kind of failure, so an unreachable
  * machine is told apart from a wrong path or a server that is not MCP.
  */
-export function httpFailure(host: string, e: unknown): string {
+export function httpFailure(host: string, e: unknown, server?: string): string {
   const err = e as { name?: string; message?: string; cause?: { code?: string; message?: string } };
   if (err?.name === 'TimeoutError' || err?.name === 'AbortError') return `${host} did not answer in time`;
   const code = err?.cause?.code ?? '';
@@ -465,7 +465,10 @@ export function httpFailure(host: string, e: unknown): string {
       code,
     )
   )
-    return `${host} is unreachable (${code}): is that machine on, and is this one on the same tailnet?`;
+    // B-360: a loopback server is a service on this Mac: asking about another machine and the tailnet misleads.
+    return /^(127\.[\d.]+|localhost|\[::1\])(:\d+)?$/i.test(host)
+      ? `${host} is unreachable (${code}): the ${server === 'coordinator' ? 'Coordinator' : (server ?? 'MCP')} service on this Mac did not answer; is it running? (launchctl list | grep ${server ?? 'mcp'})`
+      : `${host} is unreachable (${code}): is that machine on, and is this one on the same tailnet?`;
   if (code) return `${host} could not be reached (${code})`;
   return `${host} could not be reached: ${(err?.cause?.message ?? err?.message ?? 'unknown error').slice(0, 200)}`;
 }
@@ -523,7 +526,7 @@ export class McpHttpClient implements McpConnection {
    * B-243: `again` asks once more after a timeout. Only for the reads before a call (initialize, tools/list): a busy
    * server, such as the coordinator's index pausing while it rebuilds, then still answers; a call is never repeated.
    */
-  private async post(message: object, timeoutMs: number, again = false): Promise<Response> {
+  private async post(message: object, timeoutMs: number, again = false, reset = true): Promise<Response> {
     if (this.closed) throw new Error('MCP server is not connected.');
     let res: Response;
     try {
@@ -541,8 +544,14 @@ export class McpHttpClient implements McpConnection {
       });
     } catch (e) {
       const name = (e as { name?: string })?.name;
-      if (again && (name === 'TimeoutError' || name === 'AbortError')) return this.post(message, timeoutMs);
-      throw new Error(sentence(`MCP server ${httpFailure(this.host, e)}`));
+      if (again && (name === 'TimeoutError' || name === 'AbortError'))
+        return this.post(message, timeoutMs, false, reset);
+      // B-360: a kept-alive socket the server closed fails one request; the same read once more at once, before the
+      // owner sees anything. Only the reads before a call, as above: a call is never repeated.
+      const code = (e as { cause?: { code?: string } })?.cause?.code;
+      if (again && reset && (code === 'ECONNRESET' || code === 'UND_ERR_SOCKET'))
+        return this.post(message, timeoutMs, again, false);
+      throw new Error(sentence(`MCP server ${httpFailure(this.host, e, this.server.id)}`));
     }
     const session = res.headers.get('mcp-session-id');
     if (session && /^[\x21-\x7e]{1,200}$/.test(session)) this.session = session;
@@ -582,7 +591,7 @@ export class McpHttpClient implements McpConnection {
       }
     } catch (e) {
       if (e instanceof Error && e.message.endsWith('too large to read.')) throw e;
-      throw new Error(sentence(`MCP server ${httpFailure(this.host, e)}`));
+      throw new Error(sentence(`MCP server ${httpFailure(this.host, e, this.server.id)}`));
     }
     return Buffer.concat(chunks).toString('utf8');
   }
