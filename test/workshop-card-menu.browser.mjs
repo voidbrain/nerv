@@ -28,7 +28,7 @@ for (const [language, words] of /** @type {const} */ ([
     'en',
     {
       menu: 'Actions for F-001-T01',
-      items: ['Select', 'Prioritise this', 'Pin to Now', 'Add to new queue', 'Park', 'Runner ▸', 'Suggest runner'],
+      items: ['Select', 'Prioritise this', 'Pin', 'Add to new queue', 'Park', 'Runner ▸', 'Suggest runner'],
       deselect: 'Deselect',
       unpark: 'Unpark',
     },
@@ -40,7 +40,7 @@ for (const [language, words] of /** @type {const} */ ([
       items: [
         'Seleziona',
         'Dai priorità a questo',
-        'Fissa in Ora',
+        'Fissa',
         'Aggiungi a una nuova coda',
         'Parcheggia',
         'Esecutore ▸',
