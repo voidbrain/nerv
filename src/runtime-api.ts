@@ -186,6 +186,8 @@ export interface StoreApi {
   liveIndexAreas?(): Promise<import('./workshop-areas.ts').LiveIndexAreasView>;
   /** F-171-T01: the agenda of the day, from the live index and NERV's coding jobs. */
   agenda?(): Promise<import('./runtime-tools.ts').AgendaView>;
+  /** F-191-T16: the stalls said, each in a line in the language asked, for Your turn. */
+  stalls?(language: 'en' | 'it'): import('./stall-notices.ts').StallsView;
   /** F-164-T12: the batches `count` queues would freeze now, from the live index (nothing stored or started). */
   queuePreview?(count: number): Promise<import('./runtime-tools.ts').QueuePreviewView>;
   /** F-164-T31: the agent runway per repository, read through the `runway` read grant. */

@@ -5,6 +5,7 @@ import {
   BxDonutChart,
   BxDraftBar,
   BxFormField,
+  BxIconButton,
   BxInput,
   BxSelect,
   BxSkeleton,
@@ -15,6 +16,7 @@ import {
 } from '@voidbrain/bricks/components';
 import {
   BxDataTable,
+  type TableActionItem,
   type TableCell,
   type TableCellActionEvent,
   type TableColumn,
@@ -44,9 +46,13 @@ import {
 } from '../../src/live-index-charts.ts';
 import type { LiveIndexMergedView } from '../../src/workshop-merged.ts';
 import {
-  bricksBehind,
   procedureCell,
   procedureColumns,
+  projectProcedures,
+  versionMark,
+  optInColumns,
+  solutionGuide,
+  type OptIn,
   reviewJob,
   summaryRows,
   type Activity,
@@ -75,6 +81,8 @@ import {
   areaForecast,
   areasToShow,
   forecast,
+  forecastBasis,
+  forecastSettings,
   macroAreaForecast,
   sortAreaGroups,
   AREA_SORT_VALUES,
@@ -127,6 +135,7 @@ export const underDialog = (html: string): string =>
     BxDisclosure,
     BxDraftBar,
     BxFormField,
+    BxIconButton,
     BxInput,
     BxSelect,
     BxSkeleton,
@@ -423,7 +432,12 @@ export const underDialog = (html: string): string =>
               />
             </bx-form-field>
             </div>
-            <span class="meta" data-testid="sm-basis">{{ basis() }}</span>
+            <!-- The owner (2026-12-11, "a lot of text not needed"): the result only; what it rests on is the
+                 info button's name and tooltip. -->
+            <span class="meta sm-total"
+              ><span data-testid="sm-total">{{ total() }}</span>
+              <bx-icon-button data-testid="sm-basis" icon="info" size="sm" [label]="basis()"
+            /></span>
             <bx-toggle
               data-testid="sm-show-done"
               [checked]="views().showDone"
@@ -445,41 +459,28 @@ export const underDialog = (html: string): string =>
         @if (rowOf(row.id); as r) {
         <article class="project" data-testid="li-summary-project" [attr.data-repo]="r.repo">
           <h3 class="name">{{ r.emoji ? r.emoji + ' ' : '' }}{{ r.label }}</h3>
-          @if (r.reviews.length) {
-            <ul class="reviews" [attr.aria-label]="t().smReviews">
-              @for (v of r.reviews; track v.kind) {
-                <li
-                  [class.overdue]="v.overdue"
-                  [class.current]="columnId === 'p:' + v.kind"
-                  [attr.aria-current]="columnId === 'p:' + v.kind ? 'true' : null"
-                  data-testid="li-summary-review"
-                >
-                  <span class="kind">{{ kindName(v.kind) }}</span>
-                  @if (kindHelp(v.kind); as help) {
-                    <span class="help">{{ help }}</span>
-                  }
-                  <span>{{ t().smLast }} @if (v.last) {<time [attr.datetime]="v.last" [title]="day(v.last).full"><span class="bx-sr-only">{{ day(v.last).full }}</span><span aria-hidden="true">{{ day(v.last).short }}</span></time>} @else {{{ t().smNever }}}</span>
-                  @if (v.due) {
-                    <span>{{ t().smNext }} <time [attr.datetime]="v.due" [title]="day(v.due).full"><span class="bx-sr-only">{{ day(v.due).full }}</span><span aria-hidden="true">{{ day(v.due).short }}</span></time> · {{ day(v.due, true).relative }}</span>
-                  }
-                  @if (v.overdue) {
-                    <span class="flag">{{ t().smOverdue }}</span>
-                  }
-                  @if (canLaunch(r.repo, v.kind)) {
-                    @if (launched().get(r.repo + ':' + v.kind); as said) {
-                      <span class="meta" role="status" data-testid="li-summary-launched">{{ said }}</span>
-                    } @else {
-                      <button
-                        type="button"
-                        class="open"
-                        data-testid="li-summary-launch"
-                        [attr.aria-label]="t().smLaunch + ' · ' + kindName(v.kind) + ' · ' + r.label"
-                        (click)="launch(r.repo, v.kind)"
-                      >
-                        {{ t().smLaunch }}
-                      </button>
-                    }
-                  }
+          @if (panelRows().get(r.repo)?.length) {
+            <!-- Every procedure the project runs, in the columns' order; a click focuses its button (Safari does not),
+                 so the result dialog returns focus there. -->
+            <div class="procedures" (click)="focusButton($event)">
+              <bx-data-table
+                data-testid="li-summary-procedures"
+                [label]="t().smReviews + ' · ' + r.label"
+                [columns]="panelColumns()"
+                [rows]="panelRows().get(r.repo) ?? []"
+                (cellAction)="panelAction(r.repo, $event)"
+              />
+            </div>
+            @for (p of panelRows().get(r.repo) ?? []; track p.id) {
+              @if (launched().get(r.repo + ':' + p.id); as said) {
+                <p class="meta" role="status" data-testid="li-summary-launched">{{ said }}</p>
+              }
+            }
+            <!-- A review's result marks and findings under the table, each under its review's name. -->
+            @for (v of r.reviews; track v.kind) {
+              @if (findingsOf(v) || (v.result && v.last) || effectText(r.repo, v)) {
+                <section class="review" data-testid="li-summary-review" [attr.data-kind]="v.kind">
+                  <h4 class="kind">{{ kindName(v.kind) }}</h4>
                   @if (findingsOf(v); as list) {
                     <!-- What is left to decide of this run's findings; ✓ when every one is decided. -->
                     <span class="mark" data-testid="li-summary-mark" [class.flag]="!!undecided(list)">{{
@@ -492,17 +493,6 @@ export const underDialog = (html: string): string =>
                   }
                   @if (effectText(r.repo, v); as effect) {
                     <span class="mark" data-testid="li-summary-effect">{{ effect }}</span>
-                  }
-                  @if (v.result?.endsWith('.md')) {
-                    <button
-                      type="button"
-                      class="open"
-                      data-testid="li-summary-open-result"
-                      [attr.aria-label]="t().smOpenResult + ' · ' + kindName(v.kind) + ' · ' + r.label"
-                      (click)="openResult(r.repo, v.result!, v.last, $event)"
-                    >
-                      {{ t().smOpenResult }}
-                    </button>
                   }
                   @if (findingsOf(v); as list) {
                     @if (list.length) {
@@ -589,9 +579,9 @@ export const underDialog = (html: string): string =>
                       </ul>
                     }
                   }
-                </li>
+                </section>
               }
-            </ul>
+            }
             <!-- One Send for the panel: the accepted findings as one PR behind one approval card, then the declines saved. -->
             <bx-draft-bar
               [compact]="true"
@@ -630,8 +620,19 @@ export const underDialog = (html: string): string =>
           <h3 class="name">{{ kindName(a.kind) }}</h3>
           <ul class="reviews" [attr.aria-label]="kindName(a.kind)">
             <li [class.overdue]="a.state === 'overdue'">
-              @if (kindHelp(a.kind); as help) {
+              @if (checkGuide(a.kind)?.sentence || kindHelp(a.kind); as help) {
                 <span class="help">{{ help }}</span>
+              }
+              @if (checkGuide(a.kind); as g) {
+                <button
+                  type="button"
+                  class="open"
+                  data-testid="li-summary-check-guide"
+                  [attr.aria-label]="t().smOpenGuide + ' · ' + kindName(a.kind)"
+                  (click)="openResult(g.repo, g.guide, null, $event)"
+                >
+                  {{ t().smOpenGuide }}
+                </button>
               }
               @if (!a.served) {
                 <span>{{ t().smNotServed }}</span>
@@ -991,6 +992,11 @@ export const underDialog = (html: string): string =>
     .sm-area-bar bx-form-field ::ng-deep :is(select, input) {
       block-size: 2.5rem;
     }
+    .sm-total {
+      display: inline-flex;
+      align-items: center;
+      gap: var(--bx-space-1);
+    }
     .sm-area-bar {
       display: flex;
       gap: var(--bx-space-3);
@@ -1071,6 +1077,24 @@ export const underDialog = (html: string): string =>
     .kind {
       color: var(--text);
       min-width: 7em;
+    }
+    /* The panel's table of procedures scrolls on its own at phone width. */
+    .procedures {
+      min-width: 0;
+    }
+    /* A review's result marks and findings under the table, its name as a small heading. */
+    .review {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: var(--bx-space-1) var(--bx-space-2);
+      font-size: 0.85rem;
+      color: var(--muted);
+    }
+    .review .kind {
+      flex-basis: 100%;
+      margin: 0;
+      font-size: 0.85rem;
     }
     /* A run's findings under its review, each with its decision or its buttons. */
     .findings {
@@ -1258,6 +1282,9 @@ export class SummaryPanel {
   private readonly speed = computed(() => this.plan().speed);
   protected readonly settings = computed(() => this.plan().settings);
   protected readonly basis = computed(() => basisText(this.speed(), this.settings(), this.t()));
+  protected readonly total = computed(
+    () => `${forecastBasis(this.speed(), this.settings()).totalPerDay} h ${this.t().tlPerDay}`,
+  );
   protected readonly queueOptions = [1, 2, 3, 4].map((q) => ({ value: String(q), label: String(q) }));
   protected keep(key: 'queues' | 'hoursPerDay', e: Event): void {
     const v = Number((e.target as HTMLInputElement | HTMLSelectElement).value);
@@ -1785,13 +1812,13 @@ export class SummaryPanel {
     }
   }
 
-  protected async openResult(repo: string, file: string, last: string | null, event: Event): Promise<void> {
+  protected async openResult(repo: string, file: string, last: string | null, event: Event | null): Promise<void> {
     this.markNote.set('');
     this.markMeasure.set('');
     this.markSkill.set('');
     this.markState.set('');
     // The dialog returns focus to what had it when it opened; Safari does not focus a clicked button by itself.
-    (event.currentTarget as HTMLElement).focus();
+    (event?.currentTarget as HTMLElement | undefined)?.focus();
     this.shown.set({ repo, file, last, html: '', note: this.t().wgDocLoading });
     try {
       const r = (await this.session.request(`live-index/doc?${new URLSearchParams({ repo, file }).toString()}`)) as
@@ -1821,13 +1848,18 @@ export class SummaryPanel {
   private readonly procedures = computed(() => procedureColumns(this.rows()));
   protected readonly onlySome = computed(() => this.procedures().some((c) => !c.shared));
 
-  /** F-166-T11: the project's Bricks version, "none" without Bricks, "–" when the index does not say, marked when behind. */
-  private bricksText(r: { bricksVersion?: string | null; latestBricks?: string | null }): string {
-    if (r.bricksVersion === undefined) return '–';
-    if (r.bricksVersion === null) return this.t().smNoBricks;
-    return bricksBehind(r.bricksVersion, r.latestBricks)
-      ? `${r.bricksVersion} · ${this.t().smBehind} ${r.latestBricks}`
-      : r.bricksVersion;
+  /**
+   * F-166-T25 (owner 2026-12-08: "✓ if last, ✗ if old, - if not used"): a version as a mark, the version itself on hover
+   * and for screen readers; "–" when the project does not use it, ? when the index does not say.
+   */
+  private versionCell(version: string | null | undefined, latest: string | null | undefined): TableCell {
+    const t = this.t();
+    const mark = versionMark(version, latest);
+    if (mark === 'unused') return '–';
+    if (mark === 'unknown')
+      return { kind: 'mark', state: 'unknown', label: version ?? t.smNotServed, hint: version ?? t.smNotServed };
+    const label = mark === 'latest' ? `${version} · ${t.smLatest}` : `${version} · ${t.smBehind} ${latest}`;
+    return { kind: 'mark', state: mark === 'latest' ? 'fine' : 'overdue', label, hint: label };
   }
 
   /** A procedure's state in words with its last run: the day alone when fine, "never" when it never ran. */
@@ -1872,8 +1904,21 @@ export class SummaryPanel {
         sortable: true,
         hint: this.procedureHint(c.kind),
       })),
+      // F-166-T38: a column per harness opt-in, its name and what it does on hover.
+      ...(this.rows().some((r) => r.harnessOptIns)
+        ? optInColumns.map((k) => ({ id: `o:${k}`, label: this.optName(k), sortable: true, hint: this.optHelp(k) }))
+        : []),
     ];
   });
+
+  private readonly optNames = computed(() => SummaryPanel.pairs(this.t().smOptIns));
+  private readonly optHelps = computed(() => SummaryPanel.pairs(this.t().smOptInsHelp));
+  private optName(k: OptIn): string {
+    return this.optNames().get(k) ?? k;
+  }
+  private optHelp(k: OptIn): string {
+    return this.optHelps().get(k) ?? this.optName(k);
+  }
 
   protected readonly projectRows = computed((): TableRow[] =>
     this.rows().map((r) => {
@@ -1882,8 +1927,8 @@ export class SummaryPanel {
         open: String(r.openSteps),
         yours: String(r.ownerSteps),
         runway: r.agentHours === null ? '–' : `${r.atLeast ? this.t().wgAtLeast + ' ' : ''}${r.agentHours} h`,
-        harness: r.harnessVersion ?? '–',
-        bricks: this.bricksText(r),
+        harness: this.versionCell(r.harnessVersion, r.latestHarness),
+        bricks: this.versionCell(r.bricksVersion, r.latestBricks),
         audit: r.lastAudit ? this.day(r.lastAudit).short : this.t().smNever,
       };
       for (const c of this.procedures()) {
@@ -1892,9 +1937,77 @@ export class SummaryPanel {
           ? { kind: 'mark', state: SummaryPanel.mark(cell.state), label: this.stateText(cell.state, cell.last) }
           : '–';
       }
-      return { id: r.repo, cells, expandable: true };
+      // F-166-T38: adopted ✓, turned off or not named •, ? when the index does not serve the opt-ins.
+      const t = this.t();
+      for (const k of optInColumns) {
+        const state = r.harnessOptIns?.[k];
+        cells[`o:${k}`] = !state
+          ? { kind: 'mark', state: 'unknown', label: t.smNotServed }
+          : state === 'on'
+            ? { kind: 'mark', state: 'fine', label: t.smOptInOn }
+            : { kind: 'mark', state: 'due', label: state === 'off' ? t.smOptInOff : t.smOptInAbsent };
+      }
+      // The versions sort by their own words, not by the mark's glyph.
+      const sort = { harness: r.harnessVersion ?? '', bricks: r.bricksVersion ?? '' };
+      return { id: r.repo, cells, sort, expandable: true };
     }),
   );
+
+  /** F-166-T24: the project panel's table of procedures. */
+  protected readonly panelColumns = computed((): TableColumn[] => {
+    const t = this.t();
+    return [
+      { id: 'name', label: t.smProcedure },
+      { id: 'what', label: t.smWhatItChecks, wrap: true },
+      { id: 'last', label: t.smLastRun },
+      { id: 'next', label: t.smNextRun },
+      { id: 'state', label: t.smState },
+      { id: 'actions', label: t.smActions },
+    ];
+  });
+
+  /** F-166-T24: per project, a row for every procedure it runs with Launch and Open result where they apply. */
+  protected readonly panelRows = computed(() => {
+    const t = this.t();
+    return new Map(
+      this.rows().map((r) => [
+        r.repo,
+        projectProcedures(r, this.procedures()).map((p): TableRow => {
+          const review = r.reviews.find((v) => v.kind === p.kind);
+          const actions: TableActionItem[] = [
+            ...(this.canLaunch(r.repo, p.kind) && !this.launched().has(`${r.repo}:${p.kind}`)
+              ? [{ id: 'launch', label: t.smLaunch }]
+              : []),
+            ...(review?.result?.endsWith('.md') ? [{ id: 'result', label: t.smOpenResult }] : []),
+            ...(review?.guide ? [{ id: 'guide', label: t.smOpenGuide }] : []),
+          ];
+          return {
+            id: p.kind,
+            cells: {
+              name: this.kindName(p.kind),
+              // F-166-T32: the guide's first sentence, read from the project, else NERV's own line.
+              what: review?.guideSentence || this.kindHelp(p.kind) || '–',
+              last: p.last ? this.day(p.last).short : t.smNever,
+              next: p.next ? `${this.day(p.next).short} · ${this.day(p.next, true).relative}` : '–',
+              state: { kind: 'mark', state: SummaryPanel.mark(p.state), label: this.stateText(p.state, p.last) },
+              actions: actions.length ? { kind: 'actions', actions } : '–',
+            },
+          };
+        }),
+      ]),
+    );
+  });
+
+  protected focusButton(event: Event): void {
+    (event.target as HTMLElement | null)?.closest('button')?.focus({ preventScroll: true });
+  }
+
+  protected panelAction(repo: string, e: TableCellActionEvent): void {
+    if (e.actionId === 'launch') void this.launch(repo, e.rowId);
+    const review = this.rowOf(repo)?.reviews.find((v) => v.kind === e.rowId);
+    if (e.actionId === 'result' && review?.result) void this.openResult(repo, review.result, review.last, null);
+    if (e.actionId === 'guide' && review?.guide) void this.openResult(repo, review.guide, null, null);
+  }
 
   /** F-166-T16: the solution-wide check whose panel is open. */
   protected readonly checkOpen = signal<{ rowId: string; columnId: string | null } | null>(null);
@@ -1907,6 +2020,11 @@ export class SummaryPanel {
     const missing = { kind: 'suitable-models', last: null, next: null, evidence: null, served: false };
     return [...served, { ...missing, state: 'unknown' as const }];
   });
+  /** F-166-T32: a solution check's guide, from the solution repository's review of that kind. */
+  protected checkGuide(kind: string) {
+    const v = this.view();
+    return v?.state === 'ready' ? solutionGuide(v.projects, v.solutionRepo, kind) : null;
+  }
   protected checkOf(kind: string) {
     return this.checks().find((a) => a.kind === kind) ?? null;
   }
@@ -1944,7 +2062,7 @@ export class SummaryPanel {
     const v = this.view();
     if (v?.state !== 'ready') return [];
     const r = this.runway();
-    return summaryRows(v.projects, r?.state === 'ready' ? r.runway : [], this.nodes(), this.repos());
+    return summaryRows(v.projects, r?.state === 'ready' ? r.runway : null, this.nodes(), this.repos());
   });
   protected readonly commands = computed(() => {
     const v = this.view();
