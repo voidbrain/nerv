@@ -112,7 +112,7 @@ test('F-130-T26 join: the Comms trace and the away debrief show the service even
       assert.deepEqual(await evaluate(axeRun('nerv-comms-panel')), { violations: [], undecided: [] }, 'axe comms');
 
       // Mark as read: the visit moves to now and nothing has ended since.
-      await evaluate(`${away}.querySelector('[data-testid="aw-seen"]').click()`);
+      await evaluate(`${away}.querySelector('[data-testid="aw-seen"] button').click()`);
       await until(`${away}.textContent.includes('0 done, 0 failed, 0 stopped')`, 10000);
       assert.ok(Number(await evaluate(`localStorage.getItem('nerv.dashboard.lastVisit')`)) > Date.now() - 60000);
 

@@ -1,5 +1,7 @@
 import { Component, computed, DestroyRef, effect, inject, model, signal } from '@angular/core';
-import { awayDebrief, lastReplies, seenIds } from '../../src/away-view.ts';
+import { BxButton } from '@voidbrain/bricks/components';
+import { BxStatusRow } from '@voidbrain/bricks/patterns';
+import { awayDebrief, lastReplies, seenIds, type AwayRow } from '../../src/away-view.ts';
 import { nearWhen } from '../../src/dates.ts';
 import { Language } from './language.ts';
 import { LiveFeed } from './live-feed.ts';
@@ -17,7 +19,7 @@ const VISIT = 'nerv.dashboard.lastVisit';
  */
 @Component({
   selector: 'nerv-away-panel',
-  imports: [Panel],
+  imports: [Panel, BxButton, BxStatusRow],
   template: `
     <nerv-panel [heading]="t().awTitle" headingId="dash-away" id="away">
       <span panel-meta class="aw-muted" data-testid="aw-since">{{ t().awSince }} {{ when(since()) }}</span>
@@ -25,21 +27,22 @@ const VISIT = 'nerv.dashboard.lastVisit';
       <ul class="aw-rows">
         @for (s of debrief().rows; track s.realId) {
           <li [attr.data-away]="s.realId">
-            <span class="aw-row">
-              <span
-                ><span class="aw-mark" [attr.data-status]="s.status" aria-hidden="true"></span> {{ when(s.ended) }} · {{ s.title }}</span
+            <bx-status-row [label]="s.title" [status]="s.said" [tone]="tones[s.status]" [detail]="detail(s)">
+              <bx-button
+                bx-status-row-actions
+                variant="ghost"
+                size="sm"
+                [ariaLabel]="t().awOpen + ': ' + s.title"
+                (pressed)="selected.set(s.realId)"
+                >{{ t().awOpen }}</bx-button
               >
-              <button type="button" class="aw-link" [attr.aria-label]="t().awOpen + ': ' + s.title" (click)="selected.set(s.realId)">
-                {{ t().awOpen }}
-              </button>
-            </span>
-            @if (s.outcome) {
-              <span class="aw-outcome">{{ s.outcome }}</span>
-            }
+            </bx-status-row>
           </li>
         }
       </ul>
-      <button type="button" class="aw-btn" data-testid="aw-seen" [disabled]="busy()" (click)="seen()">{{ t().awSeen }}</button>
+      <bx-button variant="secondary" size="sm" data-testid="aw-seen" [disabled]="busy()" (pressed)="seen()">{{
+        t().awSeen
+      }}</bx-button>
       @if (brief(); as b) {
         <details class="aw-brief" data-testid="aw-brief" [open]="briefOpen()" (toggle)="toggled($event)">
           <summary>{{ t().awBrief }} · {{ when(b.created) }}</summary>
@@ -53,69 +56,35 @@ const VISIT = 'nerv.dashboard.lastVisit';
       display: block;
       font-size: 0.85rem;
     }
-    .aw-muted,
-    .aw-outcome {
+    .aw-muted {
       color: var(--muted);
     }
     .aw-summary {
       margin: 0 0 6px;
     }
+    /* bx-status-row, bx-badge and bx-button read the Bricks tokens: map them to the workspace's. */
+    nerv-panel {
+      --bx-text: var(--text);
+      --bx-text-muted: var(--muted);
+      --bx-border: var(--border);
+      --bx-accent: var(--accent);
+      --bx-on-accent: var(--brand-fg);
+      --bx-on-status: var(--brand-fg);
+      --bx-ok: var(--ok);
+      --bx-warn: var(--warn);
+      --bx-danger: var(--danger);
+      --bx-surface-raised: var(--panel2);
+      --bx-surface-sunken: var(--bg);
+      --bx-control-border: var(--border);
+      --bx-list-row-bg: transparent;
+      --bx-list-row-border: transparent;
+      --bx-list-row-detail: var(--muted);
+    }
     .aw-rows {
       list-style: none;
       margin: 0 0 6px;
       padding: 0;
-    }
-    .aw-rows li {
-      padding: 2px 0;
       overflow-wrap: anywhere;
-    }
-    .aw-row {
-      display: flex;
-      justify-content: space-between;
-      gap: 8px;
-    }
-    .aw-outcome {
-      display: block;
-      margin-left: 12px;
-      font-size: 0.75rem;
-    }
-    .aw-mark {
-      display: inline-block;
-      width: 8px;
-      height: 8px;
-      background: currentColor;
-    }
-    .aw-mark[data-status='done'] {
-      color: var(--ok);
-    }
-    .aw-mark[data-status='failed'] {
-      color: var(--danger);
-    }
-    .aw-mark[data-status='stood-down'] {
-      color: var(--warn);
-    }
-    .aw-link {
-      background: none;
-      border: 0;
-      padding: 0;
-      color: var(--muted);
-      font: inherit;
-      font-size: 0.75rem;
-      text-decoration: underline;
-      cursor: pointer;
-    }
-    .aw-btn {
-      background: var(--panel2);
-      color: var(--text);
-      border: 1px solid var(--border);
-      border-radius: 4px;
-      padding: 2px 8px;
-      cursor: pointer;
-    }
-    .aw-btn:hover:not(:disabled),
-    .aw-btn:focus-visible,
-    .aw-link:focus-visible {
-      border-color: var(--accent);
     }
     .aw-brief {
       margin-top: 6px;
@@ -146,6 +115,8 @@ export class AwayPanel {
     ),
   );
   protected readonly brief = computed(() => this.feed.history()?.brief ?? null);
+  /** The badge's tone hint; its words say the outcome. */
+  protected readonly tones = { done: 'ok', failed: 'danger', 'stood-down': 'warn' } as const;
   protected readonly briefOpen = signal(false);
   protected readonly busy = signal(false);
   /** B-149: each brief is marked read once per page. */
@@ -166,6 +137,11 @@ export class AwayPanel {
 
   protected when(at: number | string): string {
     return nearWhen(typeof at === 'string' ? Date.parse(at) : at, Date.now(), this.language());
+  }
+
+  /** When it ended, then Misato's last reply. */
+  protected detail(s: AwayRow): string {
+    return s.outcome ? `${this.when(s.ended)} · ${s.outcome}` : this.when(s.ended);
   }
 
   protected toggled(event: Event): void {

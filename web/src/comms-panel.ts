@@ -1,5 +1,5 @@
-import { Component, computed, effect, ElementRef, inject, input, signal, untracked, viewChild } from '@angular/core';
-import { BxComposer, BxMessage } from '@voidbrain/bricks/components';
+import { Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
+import { BxComposer, BxMessage, BxMessageLog } from '@voidbrain/bricks/components';
 import { BxSurface, type ChecklistToggle } from '@voidbrain/bricks/surfaces';
 import {
   composerCommands,
@@ -51,7 +51,7 @@ interface Said extends TraceLine {
  */
 @Component({
   selector: 'nerv-comms-panel',
-  imports: [Panel, BxComposer, BxMessage, BxSurface],
+  imports: [Panel, BxComposer, BxMessage, BxMessageLog, BxSurface],
   template: `
     <nerv-panel [heading]="t().cmTitle" headingId="dash-comms" id="comms">
       <div class="cm-filters" role="group" [attr.aria-label]="t().cmFilter" data-testid="cm-filters">
@@ -61,7 +61,7 @@ interface Said extends TraceLine {
           </button>
         }
       </div>
-      <div class="log" role="log" aria-live="polite" [attr.aria-label]="t().cmTitle" data-testid="cm-log" #log>
+      <bx-message-log [label]="t().cmTitle" data-testid="cm-log">
         @for (m of lines(); track m.key) {
           <bx-message
             [who]="name(m.who)"
@@ -83,7 +83,7 @@ interface Said extends TraceLine {
         } @empty {
           <p class="meta">{{ empty() }}</p>
         }
-      </div>
+      </bx-message-log>
       <bx-composer
         [label]="t().cmLabel"
         [placeholder]="t().cmPlaceholder"
@@ -128,14 +128,19 @@ interface Said extends TraceLine {
       --bx-listbox-border: var(--border);
       --bx-listbox-active: var(--accent);
     }
-    .log {
-      display: flex;
-      flex-direction: column;
+    /* bx-message-log keeps the end in view while the reader is there, and stays put once they scroll up. */
+    bx-message-log {
+      --bx-log-max-height: 22rem;
+      --bx-log-padding: 0;
+      --bx-log-border: transparent;
+      --bx-log-bg: transparent;
       gap: 8px;
-      max-height: 22rem;
-      overflow-y: auto;
       margin-bottom: 12px;
       overflow-wrap: anywhere;
+    }
+    bx-message-log:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
     }
     .cm-filters {
       display: flex;
@@ -200,7 +205,6 @@ export class CommsPanel {
     filterTrace(this.all(), this.filter(), this.sortie() ? shortId(this.sortie()!) : ''),
   );
   protected readonly empty = computed(() => traceEmpty(this.filter(), this.lang()));
-  private readonly log = viewChild<ElementRef<HTMLElement>>('log');
   private conversation = savedConversation(this.kept());
   private seq = 0;
 
@@ -212,14 +216,6 @@ export class CommsPanel {
     effect(() => {
       const picked = this.sortie();
       untracked(() => void this.feed.follow(picked));
-    });
-    // New lines scroll the log to the end, as live.js.
-    effect(() => {
-      this.lines();
-      queueMicrotask(() => {
-        const el = this.log()?.nativeElement;
-        if (el) el.scrollTop = el.scrollHeight;
-      });
     });
   }
 
