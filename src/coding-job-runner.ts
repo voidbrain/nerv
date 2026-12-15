@@ -42,7 +42,15 @@ export interface CodingJobStart {
 /** F-224: the `coding.push_pr` card a finished job proposes; the owner's approval still decides the push. */
 export interface CodingPrProposal {
   jobId: string;
-  args: { worktreePath: string; branch: string; baseBranch: string; title: string; body: string; diffSummary: string };
+  args: {
+    worktreePath: string;
+    branch: string;
+    baseBranch: string;
+    title: string;
+    body: string;
+    diffSummary: string;
+    head: string;
+  };
 }
 
 export interface CodingJobDeps {
@@ -498,6 +506,7 @@ export class CodingJobs {
           title: `${stepId ?? jobId}: coding job ${jobId}`,
           body: actedBy,
           diffSummary: branch.stat.slice(0, 4000) || `${branch.count} commit(s)`,
+          head: branch.head,
         },
       });
     } catch (e) {

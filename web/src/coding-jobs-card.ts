@@ -2,6 +2,7 @@ import { Component, DestroyRef, inject, signal } from '@angular/core';
 import { readOutputEvents, type CodingJobSummary, type OutputRead } from '../../src/coding-job-output.ts';
 import { Language } from './language.ts';
 import { SW_BYPASS, Session } from './session.ts';
+import { PrButtons } from './pr-buttons.ts';
 import { Panel } from './ui.ts';
 
 /** F-090-T12: the job data the view shows (`GET /api/coding/jobs/<id>`, F-090-T11). */
@@ -10,6 +11,8 @@ interface JobView {
   branch: string;
   baseBranch: string;
   worktreePath: string;
+  /** F-191-T19: the commit the diff describes; the Open PR card approves it. */
+  head: string;
   pr: { number: number; state: string; url: string } | null;
   checks: { name: string; status: string; conclusion: string }[];
   comments: { author: string; state?: string; body: string }[];
@@ -27,11 +30,12 @@ const LIST_EVERY_MS = 10_000;
  * reload reads it again from the start and keeps following; the stream ends with the job. F-090-T12: the open job
  * also shows its PR, checks, comments, changed files, rendered docs and diff, and its actions, each the owner's card:
  * Stop while it runs; Open PR (coding.push_pr) when it has none; Approve (gh review) once its PR is open; Ask for
- * changes. There is no merge button: a PR lands only through merge-when-green on all-green checks.
+ * changes. F-191-T08: an open PR's buttons (Land, Add to train, Update, Rerun; Send to an agent on a conflict), each
+ * the owner's card; a PR lands only through merge-when-green.
  */
 @Component({
   selector: 'nerv-coding-jobs-card',
-  imports: [Panel],
+  imports: [Panel, PrButtons],
   template: `
     <nerv-panel [heading]="t().cjTitle" headingId="dash-coding-jobs">
       <ul class="rows" data-testid="cj-list">
@@ -105,6 +109,10 @@ const LIST_EVERY_MS = 10_000;
                   <dd>
                     @if (v.pr) {
                       <a [href]="v.pr.url" target="_blank" rel="noopener">#{{ v.pr.number }}</a> · {{ v.pr.state }}
+                      @if (v.pr.state === 'OPEN') {
+                        <!-- Land, Add to train, Update, Rerun, or Send to an agent on a conflict. -->
+                        <nerv-pr-buttons [repo]="j.repoId" [pr]="v.pr.number" [about]="j.stepId ?? j.jobId" />
+                      }
                     } @else {
                       {{ t().cjNoPr }}
                     }
@@ -335,6 +343,7 @@ export class CodingJobsCard {
         baseBranch: v.baseBranch,
         title: `${job.stepId ?? job.worktreeJob}: coding job ${job.worktreeJob}`,
         diffSummary: v.changedFiles.join(', ') || 'no changed files',
+        head: v.head,
       },
       job,
     );

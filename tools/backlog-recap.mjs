@@ -8,9 +8,9 @@
 //   node tools/backlog-recap.mjs --check    fail if the recap differs from a recomputation for its own week, if its
 //                                           week ends before the newest Opened/Closed date in the records, or if the
 //                                           header above it is longer than two short lines
-import {readFileSync,writeFileSync,readdirSync,existsSync} from 'node:fs';
+import {readFileSync,writeFileSync,readdirSync,existsSync,realpathSync} from 'node:fs';
 import {join} from 'node:path';
-import {pathToFileURL} from 'node:url';
+import {fileURLToPath} from 'node:url';
 import {run as archiveRecaps} from './archive-recap.mjs';
 
 const ROOT=process.cwd();const BACKLOG=join(ROOT,'docs/BACKLOG.md');const ARCHIVE=join(ROOT,'docs/archive');
@@ -95,7 +95,8 @@ export function builtViews(root=ROOT){
  try{const w=JSON.parse(readFileSync(join(root,'.harness.json'),'utf8')).workItems;return Boolean(w?.enabled&&w.views==='built');}catch{return false;}
 }
 // Compared as URLs: a Windows path is not file:// plus the path (F-125-T02, the Windows CI run of PR #763).
-if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
+const direct=(()=>{try{return realpathSync(fileURLToPath(import.meta.url))===realpathSync(process.argv[1]??'');}catch{return false;}})();
+if(direct){
  const built=builtViews();
  if(built)(await import('./work-items.mjs')).buildView(ROOT);
  const records=allRecords();const text=readFileSync(BACKLOG,'utf8');

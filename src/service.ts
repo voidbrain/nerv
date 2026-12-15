@@ -229,6 +229,52 @@ export function syncLauncher(
     return [`The nerv command at ${path} was not updated: ${error instanceof Error ? error.message : String(error)}`];
   }
 }
+/**
+ * B-169-T03 (`nerv doctor`): whether the first `nerv` on PATH is the launcher for the installed copy; otherwise what is
+ * wrong and the one command that fixes it. The write command runs by full path, since `nerv` itself may be the problem.
+ */
+export function launcherCheck(
+  platform: string,
+  context: { userHome: string; home: string; source: string; node: string; pathEnv: string },
+): { ok: true; path: string } | { ok: false; warning: string; fix: string } {
+  const path = launcherPath(platform, context.userHome);
+  const cli =
+    platform === 'win32' ? win32.join(context.source, 'src', 'cli.ts') : posix.join(context.source, 'src/cli.ts');
+  const q = (s: string) => (platform === 'win32' ? `"${s}"` : `'${s.replace(/'/g, `'\\''`)}'`);
+  const write = `${platform === 'win32' ? `set ${q('NERV_HOME=' + context.home)} &&` : `NERV_HOME=${q(context.home)}`} ${q(context.node)} ${NODE_FLAGS.join(' ')} ${q(cli)} service launcher`;
+  const owned = launcherOwned(path);
+  if (owned === undefined)
+    return { ok: false, warning: `The nerv command is missing: no launcher at ${path}.`, fix: write };
+  if (!owned)
+    return {
+      ok: false,
+      warning: `${path} is not NERV's launcher (an old npm link or another file); it may run another checkout.`,
+      fix: `${platform === 'win32' ? 'del' : 'rm'} ${q(path)} && ${write}`,
+    };
+  const content = readFileSync(path, 'utf8');
+  if (!content.includes(cli) || !content.includes(context.home))
+    return { ok: false, warning: `${path} does not run the installed copy ${context.source}.`, fix: write };
+  const folder = platform === 'win32' ? win32.dirname(path) : posix.dirname(path);
+  const separator = platform === 'win32' ? ';' : ':';
+  const name = platform === 'win32' ? win32.basename(path) : 'nerv';
+  const join_ = platform === 'win32' ? win32.join : posix.join;
+  const found = context.pathEnv
+    .split(separator)
+    .filter(Boolean)
+    .map((dir) => join_(dir, name))
+    .find((candidate) => existsSync(candidate));
+  if (found === path) return { ok: true, path };
+  return {
+    ok: false,
+    warning: found
+      ? `nerv on PATH is ${found}, not the launcher ${path}; it may run another checkout.`
+      : `${folder} is not on PATH, so the shell does not find the launcher ${path}.`,
+    fix:
+      platform === 'win32'
+        ? `[Environment]::SetEnvironmentVariable('Path', '${folder};' + [Environment]::GetEnvironmentVariable('Path', 'User'), 'User')`
+        : `export PATH="${folder}:$PATH"`,
+  };
+}
 /** The logon task: starts at this user's logon, least privilege, no time limit, restarted every minute if serve stops
     with an error, never a second copy. It runs the hidden launcher with wscript; no credential is stored in it. */
 export function windowsTaskXml(home: string, root: string, user: string): string {
@@ -272,6 +318,8 @@ export function service(action: string, home: string): void {
   const platform = process.platform;
   // F-117: the install folder once it holds NERV, otherwise this checkout.
   const root = serviceSource({ userHome: homedir() });
+  // B-169-T03: the fix `nerv doctor` names for a missing or stale `nerv` command; the service itself is not touched.
+  if (action === 'launcher') return reportLauncher(platform, home, root);
   if (platform === 'win32') {
     windowsService(action, home, root);
     return;
@@ -321,7 +369,7 @@ export function service(action: string, home: string): void {
     return;
   }
   if (!['start', 'stop', 'status', 'uninstall'].includes(action))
-    throw new Error('Use service install|start|stop|status|uninstall.');
+    throw new Error('Use service install|start|stop|status|uninstall|launcher.');
   if (!existsSync(path)) throw new Error('NERV Agency service is not installed.');
   // F-117-T03 review: a stop by the owner is remembered, so nerv update never starts the service again on its own.
   if (action === 'stop' || action === 'uninstall')
@@ -379,7 +427,7 @@ function windowsService(action: string, home: string, root: string): void {
     return;
   }
   if (!['start', 'stop', 'status', 'uninstall'].includes(action))
-    throw new Error('Use service install|start|stop|status|uninstall.');
+    throw new Error('Use service install|start|stop|status|uninstall|launcher.');
   if (!exists()) throw new Error('NERV Agency service is not installed.');
   if (action === 'status') run(['/Query', '/TN', WINDOWS_TASK, '/V', '/FO', 'LIST']);
   if (action === 'start') run(['/Run', '/TN', WINDOWS_TASK]);

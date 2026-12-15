@@ -1,4 +1,4 @@
-import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { readdirSync, readFileSync, statSync, realpathSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -39,7 +39,14 @@ export function findLongSourceFiles(
   return results.sort((a, b) => b.lines - a.lines || a.path.localeCompare(b.path));
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
+const direct = (() => {
+  try {
+    return realpathSync(fileURLToPath(import.meta.url)) === realpathSync(process.argv[1] ?? '');
+  } catch {
+    return false;
+  }
+})();
+if (direct) {
   const cwd = process.cwd();
   const longFiles = findLongSourceFiles([join(cwd, 'src'), join(cwd, 'web', 'src')], {
     maxLines: DEFAULT_MAX_LINES,

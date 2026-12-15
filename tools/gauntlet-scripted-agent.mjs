@@ -1,9 +1,7 @@
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { readFileSync, realpathSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { hash, writeEvidence } from '@voidbrain/gauntlet-protocol';
 
-const adapter = fileURLToPath(import.meta.url);
 
 export function scriptedEvidence(configuration, budget, current) {
   if (
@@ -29,7 +27,14 @@ export function scriptedEvidence(configuration, budget, current) {
   };
 }
 
-if (process.argv[1] && resolve(process.argv[1]) === adapter) {
+const direct = (() => {
+  try {
+    return realpathSync(fileURLToPath(import.meta.url)) === realpathSync(process.argv[1] ?? '');
+  } catch {
+    return false;
+  }
+})();
+if (direct) {
   try {
     const [out, configurationFile, budgetFile, caseFile] = process.argv.slice(2);
     if (!out || !configurationFile || !budgetFile || !caseFile) throw Error('Missing registered-runner inputs');

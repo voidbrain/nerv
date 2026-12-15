@@ -18,7 +18,7 @@ import {
 } from './solution-order-job.ts';
 import { parseNewRecordRequest } from './new-record.ts';
 import { parseNotesPrRequest, type StepNoteStore } from './step-notes.ts';
-import { parseRunnerPrRequest } from './step-runner.ts';
+import { parseRunnerPrRequest, suggestRunnersFromEvidence } from './step-runner.ts';
 import type { GapDecisionStore } from './gap-decisions.ts';
 import type { FindingDecisionStore } from './finding-decisions.ts';
 import { parseAreaEditRequest } from './area-edit.ts';
@@ -40,6 +40,7 @@ import { STAGES, applyPilotToolChange, mergePilots, nextStage, splitPilot, updat
 import { reconcileReminderArgs } from './reminder-time.ts';
 import { explainRecord, type WhyRecord } from './why.ts';
 import { OFFER_NAME, descriptorVersion, type ToolDescriptor } from './mcp.ts';
+import { blueprintPrintReady } from './blueprint-print.ts';
 import { builtinPackRegistry } from './packs.ts';
 import { TOOL_SUBJECT_SUMMARIES, subjectDocs } from './tool-index.ts';
 import {
@@ -251,6 +252,8 @@ export const builtinTools: Tool[] = [
   // F-185-T03: a step's runner into its task file, one PR per repository; always the owner's card, whatever the Sync
   // Ratio (a runner hands work to an agent); never merges.
   { name: 'solution.runner_pr', effect: 'write-external', card: true },
+  // F-185-T27: the runner the Gauntlet coding pack proposes, as the Workshop's Suggest runner; it writes nothing.
+  { name: 'solution.runner_suggest', effect: 'read' },
   // F-169-T07: a draft record from the Workshop search into the picked project, one PR, Orange; never merges.
   { name: 'solution.new_record_pr', effect: 'write-external' },
   // F-185-T04: a queue's batch of coding jobs starts only from the owner's card (Blue), one card per queue per batch;
@@ -364,6 +367,7 @@ export const BUILTIN_TOOL_SUBJECTS: Readonly<Record<string, ToolSubject>> = {
   'solution.area_edit_pr': 'agency',
   'solution.notes_pr': 'agency',
   'solution.runner_pr': 'agency',
+  'solution.runner_suggest': 'agency',
   'solution.new_record_pr': 'agency',
   'coding.start_job': 'agency',
   'queue.start_batch': 'agency',
@@ -704,7 +708,7 @@ const rawToolDocs: ToolDoc[] = [
     name: 'coding.push_pr',
     effect: 'write-external',
     about: 'Pushes a coding-job branch and opens a PR after Orange approval.',
-    args: '{"worktreePath": string, "branch": string, "baseBranch": string, "title": string, "body"?: string, "diffSummary": string, "remote"?: string}',
+    args: '{"worktreePath": string, "branch": string, "baseBranch": string, "title": string, "body"?: string, "diffSummary": string, "head": commit SHA the diffSummary describes, "remote"?: string}',
   },
   {
     name: 'solution.reorder_pr',
@@ -741,6 +745,13 @@ const rawToolDocs: ToolDoc[] = [
     args: '{"runners": [{"ref": "repo:ID-Tnn", "runner": "claude"|"antigravity"|"codex"|"opencode-local"|null}]}',
   },
   {
+    name: 'solution.runner_suggest',
+    effect: 'read',
+    about:
+      'Proposes a runner for steps from the Gauntlet coding pack evidence, with its evidence line; writes nothing. Then propose solution.runner_pr with those runners.',
+    args: '{"refs": ["repo:ID-Tnn", ...] 1 to 50}',
+  },
+  {
     name: 'solution.new_record_pr',
     effect: 'write-external',
     about:
@@ -751,7 +762,7 @@ const rawToolDocs: ToolDoc[] = [
     name: 'coding.start_job',
     effect: 'write-local',
     about: 'Runs a coding agent in a fresh worktree after approval. Never pushes.',
-    args: '{"repoId": string, "agent": "claude"|"claude-sdk"|"codex"|"opencode", "prompt": string, "model"?: string, "stepId"?: step id, "steps"?: [string] (one fresh session per step, F-128-T02)}',
+    args: '{"repoId": string, "agent": "claude"|"claude-sdk"|"codex"|"opencode", "prompt": string, "model"?: string, "stepId"?: step id, "steps"?: [string] (one fresh session per step)}',
   },
   {
     name: 'coding.stop_job',
@@ -833,6 +844,7 @@ export const READ_TOOL_RESULT_SHAPES: Record<string, ResultShape> = {
     kind: 'object',
     required: { day: 'string', todo: 'array', done: 'array', running: 'array', inReview: 'array', next: 'array' },
   },
+  'solution.runner_suggest': { kind: 'object', required: { ok: 'boolean' } },
   'tools.read': { kind: 'object', required: { subject: 'string', tools: 'array' } },
   'lists.show': { kind: 'object', required: {} },
   'gmail.search': { kind: 'object', required: { tainted: 'boolean', query: 'string', messages: 'array' } },
@@ -1373,6 +1385,17 @@ function executeRaw(
       // F-121-T04: with `prints.slicer` naming another base, the coordinator sends the part there to slice.
       const config = home ? readConfig(home) : undefined;
       const slicer = config?.prints?.slicer;
+      // F-121-T05: with FPVBuddy and Blueprints granted, the coordinator reads the part from the drone's blueprint.
+      if (config && blueprintPrintReady(config.tools)) {
+        const phrase = text(args, 'phrase');
+        if (phrase.length > 500) throw new Error('Print phrase must contain 1–500 characters.');
+        return {
+          handled: true,
+          sliced: false,
+          reply: 'Reading the part from FPVBuddy and Blueprints.',
+          blueprint: { base: slicer ?? config.base.id, phrase },
+        };
+      }
       if (slicer && slicer !== config.base.id) {
         return preparePrintPartFor(backend.fleet, home, text(args, 'phrase'), slicer);
       }
@@ -1641,7 +1664,7 @@ function executeRaw(
       return desktop.replay(home, bound, context.ownerApproved === true);
     }
     case 'coding.push_pr': {
-      only(args, ['worktreePath', 'branch', 'baseBranch', 'title', 'body', 'diffSummary', 'remote']);
+      only(args, ['worktreePath', 'branch', 'baseBranch', 'title', 'body', 'diffSummary', 'remote', 'head']);
       text(args, 'diffSummary');
       const pushed = pushBranchAndOpenPr(
         {
@@ -1649,6 +1672,7 @@ function executeRaw(
           branch: text(args, 'branch'),
           baseBranch: text(args, 'baseBranch'),
           title: text(args, 'title'),
+          head: text(args, 'head'),
           ...(args.body !== undefined ? { body: text(args, 'body') } : {}),
           ...(args.remote !== undefined ? { remote: text(args, 'remote') } : {}),
         },
@@ -1693,6 +1717,8 @@ function executeRaw(
       }
       return out;
     }
+    case 'solution.runner_suggest':
+      return suggestRunnersFromEvidence(args, backend.home);
     case 'solution.runner_pr':
       return openRunnerPrs({
         checkout: solutionCheckout(backend),
