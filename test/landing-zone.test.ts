@@ -7,7 +7,7 @@ import { spawn } from 'node:child_process';
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { delimiter, join } from 'node:path';
-import { heldLanding, landingTrains, LandingZoneReader } from '../src/landing-zone.ts';
+import { heldLanding, landingTrains, LandingZoneReader, trainJobs } from '../src/landing-zone.ts';
 
 const NOW = Date.parse('2026-12-12T22:00:00Z');
 const RUN = 'https://github.com/voidbrain/alpha/actions/runs/7/job/8';
@@ -128,13 +128,15 @@ describe('LandingZoneReader', () => {
     const view = await reader.read(repos(['alpha', 'gamma']));
     assert.equal(view.state, 'ready');
     assert.deepEqual(view.state === 'ready' && view.trains.map((t) => `${t.repo}#${t.number}`), ['alpha#101']);
+    // F-191-T13, deliberate: an open train adds one `gh run list` (its reruns); the cache counts the PR lists
+    calls.splice(0, calls.length, ...calls.filter((c) => c[0] === 'pr'));
     assert.equal(calls.length, 1);
     assert.deepEqual(calls[0]!.slice(0, 4), ['pr', 'list', '--repo', 'voidbrain/alpha']);
     await reader.read(repos(['alpha']));
-    assert.equal(calls.length, 1);
+    assert.equal(calls.filter((c) => c[0] === 'pr').length, 1);
     now += 5 * 60_000;
     await reader.read(repos(['alpha']));
-    assert.equal(calls.length, 2);
+    assert.equal(calls.filter((c) => c[0] === 'pr').length, 2);
   });
 
   it('says why when gh fails or the solution cannot be read', async () => {
@@ -262,4 +264,137 @@ describe('B-368-T02 a running lander in the Landing zone', () => {
       assert.equal(heldLanding('beta', env), null);
     },
   );
+});
+
+// F-191-T13 (the rest of F-191-T03's Landing zone): each train names its CI jobs with their state in words (queued,
+// running, passed, failed, rerun, cancelled), counts its reruns from its workflow runs' attempts, and NERV's own
+// landings (the landings table of F-191-T07) show before any lander holds their repository; the read is redone at once
+// when those landings change, not after the 5-minute cache. Neutral invented data.
+describe('F-191-T13 CI jobs, reruns and NERV landings in the Landing zone', () => {
+  const JOB_RUN = 'https://github.com/voidbrain/alpha/actions/runs/9/job/10';
+  it('trainJobs: each job by name with its state in words; skipped jobs left out; reruns from the attempts', () => {
+    const raw = pr(101, 'train/11', {
+      statusCheckRollup: [
+        { name: 'lint', status: 'COMPLETED', conclusion: 'SUCCESS', workflowName: 'CI' },
+        { name: 'browser (it)', status: 'COMPLETED', conclusion: 'FAILURE', detailsUrl: JOB_RUN, workflowName: 'CI' },
+        { name: 'test', status: 'IN_PROGRESS', conclusion: '', workflowName: 'CI' },
+        { name: 'native-macos', status: 'COMPLETED', conclusion: 'CANCELLED', workflowName: 'Native' },
+        { name: 'docs', status: 'QUEUED', conclusion: '', workflowName: 'Docs' },
+        { name: 'optional', status: 'COMPLETED', conclusion: 'SKIPPED', workflowName: 'CI' },
+        { context: 'legacy/status', state: 'PENDING', targetUrl: 'https://example.invalid/x' },
+      ],
+    });
+    assert.deepEqual(trainJobs(raw, { CI: 3, Native: 1 }), {
+      jobs: [
+        { name: 'lint', state: 'passed', url: '' },
+        { name: 'browser (it)', state: 'failed', url: JOB_RUN },
+        { name: 'test', state: 'rerun', url: '' },
+        { name: 'native-macos', state: 'cancelled', url: '' },
+        { name: 'docs', state: 'queued', url: '' },
+        { name: 'legacy/status', state: 'queued', url: '' },
+      ],
+      reruns: 2,
+    });
+    assert.deepEqual(trainJobs(pr(102, 'train/12', { statusCheckRollup: [] }), {}), { jobs: [], reruns: 0 });
+  });
+
+  it('the reader asks gh for an open train’s workflow runs and adds its jobs and reruns', async () => {
+    const calls: string[][] = [];
+    const reader = new LandingZoneReader(
+      (args) => {
+        calls.push(args);
+        if (args[0] === 'run')
+          return JSON.stringify([
+            { workflowName: 'CI', attempt: 2 },
+            { workflowName: 'Native', attempt: 1 },
+          ]);
+        return JSON.stringify([
+          pr(101, 'train/11', {
+            statusCheckRollup: [{ name: 'test', status: 'IN_PROGRESS', conclusion: '', workflowName: 'CI' }],
+          }),
+        ]);
+      },
+      () => NOW,
+      () => null,
+    );
+    const view = await reader.read({ allowlist: () => ['alpha'], solution: async () => ['alpha'] });
+    assert.ok(view.state === 'ready');
+    assert.deepEqual(
+      view.trains.map((t) => [t.number, t.jobs, t.reruns]),
+      [[101, [{ name: 'test', state: 'rerun', url: '' }], 1]],
+    );
+    assert.deepEqual(
+      calls.find((c) => c[0] === 'run'),
+      [
+        'run',
+        'list',
+        '--repo',
+        'voidbrain/alpha',
+        '--branch',
+        'train/11',
+        '--limit',
+        '20',
+        '--json',
+        'workflowName,attempt',
+      ],
+    );
+  });
+
+  it('NERV’s own waiting landings show as one NERV landing per repository, unless a train or a lander has them', async () => {
+    let own = [
+      {
+        repo: 'alpha',
+        pr: 61,
+        state: 'waiting',
+        requested: '2026-12-12T21:40:00.000Z',
+        updated: '2026-12-12T21:40:00.000Z',
+      },
+      {
+        repo: 'alpha',
+        pr: 62,
+        state: 'waiting',
+        requested: '2026-12-12T21:41:00.000Z',
+        updated: '2026-12-12T21:41:00.000Z',
+      },
+      {
+        repo: 'alpha',
+        pr: 11,
+        state: 'running',
+        requested: '2026-12-12T21:30:00.000Z',
+        updated: '2026-12-12T21:35:00.000Z',
+      },
+    ];
+    let lists = 0;
+    const reader = new LandingZoneReader(
+      (args) => {
+        if (args[0] === 'pr') lists++;
+        return args[0] === 'run'
+          ? '[]'
+          : JSON.stringify([pr(101, 'train/11'), pr(61, 'feat/a', { title: 'Feature A' })]);
+      },
+      () => NOW,
+      () => null,
+      () => own,
+    );
+    const repos = { allowlist: () => ['alpha'], solution: async () => ['alpha'] };
+    const view = await reader.read(repos);
+    assert.ok(view.state === 'ready');
+    const nerv = view.trains.find((t) => t.nerv);
+    assert.deepEqual(
+      nerv && {
+        number: nerv.number,
+        members: nerv.members,
+        startedAt: nerv.startedAt,
+        titles: nerv.prs.map((p) => p.title),
+      },
+      { number: null, members: [61, 62], startedAt: '2026-12-12T21:40:00.000Z', titles: ['Feature A', null] },
+    );
+    // NERV starts a landing: the read is redone at once, inside the 5-minute cache
+    assert.equal(lists, 1);
+    own = own.map((r) => (r.pr === 61 ? { ...r, state: 'running', updated: '2026-12-12T21:59:00.000Z' } : r));
+    await reader.read(repos);
+    assert.equal(lists, 2);
+    await reader.read(repos);
+    assert.equal(lists, 2);
+  });
 });

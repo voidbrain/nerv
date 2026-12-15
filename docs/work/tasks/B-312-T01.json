@@ -4,9 +4,10 @@
   "parent": "B-312",
   "title": "When the PR is not opened, delete the branch the job pushed (failing test first)",
   "goal": "When the PR is not opened, delete the branch the job pushed (failing test first)",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
-    "B-312-T01: a failing test first (opener throws, the remote branch is gone afterwards, the error still reaches the caller); the fix deletes the remote branch it pushed when the PR is not opened"
+    "B-312-T01: a failing test first (opener throws, the remote branch is gone afterwards, the error still reaches the caller); the fix deletes the remote branch it pushed when the PR is not opened",
+    "2026-12-14: B-312-T01 implemented on branch work/f-170-t15 (Queue N1; PR freeze, the main session opens it): pushBranchAndOpenPr deletes the branch it pushed from the remote when the opener throws or returns no URL, and still throws the opener's error. Test committed failing first: test/coding-job.test.ts, \"B-312\"."
   ],
   "dependsOn": [],
   "resources": [
@@ -34,6 +35,10 @@
     {
       "pr": 1449,
       "note": "Queue C batch 1, recorded"
+    },
+    {
+      "pr": 1722,
+      "note": "recorded"
     }
   ],
   "areas": [

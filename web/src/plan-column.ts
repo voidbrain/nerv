@@ -135,7 +135,14 @@ type SlotGroup = Extract<StepGroup, { kind: 'session' | 'night' }>;
           }
         </section>
       </bx-card>
-      <div class="rp-scroll" data-testid="rv-plan-scroll">
+      <!-- A keyboard reaches the scroll area even when nothing inside it takes focus. -->
+      <div
+        class="rp-scroll"
+        data-testid="rv-plan-scroll"
+        tabindex="0"
+        role="region"
+        aria-labelledby="rp-planned rp-unplanned"
+      >
         <bx-card data-testid="rv-plan-planned" headingId="rp-planned" [heading]="t().rpPlanned">
           <span bx-card-meta class="rp-meta">{{ slotCount() }}</span>
           @for (v of plannedSlots(); track v.id) {
@@ -191,6 +198,10 @@ type SlotGroup = Extract<StepGroup, { kind: 'session' | 'night' }>;
       overflow-y: auto;
       overscroll-behavior: contain;
     }
+    .rp-scroll:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
     .rp-zone {
       display: grid;
       gap: var(--bx-space-1);
@@ -244,10 +255,6 @@ export class PlanColumn {
   readonly working = input<ReadonlyMap<string, WorkingMarker>>(new Map());
   /** Today as YYYY-MM-DD, where the calendar opens. */
   readonly today = input.required<string>();
-  /** The night runs' model, shown on their chips. */
-  readonly model = input('');
-  /** F-181-T38: the night queue's hours, what a night holds ("1 of 3 h"). */
-  readonly nightHours = input(0);
   /** F-181-T26: beside the river the column can widen; full screen it cannot. */
   readonly canWiden = input(false);
   /** F-181-T26: the column widened (the river keeps it on this device). */
@@ -345,7 +352,7 @@ export class PlanColumn {
               date: g.day,
               items: this.items(g),
               hours: g.hours,
-              model: this.model(),
+              model: g.model,
               state: 'planned' as const,
             },
           ]
@@ -366,7 +373,7 @@ export class PlanColumn {
     const t = this.t();
     const lang = this.language();
     const at = formatDate(new Date(g.start).toISOString(), lang);
-    const fill = slotFill(g, this.nightHours());
+    const fill = slotFill(g);
     const end = formatDate(new Date(g.start + fill.of * 3_600_000).toISOString(), lang).time;
     const kind = g.kind === 'session' ? t.gpSession : t.gpNight;
     const title = withDay ? `${kind} ${dayLabel(g.day, lang)} ${at.time}` : `${kind} ${at.time}–${end}`;

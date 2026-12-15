@@ -32,7 +32,9 @@ import { validateBrowserConfig, type BrowserConfig } from './browser-control.ts'
 import { validateAppWorkflowConfig, type AppWorkflowConfig } from './app-workflow.ts';
 import { validateSolutionConfig, type SolutionConfig } from './solution-order-job.ts';
 import { validateVapidSubject } from './push.ts';
+import { validateAlertsConfig, type AlertsConfig } from './alerts.ts';
 import { isLoopbackBase, pairingBase } from './pairing-address.ts';
+import { validateQueueRunner, type RunnerChoice } from './queue-runs.ts';
 /** telegram.chatId: the one private chat (the owner's) the Aoba bot answers; set by `telegram link`. */
 export interface Config {
   port: number;
@@ -49,6 +51,8 @@ export interface Config {
   kaji?: { root: string; rootBinding?: true; offers?: string[]; seats?: Record<string, 'shadow' | 'veto' | 'off'> };
   /** F-090-T07: repositories a coding job may run in (each in its own worktree). */
   codingRepos?: { id: string; localPath: string; defaultBranch: string }[];
+  /** F-228-T03: npm packages (`name@1.2.3`) a coding job may get without the owner's tap. */
+  codingPackages?: string[];
   /** F-213-T02: cost caps of claude-sdk jobs on the owner's Console API credit (default DEFAULT_API_CREDIT_CAPS). */
   apiCredit?: ApiCreditCaps;
   pilots?: Pilot[];
@@ -75,8 +79,12 @@ export interface Config {
   phone?: { url: string };
   /** F-110-T04: how long a Telegram route check counts as fresh, in seconds (default 90). */
   channelFreshSeconds?: number;
+  /** F-122-T04: the alert producers NERV reads (registered MCP servers and their granted alerts tool). */
+  alerts?: AlertsConfig;
   /** F-185-T11: a queue takes no new step while its repository has more open PRs than this (default 10). */
   queueOpenPrLimit?: number;
+  /** F-185-T04: the runner a queue job takes when neither the step nor its queue names one (default claude). */
+  queueRunner?: RunnerChoice;
 }
 /** This machine's identity in the NERV mesh: an id (NERV-01) and a name (Neo Tokyo-3), shown in the dashboard, doctor and brief. */
 export interface Base {
@@ -169,6 +177,7 @@ export function readConfig(home: string): Config {
   if ('appWorkflow' in raw) config.appWorkflow = validateAppWorkflowConfig(raw.appWorkflow);
   if ('solution' in raw) config.solution = validateSolutionConfig(raw.solution);
   if ('phone' in raw) config.phone = validatePhone(raw.phone);
+  if ('alerts' in raw) config.alerts = validateAlertsConfig(raw.alerts);
   if ('channelFreshSeconds' in raw) config.channelFreshSeconds = validateChannelFresh(raw.channelFreshSeconds);
   if ('queueOpenPrLimit' in raw) {
     const limit = (raw as Record<string, unknown>).queueOpenPrLimit;
@@ -176,6 +185,7 @@ export function readConfig(home: string): Config {
       throw new Error('The open PR limit is a whole number from 1 to 1000.');
     config.queueOpenPrLimit = limit;
   }
+  if ('queueRunner' in raw) config.queueRunner = validateQueueRunner((raw as Record<string, unknown>).queueRunner);
   if ('telegram' in raw) {
     const t = raw.telegram as Record<string, unknown>;
     if (
@@ -271,6 +281,15 @@ export function readConfig(home: string): Config {
         'Invalid codingRepos: a list of {"id": short lowercase name, "localPath": absolute path, "defaultBranch": "main"} with unique ids.',
       );
     config.codingRepos = list.map((r) => ({ id: r.id, localPath: r.localPath, defaultBranch: r.defaultBranch }));
+  }
+  if ('codingPackages' in raw) {
+    const list = raw.codingPackages;
+    const ok = (p: unknown) =>
+      typeof p === 'string' &&
+      /^(@[a-z0-9-~][a-z0-9-._~]*\/)?[a-z0-9-~][a-z0-9-._~]*@\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$/.test(p);
+    if (!Array.isArray(list) || !list.every(ok))
+      throw new Error('Invalid codingPackages: a list of npm packages at an exact version, like "left-pad@1.3.0".');
+    config.codingPackages = [...list] as string[];
   }
   if ('apiCredit' in raw) config.apiCredit = validateApiCredit(raw.apiCredit);
   if ('brief' in raw) {

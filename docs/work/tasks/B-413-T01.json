@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "id": "B-413-T01",
+  "parent": "B-413",
+  "title": "Decide and mark kaji.run, fpv.import_build, fpv.add_doc, coding.* and github.* results, with tests",
+  "goal": "Decide and mark kaji.run, fpv.import_build, fpv.add_doc, coding.* and github.* results, with tests",
+  "status": "implemented",
+  "acceptance": [
+    "Each listed tool is decided: marked outside: true with a test that its result taints the sortie, or recorded as not carrying outside text with the reason (in tools/check-threat-map.mjs NOT_OUTSIDE_READERS or the record); test/external-readers.test.ts lists the outcome."
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "2 h agent",
+    "basis": "Estimated 2026-12-15 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-15",
+    "agentHours": 2
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 1749,
+      "note": "recorded"
+    }
+  ],
+  "areas": [
+    "security"
+  ]
+}

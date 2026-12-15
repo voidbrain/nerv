@@ -17,7 +17,15 @@ import type { LiveIndexGraphView } from './live-index.ts';
 import type { CodingJobSummary } from './coding-job-output.ts';
 import { gitCommandEnv } from './coding-job.ts';
 import { parsePrState, PR_VIEW_FIELDS } from './pr-state.ts';
-import { isDue, stallLine, stallMessage, type StallInput, type StallKind, type StallScan } from './stall-notices.ts';
+import {
+  isDue,
+  stallLine,
+  stallMessage,
+  type StallInput,
+  type StallKind,
+  type StallScan,
+  type StallsView,
+} from './stall-notices.ts';
 import type { LiveIndexHealthView } from './workshop-health.ts';
 
 export interface StallRow {
@@ -116,6 +124,34 @@ export async function checkStalls(c: StallCheck): Promise<string[]> {
   return keys;
 }
 
+/** F-191-T16: the stalls said (held or not yet due ones are not), oldest first, each in a line, for Your turn. */
+export function stallsView(
+  ledger: StallLedger,
+  language: DateLanguage,
+  { now, timeZone }: { now: Date; timeZone: string },
+): StallsView {
+  return {
+    stalls: ledger
+      .open()
+      .filter((r) => r.raised !== null)
+      .map((r) => ({
+        key: r.key,
+        line: stallLine(
+          {
+            key: r.key,
+            kind: r.kind,
+            since: r.since,
+            what: r.what,
+            ...(r.repo ? { repo: r.repo } : {}),
+            night: r.night,
+          },
+          language,
+          { now, timeZone },
+        ),
+      })),
+  };
+}
+
 const ghListAsync = async (args: string[]): Promise<string> =>
   (await promisify(execFile)('gh', args, { encoding: 'utf8', env: gitCommandEnv(), timeout: 20_000 })).stdout;
 
@@ -198,7 +234,7 @@ export interface StallSources {
   jobs: () => Promise<CodingJobSummary[]>;
   health: () => Promise<LiveIndexHealthView>;
   queueAgents: () => readonly { since: string; ended: string | null }[];
-  settings: () => Pick<ForecastSettings, 'night' | 'runs'>;
+  settings: () => Pick<ForecastSettings, 'nights' | 'runs'>;
   /** The repositories in the owner's coding allowlist. */
   allowlist: () => string[];
   green?: (repo: string) => Promise<number[]>;

@@ -35,7 +35,9 @@ requests once that cost reaches its budget. The credit covers the Agent SDK but 
 Code CLI (2026-12-13). Each job stops at `apiCredit.jobUsd` and no job starts past `apiCredit.dayUsd` for the owner's
 day (config.json; default $1 and $5), with the reason in words. A job reserves its budget for the day when it starts
 and settles to the proxy's count; a job with no result (cancel, timeout, SDK error) keeps the reservation unless the
-proxy counted more. The SDK's `maxBudgetUsd` and the proxy both check the budget before a model call and count after
+proxy counted more, marked unsettled with the proxy's count beside it (`api_credit_spend.counted_usd`, `settled = 0`;
+B-383): a call cut mid-stream may cost more than was counted, so the day cap keeps the reservation, and the job's
+detail (`nerv eva jobs`, the end of its output in the job view) names the counted cost and the unsettled reservation. The SDK's `maxBudgetUsd` and the proxy both check the budget before a model call and count after
 it, so a job can pass its cap by the cost of the calls it has in flight (one, unless it makes several at once). A stream
 cut before its last event counts only the output tokens reported so far.
 
@@ -60,8 +62,15 @@ Adopted 2026-12-14 (B-375-T01, design review before code). The first API-credit 
 its first Bash call: every command the owner's user allow rules do not allow was denied, so it could not run the tests
 or commit.
 
-**Who commits.** The agent commits its change on the job branch (as "What a job is" above says). NERV never commits for
-it and the agent never pushes: NERV pushes the branch and opens the PR only through the approved `coding.push_pr` card.
+**Who commits.** The agent commits its change on the job branch (as "What a job is" above says). NERV commits for it
+only when a run fails after it began (any agent's timeout, an SDK error; B-383): whatever is left uncommitted is
+committed on the job branch as "WIP: job timed out" (or "WIP: job failed"), and the job's detail names the branch and
+the worktree; a cancelled job's worktree is left as it is. That commit, and the diff summary NERV reads after every run,
+run git against the repository's own Git folders (`GIT_DIR`, `GIT_COMMON_DIR`: the checkout's `.git` folder, named
+outright as B-376's push does, never found through git, which follows a planted `commondir`), never the ones the
+worktree's `.git` file or a `commondir` name (the job can write both), with no hook, fsmonitor, submodule recursion or
+signing and only PATH and HOME; a repository with `extensions.worktreeConfig` is refused, and NERV commits only when
+the worktree is still on the job branch. The agent never pushes: NERV pushes the branch and opens the PR only through the approved `coding.push_pr` card.
 The two Claude runners give the agent these rules with the system prompt (`JOB_RULES`); the task prompt stays as it is
 (F-128-T01). A job fetches `origin` first and starts from `origin/<default>` (B-374); when the fetch fails the job
 fails before the agent starts, never from a stale branch. That push runs the repository's pre-push hook from the job's worktree with NERV's environment: B-376.
@@ -122,13 +131,50 @@ that fails blocks the command.
 Read, Glob and Grep outside the worktree: B-377 (since B-385 no owner allow rule reaches a job). Codex keeps
 `--sandbox workspace-write`; OpenCode is unchanged.
 
+## A job that needs a package (F-228)
+
+Owner decision 2026-12-14 (F-228-T02): a package already used at that exact version in another of the owner's
+repositories is pre-approved; any other package needs the owner's tap; a lane (F-223) never covers an unknown package.
+
+**The request** (F-228-T03, `src/package-request.ts`). The job rules tell the agent not to edit package.json or the
+lockfile and to end its final reply with one line, `NERV-PACKAGE-REQUEST {"name", "version", "dev", "why"}`: an npm
+name, an exact version (no range, tag, URL or path), and why (one line, at most 200 characters). Any other key or
+shape is refused and the inbox says why. Only a run that completed is read.
+
+**The gate.** It sees the package, the root lockfile of every other `codingRepos` repository as it landed (the
+commit `origin` names for the default branch, through `ls-remote`, read through objects that each hash to their name:
+a job can move a local ref or swap an object, B-392; each repository is fetched first, owner 2026-12-14: "fetch
+first", 30 s timeout; a failed fetch or an unreadable lockfile adds nothing, so the owner decides) and config `codingPackages` (`name@1.2.3`). Known at that version, or listed: pre-approved. A changed version
+or an unknown package: the owner's (the inbox says so; the Telegram card is F-228-T05). Known at that version with
+another registry integrity: refused. The gate takes no lane or job: nothing but the owner covers an unknown package.
+
+**The install** (F-228-T04, `src/package-install.ts`), while the job's repository lock is still held; a stop
+cancels it. The job wrote its branch, so before npm runs: every dependency in package.json and `overrides` is a
+registry version or range (no URL, path, git, `npm:` alias or GitHub shorthand), and every lockfile entry not exactly
+as it landed on origin's default branch is its own registry tarball (the URL npm gives that name and version, so an
+approved name cannot lock another package's code) with a sha512 integrity and passes the gate itself
+(found by the design review: otherwise npm, outside the sandbox, would fetch any URL the job locked, a channel out of
+a no-network job). Then the branch's package.json and lockfile go into a fresh temporary folder (no `.npmrc` or
+`node_modules`); npm runs there with `--ignore-scripts` (and `npm_config_ignore_scripts`), empty user and global
+config (no owner token) and the registry named: `install <name>@<version> --package-lock-only --save-exact`. After
+it: package.json differs only by the named dependency at the exact version; every entry already locked, and the root
+but that dependency, is unchanged; the new entries pass the same checks, so a pre-approved package with an unknown
+dependency goes to the owner. Then `ci` puts the tarballs in npm's cache (checked against the lockfile integrity) so
+the job's `npm ci --offline` finds them. A repository with npm workspaces is refused for now (F-228-T07). NERV writes
+the two files into the worktree (refused when either is not a plain file) and commits only them, with git given the
+job's Git folder (the `worktrees/` entry whose `gitdir` names the worktree) and the common one by name, hooks,
+fsmonitor, signing and automatic maintenance off (B-390; F-228-T06 moves it onto the B-390 and B-392 job git once
+they land). Then the job restarts on its branch with its first prompt and a line naming the install, at most three
+times per job.
+
 ## Sandbox and limits
 
 - Working directory: the job's worktree only; the primary checkout and `~/.nerv-app` are never the working directory.
 - Environment: an allowlist (`PATH`, `HOME`, `LANG`, the agent's own config variables); NERV's own secrets and
   variables are not passed.
 - Limits per job: wall clock (default 30 min), the Claude dollar limit (default 2 USD), and the per-model concurrency
-  budget (`src/model-budget.ts`). Cancel kills the process tree; a timeout is a result, not a retry.
+  budget (`src/model-budget.ts`). Cancel kills the process tree; a timeout is a result, not a retry. A timed-out job
+  keeps its work as a WIP commit on its branch (B-383); asking for changes continues on that branch.
 - A session limit (the agent reports its plan limit) hands the job to the F-090-T04 resume path once, never a loop:
   the same session limited again, or a resumed run limited again, is Needs attention (F-090-T14).
 - A job on a local model holds a lease on that model for its whole run, written in NERV's SQLite; the brain counts it
@@ -167,6 +213,16 @@ Read, Glob and Grep outside the worktree: B-377 (since B-385 no owner allow rule
   repository ("su nerv", "in nerv", "nerv:F-…", or the only allowlisted one); OpenCode with no model named uses the
   owner's local model. A missing part is one question, never a guess.
 
+## Queue jobs
+
+The number of queues that run is the Timeline's Queues in parallel (none saved: none run). For each queue the service's
+queue supervisor proposes one Blue `queue.start_batch` card per batch: each open step with its repository, runner and
+model (the step's runner, else the queue's + Queue run, else `config.json` `queueRunner`, default `claude` with its
+default model) and the fixed prompt every agent is told. Approving it starts those steps one at a time, each a coding job
+as above, through the nervous process (`queue.startStep`, re-checked before every step). A lower count lets the running
+step finish and starts nothing more; after a restart a job whose runner is gone stays uncertain until `nerv eva
+reconcile`, and the batch asks for a new card. Design: [F-185-T04](../design/F-185-T04.md).
+
 ## Stage 2: the job view
 
 - **Live output:** a bounded, read-only stream per job (server-sent events), with tokens and secrets redacted; ends
@@ -182,3 +238,30 @@ Read, Glob and Grep outside the worktree: B-377 (since B-385 no owner allow rule
 ## Out of scope
 
 Web terminals (stage 3), jobs on other bases, and automatic job selection by a pilot (after coordinator:F-019).
+
+## unkernel on the code page (F-174-T10, evaluated 2026-12-14)
+
+The owner asked (2026-12-12) whether [unkernel](https://github.com/pithings/unkernel) fits the code page. It is Linux
+7.x compiled to one WebAssembly module with a real MMU, running unmodified arm64 Alpine or Debian binaries in a browser
+tab or in Node: about 10 MB to download, a shell in under a second, a persistent disk (OPFS or IndexedDB), network
+through a proxy, a TypeScript SDK. Read from its README on 2026-12-14; the 30-minute spike was not run (it executes a
+third-party npm package, and the README's own numbers answered the questions below).
+
+**What it could do that the host terminals (F-174) cannot.** A scratch shell that needs no base: on the phone, or when
+the base is offline; trying a command in a throwaway Linux before it runs on the host; a place to run a command a model
+proposes with nothing of the owner's in reach.
+
+**What it cannot do.** Reach the repositories, keys, Docker or agents of the base (that is what the host terminals
+are for); build Node or Angular at a usable speed (a large program's start, such as npm's, stays on its interpreter;
+`apk add python3` takes about 3.4 s); accept inbound connections; run where the browser lacks JSPI. The page's network
+goes through a Wisp proxy, so a hosted copy needs one of its own.
+
+**Cost.** About 10 MB more for the Workshop when opened (loaded on demand, not in the main bundle); the npm package is
+`MIT AND GPL-2.0-only` (the SDK is MIT, the kernel and base system GPL-2.0): shipping it means shipping its notices and
+offering the kernel's source, as its THIRD-PARTY.md does.
+
+**Recommendation: no, not on the code page now.** What the owner does there is work on the base's repositories, which
+unkernel cannot reach; a phone scratch shell is not something the owner has asked for. Worth one look elsewhere: in Node
+it runs a command with `--no-net` and a mounted folder in a Linux of its own, whose loopback is its own, which is the
+isolation B-378 asks for (docs/design/B-378-T01.md, option B); npm and the test suites would run slowly on its
+interpreter. No code in NERV before the owner's OK.

@@ -7,10 +7,12 @@
   "status": "planned",
   "acceptance": [
     "The topology map matches live.js: each base placed from its ID, routes to the main base and the quieter mesh lines, Midori and its route lines, packets on heartbeats; reduced motion and a hidden page stop the motion",
-    "A test across the bases handler and the component"
+    "A test across the bases handler and the component",
+    "Owner 2026-12-15 in chat: \"bricks\" = this step waits for the Bricks part, with no NERV interim: the topology map is bricks:F-075-T01 (bx-topology-map). The map already built for this step is kept in commit 36de89511 on branch queue/nod (not merged); it is the reference for the Bricks part"
   ],
   "dependsOn": [
-    "F-130-T30"
+    "F-130-T30",
+    "bricks:F-075-T01"
   ],
   "resources": [
     "web/src/**",
@@ -46,6 +48,7 @@
     "baselineAgentHours": 2,
     "estimateAgentHours": 1.5
   },
+  "category": "code",
   "areas": [
     "old-dashboard-migration"
   ],
@@ -63,6 +66,10 @@
     {
       "pr": 1451,
       "note": "re-estimate 2026-12-10"
+    },
+    {
+      "pr": 1734,
+      "note": "recorded"
     }
   ]
 }

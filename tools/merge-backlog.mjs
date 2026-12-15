@@ -15,8 +15,14 @@ import { writeFileSync } from 'node:fs';
 const FILE = 'docs/BACKLOG.md';
 const stage = (n) => {
   try {
-    return execFileSync('git', ['show', `:${n}:${FILE}`], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
-  } catch {
+    // B-188: a ledger grows past Node's 1 MiB default; a read that still overflows fails, never reads as missing
+    return execFileSync('git', ['show', `:${n}:${FILE}`], {
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'ignore'],
+      maxBuffer: 256 * 1024 * 1024,
+    });
+  } catch (e) {
+    if (e.code === 'ENOBUFS') throw Error(`git show :${n}:${FILE}: the file is over 256 MiB, too large to read`);
     return null;
   }
 };

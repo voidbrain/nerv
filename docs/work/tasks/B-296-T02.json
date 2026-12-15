@@ -8,7 +8,8 @@
   "acceptance": [
     "A browser test committed failing first: at 1440 px every Now card in a row has the same height (the grid stretches them; the title clamps at two lines with the whole title in its tooltip), and the session line stays at the bottom",
     "Fixes the card side of F-164-T83 (implemented); STYLE-GUIDE Your turn cards line updated",
-    "2026-12-10, implemented (Queue A, 2026-12-10): a Now card's title clamps at two lines with the whole title in its tooltip, one height per row at 1440 px; test/workshop-turn-cards.browser.mjs committed first; STYLE-GUIDE updated; both browser tests and npm test green"
+    "2026-12-10, implemented (Queue A, 2026-12-10): a Now card's title clamps at two lines with the whole title in its tooltip, one height per row at 1440 px; test/workshop-turn-cards.browser.mjs committed first; STYLE-GUIDE updated; both browser tests and npm test green",
+    "2026-12-14, kept implemented (closing sweep): CI needed a rerun or had a failed run on #1434 (flake history, not proof)"
   ],
   "dependsOn": [],
   "resources": [

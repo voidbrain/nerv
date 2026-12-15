@@ -4,11 +4,12 @@
   "parent": "F-166",
   "title": "Projects: a column per harness opt-in, read from each project's .harness.json through the live index",
   "goal": "Projects: a column per harness opt-in, read from each project's .harness.json through the live index",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Split from F-166-T33 on 2026-12-11 (Queue A batch 14): Projects gains a column per harness opt-in (built views, JSON records, axe per route, entities, audit enforced, coverage enforced, pinned CI actions, work order and estimates) as marks with the name and what it does on hover; a missing one reads Not adopted, never blank (relates to F-166-T25 and F-166-T26)",
     "Needs the live index to serve the opt-ins: 🚦 Coordinator's project_health reads .harness.json for the version and reviews only (src/health.mjs), so a Coordinator step comes first (to record in the Coordinator's backlog: project_health gains each project's opt-ins)",
-    "Italian and English; axe; browser tests committed failing first"
+    "Italian and English; axe; browser tests committed failing first",
+    "2026-12-14, implemented: a mark column per harness opt-in from project_health harnessOptIns (✓ adopted, • off or not adopted, ? not served)"
   ],
   "dependsOn": [
     "coordinator:F-033-T35"
@@ -38,6 +39,10 @@
     {
       "pr": 1479,
       "note": "batch 14"
+    },
+    {
+      "pr": 1675,
+      "note": "implemented"
     }
   ],
   "relates": [

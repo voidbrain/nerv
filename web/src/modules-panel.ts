@@ -1,5 +1,6 @@
 import { Component, computed, inject, Injectable, signal } from '@angular/core';
 import type { ModuleRow } from '../../src/module-row.ts';
+import { formatDate } from '../../src/dates.ts';
 import { Language } from './language.ts';
 import { Session } from './session.ts';
 import { ThemeService } from './theme.ts';
@@ -75,6 +76,9 @@ export class Modules {
             <span class="state" [attr.data-on]="m.on">{{ state(m.on) }}</span>
             <span class="reach">{{ reach(m) }}</span>
             <span class="tools">{{ t().modTools }}: {{ m.tools }}</span>
+            @if (m.alertsReadAt; as at) {
+              <span class="tools">{{ t().modAlertsRead }}: {{ readAt(at) }}</span>
+            }
           </li>
         } @empty {
           <li class="meta">{{ modules.loaded() ? t().modNone : t().modLoading }}</li>
@@ -141,7 +145,8 @@ export class Modules {
 export class ModulesPanel {
   protected readonly modules = inject(Modules);
   private readonly theme = inject(ThemeService);
-  protected readonly t = inject(Language).t;
+  private readonly lang = inject(Language);
+  protected readonly t = this.lang.t;
   protected readonly eva = computed(() => this.theme.choice().theme === 'eva');
 
   constructor() {
@@ -155,6 +160,10 @@ export class ModulesPanel {
   protected state(on: boolean): string {
     const t = this.t();
     return this.eva() ? (on ? t.modOnEva : t.modOffEva) : on ? t.modOn : t.modOff;
+  }
+  /** F-122-T04: when NERV last read this producer's alerts. */
+  protected readAt(at: string): string {
+    return formatDate(at, this.lang.lang() === 'it' ? 'it' : 'en').full;
   }
   protected reach(m: ModuleRow): string {
     const t = this.t();

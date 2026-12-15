@@ -106,7 +106,12 @@ export function suggestRunners(
     maxAgeDays: number;
     now: string;
   },
-): { ok: true; runners: RunnerSuggestion[] } | { ok: false; message: string } {
+):
+  | { ok: true; runners: RunnerSuggestion[]; passed: number; cases: number }
+  | { ok: false; message: string; noRuns?: true } {
+  // F-185-T28: no coding-pack run at all for any model says so, so the menu item is disabled with that reason.
+  if (!input.entries.some((e) => e.pack === 'coding'))
+    return { ok: false, message: 'No Gauntlet runs yet on the coding pack.', noRuns: true };
   const [choice] = choosePilotModels({ ...input, pilots: [{ pilotId: 'coding', pack: 'coding' }] });
   if (!choice?.model || choice.passRate === null || !choice.finished)
     return { ok: false, message: `No runner to propose: ${choice?.reason ?? 'no evidence'}` };
@@ -114,5 +119,12 @@ export function suggestRunners(
     choice.route === 'local' ? 'opencode-local' : /^claude/i.test(choice.model) ? 'claude' : null;
   if (!runner) return { ok: false, message: `${choice.model} passes the coding pack, but no runner runs it.` };
   const evidence = `coding pack: ${choice.model} ${choice.passRate.toFixed(2)}, ${choice.finished.slice(0, 10)}, pilot-choice table; the same for every step until steps carry a tier`;
-  return { ok: true, runners: refs.map((ref) => ({ ref, runner, evidence })) };
+  // F-185-T28: the winner's fresh coding cases, as the selector counted them, for the menu's n/m.
+  const digest = input.candidates.find((c) => c.model === choice.model && c.route === choice.route)?.digest;
+  const cutoff = Date.parse(input.now) - input.maxAgeDays * 86_400_000;
+  const fresh = input.entries.filter(
+    (e) => e.pack === 'coding' && e.modelDigest === digest && Date.parse(e.finished) >= cutoff,
+  );
+  const passed = fresh.filter((e) => e.status === 'passed').length;
+  return { ok: true, runners: refs.map((ref) => ({ ref, runner, evidence })), passed, cases: fresh.length };
 }

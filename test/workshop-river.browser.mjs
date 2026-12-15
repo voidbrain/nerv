@@ -138,6 +138,9 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           ),
           // One waits on step 1, so a later batch takes it.
           node(30, { state: 'locked', dependsOn: ['alpha:F-001-T01'] }),
+          // F-170-T15: two steps the owner drafted for the night queue: one hour a night, so tonight and tomorrow night.
+          node(60),
+          node(61),
           // B-334-T01: merged, only its closing left, in queue 2's planned batch by the order: left out of it.
           node(50, { status: 'implemented', remainingHours: 0, placement: 15.5 }),
           { ...node(40), title: 'Invented owner check', ownerKind: 'check', ownerHours: 0.25, agentHours: 0 },
@@ -161,7 +164,10 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
       cli('freeze', ...Array.from({ length: 10 }, (_, i) => `alpha:${id(i + 1)}`));
       cli('done', `alpha:${id(1)}`, '--pr', '9');
       const store = new Store(databasePath(home), undefined, { home });
-      store.forecastSettings().save({ queues: 2, hoursPerDay: 4, night: { hours: 3, model: 'local' } });
+      store.forecastSettings().save({ queues: 2, hoursPerDay: 4 });
+      store.queues().setNight(3, { runner: 'claude', from: '23:00', to: '00:00' });
+      store.queues().addDraft(3, `alpha:${id(60)}`);
+      store.queues().addDraft(3, `alpha:${id(61)}`);
       Object.assign(store, {
         liveIndexGraph: () => ({ state: 'ready', screen: 'http://127.0.0.1/', snapshot, unknown, graph }),
       });
