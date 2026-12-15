@@ -123,7 +123,7 @@ function sessionTime(start: string, minutes: number): { start: string; end: stri
       </details>
       <details class="tl-sec" data-testid="tl-sec-calendar" open>
       <summary class="tl-h">{{ t().tlCalendar }}</summary>
-      <!-- F-170-T15: night queues, each one of the numbered queues with its runner, model (a pick list) and From/To.
+      <!-- Night queues: each one of the numbered queues with its runner, model (a pick list) and From/To.
            Saved at once in NERV's queue state; a night's steps come from its batch and draft, never the forecast. -->
       <fieldset class="tl-week" data-testid="tl-nights">
         <legend>{{ t().tlNight }}</legend>
