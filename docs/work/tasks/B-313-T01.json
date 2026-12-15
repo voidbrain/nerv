@@ -4,11 +4,13 @@
   "parent": "B-313",
   "title": "Find what the second Italian menu item overlaps at 390 px on macOS and fix the menu's layout (test failing first)",
   "goal": "Find what the second Italian menu item overlaps at 390 px on macOS and fix the menu's layout (test failing first)",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "The card menu's items never overlap at 390 px in either language on macOS and on Linux; the browser test passes in both on a Mac; a test that fails without the fix first",
     "2026-12-10 (queue 1, batch 12), cause found, fix in Bricks: the card menu is a Bricks bx-menu, position: fixed with no width, so opened at x ≈ 223 on a 390 px page it shrinks to 160 px and \"Dai priorità a questo\" wraps to two lines on macOS fonts (one line on Linux); axe then leaves the wrapped item undecided (partially overlaps other elements). With .bx-menu { inline-size: max-content } injected into the page, the Italian case passes on a Mac. NERV cannot restyle inside a Bricks component, so the fix is 🧱 bricks:B-027-T01 (recorded in bricks#230); this step then needs only NERV on the release that carries it, with test/workshop-card-menu.browser.mjs (it) on a Mac as the failing test. Skipped until then.",
-    "2026-12-11 (main session): since NERV#1482 (batch 17: queue and macro-area marks on cards) the Italian card menu at 390 px fails axe on Linux CI too (item 2 overlaps); the fix is 🧱 Bricks:B-027-T01 (bricks#236), unreleased: #1482 waits for the Bricks 0.22.0 release (owner OK asked) and the bump in NERV"
+    "2026-12-11 (main session): since NERV#1482 (batch 17: queue and macro-area marks on cards) the Italian card menu at 390 px fails axe on Linux CI too (item 2 overlaps); the fix is 🧱 Bricks:B-027-T01 (bricks#236), unreleased: #1482 waits for the Bricks 0.22.0 release (owner OK asked) and the bump in NERV",
+    "2026-12-14 (area 8 agent): fixed on main by the Bricks bump (NERV now pins ^0.33.0, which carries bricks:B-027-T01: bx-menu keeps inline-size: max-content, min 160 px, max 100vw - 16 px). On a Mac, npm run build then node --test test/workshop-card-menu.browser.mjs passes en and it. The test now also asserts, at 390 px, every menu label on one line and each item clear of the one above; with the menu forced back to a narrow width (an injected [role=menu] max-inline-size: 120px) the it case fails, en passes, as the bug did",
+    "2026-12-15 (Queue RED, #1710): merged main (this step's prs kept both #1665 and #1710); browser-extended's group F budget is fixed on main by #1701."
   ],
   "dependsOn": [
     "bricks:B-027-T01"
@@ -46,6 +48,14 @@
     {
       "pr": 1482,
       "note": "fails on Linux too; waits for Bricks 0.22.0"
+    },
+    {
+      "pr": 1665,
+      "note": "recorded"
+    },
+    {
+      "pr": 1710,
+      "note": "recorded"
     }
   ],
   "areas": [

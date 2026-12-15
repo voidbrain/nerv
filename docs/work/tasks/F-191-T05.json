@@ -4,10 +4,11 @@
   "parent": "F-191",
   "title": "PR state read for the PR buttons: pure parser, gh reader, read route",
   "goal": "PR state read for the PR buttons: pure parser, gh reader, read route",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Split from F-191-T02 (docs/design/F-191-T02.md, build part 1; adopted by the owner 2026-12-11): GET /api/github/pr?repo=&pr= (dashboard session) from gh pr view --json state,isDraft,isCrossRepository,mergeable,mergeStateStatus,headRefOid,statusCheckRollup, cached 30 s; the parsing pure TypeScript in src/ with table tests; repo must be a solution repository and in the coding allowlist; tests committed failing first",
-    "2026-12-12 (closing sweep #1536): kept implemented: main CI run 48825724034 on the merge commit of #1505 (59c42c3e5) did not pass (native-macos cancelled, the rest skipped) and was not rerun"
+    "2026-12-12 (closing sweep #1536): kept implemented: main CI run 48825724034 on the merge commit of #1505 (59c42c3e5) did not pass (native-macos cancelled, the rest skipped) and was not rerun",
+    "2026-12-14, closed (closing sweep, supersedes the 2026-12-12 keep): #1498 and #1505 merged with every PR check green; test/pr-state.test.ts (parser table tests) is in the CI suite and GET /api/github/pr is on main (src/server.ts) and in the live ~/.nerv-app install; main CI green since (the cancelled native-macos run on the merge commit was a runner cancellation)"
   ],
   "dependsOn": [],
   "resources": [
@@ -25,10 +26,10 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "1.5 h agent",
-    "basis": "Estimated 2026-12-11 at agent speed. Not a measurement.",
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-11 at agent speed. Not a measurement. Closed 2026-12-14.",
     "reviewed": "2026-12-11",
-    "agentHours": 1.5
+    "agentHours": 0
   },
   "category": "code",
   "prs": [
@@ -43,6 +44,10 @@
     {
       "pr": 1536,
       "note": "closing sweep: kept"
+    },
+    {
+      "pr": 1705,
+      "note": "closing sweep"
     }
   ]
 }
