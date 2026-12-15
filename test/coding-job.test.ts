@@ -3,10 +3,12 @@ import { execFileSync } from 'node:child_process';
 import {
   chmodSync,
   existsSync,
+  lstatSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
   rmSync,
+  statSync,
   symlinkSync,
   writeFileSync,
 } from 'node:fs';
@@ -946,5 +948,111 @@ describe("B-392 design review: NERV refuses a job's object folder or HEAD it can
     assert.equal(result.status, 'failed');
     assert.match(result.testResult.summary, /agent broke/);
     assert.match(result.testResult.summary, /object folder/);
+  });
+});
+
+// The joins of #1661 (B-376, B-392) with main's B-389 and B-312: each across both sides, in a real repository.
+describe("B-376 joins: the shared-config check, the job's commits and the PR cleanup together", () => {
+  const commitInJob = (worktreePath: string) => {
+    const env = { ...process.env, ...jobGitEnv(worktreePath) };
+    writeFileSync(join(worktreePath, 'index.ts'), 'export const value = 2;\n');
+    execFileSync('git', ['add', 'index.ts'], { cwd: worktreePath, env });
+    execFileSync('git', ['commit', '-q', '-m', 'Change'], { cwd: worktreePath, env });
+  };
+
+  it('a failed run that changed the config: its commits are taken, the config is put back by rename, config error first', async () => {
+    const repoPath = makeRepo();
+    const config = join(repoPath, '.git', 'config');
+    const before = readFileSync(config, 'utf8');
+    let inode = 0;
+    const result = await runCodingJobInWorktree(
+      { repoId: 'sample', jobId: 'join-a', prompt: 'Change' },
+      [{ id: 'sample', localPath: repoPath, defaultBranch: 'main' }],
+      async (worktreePath) => {
+        commitInJob(worktreePath);
+        // Written in place, as an unsandboxed agent can: the same file, so a rename shows as a new inode.
+        writeFileSync(config, `${before}[core]\n\tfsmonitor = /nowhere/planted\n`);
+        inode = statSync(config).ino;
+        throw new Error('agent broke');
+      },
+    );
+    const git = (...args: string[]) => execFileSync('git', ['-C', repoPath, ...args], { encoding: 'utf8' }).trim();
+    assert.equal(result.status, 'failed');
+    assert.match(result.testResult.summary, /^The job changed the repository's shared Git config/);
+    assert.equal(readFileSync(config, 'utf8'), before, 'the config is as it was');
+    assert.notEqual(statSync(config).ino, inode, 'put back by renaming a new file, not written in place');
+    assert.equal(git('log', '-1', '--format=%s', 'coding/join-a'), 'Change', "the failed run's commit is taken");
+  });
+
+  it('a failed run that changed the config and whose commits NERV refuses: the config error comes first', async () => {
+    const repoPath = makeRepo();
+    const config = join(repoPath, '.git', 'config');
+    const before = readFileSync(config, 'utf8');
+    const result = await runCodingJobInWorktree(
+      { repoId: 'sample', jobId: 'join-a2', prompt: 'Change' },
+      [{ id: 'sample', localPath: repoPath, defaultBranch: 'main' }],
+      async (worktreePath) => {
+        writeFileSync(config, `${before}[core]\n\tfsmonitor = /nowhere/planted\n`);
+        symlinkSync('/etc', join(jobGitEnv(worktreePath).GIT_OBJECT_DIRECTORY!, 'ab'));
+        throw new Error('agent broke');
+      },
+    );
+    assert.equal(result.status, 'failed');
+    assert.match(result.testResult.summary, /^The job changed the repository's shared Git config.*; .*object folder/s);
+    assert.equal(readFileSync(config, 'utf8'), before);
+  });
+
+  it(
+    'a .git/config the job replaced with a link is replaced, never written through',
+    { skip: process.platform === 'win32' },
+    async () => {
+      const repoPath = makeRepo();
+      const config = join(repoPath, '.git', 'config');
+      const before = readFileSync(config, 'utf8');
+      const target = join(repoPath, '..', 'elsewhere.txt');
+      writeFileSync(target, 'not the config\n');
+      const result = await runCodingJobInWorktree(
+        { repoId: 'sample', jobId: 'join-b', prompt: 'Change' },
+        [{ id: 'sample', localPath: repoPath, defaultBranch: 'main' }],
+        async () => {
+          rmSync(config);
+          symlinkSync(target, config);
+          return { testPassed: true, testSummary: 'ok', tokens: 0, costUsd: 0 };
+        },
+      );
+      assert.equal(result.status, 'failed');
+      assert.match(result.testResult.summary, /shared Git config/);
+      assert.equal(readFileSync(target, 'utf8'), 'not the config\n', 'the link target is untouched');
+      assert.equal(lstatSync(config).isSymbolicLink(), false, 'the link is gone');
+      assert.equal(readFileSync(config, 'utf8'), before);
+    },
+  );
+
+  it('B-312 cleanup runs from the repository checkout: the branch is deleted even with the job worktree gone', async () => {
+    const { repoPath, remotePath } = makeRepoWithBareRemote();
+    const job = await runCodingJobInWorktree(
+      { repoId: 'sample', jobId: 'join-d', prompt: 'Change' },
+      [{ id: 'sample', localPath: repoPath, defaultBranch: 'main' }],
+      async (worktreePath) => {
+        commitInJob(worktreePath);
+        return { testPassed: true, testSummary: 'ok', tokens: 0, costUsd: 0 };
+      },
+    );
+    const onRemote = () =>
+      execFileSync('git', ['-C', remotePath, 'branch', '--list', job.branch], { encoding: 'utf8' }).trim() !== '';
+    assert.throws(
+      () =>
+        pushBranchAndOpenPr(
+          { worktreePath: job.worktreePath, branch: job.branch, baseBranch: 'main', title: 'Change' },
+          () => {
+            assert.equal(onRemote(), true, 'pushed before the opener ran');
+            // A job worktree NERV cannot run git in: the cleanup must not need it.
+            rmSync(job.worktreePath, { recursive: true, force: true });
+            throw new Error('invented opener failure');
+          },
+        ),
+      /invented opener failure/,
+    );
+    assert.equal(onRemote(), false, 'the pushed branch is gone from the remote');
   });
 });
