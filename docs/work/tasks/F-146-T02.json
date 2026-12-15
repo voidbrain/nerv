@@ -50,5 +50,11 @@
   "category": "code",
   "areas": [
     "fpv"
+  ],
+  "prs": [
+    {
+      "pr": 1764,
+      "note": "recorded"
+    }
   ]
 }
