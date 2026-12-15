@@ -40,5 +40,12 @@
   ],
   "areas": [
     "assistant-skills"
+  ],
+  "relates": [
+    {
+      "step": "F-234-T03",
+      "kind": "distinct",
+      "why": "T03 builds the MCP App pages in chat and the quick commands; T04 checks those pages afterwards in a Gauntlet or browser run."
+    }
   ]
 }
