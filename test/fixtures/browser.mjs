@@ -4,6 +4,12 @@ import {existsSync,mkdtempSync,rmSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import WebSocket from 'ws';
+// B-419: the server's header usage rings read the harness work-usage store; a browser test never reads this machine's
+// own (an owner's snapshots made the rings appear and the dashboard axe passes fail on the Mac only). A test that wants
+// rings passes its own `usageStore`.
+const usageStore=mkdtempSync(join(tmpdir(),'nerv-browser-usage-'));
+process.env.NERV_WORK_USAGE_STORE=usageStore;
+process.once('exit',()=>rmSync(usageStore,{recursive:true,force:true}));
 export async function browser(work){
  const chrome=process.env.CHROME_BIN||['/usr/bin/google-chrome','/usr/bin/chromium','/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'].find(existsSync);
  if(!chrome)throw Error('Chrome/Chromium required');

@@ -85,6 +85,8 @@ describe('F-224 a finished job proposes its own Open PR card', () => {
     assert.equal(all[0]!.args.baseBranch, 'main');
     assert.equal(all[0]!.args.title, `F-001-T01: coding job ${jobId}`);
     assert.match(all[0]!.args.diffSummary, /b-.*\.txt/, 'the card shows the committed files');
+    // F-191-T19: the card names the commit its diff describes, read from the repository's own checkout.
+    assert.equal(all[0]!.args.head, git(repo, 'rev-parse', `coding/${jobId}`).trim());
     assert.equal(git(repo, 'branch', '-r').trim(), '', 'no push happened');
   });
 

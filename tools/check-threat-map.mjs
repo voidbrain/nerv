@@ -1,6 +1,6 @@
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, realpathSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { pathToFileURL } from 'node:url';
+import { fileURLToPath } from 'node:url';
 
 const DEFAULT_DOC_PATH = 'docs/security/agentic-threats.md';
 const RISK_ROW_RE = /^\|\s*((?:ASI|LLM|MCP)\d+)\s*\|/;
@@ -163,10 +163,14 @@ export function checkThreatMap(options = {}) {
   };
 }
 
-if (
-  process.argv[1] &&
-  import.meta.url === pathToFileURL(resolve(process.argv[1])).href
-) {
+const direct = (() => {
+  try {
+    return realpathSync(fileURLToPath(import.meta.url)) === realpathSync(process.argv[1] ?? '');
+  } catch {
+    return false;
+  }
+})();
+if (direct) {
   const result = checkThreatMap();
   if (!result.ok) {
     console.error('Threat map check failed:');
