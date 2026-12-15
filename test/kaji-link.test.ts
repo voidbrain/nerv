@@ -39,9 +39,12 @@ async function until(check: () => Promise<boolean> | boolean, ms = process.platf
     await wait(25);
   }
 }
-/** B-268: wait for two linked bases to have heard each other. */
-async function heardAfterHeartbeats(_links: KajiLink[], check: () => Promise<boolean> | boolean) {
-  await until(check);
+/** B-268: wait for linked bases to have heard each other by heartbeat rounds, not by wall time. Under load a round may
+ * fail (a slow store, a refused connection) and the next tick is a full interval away (60 s in some tests), so a 6 s
+ * poll timed out with no round left to run. Each round is bounded by the link's own request timeout. */
+async function heardAfterHeartbeats(links: KajiLink[], check: () => Promise<boolean> | boolean, rounds = 5) {
+  for (let i = 0; i < rounds && !(await check()); i++) for (const link of links) await link.heartbeat();
+  assert.ok(await check(), `not heard after ${rounds} heartbeat rounds`);
 }
 const freePort = async () => {
   const s = createServer();
@@ -287,7 +290,7 @@ test('two bases over the link: heartbeats mark each other online, last-seen merg
   try {
     await la.start(200);
     await lb.start(200);
-    await until(() => !!ra.lastSeen()['NERV-02'] && !!rb.lastSeen()['NERV-01']);
+    await heardAfterHeartbeats([la, lb], () => !!ra.lastSeen()['NERV-02'] && !!rb.lastSeen()['NERV-01']);
     assert.ok(logs.some((l) => /NERV-01 Kaji: listening on 127\.0\.0\.1:/.test(l)));
     // A new base enrolled on the main base reaches the other base by itself, verified against its own pinned root.
     ra.add(rec({ kind: 'enrol', baseId: 'NERV-03', name: 'Bethany', publicKey: C.publicKey, address: '127.0.0.1:9' }));
@@ -863,7 +866,7 @@ test('F-107-T02: heartbeats report validated reachable peers across two KajiLink
   try {
     await linkA.start(60_000);
     await linkB.start(60_000);
-    await until(() => heardOnB.has('NERV-01'));
+    await heardAfterHeartbeats([linkA, linkB], () => heardOnB.has('NERV-01'));
     // Second round carries each side's updated ownReachable list.
     await linkA.heartbeat();
     await linkB.heartbeat();
