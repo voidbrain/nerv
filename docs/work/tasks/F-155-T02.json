@@ -48,5 +48,11 @@
   "category": "code",
   "areas": [
     "models-and-pilots"
+  ],
+  "prs": [
+    {
+      "pr": 923,
+      "note": "found from git log by B-370-T01"
+    }
   ]
 }

@@ -115,8 +115,8 @@ function page(origin: string, caches: ReturnType<typeof cacheStorage>, shown: ()
   return { replaced, visible: () => listeners.get('visibilitychange')?.() };
 }
 
-async function setup() {
-  const push = await fakePushService(201);
+async function setup(pushReplyMs = 0) {
+  const push = await fakePushService(201, pushReplyMs);
   const store = new Store(':memory:');
   store.savePushSubscription(push.subscription);
   const server = makeServer(store, TOKEN);
@@ -135,6 +135,8 @@ async function setup() {
       store.tick();
       await until(() => push.received.length === before + 1);
       const id = store.inboxPage(0, 20).items.find((i) => i.message.includes(title))!.id;
+      // B-281: the send is recorded once the push service has answered; wait for the record, not the service's count.
+      await until(() => store.deliveryState(id).push?.state === 'sent');
       return { id, payload: push.received.at(-1)! };
     },
     state: (id: string) => store.deliveryState(id).push?.state,
@@ -147,7 +149,9 @@ async function setup() {
 }
 
 test('B-170: iOS drops the worker request: the page the tap opened reports the receipt, once', async () => {
-  const t = await setup();
+  // B-281: the push service counts the push before it answers, and the send is recorded only after the answer; a
+  // loaded host widens that gap, so the push service answers late here.
+  const t = await setup(300);
   try {
     const { id, payload } = await t.due('Bere acqua');
     const phone = worker(t.origin, t.caches);

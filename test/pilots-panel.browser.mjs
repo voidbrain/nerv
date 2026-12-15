@@ -90,6 +90,19 @@ test('F-130-T29 join: pilots, who is thinking and the tools read the service', {
         await evaluate(`${pilots}.querySelector('[data-pilot="ada"]').innerText`),
         /THINKING[\s\S]*PROD[\s\S]*notes · small:1b · pinned/,
       );
+      // F-109-T04: every card shows the one neutral silhouette, loaded, at the same size, before the call name (bx-avatar loads it lazily: in view).
+      await evaluate(`${pilots}.scrollIntoView()`);
+      await until(
+        `[...${pilots}.querySelectorAll('.pilot')].filter((c) => c.offsetParent).every((c) => { const i = c.querySelector('bx-avatar img'); return i && i.complete && i.naturalWidth > 0; })`,
+        5000,
+      );
+      const avatars = await evaluate(
+        `JSON.stringify([...${pilots}.querySelectorAll('.pilot')].filter((c) => c.offsetParent).map((c) => { const i = c.querySelector('bx-avatar img'); const r = i.getBoundingClientRect(); return [new URL(i.src).pathname, r.width, r.height, i.alt]; }))`,
+      );
+      assert.deepEqual(JSON.parse(avatars), [
+        ['/pilots/silhouette.svg', 30, 30, ''],
+        ['/pilots/silhouette.svg', 30, 30, ''],
+      ]);
 
       // Tools: granted, suspended with Grant again, NERV's own folded.
       await until(`!!${tools}.querySelector('[data-tool="notes.read"]')`, 10000);
