@@ -2,7 +2,7 @@
 // live service runs on macOS, so CI runs them on the native-macos job (native.yml, B-272), and a skip there is a
 // failure: a skipped confinement test proves nothing. test/macos-node-tests.test.mjs keeps this list complete.
 import { spawnSync } from 'node:child_process';
-import { resolve } from 'node:path';
+import { realpathSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 export const MACOS_NODE_TESTS = [
@@ -47,7 +47,14 @@ export function verdict(tap) {
   return { ok: true, why: `${tests} passed` };
 }
 
-if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+const direct = (() => {
+  try {
+    return realpathSync(fileURLToPath(import.meta.url)) === realpathSync(process.argv[1] ?? '');
+  } catch {
+    return false;
+  }
+})();
+if (direct) {
   if (process.platform !== 'darwin') {
     console.error('macos-node-tests: run on macOS; these tests skip elsewhere');
     process.exit(1);
