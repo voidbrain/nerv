@@ -211,6 +211,19 @@ test('F-130-T26: the away debrief counts what ended since the visit, newest firs
   assert.match(awayDebrief([], since, 0, new Map(), 'it').summary, /^Dalla tua ultima visita: 0 fatte/);
 });
 
+test('F-130-T26 review: an ended sortie says its outcome in words, not by colour alone', () => {
+  const rows = (language: 'en' | 'it') =>
+    awayDebrief(
+      [row(A, 'done', 2_000), row(B, 'failed', 3_000), row('eeee', 'stood-down', 4_000)],
+      1_000,
+      0,
+      new Map(),
+      language,
+    ).rows.map((r) => r.said);
+  assert.deepEqual(rows('en'), ['stopped', 'failed', 'done']);
+  assert.deepEqual(rows('it'), ['fermata', 'fallita', 'fatta']);
+});
+
 test('F-130-T26: Mark as read reads the reminders delivered after the visit', () => {
   assert.deepEqual(
     seenIds(
