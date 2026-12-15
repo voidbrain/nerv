@@ -4,10 +4,11 @@
   "parent": "F-198",
   "title": "Group by macro-area in Kanban rows, the Treemap and the Tree",
   "goal": "Group by macro-area in Kanban rows, the Treemap and the Tree",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Owner 2026-12-09: macro-areas \"neither in most steps pages\": Kanban rows, the Treemap and the Tree (F-197-T01) offer macro-area as a grouping beside project and area",
-    "Italian and English; axe; a browser test committed failing first"
+    "Italian and English; axe; a browser test committed failing first",
+    "2026-12-15 (Queue W2, branch queue/w2-1215, no PR yet: PR freeze), implemented: tests committed failing first (3c0d79752: test/workshop-layouts.test.ts, test/workshop-tree.test.ts, test/workshop-macro-group.browser.mjs). Kanban Rows gains Macro-area; the Treemap and the Tree gain a Group by choice (Project, the default, or Macro-area), kept with the layout on this device. By macro-area the Treemap opens macro-area > project > area > record > step (its crumbs name the macro-area) and the Tree starts from the macro-areas (keys under a macro-area end in :@<macro-area>, so a project under two opens on its own in each); a step with none stands under Unmapped / Senza macro-area; a macro-area box takes no project or area colour, and by Category its steps' most common one. Browser test passed in English and Italian with axe clean in Kanban, Treemap and Tree (local Chrome, 2026-12-15) after one test fix (18803577f: the Kanban check reads the row head's name span, not its fold button's label; the requirement unchanged). Not done: the owner's look on the live Workshop"
   ],
   "dependsOn": [
     "F-198-T01",
@@ -44,6 +45,10 @@
     {
       "pr": 1451,
       "note": "re-estimate 2026-12-10"
+    },
+    {
+      "pr": 1736,
+      "note": "recorded"
     }
   ],
   "areas": [

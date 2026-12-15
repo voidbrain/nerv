@@ -4,9 +4,10 @@
   "parent": "F-191",
   "title": "Land on the phone by a swipe on the Land card, a tap on Approve as the other way",
   "goal": "Land on the phone by a swipe on the Land card, a tap on Approve as the other way",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
-    "Split from F-191-T02 (docs/design/F-191-T02.md, build part 6; owner 2026-12-09 'swipe', kept 2026-12-11 with a tap on Approve as the other way): the Land card on a phone uses 🧱 Bricks bx-swipe-confirm (bricks:F-046-T01) with its tap fallback; Italian and English; a browser test at 390 px with axe committed failing first; adopts the Bricks release that carries it"
+    "Split from F-191-T02 (docs/design/F-191-T02.md, build part 6; owner 2026-12-09 'swipe', kept 2026-12-11 with a tap on Approve as the other way): the Land card on a phone uses 🧱 Bricks bx-swipe-confirm (bricks:F-046-T01) with its tap fallback; Italian and English; a browser test at 390 px with axe committed failing first; adopts the Bricks release that carries it",
+    "2026-12-15 (Queue W2, branch queue/w2-1215, no PR yet: PR freeze), implemented: tests committed failing first (5b46803f2: test/needs-view.test.ts, test/needs-land-swipe.browser.mjs). A github.land_pr card carries its PR (needs-view land); up to 640 px the needs panel shows 🧱 Bricks bx-swipe-confirm (Land #12 / Integra #12, hint Swipe to land / Scorri per integrare), whose button is the tap, in place of Approve once; a wide screen keeps Approve once. NERV already uses Bricks 0.33.0, which carries the part (bricks:F-046-T01). Browser test at 390 and 1440 px passed in English and Italian with axe clean, and the tap approves the card through the service (local Chrome, 2026-12-15); test/needs-panel.browser.mjs still passes. The drag itself is tested in Bricks, not here. Not done: the owner's swipe on a real phone"
   ],
   "dependsOn": [
     "F-191-T07",
@@ -37,6 +38,10 @@
     {
       "pr": 1498,
       "note": "Queue B batch 7"
+    },
+    {
+      "pr": 1736,
+      "note": "recorded"
     }
   ],
   "areas": [
