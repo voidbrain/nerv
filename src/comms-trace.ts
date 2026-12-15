@@ -189,9 +189,8 @@ function lineOf(kind: string, p: Payload, language: CommsLanguage): [string, str
  * granted step of its sortie produced, as live.js.
  */
 export function traceLines(events: readonly TraceEvent[], language: CommsLanguage): TraceLine[] {
-  const ordered = [...events].sort((a, b) =>
-    a.sortieId === b.sortieId ? a.sequence - b.sequence : a.sortieId < b.sortieId ? -1 : 1,
-  );
+  // The ledger's event sequence is one count for every sortie: lines at the same moment keep the order they happened.
+  const ordered = [...events].sort((a, b) => a.sequence - b.sequence);
   const checklists = new Map<string, TraceSurface>();
   const lines: TraceLine[] = [];
   for (const e of ordered) {
