@@ -592,4 +592,55 @@ describe('F-221-T01 review: what the job’s own end says comes first', () => {
     await h.supervisor.saved();
     assert.equal(h.cards.length, 2);
   });
+
+  it('a settings save with the same queue count asks again while a queue is Stuck, and only then', async () => {
+    const h = harness({ queues: 1 });
+    h.queues.freeze(2, [B1]);
+    h.settings.queues = 2;
+    await approved(h);
+    const before = h.cards.length;
+    // Runtime.queuesSaved(false): the page saved the same count.
+    await h.supervisor.settingsSaved(false);
+    assert.equal(h.cards.length, before, 'nothing Stuck: an unchanged count is no queue-count save');
+    h.endJob('job-1', 'failed', 'setup: claude is not installed or not on PATH (claude)', { cause: 'runner-missing' });
+    await h.supervisor.tick();
+    assert.equal(h.status(1).state, 'stuck');
+    await h.supervisor.settingsSaved(false);
+    assert.equal(h.cards.length, before + 1);
+    assert.equal(h.cards.at(-1)!.args.queue, 1);
+  });
+});
+
+describe('F-221-T01 queue_jobs columns added in place', () => {
+  it('an old queue_jobs table keeps its rows; the new columns are null; building twice changes nothing', () => {
+    const db = new DatabaseSync(':memory:');
+    db.exec(
+      'CREATE TABLE queue_jobs(queue INTEGER NOT NULL, batch INTEGER NOT NULL, step TEXT NOT NULL, ' +
+        "job_id TEXT PRIMARY KEY, runner TEXT NOT NULL, model TEXT NOT NULL, state TEXT NOT NULL CHECK(state IN ('running','ended','failed','interrupted')), " +
+        'round INTEGER NOT NULL, reason TEXT, started TEXT NOT NULL, ended TEXT)',
+    );
+    db.prepare(
+      "INSERT INTO queue_jobs VALUES(1, 1, ?, 'job-old', 'claude', 'default', 'failed', 1, 'claude exit 1: invented', '2030-01-08T09:00:00.000Z', '2030-01-08T09:10:00.000Z')",
+    ).run(A1);
+    new QueueStore(db);
+    const grants = new QueueStore(db).grants;
+    const [row] = grants.jobs(1, 1);
+    assert.deepEqual(
+      [row!.jobId, row!.state, row!.reason, row!.cause, row!.resetAt, row!.notified],
+      ['job-old', 'failed', 'claude exit 1: invented', null, null, null],
+    );
+  });
+
+  it('a row from before the cause column whose reason says cancelled is a stop, never retried', async () => {
+    const h = harness({ queues: 1 });
+    h.queues.freeze(1, [A1]);
+    await h.supervisor.tick();
+    h.approve(0);
+    await h.supervisor.tick();
+    h.endJob('job-1', 'failed', 'cancelled: Cancelled before completion');
+    await h.supervisor.tick();
+    await h.supervisor.tick();
+    assert.equal(h.starts.length, 1);
+    assert.equal(h.notes.length, 0);
+  });
 });
