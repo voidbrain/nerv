@@ -42,5 +42,11 @@
     "basis": "Estimated 2026-12-14 at agent speed from the B-378-T01 design. Not a measurement.",
     "reviewed": "2026-12-14",
     "agentHours": 0
-  }
+  },
+  "prs": [
+    {
+      "pr": 1758,
+      "note": "recorded"
+    }
+  ]
 }
