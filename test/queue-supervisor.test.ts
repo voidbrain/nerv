@@ -11,6 +11,7 @@ import { DEFAULT_QUEUE_RUNNER, type QueueRun } from '../src/queue-runs.ts';
 import { approveStartBatch, QUEUE_PROMPT, type StartBatchCard } from '../src/queue-start.ts';
 import { QueueStore } from '../src/queue-store.ts';
 import { QueueSupervisor, type StartStepReply } from '../src/queue-supervisor.ts';
+import type { AllowanceSnapshot } from '../src/usage-allowance.ts';
 
 const node = (id: string, extra: Partial<WorkGraphNode> = {}): WorkGraphNode =>
   ({
@@ -49,6 +50,7 @@ function harness(
     runs?: QueueRun[];
     language?: 'en' | 'it';
     note?: (ref: string) => string | undefined;
+    allowances?: AllowanceSnapshot[];
   } = {},
 ) {
   const db = new DatabaseSync(':memory:');
@@ -69,7 +71,8 @@ function harness(
       return { approvalId: id, outcome: 'approval', reason: 'Pattern Blue always needs the owner.' };
     },
   };
-  const starts: { queue: number; batch: number; step: string; approval: string }[] = [];
+  const starts: { queue: number; batch: number; step: string; approval: string; retry?: boolean }[] = [];
+  const notes: string[] = [];
   let startFails: string | null = null;
   const nodes = options.nodes ?? [node(A1), node(A2), node(B1), node(B2)];
   const supervisor = new QueueSupervisor({
@@ -85,15 +88,21 @@ function harness(
     act: (action) => fakes.act(action),
     startStep: async (p): Promise<StartStepReply> => {
       starts.push(p);
-      if (startFails) return { state: 'failed', reason: startFails };
       const grant = queues.grants.get(p.queue, p.batch)!;
       const card = cards.find((c) => c.id === p.approval)!.args;
       const entry = card.steps.find((s) => s.step === p.step)!;
       const jobId = `job-${starts.length}`;
       const claim = queues.grants.claimJob({ ...p, runner: entry.runner, model: entry.model, round: grant.round });
+      // As queue.startStep does: a start that throws leaves a failed row with the reason.
+      if (startFails) {
+        queues.grants.endJob(claim, 'failed', startFails);
+        return { state: 'failed', reason: startFails };
+      }
       queues.grants.setJobId(claim, jobId);
       return { state: 'running', jobId };
     },
+    notify: (message) => notes.push(message),
+    allowances: () => options.allowances ?? [],
     now: () => clock,
   });
   const approve = (i: number) =>
@@ -102,8 +111,8 @@ function harness(
       cards[i]!.args as unknown as Record<string, unknown>,
       cards[i]!.id,
     );
-  const endJob = (jobId: string, state: 'ended' | 'failed' = 'ended') =>
-    queues.grants.endJob(jobId, state, 'invented outcome');
+  const endJob = (jobId: string, state: 'ended' | 'failed' = 'ended', reason = 'invented outcome') =>
+    queues.grants.endJob(jobId, state, reason, clock);
   return {
     db,
     queues,
@@ -112,6 +121,7 @@ function harness(
     decisions,
     fakes,
     starts,
+    notes,
     supervisor,
     approve,
     endJob,
@@ -276,7 +286,8 @@ describe('F-185-T04 QueueSupervisor: starting steps', () => {
     await h.supervisor.tick();
     h.approve(0);
     await h.supervisor.tick();
-    h.endJob('job-1', 'failed');
+    // F-221-T01 changed this deliberately: a failed job is retried once (below); a job that ended is not.
+    h.endJob('job-1');
     await h.supervisor.tick();
     await h.supervisor.tick();
     assert.equal(h.starts.length, 1);
@@ -403,5 +414,84 @@ describe('F-185-T04 QueueSupervisor: starting steps', () => {
       runner: 'opencode-local',
       model: 'gemma4:26b',
     });
+  });
+});
+
+describe('F-221-T01 QueueSupervisor: run failures (F-164-T92)', () => {
+  const approved = async (h: ReturnType<typeof harness>, steps = [A1, A2]) => {
+    h.queues.freeze(1, steps);
+    await h.supervisor.tick();
+    h.approve(0);
+    await h.supervisor.tick();
+  };
+
+  it('a runner that cannot start makes the queue Stuck, keeps its step open and tells the inbox once', async () => {
+    const h = harness({ queues: 1 });
+    await approved(h);
+    h.endJob('job-1', 'failed', 'setup: claude is not installed or not on PATH (claude)');
+    for (let i = 0; i < 3; i++) await h.supervisor.tick();
+    assert.equal(h.starts.length, 1, 'a Stuck queue starts nothing, not even its next step');
+    assert.equal(h.status(1).state, 'stuck');
+    assert.match(h.status(1).wait!, /claude is not installed/);
+    assert.equal(h.queues.current(1)!.steps.find((s) => s.step === A1)!.state, 'open');
+    assert.equal(h.notes.length, 1);
+    assert.match(h.notes[0]!, /^Queue A is stuck on alpha:F-001-T01: claude is not installed/);
+    assert.match(h.notes[0]!, /claude --version/);
+  });
+
+  it('a start that fails is a run failure too: from the runner error to Stuck and one message, in Italian', async () => {
+    const h = harness({ queues: 1, language: 'it' });
+    h.queues.freeze(1, [A1]);
+    await h.supervisor.tick();
+    h.approve(0);
+    h.failStarts('claude exit 1: Invalid API key · Please run /login');
+    await h.supervisor.tick();
+    await h.supervisor.tick();
+    assert.equal(h.starts.length, 1);
+    assert.equal(h.status(1).state, 'stuck');
+    assert.equal(h.notes.length, 1);
+    assert.match(h.notes[0]!, /^La coda A è bloccata su alpha:F-001-T01: claude non ha un accesso attivo/);
+    assert.match(h.notes[0]!, /claude \/login/);
+  });
+
+  it('a crash is retried once in a fresh session, then the queue is Stuck with the log’s last lines', async () => {
+    const h = harness({ queues: 1 });
+    await approved(h);
+    h.endJob('job-1', 'failed', 'claude exit 1: invented first crash');
+    await h.supervisor.tick();
+    assert.deepEqual(h.starts[1], { queue: 1, batch: 1, step: A1, approval: 'ap-1', retry: true });
+    assert.equal(h.notes.length, 0);
+    h.endJob('job-2', 'failed', 'invented line 1\nclaude exit 1: invented second crash');
+    await h.supervisor.tick();
+    await h.supervisor.tick();
+    assert.equal(h.starts.length, 2, 'nothing retries in a loop');
+    assert.equal(h.status(1).state, 'stuck');
+    assert.equal(h.notes.length, 1);
+    assert.match(h.notes[0]!, /invented second crash/);
+  });
+
+  it('a usage limit waits for the provider’s reset with no message, then resumes the step on its own', async () => {
+    const reset = '2030-01-08T12:00:00.000Z';
+    const h = harness({
+      queues: 1,
+      allowances: [
+        {
+          provider: 'claude',
+          observedAt: '2030-01-08T09:00:00.000Z',
+          buckets: [{ bucket: 'five_hour', usedPercent: 100, windowMinutes: 300, resetsAt: reset }],
+        },
+      ],
+    });
+    await approved(h);
+    h.endJob('job-1', 'failed', 'claude exit 1: Claude AI usage limit reached');
+    await h.supervisor.tick();
+    assert.equal(h.starts.length, 1);
+    assert.equal(h.status(1).state, 'waiting');
+    assert.match(h.status(1).wait!, new RegExp(reset));
+    assert.equal(h.notes.length, 0);
+    h.advance(3 * 3_600_000);
+    await h.supervisor.tick();
+    assert.deepEqual(h.starts[1], { queue: 1, batch: 1, step: A1, approval: 'ap-1', retry: true });
+    assert.equal(h.status(1).state, 'running');
   });
 });
