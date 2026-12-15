@@ -1474,6 +1474,7 @@ export class LiveIndexCard implements OnInit {
       const r = (await this.session.request('coding/jobs')) as { jobs: CodingJobSummary[] };
       this.runningSteps.set([...runningStepIds(r.jobs)]);
       this.codingJobs.set(r.jobs);
+      this.forecastStore.jobs.set(r.jobs);
     } catch {
       /* No job list: nothing shows In progress. */
     }

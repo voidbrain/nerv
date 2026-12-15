@@ -274,6 +274,7 @@ export class Store {
           )
           .run(randomUUID(), message, new Date().toISOString()),
       sessionLimits: this.sessionLimits,
+      packageAllowlist: () => readConfig(home).codingPackages ?? [],
       // F-185-T04: the nervous process writes a queue job's end, never the supervisor.
       onJobEnd: (runId, state, reason) => this.queues().grants.endJob(runId, state, reason),
       proposePr: (proposal) => this.proposeCodingPr(proposal),
@@ -572,6 +573,9 @@ export class Store {
   }
   watchPoll(now = new Date()): number {
     return this.watchController.watchPoll(now);
+  }
+  toolNotice(sortieId: string, message: string, now = new Date()): boolean {
+    return this.watchController.toolNotice(sortieId, message, now);
   }
   /** Same-connection writes plus external SQLite commits, without scanning events or running integrity checks. */
   dashboardRevision(): string {
