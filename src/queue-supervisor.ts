@@ -9,7 +9,15 @@
 import type { DatabaseSync } from 'node:sqlite';
 import { EvaJobs } from './eva-jobs.ts';
 import type { WorkGraphNode } from './live-index.ts';
-import type { GrantState, QueueGrant } from './queue-grants.ts';
+import type { GrantState, QueueGrant, QueueJob } from './queue-grants.ts';
+import {
+  afterRunFailure,
+  classifyRunFailure,
+  queueState,
+  quotaResetAt,
+  type QueueState,
+  type RunFailure,
+} from './queue-health.ts';
 import { queueLetter, runnerAgent, runRows, stepRunner, type QueueRun, type RunnerChoice } from './queue-runs.ts';
 import {
   cardRequest,
@@ -20,6 +28,7 @@ import {
 } from './queue-start.ts';
 import { QueueStore, type QueueBatch } from './queue-store.ts';
 import { nextInQueue, type OpenPrCount, type PrWait, type QueueWait, type RunningJob } from './queues.ts';
+import type { AllowanceSnapshot } from './usage-allowance.ts';
 export type { StartStepReply } from './queue-start.ts';
 
 export interface QueueSupervisorDeps {
@@ -51,18 +60,30 @@ export interface QueueSupervisorDeps {
   /** F-185-T11: a repository's open PR count (absent: not checked). */
   openPrs?(repo: string): OpenPrCount;
   prLimit?: number;
+  /** F-221-T01: one inbox message when a queue gets Stuck (absent: none is sent). */
+  notify?(message: string): void;
+  /** F-221-T01: the providers' allowance snapshots (F-170-T06), for when a usage limit resets (absent: unknown). */
+  allowances?(): readonly AllowanceSnapshot[];
   now?(): Date;
 }
 
 /** What a queue is doing, for the views (F-185-T21). */
 export interface QueueStatus {
   queue: number;
+  /** F-221-T01: Running, Waiting, Stuck or Idle (Paused comes with F-164-T93). */
+  state: QueueState;
   batch: number | null;
   grant: GrantState | null;
   job: { step: string; jobId: string; runner: string } | null;
   /** Why it starts nothing now, in NERV's language; null while a job runs or nothing is pending. */
   wait: string | null;
   waiting: QueueWait[];
+}
+
+/** F-221-T01: a queue's run failure in this pass: Stuck on one, or waiting until a limit resets. */
+interface Health {
+  stuck: RunFailure | null;
+  until: string | null;
 }
 
 /** Below the ledger's 8192-byte cap on an action's arguments. */
@@ -95,6 +116,9 @@ const WORDS = {
     tried: 'job ended, step still open: waits for you',
     failed: (why: string) => `start failed: ${why}`,
     tooLarge: "the card would be over 8 KB: shorten the owner's notes on its steps",
+    resets: (at: string) => `waits for the provider's reset at ${at}`,
+    stuck: (letter: string, step: string, why: string) => `Queue ${letter} is stuck on ${step}: ${why}`,
+    log: 'Last lines of the log:',
   },
   it: {
     noBatch: 'nessun lotto congelato',
@@ -122,6 +146,9 @@ const WORDS = {
     tried: 'job finito, passo ancora aperto: aspetta te',
     failed: (why: string) => `avvio fallito: ${why}`,
     tooLarge: 'la carta supererebbe 8 KB: accorcia le note del proprietario sui suoi passi',
+    resets: (at: string) => `aspetta il ripristino del fornitore alle ${at}`,
+    stuck: (letter: string, step: string, why: string) => `La coda ${letter} è bloccata su ${step}: ${why}`,
+    log: 'Ultime righe del log:',
   },
 } as const;
 
@@ -134,6 +161,9 @@ export class QueueSupervisor {
   /** A settings save since the last pass: a refused card may be proposed again. */
   private resaved = false;
   private timer?: NodeJS.Timeout;
+  /** F-221-T01: the failed jobs the inbox was told of, and each limit's reset as first read (snapshots change after). */
+  private readonly told = new Set<string>();
+  private readonly resets = new Map<string, string | null>();
   constructor(deps: QueueSupervisorDeps) {
     this.deps = deps;
     this.store = new QueueStore(deps.db);
@@ -199,9 +229,12 @@ export class QueueSupervisor {
     const graph = async () => (nodes === undefined ? (nodes = await this.deps.nodes().catch(() => null)) : nodes);
     const queues = new Set([...this.store.batches().keys(), ...Array.from({ length: count }, (_, i) => i + 1)]);
     const out: QueueStatus[] = [];
+    const healths = new Map<QueueStatus, Health>();
     for (const queue of [...queues].sort((a, b) => a - b)) {
-      const st: QueueStatus = { queue, batch: null, grant: null, job: null, wait: null, waiting: [] };
+      const st: QueueStatus = { queue, state: 'idle', batch: null, grant: null, job: null, wait: null, waiting: [] };
       out.push(st);
+      const health: Health = { stuck: null, until: null };
+      healths.set(st, health);
       const running = this.store.grants.running(queue);
       if (running) st.job = { step: running.step, jobId: running.jobId, runner: running.runner };
       const b = this.store.current(queue);
@@ -222,8 +255,16 @@ export class QueueSupervisor {
         st.wait = this.words.outside(outside.runner);
         continue;
       }
-      await this.queuePass(queue, b, g, { now, settings, resaved, graph, st });
+      await this.queuePass(queue, b, g, { now, settings, resaved, graph, st, health });
     }
+    for (const [st, h] of healths)
+      st.state = queueState({
+        paused: false,
+        stuck: h.stuck,
+        running: st.job !== null,
+        waits: h.until ? { until: h.until } : st.waiting.length ? { on: st.waiting.map((w) => w.on) } : null,
+        openSteps: 0,
+      }).state;
     this.statuses = out;
   }
 
@@ -237,6 +278,7 @@ export class QueueSupervisor {
       resaved: boolean;
       graph: () => Promise<readonly WorkGraphNode[] | null>;
       st: QueueStatus;
+      health: Health;
     },
   ): Promise<void> {
     const { st } = ctx;
@@ -368,7 +410,7 @@ export class QueueSupervisor {
     queue: number,
     b: QueueBatch,
     g: QueueGrant,
-    ctx: { now: Date; graph: () => Promise<readonly WorkGraphNode[] | null>; st: QueueStatus },
+    ctx: { now: Date; graph: () => Promise<readonly WorkGraphNode[] | null>; st: QueueStatus; health: Health },
   ): Promise<void> {
     const { st } = ctx;
     if (st.job) return;
@@ -378,9 +420,40 @@ export class QueueSupervisor {
       st.grant = 'ended';
       return void (st.wait = this.words.done(b.batch));
     }
+    const jobs = this.store.grants.jobs(queue, b.batch, g.round);
+    const tried = new Set(jobs.map((j) => j.step));
+    // F-221-T01 (F-164-T92): an open step whose last job failed is retried, waits for a limit's reset, or stops the
+    // queue as Stuck with one inbox message.
+    const retry = new Set<string>();
+    for (const s of open) {
+      const mine = jobs.filter((j) => j.step === s.step);
+      const last = mine.at(-1);
+      if (last?.state !== 'failed') continue;
+      const failure = this.failure(last);
+      const action = afterRunFailure(failure, mine.length, last.reason ?? '', Date.parse(last.ended ?? last.started));
+      if (action.do === 'retry' || (action.do === 'wait' && Date.parse(action.until) <= ctx.now.getTime())) {
+        retry.add(s.step);
+        tried.delete(s.step);
+        continue;
+      }
+      if (action.do === 'wait') {
+        ctx.health.until = action.until;
+        return void (st.wait = this.words.resets(action.until));
+      }
+      const why = failure[this.deps.language()];
+      ctx.health.stuck = failure;
+      st.wait = `${why.reason} ${why.fix}`;
+      if (!this.told.has(last.jobId)) {
+        this.told.add(last.jobId);
+        const w = this.words;
+        this.deps.notify?.(
+          w.stuck(queueLetter(queue), s.step, st.wait) + (action.logTail ? `\n${w.log}\n${action.logTail}` : ''),
+        );
+      }
+      return;
+    }
     const nodes = await ctx.graph();
     if (!nodes) return void (st.wait = this.words.index);
-    const tried = new Set(this.store.grants.jobs(queue, b.batch, g.round).map((j) => j.step));
     const repos = this.deps.repos();
     const waits: string[] = [];
     const candidates: string[] = [];
@@ -413,7 +486,13 @@ export class QueueSupervisor {
       const entry = g.steps.find((e) => e.step === next.step)!;
       let reply: StartStepReply;
       try {
-        reply = await this.deps.startStep({ queue, batch: b.batch, step: next.step, approval: g.approval! });
+        reply = await this.deps.startStep({
+          queue,
+          batch: b.batch,
+          step: next.step,
+          approval: g.approval!,
+          ...(retry.has(next.step) ? { retry: true } : {}),
+        });
       } catch (e) {
         reply = { state: 'failed', reason: e instanceof Error ? e.message : String(e) };
       }
@@ -431,6 +510,19 @@ export class QueueSupervisor {
     for (const r of busy) waits.push(w.busy(r));
     if (open.some((s) => tried.has(s.step))) waits.push(w.tried);
     st.wait = waits.join('; ') || null;
+  }
+
+  /** Why a failed job failed; a usage limit's reset from the allowance snapshots, read once per job. */
+  private failure(job: QueueJob): RunFailure {
+    const failure = classifyRunFailure(job.runner, job.reason ?? '');
+    if ((failure.cause !== 'quota' && failure.cause !== 'rate-limit') || failure.resetAt) return failure;
+    if (!this.resets.has(job.jobId))
+      this.resets.set(
+        job.jobId,
+        quotaResetAt(job.runner, this.deps.allowances?.() ?? [], Date.parse(job.ended ?? job.started)),
+      );
+    const at = this.resets.get(job.jobId) ?? null;
+    return at ? classifyRunFailure(job.runner, job.reason ?? '', Date.parse(at)) : failure;
   }
 
   /** The repositories a coding job holds (running or uncertain EVA receipts, the owner's own jobs included). */

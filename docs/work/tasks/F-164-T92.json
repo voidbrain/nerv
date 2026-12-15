@@ -51,7 +51,7 @@
     },
     {
       "pr": 1637,
-      "note": "part a, draft until F-221-T01 wires it"
+      "note": "part a; wired into the supervisor in the same PR as F-221-T01"
     }
   ],
   "resources": [
@@ -69,6 +69,5 @@
     "baselineAgentHours": 3,
     "estimateAgentHours": 1.5,
     "ownerHours": 0
-  },
-  "category": "code"
+  }
 }

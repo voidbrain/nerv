@@ -4,14 +4,15 @@
   "parent": "F-221",
   "title": "Queue failures wired into the supervisor: step back to Ready, one inbox message with the fix, a fresh-session retry, Stuck with the log's last lines",
   "goal": "Queue failures wired into the supervisor: step back to Ready, one inbox message with the fix, a fresh-session retry, Stuck with the log's last lines",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Wire F-164-T92's queue state and failure causes into the QueueSupervisor (F-185-T04)",
     "Cannot start (runner missing, signed out, bad config): the queue is Stuck, its step goes back to Ready untouched, and the inbox gets one message with the fix to paste",
     "Quota or rate limit: the queue waits until the provider's reset and then resumes on its own",
     "Crash or timeout mid-step: the work so far stays on its branch, the step is retried once in a fresh session, and a second failure makes the queue Stuck with the log's last lines; night runs follow the same rules, nothing retries in a loop",
     "Tests: a join test from runner error to queue state to inbox message",
-    "2026-12-14: split from F-164-T92 (Owner 2026-12-14 in chat: \"ok split T92 T93\"), part b; starts after F-185-T04 (#1602) lands"
+    "2026-12-14: split from F-164-T92 (Owner 2026-12-14 in chat: \"ok split T92 T93\"), part b; starts after F-185-T04 (#1602) lands",
+    "2026-12-15, implemented on #1637's branch with F-164-T92 (its exports were unused until wired): the QueueSupervisor classifies an open step's last failed job (src/queue-health.ts). Cannot start: the queue is Stuck, its step stays open, starts nothing more, and the inbox gets one message (the reason and the fix to paste, en and it) through inbox.brief. A usage or rate limit: the queue waits until the reset read from the allowance snapshots (workUsageStore, F-170-T06) and then starts the step again on its own, with no message. A crash or timeout: one retry as a new job (a fresh session; queue.startStep takes retry only for a step whose earlier jobs all failed), then Stuck with the log's last lines. QueueStatus gains its state (queueState). Tests failing first: test/queue-supervisor.test.ts (the join from the runner error through the start to Stuck and the message, en and it) and test/queue-start-step.test.ts. Deliberate test change: a failed job is retried once, so 'a job that ends with its step open' ends its job plainly"
   ],
   "dependsOn": [
     "F-164-T92",
@@ -42,6 +43,10 @@
     {
       "pr": 1636,
       "note": "split recorded"
+    },
+    {
+      "pr": 1637,
+      "note": "implemented with F-164-T92"
     }
   ],
   "areas": [

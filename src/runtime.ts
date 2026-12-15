@@ -163,6 +163,7 @@ import { LandingZoneReader, type LandingZoneView } from './landing-zone.ts';
 import { PrStateReader, type PrStateView } from './pr-state.ts';
 import { QueueStore, type QueueNext, type ServedQueueBatch } from './queue-store.ts';
 import { QueueSupervisor, type StartStepReply } from './queue-supervisor.ts';
+import { readAllowances, workUsageStore } from './usage-allowance.ts';
 import { DEFAULT_QUEUE_RUNNER } from './queue-runs.ts';
 import { countOpenPrs, ghList } from './open-prs.ts';
 import type { OpenPrCount } from './queues.ts';
@@ -1749,6 +1750,15 @@ export class Runtime implements StoreApi {
       startStep: (params) => this.nervous.call('queue.startStep', { ...params }) as Promise<StartStepReply>,
       openPrs: this.testOpenPrs ?? ((repo) => countOpenPrs(repo, (a) => ghList(a, 5_000))),
       ...(config()?.queueOpenPrLimit !== undefined ? { prLimit: config()!.queueOpenPrLimit! } : {}),
+      // F-221-T01: a Stuck queue tells the inbox once; a usage limit's reset comes from the allowance snapshots.
+      notify: (message) => void this.notice(message).catch(() => console.error('Queue stuck notice failed.')),
+      allowances: () => {
+        try {
+          return readAllowances(workUsageStore());
+        } catch {
+          return [];
+        }
+      },
     });
     return this.queueSupervisorValue;
   }
