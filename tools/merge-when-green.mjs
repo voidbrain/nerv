@@ -714,6 +714,8 @@ if (trainSize) {
     // review of #471: PRs of the repository that joined this run (F-141-T02), and those left to their owners since
     const joined = new Set(),
       dropped = new Set();
+    // B-184: rounds the ready PRs have waited for running checks, whatever heads those PRs get meanwhile
+    let held = 0;
     /** Keeps the exit of the first PR that went back; a 3 beats an 8, as in landTrain (review of #455). */
     const back = (c) => {
       if (!code || (code === 8 && c === 3)) code = c;
@@ -722,7 +724,7 @@ if (trainSize) {
       const ready = [],
         later = [],
         running = [];
-      let overdue = false; // a PR pending for PENDING_ROUNDS on one head: the ready ones land without it
+      let overdue = false; // a PR pending for PENDING_ROUNDS on one head, or ready PRs held as long (B-184): they land
       for (const n of prs) {
         const view = () =>
           patient(`#${n}: gh pr view`, () =>
@@ -861,9 +863,17 @@ if (trainSize) {
           joined.add(String(p.number));
           expected.set(String(p.number), p.headRefOid); // review of #471: it lands only on the head it joined with
         }
-        if (joining.length) continue;
+        if (joining.length) {
+          held = 0; // review of #559: a joined PR gets the full wait, not what the ready ones already waited
+          continue;
+        }
       }
       const rest = prs.filter((n) => running.includes(n) || later.includes(n));
+      held = running.length && ready.length ? held + 1 : 0;
+      if (held >= PENDING_ROUNDS && !overdue) {
+        overdue = true;
+        say(`#${ready[0].n}: ready for ${PENDING_ROUNDS} rounds; the train lands without the PRs still running`);
+      }
       if (running.length && !(overdue && ready.length)) {
         prs = [...rest, ...ready.map((p) => p.n)].sort((a, b) => prs.indexOf(a) - prs.indexOf(b));
         await sleep();
@@ -934,6 +944,7 @@ if (trainSize) {
       }
       if (!rest.length) process.exit(code);
       prs = rest;
+      held = 0;
     }
   } catch (e) {
     console.log(e.message); // a call that kept failing, or a train that could not be dropped: a message, not a stack

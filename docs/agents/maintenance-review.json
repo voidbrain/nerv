@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "reviewed": "2026-12-15T09:36:06.623Z",
+  "reviewed": "2026-12-15T10:53:25.118Z",
   "policy": "56639743e78e09f9aadfc1fb403fd3f7a491215ec5fa9d4189bdf9104ec44744",
   "inputs": {
     "AGENTS.md": "f2280de380e6bbb9116baa24c598934f8efeb6a345da85542b2073a7dc4f3fa3",
@@ -14,7 +14,7 @@
     "docs/agents/coverage-guide.md": "3d539eb8beedfa101a5e47d9973cdf85dce197436fab2ab096f760e12d208106",
     "docs/agents/maintenance.md": "79aa7907fb54f3ef001b8a823dd9fadc560f32c6d6a686aa4b02c25a3b7928d4",
     "docs/agents/mcp.md": "7bafc3ad6eb4d137f7f1be21847680d337c41671c710d9c24605eccb46f1d86d",
-    "docs/agents/parallel-work-landing.md": "a896e6653e8b311576aafeda50a4f4cd94c5ab87b5e973bab6544872fa43f4fd",
+    "docs/agents/parallel-work-landing.md": "dda2b7b76751564219811839832cf72eae0031ad54853cb247d518e96c1fae6e",
     "docs/agents/parallel-work-plans.md": "d171d89ec5431668ff770e5fcb0098ad518da6289a0d12a56aafdae60930d567",
     "docs/agents/parallel-work-queues.md": "81ea54d09382d9efd68af429e021a6ba0019527100fa69bb8570c3b3826f4fed",
     "docs/agents/parallel-work.md": "576a9067719a44ffbeccfc6a2df07d4cc63ea2819328987b1db49c817c2ad013",
@@ -140,6 +140,12 @@
       "disposition": "implemented",
       "target": "docs/agents/parallel-work.md",
       "evidence": "Harness 14.4.0 -> 14.5.0 (F-147): copied tools/worktree-sweep.mjs (new, in copied, worktree:sweep script), check-freshness.mjs, new.mjs and docs/agents/parallel-work.md (\"Free the lane's disk\") byte for byte; tools/install-deps.mjs here is NERV's own guarded install (B-098), not the template copy, so it does not get the disk.minFreeGB refusal; disk.minFreeGB left at its default (10 GB)."
+    },
+    {
+      "kind": "none",
+      "disposition": "no-change",
+      "target": "docs/agents/parallel-work-landing.md",
+      "evidence": "Harness 14.5.0 -> 14.5.1 copied tools/merge-when-green.mjs and docs/agents/parallel-work-landing.md (ready PRs land within ten rounds while others get new heads, B-184) byte for byte; no project rule changes."
     }
   ]
 }
