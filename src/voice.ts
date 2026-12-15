@@ -113,7 +113,12 @@ export function parseVoiceCommandIntent(transcript: string, language?: VoiceLang
     };
   }
 
-  if (/\b(passaggio|avanti|prossimo|timer|ripeti|next step|repeat|instructions)\b/.test(lower)) {
+  // F-083-T08: the words of a cooking session (src/cooking-session.ts) too, so they run hands-free.
+  if (
+    /\b(passaggio|avanti|prossimo|timer|ripeti|indietro|pronto|primo step|cuciniamo|next step|first step|repeat|instructions|ready|back|cook)\b/.test(
+      lower,
+    )
+  ) {
     return {
       intent: 'cooking-step',
       language: lang,
@@ -208,8 +213,11 @@ export function evaluateVoiceCorpus(corpus: VoiceCorpus): VoiceCorpusReport {
 
 export interface PushToTalkDraft extends VoiceIntentMatch {
   transcript: string;
-  /** Speech-to-text is always shown for owner confirmation before any execution (F-007-T03). */
-  confirmationRequired: true;
+  /**
+   * Speech-to-text is shown for owner confirmation before execution (F-007-T03), except a cooking-session command:
+   * hands-free cooking acts on what it hears (F-083-T08, owner 2026-12-09 "drop tap").
+   */
+  confirmationRequired: boolean;
   /** Draft preparation never triggers silent physical or state-changing activation. */
   executed: false;
 }
@@ -234,7 +242,7 @@ export function preparePushToTalkDraft(transcript: string, language?: VoiceLangu
   return {
     transcript: clean,
     ...match,
-    confirmationRequired: true,
+    confirmationRequired: match.intent !== 'cooking-step',
     executed: false,
   };
 }
@@ -249,7 +257,7 @@ export function confirmPushToTalkDraft(
   if (draft.refused) {
     return { accepted: false, refused: true, reason: draft.reason, draft };
   }
-  if (!confirmed) {
+  if (!confirmed && draft.confirmationRequired) {
     return {
       accepted: false,
       refused: false,
@@ -257,7 +265,12 @@ export function confirmPushToTalkDraft(
       draft,
     };
   }
-  return { accepted: true, refused: false, reason: 'Confirmed by operator.', draft };
+  return {
+    accepted: true,
+    refused: false,
+    reason: confirmed ? 'Confirmed by operator.' : 'Hands-free cooking: no confirmation needed.',
+    draft,
+  };
 }
 
 export interface SpokenReplyPlan {

@@ -4,10 +4,11 @@
   "parent": "F-083",
   "title": "Hands-free cooking by voice",
   "goal": "The cooking session works by voice",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Uses F-007 push-to-talk and spoken replies",
-    "Owner 2026-12-09 in chat (\"drop tap\"): hands-free cooking drops the confirmation tap of push to talk; NERV acts on what it hears"
+    "Owner 2026-12-09 in chat (\"drop tap\"): hands-free cooking drops the confirmation tap of push to talk; NERV acts on what it hears",
+    "2026-12-15, implemented on branch queue/as-1215 (PR to come, PR freeze): a spoken cooking-session command (avanti, indietro, ripeti, pronto, vai col primo step, cuciniamo …, a timer; next, back, repeat, ready, first step, cook …) runs with no confirmation tap: src/voice.ts gives such a draft confirmationRequired false and /api/voice/confirm accepts it with confirmed false; every other intent keeps the tap, and escalation is still refused. web/src/nodo.ts sends it at once only when the words came from speech recognition (typed text still shows the draft); spoken replies use the existing F-007-T04 toggle. Assumption, cheap to change: the words run hands-free even outside an open session (then they are ordinary chat, still through the gate). Tests: test/voice.test.ts (parse and confirm, and through POST /api/voice/confirm to chat). Not checked on a device: the owner check stays with the record."
   ],
   "dependsOn": [
     "F-083-T07",

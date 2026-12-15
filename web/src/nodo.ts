@@ -81,9 +81,14 @@ export class Nodo {
   doctorRaw = signal<unknown>({});
   pttListening = signal(false);
   pttTranscript = signal('');
-  pttDraft = signal<{ transcript: string; language: string; intent: string; refused: boolean; reason: string } | null>(
-    null,
-  );
+  pttDraft = signal<{
+    transcript: string;
+    language: string;
+    intent: string;
+    refused: boolean;
+    reason: string;
+    confirmationRequired?: boolean;
+  } | null>(null);
   spokenReplies = signal(false);
   ttsSpeaking = signal(false);
   startPushToTalk() {
@@ -117,29 +122,40 @@ export class Nodo {
     rec.onresult = (ev) => {
       const text = ev.results?.[0]?.[0]?.transcript ?? '';
       this.pttTranscript.set(text);
-      void this.preparePttDraft();
+      void this.preparePttDraft(true);
     };
     rec.onerror = () => this.pttListening.set(false);
     rec.onend = () => this.pttListening.set(false);
     rec.start();
   }
-  async preparePttDraft() {
+  /** `heard`: the transcript came from speech recognition, not typed. */
+  async preparePttDraft(heard = false) {
     const transcript = this.pttTranscript().trim();
     if (!transcript) return;
     const res = (await this.request('voice/draft', {
       method: 'POST',
       body: JSON.stringify({ transcript, language: this.language() }),
     })) as {
-      draft?: { transcript: string; language: string; intent: string; refused: boolean; reason: string };
+      draft?: {
+        transcript: string;
+        language: string;
+        intent: string;
+        refused: boolean;
+        reason: string;
+        confirmationRequired?: boolean;
+      };
     };
-    if (res?.draft) this.pttDraft.set(res.draft);
+    if (!res?.draft) return;
+    this.pttDraft.set(res.draft);
+    // F-083-T08: a spoken cooking-session command runs hands-free, with no confirmation tap.
+    if (heard && res.draft.confirmationRequired === false && !res.draft.refused) await this.confirmPttDraft(false);
   }
-  async confirmPttDraft() {
+  async confirmPttDraft(tapped = true) {
     const d = this.pttDraft();
     if (!d || d.refused) return;
     const res = (await this.request('voice/confirm', {
       method: 'POST',
-      body: JSON.stringify({ transcript: d.transcript, confirmed: true, language: d.language }),
+      body: JSON.stringify({ transcript: d.transcript, confirmed: tapped, language: d.language }),
     })) as { result?: { reply?: string; text?: string } };
     this.pttDraft.set(null);
     this.pttTranscript.set('');
