@@ -56,7 +56,8 @@ import { approveStartBatch, startQueueStep, type StartStepParams, type StartStep
 import { ApiCreditSpend, createClaudeSdkRunner, readApiCreditKey } from './claude-sdk-runner.ts';
 import { ApiCreditProxy } from './api-credit-proxy.ts';
 import { Lander } from './lander.ts';
-import { CodingUsageLedger, workUsageStore } from './coding-usage.ts';
+import { CodingUsageLedger } from './coding-usage.ts';
+import { workUsageStore } from './usage-allowance.ts';
 import { CODING_JOB_TIMEOUT_MS, CodingJobs, type CodingPrProposal } from './coding-job-runner.ts';
 import { randomUUID } from 'node:crypto';
 import { GmailClient } from './gmail.ts';
@@ -276,7 +277,7 @@ export class Store {
       sessionLimits: this.sessionLimits,
       packageAllowlist: () => readConfig(home).codingPackages ?? [],
       // F-185-T04: the nervous process writes a queue job's end, never the supervisor.
-      onJobEnd: (runId, state, reason) => this.queues().grants.endJob(runId, state, reason),
+      onJobEnd: (runId, state, reason, end) => this.queues().grants.endJob(runId, state, reason, new Date(), end),
       proposePr: (proposal) => this.proposeCodingPr(proposal),
     });
     return this.codingJobsValue;

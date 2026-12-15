@@ -46,9 +46,8 @@ import { builtinPackRegistry, fpvFleetSnapshot } from './packs.ts';
 import { PLACEMENT_PROBE_BODY_BYTES, placementProbe } from './placement-campaign.ts';
 import { applyGapDecisions } from './gap-decisions.ts';
 import { applyFindingDecisions } from './finding-decisions.ts';
-import { readAllowances, usageView } from './usage-allowance.ts';
+import { readAllowances, usageView, workUsageStore } from './usage-allowance.ts';
 import { readReviewTokens } from './review-tokens.ts';
-import { workUsageStore } from './coding-usage.ts';
 import { LastGoodReads } from './live-index-cache.ts';
 
 type PhotoStoreHost = StoreApi & {
@@ -137,7 +136,7 @@ export function makeServer(
   // Read now, when the service starts: the dashboard shows the code running, not what the checkout holds later.
   const build = buildInfo();
   /** The harness work-usage store: allowance snapshots (F-170-T06) and review jobs' token counts (F-166-T21). */
-  const usageStore = () => workUsageStore(options.usageStore);
+  const usageStore = () => options.usageStore ?? workUsageStore();
   const loginCodes = new Map<string, number>();
   const codeTtl = options.loginCodeTtlMs ?? LOGIN_CODE_TTL_MS;
   // Login codes are bound to the admin token that minted them: a rotated token ends the pending ones (review of #700).

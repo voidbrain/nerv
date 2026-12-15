@@ -105,6 +105,34 @@ describe('F-090-T06 coding agent adapters', () => {
     },
   );
 
+  // B-377-T01: a job reads only inside its worktree, whatever allow rules exist: Read, Glob and Grep pass a hook too.
+  it(
+    'B-377: the claude CLI hook keeps Read, Glob and Grep inside the worktree',
+    { skip: process.platform === 'win32' },
+    () => {
+      const wt = mkdtempSync(join(tmpdir(), 'nerv-read-hook-wt-'));
+      dirs.push(wt);
+      const claude = buildAgentCommand('claude', { prompt: 'x', worktree: wt });
+      const settings = JSON.parse(claude.args[claude.args.indexOf('--settings') + 1]!);
+      const reads = settings.hooks.PreToolUse.find((m: { matcher: string }) => m.matcher === 'Read|Glob|Grep');
+      assert.ok(reads, 'a hook for Read, Glob and Grep');
+      const hook = reads.hooks[0];
+      assert.equal(hook.onFailure, 'block');
+      const decide = (tool_name: string, tool_input: Record<string, unknown>) =>
+        JSON.parse(
+          execFileSync('sh', ['-c', hook.command], {
+            input: JSON.stringify({ hook_event_name: 'PreToolUse', tool_name, tool_input, cwd: wt }),
+            encoding: 'utf8',
+          }),
+        ).hookSpecificOutput.permissionDecision;
+      assert.equal(decide('Read', { file_path: join(wt, 'src/a.ts') }), 'allow');
+      assert.equal(decide('Read', { file_path: join(tmpdir(), 'owner-home', '.npmrc') }), 'deny');
+      assert.equal(decide('Glob', { pattern: '**/*.ts' }), 'allow');
+      assert.equal(decide('Glob', { pattern: '/Users/**/.env' }), 'deny');
+      assert.equal(decide('Grep', { pattern: 'token', path: '..' }), 'deny');
+    },
+  );
+
   it('reads result, tokens, cost and session from Claude JSON', () => {
     const out = parseAgentOutput(
       'claude',

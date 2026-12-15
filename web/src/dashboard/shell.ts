@@ -108,6 +108,7 @@ const ACCENT_KEY = {
     // B-299-T02: the one Bricks token map (styles.css) sits here, the root of every page, so each Bricks part resolves
     // its tokens from the workspace's, never from Bricks' light base.
     'data-bx-host': '',
+    '[style.color-scheme]': 'theme.mode()',
     '[attr.data-theme]': 'theme.choice().theme',
     '[attr.data-accent]': 'theme.choice().accent',
   },

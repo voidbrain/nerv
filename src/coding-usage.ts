@@ -1,6 +1,6 @@
 import { execFile } from 'node:child_process';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
-import { homedir, tmpdir } from 'node:os';
+import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import type { DatabaseSync } from 'node:sqlite';
 import { fileURLToPath } from 'node:url';
@@ -19,10 +19,6 @@ export interface AgentUsage {
   cacheWriteTokens: number | null;
   reasoningTokens: number | null;
 }
-
-/** The work-usage store the server reads and the coding jobs write: the override, NERV_WORK_USAGE_STORE, the default. */
-export const workUsageStore = (override?: string): string =>
-  override ?? process.env.NERV_WORK_USAGE_STORE ?? join(homedir(), '.local', 'state', 'project-harness', 'work-usage');
 
 const TOOL = fileURLToPath(new URL('../tools/work-usage.mjs', import.meta.url));
 

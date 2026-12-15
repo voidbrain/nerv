@@ -353,6 +353,7 @@
         "test/workshop-step-panel.browser.mjs",
         "test/workshop-card-menu.browser.mjs",
         "test/workshop-filters.browser.mjs",
+        "test/workshop-list-controls.browser.mjs",
         "test/work-graph.browser.mjs",
         "test/work-graph-parts.browser.mjs",
         "test/card-ids.browser.mjs",
