@@ -3,6 +3,8 @@
  * written into the step's task file in its own repository through a PR behind the owner's card; never a NERV-only
  * copy. A proposal from evidence reads the F-155 selector over the Gauntlet `coding` pack and writes nothing.
  */
+import { join } from 'node:path';
+import { pilotChoiceEvidence } from './pilot-choice-cli.ts';
 import { choosePilotModels, type ChoiceCandidate, type LedgerRow } from './pilot-model-choice.ts';
 import { RUNNERS, type Runner } from './queue-runs.ts';
 import { STEP_REF } from './step-notes.ts';
@@ -127,4 +129,31 @@ export function suggestRunners(
   );
   const passed = fresh.filter((e) => e.status === 'passed').length;
   return { ok: true, runners: refs.map((ref) => ({ ref, runner, evidence })), passed, cases: fresh.length };
+}
+
+/**
+ * F-185-T27: the suggestion from the install's Gauntlet ledger and profiles (the owner's 0.9 threshold, 30 days), as the
+ * Workshop's Suggest runner and Misato's `solution.runner_suggest` read it. A malformed request throws; missing
+ * evidence is an answer that says why.
+ */
+export function suggestRunnersFromEvidence(
+  input: unknown,
+  home: string | undefined,
+  now: Date = new Date(),
+): ReturnType<typeof suggestRunners> {
+  const { refs } = parseRunnerSuggestRequest(input);
+  try {
+    const { candidates, entries } = pilotChoiceEvidence(home ? { pricesPath: join(home, 'model-prices.json') } : {});
+    return suggestRunners(refs, {
+      candidates: [...candidates.values()],
+      entries,
+      threshold: 0.9,
+      maxAgeDays: 30,
+      now: now.toISOString(),
+    });
+  } catch (e) {
+    const message = e instanceof Error ? e.message : String(e);
+    // F-185-T28: an install with no ledger yet has no Gauntlet runs: the menu item says so, disabled.
+    return /^No Gauntlet ledger at /.test(message) ? { ok: false, message, noRuns: true } : { ok: false, message };
+  }
 }
