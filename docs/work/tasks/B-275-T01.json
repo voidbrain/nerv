@@ -7,7 +7,8 @@
   "status": "implemented",
   "acceptance": [
     "Each of the six tools is listed in .harness.json as copied (the template's copy) or forked (with the reason NERV keeps its own); check:freshness reports their drift; npm test and CI pass.",
-    "Since F-190-T01 NERV's tools/check-pr-record.mjs also reads records' .json (JSON-and-prose records); the template's copy at v12.8.2 does not, so it is taken as copied only once 🦺 Harness's copy does (a template record), else it stays forked with that reason."
+    "Since F-190-T01 NERV's tools/check-pr-record.mjs also reads records' .json (JSON-and-prose records); the template's copy at v12.8.2 does not, so it is taken as copied only once 🦺 Harness's copy does (a template record), else it stays forked with that reason.",
+    "2026-12-15 (review of #1725): the forked tools are based on 🦺 Harness v14.0.0, not the v12.8.2 named above."
   ],
   "dependsOn": [],
   "resources": [
