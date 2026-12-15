@@ -240,8 +240,6 @@
         "test/workshop-river-pool.browser.mjs",
         "test/workshop-river-assign.browser.mjs",
         "test/workshop-river-queue-form.browser.mjs",
-        "test/workshop-river-queue-menu.browser.mjs",
-        "test/workshop-river-past.browser.mjs",
         "test/workshop-river-phone-side.browser.mjs",
         "test/workshop-river-lines.browser.mjs",
         "test/workshop-river-default-lines.browser.mjs",
@@ -401,7 +399,9 @@
         "test/workshop-river-mock.browser.mjs",
         "test/workshop-river-tabs.browser.mjs",
         "test/workshop-river-phone-height.browser.mjs",
-        "test/workshop-river-show-done.browser.mjs"
+        "test/workshop-river-show-done.browser.mjs",
+        "test/workshop-river-queue-menu.browser.mjs",
+        "test/workshop-river-past.browser.mjs"
       ],
       "families": [
         "workshop-river",
