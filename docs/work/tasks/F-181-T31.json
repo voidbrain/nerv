@@ -46,6 +46,10 @@
     {
       "pr": 1626,
       "note": "built: past batches under their train"
+    },
+    {
+      "pr": 1793,
+      "note": "records: pass RiverTrain.at after bricks#430"
     }
   ],
   "areas": [
