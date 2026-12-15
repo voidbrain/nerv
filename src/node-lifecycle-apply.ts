@@ -17,7 +17,7 @@ import { dirname, join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { databasePath } from './config.ts';
 import { canonical, ROOT_KEY_FILE } from './kaji.ts';
-import { WINDOWS_TASK, windowsLauncher } from './service.ts';
+import { syncLauncher, WINDOWS_TASK, windowsLauncher } from './service.ts';
 import { lifecycleRecovery } from './node-lifecycle.ts';
 
 import {
@@ -527,6 +527,11 @@ export async function applyService(
       )
         throw Error('Final service state did not match the operation.');
     });
+    // B-169-T02: the `nerv` launcher follows the verified definition (same context), or goes with it on uninstall.
+    if (p.action !== 'stop') {
+      const notes = syncLauncher(process.platform, host.context, p.action === 'uninstall');
+      if (notes.length) receipt!.warnings = [...(receipt!.warnings ?? []), ...notes];
+    }
     journalTransaction(db, () => {
       owns();
       receipt!.state = 'completed';
