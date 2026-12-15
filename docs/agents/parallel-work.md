@@ -29,7 +29,6 @@ Moved to [landing queue](parallel-work-landing.md): "Landing queue" (F-133).
 ## Batches
 
 Moved to [queues and handover](parallel-work-queues.md): "Batches" (F-133).
-- NERV's Queue A batches each carry at least one Bricks interim replacement (an interim line of `docs/work/records/F-178.md`, owner 2026-12-11 "force adoption") until the list is empty, first F-164-T48 (the Graph on bx-work-graph). <!-- project -->
 
 ## Where a queue lives
 
