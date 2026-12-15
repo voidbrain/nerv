@@ -399,7 +399,9 @@
         "test/workshop-river-mock.browser.mjs",
         "test/workshop-river-tabs.browser.mjs",
         "test/workshop-river-phone-height.browser.mjs",
-        "test/workshop-river-show-done.browser.mjs"
+        "test/workshop-river-show-done.browser.mjs",
+        "test/owner-kind-marks.browser.mjs",
+        "test/queue-pr-wait.browser.mjs"
       ],
       "families": [
         "workshop-river",
