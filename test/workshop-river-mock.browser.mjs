@@ -29,6 +29,7 @@ const WORDS = {
     pastBy: 'by train',
     cell: /^🅰 Alpha#73 Queue B batch 6 /,
     lands: 'lands with the next train',
+    newTab: 'opens in a new tab',
     note: /^Alpha:F-001-T04 now · Alpha:F-001-T05 ~\d\d:\d\d$/,
     cardDocs: /^docs · to do · 1 h · ~(\w{3} \d\d? \w{3} )?\d\d:\d\d$/,
     cardNow: /^code · running now · 1 h · ~(\w{3} \d\d? \w{3} )?\d\d:\d\d$/,
@@ -51,6 +52,7 @@ const WORDS = {
     pastBy: 'per treno',
     cell: /^🅰 Alpha#73 Queue B batch 6 /,
     lands: 'atterra col prossimo treno',
+    newTab: 'si apre in una nuova scheda',
     note: /^Alpha:F-001-T04 ora · Alpha:F-001-T05 ~\d\d:\d\d$/,
     cardDocs: /^documentazione · da fare · 1 h · ~(\w{3} \d\d? \w{3} )?\d\d:\d\d$/,
     cardNow: /^codice · in corso ora · 1 h · ~(\w{3} \d\d? \w{3} )?\d\d:\d\d$/,
@@ -135,13 +137,21 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
             JSON.stringify(trains),
           );
           const cells = await evaluate(
-            `[...${river}.querySelectorAll('[data-train-id="alpha#78"] .bx-rv-pr')].map((c) => [c.dataset.state, c.textContent.replace(/\\s+/g, ' ').trim()])`,
+            // The mock compares what shows: 🧱 Bricks 0.34.0's "opens in a new tab" (B-055-T01) is a screen-reader-only name.
+            `[...${river}.querySelectorAll('[data-train-id="alpha#78"] .bx-rv-pr')].map((c) => { const v = c.cloneNode(true); v.querySelectorAll('.bx-sr-only').forEach((e) => e.remove()); return [c.dataset.state, v.textContent.replace(/\\s+/g, ' ').trim()]; })`,
           );
           assert.deepEqual(
             cells.map(([s]) => s),
             ['passed', 'running', 'waiting'],
           );
           assert.match(cells[0][1], w.cell);
+          // B-055-T01: the PR link says it opens a new tab to screen readers, in the page's language.
+          assert.equal(
+            await evaluate(
+              `${river}.querySelector('[data-train-id="alpha#78"] .bx-rv-pr .bx-sr-only')?.textContent.trim()`,
+            ),
+            w.newTab,
+          );
 
           // Zone 4: the queue heads under the now line, named by letter with the runner muted beside; the running band
           // says it lands with the next train.
