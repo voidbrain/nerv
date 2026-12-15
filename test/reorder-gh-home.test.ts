@@ -75,7 +75,7 @@ describe('B-423 the reorder PR is opened by a gh that finds its sign-in from the
       assert.match(seen, /^GITHUB_TOKEN=$/m, 'no GITHUB_TOKEN reaches gh from NERV');
       assert.equal(decided.error, undefined);
       assert.equal((decided.result as { prUrl: string }).prUrl, PR_URL);
-      assert.match(events, new RegExp(PR_URL.replace(/[/.]/g, '\\$&')));
+      assert.ok(events.includes(PR_URL), 'the events name the PR');
     },
   );
 
