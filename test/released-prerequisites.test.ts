@@ -117,6 +117,7 @@ function fakeGh(calls: string[][], tag = { next: false }, clock = { now: 0, step
     if (a === 'api repos/voidbrain/bricks/compare/v0.10.0...aaa --jq .status') return 'behind\n';
     if (a === 'api repos/voidbrain/bricks/compare/v0.10.0...bbb --jq .status') return 'ahead\n';
     if (a === 'api repos/voidbrain/bricks/compare/v0.11.0...bbb --jq .status') return 'behind\n';
+    if (a === 'api repos/voidbrain/bricks/compare/v0.11.0...aaa --jq .status') return 'behind\n';
     throw new Error(`unexpected gh ${a}`);
   };
 }

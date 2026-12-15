@@ -365,13 +365,13 @@ export class QueueStore {
 
   /**
    * F-185-T17: the queue's batch budget: the median of the hours done in its last batches that ended short of context
-   * or finished every step (a batch that stopped for another reason measures nothing); the default with none.
+   * or finished (every step done or skipped); the default with none.
    */
   budget(queue: number): BatchBudget {
     const rows = this.db
       .prepare(
         'SELECT e.hours, e.context_out, ' +
-          "(SELECT count(*) FROM queue_steps s WHERE s.queue = e.queue AND s.batch = e.batch AND s.state <> 'done') AS undone " +
+          "(SELECT count(*) FROM queue_steps s WHERE s.queue = e.queue AND s.batch = e.batch AND s.state = 'open') AS undone " +
           'FROM queue_batch_effort e WHERE e.queue = ? ORDER BY e.batch DESC',
       )
       .all(queue) as { hours: number; context_out: number; undone: number }[];
