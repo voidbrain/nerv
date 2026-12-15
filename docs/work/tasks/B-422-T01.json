@@ -1,7 +1,7 @@
 {
   "version": 1,
-  "id": "B-420-T01",
-  "parent": "B-420",
+  "id": "B-422-T01",
+  "parent": "B-422",
   "title": "Serialise config.json read-modify-write with a failing test first",
   "goal": "Serialise config.json read-modify-write with a failing test first",
   "status": "planned",

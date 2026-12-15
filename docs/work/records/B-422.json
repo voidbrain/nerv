@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "id": "B-420",
+  "id": "B-422",
   "kind": "bug",
   "title": "config.json writers read-modify-write without a lock",
   "priority": "P3",
