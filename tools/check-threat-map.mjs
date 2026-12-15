@@ -24,6 +24,50 @@ function openRecord(rootDir, id) {
   return !!row && !/\|\s*Closed\s*\|/i.test(row);
 }
 
+// B-163-T04: an executor that reaches one of these outside sources returns outside data unless it is exempt below.
+const OUTSIDE_SOURCE_RE = /\bbackend\.gmail\b|\bdesktopOf\(backend\)|\bbrowserDriverFor\(backend\b/;
+/** Executors that reach an outside source but return no outside data, each with its reason. */
+const NOT_OUTSIDE_READERS = {
+  'gmail.draft': 'returns the new draft id and the recipient and subject it was given',
+  'desktop.record': "returns the recording's summary (event count, length, app, window and display names)",
+};
+
+/**
+ * B-163-T04: every built-in tool whose executor reaches an outside source (mail, the browser, the screen) is marked
+ * `outside: true` in the registry, so its result taints the sortie; registering one without the mark fails here.
+ *
+ * @param {string} rootDir
+ * @param {string} [sourcePath]
+ * @returns {string[]} errors
+ */
+export function checkOutsideReaders(rootDir, sourcePath = 'src/executors.ts') {
+  const file = resolve(rootDir, sourcePath);
+  if (!existsSync(file)) return [];
+  const source = readFileSync(file, 'utf8');
+  const registry = source.slice(source.indexOf('export const builtinTools'));
+  const entries = registry.slice(0, registry.indexOf('\n];'));
+  const marked = new Set(
+    Array.from(entries.matchAll(/\{ name: '([^']+)'[^}]*\boutside: true\b[^}]*\}/g), (m) => m[1]),
+  );
+  const errors = [];
+  const body = source.slice(source.indexOf('function executeRaw('));
+  const parts = body.split(/^\s*case '([^']+)':/m);
+  let labels = [];
+  for (let i = 1; i < parts.length; i += 2) {
+    labels.push(parts[i]);
+    // A label with no body of its own falls through to the next one's.
+    if (!parts[i + 1].trim()) continue;
+    const reaches = OUTSIDE_SOURCE_RE.test(parts[i + 1]);
+    for (const tool of reaches ? labels : [])
+      if (!(tool in NOT_OUTSIDE_READERS) && !marked.has(tool))
+        errors.push(
+          `${sourcePath}: ${tool} reaches an outside source but is not marked outside: true in builtinTools`,
+        );
+    labels = [];
+  }
+  return errors;
+}
+
 /**
  * Validates that every risk row in the threat map cites an existing test file
  * or a named backlog gap (`gap, \`F-xxx\``) that is an open record, and that every cited test exists.
@@ -100,6 +144,7 @@ export function checkThreatMap(options = {}) {
   if (checkedRows === 0) {
     errors.push(`No risk rows found in ${docPath}`);
   }
+  errors.push(...checkOutsideReaders(rootDir));
 
   return {
     ok: errors.length === 0,

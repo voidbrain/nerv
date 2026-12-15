@@ -4,7 +4,7 @@
   "parent": "B-163",
   "title": "Tool registry marks external readers; each returns tainted results",
   "goal": "Each tool that reads mail, MCP results, browser pages, files or Telegram media is marked and its results are tainted",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "B-163-T03 passes unchanged",
     "Registering an unmarked tool that reads outside data fails a check, not only the test",
@@ -16,6 +16,8 @@
   "resources": [
     "src/executors.ts",
     "src/store-sorties.ts",
+    "src/policy.ts",
+    "tools/check-threat-map.mjs",
     "docs/security/agentic-threats.md",
     "test/**",
     "docs/work/records/B-163.md",
