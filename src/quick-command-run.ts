@@ -38,7 +38,7 @@ export function unavailable(cmd: QuickCommand, tools: ToolsConfig | undefined, e
   if (!grant) return `${name} is not granted`;
   if (grant.effect !== 'read') return `${name} is granted as ${grant.effect}; a quick command runs only a read`;
   if (grant.eva === '03') return `${name} is granted for EVA-03, which needs a sandbox NERV does not have yet`;
-  if (server.off) return `its module is off: nerv modules on ${cmd.server}`;
+  // An off module is suspended in `ext` with how to turn it on (pinned in test/modules.test.ts).
   if (!ext.byName.has(name))
     return ext.suspended.find((x) => x.name === name)?.why ?? `${cmd.server} does not offer ${cmd.tool} now`;
   return undefined;
@@ -118,7 +118,10 @@ export async function runQuickCommand(
     const granted = ext.byName.get(name);
     if (acted.outcome !== 'grant' || !acted.external || !granted) {
       const reason = acted.reason || `${name} was not granted`;
-      await finish('failed', reason);
+      // Scrolls or grants changed after the preview: a card or a grant the run will not use is stood down with the sortie.
+      if (acted.outcome === 'approval' || acted.outcome === 'grant')
+        await deps.nervous.call('sorties.spear', { id: sortieId, reason: reason.slice(0, 500) });
+      else await finish('failed', reason);
       return { ran: false, sortieId, reason };
     }
     const out = await callGrantedMcp({

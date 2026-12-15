@@ -329,10 +329,8 @@ test(
       await b.r.saveQuickCommands([note]);
       const approvalsBefore = (await b.r.approvals(20)).length;
       const call = b.r.nervous.call.bind(b.r.nervous);
-      b.r.nervous.call = (async (method: string, params: unknown) =>
-        method === 'actions.preview'
-          ? { pattern: 'green', effect: 'read' }
-          : call(method, params as Record<string, unknown>)) as typeof b.r.nervous.call;
+      b.r.nervous.call = (async (...args: Parameters<typeof call>) =>
+        args[0] === 'actions.preview' ? { pattern: 'green', effect: 'read' } : call(...args)) as typeof call;
       const out = await b.r.runQuickCommand('note');
       b.r.nervous.call = call;
       assert.equal(out.ran, false, JSON.stringify(out));
