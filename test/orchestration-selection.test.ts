@@ -1245,10 +1245,13 @@ test('F-006-T08: unavailable Mac endpoint waits or expires within budget, retrie
       requestMs: 15000,
       reconnectMs: 25,
     });
+    // B-276: a loaded host (the Windows runner of run 48166968719) took over 2 s to bring the Mac
+    // online; the fixture comes online that late here so a wait that counts real milliseconds fails.
+    const slowHostOnlineMs = 2_100;
     setTimeout(() => {
       linkMac?.start();
       rMac?.useWorkerLink(linkMac!);
-    }, 40);
+    }, slowHostOnlineMs);
 
     const waitedJob = await rMini.runOrchestratedJob({
       orchestration: {
@@ -1256,7 +1259,9 @@ test('F-006-T08: unavailable Mac endpoint waits or expires within budget, retrie
         endpoint: 'mac',
         workerBaseId: 'NERV-02',
         tool: 'reminders.add',
-        waitBudgetMs: 2000,
+        // B-276: the wait ends on the event (the Mac connects and offers model.infer), never on a
+        // host-speed guess; the expiry itself keeps its own check in step 1 (80 ms budget).
+        waitBudgetMs: 30_000,
       },
       ask: { prompt: 'Wait for Mac to come online' },
     });

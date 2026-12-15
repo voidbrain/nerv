@@ -26,6 +26,16 @@ const freePort = async () => {
   await new Promise<void>((d) => s.close(() => d()));
   return p;
 };
+/** B-329: a port kept bound (every connection dropped, as a closed port refuses) until the test's own listener needs
+ * it, so no other test's server can take it in between. */
+const heldPort = async () => {
+  const s = createServer((socket) => socket.destroy());
+  await new Promise<void>((d) => s.listen(0, '127.0.0.1', d));
+  return {
+    port: (s.address() as { port: number }).port,
+    release: () => new Promise<void>((d) => (s.listening ? s.close(() => d()) : d())),
+  };
+};
 const keys = () => {
   const k = generateKeyPairSync('ed25519');
   return {
@@ -396,7 +406,8 @@ test(
     const A = keys(),
       B = keys();
     const pa = await freePort(),
-      pb = await freePort();
+      tabgha = await heldPort(),
+      pb = tabgha.port;
     const homeB = mkdtempSync(join(tmpdir(), 'nerv-disp-b-'));
     const sa = new Store(':memory:');
     const ra = new Registry(sa.db, root.publicKey);
@@ -497,6 +508,16 @@ test(
         'the main base gone: answered here, in the sortie opened when it was forwarded',
       );
       assert.equal((await b.sorties())[0]!.id, local.sortieId);
+      // B-329: Tabgha's port was picked free at the start and is bound only now; on a busy runner another test's
+      // server took it meanwhile, KajiLink.start logged the failed listen and the request below met that server (404).
+      const intruder = httpServer((_req, res) => {
+        res.writeHead(404);
+        res.end();
+      });
+      await new Promise<void>((done) => {
+        intruder.once('error', () => done());
+        intruder.listen(pb, '127.0.0.1', done);
+      });
       // Only the main base takes requests: Tabgha refuses one signed by Neo Tokyo-3.
       const lb2 = new KajiLink({
         baseId: 'NERV-02',
@@ -506,6 +527,7 @@ test(
         log: () => {},
         onChat: async () => ({ sortieId: '', steps: [], waiting: [] }),
       });
+      await tabgha.release();
       await lb2.start(60_000);
       try {
         const body = JSON.stringify({ message: 'x' });
@@ -520,9 +542,11 @@ test(
         assert.equal(res.status, 409);
       } finally {
         await lb2.stop();
+        if (intruder.listening) await new Promise<void>((done) => intruder.close(() => done()));
       }
     } finally {
       await la.stop();
+      await tabgha.release();
       await b.close();
       sa.close();
       rmSync(homeB, { recursive: true, force: true });
