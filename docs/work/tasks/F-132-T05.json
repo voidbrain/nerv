@@ -4,10 +4,11 @@
   "parent": "F-132",
   "title": "\"Refresh the overview\" quick-command button",
   "goal": "A quick command (F-131) that asks the GitHub pilot to refresh the coordinator overview and shows the run's result",
-  "status": "planned",
+  "status": "closed",
   "acceptance": [
     "The quick-command list offers \"Refresh the overview\", which goes through the same approval as the chat request",
-    "A test across the quick-command API and the pilot with the fake GitHub API"
+    "A test across the quick-command API and the pilot with the fake GitHub API",
+    "2026-12-15, closed as superseded on branch queue/as-1215 (owner decision 2026-12-09 in chat, \"superseed\": close F-132 as superseded by the live index): 🚦 coordinator#258 (coordinator:F-033-T06) retired refresh-views.yml (workflow 429602416) and the file dashboard it refreshed; nothing was built under this step."
   ],
   "dependsOn": [
     "F-132-T03",
@@ -37,10 +38,10 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "0.5 h",
-    "basis": "Estimated 2026-11-26: one entry in the F-131 list and a join test. Not a measurement.",
-    "reviewed": "2026-11-26",
-    "agentHours": 0.5,
+    "estimate": "0 remaining (superseded)",
+    "basis": "Estimated 2026-11-26: one entry in the F-131 list and a join test. Not a measurement. 2026-12-15: superseded by the live index; no actual: nothing was built.",
+    "reviewed": "2026-12-15",
+    "agentHours": 0,
     "baselineAgentHours": 0.5,
     "estimateAgentHours": 0.5
   },

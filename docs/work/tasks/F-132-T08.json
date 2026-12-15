@@ -4,11 +4,12 @@
   "parent": "F-132",
   "title": "The hourly job and the token follow the main base on relocation",
   "goal": "After a coordinator relocation (F-016) the refresh job runs on the new main base with the token moved there, and the old base stops dispatching",
-  "status": "planned",
+  "status": "closed",
   "acceptance": [
     "The job follows the coordinator role: the old main is fenced and dispatches nothing; the new main dispatches once its lease is active",
     "The token moves with the main base as F-132-T01 decided (not copied to every base upfront); a base without it says the token is missing and dispatches nothing",
-    "A relocation fixture test: exactly one base dispatches per hour across a handover"
+    "A relocation fixture test: exactly one base dispatches per hour across a handover",
+    "2026-12-15, closed as superseded on branch queue/as-1215 (owner decision 2026-12-09 in chat, \"superseed\": close F-132 as superseded by the live index): 🚦 coordinator#258 (coordinator:F-033-T06) retired refresh-views.yml (workflow 429602416) and the file dashboard it refreshed; nothing was built under this step."
   ],
   "dependsOn": [
     "F-132-T04",
@@ -37,10 +38,10 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "1.25 h",
-    "basis": "Estimated 2026-11-26: reuses the F-016 lease and promotion hooks with one fixture test. Not a measurement. Re-estimated 2026-12-10 from 1.5 h to 1.25 h by the calibration (node tools/work-items.mjs calibrate: 30 steps closed since 2026-11-26, median actual/baseline 0.75): feature build steps of 1.5–2.5 h such as F-166-T21 (0.5x), F-156-T01 (0.57x), F-170-T07 (0.67x) and F-089-T04 (0.75x) took less.",
-    "reviewed": "2026-12-10",
-    "agentHours": 1.25,
+    "estimate": "0 remaining (superseded)",
+    "basis": "Estimated 2026-11-26: reuses the F-016 lease and promotion hooks with one fixture test. Not a measurement. Re-estimated 2026-12-10 from 1.5 h to 1.25 h by the calibration (node tools/work-items.mjs calibrate: 30 steps closed since 2026-11-26, median actual/baseline 0.75): feature build steps of 1.5–2.5 h such as F-166-T21 (0.5x), F-156-T01 (0.57x), F-170-T07 (0.67x) and F-089-T04 (0.75x) took less. 2026-12-15: superseded by the live index; no actual: nothing was built.",
+    "reviewed": "2026-12-15",
+    "agentHours": 0,
     "baselineAgentHours": 1.5,
     "estimateAgentHours": 1.25
   },
