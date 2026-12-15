@@ -586,7 +586,7 @@ function readRiverLines(): boolean {
                   <span class="wg-list-icon" aria-hidden="true">{{ r && r.mark !== r.name ? r.mark : '' }}</span>
                   <span class="wg-list-project">{{ r?.name ?? n.repo }}</span>
                   <span class="wg-node-id">{{ n.stepId }}</span>
-                  <!-- F-185-T19: an agent step skipped twice has no owner kind to name. -->
+                  <!-- An agent step skipped twice has no owner kind to name. -->
                   <span class="wg-list-kind"
                     >@if (!agent) {<span data-testid="owner-face" aria-hidden="true">{{ ownerFace(n.ownerKind) }}</span>
                     {{ kindWord(n.ownerKind ?? '') }}}</span
@@ -629,7 +629,7 @@ function readRiverLines(): boolean {
                   </span>
                 }
           </ng-template>
-          <!-- F-185-T19: a step its queue skipped twice in a row waits on the owner, with the latest skip's reason. -->
+          <!-- A step its queue skipped twice in a row waits on the owner, with the latest skip's reason. -->
           @if (turnSkipped().length) {
             <bx-disclosure data-testid="wg-turn-skipped" [summary]="t().wgTurnSkipped + ' (' + turnSkipped().length + ')'" [open]="true">
               <ul class="wg-list wg-turn-cards" [attr.aria-label]="t().wgTurnSkipped">
