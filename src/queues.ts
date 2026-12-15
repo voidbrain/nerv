@@ -72,7 +72,8 @@ const byOrder = (a: WorkGraphNode, b: WorkGraphNode) =>
  * batch's affinity, and only steps of a record or an area already in the batch join it, in order, so unrelated work
  * waits for the next batch; with `hours`, the batch stops before its agent hours times `ratio` (the calibrated
  * estimate) pass that cap, the first step always taken; a step with an owner part (an answer, a check or a review)
- * goes alone.
+ * goes alone. F-185-T22: a step waiting on a prerequisite in `unreleased` (merged, but in no published release of its
+ * library) is not ready.
  */
 export function freezeBatch(
   nodes: readonly WorkGraphNode[],
@@ -82,10 +83,25 @@ export function freezeBatch(
     size = BATCH_SIZE,
     hours = Infinity,
     ratio = 1,
-  }: { taken: ReadonlySet<string>; parked?: ReadonlySet<string>; size?: number; hours?: number; ratio?: number },
+    unreleased = new Set(),
+  }: {
+    taken: ReadonlySet<string>;
+    parked?: ReadonlySet<string>;
+    size?: number;
+    hours?: number;
+    ratio?: number;
+    unreleased?: ReadonlySet<string>;
+  },
 ): string[] {
   const ready = nodes
-    .filter((n) => n.kind === 'step' && agentCanStart(n) && !taken.has(n.id) && !parked.has(n.id))
+    .filter(
+      (n) =>
+        n.kind === 'step' &&
+        agentCanStart(n) &&
+        !taken.has(n.id) &&
+        !parked.has(n.id) &&
+        !(unreleased.size && n.dependsOn.some((d) => unreleased.has(d))),
+    )
     .sort(byOrder);
   const first = ready[0];
   if (!first || size < 1) return [];

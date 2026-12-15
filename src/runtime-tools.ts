@@ -49,6 +49,7 @@ import type { PromptMetrics } from './prompt-samples.ts';
 import { RpcFault, type Method } from './rpc.ts';
 import type { ExternalTools } from './runtime-api.ts';
 import { readLiveIndexOrderAnswer, type SolutionOrderView } from './solution-order.ts';
+import { unreleasedPrerequisites } from './released-prerequisites.ts';
 
 export async function callModelWithUsage(options: {
   home?: string;
@@ -510,7 +511,8 @@ export async function readQueueNext(
   const view = await readLiveIndexGraph(options);
   if (view.state !== 'ready')
     throw new Error(`The live index cannot be read (${'reason' in view ? view.reason : view.state}): nothing frozen.`);
-  return queues.next(queue, view.graph.nodes);
+  // F-185-T22: a step waiting on a library change no published release carries is not ready.
+  return queues.next(queue, view.graph.nodes, new Date(), await unreleasedPrerequisites(view.graph.nodes));
 }
 
 /** F-170-T15: Confirm batch: the night queue's drafts packed by their hours from `work_graph`; refused unread. */

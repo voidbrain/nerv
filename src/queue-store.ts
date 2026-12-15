@@ -490,8 +490,15 @@ export class QueueStore {
    * steps of every other queue's stored batch. Nothing to do while its latest batch is open; an empty plan freezes
    * nothing and says so. F-185-T16: the closed batch's skipped steps go first, in their order, unless the graph no
    * longer lets an agent start them (blocked or parked); a step skipped twice stays out, and the note says why.
+   * F-185-T22: a step waiting on a prerequisite in `unreleased` (merged, in no published release; its reason by id) is
+   * neither carried nor frozen, and the note says why.
    */
-  next(queue: number, nodes: readonly WorkGraphNode[], now = new Date()): QueueNext {
+  next(
+    queue: number,
+    nodes: readonly WorkGraphNode[],
+    now = new Date(),
+    unreleased: ReadonlyMap<string, string> = new Map(),
+  ): QueueNext {
     checkQueue(queue);
     // F-170-T15: a night queue runs only what the owner confirmed (Confirm batch), never a batch planned for it.
     if (this.night(queue))
@@ -510,6 +517,8 @@ export class QueueStore {
     const notes: string[] = [];
     const before = last && last.batch > 1 ? this.current(queue, last.batch - 1) : null;
     const node = new Map(nodes.map((n) => [n.id, n]));
+    const waitsRelease = (n: WorkGraphNode) =>
+      unreleased.size ? n.dependsOn.find((d) => unreleased.has(d)) : undefined;
     for (const s of last?.steps ?? []) {
       if (s.state !== 'skipped' || taken.has(s.step)) continue;
       const n = node.get(s.step);
@@ -520,7 +529,10 @@ export class QueueStore {
         notes.push(`${s.step} not carried: blocked or parked now`);
       // B-331: merged, only its closing left: no more work for a queue (B-323 applies to carried steps too).
       else if (awaitsVerification(n)) notes.push(`${s.step} not carried: awaiting verification`);
-      else carry.push(s.step);
+      else if (waitsRelease(n)) {
+        notes.push(`${s.step} not carried: ${unreleased.get(waitsRelease(n)!)}`);
+        taken.add(s.step);
+      } else carry.push(s.step);
     }
     carry.forEach((s) => taken.add(s));
     // B-323: a step awaiting verification (merged, only its closing left) is not work to freeze; the river still shows it.
@@ -533,7 +545,17 @@ export class QueueStore {
     const fresh =
       carry.length && carried >= budget
         ? []
-        : freezeBatch(open, { taken, size: BATCH_SIZE - carry.length, hours: budget - carried, ratio });
+        : freezeBatch(open, {
+            taken,
+            size: BATCH_SIZE - carry.length,
+            hours: budget - carried,
+            ratio,
+            unreleased: new Set(unreleased.keys()),
+          });
+    // F-185-T22: each step an agent could start but for an unreleased prerequisite, with the reason.
+    for (const n of open)
+      if (n.kind === 'step' && agentCanStart(n) && !taken.has(n.id) && waitsRelease(n))
+        notes.push(`${n.id} not ready: ${unreleased.get(waitsRelease(n)!)}`);
     const steps = [...carry, ...fresh];
     const said = notes.length ? ` ${notes.join('; ')}.` : '';
     if (!steps.length) return { frozen: false, batch: last, note: `no step can start now: nothing frozen.${said}` };
