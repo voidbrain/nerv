@@ -81,3 +81,38 @@ describe('F-197-T01 tree', () => {
     );
   });
 });
+
+// F-198-T03 (owner 2026-12-09): the Tree can start from the macro-areas: macro-area › project › area › record › step; a
+// step with none under "unmapped". Invented data.
+describe('F-198-T03 tree by macro-area', () => {
+  const M = [
+    { ...n('alpha:F-001-T01', { remainingHours: 2 }), macroArea: 'ui-bricks' },
+    { ...n('beta:F-010-T01'), macroArea: 'ui-bricks' },
+    { ...n('alpha:F-002-T01', { area: 'docs' }), macroArea: null },
+  ];
+  const rank = new Map(M.map((x, i) => [x.id, i]));
+  it('folds every macro-area first, then opens one to its projects, areas, records and steps', () => {
+    assert.deepEqual(shape(treeRows(M, rank, new Set(), 'macro')), [
+      '0:macro:ui-bricks:2/0:3h',
+      '0:macro:unmapped:1/0:1h',
+    ]);
+    const open = new Set([
+      'm:ui-bricks',
+      'p:alpha:@ui-bricks',
+      'a:alpha:core:@ui-bricks',
+      'r:alpha:core:F-001:@ui-bricks',
+    ]);
+    const rows = treeRows(M, rank, open, 'macro');
+    assert.deepEqual(shape(rows), [
+      '0:macro:ui-bricks:2/0:3h:open',
+      '1:project:alpha:1/0:2h:open',
+      '2:area:core:1/0:2h:open',
+      '3:record:F-001:1/0:2h:open',
+      '4:step:alpha:F-001-T01',
+      '1:project:beta:1/0:1h',
+      '0:macro:unmapped:1/0:1h',
+    ]);
+    // The same project under two macro-areas opens on its own in each.
+    assert.equal(rows.filter((r) => r.key.startsWith('p:alpha')).length, 1);
+  });
+});
