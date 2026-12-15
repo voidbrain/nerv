@@ -202,6 +202,10 @@ export function makeServer(
     // B-287: a Host this listener does not serve (a DNS-rebinding name) is refused before routing.
     const host = req.headers.host;
     if (!servesHost(host, []) && !(host && options.hostNames && servesHost(host, await options.hostNames()))) {
+      // F-172-T05: a foreign name pointing at this listener is how a web page probes it (DNS rebinding).
+      options.onAttack?.(
+        `${req.method} ${(req.url ?? '/').split('?')[0]!.slice(0, 60)} for host ${(host ?? 'none').slice(0, 60)}`,
+      );
       reply(421, { error: 'Unknown host.' });
       return;
     }

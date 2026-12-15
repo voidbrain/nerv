@@ -339,6 +339,7 @@ export class KajiLink {
         linkLoad: this.linkLoad,
         offers: options.offers,
         onOffers: options.onOffers,
+        onAttack: options.onAttack,
         log: this.log,
         address: (address) => {
           const { host, port } = endpoint(address);
