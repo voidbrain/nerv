@@ -135,6 +135,7 @@ import {
 import { NgTemplateOutlet } from '@angular/common';
 import { StepNote } from './step-note.ts';
 import { MockCompare } from './mock-compare.ts';
+import { PrButtons } from './pr-buttons.ts';
 import type { FeatureMockView } from '../../src/feature-mock.ts';
 import type { StepBlock } from '../../src/workshop-runway.ts';
 import { blockText } from './runway-panel.ts';
@@ -297,6 +298,7 @@ function readRiverLines(): boolean {
   imports: [
     StepNote,
     MockCompare,
+    PrButtons,
     BxDisclosure,
     BxIcon,
     BxIconButton,
@@ -1482,6 +1484,10 @@ function readRiverLines(): boolean {
                     >
                   } @else {
                     <span class="wg-pr" data-testid="wg-pr">#{{ p.number }} · {{ prStateWord(p.state) }}</span>
+                  }
+                  @if (p.state === 'open') {
+                    <!-- F-191-T08: the open PR's buttons, each the owner's card. -->
+                    <nerv-pr-buttons [repo]="sel.repo" [pr]="p.number" [about]="sel.id" />
                   }
                 }
               </dd>
