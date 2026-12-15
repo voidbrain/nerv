@@ -1,3 +1,4 @@
+// @ts-check
 import { test } from 'node:test';
 import { createHash } from 'node:crypto';
 import assert from 'node:assert/strict';
@@ -29,6 +30,8 @@ import { normalize } from '../tools/gauntlet-adapter.mjs';
 import { main, systemSourceKey, systemPacks, pending } from '../tools/gauntlet.mjs';
 import { readSuite } from '../tools/evaluate.mjs';
 import { MODEL_TIMEOUT_MS } from '../src/model.ts';
+
+/** A pack the pinned Gauntlet release ships; the tests below name only packs it has. @typedef {ReturnType<typeof import('../tools/gauntlet.mjs').commonPacks>[number]} CommonPack */
 
 // B-153: the Gauntlet tests that take a second or more on an idle Mac carry their own limit, so a loaded host (load
 // average 40-50 makes them 4x slower) does not time them out under the suite's per-test default.
@@ -69,7 +72,7 @@ test('NERV owns seven group adapters and keeps costly groups explicit', async ()
   );
   for (const c of pack.cases) {
     assert.equal(c.layer, 'system');
-    assert.equal(registry.runners[c.runner].allowModels, c.layer !== 'system');
+    assert.equal(registry.runners[/** @type {string} */ (c.runner)].allowModels, c.layer !== 'system');
   }
   assert.deepEqual(registry.runners['scripted-agent'].layers, ['end-to-end']);
   assert.equal(registry.runners['scripted-agent'].allowModels, false);
@@ -390,6 +393,7 @@ test(
       let calls = 0,
         requests = 0,
         invocations = 0,
+        /** @type {any} the options the double below last passed on to executeWithEvidence */
         lastOptions;
       const fetcher = async (url, init) => {
         requests++;
@@ -555,7 +559,7 @@ test('NERV selected diagnostics join the released private capture and report-bou
     assert.equal(calls, 3);
     const report = readEvidence(out);
     assert.equal(report.caseCount, 3);
-    assert.equal(report.diagnostics.failureCaptures, true);
+    assert.equal(report.diagnostics?.failureCaptures, true);
     assert.ok(report.results.every((r) => r.status === 'failed' && r.reason === 'Invalid structured output'));
     assert.equal(readFileSync(out, 'utf8').includes('PRIVATE_INVALID_NERV_REPLY'), false);
     const inspection = await main(['inspect-failures', '--directory=' + join(root, 'failures'), '--report=' + out]);
@@ -1206,8 +1210,8 @@ test(
       [4, 8, 8, 6, 10, 6],
     );
     // Release-runner cases follow the pin and registry, not NERV's source; NERV's own runners follow NERV's source.
-    const coding = commonPacks().find((p) => p.pack.id === 'coding').pack;
-    const scripted = commonPacks().find((p) => p.pack.id === 'multi-step-agent').pack;
+    const coding = /** @type {CommonPack} */ (commonPacks().find((p) => p.pack.id === 'coding')).pack;
+    const scripted = /** @type {CommonPack} */ (commonPacks().find((p) => p.pack.id === 'multi-step-agent')).pack;
     const system = readSystemPackWithInputs().pack;
     assert.equal(caseSourceKey(coding, coding.cases[0].id), releaseSourceKey(coding));
     assert.equal(caseSourceKey(scripted, scripted.cases[0].id), systemSourceKey(scripted, scripted.cases[0].id));
@@ -1266,7 +1270,7 @@ test('F-120-T16: a model case source key binds only the runners its pack uses, n
     };
     assert.equal(releaseSourceKey(pack, changedSystem), key, pack.id + ': a changed system runner');
     // Changing the runner the pack runs changes its key.
-    const used = pack.cases.find((c) => c.runner).runner;
+    const used = /** @type {string} */ (pack.cases.find((c) => c.runner)?.runner);
     const changedUsed = {
       ...registry,
       runners: { ...registry.runners, [used]: { ...registry.runners[used], args: ['y'] } },
@@ -1313,7 +1317,7 @@ writeFileSync(out, JSON.stringify({ schemaVersion: 1, layer: 'coding', caseHash:
       },
       dir,
     );
-    const coding = commonPacks().find((p) => p.pack.id === 'coding').pack;
+    const coding = /** @type {CommonPack} */ (commonPacks().find((p) => p.pack.id === 'coding')).pack;
     const one = { ...coding, id: 'coding:selected', cases: [coding.cases[0]] };
     const report = await run(one, profile, modelLimits(one), { execute: true, allowModels: true, registry });
     // Gauntlet refuses external runners on win32 (no POSIX process groups, as for multi-step-agent above): the case is an
@@ -1409,7 +1413,7 @@ writeFileSync(out, JSON.stringify({ schemaVersion: 1, layer: 'coding', caseHash:
       },
       dir,
     );
-    const coding = commonPacks().find((p) => p.pack.id === 'coding').pack;
+    const coding = /** @type {CommonPack} */ (commonPacks().find((p) => p.pack.id === 'coding')).pack;
     const two = { ...coding, id: 'coding:selected', cases: coding.cases.slice(0, 2) };
     const report = await run(two, profile, modelLimits(two), { execute: true, allowModels: true, registry });
     assert.equal(report.usage.outputTokens, 14);
@@ -1980,7 +1984,7 @@ test(
     const examples = 'node_modules/@voidbrain/gauntlet-protocol/examples/';
     const slow = JSON.parse(readFileSync(examples + 'limits-slow-host.json', 'utf8'));
     assert.equal(slow.caseMs, 180000);
-    const pack = (id) => commonPacks().find((p) => p.pack.id === id).pack;
+    const pack = (id) => /** @type {CommonPack} */ (commonPacks().find((p) => p.pack.id === id)).pack;
     // Owner decision 2026-11-26: the coding-reference, embedded-reference and cad-3d-reference runners get 180 s a case.
     for (const id of ['coding', 'embedded', 'cad-3d']) {
       const limits = modelLimits(pack(id));
@@ -2014,7 +2018,11 @@ test('F-120-T19: every other model pack gets MODEL_TIMEOUT_MS a case; suite and 
   const runners = new Set(['coding-reference', 'embedded-reference', 'cad-3d-reference']);
   const others = [...commonPacks(), ...nervModelPacks()]
     .map((p) => p.pack)
-    .filter((p) => p.cases.some((c) => c.layer !== 'system') && !p.cases.some((c) => runners.has(c.runner)));
+    .filter(
+      (p) =>
+        p.cases.some((c) => c.layer !== 'system') &&
+        !p.cases.some((c) => runners.has(/** @type {string} */ (c.runner))),
+    );
   assert.ok(others.some((p) => p.id === 'italian-quality') && others.some((p) => p.id === 'code-review'));
   for (const p of others) {
     const limits = modelLimits(p);
@@ -2023,7 +2031,7 @@ test('F-120-T19: every other model pack gets MODEL_TIMEOUT_MS a case; suite and 
     assert.equal(limits.outputTokens, Math.round((day.outputTokens / day.maxCases) * p.cases.length), p.id);
   }
   // A selection without a reference-runner case (model-run --only on cad-3d's knowledge cases) gets it too.
-  const cad = commonPacks().find((p) => p.pack.id === 'cad-3d').pack;
+  const cad = /** @type {CommonPack} */ (commonPacks().find((p) => p.pack.id === 'cad-3d')).pack;
   const knowledge = { ...cad, id: 'cad-3d:selected', cases: cad.cases.filter((c) => !c.runner) };
   assert.ok(knowledge.cases.length > 0);
   assert.equal(modelLimits(knowledge).caseMs, MODEL_TIMEOUT_MS);
@@ -2037,7 +2045,7 @@ test(
     const examples = 'node_modules/@voidbrain/gauntlet-protocol/examples/';
     const profile = JSON.parse(readFileSync(examples + 'profiles/gemma4-12b.json', 'utf8'));
     const slow = JSON.parse(readFileSync(examples + 'limits-slow-host.json', 'utf8'));
-    const pack = (id) => commonPacks().find((p) => p.pack.id === id).pack;
+    const pack = (id) => /** @type {CommonPack} */ (commonPacks().find((p) => p.pack.id === id)).pack;
     // Owner decision 2026-11-26, "Raise the output limit for the coding packs ok": the profile's 2,048 cut every reply.
     const coding = pack('coding');
     assert.equal(modelProfile(coding, profile).maxOutputTokens, 3072);
@@ -2098,7 +2106,10 @@ test(
           sourceKey: caseSourceKey(coding, c.id),
         }));
       const codingPending = (used) => {
-        writeFileSync(process.env.NERV_GAUNTLET_LEDGER, JSON.stringify({ schemaVersion: 2, entries: entries(used) }));
+        writeFileSync(
+          /** @type {string} */ (process.env.NERV_GAUNTLET_LEDGER),
+          JSON.stringify({ schemaVersion: 2, entries: entries(used) }),
+        );
         return pending({ profile }).filter((p) => p.pack === 'coding').length;
       };
       assert.equal(codingPending(modelProfile(coding, profile)), 0);
@@ -2123,6 +2134,7 @@ test(
       JSON.parse(readFileSync('evals/gauntlet/runners.json', 'utf8')),
       resolve('evals/gauntlet'),
     );
+    /** @type {[id: string, area: string, files: string[], minimumTests: number][]} */
     const expected = [
       ['scheduling-reminders', 'scheduling-time', ['test/core.test.ts', 'test/f046-existing-check.test.ts'], 13],
       [
@@ -2154,7 +2166,7 @@ test(
       assert.equal(c.area, area, id);
       assert.equal(c.layer, 'system', id);
       assert.equal(c.expensive, false, id);
-      assert.equal(registry.runners[c.runner]?.allowModels, false, id);
+      assert.equal(registry.runners[/** @type {string} */ (c.runner)]?.allowModels, false, id);
       const group = currentSuite.groups.find((g) => g.id === id);
       assert.ok(group, `missing suite group ${id}`);
       assert.deepEqual(group.files, files, id);
@@ -2222,7 +2234,9 @@ test(
           JSON.stringify({
             schemaVersion: 2,
             entries: expected.map(([id]) => {
-              const c = pack.cases.find((x) => x.id === id);
+              const c = /** @type {import('@voidbrain/gauntlet-protocol').Case} */ (
+                pack.cases.find((x) => x.id === id)
+              );
               return {
                 pack: pack.id,
                 packVersion: pack.version,

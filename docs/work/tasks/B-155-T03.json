@@ -4,7 +4,7 @@
   "parent": "B-155",
   "title": "Type the 15 deferred JavaScript tests",
   "goal": "tsconfig.test-js.json deferred is empty",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "JSDoc on the tool signatures the deferred tests call (gauntlet, verification, evaluate, install-deps, native release, backlog recap)",
     "Each deferred file gets // @ts-check and leaves the list",
