@@ -128,6 +128,15 @@ test('the placement HTTP routes accept a Misato-sized probe and pass its system 
   }
 });
 
+test("Misato's system message with every tool doc leaves at least 2,000 bytes under the remote limit (B-420)", () => {
+  // Every subject read: the largest system message a remote Misato ask can carry. The margin is room for the next tools.
+  const bytes = Buffer.byteLength(misato().system ?? '', 'utf8');
+  assert.ok(
+    WORKER_MAX_INFER_SYSTEM_BYTES - bytes >= 2_000,
+    `system message is ${bytes} bytes: ${WORKER_MAX_INFER_SYSTEM_BYTES - bytes} under ${WORKER_MAX_INFER_SYSTEM_BYTES}`,
+  );
+});
+
 test('a placement probe total budget covers its input bound and its output, within the orchestration ceiling (B-131)', () => {
   const ask = misato();
   const bytes = Buffer.byteLength(ask.prompt, 'utf8') + Buffer.byteLength(ask.system ?? '', 'utf8');
