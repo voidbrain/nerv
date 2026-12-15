@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "id": "B-413-T02",
+  "parent": "B-413",
+  "title": "Decide and taint errors from outside readers (gmail.*, browser.*, desktop.*)",
+  "goal": "An error from an outside reader can carry outside text (a server or page message) and reaches the planner; only results taint today",
+  "status": "planned",
+  "acceptance": [
+    "Each outside reader's error is decided: it taints the sortie (here and from another base) with a test, or is recorded as carrying no outside text with the reason; test/external-readers.test.ts lists the outcome."
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "1.5 h agent",
+    "basis": "Estimated 2026-12-15 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-15",
+    "agentHours": 1.5
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 1749,
+      "note": "recorded"
+    }
+  ],
+  "areas": [
+    "security"
+  ]
+}

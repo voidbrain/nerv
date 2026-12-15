@@ -214,7 +214,7 @@
         "test/workshop-side-sticky.browser.mjs",
         "test/workshop-side-toggle.browser.mjs",
         "test/workshop-timeline-goal.browser.mjs",
-        "test/workshop-branches.browser.mjs",
+        "test/workshop-step-details.browser.mjs",
         "test/workshop-chain.browser.mjs",
         "test/workshop-columns.browser.mjs",
         "test/workshop-river-fit.browser.mjs"
@@ -410,6 +410,8 @@
         "test/workshop-river-tabs.browser.mjs",
         "test/workshop-river-phone-height.browser.mjs",
         "test/workshop-river-show-done.browser.mjs",
+        "test/workshop-river-queue-menu.browser.mjs",
+        "test/workshop-river-past.browser.mjs",
         "test/owner-kind-marks.browser.mjs",
         "test/queue-pr-wait.browser.mjs"
       ],

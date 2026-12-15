@@ -47,7 +47,6 @@ import {
   type WindowBlock,
   type HighlightMode,
   type Seen,
-  branchRows,
 } from './work-graph-layout.ts';
 import { treeRows, type TreeRow } from './work-graph-tree.ts';
 import {
@@ -1392,6 +1391,41 @@ function readRiverLines(): boolean {
             </span>
           </div>
           <h3 id="wg-panel-title" class="wg-detail-title">{{ sel.title }}</h3>
+          @if (sel.ownerKind && sel.state !== 'done') {
+            <!-- An owner step opens with what the problem is and what to do or decide. -->
+            <section class="wg-owner-brief" data-testid="wg-owner-brief" [attr.aria-label]="t().wgBrief">
+              @if (recordProblem(); as problem) {
+                <p><span class="wg-recap-label">{{ t().wgBriefProblem }}</span> {{ problem }}</p>
+              }
+              @if (sel.ownerKind !== 'decision') {
+                <p>
+                  <span class="wg-recap-label">{{ t().wgBriefDo }}</span>
+                  @if (stepPaste().length) {
+                    @for (c of stepPaste(); track c) {
+                      <code>{{ c }}</code>
+                    }
+                  } @else {
+                    {{ sel.title }}
+                  }
+                </p>
+              }
+              @if (sel.ownerKind !== 'procedure') {
+                <p>
+                  <span class="wg-recap-label">{{ t().wgBriefDecide }}</span>
+                  @if (!stepOptions().length) {
+                    {{ sel.title }}
+                  }
+                </p>
+                @if (stepOptions().length) {
+                  <ul>
+                    @for (o of stepOptions(); track o) {
+                      <li>{{ o }}</li>
+                    }
+                  </ul>
+                }
+              }
+            </section>
+          }
           @let recap = recapOf(sel);
           <section class="wg-recap" data-testid="wg-recap" [attr.aria-label]="t().wgRecap">
             <p class="wg-recap-state" data-testid="wg-recap-state">{{ recapWords().state[recap.state] }}</p>
@@ -1519,16 +1553,18 @@ function readRiverLines(): boolean {
           </dl>
           @if (acceptance().length) {
             <section class="wg-acceptance" data-testid="wg-acceptance" [attr.aria-label]="t().wgAcceptance">
-              <h4>{{ t().wgAcceptance }}</h4>
-              <ul>
-                @for (a of acceptance(); track $index) {
-                  <li>
-                    <span class="wg-check" [class.on]="sel.state === 'done'" aria-hidden="true"></span>
-                    <span class="wg-sr">{{ sel.state === 'done' ? t().wgAcceptanceMet : t().wgAcceptanceOpen }}</span>
-                    {{ a }}
-                  </li>
-                }
-              </ul>
+              <!-- Folded, closed by default; agents read it in the step file. -->
+              <bx-disclosure [summary]="t().wgAcceptance">
+                <ul>
+                  @for (a of acceptance(); track $index) {
+                    <li>
+                      <span class="wg-check" [class.on]="sel.state === 'done'" aria-hidden="true"></span>
+                      <span class="wg-sr">{{ sel.state === 'done' ? t().wgAcceptanceMet : t().wgAcceptanceOpen }}</span>
+                      {{ a }}
+                    </li>
+                  }
+                </ul>
+              </bx-disclosure>
             </section>
           }
           @if (proposals().length) {
@@ -1575,38 +1611,6 @@ function readRiverLines(): boolean {
           }
           @if (featureMock(); as fm) {
             <nerv-mock-compare [mock]="fm" />
-          }
-          @if (branches(); as br) {
-            @if (br.needs.length || br.waits.length) {
-              <section class="wg-branches" data-testid="wg-branches" [attr.aria-label]="t().wgBranches">
-                @for (side of [
-                  { head: t().wgBranchNeeds, rows: br.needs },
-                  { head: t().wgBranchWaits, rows: br.waits },
-                ]; track side.head) {
-                  @if (side.rows.length) {
-                    <p class="wg-branch-head">{{ side.head }}</p>
-                    <ul class="wg-branch-list">
-                      @for (r of side.rows; track r.id) {
-                        <li [style.padding-inline-start.px]="(r.depth - 1) * 14">
-                          <button
-                            type="button"
-                            class="wg-branch"
-                            [attr.data-branch]="r.id"
-                            [attr.title]="fullTitleOf(r.id)"
-                            (click)="goToCard(r.id)"
-                          >
-                            <span class="wg-branch-id">{{ refLabel(r.id) }}</span> {{ fullTitleOf(r.id) }}
-                          </button>
-                        </li>
-                      }
-                    </ul>
-                  }
-                }
-                @if (br.more) {
-                  <p class="wg-branch-head">{{ t().wgBranchMore.replace('{n}', '' + br.more) }}</p>
-                }
-              </section>
-            }
           }
           @if (sel.source.url) {
             <p class="wg-detail-link">
@@ -2133,7 +2137,7 @@ function readRiverLines(): boolean {
     .wg-pr {
       margin-right: 8px;
     }
-    .wg-acceptance h4 {
+    .wg-acceptance {
       margin: 12px 0 4px;
       font-size: 12px;
     }
@@ -2933,6 +2937,30 @@ function readRiverLines(): boolean {
       border-radius: 6px;
       font-size: 0.85rem;
     }
+    /* An owner step's problem and what to do or decide, on top. */
+    .wg-owner-brief {
+      display: grid;
+      gap: 4px;
+      margin: 6px 0;
+      padding: 8px 10px;
+      background: var(--panel2);
+      border: 1px solid var(--border);
+      border-inline-start: 3px solid var(--warn);
+      border-radius: 6px;
+      font-size: 0.9rem;
+    }
+    .wg-owner-brief p,
+    .wg-owner-brief ul {
+      margin: 0;
+      overflow-wrap: anywhere;
+    }
+    .wg-owner-brief ul {
+      padding-inline-start: 18px;
+    }
+    .wg-owner-brief code {
+      margin-inline-end: 6px;
+      overflow-wrap: anywhere;
+    }
     .wg-recap p {
       margin: 0;
       overflow-wrap: anywhere;
@@ -3022,48 +3050,6 @@ function readRiverLines(): boolean {
       .wg-panel-resize {
         display: none;
       }
-    }
-    .wg-branches {
-      display: grid;
-      grid-template-columns: minmax(0, 1fr);
-      min-width: 0;
-      gap: 2px;
-      font-size: 12px;
-    }
-    .wg-branch-head {
-      margin: 4px 0 0;
-      color: var(--muted);
-    }
-    .wg-branch-list {
-      list-style: none;
-      margin: 0;
-      padding: 0;
-      min-width: 0;
-    }
-    .wg-branch-list li {
-      min-width: 0;
-    }
-    .wg-branch {
-      display: block;
-      width: 100%;
-      min-height: 24px;
-      padding: 2px 4px;
-      border: 0;
-      background: none;
-      color: var(--text);
-      font: inherit;
-      text-align: start;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      cursor: pointer;
-    }
-    .wg-branch:hover,
-    .wg-branch:focus-visible {
-      color: var(--accent);
-    }
-    .wg-branch-id {
-      font-weight: 700;
     }
     .wg-detail {
       border: 1px solid var(--border);
@@ -3790,23 +3776,8 @@ export class WorkGraphView {
   /** B-213: each area ID in its own colour, by its first place in the solution area order. */
   private readonly areaColours = computed(() => areaTokens(this.graph().nodes));
   protected readonly selectedNode = computed(() => this.graph().nodes.find((n) => n.id === this.selectedId()) ?? null);
-  /** F-164-T46: the open step's branches, what it needs above and what waits on it below. */
-  protected readonly branches = computed(() => {
-    const sel = this.selectedNode();
-    return sel ? branchRows(this.graph().nodes, sel.id) : null;
-  });
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
-  /** A branch row scrolls to its card and focuses it, the panel staying on its step; on the phone it opens that step. */
-  protected goToCard(id: string): void {
-    const card = this.host.nativeElement.querySelector<HTMLElement>(`.wg-node[data-node-id="${CSS.escape(id)}"]`);
-    if (!card || this.narrow()) {
-      this.selectNode(id);
-      return;
-    }
-    card.scrollIntoView({ block: 'nearest', inline: 'nearest' });
-    card.focus({ preventScroll: true });
-  }
   /** F-164-T07: the matrix or the critical-path tree; the tree is the default on the phone. */
   /** F-164-T52: the Workshop's switch is Graph · Tree; the owner's to-do is the Your turn tab (`todo`). */
   protected readonly graphMode = signal<'graph' | 'tree' | 'timeline' | 'river' | 'backlog'>(
@@ -4558,6 +4529,9 @@ export class WorkGraphView {
     this.explainState.set('');
     this.recapNext.set(null);
     this.acceptance.set([]);
+    this.stepPaste.set([]);
+    this.stepOptions.set([]);
+    this.recordProblem.set(null);
     this.proposals.set([]);
     this.featureMock.set(null);
     void this.readStepFields(id);
@@ -4577,10 +4551,14 @@ export class WorkGraphView {
         state: string;
         ownerLink?: string | null;
         acceptance?: string[];
+        paste?: string[];
+        options?: string[];
       };
       if (this.selectedId() !== id || r.state !== 'ready') return;
       if (r.ownerLink) this.ownerLink.set(r.ownerLink);
       this.acceptance.set(Array.isArray(r.acceptance) ? r.acceptance : []);
+      this.stepPaste.set(Array.isArray(r.paste) ? r.paste : []);
+      this.stepOptions.set(Array.isArray(r.options) ? r.options : []);
     } catch {
       /* No step fields: the panel shows the record alone. */
     }
@@ -4600,6 +4578,10 @@ export class WorkGraphView {
   }
   /** F-164-T10: the selected step's acceptance list, a checklist ticked once the step is done. */
   protected readonly acceptance = signal<string[]>([]);
+  /** F-208-T01: an owner step's text to paste and its decision options; its record's problem in one sentence. */
+  protected readonly stepPaste = signal<string[]>([]);
+  protected readonly stepOptions = signal<string[]>([]);
+  protected readonly recordProblem = signal<string | null>(null);
   /** F-164-T11: the selected step's open proposals, each with Inspect more; read only, Accept and Decline are F-220-T01. */
   protected readonly proposals = signal<ProposalView[]>([]);
   private async readProposals(id: string): Promise<void> {
@@ -4728,10 +4710,12 @@ export class WorkGraphView {
             html: string;
             truncated?: boolean;
             nextAction?: { day: string | null; text: string } | null;
+            problem?: string | null;
           }
         | { state: 'missing'; reason: string };
       if (this.docFile() !== file) return;
       if (ref) this.recapNext.set(r.state === 'ready' ? (r.nextAction ?? null) : null);
+      if (ref) this.recordProblem.set(r.state === 'ready' ? (r.problem ?? null) : null);
       this.doc.set(
         r.state === 'ready'
           ? { state: 'ready', html: r.html, reason: '', truncated: r.truncated === true }

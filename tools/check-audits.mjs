@@ -108,7 +108,14 @@ export function auditStatus(root, now = Date.now()) {
     reports: reports.length,
   };
 }
-if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+const isMain = () => {
+  try {
+    return realpathSync(fileURLToPath(import.meta.url)) === realpathSync(process.argv[1] ?? '');
+  } catch {
+    return false;
+  }
+};
+if (isMain()) {
   try {
     const args = process.argv.slice(2);
     if (args.some((a) => a !== '--github' && a !== '--json') || new Set(args).size !== args.length)
