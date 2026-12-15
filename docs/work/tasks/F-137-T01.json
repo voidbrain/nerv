@@ -8,7 +8,8 @@
   "acceptance": [
     "Every table in the schema is listed or named as holding no personal content",
     "States whether mail text already lands in sortie results, episodes or memory since F-086-T02",
-    "Proposed limits as options for the owner; the 7-snapshot and off-host copy lag is stated"
+    "Proposed limits as options for the owner; the 7-snapshot and off-host copy lag is stated",
+    "2026-12-14, kept implemented (closing sweep): manual: needs a live or visual check, or is a sweep/record step with open work"
   ],
   "dependsOn": [],
   "resources": [
@@ -41,6 +42,7 @@
     "baselineAgentHours": 1.5,
     "estimateAgentHours": 1.5
   },
+  "category": "code",
   "prs": [
     {
       "pr": 1304

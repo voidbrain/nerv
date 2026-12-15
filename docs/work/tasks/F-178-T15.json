@@ -2,15 +2,15 @@
   "version": 1,
   "id": "F-178-T15",
   "parent": "F-178",
-  "title": "Step cards, part d: the Graph and Kanban cards as bx-step-card full, with F-164-T48",
-  "goal": "Step cards, part d: the Graph and Kanban cards as bx-step-card full, with F-164-T48",
+  "title": "Step cards, part c: the Treemap tiles as bx-step-card box",
+  "goal": "Step cards, part c: the Treemap tiles as bx-step-card box",
   "status": "planned",
   "acceptance": [
-    "Split from F-178-T07 (part d, 2026-12-14): the Graph and Kanban stage draws each step as bx-step-card size full; F-164-T48 moves the stage to bx-work-graph, which draws bx-step-card, so this step closes when F-164-T48 lands and the local wg-node card markup is gone",
+    "Split from F-178-T07 (part c, 2026-12-14): every Treemap tile draws its step as bx-step-card size box, with the area colour switch and legend unchanged",
     "Browser tests on each place, committed failing first; axe; en and it; NERV's own step markup and its CSS for these places go (no dead code)"
   ],
   "dependsOn": [
-    "F-164-T48"
+    "F-178-T07"
   ],
   "resources": [
     "AGENTS.md"
@@ -27,10 +27,10 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "0.5 h agent",
+    "estimate": "1 h agent",
     "basis": "Estimated 2026-12-14 at agent speed. Not a measurement.",
     "reviewed": "2026-12-14",
-    "agentHours": 0.5
+    "agentHours": 1
   },
   "category": "code",
   "prs": [],

@@ -8,7 +8,8 @@
   "acceptance": [
     "Kaji's watermelons keeps live skill data (owner 2026-11-26, F-145): the Angular skills panel reads GET /api/skills, keeps the Seed, Sprout, Ripe and Dropped tabs and the empty state \"No skills yet. Create one with nerv skills stage <package.json>\" (test across the endpoint and the component)",
     "2026-12-09 (Queue A, batch 1): split. The EVA cages with their heartbeats, the pilots, the tools and the live thinking state (the other three criteria) move to F-130-T29",
-    "2026-12-09, implemented (Queue A, batch 1): nerv-skills-panel (web/src/skills-panel.ts) on /full reads GET /api/skills once a minute; bx-tabs carry Seed, Sprout, Ripe, Dropped (Create, Try, Use, Dropped in Simple) with their counts; each version shows its status, title and evaluation numbers; the empty state is kept; the old page links to it (#skills-moved). Rows and words, it and en, in src/skills-view.ts. Tests: test/skills-view.test.ts; test/skills-panel.browser.mjs across the endpoint and the component (both voices, empty state, axe, 390 px), in evals/suite.json. To verify (owner): the section on /full with real skills"
+    "2026-12-09, implemented (Queue A, batch 1): nerv-skills-panel (web/src/skills-panel.ts) on /full reads GET /api/skills once a minute; bx-tabs carry Seed, Sprout, Ripe, Dropped (Create, Try, Use, Dropped in Simple) with their counts; each version shows its status, title and evaluation numbers; the empty state is kept; the old page links to it (#skills-moved). Rows and words, it and en, in src/skills-view.ts. Tests: test/skills-view.test.ts; test/skills-panel.browser.mjs across the endpoint and the component (both voices, empty state, axe, 390 px), in evals/suite.json. To verify (owner): the section on /full with real skills",
+    "2026-12-14, kept implemented (closing sweep): manual: needs a live or visual check, or is a sweep/record step with open work"
   ],
   "dependsOn": [
     "F-130-T01",
@@ -46,6 +47,7 @@
     "reviewed": "2026-12-09",
     "agentHours": 1
   },
+  "category": "code",
   "areas": [
     "old-dashboard-migration"
   ],

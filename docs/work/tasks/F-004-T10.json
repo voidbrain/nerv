@@ -37,6 +37,7 @@
     "agentHours": 0,
     "ownerKind": "procedure"
   },
+  "category": "owner-check",
   "ownerLink": "docs/acceptance/f004-t06-phone-push-procedure.md#push-first-telegram-as-fallback-f-004-t10",
   "areas": [
     "old-dashboard-migration"

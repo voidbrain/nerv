@@ -44,7 +44,13 @@
     "baselineAgentHours": 3,
     "estimateAgentHours": 3
   },
-  "prs": [],
+  "category": "code",
+  "prs": [
+    {
+      "pr": 1068,
+      "note": "found from git log by B-370-T01"
+    }
+  ],
   "areas": [
     "backlog-integration"
   ]

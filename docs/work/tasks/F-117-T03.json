@@ -4,7 +4,7 @@
   "parent": "F-117",
   "title": "nerv update repairs a stale build or an unloaded service",
   "goal": "An up-to-date base whose dist/web is older than the checkout, or whose service is not loaded, is rebuilt and loaded",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "A stale dist/web is rebuilt before the service starts",
     "A defined but unloaded service is loaded and started instead of reported as already loaded",
@@ -41,7 +41,14 @@
     "baselineAgentHours": 1,
     "estimateAgentHours": 1
   },
+  "category": "code",
   "areas": [
     "updates-and-reliability"
+  ],
+  "prs": [
+    {
+      "pr": 1724,
+      "note": "recorded"
+    }
   ]
 }

@@ -30,6 +30,7 @@
     "estimateAgentHours": 0.5,
     "ownerHours": 0
   },
+  "category": "docs",
   "dependsOn": [
     "F-166-T21",
     "F-166-T27"

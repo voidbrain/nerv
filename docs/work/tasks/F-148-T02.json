@@ -10,7 +10,8 @@
     "The end runs in a finally, so an error, a timeout, a cancelled sortie and a brain restart all clear the entry; a restarted brain clears everything it had open",
     "The pilot name comes from the same source as the sortie line (the pilot of the misato.consult event, or Generic pilot when none), so the live state and the line agree",
     "The T01 test for the three roles passes against the real seam; no change to what a model is asked or to its answers",
-    "2026-12-06, kept implemented (verify sweep): its PRs change no test that CI runs"
+    "2026-12-06, kept implemented (verify sweep): its PRs change no test that CI runs",
+    "2026-12-14, kept implemented (closing sweep): earlier sweep kept it: kept implemented (verify sweep): its PRs change no test that CI runs"
   ],
   "dependsOn": [
     "F-148-T01"
@@ -46,6 +47,7 @@
     "baselineAgentHours": 1.5,
     "estimateAgentHours": 1.5
   },
+  "category": "code",
   "prs": [
     {
       "pr": 847

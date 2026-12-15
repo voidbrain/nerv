@@ -119,12 +119,18 @@ export function layoutSituationTree(
 /** B-238: a row's top line and each line of its title. */
 const LINE_H = 18;
 const ROW_PAD = 6;
+/** B-400: a List row on a touch screen keeps a band under its text for its 44 px buttons, and a line more for the top line that wraps in a narrow row. */
+export const ROW_BAND_COARSE = 68;
+/** B-395 at phone width: a narrow List row keeps its buttons in a band under its text, not beside it, so its top line does not wrap. */
+export const ROW_BAND_NARROW = 28;
 /** The title's widest average letter, so the estimate never leaves a title cut; F-169-T13 fits the recap with it. */
 export const TITLE_CHAR_W = 7.5;
 const ROW_GAP_LIST = 12;
 /** The gutter right of the rows, the same whatever is shown, so the rows never move. */
 const LIST_GUTTER = 96;
 const LANE_W = 10;
+/** B-397: the first lane's distance from the rows' edge, so a line never reads as another card border. */
+const LANE_START = 20;
 const PORT_GAP = 6;
 const TURN = 4;
 
@@ -135,23 +141,26 @@ const TURN = 4;
  * between rows that are not neighbours runs in a gutter right of the rows, out of the prerequisite's right edge and back
  * into the dependent's, with small rounded corners; lines that overlap take their own lanes, like a git graph.
  * Neighbouring rows join with one short straight line through the gap between them. No flow lines: the row order is
- * the flow.
+ * the flow. B-395: `controls` is the room a row keeps on its right for its buttons; the title wraps in what is left.
+ * B-400: `band` is room added under a row's text for 44 px buttons on a touch screen.
  */
 export function layoutList(
   nodes: readonly WorkGraphNode[],
   edges: readonly WorkGraphEdge[],
   order: readonly string[],
   width: number,
+  controls = 0,
+  band = 0,
 ): WorkGraphLayout {
   if (!nodes.length) return { width: 320, height: 120, nodes: [], edges: [], heads: [], recaps: [] };
   const queue = queued(nodes, order);
   const at = new Map(queue.map((n, i) => [n.id, i]));
   const rowW = Math.max(240, width - PAD - LIST_GUTTER);
   const right = PAD + rowW;
-  const titleLines = (title: string) => Math.max(1, Math.ceil((title.length * TITLE_CHAR_W) / (rowW - 24)));
+  const titleLines = (title: string) => Math.max(1, Math.ceil((title.length * TITLE_CHAR_W) / (rowW - 24 - controls)));
   let y = PAD;
   const placed: PlacedNode[] = queue.map((node, i) => {
-    const height = ROW_PAD * 2 + LINE_H * (1 + titleLines(node.title));
+    const height = ROW_PAD * 2 + LINE_H * (1 + titleLines(node.title)) + band;
     const p = { node, rank: i + 1, x: PAD, y, width: rowW, height };
     y += height + ROW_GAP_LIST;
     return p;
@@ -171,7 +180,7 @@ export function layoutList(
     lanes[lane] = Math.max(d.a, d.b);
     laneOf.set(d.e, lane);
   }
-  const laneW = Math.min(LANE_W, (LIST_GUTTER - 16) / Math.max(1, lanes.length));
+  const laneW = Math.min(LANE_W, (LIST_GUTTER - LANE_START - 8) / Math.max(1, lanes.length));
   // where each line leaves or reaches a row's right edge: spread along it, so arrowheads never sit on each other
   const ports = new Map<number, WorkGraphEdge[]>();
   for (const d of far) for (const i of [d.a, d.b]) ports.set(i, [...(ports.get(i) ?? []), d.e]);
@@ -202,7 +211,7 @@ export function layoutList(
     }
     const y1 = portY(ia, e);
     const y2 = portY(ib, e);
-    const x = right + 8 + laneOf.get(e)! * laneW;
+    const x = right + LANE_START + laneOf.get(e)! * laneW;
     const s = y2 > y1 ? 1 : -1;
     return {
       kind: 'dependency',
@@ -556,6 +565,18 @@ export function resolveDocLink(from: string, href: string): string | null {
   return path.startsWith('docs/') ? path : null;
 }
 
+/**
+ * F-164-T11: where a proposal's `doc` opens: a docs/ Markdown path of the same repository in the panel (written from
+ * the repository's root, as a step's proposals field is, or relative to the file the block is in), a web address
+ * outside; else nowhere.
+ */
+export function proposalDocTarget(file: string, doc: string | null): { inside: string } | { outside: string } | null {
+  if (!doc) return null;
+  if (/^https?:\/\//.test(doc)) return { outside: doc };
+  const inside = doc.startsWith('docs/') ? resolveDocLink('x', doc) : resolveDocLink(file, doc);
+  return inside ? { inside } : null;
+}
+
 /** A run of steps folded into one inline block: how many, and their remaining hours. */
 export interface WindowBlock {
   count: number;
@@ -709,47 +730,5 @@ export function seenWindow(
     y,
     width: Math.max(0, Math.min(size.width, Math.ceil(x1 + margin)) - x),
     height: Math.max(0, Math.min(size.height, Math.ceil(y1 + margin)) - y),
-  };
-}
-
-/** F-164-T46: one row of a step's branch extract: a step and its level from the step (1 is a direct link). */
-export interface BranchRow {
-  id: string;
-  depth: number;
-}
-
-const BRANCH_ROWS = 24;
-
-/**
- * F-164-T46: a step's branches as a small tree: what it needs (its prerequisites, theirs below each) and what waits
- * on it (the steps that depend on it, theirs below each), each step once, at most 24 rows in all; `more` counts the
- * rest.
- */
-export function branchRows(
-  nodes: readonly { id: string; dependsOn: string[] }[],
-  id: string,
-): { needs: BranchRow[]; waits: BranchRow[]; more: number } {
-  const up = new Map(nodes.map((n) => [n.id, n.dependsOn]));
-  const down = new Map<string, string[]>();
-  for (const n of nodes) for (const p of n.dependsOn) down.set(p, [...(down.get(p) ?? []), n.id]);
-  const seen = new Set([id]);
-  const walk = (edges: Map<string, string[]>, from: string, depth: number, out: BranchRow[]) => {
-    for (const next of edges.get(from) ?? [])
-      if (!seen.has(next)) {
-        seen.add(next);
-        out.push({ id: next, depth });
-        walk(edges, next, depth + 1, out);
-      }
-  };
-  const needs: BranchRow[] = [];
-  const waits: BranchRow[] = [];
-  walk(up, id, 1, needs);
-  walk(down, id, 1, waits);
-  const keepNeeds = Math.min(needs.length, Math.max(BRANCH_ROWS - waits.length, BRANCH_ROWS / 2));
-  const keepWaits = Math.min(waits.length, BRANCH_ROWS - keepNeeds);
-  return {
-    needs: needs.slice(0, keepNeeds),
-    waits: waits.slice(0, keepWaits),
-    more: needs.length - keepNeeds + waits.length - keepWaits,
   };
 }

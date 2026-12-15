@@ -740,10 +740,10 @@ test('every pack the pinned Gauntlet release ships is consumed unless excluded w
     );
     assert.ok(shipped.includes('general-assistant-expanded'), '0.5.0+ ships the expanded pack');
     // F-120-T09 (owner decision 2026-11-26, "ok to all"): NERV's own model pack nerv-planner joins its system pack.
-    // F-172-T01 adds the prompt-injection pack nerv-injection.
+    // F-172-T01 adds the prompt-injection pack nerv-injection; F-155-T08 the printer pilot's pack nerv-printer.
     assert.deepEqual(
       listed.filter((p) => p.source === 'nerv').map((p) => p.id),
-      ['nerv-planner', 'nerv-chronicle', 'nerv-injection', 'nerv-system-flows'],
+      ['nerv-planner', 'nerv-chronicle', 'nerv-injection', 'nerv-printer', 'nerv-system-flows'],
     );
     // The index lists every consumed pack.
     const index = readFileSync('docs/test-capability-index.md', 'utf8');
@@ -1118,8 +1118,8 @@ test(
         }
         const written = JSON.parse(readFileSync(ledger, 'utf8'));
         const recorded = written.entries;
-        // B-350-T01: four more browser groups (browser-workshop-c..f) are system cases; B-369-T01 adds browser-workshop-g.
-        assert.equal(recorded.length, win32 ? 114 : 118);
+        // B-350-T01: four more browser groups (browser-workshop-c..f) are system cases; B-369-T01 adds browser-workshop-g; B-403-T01 browser-workshop-h.
+        assert.equal(recorded.length, win32 ? 115 : 119);
         const scriptedEntries = recorded.filter((entry) => entry.pack === 'multi-step-agent');
         assert.equal(scriptedEntries.length, win32 ? 0 : 4);
         assert.ok(scriptedEntries.every((entry) => entry.status === 'passed' && entry.modelDigest === null));
@@ -1173,8 +1173,9 @@ test(
     // F-120-T09: 126 cases plus nerv-planner's 36; F-120-T02 adds 7 system cases; F-154-T04 grows nerv-planner to 42;
     // F-155-T04's coding-pilot pair makes 44 (177); F-171-T04's agenda pair makes 46 (179); F-151-T06 adds 3 chronicle cases (182);
     // F-182-T01 adds 2 extended browser system cases (184); F-172-T01 adds 8 prompt-injection cases (192); B-350-T01 adds 4 browser groups (196);
-    // F-185-T03's step-runner planner pair makes 198; B-369-T01's browser-workshop-g makes 199.
-    assert.equal(listed.stdout.trim().split('\n').length, 199);
+    // F-185-T03's step-runner planner pair makes 198; B-369-T01's browser-workshop-g makes 199; B-403-T01's browser-workshop-h makes 200;
+    // F-155-T08's eight printer-pilot cases make 208.
+    assert.equal(listed.stdout.trim().split('\n').length, 208);
     assert.match(listed.stdout, /^nerv-system-flows\/policy \(new\)$/m);
     assert.equal(cli(['pending', '--max-age-days=x']).status, 2);
     writeFileSync(join(dir, 'bad.json'), '{"schemaVersion":1,"entries":[{"x":1}]}');
@@ -1532,16 +1533,18 @@ test(
       // F-120-T03: the coding, embedded and cad-3d runners ask the model, so their cases follow it too (114 = every
       // common case but multi-step-agent's scripted runner); F-120-T09 adds nerv-planner's 36 model cases,
       // F-154-T04 six more, F-155-T04 two more, F-171-T04 two more and F-151-T06 three chronicle cases (163);
-      // F-172-T01 eight prompt-injection cases (171); F-185-T03's step-runner planner pair (173).
-      assert.equal(modelChanged.pendingLines.length, 173);
+      // F-172-T01 eight prompt-injection cases (171); F-185-T03's step-runner planner pair (173);
+      // F-155-T08 eight printer-pilot cases (181).
+      assert.equal(modelChanged.pendingLines.length, 181);
       assert.ok(modelChanged.pendingLines.every((l) => l.endsWith('(model-changed)')));
       const runtimeChanged = await main(['pending', '--profile=' + profilePath, '--runtime-hash=' + '8'.repeat(64)]);
       // F-172-T01: the runtime and scenario counts grow by the same eight injection cases.
-      assert.equal(runtimeChanged.pendingLines.length, 173);
+      assert.equal(runtimeChanged.pendingLines.length, 181);
       assert.ok(runtimeChanged.pendingLines.every((l) => l.endsWith('(runtime-changed)')));
       const scenarioChanged = await main(['pending', '--profile=' + profilePath, '--scenario-hash=' + '7'.repeat(64)]);
-      // B-350-T01: the four new browser system cases follow the scenario hash too (192); F-185-T03's pair (194); B-369-T01's group G (195).
-      assert.equal(scenarioChanged.pendingLines.length, 195);
+      // B-350-T01: the four new browser system cases follow the scenario hash too (192); F-185-T03's pair (194); B-369-T01's group G (195); B-403-T01's group H (196);
+      // F-155-T08's printer-pilot cases (204).
+      assert.equal(scenarioChanged.pendingLines.length, 204);
       assert.ok(scenarioChanged.pendingLines.every((l) => l.endsWith('(scenario-changed)')));
       // Recording a system report via `ledger` binds NERV's systemSourceKey automatically.
       const reportPath = join(dir, 'sys-report.json');

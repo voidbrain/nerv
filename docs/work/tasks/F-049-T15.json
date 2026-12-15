@@ -1,0 +1,68 @@
+{
+  "version": 1,
+  "id": "F-049-T15",
+  "parent": "F-049",
+  "title": "Action classes and base plan for running actions in EVA instances",
+  "goal": "Action classes and base plan for running actions in EVA instances",
+  "status": "planned",
+  "acceptance": [
+    "A note maps every action and tool to its admitted EVA class, receipt, events and limits, and plans the macOS, Linux (bwrap) and Windows bases; any change to which bases can run actions goes to the owner first"
+  ],
+  "dependsOn": [
+    "F-049-T07",
+    "B-099-T02",
+    "F-049-T10"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "4 h agent",
+    "basis": "Estimated 2026-12-15 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-15",
+    "agentHours": 4
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 1734,
+      "note": "recorded"
+    }
+  ],
+  "areas": [
+    "coding-agents"
+  ],
+  "relates": [
+    {
+      "step": "F-049-T12",
+      "kind": "distinct",
+      "why": "T12 runs the first EVA job on the Linux host and records its result; T15 writes the note that maps actions and tools to EVA classes and plans the macOS, Linux and Windows bases."
+    },
+    {
+      "step": "B-147-T01",
+      "kind": "distinct",
+      "why": "B-147-T01 is a failing test on the workspace flow arrow for a short EVA action; T15 is a design note on action classes and bases, with no flow or UI test."
+    },
+    {
+      "step": "B-193-T02",
+      "kind": "distinct",
+      "why": "B-193-T02 is an owner check that a failed approved action shows its reason on the card; T15 maps actions to EVA classes, receipts and limits."
+    },
+    {
+      "step": "F-191-T06",
+      "kind": "distinct",
+      "why": "F-191-T06 builds the update-branch and rerun-failed approval-card executors for GitHub; T15 plans which class and base runs each action, building none of them."
+    }
+  ]
+}

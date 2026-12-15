@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { delimiter, dirname, join, resolve } from 'node:path';
 
 export interface AllowedCodingRepo {
@@ -21,6 +21,8 @@ export interface CodingJobAgentOutput {
   costUsd: number;
   /** F-090-T14: the agent stopped at its usage or session limit (Claude). */
   limit?: { sessionId: string; resetAt: number };
+  /** B-383: an API-credit run with no result: the reservation it left unsettled. */
+  unsettledUsd?: number;
 }
 
 export type CodingJobAgentRunner = (
@@ -30,6 +32,15 @@ export type CodingJobAgentRunner = (
   /** F-090-T10: the agent's output as it comes, for the live view. */
   onOutput?: (chunk: string) => void,
 ) => Promise<CodingJobAgentOutput>;
+
+/** B-383: a runner failure that still knows what the run spent (an API-credit job counts it at the proxy). */
+export class CodingAgentError extends Error {
+  readonly spend: CodingJobResult['spend'];
+  constructor(message: string, spend: CodingJobResult['spend']) {
+    super(message);
+    this.spend = spend;
+  }
+}
 
 export interface CodingJobResult {
   status: 'completed' | 'cancelled' | 'failed';
@@ -44,8 +55,12 @@ export interface CodingJobResult {
   spend: {
     tokens: number;
     costUsd: number;
+    /** B-383: the API-credit reservation a run with no result left in place (its cost is not known for sure). */
+    unsettledUsd?: number;
   };
   limit?: { sessionId: string; resetAt: number };
+  /** F-221-T01: a failed run's runner error (what the runner threw), apart from the agent's own summary. */
+  error?: string;
 }
 
 export interface CodingJobPushRequest {
@@ -143,23 +158,34 @@ export function pushBranchAndOpenPr(
     encoding: 'utf8',
     env: gitCommandEnv(),
   });
-  const prUrl = opener({ worktreePath, branch, baseBranch, remote, title, body }).trim();
-  if (!prUrl) {
-    throw new Error('PR opener did not return a pull request URL.');
+  try {
+    const prUrl = opener({ worktreePath, branch, baseBranch, remote, title, body }).trim();
+    if (!prUrl) {
+      throw new Error('PR opener did not return a pull request URL.');
+    }
+    return { branch, remote, prUrl };
+  } catch (e) {
+    // B-312: no PR names the pushed branch: delete it from the remote too, then report the opener's error.
+    try {
+      execFileSync('git', ['-C', worktreePath, 'push', remote, '--delete', branch], {
+        stdio: ['ignore', 'pipe', 'pipe'],
+        encoding: 'utf8',
+        env: gitCommandEnv(),
+      });
+    } catch {
+      // The opener's error is the one to report; a branch left behind is what happened before.
+    }
+    throw e;
   }
-  return { branch, remote, prUrl };
 }
 
-function summarizeWorktreeDiff(worktreePath: string): string {
-  const diffStat = execFileSync('git', ['-C', worktreePath, 'diff', '--stat'], {
-    stdio: ['ignore', 'pipe', 'ignore'],
-    encoding: 'utf8',
-  }).trim();
-  const untracked = execFileSync('git', ['-C', worktreePath, 'status', '--short'], {
-    stdio: ['ignore', 'pipe', 'ignore'],
-    encoding: 'utf8',
-  }).trim();
-  return [diffStat, untracked].filter(Boolean).join('\n') || '(no changes)';
+function summarizeWorktreeDiff(repoPath: string, worktreePath: string): string {
+  try {
+    const run = worktreeGit(repoPath, worktreePath);
+    return [run('diff', '--stat'), run('status', '--short')].filter(Boolean).join('\n') || '(no changes)';
+  } catch (e) {
+    return `(no diff summary: ${e instanceof Error ? e.message.split('\n')[0] : String(e)})`;
+  }
 }
 
 /** F-128-T01: the model route a coding job would run on: its context window, and its token counter when it has one. */
@@ -224,6 +250,65 @@ function freshDefaultRef(repoPath: string, defaultBranch: string): string {
 }
 
 /**
+ * B-383: git in a job's worktree after the agent ran. The worktree's files are the agent's, its `.git` file and its admin
+ * folder's `commondir` too (the sandbox lets a job write there): git is pointed at the repository's own Git folders, not
+ * at what they name, no hook, fsmonitor or signing runs, and only PATH and HOME come from NERV's environment. As B-376's
+ * push path (#1661): the common folder is the checkout's `.git` folder itself, never found through git, which would
+ * follow a `commondir` the job planted there; a repository that reads per-worktree config, which the job could write,
+ * is refused, and git does not recurse into a submodule the job wrote into the index.
+ */
+function worktreeGit(repoPath: string, worktreePath: string): (...args: string[]) => string {
+  const common = join(resolve(repoPath), '.git');
+  if (!existsSync(common) || !statSync(common).isDirectory())
+    throw new Error(`${repoPath} has no .git folder, so its Git folder cannot be named`);
+  const worktreeConfig = execFileSync(
+    'git',
+    ['config', '--file', join(common, 'config'), '--type=bool', '--default=false', 'extensions.worktreeConfig'],
+    { encoding: 'utf8', stdio: 'pipe' },
+  ).trim();
+  if (worktreeConfig === 'true')
+    throw new Error(`${repoPath} sets extensions.worktreeConfig, which the job could write`);
+  const gitDir = join(common, 'worktrees', worktreePath.split(/[\\/]/).pop()!);
+  const { PATH, HOME } = gitCommandEnv();
+  const env = { PATH, HOME, GIT_DIR: gitDir, GIT_COMMON_DIR: common, GIT_WORK_TREE: worktreePath };
+  const safe = [
+    'core.hooksPath=/dev/null',
+    'core.fsmonitor=false',
+    'core.untrackedCache=false',
+    'diff.ignoreSubmodules=all',
+    'commit.gpgsign=false',
+  ];
+  return (...args) =>
+    execFileSync('git', [...safe.flatMap((c) => ['-c', c]), ...args], {
+      cwd: worktreePath,
+      encoding: 'utf8',
+      stdio: 'pipe',
+      env,
+    }).trim();
+}
+
+/**
+ * B-383: a run that failed after it began (a timeout, an SDK error) keeps its work: whatever the agent left uncommitted
+ * is committed on the job branch as work in progress, never pushed. Returns what the job's detail says about it.
+ */
+function keepWork(repoPath: string, worktreePath: string, branch: string, timedOut: boolean): string {
+  const where = `branch ${branch}, worktree ${worktreePath}`;
+  const message = `WIP: job ${timedOut ? 'timed out' : 'failed'}`;
+  try {
+    const run = worktreeGit(repoPath, worktreePath);
+    // The admin folder's HEAD is the agent's to write as well: commit only on the job's own branch.
+    if (run('symbolic-ref', 'HEAD') !== `refs/heads/${branch}`) throw new Error(`HEAD is not ${branch}`);
+    if (!run('status', '--porcelain')) return `No uncommitted work was left (${where}).`;
+    run('add', '-A');
+    run('commit', '--no-verify', '-q', '-m', message);
+    return `The work in progress is committed as "${message}" (${where}); nothing was pushed.`;
+  } catch (e) {
+    const why = e instanceof Error ? e.message.split('\n')[0] : String(e);
+    return `The work in progress could not be committed (${why}): it stays uncommitted in ${where}.`;
+  }
+}
+
+/**
  * Runs a coding-agent change inside a fresh git worktree branched from the repository's default branch,
  * keeping the primary checkout untouched, reporting diff/test/spend, and leaving the worktree for inspection
  * if cancelled (F-084-T02).
@@ -265,15 +350,52 @@ export async function runCodingJobInWorktree(
     else options.signal.addEventListener('abort', onAbort, { once: true });
   }
 
+  // B-389: a Codex or OpenCode agent is not sandboxed like a Claude one and could plant a program in the repository's
+  // shared Git config (core.fsmonitor, gpg.program, …) that NERV's own git commands then run: it is put back first.
+  const sharedConfig = join(
+    resolve(
+      repoPath,
+      execFileSync('git', ['-C', repoPath, 'rev-parse', '--git-common-dir'], {
+        encoding: 'utf8',
+        stdio: 'pipe',
+        env: gitCommandEnv(),
+      }).trim(),
+    ),
+    'config',
+  );
+  const savedConfig = readFileSync(sharedConfig);
+  const configChanged = () => {
+    if (existsSync(sharedConfig) && readFileSync(sharedConfig).equals(savedConfig)) return false;
+    writeFileSync(sharedConfig, savedConfig);
+    return true;
+  };
+  const CONFIG_CHANGED = "The job changed the repository's shared Git config; NERV put it back and failed the job.";
+
   try {
-    const out = await runner(worktreePath, request.prompt, controller.signal, options.onOutput);
+    let out: CodingJobAgentOutput;
+    try {
+      out = await runner(worktreePath, request.prompt, controller.signal, options.onOutput);
+    } catch (err) {
+      if (configChanged()) throw new Error(CONFIG_CHANGED);
+      throw err;
+    }
+    if (configChanged())
+      return {
+        status: 'failed',
+        repoId: repo.id,
+        worktreePath,
+        branch,
+        diffSummary: summarizeWorktreeDiff(repoPath, worktreePath),
+        testResult: { passed: false, summary: CONFIG_CHANGED },
+        spend: { tokens: out.tokens, costUsd: out.costUsd },
+      };
     if (controller.signal.aborted) {
       return {
         status: 'cancelled',
         repoId: repo.id,
         worktreePath,
         branch,
-        diffSummary: summarizeWorktreeDiff(worktreePath),
+        diffSummary: summarizeWorktreeDiff(repoPath, worktreePath),
         testResult: { passed: false, summary: 'Cancelled before completion' },
         spend: { tokens: out.tokens, costUsd: out.costUsd },
       };
@@ -283,9 +405,13 @@ export async function runCodingJobInWorktree(
       repoId: repo.id,
       worktreePath,
       branch,
-      diffSummary: summarizeWorktreeDiff(worktreePath),
+      diffSummary: summarizeWorktreeDiff(repoPath, worktreePath),
       testResult: { passed: out.testPassed, summary: out.testSummary },
-      spend: { tokens: out.tokens, costUsd: out.costUsd },
+      spend: {
+        tokens: out.tokens,
+        costUsd: out.costUsd,
+        ...(out.unsettledUsd === undefined ? {} : { unsettledUsd: out.unsettledUsd }),
+      },
       ...(out.limit ? { limit: out.limit } : {}),
     };
   } catch (err) {
@@ -295,19 +421,25 @@ export async function runCodingJobInWorktree(
         repoId: repo.id,
         worktreePath,
         branch,
-        diffSummary: summarizeWorktreeDiff(worktreePath),
+        diffSummary: summarizeWorktreeDiff(repoPath, worktreePath),
         testResult: { passed: false, summary: 'Cancelled; worktree preserved for inspection' },
-        spend: { tokens: 0, costUsd: 0 },
+        spend: err instanceof CodingAgentError ? err.spend : { tokens: 0, costUsd: 0 },
       };
     }
+    const why = err instanceof Error ? err.message : String(err);
+    const diffSummary = summarizeWorktreeDiff(repoPath, worktreePath);
     return {
       status: 'failed',
       repoId: repo.id,
       worktreePath,
       branch,
-      diffSummary: summarizeWorktreeDiff(worktreePath),
-      testResult: { passed: false, summary: err instanceof Error ? err.message : String(err) },
-      spend: { tokens: 0, costUsd: 0 },
+      diffSummary,
+      testResult: {
+        passed: false,
+        summary: `${why}. ${keepWork(repoPath, worktreePath, branch, /timed out after \d+ ms/.test(why))}`,
+      },
+      spend: err instanceof CodingAgentError ? err.spend : { tokens: 0, costUsd: 0 },
+      error: why,
     };
   } finally {
     options.signal?.removeEventListener('abort', onAbort);

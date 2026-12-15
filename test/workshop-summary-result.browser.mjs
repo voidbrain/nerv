@@ -1,5 +1,6 @@
 // @ts-check
-// F-166-T10: a result reads To check until the owner accepts or declines it in the dialog; the Summary counts them.
+// F-166-T10: a result reads To check until the owner marks it (F-166-T36: evaluated) in the dialog; the Summary
+// counts them.
 // F-166-T08: Open result opens a large dialog over the page; Escape or Close closes it.
 // F-166-T06 (from the F-166-T02 test): Open result on the Summary tab, in Chrome (run `npm run build` first): one card per project with its label,
 // open steps (yours among them), agent runway, harness version and last audit, then its periodic reviews with last
@@ -21,6 +22,8 @@ const CHART_SVG = 'measured by textContrast against the chart background';
 const AXE = axeRun('nerv-live-index-card', {
   // F-166-T14: a mark glyph beside its screen-reader word; axe cannot decide symbols, textContrast measures them.
   '[data-testid="li-summary-projects"] .mark-btn': 'measured by textContrast in test/workshop-summary.browser.mjs',
+  // F-166-T24: the project panel's table of procedures takes the same marks.
+  '[data-testid="li-summary-procedures"] .mark': 'measured by textContrast in test/workshop-summary.browser.mjs',
   'bx-donut-chart svg': CHART_SVG,
   'bx-stacked-bar-chart svg': CHART_SVG,
   'bx-sunburst-chart svg': CHART_SVG,
@@ -40,8 +43,9 @@ for (const [language, words] of /** @type {const} */ ([
       // F-166-T18 (deliberate): the count counts findings too, so it says To check
       count: 'To check: 1',
       none: 'To check: 0',
-      accept: 'Accept',
-      accepted: 'Accepted',
+      // F-166-T36 (deliberate): one mark per result, Mark as evaluated, then Evaluated ✓
+      accept: 'Mark as evaluated',
+      accepted: 'Evaluated ✓',
     },
   ],
   [
@@ -55,8 +59,8 @@ for (const [language, words] of /** @type {const} */ ([
       toCheck: 'Da controllare',
       count: 'Da controllare: 1',
       none: 'Da controllare: 0',
-      accept: 'Accetta',
-      accepted: 'Accettato',
+      accept: 'Segna come valutato',
+      accepted: 'Valutato ✓',
     },
   ],
 ])) {
@@ -156,16 +160,21 @@ for (const [language, words] of /** @type {const} */ ([
         for (const part of ['🅰️ Alpha', words.kind]) assert.ok(alpha.includes(part), `${part} in "${alpha}"`);
         // F-166-T15 (deliberate, owner 2026-12-05): the next date as NERV writes it, not ISO
         assert.match(alpha, /\b27 (Nov|nov)/, alpha);
-        assert.equal(
-          await evaluate(`${card('alpha')}.querySelector('.overdue .flag')?.textContent.trim()`),
-          words.overdue,
+        // F-166-T24 (deliberate, owner 2026-12-08): the panel is a table; an overdue review is its mark, said in words.
+        assert.ok(
+          (
+            await evaluate(
+              `${card('alpha')}.querySelector('[data-testid="li-summary-procedures"] [data-state="overdue"]')?.textContent ?? ''`,
+            )
+          ).includes(words.overdue),
           'an overdue review is said in words',
         );
         const mark = `${card('alpha')}.querySelector('[data-testid="li-summary-mark"]')`;
         assert.equal(await evaluate(`${mark}?.textContent.trim()`), words.toCheck, 'a result reads To check');
         const count = `document.querySelector('[data-testid="li-summary-to-check"]')?.textContent.trim()`;
         assert.equal(await evaluate(count), words.count);
-        const buttons = `${card('alpha')}.querySelectorAll('[data-testid="li-summary-open-result"]')`;
+        // F-166-T24: Open result is an action in the panel table's Actions column.
+        const buttons = `[...${card('alpha')}.querySelectorAll('[data-testid="li-summary-procedures"] button.action')].filter((b) => b.textContent.trim() === ${JSON.stringify(words.result)})`;
         assert.equal(await evaluate(`${buttons}.length`), 1, 'only the review with a result has the button');
         assert.equal(await evaluate(`${buttons}[0].textContent.trim()`), words.result);
         await evaluate(`${buttons}[0].click()`);
@@ -204,11 +213,7 @@ for (const [language, words] of /** @type {const} */ ([
           `!document.querySelector('dialog[open]') && !document.querySelector('[data-testid="li-summary-doc"]')`,
           10000,
         );
-        assert.equal(
-          await evaluate(`document.activeElement?.getAttribute('data-testid')`),
-          'li-summary-open-result',
-          'focus returns to the opener',
-        );
+        assert.equal(await evaluate(`document.activeElement === ${buttons}[0]`), true, 'focus returns to the opener');
         await evaluate(`${buttons}[0].click()`);
         const close = `document.querySelector('dialog[open] [data-testid="li-summary-doc-close"]')`;
         await until(`!!${close}`, 10000);
@@ -219,14 +224,14 @@ for (const [language, words] of /** @type {const} */ ([
         );
         await evaluate(`${close}.click()`);
         await until(`!document.querySelector('dialog[open]') && window.__closed === true`, 10000);
-        // accept it with a note: the dialog closes, the review reads Accepted with the note, nothing is left to check
+        // mark it evaluated with a note: the dialog closes, the review reads Evaluated with the note, nothing to check
         await evaluate(`${buttons}[0].click()`);
         const note = `document.querySelector('dialog[open] [data-testid="li-summary-mark-note"] input')`;
         await until(`!!${note}`, 10000);
         await evaluate(
           `(() => { const i = ${note}; i.value = 'Invented note'; i.dispatchEvent(new Event('input', { bubbles: true })); })()`,
         );
-        const accept = `document.querySelector('dialog[open] [data-testid="li-summary-accept"]')`;
+        const accept = `document.querySelector('dialog[open] [data-testid="li-summary-evaluate"]')`;
         assert.equal(await evaluate(`${accept}.textContent.trim()`), words.accept);
         await evaluate(`${accept}.click()`);
         await until(`!document.querySelector('dialog[open]')`, 10000);

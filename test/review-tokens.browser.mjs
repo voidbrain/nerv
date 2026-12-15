@@ -1,5 +1,5 @@
 // @ts-check
-// F-166-T21: an accepted review result measured by tokens per session shows the average tokens per review job of the
+// F-166-T21: an accepted review result (F-166-T36: an accepted finding) measured by tokens per session shows the average tokens per review job of the
 // accepted run against the next run's, read from this Mac's work-usage store (an invented one in a throwaway folder).
 // In Chrome (run `npm run build` first), Italian and English, axe clean. Neutral invented data.
 import { test } from 'node:test';
@@ -97,20 +97,14 @@ for (const [language, words] of /** @type {const} */ ([
     const server = makeServer(store, token, { webRoot: root, language, timeZone: 'Europe/Rome', usageStore: usage });
     await new Promise((done) => server.listen(0, '127.0.0.1', () => done(undefined)));
     const origin = `http://127.0.0.1:${/** @type {import('node:net').AddressInfo} */ (server.address()).port}`;
-    const put = (body) =>
-      fetch(origin + '/api/live-index/review-marks', {
-        method: 'PUT',
-        headers: { authorization: 'Bearer ' + token, 'content-type': 'application/json' },
-        body: JSON.stringify(body),
-      }).then((r) => r.json());
-    // The earlier run was accepted, measured by tokens per session.
-    await put({
-      repo: 'alpha',
-      file: 'docs/audits/2026-11-25.md',
-      last: '2026-11-25',
-      mark: 'accepted',
-      measure: 'tokens',
-    });
+    // F-166-T36: an accepted finding of the earlier run, measured by tokens per session (approved before).
+    store
+      .findingDecisions()
+      .accepted(
+        'alpha',
+        [{ key: '0123456789abcdef', review: 'audit', last: '2026-11-25', measure: 'tokens' }],
+        'https://github.com/example/alpha/pull/7',
+      );
     const effect = `document.querySelector('[data-testid="li-summary-effect"]')?.textContent.trim()`;
     try {
       await browser(async ({ page, evaluate, until, errors }) => {

@@ -23,6 +23,8 @@ export interface RiverPlanStep {
   waiting: boolean;
   /** F-181-T16: the owner's step (🧑 on its icon). */
   owner: boolean;
+  /** F-178-T10: the owner step's kind (procedure, decision), for its face and words; null for any other step. */
+  ownerKind: string | null;
   /** F-181-T16: an agent step with an open owner step among its prerequisites: it waits on the owner. */
   waitsOnOwner: boolean;
   /** F-181-T40: its kind of work (code, docs, owner check…), said on its card; null when the index gives none. */
@@ -59,6 +61,14 @@ const hoursOf = (n: WorkGraphNode) => n.remainingHours ?? n.agentHours;
 export interface KeptStep {
   step: string;
   state: string;
+}
+
+/**
+ * F-166-T37 (owner 2026-12-13): a batch's steps as the Workshop's Show done shows them on the River: off leaves its
+ * done steps out (the band's count still counts them), on keeps every step in its order.
+ */
+export function shownSteps<T extends { done: boolean }>(steps: readonly T[], showDone: boolean): T[] {
+  return showDone ? [...steps] : steps.filter((s) => !s.done);
 }
 
 /**
@@ -170,6 +180,7 @@ export function riverPlan(
           done: isDone(n),
           waiting: !isDone(n) && !agentCanStart(n),
           owner: isOwnersStep(n),
+          ownerKind: n.ownerKind ?? null,
           waitsOnOwner:
             !isOwnersStep(n) &&
             n.dependsOn.some((d) => {
@@ -198,6 +209,47 @@ export function riverPlan(
   return plan;
 }
 
+/** F-181-T43: when a step of the River starts and ends (ms). */
+export interface RiverStepTime {
+  start: number;
+  end: number;
+}
+
+/**
+ * F-181-T43: the River's times for each queue with a running batch, so its cards, notes and time rail agree with the
+ * batches it draws: from `now`, the step its agent runs (`active`, by batch id) first, ending at now plus its hours,
+ * then the batch's other open steps in its order, each after the one before, then the queue's later batches the same
+ * way, each starting where the one before ends. Within the queue's run: a step that would start at or after the run's
+ * end (`ends`, by queue) gets no time, nor anything after it. A queue with no running batch is left to the forecast.
+ */
+export function riverTimes(
+  plan: readonly RiverPlanBatch[],
+  active: ReadonlyMap<string, string>,
+  now: number,
+  ends: ReadonlyMap<number, number> = new Map(),
+): { steps: Map<string, RiverStepTime>; starts: Map<string, number> } {
+  const steps = new Map<string, RiverStepTime>();
+  const starts = new Map<string, number>();
+  const timed = new Set(plan.filter((b) => b.zone === 'running').map((b) => b.queue));
+  for (const queue of timed) {
+    const end = ends.get(queue) ?? Infinity;
+    let at = now;
+    for (const b of plan.filter((x) => x.queue === queue).sort((x, y) => x.round - y.round)) {
+      const open = b.steps.filter((s) => !s.done);
+      const first = open.find((s) => s.id === active.get(b.id));
+      if (at >= end) break;
+      if (b.zone !== 'running') starts.set(b.id, at);
+      for (const s of first ? [first, ...open.filter((x) => x !== first)] : open) {
+        if (at >= end) break;
+        const until = at + (s.hours ?? 0) * 3_600_000;
+        steps.set(s.id, { start: at, end: until });
+        at = until;
+      }
+    }
+  }
+  return { steps, starts };
+}
+
 /** The distinct blocks open steps reach, in the Workshop order: the blockers on the river's road. */
 export function riverBlocks(nodes: readonly WorkGraphNode[]): StepBlock[] {
   const seen = new Map<string, StepBlock>();
@@ -207,6 +259,72 @@ export function riverBlocks(nodes: readonly WorkGraphNode[]): StepBlock[] {
     if (!seen.has(key)) seen.set(key, n.block);
   }
   return [...seen.values()];
+}
+
+/** F-181-T31: a finished batch of NERV's queue store (src/queue-store.ts, `past`), as the River reads it. */
+export interface PastBatchInput {
+  queue: number;
+  batch: number;
+  ended: string;
+  steps: readonly { step: string; state: string; pr: number | null }[];
+}
+
+/** F-181-T31: a merge train of the Landing zone (src/landing-zone.ts), as far as the past needs it. */
+export interface PastTrainInput {
+  repo: string;
+  number: number | null;
+  members: readonly number[];
+  landed: boolean;
+}
+
+/** F-181-T31: a past batch on the River, under the train that carried it (`repo#number`), or none. */
+export interface RiverPastBatch {
+  /** "q1-p12": queue 1, its store batch 12. */
+  id: string;
+  queue: number;
+  batch: number;
+  /** When it ended (ms). */
+  ended: number;
+  train: string | null;
+  done: number;
+  total: number;
+  steps: { id: string; state: string }[];
+}
+
+/**
+ * F-181-T31: each past batch of the River's queues under the landed train that carried most of its PRs (a step's PR
+ * is its repository's: "alpha:F-001-T01" with PR 12 is alpha#12), the later train on a tie; null when no landed train
+ * carried one. A queue the River does not draw is left out.
+ */
+export function riverPast(
+  past: readonly PastBatchInput[],
+  trains: readonly PastTrainInput[],
+  queues: number,
+): RiverPastBatch[] {
+  const landed = trains.filter((t) => t.landed && t.number !== null);
+  return past
+    .filter((b) => b.queue <= queues)
+    .map((b) => {
+      const prs = new Set(
+        b.steps.flatMap((s) => (s.pr === null ? [] : [`${s.step.slice(0, s.step.indexOf(':'))}#${s.pr}`])),
+      );
+      let best: { id: string; count: number; number: number } | null = null;
+      for (const t of landed) {
+        const count = t.members.filter((m) => prs.has(`${t.repo}#${m}`)).length;
+        if (count && (!best || count > best.count || (count === best.count && t.number! > best.number)))
+          best = { id: `${t.repo}#${t.number}`, count, number: t.number! };
+      }
+      return {
+        id: `q${b.queue}-p${b.batch}`,
+        queue: b.queue,
+        batch: b.batch,
+        ended: Date.parse(b.ended),
+        train: best?.id ?? null,
+        done: b.steps.filter((s) => s.state === 'done').length,
+        total: b.steps.length,
+        steps: b.steps.map((s) => ({ id: s.step, state: s.state })),
+      };
+    });
 }
 
 /** F-181-T09: where a searched step is on the river: its batch, and the open work its queue does before it. */
@@ -244,6 +362,8 @@ export interface RiverPoolPlanStep {
   area: string;
   hours: number | null;
   owner: boolean;
+  /** F-178-T10: the owner step's kind (procedure, decision), for its face and words; null for any other step. */
+  ownerKind: string | null;
   /** The batches (their ids) and pool steps (their ids) it needs: a line to its chip starts at each. */
   dependsOn: string[];
 }
@@ -391,6 +511,7 @@ export function riverPool(
       area: n.area,
       hours: hoursOf(n),
       owner: isOwnersStep(n),
+      ownerKind: n.ownerKind ?? null,
       dependsOn: [
         ...new Set(n.dependsOn.flatMap((d) => (holder.has(d) ? [holder.get(d)!] : inPool.has(d) ? [d] : []))),
       ],
