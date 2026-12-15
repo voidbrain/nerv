@@ -1,8 +1,8 @@
 // @ts-check
 // F-181-T14 (river v2, owner 2026-12-11: "the future is a flow"): under the queues the river draws the work in no
 // batch, in Workshop order under estimate labels, owner steps (🧑) among it, each chip with its project, a line from a
-// step to the pool step that needs it, and the milestones the forecast places. A chip opens its step. Italian and
-// English; axe clean. In Chrome (run `npm run build` first). Neutral invented data.
+// step to the pool step that needs it, and the milestones the forecast places (F-181-T44: areas, and features with at
+// least 5 open steps). A chip opens its step. Italian and English; axe clean. In Chrome (run `npm run build` first). Neutral invented data.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { cpSync, mkdtempSync, rmSync } from 'node:fs';
@@ -139,7 +139,8 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           );
           const all = await evaluate(text('[data-testid="wg-river"] bx-river .bx-rv-pool'));
           assert.ok(all.includes(w.area), `the area milestone: ${all}`);
-          assert.ok(all.includes(w.feature), `the feature milestone: ${all}`);
+          // F-181-T44 (owner rule, F-181-T36): F-001 has 3 open steps, fewer than 5: no feature milestone.
+          assert.ok(!all.includes(w.feature), `no milestone for a small feature: ${all}`);
           await evaluate(AXE_SOURCE);
           assert.deepEqual(
             await evaluate(axeRun('[data-testid="wg-river"]', { 'bx-river': 'textContrast(nerv-river)' })),

@@ -12,6 +12,7 @@ import { createHash, randomBytes } from 'node:crypto';
 import { join } from 'node:path';
 import { privateEnough } from './config.ts';
 import { GMAIL_SCOPE_COMPOSE, GMAIL_SCOPE_READONLY } from './gmail.ts';
+import type { AuthFailures } from './auth-failures.ts';
 
 export const GOOGLE_AUTH_URL = 'https://accounts.google.com/o/oauth2/v2/auth';
 export const GOOGLE_TOKEN_URL = 'https://oauth2.googleapis.com/token';
@@ -130,10 +131,18 @@ export class GmailTokenSource {
   private readonly read: () => GmailCredentials | undefined;
   private readonly fetchFn: typeof fetch;
   private readonly now: () => number;
-  constructor(read: () => GmailCredentials | undefined, fetchFn: typeof fetch = fetch, now: () => number = Date.now) {
+  /** F-138-T02: a revoked or expired grant is recorded and told to the owner once. */
+  private readonly auth?: AuthFailures;
+  constructor(
+    read: () => GmailCredentials | undefined,
+    fetchFn: typeof fetch = fetch,
+    now: () => number = Date.now,
+    auth?: AuthFailures,
+  ) {
     this.read = read;
     this.fetchFn = fetchFn;
     this.now = now;
+    this.auth = auth;
   }
 
   async accessToken(): Promise<string> {
@@ -153,8 +162,10 @@ export class GmailTokenSource {
     });
     if (!res.ok) {
       const code = await googleError(res);
-      if (code === 'invalid_grant' || code === 'invalid_client' || code === 'unauthorized_client')
+      if (code === 'invalid_grant' || code === 'invalid_client' || code === 'unauthorized_client') {
+        this.auth?.failed('gmail', code);
         throw new Error(`Gmail access was revoked or has expired: ${REAUTHORIZE}.`);
+      }
       throw new Error(`Gmail token refresh failed with status ${res.status}.`);
     }
     const body = (await res.json()) as { access_token?: unknown; expires_in?: unknown; scope?: unknown };
@@ -162,6 +173,7 @@ export class GmailTokenSource {
     if (typeof body.scope === 'string' && body.scope.split(/\s+/).some((s) => s && !ALLOWED_SCOPES.includes(s)))
       throw new Error(`Gmail token carries access NERV never asked for: ${REAUTHORIZE}.`);
     const seconds = typeof body.expires_in === 'number' && body.expires_in > 0 ? body.expires_in : 3600;
+    this.auth?.succeeded('gmail');
     this.cached = {
       refreshToken: credentials.refreshToken,
       token: body.access_token,

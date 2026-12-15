@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "B-376",
+  "kind": "bug",
+  "title": "Approving a job's PR runs the job's own pre-push hook code with NERV's environment",
+  "priority": "P2",
+  "opened": "2026-12-14",
+  "reviewed": "2026-12-14"
+}

@@ -4,9 +4,10 @@
   "parent": "F-170",
   "title": "The forecast adds each repository's own measured landing time after its batches",
   "goal": "The forecast adds each repository's own measured landing time after its batches",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
-    "Owner 2026-12-11 in chat: \"per repository\" (asked: one landing time for all repositories, or one per repository). F-170-T24 adds one median for all; NERV's full CI is about 25 min plus trains, Bricks' about 30, record-only PRs a few minutes. The forecast adds, after each batch, the median open-to-merge hours of the repositories the batch's steps belong to (the longest of them when a batch spans several), from trend_stats per repository; a repository with fewer than 4 weeks of merges uses the all-repositories median and the basis line says so; the basis line names each repository's figure; tests committed failing first; Italian and English"
+    "Owner 2026-12-11 in chat: \"per repository\" (asked: one landing time for all repositories, or one per repository). F-170-T24 adds one median for all; NERV's full CI is about 25 min plus trains, Bricks' about 30, record-only PRs a few minutes. The forecast adds, after each batch, the median open-to-merge hours of the repositories the batch's steps belong to (the longest of them when a batch spans several), from trend_stats per repository; a repository with fewer than 4 weeks of merges uses the all-repositories median and the basis line says so; the basis line names each repository's figure; tests committed failing first; Italian and English",
+    "2026-12-14, implemented (Queue C batch 7, taken over from Antigravity): landingByRepo in src/workshop-landing.ts (each repository's median weekly leadHours, null with fewer than 4 weeks of merges); GET /api/live-index/landing serves repos too; a batch adds the longest of its repositories' medians, a repository with null or not served using the all-repositories median; the basis line names each figure and which use all repositories, en and it. Tests committed failing first: test/forecast-landing.test.ts."
   ],
   "dependsOn": [
     "F-170-T24"
@@ -36,6 +37,10 @@
     {
       "pr": 1506,
       "note": "owner 2026-12-11"
+    },
+    {
+      "pr": 1623,
+      "note": "built: landing time per repository"
     }
   ],
   "areas": [

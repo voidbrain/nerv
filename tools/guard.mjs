@@ -13,8 +13,12 @@
 //       optional Claude Code PreToolUse adapter: reads the hook's JSON on stdin and exits 2 (refused, reason on
 //       stderr) for a git push to the default branch or a forced one, and for an Edit, MultiEdit or Write that removes
 //       or changes a line of an archive. It reads commands, not a shell: the pre-push hook is the full check.
+//       B-179: it also refuses an Agent call whose prompt lacks the standard brief (npm run new -- brief; read-only
+//       agent types are exempt), a PR branch update from its base (gh pr update-branch, gh api PUT …/update-branch)
+//       and a merge outside the lander (gh pr merge, gh api PUT …/merge).
 // A refusal is an "ask first" rule, not a ban: once the owner has said yes to that one operation, run it with
-// HARNESS_GUARD_ALLOW naming the rule (default-branch, force-push, archive), e.g. HARNESS_GUARD_ALLOW=force-push.
+// HARNESS_GUARD_ALLOW naming the rule (default-branch, force-push, archive, agent-brief, pr-update, manual-merge),
+// e.g. HARNESS_GUARD_ALLOW=force-push; the adapter also reads it as an assignment before the command.
 // Settings: .harness.json "defaultBranch" when the remote's default cannot be read.
 import { execFileSync } from 'node:child_process';
 import { chmodSync, existsSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
@@ -28,6 +32,12 @@ const RULES = {
     'rewriting published history, force-pushing or moving a published tag is asked first (AGENTS, "What the agent does on its own, and what it asks first")',
   archive:
     'archives only grow: never change or remove a line already on the default branch; add a dated correction instead (BACKLOG-RULES, "Closure and archives")',
+  'agent-brief':
+    'brief every agent that works with `npm run new -- brief`: its standard rules, never a hand-made list (parallel work, "Agents stop at ready")',
+  'pr-update':
+    'an agent never updates a waiting PR from main: the lander does, one train at a time (parallel work, "Agents stop at ready", "One lander")',
+  'manual-merge':
+    'only the lander merges: `node tools/merge-when-green.mjs <PR>…` (AGENTS, "What the agent does on its own, and what it asks first"; parallel work, "One lander")',
 };
 const ZERO = /^0+$/;
 const MARK = 'harness guard: node tools/guard.mjs pre-push';
@@ -182,8 +192,56 @@ export function checkPush(root, lines, env = process.env, remote = 'origin') {
 
 // Shell words of each simple command, split on separators; a quoted word that holds a command (bash -c "…", eval '…')
 // is split again. Enough to see a git push and its arguments, not a shell parser: the pre-push hook is the full check.
+// The simple commands of a command line: split on ; | & && || ( ) $( ` and newlines outside quotes; a heredoc's body
+// is text, not commands (B-179 review: a commit message or PR body naming `gh pr merge` is not a merge).
+function commands(line) {
+  const out = [];
+  let cur = '',
+    quote = null,
+    heredocs = [];
+  const cut = () => {
+    out.push(cur);
+    cur = '';
+  };
+  for (let i = 0; i < line.length; i++) {
+    const c = line[i];
+    if (quote) {
+      if (c === '\\' && quote === '"') cur += c + (line[++i] ?? '');
+      else {
+        cur += c;
+        if (c === quote) quote = null;
+      }
+    } else if (c === '\\') cur += c + (line[++i] ?? '');
+    else if (c === '"' || c === "'") cur += quote = c;
+    else if (line.startsWith('<<', i) && line[i + 2] !== '<') {
+      const m = line.slice(i).match(/^<<-?\s*(['"]?)([\w.-]+)\1/);
+      if (m) {
+        heredocs.push(m[2]);
+        i += m[0].length - 1;
+      } else cur += c;
+    } else if (c === '\n' && heredocs.length) {
+      cut();
+      // skip each body up to its closing line
+      let at = i + 1;
+      for (const end of heredocs) {
+        const lines = line.slice(at).split('\n');
+        const n = lines.findIndex((l) => l.trim() === end);
+        at = n < 0 ? line.length : at + lines.slice(0, n + 1).join('\n').length + 1;
+      }
+      heredocs = [];
+      i = at - 1;
+    } else if (line.startsWith('&&', i) || line.startsWith('||', i) || line.startsWith('$(', i)) {
+      cut();
+      i++;
+    } else if (c === '&' && (line[i - 1] === '>' || line[i + 1] === '>')) cur += c;
+    else if (';|&\n()`'.includes(c)) cut();
+    else cur += c;
+  }
+  cut();
+  return out.map((x) => x.trim()).filter(Boolean);
+}
 const words = (command, depth = 0) =>
-  command.split(/\s*(?:&&|\|\||;|\||\n)\s*/).flatMap((part) => {
+  commands(command).flatMap((part) => {
     const w = part.match(/"[^"]*"|'[^']*'|\S+/g)?.map((x) => x.replace(/^["']|["']$/g, '')) ?? [];
     const inner = w.filter((x, i) => /\s/.test(x) && (w[i - 1] === '-c' || w[i - 1] === 'eval'));
     return [w, ...(depth < 2 ? inner.flatMap((x) => words(x, depth + 1)) : [])];
@@ -201,14 +259,79 @@ const real = (path) => {
 };
 const inside = (root, path) => relative(real(root), real(path)).split('\\').join('/');
 
-/** The refusals for one Claude Code tool call (PreToolUse input: { tool_name, tool_input, cwd }). */
-export function checkToolCall(root, call, env = process.env) {
+// agent types that only read, search or review: they do no work a brief governs
+const READ_ONLY_AGENTS = new Set([
+  'Explore',
+  'Plan',
+  'claude-code-guide',
+  'statusline-setup',
+  'web-fetch',
+  'mechanical-reviewer',
+  'design-reviewer',
+]);
+const isAgentCall = (call) => ['Agent', 'Task'].includes(call.tool_name);
+
+// a gh call that updates a PR from its base or merges it; the lander does both through the API, not through gh
+// where the command starts: after variable assignments and words that run the next one
+const WRAPPERS = new Set(['env', 'sudo', 'command', 'exec', 'nohup', 'time', 'npx', 'do', 'then', 'else', '!', '{']);
+const commandAt = (w) => {
+  let i = 0;
+  while (i < w.length && (/^\w+=/.test(w[i]) || WRAPPERS.has(w[i]))) i++;
+  return i;
+};
+function ghRule(w) {
+  let at = commandAt(w);
+  if (w[at] !== 'gh') return null;
+  // gh's global flags before the subcommand: -R/--repo take a value
+  for (at++; w[at]?.startsWith('-'); at++) if (/^(-R|--repo)$/.test(w[at])) at++;
+  const [sub, verb] = w.slice(at);
+  if (sub === 'pr') return verb === 'update-branch' ? 'pr-update' : verb === 'merge' ? 'manual-merge' : null;
+  if (sub !== 'api') return null;
+  const args = w.slice(at + 1);
+  if (args[0] === 'graphql') {
+    const q = args.join(' ');
+    return /\bupdatePullRequestBranch\b/.test(q)
+      ? 'pr-update'
+      : /\b(mergePullRequest|enablePullRequestAutoMerge)\b/.test(q)
+        ? 'manual-merge'
+        : null;
+  }
+  const method = args
+    .map((a, i) => (/^(-X|--method)$/.test(a) ? args[i + 1] : a.match(/^(?:-X|--method=)(\w+)$/)?.[1]))
+    .find(Boolean);
+  if (method?.toUpperCase() !== 'PUT') return null;
+  const path = args.map((a) => a.match(/(?:^|\/)pulls\/[^/?]+\/(update-branch|merge)(?:\?|$)/)?.[1]).find(Boolean);
+  return path ? (path === 'update-branch' ? 'pr-update' : 'manual-merge') : null;
+}
+
+/** The refusals for one Claude Code tool call (PreToolUse input: { tool_name, tool_input, cwd }); checkBrief is
+ * new.mjs's, needed for an Agent call. */
+export function checkToolCall(root, call, env = process.env, checkBrief = null) {
   const input = call.tool_input ?? {},
     found = [];
+  if (isAgentCall(call) && !READ_ONLY_AGENTS.has(input.subagent_type) && !allowed('agent-brief', env)) {
+    const missing = checkBrief ? checkBrief(String(input.prompt ?? '')) : ['tools/new.mjs could not be read'];
+    if (missing.length)
+      found.push(
+        refusal(
+          'agent-brief',
+          `the agent "${input.description ?? ''}" lacks ${missing.length} standard rule(s), first "${missing[0].replace(/^missing rule: /, '').slice(0, 80)}"`,
+        ),
+      );
+  }
   if (call.tool_name === 'Bash' && typeof input.command === 'string') {
     const branch = defaultBranch(root),
       cwd = call.cwd ?? root;
     for (const w of words(input.command)) {
+      // an approval written before the command, as git and its pre-push hook would see it
+      const approved = w
+        .slice(0, commandAt(w))
+        .filter((x) => x.startsWith('HARNESS_GUARD_ALLOW='))
+        .map((x) => x.slice('HARNESS_GUARD_ALLOW='.length))
+        .join(',');
+      const ok = (rule) => allowed(rule, env) || allowed(rule, { HARNESS_GUARD_ALLOW: approved });
+      const gh = ghRule(w);
+      if (gh && !ok(gh)) found.push(refusal(gh, `\`${w.join(' ')}\``));
       const at = w.findIndex((x, i) => x === 'push' && w.slice(0, i).includes('git'));
       if (at < 0) continue;
       const args = w.slice(at + 1),
@@ -226,7 +349,7 @@ export function checkToolCall(root, call, env = process.env) {
         flags.some(
           (f) => /^--(force|force-with-lease|force-if-includes|mirror)(=|$)/.test(f) || /^-[a-zA-Z]*f/.test(f),
         ) || refs.some((r) => r.startsWith('+'));
-      if (forced && !allowed('force-push', env)) found.push(refusal('force-push', `\`${w.join(' ')}\``));
+      if (forced && !ok('force-push')) found.push(refusal('force-push', `\`${w.join(' ')}\``));
       const target = refs.map((r) =>
         r
           .replace(/^\+/, '')
@@ -234,8 +357,7 @@ export function checkToolCall(root, call, env = process.env) {
           .at(-1)
           .replace(/^refs\/heads\//, ''),
       );
-      if (target.includes(branch) && !allowed('default-branch', env))
-        found.push(refusal('default-branch', `\`${w.join(' ')}\``));
+      if (target.includes(branch) && !ok('default-branch')) found.push(refusal('default-branch', `\`${w.join(' ')}\``));
     }
   }
   const path = typeof input.file_path === 'string' ? inside(root, resolve(call.cwd ?? root, input.file_path)) : '';
@@ -323,7 +445,13 @@ if (direct) {
       } catch {
         /* not a tool call: allow */
       }
-      const found = checkToolCall(root, call);
+      let checkBrief = null;
+      if (isAgentCall(call))
+        checkBrief = await import('./new.mjs').then(
+          (m) => m.checkBrief,
+          () => null,
+        );
+      const found = checkToolCall(root, call, process.env, checkBrief);
       for (const f of found) console.error(f.message);
       process.exitCode = found.length ? 2 : 0; // 2: Claude Code blocks the call and shows the reason to the agent
     } else throw Error('Use install, status, pre-push or claude');

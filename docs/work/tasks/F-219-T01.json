@@ -1,0 +1,44 @@
+{
+  "version": 1,
+  "id": "F-219-T01",
+  "parent": "F-219",
+  "title": "Install XERJ sandboxed and measure it against FTS5",
+  "goal": "Run the pinned XERJ release locally in a sandbox with no network beyond loopback, index a neutral copy of NERV-shaped documents and facts (invented fixtures, no personal data), and measure index time, resident memory and query latency against SQLite FTS5 bm25 on the same data.",
+  "status": "planned",
+  "acceptance": [
+    "XERJ runs from a pinned release (version and checksum recorded) in a sandbox that allows loopback only; nothing is installed into ~/.nerv-app or the NERV service",
+    "The fixtures are invented and NERV-shaped (saved documents as in src/documents.ts, facts and episodes as in src/memory.ts), in Italian and English, kept outside the repository or committed as neutral test data",
+    "A dated evaluation in docs/evaluations/ (node tools/new.mjs evaluation) records index time, peak resident memory and p50/p95 query latency for XERJ and FTS5 on the same fixtures and machine"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "2 h agent",
+    "basis": "Estimated 2026-12-14 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-14",
+    "agentHours": 2
+  },
+  "category": "evaluation",
+  "prs": [
+    {
+      "pr": 1630,
+      "note": "recorded"
+    }
+  ],
+  "areas": [
+    "models-and-pilots"
+  ]
+}

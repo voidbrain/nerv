@@ -17,10 +17,10 @@ All three use the owner's existing command-line logins on the base; NERV stores 
 
 | Agent | Command (run with the worktree as the working directory) | Result read back |
 |---|---|---|
-| Claude Code | `claude -p <prompt> --output-format json --permission-mode acceptEdits --max-budget-usd <limit> [--model M]` | the JSON result: final text, `total_cost_usd`, token usage, session id (for resume, F-090-T04) |
+| Claude Code | `claude -p <prompt> --output-format json --permission-mode acceptEdits --setting-sources= --settings <job command hook and sandbox> --append-system-prompt <job rules> --max-budget-usd <limit> [--model M]` (B-375, B-385) | the JSON result: final text, `total_cost_usd`, token usage, session id (for resume, F-090-T04) |
 | Codex | `codex exec --json -C <worktree> --sandbox workspace-write [-m M] <prompt>` | the JSON event stream: final message, token counts; cost is not reported (recorded as unknown) |
 | OpenCode | `opencode run --model ollama/<model> <prompt>` (OpenCode is not installed on NERV-01 on 2026-12-02: a missing binary is a named setup error) | final text; tokens from Ollama, cost 0 (local) |
-| claude-sdk (F-213-T02) | the Claude Agent SDK (`@anthropic-ai/claude-agent-sdk`) in the worktree: tools Read, Edit, Write, Glob, Grep, Bash; edits inside the worktree allowed, any other call the owner's own allow rules do not allow denied (the default mode, which `CLAUDE_CODE_SUBPROCESS_ENV_SCRUB` forces); the owner's user settings only, never the repository's; model `claude-sonnet-5-5` (default) or `claude-haiku-5-5` | the result message's final text; tokens and cost as the API-credit proxy counted them from the API's replies; billed to the owner's Console API credit |
+| claude-sdk (F-213-T02) | the Claude Agent SDK (`@anthropic-ai/claude-agent-sdk`) in the worktree: tools Read, Edit, Write, Glob, Grep, Bash; edits inside the worktree allowed, Bash by the job command list in the sandbox (B-375, below), any other call denied (the default mode, which `CLAUDE_CODE_SUBPROCESS_ENV_SCRUB` forces); no settings file, neither the owner's nor the repository's (B-385); model `claude-sonnet-5-5` (default) or `claude-haiku-5-5` | the result message's final text; tokens and cost as the API-credit proxy counted them from the API's replies; billed to the owner's Console API credit |
 
 claude-sdk is the one exception to "NERV stores no keys": the owner's Console API key, set with `nerv job key` at a
 hidden prompt, lives in NERV's private key store (`seat-keys/api-credit`, mode 600) and stays in NERV's process;
@@ -35,7 +35,9 @@ requests once that cost reaches its budget. The credit covers the Agent SDK but 
 Code CLI (2026-12-13). Each job stops at `apiCredit.jobUsd` and no job starts past `apiCredit.dayUsd` for the owner's
 day (config.json; default $1 and $5), with the reason in words. A job reserves its budget for the day when it starts
 and settles to the proxy's count; a job with no result (cancel, timeout, SDK error) keeps the reservation unless the
-proxy counted more. The SDK's `maxBudgetUsd` and the proxy both check the budget before a model call and count after
+proxy counted more, marked unsettled with the proxy's count beside it (`api_credit_spend.counted_usd`, `settled = 0`;
+B-383): a call cut mid-stream may cost more than was counted, so the day cap keeps the reservation, and the job's
+detail (`nerv eva jobs`, the end of its output in the job view) names the counted cost and the unsettled reservation. The SDK's `maxBudgetUsd` and the proxy both check the budget before a model call and count after
 it, so a job can pass its cap by the cost of the calls it has in flight (one, unless it makes several at once). A stream
 cut before its last event counts only the output tokens reported so far.
 
@@ -47,14 +49,87 @@ code execution, MCP servers), whose fees the token count does not include. The p
 `accept`, `anthropic-version`, `anthropic-beta` and `user-agent`, never follows a redirect, and stops the upstream call
 when the job hangs up. An edit through a symbolic link that leaves the worktree is denied. On Linux the scrub makes the CLI run Bash in its own
 sandbox, which needs `bubblewrap` and `socat` installed; without them every Bash call fails with "Sandbox is required
-but failed to initialize" (CI, 2026-12-13). macOS needs nothing more. The real check is in test/api-credit-proxy.test.ts. A job can read what the owner's user can read when the
-owner's allow rules let its Bash run code; since 2026-12-13 those rules no longer allow `gh pr merge` or
-`node tools/merge-when-green.mjs`, so a job cannot merge. They still allow `git push origin v*` and `gh release create v*`,
-which a job may run.
+but failed to initialize" (CI, 2026-12-13). macOS needs nothing more. The real check is in test/api-credit-proxy.test.ts. Since B-375 the owner's allow rules no longer decide a job's Bash:
+the job command list does, so a job runs neither `git push` nor `gh` whatever those rules allow.
 
 `--permission-mode acceptEdits` (Claude) and `--sandbox workspace-write` (Codex) let the agent edit files in the
 worktree but keep shell and network actions under the agent's own guard; `bypassPermissions` and
 `--dangerously-skip-permissions` are never used.
+
+## Commands a job may run (B-375)
+
+Adopted 2026-12-14 (B-375-T01, design review before code). The first API-credit job (f-213-t03-e2da13a6) stopped at
+its first Bash call: every command the owner's user allow rules do not allow was denied, so it could not run the tests
+or commit.
+
+**Who commits.** The agent commits its change on the job branch (as "What a job is" above says). NERV commits for it
+only when a run fails after it began (any agent's timeout, an SDK error; B-383): whatever is left uncommitted is
+committed on the job branch as "WIP: job timed out" (or "WIP: job failed"), and the job's detail names the branch and
+the worktree; a cancelled job's worktree is left as it is. That commit, and the diff summary NERV reads after every run,
+run git against the repository's own Git folders (`GIT_DIR`, `GIT_COMMON_DIR`: the checkout's `.git` folder, named
+outright as B-376's push does, never found through git, which follows a planted `commondir`), never the ones the
+worktree's `.git` file or a `commondir` name (the job can write both), with no hook, fsmonitor, submodule recursion or
+signing and only PATH and HOME; a repository with `extensions.worktreeConfig` is refused, and NERV commits only when
+the worktree is still on the job branch. The agent never pushes: NERV pushes the branch and opens the PR only through the approved `coding.push_pr` card.
+The two Claude runners give the agent these rules with the system prompt (`JOB_RULES`); the task prompt stays as it is
+(F-128-T01). A job fetches `origin` first and starts from `origin/<default>` (B-374); when the fetch fails the job
+fails before the agent starts, never from a stale branch. That push runs the repository's pre-push hook from the job's worktree with NERV's environment: B-376.
+
+**Two layers, the same in both Claude runners.** A `claude-sdk` job gets them as SDK options (a `PreToolUse` hook and
+`sandbox`); a `claude` CLI job as `--settings` (the same check as a `PreToolUse` command hook, `src/job-command-hook.ts`,
+and the same sandbox block), with an empty `--setting-sources=` (`settingSources: []` in the SDK) so no settings file loads: neither the
+worktree's `.claude/` settings nor the owner's own, whose hooks ran in the job session and one failed it (B-385). A hook
+that fails blocks the command.
+
+1. **The command list** (`src/job-commands.ts`) decides every Bash call before the permission rules: a command off the
+   list is denied even when an allow rule would allow it (no settings file loads since B-385), and one on the list runs
+   without them. A command passes only when all hold:
+   - **One simple command.** Words of letters, digits and `_ @ % + = : , . / - ^`, or quoted: `'…'` with any text but
+     `'`, `"…"` without `$`, `` ` ``, `\` or `!`. Any other character outside quotes refuses it (`; & | < > ( ) { } $ ``
+     ` \ * ? [ ] ! # ~`, a newline): no chaining, redirection, substitution, globbing, variables or home expansion.
+     Words are matched unquoted, so `g''it push` is `git push`.
+   - **Paths stay in the worktree.** A word (or the value after `=` of `--flag=value`) that contains `/` or is `..`
+     resolves, from the worktree and with links resolved, inside it. `cd` is not on the list, so the worktree stays the
+     working directory.
+   - **On the list:**
+
+     | Command | Allowed form |
+     |---|---|
+     | tests and checks | `npm test`, `npm run <script> [args]`, with no npm option before `--` (the repository's own scripts: checks, build, a pack it defines) |
+     | dependencies | exactly `npm ci --offline` or `npm ci --offline --ignore-scripts` (the npm cache only) |
+     | node | `node <file in the worktree> [args]`, `node --test [test files]`; no node option (`-e`, `--import`, `-r`, `--inspect`, …) |
+     | git, local only | `git status`, `diff`, `add`, `commit`, `log`, `show`, `restore`, `rm`, `mv`, `ls-files`, `rev-parse` as the second word; never `--ext-diff`, `--textconv`, `-S`, `--gpg-sign`, `--output`, `--template`, `--exec` |
+
+     Everything else is refused with the reason in words: `git push`, `fetch`, `pull`, `clone`, `remote`, `config`,
+     `checkout`, git global options; `gh`, `curl`, `wget`, `ssh`, `npx`, `npm install`, `cd`, any shell. `npx` is
+     refused with the way that works, `npm run <script>`, and the job rules say so (B-384).
+2. **Claude Code's sandbox** confines what those commands run, since the agent writes the tests and scripts it runs:
+   `enabled`, `failIfUnavailable` (no sandbox, no job), `allowUnsandboxedCommands: false`; network: no domain allowed
+   (`strictAllowlist`); writes: the worktree and the repository's Git directory (a commit writes objects there), never
+   its `hooks/` or `config`; reads: everything but NERV's data home (`NERV_HOME`, `~/.nerv`, `~/.nodo`, `~/.nerv-app`,
+   `~/.nerv-lifecycle`) and the owner's credentials (`~/.ssh`, `~/.gnupg`, `~/.aws`, `~/.config/gh`, `~/.netrc`,
+   `~/.claude/.credentials.json`). **Loopback stays open** (`allowLocalBinding`): the repository's tests start servers
+   on 127.0.0.1 and call them, and without it a job cannot run them (tried 2026-12-14: connections fail with EPERM).
+   So a job's code can call any service on the base's loopback: NERV's API refuses it without the admin token, which
+   it cannot read; any service without its own authentication answers it (Ollama, the Coordinator's MCP reads, an EVA
+   egress proxy while an EVA run is open, which forwards to its own allowlisted hosts). The read deny list is a fixed
+   set, not every secret: job code can read files it does not name (another repository's `.env`, `~/.npmrc`) and commit
+   them to its branch, so the diff on the `coding.push_pr` card is the last check before anything leaves the base.
+   Both are B-378. No settings file loads (B-385), so the owner's
+   allow rules and `sandbox` blocks cannot widen it; only managed policy settings, which every source list still
+   reads, could (this machine has none, 2026-12-14). Checked with the real CLI
+   (`test/api-credit-proxy.test.ts`, 2026-12-14, macOS): the job committed, its push was refused, its script could not
+   write outside the worktree or into the Git hooks, and `ps` was refused. Linux needs `bubblewrap` and `socat`
+   (below), and nested user namespaces for its seccomp layer: GitHub's Ubuntu runner refuses them, so there every
+   job command fails closed and the real-CLI checks run on macOS only (2026-12-14, run 49240249462). The real test also checks that the job's code cannot read NERV's token or an SSH key. Not yet checked in a
+   real job: `npm ci --offline` and a full `npm test` inside the sandbox.
+   **No browser runs in the sandbox** (probed 2026-12-14): Chromium and Firefox must register a Mach service
+   (`bootstrap_check_in`), which the sandbox refuses and no sandbox setting allows, so a job's `npm run e2e` fails at
+   the browser's launch. Owner decision 2026-12-14 (B-386): browser tests stay in CI only, and the job rules
+   tell a job not to run them.
+
+Read, Glob and Grep outside the worktree: B-377 (since B-385 no owner allow rule reaches a job). Codex keeps
+`--sandbox workspace-write`; OpenCode is unchanged.
 
 ## Sandbox and limits
 
@@ -62,7 +137,8 @@ worktree but keep shell and network actions under the agent's own guard; `bypass
 - Environment: an allowlist (`PATH`, `HOME`, `LANG`, the agent's own config variables); NERV's own secrets and
   variables are not passed.
 - Limits per job: wall clock (default 30 min), the Claude dollar limit (default 2 USD), and the per-model concurrency
-  budget (`src/model-budget.ts`). Cancel kills the process tree; a timeout is a result, not a retry.
+  budget (`src/model-budget.ts`). Cancel kills the process tree; a timeout is a result, not a retry. A timed-out job
+  keeps its work as a WIP commit on its branch (B-383); asking for changes continues on that branch.
 - A session limit (the agent reports its plan limit) hands the job to the F-090-T04 resume path once, never a loop:
   the same session limited again, or a resumed run limited again, is Needs attention (F-090-T14).
 - A job on a local model holds a lease on that model for its whole run, written in NERV's SQLite; the brain counts it
@@ -73,6 +149,18 @@ worktree but keep shell and network actions under the agent's own guard; `bypass
 - **Starting** a job is an owner approval card (repo, step, agent, model, limits, the prompt's first lines). A local
   model job (OpenCode on Ollama) still asks: it writes code and runs commands.
 - **Pushing** is `coding.push_pr` (Orange), unchanged.
+- **NERV proposes the push card itself** (F-224, 2026-12-14). A job that completes, whose agent reports success (NERV runs
+  no checks of its own here), with commits beyond its base (`origin/<default>` when the repository has it) creates its `coding.push_pr` card at once,
+  so the owner approves one card instead of pressing Open PR first. Nothing pushes before that approval. A failed,
+  cancelled or usage-limited run proposes none. A branch whose newest commit is NERV's `WIP:` commit of a stopped run
+  (B-383) proposes none either, even after a follow-up ends with no new commit: a WIP branch is not offered as a PR;
+  the owner can still press Open PR in the job view. One live card per job branch: while the ledger holds a
+  waiting or approved `coding.push_pr` card for the branch, a follow-up run or a restart adds none; after a rejected
+  or expired card (this card waits 24 hours, the owner's decision of
+  2026-12-14, "cards 24h"; other cards keep the approval TTL, 1 h by default) the next finished run proposes again, and the
+  job view's button stays. `coding.push_pr` is a card tool, so no verdict can grant it without the owner. Git reads the
+  branch from the repository's own checkout, never through the job worktree's `.git` file (B-383), and reads the tip
+  subject with `for-each-ref`, which runs no signature program.
 - The ledger records: job id, repo, step, agent, model, start and end, outcome (tests passed, failed, timeout,
   cancelled, setup error), tokens and cost when known, the branch and the PR when one is opened. No prompt text
   beyond the step id; no output beyond a bounded summary.
@@ -88,6 +176,16 @@ worktree but keep shell and network actions under the agent's own guard; `bypass
 - Chat phrases are read without a model (`src/coding-job-start.ts`): a start verb, one step ID, the agent, and the
   repository ("su nerv", "in nerv", "nerv:F-…", or the only allowlisted one); OpenCode with no model named uses the
   owner's local model. A missing part is one question, never a guess.
+
+## Queue jobs
+
+The number of queues that run is the Timeline's Queues in parallel (none saved: none run). For each queue the service's
+queue supervisor proposes one Blue `queue.start_batch` card per batch: each open step with its repository, runner and
+model (the step's runner, else the queue's + Queue run, else `config.json` `queueRunner`, default `claude` with its
+default model) and the fixed prompt every agent is told. Approving it starts those steps one at a time, each a coding job
+as above, through the nervous process (`queue.startStep`, re-checked before every step). A lower count lets the running
+step finish and starts nothing more; after a restart a job whose runner is gone stays uncertain until `nerv eva
+reconcile`, and the batch asks for a new card. Design: [F-185-T04](../design/F-185-T04.md).
 
 ## Stage 2: the job view
 

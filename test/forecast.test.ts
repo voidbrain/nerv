@@ -16,7 +16,7 @@ import {
   openPrWork,
   ownerSessions,
   SESSION_HOUR,
-  startTimes,
+  sureToStart,
   type AreaForecast,
 } from '../src/forecast.ts';
 import type { WorkGraphNode } from '../src/live-index.ts';
@@ -69,6 +69,9 @@ const node = (id: string, over: Partial<WorkGraphNode> = {}): WorkGraphNode => (
 });
 
 const flat = { hoursPerDay: null, medianRatio: 1, highRatio: 1.5, samples: 0 };
+// F-164-T37, F-170-T23: when each open step can start, from the forecast the Timeline draws (as the cards read it).
+const startTimes = (...args: Parameters<typeof forecast>) =>
+  new Map(forecast(...args).items.map((i) => [i.id, i.start]));
 
 test('F-170-T02: steps follow the committed order; one queue runs them one after the other at its daily hours', () => {
   const nodes = [node('B', { placement: 2 }), node('A', { placement: 1 }), node('D', { state: 'done', placement: 0 })];
@@ -112,6 +115,17 @@ test('B-282: a step never starts before its blocker, even one placed after it', 
   assert.equal(by['alpha:B']!.start, now, 'the blocker takes the place of what waits on it');
   assert.equal(by['alpha:A']!.start, by['alpha:B']!.end, 'A starts when B lands');
   assert.equal(by['alpha:C']!.start, by['alpha:A']!.end, 'the rest keeps its order');
+});
+
+test('B-314: a Pinned step that waits on an unpinned one starts at its real forecast start, never now', () => {
+  // P is pinned (the Timeline's Pinned row) and waits on Q, which is not; the row is drawn from P's start.
+  const nodes = [node('P', { placement: 1, pinned: true, dependsOn: ['alpha:Q'] }), node('Q', { placement: 2 })];
+  const f = forecast(nodes, { queues: 1, hoursPerDay: 8 }, flat, now);
+  const by = Object.fromEntries(f.items.map((i) => [i.id, i]));
+  assert.equal(by['alpha:P']!.pinned, true);
+  assert.equal(by['alpha:Q']!.start, now, 'the prerequisite runs first');
+  assert.equal(by['alpha:P']!.start, by['alpha:Q']!.end, 'the Pinned step starts when its prerequisite lands');
+  assert.ok(by['alpha:P']!.start > now, 'not drawn from now');
 });
 
 test("F-170-T02: the owner's steps go into 30-minute evening sessions; a step with no estimate makes what follows 'at least'", () => {
@@ -219,6 +233,35 @@ test('F-164-T37: the forecast day each open step can start, weekends counted, fr
   assert.equal(isoDay(starts.get('alpha:A')!), '2030-01-11');
   assert.equal(isoDay(starts.get('alpha:B')!), '2030-01-12');
   assert.equal(starts.has('alpha:D'), false, 'a done step has no start');
+});
+
+test('B-311: a step with a not-before day starts no earlier than it, holds nothing back, and ends its area after it', () => {
+  const nodes = [node('A', { placement: 1, notBefore: '2030-01-11' }), node('B', { placement: 2 })];
+  const f = forecast(nodes, { queues: 1, hoursPerDay: 24 }, flat, now);
+  const by = Object.fromEntries(f.items.map((i) => [i.id, i]));
+  const day = new Date(2030, 0, 11, SESSION_HOUR).getTime();
+  assert.equal(by['alpha:A']!.start, day, 'starts that day at the session hour');
+  assert.equal(by['alpha:B']!.start, now, 'the step after it on the queue is not held back');
+  const area = { ref: 'alpha:misc', repo: 'alpha', id: 'misc', title: 'Misc', rank: 0, known: true };
+  const [row] = areaForecast([{ ...area, done: 0, implemented: 0, open: 2, hoursLeft: 8 }], f);
+  assert.ok(row!.end! >= day, 'the area ends no earlier than that day');
+  // A past not-before day changes nothing.
+  const past = forecast(
+    [node('A', { placement: 1, notBefore: '2030-01-01' })],
+    { queues: 1, hoursPerDay: 24 },
+    flat,
+    now,
+  );
+  assert.equal(past.items[0]!.start, now);
+  // A step that depends on the waiting one starts only after it ends.
+  const chain = forecast(
+    [node('A', { placement: 1, notBefore: '2030-01-11' }), node('C', { placement: 2, dependsOn: ['alpha:A'] })],
+    { queues: 1, hoursPerDay: 24 },
+    flat,
+    now,
+  );
+  const [a, c] = chain.items;
+  assert.ok(c!.start >= a!.end && a!.end > day, 'the dependent waits for the waiting step');
 });
 
 test('F-170-T23: a step third in a one-queue order with two 4 h steps ahead starts 8 h ahead, not now', () => {
@@ -562,4 +605,24 @@ test('B-337-T01: a value sort orders the macro-areas by their subtotal and the a
     ['agents-models gamma:y gamma:x', 'ops-security alpha:docs', 'ui-bricks beta:core alpha:core'],
     'the Order column descending',
   );
+});
+
+test('F-170-T29: a step is sure to start only when next in a queue free now whose hours left today cover it', () => {
+  // now is 09:00: 15 h left today. At 24 h a day, A (4 h) is next in the free queue and lands at 13:00: sure.
+  // B waits behind A, so it may wait: it stays "ready".
+  const nodes = [node('A', { placement: 1 }), node('B', { placement: 2 })];
+  const fast = forecast(nodes, { queues: 1, hoursPerDay: 24 }, flat, now);
+  assert.deepEqual([...sureToStart(fast, 1, new Set(), now)], ['alpha:A']);
+  // Two queues: both are next in a free queue.
+  const two = forecast(nodes, { queues: 2, hoursPerDay: 24 }, flat, now);
+  assert.deepEqual([...sureToStart(two, 2, new Set(), now)], ['alpha:A', 'alpha:B']);
+  // At 4 h a day A needs the whole day and more: the queue's hours left today do not cover it.
+  const slow = forecast(nodes, { queues: 1, hoursPerDay: 4 }, flat, now);
+  assert.deepEqual([...sureToStart(slow, 1, new Set(), now)], [], 'it may wait until tomorrow');
+  // A step an agent runs takes the one queue, wherever it sits in the order: nothing else is sure to start.
+  const running = forecast([...nodes, node('R', { placement: 3 })], { queues: 1, hoursPerDay: 24 }, flat, now);
+  assert.deepEqual([...sureToStart(running, 1, new Set(['alpha:R']), now)], [], 'the queue is busy');
+  // A step with no estimate is never sure.
+  const unknown = forecast([node('U', { estimateMissing: true })], { queues: 1, hoursPerDay: 24 }, flat, now);
+  assert.deepEqual([...sureToStart(unknown, 1, new Set(), now)], []);
 });

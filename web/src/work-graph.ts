@@ -31,6 +31,7 @@ import {
   highlightRoles,
   lineRole,
   recordDocOf,
+  proposalDocTarget,
   resolveDocLink,
   seenWindow,
   windowSteps,
@@ -77,6 +78,13 @@ import {
   positionsAfterPrioritise,
   positionsAfterQueue,
 } from '../../src/workshop-positions.ts';
+import {
+  openStepsOfAreas,
+  positionsAfterBulk,
+  selectionAfterPick,
+  selectionTotals,
+  type BulkAction,
+} from '../../src/workshop-selection.ts';
 import { PositionsDraft } from './positions-draft.ts';
 import { hoverHold } from '../../src/hover-hold.ts';
 import { WorkshopStatus } from './workshop-status.ts';
@@ -99,8 +107,15 @@ import {
   stepCategoryWords,
   type MacroAreaKey,
 } from '../../src/live-index-charts.ts';
-import { OWNER_CATEGORIES, STEP_CATEGORIES, type StepCategory } from '../../src/live-index.ts';
+import {
+  OWNER_CATEGORIES,
+  STEP_CATEGORIES,
+  type LiveIndexProposalsView,
+  type ProposalView,
+  type StepCategory,
+} from '../../src/live-index.ts';
 import { bridgeHidden, readHiddenCategories } from '../../src/workshop-filters.ts';
+import { StallAlerts } from './stall-alerts.ts';
 import {
   BxDraftBar,
   BxDisclosure,
@@ -133,7 +148,7 @@ import {
   measuredSpeed,
   ownerSessions,
   SESSION_HOUR,
-  startTimes,
+  sureToStart,
 } from '../../src/forecast.ts';
 
 /**
@@ -281,14 +296,16 @@ function readRiverLines(): boolean {
     BacklogView,
     BxDraftBar,
     WorkshopChat,
+    StallAlerts,
   ],
   template: `
     <nerv-workshop-chat [context]="selectedId()" />
     <div class="wg-root" [attr.data-skin]="skin()" [class.panel-open]="!!selectedNode()">
       @if (todo()) {
         <p class="wg-bar wg-todo-count" data-testid="wg-todo-count">{{ todoCount() }}</p>
-      } @else if (mode() !== 'river') {
-      <!-- The mock: the River has one toolbar row, its own, in the panel head; Steps there leads back. -->
+      } @else {
+      <!-- The owner (2026-12-14, over the mock): the River keeps the view picker; its other tools are in the panel
+           head, so the Workshop's other groups are left out there. -->
       <bx-toolbar class="wg-bar" data-testid="wg-bar" [label]="t().wgToolbar">
         <bx-toolbar-group data-testid="wg-pages" [label]="t().wgLayout">
           @for (v of viewPicks; track v.id) {
@@ -304,6 +321,7 @@ function readRiverLines(): boolean {
             />
           }
         </bx-toolbar-group>
+        @if (mode() !== 'river') {
         <bx-toolbar-group [label]="t().wgViews">
           <bx-icon-button size="sm" data-testid="wg-collapse-all" icon="collapse-all" [label]="t().wgCollapseAll" (pressed)="collapseAll()" />
           <bx-icon-button size="sm" data-testid="wg-expand-all" icon="expand-all" [label]="t().wgExpandAll" (pressed)="setViews({ expanded: true })" />
@@ -388,7 +406,7 @@ function readRiverLines(): boolean {
         @if (picking() || pickAdded().length) {
           <span class="wg-pos-bar" data-testid="wg-pick-bar">
             @if (picking()) {
-              <span aria-live="polite">{{ t().wgPicked.replace('{n}', '' + picked().length) }}</span>
+              <span aria-live="polite" data-testid="wg-pick-totals">{{ pickTotalsText() }}</span>
               <button
                 type="button"
                 class="wg-btn"
@@ -398,9 +416,36 @@ function readRiverLines(): boolean {
               >
                 {{ t().wgPrioritise }}
               </button>
+              <button
+                type="button"
+                class="wg-btn"
+                data-testid="wg-bulk"
+                aria-haspopup="menu"
+                [disabled]="!picked().length"
+                (click)="openBulk($event)"
+              >
+                {{ t().wgBulk }}
+              </button>
+              <!-- Beside its button: a sibling of the card menu would add a row to the layout's grid. -->
+              <bx-menu
+                data-testid="wg-bulk-menu"
+                [items]="bulkItems()"
+                [(open)]="bulkOpen"
+                [anchor]="bulkAnchor()"
+                [label]="t().wgBulk"
+                (chosen)="onBulk($event)"
+              />
+              @if (areas().length) {
+                <button type="button" class="wg-btn" data-testid="wg-pick-areas" (click)="pickAreas()">
+                  {{ t().wgPickAreas }}
+                </button>
+              }
               <button type="button" class="wg-btn" data-testid="wg-pick-clear" [disabled]="!picked().length" (click)="picked.set([])">
                 {{ t().wgPickClear }}
               </button>
+            }
+            @if (bulkRefused()) {
+              <span data-testid="wg-bulk-refused" role="status">{{ bulkRefused() }}</span>
             }
             @if (pickAdded().length) {
               <span data-testid="wg-pick-added" role="status">{{
@@ -474,6 +519,7 @@ function readRiverLines(): boolean {
           </button>
         }
         </bx-toolbar-group>
+        }
       </bx-toolbar>
       }
 
@@ -491,6 +537,9 @@ function readRiverLines(): boolean {
         </p>
       } @else if (mode() === 'list') {
         <div class="wg-list-wrap" data-testid="wg-list">
+          @if (todo()) {
+            <nerv-stall-alerts />
+          }
           <label class="wg-bar-label">
             {{ t().wgListKind }}
             <select class="wg-btn" data-testid="wg-list-kind" [value]="listKind()" (change)="onListKind($event)">
@@ -1008,7 +1057,7 @@ function readRiverLines(): boolean {
                       type="checkbox"
                       [checked]="n > 0"
                       [attr.aria-label]="t().wgPick + ' ' + p.node.stepId"
-                      (change)="togglePick(p.node.id)"
+                      (click)="pickClick($event, p.node.id)"
                     />
                     @if (n > 0) {
                       <span class="wg-pick-n" data-testid="wg-pick-n">{{ n }}</span>
@@ -1430,6 +1479,48 @@ function readRiverLines(): boolean {
                     <span class="wg-check" [class.on]="sel.state === 'done'" aria-hidden="true"></span>
                     <span class="wg-sr">{{ sel.state === 'done' ? t().wgAcceptanceMet : t().wgAcceptanceOpen }}</span>
                     {{ a }}
+                  </li>
+                }
+              </ul>
+            </section>
+          }
+          @if (proposals().length) {
+            <!-- The step's open proposals, read only; Accept and Decline come with their own step. -->
+            <section class="wg-proposals" data-testid="wg-proposals" [attr.aria-label]="t().wgProposals">
+              <h4>{{ t().wgProposals }}</h4>
+              <ul>
+                @for (p of proposals(); track p.id) {
+                  @let target = proposalDocTarget(p.file, p.doc);
+                  <li data-testid="wg-proposal">
+                    <span data-testid="wg-proposal-title"
+                      ><span class="wg-proposal-id">{{ p.id }}</span> · {{ p.title }}</span
+                    >
+                    @if (p.detailHtml || target) {
+                      <bx-disclosure data-testid="wg-proposal-inspect" [summary]="t().wgProposalInspect">
+                        @if (p.detailHtml) {
+                          <div
+                            class="wg-doc-body"
+                            data-testid="wg-proposal-detail"
+                            [innerHTML]="p.detailHtml"
+                            (click)="onDocClick($event, p.file)"
+                          ></div>
+                        }
+                        @if (target && 'inside' in target) {
+                          <button
+                            type="button"
+                            class="wg-chip"
+                            data-testid="wg-proposal-doc"
+                            (click)="openOwnerLink(sel.repo, target.inside)"
+                          >
+                            {{ t().wgProposalDoc }}
+                          </button>
+                        } @else if (target && 'outside' in target) {
+                          <a [href]="target.outside" target="_blank" rel="noopener" data-testid="wg-proposal-doc">{{
+                            t().wgProposalDoc
+                          }}</a>
+                        }
+                      </bx-disclosure>
+                    }
                   </li>
                 }
               </ul>
@@ -2004,6 +2095,24 @@ function readRiverLines(): boolean {
     .wg-check.on {
       border-color: var(--ok);
       background: var(--ok);
+    }
+    /* A step's open proposals, each with Inspect more under its title. */
+    .wg-proposals h4 {
+      margin: 12px 0 4px;
+      font-size: 12px;
+    }
+    .wg-proposals ul {
+      margin: 0;
+      padding: 0;
+      list-style: none;
+    }
+    .wg-proposals li {
+      margin: 6px 0;
+      font-size: 12px;
+      overflow-wrap: anywhere;
+    }
+    .wg-proposal-id {
+      font-weight: 600;
     }
     .wg-acceptance li {
       display: flex;
@@ -3183,6 +3292,72 @@ export class WorkGraphView {
     this.pickAdded.set(r.added);
     this.picked.set([]);
   }
+  /** F-164-T13: a click on a card's checkbox; with Shift it picks the range from the last picked step in queue order. */
+  protected pickClick(ev: MouseEvent, id: string): void {
+    // The picks drive the box through [checked]; the browser's own toggle would disagree when a range keeps it picked.
+    ev.preventDefault();
+    this.bulkRefused.set('');
+    // A range covers only the cards with a checkbox now: the shown open steps, in queue order.
+    const boxed = new Set(
+      this.layout()
+        .nodes.filter((p) => p.node.state !== 'done')
+        .map((p) => p.node.id),
+    );
+    const order = this.order().filter((x) => boxed.has(x));
+    this.picked.update((ids) => selectionAfterPick(ids, id, ev.shiftKey, order));
+  }
+  /** F-164-T13: Select their steps: every open step of the picked areas joins the selection. */
+  protected pickAreas(): void {
+    const add = openStepsOfAreas(this.graph().nodes, this.areas(), this.order());
+    this.picked.update((ids) => [...ids, ...add.filter((id) => !ids.includes(id))]);
+  }
+  /** F-164-T13: the bar's count, agent and owner hours, and the forecast finish of the selection (weekends counted). */
+  protected readonly pickTotalsText = computed(() => {
+    const t = this.t();
+    if (!this.picked().length) return t.wgPicked.replace('{n}', '0');
+    const s = selectionTotals(this.graph().nodes, this.picked(), this.allForecast().items);
+    const parts = [t.wgPicked.replace('{n}', '' + s.steps)];
+    if (s.agentHours) parts.push(`${s.agentHours} ${t.wgHours}`);
+    if (s.ownerHours) parts.push(t.wgRecapOwner.replace('{h}', '' + s.ownerHours));
+    if (s.finish !== null) parts.push(t.wgPickFinish.replace('{d}', this.day(new Date(s.finish).toISOString()).short));
+    return parts.join(' · ');
+  });
+  /** F-164-T13: the bulk actions menu and the reason a change the repositories cannot take yet is refused. */
+  protected readonly bulkOpen = signal(false);
+  protected readonly bulkAnchor = signal<HTMLElement | null>(null);
+  protected readonly bulkRefused = signal('');
+  protected readonly bulkItems = computed((): MenuItem[] => {
+    const t = this.t();
+    const queues = this.positionsDraft.positions().queues ?? [];
+    return [
+      ...queues.map((_, i) => ({ value: `queue:${i}`, label: t.wgMenuQueueMove.replace('{n}', String(i + 1)) })),
+      { value: `queue:${queues.length}`, label: t.wgMenuQueueNew },
+      { value: 'park', label: t.wgMenuPark },
+      { value: 'unpark', label: t.wgMenuUnpark },
+      { value: 'state', label: t.wgBulkState },
+      { value: 'area', label: t.wgBulkArea },
+    ];
+  });
+  protected openBulk(ev: Event): void {
+    this.bulkAnchor.set(ev.currentTarget as HTMLElement);
+    this.bulkOpen.set(true);
+  }
+  /** F-164-T13: one bulk action on every picked step, saved at once in the positions draft (one batched PR). */
+  protected async onBulk(value: string): Promise<void> {
+    this.bulkRefused.set('');
+    if (value === 'state' || value === 'area') {
+      this.bulkRefused.set(value === 'state' ? this.t().wgBulkStateRefused : this.t().wgBulkAreaRefused);
+      return;
+    }
+    if (!this.picked().length || !(await this.positionsDraft.ready())) return;
+    const action: BulkAction = value.startsWith('queue:')
+      ? { kind: 'queue', queue: Number(value.slice(6)) }
+      : { kind: value === 'park' ? 'park' : 'unpark' };
+    await this.positionsDraft.save({
+      positions: positionsAfterBulk(this.positionsDraft.positions(), this.picked(), action),
+    });
+    this.picked.set([]);
+  }
   protected stepIdOf(id: string): string {
     return id.split(':')[1] ?? id;
   }
@@ -3379,16 +3554,7 @@ export class WorkGraphView {
     if (id === 'timeline' || id === 'river' || id === 'backlog') return this.mode() === id;
     return this.mode() === 'graph' && this.layoutChoice().kind === (id === 'graph' ? 'tree' : id);
   }
-  /** F-181-T35: the view picked before the River, where the panel head's Steps leads back. */
-  private beforeRiver: 'graph' | 'tree' | 'timeline' | 'backlog' = 'graph';
-  /** F-181-T35: the panel head's Steps: from the River back to the view picked before it. */
-  showSteps(): void {
-    this.graphMode.set(this.beforeRiver);
-    this.viewChange.emit(this.graphMode());
-  }
   protected pickView(id: (typeof this.viewPicks)[number]['id']): void {
-    const was = this.graphMode();
-    if (was !== 'river') this.beforeRiver = was;
     this.graphMode.set(id === 'tree' || id === 'timeline' || id === 'river' || id === 'backlog' ? id : 'graph');
     if (id !== 'graph') this.zoom.set(1); // F-205-T03: the zoom is the Graph's; Kanban and List lay out at normal size
     this.viewChange.emit(this.graphMode());
@@ -3620,15 +3786,24 @@ export class WorkGraphView {
    */
   private readonly forecastStore = inject(ForecastStore);
   private readonly forecastNow = Date.now();
-  protected readonly turnSessions = computed(() => {
+  private readonly forecastBasis = computed(() => {
     const speed = measuredSpeed(
       this.graph().nodes,
       this.forecastNow,
       this.forecastStore.queuesRan(),
       this.forecastStore.landingHours(),
+      this.forecastStore.landingRepos(),
     );
-    const settings = forecastSettings(speed, this.forecastStore.saved());
+    return { speed, settings: forecastSettings(speed, this.forecastStore.saved()) };
+  });
+  protected readonly turnSessions = computed(() => {
+    const { speed, settings } = this.forecastBasis();
     return ownerSessions(forecast(this.filtered(), settings, speed, this.forecastNow), settings.confirmed);
+  });
+  /** F-164-T13: the forecast of the whole graph, for the selection's finish date (read only with a selection). */
+  private readonly allForecast = computed(() => {
+    const { speed, settings } = this.forecastBasis();
+    return forecast(this.graph().nodes, settings, speed, this.forecastNow);
   });
   /** F-170-T10: the hours of the owner's open steps with no kept session, for the Not scheduled filter. */
   protected readonly unscheduledHours = computed(() => {
@@ -4200,8 +4375,10 @@ export class WorkGraphView {
     this.explainState.set('');
     this.recapNext.set(null);
     this.acceptance.set([]);
+    this.proposals.set([]);
     this.featureMock.set(null);
     void this.readStepFields(id);
+    void this.readProposals(id);
     void this.readMock(id, node.repo, node.parent);
     this.nodeSelect.emit(id);
     const { repo, file } = recordDocOf(node);
@@ -4240,6 +4417,19 @@ export class WorkGraphView {
   }
   /** F-164-T10: the selected step's acceptance list, a checklist ticked once the step is done. */
   protected readonly acceptance = signal<string[]>([]);
+  /** F-164-T11: the selected step's open proposals, each with Inspect more; read only, Accept and Decline are F-220-T01. */
+  protected readonly proposals = signal<ProposalView[]>([]);
+  private async readProposals(id: string): Promise<void> {
+    try {
+      const r = (await this.session.request(
+        `live-index/proposals?${new URLSearchParams({ ref: id }).toString()}`,
+      )) as LiveIndexProposalsView;
+      if (this.selectedId() === id && r.state === 'ready') this.proposals.set(r.proposals);
+    } catch {
+      /* No proposals: the panel shows the step alone. */
+    }
+  }
+  protected readonly proposalDocTarget = proposalDocTarget;
   /** F-164-T10: a PR's page, from the step's GitHub source. */
   protected prUrl(node: WorkGraphNode, pr: number): string | null {
     return pullUrl(node.source.url, pr);
@@ -4369,12 +4559,12 @@ export class WorkGraphView {
   }
 
   /** A link in the rendered document: another document of the same repository opens here, anything else outside. */
-  protected onDocClick(ev: MouseEvent): void {
+  protected onDocClick(ev: MouseEvent, from = this.docFile()): void {
     const a = (ev.target as Element | null)?.closest('a');
     const href = a?.getAttribute('href');
     if (!a || !href) return;
     ev.preventDefault();
-    const inside = resolveDocLink(this.docFile(), href);
+    const inside = resolveDocLink(from, href);
     if (inside) void this.loadDoc(this.docRepo(), inside);
     else if (/^(https?:|mailto:)/.test(href)) window.open(href, '_blank', 'noopener');
   }
@@ -4549,9 +4739,22 @@ export class WorkGraphView {
   private readonly startOf = computed(() => {
     const nodes = this.graph().nodes;
     const now = Date.now();
-    const speed = measuredSpeed(nodes, now, this.forecastStore.queuesRan(), this.forecastStore.landingHours());
+    const speed = measuredSpeed(
+      nodes,
+      now,
+      this.forecastStore.queuesRan(),
+      this.forecastStore.landingHours(),
+      this.forecastStore.landingRepos(),
+    );
     const settings = forecastSettings(speed, this.forecastStore.saved());
-    return { now, queues: settings.queues, starts: startTimes(nodes, settings, speed, now) };
+    const f = forecast(nodes, settings, speed, now);
+    return { now, queues: settings.queues, forecast: f, starts: new Map(f.items.map((i) => [i.id, i.start])) };
+  });
+  /** F-170-T29: the Ready steps sure to start (next in a queue free now, today's hours cover them): "starts now". */
+  private readonly sure = computed(() => {
+    const { now, queues, forecast: f } = this.startOf();
+    const running = new Set([...this.working().keys()].filter((id) => this.cardWorking(id)));
+    return sureToStart(f, queues, running, now);
   });
   /** F-170-T23, F-170-T22: the queue count behind the forecast start is a plan until the real queues drive it. */
   protected readonly startsPlan = computed(() => this.t().wgStartsPlan.replace('{n}', String(this.startOf().queues)));
@@ -4561,6 +4764,7 @@ export class WorkGraphView {
     this.language.lang();
     this.startOf();
     this.working();
+    this.sure();
     return new Map<string, StartWords | null>();
   });
   /** F-170-T23: the forecast start in words (running for a step an agent works on); null when done, to verify or not forecast. */
@@ -4578,8 +4782,9 @@ export class WorkGraphView {
     const at = starts.get(n.id);
     const s = startsAfter(n);
     if (!s || at === undefined) return null;
-    // F-164-T59 (owner 2026-12-05), F-170-T29 (owner 2026-12-10, "ready in that case"): a Ready step, which may wait
-    // for long, reads "ready"; its forecast start stays in the tooltip and the screen-reader line.
+    // F-170-T29 (owner 2026-12-10): a Ready step sure to start reads "starts now"; F-164-T59, "ready in that case": one
+    // that may wait for long reads "ready", its forecast start kept in the tooltip and the screen-reader line.
+    if (s.now && this.sure().has(n.id)) return { ...startWhen(now, now, lang), iso: new Date(now).toISOString() };
     if (s.now)
       return {
         short: this.t().wgStartsNow,

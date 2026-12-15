@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "B-377",
+  "kind": "bug",
+  "title": "A claude-sdk job's Read, Glob and Grep reach outside its worktree when the owner's allow rules allow it",
+  "priority": "P2",
+  "opened": "2026-12-14",
+  "reviewed": "2026-12-14"
+}

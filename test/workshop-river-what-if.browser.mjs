@@ -168,7 +168,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           await until(`!${line}`, 5000);
           assert.ok(await evaluate(`!${q(`${river} .bx-rv-change`)}`), 'no change label left');
           assert.equal((await saved()).queues ?? 1, 1, 'Discard leaves Queues in parallel unchanged');
-          assert.equal(await evaluate(`${q('[data-testid="rv-queues"]')}.value`), '1');
+          assert.equal(await evaluate(`${q('[data-testid="rv-queues"]')}.dataset.queues`), '1');
 
           // Apply: Queues in parallel, the Timeline's one setting, takes the what-if.
           await evaluate(`${button}.click()`);
@@ -178,7 +178,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           let s = await saved();
           for (let i = 0; i < 50 && s.queues !== 2; i++) s = await new Promise((r) => setTimeout(r, 100)).then(saved);
           assert.equal(s.queues, 2, 'Apply sets two queues in parallel');
-          await until(`${q('[data-testid="rv-queues"]')}.value === '2'`, 5000);
+          await until(`${q('[data-testid="rv-queues"]')}.dataset.queues === '2'`, 5000);
           assert.ok(await evaluate(`!${q(`${river} .bx-rv-change`)}`), 'no change label after Apply');
           assert.deepEqual(errors, [], 'no page errors');
         });

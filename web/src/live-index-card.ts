@@ -66,6 +66,8 @@ import { ThemeService } from './theme.ts';
 import { Panel } from './ui.ts';
 import { WorkGraphView } from './work-graph.ts';
 import { AreasPanel } from './areas-panel.ts';
+import { QueuesPanel } from './queues-panel.ts';
+import { PositionsDraft } from './positions-draft.ts';
 import { PositionsArranger } from './positions-arranger.ts';
 import { RunwayPanel } from './runway-panel.ts';
 import { SummaryPanel } from './summary-panel.ts';
@@ -113,6 +115,7 @@ function readSideHidden(): boolean {
     Panel,
     WorkGraphView,
     AreasPanel,
+    QueuesPanel,
     PositionsArranger,
     RunwayPanel,
     SummaryPanel,
@@ -125,26 +128,10 @@ function readSideHidden(): boolean {
   ],
   template: `
     <nerv-panel [heading]="eva() ? t().liTitleEva : t().liTitle" headingId="dash-live-index">
-      @if (page() && riverShown()) {
-        <!-- The mock: while the River shows, its head is "· Steps ▸ River" and the River's one toolbar row;
-             Steps leads back to the view picked before it. -->
-        <div panel-meta class="river-head" data-testid="li-river-head">
-          <span class="river-crumb"
-            ><button
-              type="button"
-              class="river-back"
-              data-testid="rv-back"
-              [title]="t().rvBack"
-              (click)="workGraph()?.showSteps()"
-            >
-              {{ eva() ? t().wgTabGraphEva : t().wgTabGraph }}</button
-            ><span class="river-here">{{ t().rvCrumb }}</span></span
-          >
-          <ng-container [ngTemplateOutlet]="riverTools.template()" />
-        </div>
-      } @else if (page()) {
-        <!-- On the Workshop page the tabs sit on the title line; the snapshot line is in the page header. -->
-        <div panel-meta class="view-tabs-wrap">
+      @if (page()) {
+        <!-- On the Workshop page the tabs sit on the title line; the snapshot line is in the page header. The owner
+             (2026-12-14, over the mock's head): they stay while the River shows, its toolbar row beside them. -->
+        <div panel-meta class="view-tabs-wrap" [class.river-head]="riverShown()">
           <div class="view-tabs" role="tablist" [attr.aria-label]="t().liTitle">
             <button
               type="button"
@@ -191,6 +178,9 @@ function readSideHidden(): boolean {
               {{ t().liTabSummary }}
             </button>
           </div>
+          @if (riverShown()) {
+            <ng-container [ngTemplateOutlet]="riverTools.template()" />
+          }
         </div>
       } @else {
         <span panel-meta class="meta">
@@ -338,6 +328,12 @@ function readSideHidden(): boolean {
                 (hover)="hoverArea.set($event)"
                 (openStep)="workGraph()?.openKeepingFocus($event)"
                 (lightStep)="workGraph()?.light($event)"
+              />
+              <nerv-queues-panel
+                [nodes]="gr.graph.nodes"
+                [queues]="stepQueue()"
+                [pick]="filterQueue()"
+                (pickChange)="filterQueue.set($event)"
               />
               <nerv-positions-arranger
                 [nodes]="gr.graph.nodes"
@@ -573,7 +569,8 @@ function readSideHidden(): boolean {
       min-width: 0;
     }
     /* The areas panel beside the Workshop; above it, as a strip, on the phone. */
-    /* The River's head, after the panel's title: the crumb back to Steps, then the River's toolbar row. */
+    /* While the River shows, the head holds the view tabs, then the River's toolbar row; it wraps under the
+       tabs when the line is too short. */
     .river-head {
       flex: 1 1 auto;
       display: flex;
@@ -582,35 +579,6 @@ function readSideHidden(): boolean {
       justify-content: space-between;
       gap: var(--bx-space-2, 8px) var(--bx-space-4, 16px);
       min-width: 0;
-    }
-    .river-crumb {
-      font-size: 13px;
-      font-weight: 600;
-      letter-spacing: 0.08em;
-      text-transform: uppercase;
-      color: var(--title);
-    }
-    /* The "·" and "▸" are drawn, not read (a text glyph leaves axe's contrast check undecided). */
-    .river-crumb::before {
-      content: '· ' / '';
-    }
-    .river-here::before {
-      content: ' ▸ ' / '';
-    }
-    .river-back {
-      padding: 0;
-      border: 0;
-      background: none;
-      color: inherit;
-      font: inherit;
-      letter-spacing: inherit;
-      text-transform: inherit;
-      cursor: pointer;
-    }
-    .river-back:hover,
-    .river-back:focus-visible {
-      color: var(--accent);
-      text-decoration: underline;
     }
     .wg-split {
       display: grid;
@@ -910,7 +878,8 @@ export class LiveIndexCard implements OnInit {
   protected readonly timelineShown = signal(false);
   /**
    * F-181-T19, F-181-T33, F-181-T35 (the mock): while the River shows, the side column and its toggle are not drawn, so
-   * the river and its plan column have the panel's width, and the panel head holds the River's toolbar row.
+   * the river and its plan column have the panel's width, and the panel head holds the River's toolbar row after the
+   * view tabs (B-381).
    */
   protected readonly riverShown = signal(false);
   private readonly autoFold = computed(() => this.timelineShown());
@@ -992,13 +961,15 @@ export class LiveIndexCard implements OnInit {
     const macro = this.filterMacro();
     if (!gr || (!off.length && !pick && !macro)) return gr;
     const queues = this.stepQueue();
+    const parked = new Set(this.positions().parked ?? []);
     const graph = off.length ? { ...gr.graph, nodes: inProjects(gr.graph.nodes, off) } : gr.graph;
     if (!pick && !macro) return { ...gr, graph };
     return {
       ...gr,
       graph: narrowGraph(
         graph,
-        (n) => keepsQueue(pick, queues.get(n.id)) && (!macro || (n.macroArea ?? 'unmapped') === macro),
+        (n) =>
+          keepsQueue(pick, queues.get(n.id), parked.has(n.id)) && (!macro || (n.macroArea ?? 'unmapped') === macro),
       ),
     };
   });
@@ -1125,6 +1096,8 @@ export class LiveIndexCard implements OnInit {
   /** F-185-T06: each step's queue from NERV's queue state, and the Queue filter's pick ('' all, 'none', a number). */
   protected readonly stepQueue = signal<ReadonlyMap<string, number>>(new Map());
   protected readonly filterQueue = signal('');
+  /** F-164-T81: the order file's queues and Parked, for the Parked and Not ranked picks. */
+  private readonly positions = inject(PositionsDraft).positions;
   /** F-198-T01: the Macro-area filter's pick ('' all) and its options, the macro-areas the graph's steps carry. */
   protected readonly filterMacro = signal('');
   protected readonly macroOpts = computed(() => {
@@ -1142,6 +1115,8 @@ export class LiveIndexCard implements OnInit {
       { value: '', label: t.wgAll },
       ...queues.map((q) => ({ value: String(q), label: t.rvQueue.replace('{n}', String(q)) })),
       { value: 'none', label: t.wgQueueNone },
+      { value: 'parked', label: t.rvParked },
+      { value: 'unranked', label: t.wgQueueUnranked },
     ];
   });
   /** F-164-T64: the kinds of gap the longest chain does not count yet, the one whose list is open, and the words. */

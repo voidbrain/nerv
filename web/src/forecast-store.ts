@@ -44,6 +44,8 @@ export class ForecastStore {
   readonly queuesRan = signal(1);
   /** F-170-T24: the median hours a batch takes to land; null when the index does not serve it; undefined until read. */
   readonly landingHours = signal<number | null | undefined>(undefined);
+  /** F-170-T31: each repository's own median (null: fewer than 4 weeks, it uses landingHours); undefined until read. */
+  readonly landingRepos = signal<Readonly<Record<string, number | null>> | undefined>(undefined);
 
   constructor() {
     void this.load();
@@ -59,8 +61,9 @@ export class ForecastStore {
     void this.session
       .request('live-index/landing')
       .then((r) => {
-        const v = r as { state?: unknown; hours?: unknown };
+        const v = r as { state?: unknown; hours?: unknown; repos?: Record<string, number | null> };
         this.landingHours.set(v.state === 'ready' && typeof v.hours === 'number' ? v.hours : null);
+        if (v.state === 'ready' && v.repos) this.landingRepos.set(v.repos);
       })
       .catch(() => this.landingHours.set(null));
     try {
@@ -133,7 +136,7 @@ export class ForecastStore {
     reason: BaselineReason,
   ): Promise<void> {
     const now = Date.now();
-    const speed = measuredSpeed(nodes, now, this.queuesRan(), this.landingHours());
+    const speed = measuredSpeed(nodes, now, this.queuesRan(), this.landingHours(), this.landingRepos());
     const f = forecast(nodes, forecastSettings(speed, this.saved()), speed, now);
     await this.session.request('live-index/baselines', {
       method: 'POST',
@@ -152,7 +155,10 @@ type BasisWords = Record<
   | 'tlPerDay'
   | 'tlQueuesRan'
   | 'tlLanding'
-  | 'tlLandingNone',
+  | 'tlLandingNone'
+  | 'tlLandingRepos'
+  | 'tlLandingFew'
+  | 'tlLandingOthers',
   string
 >;
 

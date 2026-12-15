@@ -15,7 +15,18 @@ import {
   queueLetter,
   runRows,
   batchRunner,
+  DEFAULT_QUEUE_RUNNER,
+  runnerAgent,
+  stepRunner,
+  validateQueueRunner,
+  runRowSummary,
+  runLine,
+  runAbout,
 } from '../src/queue-runs.ts';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { readConfig } from '../src/config.ts';
 import { messages } from '../web/src/i18n.ts';
 
 const AT = Date.UTC(2030, 0, 8, 0, 0);
@@ -167,5 +178,115 @@ describe('B-368: the runner that ran a batch', () => {
     assert.equal(batchRunner(steps, jobs, 'antigravity'), 'antigravity');
     assert.equal(batchRunner(steps, jobs, null), 'claude');
     assert.equal(batchRunner(steps, [jobs[2]!, jobs[3]!], null), null);
+  });
+});
+
+describe('F-185-T04: the runner a queue job uses', () => {
+  it('runnerAgent: each runner to its coding job agent; antigravity has none', () => {
+    assert.deepEqual(
+      RUNNERS.map((r) => [r, runnerAgent(r)]),
+      [
+        ['claude', 'claude'],
+        ['antigravity', null],
+        ['codex', 'codex'],
+        ['opencode-local', 'opencode'],
+      ],
+    );
+  });
+
+  it("the order: the step's runner, else the queue's + Queue run, else config queueRunner", () => {
+    const run = { runner: 'claude' as const, model: 'claude-opus-5-5', start: 'now' as const };
+    assert.deepEqual(stepRunner('codex', run, DEFAULT_QUEUE_RUNNER), { runner: 'codex', model: 'default' });
+    // The step's runner keeps the queue's model when the runners agree.
+    assert.deepEqual(stepRunner('claude', run, DEFAULT_QUEUE_RUNNER), { runner: 'claude', model: 'claude-opus-5-5' });
+    assert.deepEqual(stepRunner('antigravity', run, DEFAULT_QUEUE_RUNNER), { runner: 'antigravity', model: 'default' });
+    assert.deepEqual(stepRunner(null, run, DEFAULT_QUEUE_RUNNER), { runner: 'claude', model: 'claude-opus-5-5' });
+    const fallback = { runner: 'codex' as const, model: 'gpt-6-luna' };
+    assert.deepEqual(stepRunner(null, null, fallback), fallback);
+    // The harness's by-hand labels are not a runner a queue job takes.
+    assert.deepEqual(stepRunner('owner', null, fallback), fallback);
+    assert.deepEqual(DEFAULT_QUEUE_RUNNER, { runner: 'claude', model: 'default' });
+  });
+
+  it('queueRunner is checked: an unknown runner, a model the runner does not offer, other keys are refused', () => {
+    assert.deepEqual(validateQueueRunner({ runner: 'codex', model: 'gpt-6-luna' }), {
+      runner: 'codex',
+      model: 'gpt-6-luna',
+    });
+    assert.throws(() => validateQueueRunner({ runner: 'gemini', model: 'default' }), /queueRunner: runner is one of/);
+    assert.throws(() => validateQueueRunner({ runner: 'codex', model: 'claude-opus-5-5' }), /codex offers/);
+    assert.throws(() => validateQueueRunner({ runner: 'claude', model: 'default', extra: 1 }), /queueRunner takes/);
+    assert.throws(() => validateQueueRunner('claude'), /queueRunner takes/);
+    const home = mkdtempSync(join(tmpdir(), 'nerv-queue-runner-'));
+    const base = { port: 4317, language: 'en', timeZone: 'Europe/Rome' };
+    try {
+      writeFileSync(join(home, 'config.json'), JSON.stringify(base));
+      assert.equal(readConfig(home).queueRunner, undefined);
+      writeFileSync(
+        join(home, 'config.json'),
+        JSON.stringify({ ...base, queueRunner: { runner: 'codex', model: 'default' } }),
+      );
+      assert.deepEqual(readConfig(home).queueRunner, { runner: 'codex', model: 'default' });
+      writeFileSync(
+        join(home, 'config.json'),
+        JSON.stringify({ ...base, queueRunner: { runner: 'claude', model: 'gpt-6-luna' } }),
+      );
+      assert.throws(() => readConfig(home), /claude offers/);
+    } finally {
+      rmSync(home, { recursive: true, force: true });
+    }
+  });
+});
+
+// F-181-T38 (the approved mock's Run panel): a row's one line, "Run 2 agents", or a later run with its queue,
+// "Start 1 agent at tomorrow 01:00 · Queue C".
+describe('F-181-T38 run row summary', () => {
+  const w = messages.en;
+  const words = { now: w.rvRunNow, nowOne: w.rvRunNowOne, later: w.rvRunLater, queue: w.rvQueue };
+  it('says the agents that run now, and a later run with its time and queue', () => {
+    const rows = runRows({ queues: 2, runs: [{ runner: 'claude', model: 'default', start: AT + 3_600_000 }] }, AT);
+    const when = (at: number) => (at === AT + 3_600_000 ? 'tomorrow 01:00' : 'never');
+    assert.deepEqual(
+      rows.map((r) => runRowSummary(r, words, when)),
+      ['Run 2 agents', 'Start 1 agent at tomorrow 01:00 · Queue C'],
+    );
+    assert.equal(runRowSummary(runRows({ queues: 1 }, AT)[0]!, words, when), 'Run 1 agent');
+  });
+});
+
+// F-181-T32 (owner 2026-12-13, "2 ok"): while a batch panel takes the right column, one line keeps the runs and the
+// queues in parallel in words: "Run · 2 queues in parallel · Start 1 agent at tomorrow 01:00 · Queue C".
+describe('F-181-T32 run line', () => {
+  const words = (lang: 'en' | 'it') => {
+    const w = messages[lang];
+    return {
+      now: w.rvRunNow,
+      nowOne: w.rvRunNowOne,
+      later: w.rvRunLater,
+      queue: w.rvQueue,
+      title: w.rvRun,
+      queues: w.rvRunQueues,
+      queuesOne: w.rvRunQueuesOne,
+    };
+  };
+  const when = () => 'tomorrow 01:00';
+  it('says the queues in parallel, then each later run', () => {
+    const rows = runRows({ queues: 2, runs: [{ runner: 'claude', model: 'default', start: AT + 3_600_000 }] }, AT);
+    assert.equal(
+      runLine(rows, words('en'), when),
+      'Run · 2 queues in parallel · Start 1 agent at tomorrow 01:00 · Queue C',
+    );
+    assert.equal(runLine(runRows({ queues: 1 }, AT), words('en'), when), 'Run · 1 queue');
+    assert.equal(runLine(runRows({ queues: 3 }, AT), words('it'), when), 'Esecuzione · 3 code in parallelo');
+  });
+});
+
+// F-181-T30: each run row asks Misato about its agents: the chat opens with the row and its agents as its About line.
+describe('F-181-T30 run about', () => {
+  it('names the row and each of its agents', () => {
+    assert.equal(
+      runAbout('Run 2 agents', ['Queue A · claude · A·1, F-001-T04 now', 'Queue B · antigravity']),
+      'Run 2 agents: Queue A · claude · A·1, F-001-T04 now; Queue B · antigravity',
+    );
   });
 });

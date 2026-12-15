@@ -24,8 +24,8 @@ const click = (sel) => `document.querySelector(${JSON.stringify(sel)})?.click()`
 const card = (id) => `[data-node-id="${id}"]`;
 
 for (const [language, words] of /** @type {const} */ ([
-  ['en', { later: 'Move later F-001-T01', pin: 'Pin to Now', unpin: 'Unpin' }],
-  ['it', { later: 'Sposta dopo F-001-T01', pin: 'Fissa in Ora', unpin: 'Togli da Ora' }],
+  ['en', { later: 'Move later F-001-T01', pin: 'Pin', unpin: 'Unpin' }],
+  ['it', { later: 'Sposta dopo F-001-T01', pin: 'Fissa', unpin: 'Togli dai fissati' }],
 ])) {
   test(`move buttons on the cards and Pin to Now draft the positions (${language})`, { timeout: 180000 }, async () => {
     const root = mkdtempSync(join(tmpdir(), 'nerv-move-web-'));

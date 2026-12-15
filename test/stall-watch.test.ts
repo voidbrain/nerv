@@ -1,0 +1,652 @@
+// F-191-T01: idle and overdue notices across the join: the scan goes through the stall ledger (SQLite) to one inbox
+// item in a real Store, which every channel delivers (push first, Telegram fallback). Each stall is said once, clears
+// itself, and an unreadable source changes nothing. The readers: green PRs from gh, a lander's lock, Land cards.
+// Neutral invented data.
+import { describe, it } from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { DatabaseSync } from 'node:sqlite';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { Store } from '../src/store.ts';
+import type { StallScan } from '../src/stall-notices.ts';
+import {
+  checkStalls,
+  greenPrs,
+  landCards,
+  landerHeld,
+  readStallInput,
+  StallLedger,
+  stallsView,
+  type StallSources,
+} from '../src/stall-watch.ts';
+import { makeServer } from '../src/server.ts';
+import type { AddressInfo } from 'node:net';
+
+const T0 = new Date('2026-12-14T09:00:00Z');
+const at = (min: number) => new Date(T0.getTime() + min * 60_000);
+const idle: StallScan = { stalls: [{ key: 'idle', kind: 'idle', what: ['alpha:S01'] }], unread: [] };
+const briefs = (store: Store) =>
+  (store.inbox() as { kind: string; message: string }[]).filter((d) => d.kind === 'brief').map((d) => d.message);
+
+describe('checkStalls through the ledger to the inbox (F-191-T01)', () => {
+  it('raises once when due, in one message, clears itself and starts again when it recurs', async () => {
+    const store = new Store(':memory:');
+    try {
+      const ledger = new StallLedger(store.db);
+      let scan = idle;
+      const run = (now: Date) =>
+        checkStalls({
+          ledger,
+          scan: async () => scan,
+          notify: async (m) => void store.addBrief(m, now),
+          language: 'en',
+          timeZone: 'UTC',
+          now,
+        });
+      assert.deepEqual(await run(at(0)), []);
+      assert.deepEqual(await run(at(119)), []);
+      assert.deepEqual(briefs(store), []);
+      assert.deepEqual(await run(at(120)), ['idle']);
+      assert.deepEqual(briefs(store), [
+        'Nothing is moving:\n• No agent running since today 09:00: 1 ready step waits (alpha:S01).',
+      ]);
+      // Said once: later checks send nothing more while it lasts, and Your turn lists it.
+      assert.deepEqual(await run(at(180)), []);
+      assert.deepEqual(
+        ledger.open().map((r) => [r.key, r.since, r.raised]),
+        [['idle', '2026-12-14T09:00:00.000Z', '2026-12-14T11:00:00.000Z']],
+      );
+      // An unreadable graph changes nothing; an agent running clears it.
+      scan = { stalls: [], unread: ['idle'] };
+      await run(at(190));
+      assert.equal(ledger.open().length, 1);
+      scan = { stalls: [], unread: [] };
+      await run(at(200));
+      assert.deepEqual(ledger.open(), []);
+      // It recurs: a new since, and a new notice two hours later.
+      scan = idle;
+      await run(at(300));
+      assert.deepEqual(await run(at(419)), []);
+      assert.deepEqual(await run(at(420)), ['idle']);
+      assert.equal(briefs(store).length, 2);
+    } finally {
+      store.close();
+    }
+  });
+
+  it('in quiet hours a due notice is held, and said once they end if it still holds (owner 2026-12-14)', async () => {
+    const store = new Store(':memory:');
+    try {
+      const ledger = new StallLedger(store.db);
+      let scan = idle;
+      // Quiet from 10:30 to 12:00 (minutes 90 to 180 after T0).
+      const quiet = (now: Date) => now >= at(90) && now < at(180);
+      const run = (now: Date) =>
+        checkStalls({
+          ledger,
+          scan: async () => scan,
+          notify: async (m) => void store.addBrief(m, now),
+          quiet,
+          language: 'en',
+          timeZone: 'UTC',
+          now,
+        });
+      await run(at(0));
+      assert.deepEqual(await run(at(120)), [], 'due, but quiet: held');
+      assert.deepEqual(await run(at(179)), []);
+      assert.deepEqual(briefs(store), []);
+      assert.deepEqual(await run(at(180)), ['idle'], 'quiet over: said once');
+      assert.deepEqual(await run(at(185)), []);
+      assert.equal(briefs(store).length, 1);
+      // A stall that clears while quiet is never said.
+      scan = { stalls: [{ key: 'queue:1', kind: 'queue', since: at(70).toISOString(), what: [] }], unread: [] };
+      const late = (now: Date) =>
+        checkStalls({
+          ledger,
+          scan: async () => scan,
+          notify: async (m) => void store.addBrief(m, now),
+          quiet: () => true,
+          language: 'en',
+          timeZone: 'UTC',
+          now,
+        });
+      assert.deepEqual(await late(at(100)), []);
+      scan = { stalls: [], unread: [] };
+      assert.deepEqual(await run(at(200)), []);
+      assert.equal(briefs(store).length, 1);
+    } finally {
+      store.close();
+    }
+  });
+
+  it('every stall due in one check goes out as one message; a failed delivery is tried again', async () => {
+    const store = new Store(':memory:');
+    try {
+      const ledger = new StallLedger(store.db);
+      const scan: StallScan = {
+        stalls: [
+          { key: 'overdue:alpha:audit', kind: 'overdue', repo: 'alpha', since: '2026-12-01', what: ['audit'] },
+          { key: 'queue:1', kind: 'queue', since: '2026-12-14T08:00:00.000Z', what: [] },
+        ],
+        unread: [],
+      };
+      let fail = true;
+      const run = () =>
+        checkStalls({
+          ledger,
+          scan: async () => scan,
+          notify: async (m) => {
+            if (fail) throw new Error('inbox down');
+            store.addBrief(m, at(0));
+          },
+          language: 'it',
+          timeZone: 'UTC',
+          now: at(0),
+        });
+      await assert.rejects(run(), /inbox down/);
+      assert.deepEqual(briefs(store), []);
+      fail = false;
+      assert.deepEqual(await run(), ['overdue:alpha:audit', 'queue:1']);
+      assert.deepEqual(briefs(store), [
+        'Niente si muove:\n• Alpha: audit in ritardo dal 1 dic.\n• La coda prevista per oggi 08:00 non è partita.',
+      ]);
+    } finally {
+      store.close();
+    }
+  });
+});
+
+describe('StallLedger.sync (F-191-T01)', () => {
+  it('an unread key keeps only that key; an unread prefix keeps the keys under it', () => {
+    const store = new Store(':memory:');
+    try {
+      const ledger = new StallLedger(store.db);
+      const now = new Date();
+      const stall = (key: string) => ({ key, kind: 'no-lander' as const, what: ['#1'] });
+      ledger.sync({ stalls: [stall('no-lander:nerv'), stall('no-lander:nerv-x')], unread: [] }, now);
+      ledger.sync({ stalls: [], unread: ['no-lander:nerv'] }, now);
+      assert.deepEqual(
+        ledger.open().map((r) => r.key),
+        ['no-lander:nerv'],
+      );
+      ledger.sync({ stalls: [stall('no-lander:nerv-x')], unread: [] }, now);
+      ledger.sync({ stalls: [], unread: ['no-lander:'] }, now);
+      assert.deepEqual(
+        ledger.open().map((r) => r.key),
+        ['no-lander:nerv-x'],
+      );
+    } finally {
+      store.close();
+    }
+  });
+});
+
+describe('the readers (F-191-T01)', () => {
+  const ok = { __typename: 'CheckRun', name: 'check', status: 'COMPLETED', conclusion: 'SUCCESS' };
+  const pr = (number: number, over: Record<string, unknown> = {}) => ({
+    number,
+    state: 'OPEN',
+    isDraft: false,
+    isCrossRepository: false,
+    mergeable: 'MERGEABLE',
+    mergeStateStatus: 'CLEAN',
+    headRefOid: 'a'.repeat(40),
+    headRefName: `feat/${number}`,
+    statusCheckRollup: [ok],
+    ...over,
+  });
+
+  it('greenPrs keeps the green PRs that are not merge trains, and throws when gh fails', async () => {
+    let args: string[] = [];
+    const list = [
+      pr(1),
+      pr(2, { isDraft: true }),
+      pr(3, { statusCheckRollup: [{ ...ok, conclusion: 'FAILURE' }] }),
+      pr(4, { headRefName: 'train/1-5' }),
+      pr(5, { mergeable: 'CONFLICTING' }),
+      pr(6),
+    ];
+    assert.deepEqual(
+      await greenPrs('alpha', (a) => {
+        args = a;
+        return JSON.stringify(list);
+      }),
+      [1, 6],
+    );
+    assert.deepEqual(args.slice(0, 4), ['pr', 'list', '--repo', 'voidbrain/alpha']);
+    await assert.rejects(greenPrs('alpha', () => 'nope'));
+    await assert.rejects(
+      greenPrs('alpha', () => {
+        throw new Error('gh failed');
+      }),
+    );
+  });
+
+  it('landerHeld reads the lander lock of either name and holds while its process lives', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'nerv-lander-lock-'));
+    mkdirSync(dir, { recursive: true });
+    const alive = (pid: number) => pid === 41;
+    assert.equal(landerHeld('alpha', dir, alive), false);
+    writeFileSync(join(dir, 'voidbrain@alpha.lock'), JSON.stringify({ pid: 42 }));
+    assert.equal(landerHeld('alpha', dir, alive), false, 'a lock left by a process that ended');
+    writeFileSync(join(dir, 'voidbrain-alpha.lock'), JSON.stringify({ pid: 41 }));
+    assert.equal(landerHeld('alpha', dir, alive), true);
+    writeFileSync(join(dir, 'voidbrain@gamma.lock'), JSON.stringify({ pid: 41 }));
+    assert.equal(landerHeld('Gamma', dir, alive), true, 'the tool lowercases the repository in the lock name');
+    writeFileSync(join(dir, 'voidbrain@beta.lock'), 'not json');
+    assert.equal(
+      landerHeld('beta', dir, () => true),
+      false,
+    );
+  });
+
+  it('landCards names the PRs whose Land or Add to train card waits on the owner', () => {
+    const store = new Store(':memory:');
+    try {
+      const sortie = store.ledger.openSortie('owner', 'Neutral landing', 'trusted');
+      const propose = (tool: string, pr: number) =>
+        store.ledger.propose(sortie, { tool, args: { repo: 'alpha', pr, head: 'a'.repeat(40) }, stage: 'production' });
+      propose('github.land_pr', 7);
+      propose('github.train_add', 8);
+      propose('github.update_branch', 9);
+      const decided = propose('github.land_pr', 10);
+      store.decide(decided.approvalId!, 'reject', 'api');
+      assert.deepEqual([...landCards(store.db, new Date())].sort(), ['alpha#7', 'alpha#8']);
+      // A card that cannot be read is skipped, never a failed check.
+      store.db.exec(`UPDATE approvals SET card='not json' WHERE card LIKE '%"pr":7,%'`);
+      assert.deepEqual([...landCards(store.db, new Date())], ['alpha#8']);
+      assert.deepEqual([...landCards(store.db, new Date(Date.now() + 86_400_000))], [], 'expired cards wait no more');
+    } finally {
+      store.close();
+    }
+  });
+});
+
+describe('readStallInput (F-191-T01)', () => {
+  type Graph = Awaited<ReturnType<StallSources['graph']>>;
+  const graph = { state: 'ready', graph: { repos: [{ id: 'alpha' }, { id: 'beta' }], nodes: [] } } as unknown as Graph;
+  const sources = (store: Store, over: Partial<StallSources> = {}): StallSources => ({
+    db: store.db,
+    graph: async () => graph,
+    jobs: async () => [],
+    health: async () => ({ state: 'ready', projects: [] }),
+    queueAgents: () => [],
+    settings: () => ({}),
+    allowlist: () => ['alpha', 'gamma'],
+    green: async () => [3],
+    lockDir: mkdtempSync(join(tmpdir(), 'nerv-no-locks-')),
+    alive: () => false,
+    ...over,
+  });
+
+  it('reads green PRs only in solution repositories of the allowlist; NERV landings hold their repository', async () => {
+    const store = new Store(':memory:');
+    try {
+      const input = await readStallInput(sources(store), new Date(), 'UTC');
+      assert.deepEqual([...(input.green ?? [])], [['alpha', [3]]]);
+      assert.deepEqual([...input.landers], []);
+      assert.deepEqual(input.nodes, []);
+      store.db.exec(
+        "CREATE TABLE IF NOT EXISTS landings(repo TEXT, state TEXT); INSERT INTO landings VALUES('alpha','waiting')",
+      );
+      assert.deepEqual([...(await readStallInput(sources(store), new Date(), 'UTC')).landers], ['alpha']);
+      // A landing NERV reported not landed has told the owner already: that PR is not said again.
+      store.db.exec(
+        'DROP TABLE landings; CREATE TABLE landings(id INTEGER PRIMARY KEY, repo TEXT, pr INTEGER, state TEXT); ' +
+          "INSERT INTO landings(repo,pr,state) VALUES('alpha',3,'merged'),('alpha',3,'failed'),('alpha',4,'failed'),('alpha',4,'waiting')",
+      );
+      const said = await readStallInput(sources(store), new Date(), 'UTC');
+      assert.deepEqual([...said.landCards], ['alpha#3']);
+    } finally {
+      store.close();
+    }
+  });
+
+  it('a source that fails is unread, never an empty answer', async () => {
+    const store = new Store(':memory:');
+    try {
+      const fail = async () => {
+        throw new Error('down');
+      };
+      const noJobs = await readStallInput(sources(store, { jobs: fail }), new Date(), 'UTC');
+      assert.equal(noJobs.nodes, null, 'without the jobs, idle cannot be told');
+      const noGraph = await readStallInput(sources(store, { graph: fail }), new Date(), 'UTC');
+      assert.equal(noGraph.nodes, null);
+      assert.equal(noGraph.green, null, 'no graph: the repositories are unknown, every no-lander notice stays');
+      const noGh = await readStallInput(sources(store, { green: fail }), new Date(), 'UTC');
+      assert.deepEqual([...(noGh.green ?? [])], [['alpha', null]]);
+      const noHealth = await readStallInput(sources(store, { health: fail }), new Date(), 'UTC');
+      assert.equal(noHealth.health, null);
+    } finally {
+      store.close();
+    }
+  });
+});
+
+describe('Runtime.checkStalls (F-191-T01)', () => {
+  it(
+    'the service reads its sources and writes one owner notice into the inbox once a stall is due',
+    { timeout: 30_000 },
+    async () => {
+      const { Runtime } = await import('../src/runtime.ts');
+      const home = mkdtempSync(join(tmpdir(), 'nerv-stalls-'));
+      writeFileSync(
+        join(home, 'config.json'),
+        JSON.stringify({
+          timeZone: 'UTC',
+          // NERV's quiet hours (the watch's), from 10:30 to 12:00: the notice due at 11:00 waits for 12:00.
+          watch: { triggers: [], quietHours: { from: '10:30', until: '12:00' } },
+          models: { local: { baseUrl: 'http://127.0.0.1:9', model: 'm' }, roles: { misato: { route: 'local' } } },
+        }),
+      );
+      const r = new Runtime(join(home, 'nerv.sqlite'), undefined, home);
+      await r.ready();
+      type Graph = Awaited<ReturnType<typeof r.liveIndexGraph>>;
+      const step = { id: 'alpha:S01', kind: 'step', state: 'available', status: 'planned', prs: [], claim: null };
+      r.liveIndexGraph = async () =>
+        ({ state: 'ready', graph: { repos: [{ id: 'alpha' }], nodes: [step] } }) as unknown as Graph;
+      r.codingJobList = async () => [];
+      r.liveIndexHealth = async () => ({ state: 'ready', projects: [] });
+      try {
+        assert.deepEqual(await r.checkStalls(T0), []);
+        assert.deepEqual(await r.checkStalls(at(120)), []);
+        assert.deepEqual(await r.checkStalls(at(180)), ['idle']);
+        assert.deepEqual(await r.checkStalls(at(185)), []);
+        const db = new DatabaseSync(join(home, 'nerv.sqlite'));
+        const rows = db.prepare("SELECT message FROM deliveries WHERE kind='brief'").all() as { message: string }[];
+        db.close();
+        assert.deepEqual(
+          rows.map((x) => x.message),
+          ['Nothing is moving:\n• No agent running since today 09:00: 1 ready step waits (alpha:S01).'],
+        );
+      } finally {
+        await r.close();
+        rmSync(home, { recursive: true, force: true });
+      }
+    },
+  );
+});
+
+describe('F-191-T17: only the active main base checks and says stalls', () => {
+  it(
+    'the join: the coordinator state and lease decide whether the service reads its sources and says a stall',
+    { timeout: 30_000 },
+    async () => {
+      const { Runtime } = await import('../src/runtime.ts');
+      const { coordinatorChannelAuthority } = await import('../src/coordinator-serve.ts');
+      const { COORDINATOR_STATE_SCHEMA } = await import('../src/coordinator-snapshot.ts');
+      const home = mkdtempSync(join(tmpdir(), 'nerv-stalls-main-'));
+      writeFileSync(
+        join(home, 'config.json'),
+        JSON.stringify({
+          timeZone: 'UTC',
+          base: { id: 'NERV-01', name: 'Fixture' },
+          watch: { triggers: [] },
+          models: { local: { baseUrl: 'http://127.0.0.1:9', model: 'm' }, roles: { misato: { route: 'local' } } },
+        }),
+      );
+      const r = new Runtime(join(home, 'nerv.sqlite'), undefined, home);
+      await r.ready();
+      type Graph = Awaited<ReturnType<typeof r.liveIndexGraph>>;
+      const step = { id: 'alpha:S01', kind: 'step', state: 'available', status: 'planned', prs: [], claim: null };
+      let reads = 0;
+      r.liveIndexGraph = async () => {
+        reads++;
+        return { state: 'ready', graph: { repos: [{ id: 'alpha' }], nodes: [step] } } as unknown as Graph;
+      };
+      r.codingJobList = async () => [];
+      r.liveIndexHealth = async () => ({ state: 'ready', projects: [] });
+      const db = new DatabaseSync(join(home, 'nerv.sqlite'));
+      db.exec(COORDINATOR_STATE_SCHEMA);
+      const state = (mode: string, leaseExpiresAt: number) =>
+        db
+          .prepare(
+            `INSERT INTO coordinator_state(id, coordinator_epoch, coordinator_fence, replication_mode, head_seq, state_digest, lease_expires_at)
+             VALUES (1, 2, 3, ?, 7, 'digest-7', ?)
+             ON CONFLICT(id) DO UPDATE SET replication_mode = excluded.replication_mode, lease_expires_at = excluded.lease_expires_at`,
+          )
+          .run(mode, leaseExpiresAt);
+      try {
+        r.startStallWatch(
+          coordinatorChannelAuthority({
+            home,
+            databasePath: join(home, 'nerv.sqlite'),
+            baseId: 'NERV-01',
+            root: undefined,
+          }),
+          3_600_000,
+        );
+        // The active main under a live lease: it checks.
+        state('active', Date.now() + 50_000);
+        assert.deepEqual(await r.checkStalls(T0), []);
+        assert.equal(reads, 1);
+        // Fenced, and active with a lease that passed: no check, nothing said, though the idle stall is due.
+        state('fenced', Date.now() + 50_000);
+        assert.deepEqual(await r.checkStalls(at(180)), []);
+        state('active', Date.now() - 1_000);
+        assert.deepEqual(await r.checkStalls(at(181)), []);
+        assert.equal(reads, 1, 'a base that is not the active main reads no source');
+        // Active again: the due stall is said once.
+        state('active', Date.now() + 50_000);
+        assert.deepEqual(await r.checkStalls(at(182)), ['idle']);
+        const rows = db.prepare("SELECT message FROM deliveries WHERE kind='brief'").all() as { message: string }[];
+        assert.equal(rows.length, 1);
+      } finally {
+        db.close();
+        await r.close();
+        rmSync(home, { recursive: true, force: true });
+      }
+    },
+  );
+
+  it(
+    'a base keeping a standby store, with no coordinator state of its own, says nothing',
+    { timeout: 30_000 },
+    async () => {
+      const { Runtime } = await import('../src/runtime.ts');
+      const { coordinatorChannelAuthority } = await import('../src/coordinator-serve.ts');
+      const { STANDBY_DB_FILE } = await import('../src/coordinator-relocation.ts');
+      const home = mkdtempSync(join(tmpdir(), 'nerv-stalls-standby-'));
+      writeFileSync(
+        join(home, 'config.json'),
+        JSON.stringify({
+          timeZone: 'UTC',
+          base: { id: 'NERV-02', name: 'Fixture' },
+          watch: { triggers: [] },
+          models: { local: { baseUrl: 'http://127.0.0.1:9', model: 'm' }, roles: { misato: { route: 'local' } } },
+        }),
+      );
+      writeFileSync(join(home, STANDBY_DB_FILE), '');
+      const r = new Runtime(join(home, 'nerv.sqlite'), undefined, home);
+      await r.ready();
+      let reads = 0;
+      r.liveIndexGraph = async () => {
+        reads++;
+        throw new Error('not read');
+      };
+      try {
+        r.startStallWatch(
+          coordinatorChannelAuthority({
+            home,
+            databasePath: join(home, 'nerv.sqlite'),
+            baseId: 'NERV-02',
+            root: undefined,
+          }),
+          3_600_000,
+        );
+        assert.deepEqual(await r.checkStalls(at(180)), []);
+        assert.equal(reads, 0);
+      } finally {
+        await r.close();
+        rmSync(home, { recursive: true, force: true });
+      }
+    },
+  );
+});
+
+describe('F-191-T17 review: a base with no coordinator state of its own', () => {
+  it(
+    'says stalls when it is the only base, and nothing while another base is the main one and online',
+    { timeout: 30_000 },
+    async () => {
+      const { Runtime } = await import('../src/runtime.ts');
+      const { coordinatorChannelAuthority } = await import('../src/coordinator-serve.ts');
+      const home = mkdtempSync(join(tmpdir(), 'nerv-stalls-other-'));
+      writeFileSync(
+        join(home, 'config.json'),
+        JSON.stringify({
+          timeZone: 'UTC',
+          base: { id: 'NERV-03', name: 'Fixture' },
+          watch: { triggers: [] },
+          models: { local: { baseUrl: 'http://127.0.0.1:9', model: 'm' }, roles: { misato: { route: 'local' } } },
+        }),
+      );
+      const r = new Runtime(join(home, 'nerv.sqlite'), undefined, home);
+      await r.ready();
+      type Graph = Awaited<ReturnType<typeof r.liveIndexGraph>>;
+      const step = { id: 'alpha:S01', kind: 'step', state: 'available', status: 'planned', prs: [], claim: null };
+      let reads = 0;
+      r.liveIndexGraph = async () => {
+        reads++;
+        return { state: 'ready', graph: { repos: [{ id: 'alpha' }], nodes: [step] } } as unknown as Graph;
+      };
+      r.codingJobList = async () => [];
+      r.liveIndexHealth = async () => ({ state: 'ready', projects: [] });
+      let main: { baseId: string; self: boolean; online: boolean } | undefined = {
+        baseId: 'NERV-01',
+        self: false,
+        online: true,
+      };
+      r.mainBase = async () => main;
+      try {
+        r.startStallWatch(
+          coordinatorChannelAuthority({
+            home,
+            databasePath: join(home, 'nerv.sqlite'),
+            baseId: 'NERV-03',
+            root: undefined,
+          }),
+          3_600_000,
+        );
+        assert.deepEqual(await r.checkStalls(at(180)), []);
+        assert.equal(reads, 0, 'another online main: no source read');
+        main = undefined;
+        assert.deepEqual(await r.checkStalls(T0), []);
+        assert.deepEqual(await r.checkStalls(at(180)), ['idle'], 'the only base says its stalls');
+      } finally {
+        await r.close();
+        rmSync(home, { recursive: true, force: true });
+      }
+    },
+  );
+});
+
+describe('Your turn reads the stalls said (F-191-T16)', () => {
+  it('stallsView lists only the stalls said, oldest first, in the language asked', async () => {
+    const store = new Store(':memory:');
+    try {
+      const ledger = new StallLedger(store.db);
+      const scan: StallScan = {
+        stalls: [
+          { key: 'idle', kind: 'idle', what: ['alpha:S01'] },
+          { key: 'no-lander:beta', kind: 'no-lander', repo: 'beta', what: ['#7', '#9'] },
+        ],
+        unread: [],
+      };
+      const run = (now: Date) =>
+        checkStalls({
+          ledger,
+          scan: async () => scan,
+          notify: async () => undefined,
+          language: 'en',
+          timeZone: 'UTC',
+          now,
+        });
+      await run(at(0));
+      // The lander notice is due after 30 min, the idle one after 2 h: only what was said is listed.
+      await run(at(30));
+      assert.deepEqual(stallsView(ledger, 'en', { now: at(30), timeZone: 'UTC' }), {
+        stalls: [{ key: 'no-lander:beta', line: 'Beta: 2 green PRs wait for a lander since today 09:00 (#7, #9).' }],
+      });
+      await run(at(120));
+      assert.deepEqual(stallsView(ledger, 'it', { now: at(120), timeZone: 'UTC' }), {
+        stalls: [
+          { key: 'idle', line: 'Nessun agente al lavoro da oggi 09:00: 1 passo pronto aspetta (alpha:S01).' },
+          { key: 'no-lander:beta', line: 'Beta: 2 PR verdi aspettano un lander da oggi 09:00 (#7, #9).' },
+        ],
+      });
+    } finally {
+      store.close();
+    }
+  });
+
+  it(
+    'GET /api/stalls answers what the service said, in the page language, and drops it once it clears',
+    { timeout: 30_000 },
+    async () => {
+      const { Runtime } = await import('../src/runtime.ts');
+      const home = mkdtempSync(join(tmpdir(), 'nerv-stalls-route-'));
+      writeFileSync(
+        join(home, 'config.json'),
+        JSON.stringify({
+          timeZone: 'UTC',
+          models: { local: { baseUrl: 'http://127.0.0.1:9', model: 'm' }, roles: { misato: { route: 'local' } } },
+        }),
+      );
+      const r = new Runtime(join(home, 'nerv.sqlite'), undefined, home);
+      await r.ready();
+      type Graph = Awaited<ReturnType<typeof r.liveIndexGraph>>;
+      let state = 'available';
+      r.liveIndexGraph = async () =>
+        ({
+          state: 'ready',
+          graph: {
+            repos: [{ id: 'alpha' }],
+            nodes: [{ id: 'alpha:S01', kind: 'step', state, status: 'planned', prs: [], claim: null }],
+          },
+        }) as unknown as Graph;
+      r.codingJobList = async () => [];
+      r.liveIndexHealth = async () => ({ state: 'ready', projects: [] });
+      const token = 'r'.repeat(32);
+      const api = makeServer(r, token, { language: 'en', timeZone: 'UTC' });
+      await new Promise<void>((done) => api.listen(0, '127.0.0.1', () => done()));
+      const origin = `http://127.0.0.1:${(api.address() as AddressInfo).port}`;
+      const get = async (query: string) => {
+        const res = await fetch(`${origin}/api/stalls${query}`, { headers: { authorization: 'Bearer ' + token } });
+        return { status: res.status, data: (await res.json()) as { stalls?: { key: string; line: string }[] } };
+      };
+      try {
+        await r.checkStalls(T0);
+        // Found but not yet due: not said, so not listed.
+        assert.deepEqual((await get('?language=en')).data, { stalls: [] });
+        await r.checkStalls(at(120));
+        const en = await get('?language=en');
+        assert.equal(en.status, 200);
+        assert.deepEqual(
+          en.data.stalls?.map((s) => s.key),
+          ['idle'],
+        );
+        assert.match(en.data.stalls![0]!.line, /^No agent running since .+: 1 ready step waits \(alpha:S01\)\.$/);
+        const it = await get('?language=it');
+        assert.match(
+          it.data.stalls![0]!.line,
+          /^Nessun agente al lavoro da .+: 1 passo pronto aspetta \(alpha:S01\)\.$/,
+        );
+        assert.equal((await get('?language=fr')).status, 400);
+        assert.equal((await get('')).status, 400);
+        // The step is taken: the next check clears the stall and the next read no longer lists it.
+        state = 'done';
+        await r.checkStalls(at(125));
+        assert.deepEqual((await get('?language=en')).data, { stalls: [] });
+      } finally {
+        await new Promise<void>((done) => {
+          api.close(() => done());
+          api.closeAllConnections();
+        });
+        await r.close();
+        rmSync(home, { recursive: true, force: true });
+      }
+    },
+  );
+});

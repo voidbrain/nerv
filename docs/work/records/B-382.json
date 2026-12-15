@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "B-382",
+  "kind": "bug",
+  "title": "Test fixtures outlive a test process that is killed or times out",
+  "priority": "P2",
+  "opened": "2026-12-14",
+  "reviewed": "2026-12-14"
+}

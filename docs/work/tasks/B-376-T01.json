@@ -1,0 +1,37 @@
+{
+  "version": 1,
+  "id": "B-376-T01",
+  "parent": "B-376",
+  "title": "Failing test, then push with a scrubbed environment or the default branch's guard",
+  "goal": "Failing test, then push with a scrubbed environment or the default branch's guard",
+  "status": "planned",
+  "acceptance": [
+    "The push after an approved coding.push_pr runs no code from the job's worktree with NERV's environment (a scrubbed environment, or the guard taken from the default branch); a test proves it"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "2 h agent",
+    "basis": "Estimated 2026-12-14 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-14",
+    "agentHours": 2
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "coding-agents"
+  ]
+}

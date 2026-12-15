@@ -417,7 +417,13 @@ export class TimelineView {
   private readonly now = Date.now();
 
   protected readonly speed = computed(() =>
-    measuredSpeed(this.allNodes(), this.now, this.store.queuesRan(), this.store.landingHours()),
+    measuredSpeed(
+      this.allNodes(),
+      this.now,
+      this.store.queuesRan(),
+      this.store.landingHours(),
+      this.store.landingRepos(),
+    ),
   );
   /** F-170-T17: the saved settings, shared with Your turn. */
   protected readonly store = inject(ForecastStore);

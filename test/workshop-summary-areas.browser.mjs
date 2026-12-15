@@ -27,6 +27,7 @@ for (const [language, words] of /** @type {const} */ ([
       ui: 'UI & Bricks',
       ops: 'Ops, Security & Maintenance',
       open: 'Open',
+      perDay: 'a day',
     },
   ],
   [
@@ -41,6 +42,7 @@ for (const [language, words] of /** @type {const} */ ([
       ui: 'UI & Bricks',
       ops: 'Ops, Sicurezza & Manutenzione',
       open: 'Apri',
+      perDay: 'al giorno',
     },
   ],
 ])) {
@@ -114,7 +116,11 @@ for (const [language, words] of /** @type {const} */ ([
       await new Promise((done) => server.listen(0, '127.0.0.1', () => done(undefined)));
       const origin = `http://127.0.0.1:${/** @type {import('node:net').AddressInfo} */ (server.address()).port}`;
       const rows = `[...document.querySelectorAll('[data-testid="li-summary-areas"] tbody tr')]`;
-      const basis = `document.querySelector('[data-testid="sm-basis"]').innerText`;
+      // F-166-T31 (owner 2026-12-11, "a lot of text not needed"): the bar says the result; the basis sentence is the
+      // name and tooltip of an info button beside it.
+      const basis = `document.querySelector('[data-testid="sm-basis"] button').getAttribute('aria-label')`;
+      const total = `document.querySelector('[data-testid="sm-total"]').innerText.trim()`;
+      const bar = `document.querySelector('.sm-area-bar').innerText`;
       try {
         await browser(async ({ page, evaluate, until, errors }) => {
           const login = await (
@@ -161,10 +167,14 @@ for (const [language, words] of /** @type {const} */ ([
 
           // The queues and hours a day it assumes, changed in place and saved as the Timeline's.
           assert.ok((await evaluate(basis)).includes(': 1 × 4 h = 4 h'), await evaluate(basis));
+          assert.equal(await evaluate(total), `4 h ${words.perDay}`);
+          assert.equal(await evaluate(`document.querySelector('[data-testid="sm-basis"]').tagName`), 'BX-ICON-BUTTON');
+          assert.ok(!(await evaluate(bar)).includes('×'), `no basis sentence on the bar: ${await evaluate(bar)}`);
           await evaluate(
             `(() => { const s = document.querySelector('[data-testid="sm-queues"]'); s.value = '2'; s.dispatchEvent(new Event('change')); })()`,
           );
           await until(`${basis}.includes(': 2 × 4 h = 8 h')`, 5000);
+          assert.equal(await evaluate(total), `8 h ${words.perDay}`);
           for (let i = 0; i < 50 && store.forecastSettings().get().queues !== 2; i++)
             await new Promise((d) => setTimeout(d, 100));
           assert.equal(store.forecastSettings().get().queues, 2);

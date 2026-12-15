@@ -28,6 +28,44 @@ export function runnerModels(runner: Runner): readonly string[] {
   return MODELS[runner];
 }
 
+/** F-185-T04: the coding job agent a runner starts; null for antigravity, which has no headless job adapter. */
+export function runnerAgent(runner: Runner): 'claude' | 'codex' | 'opencode' | null {
+  return ({ claude: 'claude', codex: 'codex', 'opencode-local': 'opencode', antigravity: null } as const)[runner];
+}
+
+/** F-185-T04: a runner and one of its models. */
+export interface RunnerChoice {
+  runner: Runner;
+  model: string;
+}
+
+/** F-185-T04: config.json `queueRunner` when absent: the runner a queue job takes when nothing else names one. */
+export const DEFAULT_QUEUE_RUNNER: RunnerChoice = { runner: 'claude', model: 'default' };
+
+/** F-185-T04: config.json `queueRunner`, checked: a runner from the list and a model it offers. */
+export function validateQueueRunner(value: unknown): RunnerChoice {
+  const v = value as Record<string, unknown> | null;
+  if (!v || typeof v !== 'object' || Array.isArray(v) || Object.keys(v).some((k) => k !== 'runner' && k !== 'model'))
+    throw new Error('queueRunner takes runner and model, e.g. {"runner": "claude", "model": "default"}.');
+  if (!RUNNERS.includes(v.runner as Runner)) throw new Error(`queueRunner: runner is one of ${RUNNERS.join(', ')}.`);
+  const runner = v.runner as Runner;
+  if (typeof v.model !== 'string' || !runnerModels(runner).includes(v.model))
+    throw new Error(`queueRunner: ${runner} offers: ${runnerModels(runner).join(', ')}.`);
+  return { runner, model: v.model };
+}
+
+/**
+ * F-185-T04: the runner a queue job takes for a step: the step's own runner (F-185-T03) when it is one of
+ * {@link RUNNERS}, else the queue's + Queue run, else config `queueRunner`. The model is the queue's or the default's
+ * when its runner is the same, else the runner's default.
+ */
+export function stepRunner(step: string | null, run: QueueRun | null, fallback: RunnerChoice): RunnerChoice {
+  const base = run ? { runner: run.runner, model: run.model } : fallback;
+  if (!RUNNERS.includes(step as Runner) || step === base.runner) return base;
+  const runner = step as Runner;
+  return { runner, model: fallback.runner === runner ? fallback.model : 'default' };
+}
+
 /** What a refused queue run got wrong; the + Queue form says it in the page's language (F-185-T24). */
 export type QueueRunProblem = 'shape' | 'runner' | 'model' | 'start' | 'until' | 'runs' | 'parallel';
 
@@ -198,4 +236,44 @@ export function batchRunner(
   if (reported) return reported;
   const ran = jobs.filter((j) => j.stepId && steps.includes(`${j.repoId}:${j.stepId}`));
   return ran.sort((a, b) => b.started.localeCompare(a.started))[0]?.agent ?? null;
+}
+
+/** F-181-T38: the words of a Run row's line (the Run block's own templates, with `{n}` and `{when}`). */
+export interface RunRowWords {
+  now: string;
+  nowOne: string;
+  later: string;
+  queue: string;
+}
+
+/**
+ * F-181-T38 (the approved mock's Run panel): a Run row in one line: "Run 2 agents", or a later run with its time and
+ * queue, "Start 1 agent at tomorrow 01:00 · Queue C".
+ */
+export function runRowSummary(row: RunRow, w: RunRowWords, when: (at: number) => string): string {
+  if (row.start === 'now') return row.agents.length === 1 ? w.nowOne : w.now.replace('{n}', String(row.agents.length));
+  const queues = row.agents.map((a) => w.queue.replace('{n}', queueLetter(a.queue))).join(', ');
+  return `${w.later.replace('{when}', when(row.start))} · ${queues}`;
+}
+
+/**
+ * F-181-T32 (owner 2026-12-13): the Run summary that stays over a batch panel: the queues in parallel, then each
+ * later run, in one line ("Run · 2 queues in parallel · Start 1 agent at tomorrow 01:00 · Queue C").
+ */
+export function runLine(
+  rows: readonly RunRow[],
+  w: RunRowWords & { title: string; queues: string; queuesOne: string },
+  when: (at: number) => string,
+): string {
+  const n = rows[0]?.agents.length ?? 0;
+  return [
+    w.title,
+    n === 1 ? w.queuesOne : w.queues.replace('{n}', String(n)),
+    ...rows.filter((r) => r.start !== 'now').map((r) => runRowSummary(r, w, when)),
+  ].join(' · ');
+}
+
+/** F-181-T30: what a run row asks Misato about: the row and each of its agents, the chat's About line. */
+export function runAbout(summary: string, agents: readonly string[]): string {
+  return `${summary}: ${agents.join('; ')}`;
 }

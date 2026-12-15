@@ -1,0 +1,46 @@
+{
+  "version": 1,
+  "id": "F-223-T03",
+  "parent": "F-223",
+  "title": "Lane grant in policy: a lane covers its listed jobs and refuses everything else",
+  "goal": "A coding.start_job that matches an active lane is approved by the lane; any mismatch falls back to the per-job Blue card",
+  "status": "planned",
+  "acceptance": [
+    "A lane grant in src/ (plain TypeScript): id, repository, ordered step IDs, runner, model, dollar cap and/or job count, created by the owner, revocable; stored in SQLite",
+    "In the policy gate a coding.start_job whose repo, next listed step, runner and model match an active lane is approved as covered by lane <id>; it is still its own action and its own ledger entry; no other tool or Pattern Blue action is affected",
+    "Refusal tests: a step outside the list or out of order, another repo, runner or model, the cap reached (dollars counted from api_credit_spend, or jobs), a failed job of the lane, a revoked lane, and a non-coding Blue action each fall back to the owner's per-job card, with the reason in words"
+  ],
+  "dependsOn": [
+    "F-223-T02"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "3 h agent",
+    "basis": "Estimated 2026-12-14 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-14",
+    "agentHours": 3
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 1645,
+      "note": "recorded"
+    }
+  ],
+  "areas": [
+    "security"
+  ]
+}

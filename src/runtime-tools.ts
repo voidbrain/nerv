@@ -13,7 +13,7 @@ import type { RepoName } from './workshop-cards.ts';
 import { readSolutionAreasAnswer, type LiveIndexAreasView } from './workshop-areas.ts';
 import { readRunwayAnswer, type LiveIndexRunwayView } from './workshop-runway.ts';
 import { readMergedAnswer, type LiveIndexMergedView } from './workshop-merged.ts';
-import { readLandingAnswer, type LiveIndexLandingView } from './workshop-landing.ts';
+import { landingByRepo, readLandingAnswer, type LiveIndexLandingView } from './workshop-landing.ts';
 import { readHealthAnswer, type LiveIndexHealthView } from './workshop-health.ts';
 import { readGapAnswer, type LiveIndexGapsView } from './workshop-gaps.ts';
 import { isHttpServer, toolName, type McpTool } from './mcp.ts';
@@ -25,6 +25,8 @@ import {
   SEARCH_FIELDS,
   SEARCH_KINDS,
   acceptanceOf,
+  openProposalsOf,
+  type LiveIndexProposalsView,
   ownerLinkOf,
   readWorkGraphAnswer,
   mergeWorkGraphParts,
@@ -239,7 +241,12 @@ export async function callGrantedMcp(options: {
  * F-159: every module with on/off, reachable and tools, for the dashboard. Only servers that are on are listed (so
  * asked); a tools process that does not answer leaves reachability unknown, never "unreachable".
  */
-export async function readModules(options: { home?: string; toolsProcess: () => ProcessClient }): Promise<ModuleRow[]> {
+export async function readModules(options: {
+  home?: string;
+  toolsProcess: () => ProcessClient;
+  /** F-122-T04: each alert producer's last successful read, shown on its module. */
+  alertReads?: () => Promise<{ instance: string; okAt: string | null }[]>;
+}): Promise<ModuleRow[]> {
   const config = options.home ? readConfig(options.home) : undefined;
   if (!config) return [];
   const listing = (config.tools?.mcp ?? []).some((s) => !s.off)
@@ -248,7 +255,8 @@ export async function readModules(options: { home?: string; toolsProcess: () => 
         .call('tools.list', {}, 30_000)
         .catch(() => undefined)) as ServerListing | undefined)
     : [];
-  return listModules(config, builtinPackRegistry, listing);
+  const reads = config.alerts ? await options.alertReads?.().catch(() => []) : [];
+  return listModules(config, builtinPackRegistry, listing, reads);
 }
 
 /** F-147: the server id and address the live index is registered under (`nerv tools add`). */
@@ -599,6 +607,47 @@ export async function readLiveIndexRecord(
 }
 
 /**
+ * F-164-T11: a step's open proposals through `record_lookup` (coordinator:F-042-T01), apart from its record so the
+ * record never waits on them; the detail rendered and sanitised. A failed call is marked `failed`, so the service
+ * answers its last good copy.
+ */
+export async function readLiveIndexProposals(
+  options: { home?: string; toolsProcess: () => ProcessClient },
+  ref: unknown,
+): Promise<LiveIndexProposalsView> {
+  if (typeof ref !== 'string' || !RECORD_REF.test(ref)) throw new Error('ref must be repo:ID, a record or a step.');
+  const tools = options.home ? readConfig(options.home).tools : undefined;
+  const server = tools?.mcp.find((s) => s.id === LIVE_INDEX_SERVER);
+  const grant = (tools?.grants ?? []).find((g) => g.server === LIVE_INDEX_SERVER && g.tool === 'record_lookup');
+  if (!server || server.off || !isHttpServer(server))
+    return { state: 'missing', reason: 'the live index is not set up on this Mac' };
+  if (!grant || grant.effect !== 'read')
+    return {
+      state: 'missing',
+      reason: `NERV may not read proposals yet: run nerv tools grant ${LIVE_INDEX_SERVER}/record_lookup`,
+    };
+  const out = (await options
+    .toolsProcess()
+    .call(
+      'tools.call',
+      { server: LIVE_INDEX_SERVER, tool: 'record_lookup', args: { ref }, fingerprint: grant.fingerprint },
+      10_000,
+    )
+    .catch((e: unknown) => ({ error: e instanceof Error ? e.message : 'The tools process did not answer.' }))) as {
+    error?: string;
+    structured?: unknown;
+  };
+  if (out.error) return { state: 'missing', reason: out.error.slice(0, 300), failed: true };
+  return {
+    state: 'ready',
+    proposals: openProposalsOf(out.structured).map(({ detail, ...p }) => ({
+      ...p,
+      detailHtml: detail ? renderMarkdown(detail) : null,
+    })),
+  };
+}
+
+/**
  * F-169-T01: the Work across projects search, over every repository's open records and steps, through the
  * coordinator's `search` read grant (coordinator:F-036).
  */
@@ -817,7 +866,11 @@ export async function readLiveIndexLanding(options: {
     };
     if (out.error) throw new Error(out.error);
     if (out.structured === undefined) throw new Error('trend_stats sent no structured answer');
-    return { state: 'ready', hours: readLandingAnswer(out.structured) };
+    return {
+      state: 'ready',
+      hours: readLandingAnswer(out.structured),
+      repos: landingByRepo(out.structured),
+    };
   } catch (e) {
     return failedRead((e instanceof Error ? e.message : 'Lead times could not be read.').slice(0, 300));
   }
