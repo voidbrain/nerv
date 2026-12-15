@@ -45,9 +45,7 @@
     "reviewed": "2026-12-10",
     "agentHours": 1.5,
     "baselineAgentHours": 2,
-    "estimateAgentHours": 1.5,
-    "ownerHours": 0.25,
-    "ownerKind": "decision"
+    "estimateAgentHours": 1.5
   },
   "category": "code",
   "areas": [
