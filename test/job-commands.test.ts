@@ -97,7 +97,12 @@ describe('B-384: a job runs its checks through npm scripts, not npx', () => {
   });
 });
 
-describe("B-390: a job's sandbox writes no Git file that points git elsewhere", () => {
+// Coding jobs and their sandbox run on macOS and Linux bases only (createAgentRunner refuses Windows).
+const unixOnly = {
+  skip: process.platform === 'win32' ? 'coding jobs run on macOS and Linux bases, not Windows' : false,
+};
+
+describe("B-390: a job's sandbox writes no Git file that points git elsewhere", unixOnly, () => {
   // B-392 changed what is allowed: the job's objects go to a folder of its own and its HEAD is detached, so no shared
   // object or ref (its own branch included) is the job's to write.
   it("allows its own index, HEAD, logs and objects, never commondir, config, gitdir, shared objects and refs or another worktree's files", () => {

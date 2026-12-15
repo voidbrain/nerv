@@ -828,24 +828,29 @@ describe("B-392 design review: NERV refuses a job's object folder or HEAD it can
     ],
   ];
   for (const [what, plant] of plants)
-    it(`refuses ${what}: the job fails and its branch stays`, { timeout: 30_000 }, async () => {
-      const repoPath = makeRepo();
-      const git = (...args: string[]) => execFileSync('git', ['-C', repoPath, ...args], { encoding: 'utf8' }).trim();
-      const result = await runCodingJobInWorktree(
-        { repoId: 'sample', jobId: 'b392r', prompt: 'Change' },
-        [{ id: 'sample', localPath: repoPath, defaultBranch: 'main' }],
-        async (worktreePath) => {
-          const env = { ...process.env, ...jobGitEnv(worktreePath) };
-          writeFileSync(join(worktreePath, 'index.ts'), 'export const value = 2;\n');
-          execFileSync('git', ['add', 'index.ts'], { cwd: worktreePath, env });
-          execFileSync('git', ['commit', '-q', '-m', 'Change'], { cwd: worktreePath, env });
-          plant(jobGitEnv(worktreePath).GIT_OBJECT_DIRECTORY!, worktreePath);
-          return { testPassed: true, testSummary: 'ok', tokens: 0, costUsd: 0 };
-        },
-      );
-      assert.equal(result.status, 'failed', result.testResult.summary);
-      assert.equal(git('log', '-1', '--format=%s', 'coding/b392r'), 'init', 'the branch did not move');
-    });
+    it(
+      `refuses ${what}: the job fails and its branch stays`,
+      // Windows has no FIFO; coding jobs run on macOS and Linux bases only.
+      { timeout: 30_000, skip: process.platform === 'win32' && what.includes('FIFO') ? 'Windows has no FIFO' : false },
+      async () => {
+        const repoPath = makeRepo();
+        const git = (...args: string[]) => execFileSync('git', ['-C', repoPath, ...args], { encoding: 'utf8' }).trim();
+        const result = await runCodingJobInWorktree(
+          { repoId: 'sample', jobId: 'b392r', prompt: 'Change' },
+          [{ id: 'sample', localPath: repoPath, defaultBranch: 'main' }],
+          async (worktreePath) => {
+            const env = { ...process.env, ...jobGitEnv(worktreePath) };
+            writeFileSync(join(worktreePath, 'index.ts'), 'export const value = 2;\n');
+            execFileSync('git', ['add', 'index.ts'], { cwd: worktreePath, env });
+            execFileSync('git', ['commit', '-q', '-m', 'Change'], { cwd: worktreePath, env });
+            plant(jobGitEnv(worktreePath).GIT_OBJECT_DIRECTORY!, worktreePath);
+            return { testPassed: true, testSummary: 'ok', tokens: 0, costUsd: 0 };
+          },
+        );
+        assert.equal(result.status, 'failed', result.testResult.summary);
+        assert.equal(git('log', '-1', '--format=%s', 'coding/b392r'), 'init', 'the branch did not move');
+      },
+    );
 
   it("keeps the agent's own error when NERV also refuses its commits", async () => {
     const repoPath = makeRepo();
