@@ -3786,7 +3786,7 @@ export class WorkGraphView {
   });
   /** F-164-T13: the forecast of the whole graph, for the selection's finish date (read only with a selection). */
   private readonly allForecast = computed(() => {
-    const { speed, settings } = this.forecastBasis();
+    const { speed, settings } = this.forecastStore.plan(this.graph().nodes, this.forecastNow);
     return forecast(this.graph().nodes, settings, speed, this.forecastNow);
   });
   /** F-170-T10: the hours of the owner's open steps with no kept session, for the Not scheduled filter. */
