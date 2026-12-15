@@ -150,7 +150,7 @@ const ACCENT_KEY = {
         <a routerLink="/">{{ t().simpleView }}</a>
         <a href="/dashboard/">{{ t().oldDashboard }}</a>
       </nav>
-      <!-- B-256-T03 (owner 2026-12-15, "fold into one Display menu"): on the Workshop the language, theme, mode and
+      <!-- Owner 2026-12-15, "fold into one Display menu": on the Workshop the language, theme, mode and
            colour controls sit in one Display menu (Bricks bx-toolbar-overflow), so the header keeps one line. -->
       @if (workshop) {
         <bx-toolbar-overflow class="ws-display" data-testid="ws-display" [label]="t().displayLabel">

@@ -97,7 +97,7 @@ const EVERY_MS = 60_000;
                     <span class="meta">{{ t().agInPr.replace('{n}', s.prs.join(', #')) }}</span>
                   </li>
                 }
-                <!-- F-191-T13: one line per train in flight; it opens the river at its Landing zone. -->
+                <!-- One line per train in flight; it opens the river at its Landing zone. -->
                 @for (x of trains(); track x.key) {
                   <li [attr.data-key]="x.key">
                     <a class="title" data-testid="ag-train" routerLink="/workshop" [queryParams]="{ river: 'landing' }">{{
