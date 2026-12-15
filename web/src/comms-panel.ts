@@ -19,13 +19,13 @@ import {
   filterTrace,
   queuedLine,
   TRACE_FILTERS,
-  TRACE_KEEP,
   traceEmpty,
   traceLines,
   traceSpeaker,
   type TraceFilter,
   type TraceLine,
 } from '../../src/comms-trace.ts';
+import { TRACE_KEEP } from '../../src/trace-event.ts';
 import { shortId } from '../../src/dashboard-view.ts';
 import { LiveFeed } from './live-feed.ts';
 import { Language } from './language.ts';

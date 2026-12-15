@@ -5,7 +5,7 @@
  */
 import type { CommsLanguage } from './comms-view.ts';
 import type { SortieRow } from './dashboard-view.ts';
-import type { TraceEvent } from './comms-trace.ts';
+import type { TraceEvent } from './trace-event.ts';
 
 /** At most this many ended sorties are listed, as live.js. */
 export const AWAY_LISTED = 8;

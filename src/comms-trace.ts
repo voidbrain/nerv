@@ -8,15 +8,7 @@
 import type { ChecklistSurface } from '../shared/surface.ts';
 import type { CommsLanguage, CommsTone } from './comms-view.ts';
 import { shortId } from './dashboard-view.ts';
-
-/** One event of a sortie, as GET /api/sorties/<id>/events sends it, with the sortie it belongs to. */
-export interface TraceEvent {
-  sortieId: string;
-  sequence: number;
-  kind: string;
-  created: string;
-  payload?: unknown;
-}
+import { TRACE_KEEP, type TraceEvent } from './trace-event.ts';
 
 /** A checklist card a plan step produced (the surface the reply shows under it), as the list tools made it. */
 export type TraceSurface = ChecklistSurface;
@@ -38,8 +30,6 @@ export interface TraceLine {
 
 export type TraceFilter = 'all' | 'sortie' | 'chat';
 export const TRACE_FILTERS: readonly TraceFilter[] = ['all', 'sortie', 'chat'];
-/** At most this many lines are kept, as live.js. */
-export const TRACE_KEEP = 300;
 /** At most this many lines are shown, as live.js. */
 export const TRACE_SHOWN = 150;
 

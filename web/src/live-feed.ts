@@ -12,7 +12,7 @@ import {
   type HealthGlance,
   type SortieRow,
 } from '../../src/dashboard-view.ts';
-import { TRACE_KEEP, type TraceEvent } from '../../src/comms-trace.ts';
+import { TRACE_KEEP, type TraceEvent } from '../../src/trace-event.ts';
 import { RequestError, SW_BYPASS, type Session } from './session.ts';
 
 /**

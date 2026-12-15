@@ -1,16 +1,8 @@
 // F-130-T26: the Comms trace and the away debrief of the workspace say what live.js says, from the same events.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import {
-  cancelledLine,
-  filterTrace,
-  queuedLine,
-  traceEmpty,
-  traceLines,
-  traceSpeaker,
-  TRACE_KEEP,
-  type TraceEvent,
-} from '../src/comms-trace.ts';
+import { cancelledLine, filterTrace, queuedLine, traceEmpty, traceLines, traceSpeaker } from '../src/comms-trace.ts';
+import { TRACE_KEEP, type TraceEvent } from '../src/trace-event.ts';
 import { awayDebrief, lastReplies, seenIds } from '../src/away-view.ts';
 import type { SortieRow } from '../src/dashboard-view.ts';
 import { toChecklistSurface } from '../src/lists.ts';
