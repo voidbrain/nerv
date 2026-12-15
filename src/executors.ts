@@ -170,10 +170,11 @@ export const builtinTools: Tool[] = [
   { name: 'lists.set_done', effect: 'write-local', inverse: 'lists.set_done' },
   { name: 'lists.remove_item', effect: 'write-local', inverse: 'lists.add_items' },
   // F-086: read-only Gmail search and read are Green; returned mail content is tainted data.
-  { name: 'gmail.search', effect: 'read' },
-  { name: 'gmail.read', effect: 'read' },
+  // B-163-T04: `outside` marks a tool whose result is outside data; the sortie it runs in is tainted (store-sorties.ts).
+  { name: 'gmail.search', effect: 'read', outside: true },
+  { name: 'gmail.read', effect: 'read', outside: true },
   { name: 'gmail.draft', effect: 'write-external' },
-  { name: 'gmail.send', effect: 'irreversible', owner: true },
+  { name: 'gmail.send', effect: 'irreversible', owner: true, outside: true },
   // F-036 slice 3b: one action on another base. Owner-only for now (always a card); that base's own gate reviews it again.
   { name: 'kaji.run', effect: 'write-external', owner: true },
   // F-008-T07 & F-008-T08: FPV battery state, cycles, and resistance checks.
@@ -192,8 +193,8 @@ export const builtinTools: Tool[] = [
   { name: 'fpv.blackbox_report', effect: 'read' },
   // F-092-T03: desktop input replay is always Blue (owner confirmation + precondition check).
   // F-092-T05: recording observes the owner's pointer, so it starts only from the owner's approved card.
-  { name: 'desktop.record', effect: 'write-local', owner: true },
-  { name: 'desktop.replay', effect: 'physical', owner: true },
+  { name: 'desktop.record', effect: 'write-local', owner: true, outside: true },
+  { name: 'desktop.replay', effect: 'physical', owner: true, outside: true },
   // F-099-T03: FPV build notes and cited wiring answers.
   { name: 'fpv.import_build', effect: 'write-local' },
   { name: 'fpv.add_doc', effect: 'write-local' },
@@ -231,7 +232,7 @@ export const builtinTools: Tool[] = [
   { name: 'bambu.handoff', effect: 'write-external', owner: true },
   // F-089-T06 (owner decision F-089-T05: A): one click on the allowed browser page is Orange, and every click waits for
   // the owner's approval card, whatever the Sync Ratio.
-  { name: 'browser.click', effect: 'write-external', card: true },
+  { name: 'browser.click', effect: 'write-external', card: true, outside: true },
   // F-191-T06: a PR's Update from main and Rerun failed check, each bound to the head the card shows; every call waits
   // for the owner's card, whatever the Sync Ratio.
   { name: 'github.update_branch', effect: 'write-external', card: true },

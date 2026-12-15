@@ -14,6 +14,8 @@ import { defaultGh, findCodingJob, type GhRunner } from './coding-job-view.ts';
 import { JobOutput, type CodingJobSummary, type OutputRead } from './coding-job-output.ts';
 export type { CodingJobSummary } from './coding-job-output.ts';
 import { NEEDS_ATTENTION, type SessionLimitResumes } from './session-limit-resume.ts';
+import { classifyRunFailure } from './queue-health.ts';
+import type { JobEnd } from './queue-grants.ts';
 import { gatePackage, parsePackageRequest, readKnownPackages, type PackageRequest } from './package-request.ts';
 import { installApprovedPackage, type InstallInput, type InstallOutcome } from './package-install.ts';
 
@@ -52,7 +54,7 @@ export interface CodingJobDeps {
   /** F-228-T04: the install outside the sandbox (tests point it at a registry on loopback). */
   installPackage?: (input: InstallInput) => Promise<InstallOutcome>;
   /** F-185-T04: hears each run's end (completed: ended; anything else: failed, with why), so a queue job's row ends. */
-  onJobEnd?: (runId: string, state: 'ended' | 'failed', reason: string) => void;
+  onJobEnd?: (runId: string, state: 'ended' | 'failed', reason: string, end?: JobEnd) => void;
   /** F-224: makes the job's Open PR card (once per job); absent, the owner opens it from the job view. */
   proposePr?: (proposal: CodingPrProposal) => void;
 }
@@ -77,6 +79,20 @@ export const CODING_JOB_TIMEOUT_MS = 30 * 60_000;
 const KEEP_RECENT = 20;
 
 const STEP_ID = /^[A-Z]-\d{3}(-T\d{2})?$/;
+
+/**
+ * F-221-T01: why a run ended, from the result's own fields: a limit whose session resumes itself (handed off, not a
+ * needs-attention), a limit, a stop, or the runner's error; never the agent's summary.
+ */
+function jobEnd(agent: string, res: CodingJobResult, limited: string | undefined): JobEnd {
+  if (res.limit) {
+    const resetAt = new Date(res.limit.resetAt).toISOString();
+    return { cause: limited && !limited.startsWith(NEEDS_ATTENTION) ? 'session-resume' : 'quota', resetAt };
+  }
+  if (res.status === 'cancelled') return { cause: 'cancelled' };
+  if (res.status === 'failed') return { cause: classifyRunFailure(agent, res.error ?? '').cause };
+  return {};
+}
 
 export class CodingJobs {
   private readonly jobs: EvaJobs;
@@ -267,6 +283,7 @@ export class CodingJobs {
           runId,
           res.status === 'completed' && !res.limit ? 'ended' : 'failed',
           limited ?? `${res.status}: ${res.testResult.summary}`,
+          jobEnd(input.agent, res, limited),
         );
         if (limited) {
           this.jobs.finish(`coding-${runId}`, 'failed', 'usage limit');
@@ -329,7 +346,7 @@ export class CodingJobs {
         freeLease();
         ended('failed');
         const why = err instanceof Error ? err.message : String(err);
-        this.jobEnded(runId, 'failed', why);
+        this.jobEnded(runId, 'failed', why, { cause: classifyRunFailure(input.agent, why).cause });
         this.jobs.finish(`coding-${runId}`, 'failed', why);
         this.deps.notify(`Coding job ${runId} (${repo.id}, ${input.agent}) could not run: ${why.slice(0, 300)}`);
         return undefined;
@@ -377,9 +394,9 @@ export class CodingJobs {
   }
 
   /** F-185-T04: a failing listener never changes the job's own outcome. */
-  private jobEnded(runId: string, state: 'ended' | 'failed', reason: string): void {
+  private jobEnded(runId: string, state: 'ended' | 'failed', reason: string, end: JobEnd = {}): void {
     try {
-      this.deps.onJobEnd?.(runId, state, reason);
+      this.deps.onJobEnd?.(runId, state, reason, end);
     } catch (e) {
       console.error(`Coding job ${runId}: its end was not recorded: ${e instanceof Error ? e.message : String(e)}`);
     }

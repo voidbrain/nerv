@@ -1,0 +1,45 @@
+{
+  "version": 1,
+  "parent": "B-378",
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "category": "code",
+  "areas": [
+    "coding-agents"
+  ],
+  "id": "B-378-T02",
+  "title": "Failing real-sandbox test, then an allow-read list: the home folder denied, the job's toolchain allowed",
+  "goal": "A job's code reads no file outside its worktree except what its toolchain needs",
+  "status": "planned",
+  "acceptance": [
+    "From the B-378-T01 design (docs/design/B-378-T01.md, \"Reads\"): jobSandbox denies $HOME (and NERV_HOME) and allows the worktree, its common Git directory, the Node install, ~/.npm and the job's tool folders; jobDenyRead goes",
+    "A real-sandbox test (macOS, as test/api-credit-proxy.test.ts), committed failing first: a job script cannot read a file in a temporary $HOME outside the worktree; npm ci --offline and npm test of a fixture repository still pass inside the sandbox; whether git commit needs ~/.gitconfig is recorded"
+  ],
+  "dependsOn": [
+    "B-378-T01"
+  ],
+  "resources": [
+    "docs/design/B-378-T01.md",
+    "src/job-commands.ts",
+    "test/api-credit-proxy.test.ts",
+    "docs/decisions/coding-jobs.md"
+  ],
+  "capabilities": [
+    "typescript",
+    "regression-design"
+  ],
+  "validation": [
+    "npm run check:fast",
+    "npm test",
+    "CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "2 h agent",
+    "basis": "Estimated 2026-12-14 at agent speed from the B-378-T01 design. Not a measurement.",
+    "reviewed": "2026-12-14",
+    "agentHours": 2
+  }
+}

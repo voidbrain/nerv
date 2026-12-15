@@ -159,10 +159,11 @@ import { FindingDecisionStore } from './finding-decisions.ts';
 import { BaselineStore } from './forecast-baseline.ts';
 import { ForecastSettingsStore } from './forecast-settings-store.ts';
 import { LiveIndexCache } from './live-index-cache.ts';
-import { LandingZoneReader, type LandingZoneView } from './landing-zone.ts';
+import { LandingZoneReader, type LandingZoneView, type OwnLanding } from './landing-zone.ts';
 import { PrStateReader, type PrStateView } from './pr-state.ts';
 import { QueueStore, batchPrWait, type QueueBatch, type QueueNext, type ServedQueueBatch } from './queue-store.ts';
 import { QueueSupervisor, type StartStepReply } from './queue-supervisor.ts';
+import { readAllowances, workUsageStore } from './usage-allowance.ts';
 import { DEFAULT_QUEUE_RUNNER } from './queue-runs.ts';
 import { OpenPrCounts, countOpenPrs, ghList } from './open-prs.ts';
 import type { OpenPrCount } from './queues.ts';
@@ -836,9 +837,22 @@ export class Runtime implements StoreApi {
     return readLiveIndexMerged({ home: this.home, toolsProcess: () => this.toolsProcess() });
   }
   private landingTrains?: LandingZoneReader;
+  /** F-191-T13: NERV's landings waiting or running, on the serving process's own connection; none before the table. */
+  private ownLandings(): OwnLanding[] {
+    if (this.database === ':memory:') return [];
+    this.orderDrafts();
+    try {
+      return this.healthDb!.prepare(
+        "SELECT repo, pr, state, requested, updated FROM landings WHERE state IN ('waiting','running') ORDER BY id",
+      ).all() as unknown as OwnLanding[];
+    } catch {
+      return [];
+    }
+  }
   /** F-191-T03: the merge trains of the solution's repositories in the coding allowlist, read through gh. */
   landingZone(): Promise<LandingZoneView> {
-    this.landingTrains ??= new LandingZoneReader();
+    // F-191-T13: NERV's own landings (src/lander.ts) show before a lander holds their repository, and a change re-reads.
+    this.landingTrains ??= new LandingZoneReader(undefined, undefined, undefined, () => this.ownLandings());
     return this.landingTrains.read({
       allowlist: () => (this.home ? (readConfig(this.home).codingRepos ?? []) : []).map((r) => r.id),
       solution: async () => {
@@ -1772,6 +1786,15 @@ export class Runtime implements StoreApi {
       startStep: (params) => this.nervous.call('queue.startStep', { ...params }) as Promise<StartStepReply>,
       openPrs: this.testOpenPrs ?? ((repo) => countOpenPrs(repo, (a) => ghList(a, 5_000))),
       ...(config()?.queueOpenPrLimit !== undefined ? { prLimit: config()!.queueOpenPrLimit! } : {}),
+      // F-221-T01: a Stuck queue tells the inbox once; a usage limit's reset comes from the allowance snapshots.
+      notify: (message) => void this.notice(message).catch(() => console.error('Queue stuck notice failed.')),
+      allowances: () => {
+        try {
+          return readAllowances(workUsageStore());
+        } catch {
+          return [];
+        }
+      },
     });
     return this.queueSupervisorValue;
   }
@@ -1783,11 +1806,11 @@ export class Runtime implements StoreApi {
       .catch(() => console.error('Queue supervisor tick failed.'));
   }
   /**
-   * F-185-T04: the owner saved the forecast settings: the supervisor ticks at once; only a changed queue count lets a
-   * declined or expired card be asked again.
+   * F-185-T04: the owner saved the forecast settings: the supervisor ticks at once; a changed queue count, or a save
+   * while a queue is Stuck (F-221-T01), lets a refused card be asked again.
    */
   queuesSaved(countChanged: boolean): Promise<void> {
-    return countChanged ? this.queueSupervisor().saved() : this.queueSupervisor().tick();
+    return this.queueSupervisor().settingsSaved(countChanged);
   }
   private stallLedger?: StallLedger;
   private stallTimer?: NodeJS.Timeout;
