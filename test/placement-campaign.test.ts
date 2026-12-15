@@ -137,8 +137,9 @@ test("Misato's system message with every tool doc leaves at least 2,000 bytes un
   );
 });
 
-test("Misato's largest system message, with a clarification, Italian and a persona name, stays 1,500 bytes under the limit (B-420)", () => {
+test("Misato's largest system message, with a clarification, Italian and a persona name, stays 1,250 bytes under the limit (B-420)", () => {
   // A skill offers only its own read tools, so the largest message is this one, with every tool doc and no skill.
+  // 1,250 is a margin, not a limit (coordinator, 2026-12-15): with #1764, #1770 and #1777 it is 1,355; B-420-T02 stops the growth.
   const ask = misatoAsk(
     {
       request: 'sì, alle 9',
@@ -155,7 +156,7 @@ test("Misato's largest system message, with a clarification, Italian and a perso
   );
   const bytes = Buffer.byteLength(ask.system ?? '', 'utf8');
   assert.ok(
-    WORKER_MAX_INFER_SYSTEM_BYTES - bytes >= 1_500,
+    WORKER_MAX_INFER_SYSTEM_BYTES - bytes >= 1_250,
     `system message is ${bytes} bytes: ${WORKER_MAX_INFER_SYSTEM_BYTES - bytes} under ${WORKER_MAX_INFER_SYSTEM_BYTES}`,
   );
 });
