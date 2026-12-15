@@ -468,9 +468,21 @@ export class QueueStore {
     );
     const first = namedSteps(named, nodes, { taken, earlier });
     notes.push(...first.skipped);
-    first.steps.forEach((s) => taken.add(s));
-    const before = last && last.batch > 1 ? this.current(queue, last.batch - 1) : null;
+    // Review of #1800: the named steps fill at most the batch's size and hours (the first always goes); the rest stay
+    // named and wait for the next batch, out of this one's Workshop-order picks.
     const node = new Map(nodes.map((n) => [n.id, n]));
+    const ratio = measuredSpeed(nodes, now.getTime()).medianRatio;
+    const hoursOf = (id: string) => (node.get(id) ? stepAgentHours(node.get(id)!) : 1) * ratio;
+    const kept: string[] = [];
+    let namedHours = 0;
+    for (const id of first.steps) {
+      if (kept.length && (kept.length >= BATCH_SIZE || namedHours + hoursOf(id) > BATCH_HOURS + 1e-9)) continue;
+      kept.push(id);
+      namedHours += hoursOf(id);
+    }
+    first.steps.forEach((s) => taken.add(s));
+    first.steps = kept;
+    const before = last && last.batch > 1 ? this.current(queue, last.batch - 1) : null;
     for (const s of last?.steps ?? []) {
       if (s.state !== 'skipped' || taken.has(s.step)) continue;
       const n = node.get(s.step);
@@ -488,8 +500,7 @@ export class QueueStore {
     // B-323: a step awaiting verification (merged, only its closing left) is not work to freeze; the river still shows it.
     const open = nodes.filter((n) => !awaitsVerification(n));
     // F-185-T23: capped by calibrated agent hours (the ratio of actual to estimated hours the forecast measures).
-    const ratio = measuredSpeed(nodes, now.getTime()).medianRatio;
-    const carried = lead.reduce((sum, id) => sum + (node.get(id) ? stepAgentHours(node.get(id)!) : 1) * ratio, 0);
+    const carried = lead.reduce((sum, id) => sum + hoursOf(id), 0);
     const fresh =
       lead.length && carried >= BATCH_HOURS
         ? []

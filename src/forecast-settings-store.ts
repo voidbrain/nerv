@@ -100,7 +100,11 @@ export function parseForecastSettings(value: unknown): Partial<ForecastSettings>
   // F-185-T10: the queues added with their runner, model, start and length.
   if (v.runs !== undefined) out.runs = parseQueueRuns(v.runs);
   // F-185-T24: the queues paused from their menu.
-  if (v.paused !== undefined) out.paused = parsePaused(v.paused);
+  if (v.paused !== undefined) {
+    // Review of #1800: a queue the count no longer runs loses its pause.
+    const paused = parsePaused(v.paused).filter((q) => out.queues === undefined || q <= out.queues);
+    if (paused.length) out.paused = paused;
+  }
   return out;
 }
 
