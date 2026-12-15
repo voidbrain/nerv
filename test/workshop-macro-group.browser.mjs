@@ -82,7 +82,7 @@ test('macro-areas: Kanban rows, the Treemap and the Tree group by macro-area', {
           ),
         );
         await evaluate(choose('[data-testid="wg-matrix-rows"]', 'macro'));
-        await until(`${texts('[data-testid="wg-head-row"]')} === ${JSON.stringify(expected)}`, 10000);
+        await until(`${texts('[data-testid="wg-head-row"] .wg-head-text')} === ${JSON.stringify(expected)}`, 10000);
         await evaluate(AXE_SOURCE);
         assert.deepEqual(await evaluate(AXE), NO_FINDINGS, `axe, Kanban (${language})`);
 
