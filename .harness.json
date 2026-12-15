@@ -3,7 +3,7 @@
     "path": "../project-harness",
     "repo": "https://github.com/voidbrain/project-harness"
   },
-  "version": "14.4.0",
+  "version": "14.5.0",
   "stacks": [
     "core",
     "angular"
@@ -11,6 +11,7 @@
   "copied": {
     "tools/check-backlog.mjs": "core/tools/check-backlog.mjs",
     "tools/check-freshness.mjs": "core/tools/check-freshness.mjs",
+    "tools/worktree-sweep.mjs": "core/tools/worktree-sweep.mjs",
     "tools/check-tooling.mjs": "core/tools/check-tooling.mjs",
     ".claude/agents/mechanical-reviewer.md": "core/.claude/agents/mechanical-reviewer.md",
     ".claude/agents/design-reviewer.md": "core/.claude/agents/design-reviewer.md",

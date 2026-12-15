@@ -1,7 +1,7 @@
 // Is the backlog behind the default branch, are merged branches left over, does this branch change harness files or files
 // the impact map names, do declared evaluation dependencies have pending cases, is the last audit too old, and is the harness template newer? Prints what to do first (AGENTS: session start). Ordinary reminders are warnings; required maintenance and invalid/enforced audit evidence fail.
 // --github formats reminders for GitHub Actions.
-import { existsSync, readFileSync, readdirSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync, realpathSync } from 'node:fs';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { join } from 'node:path';
@@ -695,6 +695,23 @@ if (mainListValid) {
       );
   }
 }
+
+// 4f. F-147-T03: the other worktrees that hold installs or build output (tools/worktree-sweep.mjs, when copied): idle
+// lanes filled a disk on 2026-12-15. The primary checkout and the one this runs in are not counted; no du here (it
+// took 11 s on 94 worktrees): the sweep gives the sizes.
+const sweepTool = new URL('./worktree-sweep.mjs', import.meta.url);
+if (existsSync(sweepTool))
+  try {
+    const { list } = await import(sweepTool);
+    const here = realpathSync(git('rev-parse', '--show-toplevel') ?? '.');
+    const held = list('.', { sizes: false }).filter((w) => !w.primary && w.path !== here && w.installs.length);
+    if (held.length)
+      warn(
+        `${held.length} other worktree(s) hold installs or build output: ${held.map((w) => w.path).join(', ')}. Their sizes, and freeing the idle ones: npm run worktree:sweep (a dry run), then npm run worktree:sweep -- --apply.`,
+      );
+  } catch (e) {
+    warn(`Worktree installs could not be listed: ${e.message}`);
+  }
 
 for (const i of infos) console.log(i);
 if (!notes.length && !infos.length && !errors.length)

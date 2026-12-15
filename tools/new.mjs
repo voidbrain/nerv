@@ -452,6 +452,8 @@ export function pr(args) {
 export const BRIEF_RULES = [
   'Work in your own git worktree created from origin/main after `git fetch`; never edit the primary checkout.',
   'Install with `npm ci --prefer-offline`; never symlink node_modules.',
+  // F-147-T01: idle installs in parallel worktrees filled a disk; each lane frees its own.
+  "Once your work is committed and pushed, delete your worktree's installs and build output (node_modules, dist, .angular/cache and the like); remove the worktree itself once its branch is merged.",
   'Never touch live services or their install folders.',
   'Never print or commit secrets, tokens or personal data.',
   'A bug fix starts with a committed test that fails without the fix; never edit that test to pass.',
