@@ -44,5 +44,11 @@
   "category": "code",
   "areas": [
     "assistant-skills"
+  ],
+  "prs": [
+    {
+      "pr": 1782,
+      "note": "recorded"
+    }
   ]
 }
