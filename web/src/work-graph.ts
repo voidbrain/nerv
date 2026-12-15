@@ -47,7 +47,6 @@ import {
   type WindowBlock,
   type HighlightMode,
   type Seen,
-  branchRows,
 } from './work-graph-layout.ts';
 import { treeRows, type TreeRow } from './work-graph-tree.ts';
 import {
@@ -67,6 +66,8 @@ import {
   layoutSituationTree,
   layoutTreemap,
   TITLE_CHAR_W,
+  ROW_BAND_COARSE,
+  ROW_BAND_NARROW,
   treemapColourKey,
   type TreemapColour,
   type TreemapSize,
@@ -74,6 +75,7 @@ import {
   type LayoutRecap,
   type MatrixCols,
   type MatrixRows,
+  type WorkGroup,
 } from './work-graph-layout.ts';
 import type { WorkshopViews } from '../../src/order-draft.ts';
 import { WorkshopViewsStore } from './workshop-views.ts';
@@ -143,6 +145,7 @@ import {
 import { NgTemplateOutlet } from '@angular/common';
 import { StepNote } from './step-note.ts';
 import { MockCompare } from './mock-compare.ts';
+import { PrButtons } from './pr-buttons.ts';
 import type { FeatureMockView } from '../../src/feature-mock.ts';
 import type { StepBlock } from '../../src/workshop-runway.ts';
 import { blockText } from './runway-panel.ts';
@@ -173,6 +176,8 @@ interface LayoutChoice {
   colour: TreemapColour;
   /** F-164-T84: what sizes the treemap's boxes: hours left (the default) or the number of steps. */
   size: TreemapSize;
+  /** F-198-T03: what the Treemap and the Tree start from: projects (the default) or macro-areas. */
+  group: WorkGroup;
 }
 const LAYOUT_KEY = 'nerv.workshop.layout';
 /** F-164-T99: how long a touch holds a card before its menu opens. */
@@ -193,15 +198,26 @@ function readHighlight(): HighlightMode {
 }
 
 function readLayoutChoice(): LayoutChoice {
-  const fallback: LayoutChoice = { kind: 'tree', rows: 'area', cols: 'state', colour: 'area', size: 'hours' };
+  const fallback: LayoutChoice = {
+    kind: 'tree',
+    rows: 'area',
+    cols: 'state',
+    colour: 'area',
+    size: 'hours',
+    group: 'project',
+  };
   try {
     const v = JSON.parse(localStorage.getItem(LAYOUT_KEY) ?? 'null') as Partial<LayoutChoice> | null;
     return {
       kind: v?.kind === 'matrix' || v?.kind === 'treemap' || v?.kind === 'list' ? v.kind : fallback.kind,
-      rows: v?.rows === 'project' || v?.rows === 'queue' || v?.rows === 'lane' ? v.rows : fallback.rows,
+      rows:
+        v?.rows === 'project' || v?.rows === 'queue' || v?.rows === 'lane' || v?.rows === 'macro'
+          ? v.rows
+          : fallback.rows,
       cols: v?.cols === 'kanban' ? 'kanban' : fallback.cols,
       colour: v?.colour === 'project' || v?.colour === 'category' ? v.colour : fallback.colour,
       size: v?.size === 'steps' ? 'steps' : fallback.size,
+      group: v?.group === 'macro' ? 'macro' : fallback.group,
     };
   } catch {
     return fallback;
@@ -287,6 +303,7 @@ function readRiverLines(): boolean {
   imports: [
     StepNote,
     MockCompare,
+    PrButtons,
     BxDisclosure,
     BxIcon,
     BxIconButton,
@@ -714,6 +731,7 @@ function readRiverLines(): boolean {
         <nerv-backlog [graph]="graph()" (stepOpen)="openKeepingFocus($event)" />
       } @else if (mode() === 'tree') {
         <div class="wg-tree-wrap" data-testid="wg-tree">
+          <div class="wg-legend"><ng-container *ngTemplateOutlet="groupByTpl" /></div>
           <ng-container *ngTemplateOutlet="catLegendTpl" />
           <ul class="wg-tree" [attr.aria-label]="t().wgViewTree">
             @for (r of tree(); track r.key) {
@@ -888,6 +906,7 @@ function readRiverLines(): boolean {
                   </button>
                 }
               </nav>
+              <ng-container *ngTemplateOutlet="groupByTpl" />
               <label class="wg-bar-label">
                 {{ t().wgTmColour }}
                 <select class="wg-btn" data-testid="wg-tm-colour" [value]="layoutChoice().colour" (change)="onTreemapColour($event)">
@@ -925,6 +944,7 @@ function readRiverLines(): boolean {
                   <option value="project">{{ t().wgByProject }}</option>
                   <option value="queue">{{ t().wgFilterQueue }}</option>
                   <option value="lane">{{ t().wgFilterLane }}</option>
+                  <option value="macro">{{ t().wgFilterMacro }}</option>
                 </select>
               </label>
               <label class="wg-bar-label">
@@ -1064,7 +1084,13 @@ function readRiverLines(): boolean {
               @for (p of layout().nodes; track p.node.id) {
                 @if (picking() && moveUsed() && p.node.state !== 'done') {
                   @let n = pickNumber(p.node.id);
-                  <label class="wg-pick" data-testid="wg-pick" [style.left.px]="p.x + 4" [style.top.px]="p.y + p.height - 28">
+                  <label
+                    class="wg-pick"
+                    data-testid="wg-pick"
+                    [style.left.px]="layoutChoice().kind === 'list' ? null : p.x + 4"
+                    [style.right.px]="layoutChoice().kind === 'list' ? layout().width - p.x - p.width + moveW() + 4 : null"
+                    [style.top.px]="p.y + p.height - (listCoarse() ? 40 : 28)"
+                  >
                     <input
                       type="checkbox"
                       [checked]="n > 0"
@@ -1083,8 +1109,8 @@ function readRiverLines(): boolean {
                     data-testid="wg-move"
                     role="group"
                     [attr.aria-label]="t().wgMove + ' ' + p.node.stepId"
-                    [style.left.px]="p.x + p.width - 86"
-                    [style.top.px]="p.y + p.height - 28"
+                    [style.left.px]="p.x + p.width - moveW()"
+                    [style.top.px]="p.y + p.height - (listCoarse() ? 48 : 28)"
                   >
                     <bx-icon-button
                       size="sm"
@@ -1132,6 +1158,7 @@ function readRiverLines(): boolean {
                   [style.top.px]="p.y"
                   [style.width.px]="p.width"
                   [style.--wg-card-h.px]="p.height"
+                  [style.padding-inline-end.px]="layoutChoice().kind === 'list' ? 8 + listControls() : null"
                   [attr.aria-haspopup]="'dialog'"
                   [attr.title]="(layoutChoice().kind === 'treemap' ? p.node.id + ' · ' + p.node.title + ' · ' : '') + recapText(p.node) + startTip(p.node)"
                   (click)="openNode(p.node.id, $event)"
@@ -1201,7 +1228,7 @@ function readRiverLines(): boolean {
                     }
                     <span class="wg-node-meta"><span role="img" [attr.aria-label]="t().wgOwnTime">⏱</span> {{ nodeHours(p.node) }}</span>
                   </span>
-                  <span class="wg-node-title" aria-hidden="true" [attr.title]="p.node.title">@for (part of titleParts(p.node.title); track $index) {@if (part.mark) {<mark>{{ part.text }}</mark>} @else {{{ part.text }}}}@if (layoutChoice().kind === 'list' && rowRecap(p.node, p.width); as r) {<span class="wg-row-recap" data-testid="wg-row-recap"> · {{ r }}</span>}</span>
+                  <span class="wg-node-title" aria-hidden="true" [attr.title]="p.node.title">@for (part of titleParts(p.node.title); track $index) {@if (part.mark) {<mark>{{ part.text }}</mark>} @else {{{ part.text }}}}@if (layoutChoice().kind === 'list' && rowRecap(p.node, p.width - listControls()); as r) {<span class="wg-row-recap" data-testid="wg-row-recap"> · {{ r }}</span>}</span>
                   <!-- The wait before it and the slack on a line of their own, so the top line keeps the hours whole. -->
                   @if (startsShort(p.node) || prereqShort(p.node) || slackShort(p.node) || cardWorking(p.node.id) || queues().has(p.node.id) || macroShort(p.node) || p.node.runner) {
                     <span class="wg-node-time" aria-hidden="true">
@@ -1364,6 +1391,41 @@ function readRiverLines(): boolean {
             </span>
           </div>
           <h3 id="wg-panel-title" class="wg-detail-title">{{ sel.title }}</h3>
+          @if (sel.ownerKind && sel.state !== 'done') {
+            <!-- An owner step opens with what the problem is and what to do or decide. -->
+            <section class="wg-owner-brief" data-testid="wg-owner-brief" [attr.aria-label]="t().wgBrief">
+              @if (recordProblem(); as problem) {
+                <p><span class="wg-recap-label">{{ t().wgBriefProblem }}</span> {{ problem }}</p>
+              }
+              @if (sel.ownerKind !== 'decision') {
+                <p>
+                  <span class="wg-recap-label">{{ t().wgBriefDo }}</span>
+                  @if (stepPaste().length) {
+                    @for (c of stepPaste(); track c) {
+                      <code>{{ c }}</code>
+                    }
+                  } @else {
+                    {{ sel.title }}
+                  }
+                </p>
+              }
+              @if (sel.ownerKind !== 'procedure') {
+                <p>
+                  <span class="wg-recap-label">{{ t().wgBriefDecide }}</span>
+                  @if (!stepOptions().length) {
+                    {{ sel.title }}
+                  }
+                </p>
+                @if (stepOptions().length) {
+                  <ul>
+                    @for (o of stepOptions(); track o) {
+                      <li>{{ o }}</li>
+                    }
+                  </ul>
+                }
+              }
+            </section>
+          }
           @let recap = recapOf(sel);
           <section class="wg-recap" data-testid="wg-recap" [attr.aria-label]="t().wgRecap">
             <p class="wg-recap-state" data-testid="wg-recap-state">{{ recapWords().state[recap.state] }}</p>
@@ -1481,22 +1543,28 @@ function readRiverLines(): boolean {
                   } @else {
                     <span class="wg-pr" data-testid="wg-pr">#{{ p.number }} · {{ prStateWord(p.state) }}</span>
                   }
+                  @if (p.state === 'open') {
+                    <!-- The open PR's buttons, each the owner's card. -->
+                    <nerv-pr-buttons [repo]="sel.repo" [pr]="p.number" [about]="sel.id" />
+                  }
                 }
               </dd>
             }
           </dl>
           @if (acceptance().length) {
             <section class="wg-acceptance" data-testid="wg-acceptance" [attr.aria-label]="t().wgAcceptance">
-              <h4>{{ t().wgAcceptance }}</h4>
-              <ul>
-                @for (a of acceptance(); track $index) {
-                  <li>
-                    <span class="wg-check" [class.on]="sel.state === 'done'" aria-hidden="true"></span>
-                    <span class="wg-sr">{{ sel.state === 'done' ? t().wgAcceptanceMet : t().wgAcceptanceOpen }}</span>
-                    {{ a }}
-                  </li>
-                }
-              </ul>
+              <!-- Folded, closed by default; agents read it in the step file. -->
+              <bx-disclosure [summary]="t().wgAcceptance">
+                <ul>
+                  @for (a of acceptance(); track $index) {
+                    <li>
+                      <span class="wg-check" [class.on]="sel.state === 'done'" aria-hidden="true"></span>
+                      <span class="wg-sr">{{ sel.state === 'done' ? t().wgAcceptanceMet : t().wgAcceptanceOpen }}</span>
+                      {{ a }}
+                    </li>
+                  }
+                </ul>
+              </bx-disclosure>
             </section>
           }
           @if (proposals().length) {
@@ -1543,38 +1611,6 @@ function readRiverLines(): boolean {
           }
           @if (featureMock(); as fm) {
             <nerv-mock-compare [mock]="fm" />
-          }
-          @if (branches(); as br) {
-            @if (br.needs.length || br.waits.length) {
-              <section class="wg-branches" data-testid="wg-branches" [attr.aria-label]="t().wgBranches">
-                @for (side of [
-                  { head: t().wgBranchNeeds, rows: br.needs },
-                  { head: t().wgBranchWaits, rows: br.waits },
-                ]; track side.head) {
-                  @if (side.rows.length) {
-                    <p class="wg-branch-head">{{ side.head }}</p>
-                    <ul class="wg-branch-list">
-                      @for (r of side.rows; track r.id) {
-                        <li [style.padding-inline-start.px]="(r.depth - 1) * 14">
-                          <button
-                            type="button"
-                            class="wg-branch"
-                            [attr.data-branch]="r.id"
-                            [attr.title]="fullTitleOf(r.id)"
-                            (click)="goToCard(r.id)"
-                          >
-                            <span class="wg-branch-id">{{ refLabel(r.id) }}</span> {{ fullTitleOf(r.id) }}
-                          </button>
-                        </li>
-                      }
-                    </ul>
-                  }
-                }
-                @if (br.more) {
-                  <p class="wg-branch-head">{{ t().wgBranchMore.replace('{n}', '' + br.more) }}</p>
-                }
-              </section>
-            }
           }
           @if (sel.source.url) {
             <p class="wg-detail-link">
@@ -1653,6 +1689,16 @@ function readRiverLines(): boolean {
         </p>
       }
     </ng-template>
+    <!-- What the Treemap and the Tree start from. -->
+    <ng-template #groupByTpl>
+      <label class="wg-bar-label">
+        {{ t().wgGroupBy }}
+        <select class="wg-btn" data-testid="wg-group-by" [value]="layoutChoice().group" (change)="onGroup($event)">
+          <option value="project">{{ t().wgByProject }}</option>
+          <option value="macro">{{ t().wgFilterMacro }}</option>
+        </select>
+      </label>
+    </ng-template>
   `,
   styles: `
     .wg-root {
@@ -1690,6 +1736,7 @@ function readRiverLines(): boolean {
       --bx-border: var(--border);
       --bx-accent: var(--accent);
       --bx-on-accent: var(--brand-fg);
+      --bx-surface: var(--panel);
       --bx-surface-raised: var(--panel2);
     }
     /* The counters on the toolbar line: total, shown (when filtered), selected; muted text, no boxes. */
@@ -2090,7 +2137,7 @@ function readRiverLines(): boolean {
     .wg-pr {
       margin-right: 8px;
     }
-    .wg-acceptance h4 {
+    .wg-acceptance {
       margin: 12px 0 4px;
       font-size: 12px;
     }
@@ -2198,6 +2245,7 @@ function readRiverLines(): boolean {
       --bx-border: var(--border);
       --bx-accent: var(--accent);
       --bx-on-accent: var(--brand-fg);
+      --bx-surface: var(--panel);
       --bx-surface-raised: var(--panel2);
     }
     /* A step's category icon: muted beside the ID, its name as tooltip and accessible name; a legend names each one. */
@@ -2246,6 +2294,7 @@ function readRiverLines(): boolean {
       --bx-border: var(--border);
       --bx-accent: var(--accent);
       --bx-on-accent: var(--brand-fg);
+      --bx-surface: var(--panel);
       --bx-surface-raised: var(--panel2);
     }
     /* A card's menu reads the Bricks list tokens: mapped to the workspace's. */
@@ -2261,6 +2310,7 @@ function readRiverLines(): boolean {
     .wg-pick {
       position: absolute;
       z-index: 4;
+      margin: 0;
       display: inline-flex;
       align-items: center;
       gap: 4px;
@@ -2887,6 +2937,30 @@ function readRiverLines(): boolean {
       border-radius: 6px;
       font-size: 0.85rem;
     }
+    /* An owner step's problem and what to do or decide, on top. */
+    .wg-owner-brief {
+      display: grid;
+      gap: 4px;
+      margin: 6px 0;
+      padding: 8px 10px;
+      background: var(--panel2);
+      border: 1px solid var(--border);
+      border-inline-start: 3px solid var(--warn);
+      border-radius: 6px;
+      font-size: 0.9rem;
+    }
+    .wg-owner-brief p,
+    .wg-owner-brief ul {
+      margin: 0;
+      overflow-wrap: anywhere;
+    }
+    .wg-owner-brief ul {
+      padding-inline-start: 18px;
+    }
+    .wg-owner-brief code {
+      margin-inline-end: 6px;
+      overflow-wrap: anywhere;
+    }
     .wg-recap p {
       margin: 0;
       overflow-wrap: anywhere;
@@ -2976,48 +3050,6 @@ function readRiverLines(): boolean {
       .wg-panel-resize {
         display: none;
       }
-    }
-    .wg-branches {
-      display: grid;
-      grid-template-columns: minmax(0, 1fr);
-      min-width: 0;
-      gap: 2px;
-      font-size: 12px;
-    }
-    .wg-branch-head {
-      margin: 4px 0 0;
-      color: var(--muted);
-    }
-    .wg-branch-list {
-      list-style: none;
-      margin: 0;
-      padding: 0;
-      min-width: 0;
-    }
-    .wg-branch-list li {
-      min-width: 0;
-    }
-    .wg-branch {
-      display: block;
-      width: 100%;
-      min-height: 24px;
-      padding: 2px 4px;
-      border: 0;
-      background: none;
-      color: var(--text);
-      font: inherit;
-      text-align: start;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      cursor: pointer;
-    }
-    .wg-branch:hover,
-    .wg-branch:focus-visible {
-      color: var(--accent);
-    }
-    .wg-branch-id {
-      font-weight: 700;
     }
     .wg-detail {
       border: 1px solid var(--border);
@@ -3390,6 +3422,15 @@ export class WorkGraphView {
   protected readonly moveUsed = computed(
     () => this.mode() === 'tree' || (this.mode() === 'graph' && this.layoutChoice().kind !== 'treemap'),
   );
+  /** B-400: a touch screen (coarse pointer): Bricks grows each small icon button to 44 px, so a List row keeps a band under its text for them. */
+  private readonly coarse = signal(typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches);
+  protected readonly listCoarse = computed(() => this.coarse() && this.layoutChoice().kind === 'list');
+  /** A card's move group: three buttons and two gaps (24 px each, 44 px on a touch screen), and 6 px from the edge. */
+  protected readonly moveW = computed(() => (this.listCoarse() ? 146 : 86));
+  /** B-395, B-396: the room a List row keeps on its right for its move and menu buttons, and its checkbox in Select; at phone width none, they sit in a band under the text. */
+  protected readonly listControls = computed(() =>
+    this.moveUsed() && !this.listCoarse() && !this.narrow() ? this.moveW() + 4 + (this.picking() ? 50 : 0) : 0,
+  );
   /** F-164-T39: the picked areas ("repo:area"): only their cards show, each with its place in its area. */
   readonly areas = input<readonly string[]>([]);
   /** B-233: the areas list, so a Your turn row names its area; the ID stands in when the list has no name for it. */
@@ -3600,7 +3641,15 @@ export class WorkGraphView {
   protected readonly layout = computed(() => {
     const c = this.layoutChoice();
     const nodes = this.shown().visible;
-    if (c.kind === 'list') return layoutList(nodes, this.edges(), this.order(), Math.max(280, this.wrapWidth() - 12));
+    if (c.kind === 'list')
+      return layoutList(
+        nodes,
+        this.edges(),
+        this.order(),
+        Math.max(280, this.wrapWidth() - 12),
+        this.listControls(),
+        this.listCoarse() ? ROW_BAND_COARSE : this.moveUsed() && this.narrow() ? ROW_BAND_NARROW : 0,
+      );
     if (c.kind === 'matrix')
       return layoutMatrix(
         nodes,
@@ -3621,6 +3670,7 @@ export class WorkGraphView {
         this.treemapHeight(),
         this.treemapPath(),
         c.size,
+        c.group,
       );
     return layoutSituationTree(nodes, this.edges(), this.order(), this.narrow() ? 1 : this.columns());
   });
@@ -3726,23 +3776,8 @@ export class WorkGraphView {
   /** B-213: each area ID in its own colour, by its first place in the solution area order. */
   private readonly areaColours = computed(() => areaTokens(this.graph().nodes));
   protected readonly selectedNode = computed(() => this.graph().nodes.find((n) => n.id === this.selectedId()) ?? null);
-  /** F-164-T46: the open step's branches, what it needs above and what waits on it below. */
-  protected readonly branches = computed(() => {
-    const sel = this.selectedNode();
-    return sel ? branchRows(this.graph().nodes, sel.id) : null;
-  });
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
-  /** A branch row scrolls to its card and focuses it, the panel staying on its step; on the phone it opens that step. */
-  protected goToCard(id: string): void {
-    const card = this.host.nativeElement.querySelector<HTMLElement>(`.wg-node[data-node-id="${CSS.escape(id)}"]`);
-    if (!card || this.narrow()) {
-      this.selectNode(id);
-      return;
-    }
-    card.scrollIntoView({ block: 'nearest', inline: 'nearest' });
-    card.focus({ preventScroll: true });
-  }
   /** F-164-T07: the matrix or the critical-path tree; the tree is the default on the phone. */
   /** F-164-T52: the Workshop's switch is Graph · Tree; the owner's to-do is the Your turn tab (`todo`). */
   protected readonly graphMode = signal<'graph' | 'tree' | 'timeline' | 'river' | 'backlog'>(
@@ -3933,7 +3968,9 @@ export class WorkGraphView {
   }
   /** F-197-T01: the rows the owner opened; the Tree lists what the filters leave (the toolbar's Goal filter included). */
   private readonly treeToggled = signal<ReadonlySet<string>>(new Set());
-  protected readonly tree = computed(() => treeRows(this.filtered(), this.rankOf(), this.treeToggled()));
+  protected readonly tree = computed(() =>
+    treeRows(this.filtered(), this.rankOf(), this.treeToggled(), this.layoutChoice().group),
+  );
 
   private readonly edgesCanvas = viewChild<ElementRef<HTMLCanvasElement>>('edges');
   private readonly wrap = viewChild<ElementRef<HTMLElement>>('wrap');
@@ -3972,7 +4009,8 @@ export class WorkGraphView {
       if (!canvas || !ctx) return;
       const css = getComputedStyle(canvas);
       const colour = {
-        plain: css.getPropertyValue('--border').trim(),
+        // B-397: the List's lines run beside the rows' borders; in the border colour they read as more borders.
+        plain: css.getPropertyValue(this.layoutChoice().kind === 'list' ? '--muted' : '--border').trim(),
         critical: css.getPropertyValue('--accent').trim(),
         flow: css.getPropertyValue('--muted').trim(),
         waits: css.getPropertyValue('--info').trim(),
@@ -4112,7 +4150,13 @@ export class WorkGraphView {
     const media = matchMedia('(max-width: 640px)');
     const onChange = () => this.narrow.set(media.matches);
     media.addEventListener('change', onChange);
-    destroy.onDestroy(() => media.removeEventListener('change', onChange));
+    const touch = matchMedia('(pointer: coarse)');
+    const onTouch = () => this.coarse.set(touch.matches);
+    touch.addEventListener('change', onTouch);
+    destroy.onDestroy(() => {
+      media.removeEventListener('change', onChange);
+      touch.removeEventListener('change', onTouch);
+    });
   }
 
   private readonly session = inject(Session);
@@ -4158,6 +4202,7 @@ export class WorkGraphView {
   /** F-197-T01: a group row's name: the project's, the area's title, or the record's ID and title. */
   protected groupName(r: Extract<TreeRow<WorkGraphNode>, { kind: 'group' }>): string {
     const [, repo = '', area = ''] = r.key.split(':');
+    if (r.level === 'macro') return this.macroName(r.name);
     if (r.level === 'project') return repoMark(this.graph().repos, r.name).name;
     if (r.level === 'area') return this.areaList().find((a) => a.repo === repo && a.id === area)?.title ?? r.name;
     const title = this.graph().records.find((x) => x.repo === repo && x.recordId === r.name)?.title;
@@ -4484,6 +4529,9 @@ export class WorkGraphView {
     this.explainState.set('');
     this.recapNext.set(null);
     this.acceptance.set([]);
+    this.stepPaste.set([]);
+    this.stepOptions.set([]);
+    this.recordProblem.set(null);
     this.proposals.set([]);
     this.featureMock.set(null);
     void this.readStepFields(id);
@@ -4503,10 +4551,14 @@ export class WorkGraphView {
         state: string;
         ownerLink?: string | null;
         acceptance?: string[];
+        paste?: string[];
+        options?: string[];
       };
       if (this.selectedId() !== id || r.state !== 'ready') return;
       if (r.ownerLink) this.ownerLink.set(r.ownerLink);
       this.acceptance.set(Array.isArray(r.acceptance) ? r.acceptance : []);
+      this.stepPaste.set(Array.isArray(r.paste) ? r.paste : []);
+      this.stepOptions.set(Array.isArray(r.options) ? r.options : []);
     } catch {
       /* No step fields: the panel shows the record alone. */
     }
@@ -4526,6 +4578,10 @@ export class WorkGraphView {
   }
   /** F-164-T10: the selected step's acceptance list, a checklist ticked once the step is done. */
   protected readonly acceptance = signal<string[]>([]);
+  /** F-208-T01: an owner step's text to paste and its decision options; its record's problem in one sentence. */
+  protected readonly stepPaste = signal<string[]>([]);
+  protected readonly stepOptions = signal<string[]>([]);
+  protected readonly recordProblem = signal<string | null>(null);
   /** F-164-T11: the selected step's open proposals, each with Inspect more; read only, Accept and Decline are F-220-T01. */
   protected readonly proposals = signal<ProposalView[]>([]);
   private async readProposals(id: string): Promise<void> {
@@ -4654,10 +4710,12 @@ export class WorkGraphView {
             html: string;
             truncated?: boolean;
             nextAction?: { day: string | null; text: string } | null;
+            problem?: string | null;
           }
         | { state: 'missing'; reason: string };
       if (this.docFile() !== file) return;
       if (ref) this.recapNext.set(r.state === 'ready' ? (r.nextAction ?? null) : null);
+      if (ref) this.recordProblem.set(r.state === 'ready' ? (r.problem ?? null) : null);
       this.doc.set(
         r.state === 'ready'
           ? { state: 'ready', html: r.html, reason: '', truncated: r.truncated === true }
@@ -4998,7 +5056,10 @@ export class WorkGraphView {
 
   protected onMatrix(which: 'rows' | 'cols', ev: Event): void {
     const value = (ev.target as HTMLSelectElement).value;
-    if (which === 'rows' && (value === 'area' || value === 'project' || value === 'queue' || value === 'lane'))
+    if (
+      which === 'rows' &&
+      (value === 'area' || value === 'project' || value === 'queue' || value === 'lane' || value === 'macro')
+    )
       this.setLayout({ rows: value });
     if (which === 'cols' && (value === 'state' || value === 'kanban')) this.setLayout({ cols: value });
   }
@@ -5013,7 +5074,8 @@ export class WorkGraphView {
   protected readonly treemapPath = signal<string[]>([]);
 
   protected crumbText(level: number, key: string): string {
-    const kind = (['project', 'area', 'record'] as const)[level]!;
+    const kinds = ['project', 'area', 'record'] as const;
+    const kind = this.layoutChoice().group === 'macro' ? (['macro', ...kinds] as const)[level]! : kinds[level]!;
     return this.headText({ kind, key, x: 0, y: 0, width: 0, height: 0 });
   }
 
@@ -5038,6 +5100,8 @@ export class WorkGraphView {
     const rows = this.layoutChoice().rows;
     if (h.kind === 'row' && rows === 'queue') return h.key === 'none' ? t.wgQueueNone : this.queueWord(Number(h.key));
     if (h.kind === 'row' && rows === 'lane') return h.key;
+    // F-198-T03: a macro-area row or box by its full name.
+    if (h.kind === 'macro' || (h.kind === 'row' && rows === 'macro')) return this.macroName(h.key);
     if (h.kind === 'project' || (h.kind === 'row' && !h.key.includes(':')))
       return repoMark(this.graph().repos, h.key).name;
     return h.kind === 'row' ? h.key : h.key.slice(h.key.indexOf(':') + 1);
@@ -5050,6 +5114,18 @@ export class WorkGraphView {
   }
   protected macroFull(n: WorkGraphNode): string {
     return n.macroArea ? (this.macroWords()[n.macroArea as MacroAreaKey]?.full ?? '') : '';
+  }
+  /** F-198-T03: a macro-area group's name ("unmapped" for the steps with none). */
+  protected macroName(key: string): string {
+    return this.macroWords()[key as MacroAreaKey]?.full ?? key;
+  }
+
+  /** F-198-T03: the Treemap and the Tree start from projects or macro-areas; the Treemap reopens at its top. */
+  protected onGroup(ev: Event): void {
+    const value = (ev.target as HTMLSelectElement).value;
+    if (value !== 'project' && value !== 'macro') return;
+    this.treemapPath.set([]);
+    this.setLayout({ group: value });
   }
 
   /** F-185-T06: a queue's name, "Queue 1". */

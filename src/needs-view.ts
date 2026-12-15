@@ -32,6 +32,8 @@ export interface SingleCard {
   reason: string;
   expires: number;
   fix: string | null;
+  /** F-191-T10: the PR a Land card (github.land_pr) lands, confirmed by a swipe on a phone; null on any other card. */
+  land: number | null;
 }
 
 export interface MemoryCard {
@@ -165,6 +167,7 @@ export function needCards(
       reason: a.reason,
       expires: a.expires,
       fix: a.tool === 'memory.remember' ? fixOf(a.args) : null,
+      land: a.tool === 'github.land_pr' && Number.isSafeInteger(a.args.pr) ? Number(a.args.pr) : null,
     };
   });
 }

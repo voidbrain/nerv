@@ -10,7 +10,7 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, isAbsolute, join, relative, resolve } from 'node:path';
-import { gitCommandEnv, pushBranchAndOpenPr, type CodingJobPrOpener } from './coding-job.ts';
+import { branchHead, gitCommandEnv, pushBranchAndOpenPr, type CodingJobPrOpener } from './coding-job.ts';
 import {
   isStaleOrderMessage,
   readOrderProposeAnswer,
@@ -176,6 +176,8 @@ export function openReorderPr(
         worktreePath,
         repoPath: checkout,
         branch,
+        // F-191-T19: the commit NERV just made from the approved card.
+        head: branchHead(worktreePath, branch),
         baseBranch,
         title: proposal.title,
         body: `Reorder of the solution order, approved by the owner on the NERV live index card.\nMoves: ${proposal.moves.map((m) => (m.from === null ? `add ${m.ref} at ${m.to}` : `${m.ref} ${m.from}→${m.to}`)).join(', ')}`,
@@ -332,6 +334,8 @@ export function openPositionsPr(
         worktreePath,
         repoPath: checkout,
         branch,
+        // F-191-T19: the commit NERV just made from the approved card.
+        head: branchHead(worktreePath, branch),
         baseBranch,
         title: r.title,
         body: `Solution positions and area order, approved by the owner in the NERV Workshop.\nFiles: ${r.files.map((f) => f.path).join(', ')}`,
@@ -453,6 +457,8 @@ export function openAreaEditPrs(
           worktreePath,
           repoPath: local,
           branch,
+          // F-191-T19: the commit NERV just made from the approved card.
+          head: branchHead(worktreePath, branch),
           baseBranch,
           title: answer.title,
           body: `Area edit, approved by the owner in the NERV Workshop (one PR per repository touched).\nFiles: ${files.map((f) => f.path).join(', ')}`,
@@ -550,7 +556,15 @@ function stepFilePrs<T extends { ref: string }>(options: {
       git(['-C', worktreePath, 'add', ...items.map((i) => i.path)]);
       git(['-C', worktreePath, 'commit', '-m', title]);
       const pushed = pushBranchAndOpenPr(
-        { worktreePath, repoPath: local, branch, baseBranch, title, body: options.body(items) },
+        {
+          worktreePath,
+          repoPath: local,
+          branch,
+          baseBranch,
+          title,
+          body: options.body(items),
+          head: branchHead(worktreePath, branch),
+        },
         options.opener,
       );
       prUrls.push(pushed.prUrl);
@@ -760,7 +774,16 @@ export function openNewRecordPr(
         ].join('\n')
       : `${options.gap ? 'A new record drafted from a NERV Gap review proposal' : 'A new record drafted from the NERV Workshop search (it found no open work with these words)'}, approved by the owner.`;
     const pushed = pushBranchAndOpenPr(
-      { worktreePath, repoPath: local, branch, baseBranch, title, body: `${what}\nFiles: ${files.join(', ')}` },
+      {
+        worktreePath,
+        repoPath: local,
+        branch,
+        baseBranch,
+        title,
+        body: `${what}\nFiles: ${files.join(', ')}`,
+        // F-191-T19: the commit NERV just made from the approved card.
+        head: branchHead(worktreePath, branch),
+      },
       options.opener,
     );
     return { prUrl: pushed.prUrl, branch, id, ids, title };

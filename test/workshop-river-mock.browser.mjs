@@ -6,7 +6,8 @@
 // tabs replace the mock's "· Steps ▸ River" and the Workshop toolbar keeps only its view picker); 2 the past, one
 // line per landed train; 3 the Landing zone's cells; 4 the queue heads under the now line, the runner muted; 5 the
 // running batch's one-line head, its note and its step ticks; 6 the time rail; 7 the pool's flow; 8 the Run block;
-// 9 the calendar's head row and legend; 10 a stacked card's kind, state, hours and expected finish (F-181-T40).
+// 9 the calendar's head row and legend; 10 a stacked card's kind, state, hours and expected finish (F-181-T40);
+// 11 the running card's finish at now plus its hours, before the next card's (F-181-T43).
 // Italian and English; axe clean. In Chrome (run `npm run build` first). Neutral invented data.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -29,6 +30,7 @@ const WORDS = {
     pastBy: 'by train',
     cell: /^🅰 Alpha#73 Queue B batch 6 /,
     lands: 'lands with the next train',
+    newTab: 'opens in a new tab',
     note: /^Alpha:F-001-T04 now · Alpha:F-001-T05 ~\d\d:\d\d$/,
     cardDocs: /^docs · to do · 1 h · ~(\w{3} \d\d? \w{3} )?\d\d:\d\d$/,
     cardNow: /^code · running now · 1 h · ~(\w{3} \d\d? \w{3} )?\d\d:\d\d$/,
@@ -51,6 +53,7 @@ const WORDS = {
     pastBy: 'per treno',
     cell: /^🅰 Alpha#73 Queue B batch 6 /,
     lands: 'atterra col prossimo treno',
+    newTab: 'si apre in una nuova scheda',
     note: /^Alpha:F-001-T04 ora · Alpha:F-001-T05 ~\d\d:\d\d$/,
     cardDocs: /^documentazione · da fare · 1 h · ~(\w{3} \d\d? \w{3} )?\d\d:\d\d$/,
     cardNow: /^codice · in corso ora · 1 h · ~(\w{3} \d\d? \w{3} )?\d\d:\d\d$/,
@@ -135,13 +138,21 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
             JSON.stringify(trains),
           );
           const cells = await evaluate(
-            `[...${river}.querySelectorAll('[data-train-id="alpha#78"] .bx-rv-pr')].map((c) => [c.dataset.state, c.textContent.replace(/\\s+/g, ' ').trim()])`,
+            // The mock compares what shows: 🧱 Bricks 0.34.0's "opens in a new tab" (B-055-T01) is a screen-reader-only name.
+            `[...${river}.querySelectorAll('[data-train-id="alpha#78"] .bx-rv-pr')].map((c) => { const v = c.cloneNode(true); v.querySelectorAll('.bx-sr-only').forEach((e) => e.remove()); return [c.dataset.state, v.textContent.replace(/\\s+/g, ' ').trim()]; })`,
           );
           assert.deepEqual(
             cells.map(([s]) => s),
             ['passed', 'running', 'waiting'],
           );
           assert.match(cells[0][1], w.cell);
+          // B-055-T01: the PR link says it opens a new tab to screen readers, in the page's language.
+          assert.equal(
+            await evaluate(
+              `${river}.querySelector('[data-train-id="alpha#78"] .bx-rv-pr .bx-sr-only')?.textContent.trim()`,
+            ),
+            w.newTab,
+          );
 
           // Zone 4: the queue heads under the now line, named by letter with the runner muted beside; the running band
           // says it lands with the next train.
@@ -212,6 +223,21 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           assert.match(cards['Alpha:F-001-T12']?.[0] ?? '', w.cardDocs, JSON.stringify(cards));
           assert.match(cards['Alpha:F-001-T14']?.[0] ?? '', w.cardNow, JSON.stringify(cards));
           assert.ok(cards['Alpha:F-001-T12']?.[1], `the card's edge takes its area's colour: ${JSON.stringify(cards)}`);
+          // Zone 11 (F-181-T43): the times follow NERV's batch: the running step ends at now plus its hours, today,
+          // and the batch's next step (its first other open step) ends after it.
+          const minutes = (/** @type {string} */ meta) => {
+            const m = /· ~(\d\d):(\d\d)$/.exec(meta);
+            return m ? Number(m[1]) * 60 + Number(m[2]) : NaN;
+          };
+          const nowMin = await evaluate(
+            `(() => { const d = new Date(); return d.getHours() * 60 + d.getMinutes(); })()`,
+          );
+          const running = minutes(cards['Alpha:F-001-T14']?.[0] ?? '');
+          const next = minutes(cards['Alpha:F-001-T11']?.[0] ?? '');
+          assert.ok(
+            running > nowMin && running < next,
+            `now ${nowMin}, running ends ${running}, next ${next}: ${JSON.stringify(cards)}`,
+          );
 
           // Zone 7: the pool as a flow of rows (Flow pressed, List a click away), Blocked and Parked closing it.
           assert.equal(

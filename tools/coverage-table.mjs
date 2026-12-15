@@ -148,9 +148,11 @@ if (args.includes('--check')) {
         execFileSync('git', ['-C', root, 'show', `origin/${stamp.defaultBranch ?? 'main'}:${path}`], {
           encoding: 'utf8',
           stdio: ['ignore', 'pipe', 'pipe'],
+          maxBuffer: 256 * 1024 * 1024, // B-188: past Node's 1 MiB default
         }),
       );
-    } catch {
+    } catch (e) {
+      if (e.code === 'ENOBUFS') throw Error(`${path} on the default branch is over 256 MiB, too large to read`);
       base = null;
     }
   }

@@ -45,10 +45,16 @@ for (const line of text.split('\n')) {
   assert.equal(cells(line).length, width, `Table width: ${line}`);
 }
 const root = fileURLToPath(new URL('..', import.meta.url));
+// B-188: a published ledger grows past Node's 1 MiB default; a read that still overflows fails, never reads as missing
 const git = (...args) => {
   try {
-    return execFileSync('git', ['-C', root, ...args], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
-  } catch {
+    return execFileSync('git', ['-C', root, ...args], {
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'ignore'],
+      maxBuffer: 256 * 1024 * 1024,
+    });
+  } catch (e) {
+    if (e.code === 'ENOBUFS') throw Error(`git ${args.join(' ')}: the output is over 256 MiB, too large to read`);
     return null;
   }
 };

@@ -3,7 +3,7 @@
     "path": "../project-harness",
     "repo": "https://github.com/voidbrain/project-harness"
   },
-  "version": "14.3.0",
+  "version": "14.5.3",
   "stacks": [
     "core",
     "angular"
@@ -11,6 +11,7 @@
   "copied": {
     "tools/check-backlog.mjs": "core/tools/check-backlog.mjs",
     "tools/check-freshness.mjs": "core/tools/check-freshness.mjs",
+    "tools/worktree-sweep.mjs": "core/tools/worktree-sweep.mjs",
     "tools/check-tooling.mjs": "core/tools/check-tooling.mjs",
     ".claude/agents/mechanical-reviewer.md": "core/.claude/agents/mechanical-reviewer.md",
     ".claude/agents/design-reviewer.md": "core/.claude/agents/design-reviewer.md",
@@ -84,22 +85,22 @@
     "tools/check-pr-record.mjs": {
       "from": "core/tools/check-pr-record.mjs",
       "base": "14.0.0",
-      "why": "B-275-T01: since F-190-T01 NERV reads JSON-and-prose records (prose Notes, JSON verification evidence, a malformed record read as text); the template copy at v14.0.0 does not, and test/check-pr-record.test.mjs fails with it. Back to copied once Harness reads record .json."
+      "why": "B-275-T01: since F-190-T01 NERV reads JSON-and-prose records (prose Notes, JSON verification evidence, a malformed record read as text); the template copy at v14.0.0 does not, and test/check-pr-record.test.mjs fails with it. Back to copied once Harness reads record .json. B-411-T01: its main-module guard is the template's (14.5.2) realpath form, so it runs through a symlinked path."
     },
     "tools/check-source-sizes.mjs": {
       "from": "core/tools/check-source-sizes.mjs",
-      "base": "14.0.0",
-      "why": "B-275-T01: NERV keeps its own walk and budget, which test/source-sizes.test.mjs pins; the template copy (warn only, off without sourceSize settings) fails that test."
+      "base": "14.5.3",
+      "why": "B-275-T01: NERV keeps its own walk and budget, which test/source-sizes.test.mjs pins; the template copy (warn only, off without sourceSize settings) fails that test. Base 14.5.3 (F-237-T01): the template change since 14.0.0 (B-188, a 256 MiB maxBuffer on git ls-files) does not apply, because this fork walks the folders itself and runs no git. B-411-T01: its main-module guard is the template's (14.5.2) realpath form, so it runs through a symlinked path."
     },
     "tools/install-deps.mjs": {
       "from": "core/tools/install-deps.mjs",
-      "base": "14.0.0",
-      "why": "B-275-T01: NERV exports installDependencies() with an injectable runner and names the link target in its refusal (B-098), which test/install-deps.test.mjs drives; the template copy is a script without that export."
+      "base": "14.5.1",
+      "why": "B-275-T01: NERV exports installDependencies() with an injectable runner and names the link target in its refusal (B-098), which test/install-deps.test.mjs drives; the template copy is a script without that export. B-407-T01: it refuses below disk.minFreeGB through the template's diskCheck (tools/worktree-sweep.mjs) and its CLI works from the project root, as the template copy does. B-411-T01: its CLI's main-module guard compares real paths in a try (the form Harness 14.5.2 tools use; the template copy is a plain script with no guard), so it runs through a symlinked path."
     },
     "tools/test-timing-reporter.mjs": {
       "from": "core/tools/test-timing-reporter.mjs",
       "base": "14.0.0",
-      "why": "B-275-T01: NERV writes each file start and finish synchronously and logs a failed test as it ends (B-118), which CI (ci.yml) and test/test-timing-reporter*.test.* rely on; the template copy has another output format and fails those tests."
+      "why": "B-275-T01: NERV writes each file start and finish synchronously and logs a failed test as it ends (B-118), which CI (ci.yml) and test/test-timing-reporter*.test.* rely on; the template copy has another output format and fails those tests. B-411-T01: its CLI's main-module guard compares real paths in a try (the form Harness 14.5.2 tools use; the template copy is a plain script with no guard), so it runs through a symlinked path."
     }
   },
   "freshness": {
@@ -742,6 +743,9 @@
     "browserJobs": "e2e|browser",
     "logNotes": []
   },
+  "mainWorkflows": [
+    "native.yml"
+  ],
   "maintenance": {
     "enabled": true,
     "reviewDays": 7,

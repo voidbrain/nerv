@@ -1,0 +1,46 @@
+{
+  "version": 1,
+  "id": "F-196-T05",
+  "parent": "F-196",
+  "title": "Agent visual check: the Workshop with the Coordinator unreachable, and on a first load",
+  "goal": "Agent visual check: the Workshop with the Coordinator unreachable, and on a first load",
+  "status": "planned",
+  "acceptance": [
+    "A development NERV (temporary data folder, never the live service) is pointed at an index that stops answering after one good read: screenshots at 1440 px and 390 px, English and Italian, show every view kept, the one line \"Showing the index as of … the Coordinator cannot be reached … Retrying.\" on top, PR-making actions waiting and local changes still on; a first load shows bx-skeleton, a later refresh bx-spinner beside the snapshot time; when the index answers again the line goes; screenshot paths and what each shows recorded in the record, a mismatch recorded as a B- record"
+  ],
+  "dependsOn": [
+    "F-196-T01",
+    "F-196-T02",
+    "F-196-T03"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-15 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-15",
+    "agentHours": 1
+  },
+  "category": "evaluation",
+  "prs": [
+    {
+      "pr": 1734,
+      "note": "recorded"
+    }
+  ],
+  "areas": [
+    "backlog-integration"
+  ]
+}

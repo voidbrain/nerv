@@ -67,6 +67,11 @@ describe('F-090-T11 coding job view data', () => {
     assert.ok(loc);
     const view = readCodingJobView(loc, fakeGh(calls));
     assert.equal(view.branch, `coding/${jobId}`);
+    // F-191-T19: the commit the view's diff describes, which the Open PR card approves.
+    assert.equal(
+      view.head,
+      execFileSync('git', ['-C', loc.worktreePath, 'rev-parse', 'HEAD'], { encoding: 'utf8' }).trim(),
+    );
     assert.deepEqual(view.pr, { number: 42, state: 'OPEN', url: 'https://github.invalid/o/r/pull/42' });
     assert.deepEqual(view.checks, [{ name: 'test', status: 'COMPLETED', conclusion: 'SUCCESS' }]);
     assert.deepEqual(view.comments, [

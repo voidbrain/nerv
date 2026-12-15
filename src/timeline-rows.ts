@@ -24,6 +24,8 @@ export interface TimelineBar {
   group: string;
   groupLabel: string;
   colorKey?: string;
+  /** F-170-T36: the area's colour token on the cards (`areaTokens`, B-213), drawn by bx-gantt instead of its slot. */
+  colorToken?: string;
   icon?: string;
   short: string;
   detail: string;
@@ -57,6 +59,8 @@ export interface TimelineInput {
   /** The steps shown (their hours, status and area). */
   nodes: readonly WorkGraphNode[];
   rows: TimelineRows;
+  /** F-170-T36: each area ID's token, as the cards take it (`areaTokens` over the whole graph). */
+  areaTokens: ReadonlyMap<string, string>;
   words: TimelineWords;
   /** An area's display name; its slug when unknown. */
   areaTitle: (repo: string, area: string) => string;
@@ -86,6 +90,10 @@ export function timelineBars(input: TimelineInput): TimelineBar[] {
   const byId = new Map(nodes.map((n) => [n.id, n]));
   // Rows by area ID: bx-gantt colours a row by its key, and an area ID has one colour in every project (B-213).
   const ref = (n: { area: string }) => n.area;
+  const colour = (area: string) => {
+    const colorToken = input.areaTokens.get(area);
+    return colorToken ? { colorToken } : {};
+  };
   // An area's steps merged and waiting for verification (implemented, or open with 0 hours left): a mark on its row,
   // never a bar, so the row starts at its first step with work left (owner 2026-12-08).
   const verify = new Map<string, number>();
@@ -143,6 +151,7 @@ export function timelineBars(input: TimelineInput): TimelineBar[] {
         label: i.title,
         ...group,
         colorKey: n.area,
+        ...colour(n.area),
         ...(icon ? { icon } : {}),
         short: n.stepId,
         detail: `${n.stepId} · ${i.title} · ${who} · ${input.when(i.start)} → ${lands} · ${hoursText(stepHours(n))}${i.critical ? ' · ' + w.critical : ''}`,
@@ -184,6 +193,7 @@ export function timelineBars(input: TimelineInput): TimelineBar[] {
         group: k,
         groupLabel: `${name} · ${w.closed}`,
         colorKey: c.area,
+        ...colour(c.area),
         ...(icon ? { icon } : {}),
         short: w.closed,
         detail: `${name} · ${w.closed} ${input.day(c.to)}`,
