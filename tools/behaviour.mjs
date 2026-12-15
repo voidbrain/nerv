@@ -46,12 +46,20 @@ import { samplesRoot } from './friction.mjs';
 // ------------------------------------------------------------------------------------------------- fixture helpers
 
 const gitEnv = { ...process.env, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' };
+// B-188: past Node's 1 MiB default; a read that still overflows fails, never reads as missing
 export const git = (cwd, ...args) =>
-  execFileSync('git', args, { cwd, env: gitEnv, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
+  execFileSync('git', args, {
+    cwd,
+    env: gitEnv,
+    encoding: 'utf8',
+    stdio: ['ignore', 'pipe', 'pipe'],
+    maxBuffer: 256 * 1024 * 1024,
+  }).trim();
 const tryGit = (cwd, ...args) => {
   try {
     return git(cwd, ...args);
-  } catch {
+  } catch (e) {
+    if (e.code === 'ENOBUFS') throw Error(`git ${args.join(' ')}: the output is over 256 MiB, too large to read`);
     return null;
   }
 };
@@ -700,8 +708,10 @@ function ruleSource(root, rulesRef) {
           env: gitEnv,
           encoding: 'utf8',
           stdio: ['ignore', 'pipe', 'ignore'],
+          maxBuffer: 256 * 1024 * 1024, // B-188
         });
-      } catch {
+      } catch (e) {
+        if (e.code === 'ENOBUFS') throw Error(`${commit}:${p} is over 256 MiB, too large to read`);
         return null;
       }
     },
