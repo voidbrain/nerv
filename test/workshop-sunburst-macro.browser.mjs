@@ -108,6 +108,9 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           assert.deepEqual(
             await evaluate(
               axeRun('[data-testid="li-charts"]', {
+                // The Summary tab draws every chart: the same accepted SVG text as test/workshop-summary.browser.mjs.
+                'bx-donut-chart svg': 'measured by textContrast in test/work-graph.browser.mjs',
+                'bx-stacked-bar-chart svg': 'measured by textContrast in test/work-graph.browser.mjs',
                 'bx-sunburst-chart svg': 'measured by textContrast in test/work-graph.browser.mjs',
               }),
             ),

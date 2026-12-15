@@ -118,7 +118,12 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
             `${draft}.then((d) => d?.positions.areas['alpha:core']?.join() === 'alpha:F-003-T01,alpha:F-001-T01,alpha:F-001-T02')`,
             10000,
           );
-          assert.equal(await evaluate(`${moveButton('r:alpha:core:F-001', 'later')}.disabled`), true, 'last record');
+          // Bricks' icon button is soft-disabled: aria-disabled, so it stays focusable.
+          assert.equal(
+            await evaluate(`${moveButton('r:alpha:core:F-001', 'later')}.getAttribute('aria-disabled')`),
+            'true',
+            'last record',
+          );
           // Dragging a record row onto the one above moves it there, as the buttons do.
           await evaluate(`(() => {
           const row = (k) => document.querySelector('[data-testid="wg-tree-group"][data-key="' + k + '"]').closest('li');
