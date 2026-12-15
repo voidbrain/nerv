@@ -936,6 +936,9 @@ Merge train #1622: #1616, #1617, #1581, #1618, merged together from main and tes
 
 Merge train #1635: #1624, #1621, #1627, merged together from main and tested by one CI run; each PR keeps its own merge commit and its own record names.
 
+## 2026-12-14 — step categories (🦺 Harness:F-127-T03)
+
+[#1640](https://github.com/voidbrain/nerv/pull/1640), records only: every step names its category, from `work-items.mjs categories` and the owner's answer of 2026-12-14 (only the rows without a proposal named); `workItems.categoryRequired: true` records the project as migrated. 371 open steps: 289 code, 61 owner-check, 10 docs, 10 evaluation, 1 night-run. 904 verified and closed steps: 807 code, 64 owner-check, 23 evaluation, 10 docs.
 ## 2026-12-14 — merge train #1638
 
 Merge train #1638: #1620, #1623, #1630, merged together from main and tested by one CI run; each PR keeps its own merge commit and its own record names.
@@ -955,3 +958,23 @@ Merge train #1656: #1632, #1636, #1646, merged together from main and tested by 
 ## 2026-12-14 — merge train #1664
 
 Merge train #1664: #1643, #1645, merged together from main and tested by one CI run; each PR keeps its own merge commit and its own record names.
+
+## 2026-12-14 — merge train #1698
+
+Merge train #1698: #1652, #1660, merged together from main and tested by one CI run; each PR keeps its own merge commit and its own record names.
+
+## 2026-12-14 — merge train #1711
+
+Merge train #1711: #1669, #1671, merged together from main and tested by one CI run; each PR keeps its own merge commit and its own record names.
+
+## 2026-12-14 — merge train #1716
+
+Merge train #1716: #1677, #1715, #1705, #1704, merged together from main and tested by one CI run; each PR keeps its own merge commit and its own record names.
+
+## 2026-12-14 — merge train #1717
+
+Merge train #1717: #1602, #1702, #1699, #1696, #1687, merged together from main and tested by one CI run; each PR keeps its own merge commit and its own record names.
+
+## 2026-12-15 — merge train #1718
+
+Merge train #1718: #1665, #1633, merged together from main and tested by one CI run; each PR keeps its own merge commit and its own record names.

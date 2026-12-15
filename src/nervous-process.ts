@@ -52,6 +52,18 @@ if (process.argv.includes('--browser-cdp-test') && underTestRunner()) {
 // F-092-T05: only the service drives the desktop (macOS credits Accessibility to this node); under the test runner the
 // live control refuses, so no test moves the mouse.
 store.desktop = liveDesktopControl();
+// F-185-T04: before any job begins, a coding job whose runner (a nervous process before this one) is gone becomes
+// uncertain, and the queue jobs and grants it ran under are interrupted (docs/design/F-185-T04.md, item 10).
+await step('recovering interrupted jobs');
+store.recoverQueues();
+// F-185-T04: under the test runner only, a test's Runtime runs a fake coding agent that writes each start to a file.
+const codingAgentLog = process.argv.find((arg) => arg.startsWith('--coding-agent-log='))?.slice(19);
+if (codingAgentLog && underTestRunner()) {
+  store.codingAgentRunner = (agent, model) => async (worktree, prompt) => {
+    appendFileSync(codingAgentLog, `${JSON.stringify({ agent, model: model ?? null, worktree, prompt })}\n`);
+    return { testPassed: true, testSummary: 'fake agent', tokens: 0, costUsd: 0 };
+  };
+}
 // F-191-T07: landings a stopped service left running wait again and run (only the service lands, never a CLI process).
 store.lander?.resume();
 // F-016-T16: a standby, fenced or lease-expired base runs no coordinator tick (the authority check refuses it),
@@ -156,6 +168,8 @@ process.on('message', (value: unknown) => {
         return store.codingJobs?.list() ?? [];
       case 'coding.output':
         return store.codingJobs?.output(params.jobId as string, params.after as number) ?? null;
+      case 'queue.startStep':
+        return store.queueStartStep(params as unknown as import('./queue-start.ts').StartStepParams);
       case 'coding.modelLeases':
         // F-090-T14: local model slots held by running coding jobs, for the brain's per-model budget.
         return store.codingJobs?.modelLeases() ?? {};
