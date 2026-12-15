@@ -170,6 +170,8 @@ export function parseQueueRuns(value: unknown): QueueRun[] {
 export interface RunSettings {
   queues?: number;
   runs?: readonly QueueRun[];
+  /** F-185-T24: the queues running now that the owner paused from their ⋯ menu. */
+  paused?: readonly number[];
 }
 
 /** A queue added: one that starts now joins the queues in parallel at once; a later one waits as a planned queue. */
@@ -201,6 +203,84 @@ export function removeLaterRun<S extends RunSettings>(settings: S, now: number, 
   if (!Number.isInteger(index) || index < 0 || index >= later.length) throw new Error('index names no later queue.');
   const gone = later[index];
   return { ...settings, runs: (settings.runs ?? []).filter((r) => r !== gone) };
+}
+
+/** F-185-T24: the saved paused queues, checked: different queue numbers from 1 to {@link MAX_QUEUES}. */
+export function parsePaused(value: unknown): number[] {
+  if (
+    !Array.isArray(value) ||
+    new Set(value).size !== value.length ||
+    value.some((q) => !Number.isInteger(q) || q < 1 || q > MAX_QUEUES)
+  )
+    throw new Error(`paused lists different queue numbers from 1 to ${MAX_QUEUES}.`);
+  return value as number[];
+}
+
+/** F-185-T24: the run a queue was added with (running now or set for later), null for a queue with none. */
+function queueRun(settings: RunSettings, queue: number, now: number): QueueRun | null {
+  return (
+    runRows(settings, now)
+      .flatMap((r) => r.agents)
+      .find((a) => a.queue === queue)?.run ?? null
+  );
+}
+
+/** F-185-T24: what a queue's ⋯ menu offers: set for later or not, its runner's models, paused, and Stop. */
+export interface QueueControls {
+  later: boolean;
+  /** Its runner's models; none for a queue with no run of its own (its runner is config `queueRunner`). */
+  models: readonly string[];
+  paused: boolean;
+  /** A later queue, or the last queue running now while another runs: stopping any other would renumber batches. */
+  stop: boolean;
+}
+
+export function queueControls(settings: RunSettings, queue: number, now: number): QueueControls {
+  const queues = settings.queues ?? 1;
+  const run = queueRun(settings, queue, now);
+  const later = queue > queues;
+  return {
+    later,
+    models: run ? runnerModels(run.runner) : [],
+    paused: (settings.paused ?? []).includes(queue),
+    stop: later || (queue === queues && queues > 1),
+  };
+}
+
+/** F-185-T24: a queue's model changed from its ⋯ menu; a model its runner does not offer is refused with the list. */
+export function changeQueueModel<S extends RunSettings>(settings: S, queue: number, model: string, now: number): S {
+  const run = queueRun(settings, queue, now);
+  if (!run) throw new Error(`queue ${queue} has no runner of its own: its runner is config queueRunner.`);
+  modelChoice(run.runner, [], model);
+  return { ...settings, runs: (settings.runs ?? []).map((r) => (r === run ? { ...r, model } : r)) };
+}
+
+/** F-185-T24: a queue running now paused or resumed: paused, its running job finishes and nothing new starts. */
+export function pauseQueue<S extends RunSettings>(settings: S, queue: number, on: boolean): S {
+  if (!Number.isInteger(queue) || queue < 1 || queue > (settings.queues ?? 1))
+    throw new Error(`queue ${queue} is not one that runs now.`);
+  const rest = (settings.paused ?? []).filter((q) => q !== queue);
+  const paused = on ? [...rest, queue].sort((a, b) => a - b) : rest;
+  const { paused: _, ...others } = settings;
+  return (paused.length ? { ...others, paused } : others) as S;
+}
+
+/**
+ * F-185-T24: a queue stopped from its ⋯ menu. A later queue leaves the river (its run removed); the last queue running
+ * now, while another runs, makes one queue fewer: its running job finishes (the supervisor drains it), its run and its
+ * pause go.
+ */
+export function stopQueue<S extends RunSettings>(settings: S, queue: number, now: number): S {
+  const queues = settings.queues ?? 1;
+  if (queue > queues) return removeLaterRun(settings, now, queue - queues - 1);
+  if (!queueControls(settings, queue, now).stop)
+    throw new Error('Only the last queue running now stops, while another runs: pause the others.');
+  const run = queueRun(settings, queue, now);
+  const out: S = { ...settings, queues: queues - 1, runs: (settings.runs ?? []).filter((r) => r !== run) };
+  const rest = (settings.paused ?? []).filter((q) => q !== queue);
+  if (rest.length) out.paused = rest;
+  else delete out.paused;
+  return out;
 }
 
 /** F-181-T17: one queue of a Run block row, with the run + Queue added for it, if any. */

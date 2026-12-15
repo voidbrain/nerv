@@ -1,18 +1,37 @@
 import { Component, computed, inject, output, signal } from '@angular/core';
-import { BxMenu, type MenuItem, type MenuPoint } from '@voidbrain/bricks/components';
+import {
+  BxButton,
+  BxDialog,
+  BxFormField,
+  BxMenu,
+  BxSelect,
+  type MenuItem,
+  type MenuPoint,
+  type SelectOption,
+} from '@voidbrain/bricks/components';
+import type { QueueControls } from '../../src/queue-runs.ts';
 import { Language } from './language.ts';
 
 /** What a queue head's ⋯ menu can do. */
-export type QueueAction = 'stack' | 'ask' | 'remove';
+export type QueueAction = 'stack' | 'ask' | 'remove' | 'model' | 'pause' | 'resume' | 'stop';
+
+/** A choice from the menu; `model` names the model picked in Change model…'s dialog. */
+export interface QueueChoice {
+  queue: string;
+  action: QueueAction;
+  model?: string;
+}
 
 /**
  * F-181-T39: a River queue head's ⋯ (the approved mock), a 🧱 Bricks bx-menu at the button. A queue running now offers
  * Stack or Unstack (the head's Stack) and Ask Misato (the Run block's link); a queue set for later offers Remove. The
- * River does the action.
+ * River does the action. F-185-T24: a queue + Queue added offers Change model… (a 🧱 Bricks bx-dialog with its
+ * runner's models), a queue running now Pause or Resume, and the last queue running now Stop (src/queue-runs.ts
+ * queueControls).
  */
 @Component({
   selector: 'nerv-queue-menu',
-  imports: [BxMenu],
+  imports: [BxButton, BxDialog, BxFormField, BxMenu, BxSelect],
   template: `
     <bx-menu
       data-testid="rv-queue-menu"
@@ -22,42 +41,97 @@ export type QueueAction = 'stack' | 'ask' | 'remove';
       [(open)]="open"
       (chosen)="pick($event)"
     />
+    <!-- Drawn only while open, as + Queue's form is. -->
+    @if (picking()) {
+      <bx-dialog
+        data-testid="rv-model-dialog"
+        [open]="picking()"
+        [heading]="t().rvModelHeading.replace('{queue}', queue())"
+        (closed)="picking.set(false)"
+      >
+        <form class="qm-form" (submit)="$event.preventDefault(); saveModel()">
+          <bx-form-field [label]="t().qfModel">
+            <bx-select data-testid="rv-model-select" [options]="modelOptions()" [(value)]="model" />
+          </bx-form-field>
+          <bx-button type="submit" size="sm" data-testid="rv-model-save">{{ t().rvModelSave }}</bx-button>
+        </form>
+      </bx-dialog>
+    }
   `,
   styles: `
     :host,
     bx-menu {
       display: contents;
     }
+    .qm-form {
+      display: grid;
+      gap: var(--bx-space-3);
+    }
   `,
 })
 export class QueueMenu {
-  readonly chosen = output<{ queue: string; action: QueueAction }>();
+  readonly chosen = output<QueueChoice>();
 
   protected readonly t = inject(Language).t;
   protected readonly open = signal(false);
   protected readonly point = signal<MenuPoint | null>(null);
   protected readonly queue = signal('');
   private readonly kind = signal<'later' | 'stacked' | 'folded'>('stacked');
+  /** Null for a what-if's preview queue: only Stack or Unstack and Ask Misato. */
+  private readonly controls = signal<QueueControls | null>(null);
+  protected readonly picking = signal(false);
+  protected readonly model = signal('default');
+  private current = 'default';
+
+  protected readonly modelOptions = computed<SelectOption[]>(() =>
+    (this.controls()?.models ?? []).map((m) => ({ value: m, label: m === 'default' ? this.t().qfDefault : m })),
+  );
 
   protected readonly items = computed<MenuItem[]>(() => {
     const t = this.t();
     const kind = this.kind();
-    if (kind === 'later') return [{ value: 'remove', label: t.rvRemoveQueue }];
+    const c = this.controls();
+    const model: MenuItem[] = c?.models.length ? [{ value: 'model', label: t.rvChangeModel }] : [];
+    if (kind === 'later') return [...model, { value: 'remove', label: t.rvRemoveQueue }];
+    const controls: MenuItem[] = c
+      ? [
+          ...model,
+          c.paused ? { value: 'resume', label: t.rvResume } : { value: 'pause', label: t.rvPause },
+          ...(c.stop ? [{ value: 'stop', label: t.rvStop }] : []),
+        ]
+      : [];
     return [
       { value: 'stack', label: kind === 'stacked' ? t.rvUnstack : t.rvStack },
+      ...controls,
       { value: 'ask', label: t.rvAskMisato },
     ];
   });
 
   protected pick(value: string): void {
-    if (value === 'stack' || value === 'ask' || value === 'remove')
-      this.chosen.emit({ queue: this.queue(), action: value });
+    if (value === 'model') {
+      this.model.set(this.current);
+      this.picking.set(true);
+    } else this.chosen.emit({ queue: this.queue(), action: value as QueueAction });
   }
 
-  /** Opens the menu of `queue` at a point in the viewport. */
-  openAt(queue: string, kind: 'later' | 'stacked' | 'folded', x: number, y: number): void {
+  protected saveModel(): void {
+    this.picking.set(false);
+    if (this.model() !== this.current) this.chosen.emit({ queue: this.queue(), action: 'model', model: this.model() });
+  }
+
+  /** Opens the menu of `queue` at a point in the viewport; `model` is the queue's model now. */
+  openAt(
+    queue: string,
+    kind: 'later' | 'stacked' | 'folded',
+    x: number,
+    y: number,
+    controls: QueueControls | null,
+    model: string,
+  ): void {
     this.queue.set(queue);
     this.kind.set(kind);
+    this.controls.set(controls);
+    this.current = model;
     this.point.set({ x, y });
     this.open.set(true);
   }

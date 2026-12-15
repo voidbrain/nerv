@@ -5,7 +5,7 @@
  */
 import type { DatabaseSync } from 'node:sqlite';
 import type { ForecastSettings } from './forecast.ts';
-import { parseQueueRuns } from './queue-runs.ts';
+import { parsePaused, parseQueueRuns } from './queue-runs.ts';
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
@@ -21,6 +21,7 @@ const KEYS = new Set([
   'holidays',
   'emptied',
   'runs',
+  'paused',
 ]);
 const inRange = (v: unknown, lo: number, hi: number) =>
   typeof v === 'number' && Number.isFinite(v) && v >= lo && v <= hi;
@@ -30,7 +31,7 @@ export function parseForecastSettings(value: unknown): Partial<ForecastSettings>
   const v = value as Record<string, unknown> | null;
   if (!v || typeof v !== 'object' || Array.isArray(v) || Object.keys(v).some((k) => !KEYS.has(k)))
     throw new Error(
-      'Forecast settings take queues, hoursPerDay, confirmed, times, off, weeklyOff, holidays, emptied and runs.',
+      'Forecast settings take queues, hoursPerDay, confirmed, times, off, weeklyOff, holidays, emptied, runs and paused.',
     );
   const out: Partial<ForecastSettings> = {};
   if (v.queues !== undefined) {
@@ -98,6 +99,8 @@ export function parseForecastSettings(value: unknown): Partial<ForecastSettings>
   }
   // F-185-T10: the queues added with their runner, model, start and length.
   if (v.runs !== undefined) out.runs = parseQueueRuns(v.runs);
+  // F-185-T24: the queues paused from their menu.
+  if (v.paused !== undefined) out.paused = parsePaused(v.paused);
   return out;
 }
 

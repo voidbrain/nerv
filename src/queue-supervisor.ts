@@ -36,7 +36,7 @@ export interface QueueSupervisorDeps {
   /** The service's database: the queue tables and the EVA receipts (the repository locks). */
   db: DatabaseSync;
   /** The saved forecast settings: `queues` is the number of queues that run (none saved: none run). */
-  settings(): { queues?: number; runs?: readonly QueueRun[] };
+  settings(): { queues?: number; runs?: readonly QueueRun[]; paused?: readonly number[] };
   /** The live index's work graph; null when it cannot be read. */
   nodes(): Promise<readonly WorkGraphNode[] | null>;
   /** config.json codingRepos ids. */
@@ -85,6 +85,8 @@ export interface QueueStatus {
 interface Health {
   stuck: RunFailure | null;
   until: string | null;
+  /** F-185-T24: paused from its menu. */
+  paused: boolean;
 }
 
 /** Below the ledger's 8192-byte cap on an action's arguments. */
@@ -102,6 +104,8 @@ const WORDS = {
     reconcile: 'waits for you to reconcile (nerv eva reconcile)',
     drains: 'drains after this step',
     above: 'above the queue count: resumes when it rises',
+    pausedDrains: 'paused: finishes this step, then starts nothing new',
+    paused: 'paused by you: Resume in its menu',
     done: (batch: number) => `batch ${batch} done: next batch's card`,
     index: 'the live index cannot be read',
     busy: (repo: string) => `repository ${repo} busy`,
@@ -133,6 +137,8 @@ const WORDS = {
     reconcile: 'aspetta che tu riconcili (nerv eva reconcile)',
     drains: 'si svuota dopo questo passo',
     above: 'oltre il numero di code: riprende quando sale',
+    pausedDrains: 'in pausa: finisce questo passo, poi non avvia altro',
+    paused: 'in pausa, da te: Riprendi nel suo menu',
     done: (batch: number) => `lotto ${batch} finito: carta del prossimo lotto`,
     index: "l'indice live non si legge",
     busy: (repo: string) => `repository ${repo} occupato`,
@@ -241,7 +247,7 @@ export class QueueSupervisor {
     for (const queue of [...queues].sort((a, b) => a - b)) {
       const st: QueueStatus = { queue, state: 'idle', batch: null, grant: null, job: null, wait: null, waiting: [] };
       out.push(st);
-      const health: Health = { stuck: null, until: null };
+      const health: Health = { stuck: null, until: null, paused: false };
       healths.set(st, health);
       const running = this.store.grants.running(queue);
       if (running) st.job = { step: running.step, jobId: running.jobId, runner: running.runner };
@@ -253,6 +259,12 @@ export class QueueSupervisor {
       st.batch = b.batch;
       const g = this.store.grants.get(queue, b.batch);
       st.grant = g?.state ?? null;
+      // F-185-T24: a paused queue drains like one above the count, and says it is paused.
+      if (queue <= count && settings.paused?.includes(queue)) {
+        health.paused = true;
+        st.wait = running ? this.words.pausedDrains : this.words.paused;
+        continue;
+      }
       if (queue > count) {
         // Draining: the running job finishes; nothing new starts until the count rises again.
         st.wait = running ? this.words.drains : g?.state === 'approved' ? this.words.above : null;
@@ -267,7 +279,7 @@ export class QueueSupervisor {
     }
     for (const [st, h] of healths)
       st.state = queueState({
-        paused: false,
+        paused: h.paused,
         stuck: h.stuck,
         running: st.job !== null,
         waits: h.until ? { until: h.until } : st.waiting.length ? { on: st.waiting.map((w) => w.on) } : null,

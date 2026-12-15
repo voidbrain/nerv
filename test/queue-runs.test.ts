@@ -27,6 +27,7 @@ import {
   pauseQueue,
   stopQueue,
   queueControls,
+  type RunSettings,
 } from '../src/queue-runs.ts';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -323,7 +324,7 @@ describe('F-185-T24 the queue menu: change the model, pause, resume, stop', () =
   const a = { runner: 'claude' as const, model: 'default', start: 'now' as const };
   const b = { runner: 'antigravity' as const, model: 'default', start: 'now' as const };
   const c = { runner: 'codex' as const, model: 'default', start: AT };
-  const settings = { queues: 2, hoursPerDay: 4, runs: [a, b, c] };
+  const settings: RunSettings & { hoursPerDay: number } = { queues: 2, hoursPerDay: 4, runs: [a, b, c] };
 
   it('changes the model of a queue running now or set for later, keeping every other run', () => {
     const out = changeQueueModel(settings, 2, 'gemini-4-neon-medium', now);
@@ -357,14 +358,24 @@ describe('F-185-T24 the queue menu: change the model, pause, resume, stop', () =
   });
 
   it('says which controls each queue offers', () => {
-    assert.deepEqual(queueControls(settings, 1, now), { later: false, models: runnerModels('claude'), paused: false, stop: false });
+    assert.deepEqual(queueControls(settings, 1, now), {
+      later: false,
+      models: runnerModels('claude'),
+      paused: false,
+      stop: false,
+    });
     assert.deepEqual(queueControls({ ...settings, paused: [2] }, 2, now), {
       later: false,
       models: runnerModels('antigravity'),
       paused: true,
       stop: true,
     });
-    assert.deepEqual(queueControls(settings, 3, now), { later: true, models: runnerModels('codex'), paused: false, stop: true });
+    assert.deepEqual(queueControls(settings, 3, now), {
+      later: true,
+      models: runnerModels('codex'),
+      paused: false,
+      stop: true,
+    });
     assert.deepEqual(queueControls({ queues: 2 }, 1, now).models, []);
   });
 

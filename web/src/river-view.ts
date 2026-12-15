@@ -66,12 +66,22 @@ import { AssignMenu } from './assign-menu.ts';
 import { PlanColumn } from './plan-column.ts';
 import { PositionsDraft } from './positions-draft.ts';
 import { ChatOpen } from './chat-open.ts';
-import { QueueMenu, type QueueAction } from './queue-menu.ts';
+import { QueueMenu, type QueueChoice } from './queue-menu.ts';
 import { QueueForm } from './queue-form.ts';
 import { RunBlock } from './run-block.ts';
 import { RiverTools } from './river-tools.ts';
 import { WorkshopViewsStore } from './workshop-views.ts';
-import { batchRunner, laterRuns, queueLetter, removeLaterRun, runLine, runRows } from '../../src/queue-runs.ts';
+import {
+  batchRunner,
+  changeQueueModel,
+  laterRuns,
+  pauseQueue,
+  queueControls,
+  queueLetter,
+  runLine,
+  runRows,
+  stopQueue,
+} from '../../src/queue-runs.ts';
 import { ownerFace, ownerKindWord } from '../../src/owner-kind.ts';
 import { prWaitText, type PrWait } from '../../src/queues.ts';
 
@@ -1284,16 +1294,42 @@ export class RiverView {
   private readonly chat = inject(ChatOpen);
   protected openQueueMenu(name: string, x: number, y: number): void {
     const later = !this.queueNames().includes(name);
-    this.queueMenu()?.openAt(name, later ? 'later' : this.shownNames().includes(name) ? 'stacked' : 'folded', x, y);
+    const queue = this.queueNumber(name);
+    const settings = this.runSettings();
+    const preview = !later && queue > settings.queues;
+    const model =
+      runRows(settings, this.now)
+        .flatMap((r) => r.agents)
+        .find((a) => a.queue === queue)?.run?.model ?? 'default';
+    this.queueMenu()?.openAt(
+      name,
+      later ? 'later' : this.shownNames().includes(name) ? 'stacked' : 'folded',
+      x,
+      y,
+      preview ? null : queueControls(settings, queue, this.now),
+      model,
+    );
   }
-  protected queueAction({ queue, action }: { queue: string; action: QueueAction }): void {
+  /**
+   * F-185-T24: a queue's number from its head's name: the queues in parallel (a what-if's preview queues after them),
+   * then those set for later, numbered as if no preview were drawn.
+   */
+  private queueNumber(name: string): number {
+    const i = this.riverQueues().findIndex((q) => (typeof q === 'string' ? q : q.name) === name);
+    return i < this.queueNames().length ? i + 1 : i + 1 - this.extra();
+  }
+  /** The saved settings with the queues in parallel the river draws (a what-if's extra agents left out). */
+  private runSettings() {
+    return { ...this.store.saved(), queues: this.settings().queues };
+  }
+  protected queueAction({ queue, action, model }: QueueChoice): void {
+    const n = this.queueNumber(queue);
     if (action === 'stack') this.stackToggle(queue);
     else if (action === 'ask') this.chat.open.set(true);
-    else {
-      const index = this.riverQueues().findIndex((q) => (typeof q === 'string' ? q : q.name) === queue);
-      const later = index - this.queueNames().length;
-      if (later >= 0) this.store.keep(removeLaterRun(this.store.saved(), this.now, later));
-    }
+    else if (action === 'model') this.store.keep(changeQueueModel(this.runSettings(), n, model!, this.now));
+    else if (action === 'pause' || action === 'resume')
+      this.store.keep(pauseQueue(this.runSettings(), n, action === 'pause'));
+    else this.store.keep(stopQueue(this.runSettings(), n, this.now));
   }
   protected showAll(on: boolean): void {
     this.keepFolds(on ? [] : this.queueNames().map((_, i) => i + 1));
