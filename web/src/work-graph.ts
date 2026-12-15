@@ -1364,7 +1364,7 @@ function readRiverLines(): boolean {
           </div>
           <h3 id="wg-panel-title" class="wg-detail-title">{{ sel.title }}</h3>
           @if (sel.ownerKind && sel.state !== 'done') {
-            <!-- F-208-T01: an owner step opens with what the problem is and what to do or decide. -->
+            <!-- An owner step opens with what the problem is and what to do or decide. -->
             <section class="wg-owner-brief" data-testid="wg-owner-brief" [attr.aria-label]="t().wgBrief">
               @if (recordProblem(); as problem) {
                 <p><span class="wg-recap-label">{{ t().wgBriefProblem }}</span> {{ problem }}</p>
@@ -1521,7 +1521,7 @@ function readRiverLines(): boolean {
           </dl>
           @if (acceptance().length) {
             <section class="wg-acceptance" data-testid="wg-acceptance" [attr.aria-label]="t().wgAcceptance">
-              <!-- F-208-T01: folded, closed by default; agents read it in the step file. -->
+              <!-- Folded, closed by default; agents read it in the step file. -->
               <bx-disclosure [summary]="t().wgAcceptance">
                 <ul>
                   @for (a of acceptance(); track $index) {
@@ -2891,7 +2891,7 @@ function readRiverLines(): boolean {
       border-radius: 6px;
       font-size: 0.85rem;
     }
-    /* F-208-T01: an owner step's problem and what to do or decide, on top. */
+    /* An owner step's problem and what to do or decide, on top. */
     .wg-owner-brief {
       display: grid;
       gap: 4px;
