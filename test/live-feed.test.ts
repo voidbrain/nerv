@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { computed } from '@angular/core';
 import { makeServer } from '../src/server.ts';
 import { Store } from '../src/store.ts';
-import { FALLBACK_POLL_MS, LiveFeed, MAX_BACKOFF_MS, type FeedTimers } from '../web/src/live-feed.ts';
+import { FALLBACK_POLL_MS, LiveFeed, MAX_BACKOFF_MS, STREAM_SAFETY_MS, type FeedTimers } from '../web/src/live-feed.ts';
 import { RequestError, Session, takeLoginCode, type SessionDeps } from '../web/src/session.ts';
 
 const noTimers: FeedTimers = { set: () => null, clear: () => {} };
@@ -133,17 +133,100 @@ test("B-300-T01: a page load reads each page once: the stream's first refresh do
     // The stream's first tick always says refresh (the client has no revision yet): wait past it and one more tick.
     await new Promise((done) => setTimeout(done, 1200));
     assert.deepEqual(pages(), once, 'one read of each page at load');
-    // A change still reads (B-300-T02 narrows it to the pages it touches).
+    // B-300-T02: a change reads only the pages whose answer changed.
     reads.clear();
     store.ledger.openSortie('owner', 'Neutral sortie', 'trusted');
     await until(() => feed.sorties().length === 1);
-    await new Promise((done) => setTimeout(done, 200));
-    assert.deepEqual(pages(), once, 'a change reads again');
+    await new Promise((done) => setTimeout(done, 1200));
+    assert.deepEqual(pages(), { '/api/sorties': 1 }, 'a new sortie reads the sorties page only');
+
+    reads.clear();
+    store.add('Neutral reminder', '2099-01-01T00:00:00Z');
+    await until(() => (feed.history()?.reminders.length ?? 0) === 1);
+    await new Promise((done) => setTimeout(done, 1200));
+    assert.deepEqual(pages(), { '/api/dashboard/history': 1 }, 'a reminder added reads the history page only');
+
+    reads.clear();
+    store.runAction(store.ledger.openSortie('owner', 'Neutral sortie two', 'trusted'), {
+      tool: 'reminders.add',
+      args: { title: 'Neutral waiting reminder', due: '2099-01-02T00:00:00Z' },
+      stage: 'prototype',
+    });
+    await until(() => feed.approvals().length === 1);
+    await new Promise((done) => setTimeout(done, 1200));
+    assert.deepEqual(
+      pages(),
+      { '/api/sorties': 1, '/api/approvals': 1 },
+      'a new approval card reads approvals, and sorties whose summary changed, only',
+    );
   } finally {
     feed.stop();
     server.closeAllConnections();
     server.close();
     store.close();
+  }
+});
+
+test('B-300-T02: partial refreshes never push back the full safety read; the fallback poll reads every page', async () => {
+  const reads: string[] = [];
+  let push: (text: string) => void = () => {};
+  let end: () => void = () => {};
+  const fetcher: typeof fetch = async (input) => {
+    const path = String(input);
+    if (path.startsWith('/api/dashboard/stream')) {
+      assert.match(path, /\?since=2026-11-25T00%3A00%3A00\.000Z$/, 'the stream is told the history page asked for');
+      const body = new ReadableStream<Uint8Array>({
+        start(c) {
+          push = (text) => c.enqueue(new TextEncoder().encode(text));
+          end = () => c.close();
+        },
+      });
+      return new Response(body, { status: 200 });
+    }
+    reads.push(path.split('?')[0]!);
+    const body = path.includes('history')
+      ? { delivered: 0, pending: 0, brief: null }
+      : path.includes('doctor')
+        ? {}
+        : [];
+    return new Response(JSON.stringify(body), { status: 200 });
+  };
+  const { timers, due } = manualTimers();
+  const { feed } = await feedWith(fetcher, timers);
+  const safety = () => [...due.entries()].filter(([, d]) => d.ms === STREAM_SAFETY_MS);
+  try {
+    feed.start();
+    await until(() => feed.mode() === 'stream' && reads.length === 4);
+    push(': connected\n\nevent: refresh\ndata: {"parts":["sorties","approvals","history","doctor"]}\n\n');
+    await settle();
+    assert.equal(reads.length, 4, 'the first refresh after the load reads nothing more');
+    const [timer] = safety();
+    assert.ok(timer, 'the safety read is due');
+    for (let i = 0; i < 3; i++) {
+      reads.length = 0;
+      push('event: refresh\ndata: {"parts":["approvals"]}\n\n');
+      await settle();
+      assert.deepEqual(reads, ['/api/approvals'], 'a partial refresh reads its page only');
+      assert.deepEqual(safety(), [timer], 'and leaves the safety read where it was');
+    }
+    reads.length = 0;
+    due.delete(timer[0]);
+    timer[1].run();
+    await settle();
+    assert.deepEqual(reads.sort(), ['/api/approvals', '/api/dashboard/history', '/api/doctor', '/api/sorties']);
+    assert.equal(safety().length, 1, 'a full read sets the next safety read');
+
+    end();
+    await until(() => feed.mode() === 'poll');
+    reads.length = 0;
+    const [poll] = [...due.entries()].filter(([, d]) => d.ms === FALLBACK_POLL_MS);
+    assert.ok(poll, 'the fallback poll is due');
+    due.delete(poll[0]);
+    poll[1].run();
+    await settle();
+    assert.deepEqual(reads.sort(), ['/api/approvals', '/api/dashboard/history', '/api/doctor', '/api/sorties']);
+  } finally {
+    feed.stop();
   }
 });
 
