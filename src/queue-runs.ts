@@ -174,7 +174,7 @@ function parseRun(value: unknown): QueueRun {
       new Set(steps).size !== steps.length ||
       steps.some((x) => typeof x !== 'string' || !STEP_ID.test(x))
     )
-      throw new QueueRunError('steps', `steps lists 1 to ${MAX_NAMED_STEPS} different step IDs, e.g. F-191-T15.`, {
+      throw new QueueRunError('steps', `steps lists 1 to ${MAX_NAMED_STEPS} different step IDs.`, {
         n: String(MAX_NAMED_STEPS),
       });
     run.steps = steps as string[];

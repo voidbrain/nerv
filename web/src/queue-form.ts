@@ -68,7 +68,7 @@ import { Language } from './language.ts';
             </bx-form-field>
           </div>
         }
-        <!-- F-185-T26: the steps it runs first, then the Workshop order. -->
+        <!-- The steps it runs first, then the Workshop order. -->
         <bx-form-field [label]="t().qfFirst">
           <bx-input data-testid="qf-first" [(value)]="first" />
         </bx-form-field>
