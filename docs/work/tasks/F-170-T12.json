@@ -7,6 +7,7 @@
   "status": "planned",
   "acceptance": [
     "Owner 2026-12-07 (Timeline screenshot): \"all items of the day starts at 00. make a day view\"",
+    "2026-12-14, owner check (chat): screenshots in PR #1650 approved (\"approve the rest\"). The look is approved; the step still lands with the PR.",
     "The forecast hands the Gantt instants: an agent step starts when its queue frees, your session at 19:00, a night run at 23:00",
     "The Day view opens on today with Previous, Today and Next; the selection is kept like the other view settings",
     "Unit tests for the instants; browser test of the Day view"
