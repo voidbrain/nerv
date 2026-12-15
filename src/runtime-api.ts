@@ -249,7 +249,10 @@ export interface StoreApi {
   /** F-185-T03: a runner proposed for steps from the Gauntlet coding pack; writes nothing. */
   suggestRunners?(
     input: unknown,
-  ): Promise<{ ok: true; runners: import('./step-runner.ts').RunnerSuggestion[] } | { ok: false; message: string }>;
+  ): Promise<
+    | { ok: true; runners: import('./step-runner.ts').RunnerSuggestion[]; passed: number; cases: number }
+    | { ok: false; message: string; noRuns?: true }
+  >;
   /** F-169-T07: checks a new record's project against its origin before the Orange card. */
   proposeNewRecord?(input: unknown): Promise<{ ok: true; id: string; title: string } | { ok: false; message: string }>;
   /** F-164-T27: checks an area edit with the coordinator's area-edit job against origin. */

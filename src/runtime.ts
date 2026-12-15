@@ -929,7 +929,9 @@ export class Runtime implements StoreApi {
         now: new Date().toISOString(),
       });
     } catch (e) {
-      return { ok: false, message: e instanceof Error ? e.message : String(e) };
+      const message = e instanceof Error ? e.message : String(e);
+      // F-185-T28: an install with no ledger yet has no Gauntlet runs: the menu item says so, disabled.
+      return /^No Gauntlet ledger at /.test(message) ? { ok: false, message, noRuns: true } : { ok: false, message };
     }
   }
   /** F-169-T07: checks a new record's project against its origin before the Orange card. */
@@ -1230,6 +1232,18 @@ export class Runtime implements StoreApi {
     this.updatePostpone = fn;
   }
   /** An owner notice into the inbox: every channel (Telegram, web push, dashboard) delivers it from there, once. */
+  /**
+   * F-135-T03: whether the part that delivers reminders lives: the nervous process answers its ping within 5 s and its
+   * scheduler finished a tick in the last minute. The Kaji heartbeat stops while it does not.
+   */
+  async deliveryAlive(): Promise<boolean> {
+    try {
+      const p = (await this.nervous.call('runtime.ping', {}, 5000)) as { tick?: unknown };
+      return typeof p.tick !== 'number' || Date.now() - p.tick < 60_000;
+    } catch {
+      return false;
+    }
+  }
   async notice(message: string, options: { beforeStop?: boolean } = {}): Promise<void> {
     // F-133 review: a notice written just before NERV stops goes to Telegram at once, not push first.
     await this.nervous.call('inbox.brief', { message, ...(options.beforeStop ? { beforeStop: true } : {}) });
