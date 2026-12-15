@@ -141,15 +141,7 @@ import { recapLine, stepRecap, type RecapWords, type StepRecap } from '../../src
 import { formatDate, startWhen, type FormattedDate } from '../../src/dates.ts';
 import { RUNNERS } from '../../src/queue-runs.ts';
 import { back, EMPTY_HISTORY, forward, visit, type PanelHistory } from '../../src/panel-history.ts';
-import {
-  forecast,
-  forecastSettings,
-  isoDay,
-  measuredSpeed,
-  ownerSessions,
-  SESSION_HOUR,
-  sureToStart,
-} from '../../src/forecast.ts';
+import { forecast, isoDay, ownerSessions, SESSION_HOUR, sureToStart } from '../../src/forecast.ts';
 
 /**
  * F-160-T02 & F-160-T04, F-164: plain SVG dependency graph laid out by queue order (SVG edges + native focusable HTML node
@@ -686,6 +678,8 @@ function readRiverLines(): boolean {
           [allNodes]="graph().nodes"
           [goal]="graph().goal"
           [repos]="graph().repos"
+          [areas]="areaList()"
+          [expanded]="views().expanded"
           [jobs]="jobs()"
           (stepOpen)="openKeepingFocus($event)"
         />
@@ -3793,23 +3787,13 @@ export class WorkGraphView {
    */
   private readonly forecastStore = inject(ForecastStore);
   private readonly forecastNow = Date.now();
-  private readonly forecastBasis = computed(() => {
-    const speed = measuredSpeed(
-      this.graph().nodes,
-      this.forecastNow,
-      this.forecastStore.queuesRan(),
-      this.forecastStore.landingHours(),
-      this.forecastStore.landingRepos(),
-    );
-    return { speed, settings: forecastSettings(speed, this.forecastStore.saved()) };
-  });
   protected readonly turnSessions = computed(() => {
-    const { speed, settings } = this.forecastBasis();
+    const { speed, settings } = this.forecastStore.plan(this.graph().nodes, this.forecastNow);
     return ownerSessions(forecast(this.filtered(), settings, speed, this.forecastNow), settings.confirmed);
   });
   /** F-164-T13: the forecast of the whole graph, for the selection's finish date (read only with a selection). */
   private readonly allForecast = computed(() => {
-    const { speed, settings } = this.forecastBasis();
+    const { speed, settings } = this.forecastStore.plan(this.graph().nodes, this.forecastNow);
     return forecast(this.graph().nodes, settings, speed, this.forecastNow);
   });
   /** F-170-T10: the hours of the owner's open steps with no kept session, for the Not scheduled filter. */
@@ -4746,14 +4730,7 @@ export class WorkGraphView {
   private readonly startOf = computed(() => {
     const nodes = this.graph().nodes;
     const now = Date.now();
-    const speed = measuredSpeed(
-      nodes,
-      now,
-      this.forecastStore.queuesRan(),
-      this.forecastStore.landingHours(),
-      this.forecastStore.landingRepos(),
-    );
-    const settings = forecastSettings(speed, this.forecastStore.saved());
+    const { speed, settings } = this.forecastStore.plan(nodes, now);
     const f = forecast(nodes, settings, speed, now);
     return { now, queues: settings.queues, forecast: f, starts: new Map(f.items.map((i) => [i.id, i.start])) };
   });

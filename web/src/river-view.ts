@@ -44,7 +44,7 @@ import {
 } from '../../src/batch-river.ts';
 import type { CodingJobSummary } from '../../src/coding-job-output.ts';
 import { dayLabel, formatDate, monthLabel, nearWhen } from '../../src/dates.ts';
-import { forecast, forecastSettings, isoDay, measuredSpeed, type Forecast } from '../../src/forecast.ts';
+import { forecast, isoDay, type Forecast } from '../../src/forecast.ts';
 import { whatIfMoves, type WhatIfMove, type WhatIfSide } from '../../src/river-what-if.ts';
 import type { LandingTrainView } from '../../src/landing-zone.ts';
 import type { QueueAgent } from '../../src/queue-store.ts';
@@ -310,8 +310,6 @@ function storedFlag(key: string): boolean {
             [repos]="repos()"
             [working]="working()"
             [today]="today"
-            [model]="settings().night?.model ?? ''"
-            [nightHours]="settings().night?.hours ?? 0"
             [canWiden]="!planOpen()"
             [wide]="planWide()"
             (wideChange)="keepPlanWide($event)"
@@ -899,15 +897,17 @@ export class RiverView {
     this.closePanel();
   }
 
-  protected readonly settings = computed(() =>
-    forecastSettings(measuredSpeed(this.nodes(), this.now), this.store.saved()),
-  );
+  /** F-170-T34: the Timeline's forecast plan: its measured speed, saved settings and provider allowances. */
+  private readonly forecastPlan = computed(() => this.store.plan(this.nodes(), this.now));
+  protected readonly settings = computed(() => this.forecastPlan().settings);
   protected readonly forecast = computed(() =>
-    forecast(this.nodes(), this.settings(), measuredSpeed(this.nodes(), this.now), this.now),
+    forecast(this.nodes(), this.settings(), this.forecastPlan().speed, this.now),
   );
   private readonly plan = computed(() => this.planFor(this.settings().queues, this.forecast()));
   private planFor(queues: number, fc: Forecast): RiverPlanBatch[] {
-    return riverPlan(this.nodes(), {
+    // F-170-T15: a step on a night queue (its batch or a draft) is in no day queue's planned batch.
+    const night = new Set(fc.items.filter((i) => i.night !== undefined).map((i) => i.id));
+    return riverPlan(night.size ? this.nodes().filter((n) => !night.has(n.id)) : this.nodes(), {
       queues,
       starts: new Map(fc.items.map((i) => [i.id, i.start])),
       current: this.kept(),
@@ -1322,7 +1322,7 @@ export class RiverView {
   private readonly whatIfPlan = computed(() => {
     if (this.extra() === 0) return null;
     const settings = { ...this.settings(), queues: this.settings().queues + this.extra() };
-    const fc = forecast(this.nodes(), settings, measuredSpeed(this.nodes(), this.now), this.now);
+    const fc = forecast(this.nodes(), settings, this.forecastPlan().speed, this.now);
     const plan = this.planFor(settings.queues, fc);
     const pool = riverPool(this.nodes(), plan, fc.items, this.now, this.positions().parked ?? [], this.zoom());
     return { fc, plan, pool };

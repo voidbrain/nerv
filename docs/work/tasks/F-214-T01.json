@@ -4,9 +4,10 @@
   "parent": "F-214",
   "title": "List every work_graph reader and the part it needs",
   "goal": "List every work_graph reader and the part it needs",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
-    "F-214-T01 lists every work_graph reader (River past zone, Graph, Done filters, Show done, agenda, forecast, charts) with the part it needs; F-214-T02 loads the open pages first and the done pages in the background, so views fill in as they arrive and no view loses data it shows"
+    "F-214-T01 lists every work_graph reader (River past zone, Graph, Done filters, Show done, agenda, forecast, charts) with the part it needs; F-214-T02 loads the open pages first and the done pages in the background, so views fill in as they arrive and no view loses data it shows",
+    "2026-12-14, closed (closing sweep): #1610 merged with every PR check green and no rerun or failed run on the final head; the PRs' files are still on main (3 test and 8 source files); main CI green on its first attempt in each of the last 30 runs since 2026-12-13 20:06"
   ],
   "dependsOn": [],
   "resources": [
@@ -24,10 +25,10 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "1 h agent",
-    "basis": "Estimated 2026-12-13 at agent speed. Not a measurement.",
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-13 at agent speed. Not a measurement. Closed 2026-12-14.",
     "reviewed": "2026-12-13",
-    "agentHours": 1
+    "agentHours": 0
   },
   "category": "research",
   "prs": [
