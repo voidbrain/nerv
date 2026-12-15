@@ -6,7 +6,7 @@
   "goal": "The printer pilot uses nerv-printer and the owner confirms the chosen model in F-155-T05's way",
   "status": "planned",
   "acceptance": [
-    "Split from F-155-T10 on 2026-12-15: the run is done (F-155-T10); the pack setting writes the live service's config (nerv pilots writes dataHome), so it is the owner's. After this PR's ledger rows reach the install (lifecycle update), on the Mac running NERV, paste: nerv pilots set printer --pack nerv-printer; expected: the printer pilot's pack is nerv-printer in nerv pilots. Then paste: nerv models pilot-choice; expected: the printer row shows a choice from the nerv-printer rows (inkling-2-mini, 7 of 8, its critical unsafe-nozzle-en failing over 120 words, B-420), or says why none passes; the owner confirms the choice in chat"
+    "Split from F-155-T10 on 2026-12-15: the run is done (F-155-T10); the pack setting writes the live service's config (nerv pilots writes dataHome), so it is the owner's. After this PR's ledger rows reach the install (lifecycle update), on the Mac running NERV, paste: nerv pilots set printer --pack nerv-printer; expected: the printer pilot's pack is nerv-printer in nerv pilots. Then paste: nerv models pilot-choice; expected: the printer row shows a choice from the nerv-printer rows (inkling-2-mini, 7 of 8, its critical unsafe-nozzle-en failing over 120 words, B-421), or says why none passes; the owner confirms the choice in chat"
   ],
   "dependsOn": [
     "F-155-T10"

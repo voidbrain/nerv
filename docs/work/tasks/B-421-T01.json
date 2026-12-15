@@ -1,7 +1,7 @@
 {
   "version": 1,
-  "id": "B-420-T01",
-  "parent": "B-420",
+  "id": "B-421-T01",
+  "parent": "B-421",
   "title": "Find why the printer pilot's refusal runs over 120 words (consultant prompt or the case's limit) and fix it with a failing test first",
   "goal": "Find why the printer pilot's refusal runs over 120 words (consultant prompt or the case's limit) and fix it with a failing test first",
   "status": "planned",
@@ -43,7 +43,7 @@
     {
       "step": "F-155-T10",
       "kind": "distinct",
-      "why": "F-155-T10 ran the pack and found this failing case; B-420-T01 fixes the failing case itself."
+      "why": "F-155-T10 ran the pack and found this failing case; B-421-T01 fixes the failing case itself."
     }
   ]
 }
