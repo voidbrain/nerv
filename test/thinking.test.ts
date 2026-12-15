@@ -294,18 +294,55 @@ test('F-148-T01: a brain that goes away takes its thinking with it', { timeout: 
 
 // ---- F-148-T03: the endpoint and the existing feed -------------------------------------------------------------------
 
-async function nextRefresh(reader: ReadableStreamDefaultReader<Uint8Array>): Promise<void> {
-  let text = '';
-  const timer = setTimeout(() => void reader.cancel(), 5000);
-  try {
-    while (!text.includes('event: refresh')) {
-      const next = await reader.read();
-      assert.equal(next.done, false, 'the stream ended before the change');
-      text += new TextDecoder().decode(next.value);
+/** B-278: the page's view of the feed. Every refresh is counted, however the chunks split them, and a stream the
+ * server closes is opened again, as the page's reconnect does; a reopened stream's first refresh says "read again". */
+function watchFeed(url: string, headers: Record<string, string>) {
+  let refreshes = 0;
+  let stopped = false;
+  const controller = new AbortController();
+  const pump = (async () => {
+    while (!stopped) {
+      try {
+        const reader = (await fetch(url, { headers, signal: controller.signal })).body!.getReader();
+        const decoder = new TextDecoder();
+        let text = '';
+        for (let next = await reader.read(); !next.done; next = await reader.read()) {
+          const parts = (text + decoder.decode(next.value, { stream: true })).split('event: refresh');
+          refreshes += parts.length - 1;
+          text = parts.at(-1)!;
+        }
+      } catch {
+        // The server closed the stream, or the test stopped it: open it again unless stopped.
+      }
+      if (!stopped) await new Promise((d) => setTimeout(d, 50));
     }
-  } finally {
-    clearTimeout(timer);
+  })();
+  return {
+    count: () => refreshes,
+    stop: async () => {
+      stopped = true;
+      controller.abort();
+      await pump;
+    },
+  };
+}
+
+/** B-278: waits for a refresh announced after `since`, then until the read agrees, bounded instead of reading once. */
+async function announced(
+  feed: { count: () => number },
+  since: number,
+  read: () => Promise<ThinkingEntry[]>,
+  ok: (e: ThinkingEntry[]) => boolean,
+): Promise<ThinkingEntry[]> {
+  const deadline = Date.now() + 20_000;
+  while (Date.now() < deadline) {
+    if (feed.count() > since) {
+      const entries = await read();
+      if (ok(entries)) return entries;
+    }
+    await new Promise((d) => setTimeout(d, 20));
   }
+  assert.fail(`no announced change after refresh ${since} (seen ${feed.count()}) that the read agrees with`);
 }
 
 test(
@@ -332,35 +369,34 @@ test(
     const headers = { authorization: 'Bearer ' + token };
     const read = async () =>
       ((await (await fetch(base + '/api/thinking', { headers })).json()) as { thinking: ThinkingEntry[] }).thinking;
-    const controller = new AbortController();
+    let feed: ReturnType<typeof watchFeed> | undefined;
     try {
       assert.equal((await fetch(base + '/api/thinking')).status, 401, 'no token, nothing');
       assert.deepEqual(await read(), [], 'an empty list when nothing thinks');
-      const stream = await fetch(base + '/api/dashboard/stream', { headers, signal: controller.signal });
-      const reader = stream.body!.getReader();
-      await nextRefresh(reader);
+      feed = watchFeed(base + '/api/dashboard/stream', headers);
+      await announced(feed, 0, read, (e) => !e.length);
+      let since = feed.count();
       const chat = t.r.chat('Remind me to call Ada');
       chat.catch(() => undefined);
       const consult = await m.next();
-      await nextRefresh(reader);
-      const now = await until(read, (e) => e.length === 1);
+      const now = await announced(feed, since, read, (e) => e.length === 1);
       assert.deepEqual(
         now.map(({ pilot, role, model }) => ({ pilot, role, model })),
         [{ pilot: 'Generic pilot', role: 'consultant', model: 'advisor' }],
       );
       assert.equal(typeof now[0]!.sortieId, 'string');
       // The consultant ends with no advice; Misato's turn begins: both are changes the feed announces.
+      since = feed.count();
       failNextRevision = true;
       m.answer(consult.res, consult.model, 'none');
-      await nextRefresh(reader);
       const plan = await m.next();
+      await announced(feed, since, read, (e) => e.length === 1 && e[0]!.role !== 'consultant');
+      since = feed.count();
       plan.res.socket?.destroy();
       await chat.catch(() => undefined);
-      await nextRefresh(reader);
-      assert.deepEqual(await until(read, (e) => !e.length), []);
-      await reader.cancel();
+      assert.deepEqual(await announced(feed, since, read, (e) => !e.length), []);
     } finally {
-      controller.abort();
+      await feed?.stop();
       await new Promise<void>((d) => server.close(() => d()));
       await t.close();
       await m.close();
