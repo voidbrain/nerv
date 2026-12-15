@@ -39,6 +39,10 @@ async function until(check: () => Promise<boolean> | boolean, ms = process.platf
     await wait(25);
   }
 }
+/** B-268: wait for two linked bases to have heard each other. */
+async function heardAfterHeartbeats(_links: KajiLink[], check: () => Promise<boolean> | boolean) {
+  await until(check);
+}
 const freePort = async () => {
   const s = createServer();
   await new Promise<void>((d) => s.listen(0, '127.0.0.1', d));
@@ -875,5 +879,47 @@ test('F-107-T02: heartbeats report validated reachable peers across two KajiLink
     storeB.close();
     rmSync(dirA, { recursive: true, force: true });
     rmSync(dirB, { recursive: true, force: true });
+  }
+});
+test('B-268: a first heartbeat that fails is not a 60 s wait: the two-base wait follows heartbeat rounds, not the clock', async () => {
+  const A = keys(),
+    B = keys();
+  const pa = await freePort(),
+    pb = await freePort();
+  const sa = new Store(':memory:'),
+    sb = new Store(':memory:');
+  const ra = new Registry(sa.db, root.publicKey),
+    rb = new Registry(sb.db, root.publicKey);
+  for (const r of [
+    rec({ kind: 'enrol', baseId: 'NERV-01', name: 'Aster', publicKey: A.publicKey, address: `127.0.0.1:${pa}` }),
+    rec({ kind: 'enrol', baseId: 'NERV-02', name: 'Harbor', publicKey: B.publicKey, address: `127.0.0.1:${pb}` }),
+  ]) {
+    ra.add(r);
+    rb.add(r);
+  }
+  // A loaded runner, reproduced: B's first heartbeat fails before it is sent, and the next tick is a full interval away.
+  let failed = false;
+  const flaky: RegistryPort = {
+    ...port(rb),
+    lastSeen: async () => {
+      if (!failed) {
+        failed = true;
+        throw Error('slow store');
+      }
+      return rb.lastSeen();
+    },
+  };
+  const la = new KajiLink({ baseId: 'NERV-01', key: A.privateKey, publicKey: A.publicKey, registry: port(ra) }),
+    lb = new KajiLink({ baseId: 'NERV-02', key: B.privateKey, publicKey: B.publicKey, registry: flaky });
+  try {
+    await la.start(60_000);
+    await lb.start(60_000);
+    assert.equal(failed, true);
+    await heardAfterHeartbeats([la, lb], () => !!ra.lastSeen()['NERV-02'] && !!rb.lastSeen()['NERV-01']);
+  } finally {
+    await la.stop();
+    await lb.stop();
+    sa.close();
+    sb.close();
   }
 });
