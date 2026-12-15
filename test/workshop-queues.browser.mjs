@@ -141,12 +141,13 @@ test(
         await evaluate(click('[data-testid="wg-view-timeline"] button'));
         await until(`!!document.querySelector('[data-testid="tl-rows"]')`, 10000);
         await evaluate(pick('[data-testid="tl-rows"]', 'queue'));
+        // F-170-T11: the left column shows the step ID (no project slug).
         await until(
-          `(document.querySelector('[data-testid="wg-timeline"] bx-gantt')?.textContent ?? '').includes('alpha:F-001-T02')`,
+          `(document.querySelector('[data-testid="wg-timeline"] bx-gantt')?.textContent ?? '').includes('F-001-T02')`,
           10000,
         );
         const gantt = await evaluate(`document.querySelector('[data-testid="wg-timeline"] bx-gantt').textContent`);
-        assert.doesNotMatch(gantt, /alpha:F-001-T01|beta:F-010-T01/, 'the filter holds in the Timeline');
+        assert.doesNotMatch(gantt, /F-001-T01|F-010-T01/, 'the filter holds in the Timeline');
         assert.match(gantt, /Queue \d/, 'a row per queue');
 
         // Italian: the filter and the mark in Italian words.

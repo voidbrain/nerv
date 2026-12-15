@@ -1,7 +1,7 @@
 // Is the backlog behind the default branch, are merged branches left over, does this branch change harness files or files
 // the impact map names, do declared evaluation dependencies have pending cases, is the last audit too old, and is the harness template newer? Prints what to do first (AGENTS: session start). Ordinary reminders are warnings; required maintenance and invalid/enforced audit evidence fail.
 // --github formats reminders for GitHub Actions.
-import { existsSync, readFileSync, readdirSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync, realpathSync } from 'node:fs';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { join } from 'node:path';
@@ -10,10 +10,16 @@ import { couplingsTouched, describe, plan } from './impact-map.mjs';
 const github = process.argv.includes('--github');
 // Quiet by default: findings, then one line for the maintenance evidence; --verbose prints its full JSON.
 const verbose = process.argv.includes('--verbose');
+// B-188: a long history passes Node's 1 MiB default; a read that still overflows fails, never reads as missing
 const git = (...args) => {
   try {
-    return execFileSync('git', args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
-  } catch {
+    return execFileSync('git', args, {
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'ignore'],
+      maxBuffer: 256 * 1024 * 1024,
+    }).trim();
+  } catch (e) {
+    if (e.code === 'ENOBUFS') throw Error(`git ${args.join(' ')}: the output is over 256 MiB, too large to read`);
     return null;
   }
 };
@@ -46,13 +52,19 @@ const branch =
 const tip = git('rev-parse', '--verify', '--quiet', `origin/${branch}`) ? `origin/${branch}` : branch;
 if (tip === branch) warn(`No origin/${branch}: comparing with the local ${branch}, which may be behind GitHub.`);
 
+// B-188: a merged-PR or run list passes Node's 1 MiB default; an overflow fails, never reads as "no PRs"
 const gh = (...args) => {
   try {
     return (
-      execFileSync('gh', args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], timeout: 15_000 }).trim() ||
-      null
+      execFileSync('gh', args, {
+        encoding: 'utf8',
+        stdio: ['ignore', 'pipe', 'ignore'],
+        timeout: 15_000,
+        maxBuffer: 256 * 1024 * 1024,
+      }).trim() || null
     );
-  } catch {
+  } catch (e) {
+    if (e.code === 'ENOBUFS') throw Error(`gh ${args.join(' ')}: the output is over 256 MiB, too large to read`);
     return null;
   }
 };
@@ -655,6 +667,63 @@ if (existsSync(new URL('../docs/ui-baseline.json', import.meta.url))) {
     process.exitCode = 1;
   }
 }
+
+// 4e. F-146-T01: workflows that run on the default branch after a merge or on a schedule (mainWorkflows in
+// .harness.json, file names). Listed when the last finished run there is red, or when none ran in the last day.
+const mainWorkflows = stamp.mainWorkflows;
+const mainListValid = Array.isArray(mainWorkflows) && mainWorkflows.every((w) => typeof w === 'string' && w.trim());
+if (mainWorkflows !== undefined && !mainListValid)
+  warn('mainWorkflows in .harness.json must be a list of workflow file names; ignored.');
+if (mainListValid) {
+  const now = new Date(process.env.FRESHNESS_TODAY ?? Date.now());
+  for (const workflow of mainWorkflows) {
+    const listed = gh(
+      'run',
+      'list',
+      '--workflow',
+      workflow,
+      '--branch',
+      branch,
+      '--limit',
+      '20',
+      '--json',
+      'status,conclusion,createdAt,url',
+    );
+    if (listed === null) {
+      warn(
+        `${workflow}'s runs on ${branch} could not be read (gh unavailable or no such workflow): check the name in mainWorkflows, then npm run ci:status.`,
+      );
+      continue;
+    }
+    const runs = JSON.parse(listed);
+    const done = runs.find((r) => r.status === 'completed');
+    if (done && !['success', 'skipped', 'neutral'].includes(done.conclusion))
+      warn(
+        `${workflow}'s last run on ${branch} failed (${done.createdAt}): read ${done.url}, then fix it or record why.`,
+      );
+    if (!runs.length || now - new Date(runs[0].createdAt) > 86_400_000)
+      warn(
+        `${workflow} has no run on ${branch} in the last day (last: ${runs[0]?.createdAt ?? 'none'}): check its trigger and its runs (gh run list --workflow ${workflow}).`,
+      );
+  }
+}
+
+// 4f. F-147-T03: the other worktrees that hold installs or build output (tools/worktree-sweep.mjs, when copied): idle
+// lanes filled a disk on 2026-12-15. The primary checkout and the one this runs in are not counted; no du here (it
+// took 11 s on 94 worktrees): the sweep gives the sizes.
+const sweepTool = new URL('./worktree-sweep.mjs', import.meta.url);
+if (existsSync(sweepTool))
+  try {
+    const { list } = await import(sweepTool);
+    const here = realpathSync(git('rev-parse', '--show-toplevel') ?? '.');
+    const held = list('.', { sizes: false }).filter((w) => !w.primary && w.path !== here && w.installs.length);
+    if (held.length)
+      warn(
+        `${held.length} other worktree(s) hold installs or build output: ${held.map((w) => w.path).join(', ')}. Their sizes, and freeing the idle ones: npm run worktree:sweep (a dry run), then npm run worktree:sweep -- --apply.`,
+      );
+  } catch (e) {
+    warn(`Worktree installs could not be listed: ${e.message}`);
+  }
 
 for (const i of infos) console.log(i);
 if (!notes.length && !infos.length && !errors.length)

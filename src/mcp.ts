@@ -442,9 +442,14 @@ export interface McpConnection {
   callTool(name: string, args: Record<string, unknown>): Promise<ToolResult>;
   close(): void;
 }
-/** The client for a configured server: stdio for a command, streamable HTTP for a URL (F-123). */
-export function connect(server: McpServer, timeoutMs?: number): McpConnection {
-  return isHttpServer(server) ? new McpHttpClient(server, timeoutMs) : new McpClient(server, timeoutMs);
+/**
+ * The client for a configured server: stdio for a command, streamable HTTP for a URL (F-123). F-229: `bearer` is the
+ * url server's token from NERV's private key store (src/mcp-token.ts), never from config.json.
+ */
+export function connect(server: McpServer, timeoutMs?: number, bearer?: string): McpConnection {
+  return isHttpServer(server)
+    ? new McpHttpClient(server, timeoutMs, undefined, bearer)
+    : new McpClient(server, timeoutMs);
 }
 
 const PROTOCOL = '2025-06-18';
@@ -516,11 +521,14 @@ export class McpHttpClient implements McpConnection {
   private readonly timeoutMs: number;
   /** A tool call may run hardware for longer than a listing takes. */
   private readonly callTimeoutMs: number;
-  constructor(server: McpHttpServer, timeoutMs = 10_000, callTimeoutMs = 110_000) {
+  /** F-229: sent as `Authorization: Bearer` on every request to this server, and only to it (redirects are refused). */
+  private readonly bearer?: string;
+  constructor(server: McpHttpServer, timeoutMs = 10_000, callTimeoutMs = 110_000, bearer?: string) {
     this.server = server;
     this.timeoutMs = timeoutMs;
     this.callTimeoutMs = callTimeoutMs;
     this.host = new URL(server.url).host;
+    this.bearer = bearer;
   }
   /**
    * B-243: `again` asks once more after a timeout. Only for the reads before a call (initialize, tools/list): a busy
@@ -539,6 +547,7 @@ export class McpHttpClient implements McpConnection {
           'accept': 'application/json, text/event-stream',
           ...(this.ready ? { 'mcp-protocol-version': PROTOCOL } : {}),
           ...(this.session ? { 'mcp-session-id': this.session } : {}),
+          ...(this.bearer ? { authorization: `Bearer ${this.bearer}` } : {}),
         },
         body: JSON.stringify(message),
       });
@@ -562,6 +571,13 @@ export class McpHttpClient implements McpConnection {
     const res = await this.post({ jsonrpc: '2.0', id, method, params }, timeoutMs, method !== 'tools/call');
     if (!res.ok) {
       await res.body?.cancel().catch(() => undefined);
+      // F-229: a server that wants a token says so in words that name the one command, never with the token itself.
+      if (res.status === 401)
+        throw new Error(
+          this.bearer
+            ? `MCP server ${this.host} refused the token NERV holds for ${this.server.id} (HTTP 401): set a new one with nerv tools token ${this.server.id}.`
+            : `MCP server ${this.host} needs a token (HTTP 401): set it with nerv tools token ${this.server.id}.`,
+        );
       throw new Error(
         `MCP server ${this.host} answered ${method} with HTTP ${res.status}${res.status === 404 ? ': is the path right (…/mcp)?' : ''}.`,
       );

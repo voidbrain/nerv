@@ -4,7 +4,7 @@
   "parent": "F-135",
   "title": "A hung main base stops its heartbeat too",
   "goal": "A main base whose process lives but whose event loop or scheduler is stuck stops sending heartbeats, so the watcher sees it",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "A test blocks the main base's scheduler or brain and shows heartbeats stop within the limit (failing first if they keep going)",
     "The heartbeat reports liveness of the part that delivers reminders, not only of the socket"
@@ -46,6 +46,10 @@
     {
       "pr": 1451,
       "note": "re-estimate 2026-12-10"
+    },
+    {
+      "pr": 1724,
+      "note": "recorded"
     }
   ],
   "areas": [

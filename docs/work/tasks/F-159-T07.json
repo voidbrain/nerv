@@ -1,0 +1,62 @@
+{
+  "version": 1,
+  "id": "F-159-T07",
+  "parent": "F-159",
+  "title": "Deliver Blueprints' bom_check inbox text to the owner's inbox",
+  "goal": "When a granted 🏗️ Blueprints bom_check finds parts missing, the owner gets one inbox item with what is missing; Blueprints itself sends nothing",
+  "status": "implemented",
+  "acceptance": [
+    "Design: blueprints F-002's 2026-12-14 note (bom_check stays read-only and returns the one inbox item's text; NERV delivers it); producer blueprints:F-002-T02",
+    "A granted call of bom_check on the server registered as blueprints (F-159-T06) whose structured answer has a non-empty string inbox adds one brief with that text (cut to the 4000-character inbox bound) before the action is finished; inbox null, a malformed answer or another server or tool delivers nothing; a brief that cannot be written makes the call an error the ledger records",
+    "A test across the join: NERV's McpClient against a stand-in Blueprints server answering test/fixtures/blueprints-bom-check-answer.json, a byte copy of Blueprints' test/fixtures/bom-check-answer.json",
+    "2026-12-15 (Queue RED, #1695): browser-extended failed on group F's time budget (B-403, fixed on main by #1701); merged main. Windows failed once in test/misato.test.ts F-098-T06 (fleet.chat outcome invalid): no file of this PR is on that path and it passes locally; left to the new run.",
+    "2026-12-15 (Queue RED, #1695): merged main; the inbox.notice RPC (nervous process, schema, allow list) sits beside main's alerts.ingest and alerts.reads."
+  ],
+  "dependsOn": [],
+  "resources": [
+    "src/blueprints-bom.ts",
+    "src/runtime-tools.ts",
+    "test/blueprints-bom.test.ts",
+    "test/fixtures/**",
+    "docs/work/records/F-159.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-14 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-14",
+    "agentHours": 1
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 1695,
+      "note": "implemented"
+    }
+  ],
+  "areas": [
+    "assistant-skills"
+  ],
+  "relates": [
+    {
+      "step": "F-159-T06",
+      "kind": "distinct",
+      "why": "F-159-T06 registers the Blueprints server and grants its read tools; F-159-T07 delivers bom_check's inbox text once a call is granted"
+    },
+    {
+      "step": "F-122-T02",
+      "kind": "distinct",
+      "why": "F-122-T02 polls Grover's alerts with quiet hours; F-159-T07 delivers one item a granted bom_check call returns"
+    }
+  ]
+}

@@ -63,7 +63,7 @@ const call = (id: number, name: string, args: unknown) => ({
 });
 
 describe('F-185-T08 queue MCP server', () => {
-  it('initializes, lists two tools with closed schemas and annotations, and answers ping', async () => {
+  it('initializes, lists the tools with closed schemas and annotations, and answers ping', async () => {
     const s = start();
     await s.send(init);
     assert.equal(s.reply(1).result.serverInfo.name, 'nerv-queue');
@@ -75,9 +75,10 @@ describe('F-185-T08 queue MCP server', () => {
       inputSchema: { additionalProperties: boolean; required?: string[] };
       annotations: Record<string, boolean>;
     }[];
+    // F-185-T15 (deliberate): queue_report joins the two tools.
     assert.deepEqual(
       tools.map((t) => t.name),
-      ['queue_batch', 'queue_progress'],
+      ['queue_batch', 'queue_progress', 'queue_report'],
     );
     assert.ok(tools.every((t) => t.inputSchema.additionalProperties === false));
     assert.equal(tools[0]!.annotations.readOnlyHint, true);
@@ -122,6 +123,50 @@ describe('F-185-T08 queue MCP server', () => {
     await s.send(call(2, 'queue_batch', {}));
     assert.match(s.reply(2).result.content[0].text, /cannot be counted \(gh failed: offline\)/);
     assert.equal(s.reply(2).result.structuredContent.prWait.why, 'gh failed: offline');
+    s.input.end();
+    await s.done;
+  });
+
+  it('F-185-T15: the closing sweep through queue_progress step "sweep", the report through queue_report', async () => {
+    const s = start();
+    await s.send(init);
+    const report = 'Landed: #12\nFailed: none\nWaiting on the owner: none\nNext batch: the rest';
+    // Before the steps are settled both are refused with the store's reason.
+    await s.send(call(2, 'queue_progress', { step: 'sweep', state: 'done', note: '#20' }));
+    assert.equal(s.reply(2).result.isError, true);
+    assert.match(s.reply(2).result.content[0].text, /the sweep comes after the batch's steps: 2 are open/);
+    await s.send(call(3, 'queue_report', { text: report }));
+    assert.match(s.reply(3).result.content[0].text, /the report comes after the batch's steps: 2 are open/);
+    await s.send(call(4, 'queue_progress', { step: steps[0], state: 'done', pr: 12 }));
+    await s.send(call(5, 'queue_progress', { step: steps[1], state: 'skipped', note: 'waits on a design' }));
+    const refusals: [string, unknown, RegExp][] = [
+      ['queue_progress', { step: 'sweep', state: 'done' }, /a done sweep names its PRs/],
+      ['queue_progress', { step: 'sweep', state: 'skipped' }, /a skipped sweep says why/],
+      ['queue_progress', { step: 'sweep', state: 'done', note: '#20', pr: 20 }, /a sweep takes no pr/],
+      ['queue_progress', { step: 'sweep', state: 'later', note: '#20' }, /a sweep is open, done or skipped/],
+      ['queue_report', {}, /A report is 1 to 8000 characters/],
+      ['queue_report', { text: '' }, /A report is 1 to 8000 characters/],
+      ['queue_report', { text: 'x'.repeat(8001) }, /A report is 1 to 8000 characters/],
+      ['queue_report', { text: 42 }, /A report is 1 to 8000 characters/],
+      ['queue_report', { text: 'Landed: #12' }, /missing Failed, Waiting on the owner, Next batch/],
+      ['queue_report', { text: report, queue: 2 }, /queue is not an argument of queue_report/],
+    ];
+    let id = 10;
+    for (const [tool, args, why] of refusals) {
+      await s.send(call(id, tool, args));
+      assert.equal(s.reply(id).result.isError, true, JSON.stringify(args));
+      assert.match(s.reply(id).result.content[0].text, why);
+      id++;
+    }
+    assert.equal(new QueueStore(s.db).closing(1)?.sweep ?? 'open', 'open');
+    await s.send(call(30, 'queue_progress', { step: 'sweep', state: 'done', note: '#20' }));
+    assert.equal(s.reply(30).result.isError, undefined);
+    assert.match(s.reply(30).result.content[0].text, /Closing sweep: done · #20/);
+    await s.send(call(31, 'queue_report', { text: report }));
+    assert.match(s.reply(31).result.content[0].text, /Report: Landed: #12/);
+    assert.equal(s.reply(31).result.structuredContent.closing.report, report);
+    const closing = new QueueStore(s.db).closing(1)!;
+    assert.deepEqual([closing.sweep, closing.note, closing.report], ['done', '#20', report]);
     s.input.end();
     await s.done;
   });

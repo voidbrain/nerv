@@ -1,0 +1,44 @@
+{
+  "version": 1,
+  "id": "F-235-T04",
+  "parent": "F-235",
+  "title": "Workshop treemap on bx-work-graph",
+  "goal": "Workshop treemap on bx-work-graph",
+  "status": "planned",
+  "acceptance": [
+    "The treemap draws through bx-work-graph (treemapColorBy category, treemapSizeBy hours or steps); its browser suites pass"
+  ],
+  "dependsOn": [
+    "F-235-T03"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "4 h agent",
+    "basis": "Estimated 2026-12-15 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-15",
+    "agentHours": 4
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 1734,
+      "note": "recorded"
+    }
+  ],
+  "areas": [
+    "workshop-and-planning"
+  ]
+}

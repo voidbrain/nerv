@@ -9,6 +9,7 @@ import { macServiceHost } from './node-lifecycle-mac.ts';
 import { windowsServiceHost } from './node-lifecycle-windows.ts';
 import { lifecycleGit, nervUpdate } from './nerv-update.ts';
 import { writeUpdaterResult } from './updater-result.ts';
+import { readConfig } from './config.ts';
 import { markUpdaterFailed, markUpdaterRunning, markUpdaterStep } from './updater-status.ts';
 import { drainingLine } from './update-drain.ts';
 
@@ -82,6 +83,7 @@ export async function updateCommand(args: string[], home: string): Promise<void>
       host,
       git: lifecycleGit,
       writeResult: (result) => writeUpdaterResult(home, result),
+      language: readConfig(home).language === 'it' ? 'it' : 'en',
       // F-226: the Health page shows the run and, while it drains, which jobs it waits for.
       onStart: (started) => markUpdaterRunning(home, (run = started)),
       onDrainWait: (wait) => {
