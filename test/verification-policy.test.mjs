@@ -197,3 +197,46 @@ test('B-240: a scoped run for any web/src or src group runs the no-backlog-ID gu
   assert.equal(web.full, false);
   assert.ok(selectedTests(config, web.groups, web.files).includes('test/user-text-ids.test.ts'));
 });
+
+// B-416: validate ran the whole suite with coverage and every other check in one job, and a slow runner pushed it past
+// its 20-minute limit. The suite now has its own job; the required check validate waits on both halves.
+test('B-416: the suite with coverage runs in its own job and the required validate check passes only when both halves did', () => {
+  const job = (name) => {
+    const start = workflow.indexOf('\n  ' + name + ':\n');
+    assert.ok(start >= 0, name + ' job');
+    const next = workflow.slice(start + 1).search(/\n {2}[a-z-]+:\n/);
+    return workflow.slice(start, next < 0 ? undefined : start + 2 + next);
+  };
+  const tests = job('tests'),
+    checks = job('checks'),
+    validate = job('validate');
+  assert.match(tests, /run: npm run test:coverage/);
+  assert.match(tests, /coverage-table\.mjs --check/);
+  assert.match(tests, /timeout-minutes: 20/);
+  assert.doesNotMatch(checks, /test:coverage|selected-tests|coverage-table/);
+  assert.match(checks, /run: npm run test:browser/);
+  assert.match(validate, /needs: \[plan, checks, tests\]/);
+  assert.match(validate, /if: always\(\)/);
+  const script = /run: \|\n((?: {10}.*\n)+)/.exec(validate);
+  assert.ok(script, 'validate checks the results in a script');
+  const passes = (env) => {
+    try {
+      execFileSync('bash', ['-e', '-c', script[1]], { env: { ...process.env, ...env }, stdio: 'ignore' });
+      return true;
+    } catch {
+      return false;
+    }
+  };
+  const ok = { PLAN: 'success', CHECKS: 'success', TESTS: 'success', NODE_WORK: 'true' };
+  assert.equal(passes(ok), true);
+  assert.equal(passes({ ...ok, TESTS: 'skipped', NODE_WORK: 'false' }), true, 'no Node work: the suite is skipped');
+  for (const bad of [
+    { TESTS: 'skipped' },
+    { TESTS: 'failure' },
+    { TESTS: 'cancelled' },
+    { CHECKS: 'failure' },
+    { CHECKS: 'skipped' },
+    { PLAN: 'failure' },
+  ])
+    assert.equal(passes({ ...ok, ...bad }), false, JSON.stringify(bad));
+});
