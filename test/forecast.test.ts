@@ -12,6 +12,7 @@ import {
   forecastSettings,
   goalLanding,
   isoDay,
+  landingReason,
   measuredSpeed,
   openPrWork,
   ownerSessions,
@@ -757,4 +758,51 @@ test("F-170-T32: owner's queues add no room for the other steps; one with no ope
   assert.equal(by['alpha:C']!.queue, 2, 'C runs on the row it was dragged to');
   assert.equal(by['alpha:B']!.queue, 1, 'B, in no owner queue, stays within the queues set');
   assert.equal(by['alpha:B']!.start, by['alpha:A']!.end);
+});
+
+test('F-170-T18: a chain of prerequisites sets the last landing: one more queue lands the same day', () => {
+  // A → B → C, 4 h each, at 8 h a day: no queue can start B or C earlier.
+  const nodes = [
+    node('A', { placement: 1 }),
+    node('B', { placement: 2, dependsOn: ['alpha:A'] }),
+    node('C', { placement: 3, dependsOn: ['alpha:B'] }),
+  ];
+  const settings = { queues: 2, hoursPerDay: 8 };
+  const r = landingReason(nodes, settings, flat, now)!;
+  assert.equal(r.kind, 'chain');
+  assert.equal(r.queues, 3, 'what one more queue would do');
+  assert.equal(r.more, forecast(nodes, settings, flat, now).last, 'the same last landing with 3 queues');
+  assert.deepEqual(r.kind === 'chain' && r.chain, ['alpha:A', 'alpha:B', 'alpha:C']);
+  assert.equal(r.kind === 'chain' && r.hours, 12);
+});
+
+test("F-170-T18: the owner's sessions set the last landing: the evenings their steps need", () => {
+  // Three 30-minute checks take three evenings; the agent step is done long before the last one.
+  const owner = { ownerKind: 'check' as const, agentHours: 0, ownerHours: 0.5 };
+  const nodes = [
+    node('A', { placement: 1 }),
+    node('O1', { placement: 2, ...owner }),
+    node('O2', { placement: 3, ...owner }),
+    node('O3', { placement: 4, ...owner }),
+  ];
+  const settings = { queues: 1, hoursPerDay: 8 };
+  const r = landingReason(nodes, settings, flat, now)!;
+  assert.equal(r.kind, 'sessions');
+  assert.equal(r.kind === 'sessions' && r.evenings, 3);
+  assert.equal(r.more, forecast(nodes, settings, flat, now).last, 'more queues cannot help');
+});
+
+test('F-170-T18: the queues set the last landing when one more queue brings it in', () => {
+  // Three independent 8 h steps on one queue: a second queue runs two side by side.
+  const nodes = [
+    node('A', { placement: 1, agentHours: 8 }),
+    node('B', { placement: 2, agentHours: 8 }),
+    node('C', { placement: 3, agentHours: 8 }),
+  ];
+  const settings = { queues: 1, hoursPerDay: 8 };
+  const r = landingReason(nodes, settings, flat, now)!;
+  assert.equal(r.kind, 'queues');
+  assert.equal(r.queues, 2);
+  assert.ok(r.more < forecast(nodes, settings, flat, now).last!, 'two queues land earlier');
+  assert.equal(landingReason([], settings, flat, now), null, 'nothing open: no reason');
 });

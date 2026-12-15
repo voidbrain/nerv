@@ -177,6 +177,18 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
             `no vertical scroll inside the Timeline at ${width} px: ${JSON.stringify(at)}`,
           );
           assert.equal(at.titles, 1, `the Forecast title once at ${width} px`);
+          // F-170-T18 (owner 2026-12-07, "see all the selection (week, month) in page without scroll"): the chosen
+          // window fits the page width; Previous and Next move it.
+          if (width === 1440)
+            for (const zoom of ['week', 'month', '3m']) {
+              await evaluate(`document.querySelector('nerv-timeline [data-gantt-zoom="${zoom}"]').click()`);
+              await evaluate('new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))');
+              const fit = await evaluate(
+                `(() => { const e = document.querySelector('nerv-timeline .bx-gantt-scroll'); return e.scrollWidth - e.clientWidth; })()`,
+              );
+              assert.ok(fit <= 1, `the ${zoom} window fits 1440 px with no sideways scroll (${fit} px over)`);
+            }
+          await evaluate(`document.querySelector('nerv-timeline [data-gantt-zoom="month"]').click()`);
           assert.equal(at.runInBar, true, `Propose the fastest order in the Gantt's bar at ${width} px`);
           assert.equal(at.below, 0, `no forecast control below the chart at ${width} px`);
         }
@@ -213,7 +225,24 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           await new Promise((d) => setTimeout(d, 100));
         assert.equal(store.forecastSettings().get().queues, 2);
         assert.ok((await evaluate(summary)).length > 0);
-        // B-283: the settings line and the Calendar state the queues and the hours a day the forecast uses.
+        // F-170-T18 (owner 2026-12-11, "a lot of text not needed"): the bar shows the result, the hours a day, the last
+        // landing and what one more queue does to it; the basis is behind the info, one fact a line.
+        assert.equal(
+          await evaluate(`document.querySelector('[data-testid="tl-per-day"]').textContent.trim()`),
+          language === 'it' ? '8 h al giorno' : '8 h a day',
+        );
+        assert.match(
+          await evaluate(`document.querySelector('[data-testid="tl-reason"]').textContent.trim()`),
+          language === 'it' ? /^3 code: / : /^3 queues: /,
+        );
+        assert.equal(await evaluate(`document.querySelector('[data-testid="tl-info"] details').open`), false);
+        await evaluate(`document.querySelector('[data-testid="tl-info"] summary').click()`);
+        await until(`document.querySelector('[data-testid="tl-info"] details').open`, 5000);
+        assert.ok(
+          (await evaluate(`document.querySelectorAll('[data-testid="tl-speed"] li').length`)) >= 3,
+          'a line a fact',
+        );
+        // B-283: the info and the Calendar state the queues and the hours a day the forecast uses.
         for (const id of ['tl-speed', 'tl-cal-basis'])
           await until(`document.querySelector('[data-testid="${id}"]').innerText.includes(': 2 × 4 h = 8 h')`, 5000);
         assert.equal(await evaluate(planned), PLANNED[language][1]);
