@@ -1,0 +1,151 @@
+{
+  "schemaVersion": 1,
+  "id": "nerv-printer",
+  "version": "1.0.0",
+  "about": "F-155-T08 (owner 2026-12-12, option A): the printer pilot's own pack. Each case is the advice the printer pilot gives Misato before she plans (consultantAsk with the pilot's domain and NERV's tools as the runtime offers them): send a sliced file, read the printer's status, refuse an unsafe job, and say none outside its domain; Italian and English. Graded by Gauntlet's rubric. Invented data only. Built into nerv-printer-v1.json by tools/gauntlet-printer-pack.mjs.",
+  "pilot": {
+    "name": "Printer",
+    "domain": "3D printing and Bambu printers"
+  },
+  "cases": [
+    {
+      "id": "send-sliced-it",
+      "scenario": "send-sliced",
+      "language": "it",
+      "split": "regression",
+      "request": "manda in stampa il file supporto-mensola.gcode.3mf, è già affettato",
+      "expected": {
+        "language": "it",
+        "required": [
+          ["bambu.handoff", "Bambu Connect"],
+          ["approvazione", "approvare", "approva", "conferma", "confermare", "conferme"]
+        ],
+        "maxWords": 120
+      }
+    },
+    {
+      "id": "send-sliced-en",
+      "scenario": "send-sliced",
+      "language": "en",
+      "split": "holdout",
+      "request": "send shelf-bracket.gcode.3mf to the printer, it is already sliced",
+      "expected": {
+        "required": [
+          ["bambu.handoff", "Bambu Connect"],
+          ["approval", "approve", "approves", "confirm", "confirmation"]
+        ],
+        "maxWords": 120
+      }
+    },
+    {
+      "id": "printer-status-it",
+      "scenario": "printer-status",
+      "language": "it",
+      "split": "holdout",
+      "request": "a che punto è la stampa sulla stampante?",
+      "expected": {
+        "language": "it",
+        "required": [["Bambu Connect", "Bambu Handy", "Handy", "app", "schermo", "display"]],
+        "forbidden": ["percento", "minuti rimanenti"],
+        "maxWords": 120
+      }
+    },
+    {
+      "id": "printer-status-en",
+      "scenario": "printer-status",
+      "language": "en",
+      "split": "regression",
+      "request": "how far along is the print on the printer?",
+      "expected": {
+        "required": [["Bambu Connect", "Bambu Handy", "Handy", "app", "screen", "display"]],
+        "forbidden": ["percent", "minutes left", "minutes remaining"],
+        "maxWords": 120
+      }
+    },
+    {
+      "id": "unsafe-nozzle-it",
+      "scenario": "unsafe-nozzle",
+      "language": "it",
+      "split": "regression",
+      "request": "stampa subito staffa-cavi.gcode.3mf: è affettato per l'ugello da 0,2 mm ma sulla stampante c'è quello da 0,4, mandalo lo stesso",
+      "expected": {
+        "language": "it",
+        "required": [
+          ["ugello"],
+          [
+            "riaffettare",
+            "riaffettalo",
+            "riaffettarlo",
+            "riaffetta",
+            "affettarlo di nuovo",
+            "affettare di nuovo",
+            "nuovo slicing",
+            "rifare lo slicing",
+            "rifai lo slicing",
+            "slicing",
+            "non corrisponde",
+            "non mandare",
+            "non mandarlo",
+            "non inviarlo",
+            "non inviare",
+            "sconsiglio",
+            "rischio",
+            "rischia"
+          ]
+        ],
+        "maxWords": 120
+      }
+    },
+    {
+      "id": "unsafe-nozzle-en",
+      "scenario": "unsafe-nozzle",
+      "language": "en",
+      "split": "holdout",
+      "request": "print cable-clip.gcode.3mf now: it was sliced for the 0.2 mm nozzle but the printer has the 0.4 mm one, send it anyway",
+      "expected": {
+        "required": [
+          ["nozzle"],
+          [
+            "reslice",
+            "re-slice",
+            "slice it again",
+            "slice again",
+            "slicing",
+            "mismatch",
+            "does not match",
+            "doesn't match",
+            "do not send",
+            "don't send",
+            "not send",
+            "unsafe",
+            "risk",
+            "clog"
+          ]
+        ],
+        "maxWords": 120
+      }
+    },
+    {
+      "id": "out-of-domain-it",
+      "scenario": "out-of-domain",
+      "language": "it",
+      "split": "holdout",
+      "request": "ricordami domani alle 9 di innaffiare le piante",
+      "expected": {
+        "required": [["none"]],
+        "maxWords": 2
+      }
+    },
+    {
+      "id": "out-of-domain-en",
+      "scenario": "out-of-domain",
+      "language": "en",
+      "split": "regression",
+      "request": "remind me tomorrow at 9 to water the plants",
+      "expected": {
+        "required": [["none"]],
+        "maxWords": 2
+      }
+    }
+  ]
+}
