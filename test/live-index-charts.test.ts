@@ -253,7 +253,9 @@ test('F-166-T29: with the history, a done step counts by its actual hours (else 
     { label: 'F-002', value: 4 },
   ]);
   assert.deepEqual(
-    hoursLeftTree(nodes, names, { breakdown: 'area', history: true })?.children?.[0]?.children?.[0]?.children,
+    // F-198-T02 (requirement changed on purpose): macro-area › project › area › record, one ring more.
+    hoursLeftTree(nodes, names, { breakdown: 'area', history: true })?.children?.[0]?.children?.[0]?.children?.[0]
+      ?.children,
     [
       { label: 'F-001', value: 3.5 },
       { label: 'F-002', value: 4 },
