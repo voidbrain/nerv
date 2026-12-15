@@ -13,6 +13,7 @@ import type { GrantState, QueueGrant, QueueJob } from './queue-grants.ts';
 import {
   afterRunFailure,
   classifyRunFailure,
+  describeFailure,
   queueState,
   quotaResetAt,
   type QueueState,
@@ -117,6 +118,7 @@ const WORDS = {
     failed: (why: string) => `start failed: ${why}`,
     tooLarge: "the card would be over 8 KB: shorten the owner's notes on its steps",
     resets: (at: string) => `waits for the provider's reset at ${at}`,
+    selfResume: (at: string) => `the job's own session resumes on its own at ${at}`,
     stuck: (letter: string, step: string, why: string) => `Queue ${letter} is stuck on ${step}: ${why}`,
     log: 'Last lines of the log:',
   },
@@ -147,6 +149,7 @@ const WORDS = {
     failed: (why: string) => `avvio fallito: ${why}`,
     tooLarge: 'la carta supererebbe 8 KB: accorcia le note del proprietario sui suoi passi',
     resets: (at: string) => `aspetta il ripristino del fornitore alle ${at}`,
+    selfResume: (at: string) => `la sessione del job riparte da sola alle ${at}`,
     stuck: (letter: string, step: string, why: string) => `La coda ${letter} è bloccata su ${step}: ${why}`,
     log: 'Ultime righe del log:',
   },
@@ -161,9 +164,6 @@ export class QueueSupervisor {
   /** A settings save since the last pass: a refused card may be proposed again. */
   private resaved = false;
   private timer?: NodeJS.Timeout;
-  /** F-221-T01: the failed jobs the inbox was told of, and each limit's reset as first read (snapshots change after). */
-  private readonly told = new Set<string>();
-  private readonly resets = new Map<string, string | null>();
   constructor(deps: QueueSupervisorDeps) {
     this.deps = deps;
     this.store = new QueueStore(deps.db);
@@ -295,6 +295,9 @@ export class QueueSupervisor {
     }
     if (g.state === 'refused') {
       if (ctx.resaved) return propose();
+      // F-221-T01: a grant refused by a Stuck run stays Stuck until the owner saves the queue count.
+      const stuck = this.store.grants.jobs(queue, b.batch, g.round).at(-1);
+      if (stuck?.state === 'failed' && stuck.notified) ctx.health.stuck = this.failure(stuck);
       return void (st.wait = g.reason);
     }
     if (g.state === 'interrupted') {
@@ -428,7 +431,14 @@ export class QueueSupervisor {
     for (const s of open) {
       const mine = jobs.filter((j) => j.step === s.step);
       const last = mine.at(-1);
-      if (last?.state !== 'failed') continue;
+      // A stop by the owner is never retried; neither is a job whose own session resumes after its limit (F-090-T04):
+      // the queue waits for that reset, then leaves the step to the resumed session.
+      if (last?.state !== 'failed' || last.cause === 'cancelled') continue;
+      if (last.cause === 'session-resume') {
+        if (!last.resetAt || Date.parse(last.resetAt) <= ctx.now.getTime()) continue;
+        ctx.health.until = last.resetAt;
+        return void (st.wait = this.words.selfResume(last.resetAt));
+      }
       const failure = this.failure(last);
       const action = afterRunFailure(failure, mine.length, last.reason ?? '', Date.parse(last.ended ?? last.started));
       if (action.do === 'retry' || (action.do === 'wait' && Date.parse(action.until) <= ctx.now.getTime())) {
@@ -443,13 +453,16 @@ export class QueueSupervisor {
       const why = failure[this.deps.language()];
       ctx.health.stuck = failure;
       st.wait = `${why.reason} ${why.fix}`;
-      if (!this.told.has(last.jobId)) {
-        this.told.add(last.jobId);
+      // One message, marked on the job row so a restart does not send it again; the grant is refused, so saving the
+      // queue count asks for a new start card.
+      if (this.store.grants.markNotified(last.jobId, ctx.now)) {
         const w = this.words;
         this.deps.notify?.(
           w.stuck(queueLetter(queue), s.step, st.wait) + (action.logTail ? `\n${w.log}\n${action.logTail}` : ''),
         );
       }
+      this.store.grants.stuck(queue, b.batch, st.wait, ctx.now);
+      st.grant = 'refused';
       return;
     }
     const nodes = await ctx.graph();
@@ -512,17 +525,19 @@ export class QueueSupervisor {
     st.wait = waits.join('; ') || null;
   }
 
-  /** Why a failed job failed; a usage limit's reset from the allowance snapshots, read once per job. */
+  /**
+   * Why a failed job failed: the cause its end recorded, else (a start NERV refused) its reason read. A usage limit's
+   * reset is the job's own, else the allowance snapshots' kept on the job row the first time one is known.
+   */
   private failure(job: QueueJob): RunFailure {
-    const failure = classifyRunFailure(job.runner, job.reason ?? '');
-    if ((failure.cause !== 'quota' && failure.cause !== 'rate-limit') || failure.resetAt) return failure;
-    if (!this.resets.has(job.jobId))
-      this.resets.set(
-        job.jobId,
-        quotaResetAt(job.runner, this.deps.allowances?.() ?? [], Date.parse(job.ended ?? job.started)),
-      );
-    const at = this.resets.get(job.jobId) ?? null;
-    return at ? classifyRunFailure(job.runner, job.reason ?? '', Date.parse(at)) : failure;
+    const known = job.cause && job.cause !== 'cancelled' && job.cause !== 'session-resume' ? job.cause : null;
+    const cause = known ?? classifyRunFailure(job.runner, job.reason ?? '').cause;
+    let resetAt = job.resetAt;
+    if (!resetAt && (cause === 'quota' || cause === 'rate-limit')) {
+      resetAt = quotaResetAt(job.runner, this.deps.allowances?.() ?? [], Date.parse(job.ended ?? job.started));
+      if (resetAt) this.store.grants.setReset(job.jobId, resetAt);
+    }
+    return describeFailure(cause, job.runner, resetAt);
   }
 
   /** The repositories a coding job holds (running or uncertain EVA receipts, the owner's own jobs included). */

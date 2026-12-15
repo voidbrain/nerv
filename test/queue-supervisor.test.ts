@@ -525,7 +525,11 @@ describe('F-221-T01 review: what the job’s own end says comes first', () => {
     h.advance(4 * 3_600_000);
     await h.supervisor.tick();
     await h.supervisor.tick();
-    assert.equal(h.starts.length, 1, 'one run on the repository: the session’s own resume');
+    assert.equal(
+      h.starts.filter((x) => x.step === A1).length,
+      1,
+      'one run of the step: the session’s own resume (in its own worktree); the next step may start',
+    );
     assert.equal(h.notes.length, 0);
   });
 
@@ -535,7 +539,8 @@ describe('F-221-T01 review: what the job’s own end says comes first', () => {
     h.endJob('job-1', 'failed', 'cancelled: Cancelled before completion', { cause: 'cancelled' });
     await h.supervisor.tick();
     await h.supervisor.tick();
-    assert.equal(h.starts.length, 1);
+    // Stopping one job is not stopping the queue (that is F-164-T93): the next step may start, the stopped one never.
+    assert.equal(h.starts.filter((x) => x.step === A1).length, 1);
     assert.equal(h.notes.length, 0);
     assert.notEqual(h.status(1).state, 'stuck');
   });

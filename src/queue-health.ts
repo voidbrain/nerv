@@ -60,20 +60,23 @@ function texts(
       return {
         en: {
           reason: `${runner} is not installed on this Mac, or NERV cannot find it.`,
-          fix: `Install ${runner}, check that “${runner} --version” works in Terminal, then press Resume.`,
+          fix: `Install ${runner}, check that “${runner} --version” works in Terminal, then save the queue count to ask for a new start card.`,
         },
         it: {
           reason: `${runner} non è installato su questo Mac, o NERV non lo trova.`,
-          fix: `Installa ${runner}, controlla che “${runner} --version” funzioni nel Terminale, poi premi Riprendi.`,
+          fix: `Installa ${runner}, controlla che “${runner} --version” funzioni nel Terminale, poi salva il numero di code per chiedere una nuova carta di avvio.`,
         },
       };
     case 'signed-out': {
       const cmd = SIGN_IN[runner] ?? `${runner} login`;
       return {
-        en: { reason: `${runner} is signed out.`, fix: `Run “${cmd}” in Terminal, then press Resume.` },
+        en: {
+          reason: `${runner} is signed out.`,
+          fix: `Run “${cmd}” in Terminal, then save the queue count to ask for a new start card.`,
+        },
         it: {
           reason: `${runner} non ha un accesso attivo.`,
-          fix: `Esegui “${cmd}” nel Terminale, poi premi Riprendi.`,
+          fix: `Esegui “${cmd}” nel Terminale, poi salva il numero di code per chiedere una nuova carta di avvio.`,
         },
       };
     }
@@ -81,11 +84,11 @@ function texts(
       return {
         en: {
           reason: `${runner} could not start with this queue's settings.`,
-          fix: "Check the queue's runner and model on the Timeline, then press Resume.",
+          fix: "Check the queue's runner and model on the Timeline, then save the queue count to ask for a new start card.",
         },
         it: {
           reason: `${runner} non è partito con le impostazioni di questa coda.`,
-          fix: 'Controlla agente e modello della coda nella Timeline, poi premi Riprendi.',
+          fix: 'Controlla agente e modello della coda nella Timeline, poi salva il numero di code per chiedere una nuova carta di avvio.',
         },
       };
     case 'quota':
@@ -109,18 +112,24 @@ function texts(
       };
     case 'timeout':
       return {
-        en: { reason: `${runner} ran out of time on the step.`, fix: 'Read the log’s last lines, then press Resume.' },
+        en: {
+          reason: `${runner} ran out of time on the step.`,
+          fix: 'Read the log’s last lines, then save the queue count to ask for a new start card.',
+        },
         it: {
           reason: `${runner} ha finito il tempo sul passo.`,
-          fix: 'Leggi le ultime righe del log, poi premi Riprendi.',
+          fix: 'Leggi le ultime righe del log, poi salva il numero di code per chiedere una nuova carta di avvio.',
         },
       };
     case 'crash':
       return {
-        en: { reason: `${runner} stopped with an error.`, fix: 'Read the log’s last lines, then press Resume.' },
+        en: {
+          reason: `${runner} stopped with an error.`,
+          fix: 'Read the log’s last lines, then save the queue count to ask for a new start card.',
+        },
         it: {
           reason: `${runner} si è fermato con un errore.`,
-          fix: 'Leggi le ultime righe del log, poi premi Riprendi.',
+          fix: 'Leggi le ultime righe del log, poi salva il numero di code per chiedere una nuova carta di avvio.',
         },
       };
   }
@@ -130,7 +139,11 @@ function texts(
 export function classifyRunFailure(runner: string, error: string, limitResetAt?: number): RunFailure {
   const cause =
     limitResetAt !== undefined ? 'quota' : (KINDS.find((k) => k.test.test(error))?.cause ?? ('crash' as const));
-  const resetAt = limitResetAt !== undefined ? new Date(limitResetAt).toISOString() : null;
+  return describeFailure(cause, runner, limitResetAt !== undefined ? new Date(limitResetAt).toISOString() : null);
+}
+
+/** F-221-T01: a cause already known (the job's end says it) in words. */
+export function describeFailure(cause: RunFailureCause, runner: string, resetAt: string | null): RunFailure {
   return { cause, resetAt, ...texts(cause, runner, resetAt) };
 }
 

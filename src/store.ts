@@ -272,7 +272,7 @@ export class Store {
           .run(randomUUID(), message, new Date().toISOString()),
       sessionLimits: this.sessionLimits,
       // F-185-T04: the nervous process writes a queue job's end, never the supervisor.
-      onJobEnd: (runId, state, reason) => this.queues().grants.endJob(runId, state, reason),
+      onJobEnd: (runId, state, reason, end) => this.queues().grants.endJob(runId, state, reason, new Date(), end),
       proposePr: (proposal) => this.proposeCodingPr(proposal),
     });
     return this.codingJobsValue;
