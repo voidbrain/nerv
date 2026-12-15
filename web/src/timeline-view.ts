@@ -107,7 +107,7 @@ function readKept(): { zoom: GanttZoom; rows: TimelineRows } {
       <p class="tl-sum" role="status" data-testid="tl-summary">
         <span data-testid="tl-per-day">{{ perDay() }}</span> · {{ t().tlLast }} <b>{{ day(current().last) }}</b>
         @if (reason(); as r) {
-          <span class="meta" data-testid="tl-reason">{{ r }}</span>
+          · <span class="meta" data-testid="tl-reason">{{ r }}</span>
         }
         @if (changed()) {
           · {{ t().tlWhatIf }} <b data-testid="tl-whatif">{{ day(whatIf().last) }}</b>

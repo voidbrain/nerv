@@ -803,6 +803,14 @@ test('F-170-T18: the queues set the last landing when one more queue brings it i
   const r = landingReason(nodes, settings, flat, now)!;
   assert.equal(r.kind, 'queues');
   assert.equal(r.queues, 2);
-  assert.ok(r.more < forecast(nodes, settings, flat, now).last!, 'two queues land earlier');
+  assert.ok(isoDay(r.more) < isoDay(forecast(nodes, settings, flat, now).last!), 'two queues land a day sooner');
   assert.equal(landingReason([], settings, flat, now), null, 'nothing open: no reason');
+});
+
+test('F-170-T18: a few hours sooner on the same day is not brought in: the chain sets it', () => {
+  // Two 1 h steps on one queue land the same day with a second queue, only an hour sooner.
+  const nodes = [node('A', { placement: 1, agentHours: 1 }), node('B', { placement: 2, agentHours: 1 })];
+  const r = landingReason(nodes, { queues: 1, hoursPerDay: 8 }, flat, now)!;
+  assert.equal(r.kind, 'chain');
+  assert.equal(r.kind === 'chain' && r.chain.length, 1, 'no prerequisite: one step sets it');
 });

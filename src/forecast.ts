@@ -461,7 +461,7 @@ export function forecast(
 
 /**
  * F-170-T18 (owner 2026-12-07, "2 queues what if 21 Feb, 3 queues what if 21 Feb?"): what sets the last landing, and
- * the last landing with one more queue (`more`, at `queues`). The queues, when that one more brings it in; else the
+ * the last landing with one more queue (`more`, at `queues`). The queues, when that one more lands it a day sooner; else the
  * owner's sessions, when the last step or a prerequisite it waits on is the owner's (the evenings they take); else the
  * chain of prerequisites the last step waits on, first to last, with its hours.
  */
@@ -479,12 +479,15 @@ export function landingReason(
   const f = forecast(nodes, settings, speed, now, plan);
   if (f.last === null) return null;
   const queues = Math.max(1, settings.queues) + 1;
-  const more = forecast(nodes, { ...settings, queues }, speed, now, plan).last!;
-  if (more < f.last) return { kind: 'queues', queues, more };
-  const items = new Map(f.items.map((i) => [i.id, i]));
+  const g = forecast(nodes, { ...settings, queues }, speed, now, plan);
+  const more = g.last!;
+  // By day, as the page says the landing: a few hours sooner on the same day is not brought in.
+  if (isoDay(more) < isoDay(f.last)) return { kind: 'queues', queues, more };
+  // In that forecast, where queues wait least: the last step, then each prerequisite it started on landing of (the
+  // latest one), back to the first.
+  const items = new Map(g.items.map((i) => [i.id, i]));
   const byId = new Map(nodes.map((n) => [n.id, n]));
-  // The last step, then each prerequisite it started on landing of (the latest one), back to the first.
-  let at = f.items.find((i) => i.endHigh === f.last)!;
+  let at = g.items.find((i) => i.endHigh === more)!;
   const chain = [at];
   for (;;) {
     const deps = byId.get(at.id)!.dependsOn.flatMap((d) => items.get(d) ?? []);
