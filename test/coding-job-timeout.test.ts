@@ -55,9 +55,10 @@ describe('B-383: a claude-sdk job that times out keeps its work and its real cos
         baseUrl: 'http://127.0.0.1:9',
         token: 'nerv-job-TESTTOKENTESTTOKENTESTTOKEN',
         // What the proxy counted from the API's replies before the timeout.
-        usage: () => ({ tokens: 4321, costUsd: 0.3 }),
-        // B-387: a request still in flight that never ends, so the count is not complete and the reservation stays.
-        idle: () => new Promise<void>(() => {}),
+        // As the proxy: the timeout hangs up, the upstream call stops, and the reply it cut is marked so its count is
+        // known to be short (B-387 review): the reservation stays.
+        usage: () => ({ tokens: 4321, costUsd: 0.3, cut: true }),
+        idle: async () => {},
         revoke: () => {},
       }),
     };
@@ -72,7 +73,6 @@ describe('B-383: a claude-sdk job that times out keeps its work and its real cos
           spend: new ApiCreditSpend(db),
           today: () => '2026-12-14',
           timeoutMs: 50,
-          idleWaitMs: 20,
           query,
         }),
       notify: (m) => messages.push(m),
@@ -113,7 +113,7 @@ describe('B-383: a claude-sdk job that times out keeps its work and its real cos
 });
 
 /** A claude-sdk job on `query` in a fresh repository, with the proxy reporting $0.30, until it ends. */
-async function runJob(query: SdkQuery, idle = false) {
+async function runJob(query: SdkQuery, cut = true) {
   const repo = makeRepo();
   const db = new DatabaseSync(':memory:');
   dbs.push(db);
@@ -122,9 +122,9 @@ async function runJob(query: SdkQuery, idle = false) {
     grant: async () => ({
       baseUrl: 'http://127.0.0.1:9',
       token: 'nerv-job-TESTTOKENTESTTOKENTESTTOKEN',
-      usage: () => ({ tokens: 4321, costUsd: 0.3 }),
-      // B-387: a request still in flight that never ends, unless the test says the proxy is idle.
-      idle: () => (idle ? Promise.resolve() : new Promise<void>(() => {})),
+      // As the proxy: a reply the hang-up cut is marked (the default), else every reply ended and was counted.
+      usage: () => ({ tokens: 4321, costUsd: 0.3, ...(cut ? { cut: true } : {}) }),
+      idle: async () => {},
       revoke: () => {},
     }),
   };
@@ -138,7 +138,6 @@ async function runJob(query: SdkQuery, idle = false) {
         spend: new ApiCreditSpend(db),
         today: () => '2026-12-14',
         timeoutMs: 50,
-        idleWaitMs: 20,
         query,
       }),
     notify: () => {},
@@ -231,7 +230,7 @@ describe('B-383 / B-389: a planted commondir does not redirect the WIP commit', 
   });
 });
 
-describe('B-387 on B-383: a timed-out job whose requests were all counted settles to that count', () => {
+describe('B-387 on B-383: a timed-out job whose replies all ended settles to their count', () => {
   it('keeps its work, names the counted cost in the detail and settles the row to it', async () => {
     const query: SdkQuery = ({ options }) =>
       (async function* () {
@@ -239,7 +238,7 @@ describe('B-387 on B-383: a timed-out job whose requests were all counted settle
         await hang(options.abortController!.signal);
         yield* [] as never[];
       })();
-    const { repo, res, detail, db } = await runJob(query, true);
+    const { repo, res, detail, db } = await runJob(query, false);
     assert.equal(git(repo, 'log', '-1', '--format=%s', res.branch), 'WIP: job timed out');
     assert.deepEqual(res.spend, { tokens: 4321, costUsd: 0.3 });
     assert.match(

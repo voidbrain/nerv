@@ -72,7 +72,7 @@ function setup(
   opts: { key?: string | undefined; caps?: { jobUsd: number; dayUsd: number }; spent?: number; cost?: number } = {},
 ) {
   const spend = new ApiCreditSpend(new DatabaseSync(':memory:'));
-  if (opts.spent) spend.add('2026-12-13', opts.spent);
+  if (opts.spent) spend.settle(spend.reserve('2026-12-13', opts.spent), opts.spent);
   const credit = fakeCredit('key' in opts ? opts.key : FAKE_KEY, opts.cost ?? 0.12);
   return {
     spend,
@@ -297,7 +297,7 @@ describe('F-213-T02: a queue step on the Claude Agent SDK, billed to the API cre
   it('B-387: the cap counts settled spend, live reservations and in full those of a process that is gone', () => {
     const db = new DatabaseSync(':memory:');
     const spend = new ApiCreditSpend(db, (pid) => pid === process.pid);
-    spend.add('2026-12-13', 1.25);
+    spend.settle(spend.reserve('2026-12-13', 1.25), 1.25);
     spend.reserve('2026-12-13', 2);
     db.prepare('INSERT INTO api_credit_spend(day, usd, holder) VALUES(?, ?, ?)').run('2026-12-13', 20, 999_999_999);
     assert.deepEqual(spend.usedOn('2026-12-13'), { settled: 21.25, held: 2 });
@@ -318,8 +318,8 @@ describe('F-213-T02: a queue step on the Claude Agent SDK, billed to the API cre
     );
     const spend = new ApiCreditSpend(db);
     new ApiCreditSpend(db); // a second open changes nothing
-    spend.settle(spend.add('2026-12-13', 1), 0.25);
-    spend.leaveUnsettled(spend.add('2026-12-13', 1), 0.4);
+    spend.settle(spend.reserve('2026-12-13', 1), 0.25);
+    spend.leaveUnsettled(spend.reserve('2026-12-13', 1), 0.4);
     assert.deepEqual(
       db
         .prepare('SELECT usd, counted_usd, settled FROM api_credit_spend ORDER BY rowid')
