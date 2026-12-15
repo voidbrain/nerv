@@ -15,6 +15,8 @@ export interface AwayRow {
   id: string;
   title: string;
   status: 'done' | 'failed' | 'stood-down';
+  /** The status in words, so the row never says it by colour alone. */
+  said: string;
   ended: number;
   /** Misato's last reply in the sortie, when its trace is loaded. */
   outcome: string;
@@ -29,10 +31,12 @@ const WORDS = {
   en: {
     summary: (done: number, failed: number, stopped: number, delivered: number) =>
       `Since your last visit: ${done} done, ${failed} failed, ${stopped} stopped, and Pen Pen delivered ${delivered} reminders.`,
+    said: { done: 'done', failed: 'failed', 'stood-down': 'stopped' },
   },
   it: {
     summary: (done: number, failed: number, stopped: number, delivered: number) =>
       `Dalla tua ultima visita: ${done} fatte, ${failed} fallite, ${stopped} fermate, e Pen Pen ha consegnato ${delivered} promemoria.`,
+    said: { done: 'fatta', failed: 'fallita', 'stood-down': 'fermata' },
   },
 } as const;
 
@@ -67,6 +71,7 @@ export function awayDebrief(
       id: s.id,
       title: s.title,
       status: s.status as AwayRow['status'],
+      said: WORDS[language].said[s.status as AwayRow['status']],
       ended: s.ended!,
       outcome: replies.get(s.realId) ?? '',
     })),
