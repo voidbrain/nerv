@@ -1,0 +1,44 @@
+{
+  "version": 1,
+  "id": "F-234-T03",
+  "parent": "F-234",
+  "title": "MCP App pages in chat and quick commands",
+  "goal": "MCP App pages in chat and quick commands",
+  "status": "planned",
+  "acceptance": [
+    "A tool result that is an MCP App page shows in the chat and opens from a quick command (F-131) through the renderer; a test across the tool result, the gate and the component"
+  ],
+  "dependsOn": [
+    "F-234-T02"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "large",
+    "estimate": "8 h agent",
+    "basis": "Estimated 2026-12-15 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-15",
+    "agentHours": 8
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 1734,
+      "note": "recorded"
+    }
+  ],
+  "areas": [
+    "assistant-skills"
+  ]
+}
