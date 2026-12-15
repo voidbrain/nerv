@@ -4,7 +4,7 @@
   "parent": "B-364",
   "title": "Failing test with a slow-starting doctor, then the post-start check retries until a start-up deadline",
   "goal": "Failing test with a slow-starting doctor, then the post-start check retries until a start-up deadline",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "health() retries /api/doctor until a start-up deadline (for example 90 s, each try bounded) and passes as soon as it answers with the expected commit; only a service that never answers, or answers with another commit, is uncertain; the outcome names how long it waited; a unit test with a doctor that answers after 3 slow tries passes, one that never answers fails with the wait named",
     "2026-12-13, implemented: health() in src/node-lifecycle-mac.ts (shared by Linux and Windows) asks /api/doctor again, each try bounded to 5 s, until a 90 s start-up deadline (STARTUP_HEALTH); a healthy answer passes at once, another build or base ends the wait, an exhausted wait adds 'no healthy answer within 90.0 s (N tries)', and receipt.health.waitedMs records the wait. Tests in test/upgrade-health.test.ts through planService/applyService and a real doctor server: three hanging tries then an answer completes; a doctor that never answers is uncertain with the wait named; another build ends the wait before the deadline. Not verified: a live update during a slow warm-up.",
@@ -26,10 +26,10 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "1.5 h agent",
-    "basis": "Estimated 2026-12-13 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-13",
-    "agentHours": 1.5
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-13 at agent speed. Not a measurement. Closed 2026-12-14 (closing sweep #1679): PRs #1576, #1593 merged with CI green on their merge run, tests in the PR cover the acceptance, no owner, model or live check in it, and the merge commit is in the live install (~/.nerv-app at 19cd68aa4). No actual: a records sweep cannot tell when the step started.",
+    "reviewed": "2026-12-14",
+    "agentHours": 0
   },
   "category": "code",
   "prs": [
@@ -40,6 +40,10 @@
     {
       "pr": 1593,
       "note": "fix"
+    },
+    {
+      "pr": 1679,
+      "note": "closing sweep"
     }
   ],
   "areas": [

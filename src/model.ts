@@ -154,7 +154,14 @@ const loopback = new Set(['127.0.0.1', 'localhost', '[::1]']);
 const BASE_ID = /^[A-Z0-9][A-Z0-9-]{1,15}$/;
 const ENDPOINT_NAME = /^[a-z0-9][a-z0-9-]{0,31}$/i;
 const PRIVACY_CLASSES: readonly Privacy[] = ['local-only', 'owner-bases', 'any'];
-export class ModelError extends Error {}
+export class ModelError extends Error {
+  /** F-138-T02: the provider refused the credential (HTTP 401), as opposed to any other failure. */
+  readonly credentialRefused: boolean;
+  constructor(message: string, credentialRefused = false) {
+    super(message);
+    this.credentialRefused = credentialRefused;
+  }
+}
 
 function extractHost(address: string): string {
   const trimmed = address.trim();

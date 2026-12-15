@@ -11,7 +11,7 @@
     "Owner 2026-12-09: \"i ran update\" at that time, so the unresolved operation was a real nerv update in progress; the tests must not read the owner's journal",
     "2026-12-09 afternoon, again: 7 CLI tests (runtime, telegram, root-migration) failed in a records-only worktree with 'Lifecycle operation is unresolved'; the same files passed when rerun minutes later",
     "Owner 2026-12-09: the afternoon failure was a manual nerv update too, not an unknown writer. Cause, read in the code: guardLocalService (src/node-lifecycle-execution.ts) checks join(homedir(), '.nerv-lifecycle') for every CLI command (src/cli.ts:218), whatever data folder the command is given, so a test's temporary home still meets the owner's journal while an update holds it. CI machines have no ~/.nerv-lifecycle, so CI never fails; only local runs on the owner's Mac do",
-    "2026-12-14, closed (closing sweep): #1283, #1354, #1366, #1603 merged with every PR check green and no rerun or failed run on the final head; the PRs' files are still on main (1 test and 2 source files); main CI green on its first attempt in each of the last 30 runs since 2026-12-13 20:06"
+    "2026-12-15 (Queue RED, #1679): GitHub showed the sweep as conflicting with main; merged main (no conflict left)."
   ],
   "dependsOn": [],
   "resources": [
@@ -30,8 +30,8 @@
   "effort": {
     "size": "medium",
     "estimate": "0 remaining",
-    "basis": "Estimated 2026-12-08 at agent speed. Not a measurement. 2026-12-14: implemented in #1603; closes on merge with green CI. Closed 2026-12-14.",
-    "reviewed": "2026-12-08",
+    "basis": "Estimated 2026-12-08 at agent speed. Not a measurement. 2026-12-14: implemented in #1603; closes on merge with green CI. Closed 2026-12-14 (closing sweep #1679): PRs #1283, #1354, #1366, #1603 merged with CI green on their merge run, tests in the PR cover the acceptance, no owner, model or live check in it, and the merge commit is in the live install (~/.nerv-app at 19cd68aa4). No actual: a records sweep cannot tell when the step started.",
+    "reviewed": "2026-12-14",
     "agentHours": 0
   },
   "category": "code",
@@ -50,6 +50,10 @@
     {
       "pr": 1603,
       "note": "fix (B-365)"
+    },
+    {
+      "pr": 1679,
+      "note": "closing sweep"
     }
   ],
   "areas": [

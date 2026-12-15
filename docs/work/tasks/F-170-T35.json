@@ -1,0 +1,45 @@
+{
+  "version": 1,
+  "id": "F-170-T35",
+  "parent": "F-170",
+  "title": "Note: area and project colours are already defined (B-213, B-271)",
+  "goal": "The Timeline, the Workshop and the Summary show one colour per area ID and one per project, from the definitions that exist",
+  "status": "closed",
+  "acceptance": [
+    "Owner 2026-12-14 in chat, on the Timeline (F-170-T11, #1650): \"timeline gauntlet i see colors. since they are areas, will used defined colors for project areas\".",
+    "Closed 2026-12-14, answered by B-213 and B-271 (owner 2026-12-14 in chat: \"same area hase same color. we defined it. probably coordinator. colors and patterns. every project has its too\"): no new definition and no decision is needed. Areas: B-213, src/workshop-cards.ts areaTokens, one colour per area ID, the same ID alike in every project, from AREA_TOKENS (--blue, --eva01, --orange, --info, --eva03, --eva02) by the ID's first place in the solution area order, with the pattern as a second channel (B-213-T02). Projects: B-271, PROJECT_COLOURS in src/workshop-cards.ts. Both in docs/STYLE-GUIDE.md (\"Area colours legend\", \"Treemap & project colours\"). The earlier reading that no area colour was defined was wrong; the Timeline's work moves to F-170-T36",
+    "2026-12-15 (Queue RED, #1690): check:pr-record failed: the PR was named in no record; F-170-T35 and F-170-T36 now list it in prs. Merged main."
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0 h",
+    "basis": "Closed 2026-12-14 as answered by B-213 and B-271; no owner time needed.",
+    "reviewed": "2026-12-14",
+    "agentHours": 0,
+    "ownerHours": 0
+  },
+  "category": "docs",
+  "areas": [
+    "workshop-and-planning"
+  ],
+  "prs": [
+    {
+      "pr": 1690,
+      "note": "recorded"
+    }
+  ]
+}
