@@ -411,6 +411,13 @@ process.on('message', (value: unknown) => {
         }));
         return { title: doc.title, body: doc.body, ...(photos.length ? { photos } : {}) };
       }
+      // F-143-T03: every saved document a recall finds, with its photo count, so chat can ask which one.
+      case 'documents.matches':
+        return store.documents.recall(params.query as string).map((d) => ({
+          id: d.id,
+          name: d.title,
+          imageCount: store.photos.list('recipe', d.id).length,
+        }));
       case 'kaji.bases':
         return registry().bases();
       case 'kaji.records':

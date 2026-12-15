@@ -620,6 +620,7 @@ export class Runtime implements StoreApi {
       channelFreshMs: () => this.channelFreshMs(),
       updatePostpone: (text) => this.updatePostpone?.(text),
       notice: (message) => this.notice(message),
+      toolsProcess: () => this.toolsProcess(),
       resolveOperator: (query, opts) => this.resolveOperator(query, opts),
       loop: (sortieId, request, steps, context, opts) => this.loop(sortieId, request, steps, context, opts),
     }));

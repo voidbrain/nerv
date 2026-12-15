@@ -147,7 +147,7 @@ test(
       seed.close();
       rt = new Runtime(dbPath, undefined, home);
       await rt.ready();
-      const say = async (m: string) => (await rt!.chat(m, 'tg:1')).reply;
+      const say = async (m: string) => (await rt!.chat(m, 'tg:1')).reply ?? '';
 
       // A recipe: one match says whether it has a photo; several are asked back; none is said, never invented.
       assert.equal(
