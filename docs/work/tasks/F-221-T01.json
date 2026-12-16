@@ -4,7 +4,7 @@
   "parent": "F-221",
   "title": "Queue failures wired into the supervisor: step back to Ready, one inbox message with the fix, a fresh-session retry, Stuck with the log's last lines",
   "goal": "Queue failures wired into the supervisor: step back to Ready, one inbox message with the fix, a fresh-session retry, Stuck with the log's last lines",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Wire F-164-T92's queue state and failure causes into the QueueSupervisor (F-185-T04)",
     "Cannot start (runner missing, signed out, bad config): the queue is Stuck, its step goes back to Ready untouched, and the inbox gets one message with the fix to paste",
@@ -14,7 +14,8 @@
     "2026-12-14: split from F-164-T92 (Owner 2026-12-14 in chat: \"ok split T92 T93\"), part b; starts after F-185-T04 (#1602) lands",
     "2026-12-15, implemented on #1637's branch with F-164-T92 (its exports were unused until wired): the QueueSupervisor classifies an open step's last failed job (src/queue-health.ts). Cannot start: the queue is Stuck, its step stays open, starts nothing more, and the inbox gets one message (the reason and the fix to paste, en and it) through inbox.brief. A usage or rate limit: the queue waits until the reset read from the allowance snapshots (workUsageStore, F-170-T06) and then starts the step again on its own, with no message. A crash or timeout: one retry as a new job (a fresh session; queue.startStep takes retry only for a step whose earlier jobs all failed), then Stuck with the log's last lines. QueueStatus gains its state (queueState). Tests failing first: test/queue-supervisor.test.ts (the join from the runner error through the start to Stuck and the message, en and it) and test/queue-start-step.test.ts. Deliberate test change: a failed job is retried once, so 'a job that ends with its step open' ends its job plainly",
     "2026-12-15, design review fixes (tests failing first): a job's end records its cause on queue_jobs (cause, reset_at, notified; added columns) from the result's own fields, never the agent's summary: session-resume (a limit F-090-T04 resumes itself: the queue waits for the reset and never retries that step), quota with its reset, cancelled (a stop is never retried), or the runner's error classified. The reset is kept on the row, so a restart still waits; a null is never kept. The Stuck message is marked on the row (once across restarts), and Stuck refuses the grant, so saving the queue count asks for a new start card: the fix texts say that until Resume (F-164-T93) exists.",
-    "2026-12-15, re-review: a settings save with the same queue count asks for a new card while a queue is Stuck (QueueSupervisor.settingsSaved, which Runtime.queuesSaved calls); a test that the added queue_jobs columns keep old rows; an old row whose reason starts 'cancelled:' is a stop, never retried."
+    "2026-12-15, re-review: a settings save with the same queue count asks for a new card while a queue is Stuck (QueueSupervisor.settingsSaved, which Runtime.queuesSaved calls); a test that the added queue_jobs columns keep old rows; an old row whose reason starts 'cancelled:' is a stop, never retried.",
+    "2026-12-16, closed (closing sweep, lane SWEEP-NERV): #1744 merged, CI green on the first attempt (flake history read 2026-12-16); its tests on main run in CI: test/queue-supervisor.test.ts, test/coding-job-budget.test.ts, test/queue-start-step.test.ts"
   ],
   "dependsOn": [
     "F-164-T92",
@@ -38,7 +39,7 @@
     "estimate": "2 h agent",
     "basis": "Estimated 2026-12-14 at agent speed. Not a measurement.",
     "reviewed": "2026-12-14",
-    "agentHours": 2
+    "agentHours": 0
   },
   "category": "code",
   "prs": [

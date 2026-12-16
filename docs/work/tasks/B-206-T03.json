@@ -7,7 +7,8 @@
   "status": "implemented",
   "acceptance": [
     "Once B-256-T02 puts test/sortable-order.browser.mjs in the CI browser suite, its B-206 cases pass on main CI; then the implemented steps close with that run as evidence",
-    "Read-only: the CI run and the test names are the evidence"
+    "Read-only: the CI run and the test names are the evidence",
+    "2026-12-16, kept implemented (closing sweep, lane SWEEP-NERV): its evidence (the CI run and the test names) is not recorded in the step"
   ],
   "dependsOn": [
     "B-206-T01",

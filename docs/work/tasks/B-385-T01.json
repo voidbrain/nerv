@@ -7,7 +7,8 @@
   "status": "implemented",
   "acceptance": [
     "A Claude job loads no settings file: the owner's user hooks do not run in a job session (unit tests for both runners, a real-CLI test on macOS)",
-    "2026-12-14, kept implemented (closing sweep): its acceptance names a real-CLI test on macOS that CI does not show running"
+    "2026-12-14, kept implemented (closing sweep): its acceptance names a real-CLI test on macOS that CI does not show running",
+    "2026-12-16, kept implemented (closing sweep, lane SWEEP-NERV): the real-CLI test on macOS is not shown running in CI"
   ],
   "dependsOn": [],
   "resources": [

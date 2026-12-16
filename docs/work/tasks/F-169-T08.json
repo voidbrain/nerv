@@ -4,12 +4,13 @@
   "parent": "F-169",
   "title": "The search box shows only on the tabs it acts on",
   "goal": "No control that does nothing",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Owner 2026-12-05 in chat: \"is search useful in summary?\": no: it filters Steps (and Your turn); in Charts and Summary it does nothing",
     "The search box and its scope chips show on Steps and Your turn only; a query is kept when the owner comes back; or, if the owner prefers, Summary filters its projects by the query (decide in the PR, cheap to change)",
     "Italian and English; STYLE-GUIDE tokens only; Bricks first; tests committed failing first; axe clean",
-    "2026-12-06, kept implemented (verify sweep): its browser test is not in the CI browser suite (evals/suite.json; B-221-T02), so the UI check ran only locally"
+    "2026-12-06, kept implemented (verify sweep): its browser test is not in the CI browser suite (evals/suite.json; B-221-T02), so the UI check ran only locally",
+    "2026-12-16, closed (closing sweep, lane SWEEP-NERV): #1151 merged, CI green on the first attempt (flake history read 2026-12-16); its tests on main run in CI: test/workshop-search-tabs.browser.mjs"
   ],
   "resources": [
     "src/**",
@@ -32,7 +33,7 @@
     "estimate": "0.5 h agent",
     "basis": "Estimated 2026-12-05 at agent speed. Not a measurement.",
     "reviewed": "2026-12-05",
-    "agentHours": 0.5,
+    "agentHours": 0,
     "baselineAgentHours": 0.5,
     "estimateAgentHours": 0.5,
     "ownerHours": 0

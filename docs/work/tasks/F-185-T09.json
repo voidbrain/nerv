@@ -4,13 +4,14 @@
   "parent": "F-185",
   "title": "Each batch starts with an instructions step: one brief the agent reads before its first step",
   "goal": "Every agent starts a batch from the same written brief",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Owner 2026-12-08 in chat: \"we defined a sweep step at every batch end. should add a instructions step at beginning? already planned? (for the agent)\"",
     "NERV puts an opening step first in each generated batch: the brief comes from one template and names the batch's steps in order, the repositories and their worktree rules, the procedures to read (session start, pull requests, the stack rules), the checks before a PR, record IDs after fetch, landing through the landing queue, the rules for owner decisions, stopping its processes, and the report the closing sweep expects",
     "The brief is the one the hand-edited queue files and the coordinator's agent prompts give today, moved into the template, so nothing an agent is told today is lost; a test shows a generated batch starts with it and ends with the closing sweep (F-185-T05)",
     "2026-12-10 (Queue C batch 1, skipped): NERV generates no batch yet: batches are frozen by hand (nerv queue N freeze) and the generated batch with its closing sweep is F-185-T05, which this step's test needs; dependsOn F-185-T05 added (cheap to undo)",
-    "2026-12-15 (Queue R2), implemented on branch queue/r2-1215: one template, src/batch-brief.ts batchBrief(batch), holds the brief the hand-edited queue files and the coordinator's agent prompts give today (steps in order, repositories and worktree rules, procedures, skip rules, checks before a PR, record IDs after fetch, landing queue, owner decisions, stopping processes, the closing sweep and report); `nerv queue N` lists it as step 0 before step 1 and ends with the closing sweep; `nerv queue N brief` prints it and MCP queue_batch returns it after the batch. Tests: test/batch-brief.test.ts (a batch frozen by next() starts with it and ends with the closing sweep), test/mcp-queue-server.test.ts. The queue.start_batch card's fixed prompt (the owner's consent text) is unchanged: adding the brief there is F-185-T30"
+    "2026-12-15 (Queue R2), implemented on branch queue/r2-1215: one template, src/batch-brief.ts batchBrief(batch), holds the brief the hand-edited queue files and the coordinator's agent prompts give today (steps in order, repositories and worktree rules, procedures, skip rules, checks before a PR, record IDs after fetch, landing queue, owner decisions, stopping processes, the closing sweep and report); `nerv queue N` lists it as step 0 before step 1 and ends with the closing sweep; `nerv queue N brief` prints it and MCP queue_batch returns it after the batch. Tests: test/batch-brief.test.ts (a batch frozen by next() starts with it and ends with the closing sweep), test/mcp-queue-server.test.ts. The queue.start_batch card's fixed prompt (the owner's consent text) is unchanged: adding the brief there is F-185-T30",
+    "2026-12-16, closed (closing sweep, lane SWEEP-NERV): #1820 merged, CI green on the first attempt (flake history read 2026-12-16); its tests on main run in CI: test/batch-brief.test.ts, test/mcp-queue-server.test.ts"
   ],
   "dependsOn": [
     "F-185-T01",
@@ -35,7 +36,7 @@
     "estimate": "1.5 h agent",
     "basis": "Estimated 2026-12-08 at agent speed. Not a measurement.",
     "reviewed": "2026-12-08",
-    "agentHours": 1.5
+    "agentHours": 0
   },
   "category": "code",
   "prs": [
