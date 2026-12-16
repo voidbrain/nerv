@@ -4,9 +4,10 @@
   "parent": "F-235",
   "title": "Map each Workshop card mark and control to bx-work-graph or bx-step-card",
   "goal": "Map each Workshop card mark and control to bx-work-graph or bx-step-card",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
-    "Every NERV card mark and control (search marks in titles, List row recap, start tooltips, working and queue marks, waiting stripes, Eva skin, move buttons, Select checkbox, card menu, category icon, lineage) is mapped to bx-work-graph or bx-step-card inputs; each gap is a 🧱 Bricks step"
+    "Every NERV card mark and control (search marks in titles, List row recap, start tooltips, working and queue marks, waiting stripes, Eva skin, move buttons, Select checkbox, card menu, category icon, lineage) is mapped to bx-work-graph or bx-step-card inputs; each gap is a 🧱 Bricks step",
+    "2026-12-16, implemented (queue 2 batch 17, job branch, not pushed; NERV pushes it): the mapping is docs/design/graph-bricks-mapping.md, read against @voidbrain/bricks 0.34.0 types and source (no browser run). Mapped with no gap: ID, title, rank, project mark, hours and slack, state, critical, category icon, waiting stripes, area colour, lineage and dim, needs and waits, kept focus, Select checkbox, card menu, move buttons, queue mark, Kanban, fold, To verify and treemap options. Mapped through the card's body slot, to confirm in F-235-T02: working, runner, macro, start and prerequisites, owner face, note mark, area place, List row recap. Six Bricks needs, not worked around here: (1) search marks in titles, (2) a card tooltip, (3) the Eva skin's state glyph, (4) tree group move and drag, (5) pick order number and per-card selectable, menu and move for done steps, (6) a faint 'outside the filters' mark. Open as 🧱 Bricks steps before the NERV step that needs each; this job cannot edit the Bricks repository"
   ],
   "dependsOn": [
     "F-164-T46",
