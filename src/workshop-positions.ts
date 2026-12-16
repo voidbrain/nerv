@@ -325,3 +325,113 @@ export function positionsAfterPrioritise(
     added: out.filter((id) => !picked.includes(id)),
   };
 }
+
+/** F-197-T02: the record a step belongs to, as the Tree groups it (a record with no steps stands under its own ID). */
+export function recordOf(n: { id: string; parent: string | null }): string {
+  return n.parent ?? n.id.slice(n.id.indexOf(':') + 1);
+}
+
+/**
+ * F-197-T02: a Tree record row's Move earlier (-1) or later (+1): the record's open unpinned steps move as one block
+ * past the next record's block inside their area (each block keeps its steps in order). Null when it cannot move: at
+ * either end, or with no open step in the area's lane.
+ */
+export function positionsAfterRecordMove(
+  positions: Positions,
+  nodes: readonly (LaneNode & { parent: string | null })[],
+  areaRef: string,
+  record: string,
+  by: -1 | 1,
+): Positions | null {
+  const byId = new Map(nodes.map((n) => [n.id, n]));
+  const blocks = new Map<string, string[]>();
+  for (const id of laneOf(positions, nodes, areaRef).slice(positions.now.length + 1)) {
+    const r = recordOf(byId.get(id)!);
+    blocks.set(r, [...(blocks.get(r) ?? []), id]);
+  }
+  const keys = [...blocks.keys()];
+  const i = keys.indexOf(record);
+  const j = i + by;
+  if (i === -1 || j < 0 || j >= keys.length) return null;
+  [keys[i], keys[j]] = [keys[j]!, keys[i]!];
+  return { ...positions, areas: { ...positions.areas, [areaRef]: keys.flatMap((k) => blocks.get(k)!) } };
+}
+
+/**
+ * F-197-T02: a Tree area row's Move earlier (-1) or later (+1) past `neighbour`, the area beside it in the Tree: the
+ * solution's area order with `ref` put just before (or after) it. An area the order does not list is added (the order
+ * draws unlisted areas last, by name).
+ */
+export function areaOrderAfterMove(areaOrder: readonly string[], ref: string, neighbour: string, by: -1 | 1): string[] {
+  const out = areaOrder.filter((r) => r !== ref);
+  if (!out.includes(neighbour)) out.push(neighbour);
+  out.splice(out.indexOf(neighbour) + (by === 1 ? 1 : 0), 0, ref);
+  return out;
+}
+
+/**
+ * F-197-T02: the views' numbers follow an area order draft at once, before the coordinator places it: the Now pins
+ * stay first; the other steps keep their order inside an area, area by area in the draft's area order (areas it does
+ * not list after, in their order). A local approximation until the PR merges, as orderAfterPositions is.
+ */
+export function orderAfterAreaOrder(
+  order: readonly string[],
+  nodes: readonly LaneNode[],
+  positions: Positions,
+  areaOrder: readonly string[],
+): string[] {
+  const areaOf = new Map(nodes.map((n) => [n.id, `${n.repo}:${n.area}`]));
+  const now = order.filter((id) => positions.now.includes(id));
+  const rest = order.filter((id) => !positions.now.includes(id));
+  const at = (id: string) => {
+    const i = areaOrder.indexOf(areaOf.get(id) ?? '');
+    return i === -1 ? Infinity : i;
+  };
+  const first = new Map<string, number>();
+  rest.forEach((id, i) => first.has(areaOf.get(id) ?? '') || first.set(areaOf.get(id) ?? '', i));
+  const sorted = rest
+    .map((id, i) => ({ id, i }))
+    .sort(
+      (a, b) =>
+        at(a.id) - at(b.id) || first.get(areaOf.get(a.id) ?? '')! - first.get(areaOf.get(b.id) ?? '')! || a.i - b.i,
+    );
+  return [...now, ...sorted.map((x) => x.id)];
+}
+
+/**
+ * F-197-T02: a Tree row dropped on another of its kind takes that row's place, as repeated Move earlier / later would:
+ * a record among its area's records, a step among its area's open steps (or among the Now pins). Null when the two
+ * are not in the same list or are the same row.
+ */
+export function positionsAfterDrop(
+  positions: Positions,
+  nodes: readonly (LaneNode & { parent: string | null })[],
+  drop:
+    { kind: 'record'; areaRef: string; record: string; target: string } | { kind: 'step'; id: string; target: string },
+): Positions | null {
+  const byId = new Map(nodes.map((n) => [n.id, n]));
+  let list: string[];
+  let s: number;
+  let t: number;
+  if (drop.kind === 'record') {
+    const lane = laneOf(positions, nodes, drop.areaRef).slice(positions.now.length + 1);
+    list = [...new Set(lane.map((id) => recordOf(byId.get(id)!)))];
+    [s, t] = [list.indexOf(drop.record), list.indexOf(drop.target)];
+  } else {
+    const n = byId.get(drop.id);
+    if (!n) return null;
+    list = positions.now.includes(drop.id)
+      ? positions.now
+      : laneOf(positions, nodes, `${n.repo}:${n.area}`).slice(positions.now.length + 1);
+    [s, t] = [list.indexOf(drop.id), list.indexOf(drop.target)];
+  }
+  if (s === -1 || t === -1 || s === t) return null;
+  const by = t < s ? -1 : 1;
+  let p: Positions | null = positions;
+  for (let k = 0; k < Math.abs(t - s) && p; k++)
+    p =
+      drop.kind === 'record'
+        ? positionsAfterRecordMove(p, nodes, drop.areaRef, drop.record, by)
+        : positionsAfterMove(p, nodes, drop.id, by);
+  return p;
+}

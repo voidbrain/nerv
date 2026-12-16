@@ -92,6 +92,7 @@ body.theme-eva .badge, body.theme-eva .badge { border-radius:1px; }
 code,.code { font-family:var(--font); background:var(--panel2); border:1px solid var(--border); padding:4px 6px; display:block; white-space:pre-wrap; word-break:break-word; font-size:10px; border-radius:var(--radius); }
 .banner { border:1px solid var(--border); padding:6px 10px; font-size:11px; display:flex; flex-wrap:wrap; gap:8px; align-items:center; justify-content:space-between; }
 .banner.shadow { border-color:var(--warn); background:color-mix(in srgb,var(--warn) 9%,transparent); }
+body.mode-light .banner.shadow { background:color-mix(in srgb,var(--warn) 5%,transparent); } /* B-154-T03: muted text AA on light */
 .banner.dummy { border-color:var(--danger); background:color-mix(in srgb,var(--danger) 12%,transparent); }
 .hidden { display:none !important; }
 .jp-only { display:none; } body.theme-eva .jp-only, body.theme-eva .jp-only { display:inline; }
@@ -367,10 +368,10 @@ body.theme-eva .eva-img, body.theme-eva .eva-img { display:block; }
 <div class="crt-band crt-band-a" aria-hidden="true"></div><div class="crt-band crt-band-b" aria-hidden="true"></div>
 <div class="wrap">
 
-  <div class="banner shadow panel" role="note">
+  <aside class="banner shadow panel" aria-label="Demo or live data">
     <div><b>SHADOW UI · SIMULATION</b> <span class="muted">— invented data, no API calls. Patterns, MAGI verdicts and Sync Ratios are computed here with the same rules as <code style="display:inline;padding:0 4px">src/policy.ts</code>.</span></div>
     <div class="row"><button class="btn sm" id="btn-dummy">Simulate model outage</button><button class="btn sm" id="btn-reset">Reset demo</button></div>
-  </div>
+  </aside>
   <div id="dummy-banner" class="banner dummy panel hidden" role="alert">
     <div><b data-l="dummy">DUMMY PLUG ACTIVE</b> <span class="muted">— S² and Umbilical unreachable. Reminders and deterministic pilots keep running; model-needing sorties wait.</span></div>
     <button class="btn sm" id="btn-undummy">Restore routes</button>

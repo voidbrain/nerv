@@ -4,7 +4,7 @@
   "parent": "F-223",
   "title": "Owner: review and approve the lane approval design",
   "goal": "The owner approves, changes or declines the lane design before any code",
-  "status": "planned",
+  "status": "closed",
   "acceptance": [
     "The owner reads docs/decisions/lane-approval.md (from F-223-T01) and answers in chat ok, changes or no; the answer and its date go in the note and in F-223's Notes; F-223-T03 to F-223-T05 start only after an ok"
   ],
@@ -27,10 +27,10 @@
   "effort": {
     "size": "small",
     "estimate": "0.25 h owner",
-    "basis": "Estimated 2026-12-14. Not a measurement.",
+    "basis": "Estimated 2026-12-14. Not a measurement. Owner approved in chat 2026-12-14.",
     "reviewed": "2026-12-14",
     "agentHours": 0,
-    "ownerHours": 0.25,
+    "ownerHours": 0,
     "ownerKind": "decision"
   },
   "category": "owner-check",
@@ -38,6 +38,10 @@
     {
       "pr": 1645,
       "note": "recorded"
+    },
+    {
+      "pr": 1662,
+      "note": "owner approved in chat 2026-12-14: 1 ok; 2 Runner ok, but only api agents? future local?; 3 ok; 4 several; 5 frozen; 6 ok; 7 ok; 8 ok; 9 ok; 10 ok; 11 ok"
     }
   ],
   "areas": [

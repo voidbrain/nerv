@@ -4,9 +4,10 @@
   "parent": "F-197",
   "title": "Tree: area and record rows move too, by Move up/down and drag, through the same reorder draft",
   "goal": "Tree: area and record rows move too, by Move up/down and drag, through the same reorder draft",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
-    "Owner 2026-12-11: \"tree view, i can reorder steps but not parent items? is the order by priority?\" The order is the Workshop order: Now pins, then area by area in the solution's area order, inside an area the dragged positions, then priority, dependencies and ID; an open blocker moves before what waits on it. Step rows move today; area and record rows do not. An area row's Move up/down and drag change the solution's area order (as the Areas panel, F-164-T26); a record row's move its open steps as one block inside their area (their positions, kept in order); a project row does not move (projects follow their areas) and says so on hover; all through the positions draft and its one reorder PR behind the approval card; drag waits for the Bricks tree drag if the Tree draws with Bricks (else NERV's own rows); browser test committed failing first; keyboard; Italian and English; axe"
+    "Owner 2026-12-11: \"tree view, i can reorder steps but not parent items? is the order by priority?\" The order is the Workshop order: Now pins, then area by area in the solution's area order, inside an area the dragged positions, then priority, dependencies and ID; an open blocker moves before what waits on it. Step rows move today; area and record rows do not. An area row's Move up/down and drag change the solution's area order (as the Areas panel, F-164-T26); a record row's move its open steps as one block inside their area (their positions, kept in order); a project row does not move (projects follow their areas) and says so on hover; all through the positions draft and its one reorder PR behind the approval card; drag waits for the Bricks tree drag if the Tree draws with Bricks (else NERV's own rows); browser test committed failing first; keyboard; Italian and English; axe",
+    "2026-12-15 (Queue W1), implemented on branch queue/w1-1215 (PR opened later by the coordinator): a Tree area row's Move earlier / later and drag change the solution's area order (areaOrderAfterMove), a record row's move its open steps as one block inside their area (positionsAfterRecordMove, positionsAfterDrop), both through the positions draft and its one reorder PR; the views follow an area order draft at once (orderAfterAreaOrder); a project row has no move buttons and says why on hover. NERV's own Tree rows (the Tree does not draw with Bricks). Tests: test/workshop-tree-move.test.ts and test/workshop-tree-move.browser.mjs (en and it, keyboard buttons and drag, axe), committed failing first"
   ],
   "dependsOn": [],
   "resources": [
@@ -34,6 +35,10 @@
     {
       "pr": 1510,
       "note": "owner 2026-12-11"
+    },
+    {
+      "pr": 1768,
+      "note": "recorded"
     }
   ],
   "areas": [

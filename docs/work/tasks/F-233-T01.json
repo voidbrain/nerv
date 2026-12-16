@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "id": "F-233-T01",
+  "parent": "F-233",
+  "title": "Design: charts and saved dashboards from queries (only when the owner picks it up)",
+  "goal": "Design: charts and saved dashboards from queries (only when the owner picks it up)",
+  "status": "planned",
+  "acceptance": [
+    "A design compares building charts and saved dashboards in NERV with connecting an existing tool; the owner decides whether and when."
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "2 h agent",
+    "basis": "Estimated 2026-12-15 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-15",
+    "agentHours": 2
+  },
+  "category": "docs",
+  "prs": [
+    {
+      "pr": 1774,
+      "note": "recorded"
+    }
+  ],
+  "areas": [
+    "coding-agents"
+  ]
+}

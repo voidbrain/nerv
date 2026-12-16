@@ -17,8 +17,16 @@ export interface CodingJobSummary {
   billing?: 'api-credit';
   stepId: string | null;
   started: string;
-  state: 'running' | 'completed' | 'failed' | 'cancelled';
+  /** B-387: `not_started` when the job was refused before its agent ran. */
+  state: 'running' | 'completed' | 'failed' | 'cancelled' | 'not_started';
 }
+
+/**
+ * B-387-T02: Open the PR and Ask for changes belong to a job that ran and ended; a running job has Stop, and a job
+ * refused before its agent ran has no branch to open or change.
+ */
+export const offersJobActions = (state: CodingJobSummary['state']): boolean =>
+  state !== 'running' && state !== 'not_started';
 
 /** The newest output kept per job, in characters. */
 export const OUTPUT_BOUND = 64 * 1024;
