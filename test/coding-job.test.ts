@@ -1039,6 +1039,14 @@ describe("B-392 design review: NERV refuses a job's object folder or HEAD it can
       },
     ],
     ['a symbolic link in its object folder', (own) => symlinkSync('/etc', join(own, 'ab'))],
+    // B-433: an empty pack folder is git's own; a pack in it is still refused.
+    [
+      'a pack file in its object folder',
+      (own) => {
+        mkdirSync(join(own, 'pack'), { recursive: true });
+        writeFileSync(join(own, 'pack', 'pack-1.pack'), 'PACK');
+      },
+    ],
     // A HEAD that names another branch: the job's branch would take commits the job did not make.
     [
       'a HEAD that names another branch',
@@ -1069,6 +1077,28 @@ describe("B-392 design review: NERV refuses a job's object folder or HEAD it can
         assert.equal(git('log', '-1', '--format=%s', 'coding/b392r'), 'init', 'the branch did not move');
       },
     );
+
+  // B-433: git makes empty pack and info folders in an object folder of its own (seen 2026-12-16 on a claude queue job).
+  it('takes the commits when the object folder also holds the empty pack and info folders git makes', async () => {
+    const repoPath = makeRepo();
+    const git = (...args: string[]) => execFileSync('git', ['-C', repoPath, ...args], { encoding: 'utf8' }).trim();
+    const result = await runCodingJobInWorktree(
+      { repoId: 'sample', jobId: 'b433', prompt: 'Change' },
+      [{ id: 'sample', localPath: repoPath, defaultBranch: 'main' }],
+      async (worktreePath) => {
+        const env = { ...process.env, ...jobGitEnv(worktreePath) };
+        writeFileSync(join(worktreePath, 'index.ts'), 'export const value = 2;\n');
+        execFileSync('git', ['add', 'index.ts'], { cwd: worktreePath, env });
+        execFileSync('git', ['commit', '-q', '-m', 'Change'], { cwd: worktreePath, env });
+        const own = jobGitEnv(worktreePath).GIT_OBJECT_DIRECTORY!;
+        mkdirSync(join(own, 'pack'), { recursive: true });
+        mkdirSync(join(own, 'info'), { recursive: true });
+        return { testPassed: true, testSummary: 'ok', tokens: 0, costUsd: 0 };
+      },
+    );
+    assert.notEqual(result.status, 'failed', result.testResult.summary);
+    assert.equal(git('log', '-1', '--format=%s', 'coding/b433'), 'Change', 'the branch moved to the job commit');
+  });
 
   it("keeps the agent's own error when NERV also refuses its commits", async () => {
     const repoPath = makeRepo();
