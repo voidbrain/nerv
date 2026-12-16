@@ -22,7 +22,7 @@ import {
   type CommonSettingsBody,
   type CommonTrust,
 } from '../src/common-settings.ts';
-import { readConfig, setSettingsOverlay } from '../src/config.ts';
+import { SETTINGS_IN_FORCE_FILE, readConfig, writeSettingsInForce } from '../src/config.ts';
 import { Runtime } from '../src/runtime.ts';
 import { makeServer } from '../src/server.ts';
 
@@ -175,6 +175,11 @@ test('F-110-T05 (c): an unsigned record, a bad signature and one signed by a lin
   );
   // Over the line: a non-main sender is refused before its record is read; the main base's own push is not.
   assert.equal(await C.link.pushSettings(forge(C)), 0);
+  // The main base's own genuine record, pushed by a base that is not main, is refused for its sender alone.
+  assert.equal(await C.link.pushSettings(good), 0);
+  assert.ok(
+    B.logs.some((l) => /common settings from NERV-03 refused \(not_main: NERV-03 is not the main base/.test(l)),
+  );
   assert.equal(B.common.record(), undefined);
   assert.throws(() => C.common.issue({ 'brief.at': '05:00' }, signer(C), trustOf(C.reg)), refused(403, /not_main/));
 });
@@ -276,13 +281,10 @@ test('F-110-T05 (i): a base that missed the push catches up by pulling after a h
   assert.ok(B.logs.some((l) => /common settings: applied seq 1 from NERV-01/i.test(l)));
 });
 
-test('F-110-T05: the value in force reaches readConfig on the base that registered it', (t) => {
+test('F-110-T05: every change writes the values in force, and any process reading config there gets them', (t) => {
   const home = mkdtempSync(join(tmpdir(), 'nerv-common-home-'));
-  t.after(() => {
-    setSettingsOverlay(home, undefined);
-    rmSync(home, { recursive: true, force: true });
-  });
-  const common = new CommonSettings(new DatabaseSync(':memory:'));
+  t.after(() => rmSync(home, { recursive: true, force: true }));
+  const common = new CommonSettings(new DatabaseSync(':memory:'), undefined, (o) => writeSettingsInForce(home, o));
   common.setOverride('timeZone', 'Europe/London');
   common.setOverride('brief.at', 'off');
   common.setOverride('updatePolicy.schedule', {
@@ -292,7 +294,6 @@ test('F-110-T05: the value in force reaches readConfig on the base that register
     quietFrom: 8,
     quietUntil: 23,
   });
-  setSettingsOverlay(home, () => common.overlay());
   const cfg = readConfig(home);
   assert.equal(cfg.timeZone, 'Europe/London');
   assert.equal(cfg.brief, undefined);
@@ -314,7 +315,7 @@ test(
     const k = keys();
     reg.add(rec({ kind: 'enrol', baseId: 'NERV-01', name: 'one', publicKey: k.publicKey, address: '127.0.0.1:9' }));
     reg.add(rec({ kind: 'main', baseId: 'NERV-01', coordinatorEpoch: 1 }));
-    const common = new CommonSettings(new DatabaseSync(':memory:'));
+    const common = new CommonSettings(new DatabaseSync(':memory:'), undefined, (o) => writeSettingsInForce(home, o));
     const pushed: unknown[] = [];
     const runtime = new Runtime(join(home, 'nerv.sqlite'), undefined, home);
     runtime.useCommonSettings(
@@ -325,12 +326,10 @@ test(
         push: async (r) => (pushed.push(r), 0),
       }),
     );
-    setSettingsOverlay(home, () => common.overlay());
     const token = 's'.repeat(32);
     const server = makeServer(runtime, token, { language: 'en', timeZone: 'Europe/Rome' });
     await new Promise<void>((d) => server.listen(0, '127.0.0.1', d));
     t.after(async () => {
-      setSettingsOverlay(home, undefined);
       await new Promise((d) => {
         server.close(d);
         server.closeAllConnections();
@@ -374,3 +373,12 @@ test(
     assert.deepEqual(readConfig(home).updatePolicy?.schedule, schedule);
   },
 );
+
+test('F-110-T05: a malformed or foreign settings-in-force file stops config reads, like a bad config.json', (t) => {
+  const home = mkdtempSync(join(tmpdir(), 'nerv-common-file-'));
+  t.after(() => rmSync(home, { recursive: true, force: true }));
+  writeFileSync(join(home, SETTINGS_IN_FORCE_FILE), JSON.stringify({ syncThreshold: 10 }));
+  assert.throws(() => readConfig(home), /not a common setting/);
+  writeFileSync(join(home, SETTINGS_IN_FORCE_FILE), JSON.stringify({ channelFreshSeconds: 5 }));
+  assert.throws(() => readConfig(home), /Telegram freshness/);
+});

@@ -66,7 +66,8 @@ import {
   initialize,
   pinKajiRoot,
   readConfig,
-  setSettingsOverlay,
+  writeSettingsInForce,
+  clearSettingsInForce,
   readScrolls,
   readSeatKey,
   readTelegramToken,
@@ -994,6 +995,8 @@ try {
         void runtime.closeInterrupted().then((n) => {
           if (n) console.log(`Closed ${n} sortie(s) a restart had interrupted.`);
         });
+        // F-110-T05: off the Kaji line, no common settings: config.json alone is in force.
+        if (!config.kaji?.root) clearSettingsInForce(home);
         if (config.kaji?.root) {
           // F-016-T16: the coordinator lease (renewal and self-fencing here, acks on a standby base).
           const lease = coordinatorLeaseService({
@@ -1007,19 +1010,21 @@ try {
           stopLease = () => lease.stop();
           // F-110-T05: common settings from the main base and this base's overrides, in SQLite; in force through config.
           const commonDb = new DatabaseSync(databasePath(home));
-          commonDb.exec('PRAGMA busy_timeout = 5000');
-          const common = new CommonSettings(commonDb, (line) => console.log(line));
+          // A short wait: a write here (a rare settings change) runs on the service's event loop.
+          commonDb.exec('PRAGMA busy_timeout = 1000');
+          const common = new CommonSettings(
+            commonDb,
+            (line) => console.log(line),
+            (overlay) => writeSettingsInForce(home, overlay),
+          );
+          writeSettingsInForce(home, common.overlay());
           const root = config.kaji.root;
           const commonTrust = async () => ({
             root,
             bases: await runtime.kaji.bases(),
             records: await runtime.kaji.records(),
           });
-          setSettingsOverlay(home, () => common.overlay());
-          stopCommon = () => {
-            setSettingsOverlay(home, undefined);
-            commonDb.close();
-          };
+          stopCommon = () => commonDb.close();
           kaji = new KajiLink({
             settings: commonSettingsPort(common, commonTrust),
             ...lease.kajiOptions(),

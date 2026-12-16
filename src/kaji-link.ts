@@ -14,7 +14,8 @@ import { createServer, request as httpRequest, type IncomingMessage, type Server
 import { type BaseEntry, type SignedRecord } from './kaji.ts';
 import { OFFER_NAME } from './mcp.ts';
 import { MainWatcher, type MainWatchOptions } from './main-watcher.ts';
-import { CommonSettingsRefused, type CommonSettingsPort } from './common-settings.ts';
+// Types only: common-settings.ts reads config.ts, whose imports lead back here.
+import type { CommonSettingsPort, CommonSettingsRefused } from './common-settings.ts';
 /**
  * The Kaji line's live link (F-036, phase 1b). Each base listens on its enrolled address only (the Tailscale IP),
  * speaks only to enrolled bases, and signs every request and reply with its own base key. Heartbeats every 30 s give
@@ -701,12 +702,20 @@ export class KajiLink {
           reply(200, { record: this.settings.record() ?? null });
           return;
         }
+        let record: unknown;
         try {
-          reply(200, { outcome: await this.settings.receive(JSON.parse(body), from) });
+          record = JSON.parse(body);
+        } catch {
+          reply(400, { error: 'malformed' });
+          return;
+        }
+        try {
+          reply(200, { outcome: await this.settings.receive(record, from) });
         } catch (e) {
-          if (!(e instanceof CommonSettingsRefused)) throw e;
-          this.log(`Kaji: common settings from ${from} refused (${e.message}).`);
-          reply(e.status, { error: e.code });
+          if (!(e instanceof Error) || e.name !== 'CommonSettingsRefused') throw e;
+          const refusal = e as CommonSettingsRefused;
+          this.log(`Kaji: common settings from ${from} refused (${refusal.message}).`);
+          reply(refusal.status, { error: refusal.code });
         }
         return;
       }
@@ -1407,15 +1416,15 @@ export class KajiLink {
   }
   /** F-110-T05, on the main base: sends a common settings record to every other enrolled base; answers how many took it. */
   async pushSettings(record: unknown): Promise<number> {
-    let took = 0;
-    for (const peer of (await this.bases()).filter((b) => b.status === 'enrolled' && b.publicKey !== this.publicKey))
-      try {
-        await this.call(peer, 'POST', '/kaji/settings', record);
-        took++;
-      } catch (e) {
-        this.log(`Kaji: common settings not taken by ${peer.baseId} (${e instanceof Error ? e.message : 'error'}).`);
-      }
-    return took;
+    const peers = (await this.bases()).filter((b) => b.status === 'enrolled' && b.publicKey !== this.publicKey);
+    const sent = await Promise.allSettled(peers.map((peer) => this.call(peer, 'POST', '/kaji/settings', record)));
+    sent.forEach((s, i) => {
+      if (s.status === 'rejected')
+        this.log(
+          `Kaji: common settings not taken by ${peers[i]!.baseId} (${s.reason instanceof Error ? s.reason.message : 'error'}).`,
+        );
+    });
+    return sent.filter((s) => s.status === 'fulfilled').length;
   }
   private async pullSettings(peer: BaseEntry): Promise<void> {
     try {

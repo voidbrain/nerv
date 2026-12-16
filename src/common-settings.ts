@@ -1,6 +1,13 @@
 import { sign, verify, type KeyObject } from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
-import { canonical, keyIdentity, publicKeyFrom, type BaseEntry, type SignedRecord } from './kaji.ts';
+import {
+  canonical,
+  keyIdentity,
+  mainOf as registryMain,
+  publicKeyFrom,
+  type BaseEntry,
+  type SignedRecord,
+} from './kaji.ts';
 import { validateChannelFresh, validateTimeZone, type SettingsOverlay } from './config.ts';
 import { validateUpdateSchedule } from './update-policy.ts';
 import { transaction } from './sqlite-transaction.ts';
@@ -42,6 +49,7 @@ export class CommonSettingsRefused extends Error {
   readonly code: string;
   constructor(status: number, code: string, message: string) {
     super(`${code}: ${message}`);
+    this.name = 'CommonSettingsRefused';
     this.status = status;
     this.code = code;
   }
@@ -56,15 +64,8 @@ const refuse = (status: number, code: string, message: string): never => {
   throw new CommonSettingsRefused(status, code, message);
 };
 const isObject = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
-/** The main base and its epoch as Registry.main() and mainEpoch() name them: the newest main record, while enrolled. */
-function mainOf(trust: CommonTrust): { main: string | undefined; epoch: number } {
-  const latest = trust.records.filter((r) => r.body.kind === 'main').sort((a, b) => b.body.serial - a.body.serial)[0];
-  const id = latest?.body.baseId;
-  return {
-    main: id && trust.bases.some((b) => b.baseId === id && b.status === 'enrolled') ? id : undefined,
-    epoch: latest?.body.coordinatorEpoch ?? 0,
-  };
-}
+/** The main base and its epoch exactly as Registry.main() and mainEpoch() name them. */
+const mainOf = (trust: CommonTrust) => registryMain(trust.records, trust.bases);
 function validateValue(key: CommonKey, value: unknown): unknown {
   try {
     if (key === 'updatePolicy.schedule') return validateUpdateSchedule(value);
@@ -149,11 +150,22 @@ interface StoredRow {
 export class CommonSettings {
   private readonly db: DatabaseSync;
   private readonly log: (line: string) => void;
+  private readonly onChange: (overlay: CommonValues) => void;
   private cache?: CommonValues;
-  constructor(db: DatabaseSync, log: (line: string) => void = () => {}) {
+  /** `onChange` gets the values in force after every change (the service writes them to settings-in-force.json). */
+  constructor(
+    db: DatabaseSync,
+    log: (line: string) => void = () => {},
+    onChange: (overlay: CommonValues) => void = () => {},
+  ) {
     this.db = db;
     this.log = log;
+    this.onChange = onChange;
     db.exec(COMMON_SETTINGS_SCHEMA);
+  }
+  private changed(): void {
+    this.cache = undefined;
+    this.onChange(this.overlay());
   }
   private row(): StoredRow | undefined {
     return this.db.prepare('SELECT epoch,seq,body,signature FROM common_settings WHERE id=1').get() as
@@ -171,7 +183,7 @@ export class CommonSettings {
   receive(record: unknown, trust: CommonTrust, now = new Date()): 'applied' | 'known' {
     const body = checkCommonRecord(record, trust);
     const signature = (record as CommonSettingsRecord).signature;
-    return transaction(this.db, () => {
+    const outcome = transaction(this.db, () => {
       const r = this.row();
       if (r && body.coordinatorEpoch === r.epoch && body.seq === r.seq) {
         if (r.body === canonical(body)) return 'known';
@@ -192,12 +204,13 @@ export class CommonSettings {
           signature,
           now.toISOString(),
         );
-      this.cache = undefined;
       this.log(
         `Common settings: applied seq ${body.seq} from ${body.issuer} (epoch ${body.coordinatorEpoch}): ${Object.keys(body.values).join(', ') || 'none'}.`,
       );
-      return 'applied';
+      return 'applied' as const;
     });
+    if (outcome === 'applied') this.changed();
+    return outcome;
   }
   /**
    * Item 8, on the main base: the next record is the stored common values plus the owner's edit, never the values in
@@ -236,7 +249,7 @@ export class CommonSettings {
         'INSERT INTO settings_override VALUES(?,?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value,set_at=excluded.set_at',
       )
       .run(key, JSON.stringify(valid), now.toISOString());
-    this.cache = undefined;
+    this.changed();
   }
   private overrides(): CommonValues {
     const rows = this.db.prepare('SELECT key,value FROM settings_override').all() as { key: string; value: string }[];
