@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { readWorkGraphAnswer } from '../src/live-index.ts';
-import { skippedTwice, yourTurn } from '../src/workshop-turn.ts';
+import { skippedTwice, skipNeedsPerson, yourTurn } from '../src/workshop-turn.ts';
 
 const graph = readWorkGraphAnswer({
   version: 1,
@@ -108,6 +108,49 @@ describe('F-185-T19 the steps skipped twice', () => {
     assert.deepEqual(
       skippedTwice(g.nodes, entries, []).map((s) => s.node.id),
       ['alpha:F-003-T04'],
+    );
+  });
+
+  it('B-428-T02 keeps only skips stuck on a person: one waiting on a dependency, a release or an open PR stays with the agents', () => {
+    const work = [
+      'waits on F-110-T07',
+      'skipped: waits on Bricks release',
+      'not started; waits on 🧱 Bricks:F-049-T01',
+      'open PR #1832 has to land first',
+      'blocked by the pull request that moves the catalogue',
+      'needs Bricks 0.35.0, not yet tagged',
+      'depends on coordinator:F-032-T01',
+    ];
+    const person = [
+      'needs a decision',
+      'the owner picks reading 1 or 2',
+      "a real model run that needs the owner's approval",
+      'waits on the owner: a purchase',
+      'asks the owner a question with no recorded answer (🧑)',
+      'needs a check on the phone',
+    ];
+    for (const r of work) assert.equal(skipNeedsPerson(r), false, r);
+    for (const r of person) assert.equal(skipNeedsPerson(r), true, r);
+    assert.equal(skipNeedsPerson(null), true, 'no reason: the owner looks');
+    const g = readWorkGraphAnswer({
+      version: 1,
+      nodes: [
+        { id: 'alpha:F-004-T01', repo: 'alpha', state: 'available' },
+        { id: 'alpha:F-004-T02', repo: 'alpha', state: 'available' },
+      ],
+      edges: [],
+      repos: [],
+    });
+    assert.deepEqual(
+      skippedTwice(
+        g.nodes,
+        [
+          { queue: 1, batch: 3, step: 'alpha:F-004-T01', reason: 'waits on Bricks release' },
+          { queue: 1, batch: 3, step: 'alpha:F-004-T02', reason: 'needs a decision: a or b' },
+        ],
+        [],
+      ).map((s) => [s.node.id, s.reason]),
+      [['alpha:F-004-T02', 'needs a decision: a or b']],
     );
   });
 });
