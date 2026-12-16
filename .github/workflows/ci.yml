@@ -224,7 +224,9 @@ jobs:
         env:
           HARNESS_HOME: ${{ runner.temp }}/project-harness
 
-  browser-extended:
+  # B-403-T03: the eight browser groups run on two runners in parallel (A-D, E-H); the browser-extended job only
+  # gathers both, so the required check keeps its name. Each half uploads its evidence under its own name.
+  browser-extended-1:
     needs: plan
     if: needs.plan.outputs.frontend == 'true'
     runs-on: ubuntu-latest
@@ -253,6 +255,28 @@ jobs:
         run: node tools/evaluate.mjs --only=browser-workshop-d
         env:
           NERV_BROWSER_ARTIFACTS: ${{ runner.temp }}/nerv-browser-extended-d
+      - name: Extended browser evaluation evidence
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: evaluation-evidence-browser-extended-1
+          path: artifacts/evaluations/*.json
+          if-no-files-found: ignore
+          retention-days: 14
+
+  browser-extended-2:
+    needs: plan
+    if: needs.plan.outputs.frontend == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run build
       - name: Extended Workshop browser acceptance (group E)
         run: node tools/evaluate.mjs --only=browser-workshop-e
         env:
@@ -273,10 +297,29 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
-          name: evaluation-evidence-browser-extended
+          name: evaluation-evidence-browser-extended-2
           path: artifacts/evaluations/*.json
           if-no-files-found: ignore
           retention-days: 14
+
+  browser-extended:
+    needs: [plan, browser-extended-1, browser-extended-2]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Both halves passed, or the plan selected no frontend work
+        env:
+          PLAN: ${{ needs.plan.result }}
+          HALF_1: ${{ needs.browser-extended-1.result }}
+          HALF_2: ${{ needs.browser-extended-2.result }}
+          FRONTEND: ${{ needs.plan.outputs.frontend }}
+        run: |
+          test "$PLAN" = success
+          # Each test ends its own line: bash -e ignores a failure inside an && group that is not the last command.
+          for half in "$HALF_1" "$HALF_2"; do
+            test "$half" = success || test "$half/$FRONTEND" = skipped/false
+          done
 
   # F-037: Windows bases (Tabgha). The suite, the build, and the real Task Scheduler service install.
   windows:
