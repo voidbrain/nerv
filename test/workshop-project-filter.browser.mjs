@@ -88,6 +88,8 @@ for (const [language, words] of /** @type {const} */ ([
       store.forecastSettings().save({ queues: 1, hoursPerDay: 4 });
       Object.assign(store, {
         liveIndexGraph: async () => ({ state: 'ready', screen: 'http://127.0.0.1/', snapshot, unknown, graph }),
+        // No open PR wait: the real one asks gh about the invented repos, which only slows the kept batch's answer.
+        queuePrWait: () => null,
       });
       const token = 'f'.repeat(32);
       const server = makeServer(store, token, { webRoot: root, language, timeZone: 'Europe/Rome' });
@@ -121,6 +123,8 @@ for (const [language, words] of /** @type {const} */ ([
           const shown = async () => ({ ...(await evaluate(state)), beta: await evaluate(said('beta')) });
           // bx-river draws its lines once it has measured itself.
           await until(`${state}.needs > 0`, 10000);
+          // The kept batch comes from its own request: the River draws the order's batch until it answers.
+          await until(`${state}.bands.includes('0/4')`, 10000);
           const on = await shown();
           assert.match(on.bands, /Beta:F-010-T01 Shed lights/, 'the kept batch holds a Beta step');
           assert.match(on.bands, /Beta:F-010-T03 Shed lights/, 'a planned batch holds a Beta step');
