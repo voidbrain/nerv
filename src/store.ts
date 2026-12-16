@@ -71,6 +71,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { mkdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { LEDGER_SCHEMA, Ledger, type Decision, type Proposal } from './ledger.ts';
+import { ORCHESTRATION_SCHEMA, OrchestrationStore } from './orchestration-store.ts';
 import { bindBrowserClick, bindDesktopReplay, builtinTools, type AgencySnapshot } from './executors.ts';
 import { DESKTOP_SERVICE_ONLY, refusingDesktopControl, type DesktopControl } from './desktop-service.ts';
 import { MEMORY_SCHEMA, Memory, type Episode } from './memory.ts';
@@ -215,6 +216,8 @@ export class Store {
   readonly resumeIntents: ResumeIntentStore;
   readonly sessionLimits: SessionLimitResumes;
   readonly lists: ListStore;
+  /** F-193-T02: durable orchestration runs; F-193-T03 runs them and calls `recover()` at the service's start. */
+  readonly orchestration: OrchestrationStore;
   readonly documents: DocumentStore;
   readonly photos: PhotoStore;
   private readonly cooking: CookingStoreSlice;
@@ -511,6 +514,8 @@ export class Store {
     this.db.exec(RESUME_INTENT_SCHEMA);
     this.db.exec(SESSION_LIMIT_SCHEMA);
     this.db.exec(LISTS_SCHEMA);
+    // F-193-T02, additive: orchestration runs, their pieces and handoffs; no version change.
+    this.db.exec(ORCHESTRATION_SCHEMA);
     step('feature stores');
     this.ledger = new Ledger(this.db, { policy: scrolls.policy, tools: builtinTools });
     this.memory = new Memory(this.db);
@@ -518,6 +523,7 @@ export class Store {
     this.resumeIntents = new ResumeIntentStore(this.db);
     this.sessionLimits = new SessionLimitResumes(this.db, this.resumeIntents);
     this.lists = new ListStore(this.db);
+    this.orchestration = new OrchestrationStore(this.db);
     this.db.exec(DOCUMENTS_SCHEMA);
     this.documents = new DocumentStore(this.db);
     this.db.exec(PHOTOS_SCHEMA);
