@@ -226,7 +226,7 @@ const hundredths = (h: number) => Math.round(h * 100) / 100;
  * F-149-T04: remaining work as a tree for the sunburst.
  * Default (`metric: 'hours'`, `breakdown: 'status'`): solution → project → area → record, sized by hours left.
  * With `metric: 'steps'`, leaves are counted by open steps instead of hours.
- * With `breakdown: 'area'`, groups by the 5 shared macro-areas first (`solution → macro-area → repo area → record`).
+ * With `breakdown: 'area'`, groups by the 5 shared macro-areas first (`solution → macro-area → project → area → record`).
  */
 export function hoursLeftTree(
   nodes: readonly WorkGraphNode[],
@@ -243,19 +243,21 @@ export function hoursLeftTree(
   const breakdown = options.breakdown ?? 'status';
   const history = options.history ?? false;
   if (breakdown === 'area') {
-    const byMacro = new Map<string, Map<string, Map<string, number>>>();
+    // F-198-T02: macro-area › project › area › record.
+    const byMacro = new Map<string, Map<string, Map<string, Map<string, number>>>>();
     for (const n of nodes) {
       if (n.state === 'done' && !history) continue;
       const weight = metric === 'hours' ? chartHours(n, history) : 1;
       if (weight <= 0) continue;
       const macro = n.macroArea ?? 'unmapped';
-      const areaKey = `${names.project(n.repo)} · ${names.area(n.repo, n.area)}`;
       const record = n.kind === 'record' ? n.id.slice(n.repo.length + 1) : (n.parent ?? n.id);
-      const areas = byMacro.get(macro) ?? new Map<string, Map<string, number>>();
-      const records = areas.get(areaKey) ?? new Map<string, number>();
+      const repos = byMacro.get(macro) ?? new Map<string, Map<string, Map<string, number>>>();
+      const areas = repos.get(n.repo) ?? new Map<string, Map<string, number>>();
+      const records = areas.get(n.area) ?? new Map<string, number>();
       records.set(record, (records.get(record) ?? 0) + weight);
-      areas.set(areaKey, records);
-      byMacro.set(macro, areas);
+      areas.set(n.area, records);
+      repos.set(n.repo, areas);
+      byMacro.set(macro, repos);
     }
     if (!byMacro.size) return null;
     const extraMacros = [...byMacro.keys()].filter((m) => !(MACRO_AREAS as readonly string[]).includes(m)).sort();
@@ -269,9 +271,14 @@ export function hoursLeftTree(
           label: names.macroArea ? names.macroArea(macro) : macro,
           tone: MACRO_AREA_TONE[macro as MacroAreaKey],
           children: [...byMacro.get(macro)!]
-            .map(([areaLabel, records]) => ({
-              label: areaLabel,
-              children: [...records].map(([label, v]) => ({ label, value: round(v) })).sort(byLabel),
+            .map(([repo, areas]) => ({
+              label: names.project(repo),
+              children: [...areas]
+                .map(([area, records]) => ({
+                  label: names.area(repo, area),
+                  children: [...records].map(([label, v]) => ({ label, value: round(v) })).sort(byLabel),
+                }))
+                .sort(byLabel),
             }))
             .sort(byLabel),
         })),

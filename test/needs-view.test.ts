@@ -199,6 +199,23 @@ test('F-130-T05: the strip counts what needs you, what ended while you were away
   assert.equal(glanceTiles(glance({ health: 'issue' }), 'en')[3]!.detail, 'a process is down');
 });
 
+test('F-223-T04: a lane card keeps Approve, disabled, with the reason "Approve in Telegram"; other cards unchanged', () => {
+  // Owner 2026-12-14: "disable or hide, but keep it" (only a Telegram tap turns a lane on, F-223-T09).
+  for (const [language, words] of [
+    ['en', 'Approve in Telegram'],
+    ['it', 'Approva su Telegram'],
+  ] as const) {
+    const [lane, other] = needCards(
+      [approval({ id: 'A-lane', tool: 'lane.approve' }), approval({ id: 'A-other', tool: 'reminders.add' })],
+      [],
+      language,
+    );
+    assert.ok(lane?.kind === 'single' && other?.kind === 'single');
+    assert.equal(lane.approveOnlyIn, words);
+    assert.equal(other.approveOnlyIn, null);
+  }
+});
+
 // F-191-T10: the Land card names its PR, so on a phone it is confirmed by a swipe (🧱 Bricks bx-swipe-confirm) with a
 // tap as the other way; every other card has none. Neutral invented data.
 describe('F-191-T10 the Land card', () => {

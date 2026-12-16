@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
-import { describe, it } from 'node:test';
+import { describe, it, mock } from 'node:test';
 import {
   ApiCreditSpend,
   createClaudeSdkRunner,
@@ -61,6 +61,7 @@ function fakeCredit(key: string | undefined, cost: number) {
         baseUrl: 'http://127.0.0.1:9',
         token: JOB_TOKEN,
         usage: () => ({ tokens: 1160, costUsd: cost }),
+        idle: async () => {},
         revoke: () => void (g.revoked = true),
       };
     },
@@ -71,7 +72,7 @@ function setup(
   opts: { key?: string | undefined; caps?: { jobUsd: number; dayUsd: number }; spent?: number; cost?: number } = {},
 ) {
   const spend = new ApiCreditSpend(new DatabaseSync(':memory:'));
-  if (opts.spent) spend.add('2026-12-13', opts.spent);
+  if (opts.spent) spend.settle(spend.reserve('2026-12-13', opts.spent), opts.spent);
   const credit = fakeCredit('key' in opts ? opts.key : FAKE_KEY, opts.cost ?? 0.12);
   return {
     spend,
@@ -290,15 +291,78 @@ describe('F-213-T02: a queue step on the Claude Agent SDK, billed to the API cre
     assert.equal(spend.spentOn('2026-12-13'), 1.4);
   });
 
-  it('keeps the reservation when no result arrives (cancel, timeout, SDK error)', async () => {
-    const { deps, spend } = setup();
+  it('B-387: a job that ends without a result settles its reservation to what the proxy counted', async () => {
+    // Requirement changed (B-387): the reservation used to stay at the job budget; it now settles to real usage.
+    const { deps, spend } = setup({ cost: 0.3 });
     const query: SdkQuery = () =>
       (async function* () {
         yield* [] as never[];
         throw new Error('network down');
       })();
     await assert.rejects(createClaudeSdkRunner({ ...deps, query })('/tmp/wt', 'p', new AbortController().signal));
-    assert.equal(spend.spentOn('2026-12-13'), 1);
+    assert.deepEqual(spend.usedOn('2026-12-13'), { settled: 0.3, held: 0 });
+  });
+
+  it('B-383, B-387: requests still in flight after the 15 s wait leave the reservation unsettled', async () => {
+    const { deps, spend, credit } = setup({ cost: 0.3 });
+    const grant = credit.grant;
+    // A request that never ends: the proxy never goes idle.
+    credit.grant = async (budgetUsd: number) => ({
+      ...(await grant(budgetUsd)),
+      idle: () => new Promise<void>(() => {}),
+    });
+    const query: SdkQuery = () =>
+      (async function* () {
+        yield* [] as never[];
+        throw new Error('network down');
+      })();
+    mock.timers.enable({ apis: ['setTimeout'] });
+    try {
+      const run = createClaudeSdkRunner({ ...deps, query })('/tmp/wt', 'p', new AbortController().signal);
+      const failed = assert.rejects(run, (e: Error & { spend?: unknown }) => {
+        assert.deepEqual(e.spend, { tokens: 1160, costUsd: 0.3, unsettledUsd: 1 });
+        return true;
+      });
+      for (let i = 0; i < 20; i++) {
+        await new Promise((r) => setImmediate(r));
+        mock.timers.tick(15_000);
+      }
+      await failed;
+    } finally {
+      mock.timers.reset();
+    }
+    assert.deepEqual(spend.usedOn('2026-12-13'), { settled: 1, held: 0 });
+  });
+
+  it('B-387: a timed-out job settles its reservation to its real usage, zero when none is known', async () => {
+    const { deps, spend } = setup({ cost: 0 });
+    const query: SdkQuery = ({ options }) =>
+      (async function* () {
+        await new Promise((r) => options.abortController!.signal.addEventListener('abort', r));
+        yield* [] as never[];
+      })();
+    await assert.rejects(
+      createClaudeSdkRunner({ ...deps, timeoutMs: 20, query })('/tmp/wt', 'p', new AbortController().signal),
+      /timed out/,
+    );
+    assert.deepEqual(spend.usedOn('2026-12-13'), { settled: 0, held: 0 });
+  });
+
+  it('B-387: the cap counts settled spend, live reservations and in full those of a process that is gone', () => {
+    const db = new DatabaseSync(':memory:');
+    const spend = new ApiCreditSpend(db, (pid) => pid === process.pid);
+    spend.settle(spend.reserve('2026-12-13', 1.25), 1.25);
+    spend.reserve('2026-12-13', 2);
+    db.prepare('INSERT INTO api_credit_spend(day, usd, holder) VALUES(?, ?, ?)').run('2026-12-13', 20, 999_999_999);
+    assert.deepEqual(spend.usedOn('2026-12-13'), { settled: 21.25, held: 2 });
+    assert.equal(spend.spentOn('2026-12-13'), 23.25);
+  });
+
+  it('B-387: a spend table from before keeps its rows as settled spend', () => {
+    const db = new DatabaseSync(':memory:');
+    db.exec('CREATE TABLE api_credit_spend(day TEXT NOT NULL, usd REAL NOT NULL)');
+    db.prepare('INSERT INTO api_credit_spend(day, usd) VALUES(?, ?)').run('2026-12-13', 1);
+    assert.deepEqual(new ApiCreditSpend(db).usedOn('2026-12-13'), { settled: 1, held: 0 });
   });
 
   it('B-383: adds the counted cost and the settled mark to a spend table from before them', () => {
@@ -308,8 +372,8 @@ describe('F-213-T02: a queue step on the Claude Agent SDK, billed to the API cre
     );
     const spend = new ApiCreditSpend(db);
     new ApiCreditSpend(db); // a second open changes nothing
-    spend.settle(spend.add('2026-12-13', 1), 0.25);
-    spend.leaveUnsettled(spend.add('2026-12-13', 1), 0.4);
+    spend.settle(spend.reserve('2026-12-13', 1), 0.25);
+    spend.leaveUnsettled(spend.reserve('2026-12-13', 1), 0.4);
     assert.deepEqual(
       db
         .prepare('SELECT usd, counted_usd, settled FROM api_credit_spend ORDER BY rowid')
@@ -324,6 +388,33 @@ describe('F-213-T02: a queue step on the Claude Agent SDK, billed to the API cre
     assert.equal(spend.spentOn('2026-12-13'), 2.25);
   });
 
+  it('B-387, F-223-T03: adds the holder and the lane to a spend table from B-383, its rows spent and in no lane', () => {
+    const db = new DatabaseSync(':memory:');
+    db.exec(
+      'CREATE TABLE api_credit_spend(day TEXT NOT NULL, usd REAL NOT NULL, counted_usd REAL, settled INTEGER);' +
+        "INSERT INTO api_credit_spend VALUES('2026-12-13', 1, 0.4, 0), ('2026-12-13', 0.25, 0.25, 1)",
+    );
+    const spend = new ApiCreditSpend(db, () => true);
+    new ApiCreditSpend(db); // a second open changes nothing
+    const held = spend.reserve('2026-12-13', 2, 'L-1');
+    assert.deepEqual(spend.usedOn('2026-12-13'), { settled: 1.25, held: 2 });
+    assert.equal(spend.laneUsed('L-1'), 2);
+    spend.settle(held, 0.5);
+    assert.deepEqual(spend.usedOn('2026-12-13'), { settled: 1.75, held: 0 });
+    assert.equal(spend.laneUsed('L-1'), 0.5);
+    assert.deepEqual(
+      db
+        .prepare('SELECT usd, counted_usd, settled, holder, lane_id FROM api_credit_spend ORDER BY rowid')
+        .all()
+        .map((r) => ({ ...r })),
+      [
+        { usd: 1, counted_usd: 0.4, settled: 0, holder: null, lane_id: null },
+        { usd: 0.25, counted_usd: 0.25, settled: 1, holder: null, lane_id: null },
+        { usd: 0.5, counted_usd: 0.5, settled: 1, holder: null, lane_id: 'L-1' },
+      ],
+    );
+  });
+
   it('B-426: each spend row records when it was written, and a job once the day reaches the cap is refused', async () => {
     const { deps, spend } = setup({ caps: { jobUsd: 2, dayUsd: 5 }, cost: 2 });
     const db = (spend as unknown as { db: DatabaseSync }).db;
@@ -336,7 +427,10 @@ describe('F-213-T02: a queue step on the Claude Agent SDK, billed to the API cre
     const out = await run('/tmp/wt', 'p', new AbortController().signal);
     assert.equal(sdk.calls.length, 3, 'the fourth job never starts');
     assert.equal(out.testPassed, false);
-    assert.match(out.testSummary, /daily API-credit cap of \$5\.00 is reached \(\$6\.00 spent today\)/);
+    assert.match(
+      out.testSummary,
+      /daily API-credit cap of \$5\.00 is reached \(\$6\.00 spent today, \$0\.00 held by running jobs\)/,
+    );
     const rows = db.prepare('SELECT at FROM api_credit_spend ORDER BY rowid').all() as { at: string | null }[];
     assert.equal(rows.length, 3);
     for (const { at } of rows) {
@@ -352,7 +446,7 @@ describe('F-213-T02: a queue step on the Claude Agent SDK, billed to the API cre
     );
     const spend = new ApiCreditSpend(db);
     new ApiCreditSpend(db); // a second open changes nothing
-    spend.add('2026-12-13', 0.5);
+    spend.reserve('2026-12-13', 0.5);
     const rows = db.prepare('SELECT usd, at FROM api_credit_spend ORDER BY rowid').all() as {
       usd: number;
       at: string | null;
@@ -405,7 +499,12 @@ describe('F-213-T02: a queue step on the Claude Agent SDK, billed to the API cre
     );
     assert.equal(sdk.calls.length, 0);
     assert.equal(out.testPassed, false);
-    assert.match(out.testSummary, /daily API-credit cap of \$5\.00 is reached \(\$5\.00 spent today\)/);
+    assert.equal(out.notStarted, true);
+    // Requirement changed (B-387): the refusal names settled spend and held reservations separately.
+    assert.match(
+      out.testSummary,
+      /daily API-credit cap of \$5\.00 is reached \(\$5\.00 spent today, \$0\.00 held by running jobs\)/,
+    );
   });
 
   it('a job stopped at its cap says so in words and keeps its cost', async () => {
@@ -489,7 +588,8 @@ describe('F-213-T02: a queue step on the Claude Agent SDK, billed to the API cre
     ac.abort();
     await assert.rejects(run, /claude-sdk cancelled/);
     assert.equal(seen?.signal.aborted, true);
-    assert.equal(spend.spentOn('2026-12-13'), 1, 'a cancelled job keeps its reservation');
+    // Requirement changed (B-387): a cancelled job settles to the proxy's count (0.12 here), not its whole budget.
+    assert.equal(spend.spentOn('2026-12-13'), 0.12, 'a cancelled job settles to its real usage');
     assert.equal(credit.grants[0]?.revoked, true, 'a cancelled job loses its token');
   });
 });
@@ -588,6 +688,101 @@ describe('F-213-T02: the API-credit key and the agent name', () => {
 });
 
 describe('F-213-T02: a coding job on claude-sdk, end to end with a fake SDK', () => {
+  it('B-387: a job the day cap refuses is stored as not started, never as completed', async () => {
+    const { execFileSync } = await import('node:child_process');
+    const { mkdtempSync, rmSync, writeFileSync } = await import('node:fs');
+    const { tmpdir } = await import('node:os');
+    const { join } = await import('node:path');
+    const { CodingJobs } = await import('../src/coding-job-runner.ts');
+    const { EvaJobs } = await import('../src/eva-jobs.ts');
+    const root = mkdtempSync(join(tmpdir(), 'nerv-sdk-refused-'));
+    const db = new DatabaseSync(':memory:');
+    try {
+      const repo = join(root, 'sample');
+      execFileSync('git', ['init', '-q', '-b', 'main', repo]);
+      writeFileSync(join(repo, 'a.txt'), '1\n');
+      execFileSync('git', ['-C', repo, 'add', '.']);
+      execFileSync('git', [
+        '-C',
+        repo,
+        '-c',
+        'user.email=t@example.invalid',
+        '-c',
+        'user.name=t',
+        'commit',
+        '-qm',
+        'a',
+      ]);
+      const sdk = fakeSdk(() => success());
+      const { deps } = setup({ spent: 5 });
+      const inbox: string[] = [];
+      const jobs = new CodingJobs({
+        db,
+        allowlist: () => [{ id: 'sample', localPath: repo, defaultBranch: 'main' }],
+        runnerFor: () => createClaudeSdkRunner({ ...deps, query: sdk.query }),
+        notify: (m) => inbox.push(m),
+      });
+      const { jobId } = jobs.start({ repoId: 'sample', agent: 'claude-sdk', prompt: 'Work on F-001-T01' }, 's1');
+      const res = await jobs.settled(jobId);
+      assert.equal(sdk.calls.length, 0);
+      assert.equal(res?.status, 'not_started');
+      assert.equal(jobs.list()[0]!.state, 'not_started');
+      assert.equal(new EvaJobs(db).receipt(`coding-${jobId}`)?.state, 'not_started');
+      assert.match(inbox[0]!, /did not start\. Not started: the daily API-credit cap/);
+      assert.doesNotMatch(inbox[0]!, /completed/);
+    } finally {
+      db.close();
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it('B-387-T02: a job the day cap refuses leaves no worktree and no branch behind', async () => {
+    const { execFileSync } = await import('node:child_process');
+    const { existsSync, mkdtempSync, rmSync, writeFileSync } = await import('node:fs');
+    const { tmpdir } = await import('node:os');
+    const { join } = await import('node:path');
+    const { CodingJobs } = await import('../src/coding-job-runner.ts');
+    const root = mkdtempSync(join(tmpdir(), 'nerv-sdk-refused-wt-'));
+    const db = new DatabaseSync(':memory:');
+    try {
+      const repo = join(root, 'sample');
+      execFileSync('git', ['init', '-q', '-b', 'main', repo]);
+      writeFileSync(join(repo, 'a.txt'), '1\n');
+      execFileSync('git', ['-C', repo, 'add', '.']);
+      execFileSync('git', [
+        '-C',
+        repo,
+        '-c',
+        'user.email=t@example.invalid',
+        '-c',
+        'user.name=t',
+        'commit',
+        '-qm',
+        'a',
+      ]);
+      const sdk = fakeSdk(() => success());
+      const { deps } = setup({ spent: 5 });
+      const jobs = new CodingJobs({
+        db,
+        allowlist: () => [{ id: 'sample', localPath: repo, defaultBranch: 'main' }],
+        runnerFor: () => createClaudeSdkRunner({ ...deps, query: sdk.query }),
+        notify: () => {},
+      });
+      const { jobId } = jobs.start({ repoId: 'sample', agent: 'claude-sdk', prompt: 'Work on F-001-T01' }, 's1');
+      assert.equal((await jobs.settled(jobId))?.status, 'not_started');
+      assert.equal(existsSync(join(root, 'sample.worktrees', `job-${jobId}`)), false, 'no worktree');
+      assert.equal(execFileSync('git', ['-C', repo, 'branch', '--list', 'coding/*'], { encoding: 'utf8' }).trim(), '');
+      assert.equal(
+        execFileSync('git', ['-C', repo, 'worktree', 'list', '--porcelain'], { encoding: 'utf8' }).match(/^worktree /gm)
+          ?.length,
+        1,
+      );
+    } finally {
+      db.close();
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
   it('names its model and the API-credit billing, runs in its worktree and keeps the key out of its output', async () => {
     const { execFileSync } = await import('node:child_process');
     const { mkdtempSync, rmSync, writeFileSync } = await import('node:fs');

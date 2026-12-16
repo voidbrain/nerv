@@ -8,7 +8,10 @@
   "acceptance": [
     "A coding.start_job Blue card offers Approve this job or Approve a lane (the queue's next steps on this repo, runner and model prefilled, a dollar cap and/or job count to set); the Workshop queue head offers the same; both built from Bricks parts (a new part starts in Bricks)",
     "The Blue card history shows covered by lane <id> for each job the lane started; an active lane shows its steps done and left, its spend against the cap, and Revoke; when a lane stops the reason shows and per-job cards return",
-    "Browser check of the card and the queue head against the design note, screenshot in the PR"
+    "Browser check of the card and the queue head against the design note, screenshot in the PR",
+    "2026-12-14 (F-223-T03 build): the owner's tap needed to turn a lane on already exists: the lane.approve card is an ordinary Blue card, shown in the dashboard's approvals and sent to Telegram with Approve and Reject, and only those two channels may approve it. This step stays for later: the Approve a lane form on a coding.start_job card and at the Workshop queue head, the active lane view (steps, spend, Revoke) and Revoke in the dashboard and Telegram (nerv lane revoke works now)",
+    "2026-12-14 (F-223-T09, owner \"a for now, Telegram\"): the dashboard's lane.approve card shows the lane with Reject only, and says it turns on by a tap in Telegram (today it still shows Approve, which the gate refuses with that reason); a test for it",
+    "2026-12-14, owner in chat on the dashboard lane card's Approve button: \"disable or hide, but keep it. note to re evaluate this\". Done: the button stays on lane cards, disabled, described by a visible \"Approve in Telegram\" / \"Approva su Telegram\" (aria-describedby); the a key says the same instead of approving; other cards are unchanged (web/src/needs-panel.ts, src/needs-view.ts, test/needs-view.test.ts). To re-evaluate: whether the disabled button stays, goes, or becomes an approval again if F-223-T09's \"for now\" changes"
   ],
   "dependsOn": [
     "F-223-T02"
@@ -38,6 +41,10 @@
     {
       "pr": 1645,
       "note": "recorded"
+    },
+    {
+      "pr": 1674,
+      "note": "noted for later"
     }
   ],
   "areas": [

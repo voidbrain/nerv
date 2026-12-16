@@ -1,0 +1,37 @@
+{
+  "version": 1,
+  "id": "B-410-T02",
+  "parent": "B-410",
+  "title": "A package restart whose launch throws ends its EVA row",
+  "goal": "A package restart whose launch throws ends its EVA row",
+  "status": "planned",
+  "acceptance": [
+    "When the restart's launch throws after jobs.begin (F-228), the EVA row coding-<restartId> ends failed with the reason, and the first job's end is reported (test failing first)"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-15 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-15",
+    "agentHours": 1
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "coding-agents"
+  ]
+}

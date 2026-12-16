@@ -1411,10 +1411,10 @@ export class SummaryPanel {
       ];
     });
   });
-  /** The macro-areas in words (the charts' breakdown and the areas table); F-198-T06: the shared full words. */
+  /** The macro-areas in words (the charts' breakdown and the areas table): the shared macroAreaWords (F-198-T06). */
   private readonly macroWords = computed((): Record<MacroAreaKey, string> => {
     const words = macroAreaWords(this.t());
-    return Object.fromEntries(MACRO_AREAS.map((m) => [m, words[m].full])) as Record<MacroAreaKey, string>;
+    return Object.fromEntries(MACRO_AREAS.map((k) => [k, words[k].full])) as Record<MacroAreaKey, string>;
   });
   protected readonly chartMetric = signal<ChartMetric>('steps');
   protected readonly chartBreakdown = signal<ChartBreakdown>('status');

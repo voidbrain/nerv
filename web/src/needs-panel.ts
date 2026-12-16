@@ -76,17 +76,23 @@ type Decision = 'approve' | 'reject' | 'edit' | 'use-fix';
           }
           <p class="nd-acts">
             @if (c.kind === 'single') {
-              @if (c.land) {
-                <!-- On a phone the Land card is a swipe (Bricks), its button the tap; Approve on a wide screen. -->
-                <bx-swipe-confirm
-                  class="nd-swipe"
-                  [label]="t().ndLand.replace('{pr}', '#' + c.land)"
-                  [hint]="t().ndSwipeLand"
-                  [disabled]="busy()"
-                  (confirm)="decide([c.id], 'approve')"
-                />
+              @if (c.approveOnlyIn) {
+                <!-- Owner 2026-12-14, "disable or hide, but keep it": only a Telegram tap turns a lane on. -->
+                <button type="button" class="nd-btn nd-primary" disabled [attr.aria-describedby]="'nd-only-' + c.id">{{ t().ndApprove }}</button>
+                <span class="nd-meta" [id]="'nd-only-' + c.id">{{ c.approveOnlyIn }}</span>
+              } @else {
+                @if (c.land) {
+                  <!-- On a phone the Land card is a swipe (Bricks), its button the tap; Approve on a wide screen. -->
+                  <bx-swipe-confirm
+                    class="nd-swipe"
+                    [label]="t().ndLand.replace('{pr}', '#' + c.land)"
+                    [hint]="t().ndSwipeLand"
+                    [disabled]="busy()"
+                    (confirm)="decide([c.id], 'approve')"
+                  />
+                }
+                <button type="button" class="nd-btn nd-primary" [class.nd-wide]="c.land" [disabled]="busy()" aria-keyshortcuts="a" (click)="decide([c.id], 'approve')">{{ t().ndApprove }}</button>
               }
-              <button type="button" class="nd-btn nd-primary" [class.nd-wide]="c.land" [disabled]="busy()" aria-keyshortcuts="a" (click)="decide([c.id], 'approve')">{{ t().ndApprove }}</button>
               <button type="button" class="nd-btn" [disabled]="busy()" (click)="decide([c.id], 'edit')">{{ t().ndEditMisato }}</button>
               <button type="button" class="nd-btn nd-danger" [disabled]="busy()" aria-keyshortcuts="r" (click)="decide([c.id], 'reject')">{{ t().ndReject }}</button>
             } @else {
@@ -277,6 +283,12 @@ export class NeedsPanel {
     const focused = target?.closest<HTMLElement>('[data-card]')?.dataset['card'];
     const card: NeedCard | undefined = this.cards().find((c) => c.id === focused) ?? this.cards()[0];
     if (!card) return;
+    // F-223-T04: the a key never approves a card that only Telegram can approve; it says where instead.
+    if (decision === 'approve' && card.kind === 'single' && card.approveOnlyIn) {
+      this.armed.set(null);
+      this.note.set({ text: card.approveOnlyIn, bad: false });
+      return;
+    }
     const armed = this.armed();
     if (armed && armed.id === card.id && armed.decision === decision) {
       this.armed.set(null);
