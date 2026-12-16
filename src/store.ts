@@ -984,8 +984,9 @@ export class Store {
   /**
    * F-089-T06: what the nervous process does with a proposal before the gate. browser.click is bound to the active
    * tab (its id, origin and page join the arguments the card shows and the grant binds); a refusal here means no card.
+   * B-413-T02: that refusal names the active page (its origin or URL) and reaches the planner, so it taints `sortieId`.
    */
-  async prepareProposal(proposal: Proposal): Promise<Proposal> {
+  async prepareProposal(proposal: Proposal, sortieId?: string): Promise<Proposal> {
     // B-200: a coding job only for an allowlisted repository, refused before its card rather than after the approval.
     if (proposal.tool === 'coding.start_job' && this.home) {
       const repoId = String(proposal.args.repoId ?? '');
@@ -1011,7 +1012,12 @@ export class Store {
     }
     if (proposal.tool === 'desktop.replay') return { ...proposal, args: { ...bindDesktopReplay(this, proposal.args) } };
     if (proposal.tool !== 'browser.click') return proposal;
-    return { ...proposal, args: { ...(await bindBrowserClick(this, proposal.args)) } };
+    try {
+      return { ...proposal, args: { ...(await bindBrowserClick(this, proposal.args)) } };
+    } catch (e) {
+      if (sortieId) this.ledger.intake(sortieId, 'tool:browser.click', 'tainted');
+      throw e;
+    }
   }
   /** One owner action through the gate (F-017): ballot, then on a grant the executor runs at once; otherwise it waits for the owner or stops. */
   runAction(
