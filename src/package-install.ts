@@ -1,7 +1,7 @@
 import { execFile, execFileSync } from 'node:child_process';
-import { lstatSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { lstatSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { promisify } from 'node:util';
 import { isDeepStrictEqual } from 'node:util';
 import { commitOnJobTip, gitCommandEnv, jobGitDirs } from './coding-job.ts';
@@ -55,6 +55,36 @@ function withoutDep(pkg: Record<string, unknown>, name: string): Record<string, 
     const { [name]: _, ...rest } = deps;
     if (Object.keys(rest).length) out[key] = rest;
     else delete out[key];
+  }
+  return out;
+}
+
+/** F-228-T07: a workspace folder inside the repository: no empty, . or .. segment. */
+function safeWorkspacePath(path: string): boolean {
+  return path.split('/').every((s) => s !== '' && s !== '.' && s !== '..');
+}
+
+/** `workspaces` as one regular expression per folder pattern; undefined for anything but plain folders and `*`. */
+function workspacePatterns(value: unknown): RegExp[] | undefined {
+  const list = Array.isArray(value) ? value : (value as { packages?: unknown } | null)?.packages;
+  if (!Array.isArray(list) || !list.length) return undefined;
+  const out: RegExp[] = [];
+  for (const p of list) {
+    if (typeof p !== 'string' || !/^(\.\/)?[A-Za-z0-9_.@*-]+(\/[A-Za-z0-9_.@*-]+)*\/?$/.test(p) || p.includes('**'))
+      return undefined;
+    const clean = p.replace(/^\.\//, '').replace(/\/$/, '');
+    // A . or .. segment could name a folder outside the repository; only git's own path check would stop it.
+    if (!safeWorkspacePath(clean)) return undefined;
+    out.push(
+      new RegExp(
+        '^' +
+          clean
+            .split('*')
+            .map((s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
+            .join('[^/]+') +
+          '$',
+      ),
+    );
   }
   return out;
 }
@@ -130,11 +160,30 @@ export async function installApprovedPackage(input: InstallInput): Promise<Insta
   } catch {
     return { ok: false, why: `the job branch has no readable package.json and npm lockfile (v2 or v3)` };
   }
-  if ('workspaces' in pkg) return { ok: false, why: 'repositories with npm workspaces are not supported yet' };
   if (DEP_KEYS.some((k) => (pkg[k] as Record<string, unknown> | undefined)?.[req.name] !== undefined))
     return { ok: false, why: `${req.name} is already a dependency in package.json` };
   const foreign = foreignSpec(pkg);
   if (foreign) return { ok: false, why: `package.json names ${foreign}: only a registry version or range is allowed` };
+  // F-228-T07: npm needs every workspace package.json to resolve; each is read from the branch and checked like the root.
+  const members: Record<string, string> = {};
+  if ('workspaces' in pkg) {
+    const patterns = workspacePatterns(pkg.workspaces);
+    if (!patterns)
+      return { ok: false, why: 'package.json workspaces: only a list of folders, each with at most * segments' };
+    const lockPaths = Object.keys((JSON.parse(before['package-lock.json']!) as { packages: object }).packages);
+    for (const dir of lockPaths.filter((p) => p !== '' && !p.includes('node_modules/'))) {
+      if (!safeWorkspacePath(dir) || !patterns.some((re) => re.test(dir)))
+        return { ok: false, why: `the lockfile has a workspace ${dir} that package.json does not name` };
+      try {
+        members[`${dir}/package.json`] = show(`${dir}/package.json`);
+        const bad = foreignSpec(JSON.parse(members[`${dir}/package.json`]!));
+        if (bad)
+          return { ok: false, why: `${dir}/package.json names ${bad}: only a registry version or range is allowed` };
+      } catch {
+        return { ok: false, why: `the workspace ${dir} has no readable package.json on the job branch` };
+      }
+    }
+  }
   let base = new Map<string, unknown>();
   try {
     const landed = landedFile(repoPath, input.baseBranch, 'package-lock.json');
@@ -148,6 +197,10 @@ export async function installApprovedPackage(input: InstallInput): Promise<Insta
   const dir = mkdtempSync(join(tmpdir(), 'nerv-package-'));
   try {
     for (const f of FILES) writeFileSync(join(dir, f), before[f]!);
+    for (const [f, text] of Object.entries(members)) {
+      mkdirSync(dirname(join(dir, f)), { recursive: true });
+      writeFileSync(join(dir, f), text);
+    }
     const [user, global] = [join(dir, '.npm-user'), join(dir, '.npm-global')];
     for (const f of [user, global]) writeFileSync(f, '');
     // A clean environment: no owner token, no user or global npm config, no lifecycle script, the registry named.
@@ -197,6 +250,11 @@ export async function installApprovedPackage(input: InstallInput): Promise<Insta
     const newRoot = JSON.parse(after['package-lock.json']!).packages?.[''] ?? {};
     if (!isDeepStrictEqual(withoutDep(newRoot, req.name), withoutDep(oldRoot, req.name)))
       return { ok: false, why: 'the lockfile changed beyond the named package: its root' };
+    const oldLock = JSON.parse(before['package-lock.json']!).packages as Record<string, unknown>;
+    const newLockPackages = JSON.parse(after['package-lock.json']!).packages as Record<string, unknown>;
+    for (const p of Object.keys(oldLock))
+      if (p !== '' && !p.includes('node_modules/') && !isDeepStrictEqual(newLockPackages[p], oldLock[p]))
+        return { ok: false, why: `the lockfile changed beyond the named package: workspace ${p}` };
     if (![...now.values()].some((e) => e.name === req.name && e.version === req.version))
       return { ok: false, why: `npm did not lock ${id}` };
     const newLock = checkLock(after['package-lock.json']!, base, registry, input.gate);
