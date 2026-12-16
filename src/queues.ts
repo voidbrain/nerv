@@ -68,7 +68,7 @@ export function awaitsVerification(n: Pick<WorkGraphNode, 'state' | 'status' | '
  * it ready (a prerequisite in another repository); one no longer in the graph is closed.
  */
 export function waitsOnPrerequisite(n: WorkGraphNode, byId: ReadonlyMap<string, WorkGraphNode>): boolean {
-  return n.dependsOn.some((d) => {
+  return (n.dependsOn ?? []).some((d) => {
     const p = byId.get(d);
     return !!p && p.state !== 'done' && p.status !== 'implemented';
   });

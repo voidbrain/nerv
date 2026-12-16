@@ -1,0 +1,37 @@
+{
+  "version": 1,
+  "id": "B-435-T04",
+  "parent": "B-435",
+  "title": "A stuck queue sends the owner an information card saying why",
+  "goal": "A stuck queue sends the owner an information card saying why",
+  "status": "planned",
+  "acceptance": [
+    "A failing test first: when a queue's freeze finds no step that can run, the supervisor delivers one information card (no approval, no start) naming the queue and each reason in plain words (waits on a prerequisite, held by another queue, in an open PR), once per stuck spell, not every pass; en and it"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "1.5 h agent",
+    "basis": "Estimated 2026-12-16 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-16",
+    "agentHours": 1.5
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "workshop-and-planning"
+  ]
+}

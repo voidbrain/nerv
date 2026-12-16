@@ -572,9 +572,15 @@ export class QueueStore {
       return { frozen: false, batch: last, note: `batch ${last.batch} is open: nothing to freeze.` };
     this.refuseUnclosed(queue, last);
     const taken = new Set<string>();
-    // B-435: another queue's current batch holds its steps whatever their state: one it skipped waits as it said.
-    for (const other of this.batches().keys())
-      if (other !== queue) for (const s of this.current(other)!.steps) taken.add(s.step);
+    // B-435: another queue's current batch holds its open and skipped steps, and a step it skipped in the batch before
+    // waits as its note said (its done steps follow the rule below).
+    for (const other of this.batches().keys()) {
+      if (other === queue) continue;
+      const cur = this.current(other)!;
+      for (const s of cur.steps) if (s.state !== 'done') taken.add(s.step);
+      if (cur.batch > 1)
+        for (const s of this.current(other, cur.batch - 1)?.steps ?? []) if (s.state === 'skipped') taken.add(s.step);
+    }
     // B-435: a step done in any batch is in its PR: not work again unless that PR closed without merging.
     const prOf = new Map(nodes.map((n) => [n.id, n.prs]));
     for (const { step, pr } of this.db.prepare("SELECT step, pr FROM queue_steps WHERE state = 'done'").all() as {
