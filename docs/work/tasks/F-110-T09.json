@@ -1,0 +1,40 @@
+{
+  "version": 1,
+  "id": "F-110-T09",
+  "parent": "F-110",
+  "title": "Clear a base's override so the common value applies again",
+  "goal": "A setting overridden on one base can go back to the main base's common value from that base's Settings",
+  "status": "planned",
+  "acceptance": [
+    "Follow-up of F-110-T05 (Queue QA8, 2026-12-16): overrides are written by PUT /api/settings/schedule and POST /api/update/policy when a value changes, but nothing removes one, so a base that once differed keeps its own value after every later common change",
+    "A validated route deletes one override (allow-listed key only), the Settings panel offers it next to a setting marked this base, and a regression test covers the route, an unknown key and the value in force afterwards"
+  ],
+  "dependsOn": [
+    "F-110-T05"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-16 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-16",
+    "agentHours": 1
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "old-dashboard-migration"
+  ]
+}

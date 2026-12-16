@@ -60,3 +60,12 @@ Fresh-context security design review, 2026-12-16 night run, read on origin/main 
 2. A revoked base's earlier settings stay, marked, until main sends new ones? Recommended: yes, they stay.
 3. No approval card when a common change arrives, only a log line and the "common" mark? Recommended: yes, no card.
 4. Sync Ratio threshold and the auto-update on/off switch stay set on each base, never common? Recommended: yes.
+
+## Built (2026-12-16, Queue QA8)
+
+The owner answered the four questions as recommended (2026-12-16, PR #1827). Built to the contract, with these refinements:
+
+- **The update schedule is one value.** Its five fields (`mode`, `checkHour`, `applyHour`, `quietFrom`, `quietUntil`) travel as `updatePolicy.schedule`, because they are validated together: an apply hour inside the no-apply window is refused.
+- **config.json is the layer below.** The value in force is this base's override, then the common value, then config.json or the code default. The running service registers the values in force for its data home, and `readConfig` applies them; a CLI command run outside the service reads config.json alone.
+- **An override is written only for a changed value.** The Settings form sends every field on Apply; a field equal to the value in force pins nothing. Clearing an override is F-110-T09.
+- **Who may push, who may be pulled from.** `POST /kaji/settings` also needs the sending base to be main. `GET /kaji/settings` answers any enrolled base, since the record carries the main base's signature and the puller checks it again.
