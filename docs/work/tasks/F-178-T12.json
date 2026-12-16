@@ -6,9 +6,12 @@
   "goal": "The River's folded queue icons and pool marks draw 🧑‍🔧 to do and 🤔 to decide",
   "status": "planned",
   "acceptance": [
-    "Follows F-178-T10 (2026-12-14): NERV's own owner marks now show the kind (Summary areas, Your turn, Agenda, Timeline labels, the River's stacked cards and pool lines in words), but 🧱 Bricks' bx-batch-band (a folded queue's one icon per step, BatchBandItem.owner) and bx-river's pool step (owner, drawn 🧑) take only an owner flag, so they still draw 🧑 with one label. First a 🧱 Bricks step (to open in Bricks; F-033-T09's owner mark takes a kind): both take the step's ownerKind and draw 🧑‍🔧 (procedure) or 🤔 (decision), 🧑 without one, each with its words for screen readers through their labels input. Then NERV passes RiverPlanStep.ownerKind and RiverPoolPlanStep.ownerKind (src/batch-river.ts, already carried) and the words ownerTodo and ownerDecide; a browser test committed failing first; Italian and English; axe"
+    "Follows F-178-T10 (2026-12-14): NERV's own owner marks now show the kind (Summary areas, Your turn, Agenda, Timeline labels, the River's stacked cards and pool lines in words), but 🧱 Bricks' bx-batch-band (a folded queue's one icon per step, BatchBandItem.owner) and bx-river's pool step (owner, drawn 🧑) take only an owner flag, so they still draw 🧑 with one label. First a 🧱 Bricks step (to open in Bricks; F-033-T09's owner mark takes a kind): both take the step's ownerKind and draw 🧑‍🔧 (procedure) or 🤔 (decision), 🧑 without one, each with its words for screen readers through their labels input. Then NERV passes RiverPlanStep.ownerKind and RiverPoolPlanStep.ownerKind (src/batch-river.ts, already carried) and the words ownerTodo and ownerDecide; a browser test committed failing first; Italian and English; axe",
+    "2026-12-16 (Queue QA6, branch queue/qa6-1216): skipped, the Bricks part does not exist yet. 🧱 Bricks:F-074-T01 (\"Owner kind on folded queue icons and pool marks\", planned, no open Bricks PR; searched 2026-12-16) is the Bricks step this needs: bx-batch-band and bx-river's pool step take an owner kind and draw 🧑‍🔧 or 🤔. Now in dependsOn; this step moves to the Bricks release that carries it"
   ],
-  "dependsOn": [],
+  "dependsOn": [
+    "bricks:F-074-T01"
+  ],
   "resources": [
     "AGENTS.md"
   ],
