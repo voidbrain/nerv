@@ -1,0 +1,37 @@
+{
+  "version": 1,
+  "id": "F-185-T33",
+  "parent": "F-185",
+  "title": "Queue menu: Change agent… beside Change model…",
+  "goal": "The owner changes a queue's runner (claude, claude-sdk, codex, antigravity, opencode-local) without removing and re-adding the queue",
+  "status": "planned",
+  "acceptance": [
+    "The queue's ⋯ menu offers Change agent…: a bx-dialog with the runner and its model pick list; saving keeps the queue's batch, start and length, lets a running step finish, and the next start card names the new runner; a test across the river menu and the forecast settings; owner asked 2026-12-16 ('i cannot change queue provider once it is set?')"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "3 h agent",
+    "basis": "Estimated 2026-12-16 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-16",
+    "agentHours": 3
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "workshop-and-planning"
+  ]
+}
