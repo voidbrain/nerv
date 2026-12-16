@@ -1,5 +1,5 @@
 {
-  "note": "F-211-T01: invented sample, one Misato turn and the coding job it started. Token counts are invented for the design; traceSpans leaves them null until each step logs its own.",
+  "note": "F-211-T01: invented sample, one Misato turn and the coding job it started. Token counts are invented. Since F-211-T03 each model call logs its own (consult and model spans carry them); a coding job's runner reports only a total, so traceSpans leaves the job span's tokens null.",
   "sortieId": "sortie-sample-1",
   "events": [
     {
@@ -20,7 +20,9 @@
           "id": "coder",
           "name": "Coder"
         },
-        "durationMs": 4200
+        "durationMs": 4200,
+        "tokensIn": 1850,
+        "tokensOut": 240
       },
       "created": "2026-12-01T20:00:04.300Z"
     },
@@ -34,7 +36,9 @@
         },
         "model": "gemma4:12b",
         "durationMs": 3100,
-        "actionId": "action-1"
+        "actionId": "action-1",
+        "tokensIn": 2400,
+        "tokensOut": 60
       },
       "created": "2026-12-01T20:00:07.500Z"
     },
@@ -71,7 +75,9 @@
       "payload": {
         "reply": "The coding job runs.",
         "model": "gemma4:12b",
-        "durationMs": 1800
+        "durationMs": 1800,
+        "tokensIn": 2600,
+        "tokensOut": 45
       },
       "created": "2026-12-01T20:00:10.800Z"
     }

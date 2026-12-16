@@ -12,10 +12,13 @@
     "Tests committed failing first; a join test across the job, the inbox and the resume",
     "Owner 2026-12-03 (\"also visaully mark the card? clickin will pint to its questions\", \"do we need a autorun settings?\", \"settings?\", \"yes\"): in every queue (not only at night) a step that asks is parked (its worktree and branch kept, its lane says waiting for you) and the agent takes the next queued step that does not depend on it; an answered step returns to the front of its queue and resumes where it stopped",
     "Owner 2026-12-03 (\"also visaully mark the card? clickin will pint to its questions\", \"do we need a autorun settings?\", \"settings?\", \"yes\"): a step with an open question shows a \"?\" badge on its card in the graph, tree and list; clicking it opens the task panel on the step's thread at the question; the badge clears once answered",
-    "Owner 2026-12-03 (\"also visaully mark the card? clickin will pint to its questions\", \"do we need a autorun settings?\", \"settings?\", \"yes\"): Settings › Agents: Pick next while waiting (default on; off makes the agent wait), Most parked steps per agent (default 2; past it the agent stops and says so), Wait limit (default 24 h; past it the question shows as overdue in Your turn and the agent is told; nothing is dropped)"
+    "Owner 2026-12-03 (\"also visaully mark the card? clickin will pint to its questions\", \"do we need a autorun settings?\", \"settings?\", \"yes\"): Settings › Agents: Pick next while waiting (default on; off makes the agent wait), Most parked steps per agent (default 2; past it the agent stops and says so), Wait limit (default 24 h; past it the question shows as overdue in Your turn and the agent is told; nothing is dropped)",
+    "2026-12-16 (Queue QA7, branch queue/qa7-1216): not started, it builds on work in an open PR. The owner's three questions are answered (docs/decisions/threads.md, accepted 2026-12-09), but the parts this step stands on are in #1770 (Queue CA, open, branch queue/ca-1215): the threads and thread_messages tables a question is posted to (src/pr-threads.ts, F-173-T03), the persisted handoff a parked job resumes from (src/coding-job-steps.ts, F-128-T02) and the actor a question names (F-173-T04). Building it on main now would make a second copy of those tables and conflict with #1770, so F-128-T02 and F-173-T03 join dependsOn; it starts once #1770 lands"
   ],
   "dependsOn": [
-    "F-173-T01"
+    "F-173-T01",
+    "F-128-T02",
+    "F-173-T03"
   ],
   "resources": [
     "src/**",
@@ -63,6 +66,10 @@
     {
       "pr": 1451,
       "note": "re-estimate 2026-12-10"
+    },
+    {
+      "pr": 1826,
+      "note": "Queue QA7 2026-12-16"
     }
   ]
 }

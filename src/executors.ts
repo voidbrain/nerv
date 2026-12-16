@@ -753,7 +753,7 @@ const rawToolDocs: ToolDoc[] = [
     name: 'solution.runner_pr',
     effect: 'write-external',
     about: "Sets or removes steps' runner (antigravity = Gemini) behind the owner's card; a PR per repo.",
-    args: '{"runners": [{"ref": "repo:ID-Tnn", "runner": "claude"|"antigravity"|"codex"|"opencode-local"|null}]}',
+    args: '{"runners": [{"ref": "repo:ID-Tnn", "runner": "claude"|"claude-sdk"|"antigravity"|"codex"|"opencode-local"|null}]}',
   },
   {
     name: 'solution.runner_suggest',
@@ -1686,6 +1686,9 @@ function executeRaw(
     case 'coding.push_pr': {
       only(args, ['worktreePath', 'branch', 'baseBranch', 'title', 'body', 'diffSummary', 'remote', 'head']);
       text(args, 'diffSummary');
+      // B-412-T04: a card made before F-191-T19 names no commit; nothing is pushed.
+      if (args.head === undefined)
+        throw new Error('This card predates commit binding; open a new PR card from the job view.');
       return pushBranchAndOpenPr(
         {
           worktreePath: text(args, 'worktreePath'),
