@@ -296,6 +296,7 @@ export interface StoreApi {
     provenance: import('./model.ts').OrchestratedProvenance;
   }>;
   dashboardRevision?(): string | Promise<string>;
+  openEventCursors?(): { id: string; sequence: number }[] | Promise<{ id: string; sequence: number }[]>;
   modelUsage?(
     before?: number,
     limit?: number,

@@ -85,6 +85,7 @@ export const communicationGraph = [
       'instrumentality.finish',
       'instrumentality.latest',
       'dashboard.revision',
+      'events.cursors',
       'usage.begin',
       'usage.finish',
       'usage.page',

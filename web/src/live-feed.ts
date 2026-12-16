@@ -223,11 +223,15 @@ export class LiveFeed {
       }
       // As live.js: the first read of the sorties page loads the five newest sorties' traces, so Comms is not empty;
       // later reads of it keep the open ones, the followed one and any left behind by the page bound current. The
-      // pages above are already set. B-300-T02: a read that leaves the sorties page out leaves the trace as it is.
+      // pages above are already set. B-300-T02: a read that leaves the sorties page out leaves the trace as it is, unless it names `trace` (B-427).
       if (sorties) {
         const open = this.firstTrace ? sorties.slice(0, 5) : sorties.filter((s) => s.status === 'open');
         this.firstTrace = false;
         await this.loadTrace([...new Set([...open.map((s) => s.id), ...this.followed, ...this.behind])]);
+      } else if (parts.has('trace')) {
+        // B-427: a new event on an open sortie changes no page: the stream names `trace`, and only their events are read.
+        const open = this.sorties().filter((s) => s.status === 'active' || s.status === 'waiting');
+        await this.loadTrace([...new Set([...open.map((s) => s.realId), ...this.followed, ...this.behind])]);
       }
     } catch (e) {
       const status = e instanceof RequestError ? e.status : 0;
