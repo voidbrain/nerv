@@ -645,6 +645,10 @@ export class StoreSorties {
     return this.host.ledger.events(sortieId, after, limit);
   }
 
+  openEventCursors() {
+    return this.host.ledger.openEventCursors();
+  }
+
   sorties(limit = 20, before?: string, q?: string) {
     return this.host.ledger.sorties(limit, before, q);
   }

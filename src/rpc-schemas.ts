@@ -222,6 +222,7 @@ export const methodSchemas = {
     additionalProperties: false,
   },
   'dashboard.revision': empty,
+  'events.cursors': empty,
   'instrumentality.claim': {
     type: 'object',
     required: ['slot', 'now'],
