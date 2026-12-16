@@ -838,12 +838,9 @@ export class RiverView {
         !x.landed && x.startedAt && typeof hours === 'number'
           ? t.rvTrainExpected.replace('{time}', nearWhen(Date.parse(x.startedAt) + hours * 3600_000, this.now, lang))
           : null;
+      // F-181-T42: a landing train's head is its name; Bricks says "started 22:10" after it (F-033-T27).
       const head =
-        x.landed && x.mergedAt
-          ? t.rvTrainLanded.replace('{train}', train).replace('{time}', time(x.mergedAt))
-          : x.startedAt
-            ? t.rvTrainStarted.replace('{train}', train).replace('{time}', time(x.startedAt))
-            : train;
+        x.landed && x.mergedAt ? t.rvTrainLanded.replace('{train}', train).replace('{time}', time(x.mergedAt)) : train;
       return {
         id: `${x.repo}#${x.number ?? 'lander'}`,
         label: x.failed.length ? `${head} · ${x.failed.map((c) => c.name).join(', ')}` : head,
@@ -864,6 +861,7 @@ export class RiverView {
           : {}),
         ...(x.reruns ? { reruns: x.reruns } : {}),
         ...(expected ? { expectedMerge: expected } : {}),
+        ...(!x.landed && x.startedAt ? { started: time(x.startedAt) } : {}),
       };
     });
   });
@@ -1602,6 +1600,7 @@ export class RiverView {
       done: t.rvDone,
       hoursLeft: t.rvHoursLeft,
       landing: t.rvLanding,
+      started: t.rvTrainStarted,
       // F-181-T21: the what-if's summary line and the A/B split (🧱 Bricks F-033-T12).
       whatIf: t.rvWhatIf,
       apply: t.rvWhatIfApply,
