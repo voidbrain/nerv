@@ -4,10 +4,11 @@
   "parent": "B-381",
   "title": "Keep the view tabs and the view picker in River mode; drop the crumb",
   "goal": "Keep the view tabs and the view picker in River mode; drop the crumb",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "A browser test in River mode (en and it, 1440 and 390): the view tablist and the view picker are visible, River is pressed, and picking another view from them works; axe clean.",
-    "2026-12-14, kept implemented (closing sweep): manual: needs a live or visual check, or is a sweep/record step with open work"
+    "2026-12-14, kept implemented (closing sweep): manual: needs a live or visual check, or is a sweep/record step with open work",
+    "2026-12-16, closed (closing sweep, lane SWEEP-NERV): #1656 merged, CI green on the first attempt (flake history read 2026-12-16); its tests on main run in CI: test/control-theme.browser.mjs, test/workshop-queues-select.browser.mjs, test/workshop-river-budget.browser.mjs and 6 more"
   ],
   "dependsOn": [],
   "resources": [
@@ -28,7 +29,7 @@
     "estimate": "3 h agent",
     "basis": "Estimated 2026-12-14 at agent speed. Not a measurement.",
     "reviewed": "2026-12-14",
-    "agentHours": 3
+    "agentHours": 0
   },
   "category": "code",
   "prs": [

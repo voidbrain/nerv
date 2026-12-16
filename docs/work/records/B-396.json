@@ -1,9 +1,0 @@
-{
-  "version": 1,
-  "id": "B-396",
-  "kind": "bug",
-  "title": "In Select mode a card's checkbox sits half outside the card, on its bottom border",
-  "priority": "P2",
-  "opened": "2026-12-14",
-  "reviewed": "2026-12-14"
-}

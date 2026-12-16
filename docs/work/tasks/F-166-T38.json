@@ -4,12 +4,13 @@
   "parent": "F-166",
   "title": "Projects: a column per harness opt-in, read from each project's .harness.json through the live index",
   "goal": "Projects: a column per harness opt-in, read from each project's .harness.json through the live index",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Split from F-166-T33 on 2026-12-11 (Queue A batch 14): Projects gains a column per harness opt-in (built views, JSON records, axe per route, entities, audit enforced, coverage enforced, pinned CI actions, work order and estimates) as marks with the name and what it does on hover; a missing one reads Not adopted, never blank (relates to F-166-T25 and F-166-T26)",
     "Needs the live index to serve the opt-ins: 🚦 Coordinator's project_health reads .harness.json for the version and reviews only (src/health.mjs), so a Coordinator step comes first (to record in the Coordinator's backlog: project_health gains each project's opt-ins)",
     "Italian and English; axe; browser tests committed failing first",
-    "2026-12-14, implemented: a mark column per harness opt-in from project_health harnessOptIns (✓ adopted, • off or not adopted, ? not served)"
+    "2026-12-14, implemented: a mark column per harness opt-in from project_health harnessOptIns (✓ adopted, • off or not adopted, ? not served)",
+    "2026-12-16, closed (closing sweep, lane SWEEP-NERV): #1719 merged, CI green on the first attempt (flake history read 2026-12-16); its tests on main run in CI: test/live-index-health.test.ts, test/workshop-summary.browser.mjs"
   ],
   "dependsOn": [
     "coordinator:F-033-T35"
@@ -32,7 +33,7 @@
     "estimate": "1.5 h agent",
     "basis": "Estimated 2026-12-11 at agent speed. Not a measurement.",
     "reviewed": "2026-12-11",
-    "agentHours": 1.5
+    "agentHours": 0
   },
   "category": "code",
   "prs": [

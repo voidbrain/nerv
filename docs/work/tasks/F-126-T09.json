@@ -15,7 +15,8 @@
     "2026-11-30: the first run stopped before any case (night profile quantization q4_k_m, Ollama reports Q4_K_M); rerun on the night of 2026-12-01 (~/nerv-nights/night6) with the corrected profile",
     "2026-12-06, kept implemented (verify sweep): needs a live service, model or index check",
     "2026-12-14, kept implemented (closing sweep): acceptance names an owner, visual, device or live check: in a night; earlier sweep kept it: kept implemented (verify sweep): needs a live service, model or index check",
-    "2026-12-15 (Queue RED, #1694): check:overlap flagged F-126-T07, F-126-T08 and F-126-T09 as alike: distinct relates notes added; merged main, where B-197-T02 and F-164-T25 were already closed by another sweep (main's lines kept)."
+    "2026-12-15 (Queue RED, #1694): check:overlap flagged F-126-T07, F-126-T08 and F-126-T09 as alike: distinct relates notes added; merged main, where B-197-T02 and F-164-T25 were already closed by another sweep (main's lines kept).",
+    "2026-12-16, kept implemented (closing sweep, lane SWEEP-NERV): needs a real model run or the live service, which this sweep does not touch"
   ],
   "dependsOn": [
     "F-126-T02"
