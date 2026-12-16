@@ -34,6 +34,7 @@ function pages() {
     revision: 1,
     sorties: ['one'],
     approvals: [] as string[],
+    events: [{ id: 's1', sequence: 1 }],
     history: { delivered: 0 },
     /** What one `since` alone sees changed. */
     only: new Map<string, number>(),
@@ -48,6 +49,7 @@ function pages() {
       if (state.fail) throw new Error('page read failed');
       return { ...state.history, since, only: state.only.get(since) ?? 0 };
     },
+    events: () => (reads.push('events'), state.events),
   });
   return { state, reads, feed };
 }
@@ -72,7 +74,7 @@ test('B-300-T02: the first event names every part, then only the parts whose pag
   try {
     open(feed, r, '2026-11-25T00:00:00.000Z');
     await until(() => r.refreshes().length === 1);
-    assert.deepEqual(JSON.parse(r.refreshes()[0]!), { parts: ['sorties', 'approvals', 'history', 'doctor'] });
+    assert.deepEqual(JSON.parse(r.refreshes()[0]!), { parts: ['sorties', 'approvals', 'history', 'doctor', 'trace'] });
 
     state.approvals = ['card'];
     state.revision++;
@@ -84,6 +86,21 @@ test('B-300-T02: the first event names every part, then only the parts whose pag
     state.revision++;
     await until(() => r.refreshes().length === 3);
     assert.deepEqual(JSON.parse(r.refreshes()[2]!), { parts: ['sorties', 'history'] });
+  } finally {
+    feed.close();
+  }
+});
+
+test('B-427-T01: a new event on an open sortie names the trace part alone', async () => {
+  const { state, feed } = pages();
+  const r = res();
+  try {
+    open(feed, r, '2026-11-25T00:00:00.000Z');
+    await until(() => r.refreshes().length === 1);
+    state.events = [{ id: 's1', sequence: 2 }];
+    state.revision++;
+    await until(() => r.refreshes().length === 2);
+    assert.deepEqual(JSON.parse(r.refreshes()[1]!), { parts: ['trace'] });
   } finally {
     feed.close();
   }
