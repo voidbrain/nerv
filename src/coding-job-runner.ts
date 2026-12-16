@@ -9,6 +9,8 @@ import {
   type CodingJobResult,
   type CodingRoute,
 } from './coding-job.ts';
+import { actorLine, codingJobActor, type Actor } from './actor.ts';
+import { CodingJobSteps, MAX_CODING_STEPS, runCodingJobSteps } from './coding-job-steps.ts';
 import { EvaJobs } from './eva-jobs.ts';
 import { SDK_MODELS } from './claude-sdk-runner.ts';
 import { defaultGh, findCodingJob, type GhRunner } from './coding-job-view.ts';
@@ -32,6 +34,10 @@ export interface CodingJobStart {
   prompt: string;
   model?: string;
   stepId?: string;
+  /** F-173-T04: who the job acts for: `owner` (the default) or the queue that started it (`queue 2`). */
+  onBehalfOf?: string;
+  /** F-128-T02: a job longer than one step: each runs in a fresh session from the handoffs persisted before it. */
+  steps?: string[];
   /** F-223-T03: the lane that covered this start, and the commit its checks were made at (the worktree starts there). */
   laneId?: string;
   startRef?: string;
@@ -51,17 +57,33 @@ export interface CodingJobEnd {
 /** F-224: the `coding.push_pr` card a finished job proposes; the owner's approval still decides the push. */
 export interface CodingPrProposal {
   jobId: string;
-  args: { worktreePath: string; branch: string; baseBranch: string; title: string; diffSummary: string; head: string };
+  args: {
+    worktreePath: string;
+    branch: string;
+    baseBranch: string;
+    title: string;
+    body: string;
+    diffSummary: string;
+    head: string;
+  };
 }
 
 export interface CodingJobDeps {
   db: DatabaseSync;
   allowlist: () => readonly AllowedCodingRepo[];
-  runnerFor: (agent: CodingJobAgent, model?: string, laneId?: string) => CodingJobAgentRunner;
+  /**
+   * The agent's runner. F-185-T20: `queue` is the queue that started the job, whose MCP server its agent gets;
+   * F-223-T03: `laneId` is the lane that covered the start.
+   */
+  runnerFor: (
+    agent: CodingJobAgent,
+    model?: string,
+    context?: { queue?: number; laneId?: string },
+  ) => CodingJobAgentRunner;
   /** F-223-T03: every end of a job, after its receipt is closed (the lane counts it). */
   onEnded?: (end: CodingJobEnd) => void;
-  /** Writes one line to the owner's inbox. */
-  notify: (message: string) => void;
+  /** Writes one line to the owner's inbox; F-173-T04: with the job's actor when a job wrote it. */
+  notify: (message: string, actor?: Actor) => void;
   /** F-090-T12: runs `gh` for the job's PR (tests pass a fake); the owner's login, read and review only. */
   gh?: GhRunner;
   /** F-090-T14: the F-090-T04 resume path a job stopped at its usage limit is handed to, once. */
@@ -105,6 +127,7 @@ export const CODING_JOB_TIMEOUT_MS = 30 * 60_000;
 const KEEP_RECENT = 20;
 
 const STEP_ID = /^[A-Z]-\d{3}(-T\d{2})?$/;
+const ON_BEHALF_OF = /^(owner|queue \d{1,2})$/;
 
 /**
  * F-221-T01: why a run ended, from the result's own fields: a limit whose session resumes itself (handed off, not a
@@ -122,6 +145,7 @@ function jobEnd(agent: string, res: CodingJobResult, limited: string | undefined
 
 export class CodingJobs {
   private readonly jobs: EvaJobs;
+  private readonly plans: CodingJobSteps;
   private readonly runs = new Map<string, Promise<CodingJobResult | undefined>>();
   /** F-090-T10: live output and a short summary of the newest jobs this service ran (operational, in memory). */
   private readonly controllers = new Map<string, AbortController>();
@@ -131,6 +155,7 @@ export class CodingJobs {
   constructor(deps: CodingJobDeps) {
     this.deps = deps;
     this.jobs = new EvaJobs(deps.db);
+    this.plans = new CodingJobSteps(deps.db);
     deps.db.exec(LEASES_SCHEMA);
     // No job outlives the process that ran it: leases left by a stopped service hold nothing.
     deps.db.exec('DELETE FROM coding_model_leases');
@@ -183,13 +208,30 @@ export class CodingJobs {
       throw new Error(
         'stepId must be a backlog step id: a letter, a dash, three digits, optionally -T and two digits.',
       );
+    if (input.onBehalfOf !== undefined && !ON_BEHALF_OF.test(input.onBehalfOf))
+      throw new Error('onBehalfOf must be owner or a queue name such as "queue 2".');
     const repo = this.deps.allowlist().find((r) => r.id === input.repoId);
     if (!repo)
       throw new Error(`Repository "${input.repoId}" is not in the owner's coding allowlist (config codingRepos).`);
     const prompt = input.prompt.trim();
     if (!prompt) throw new Error('A coding job needs a prompt.');
+    const steps = input.steps?.map((s) => (typeof s === 'string' ? s.trim() : ''));
+    if (steps && (!steps.length || steps.length > MAX_CODING_STEPS || steps.some((s) => !s)))
+      throw new Error(`steps must list 1 to ${MAX_CODING_STEPS} step instructions, none empty.`);
     const jobId = `${(input.stepId ?? 'job').toLowerCase()}-${randomUUID().slice(0, 8)}`;
-    this.launch({ ...input, prompt, repoId: repo.id, jobId, runId: jobId }, sortieId);
+    if (steps)
+      this.plans.plan(
+        {
+          jobId,
+          repoId: repo.id,
+          agent: input.agent,
+          model: input.model ?? null,
+          stepId: input.stepId ?? null,
+          prompt,
+        },
+        steps,
+      );
+    this.launch({ ...input, prompt, repoId: repo.id, jobId, runId: jobId, stepped: !!steps }, sortieId);
     return { jobId, repoId: repo.id, agent: input.agent, state: 'running' };
   }
 
@@ -214,12 +256,40 @@ export class CodingJobs {
         prompt,
         ...(first.model ? { model: first.model } : {}),
         ...(first.stepId ? { stepId: first.stepId } : {}),
+        ...(first.actor ? { onBehalfOf: first.actor.onBehalfOf } : {}),
         jobId: input.jobId,
         runId,
       },
       sortieId,
     );
     return { jobId: input.jobId, runId, state: 'running' };
+  }
+
+  /**
+   * F-128-T02: runs a stepped job's remaining steps in a new run, from the handoffs persisted before it (after a NERV
+   * restart, or once a parked step is answered). A step that ran is never run again.
+   */
+  resume(jobId: string, sortieId: string): { jobId: string; runId: string; state: 'running' } {
+    const plan = this.plans.find(jobId);
+    if (!plan) throw new Error(`Coding job ${jobId} has no step plan to resume.`);
+    if (this.runningOn(jobId)) throw new Error(`Coding job ${jobId} is still running; stop it or wait.`);
+    if (!this.plans.steps(jobId).some((s) => s.state === 'pending' || s.state === 'running'))
+      throw new Error(`Coding job ${jobId} has no step left to run.`);
+    const runId = `${jobId}-r${randomUUID().slice(0, 4)}`;
+    this.launch(
+      {
+        repoId: plan.repoId,
+        agent: plan.agent as CodingJobAgent,
+        prompt: plan.prompt,
+        ...(plan.model ? { model: plan.model } : {}),
+        ...(plan.stepId ? { stepId: plan.stepId } : {}),
+        jobId,
+        runId,
+        stepped: true,
+      },
+      sortieId,
+    );
+    return { jobId, runId, state: 'running' };
   }
 
   /** F-090-T12: stops a running job (its whole process group); the result is cancelled, never retried. */
@@ -262,7 +332,7 @@ export class CodingJobs {
   }
 
   private launch(
-    input: CodingJobStart & { jobId: string; runId: string; basePrompt?: string },
+    input: CodingJobStart & { jobId: string; runId: string; stepped?: boolean; basePrompt?: string },
     sortieId: string,
   ): void {
     const { jobId, runId } = input;
@@ -282,6 +352,13 @@ export class CodingJobs {
       if (leased) this.deps.db.prepare('DELETE FROM coding_model_leases WHERE job_id = ?').run(runId);
     };
     const output = new JobOutput();
+    const actor = codingJobActor({
+      agent: input.agent,
+      model: input.model ?? null,
+      jobId: runId,
+      ...(input.onBehalfOf ? { onBehalfOf: input.onBehalfOf } : {}),
+    });
+    const actedBy = `Acted by: ${actorLine(actor)}.`;
     const summary: CodingJobSummary = {
       jobId: runId,
       worktreeJob: jobId,
@@ -292,6 +369,7 @@ export class CodingJobs {
       stepId: input.stepId ?? null,
       started: new Date().toISOString(),
       state: 'running',
+      actor,
     };
     this.recent.set(runId, { summary, output });
     for (const old of [...this.recent.keys()].slice(0, Math.max(0, this.recent.size - KEEP_RECENT)))
@@ -312,20 +390,28 @@ export class CodingJobs {
         ...(input.startRef ? { startRef: input.startRef } : {}),
         ...outcome,
       });
+    const queue = /^queue (\d+)$/.exec(input.onBehalfOf ?? '')?.[1];
+    const runner = this.deps.runnerFor(input.agent, input.model, {
+      ...(queue === undefined ? {} : { queue: Number(queue) }),
+      ...(input.laneId ? { laneId: input.laneId } : {}),
+    });
+    const options = {
+      onOutput: (chunk: string) => output.append(chunk),
+      signal: controller.signal,
+      ...(input.startRef ? { startRef: input.startRef } : {}),
+    };
     const run = this.routeFor(input.agent, input.model, controller.signal)
-      .then((route) =>
-        runCodingJobInWorktree(
-          { repoId: repo.id, jobId, prompt: input.prompt },
-          this.deps.allowlist(),
-          this.deps.runnerFor(input.agent, input.model, input.laneId),
-          {
-            onOutput: (chunk) => output.append(chunk),
-            signal: controller.signal,
-            ...(input.startRef ? { startRef: input.startRef } : {}),
-            ...(route ? { route } : {}),
-          },
-        ),
-      )
+      .then((route) => {
+        const routed = { ...options, ...(route ? { route } : {}) };
+        return input.stepped
+          ? runCodingJobSteps(this.plans, jobId, this.deps.allowlist(), runner, routed)
+          : runCodingJobInWorktree(
+              { repoId: repo.id, jobId, prompt: input.prompt },
+              this.deps.allowlist(),
+              runner,
+              routed,
+            );
+      })
       .then(
         async (res) => {
           freeLease();
@@ -342,7 +428,7 @@ export class CodingJobs {
               ? res.testResult.summary
               : `${res.testResult.summary} API credit: $${res.spend.costUsd.toFixed(2)} counted by the proxy; the ` +
                 `$${unsettled.toFixed(2)} reservation stays unsettled for the day cap (no result).`;
-          if (res.status !== 'completed' || unsettled !== undefined) output.append(`\n${detail}\n`);
+          if (res.status !== 'completed' || unsettled !== undefined) output.append(`\n${detail} ${actedBy}\n`);
           ended(res.limit ? 'failed' : res.status);
           const limited = this.handOff(runId, res);
           this.jobEnded(
@@ -352,8 +438,8 @@ export class CodingJobs {
             jobEnd(input.agent, res, limited),
           );
           if (limited) {
-            this.jobs.finish(`coding-${runId}`, 'failed', 'usage limit');
-            this.deps.notify(limited);
+            this.jobs.finish(`coding-${runId}`, 'failed', `usage limit. ${actedBy}`);
+            this.deps.notify(limited, actor);
             end({ result: res });
             return res;
           }
@@ -362,7 +448,7 @@ export class CodingJobs {
             res.status === 'completed' || res.status === 'cancelled' || res.status === 'not_started'
               ? res.status
               : 'failed',
-            detail,
+            `${detail} ${actedBy}`,
           );
           if (asked && 'error' in asked) {
             this.deps.notify(
@@ -415,14 +501,16 @@ export class CodingJobs {
           if (res.status === 'not_started')
             this.deps.notify(
               `Coding job ${runId} (${repo.id}, ${input.agent}) did not start. ${res.testResult.summary}`,
+              actor,
             );
           else
             this.deps.notify(
               `Coding job ${runId} (${repo.id}, ${input.agent}${input.model ? ' ' + input.model : ''}${input.agent === 'claude-sdk' ? ', API credit' : ''}${input.laneId ? `, lane ${input.laneId}` : ''}) ${res.status}: ` +
                 `${res.testResult.passed ? 'agent reports success' : 'agent reports a problem'}; branch ${res.branch}; ` +
                 `${res.spend.tokens} tokens${res.spend.costUsd ? `, $${res.spend.costUsd.toFixed(2)}` : ''}. ${res.testResult.summary.slice(0, 300)}`,
+              actor,
             );
-          this.proposePr(repo, jobId, input.stepId, res);
+          this.proposePr(repo, jobId, input.stepId, res, actedBy);
           end({ result: res });
           return res;
         },
@@ -431,8 +519,11 @@ export class CodingJobs {
           ended('failed');
           const why = err instanceof Error ? err.message : String(err);
           this.jobEnded(runId, 'failed', why, { cause: classifyRunFailure(input.agent, why).cause });
-          this.jobs.finish(`coding-${runId}`, 'failed', why);
-          this.deps.notify(`Coding job ${runId} (${repo.id}, ${input.agent}) could not run: ${why.slice(0, 300)}`);
+          this.jobs.finish(`coding-${runId}`, 'failed', `${why} ${actedBy}`);
+          this.deps.notify(
+            `Coding job ${runId} (${repo.id}, ${input.agent}) could not run: ${why.slice(0, 300)}`,
+            actor,
+          );
           end({ error: why });
           return undefined;
         },
@@ -492,7 +583,13 @@ export class CodingJobs {
    * cancelled or limited run proposes none, and neither does a branch whose newest commit is NERV's WIP commit of a
    * stopped run (B-383): the owner opens that one from the job view if they want it.
    */
-  private proposePr(repo: AllowedCodingRepo, jobId: string, stepId: string | undefined, res: CodingJobResult): void {
+  private proposePr(
+    repo: AllowedCodingRepo,
+    jobId: string,
+    stepId: string | undefined,
+    res: CodingJobResult,
+    actedBy: string,
+  ): void {
     if (!this.deps.proposePr || res.status !== 'completed' || res.limit || !res.testResult.passed) return;
     try {
       const branch = jobBranchCommits(repo, res.branch);
@@ -504,6 +601,7 @@ export class CodingJobs {
           branch: res.branch,
           baseBranch: repo.defaultBranch,
           title: `${stepId ?? jobId}: coding job ${jobId}`,
+          body: actedBy,
           diffSummary: branch.stat.slice(0, 4000) || `${branch.count} commit(s)`,
           head: branch.head,
         },

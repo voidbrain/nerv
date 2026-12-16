@@ -1,0 +1,231 @@
+import { randomUUID } from 'node:crypto';
+import type { DatabaseSync } from 'node:sqlite';
+import { transaction } from './sqlite-transaction.ts';
+
+/**
+ * F-173-T03 (docs/decisions/threads.md, sections 1 and 3): a thread per subject, here a pull request. Its checks,
+ * reviews and merge state arrive as `event` messages, one per change, from one `gh` poller inside NERV; the thread's
+ * root carries the current state labels, and a wait on a PR state wakes on the event. Local only: nothing is mirrored.
+ */
+const SCHEMA = `
+CREATE TABLE IF NOT EXISTS threads(
+  id TEXT PRIMARY KEY,
+  subject TEXT NOT NULL UNIQUE,
+  labels TEXT NOT NULL DEFAULT '{}',
+  created TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS thread_messages(
+  id TEXT PRIMARY KEY,
+  thread_id TEXT NOT NULL REFERENCES threads(id),
+  kind TEXT NOT NULL CHECK(kind IN ('message','question','answer','event','decision')),
+  author_kind TEXT NOT NULL,
+  actor TEXT,
+  body TEXT NOT NULL,
+  created TEXT NOT NULL,
+  answers TEXT,
+  wait_until TEXT)`;
+
+export type PrLabel =
+  | 'checks pending'
+  | 'checks failed'
+  | 'checks passed'
+  | 'changes requested'
+  | 'approved'
+  | 'conflict'
+  | 'merged'
+  | 'closed';
+
+/** What `gh pr view --json state,mergeable,reviewDecision,statusCheckRollup` gives. */
+export interface PrSnapshot {
+  state: string;
+  mergeable: string;
+  reviewDecision: string;
+  statusCheckRollup: { conclusion?: string; status?: string; state?: string }[];
+}
+
+export interface PrLabels {
+  state: 'open' | 'merged' | 'closed';
+  checks: 'pending' | 'failing' | 'passing' | 'none';
+  review: 'approved' | 'changes requested' | 'none';
+}
+
+const FAILED = new Set(['FAILURE', 'ERROR', 'CANCELLED', 'TIMED_OUT', 'ACTION_REQUIRED', 'STARTUP_FAILURE']);
+
+function rootLabels(pr: PrSnapshot): PrLabels {
+  const checks = pr.statusCheckRollup ?? [];
+  // A status context reports `state`; a check run reports `status` and, once completed, `conclusion`.
+  const outcome = (c: PrSnapshot['statusCheckRollup'][number]) =>
+    (c.conclusion || (c.status && c.status !== 'COMPLETED' ? 'PENDING' : '') || c.state || 'PENDING').toUpperCase();
+  return {
+    state: pr.state === 'MERGED' ? 'merged' : pr.state === 'CLOSED' ? 'closed' : 'open',
+    checks: !checks.length
+      ? 'none'
+      : checks.some((c) => FAILED.has(outcome(c)))
+        ? 'failing'
+        : checks.some((c) => ['PENDING', 'EXPECTED', 'QUEUED', 'IN_PROGRESS'].includes(outcome(c)))
+          ? 'pending'
+          : 'passing',
+    review:
+      pr.reviewDecision === 'APPROVED'
+        ? 'approved'
+        : pr.reviewDecision === 'CHANGES_REQUESTED'
+          ? 'changes requested'
+          : 'none',
+  };
+}
+
+/** The one state label an event carries, the most decisive first. */
+export function prLabel(pr: PrSnapshot): PrLabel {
+  const l = rootLabels(pr);
+  if (l.state !== 'open') return l.state;
+  if (pr.mergeable === 'CONFLICTING') return 'conflict';
+  if (l.checks === 'failing') return 'checks failed';
+  if (l.review === 'changes requested') return 'changes requested';
+  if (l.checks === 'pending') return 'checks pending';
+  return l.review === 'approved' ? 'approved' : 'checks passed';
+}
+
+const PR_URL = /^https:\/\/github\.com\/([\w.-]+\/[\w.-]+)\/pull\/(\d+)$/;
+
+export class PrThreads {
+  private readonly db: DatabaseSync;
+  private readonly waiters = new Map<string, { labels: readonly string[]; resolve: (label: string) => void }[]>();
+  constructor(db: DatabaseSync) {
+    this.db = db;
+    db.exec(SCHEMA);
+  }
+
+  /** Opens (once) the thread of a PR by its GitHub URL; returns its subject, `owner/repo#N`. */
+  watch(url: string): string {
+    const m = PR_URL.exec(url.trim());
+    if (!m) throw new Error(`Not a GitHub pull request URL: ${url.slice(0, 200)}`);
+    const subject = `${m[1]}#${m[2]}`;
+    this.db
+      .prepare('INSERT OR IGNORE INTO threads(id, subject, created) VALUES(?, ?, ?)')
+      .run(randomUUID(), subject, new Date().toISOString());
+    return subject;
+  }
+
+  /** The PR threads still open (not merged or closed), which the poller reads. */
+  open(): string[] {
+    return (
+      this.db
+        .prepare(
+          "SELECT subject FROM threads WHERE subject LIKE '%#%' AND COALESCE(json_extract(labels,'$.state'),'open')='open' ORDER BY created",
+        )
+        .all() as { subject: string }[]
+    ).map((r) => r.subject);
+  }
+
+  labels(subject: string): PrLabels | undefined {
+    const row = this.db.prepare('SELECT labels FROM threads WHERE subject=?').get(subject) as
+      { labels: string } | undefined;
+    return row ? (JSON.parse(row.labels) as PrLabels) : undefined;
+  }
+
+  events(subject: string): { body: string; created: string }[] {
+    return this.db
+      .prepare(
+        "SELECT m.body, m.created FROM thread_messages m JOIN threads t ON t.id=m.thread_id WHERE t.subject=? AND m.kind='event' ORDER BY m.rowid",
+      )
+      .all(subject) as { body: string; created: string }[];
+  }
+
+  private last(subject: string): string | undefined {
+    return this.events(subject).at(-1)?.body;
+  }
+
+  /** Records what a poll saw; appends an event only when the label changed. Returns the new label, or undefined. */
+  record(subject: string, pr: PrSnapshot): PrLabel | undefined {
+    const label = prLabel(pr);
+    const changed = transaction(this.db, () => {
+      const thread = this.db.prepare('SELECT id FROM threads WHERE subject=?').get(subject) as
+        { id: string } | undefined;
+      if (!thread) throw new Error(`No thread for ${subject}.`);
+      this.db.prepare('UPDATE threads SET labels=? WHERE id=?').run(JSON.stringify(rootLabels(pr)), thread.id);
+      if (this.last(subject) === label) return false;
+      this.db
+        .prepare(
+          "INSERT INTO thread_messages(id, thread_id, kind, author_kind, actor, body, created) VALUES(?, ?, 'event', 'nerv', ?, ?, ?)",
+        )
+        .run(
+          randomUUID(),
+          thread.id,
+          JSON.stringify({ kind: 'nerv', onBehalfOf: 'owner' }),
+          label,
+          new Date().toISOString(),
+        );
+      return true;
+    });
+    if (!changed) return undefined;
+    const waiting = this.waiters.get(subject) ?? [];
+    const woken = waiting.filter((w) => w.labels.includes(label));
+    this.waiters.set(
+      subject,
+      waiting.filter((w) => !woken.includes(w)),
+    );
+    for (const w of woken) w.resolve(label);
+    return label;
+  }
+
+  /** Resolves with the label once the PR's newest event is one of `labels` (at once when it already is). */
+  waitFor(subject: string, labels: readonly PrLabel[]): Promise<string> {
+    const last = this.last(subject);
+    if (last && labels.includes(last as PrLabel)) return Promise.resolve(last);
+    return new Promise((resolve) => {
+      this.waiters.set(subject, [...(this.waiters.get(subject) ?? []), { labels, resolve }]);
+    });
+  }
+
+  waiting(): boolean {
+    return [...this.waiters.values()].some((w) => w.length > 0);
+  }
+}
+
+/** The one poller inside NERV: reads only open PRs that have a thread, with the owner's `gh` login. */
+export class PrPoller {
+  private readonly threads: PrThreads;
+  private readonly gh: (args: string[]) => string;
+  private timer?: ReturnType<typeof setTimeout>;
+  constructor(threads: PrThreads, gh: (args: string[]) => string) {
+    this.threads = threads;
+    this.gh = gh;
+  }
+
+  /** Every 60 s while a wait is on a PR; every 10 minutes otherwise. */
+  nextDelayMs(): number {
+    return this.threads.waiting() ? 60_000 : 600_000;
+  }
+
+  async tick(): Promise<void> {
+    for (const subject of this.threads.open()) {
+      const [repo, number] = subject.split('#') as [string, string];
+      try {
+        const out = this.gh([
+          'pr',
+          'view',
+          number,
+          '--repo',
+          repo,
+          '--json',
+          'state,mergeable,reviewDecision,statusCheckRollup',
+        ]);
+        this.threads.record(subject, JSON.parse(out) as PrSnapshot);
+      } catch (e) {
+        console.error(`PR poll of ${subject} failed: ${e instanceof Error ? e.message.split('\n')[0] : String(e)}`);
+      }
+    }
+  }
+
+  start(): void {
+    const next = () => {
+      this.timer = setTimeout(() => void this.tick().finally(next), this.nextDelayMs());
+      this.timer.unref?.();
+    };
+    if (!this.timer) next();
+  }
+
+  stop(): void {
+    if (this.timer) clearTimeout(this.timer);
+    this.timer = undefined;
+  }
+}
