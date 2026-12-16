@@ -172,6 +172,8 @@ export function startQueueStep(
 ): StartStepReply {
   const { queue, batch, step, approval } = params;
   const claimed = transaction(deps.db, () => {
+    // F-164-T93: the owner's Pause or Stop wins over whatever the supervisor read before calling.
+    if (deps.queues.control(queue)) throw new Error(`queue ${queue} is paused or stopped: nothing starts.`);
     const grant = deps.grants.get(queue, batch);
     if (!grant || grant.state !== 'approved' || grant.approval !== approval)
       throw new Error(`queue ${queue} has no approved card for batch ${batch}: nothing starts.`);

@@ -28,6 +28,7 @@ import {
   signDrainReceipt,
 } from './coordinator-relocation.ts';
 import { adoptLegacyCoordinator } from './coordinator-adopt.ts';
+import { coordinatorEpochLine } from './coordinator-authority.ts';
 import { registryPort } from './coordinator-epoch.ts';
 import { addRegistryRecords, readRelocationBundle, type RelocationBundle } from './coordinator-relocation-bundle.ts';
 import { KajiLink, type EpochPushReply } from './kaji-link.ts';
@@ -277,6 +278,8 @@ export async function runKajiCommand(
           ? `Main base: ${registry.main()}`
           : 'No main base named yet: kaji main BASE-ID (on the base that holds the Key).',
       );
+      // F-188-T01: which base holds the later coordinator state, when two act as main.
+      console.log(coordinatorEpochLine(store.coordinatorFencingState(), registry.mainEpoch()));
       return;
     }
     if (!registry.bases().some((b) => b.baseId === id && b.status === 'enrolled'))

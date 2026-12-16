@@ -178,6 +178,8 @@ process.on('message', (value: unknown) => {
         return store.codingJobs?.output(params.jobId as string, params.after as number) ?? null;
       case 'queue.startStep':
         return store.queueStartStep(params as unknown as import('./queue-start.ts').StartStepParams);
+      case 'queue.stopJob':
+        return store.queueStopJob(params.queue as number);
       case 'coding.modelLeases':
         // F-090-T14: local model slots held by running coding jobs, for the brain's per-model budget.
         return store.codingJobs?.modelLeases() ?? {};
@@ -263,6 +265,8 @@ process.on('message', (value: unknown) => {
         return store.pushOpened(params.receipt as string);
       case 'inbox.read':
         return store.inboxRead(params.id as string);
+      case 'inbox.answer':
+        return store.inboxAnswer(params.id as string, params.answer);
       case 'deliveries.state':
         return store.deliveryState(params.id as string);
       case 'push.status': {
@@ -581,13 +585,16 @@ process.on('message', (value: unknown) => {
       case 'actions.act':
         store.ledger.setExternal(external());
         return store
-          .prepareProposal({
-            tool: params.tool as string,
-            args: params.args as Record<string, unknown>,
-            stage: params.stage as 'production',
-            ...(params.casper ? { casper: params.casper as Verdict } : {}),
-            ...(Array.isArray(params.extras) ? { extras: params.extras as Verdict[] } : {}),
-          })
+          .prepareProposal(
+            {
+              tool: params.tool as string,
+              args: params.args as Record<string, unknown>,
+              stage: params.stage as 'production',
+              ...(params.casper ? { casper: params.casper as Verdict } : {}),
+              ...(Array.isArray(params.extras) ? { extras: params.extras as Verdict[] } : {}),
+            },
+            params.sortieId as string,
+          )
           .catch((e: unknown) => {
             throw new RpcFault(REFUSED_BEFORE_GATE, e instanceof Error ? e.message.slice(0, 500) : 'Refused.');
           })

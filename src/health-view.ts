@@ -59,6 +59,14 @@ const WORDS = {
     pending: 'Pending reminders',
     push: 'Phone push',
     update: 'Update availability',
+    coordinator: 'Coordinator',
+    coordLive: 'live',
+    codeCommit: ['code commit', 'code commits'],
+    projectList: 'the project list',
+    and: 'and',
+    notLive: ['not live', 'not live'],
+    runningRev: 'running',
+    lastFetched: 'main as last fetched',
     pid: 'pid',
     notRunning: 'not running',
     alive: 'alive',
@@ -144,6 +152,14 @@ const WORDS = {
     pending: 'Promemoria in attesa',
     push: 'Push sul telefono',
     update: 'Aggiornamenti',
+    coordinator: 'Coordinator',
+    coordLive: 'aggiornato',
+    codeCommit: ['commit di codice', 'commit di codice'],
+    projectList: "l'elenco dei progetti",
+    and: 'e',
+    notLive: ['non ancora attivo', 'non ancora attivi'],
+    runningRev: 'in esecuzione',
+    lastFetched: "main all'ultimo fetch",
     pid: 'pid',
     notRunning: 'non in esecuzione',
     alive: 'attivo',
@@ -256,6 +272,23 @@ export function updateState(update: unknown, language: DateLanguage): { tone: To
   return { tone: 'warn', text: w.unknown };
 }
 
+/** F-204-T01: the Coordinator's checkout against its origin/main: code and project-list commits not live yet. */
+export function coordinatorState(coordinator: unknown, language: DateLanguage): { tone: Tone; text: string } {
+  const w = WORDS[language],
+    c = obj(coordinator);
+  const last = c['fetched'] === false ? ` · ${w.lastFetched}` : '';
+  if (!c['runningRevision'] || !c['mainRevision']) return { tone: 'warn', text: `${w.unknown} · ${str(c['reason'])}` };
+  const n = Number(c['codeCommits']) || 0,
+    pl = c['projectList'] === true;
+  if (!n && !pl) return { tone: 'ok', text: `${w.coordLive} · ${short(c['runningRevision'])}${last}` };
+  const parts = [...(n ? [`${n} ${w.codeCommit[n === 1 ? 0 : 1]}`] : []), ...(pl ? [w.projectList] : [])];
+  const notLive = w.notLive[n + (pl ? 1 : 0) === 1 ? 0 : 1];
+  return {
+    tone: 'warn',
+    text: `${parts.join(` ${w.and} `)} ${notLive} · ${w.runningRev} ${short(c['runningRevision'])}, main ${short(c['mainRevision'])}${last}`,
+  };
+}
+
 /** B-134: the Phone push line: paired devices, unpaired subscriptions and the last delivery. */
 function pushRow(push: unknown, language: DateLanguage): HealthRow {
   const w = WORDS[language];
@@ -331,6 +364,8 @@ export function healthRows(doctor: unknown, update: unknown, language: DateLangu
   );
   const u = updateState(update ?? d['update'], language);
   if (u) rows.push({ key: 'update', label: w.update, ...u });
+  if (d['coordinator'])
+    rows.push({ key: 'coordinator', label: w.coordinator, ...coordinatorState(d['coordinator'], language) });
   return rows;
 }
 

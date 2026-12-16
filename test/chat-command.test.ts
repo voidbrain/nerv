@@ -105,7 +105,7 @@ test('F-056-T02: read-only commands (/cards, /reminders, /why, /brief, /pilots, 
     const seed = new Store(dbPath);
     try {
       seed.add('Check battery storage', '2030-01-01T09:00:00.000Z');
-      seed.addBrief('Daily brief: 1 pending reminder.');
+      seed.addBrief('Daily brief: 1 pending reminder.', new Date(), '2030-01-01');
       const sortie = seed.ledger.openSortie('misato', 'Test sortie for /why', 'trusted');
       const proposed = await seed.ledger.propose(sortie, {
         tool: 'memory.remember',
