@@ -589,7 +589,7 @@ export const ollamaProvider: EngineProvider = {
         url: root,
         reachable: false,
         models: [],
-        error: `No Ollama at ${root}. Install it from https://ollama.com, start it, and pull a model (for example: ollama pull gemma4:12b).`,
+        error: `No Ollama at ${root}. Install it from https://ollama.com, start it, and pull a model (for example: ollama pull inkling-2-mini:26b-a5b-nvfp4).`,
       };
     }
   },

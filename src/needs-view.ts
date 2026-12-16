@@ -32,6 +32,11 @@ export interface SingleCard {
   reason: string;
   expires: number;
   fix: string | null;
+  /**
+   * F-223-T04: where alone this card can be approved, as a short reason shown by its disabled Approve button; null
+   * when Approve works here. A lane card is approved only by a tap in Telegram (owner 2026-12-14, F-223-T09).
+   */
+  approveOnlyIn: string | null;
   /** F-191-T10: the PR a Land card (github.land_pr) lands, confirmed by a swipe on a phone; null on any other card. */
   land: number | null;
 }
@@ -62,6 +67,7 @@ const WORDS = {
     seeHealth: 'see the health card',
     scheduled: 'nothing scheduled',
     done: 'done',
+    approveInTelegram: 'Approve in Telegram',
     failed: 'failed',
     stopped: 'stopped',
     reminders: 'reminders',
@@ -70,6 +76,7 @@ const WORDS = {
     issue: 'issue',
   },
   it: {
+    approveInTelegram: 'Approva su Telegram',
     seats: { melchior: 'REGOLE', balthasar: 'PROTEZIONE', casper: 'INTENTO' } as Record<string, string>,
     effect: 'effetto',
     stage: 'fase',
@@ -167,6 +174,7 @@ export function needCards(
       reason: a.reason,
       expires: a.expires,
       fix: a.tool === 'memory.remember' ? fixOf(a.args) : null,
+      approveOnlyIn: a.tool === 'lane.approve' ? w.approveInTelegram : null,
       land: a.tool === 'github.land_pr' && Number.isSafeInteger(a.args.pr) ? Number(a.args.pr) : null,
     };
   });

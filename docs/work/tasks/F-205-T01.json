@@ -13,7 +13,10 @@
     "Browser tests committed failing first, per view, in en and it; axe",
     "Paging is F-205-T02 (owner 2026-12-11: 50 at a time, loaded as you scroll), not Expand all"
   ],
-  "dependsOn": [],
+  "dependsOn": [
+    "F-170-T11",
+    "bricks:F-017-T28"
+  ],
   "resources": [
     "AGENTS.md"
   ],
@@ -38,6 +41,10 @@
   "prs": [
     {
       "pr": 1476,
+      "note": "recorded"
+    },
+    {
+      "pr": 1768,
       "note": "recorded"
     }
   ],

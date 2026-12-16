@@ -116,6 +116,20 @@ const cloudSpend = {
 export const methodSchemas = {
   'coding.modelLeases': { type: 'object', additionalProperties: false },
   'coding.list': { type: 'object', additionalProperties: false },
+  'lanes.next': { type: 'object', additionalProperties: false },
+  'lanes.propose': {
+    type: 'object',
+    required: ['refs', 'model'],
+    properties: {
+      refs: { type: 'array', minItems: 1, maxItems: 30, items: { type: 'string', maxLength: 120 } },
+      runner: { type: 'string', maxLength: 40 },
+      model: { type: 'string', maxLength: 60 },
+      capUsd: { type: 'number', exclusiveMinimum: 0 },
+      jobs: { type: 'integer', minimum: 1, maximum: 30 },
+      until: { type: 'string', maxLength: 40 },
+    },
+    additionalProperties: false,
+  },
   'coding.output': {
     type: 'object',
     required: ['jobId', 'after'],
@@ -1122,6 +1136,7 @@ export const methodSchemas = {
       },
       agency: { type: 'object' },
       agenda: { type: 'object' },
+      lane: { type: 'string', pattern: '^lane-[a-f0-9]{8}$' },
     },
     additionalProperties: false,
   },

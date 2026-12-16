@@ -4,9 +4,10 @@
   "parent": "B-391",
   "title": "The Done column head keeps its whole name beside the hidden count and Show done",
   "goal": "The Done column head keeps its whole name beside the hidden count and Show done",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
-    "A browser test committed failing first: at 1440 and 1024 px, in Italian and English, the Done column head shows its whole name (no ellipsis) with the hidden count and Show done; axe"
+    "A browser test committed failing first: at 1440 and 1024 px, in Italian and English, the Done column head shows its whole name (no ellipsis) with the hidden count and Show done; axe",
+    "2026-12-15 (Queue W1), implemented on branch queue/w1-1215 (PR opened later by the coordinator): the Kanban column head is two lines (HEAD_H 44) and the Done head's hidden count and Show done wrap to their own line, so the column's name stays whole. test/workshop-done-head.browser.mjs (1440 and 1024 px, en and it, axe) failed first and passes"
   ],
   "dependsOn": [],
   "resources": [
@@ -33,6 +34,10 @@
   "prs": [
     {
       "pr": 1665,
+      "note": "recorded"
+    },
+    {
+      "pr": 1768,
       "note": "recorded"
     }
   ],

@@ -1,5 +1,6 @@
 import type { Tool, Trust } from './policy.ts';
 import { CODING_AGENTS, isCodingAgent } from './coding-agents.ts';
+import { laneCardArgs } from './lanes.ts';
 import { parsePrTarget, readForWrite, rerunFailed, updateBranch } from './github-actions.ts';
 import type { Approval, SortieSummary } from './ledger.ts';
 import type { Reminder, ReminderInput } from './store.ts';
@@ -109,6 +110,8 @@ export interface ReminderBackend {
   codingPrOpener?: CodingJobPrOpener;
   /** F-090-T07: headless coding jobs (Store builds them from config codingRepos; tests inject fakes). */
   codingJobs?: import('./coding-job-runner.ts').CodingJobs;
+  /** F-223-T03: the owner's lanes (Store builds them on its database). */
+  lanes?: import('./lanes.ts').Lanes;
   /** F-185-T04: approves a queue's batch grant from its start card (the store's queue tables). */
   queueStartBatch?(args: Record<string, unknown>, approvalId: string | undefined): unknown;
   /** F-191-T07: NERV's lander (Store builds it from config codingRepos; tests inject one). */
@@ -269,6 +272,9 @@ export const builtinTools: Tool[] = [
   { name: 'coding.stop_job', effect: 'write-local', owner: true },
   { name: 'coding.followup_job', effect: 'write-local', owner: true },
   { name: 'coding.approve_pr', effect: 'write-external', owner: true },
+  // F-223-T03: a lane's one approval card, proposed only by `nerv lane propose` (UNLISTED_DESCRIPTORS: Misato is not
+  // told of it); approving it is the owner's tap in Telegram only (F-223-T09), never the dashboard, the CLI or the admin API.
+  { name: 'lane.approve', effect: 'write-local', owner: true },
   // F-087-T03: opening Bambu Connect on the owner's desktop. Owner decision 2026-11-24 (F-121): always the owner's
   // card (Blue), whatever Casper or the Scrolls say.
   { name: 'bambu.handoff', effect: 'write-external', owner: true },
@@ -375,6 +381,7 @@ export const BUILTIN_TOOL_SUBJECTS: Readonly<Record<string, ToolSubject>> = {
   'solution.runner_suggest': 'agency',
   'solution.new_record_pr': 'agency',
   'coding.start_job': 'agency',
+  'lane.approve': 'agency',
   'queue.start_batch': 'agency',
   'coding.stop_job': 'agency',
   'coding.followup_job': 'agency',
@@ -913,6 +920,11 @@ export const toolDocs: ToolDoc[] = rawToolDocs.map((doc) => {
  * queue.start_batch (F-185-T04: only the service's queue supervisor proposes it).
  */
 const UNLISTED_DESCRIPTORS: Record<string, { about: string; args: string }> = {
+  'lane.approve': {
+    about:
+      'Turns on a lane the owner proposed with nerv lane propose: its listed claude-sdk (or local opencode) coding jobs start without a card each, inside its dollar cap (or job count) and expiry.',
+    args: '{"laneId": string, "steps": [repo:STEP-ID], "runner"?: "opencode", "model": string, "capUsd"?: number, "jobs"?: number, "until": ISO time}',
+  },
   'queue.start_batch': {
     about:
       "Starts a queue's batch of coding jobs, one step at a time, with the runners and the prompt the card lists, after the owner's card; proposed only by the service.",
@@ -1786,21 +1798,55 @@ function executeRaw(
       return backend.queueStartBatch(args, context.approvalId);
     }
     case 'coding.start_job': {
-      only(args, ['repoId', 'agent', 'prompt', 'model', 'stepId']);
+      only(args, ['repoId', 'agent', 'prompt', 'model', 'stepId', 'laneId', 'startRef']);
       if (!backend.codingJobs) throw new Error('Coding jobs are not available on this base.');
       if (!context.sortieId) throw new Error('coding.start_job needs a sortie.');
       const agent = text(args, 'agent');
       if (!isCodingAgent(agent)) throw new Error(`agent must be ${CODING_AGENTS.join(', ')}.`);
-      return backend.codingJobs.start(
-        {
-          repoId: text(args, 'repoId'),
-          agent,
-          prompt: text(args, 'prompt'),
-          ...(args.model !== undefined ? { model: text(args, 'model') } : {}),
-          ...(args.stepId !== undefined ? { stepId: text(args, 'stepId') } : {}),
-        },
-        context.sortieId,
-      );
+      const laneId = args.laneId !== undefined ? text(args, 'laneId') : undefined;
+      const started = (() => {
+        try {
+          return backend.codingJobs.start(
+            {
+              repoId: text(args, 'repoId'),
+              agent,
+              prompt: text(args, 'prompt'),
+              ...(args.model !== undefined ? { model: text(args, 'model') } : {}),
+              ...(args.stepId !== undefined ? { stepId: text(args, 'stepId') } : {}),
+              ...(laneId ? { laneId, startRef: text(args, 'startRef') } : {}),
+            },
+            context.sortieId!,
+          );
+        } catch (e) {
+          // F-223-T03: a covered start that could not begin counts as a failed lane job, unless another job held the
+          // repository: then the step waits for its turn.
+          if (laneId && e instanceof Error && e.name === 'EvaLockedError')
+            backend.lanes?.unclaim(laneId, text(args, 'repoId'), text(args, 'stepId'));
+          else if (laneId)
+            backend.lanes?.ended(
+              laneId,
+              text(args, 'repoId'),
+              text(args, 'stepId'),
+              false,
+              e instanceof Error ? e.message : String(e),
+            );
+          throw e;
+        }
+      })();
+      if (laneId) backend.lanes?.bindJob(laneId, started.repoId, text(args, 'stepId'), started.jobId);
+      return started;
+    }
+    case 'lane.approve': {
+      only(args, ['laneId', 'steps', 'runner', 'model', 'capUsd', 'jobs', 'until']);
+      if (!backend.lanes) throw new Error('Lanes are not available on this base.');
+      if (context.ownerApproved !== true) throw new Error("A lane turns on only by the owner's approval.");
+      const laneId = text(args, 'laneId');
+      const seen = backend.lanes.get(laneId);
+      // The card shows what the lane is; the lane approved is exactly that.
+      if (!seen || JSON.stringify(laneCardArgs(seen)) !== JSON.stringify(args))
+        throw new Error(`Lane ${laneId} is not the lane this card showed.`);
+      const lane = backend.lanes.approve(laneId);
+      return { laneId: lane.id, state: lane.state, expires: lane.expires, steps: lane.refs.length };
     }
     case 'bambu.handoff': {
       only(args, [

@@ -678,6 +678,8 @@ try {
         }
         // Misato resumes after the owner decides, wherever the decision came from (F-033).
         runtime.startResumer();
+        // F-223-T06: an active lane's next steps are proposed through the gate, one job per repository at a time.
+        runtime.startLaneStarter();
         // F-185-T04: the number of queues starts and stops agents, behind one start card per queue per batch.
         runtime.startQueueSupervisor();
         // Kaji line (F-036): this base's own key; the link starts once a root is pinned and listens only on the enrolled address.

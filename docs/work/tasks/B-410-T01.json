@@ -1,0 +1,38 @@
+{
+  "version": 1,
+  "id": "B-410-T01",
+  "parent": "B-410",
+  "title": "A throw in a coding job's success handler still reports its end to the lane",
+  "goal": "A throw in a coding job's success handler still reports its end to the lane",
+  "status": "planned",
+  "acceptance": [
+    "A throw inside the success handler of a coding job (handOff, notify or proposePr) still reports the job's end to its lane once, as a failure with the reason (F-223-T03); test failing first",
+    "Found 2026-12-15 in the review of #1662's merge with main"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-15 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-15",
+    "agentHours": 1
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "coding-agents"
+  ]
+}

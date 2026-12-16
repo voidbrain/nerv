@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { JobOutput, OUTPUT_BOUND, readOutputEvents, redactOutput } from '../src/coding-job-output.ts';
+import { JobOutput, offersJobActions, OUTPUT_BOUND, readOutputEvents, redactOutput } from '../src/coding-job-output.ts';
 
 // F-090-T10: a coding job's live output, bounded, redacted, read-only. Invented secrets only (never real ones).
 describe('F-090-T10 redaction', () => {
@@ -162,5 +162,13 @@ describe('F-090-T10 the join: a running job streams redacted output through the 
       store.close();
       rmSync(root, { recursive: true, force: true });
     }
+  });
+});
+
+describe('B-387-T02: a job that never started offers no PR and no follow-up', () => {
+  it('Open the PR and Ask for changes only for a job that ran and ended', () => {
+    assert.equal(offersJobActions('not_started'), false);
+    assert.equal(offersJobActions('running'), false);
+    for (const state of ['completed', 'failed', 'cancelled'] as const) assert.equal(offersJobActions(state), true);
   });
 });
