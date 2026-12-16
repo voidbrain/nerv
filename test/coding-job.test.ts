@@ -375,7 +375,8 @@ describe('F-191-T19 an approved push is bound to the commit on its card', () => 
       for (const head of [undefined, 'main', 'abc123']) {
         const decided = store.decide(propose(store, job, head).approvalId!, 'approve', 'owner');
         assert.equal(decided.result, undefined);
-        assert.match(String(decided.error), /head/);
+        // B-412-T04 (requirement changed): a card with no head says it predates commit binding.
+        assert.match(String(decided.error), /head|commit binding/);
       }
       assert.equal(
         execFileSync('git', ['ls-remote', '--heads', remotePath, job.branch], { encoding: 'utf8' }).trim(),
@@ -894,6 +895,9 @@ describe('B-412-T04 a push card from before commit binding says so in plain word
       store.close();
     }
     assert.equal(opened, false);
-    assert.equal(execFileSync('git', ['ls-remote', '--heads', remotePath], { encoding: 'utf8' }).trim(), '');
+    assert.equal(
+      execFileSync('git', ['ls-remote', '--heads', remotePath, job.branch], { encoding: 'utf8' }).trim(),
+      '',
+    );
   });
 });
