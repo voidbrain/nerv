@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "B-433",
+  "kind": "bug",
+  "title": "A claude job's commits are refused for the empty pack folder git made in its object folder",
+  "priority": "P1",
+  "opened": "2026-12-16",
+  "reviewed": "2026-12-16"
+}
