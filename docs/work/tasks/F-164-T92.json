@@ -23,7 +23,7 @@
   "parent": "F-164",
   "title": "Queue state and failure causes in src/: Running, Waiting, Paused, Stuck or Idle, and why an agent cannot run",
   "goal": "Plain TypeScript that names a queue's state and turns a runner's error into a cause (missing runner, signed out, bad config, quota, rate limit, crash, timeout) with the reason in plain words, the retry-once rule and the wait until a quota's reset",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Owner 2026-12-07 in chat: \"handle eventual errors / cant start for agents problems /quotas, etc\"",
     "Each queue has a state: Running, Waiting (for a prerequisite or its start time), Paused, Stuck (with the reason in plain words) or Idle",
@@ -33,7 +33,8 @@
     "Night runs follow the same rules; nothing retries in a loop",
     "Tests: unit tests for each case (fake runner); a join test from runner error to queue state to inbox message",
     "2026-12-14: narrowed to part a (Owner 2026-12-14 in chat: \"ok split T92 T93\"): the state, the causes, the retry and wait rules in src/ with unit tests (fake runner). The supervisor wiring and inbox message are F-221-T01, the runner switch offer F-221-T02",
-    "2026-12-08 (queue 2): queues do not start agents yet (F-185-T04, after F-185-T01's queue state), so a queue has no run to fail; this step waits on F-185-T04"
+    "2026-12-08 (queue 2): queues do not start agents yet (F-185-T04, after F-185-T01's queue state), so a queue has no run to fail; this step waits on F-185-T04",
+    "2026-12-15 (queue NU, branch queue/nu-1215): marked implemented. Part a landed with F-221-T01 in #1637: src/queue-health.ts (QueueState, classifyRunFailure, describeFailure, afterRunFailure for the retry-once and wait-until-reset rules, quotaResetAt, queueState) with 11 unit tests on a fake runner in test/queue-health.test.ts; the join from a runner error to the queue state and the inbox message is test/queue-supervisor.test.ts (F-221-T01). Only this record was behind."
   ],
   "dependsOn": [
     "F-164-T12"
@@ -52,6 +53,10 @@
     {
       "pr": 1637,
       "note": "part a; wired into the supervisor in the same PR as F-221-T01"
+    },
+    {
+      "pr": 1792,
+      "note": "recorded"
     }
   ],
   "resources": [

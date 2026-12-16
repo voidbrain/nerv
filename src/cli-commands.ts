@@ -2,6 +2,7 @@ import { batchPrWait, queueBatchText, REPORT_HEADINGS } from './queue-store.ts';
 import { readSweepEvidence, sweepProposal, sweepProposalText } from './queue-sweep.ts';
 import { countOpenPrs, ghList } from './open-prs.ts';
 import { serveQueueMcp } from './mcp-queue-server.ts';
+import { BLUEPRINTS_SERVER } from './blueprints-bom.ts';
 import { assertNoPromotionInProgress } from './coordinator-promote.ts';
 import { assertRootMigrationReady } from './root-migration.ts';
 import { guardLocalService } from './node-lifecycle-execution.ts';
@@ -1003,7 +1004,7 @@ export async function tryRunCliCommand(
       if (s.off) throw new Error(`${id} is off: nerv modules on ${id}, then grant.`);
       const c = connectWithToken(home, s);
       try {
-        return await c.listTools();
+        return { list: await c.listTools(), name: c.serverName };
       } finally {
         c.close();
       }
@@ -1027,7 +1028,7 @@ export async function tryRunCliCommand(
         }
         let list: McpTool[];
         try {
-          list = await listOf(s.id);
+          ({ list } = await listOf(s.id));
         } catch (e) {
           console.log(
             `${s.id} · ${serverLabel(s)}\n   could not list its tools: ${e instanceof Error ? e.message : 'unknown error'}`,
@@ -1118,13 +1119,15 @@ export async function tryRunCliCommand(
         saveTools(home, { ...tools, grants: tools.grants.filter((g) => !(g.server === server && g.tool === tool)) });
         console.log(`${toolName(server, tool)} revoked: Misato no longer sees it.`);
       } else {
-        const t = (await listOf(server)).find((x) => x.name === tool);
+        const { list, name } = await listOf(server);
+        const t = list.find((x) => x.name === tool);
         if (!t) throw new Error(`${server} has no tool ${tool}: nerv tools lists them.`);
         // A change runs in EVA-01 (bounded) by default: EVA-00 is shadow work and refuses every outside effect.
         const effect = opt('effect', 'read'),
           eva = opt('eva', effect === 'read' ? '00' : '01');
         const srv = tools.mcp.find((x) => x.id === server)!;
-        const no = grantRefusal(t, effect, eva, isHttpServer(srv));
+        // A server that names itself blueprints is guarded as Blueprints under any id.
+        const no = grantRefusal(t, effect, eva, isHttpServer(srv), name === BLUEPRINTS_SERVER ? name : server);
         if (no) throw new Error(`${toolName(server, tool)} not granted: ${no}.`);
         saveTools(home, {
           ...tools,

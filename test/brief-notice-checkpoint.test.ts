@@ -25,4 +25,18 @@ describe('B-401 an owner notice before brief time leaves the daily brief due', (
       store.close();
     }
   });
+
+  // B-401-T02: the dashboard's latest brief is the daily brief too, not a later notice. Committed failing first: it
+  // skipped watch and session-limit notices only, so a Runtime.notice showed as the brief.
+  it("shows the daily brief, not a later notice, as the dashboard's latest brief", () => {
+    const store = new Store(':memory:');
+    try {
+      store.addBrief('Invented daily brief', new Date('2030-01-02T17:00:00Z'), '2030-01-02');
+      store.addBrief('Invented update notice', new Date('2030-01-03T09:00:00Z'));
+      const { brief } = store.dashboardHistory('2030-01-01T00:00:00Z') as { brief: { message: string } | null };
+      assert.equal(brief?.message, 'Invented daily brief');
+    } finally {
+      store.close();
+    }
+  });
 });

@@ -97,6 +97,18 @@ export interface QueueNext {
   note: string;
 }
 
+/**
+ * F-164-T93: the owner's control on a queue, one source for every page: Paused (its running step finishes, it takes
+ * no more) or Stopped (its running job was stopped; the step goes back to Ready). No row: it runs.
+ */
+export const QUEUE_CONTROLS = ['paused', 'stopped'] as const;
+export type QueueControl = (typeof QUEUE_CONTROLS)[number];
+export interface QueueControlRow {
+  queue: number;
+  control: QueueControl;
+  since: string;
+}
+
 /** The headings a batch report holds (docs/design/F-185-T05.md); `nerv queue N report --template` prints them. */
 export const REPORT_HEADINGS = ['Landed', 'Failed', 'Waiting on the owner', 'Next batch'] as const;
 const REPORT_MAX = 8000;
@@ -148,9 +160,57 @@ export class QueueStore {
         'CREATE TABLE IF NOT EXISTS queue_nights(queue INTEGER PRIMARY KEY, runner TEXT NOT NULL, model TEXT NOT NULL, ' +
         'from_time TEXT NOT NULL, to_time TEXT NOT NULL);' +
         'CREATE TABLE IF NOT EXISTS queue_drafts(queue INTEGER NOT NULL, step TEXT NOT NULL, position INTEGER NOT NULL, ' +
-        'PRIMARY KEY(queue, step))',
+        'PRIMARY KEY(queue, step));' +
+        // F-164-T93: Pause, Stop and Resume, one row per controlled queue.
+        'CREATE TABLE IF NOT EXISTS queue_controls(queue INTEGER PRIMARY KEY, ' +
+        "control TEXT NOT NULL CHECK(control IN ('paused','stopped')), since TEXT NOT NULL)",
     );
     this.grants = new QueueGrants(db);
+  }
+
+  /** F-164-T93: every controlled queue, by number. */
+  controls(): QueueControlRow[] {
+    return (
+      this.db
+        .prepare('SELECT queue, control, since FROM queue_controls ORDER BY queue')
+        .all() as unknown as QueueControlRow[]
+    ).map((r) => ({ ...r }));
+  }
+
+  /** F-164-T93: the queue's control, or null when it runs. */
+  control(queue: number): QueueControl | null {
+    const r = this.db.prepare('SELECT control FROM queue_controls WHERE queue = ?').get(queue) as
+      { control: QueueControl } | undefined;
+    return r?.control ?? null;
+  }
+
+  /** F-164-T93: Pause or Stop a queue (a Stop is never softened to a Pause), or null to Resume it. */
+  setControl(queue: number, control: QueueControl | null, now = new Date()): void {
+    checkQueue(queue);
+    if (control === null) this.db.prepare('DELETE FROM queue_controls WHERE queue = ?').run(queue);
+    else if (!QUEUE_CONTROLS.includes(control)) throw new Error('A queue control is paused or stopped.');
+    else
+      this.db
+        .prepare(
+          'INSERT INTO queue_controls(queue, control, since) VALUES(?, ?, ?) ON CONFLICT(queue) DO UPDATE SET ' +
+            "control = excluded.control, since = excluded.since WHERE control = 'paused'",
+        )
+        .run(queue, control, now.toISOString());
+  }
+
+  /** F-164-T93: Pause all: every queue that is not already controlled is paused, queues added later included. */
+  pauseAll(now = new Date()): void {
+    for (let queue = 1; queue <= MAX_QUEUES; queue++)
+      this.db
+        .prepare("INSERT OR IGNORE INTO queue_controls(queue, control, since) VALUES(?, 'paused', ?)")
+        .run(queue, now.toISOString());
+  }
+
+  /** F-164-T93: Resume all: no queue is controlled; returns the queues that were. */
+  resumeAll(): number[] {
+    const was = this.controls().map((r) => r.queue);
+    this.db.exec('DELETE FROM queue_controls');
+    return was;
   }
 
   /** F-170-T15: marks the queue night, or changes its runner, model or hours. */

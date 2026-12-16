@@ -154,6 +154,16 @@ describe('F-185-T04 queue.startStep in the nervous process', { skip: process.pla
     assert.throws(() => start(A2), /alpha:F-001-T02 is not open/);
   });
 
+  it('F-164-T93 review: refuses a paused or stopped queue, whatever the supervisor read before', () => {
+    const { q, approve, start } = setup();
+    approve();
+    q.setControl(1, 'paused');
+    assert.throws(() => start(A1), /queue 1 is paused or stopped: nothing starts/);
+    q.setControl(1, 'stopped');
+    assert.throws(() => start(A1), /queue 1 is paused or stopped: nothing starts/);
+    assert.equal(q.grants.jobs(1, 1).length, 0);
+  });
+
   it('refuses above the count', () => {
     const { store, approve, start } = setup();
     approve();
