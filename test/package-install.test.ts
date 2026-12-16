@@ -7,6 +7,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, afterEach, before, describe, it } from 'node:test';
 import { CodingJobs, type CodingJobEnd } from '../src/coding-job-runner.ts';
+import { detachJobHead } from '../src/coding-job.ts';
 import { installApprovedPackage } from '../src/package-install.ts';
 import { gatePackage, knownPackages } from '../src/package-request.ts';
 import { Store } from '../src/store.ts';
@@ -155,6 +156,8 @@ function otherRepo(root: string, lock: string) {
 function worktree(repo: string, root: string, id = 'f-001-t01-abcd') {
   const wt = join(root, 'sample.worktrees', `job-${id}`);
   git(repo, 'worktree', 'add', '-q', '-b', `coding/${id}`, wt, 'main');
+  // B-392: a job's HEAD is detached at its branch for the run, as runCodingJobInWorktree leaves it.
+  detachJobHead(wt);
   return { wt, branch: `coding/${id}` };
 }
 
@@ -311,6 +314,8 @@ describe('F-228 review: a branch the job wrote', { skip }, () => {
     writeFileSync(join(wt, 'package.json'), JSON.stringify(pkg, null, 2) + '\n');
     writeFileSync(join(wt, 'package-lock.json'), lock);
     git(wt, 'commit', '-qam', 'job');
+    // B-392: the job commits on its detached HEAD; after the run NERV moves its branch there (adoptJobCommits).
+    git(wt, 'update-ref', `refs/heads/coding/${wt.split('job-').at(-1)}`, 'HEAD');
   };
 
   it('stops before npm runs when the branch locks a package from another address', async () => {

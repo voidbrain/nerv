@@ -1,19 +1,10 @@
 import { execFile, execFileSync } from 'node:child_process';
-import {
-  existsSync,
-  lstatSync,
-  mkdtempSync,
-  readFileSync,
-  readdirSync,
-  realpathSync,
-  rmSync,
-  writeFileSync,
-} from 'node:fs';
+import { lstatSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, join, resolve } from 'node:path';
+import { join, resolve } from 'node:path';
 import { promisify } from 'node:util';
 import { isDeepStrictEqual } from 'node:util';
-import { gitCommandEnv } from './coding-job.ts';
+import { commitOnJobTip, gitCommandEnv, jobGitDirs } from './coding-job.ts';
 import { GIT_GUARD, landedFile, lockEntries, type GateVerdict, type PackageRequest } from './package-request.ts';
 
 /**
@@ -223,23 +214,9 @@ export async function installApprovedPackage(input: InstallInput): Promise<Insta
   }
 }
 
-/** The job's own Git folder: the `worktrees/<name>` entry whose `gitdir` names this worktree (git may number names). */
-function jobGitDir(common: string, worktree: string): string | undefined {
-  const root = join(common, 'worktrees');
-  for (const name of existsSync(root) ? readdirSync(root) : []) {
-    try {
-      const gitdir = readFileSync(join(root, name, 'gitdir'), 'utf8').trim();
-      if (realpathSync(dirname(gitdir)) === worktree) return join(root, name);
-    } catch {
-      // Not a worktree entry, or one whose folder is gone.
-    }
-  }
-  return undefined;
-}
-
 /**
- * Writes the two files into the job's worktree and commits only them. Git gets the job's Git folder and the common
- * one by name, never through the worktree's `.git` file, with hooks, fsmonitor and maintenance off (B-390).
+ * Writes the two files into the job's worktree and commits only them on the job's branch, as NERV's other commits there
+ * (B-392 `commitOnJobTip`): plumbing in a Git folder of NERV's own, while the job's HEAD is still detached at the tip.
  */
 function commitOnJobBranch(
   input: InstallInput,
@@ -249,34 +226,16 @@ function commitOnJobBranch(
 ): InstallOutcome {
   try {
     const worktree = realpathSync(input.worktreePath);
-    const common = realpathSync(
-      resolve(
-        repoPath,
-        execFileSync('git', [...GIT_GUARD, '-C', repoPath, 'rev-parse', '--git-common-dir'], {
-          encoding: 'utf8',
-          stdio: 'pipe',
-        }).trim(),
-      ),
-    );
-    const gitDir = jobGitDir(common, worktree);
-    if (!gitDir) return { ok: false, why: `${worktree} is not a worktree of ${repoPath}` };
-    const env = { ...gitCommandEnv(), GIT_DIR: gitDir, GIT_COMMON_DIR: common, GIT_WORK_TREE: worktree };
-    const git = (...args: string[]) =>
-      execFileSync('git', [...GIT_GUARD, '-c', 'core.hooksPath=/dev/null', '-c', 'commit.gpgSign=false', ...args], {
-        cwd: worktree,
-        env,
-        encoding: 'utf8',
-        stdio: ['ignore', 'pipe', 'pipe'],
-      }).trim();
-    if (git('symbolic-ref', 'HEAD') !== `refs/heads/${input.branch}`)
-      return { ok: false, why: `the job worktree is not on ${input.branch}` };
+    const dirs = jobGitDirs(worktree);
+    if (realpathSync(dirs.repoPath) !== realpathSync(repoPath) || dirs.branch !== input.branch)
+      return { ok: false, why: `${worktree} is not the ${input.branch} worktree of ${repoPath}` };
     for (const f of FILES)
       if (!lstatSync(join(worktree, f), { throwIfNoEntry: false })?.isFile())
         return { ok: false, why: `${f} in the job worktree is not a plain file` };
     for (const f of FILES) writeFileSync(join(worktree, f), files[f]!);
-    git('add', '--', ...FILES);
-    git('commit', '--no-verify', '-q', '-m', message, '--', ...FILES);
-    return { ok: true, commit: git('rev-parse', 'HEAD') };
+    const commit = commitOnJobTip(worktree, message, (add) => add('--', ...FILES));
+    if (!commit) return { ok: false, why: `${FILES.join(' and ')} did not change` };
+    return { ok: true, commit };
   } catch (e) {
     return { ok: false, why: `the commit on ${input.branch} failed: ${stderr(e)}` };
   }

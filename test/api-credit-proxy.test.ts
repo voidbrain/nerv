@@ -790,7 +790,8 @@ describe('B-378-T02: a real claude-sdk job reads nothing in the home folder but 
       const home = join(root, 'home');
       // As on the owner's Mac, the repository and the job's worktree live inside the home folder.
       const repo = join(home, 'Projects', 'fixture');
-      const worktree = join(home, 'Projects', 'fixture-job');
+      // B-390: a job's worktree in the coding-job layout, beside its repository.
+      const worktree = join(home, 'Projects', 'fixture.worktrees', 'job-reads');
       mkdirSync(join(home, '.claude'), { recursive: true });
       writeFileSync(join(home, '.claude', 'settings.json'), JSON.stringify({ permissions: { allow: ['Bash'] } }));
       // What the fixed deny list of B-375 did not name: an npm token and another repository's .env.
@@ -837,6 +838,8 @@ describe('B-378-T02: a real claude-sdk job reads nothing in the home folder but 
       git('-C', repo, 'add', '.');
       git('-C', repo, 'commit', '-q', '-m', 'init');
       git('-C', repo, 'worktree', 'add', '-q', '-b', 'coding/reads', worktree);
+      // B-392: the job's HEAD is detached at its branch for the run, as runCodingJobInWorktree does.
+      detachJobHead(worktree);
       writeFileSync(
         join(worktree, 'probe.mjs'),
         "import { readFileSync, writeFileSync } from 'node:fs';\n" +
@@ -868,6 +871,8 @@ describe('B-378-T02: a real claude-sdk job reads nothing in the home folder but 
           timeoutMs: 130_000,
           env: { PATH: process.env.PATH ?? '/usr/bin:/bin', HOME: home },
         })(worktree, 'Probe.', new AbortController().signal);
+        // B-392: after the run NERV takes the job's objects and moves its branch to them.
+        await adoptJobCommits(worktree);
         const results = JSON.stringify(api.seen.at(-1)?.body.messages ?? []);
         assert.ok(existsSync(join(worktree, 'probe.txt')), `the probe did not run: ${results.slice(-3000)}`);
         const probe = JSON.parse(readFileSync(join(worktree, 'probe.txt'), 'utf8'));

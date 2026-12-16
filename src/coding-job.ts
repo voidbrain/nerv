@@ -541,9 +541,33 @@ function worktreeGit(worktreePath: string): (...args: string[]) => string {
 function keepWork(worktreePath: string, branch: string, timedOut: boolean): string {
   const where = `branch ${branch}, worktree ${worktreePath}`;
   const message = `WIP: job ${timedOut ? 'timed out' : 'failed'}`;
+  try {
+    const commit = commitOnJobTip(worktreePath, message, (add) => add('-A'));
+    return commit
+      ? `The work in progress is committed as "${message}" (${where}); nothing was pushed.`
+      : `No uncommitted work was left (${where}).`;
+  } catch (e) {
+    const why = e instanceof Error ? e.message.split('\n')[0] : String(e);
+    return `The work in progress could not be committed (${why}): it stays uncommitted in ${where}.`;
+  }
+}
+
+/**
+ * B-392, B-376: a commit NERV makes on the job's branch (keepWork's WIP commit, F-228's package files), built with
+ * plumbing, never through the job's HEAD, index, COMMIT_EDITMSG or logs: `stage` adds the worktree's files into an index
+ * in a folder of NERV's own, `commit-tree` makes the commit on the branch tip, and the branch moves in the repository's
+ * own checkout. Only while the job's HEAD is still detached at the tip (`adoptJobCommits` moved the branch there); a
+ * HEAD the job re-points meanwhile moves nothing. NERV then detaches HEAD at the commit and puts its index in place, both
+ * by renaming (`replaceAdminFile`). Returns the commit, or null when the stage changed nothing.
+ */
+export function commitOnJobTip(
+  worktreePath: string,
+  message: string,
+  stage: (add: (...args: string[]) => void) => void,
+): string | null {
+  const { repoPath, common, admin, branch } = jobGitDirs(worktreePath);
   const scratch = mkdtempSync(join(tmpdir(), 'nerv-wip-'));
   try {
-    const { repoPath, common, admin } = jobGitDirs(worktreePath);
     const index = join(scratch, 'index');
     const jobEnv = { ...jobWorktreeGitEnv(worktreePath), GIT_INDEX_FILE: index };
     // Refs are read and written through a Git folder of NERV's own that names the common one: git's ref store follows
@@ -556,7 +580,7 @@ function keepWork(worktreePath: string, branch: string, timedOut: boolean): stri
       execFileSync('git', args, { cwd: worktreePath, encoding: 'utf8', stdio: 'pipe', env }).trim();
     writeFileSync(join(own, 'HEAD'), `${git(jobEnv, 'rev-parse', '--verify', `refs/heads/${branch}^{commit}`)}\n`);
     // The admin folder's HEAD is the agent's to write as well: a HEAD that names a branch, or a commit NERV refused to
-    // adopt, gets no WIP commit.
+    // adopt, gets no commit.
     const tip = git(repoEnv, 'rev-parse', '--verify', '--end-of-options', `refs/heads/${branch}^{commit}`);
     let attached = true;
     try {
@@ -567,17 +591,14 @@ function keepWork(worktreePath: string, branch: string, timedOut: boolean): stri
     if (attached || git(jobEnv, 'rev-parse', '--verify', 'HEAD^{commit}') !== tip)
       throw new Error(`HEAD is not ${branch}`);
     git(jobEnv, 'read-tree', tip);
-    git(jobEnv, 'add', '-A');
+    stage((...args) => git(jobEnv, 'add', ...args));
     const tree = git(jobEnv, 'write-tree');
-    if (tree === git(repoEnv, 'rev-parse', `${tip}^{tree}`)) return `No uncommitted work was left (${where}).`;
+    if (tree === git(repoEnv, 'rev-parse', `${tip}^{tree}`)) return null;
     const commit = git(repoEnv, 'commit-tree', tree, '-p', tip, '-m', message);
     git(repoEnv, 'update-ref', '-m', message, `refs/heads/${branch}`, commit, tip);
     pointJobHead(worktreePath, commit);
     replaceAdminFile(admin, 'index', readFileSync(index));
-    return `The work in progress is committed as "${message}" (${where}); nothing was pushed.`;
-  } catch (e) {
-    const why = e instanceof Error ? e.message.split('\n')[0] : String(e);
-    return `The work in progress could not be committed (${why}): it stays uncommitted in ${where}.`;
+    return commit;
   } finally {
     rmSync(scratch, { recursive: true, force: true });
   }
