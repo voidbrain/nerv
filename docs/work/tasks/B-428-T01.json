@@ -4,9 +4,10 @@
   "parent": "B-428",
   "title": "Skipped twice leaves out implemented, closed and superseded steps",
   "goal": "Skipped twice leaves out implemented, closed and superseded steps",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
-    "A test committed failing first: a skipped step whose status is implemented, closed or superseded is left out; an open skipped step stays. Decision on 'carried over by B-331' entries recorded."
+    "A test committed failing first: a skipped step whose status is implemented, closed or superseded is left out; an open skipped step stays. Decision on 'carried over by B-331' entries recorded.",
+    "2026-12-16 (Queue 2, batch 18): found already on main, nothing left to build. skippedTwice in src/workshop-turn.ts drops a step whose status is implemented, closed or superseded (NO_ACTION_STATUSES); test/workshop-turn.test.ts 'B-428 leaves out a step already implemented, closed or superseded' passes with its open-step counterpart. The decision on 'carried over by B-331' entries is in docs/work/records/B-428.md (filter on status, not on the queue note)."
   ],
   "dependsOn": [],
   "resources": [
