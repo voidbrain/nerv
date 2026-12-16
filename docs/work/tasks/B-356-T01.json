@@ -6,7 +6,8 @@
   "goal": "A train's head opens its detail; its PR links open a new tab",
   "status": "planned",
   "acceptance": [
-    "After 🧱 Bricks:B-055 is released: browser test committed failing first: the train head is a button that opens the train panel (its PRs as links in a new tab, checks, merge time, batches), focus back on the head on close; a PR link opens a new tab; en and it; axe"
+    "After 🧱 Bricks:B-055 is released: browser test committed failing first: the train head is a button that opens the train panel (its PRs as links in a new tab, checks, merge time, batches), focus back on the head on close; a PR link opens a new tab; en and it; axe",
+    "2026-12-16 (Queue QA, branch queue/qa-1216): skipped again, Bricks first: bx-river's trainOpen is on npm (0.34.0), but no Bricks part draws a train's detail and no Bricks step for one exists on main or any Bricks branch (only B-055 mentions it); bx-group-panel rows are still step cards with no new-tab link (F-072-T01's item actions, unreleased, add a menu, not links). Bricks need, as in B-356's 2026-12-15 note: a train detail panel (project and number, checks, merge time, each PR as a link in a new tab with the newTab words, its batches), Close and Escape emitting closed so the host returns focus to the train head; it needs a Bricks record before NERV builds this step"
   ],
   "dependsOn": [
     "bricks:B-055-T01"
