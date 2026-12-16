@@ -9,11 +9,11 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 | | Features | | Bugs | |
 |---|---:|---:|---:|---:|
 | | **Opened** | **Closed** | **Opened** | **Closed** |
-| **This week** | 21 | 15 | 57 | 65 |
+| **This week** | 21 | 15 | 59 | 65 |
 
 | Status | Features | Bugs |
 |---|---:|---:|
-| **Open** | 112 | 118 |
+| **Open** | 112 | 120 |
 | **Require Human 🧑** | 23 | 16 |
 
 ### Require Human 🧑
@@ -41,7 +41,7 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 <!-- recap:end -->
 
 <!-- totals:start -->
-**Remaining effort:** 750.25 h agent + 29.75 h owner across 529 open steps of 109 features and 89 other records. 178.5 h of actual effort recorded on 156 steps. Generated from the task files.
+**Remaining effort:** 753.25 h agent + 29.75 h owner across 531 open steps of 109 features and 91 other records. 178.5 h of actual effort recorded on 156 steps. Generated from the task files.
 <!-- totals:end -->
 
 ## Work items
@@ -598,6 +598,47 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 ---
 
+### <a id="b-433"></a>[🐞 B-433](#top)
+
+**A claude job's commits are refused for the empty pack folder git made in its object folder**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🟡 Implemented | 🔺 P1 | 🟢 Small | 1 h | — | — | 🤖 | — | — |
+
+💻 **→** Next: B-433-T01 — Failing test, then empty pack and info folders are accepted, files in them still refused (Implemented; verification pending).
+
+| | |
+|---|---|
+| **Issue** | B-392's adoptJobCommits takes only two-hex loose-object folders from a job's own object folder and refuses anything else. Git itself makes an empty objects/pack (and objects/info) folder in an object directory it writes, so a claude queue job that committed normally failed: 'objects holds "pack": NERV takes only loose objects from a job's object folder', and its worktree was left with HEAD on a commit the repository does not have ('fatal: bad object HEAD'). Seen 2026-12-16 18:43Z on NERV-01, queue 3 job b-197-t01-3fe62215 (Harness B-197-T01), the first claude job after B-431. |
+| **Reproduce** | In a coding job, commit with jobGitEnv, then create empty pack and info folders in GIT_OBJECT_DIRECTORY: the run fails with the loose-objects refusal and the job branch does not move. |
+| **Check** | Empty pack and info folders in a job's object folder are accepted and the job's commits are taken; any file in them (a pack, alternates) is still refused, with the B-392 tests kept; on NERV-01 a claude queue job's commit reaches its branch |
+
+**Steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
+|---|---|---|---|---|---|---|---|
+| 🟢 Small | <a id="b-433-t01"></a>B-433-T01 — Failing test, then empty pack and info folders are accepted, files in them still refused | — | 0 h | 1 h | Implemented; verification pending | coding-agents | [PR #1852](https://github.com/voidbrain/nerv/pull/1852) implemented |
+| 🟢 Small | **Total** | — | 0 h (0 of 1 steps recorded) | 1 h | 0 of 1 completed | | |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/B-433.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: B-433-T01: [PR #1852](https://github.com/voidbrain/nerv/pull/1852) implemented. — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-16 |
+| Verification | Pending |
+| Reviewed | 2026-12-16 |
+
+</details>
+
+---
+
 ### <a id="b-172"></a>[🐞 B-172](#top)
 
 **A main named before coordinator relocation holds no coordinator state, so it cannot name a standby and the relocation cannot start**
@@ -936,6 +977,47 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Field | Value |
 |---|---|
 | PR / evidence | Steps: B-432-T01: [PR #1851](https://github.com/voidbrain/nerv/pull/1851) recorded. — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-16 |
+| Verification | Pending |
+| Reviewed | 2026-12-16 |
+
+</details>
+
+---
+
+### <a id="b-434"></a>[🐞 B-434](#top)
+
+**Stopping queues hides the wrong lanes: the river drops the last queues, not the stopped ones**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🔴 Open | 🔺 P1 | 🟡 Medium | 2 h | — | — | 🤖 | — | — |
+
+💻 **→** Next: B-434-T01 — Failing test, then the forecast and the river drop the stopped queues by number, not the last ones (Planned).
+
+| | |
+|---|---|
+| **Issue** | forecastQueues (src/queue-runs.ts) lowers the queue count by the number of stopped queues (F-185-T24, owner '1800 lowers'), and the river then draws queues 1..count. With queues A and C stopped out of 3, the count is 1 and the river shows only queue A (stopped) while queue B, the one running a job, disappears. Seen 2026-12-16 19:49 on NERV-01 (owner: 'i stopped queue c and queue b disappeared?'); queue_jobs showed queue 2 running nerv:B-410-T02. |
+| **Reproduce** | Three queues, stop queues 1 and 3 (queue_controls), keep queue 2 running a job: the river shows Queue A only. |
+| **Check** | The river and the forecast drop the stopped queues themselves: with A and C stopped, Queue B shows with its running batch, and the forecast still counts one running queue; a test across the controls and the river lanes |
+
+**Steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
+|---|---|---|---|---|---|---|---|
+| 🟡 Medium | <a id="b-434-t01"></a>B-434-T01 — Failing test, then the forecast and the river drop the stopped queues by number, not the last ones | — | 0 h | 2 h | Planned | workshop-and-planning | [PR #1852](https://github.com/voidbrain/nerv/pull/1852) recorded |
+| 🟡 Medium | **Total** | — | 0 h (0 of 1 steps recorded) | 2 h | 0 of 1 completed | | |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/B-434.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: B-434-T01: [PR #1852](https://github.com/voidbrain/nerv/pull/1852) recorded. — |
 | Components | — |
 | Decisions | — |
 | Opened | 2026-12-16 |

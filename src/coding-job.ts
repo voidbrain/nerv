@@ -311,7 +311,8 @@ const ADOPT_TIMEOUT_MS = 10 * 60_000;
  * B-392: after a run, the objects the job wrote in its own folder (`jobGitEnv`) go into the repository through
  * `index-pack`, which names each object by its content, so a file the job named after another object cannot replace
  * it; then the job's branch moves to its detached HEAD, once every object that commit needs is in the repository. The
- * folder may hold only loose objects as regular files (no FIFO, link, pack or `info/alternates` the job put there);
+ * folder may hold only loose objects as regular files, and git's own empty pack and info folders (B-433); no FIFO, link,
+ * pack or `info/alternates` the job put there;
  * anything else refuses the run's commits. The import runs as child processes with a time limit, never blocking NERV.
  */
 export async function adoptJobCommits(worktreePath: string): Promise<void> {
@@ -325,6 +326,11 @@ export async function adoptJobCommits(worktreePath: string): Promise<void> {
   const top = lstatSync(own, { throwIfNoEntry: false });
   if (top && !top.isDirectory()) refuse('no folder');
   for (const dir of top ? readdirSync(own) : []) {
+    // B-433: git makes empty pack and info folders of its own; anything in them (a pack, alternates) is still refused.
+    if ((dir === 'pack' || dir === 'info') && lstatSync(join(own, dir)).isDirectory()) {
+      if (readdirSync(join(own, dir)).length) refuse(`"${dir}" with files in it`);
+      continue;
+    }
     if (!/^[0-9a-f]{2}$/.test(dir) || !lstatSync(join(own, dir)).isDirectory()) refuse(`"${dir}"`);
     for (const file of readdirSync(join(own, dir))) {
       const kind = lstatSync(join(own, dir, file));
