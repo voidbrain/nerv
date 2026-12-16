@@ -126,7 +126,7 @@ export function parseIoreg(out: string): GpuUsage | null {
   const block = /"PerformanceStatistics"\s*=\s*\{([^}]*)\}/.exec(out)?.[1];
   if (block === undefined) return null;
   const value = (key: string) => {
-    const m = new RegExp(`"${key.replace(/[%]/g, '\\$&')}"=(\\d+)`).exec(block);
+    const m = new RegExp(`"${key.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}"=(\\d+)`).exec(block);
     return m ? Number(m[1]) : null;
   };
   return {
