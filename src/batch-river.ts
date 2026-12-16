@@ -266,7 +266,8 @@ export interface PastBatchInput {
   queue: number;
   batch: number;
   ended: string;
-  steps: readonly { step: string; state: string; pr: number | null }[];
+  /** F-185-T19: a skipped step's note is its reason. */
+  steps: readonly { step: string; state: string; pr: number | null; note?: string | null }[];
 }
 
 /** F-181-T31: a merge train of the Landing zone (src/landing-zone.ts), as far as the past needs it. */
@@ -288,7 +289,8 @@ export interface RiverPastBatch {
   train: string | null;
   done: number;
   total: number;
-  steps: { id: string; state: string }[];
+  /** F-185-T19: a skipped step's reason, else null. */
+  steps: { id: string; state: string; reason: string | null }[];
 }
 
 /**
@@ -322,9 +324,52 @@ export function riverPast(
         train: best?.id ?? null,
         done: b.steps.filter((s) => s.state === 'done').length,
         total: b.steps.length,
-        steps: b.steps.map((s) => ({ id: s.step, state: s.state })),
+        steps: b.steps.map((s) => ({
+          id: s.step,
+          state: s.state,
+          reason: s.state === 'skipped' ? (s.note ?? null) : null,
+        })),
       };
     });
+}
+
+/** F-185-T19: a store batch the River draws, by its River id, for the skipped steps its next batch carried. */
+export interface CarryBatch {
+  id: string;
+  queue: number;
+  batch: number;
+  steps: readonly { step: string; state: string; note?: string | null }[];
+}
+
+/** F-185-T19: where a step went (`to`, the next batch's River id) or came from (`from`, with that skip's reason). */
+export interface StepCarry {
+  from?: { batch: string; reason: string | null };
+  to?: string;
+}
+
+/**
+ * F-185-T19: a step skipped in a store batch and taken by its queue's next batch links the two: the skipped one names
+ * where it went, the carried one where it came from and why it was skipped there. By River batch id, then step.
+ */
+export function riverCarries(batches: readonly CarryBatch[]): Map<string, Map<string, StepCarry>> {
+  const out = new Map<string, Map<string, StepCarry>>();
+  const at = (batch: string, step: string) => {
+    const steps = out.get(batch) ?? new Map<string, StepCarry>();
+    out.set(batch, steps);
+    const carry = steps.get(step) ?? {};
+    steps.set(step, carry);
+    return carry;
+  };
+  for (const b of batches) {
+    const next = batches.find((n) => n.queue === b.queue && n.batch === b.batch + 1);
+    if (!next) continue;
+    for (const s of b.steps) {
+      if (s.state !== 'skipped' || !next.steps.some((n) => n.step === s.step)) continue;
+      at(b.id, s.step).to = next.id;
+      at(next.id, s.step).from = { batch: b.id, reason: s.note ?? null };
+    }
+  }
+  return out;
 }
 
 /** F-181-T09: where a searched step is on the river: its batch, and the open work its queue does before it. */

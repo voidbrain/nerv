@@ -414,7 +414,9 @@
         "test/workshop-river-queue-menu.browser.mjs",
         "test/workshop-river-past.browser.mjs",
         "test/owner-kind-marks.browser.mjs",
-        "test/queue-pr-wait.browser.mjs"
+        "test/queue-pr-wait.browser.mjs",
+        "test/workshop-river-carried.browser.mjs",
+        "test/workshop-turn-skipped.browser.mjs"
       ],
       "families": [
         "workshop-river",
