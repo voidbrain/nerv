@@ -1,0 +1,106 @@
+// F-185-T09: each batch starts with an instructions step, one brief from one template, before its first step.
+import assert from 'node:assert/strict';
+import { DatabaseSync } from 'node:sqlite';
+import { describe, it } from 'node:test';
+import { batchBrief } from '../src/batch-brief.ts';
+import { QueueStore, queueBatchText } from '../src/queue-store.ts';
+import type { WorkGraphNode } from '../src/live-index.ts';
+
+const at = new Date('2030-01-07T09:00:00Z');
+const REPORT = 'Landed: alpha:F-001-T01 #12\nFailed: none\nWaiting on the owner: none\nNext batch: none';
+
+function node(id: string, placement: number): WorkGraphNode {
+  const [repo, stepId] = id.split(':') as [string, string];
+  return {
+    id,
+    repo,
+    stepId,
+    parent: `${repo}:${stepId.slice(0, 5)}`,
+    kind: 'step',
+    title: id,
+    lane: 'agent',
+    runner: null,
+    areas: [],
+    area: 'misc',
+    areaRank: null,
+    pinned: false,
+    block: null,
+    placement,
+    ownerKind: null,
+    remainingHours: 1,
+    agentHours: 1,
+    ownerHours: null,
+    estimate: 1,
+    estimateMissing: false,
+    actualHours: null,
+    status: 'planned',
+    state: 'available',
+    source: { repo, file: null, commit: null, url: null },
+    slack: null,
+    earliestStart: null,
+    earliestStartAtLeast: false,
+    implementedOn: null,
+    closedOn: null,
+    notBefore: null,
+    prs: [],
+    category: 'code',
+    agentReady: true,
+    claim: null,
+    onCriticalPath: false,
+    dependsOn: [],
+    unlocks: [],
+    mustFollow: [],
+    mustPrecede: [],
+  };
+}
+
+describe('F-185-T09 the batch brief', () => {
+  it('names the steps in order, the repositories and every rule an agent is told today', () => {
+    const q = new QueueStore(new DatabaseSync(':memory:'));
+    const b = q.freeze(2, ['alpha:F-001-T01', 'beta:F-002-T01', 'alpha:F-001-T02'], at);
+    const text = batchBrief(b);
+    assert.match(text, /^Queue 2, batch 1: read this brief before step 1\./);
+    assert.match(text, /1\. alpha:F-001-T01\n2\. beta:F-002-T01\n3\. alpha:F-001-T02\n/);
+    assert.match(text, /Repositories: alpha, beta\./);
+    for (const rule of [
+      /git worktree/,
+      /never edit, switch or pull the primary checkout/,
+      /AGENTS\.md/,
+      /session-start\.md/,
+      /pull-requests\.md/,
+      /docs\/agents\/<stack>\.md/,
+      /docs\/work\/tasks\/<ID>\.json/,
+      /failing test first/,
+      /STYLE-GUIDE\.md/,
+      /Bricks first/,
+      /npm run check:fast/,
+      /git ls-tree -r --name-only origin\/<branch> -- docs\/work/,
+      /landing queue/,
+      /never merge/,
+      /owner/,
+      /force-push/,
+      /by PID/,
+      /node_modules, dist and \.angular\/cache/,
+      /nerv queue 2 sweep/,
+      /Landed, Failed, Waiting on the owner, Next batch/,
+      /nerv queue 2 report --file/,
+    ])
+      assert.match(text, rule);
+  });
+
+  it('a generated batch starts with the instructions step and ends with the closing sweep', () => {
+    const q = new QueueStore(new DatabaseSync(':memory:'));
+    const nodes = [node('alpha:F-001-T01', 1), node('alpha:F-001-T02', 2)];
+    const { batch } = q.next(1, nodes, at);
+    const lines = queueBatchText(batch, 1, null, q.closing(1)).split('\n');
+    const first = lines.findIndex((l) => /^\d+\. /.test(l));
+    assert.equal(lines[first], '0. Instructions: read `nerv queue 1 brief` before step 1');
+    assert.match(lines[first + 1]!, /^1\. \[ \] alpha:F-001-T01/);
+    assert.match(lines.at(-2)!, /^Closing sweep: open/);
+    assert.match(lines.at(-1)!, /^Report: not written/);
+    for (const s of batch!.steps) q.progress(1, s.step, { state: 'done', pr: 7 }, at);
+    q.sweep(1, 'done', '#8', at);
+    q.report(1, REPORT, at);
+    assert.match(batchBrief(q.current(1)!), /1\. alpha:F-001-T01\n2\. alpha:F-001-T02\n/);
+  });
+});

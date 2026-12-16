@@ -6,8 +6,9 @@
 import type { DatabaseSync } from 'node:sqlite';
 import { agentCanStart, isOwnersStep, type WorkGraphNode } from './live-index.ts';
 import {
-  BATCH_HOURS,
   BATCH_SIZE,
+  batchBudget,
+  type BatchBudget,
   awaitsVerification,
   stepAgentHours,
   freezeBatch,
@@ -83,6 +84,16 @@ export interface ServedQueueBatch extends QueueBatch {
   previous: QueueClosing | null;
   /** F-185-T16: the steps skipped in the batch before and carried into this one, with that skip's reason. */
   carried: { step: string; from: number; reason: string | null }[];
+  /** F-185-T17: the queue's batch budget and its basis, which the Timeline shows. */
+  budget: BatchBudget;
+}
+
+/** F-185-T17: what a batch report says of the batch's effort. */
+export interface BatchEffort {
+  /** The agent hours the batch took. */
+  hours: number;
+  /** The agent's context ran out before the batch ended. */
+  contextOut: boolean;
 }
 
 /** F-181-T31: a batch before its queue's latest, with when it ended. */
@@ -96,6 +107,18 @@ export interface QueueNext {
   frozen: boolean;
   batch: QueueBatch | null;
   note: string;
+}
+
+/**
+ * F-164-T93: the owner's control on a queue, one source for every page: Paused (its running step finishes, it takes
+ * no more) or Stopped (its running job was stopped; the step goes back to Ready). No row: it runs.
+ */
+export const QUEUE_CONTROLS = ['paused', 'stopped'] as const;
+export type QueueControl = (typeof QUEUE_CONTROLS)[number];
+export interface QueueControlRow {
+  queue: number;
+  control: QueueControl;
+  since: string;
 }
 
 /** The headings a batch report holds (docs/design/F-185-T05.md); `nerv queue N report --template` prints them. */
@@ -148,10 +171,61 @@ export class QueueStore {
         // F-170-T15: a queue marked night, with its runner, model and hours; its drafts wait for the owner's Confirm.
         'CREATE TABLE IF NOT EXISTS queue_nights(queue INTEGER PRIMARY KEY, runner TEXT NOT NULL, model TEXT NOT NULL, ' +
         'from_time TEXT NOT NULL, to_time TEXT NOT NULL);' +
+        // F-185-T17: a batch report's hours done and whether the agent's context ran out, for the batch budget.
+        'CREATE TABLE IF NOT EXISTS queue_batch_effort(queue INTEGER NOT NULL, batch INTEGER NOT NULL, hours REAL NOT NULL, ' +
+        'context_out INTEGER NOT NULL, PRIMARY KEY(queue, batch));' +
         'CREATE TABLE IF NOT EXISTS queue_drafts(queue INTEGER NOT NULL, step TEXT NOT NULL, position INTEGER NOT NULL, ' +
-        'PRIMARY KEY(queue, step))',
+        'PRIMARY KEY(queue, step));' +
+        // F-164-T93: Pause, Stop and Resume, one row per controlled queue.
+        'CREATE TABLE IF NOT EXISTS queue_controls(queue INTEGER PRIMARY KEY, ' +
+        "control TEXT NOT NULL CHECK(control IN ('paused','stopped')), since TEXT NOT NULL)",
     );
     this.grants = new QueueGrants(db);
+  }
+
+  /** F-164-T93: every controlled queue, by number. */
+  controls(): QueueControlRow[] {
+    return (
+      this.db
+        .prepare('SELECT queue, control, since FROM queue_controls ORDER BY queue')
+        .all() as unknown as QueueControlRow[]
+    ).map((r) => ({ ...r }));
+  }
+
+  /** F-164-T93: the queue's control, or null when it runs. */
+  control(queue: number): QueueControl | null {
+    const r = this.db.prepare('SELECT control FROM queue_controls WHERE queue = ?').get(queue) as
+      { control: QueueControl } | undefined;
+    return r?.control ?? null;
+  }
+
+  /** F-164-T93: Pause or Stop a queue (a Stop is never softened to a Pause), or null to Resume it. */
+  setControl(queue: number, control: QueueControl | null, now = new Date()): void {
+    checkQueue(queue);
+    if (control === null) this.db.prepare('DELETE FROM queue_controls WHERE queue = ?').run(queue);
+    else if (!QUEUE_CONTROLS.includes(control)) throw new Error('A queue control is paused or stopped.');
+    else
+      this.db
+        .prepare(
+          'INSERT INTO queue_controls(queue, control, since) VALUES(?, ?, ?) ON CONFLICT(queue) DO UPDATE SET ' +
+            "control = excluded.control, since = excluded.since WHERE control = 'paused'",
+        )
+        .run(queue, control, now.toISOString());
+  }
+
+  /** F-164-T93: Pause all: every queue that is not already controlled is paused, queues added later included. */
+  pauseAll(now = new Date()): void {
+    for (let queue = 1; queue <= MAX_QUEUES; queue++)
+      this.db
+        .prepare("INSERT OR IGNORE INTO queue_controls(queue, control, since) VALUES(?, 'paused', ?)")
+        .run(queue, now.toISOString());
+  }
+
+  /** F-164-T93: Resume all: no queue is controlled; returns the queues that were. */
+  resumeAll(): number[] {
+    const was = this.controls().map((r) => r.queue);
+    this.db.exec('DELETE FROM queue_controls');
+    return was;
   }
 
   /** F-170-T15: marks the queue night, or changes its runner, model or hours. */
@@ -315,11 +389,19 @@ export class QueueStore {
     return this.closing(queue)!;
   }
 
-  /** The batch report, plain text with the four headings; replaced while its batch is the latest. */
-  report(queue: number, text: string, now = new Date()): QueueClosing {
+  /**
+   * The batch report, plain text with the four headings; replaced while its batch is the latest. F-185-T17: with the
+   * agent hours the batch took and whether the agent's context ran out, which the next batches' budget measures.
+   */
+  report(queue: number, text: string, now = new Date(), effort?: BatchEffort): QueueClosing {
     const b = this.settled(queue, 'report');
     if (typeof text !== 'string' || !text.trim() || text.length > REPORT_MAX)
       throw new Error(`A report is 1 to ${REPORT_MAX} characters.`);
+    if (effort !== undefined) {
+      if (typeof effort.hours !== 'number' || !(effort.hours > 0 && effort.hours <= 24))
+        throw new Error('The hours done are a number above 0, up to 24.');
+      if (typeof effort.contextOut !== 'boolean') throw new Error('Whether the context ran out is true or false.');
+    }
     const lower = text.toLowerCase();
     const missing = REPORT_HEADINGS.filter((h) => !lower.includes(h.toLowerCase()));
     if (missing.length) throw new Error(`A report holds ${REPORT_HEADINGS.join(', ')}: missing ${missing.join(', ')}.`);
@@ -327,7 +409,34 @@ export class QueueStore {
     this.db
       .prepare('UPDATE queue_closings SET report = ?, report_written = ? WHERE queue = ? AND batch = ?')
       .run(text, now.toISOString(), queue, b.batch);
+    if (effort)
+      this.db
+        .prepare('INSERT OR REPLACE INTO queue_batch_effort(queue, batch, hours, context_out) VALUES(?, ?, ?, ?)')
+        .run(queue, b.batch, effort.hours, effort.contextOut ? 1 : 0);
     return this.closing(queue)!;
+  }
+
+  /** F-185-T17: the hours done and the context of a batch's report, or null when its report recorded none. */
+  effort(queue: number, batch: number): BatchEffort | null {
+    const r = this.db
+      .prepare('SELECT hours, context_out FROM queue_batch_effort WHERE queue = ? AND batch = ?')
+      .get(queue, batch) as { hours: number; context_out: number } | undefined;
+    return r ? { hours: r.hours, contextOut: r.context_out === 1 } : null;
+  }
+
+  /**
+   * F-185-T17: the queue's batch budget: the median of the hours done in its last batches that ended short of context
+   * or finished (every step done or skipped); the default with none.
+   */
+  budget(queue: number): BatchBudget {
+    const rows = this.db
+      .prepare(
+        'SELECT e.hours, e.context_out, ' +
+          "(SELECT count(*) FROM queue_steps s WHERE s.queue = e.queue AND s.batch = e.batch AND s.state = 'open') AS undone " +
+          'FROM queue_batch_effort e WHERE e.queue = ? ORDER BY e.batch DESC',
+      )
+      .all(queue) as { hours: number; context_out: number; undone: number }[];
+    return batchBudget(rows.filter((r) => r.context_out === 1 || r.undone === 0).map((r) => r.hours));
   }
 
   /** The queue's latest batch (or batch `n`), or null before its first. */
@@ -442,9 +551,17 @@ export class QueueStore {
    * steps of every other queue's stored batch. Nothing to do while its latest batch is open; an empty plan freezes
    * nothing and says so. F-185-T16: the closed batch's skipped steps go first, in their order, unless the graph no
    * longer lets an agent start them (blocked or parked); a step skipped twice stays out, and the note says why.
-   * F-185-T26: the steps the owner named for the queue (its + Queue run's `steps`) go first, in their order.
+   * F-185-T22: a step waiting on a prerequisite in `unreleased` (merged, in no published release; its reason by id) is
+   * neither carried nor frozen, and the note says why. F-185-T26: the steps the owner named for the queue (its + Queue
+   * run's `steps`) go first, in their order.
    */
-  next(queue: number, nodes: readonly WorkGraphNode[], now = new Date(), named: readonly string[] = []): QueueNext {
+  next(
+    queue: number,
+    nodes: readonly WorkGraphNode[],
+    now = new Date(),
+    unreleased: ReadonlyMap<string, string> = new Map(),
+    named: readonly string[] = [],
+  ): QueueNext {
     checkQueue(queue);
     // F-170-T15: a night queue runs only what the owner confirmed (Confirm batch), never a batch planned for it.
     if (this.night(queue))
@@ -473,16 +590,20 @@ export class QueueStore {
     const node = new Map(nodes.map((n) => [n.id, n]));
     const ratio = measuredSpeed(nodes, now.getTime()).medianRatio;
     const hoursOf = (id: string) => (node.get(id) ? stepAgentHours(node.get(id)!) : 1) * ratio;
+    // F-185-T17: up to the queue's budget, measured from its past batches' reports.
+    const budget = this.budget(queue).hours;
     const kept: string[] = [];
     let namedHours = 0;
     for (const id of first.steps) {
-      if (kept.length && (kept.length >= BATCH_SIZE || namedHours + hoursOf(id) > BATCH_HOURS + 1e-9)) continue;
+      if (kept.length && (kept.length >= BATCH_SIZE || namedHours + hoursOf(id) > budget + 1e-9)) continue;
       kept.push(id);
       namedHours += hoursOf(id);
     }
     first.steps.forEach((s) => taken.add(s));
     first.steps = kept;
     const before = last && last.batch > 1 ? this.current(queue, last.batch - 1) : null;
+    const waitsRelease = (n: WorkGraphNode) =>
+      unreleased.size ? n.dependsOn.find((d) => unreleased.has(d)) : undefined;
     for (const s of last?.steps ?? []) {
       if (s.state !== 'skipped' || taken.has(s.step)) continue;
       const n = node.get(s.step);
@@ -493,7 +614,10 @@ export class QueueStore {
         notes.push(`${s.step} not carried: blocked or parked now`);
       // B-331: merged, only its closing left: no more work for a queue (B-323 applies to carried steps too).
       else if (awaitsVerification(n)) notes.push(`${s.step} not carried: awaiting verification`);
-      else carry.push(s.step);
+      else if (waitsRelease(n)) {
+        notes.push(`${s.step} not carried: ${unreleased.get(waitsRelease(n)!)}`);
+        taken.add(s.step);
+      } else carry.push(s.step);
     }
     carry.forEach((s) => taken.add(s));
     const lead = [...first.steps, ...carry];
@@ -502,9 +626,19 @@ export class QueueStore {
     // F-185-T23: capped by calibrated agent hours (the ratio of actual to estimated hours the forecast measures).
     const carried = lead.reduce((sum, id) => sum + hoursOf(id), 0);
     const fresh =
-      lead.length && carried >= BATCH_HOURS
+      lead.length && carried >= budget
         ? []
-        : freezeBatch(open, { taken, size: BATCH_SIZE - lead.length, hours: BATCH_HOURS - carried, ratio });
+        : freezeBatch(open, {
+            taken,
+            size: BATCH_SIZE - lead.length,
+            hours: budget - carried,
+            ratio,
+            unreleased: new Set(unreleased.keys()),
+          });
+    // F-185-T22: each step an agent could start but for an unreleased prerequisite, with the reason.
+    for (const n of open)
+      if (n.kind === 'step' && agentCanStart(n) && !taken.has(n.id) && waitsRelease(n))
+        notes.push(`${n.id} not ready: ${unreleased.get(waitsRelease(n)!)}`);
     const steps = [...lead, ...fresh];
     const said = notes.length ? ` ${notes.join('; ')}.` : '';
     if (!steps.length) return { frozen: false, batch: last, note: `no step can start now: nothing frozen.${said}` };
@@ -562,6 +696,7 @@ export class QueueStore {
         carried: b.steps
           .filter((s) => skipped.has(s.step))
           .map((s) => ({ step: s.step, from: before!.batch, reason: skipped.get(s.step) ?? null })),
+        budget: this.budget(n),
       };
     });
   }
@@ -698,6 +833,8 @@ export function queueBatchText(
     ...(agent
       ? [`Agent: ${agent.runner} on ${agent.step} since ${agent.since}${agent.ended ? `, ended ${agent.ended}` : ''}`]
       : []),
+    // F-185-T09: the instructions step opens the batch, before its first step.
+    `0. Instructions: read \`nerv queue ${queue} brief\` before step 1`,
     ...b.steps.map(
       (s, i) =>
         `${i + 1}. ${mark[s.state]} ${s.step}${s.pr ? ` · #${s.pr}` : ''}${s.note ? ` · ${s.note}` : ''}${s.brief ? ` · brief: ${s.brief}` : ''}`,

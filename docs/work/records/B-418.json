@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "B-418",
+  "kind": "bug",
+  "title": "An EVA-01 run as the _nervjob user probably never gets its egress proxy: sudo resets the environment",
+  "priority": "P2",
+  "opened": "2026-12-15",
+  "reviewed": "2026-12-15"
+}

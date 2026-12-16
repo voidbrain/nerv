@@ -93,7 +93,7 @@ describe('F-111-T02: result shapes in planner tool docs and prompt metrics', () 
       const expected = formatResultShape(shape);
       assert.equal(doc.returns, expected);
       assert.ok(
-        ask.system?.includes(`- ${doc.name} (read): ${doc.about} Arguments: ${doc.args} Returns: ${expected}`),
+        ask.system?.includes(`- ${doc.name} (read): ${doc.about} Args: ${doc.args} Returns: ${expected}`),
         `planner system prompt missing Returns for ${doc.name}`,
       );
     }

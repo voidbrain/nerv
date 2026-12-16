@@ -4,9 +4,10 @@
   "parent": "B-378",
   "title": "Failing tests first, then a token on NERV's own loopback services (Ollama stays open)",
   "goal": "Job code that calls a NERV loopback service without the token is refused; Ollama stays open",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
-    "Owner decision B-378-T03, 2026-12-15: \"B-378: C\" (design: docs/design/B-378-T01.md, \"Loopback\"). NERV's own loopback services require a token; a token never reaches a job's environment or sandbox-readable files; failing-first tests (committed failing) for a call without the token, with a wrong one and with the right one, including invalid input"
+    "Owner decision B-378-T03, 2026-12-15: \"B-378: C\" (design: docs/design/B-378-T01.md, \"Loopback\"). NERV's own loopback services require a token; a token never reaches a job's environment or sandbox-readable files; failing-first tests (committed failing) for a call without the token, with a wrong one and with the right one, including invalid input",
+    "2026-12-15: B-378-T04 implemented on branch queue/nk-1215 (Queue NK). NERV's loopback listeners, surveyed in src/: the API (config.port) and the native port (4319) already refuse a call without the admin token, a session or a paired device (compared in constant time; the token file is in NERV's data home, which B-378-T02 keeps unreadable, and NERV_TOKEN is not in a job's environment allowlist); the API-credit proxy already takes a per-job token the CLI strips from its Bash (CLAUDE_CODE_SUBPROCESS_ENV_SCRUB); the Gmail sign-in callback checks a random state and lives only during nerv gmail connect; Kaji listens on the tailnet address with signed messages; root-migration only reserves a port. The one without a token was an EVA run's egress proxy (src/egress-proxy.ts): it now makes a token per run with crypto.randomBytes(32), kept in memory only (never stored, so no file to protect), hands it to the run in its proxy URL http://nerv:<token>@127.0.0.1:<port> (HTTP_PROXY/HTTPS_PROXY of the EVA's environment, the only client), and refuses HTTP and CONNECT without Proxy-Authorization: Basic base64(nerv:<token>) with 407, comparing SHA-256 digests with timingSafeEqual; the header is not forwarded upstream. Failing first (committed failing): test/egress-proxy.test.ts, \"B-378-T04\": no token, a wrong one, another run's, Bearer, bad base64, no colon, another user name, empty and oversized headers are refused for HTTP and CONNECT; the right one passes. The existing proxy tests and the EVA-01 join test now send the URL's credentials, as curl, undici and requests do. Ollama stays open (owner's choice); the Coordinator's MCP reads on 7380 are the Coordinator's service, not NERV's: not changed here."
   ],
   "dependsOn": [
     "B-378-T03"
@@ -32,10 +33,15 @@
     "estimate": "4 h agent",
     "basis": "Estimated 2026-12-15 at agent speed. Not a measurement.",
     "reviewed": "2026-12-15",
-    "agentHours": 4
+    "agentHours": 0
   },
   "category": "code",
-  "prs": [],
+  "prs": [
+    {
+      "pr": 1758,
+      "note": "recorded"
+    }
+  ],
   "areas": [
     "coding-agents"
   ]

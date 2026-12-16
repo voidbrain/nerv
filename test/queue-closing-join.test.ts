@@ -320,7 +320,7 @@ describe('F-185-T14 the join: the next batch is frozen by the service once the b
         step('alpha:F-001-T09', 9),
         step('beta:F-001-T05', 10),
       ];
-      const r = q.next(1, nodes as never, new Date('2030-01-08T09:00:00.000Z'), [
+      const r = q.next(1, nodes as never, new Date('2030-01-08T09:00:00.000Z'), new Map(), [
         'F-001-T02',
         'alpha:F-001-T06',
         'F-001-T07',
@@ -345,7 +345,7 @@ describe('F-185-T14 the join: the next batch is frozen by the service once the b
       for (const s of q.current(1)!.steps) q.progress(1, s.step, { state: 'done' });
       q.sweep(1, 'done', 'invented');
       q.report(1, 'Landed, Failed, Waiting on the owner, Next batch: invented.');
-      const again = q.next(1, nodes as never, new Date('2030-01-08T10:00:00.000Z'), ['F-001-T02']);
+      const again = q.next(1, nodes as never, new Date('2030-01-08T10:00:00.000Z'), new Map(), ['F-001-T02']);
       assert.doesNotMatch(again.note, /F-001-T02/);
     } finally {
       store.close();
@@ -372,7 +372,7 @@ describe('F-185-T14 the join: the next batch is frozen by the service once the b
     try {
       const q = store.queues();
       const at = new Date('2030-01-08T09:00:00.000Z');
-      const first = q.next(1, nodes as never, at, ids);
+      const first = q.next(1, nodes as never, at, new Map(), ids);
       assert.deepEqual(
         first.batch!.steps.map((s) => s.step),
         ids.slice(0, BATCH_SIZE),
@@ -382,7 +382,7 @@ describe('F-185-T14 the join: the next batch is frozen by the service once the b
       q.report(1, 'Landed, Failed, Waiting on the owner, Next batch: invented.');
       // The first batch's steps are done in the graph too.
       const after = nodes.map((n, i) => (i < BATCH_SIZE ? { ...n, state: 'done', agentReady: false } : n));
-      const next = q.next(1, after as never, at, ids);
+      const next = q.next(1, after as never, at, new Map(), ids);
       assert.deepEqual(
         next.batch!.steps.map((s) => s.step),
         ids.slice(BATCH_SIZE),
@@ -393,7 +393,7 @@ describe('F-185-T14 the join: the next batch is frozen by the service once the b
         { ...nodes[0]!, id: 'beta:F-002-T02', remainingHours: 2 },
       ];
       const q2 = store.queues();
-      const r = q2.next(3, big as never, at, ['beta:F-002-T01', 'beta:F-002-T02']);
+      const r = q2.next(3, big as never, at, new Map(), ['beta:F-002-T01', 'beta:F-002-T02']);
       assert.deepEqual(
         r.batch!.steps.map((s) => s.step),
         ['beta:F-002-T01'],
