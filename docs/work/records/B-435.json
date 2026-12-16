@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "B-435",
+  "kind": "bug",
+  "title": "Queue batches refreeze steps that cannot run, and the river misreports the queues",
+  "priority": "P1",
+  "opened": "2026-12-17",
+  "reviewed": "2026-12-17"
+}
