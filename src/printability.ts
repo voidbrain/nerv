@@ -118,8 +118,8 @@ function parseObj(content: Buffer): Triangle[] {
   return out;
 }
 
-/** The `3D/*.model` part of a 3MF (a zip), stored or deflated. */
-function threeMfModel(content: Buffer): string {
+/** The first entry of a zip (a 3MF) whose name matches, as text, stored or deflated; undefined when none does. */
+export function readZipText(content: Buffer, name: RegExp): string | undefined {
   const eocd = content.lastIndexOf(Buffer.from([0x50, 0x4b, 0x05, 0x06]));
   if (eocd < 0) throw new Error('The 3MF is not a zip file.');
   let at = content.readUInt32LE(eocd + 16);
@@ -132,16 +132,23 @@ function threeMfModel(content: Buffer): string {
     const extra = content.readUInt16LE(at + 30);
     const comment = content.readUInt16LE(at + 32);
     const local = content.readUInt32LE(at + 42);
-    const name = content.toString('utf8', at + 46, at + 46 + nameLength);
+    const entry = content.toString('utf8', at + 46, at + 46 + nameLength);
     at += 46 + nameLength + extra + comment;
-    if (!/^3D\/[^/]+\.model$/i.test(name)) continue;
+    if (!name.test(entry)) continue;
     const start = local + 30 + content.readUInt16LE(local + 26) + content.readUInt16LE(local + 28);
     const data = content.subarray(start, start + size);
     if (method === 0) return data.toString('utf8');
     if (method === 8) return inflateRawSync(data, { maxOutputLength: 256 * 1024 * 1024 }).toString('utf8');
     throw new Error('The 3MF model is compressed in a way NERV does not read.');
   }
-  throw new Error('The 3MF has no 3D model.');
+  return undefined;
+}
+
+/** The `3D/*.model` part of a 3MF (a zip), stored or deflated. */
+function threeMfModel(content: Buffer): string {
+  const model = readZipText(content, /^3D\/[^/]+\.model$/i);
+  if (model === undefined) throw new Error('The 3MF has no 3D model.');
+  return model;
 }
 
 function parse3mf(content: Buffer): Triangle[] {
