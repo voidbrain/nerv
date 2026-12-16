@@ -1,0 +1,46 @@
+{
+  "version": 1,
+  "id": "F-213-T05",
+  "parent": "F-213",
+  "title": "Report the API credit's use by 2026-12-22: spent, what it bought",
+  "goal": "Before the $100 promotional credit expires on 2026-12-23, the owner has a report of what it was spent on and what it bought",
+  "status": "planned",
+  "acceptance": [
+    "Split from F-213-T01 on 2026-12-15 when the owner's part closed (owner \"console limit set\"); due 2026-12-22, the day before the $100 credit expires",
+    "A dated note in F-213 lists the credit spent (Console usage, and NERV's per-job costs under apiCredit jobUsd 3 / dayUsd 50), the credit left, and what it bought: the queue steps run on claude-sdk (F-213-T02, F-213-T04) and the Gauntlet run with its cost (F-213-T03); figures from the Console and the job records, never estimated"
+  ],
+  "dependsOn": [
+    "F-213-T02",
+    "F-213-T03"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.5 h agent",
+    "basis": "Estimated 2026-12-15 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-15",
+    "agentHours": 0.5
+  },
+  "category": "docs",
+  "prs": [
+    {
+      "pr": 1802,
+      "note": "split from F-213-T01"
+    }
+  ],
+  "areas": [
+    "coding-agents"
+  ]
+}
