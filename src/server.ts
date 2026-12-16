@@ -168,6 +168,7 @@ export function makeServer(
         sorties: () => store.sorties(20),
         approvals: () => store.approvals(20),
         history: (since) => store.dashboardHistory(since),
+        events: () => store.openEventCursors?.() ?? [],
       })
     : undefined;
   // F-196-T01: each index read goes through its last good copy, so a failed read answers it marked stale.

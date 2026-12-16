@@ -4,9 +4,10 @@
   "parent": "B-427",
   "title": "Name sortie events in the stream's refresh (a trace part or an events cursor), failing test first",
   "goal": "Name sortie events in the stream's refresh (a trace part or an events cursor), failing test first",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
-    "A test across DashboardFeed and LiveFeed: a new event on an open sortie makes the feed read that sortie's events within one stream tick, with no read of the other pages."
+    "A test across DashboardFeed and LiveFeed: a new event on an open sortie makes the feed read that sortie's events within one stream tick, with no read of the other pages.",
+    "2026-12-16, implemented on branch job b-427-t01 (PR number follows when NERV opens it): the stream names a `trace` part when an open sortie's last event moved (a cursor per open sortie, one cheap query); LiveFeed reads only those sorties' events. Failing test committed first (test/live-feed.test.ts), then the fix; test/dashboard-feed.test.ts covers the server side."
   ],
   "dependsOn": [],
   "resources": [
@@ -30,7 +31,12 @@
     "agentHours": 3
   },
   "category": "code",
-  "prs": [],
+  "prs": [
+    {
+      "pr": 1857,
+      "note": "queue B job PR"
+    }
+  ],
   "areas": [
     "old-dashboard-migration"
   ]

@@ -178,6 +178,52 @@ test("B-300-T01: a page load reads each page once: the stream's first refresh do
   }
 });
 
+test("B-427-T01: a new event on an open sortie reaches the trace within a stream tick, reading that sortie's events only", async () => {
+  const store = new Store(':memory:');
+  const token = 'f'.repeat(32);
+  const server = makeServer(store, token);
+  await new Promise<void>((done) => server.listen(0, '127.0.0.1', done));
+  const address = server.address();
+  assert.ok(address && typeof address === 'object');
+  const origin = `http://127.0.0.1:${address.port}`;
+  const reads = new Map<string, number>();
+  const http: typeof fetch = (input, init) => {
+    const page = String(input).split('?')[0]!;
+    reads.set(page, (reads.get(page) ?? 0) + 1);
+    return fetch(origin + String(input), init);
+  };
+  const session = new Session(deps({ fetch: http }));
+  await session.signIn(token);
+  // No timers: the safety read never runs, so only the stream can bring the event in.
+  const feed = new LiveFeed(session, http, noTimers, '2026-11-25T00:00:00.000Z');
+  try {
+    const opened = store.ledger.openSortie('owner', 'Neutral sortie', 'trusted');
+    feed.start();
+    await until(() => feed.mode() === 'stream' && feed.sorties().length === 1 && feed.trace().length > 0);
+    await new Promise((done) => setTimeout(done, 1200));
+    const before = feed.trace().length;
+    reads.clear();
+    store.ledger.remoteResult(opened, {
+      base: 'neutral-base',
+      tool: 'neutral.tool',
+      outcome: 'ok',
+      text: 'Neutral line',
+    });
+    await until(() => feed.trace().length > before);
+    await new Promise((done) => setTimeout(done, 1200));
+    assert.deepEqual(
+      Object.fromEntries(reads),
+      { [`/api/sorties/${opened}/events`]: 1 },
+      "the sortie's events are read, no other page",
+    );
+  } finally {
+    feed.stop();
+    server.closeAllConnections();
+    server.close();
+    store.close();
+  }
+});
+
 test('B-300-T02: partial refreshes never push back the full safety read; the fallback poll reads every page', async () => {
   const reads: string[] = [];
   let push: (text: string) => void = () => {};

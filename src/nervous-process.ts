@@ -163,6 +163,8 @@ process.on('message', (value: unknown) => {
         return store.instrumentality.latest();
       case 'dashboard.revision':
         return store.dashboardRevision();
+      case 'events.cursors':
+        return store.openEventCursors();
       case 'usage.begin':
         return store.usage.begin(params.operation as string);
       case 'usage.finish':
