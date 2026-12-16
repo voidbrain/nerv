@@ -196,6 +196,37 @@ describe('F-228-T04 install outside the sandbox', { skip }, () => {
     assert.ok(!existsSync(join(wt, 'node_modules')), 'nothing is installed in the worktree');
   });
 
+  // B-392 (review of the #1661 merge): NERV commits the package files only while the job's HEAD is still detached at
+  // its branch tip; a HEAD the job attached to a branch, or moved off the tip, moves no ref.
+  for (const [what, move] of [
+    ['attached to its branch', (wt: string, branch: string) => git(wt, 'checkout', '-q', branch)],
+    ['detached off the tip', (wt: string) => git(wt, 'checkout', '-q', '--detach', 'main')],
+  ] as const)
+    it(`refuses to commit when the job left its HEAD ${what}`, async () => {
+      const { root, repo } = jobRepo();
+      const { wt, branch } = worktree(repo, root);
+      git(wt, 'commit', '-q', '--allow-empty', '-m', 'job');
+      git(wt, 'update-ref', `refs/heads/${branch}`, 'HEAD');
+      move(wt, branch);
+      const tip = git(repo, 'rev-parse', branch);
+      const known = knownPackages([
+        lockOf('other', { ...entry('tiny-date', '1.2.3'), ...entry('tiny-util', '1.0.0') }),
+      ]);
+      const out = await installApprovedPackage({
+        repoPath: repo,
+        worktreePath: wt,
+        branch,
+        baseBranch: 'main',
+        request: { name: 'tiny-date', version: '1.2.3', dev: false, why: 'dates' },
+        gate: (p) => gatePackage(p, known, []),
+        registry,
+        cache: temp('nerv-f228-cache-'),
+      });
+      assert.equal(out.ok, false, JSON.stringify(out));
+      assert.match(!out.ok ? out.why : '', /HEAD is not/);
+      assert.equal(git(repo, 'rev-parse', branch), tip, 'no ref moved');
+    });
+
   it('sends an unknown dependency of an approved package to the owner and commits nothing', async () => {
     const { root, repo } = jobRepo();
     const { wt, branch } = worktree(repo, root);
