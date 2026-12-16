@@ -41,7 +41,7 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 <!-- recap:end -->
 
 <!-- totals:start -->
-**Remaining effort:** 756.25 h agent + 29.75 h owner across 532 open steps of 109 features and 91 other records. 178.5 h of actual effort recorded on 156 steps. Generated from the task files.
+**Remaining effort:** 757.75 h agent + 29.75 h owner across 533 open steps of 109 features and 91 other records. 178.5 h of actual effort recorded on 156 steps. Generated from the task files.
 <!-- totals:end -->
 
 ## Work items
@@ -993,9 +993,9 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
 |---|---|---|---|---|---|:---:|:---:|:---:|
-| 🔴 Open | 🔺 P1 | 🟡 Medium | 2 h | — | — | 🤖 | — | — |
+| 🔴 Open | 🔺 P1 | 🟡 Medium | 3.5 h | — | — | 🤖 | — | — |
 
-💻 **→** Next: B-434-T01 — Failing test, then the forecast and the river drop the stopped queues by number, not the last ones (Planned).
+💻 **→** Next: B-434-T01 — Failing test, then the forecast and the river drop the stopped queues by number, not the last ones (Implemented; verification pending).
 
 | | |
 |---|---|
@@ -1007,8 +1007,9 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
 |---|---|---|---|---|---|---|---|
-| 🟡 Medium | <a id="b-434-t01"></a>B-434-T01 — Failing test, then the forecast and the river drop the stopped queues by number, not the last ones | — | 0 h | 2 h | Planned | workshop-and-planning | [PR #1852](https://github.com/voidbrain/nerv/pull/1852) recorded |
-| 🟡 Medium | **Total** | — | 0 h (0 of 1 steps recorded) | 2 h | 0 of 1 completed | | |
+| 🟡 Medium | <a id="b-434-t01"></a>B-434-T01 — Failing test, then the forecast and the river drop the stopped queues by number, not the last ones | — | 0 h | 2 h | Implemented; verification pending | workshop-and-planning | [PR #1852](https://github.com/voidbrain/nerv/pull/1852) recorded; [PR #1862](https://github.com/voidbrain/nerv/pull/1862) queue job PR |
+| 🟡 Medium | <a id="b-434-t02"></a>B-434-T02 — The forecast books each running queue's work under its own number | — | 0 h | 1.5 h | Planned | workshop-and-planning | [PR #1862](https://github.com/voidbrain/nerv/pull/1862) recorded in review |
+| 🟡 Medium | **Total** | — | 0 h (0 of 2 steps recorded) | 3.5 h | 0 of 2 completed | | |
 
 <details>
 <summary>Next action, estimates and evidence</summary>
@@ -1017,7 +1018,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | Steps: B-434-T01: [PR #1852](https://github.com/voidbrain/nerv/pull/1852) recorded. — |
+| PR / evidence | Steps: B-434-T01: [PR #1852](https://github.com/voidbrain/nerv/pull/1852) recorded; [PR #1862](https://github.com/voidbrain/nerv/pull/1862) queue job PR · B-434-T02: [PR #1862](https://github.com/voidbrain/nerv/pull/1862) recorded in review. — |
 | Components | — |
 | Decisions | — |
 | Opened | 2026-12-16 |

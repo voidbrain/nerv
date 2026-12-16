@@ -14,6 +14,7 @@ import {
   shownSteps,
 } from '../src/batch-river.ts';
 import type { WorkGraphNode } from '../src/live-index.ts';
+import { forecastQueues, type QueueControlState } from '../src/queue-runs.ts';
 
 const node = (id: string, over: Partial<WorkGraphNode> = {}): WorkGraphNode => ({
   id: (over.repo ?? 'alpha') + ':' + id,
@@ -82,6 +83,31 @@ test("F-181-T03, B-334: a queue's store batch runs; a queue with none plans its 
     ['alpha:S00'],
   );
   assert.equal(plan[2]!.steps.filter((s) => s.next).length, 0);
+});
+
+// B-434-T01 (owner 2026-12-16, "i stopped queue c and queue b disappeared?"): the river drops the stopped queues by
+// number, not the last ones: with A and C stopped of three, Queue B keeps its running batch; the forecast counts one.
+test('B-434: with queues A and C stopped, Queue B shows its running batch and the forecast counts one queue', () => {
+  const nodes = Array.from({ length: 25 }, (_, i) => node('S' + String(i).padStart(2, '0'), { placement: i }));
+  const current = new Map([[2, nodes.slice(0, 10).map((n) => ({ step: n.id, state: 'open' }))]]);
+  const controls: QueueControlState[] = [
+    { queue: 1, control: 'stopped' },
+    { queue: 3, control: 'stopped' },
+  ];
+  assert.equal(forecastQueues(3, controls), 1);
+  const plan = riverPlan(nodes, { queues: 3, controls, current });
+  assert.deepEqual(
+    plan.map((b) => [b.id, b.queue, b.status]),
+    [
+      ['q2-b1', 2, 'running'],
+      ['q2-b2', 2, 'waiting'],
+      ['q2-b3', 2, 'waiting'],
+    ],
+  );
+  assert.deepEqual(steps(plan[0]!).slice(0, 2), ['S00', 'S01']);
+  // A paused queue stays drawn.
+  const paused = riverPlan(nodes, { queues: 3, controls: [{ queue: 1, control: 'paused' }], current });
+  assert.deepEqual([...new Set(paused.map((b) => b.queue))], [1, 2, 3]);
 });
 
 // B-334-T01: with no store batch, the first batch is planned (queued), never Running.
