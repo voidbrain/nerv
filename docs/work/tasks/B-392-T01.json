@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "id": "B-392-T01",
+  "parent": "B-392",
+  "title": "Failing test, then a per-job object directory (GIT_OBJECT_DIRECTORY with the common objects as alternates) and refs kept apart from the shared ones",
+  "goal": "Failing test, then a per-job object directory (GIT_OBJECT_DIRECTORY with the common objects as alternates) and refs kept apart from the shared ones",
+  "status": "implemented",
+  "acceptance": [
+    "A job cannot change an object or ref it did not create; a real-CLI test proves it"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "4 h agent",
+    "basis": "Estimated 2026-12-14 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-14",
+    "agentHours": 4
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 1680,
+      "note": "fix: the job writes its own objects and a detached HEAD; NERV checks and adopts them; nothing shared is writable; reftable jobs commit"
+    }
+  ],
+  "areas": [
+    "coding-agents"
+  ]
+}

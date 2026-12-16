@@ -4,10 +4,11 @@
   "parent": "B-312",
   "title": "When the PR is not opened, delete the branch the job pushed (failing test first)",
   "goal": "When the PR is not opened, delete the branch the job pushed (failing test first)",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "B-312-T01: a failing test first (opener throws, the remote branch is gone afterwards, the error still reaches the caller); the fix deletes the remote branch it pushed when the PR is not opened",
-    "2026-12-14: B-312-T01 implemented on branch work/f-170-t15 (Queue N1; PR freeze, the main session opens it): pushBranchAndOpenPr deletes the branch it pushed from the remote when the opener throws or returns no URL, and still throws the opener's error. Test committed failing first: test/coding-job.test.ts, \"B-312\"."
+    "2026-12-14: B-312-T01 implemented on branch work/f-170-t15 (Queue N1; PR freeze, the main session opens it): pushBranchAndOpenPr deletes the branch it pushed from the remote when the opener throws or returns no URL, and still throws the opener's error. Test committed failing first: test/coding-job.test.ts, \"B-312\".",
+    "2026-12-16, closed (derived closing, F-034-T02): #1449 merged 2026-12-10 and #1722 merged 2026-12-15, on green CI; validation automated"
   ],
   "dependsOn": [],
   "resources": [
@@ -28,7 +29,7 @@
     "estimate": "1 h agent",
     "basis": "Estimated 2026-12-10 at agent speed. Not a measurement.",
     "reviewed": "2026-12-10",
-    "agentHours": 1
+    "agentHours": 0
   },
   "category": "code",
   "prs": [

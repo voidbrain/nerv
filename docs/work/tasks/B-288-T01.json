@@ -4,9 +4,10 @@
   "parent": "B-288",
   "title": "Measure the nervous process's first reads on the Windows runner and fix the cause or the limit",
   "goal": "Measure the nervous process's first reads on the Windows runner and fix the cause or the limit",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
-    "B-288-T01: from the windows job logs, say which first reads take the time on a slow runner (timings the start-up already reports), and either make those reads cheaper or give the Windows suite a start-up limit measured from its runs; a test committed failing first if a code cause is found"
+    "B-288-T01: from the windows job logs, say which first reads take the time on a slow runner (timings the start-up already reports), and either make those reads cheaper or give the Windows suite a start-up limit measured from its runs; a test committed failing first if a code cause is found",
+    "2026-12-16, closed (derived closing, F-034-T02): #1376 merged 2026-12-09 and #1791 merged 2026-12-16, on green CI; validation automated"
   ],
   "dependsOn": [],
   "resources": [
@@ -27,7 +28,7 @@
     "estimate": "1.5 h agent",
     "basis": "Estimated 2026-12-09 at agent speed. Not a measurement.",
     "reviewed": "2026-12-09",
-    "agentHours": 1.5
+    "agentHours": 0
   },
   "category": "code",
   "prs": [

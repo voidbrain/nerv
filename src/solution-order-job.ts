@@ -174,6 +174,7 @@ export function openReorderPr(
     const pushed = pushBranchAndOpenPr(
       {
         worktreePath,
+        repoPath: checkout,
         branch,
         // F-191-T19: the commit NERV just made from the approved card.
         head: branchHead(worktreePath, branch),
@@ -331,6 +332,7 @@ export function openPositionsPr(
     const pushed = pushBranchAndOpenPr(
       {
         worktreePath,
+        repoPath: checkout,
         branch,
         // F-191-T19: the commit NERV just made from the approved card.
         head: branchHead(worktreePath, branch),
@@ -453,6 +455,7 @@ export function openAreaEditPrs(
       const pushed = pushBranchAndOpenPr(
         {
           worktreePath,
+          repoPath: local,
           branch,
           // F-191-T19: the commit NERV just made from the approved card.
           head: branchHead(worktreePath, branch),
@@ -553,7 +556,15 @@ function stepFilePrs<T extends { ref: string }>(options: {
       git(['-C', worktreePath, 'add', ...items.map((i) => i.path)]);
       git(['-C', worktreePath, 'commit', '-m', title]);
       const pushed = pushBranchAndOpenPr(
-        { worktreePath, branch, baseBranch, title, body: options.body(items), head: branchHead(worktreePath, branch) },
+        {
+          worktreePath,
+          repoPath: local,
+          branch,
+          baseBranch,
+          title,
+          body: options.body(items),
+          head: branchHead(worktreePath, branch),
+        },
         options.opener,
       );
       prUrls.push(pushed.prUrl);
@@ -765,6 +776,7 @@ export function openNewRecordPr(
     const pushed = pushBranchAndOpenPr(
       {
         worktreePath,
+        repoPath: local,
         branch,
         baseBranch,
         title,

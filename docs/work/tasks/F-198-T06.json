@@ -4,12 +4,13 @@
   "parent": "F-198",
   "title": "The Summary panel names macro-areas with the shared macroAreaWords, not its own copy",
   "goal": "The Summary panel names macro-areas with the shared macroAreaWords, not its own copy",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Queue A batch 18 (main session, 2026-12-11): NERV#1482 (Queue A batch 17) adds macroAreaWords in src/live-index-charts.ts for the Workshop's filter and card tag; the Summary panel's macro-area names come from it, and its own copy of those words (keys, helpers, tests) is removed: no dead code",
     "Starts once NERV#1482 is on main; the Summary's areas table and filters keep their words in English and Italian; tests unchanged or a failing test first where the words differ",
     "2026-12-15 (Queue W1), implemented on branch queue/w1-1215 (PR opened later by the coordinator): web/src/summary-panel.ts macroWords now reads the full words from src/live-index-charts.ts macroAreaWords over MACRO_AREAS; its own key-by-key copy is removed (it had no helpers or tests of its own). The words are the same in English and Italian, so tests are unchanged",
-    "2026-12-16 (Queue QA): implemented on branch queue/qa-1216: the Summary panel's macroWords take the full words from macroAreaWords (src/live-index-charts.ts) instead of its own copy of the six liChartMacro keys; the words are the same, so tests are unchanged (test/workshop-summary-areas.browser.mjs and workshop-summary.browser.mjs pass, en and it); the i18n keys stay, as macroAreaWords reads them; the merge with main keeps main's identical change from #1768"
+    "2026-12-16 (Queue QA): implemented on branch queue/qa-1216: the Summary panel's macroWords take the full words from macroAreaWords (src/live-index-charts.ts) instead of its own copy of the six liChartMacro keys; the words are the same, so tests are unchanged (test/workshop-summary-areas.browser.mjs and workshop-summary.browser.mjs pass, en and it); the i18n keys stay, as macroAreaWords reads them; the merge with main keeps main's identical change from #1768",
+    "2026-12-16, closed (derived closing, F-034-T02): #1483 merged 2026-12-11 and #1768 and #1824 merged 2026-12-16, on green CI; validation automated"
   ],
   "dependsOn": [],
   "resources": [
@@ -30,7 +31,7 @@
     "estimate": "0.5 h agent",
     "basis": "Estimated 2026-12-11 at agent speed. Not a measurement.",
     "reviewed": "2026-12-11",
-    "agentHours": 0.5
+    "agentHours": 0
   },
   "category": "code",
   "prs": [
@@ -45,6 +46,10 @@
     {
       "pr": 1824,
       "note": "Queue QA 2026-12-16"
+    },
+    {
+      "pr": 1829,
+      "note": "closing PR (derived closings, 2026-12-16)"
     }
   ],
   "areas": [
