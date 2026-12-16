@@ -32,6 +32,8 @@ export const REPLICATED_COORDINATOR_TABLES = [
   'reminders',
   'reminder_times',
   'deliveries',
+  // F-004-T13: an inbox question's surface and the owner's answer (src/inbox-surfaces.ts), keyed by its delivery.
+  'inbox_surfaces',
   'alert_episodes',
   'alert_reads',
   'daily_briefs',

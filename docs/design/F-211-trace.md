@@ -15,7 +15,7 @@ F-211-T01, 2026-12-12. A Misato turn (a sortie) and the coding jobs it starts, a
 | `start` | `string` (ISO time) | When it started |
 | `end` | `string \| null` (ISO time) | When it ended; `null` while it runs |
 | `model` | `string \| null` | The model that answered, when the log names one |
-| `tokensIn` | `number \| null` | Tokens sent; `null` until a step logs its own (today always `null`) |
+| `tokensIn` | `number \| null` | Tokens sent, as the model call's route reported them (F-211-T03): `consult` and `model` spans; `null` when the route did not report them and on every other kind |
 | `tokensOut` | `number \| null` | Tokens returned; same |
 
 Kinds, and the log each comes from:
@@ -40,6 +40,10 @@ Both pages need English and Italian words for the kinds; labels and models stay 
 
 Screenshots of the two pages as they are today were not taken in this step (Queue A batch 36: no running service with invented data in the worktree); 𖣂 NERV:F-211-T01 keeps that line open.
 
+## Tokens per step (F-211-T03)
+
+Each model call of a Misato turn logs the tokens its route reported in the event that ends it: `misato.consult` (the pilot), `misato.step`, `misato.reply` and `misato.asked` (each planning round) carry `tokensIn` and `tokensOut` beside `durationMs`, so the span built from that event (`consult-<sequence>`, `model-<sequence>`) carries them. A count the route did not report is left out of the event and stays `null` on the span, never estimated.
+
 ## Not yet logged
 
-Tokens per step: `model_usage` keeps each model call's tokens but no sortie or job id, and a coding job's spend (`res.spend.tokens`) is only said in its notification. Tool calls inside a coding agent (its own planner and child processes) are not logged at all: the job is one span.
+A coding job's runner reports one total (`res.spend.tokens`, said only in its notification), not tokens in and out, so a `job` span's tokens stay `null`. Casper's and the extra seats' votes do not log tokens. Tool calls inside a coding agent (its own planner and child processes) are not logged at all: the job is one span.

@@ -4,11 +4,12 @@
   "parent": "F-004",
   "title": "Replicate inbox questions' surfaces and answers to a standby",
   "goal": "A standby coordinator holds an inbox question's surface and the owner's answer, not only its text",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Found 2026-12-15 by F-004-T11 (queue R4): deliveries is a replicated coordinator table (src/coordinator-snapshot.ts) but the new additive inbox_surfaces table is base-local, so a standby shows a question as plain text and loses its answer",
     "inbox_surfaces joins REPLICATED_COORDINATOR_TABLES after deliveries, with the snapshot, shipping and replication tests updated; an older standby that lacks the table is handled as the replication contract requires (docs/decisions/coordinator-relocation.md)",
-    "A test seeds a question and its answer on the main and reads both on the restored standby"
+    "A test seeds a question and its answer on the main and reads both on the restored standby",
+    "2026-12-16 (Queue QA7, branch queue/qa7-1216): implemented. inbox_surfaces joins REPLICATED_COORDINATOR_TABLES after deliveries, so the signed seed snapshot carries it and the shipper captures its changes as batches. An older standby is handled as the contract already does for a schema change: a standby store from before the table cannot apply a batch that writes it (no such table), so the main seeds it again into a fresh store that has the table (tested); a standby running older NERV code refuses such a batch as invalid until it is updated, the mixed-version window the decision accepts (bases are updated together). Tests: test/coordinator-shipping.test.ts F-004-T13 (a question and its answer on the main read on the standby, in the seed and as a shipped batch; an older standby store reseeded), committed failing first; the failing test's two answer expectations then compared the standby row with the main's row instead of a literal (the stored answer carries its component, which the literal missed; not a change the fix needed). test/coordinator-snapshot.test.ts imports a surface with its answer. docs/decisions/coordinator-relocation.md lists the table"
   ],
   "dependsOn": [
     "F-004-T11"
@@ -38,6 +39,10 @@
     {
       "pr": 1796,
       "note": "recorded"
+    },
+    {
+      "pr": 1826,
+      "note": "Queue QA7 2026-12-16"
     }
   ],
   "areas": [

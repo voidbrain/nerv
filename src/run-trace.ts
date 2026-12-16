@@ -1,9 +1,26 @@
 /**
  * F-211-T01: one run's steps as spans, read from what a Misato turn and its coding jobs already log (the sortie's
  * events and its EVA job receipts). Nothing new is written: an event's `created` time is when its step ended and its
- * `durationMs` how long the step took, so the span starts `durationMs` earlier. Tokens are not logged per step yet:
- * they stay null, never estimated. docs/design/F-211-trace.md holds the shape; Bricks draws it (bricks:F-050).
+ * `durationMs` how long the step took, so the span starts `durationMs` earlier. A model call's step logs the tokens
+ * its route reported (F-211-T03); a count not reported stays null, never estimated. docs/design/F-211-trace.md holds
+ * the shape; Bricks draws it (bricks:F-050).
  */
+import type { UsageObservation } from './model-usage.ts';
+
+/** F-211-T03: the tokens a model call's route reported, as a logged step carries them; an unreported count is left out. */
+export interface StepTokens {
+  tokensIn?: number;
+  tokensOut?: number;
+}
+const count = (v: unknown) => (typeof v === 'number' && Number.isInteger(v) && v >= 0 ? v : null);
+export function stepTokens(
+  o: Pick<UsageObservation, 'inputTokens' | 'outputTokens'> | { inputTokens?: unknown; outputTokens?: unknown } | null,
+): StepTokens {
+  const tokensIn = count(o?.inputTokens),
+    tokensOut = count(o?.outputTokens);
+  return { ...(tokensIn !== null ? { tokensIn } : {}), ...(tokensOut !== null ? { tokensOut } : {}) };
+}
+
 export type TraceSpanKind = 'turn' | 'consult' | 'model' | 'vote' | 'action' | 'job';
 
 export interface TraceSpan {
@@ -56,8 +73,8 @@ export function traceSpans(sortieId: string, events: readonly TraceEvent[], jobs
     const p = e.payload;
     const took = typeof p.durationMs === 'number' && p.durationMs >= 0 ? p.durationMs : null;
     const at = (kind: TraceSpanKind, label: string, durationMs: number, model: string | null, suffix = '') =>
-      spans.push(
-        span({
+      spans.push({
+        ...span({
           id: `${kind}-${e.sequence}${suffix}`,
           kind,
           label,
@@ -65,7 +82,10 @@ export function traceSpans(sortieId: string, events: readonly TraceEvent[], jobs
           end: e.created,
           model,
         }),
-      );
+        ...(kind === 'consult' || kind === 'model'
+          ? { tokensIn: count(p.tokensIn), tokensOut: count(p.tokensOut) }
+          : {}),
+      });
     if (e.kind === 'misato.consult' && took !== null) {
       const pilot = p.pilot as { name?: unknown } | undefined;
       at('consult', text(pilot?.name) ?? 'consultant', took, text(p.model));

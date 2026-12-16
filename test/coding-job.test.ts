@@ -19,6 +19,7 @@ import { afterEach, describe, it } from 'node:test';
 import {
   buildHarnessPushProposal,
   defaultPrOpener,
+  jobBranchCommits,
   jobRepoPath,
   pushBranchAndOpenPr,
   runCodingJobInWorktree,
@@ -386,7 +387,8 @@ describe('F-191-T19 an approved push is bound to the commit on its card', () => 
       for (const head of [undefined, 'main', 'abc123']) {
         const decided = store.decide(propose(store, job, head).approvalId!, 'approve', 'owner');
         assert.equal(decided.result, undefined);
-        assert.match(String(decided.error), /head/);
+        // B-412-T04 (requirement changed): a card with no head says it predates commit binding.
+        assert.match(String(decided.error), /head|commit binding/);
       }
       assert.equal(
         execFileSync('git', ['ls-remote', '--heads', remotePath, job.branch], { encoding: 'utf8' }).trim(),
@@ -1193,5 +1195,146 @@ describe("B-376 joins: the shared-config check, the job's commits and the PR cle
       /invented opener failure/,
     );
     assert.equal(onRemote(), false, 'the pushed branch is gone from the remote');
+  });
+});
+
+describe('B-412-T01 jobBranchCommits reads the head once', () => {
+  // The PATH git is a sh script, so it does not run on Windows (as the hook and gh tests above).
+  it(
+    'describes one commit even when the branch moves between its git calls',
+    { skip: process.platform === 'win32' },
+    () => {
+      const repoPath = makeRepo();
+      const run = (...args: string[]) =>
+        execFileSync('git', ['-C', repoPath, ...args], { encoding: 'utf8', stdio: 'pipe' }).trim();
+      run('checkout', '-q', '-b', 'job');
+      writeFileSync(join(repoPath, 'first.txt'), 'one\n', 'utf8');
+      run('add', '.');
+      run('commit', '-q', '-m', 'first change');
+      const approved = run('rev-parse', 'HEAD');
+      writeFileSync(join(repoPath, 'second.txt'), 'two\n', 'utf8');
+      run('add', '.');
+      run('commit', '-q', '-m', 'second change');
+      const newer = run('rev-parse', 'HEAD');
+      run('update-ref', 'refs/heads/job', approved);
+      run('checkout', '-q', 'main');
+      // A git on PATH that moves the branch to a newer commit right after the first diff it runs, as a job could.
+      const bin = join(repoPath, '..', 'bin');
+      mkdirSync(bin);
+      const realGit = execFileSync('sh', ['-c', 'command -v git'], { encoding: 'utf8' }).trim();
+      const mark = join(repoPath, '..', 'moved');
+      writeFileSync(
+        join(bin, 'git'),
+        `#!/bin/sh\n"${realGit}" "$@"; s=$?\ncase " $* " in *" diff "*) if [ ! -e "${mark}" ]; then : > "${mark}"; "${realGit}" -C "${repoPath}" update-ref refs/heads/job ${newer}; fi;; esac\nexit $s\n`,
+        'utf8',
+      );
+      chmodSync(join(bin, 'git'), 0o755);
+      const saved = process.env.PATH;
+      process.env.PATH = `${bin}:${saved ?? ''}`;
+      let commits;
+      try {
+        commits = jobBranchCommits({ id: 'sample', localPath: repoPath, defaultBranch: 'main' }, 'job');
+      } finally {
+        process.env.PATH = saved;
+      }
+      assert.equal(existsSync(mark), true);
+      assert.equal(commits.head, approved);
+      assert.equal(commits.count, 1);
+      assert.equal(commits.tip, 'first change');
+      assert.match(commits.stat, /first\.txt/);
+      assert.doesNotMatch(commits.stat, /second\.txt/);
+    },
+  );
+});
+
+// B-412-T02: the head check took only 40-character SHA-1 IDs, so a SHA-256 repository could never push.
+describe('B-412-T02 the push head check accepts SHA-1 and SHA-256 commit IDs', () => {
+  const pushFrom = (format: 'sha1' | 'sha256') => {
+    const root = mkdtempSync(join(tmpdir(), 'nerv-coding-job-'));
+    dirs.push(root);
+    const remotePath = join(root, 'remote.git');
+    const repoPath = join(root, 'repo');
+    const git = (...args: string[]) => execFileSync('git', args, { encoding: 'utf8', stdio: 'pipe' }).trim();
+    git('init', '-q', '--bare', `--object-format=${format}`, remotePath);
+    git('init', '-q', '-b', 'main', `--object-format=${format}`, repoPath);
+    git('-C', repoPath, 'config', 'user.email', 'test@example.invalid');
+    git('-C', repoPath, 'config', 'user.name', 'Test');
+    git('-C', repoPath, 'remote', 'add', 'origin', remotePath);
+    writeFileSync(join(repoPath, 'index.ts'), 'export const value = 1;\n', 'utf8');
+    git('-C', repoPath, 'add', '.');
+    git('-C', repoPath, 'commit', '-q', '-m', 'init');
+    git('-C', repoPath, 'checkout', '-q', '-b', 'job');
+    const head = git('-C', repoPath, 'rev-parse', 'HEAD');
+    // B-376: outside the coding-job layout the push names its repository.
+    const request = { worktreePath: repoPath, repoPath, branch: 'job', baseBranch: 'main', title: 'Job', head };
+    return { head, request, remoteHead: () => git('-C', remotePath, 'rev-parse', 'refs/heads/job') };
+  };
+
+  for (const [format, length] of [
+    ['sha1', 40],
+    ['sha256', 64],
+  ] as const) {
+    it(`pushes a ${length}-character ${format} head`, () => {
+      const { head, request, remoteHead } = pushFrom(format);
+      assert.equal(head.length, length);
+      const pushed = pushBranchAndOpenPr(request, () => 'https://example.invalid/pull/2');
+      assert.equal(pushed.head, head);
+      assert.equal(remoteHead(), head);
+    });
+  }
+
+  it('refuses another length with a message naming both formats', () => {
+    const { request } = pushFrom('sha1');
+    assert.throws(
+      () => pushBranchAndOpenPr({ ...request, head: 'a'.repeat(50) }, () => 'https://example.invalid/pull/3'),
+      /40-character SHA-1 or 64-character SHA-256/,
+    );
+  });
+});
+
+// B-412-T04: a coding.push_pr card made before F-191-T19 carries no head; approving it failed with
+// "Argument head must be a string." instead of saying what to do.
+describe('B-412-T04 a push card from before commit binding says so in plain words', () => {
+  it('pushes nothing and asks for a new PR card from the job view', async () => {
+    const { root, repoPath, remotePath } = makeRepoWithBareRemote();
+    const job = await runCodingJobInWorktree(
+      { repoId: 'sample', jobId: 'b412d', prompt: 'Bump value' },
+      [{ id: 'sample', localPath: repoPath, defaultBranch: 'main' }],
+      async (worktreePath) => {
+        writeFileSync(join(worktreePath, 'index.ts'), 'export const value = 8;\n', 'utf8');
+        execFileSync('git', ['-C', worktreePath, 'add', '.'], { stdio: 'pipe' });
+        execFileSync('git', ['-C', worktreePath, 'commit', '-m', 'bump value'], { stdio: 'pipe' });
+        return { testPassed: true, testSummary: '1/1 passed', tokens: 1, costUsd: 0 };
+      },
+    );
+    const store = new Store(join(root, 'nerv.db'));
+    let opened = false;
+    store.codingPrOpener = () => {
+      opened = true;
+      return 'https://example.invalid/org/repo/pull/7';
+    };
+    try {
+      const sortie = store.ledger.openSortie('owner', 'Push coding job', 'trusted');
+      const proposal = store.runAction(sortie, {
+        tool: 'coding.push_pr',
+        stage: 'production',
+        args: {
+          worktreePath: job.worktreePath,
+          branch: job.branch,
+          baseBranch: 'main',
+          title: 'Bump value',
+          diffSummary: job.diffSummary,
+        },
+      });
+      const decided = store.decide(proposal.approvalId!, 'approve', 'owner');
+      assert.equal(decided.error, 'This card predates commit binding; open a new PR card from the job view.');
+    } finally {
+      store.close();
+    }
+    assert.equal(opened, false);
+    assert.equal(
+      execFileSync('git', ['ls-remote', '--heads', remotePath, job.branch], { encoding: 'utf8' }).trim(),
+      '',
+    );
   });
 });

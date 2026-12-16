@@ -843,6 +843,74 @@ describe('F-016-T21: seed snapshot export runs off serve event loop', () => {
   });
 });
 
+describe('F-004-T13: an inbox question keeps its surface and answer on the standby', () => {
+  const choice = {
+    version: 1,
+    component: 'nerv-choice-card',
+    props: {
+      title: 'Which printer?',
+      prompt: 'Pick where the mount prints.',
+      multiple: false,
+      allowOther: false,
+      options: [
+        { id: 'p1', label: 'Printer one' },
+        { id: 'p2', label: 'Printer two' },
+      ],
+    },
+  };
+  const surfaceOf = (db: DatabaseSync, id: string) =>
+    db.prepare('SELECT surface, answer FROM inbox_surfaces WHERE delivery_id = ?').get(id) as
+      { surface: string; answer: string | null } | undefined;
+
+  it('a question and its answer on the main reach the standby: in the seed, then as a shipped batch', async () => {
+    const t = await twoBases();
+    try {
+      const { x, b } = t;
+      const before = x.store.addInboxQuestion('Which printer?', choice, new Date('2030-03-04T09:00:00Z'));
+      await kaji(x.home, x.store, ['standby', B]);
+      const seeded = readStandby(b.home, (db) => surfaceOf(db, before.id));
+      assert.equal(JSON.parse(seeded!.surface).component, 'nerv-choice-card', 'the seed carries the surface');
+      assert.equal(seeded!.answer, null);
+
+      const after = x.store.addInboxQuestion('Which printer, again?', choice, new Date('2030-03-04T09:05:00Z'));
+      assert.ok(
+        x.store.inboxAnswer(before.id, { optionIds: ['p2'], other: null }, new Date('2030-03-04T09:10:00Z')).ok,
+      );
+      const shipper = x.lease.shipper(x.link);
+      assert.equal(await shipper.tick(), 'current', replicationStatus(x.store.db).peer?.lastError ?? '');
+      const shipped = readStandby(b.home, (db) => ({
+        before: surfaceOf(db, before.id),
+        after: surfaceOf(db, after.id),
+      }));
+      assert.ok(shipped.before?.answer);
+      assert.deepEqual(shipped.before, surfaceOf(x.store.db, before.id), 'the answer is shipped as the main stored it');
+      assert.equal(JSON.parse(shipped.after!.surface).props.title, 'Which printer?');
+      assert.deepEqual(readStandby(b.home, headOf), headOf(x.store.db));
+    } finally {
+      await t.close();
+    }
+  });
+
+  it('a standby store from before the table cannot apply the batch, so serve seeds it again with the table', async () => {
+    const t = await twoBases();
+    try {
+      const { x, b } = t;
+      await kaji(x.home, x.store, ['standby', B]);
+      // An older standby store: no inbox_surfaces table.
+      readStandby(b.home, (db) => db.exec('DROP TABLE inbox_surfaces'));
+      const q = x.store.addInboxQuestion('Which printer?', choice, new Date('2030-03-04T09:00:00Z'));
+      assert.ok(x.store.inboxAnswer(q.id, { optionIds: ['p1'], other: null }, new Date('2030-03-04T09:10:00Z')).ok);
+      assert.equal(await x.lease.shipper(x.link).tick(), 'seeded', replicationStatus(x.store.db).peer?.lastError ?? '');
+      const row = readStandby(b.home, (db) => surfaceOf(db, q.id));
+      assert.ok(row?.answer);
+      assert.deepEqual(row, surfaceOf(x.store.db, q.id), 'the answer as the main stored it');
+      assert.deepEqual(readStandby(b.home, headOf), headOf(x.store.db));
+    } finally {
+      await t.close();
+    }
+  });
+});
+
 describe('F-191-T18: a stall said before a coordinator hand-over is not said again by the new main', () => {
   it('the stall ledger reaches the standby by seed and by batch, so its store, promoted, says neither stall again', async () => {
     const t = await twoBases();
