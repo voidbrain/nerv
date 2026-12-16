@@ -131,17 +131,26 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         );
         assert.ok(!rows.some((/** @type {string} */ r) => w.laterRow.test(r)), JSON.stringify(rows));
 
+        // The menu closes before its POST lands: wait for the stored controls, up to 5 s.
+        const settled = async (/** @type {unknown} */ want) => {
+          for (let i = 0; i < 50; i++) {
+            const now = await fixture.controls();
+            if (JSON.stringify(now) === JSON.stringify(want)) return now;
+            await new Promise((r) => setTimeout(r, 100));
+          }
+          return fixture.controls();
+        };
         // Stop on the last queue still running: its stored control is stopped, its head stays and offers Resume.
         assert.deepEqual(await fixture.controls(), []);
         await menuOf(1);
         await evaluate(choose(w.last[3]));
         await until(`!document.querySelector('[data-testid="rv-queue-menu"] [role="menuitem"]')`, 5000);
-        assert.deepEqual(await fixture.controls(), [{ queue: 2, control: 'stopped' }]);
+        assert.deepEqual(await settled([{ queue: 2, control: 'stopped' }]), [{ queue: 2, control: 'stopped' }]);
         assert.equal(await evaluate(`${river}.querySelectorAll('.bx-rv-head .bx-rv-more').length`), 2);
         assert.deepEqual(await menuOf(1), w.stopped);
         await evaluate(choose(w.stopped[2]));
         await until(`!document.querySelector('[data-testid="rv-queue-menu"] [role="menuitem"]')`, 5000);
-        assert.deepEqual(await fixture.controls(), []);
+        assert.deepEqual(await settled([]), []);
       });
     } finally {
       fixture.close();
