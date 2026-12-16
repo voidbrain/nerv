@@ -12,6 +12,7 @@ import {
   type QrEncoder,
 } from './pairing-qr.ts';
 import { DashboardFeed } from './dashboard-feed.ts';
+import { readGauntletResults } from './gauntlet-results.ts';
 import { toolListing } from './tool-listing.ts';
 import { createServer, type IncomingMessage, type RequestListener } from 'node:http';
 import { createServer as createHttpsServer } from 'node:https';
@@ -39,6 +40,7 @@ import type { ModelChange } from './model-setup.ts';
 import { MODEL_TIMEOUT_MS, validKeepAlive } from './model.ts';
 import { MAX_STEPS } from './misato.ts';
 import type { DocumentStore } from './documents.ts';
+import { OpenverseBusyError, type OpenverseClient } from './openverse.ts';
 import { MAX_PHOTO_BYTES, type PhotoOwnerKind, type PhotoStore } from './photos.ts';
 import { readConfig } from './config.ts';
 import { COMMAND_CATALOG } from './chat-command.ts';
@@ -1590,6 +1592,10 @@ export function makeServer(
         const flag = action === 'pin' || action === 'unpin' ? 'pinned' : 'retired';
         const on = action === 'pin' || action === 'retire';
         reply(200, { pilots: await store.setPilotFlag(id!, flag, on) });
+      } else if (req.method === 'GET' && path === '/api/gauntlet') {
+        // F-202-T01: the Gauntlet page: packs, evaluated models and the results matrix from the committed ledger.
+        if (url.search) throw new Error('Gauntlet results take no query parameters.');
+        reply(200, readGauntletResults().toJSON());
       } else if (req.method === 'GET' && path === '/api/models/catalogue') {
         if (!store.modelCatalogue) {
           reply(503, { error: 'Model catalogue unavailable.' });
@@ -1963,6 +1969,24 @@ export function makeServer(
           'x-content-type-options': 'nosniff',
         });
         res.end(found.bytes);
+      } else if (req.method === 'GET' && /^\/api\/openverse\/thumbnails\/[\w-]{1,64}$/.test(path)) {
+        // F-143-T02: Openverse previews are served same-origin, so a surface never carries a third-party URL.
+        const openverse = (store as StoreApi & { openverse?: OpenverseClient }).openverse;
+        let thumb: Awaited<ReturnType<OpenverseClient['thumbnail']>>;
+        try {
+          if (!openverse) throw new Error('No Openverse client.');
+          thumb = await openverse.thumbnail(path.split('/').at(-1)!);
+        } catch (err) {
+          if (err instanceof OpenverseBusyError) reply(503, { error: err.message });
+          else reply(404, { error: 'Thumbnail not found.' });
+          return;
+        }
+        res.writeHead(200, {
+          'content-type': thumb.mime,
+          'cache-control': 'private, max-age=1800',
+          'x-content-type-options': 'nosniff',
+        });
+        res.end(thumb.bytes);
       } else if (req.method === 'GET' && path === '/api/fleet') {
         reply(200, fpvFleetSnapshot(store));
       } else if (/^\/api\/(recipes|crashes|parts|batteries)\/([^/]+)\/photos$/.test(path)) {

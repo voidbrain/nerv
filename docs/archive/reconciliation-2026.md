@@ -1078,3 +1078,11 @@ Merge train #1819: #1792, #1790, #1758, #1761, #1763, merged together from main 
 ## 2026-12-16 — merge train #1820
 
 Merge train #1820: #1805, #1812, #1799, #1797, #1782, merged together from main and tested by one CI run; each PR keeps its own merge commit and its own record names.
+
+## 2026-12-16 — merge train #1821
+
+Merge train #1821: #1781, #1773, #1767, merged together from main and tested by one CI run; each PR keeps its own merge commit and its own record names.
+
+## 2026-12-16 — merge train #1822
+
+Merge train #1822: #1764, #1766, merged together from main and tested by one CI run; each PR keeps its own merge commit and its own record names.

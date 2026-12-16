@@ -20,9 +20,11 @@ import { Panel } from '../ui.ts';
 import { ACCENTS, type Accent, type Theme, type ThemeSetting } from '../../../src/dashboard-theme.ts';
 import { UpdatePrompt } from '../update-prompt';
 import { CommsPanel } from '../comms-panel.ts';
+import { AwayPanel } from '../away-panel.ts';
 import { HealthPanel } from '../health-panel.ts';
 import { NeedsPanel } from '../needs-panel.ts';
 import { SortiesPanel } from '../sorties-panel.ts';
+import { GauntletPanel } from '../gauntlet-panel.ts';
 import { SortieDetail } from '../sortie-detail.ts';
 import { ComingUp } from '../coming-up-panel.ts';
 import { ModelUsage, UsagePanel } from '../usage-panel.ts';
@@ -42,7 +44,7 @@ import { buildButton, clockLine, copyWord, localTimeZone } from '../../../src/he
  * Sections still on the old page, in the order the F-130 steps move them (F-130-T02 Health to F-130-T11 Bases; F-130-T15
  * inventory). B-158: the owner sees the section names only; step IDs stay here, in a comment (B-102).
  */
-const MOVING = ['moveFlow', 'moveDebrief', 'moveEva', 'moveBases'] as const;
+const MOVING = ['moveFlow', 'moveEva', 'moveBases'] as const;
 
 const TILE_LABEL: Record<GlanceTile['key'], 'needsYou' | 'glAway' | 'glNext' | 'healthLabel' | 'glBudget'> = {
   needs: 'needsYou',
@@ -81,9 +83,11 @@ const ACCENT_KEY = {
     CodingJobsCard,
     LanguageControl,
     CommsPanel,
+    AwayPanel,
     HealthPanel,
     NeedsPanel,
     SortiesPanel,
+    GauntletPanel,
     SortieDetail,
     ComingUp,
     UsagePanel,
@@ -147,7 +151,7 @@ const ACCENT_KEY = {
         <nerv-running-agents />
       }
       <nav [attr.aria-label]="t().dashViews">
-        @if (workshop || coding) {
+        @if (workshop || coding || gauntlet) {
           <a routerLink="/full" class="ws-back" data-testid="ws-back" [title]="t().wsBack">{{ t().wsDashboard }}</a>
         }
         @if (!workshop) {
@@ -156,6 +160,9 @@ const ACCENT_KEY = {
         }
         @if (!coding) {
           <a routerLink="/coding" data-testid="nav-coding">{{ t().codingBrand }}</a>
+        }
+        @if (!gauntlet) {
+          <a routerLink="/gauntlet" data-testid="ga-link">{{ t().gaTitle }}</a>
         }
         <a routerLink="/">{{ t().simpleView }}</a>
         <a href="/dashboard/">{{ t().oldDashboard }}</a>
@@ -229,9 +236,11 @@ const ACCENT_KEY = {
     <nerv-crt-overlay />
     <main>
       <nerv-update-prompt [t]="t()" />
-      <h1 class="sr-only">{{ workshop ? t().wsTitle : coding ? t().codingTitle : t().dashTitle }}</h1>
+      <h1 class="sr-only">{{ workshop ? t().wsTitle : coding ? t().codingTitle : gauntlet ? t().gaTitle : t().dashTitle }}</h1>
       @if (!session.token()) {
         <nerv-sign-in />
+      } @else if (gauntlet) {
+        <nerv-gauntlet-panel />
       } @else if (workshop) {
         @if (problemText(); as text) {
           <p role="alert" class="problem">{{ text }}</p>
@@ -277,7 +286,8 @@ const ACCENT_KEY = {
           <nerv-live-index-card />
         }
         <nerv-running-agents lines />
-        <nerv-comms-panel />
+        <nerv-comms-panel [sortie]="picked()" />
+        <nerv-away-panel [(selected)]="picked" />
         <nerv-health-panel />
         <nerv-settings-panel />
         <nerv-push-panel />
@@ -544,6 +554,8 @@ export class DashboardShell {
   /** F-164-T30: /workshop shows only the Workshop, in this same shell (sign-in, language, theme). */
   private readonly route = inject(ActivatedRoute);
   protected readonly workshop = this.route.snapshot.data['workshop'] === true;
+  /** F-202-T01: /gauntlet shows only the Gauntlet results, in this same shell. */
+  protected readonly gauntlet = this.route.snapshot.data['gauntlet'] === true;
   /** F-174-T11: /coding shows only the coding jobs and their job view, in this same shell. */
   protected readonly coding = this.route.snapshot.data['coding'] === true;
   /** F-171-T02: a step the agenda links to (`/workshop?step=…`) opens in the task panel. */
