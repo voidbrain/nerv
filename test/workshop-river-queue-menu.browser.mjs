@@ -92,14 +92,28 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           await until(`document.querySelectorAll('[data-testid="rv-queue-menu"] [role="menuitem"]').length > 0`, 5000);
           return evaluate(items);
         };
+        // Pause and Resume close the menu at once and save in the background: the menu offers the other only once
+        // the saved controls are back, so it is opened again until then (5 s at most).
+        const menuOnceSaved = async (/** @type {number} */ i, /** @type {readonly string[]} */ want) => {
+          const end = Date.now() + 5000;
+          for (;;) {
+            const got = await menuOf(i);
+            if (JSON.stringify(got) === JSON.stringify(want) || Date.now() > end) return got;
+            await evaluate(
+              `document.querySelector('[data-testid="rv-queue-menu"] [role="menuitem"]').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))`,
+            );
+            await until(`!document.querySelector('[data-testid="rv-queue-menu"] [role="menuitem"]')`, 5000);
+            await new Promise((done) => setTimeout(done, 100));
+          }
+        };
         assert.deepEqual(await menuOf(1), w.last);
         await evaluate(choose(w.last[2]));
         await until(`!document.querySelector('[data-testid="rv-queue-menu"] [role="menuitem"]')`, 5000);
+        assert.deepEqual(await menuOnceSaved(1, w.lastPaused), w.lastPaused);
         assert.deepEqual(await fixture.controls(), [{ queue: 2, control: 'paused' }]);
-        assert.deepEqual(await menuOf(1), w.lastPaused);
         await evaluate(choose(w.lastPaused[2]));
         await until(`!document.querySelector('[data-testid="rv-queue-menu"] [role="menuitem"]')`, 5000);
-        assert.deepEqual(await menuOf(1), w.last);
+        assert.deepEqual(await menuOnceSaved(1, w.last), w.last);
         // Change model… opens a dialog with the runner's models; saved, the Run block names the new model.
         await evaluate(choose(w.last[1]));
         await until(`!!document.querySelector('[data-testid="rv-model-select"] select')`, 5000);

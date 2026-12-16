@@ -35,9 +35,30 @@ export interface SkippedTwiceEntry {
   reason: string | null;
 }
 
+const NO_ACTION_STATUSES = new Set(['implemented', 'closed', 'superseded']);
+
+/** B-428-T02: what only a person gives: a decision or an answer, an approval, a purchase, hardware, a secret. */
+const PERSON =
+  /\bowner|🧑|\bdecision|\bdecide|\bquestion|\banswer|\bapprov|\bpurchase|\bbuy\b|\bhardware|\bphone\b|\bdevice\b|\bsecret|\bcredential|\bpassword|\btaste\b|\bconfirm|\bby hand\b|\bpicks?\b|\bchooses?\b/i;
+/** B-428-T02: other work the agents wait for: a step or record, a release or version, an open PR. */
+const WORK =
+  /\b(waits?|waiting) (on|for)\b|\bdepends on\b|\bblocked by\b|\bdependency\b|\b[A-Z]-\d{2,}(-T\d+)?\b|\brelease|\bv?\d+\.\d+\.\d+\b|\bPR\b|\bpull request\b|#\d+/i;
+
+/**
+ * B-428-T02: whether a skip waits on a person (it shows in Your turn) rather than on other work (it stays with the
+ * agents). A reason that names what a person gives counts as a person even when it also names a step; no reason, or
+ * one that names neither, counts as a person too, so the owner looks.
+ */
+export function skipNeedsPerson(reason: string | null): boolean {
+  if (!reason || PERSON.test(reason)) return true;
+  return !WORK.test(reason);
+}
+
 /**
  * F-185-T19: the open steps a queue skipped twice in a row, which wait on the owner: each once, with its latest skip's
- * reason, in queue order. A step done since, or not in the graph, is left out.
+ * reason, in queue order. A step done since, or not in the graph, is left out; so is one
+ * whose status is implemented, closed or superseded (B-428): nobody has to act on it; so is one whose latest skip
+ * waits on other work, a dependency, a release or an open PR (B-428-T02): it stays with the agents.
  */
 export function skippedTwice(
   nodes: readonly WorkGraphNode[],
@@ -54,7 +75,9 @@ export function skippedTwice(
   return [...latest.values()]
     .flatMap((e) => {
       const node = byId.get(e.step);
-      return node && node.state !== 'done' ? [{ node, reason: e.reason }] : [];
+      return node && node.state !== 'done' && !NO_ACTION_STATUSES.has(node.status) && skipNeedsPerson(e.reason)
+        ? [{ node, reason: e.reason }]
+        : [];
     })
     .sort(
       (a, b) =>

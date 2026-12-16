@@ -10,7 +10,8 @@
     "Italian and English; axe clean; a test across the component and the route; tests committed failing first, including invalid answers",
     "2026-12-15 (review of F-004-T11, PR #1796): the stored answer and the surface's texts are rendered as text (interpolation or textContent), never innerHTML",
     "2026-12-16 (Queue QA6, branch queue/qa6-1216): not started, escalated by its rule (scope). Read against the code: the inbox half has its route (POST /api/inbox/:id/answer answers an inbox delivery), but \"an owner check in Your turn uses Owner check\" has none: Your turn rows are live-index steps of other projects, not inbox deliveries, and no approval-card tool records an owner check's pass or fail on a step. Two readings change the result, so the owner picks: (1) each owner check in Your turn becomes an inbox question (an owner-check surface on a delivery), answered through the F-004-T11 route, and a pass then proposes the step's verification through an approval card; or (2) Your turn keeps its own route for a step's owner check (a new validated route and approval-card tool), the inbox route stays for agent questions. Also in scope: the chat renderer (web/src/surface-renderer.ts on the local shared/surface.ts catalogue) must draw the five input cards, through 🧱 Bricks bx-surface (released in 0.34.0, no Bricks need). With either reading, about 3–4 h, more than the 2 h estimate",
-    "Owner 2026-12-16 07:25 in chat: \"f-004-t12 inbox\" — each owner check in Your turn becomes an inbox question, answered through the existing F-004-T11 inbox answer route (option 1; about 3-4 h)."
+    "Owner 2026-12-16 07:25 in chat: \"f-004-t12 inbox\" — each owner check in Your turn becomes an inbox question, answered through the existing F-004-T11 inbox answer route (option 1; about 3-4 h).",
+    "2026-12-16 (Queue QA8, branch queue/qa8-1216): not started, escalated by its rule (scope), with one open owner question (🧑). Read against the code after the owner's \"inbox\": four joins, not two. (1) The chat renderer (web/src/surface-renderer.ts on the local shared/surface.ts) draws the five input cards through 🧱 Bricks bx-surface (0.34.0 ships it, with its answered output; no Bricks need). (2) The inbox page (web/src/inbox-panel.ts, plain text rows today) draws a delivery's stored surface and posts the answer to POST /api/inbox/:id/answer. (3) A producer that turns each open owner check in Your turn (live-index steps of other projects) into one inbox question with an Owner check surface, its commands and expected result read from the step, once per step (a step-to-delivery table, so a restart does not ask twice). (4) \"A pass then proposes the step's verification through an approval card\": no approval-card tool records a pass on a step, and the step lives in another repository's backlog, so this is a new cross-repository write path (a distributed contract). Question for the owner: should a pass (a) only be stored and shown in Your turn, the agent of that repository then records the verification as today, or (b) get a new approval-card tool that proposes the verification to that repository? Recommended: (a), which keeps the step at about 3 h; (b) adds about 2–3 h and its own security review. Proposed split once answered: F-004-T12 joins (1)–(2), a new step joins (3) and, with (b), (4)."
   ],
   "dependsOn": [
     "F-004-T11"
@@ -59,6 +60,10 @@
     {
       "pr": 1827,
       "note": "owner answers 2026-12-16"
+    },
+    {
+      "pr": 1835,
+      "note": "Queue QA8 2026-12-16"
     }
   ],
   "areas": [

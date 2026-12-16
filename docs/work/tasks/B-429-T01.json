@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "id": "B-429-T01",
+  "parent": "B-429",
+  "title": "The Workshop header does not say live while the index is stale",
+  "goal": "The Workshop header does not say live while the index is stale",
+  "status": "planned",
+  "acceptance": [
+    "A test committed failing first: while the stale-index line is shown (F-196-T02), the Workshop header does not read \"Connected · live\" (English and Italian); when the index answers again it does. Seen in docs/design/workshop-stale/built-2026-12-16-en-stale-1440.png (F-196-T05)"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-16 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-16",
+    "agentHours": 1
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 1845,
+      "note": "recorded"
+    }
+  ],
+  "areas": [
+    "workshop-and-planning"
+  ]
+}

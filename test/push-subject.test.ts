@@ -2,7 +2,7 @@ import { test, mock } from 'node:test';
 import assert from 'node:assert/strict';
 import { createECDH, randomBytes } from 'node:crypto';
 import { Store } from '../src/store.ts';
-import { generateVapidKeys, buildVapidHeader, sendWebPush, validateVapidSubject } from '../src/push.ts';
+import { DEFAULT_VAPID_SUBJECT, generateVapidKeys, sendWebPush, validateVapidSubject } from '../src/push.ts';
 import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -22,11 +22,11 @@ function sub() {
   };
 }
 
+// F-230-T01: the package's buildVapidHeader takes the subject as a required argument, so NERV's default is checked here
+// and through sendWebPush below (deliberate change: the header builder no longer carries NERV's default).
 test('B-134: the default VAPID subject is a real https URL, not a .local mailto Apple rejects', () => {
-  const keys = generateVapidKeys();
-  const claims = claimsOf(buildVapidHeader('https://web.push.apple.com/x', keys.publicKey, keys.privateKey));
-  assert.equal(claims.sub, 'https://github.com/voidbrain/nerv');
-  assert.doesNotThrow(() => validateVapidSubject(claims.sub));
+  assert.equal(DEFAULT_VAPID_SUBJECT, 'https://github.com/voidbrain/nerv');
+  assert.doesNotThrow(() => validateVapidSubject(DEFAULT_VAPID_SUBJECT));
 });
 
 test('B-134: sendWebPush uses the default subject and reports the push service reason', async () => {
