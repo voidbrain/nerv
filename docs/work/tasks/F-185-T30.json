@@ -1,0 +1,45 @@
+{
+  "version": 1,
+  "id": "F-185-T30",
+  "parent": "F-185",
+  "title": "The queue start card tells each agent the batch's brief",
+  "goal": "An agent NERV starts from a queue card reads the same batch brief as one started by hand",
+  "status": "planned",
+  "acceptance": [
+    "Split from F-185-T09 (2026-12-15, Queue R2): docs/design/F-185-T04.md item 4 says the queue.start_batch card adds the batch's instructions once F-185-T09 is built; the card's fixed prompt (QUEUE_PROMPT, src/queue-start.ts) is the owner's consent text, so it changes in its own step: the card shows the brief (src/batch-brief.ts) once, stepPrompt adds it to each agent's prompt, and parseStartBatchCard checks it; tests in test/queue-start-step.test.ts and test/queue-jobs-join.test.ts"
+  ],
+  "dependsOn": [
+    "F-185-T09"
+  ],
+  "resources": [
+    "AGENTS.md",
+    "docs/design/F-185-T04.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-15 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-15",
+    "agentHours": 1
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 1799,
+      "note": "recorded"
+    }
+  ],
+  "areas": [
+    "workshop-and-planning"
+  ]
+}

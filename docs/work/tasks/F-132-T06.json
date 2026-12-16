@@ -4,11 +4,12 @@
   "parent": "F-132",
   "title": "Owner: create the fine-grained GitHub token and place it in NERV",
   "goal": "The owner creates a fine-grained token limited to Actions read and write on voidbrain/coordinator and places it on the main base as F-132-T01 describes",
-  "status": "planned",
+  "status": "closed",
   "acceptance": [
     "A fine-grained token: resource owner voidbrain, only voidbrain/coordinator, repository permission Actions: Read and write (Metadata read-only is added by GitHub), an expiry date",
     "Placed on NERV-01 with the command from F-132-T02 as a private file; never pasted in chat, git or a ticket; `nerv doctor` shows its age only",
-    "Owner decision 2026-11-26 (chat): \"Promote the GitHub pilot early\", so the hourly coordinator refresh (F-132-T04) runs unattended: placed after F-132-T04 so the hourly job starts with the token; order F-132-T01, F-132-T02, F-132-T04, F-132-T06."
+    "Owner decision 2026-11-26 (chat): \"Promote the GitHub pilot early\", so the hourly coordinator refresh (F-132-T04) runs unattended: placed after F-132-T04 so the hourly job starts with the token; order F-132-T01, F-132-T02, F-132-T04, F-132-T06.",
+    "2026-12-15, closed as superseded on branch queue/as-1215 (owner decision 2026-12-09 in chat, \"superseed\": close F-132 as superseded by the live index): 🚦 coordinator#258 (coordinator:F-033-T06) retired refresh-views.yml (workflow 429602416) and the file dashboard it refreshed; nothing was built under this step."
   ],
   "dependsOn": [
     "F-132-T04"
@@ -28,13 +29,13 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "0.25 h owner",
-    "basis": "Estimated 2026-11-26: a few minutes on github.com and one command. Not a measurement.",
-    "reviewed": "2026-11-26",
+    "estimate": "0 remaining (superseded)",
+    "basis": "Estimated 2026-11-26: a few minutes on github.com and one command. Not a measurement. 2026-12-15: superseded by the live index; no actual: nothing was built.",
+    "reviewed": "2026-12-15",
     "agentHours": 0,
     "baselineAgentHours": 0,
     "estimateAgentHours": 0,
-    "ownerHours": 0.25,
+    "ownerHours": 0,
     "ownerKind": "procedure"
   },
   "category": "owner-check",

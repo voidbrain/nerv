@@ -9,6 +9,7 @@ import {
   realpathSync,
   statSync,
   unlinkSync,
+  rmSync,
 } from 'node:fs';
 import { resolve, join, relative, isAbsolute, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -738,7 +739,7 @@ function featurePlan(text, id, tasks, repository, ownerHref = (link) => link, ex
   if (!details) throw Error('Feature plan requires record details: ' + id);
   return text.slice(0, details.index) + table + text.slice(details.index);
 }
-function compactDetails(text, relRecord) {
+function compactDetails(text, relRecord, relNotes) {
   const m = /^(<details>\n(?:<summary>[^\n]*<\/summary>\n)?)([\s\S]*?)^<\/details>/m.exec(text);
   if (!m) return text;
   const lines = m[2].split('\n');
@@ -747,7 +748,10 @@ function compactDetails(text, relRecord) {
   if (start >= 0) {
     for (let i = start; i < lines.length && lines[i].startsWith('|'); i++) tableLines.push(lines[i]);
   }
-  const body = `[Full notes & evidence](${relRecord})` + (tableLines.length ? '\n\n' + tableLines.join('\n') : '');
+  const body =
+    `[Full notes & evidence](${relRecord})` +
+    (relNotes ? ` · [Notes](${relNotes})` : '') +
+    (tableLines.length ? '\n\n' + tableLines.join('\n') : '');
   return text.slice(0, m.index) + `${m[1]}\n${body}\n\n</details>` + text.slice(m.index + m[0].length);
 }
 // Work-queue order (F-055): rank each active record by tools/backlog-queue.mjs over the ID-ordered ledger, its
@@ -1145,9 +1149,10 @@ function jsonRecord(root, config, id, steps) {
   const marker = status === 'Blocked' ? '◻️' : { P1: '🔺', P2: '🔶', P3: '🔹' }[data.priority];
   const open = steps.filter((t) => t.status !== 'closed');
   const size = recordSize(steps) ?? (open.length ? stepSize(open.at(-1)) : '🟢 Small');
-  const notes = [hold && `${hold.state}: ${hold.why}`, sections.get('Notes')?.replace(/\s*\n\s*/g, ' ')].filter(
-    Boolean,
-  );
+  const notes = [
+    hold && `${hold.state}: ${hold.why}`,
+    mergedNotes(sections.get('Notes'), noteFragments(root, config, id)),
+  ].filter(Boolean);
   const list = (key) => (data[key]?.length ? data[key].join(', ') : '—');
   return (
     `### ${id}\n\n**${data.title}**\n\n| Signal | Priority | Status | Effort |\n|:---:|---|---|---|\n` +
@@ -1165,6 +1170,45 @@ function jsonRecord(root, config, id, steps) {
     `| Verification | ${v ? [v.date, v.method, v.result, v.evidence].join(' · ').replace(/\\/g, '\\\\').replace(/\|/g, '\\|') : 'Pending'} |\n` +
     `| Reviewed | ${data.reviewed} |\n\n</details>\n\n---\n\n`
   );
+}
+// B-189-T03: a record's notes may be one file per note, <ID>/<YYYY-MM-DD>-<HHMM>-<slug>.md (UTC time; names without
+// one stay valid) in the notes folder beside the records folder (docs/work/notes), so parallel PRs that each add a
+// note never edit the same file.
+export const notesDir = (config) => `${dirname(config.records)}/notes`;
+const NOTE_FILE = /^(\d{4}-\d{2}-\d{2})-(?:(\d{4})-)?[a-z0-9]+(?:-[a-z0-9]+)*\.md$/;
+// Newest first: by day, then time (an untimed note after the timed ones of its day), then file name. A relative link
+// is rewritten from the note's folder to the record's, where the rendered notes stand.
+function noteFragments(root, config, id) {
+  const rel = `${notesDir(config)}/${id}`;
+  const folder = local(root, rel);
+  if (!existsSync(folder)) return [];
+  const recordFile = local(root, `${config.records}/${id}.md`);
+  return readdirSync(folder)
+    .filter((name) => !name.startsWith('.')) // .DS_Store and the like
+    .map((name) => {
+      const [, date, time = ''] = NOTE_FILE.exec(name) ?? [];
+      if (!isDay(date) || (time && (time.slice(0, 2) > '23' || time.slice(2) > '59')))
+        throw Error(`${rel}/${name}: a note file is named <YYYY-MM-DD>-<HHMM>-<lowercase-slug>.md`);
+      const text = readFileSync(join(folder, name), 'utf8').trim();
+      if (!text) throw Error(`${rel}/${name}: the note is empty`);
+      if (/^\s*\|/m.test(text)) throw Error(`${rel}/${name}: a note holds no table`);
+      const moved = relocateLinks(text, join(folder, name), recordFile);
+      return { date, key: `${date} ${time}`, name, text: moved.replace(/\s*\n\s*/g, ' ') };
+    })
+    .sort((a, b) => (a.key === b.key ? (a.name < b.name ? -1 : 1) : a.key < b.key ? 1 : -1));
+}
+// The record's own ## Notes paragraphs keep their order; each fragment goes before the first dated paragraph older
+// than it, the rest after them.
+function mergedNotes(inline, fragments) {
+  const out = [];
+  const rest = [...fragments];
+  for (const paragraph of inline ? inline.split(/\n\s*\n/) : []) {
+    const date = /^\**(\d{4}-\d{2}-\d{2})/.exec(paragraph)?.[1];
+    while (date && rest.length && rest[0].date > date) out.push(rest.shift());
+    out.push(paragraph.replace(/\s*\n\s*/g, ' '));
+  }
+  out.push(...rest);
+  return out.map((n) => (typeof n === 'string' ? n : `${n.date}: ${n.text}`)).join(' ');
 }
 // The Markdown form of an active record: its source file, or the rendering of its JSON form (F-125-T03).
 export function recordText(root, config, file, tasks) {
@@ -1461,12 +1505,15 @@ export function renderLedger(root, config, withPlans = true) {
             })
           : relocated;
         const icon = id.startsWith('F-') ? '✨' : '🐞';
-        const relRecord =
-          (config.records.startsWith('docs/') ? config.records.slice(5) : '../' + config.records) + '/' + file;
+        const fromDocs = (p) => (p.startsWith('docs/') ? p.slice(5) : '../' + p);
+        const relRecord = fromDocs(config.records) + '/' + file;
+        // B-189-T03: the record's prose file does not hold its note fragments; the ledger links their folder too.
+        const notes = `${notesDir(config)}/${id}`;
         output += withPlans
           ? compactDetails(
               rendered.replace(`### ${id}\n`, `### <a id="${id.toLowerCase()}"></a>[${icon} ${id}](#top)\n`),
               relRecord,
+              existsSync(local(root, notes)) && fromDocs(notes) + '/',
             )
           : rendered;
       }
@@ -1932,6 +1979,28 @@ export function checkWorkItems(root = process.cwd()) {
         throw Error(
           `${f} has no ${f.slice(0, -3)}.json: the records are kept as JSON and prose; run work-items migrate (node tools/work-items.mjs migrate)`,
         );
+  // B-189-T03: a notes folder belongs to an active record kept as JSON; the ledger shows no other's. One left by a PR
+  // that raced the record's close goes into the archive, which only grows (BACKLOG-RULES, closure).
+  const notesRel = notesDir(config);
+  for (const name of existsSync(local(root, notesRel)) ? readdirSync(local(root, notesRel)) : []) {
+    if (name.startsWith('.') || sources.includes(`${name}.json`)) continue;
+    const archiveDir = local(root, 'docs/archive');
+    const archive = (existsSync(archiveDir) ? readdirSync(archiveDir) : [])
+      .filter((f) => /^backlog-\d{4}\.md$/.test(f))
+      .sort()
+      .reverse()
+      // every heading form the archives use: "### F-001", words after the ID, an anchored and linked ID
+      .find((f) =>
+        new RegExp(`^#{2,4} (?:<a id="[^"]*"></a>)?\\[?(?:\\S+ )?${name}(?![\\w-])`, 'm').test(
+          readFileSync(join(archiveDir, f), 'utf8'),
+        ),
+      );
+    throw Error(
+      archive
+        ? `${notesRel}/${name}: ${name} was closed into docs/archive/${archive}: add each note to its entry there as a new dated line (the archive only grows); keep ${notesRel}/${name} and ask the owner what to do with it`
+        : `${notesRel}/${name}: ${name} is not an active record kept as JSON, and no docs/archive/backlog-<year>.md names it: keep the folder and ask the owner`,
+    );
+  }
   const expected = renderLedger(root, config);
   let actual = expected;
   if (localViews(config)) {
@@ -2220,6 +2289,7 @@ export async function closeRecord(
   writeFileSync(archiveFile, archive);
   unlinkSync(recordFile);
   if (asJson) unlinkSync(jsonFile);
+  rmSync(local(root, `${notesDir(config)}/${id}`), { recursive: true, force: true }); // B-189-T03: archived above
   if (receipt) writeFileSync(receiptFile, JSON.stringify(receipt, null, 2) + '\n');
   try {
     writeFileSync(join(root, 'docs/BACKLOG.md'), renderLedger(root, config));
@@ -2336,7 +2406,8 @@ export function nameRecordPr(root, config, ids, number, repository, stale = [], 
   return { link, changed };
 }
 const run = (root, cmd, args) => {
-  const r = spawnSync(cmd, args, { cwd: root, encoding: 'utf8' });
+  const r = spawnSync(cmd, args, { cwd: root, encoding: 'utf8', maxBuffer: 256 * 1024 * 1024 }); // B-188-T02
+  if (r.error?.code === 'ENOBUFS') throw Error(`${cmd} ${args[0]}: the output is over 256 MiB, too large to read`);
   if (r.status !== 0) throw Error(`${cmd} ${args[0]} failed: ${(r.stderr || r.stdout || '').trim()}`);
   return r.stdout.trim();
 };
@@ -2435,7 +2506,13 @@ export function prepareViews(root, config, { git = (args) => runEnv(root, args) 
   return { ledger: readFileSync(file, 'utf8'), hooks: hooks.length, output };
 }
 const runEnv = (root, args, env = {}) => {
-  const r = spawnSync('git', args, { cwd: root, encoding: 'utf8', env: { ...process.env, ...env } });
+  const r = spawnSync('git', args, {
+    cwd: root,
+    encoding: 'utf8',
+    env: { ...process.env, ...env },
+    maxBuffer: 256 * 1024 * 1024, // B-188-T02
+  });
+  if (r.error?.code === 'ENOBUFS') throw Error(`git ${args[0]}: the output is over 256 MiB, too large to read`);
   if (r.status !== 0) throw Error(`git ${args[0]} failed: ${(r.stderr || r.stdout || '').trim()}`);
   return r.stdout.trim();
 };

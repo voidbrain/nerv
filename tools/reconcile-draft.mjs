@@ -4,7 +4,7 @@
 // Usage: npm run reconcile:draft   (needs git; gh for CI results; reads, never writes)
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
-import { join } from 'node:path';
+import { join, posix } from 'node:path';
 
 const root = process.cwd();
 const run = (cmd, args) => {
@@ -104,11 +104,16 @@ function verdict(rollup) {
   return 'green';
 }
 
+const notes = posix.join(posix.dirname(stamp.workItems?.records ?? 'docs/work/records'), 'notes');
 const sources = [
   ...list('docs/work/records', /^[BF]-\d{3}\.md$/).map((f) => ({
     id: f.slice(0, 5),
     text: read(`docs/work/records/${f}`),
   })),
+  // B-189-T03: a record's note fragments, in the notes folder beside workItems.records
+  ...list(notes, /^[BF]-\d{3,}$/).flatMap((id) =>
+    list(`${notes}/${id}`, /\.md$/).map((f) => ({ id, text: read(`${notes}/${id}/${f}`) })),
+  ),
   ...list('docs/work/tasks', /^[BF]-\d{3}-T\d+\.json$/).map((f) => ({
     id: f.slice(0, 5),
     text: read(`docs/work/tasks/${f}`),
