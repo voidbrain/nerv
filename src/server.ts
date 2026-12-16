@@ -156,7 +156,14 @@ export function makeServer(
   // `sessionFile` they survive a restart (an update), stored hashed and bound to the admin token (see SessionBook).
   /** F-090-T10: open job output streams (each polls the job's output every half second). */
   let outputStreams = 0;
-  const feed = store.dashboardRevision ? new DashboardFeed(() => store.dashboardRevision!()) : undefined;
+  // B-300-T02: the pages the feed compares when the revision moves, with the limits the dashboard reads them with.
+  const feed = store.dashboardRevision
+    ? new DashboardFeed(() => store.dashboardRevision!(), {
+        sorties: () => store.sorties(20),
+        approvals: () => store.approvals(20),
+        history: (since) => store.dashboardHistory(since),
+      })
+    : undefined;
   // F-196-T01: each index read goes through its last good copy, so a failed read answers it marked stale.
   let lastGood: LastGoodReads | undefined;
   const fromIndex = <T>(route: string, key: string, read: () => Promise<T>): Promise<T> => {
@@ -481,11 +488,16 @@ export function makeServer(
           reply(404, { error: 'Dashboard stream unavailable.' });
           return;
         }
-        if (url.search) {
-          reply(400, { error: 'Dashboard stream takes no query parameters.' });
+        // B-300-T02: an optional `since` (the history page's) asks for refreshes that name the changed parts.
+        const since = url.searchParams.get('since') ?? undefined;
+        if (
+          [...url.searchParams.keys()].some((k) => k !== 'since') ||
+          (since !== undefined && !Number.isFinite(Date.parse(since)))
+        ) {
+          reply(400, { error: 'Dashboard stream takes only a valid since.' });
           return;
         }
-        if (!feed.connect(res, () => root || sessions.has(bearer) || devices.has(bearer)))
+        if (!feed.connect(res, () => root || sessions.has(bearer) || devices.has(bearer), since))
           reply(503, { error: 'Dashboard stream capacity reached.' });
       } else if (req.method === 'GET' && path === '/api/commands') {
         reply(200, { commands: COMMAND_CATALOG });
