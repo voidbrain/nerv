@@ -241,8 +241,9 @@ test('B-431: a child gets the parent HOME, so a coding job finds ~/.local/bin an
   process.env.HOME = '/home/b431-owner';
   process.env.ANTHROPIC_API_KEY = 'sk-test-not-for-children';
   const c = new ProcessClient(pathToFileURL(f), [], 'brain', 2000);
-  for (const [k, v] of Object.entries(saved)) if (v === undefined) delete process.env[k];
-  else process.env[k] = v;
+  for (const [k, v] of Object.entries(saved))
+    if (v === undefined) delete process.env[k];
+    else process.env[k] = v;
   try {
     assert.deepEqual(await c.call('runtime.ping'), { role: 'brain', home: '/home/b431-owner', key: null });
   } finally {
