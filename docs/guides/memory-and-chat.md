@@ -2,7 +2,7 @@
 
 ## Talking to Misato
 
-After `npm link`, commands run as `nerv <cmd>` (or `npm start -- <cmd>`):
+With the service installed, commands run as `nerv <cmd>` through its launcher ([INSTALL.md](../INSTALL.md), "The `nerv` command"); in a development checkout use `npm start -- <cmd>`:
 
 ```bash
 nerv chat "Remind me to renew car insurance on 2030-01-15 at 9:00"
