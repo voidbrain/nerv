@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "B-434",
+  "kind": "bug",
+  "title": "Stopping queues hides the wrong lanes: the river drops the last queues, not the stopped ones",
+  "priority": "P1",
+  "opened": "2026-12-16",
+  "reviewed": "2026-12-16"
+}
