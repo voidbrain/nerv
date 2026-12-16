@@ -11,7 +11,7 @@
   /* Eva · Dark · Orange, the first paint before the script applies the chosen palette (palette() in dashboard.js, F-047). */
   --bg:#050508; --panel:#0d0d12; --panel2:#09090d; --border:rgba(255,102,0,.4); --text:#ffaa66; --muted:#a67c52;
   --accent:#ff6600; --ok:#22c55e; --warn:#ffcc00; --danger:#ff0033; --info:#00aaff;
-  --green:#22c55e; --orange:#ff8800; --blue:#2a7fff;
+  --green:#a3e635; --orange:#ff8800; --blue:#2a7fff;
   --hdr-bg:#ff6600; --hdr-fg:#000; --brand-bg:#ff6600; --brand-fg:#000; --title:#ffaa66; --kanji:#ff0033;
   --topo:rgba(255,102,0,.42); --land:#0c0a0a; --sea:#050508; --glow:rgba(255,102,0,.35); --on-danger:#000; --eva00:#2a7fff; --eva01:#9b5cff; --eva02:#ff3b30; --eva03:#8a8a8a;
   --radius:0; --font:"Share Tech Mono",ui-monospace,monospace;
@@ -492,7 +492,7 @@ body.theme-eva .eva-img, body.theme-eva .eva-img { display:block; }
       </section>
 
       <section class="panel" id="p-comms">
-        <div class="hdr"><span data-l="log">Comms · Misato &amp; Maya trace</span><a class="small" href="/full#comms" id="comms-moved" style="color:inherit">Chat now in the new dashboard</a>
+        <div class="hdr"><span data-l="log">Comms · Misato &amp; Maya trace</span><a class="small" href="/full#comms" id="comms-moved" style="color:inherit">Now in the new dashboard</a>
           <span class="filters" role="group" aria-label="Filter messages"><button class="btn sm on" data-lf="all" style="color:inherit;border-color:currentColor">All</button><button class="btn sm" data-lf="sortie" style="color:inherit;border-color:currentColor">This sortie</button><button class="btn sm" data-lf="chat" style="color:inherit;border-color:currentColor">Chat only</button></span></div>
         <div class="log" id="log" role="log" aria-live="polite"></div>
         <div id="slash-menu" class="slash-menu" role="listbox" aria-label="Slash commands" hidden></div>
@@ -509,7 +509,7 @@ body.theme-eva .eva-img, body.theme-eva .eva-img { display:block; }
     <!-- ============ RIGHT ============ -->
     <div class="col">
       <section class="panel" id="p-away">
-        <div class="hdr"><span data-l="away">Debrief · while you were away</span><span class="sub" id="away-since"></span></div>
+        <div class="hdr"><span data-l="away">Debrief · while you were away</span><span class="row" style="gap:6px"><a class="small" href="/full#away" id="away-moved" style="color:inherit">Now in the new dashboard</a><span class="sub" id="away-since"></span></span></div>
         <div class="pad" id="away"></div>
       </section>
 

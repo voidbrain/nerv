@@ -4,7 +4,7 @@
   "parent": "F-128",
   "title": "Give each coding route its context window, so admission runs on every coding job",
   "goal": "Every coding job is admitted against its route's real context window",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Window source, owner in chat 2026-12-15 (~22:30 CET): \"c\": a coding route's context window is the config.json value for that agent and model when set, else the model's reported context length: Ollama /api/show for a local model (opencode), a fixed known window for claude and for codex. A test covers each: the config value wins over the reported length, the /api/show length is used when config has none, and claude and codex take their fixed window",
     "CodingJobs passes the window as runCodingJobInWorktree's route for every job; a test across CodingJobs → runCodingJobInWorktree shows a refused job lands in the inbox with the measured numbers and no worktree"

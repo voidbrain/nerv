@@ -28,7 +28,7 @@ import type { RoleTimingStats } from './timing.ts';
 /** Granted MCP tools as Misato sees them, and those suspended (F-021). */
 export interface ExternalTools {
   docs: { name: string; effect: string; about: string; args: string; version: string; source: `mcp:${string}` }[];
-  byName: Map<string, { server: string; tool: string; fingerprint: string; eva: string }>;
+  byName: Map<string, { server: string; tool: string; fingerprint: string; eva: string; allowTainted?: true }>;
   suspended: { name: string; why: string }[];
 }
 
@@ -226,6 +226,13 @@ export interface StoreApi {
   forecastSettings?(): import('./forecast-settings-store.ts').ForecastSettingsStore;
   /** F-185-T04: the owner saved the forecast settings; `countChanged` when Queues in parallel changed. */
   queuesSaved?(countChanged: boolean): Promise<void>;
+  /** F-164-T93: the queues the owner paused or stopped, one source for every page. */
+  queueControls?(): import('./queue-store.ts').QueueControlRow[];
+  /** F-164-T93: Pause, Stop or Resume one queue, or Pause all and Resume all; the controls after it. */
+  queueControl?(
+    queue: number | 'all',
+    action: 'pause' | 'stop' | 'resume',
+  ): Promise<import('./queue-store.ts').QueueControlRow[]>;
   /** B-283-T02: the average number of queues that ran a day over the last 14 days. */
   queuesRan?(): number;
   /** F-191-T03: the merge trains for the river's Landing zone. */
@@ -342,6 +349,11 @@ export interface StoreApi {
   pushOpened?(receipt: string): boolean | Promise<boolean>;
   /** B-149: the owner read an inbox item in the app, so the Telegram fallback skips it. False for an unknown item. */
   inboxRead?(id: string): boolean | Promise<boolean>;
+  /** F-004-T11: the owner's answer to an inbox question, checked against its input surface; the first is kept. */
+  inboxAnswer?(
+    id: string,
+    answer: unknown,
+  ): import('./inbox-surfaces.ts').InboxAnswerResult | Promise<import('./inbox-surfaces.ts').InboxAnswerResult>;
   deliveryState?(
     id: string,
   ): import('./delivery-state.ts').DeliveryState | Promise<import('./delivery-state.ts').DeliveryState>;

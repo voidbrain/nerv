@@ -4,10 +4,12 @@
   "parent": "F-185",
   "title": "Freezing a batch treats a step that waits on another repo's unreleased change as not ready",
   "goal": "Freezing a batch treats a step that waits on another repo's unreleased change as not ready",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Owner 2026-12-12 asked whether the flow (feature, step, queue, batch, train) is right; seen the same day: Queue A batch 40 froze F-181-T24 and B-326-T01, whose Bricks dependencies (B-041-T01, B-044-T01) were merged but in no published release, so both were skipped and carried. A cross-repo dependency on a library counts as met only when a published release carries it (the repo's release tag after the step's merge, and the dependent repo can install it); until then the step is not agent-startable and the freeze skips it with that reason; test committed failing first",
-    "Owner 2026-12-12 in chat: \"ok fixes\""
+    "Owner 2026-12-12 in chat: \"ok fixes\"",
+    "2026-12-15 (Queue R2), implemented on branch queue/r2-1215: src/released-prerequisites.ts reads, through gh, each cross-repository prerequisite of the steps an agent can start: a repository that tags releases (vMAJOR.MINOR.PATCH, as Bricks does) is a library, and its prerequisite counts as met only when its highest tag carries every merged PR naming it that changes files outside docs/ (GitHub compare: behind or identical); a repository with no tag counts on merge as before; when GitHub cannot be read the prerequisite is not counted, with the reason. The service's next batch (readQueueNext, QueueStore.next, freezeBatch) leaves such a step out, carried or fresh, and the note says why. Assumptions, cheap to change: a pushed release tag is the published, installable release (Bricks publishes on its tag; it has no GitHub releases), and a PR naming the step in its title or body is the step's change. Tests committed failing first: test/released-prerequisites.test.ts",
+    "2026-12-15, review of #1799 (coordinator), fixed on queue/r2-1215, tests committed failing first: a PR counts as the step's only when it names the step ID exactly, as a whole word in its title or in its head branch (gh's search also returns loose matches, such as Bricks #217 'F-041' for B-041-T01; those never block); one ReleaseReader per service keeps tags and PR lists for 10 minutes and each tag-and-commit compare for good, so a freeze soon after reads nothing again; one freeze reads GitHub at most 20 times and for 30 s (10 s a call), and a prerequisite left unread is not counted this freeze, with the reason; a repository GitHub does not know (HTTP 404: a configured ID that is not a voidbrain repository) tags no release and counts on merge. Intended: a step waiting on a Harness change waits for the v14.x tag that carries it, since projects adopt the harness by tag"
   ],
   "dependsOn": [],
   "resources": [
@@ -39,6 +41,10 @@
     {
       "pr": 1548,
       "note": "batch 41"
+    },
+    {
+      "pr": 1799,
+      "note": "Queue R2"
     }
   ],
   "areas": [

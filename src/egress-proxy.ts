@@ -1,3 +1,4 @@
+import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import { lookup as dnsLookup } from 'node:dns/promises';
 import {
   createServer as createHttpServer,
@@ -28,19 +29,30 @@ export interface EgressLookupResult {
   readonly family: number;
 }
 
+/**
+ * Which loopback addresses a destination may reach: `explicit` (default) only a loopback IP or `localhost` named
+ * in the allowlist; `never` none, for destinations taken from outside data; `any` also a name resolved to loopback,
+ * for tests whose `lookup` maps an invented name to a local fake server.
+ */
+export type EgressLoopback = 'explicit' | 'never' | 'any';
+
 export interface EgressProxyOptions {
   readonly allowedDestinations: readonly string[];
   readonly lookup?: (host: string) => Promise<readonly EgressLookupResult[]>;
+  readonly loopback?: EgressLoopback;
   readonly onDecision?: (decision: EgressDecision) => void;
 }
 
 export interface EgressProxyHandle {
   readonly port: number;
+  /** B-378-T04: the proxy URL with this run's token as its credentials; hand it to the run only, never log it. */
   readonly url: string;
   readonly close: () => Promise<void>;
 }
 
 const DENIED_PORTS = new Set(EVA_DENIED_LOCAL_PORTS);
+/** B-378-T04: the user name in the proxy URL; the token is the password. */
+const PROXY_USER = 'nerv';
 const HOP_BY_HOP_HEADERS = [
   'proxy-connection',
   'proxy-authorization',
@@ -65,6 +77,7 @@ export async function resolveAndValidateEgressTarget(
   port: number,
   allowlist: readonly EgressDestination[],
   lookup: (host: string) => Promise<readonly EgressLookupResult[]> = defaultLookup,
+  loopback: EgressLoopback = 'explicit',
 ): Promise<ResolvedTarget> {
   const normalized = host.replace(/^\[|\]$/g, '').toLowerCase();
   if (!Number.isInteger(port) || port < 1 || port > 65535) {
@@ -77,8 +90,9 @@ export async function resolveAndValidateEgressTarget(
     return { ok: false, reason: `Destination ${normalized}:${port} is not in Scrolls egressAllow.` };
   }
   const explicitLoopback = isIP(normalized) !== 0 || normalized === 'localhost';
+  const allowLoopback = loopback === 'any' || (loopback === 'explicit' && explicitLoopback);
   if (isIP(normalized) !== 0) {
-    const blocked = isBlockedEgressIp(normalized, true);
+    const blocked = isBlockedEgressIp(normalized, allowLoopback);
     return blocked ? { ok: false, reason: blocked } : { ok: true, ip: normalized, host: normalized, port };
   }
   let addrs: readonly EgressLookupResult[];
@@ -92,7 +106,7 @@ export async function resolveAndValidateEgressTarget(
   }
   if (!addrs.length) return { ok: false, reason: `DNS lookup returned no addresses for ${normalized}.` };
   for (const addr of addrs) {
-    const blocked = isBlockedEgressIp(addr.address, explicitLoopback);
+    const blocked = isBlockedEgressIp(addr.address, allowLoopback);
     if (blocked) {
       return { ok: false, reason: `DNS for ${normalized} resolved to blocked address ${addr.address}: ${blocked}` };
     }
@@ -118,6 +132,18 @@ function parseConnectAuthority(raw: string | undefined): { host: string; port: n
   return { host: raw.slice(0, colon), port: Number(portStr) };
 }
 
+/**
+ * B-378-T04: whether a request carries this run's token as `Proxy-Authorization: Basic base64("nerv:<token>")`, what a
+ * client sends for a proxy URL with credentials. Compared as SHA-256 digests in constant time, whatever its length.
+ */
+function authorized(header: string | undefined, expected: Buffer): boolean {
+  const m = /^Basic ([A-Za-z0-9+/=]{1,512})$/.exec(header ?? '');
+  const given = createHash('sha256')
+    .update(m ? Buffer.from(m[1]!, 'base64') : Buffer.alloc(0))
+    .digest();
+  return timingSafeEqual(given, expected) && m !== null;
+}
+
 function denyHttp(res: ServerResponse, reason: string, headerValue = 'destination'): void {
   if (res.headersSent || res.destroyed) {
     res.destroy();
@@ -137,7 +163,11 @@ function denyHttp(res: ServerResponse, reason: string, headerValue = 'destinatio
 export async function startEgressProxy(options: EgressProxyOptions): Promise<EgressProxyHandle> {
   const allowlist = options.allowedDestinations.map(parseEgressDestination);
   const lookup = options.lookup ?? defaultLookup;
+  const loopback = options.loopback ?? 'explicit';
   const sockets = new Set<Socket>();
+  // B-378-T04: a token for this run only, in memory: a coding job's code on the same loopback cannot use the proxy.
+  const token = randomBytes(32).toString('base64url');
+  const expected = createHash('sha256').update(`${PROXY_USER}:${token}`).digest();
 
   const decide = (allowed: boolean, host: string, port: number, reason: string) => {
     try {
@@ -148,6 +178,12 @@ export async function startEgressProxy(options: EgressProxyOptions): Promise<Egr
   };
 
   const handleHttp = async (req: IncomingMessage, res: ServerResponse) => {
+    if (!authorized(req.headers['proxy-authorization'], expected)) {
+      decide(false, '', 0, 'Proxy authentication required.');
+      res.writeHead(407, { 'content-type': 'text/plain; charset=utf-8', 'proxy-authenticate': 'Basic realm="nerv"' });
+      res.end('Proxy authentication required.');
+      return;
+    }
     let target: URL;
     try {
       target = new URL(req.url ?? '');
@@ -160,7 +196,7 @@ export async function startEgressProxy(options: EgressProxyOptions): Promise<Egr
       return;
     }
     const port = target.port ? Number(target.port) : 80;
-    const resolved = await resolveAndValidateEgressTarget(target.hostname, port, allowlist, lookup);
+    const resolved = await resolveAndValidateEgressTarget(target.hostname, port, allowlist, lookup, loopback);
     if (!resolved.ok) {
       decide(false, target.hostname, port, resolved.reason);
       denyHttp(res, resolved.reason);
@@ -204,7 +240,13 @@ export async function startEgressProxy(options: EgressProxyOptions): Promise<Egr
               return;
             }
             const rPort = redirectUrl.port ? Number(redirectUrl.port) : redirectUrl.protocol === 'https:' ? 443 : 80;
-            const rCheck = await resolveAndValidateEgressTarget(redirectUrl.hostname, rPort, allowlist, lookup);
+            const rCheck = await resolveAndValidateEgressTarget(
+              redirectUrl.hostname,
+              rPort,
+              allowlist,
+              lookup,
+              loopback,
+            );
             if (!rCheck.ok) {
               upRes.destroy();
               req.unpipe(upstream);
@@ -259,12 +301,19 @@ export async function startEgressProxy(options: EgressProxyOptions): Promise<Egr
     sockets.add(clientSocket);
     clientSocket.on('close', () => sockets.delete(clientSocket));
     void (async () => {
+      if (!authorized(req.headers['proxy-authorization'], expected)) {
+        decide(false, '', 0, 'Proxy authentication required.');
+        clientSocket.end(
+          'HTTP/1.1 407 Proxy Authentication Required\r\nProxy-Authenticate: Basic realm="nerv"\r\n\r\n',
+        );
+        return;
+      }
       const parsed = parseConnectAuthority(req.url);
       if (!parsed) {
         clientSocket.end('HTTP/1.1 400 Bad Request\r\n\r\n');
         return;
       }
-      const resolved = await resolveAndValidateEgressTarget(parsed.host, parsed.port, allowlist, lookup);
+      const resolved = await resolveAndValidateEgressTarget(parsed.host, parsed.port, allowlist, lookup, loopback);
       if (clientSocket.destroyed) return;
       if (!resolved.ok) {
         decide(false, parsed.host, parsed.port, resolved.reason);
@@ -321,7 +370,7 @@ export async function startEgressProxy(options: EgressProxyOptions): Promise<Egr
 
   return {
     port,
-    url: `http://127.0.0.1:${port}`,
+    url: `http://${PROXY_USER}:${token}@127.0.0.1:${port}`,
     close: () =>
       new Promise<void>((resolve) => {
         for (const s of sockets) s.destroy();

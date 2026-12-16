@@ -223,6 +223,13 @@ test(
           { violations: [], undecided: [] },
           'comms panel header accessibility',
         );
+        // F-130-T26: the old Debrief panel links to the one on /full, with AA contrast on its header too.
+        await until(`!!document.querySelector('#away-moved')`);
+        assert.deepEqual(
+          await evaluate(axeRun('#p-away .hdr')),
+          { violations: [], undecided: [] },
+          'away panel header accessibility',
+        );
         plans.push(
           '{"action":{"tool":"reminders.add","args":{"title":"Stretch","due":"2031-01-01T09:00:00Z"}}}',
           '{"reply":"Reminder added"}',

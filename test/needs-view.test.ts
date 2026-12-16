@@ -163,7 +163,7 @@ test('F-130-T05: the strip counts what needs you, what ended while you were away
     calm.map((t) => [t.key, t.value, t.detail, t.tone, t.target]),
     [
       ['needs', '0', 'nothing waits for you', 'calm', 'needs'],
-      ['away', '0 done', '0 failed · 0 stopped · 0 reminders', 'calm', 'dash-sorties'],
+      ['away', '0 done', '0 failed · 0 stopped · 0 reminders', 'calm', 'away'],
       ['next', '—', 'nothing scheduled', 'calm', null],
       ['health', 'OK', 'all checks pass', 'calm', 'health'],
     ],

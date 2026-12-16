@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, it } from 'node:test';
 import { CodingJobs } from '../src/coding-job-runner.ts';
-import { readConfig } from '../src/config.ts';
+import { databasePath, readConfig } from '../src/config.ts';
 import { Store } from '../src/store.ts';
 
 const dirs: string[] = [];
@@ -101,6 +101,115 @@ describe('F-090-T07 coding job from NERV', () => {
     const second = store.codingJobs!.start({ repoId: 'sample', agent: 'claude', prompt: 'other' }, sortie);
     await store.codingJobs!.settled(second.jobId);
   });
+
+  it("F-128-T04: admits each job against its route's window; a refused job reaches the inbox with the numbers and no worktree", async () => {
+    const { root, repo } = makeRepo();
+    // About 50,000 instruction tokens (characters ÷ 4): more than a 40,000-token window holds.
+    writeFileSync(join(repo, 'AGENTS.md'), 'x'.repeat(200_000));
+    const store = new Store(join(root, 'nerv.db'));
+    stores.push(store);
+    const ran: string[] = [];
+    const asked: string[] = [];
+    const inbox: string[] = [];
+    const jobs = new CodingJobs({
+      db: store.db,
+      allowlist: () => [{ id: 'sample', localPath: repo, defaultBranch: 'main' }],
+      runnerFor: (agent) => async () => {
+        ran.push(agent);
+        return { testPassed: true, testSummary: 'ok', tokens: 1, costUsd: 0 };
+      },
+      contextWindow: async (agent, model) => {
+        asked.push(`${agent}:${model}`);
+        return agent === 'opencode' ? 40_000 : agent === 'codex' ? undefined : 200_000;
+      },
+      notify: (message) => inbox.push(message),
+    });
+    const sortie = store.ledger.openSortie('owner', 'x', 'trusted');
+    const refused = jobs.start(
+      { repoId: 'sample', agent: 'opencode', model: 'small:7b', prompt: 'Bump a.txt' },
+      sortie,
+    );
+    assert.equal(await jobs.settled(refused.jobId), undefined);
+    assert.deepEqual(ran, [], 'the agent never ran');
+    assert.equal(existsSync(join(root, 'sample.worktrees', `job-${refused.jobId}`)), false, 'no worktree');
+    assert.equal(inbox.length, 1);
+    assert.match(
+      inbox[0]!,
+      /could not run: Coding route refused: 50,000 instruction tokens \+ 3 task tokens \+ 16,384 headroom need 66,387, but the route's context window holds 40,000/,
+    );
+
+    const unknown = jobs.start({ repoId: 'sample', agent: 'codex', prompt: 'Bump a.txt' }, sortie);
+    await jobs.settled(unknown.jobId);
+    assert.match(inbox[1]!, /could not run: .*context window of codex is not known.*codingContextWindows/);
+
+    const admitted = jobs.start({ repoId: 'sample', agent: 'claude', prompt: 'Bump a.txt' }, sortie);
+    assert.equal((await jobs.settled(admitted.jobId))?.status, 'completed');
+    assert.deepEqual(ran, ['claude']);
+    assert.deepEqual(asked, ['opencode:small:7b', 'codex:undefined', 'claude:undefined']);
+  });
+
+  it('F-128-T04: stopping a job while its window is looked up cancels the lookup and runs nothing', async () => {
+    const { root, repo } = makeRepo();
+    const store = new Store(join(root, 'nerv.db'));
+    stores.push(store);
+    const ran: string[] = [];
+    const inbox: string[] = [];
+    const jobs = new CodingJobs({
+      db: store.db,
+      allowlist: () => [{ id: 'sample', localPath: repo, defaultBranch: 'main' }],
+      runnerFor: (agent) => async () => {
+        ran.push(agent);
+        return { testPassed: true, testSummary: 'ok', tokens: 1, costUsd: 0 };
+      },
+      contextWindow: (_agent, _model, signal) =>
+        new Promise((done) => signal.addEventListener('abort', () => done(200_000))),
+      notify: (message) => inbox.push(message),
+    });
+    const sortie = store.ledger.openSortie('owner', 'x', 'trusted');
+    const job = jobs.start({ repoId: 'sample', agent: 'claude', prompt: 'Bump a.txt' }, sortie);
+    jobs.stop(job.jobId);
+    assert.equal(await jobs.settled(job.jobId), undefined);
+    assert.deepEqual(ran, []);
+    assert.match(inbox[0]!, /could not run: Cancelled before the agent started/);
+  });
+
+  it(
+    'F-128-T04: the service reads config.json codingContextWindows for its coding jobs',
+    { skip: process.platform === 'win32' ? 'codingRepos takes POSIX paths only' : false },
+    async () => {
+      const { root, repo } = makeRepo();
+      const home = join(root, 'home');
+      mkdirSync(home);
+      writeFileSync(
+        join(home, 'config.json'),
+        JSON.stringify({
+          port: 4317,
+          language: 'en',
+          timeZone: 'Europe/Rome',
+          models: { local: { baseUrl: 'http://127.0.0.1:9/v1', model: 'm' } },
+          base: { id: 'NERV-01', name: 'NERV-01' },
+          codingRepos: [{ id: 'sample', localPath: repo, defaultBranch: 'main' }],
+          codingContextWindows: { claude: { default: 40_000 } },
+        }),
+      );
+      const store = new Store(databasePath(home), undefined, { home });
+      stores.push(store);
+      const ran: string[] = [];
+      store.codingAgentRunner = (agent) => async () => {
+        ran.push(agent);
+        return { testPassed: true, testSummary: 'ok', tokens: 1, costUsd: 0 };
+      };
+      writeFileSync(join(repo, 'AGENTS.md'), 'x'.repeat(200_000));
+      const sortie = store.ledger.openSortie('owner', 'x', 'trusted');
+      const job = store.codingJobs!.start({ repoId: 'sample', agent: 'claude', prompt: 'Bump a.txt' }, sortie);
+      assert.equal(await store.codingJobs!.settled(job.jobId), undefined);
+      assert.deepEqual(ran, []);
+      const inbox = store.db.prepare("SELECT message FROM deliveries WHERE kind='coding_job'").all() as {
+        message: string;
+      }[];
+      assert.match(inbox[0]!.message, /Coding route refused: .* context window holds 40,000/);
+    },
+  );
 
   it('refuses a repository outside the allowlist, a bad agent, a bad step id and an empty prompt', () => {
     const { root } = makeRepo();

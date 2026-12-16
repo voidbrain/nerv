@@ -4,7 +4,7 @@
   "parent": "F-132",
   "title": "Hourly coordinator refresh from the main base, on by default",
   "goal": "An hourly job on the main base (NERV-01 until F-016 is done) that dispatches the coordinator refresh unattended, skipping when a recent or running refresh makes it unnecessary",
-  "status": "planned",
+  "status": "closed",
   "acceptance": [
     "Runs only on the main/coordinator base; on by default, with the config off switch github.coordinatorRefresh.enabled (false turns it off); a non-main base never dispatches",
     "Each hour it sends POST /repos/voidbrain/coordinator/actions/workflows/429602416/dispatches with ref main through github.workflow.dispatch, unattended under the early promotion recorded in F-132-T01; nothing else is dispatched by the job",
@@ -12,7 +12,8 @@
     "One inbox entry per failure streak: the first failure after a success writes one entry, later failures in the same streak write none, and the next success ends the streak",
     "The token comes from the private token file of F-132-T02, placed by the owner in F-132-T06; a missing token skips with a reason and never logs or echoes it",
     "Tests with a fake clock and a fake GitHub API, committed failing first: one dispatch per hour, none on a non-main base, none when switched off, none when the latest run is under 50 minutes old or queued or in progress, one inbox entry per failure streak",
-    "Owner decision 2026-11-26 (chat): \"Promote the GitHub pilot early\", so the hourly coordinator refresh (F-132-T04) runs unattended. Order: F-132-T01, F-132-T02, F-132-T04, F-132-T06."
+    "Owner decision 2026-11-26 (chat): \"Promote the GitHub pilot early\", so the hourly coordinator refresh (F-132-T04) runs unattended. Order: F-132-T01, F-132-T02, F-132-T04, F-132-T06.",
+    "2026-12-15, closed as superseded on branch queue/as-1215 (owner decision 2026-12-09 in chat, \"superseed\": close F-132 as superseded by the live index): 🚦 coordinator#258 (coordinator:F-033-T06) retired refresh-views.yml (workflow 429602416) and the file dashboard it refreshed; nothing was built under this step."
   ],
   "dependsOn": [
     "F-132-T02"
@@ -39,10 +40,10 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "2 h",
-    "basis": "Estimated 2026-11-26: one scheduled job on the existing scheduler with main-base and admission checks. Not a measurement. Re-estimated 2026-11-26 after the early promotion: on by default with an off switch, the 50-minute skip and the failure-streak inbox entry (+0.5 h); waits on F-132-T02 instead of F-132-T03. Re-estimated 2026-12-10 from 2.5 h to 2 h by the calibration (node tools/work-items.mjs calibrate: 30 steps closed since 2026-11-26, median actual/baseline 0.75): feature build steps of 1.5–2.5 h such as F-166-T21 (0.5x), F-156-T01 (0.57x), F-170-T07 (0.67x) and F-089-T04 (0.75x) took less.",
-    "reviewed": "2026-12-10",
-    "agentHours": 2,
+    "estimate": "0 remaining (superseded)",
+    "basis": "Estimated 2026-11-26: one scheduled job on the existing scheduler with main-base and admission checks. Not a measurement. Re-estimated 2026-11-26 after the early promotion: on by default with an off switch, the 50-minute skip and the failure-streak inbox entry (+0.5 h); waits on F-132-T02 instead of F-132-T03. Re-estimated 2026-12-10 from 2.5 h to 2 h by the calibration (node tools/work-items.mjs calibrate: 30 steps closed since 2026-11-26, median actual/baseline 0.75): feature build steps of 1.5–2.5 h such as F-166-T21 (0.5x), F-156-T01 (0.57x), F-170-T07 (0.67x) and F-089-T04 (0.75x) took less. 2026-12-15: superseded by the live index; no actual: nothing was built.",
+    "reviewed": "2026-12-15",
+    "agentHours": 0,
     "baselineAgentHours": 2,
     "estimateAgentHours": 2
   },

@@ -1,4 +1,5 @@
 import { QueueStore, type PastQueueBatch, type ServedQueueBatch } from './queue-store.ts';
+import { WeatherForecast } from './weather.ts';
 import { OrderDraftStore, PositionsDraftStore, WorkshopViewStore } from './order-draft.ts';
 import { StepNoteStore } from './step-notes.ts';
 import { ReviewMarkStore } from './review-marks.ts';
@@ -57,6 +58,7 @@ import { ApiCreditSpend, createClaudeSdkRunner, readApiCreditKey } from './claud
 import { ApiCreditProxy } from './api-credit-proxy.ts';
 import { Lander } from './lander.ts';
 import { CODING_JOB_TIMEOUT_MS, CodingJobs, type CodingPrProposal } from './coding-job-runner.ts';
+import { codingContextWindow } from './coding-route-window.ts';
 import { randomUUID } from 'node:crypto';
 import { GmailClient } from './gmail.ts';
 import { GmailTokenSource, readGmailCredentials } from './gmail-auth.ts';
@@ -70,6 +72,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { mkdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { LEDGER_SCHEMA, Ledger, type Decision, type Proposal } from './ledger.ts';
+import { ORCHESTRATION_SCHEMA, OrchestrationStore } from './orchestration-store.ts';
 import { bindBrowserClick, bindDesktopReplay, builtinTools, type AgencySnapshot } from './executors.ts';
 import { DESKTOP_SERVICE_ONLY, refusingDesktopControl, type DesktopControl } from './desktop-service.ts';
 import { MEMORY_SCHEMA, Memory, type Episode } from './memory.ts';
@@ -91,6 +94,7 @@ import {
 import { PromptSampleStore } from './prompt-samples.ts';
 import { LISTS_SCHEMA, ListStore } from './lists.ts';
 import { DOCUMENTS_SCHEMA, DocumentStore } from './documents.ts';
+import { OpenverseClient } from './openverse.ts';
 import { PHOTOS_SCHEMA, PhotoStore } from './photos.ts';
 import { createCookingStoreSlice, type CookingStoreSlice } from './packs.ts';
 import { REGISTRY_SCHEMA, Registry } from './kaji.ts';
@@ -108,6 +112,8 @@ import { AUTH_FAILURES_FILE, authFailures, authFailureSummary, type AuthFailures
 import { StorePush } from './store-push.ts';
 import { StoreKajiOutbox } from './store-kaji-outbox.ts';
 import { StoreInbox, type BriefOptions } from './store-inbox.ts';
+import type { Surface, SurfaceAnswer } from '@voidbrain/bricks/contract';
+import { INBOX_SURFACES_SCHEMA, InboxSurfaces, inputSurface, type InboxAnswerResult } from './inbox-surfaces.ts';
 import { StoreSorties } from './store-sorties.ts';
 import { attackAlerts } from './attack-alerts.ts';
 export { REMINDER_KINDS, normalizeReminderKind, type ReminderKind } from './reminder-time.ts';
@@ -141,6 +147,9 @@ export interface InboxEntry {
   read_at?: string | null;
   kind: 'reminder' | 'brief' | 'approval' | 'alert' | 'alert_inbox';
   approval?: { id: string; expires: string; pending: boolean };
+  /** F-004-T11: the input surface of a question for the owner, and the owner's validated answer (null until then). */
+  surface?: Surface;
+  answer?: SurfaceAnswer | null;
 }
 export interface InboxPage {
   items: InboxEntry[];
@@ -202,14 +211,19 @@ export class Store {
   readonly watch: Watch;
   readonly memory: Memory;
   readonly deliveryChannels: DeliveryChannels;
+  private readonly inboxSurfaces: InboxSurfaces;
   private readonly alertLedger: StoreAlerts;
   readonly circuits: IncidentCircuitStore;
   private readonly fpv: FpvStoreSlice;
   readonly resumeIntents: ResumeIntentStore;
   readonly sessionLimits: SessionLimitResumes;
   readonly lists: ListStore;
+  /** F-193-T02: durable orchestration runs; F-193-T03 runs them and calls `recover()` at the service's start. */
+  readonly orchestration: OrchestrationStore;
   readonly documents: DocumentStore;
   readonly photos: PhotoStore;
+  /** F-143-T02: web image candidates; T05 wires the search into chat. */
+  readonly openverse = new OpenverseClient();
   private readonly cooking: CookingStoreSlice;
   readonly policySource: string;
   pushFetch: typeof fetch = fetch;
@@ -271,6 +285,15 @@ export class Store {
           )
           .run(randomUUID(), message, new Date().toISOString()),
       sessionLimits: this.sessionLimits,
+      // F-128-T04: every job is admitted against its route's window: config first, then the reported length.
+      contextWindow: (agent, model, signal) => {
+        const config = readConfig(home);
+        return codingContextWindow(agent, model, {
+          ...(config.codingContextWindows ? { configured: config.codingContextWindows } : {}),
+          ...(config.models.local ? { ollamaUrl: config.models.local.baseUrl } : {}),
+          signal,
+        });
+      },
       packageAllowlist: () => readConfig(home).codingPackages ?? [],
       // F-185-T04: the nervous process writes a queue job's end, never the supervisor.
       onJobEnd: (runId, state, reason, end) => this.queues().grants.endJob(runId, state, reason, new Date(), end),
@@ -341,6 +364,8 @@ export class Store {
   browserDriver?: (port: number) => BrowserAdapterDriver;
   /** F-121-T02: the slicer process runner; tests set a fake slicer. */
   slicerExec?: SlicerExecFn;
+  /** F-146-T02: weather.forecast's source (Open-Meteo); tests inject a fake fetch. */
+  weather = new WeatherForecast();
   private desktopControl?: DesktopControl;
   /**
    * F-092-T05: the service's nervous process sets the live control; tests inject a fake. Any other process (a CLI
@@ -466,6 +491,9 @@ export class Store {
     this.db.exec(
       'CREATE TABLE IF NOT EXISTS approval_deliveries(approval_id TEXT PRIMARY KEY REFERENCES approvals(id),delivery_id TEXT NOT NULL UNIQUE REFERENCES deliveries(id))',
     );
+    // F-004-T11, additive: an inbox item's input surface and the owner's validated answer.
+    this.db.exec(INBOX_SURFACES_SCHEMA);
+    this.inboxSurfaces = new InboxSurfaces(this.db);
     // F-004-T05: Web push subscription storage and VAPID keypair
     this.db.exec(
       `CREATE TABLE IF NOT EXISTS push_subscriptions(endpoint TEXT PRIMARY KEY, p256dh TEXT NOT NULL, auth TEXT NOT NULL, created TEXT NOT NULL, user_agent TEXT);
@@ -492,6 +520,8 @@ export class Store {
     this.db.exec(RESUME_INTENT_SCHEMA);
     this.db.exec(SESSION_LIMIT_SCHEMA);
     this.db.exec(LISTS_SCHEMA);
+    // F-193-T02, additive: orchestration runs, their pieces and handoffs; no version change.
+    this.db.exec(ORCHESTRATION_SCHEMA);
     step('feature stores');
     this.ledger = new Ledger(this.db, { policy: scrolls.policy, tools: builtinTools });
     this.memory = new Memory(this.db);
@@ -499,6 +529,7 @@ export class Store {
     this.resumeIntents = new ResumeIntentStore(this.db);
     this.sessionLimits = new SessionLimitResumes(this.db, this.resumeIntents);
     this.lists = new ListStore(this.db);
+    this.orchestration = new OrchestrationStore(this.db);
     this.db.exec(DOCUMENTS_SCHEMA);
     this.documents = new DocumentStore(this.db);
     this.db.exec(PHOTOS_SCHEMA);
@@ -610,6 +641,24 @@ export class Store {
   /** B-149: the owner read this inbox item in the app; the first read is kept. False for an unknown item. */
   inboxRead(id: string): boolean {
     return this.inboxController.markRead(id);
+  }
+  /**
+   * F-004-T11: a question for the owner in the inbox, with one of bricks' five input surfaces; delivered like a brief
+   * (its message is the text channels show). A surface that is not an input surface, or fails bricks' schema, is refused.
+   */
+  addInboxQuestion(message: string, surface: unknown, now = new Date()): { id: string; created: string } {
+    const checked = inputSurface(surface);
+    return transaction(this.db, () => {
+      const delivery = this.addBrief(message, now);
+      this.inboxSurfaces.attach(delivery.id, checked);
+      return { id: delivery.id, created: delivery.created };
+    });
+  }
+  /** F-004-T11: the owner's answer to an inbox question, checked against its surface; the first answer is kept. */
+  inboxAnswer(id: string, answer: unknown, now = new Date()): InboxAnswerResult {
+    if (typeof id !== 'string' || !/^[A-Za-z0-9_-]{1,64}$/.test(id))
+      return { ok: false, error: 'not-found', reason: 'Not found.' };
+    return transaction(this.db, () => this.inboxSurfaces.answer(id, answer, now));
   }
   /** Bounded dashboard facts; counts are SQL aggregates, never a downloaded full inbox. */
   dashboardHistory(since: string) {
@@ -941,8 +990,9 @@ export class Store {
   /**
    * F-089-T06: what the nervous process does with a proposal before the gate. browser.click is bound to the active
    * tab (its id, origin and page join the arguments the card shows and the grant binds); a refusal here means no card.
+   * B-413-T02: that refusal names the active page (its origin or URL) and reaches the planner, so it taints `sortieId`.
    */
-  async prepareProposal(proposal: Proposal): Promise<Proposal> {
+  async prepareProposal(proposal: Proposal, sortieId?: string): Promise<Proposal> {
     // B-200: a coding job only for an allowlisted repository, refused before its card rather than after the approval.
     if (proposal.tool === 'coding.start_job' && this.home) {
       const repoId = String(proposal.args.repoId ?? '');
@@ -968,7 +1018,12 @@ export class Store {
     }
     if (proposal.tool === 'desktop.replay') return { ...proposal, args: { ...bindDesktopReplay(this, proposal.args) } };
     if (proposal.tool !== 'browser.click') return proposal;
-    return { ...proposal, args: { ...(await bindBrowserClick(this, proposal.args)) } };
+    try {
+      return { ...proposal, args: { ...(await bindBrowserClick(this, proposal.args)) } };
+    } catch (e) {
+      if (sortieId) this.ledger.intake(sortieId, 'tool:browser.click', 'tainted');
+      throw e;
+    }
   }
   /** One owner action through the gate (F-017): ballot, then on a grant the executor runs at once; otherwise it waits for the owner or stops. */
   runAction(
@@ -1263,13 +1318,32 @@ export class Store {
     );
   }
   /**
+   * F-164-T93: the nervous RPC queue.stopJob: the queue's Stop stops its running job (its work kept on its branch),
+   * then marks the job row, so Resume starts its step again once it ends cancelled; null when no job of the queue
+   * runs here (none, or one that just ended): nothing to stop.
+   */
+  queueStopJob(queue: number): { jobId: string } | null {
+    const job = this.queues().grants.running(queue);
+    if (!job || !this.codingJobs) return null;
+    try {
+      this.codingJobs.stop(job.jobId);
+    } catch {
+      return null;
+    }
+    this.queues().grants.markStopped(job.jobId);
+    return { jobId: job.jobId };
+  }
+  /**
    * F-185-T04 (design item 10): at nervous start, before any job begins: a running EVA receipt whose runner is gone
    * becomes uncertain (its lock kept until `nerv eva reconcile`), then running queue jobs and approved grants are
-   * interrupted.
+   * interrupted. B-415: one transaction, so the step's table creation and recovery commit once: at the connection's
+   * own durability each commit waits for the disk, and 17 separate commits stalled a loaded Windows runner for 10 s.
    */
   recoverQueues(now = new Date()): void {
-    new EvaJobs(this.db).recover(this.ledger, now);
-    this.queues().grants.recover(now);
+    transaction(this.db, () => {
+      new EvaJobs(this.db).recover(this.ledger, now);
+      this.queues().grants.recover(now);
+    });
   }
   /** B-283-T02: the queues that ran, for the forecast's speed per queue. */
   queuesRan(): number {

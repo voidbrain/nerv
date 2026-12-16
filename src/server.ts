@@ -12,6 +12,7 @@ import {
   type QrEncoder,
 } from './pairing-qr.ts';
 import { DashboardFeed } from './dashboard-feed.ts';
+import { readGauntletResults } from './gauntlet-results.ts';
 import { toolListing } from './tool-listing.ts';
 import { createServer, type IncomingMessage, type RequestListener } from 'node:http';
 import { createServer as createHttpsServer } from 'node:https';
@@ -39,6 +40,7 @@ import type { ModelChange } from './model-setup.ts';
 import { MODEL_TIMEOUT_MS, validKeepAlive } from './model.ts';
 import { MAX_STEPS } from './misato.ts';
 import type { DocumentStore } from './documents.ts';
+import { OpenverseBusyError, type OpenverseClient } from './openverse.ts';
 import { MAX_PHOTO_BYTES, type PhotoOwnerKind, type PhotoStore } from './photos.ts';
 import { readConfig } from './config.ts';
 import { COMMAND_CATALOG } from './chat-command.ts';
@@ -833,6 +835,8 @@ export function makeServer(
         reply(200, {
           batches: store.queueBatches().map((b) => ({ ...b, prWait: store.queuePrWait?.(b) ?? null })),
           past: store.queuePast?.() ?? [],
+          // F-185-T19: the steps a queue skipped twice in a row, for Your turn.
+          skippedTwice: store.queues?.().skippedTwice() ?? [],
         });
       } else if (path === '/api/live-index/baselines') {
         // F-170-T04: the forecast's baselines, saved by hand or on a committed reorder; one read with ?id=.
@@ -861,6 +865,25 @@ export function makeServer(
           return;
         }
         reply(200, usageView(snapshots, Date.now()));
+      } else if (path === '/api/queues/controls') {
+        // F-164-T93: Pause, Stop and Resume per queue, Pause all and Resume all (a change: admin token or owner session).
+        if (url.search) throw new Error('Unknown queue controls query.');
+        if (!store.queueControls || !store.queueControl) {
+          reply(404, { error: 'Queue state unavailable.' });
+          return;
+        }
+        if (req.method === 'GET') reply(200, { controls: store.queueControls() });
+        else if (req.method === 'POST') {
+          const b = await body(req, 200);
+          const action = b.action;
+          if (
+            Object.keys(b).some((k) => k !== 'queue' && k !== 'action') ||
+            (action !== 'pause' && action !== 'stop' && action !== 'resume') ||
+            !(b.queue === 'all' || (Number.isInteger(b.queue) && (b.queue as number) >= 1 && (b.queue as number) <= 8))
+          )
+            throw new Error('Give a queue (a number or "all") and an action: pause, stop or resume.');
+          reply(200, { controls: await store.queueControl(b.queue as number | 'all', action) });
+        } else reply(405, { error: 'Method not allowed.' });
       } else if (req.method === 'POST' && /^\/api\/queues\/\d{1,2}\/next$/.test(path)) {
         // F-185-T14: the queue's next batch once its batch is closed (admin token or owner session: a POST).
         if (url.search) throw new Error('Unknown next batch query.');
@@ -1566,6 +1589,10 @@ export function makeServer(
         const flag = action === 'pin' || action === 'unpin' ? 'pinned' : 'retired';
         const on = action === 'pin' || action === 'retire';
         reply(200, { pilots: await store.setPilotFlag(id!, flag, on) });
+      } else if (req.method === 'GET' && path === '/api/gauntlet') {
+        // F-202-T01: the Gauntlet page: packs, evaluated models and the results matrix from the committed ledger.
+        if (url.search) throw new Error('Gauntlet results take no query parameters.');
+        reply(200, readGauntletResults().toJSON());
       } else if (req.method === 'GET' && path === '/api/models/catalogue') {
         if (!store.modelCatalogue) {
           reply(503, { error: 'Model catalogue unavailable.' });
@@ -1868,6 +1895,16 @@ export function makeServer(
         // skips a read item. The first read is kept; an unknown item is refused without detail.
         const read = store.inboxRead ? await store.inboxRead(path.split('/')[3]!) : false;
         reply(read ? 200 : 404, read ? { ok: true } : { error: 'Not found.' });
+      } else if (req.method === 'POST' && /^\/api\/inbox\/[A-Za-z0-9_-]{1,64}\/answer$/.test(path)) {
+        // F-004-T11: the owner's answer to an inbox question, checked against its input surface and stored as data;
+        // it runs nothing (an action it leads to goes through the approval cards). The first answer is kept.
+        const b = await body(req);
+        if (Object.keys(b).some((k) => k !== 'answer') || !('answer' in b)) throw new Error('answer is required.');
+        const result = store.inboxAnswer
+          ? await store.inboxAnswer(path.split('/')[3]!, b.answer)
+          : ({ ok: false, error: 'not-found', reason: 'Not found.' } as const);
+        if (result.ok) reply(200, { answer: result.answer, answered: result.answered });
+        else reply({ 'not-found': 404, answered: 409, invalid: 400 }[result.error], { error: result.reason });
       } else if (req.method === 'GET' && path === '/api/inbox') {
         const p = await store.inboxHistory(0, 50);
         if (p.next) throw new Error('History requires /api/inbox/history.');
@@ -1929,6 +1966,24 @@ export function makeServer(
           'x-content-type-options': 'nosniff',
         });
         res.end(found.bytes);
+      } else if (req.method === 'GET' && /^\/api\/openverse\/thumbnails\/[\w-]{1,64}$/.test(path)) {
+        // F-143-T02: Openverse previews are served same-origin, so a surface never carries a third-party URL.
+        const openverse = (store as StoreApi & { openverse?: OpenverseClient }).openverse;
+        let thumb: Awaited<ReturnType<OpenverseClient['thumbnail']>>;
+        try {
+          if (!openverse) throw new Error('No Openverse client.');
+          thumb = await openverse.thumbnail(path.split('/').at(-1)!);
+        } catch (err) {
+          if (err instanceof OpenverseBusyError) reply(503, { error: err.message });
+          else reply(404, { error: 'Thumbnail not found.' });
+          return;
+        }
+        res.writeHead(200, {
+          'content-type': thumb.mime,
+          'cache-control': 'private, max-age=1800',
+          'x-content-type-options': 'nosniff',
+        });
+        res.end(thumb.bytes);
       } else if (req.method === 'GET' && path === '/api/fleet') {
         reply(200, fpvFleetSnapshot(store));
       } else if (/^\/api\/(recipes|crashes|parts|batteries)\/([^/]+)\/photos$/.test(path)) {

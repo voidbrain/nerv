@@ -463,7 +463,7 @@ test('B-180 join: Mark as read includes the displayed brief', async () => {
     return body;
   };
   try {
-    const brief = t.store.addBrief('A neutral brief shown in the dashboard panel.');
+    const brief = t.store.addBrief('A neutral brief shown in the dashboard panel.', new Date(), '2030-01-01');
     const since = Date.now();
     const history = (await api('dashboard/history?since=' + encodeURIComponent(new Date(since).toISOString()))) as {
       brief: { id: string; created: string; read_at: string | null };

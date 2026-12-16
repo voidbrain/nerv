@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { ACCENTS, DEFAULT_THEME, palette, themeChoice, tokenStyle, type Accent } from '../src/dashboard-theme.ts';
+import { PROJECT_COLOURS } from '../src/workshop-cards.ts';
 
 const src = readFileSync('web/public/dashboard/dashboard.js', 'utf8');
 const block = /\/\* palette:start[\s\S]*?\*\/([\s\S]*?)\/\* palette:end \*\//.exec(src)![1]!;
@@ -72,4 +73,45 @@ test('F-194-T01: Mono is a colour beside the accents; every token is a grey in S
     undefined,
     'the other colours leave the Bricks tokens alone',
   );
+});
+
+/** CIELAB of a hex colour (sRGB, D65). */
+function lab(value: string): [number, number, number] {
+  const h = value.length === 4 ? [...value.slice(1)].map((d) => d + d).join('') : value.slice(1);
+  const [r, g, b] = [0, 2, 4].map((i) => {
+    const v = parseInt(h.slice(i, i + 2), 16) / 255;
+    return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+  }) as [number, number, number];
+  const f = (t: number) => (t > 216 / 24389 ? Math.cbrt(t) : ((24389 / 27) * t + 16) / 116);
+  const [x, y, z] = [
+    (0.4124 * r + 0.3576 * g + 0.1805 * b) / 0.95047,
+    0.2126 * r + 0.7152 * g + 0.0722 * b,
+    (0.0193 * r + 0.1192 * g + 0.9505 * b) / 1.08883,
+  ].map(f) as [number, number, number];
+  return [116 * y - 16, 500 * (x - y), 200 * (y - z)];
+}
+
+/**
+ * B-308: the smallest CIE76 colour difference (ΔE*ab) two projects' colours may have. 5 is the most nine greys allow
+ * in Mono, where every one must still reach AA on its surfaces; the colour palettes keep at least 11.
+ */
+const MIN_PROJECT_DELTA_E = 5;
+
+test('B-308: the nine projects resolve to nine distinct colours in every theme, mode and accent; nine greys in Mono', () => {
+  const tokens = Object.values(PROJECT_COLOURS).map((p) => p.token);
+  assert.equal(new Set(tokens).size, 9);
+  const close: string[] = [];
+  for (const theme of ['simple', 'eva'] as const)
+    for (const mode of ['dark', 'light'] as const)
+      for (const accent of Object.keys(ACCENTS) as Accent[]) {
+        const style = tokenStyle({ theme, mode, accent });
+        for (const [i, a] of tokens.entries())
+          for (const b of tokens.slice(i + 1)) {
+            const [p, q] = [lab(style[a]!), lab(style[b]!)];
+            const delta = Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]);
+            if (delta < MIN_PROJECT_DELTA_E)
+              close.push(`${theme}·${mode}·${accent}: ${a} ${style[a]} and ${b} ${style[b]} ΔE ${delta.toFixed(1)}`);
+          }
+      }
+  assert.deepEqual(close, []);
 });
