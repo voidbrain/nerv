@@ -31,7 +31,12 @@
     "agentHours": 1
   },
   "category": "code",
-  "prs": [],
+  "prs": [
+    {
+      "pr": 1826,
+      "note": "Queue QA7 2026-12-16"
+    }
+  ],
   "areas": [
     "coding-agents"
   ]
