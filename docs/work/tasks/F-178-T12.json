@@ -33,7 +33,12 @@
     "agentHours": 1
   },
   "category": "code",
-  "prs": [],
+  "prs": [
+    {
+      "pr": 1825,
+      "note": "Queue QA6 2026-12-16"
+    }
+  ],
   "areas": [
     "old-dashboard-migration"
   ]
