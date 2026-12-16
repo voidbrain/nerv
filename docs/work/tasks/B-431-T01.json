@@ -1,0 +1,37 @@
+{
+  "version": 1,
+  "id": "B-431-T01",
+  "parent": "B-431",
+  "title": "Failing test, then the nervous, brain and tools processes get HOME",
+  "goal": "Failing test, then the nervous, brain and tools processes get HOME",
+  "status": "planned",
+  "acceptance": [
+    "A ProcessClient child gets the parent's HOME (and still no provider token); on NERV-01 after the lifecycle update a claude queue job starts its agent"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-16 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-16",
+    "agentHours": 1
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "coding-agents"
+  ]
+}
