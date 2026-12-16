@@ -258,6 +258,8 @@ process.on('message', (value: unknown) => {
         return store.pushOpened(params.receipt as string);
       case 'inbox.read':
         return store.inboxRead(params.id as string);
+      case 'inbox.answer':
+        return store.inboxAnswer(params.id as string, params.answer);
       case 'deliveries.state':
         return store.deliveryState(params.id as string);
       case 'push.status': {
