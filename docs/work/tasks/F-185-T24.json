@@ -4,7 +4,7 @@
   "parent": "F-185",
   "title": "Queues added with + Queue, the rest: the queue menu, Misato in chat, the calendar lanes, after a step and until a step",
   "goal": "The owner changes, pauses or stops an added queue from its menu or in chat, and sees every queue in the calendar too",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Split from F-185-T10 (Queue A batch 49, 2026-12-12): F-185-T10 built the queue runs (src/queue-runs.ts, kept with the forecast settings), the + Queue form on the river and the Timeline (runner, model pick list, now or a day and time, without end, a number of steps or until a time) and the dashed head of a queue set for later; the rest of F-185-T10's acceptance is here",
     "Each queue column has a ⋯ menu, the same on right click (🧱 Bricks bx-menu): change the model, pause, resume, stop; a stopped later queue leaves the river",
@@ -15,7 +15,9 @@
     "Answered (owner, Sun 13 Dec, in chat, via the main session): \"antigravity: yes, they are the right names. Gemini 4 Neon (middle / high-efficiency frontier) $3 / 1M input tokens and $15 / 1M output tokens. Gemini 4 Carbon (heavy / deep-reasoning model) $4 / 1M input tokens and $20 / 1M output tokens. Gemini 4 Hydrogen (fast / everyday workhorse) $1.50 / 1M input tokens and $7.50 / 1M output tokens. don't know if prices useful, should be right\". Question closed. Done in Queue A batch 52: Antigravity offers default, gemini-4-hydrogen-medium, gemini-4-neon-medium and gemini-4-carbon-medium (agy models prints each tier only with an effort level, Low to XHigh, never alone; the medium one is listed, an assumption: say if another level, or every level, should be offered). The prices go to F-185-T25's cost line",
     "Italian and English; axe; unit and browser tests committed failing first",
     "Owner 2026-12-13 in chat, \"1 oK\" to: Antigravity effort per tier = small → Gemini 4 Hydrogen at Medium, middle → Gemini 4 Neon at Medium, strong → Gemini 4 Carbon at High. This closes batch 52's effort question: + Queue lists default, gemini-4-hydrogen-medium, gemini-4-neon-medium and gemini-4-carbon-high (Queue A batch 53, unit and browser expectations changed first)",
-    "Owner 2026-12-16 07:30 in chat: \"1800 lowers\" — Stop on a queue lowers the queue count the forecast uses; Pause keeps it counted. #1800 is reworked to main's single per-queue control (F-164-T93) with this rule."
+    "2026-12-15 (queue R1, branch queue/r1-1215): implemented the queue menu. Each River queue head's ⋯ (🧱 Bricks bx-menu; the same on right click) offers, for a queue + Queue added, Change model… (a 🧱 Bricks bx-dialog with its runner's models), for a queue running now Pause or Resume, for the last queue running now (while another runs) Stop, and for a queue set for later Change model… and Remove (a stopped later queue leaves the river). src/queue-runs.ts queueControls, changeQueueModel, pauseQueue, stopQueue; the paused queues are kept in the forecast settings (paused); the queue supervisor treats a paused queue like one above the count: its running job finishes, nothing new starts, its state is Paused and its wait says so. Assumptions, cheap to change: only the last queue running now stops (stopping another would renumber the queues' batches; pause the others); a queue with no run of its own (its runner is config queueRunner) offers no Change model; a what-if preview queue keeps Stack and Ask Misato only. Tests committed failing first: test/queue-runs.test.ts, test/queue-supervisor.test.ts, test/workshop-river-queue-menu.browser.mjs (its menu expectations changed on purpose: the menu grew). Split to 𖣂 NERV:F-185-T31: Misato in chat, start after a step and until a step, the calendar lanes",
+    "Owner 2026-12-16 07:30 in chat: \"1800 lowers\" — Stop on a queue lowers the queue count the forecast uses; Pause keeps it counted. #1800 is reworked to main's single per-queue control (F-164-T93) with this rule.",
+    "2026-12-16 (lane DA, #1800 reworked onto main): the menu's Pause, Resume and Stop set the queue's one stored control (F-164-T93, POST /api/queues/controls), read back with GET; the paused list in the forecast settings, pauseQueue and stopQueue are gone. Owner 2026-12-16 \"1800 lowers\": a stopped queue lowers the queue count the forecast uses (src/queue-runs.ts forecastQueues, applied in src/forecast-plan.ts), a paused one stays counted; the River keeps a stopped queue's head, offering Resume. Assumption, cheap to change: Stop is offered on the last queue still running, while another runs, so stopped queues stay the last lanes. Tests committed failing first: test/queue-runs.test.ts, test/forecast-plan.test.ts; browser test/workshop-river-queue-menu.browser.mjs (en, it; expectations changed on purpose for the rule)."
   ],
   "dependsOn": [
     "F-185-T10"
@@ -59,6 +61,10 @@
       "note": "batch 53"
     },
     {
+      "pr": 1800,
+      "note": "queue R1, the queue menu"
+    },
+    {
       "pr": 1827,
       "note": "owner answers 2026-12-16"
     }
@@ -71,6 +77,11 @@
       "step": "F-185-T10",
       "kind": "distinct",
       "why": "T24 is the rest of F-185-T10, split off by Queue A batch 49 (#1557): T10 keeps the + Queue form, T24 the menu, chat, calendar lanes and step-bound starts and ends"
+    },
+    {
+      "step": "F-185-T31",
+      "kind": "distinct",
+      "why": "T31 is the rest of F-185-T24, split off by queue R1 (2026-12-15): T24 keeps the queue menu, T31 the chat, the calendar lanes and step-bound starts and ends"
     }
   ]
 }

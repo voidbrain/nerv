@@ -4,7 +4,7 @@
   "parent": "F-166",
   "title": "Show done in Settings, the river and the calendar, from the one Workshop setting",
   "goal": "Show done in Settings, the river and the calendar, from the one Workshop setting",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Split from F-166-T33 on 2026-12-11 (Queue A batch 14): the Workshop and the Summary areas now share one saved Show done (web/src/workshop-views.ts, the live-index/views setting); Settings, the river and the calendar get a switch that reads and writes the same value",
     "Owner question (asked 2026-12-11): what should Show done off hide in the river (finished batches in the past zone, or done steps inside running batches) and in the calendar (past sessions and nights, or done steps inside them)? Until answered: the river and the calendar wait; Settings can be built",
@@ -14,7 +14,8 @@
     "2026-12-14: the River part is built: a Show done switch beside the lines switch (🧱 Bricks bx-icon-button switch, icon show-done, the same live-index/views value; data-testid rv-show-done); off, a running batch's done steps leave its band (folded ticks and stacked cards; the band's count still counts them), on they return in order and a done card says done / fatto (shownSteps in src/batch-river.ts). Tests failing first: test/batch-river.test.ts, test/workshop-river-show-done.browser.mjs (en, it, axe); test/workshop-river-mock.browser.mjs turns Show done on before its tick check (deliberate: the mock shows the done ticks). The calendar gets no switch, an assumption stated here and in the PR: its sessions and nights come from the forecast, which schedules open steps only (src/forecast.ts leaves done and implemented steps out), so no done step can sit in one and a switch there would change nothing; the River's switch sits beside the calendar. Settings' help line names the River.",
     "Owner 2026-12-14 in chat, on the calendar: \"OK to leave it off\" (no Show done switch there). On the River: \"no, here done ticks should be visible\": the approved mock's done ticks show. Assumption (stated in #1681): a folded band's done ticks are always drawn whatever Show done says; the switch hides only the done step cards of a running batch's stacked band. Test failing first: test/workshop-river-show-done.browser.mjs (folded: 10 ticks, 3 done, with Show done off); test/workshop-river-mock.browser.mjs no longer turns Show done on, so the mock check runs on the default state.",
     "2026-12-15 (Queue RED, #1681): validate and Windows failed on B-102 (two template comments named step IDs: the IDs are out of the strings) and on browser-suite coverage (test/workshop-river-show-done.browser.mjs now runs in browser group H with the River suites). Merged main.",
-    "2026-12-15 (Queue RED, #1681): merged main again (docs/STYLE-GUIDE.md: this step's Show done text on the Batch river line kept beside main's B-348 line on the plan column)."
+    "2026-12-15 (Queue RED, #1681): merged main again (docs/STYLE-GUIDE.md: this step's Show done text on the Batch river line kept beside main's B-348 line on the plan column).",
+    "2026-12-16, closed (closing sweep, lane SWEEP-NERV): #1584, #1721 merged, CI green on the first attempt (flake history read 2026-12-16); its tests on main run in CI: test/workshop-river-mock.browser.mjs, test/workshop-river-show-done.browser.mjs, test/workshop-summary-layout.browser.mjs and 3 more"
   ],
   "dependsOn": [],
   "resources": [
@@ -35,7 +36,7 @@
     "estimate": "1 h agent",
     "basis": "Estimated 2026-12-11 at agent speed. Not a measurement.",
     "reviewed": "2026-12-11",
-    "agentHours": 1
+    "agentHours": 0
   },
   "category": "code",
   "prs": [

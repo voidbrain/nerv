@@ -1,0 +1,48 @@
+{
+  "version": 1,
+  "id": "F-185-T31",
+  "parent": "F-185",
+  "title": "Queues added with + Queue, the rest: Misato in chat, the calendar lanes, after a step and until a step",
+  "goal": "The owner adds and changes queues in chat, starts or ends one at a step, and sees every queue in the calendar",
+  "status": "planned",
+  "acceptance": [
+    "Split from F-185-T24 (queue R1, 2026-12-15): F-185-T24 built the queue column's ⋯ menu (change the model, pause, resume, stop); the rest of its acceptance is here",
+    "Misato in chat understands \"add a queue with antigravity\", \"set it to gemini\", \"start a gemini queue tonight at 1\", \"pause queue B\", asks only what is missing, and refuses a model the runner does not offer with the list (src/queue-runs.ts modelChoice); pause, resume, stop and the model go through the same src/queue-runs.ts functions as the menu (pauseQueue, stopQueue, changeQueueModel)",
+    "Start after a step, and a length until a named step is done, in the + Queue form, the queue menu and the chat",
+    "The calendar shows each agent queue as a lane on the days it runs (beside the You and Night lanes of F-170-T15), and the same + Queue form opens from a day or a time slot there; a finite queue shows where it ends in both views",
+    "Italian and English; axe; unit and browser tests committed failing first"
+  ],
+  "dependsOn": [
+    "F-185-T24"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "4 h agent",
+    "basis": "Estimated 2026-12-15 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-15",
+    "agentHours": 4
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 1800,
+      "note": "queue R1, recorded"
+    }
+  ],
+  "areas": [
+    "workshop-and-planning"
+  ]
+}

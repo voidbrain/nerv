@@ -26,7 +26,7 @@
   "id": "F-166-T36",
   "title": "Remove a whole result's Accept and Decline; one \"Mark as evaluated\" per result; the measure on each accepted finding",
   "goal": "Decide findings one by one, and mark a result as evaluated",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "From the owner's F-166-T35 answer, 2026-12-10: \"per-finding acceptance is correct. per document acceptance no, unless it is used to mark 'yes, we evaluated this', ignoring how many findings were accepted. IF document acceptance is the right naming\"",
     "The whole-result Accept and Decline of F-166-T10 are removed with their state, helpers and tests (the dialog's mark actions, the hybrid count in resultsToCheck)",
@@ -41,7 +41,8 @@
     "2026-12-13 (queue 2 batch 15, #1584): skipped, not started. The fresh-context design review of docs/design/F-166-T36.md (SQLite review-marks migration) is still not recorded.",
     "2026-12-14: implemented after the fresh-context design review (2 blockers, 6 should-fixes, all taken; docs/design/F-166-T36.md, Review). Assumption, cheap to undo (main session): an accepted finding's measure rides in the solution.new_record_pr card arguments, so the owner chooses it before Send and sees it on the card; it is kept with its run day, repo and review on approval. Old accepted or declined marks read Evaluated ✓ and keep their measures. Join test in test/finding-decisions.test.ts; browser tests en/it with axe. Acceptance deliberately narrowed: resultsToCheck keeps counting a review with no findings list once until its result has a mark (now any mark, Evaluated included); the per-finding count already replaced the hybrid accepted/declined reading, so there was nothing left to remove (design §5)",
     "2026-12-15 (Queue RED, #1706): validate and Windows failed in test/gauntlet-planner.test.mjs: the new.record tool doc's args changed, so the committed nerv-planner pack was rebuilt (node tools/gauntlet-planner-pack.mjs). Group F's browser budget is fixed on main by #1701; merged main.",
-    "2026-12-15 (Queue RED, #1706): merged main; test/adoption-effect.browser.mjs keeps this PR's Accept-per-finding flow (the source carries no Open result measure dialog any more); main's F-166-T24 step is gone with it. Browser run left to CI (shared lock held)."
+    "2026-12-15 (Queue RED, #1706): merged main; test/adoption-effect.browser.mjs keeps this PR's Accept-per-finding flow (the source carries no Open result measure dialog any more); main's F-166-T24 step is gone with it. Browser run left to CI (shared lock held).",
+    "2026-12-16, closed (closing sweep, lane SWEEP-NERV): #1732 merged, CI green on the first attempt (flake history read 2026-12-16); its tests on main run in CI: test/finding-decisions.test.ts, test/adoption-effect.browser.mjs, test/finding-send.test.ts and 5 more"
   ],
   "validation": [
     "npm run check:fast",
@@ -53,7 +54,7 @@
     "estimate": "3 h agent",
     "basis": "Estimated 2026-12-10 at agent speed (1.5 h); re-estimated 2026-12-11 to 3 h in docs/design/F-166-T36.md. Not a measurement.",
     "reviewed": "2026-12-14",
-    "agentHours": 3,
+    "agentHours": 0,
     "baselineAgentHours": 1.5,
     "estimateAgentHours": 3
   },

@@ -4,10 +4,11 @@
   "parent": "F-226",
   "title": "nerv service move and kaji promote drain coding jobs before their stop, like nerv service stop",
   "goal": "nerv service move and kaji promote drain coding jobs before their stop, like nerv service stop",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "nerv service move (install-move-cli) and kaji promote (coordinator-promote, raw service('stop')) stop the service through lifecycleDrained instead of being refused while a job runs (move) or stopping without checking running jobs (promote); kaji promote's drain is taken before the promotion marker exists; a test across each stop and the job gate",
-    "2026-12-14, implemented in #1688 (stacked on #1671): stopDrain (reason stop) for both; nerv service move drains before preparing the install folder and holds the drain through the switch and any rollback, a job whose runner stopped still refuses it before anything is prepared; kaji promote drains before the marker exists (only when this run creates it) and releases once the service stopped, before the swap. Tests committed failing first, joins across moveInstall and runKajiCommand promote with the real drain and job gate; fresh-context design review: one should-fix fixed with a test"
+    "2026-12-14, implemented in #1688 (stacked on #1671): stopDrain (reason stop) for both; nerv service move drains before preparing the install folder and holds the drain through the switch and any rollback, a job whose runner stopped still refuses it before anything is prepared; kaji promote drains before the marker exists (only when this run creates it) and releases once the service stopped, before the swap. Tests committed failing first, joins across moveInstall and runKajiCommand promote with the real drain and job gate; fresh-context design review: one should-fix fixed with a test",
+    "2026-12-16, closed (closing sweep, lane SWEEP-NERV): #1711 merged, CI green on the first attempt (flake history read 2026-12-16); its tests on main run in CI: test/install-move.test.ts, test/coordinator-relocation.test.ts"
   ],
   "dependsOn": [],
   "resources": [
@@ -28,7 +29,7 @@
     "estimate": "1 h agent",
     "basis": "Estimated 2026-12-14 at agent speed. Not a measurement.",
     "reviewed": "2026-12-14",
-    "agentHours": 1
+    "agentHours": 0
   },
   "category": "code",
   "prs": [

@@ -181,6 +181,8 @@ export class RunBlock {
       ...(r ? [r.runner, ...(r.model === 'default' ? [] : [r.model])] : []),
       ...(until ? [until] : []),
       ...(this.work().has(a.queue) ? [this.work().get(a.queue)!] : []),
+      // F-185-T26: the steps the owner named for it, run first.
+      ...(r?.steps ? [t.rvRunFirst.replace('{steps}', r.steps.join(', '))] : []),
     ].join(' · ');
   }
 

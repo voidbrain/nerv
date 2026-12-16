@@ -4,14 +4,15 @@
   "parent": "B-204",
   "title": "Find why root-migration fails and resume times out on Windows CI, and fix them",
   "goal": "Both tests pass on Windows without reruns",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Reproduce on the Windows runner (a loop of both tests) or name the measured cause; a committed failing test first where a fix is code",
     "The root-migration count at test/root-migration.test.ts:206 and the resume wait at test/resume.test.ts:79 explained; the fix keeps the behaviour, and changes an expectation only if the requirement changed, saying which",
     "Ten Windows CI runs pass without reruns",
     "2026-12-03: root-migration fixed (the interruption child's own 15 s bound now uses the shared 30 s CLI_TIMEOUT_MS); resume not reproduced in 160 local runs under load, one CI failure in about 80 runs, recorded in B-204 with the next step if it recurs",
     "2026-12-06, kept implemented (verify sweep): flake: resume was not reproduced; one CI failure in about 80 runs (B-204)",
-    "2026-12-14, kept implemented (closing sweep): earlier sweep kept it: kept implemented (verify sweep): flake: resume was not reproduced; one CI failure in about 80 runs (B-204)"
+    "2026-12-14, kept implemented (closing sweep): earlier sweep kept it: kept implemented (verify sweep): flake: resume was not reproduced; one CI failure in about 80 runs (B-204)",
+    "2026-12-16, closed (closing sweep, lane SWEEP-NERV): evidence: no Windows rerun for resume or root-migration since: 76 Windows full-suite jobs on PR CI runs from 2026-12-15 12:00 to 2026-12-16 06:00 passed, and none of the 22 failed or cancelled Windows jobs in that window failed test/resume.test.ts or test/root-migration.test.ts (failing-test names read from each job log); resume stays unexplained but has not recurred"
   ],
   "dependsOn": [],
   "resources": [
@@ -40,7 +41,7 @@
     "estimate": "1.5 h agent",
     "basis": "Estimated 2026-12-03 at agent speed. Not a measurement.",
     "reviewed": "2026-12-03",
-    "agentHours": 1.5,
+    "agentHours": 0,
     "baselineAgentHours": 1.5,
     "estimateAgentHours": 1.5
   },

@@ -4,7 +4,7 @@
   "parent": "F-164",
   "title": "An area click: dim on hover, hide on click",
   "goal": "Picking an area needs no separate Hide switch",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Owner feedback 2026-12-04 in chat, on the live Workshop (\"areas, we should have defined a switch dim / hide. can substitute with dim on hover, hide on click?\")",
     "Hovering an area in the areas panel dims the steps of the other areas; clicking it hides them; clicking it again shows every step; the Hide other areas switch is removed with its state, strings and tests",
@@ -12,7 +12,8 @@
     "Owner 2026-12-04 in chat: \"shift click areas will multiselect tasks?\" (assumed: several areas shown together, cheap to change): Shift-click (or Shift+Enter) adds an area to the pick or takes it out, so several areas show together and the rest dim or hide; a plain click picks one area again",
     "2026-12-05, implemented: hover or focus dims, a click or Enter hides the other areas' steps, Shift adds or takes out an area (src/workshop-areas.ts pickAreas; areaPositions numbers each picked area); the Hide other areas switch, its saved setting and strings are gone. test/workshop-area-pick.browser.mjs (en, it, axe); the phone check waits on B-239, found here (the page already scrolls sideways at 390 px on main)",
     "2026-12-06, kept implemented (verify sweep): needs a phone or device check",
-    "2026-12-14, kept implemented (closing sweep): acceptance names an owner, visual, device or live check: phone; earlier sweep kept it: kept implemented (verify sweep): needs a phone or device check"
+    "2026-12-14, kept implemented (closing sweep): acceptance names an owner, visual, device or live check: phone; earlier sweep kept it: kept implemented (verify sweep): needs a phone or device check",
+    "2026-12-16, closed (closing sweep, lane SWEEP-NERV): #1120 merged, CI green on the first attempt (flake history read 2026-12-16); its tests on main run in CI: test/work-graph.browser.mjs, test/workshop-area-pick.browser.mjs, test/workshop-columns.browser.mjs and 12 more"
   ],
   "dependsOn": [
     "F-164-T36"
@@ -46,7 +47,7 @@
     "estimate": "2 h agent",
     "basis": "Estimated 2026-12-04 at agent speed. Not a measurement.",
     "reviewed": "2026-12-04",
-    "agentHours": 2,
+    "agentHours": 0,
     "baselineAgentHours": 2,
     "estimateAgentHours": 2
   },
