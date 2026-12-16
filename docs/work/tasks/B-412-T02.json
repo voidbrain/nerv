@@ -4,9 +4,10 @@
   "parent": "B-412",
   "title": "The head check accepts SHA-256 repositories",
   "goal": "The head check accepts SHA-256 repositories",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
-    "pushBranchAndOpenPr's head check accepts a 64-character SHA-256 commit ID as well as 40-character SHA-1 (or refuses with a plain message naming the format); a test with each length, failing first"
+    "pushBranchAndOpenPr's head check accepts a 64-character SHA-256 commit ID as well as 40-character SHA-1 (or refuses with a plain message naming the format); a test with each length, failing first",
+    "2026-12-16 (Queue QA): implemented on branch queue/qa-1216: pushBranchAndOpenPr accepts a 40-character SHA-1 or 64-character SHA-256 head and refuses any other with a message naming both formats; test/coding-job.test.ts 'B-412-T02' (a push from a SHA-1 and from a SHA-256 repository, and a 50-character refusal) committed failing first"
   ],
   "dependsOn": [],
   "resources": [

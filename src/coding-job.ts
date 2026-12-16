@@ -158,7 +158,9 @@ export function pushBranchAndOpenPr(
     throw new Error('branch, baseBranch, and title are required to push and open a PR.');
   }
   const head = request.head.trim();
-  if (!/^[0-9a-f]{40}$/.test(head)) throw new Error('head must be the 40-character commit SHA the card approves.');
+  // B-412-T02: a SHA-256 repository's commit IDs are 64 characters.
+  if (!/^([0-9a-f]{40}|[0-9a-f]{64})$/.test(head))
+    throw new Error('head must be the commit the card approves: a 40-character SHA-1 or 64-character SHA-256 ID.');
   // F-191-T19: the branch must still be at the approved commit: newer commits were never on the owner's card.
   const now = branchHead(worktreePath, branch);
   if (now !== head)
