@@ -2067,6 +2067,11 @@ function readRiverLines(): boolean {
       z-index: 0;
       pointer-events: none;
     }
+    /* B-316-T01: the collapse button's tooltip belongs to its heading, so the heading stacks above the cells while it is in use. */
+    .wg-head:hover,
+    .wg-head:focus-within {
+      z-index: 5;
+    }
     .wg-head-text {
       display: block;
       padding: 2px 4px;
