@@ -4860,11 +4860,11 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 **Steps**
 
-| Effort | Step | Estimate | Actual | Remaining | Status | Areas |
-|---|---|---|---|---|---|---|
-| 🟢 Small | <a id="b-410-t01"></a>B-410-T01 — A throw in a coding job's success handler still reports its end to the lane | — | 0 h | 1 h | Planned | coding-agents |
-| 🟢 Small | <a id="b-410-t02"></a>B-410-T02 — A package restart whose launch throws ends its EVA row | — | 0 h | 1 h | Planned | coding-agents |
-| 🟡 Medium | **Total** | — | 0 h (0 of 2 steps recorded) | 2 h | 0 of 2 completed | |
+| Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
+|---|---|---|---|---|---|---|---|
+| 🟢 Small | <a id="b-410-t01"></a>B-410-T01 — A throw in a coding job's success handler still reports its end to the lane | — | 0 h | 1 h | Planned | coding-agents | — |
+| 🟢 Small | <a id="b-410-t02"></a>B-410-T02 — A package restart whose launch throws ends its EVA row | — | 0 h | 1 h | Implemented; verification pending | coding-agents | [PR #1855](https://github.com/voidbrain/nerv/pull/1855) queue B job PR |
+| 🟡 Medium | **Total** | — | 0 h (0 of 2 steps recorded) | 2 h | 0 of 2 completed | | |
 
 <details>
 <summary>Next action, estimates and evidence</summary>
@@ -4873,7 +4873,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | — |
+| PR / evidence | Steps: B-410-T02: [PR #1855](https://github.com/voidbrain/nerv/pull/1855) queue B job PR. — |
 | Components | — |
 | Decisions | — |
 | Opened | 2026-12-15 |

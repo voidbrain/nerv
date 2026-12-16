@@ -4,9 +4,10 @@
   "parent": "B-410",
   "title": "A package restart whose launch throws ends its EVA row",
   "goal": "A package restart whose launch throws ends its EVA row",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
-    "When the restart's launch throws after jobs.begin (F-228), the EVA row coding-<restartId> ends failed with the reason, and the first job's end is reported (test failing first)"
+    "When the restart's launch throws after jobs.begin (F-228), the EVA row coding-<restartId> ends failed with the reason, and the first job's end is reported (test failing first)",
+    "2026-12-16, implemented: the failing test is commit d1252be0b (test/coding-job-runner.test.ts); the fix in launch ends the EVA row, the model lease and the job summary when the runner binding throws after jobs.begin, then rethrows so the restart's catch reports the first job's end. Not run locally (the job sandbox blocks git init in tests); CI runs it. Branch is NERV's job branch; pushed by NERV."
   ],
   "dependsOn": [],
   "resources": [
@@ -30,7 +31,12 @@
     "agentHours": 1
   },
   "category": "code",
-  "prs": [],
+  "prs": [
+    {
+      "pr": 1855,
+      "note": "queue B job PR"
+    }
+  ],
   "areas": [
     "coding-agents"
   ]
