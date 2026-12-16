@@ -36,6 +36,8 @@ import {
   hoursLeftTree,
   liveIndexCharts,
   MACRO_AREA_TONE,
+  MACRO_AREAS,
+  macroAreaWords,
   STEP_CATEGORY_TONE,
   stepCategoryWords,
   summaryCharts,
@@ -1409,17 +1411,10 @@ export class SummaryPanel {
       ];
     });
   });
-  /** The macro-areas in words (the charts' breakdown and the areas table). */
+  /** The macro-areas in words (the charts' breakdown and the areas table); F-198-T06: the shared full words. */
   private readonly macroWords = computed((): Record<MacroAreaKey, string> => {
-    const t = this.t();
-    return {
-      'ui-bricks': t.liChartMacroUi,
-      'ops-security': t.liChartMacroOps,
-      'domain-hardware': t.liChartMacroDomain,
-      'index-planning': t.liChartMacroIndex,
-      'agents-models': t.liChartMacroAgents,
-      unmapped: t.liChartMacroUnmapped,
-    };
+    const words = macroAreaWords(this.t());
+    return Object.fromEntries(MACRO_AREAS.map((m) => [m, words[m].full])) as Record<MacroAreaKey, string>;
   });
   protected readonly chartMetric = signal<ChartMetric>('steps');
   protected readonly chartBreakdown = signal<ChartBreakdown>('status');
