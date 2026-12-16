@@ -23,7 +23,7 @@ import { MISATO_SOURCE, settledOutcome, Store } from '../src/store.ts';
 import { cubeStl, slicedPlate } from './fixtures/print-meshes.ts';
 
 // Invented printer identity and code: documentation addresses only.
-const PRINTER = { host: '192.168.0.50', serial: '00M00A000000000' };
+const PRINTER = { host: '192.168.0.50', serial: '00M00A000000000', ca: 'C:\\invented\\printer.cer' };
 const CODE = 'ab12cd34';
 const DATA_PORT = 4 * 256 + 1;
 
@@ -32,6 +32,8 @@ interface FakeOptions {
   tray?: string;
   /** The state the printer reports after the start command; none: it never confirms. */
   after?: string;
+  /** The broker drops the connection when the file service is asked to store. */
+  dropOnStore?: boolean;
 }
 
 interface FakePrinter {
@@ -65,6 +67,7 @@ function fakePrinter(options: FakeOptions = {}): FakePrinter {
   const files = new Map<string, Buffer>();
   const logins: string[] = [];
   let storing: { name: string; done: (bytes: Buffer) => void } | undefined;
+  let mqttServer: Duplex | undefined;
   const report = (server: Duplex, print: Record<string, unknown>) =>
     server.write(
       mqttPacket(
@@ -73,6 +76,7 @@ function fakePrinter(options: FakeOptions = {}): FakePrinter {
       ),
     );
   const broker = (server: Duplex) => {
+    mqttServer = server;
     let buffer = Buffer.alloc(0);
     server.on('data', (chunk: Buffer) => {
       buffer = Buffer.concat([buffer, chunk]);
@@ -108,8 +112,11 @@ function fakePrinter(options: FakeOptions = {}): FakePrinter {
           const topicLength = body.readUInt16BE(0);
           assert.equal(body.toString('utf8', 2, 2 + topicLength), `device/${PRINTER.serial}/request`);
           const message = JSON.parse(body.subarray(2 + topicLength).toString('utf8'));
-          if (message.pushing?.command === 'pushall')
+          if (message.pushing?.command === 'pushall') {
+            // A partial update first: it has no external spool, so it decides nothing.
+            report(server, { gcode_state: 'RUNNING' });
             report(server, { gcode_state: options.state ?? 'IDLE', vt_tray: { tray_type: options.tray ?? 'TPU' } });
+          }
           if (message.print?.command === 'project_file') {
             starts.push(message.print);
             if (options.after) report(server, { gcode_state: options.after });
@@ -135,6 +142,7 @@ function fakePrinter(options: FakeOptions = {}): FakePrinter {
         // Another address in the reply: NERV must still connect to the configured printer only.
         else if (verb === 'PASV') server.write(`227 Entering Passive Mode (203,0,113,9,4,1)\r\n`);
         else if (verb === 'STOR') {
+          if (options.dropOnStore) mqttServer?.destroy();
           storing = {
             name: arg,
             done: (bytes) => {
@@ -263,7 +271,20 @@ describe('F-087-T08: printer.start over the LAN', () => {
       const twoColours = join(home, 'prints-out', 'two.gcode.3mf');
       writeFileSync(twoColours, slicedPlate(['TPU', 'PLA']));
       await assert.rejects(start(home, twoColours, printer, 'TPU'), /2 filaments/);
+      const otherPrinter = join(home, 'prints-out', 'x1.gcode.3mf');
+      writeFileSync(otherPrinter, slicedPlate(['TPU'], { model: 'BL-P001' }));
+      await assert.rejects(start(home, otherPrinter, printer), /not sliced for the A1/);
+      const twoPlates = join(home, 'prints-out', 'plates.gcode.3mf');
+      writeFileSync(twoPlates, slicedPlate(['TPU'], { plates: 2 }));
+      await assert.rejects(start(home, twoPlates, printer), /exactly one plate/);
       assert.deepEqual(printer.ports, []);
+    }));
+
+  it('a connection that drops during the upload never gets the start command', () =>
+    withHome(async (home, plate) => {
+      const printer = fakePrinter({ dropOnStore: true, after: 'PREPARE' });
+      await assert.rejects(start(home, plate, printer), /dropped during the upload; the print was not started/);
+      assert.equal(printer.starts.length, 0);
     }));
 
   it('a wrong access code stops at login, and the error never carries the code', () =>
@@ -292,6 +313,7 @@ describe('F-087-T08: printer.start over the LAN', () => {
       { host: '192.168.0.255', serial: PRINTER.serial },
       { host: PRINTER.host, serial: 'x' },
       { ...PRINTER, accessCode: CODE },
+      { host: PRINTER.host, serial: PRINTER.serial },
     ])
       assert.throws(() => validateLanPrinterConfig(bad), /Invalid prints.printer/);
   });

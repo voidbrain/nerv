@@ -25,9 +25,10 @@ Replace `192.168.1.50` and `0300AA000000000` with the IP address and serial from
 $bbl = "C:\Program Files\Bambu Studio\resources\profiles\BBL"
 Test-Path "$bbl\machine\Bambu Lab A1 0.4 nozzle.json"
 Test-Path "$bbl\filament\Generic TPU @BBL A1.json"
+Test-Path "C:\Program Files\Bambu Studio\resources\cert\printer.cer"
 ```
 
-Expected: `True` twice. If a line says `False`, run `Get-ChildItem "$bbl\filament" -Filter "Generic TPU*"` and use the file it lists for the A1 in the next command (the preset file names are assumed from Bambu Studio's resources, not checked in this repository).
+Expected: `True` three times. If a line says `False`, run `Get-ChildItem "$bbl\filament" -Filter "Generic TPU*"` and use the file it lists for the A1 in the next command; for a `False` on the third, run `Get-ChildItem "C:\Program Files\Bambu Studio\resources\cert"` and use the printer certificate file it lists in 2c (the preset and certificate file names are assumed from Bambu Studio's resources, not checked in this repository).
 
 ```powershell
 # 2b. Add the "Generic TPU" entry (keeps the entries already there).
@@ -40,12 +41,12 @@ $list = @($list | Where-Object { $_.name -ne 'Generic TPU' }) + [pscustomobject]
 }
 [IO.File]::WriteAllText($f, (ConvertTo-Json -InputObject $list -Depth 5))
 
-# 2c. config.json: accept slices from the Mac, and the printer's address and serial (no access code here).
+# 2c. config.json: accept slices from the Mac, and the printer's address, serial and Bambu's printer certificate authority (no access code here).
 $c = "$env:USERPROFILE\.nerv\config.json"
 $cfg = Get-Content $c -Raw | ConvertFrom-Json
 $cfg | Add-Member -Force -NotePropertyName prints -NotePropertyValue ([pscustomobject]@{
   accept = @('NERV-01')
-  printer = [pscustomobject]@{ host = '192.168.1.50'; serial = '0300AA000000000' }
+  printer = [pscustomobject]@{ host = '192.168.1.50'; serial = '0300AA000000000'; ca = 'C:\Program Files\Bambu Studio\resources\cert\printer.cer' }
 })
 [IO.File]::WriteAllText($c, (ConvertTo-Json -InputObject $cfg -Depth 20))
 
@@ -94,8 +95,8 @@ Clear the build plate, printer on, TPU on the external spool. Then on the Mac:
 nerv chat "stampa il gps del modello GPS O4"
 ```
 
-Expected: the reply says it was sliced on NERV-02 with time and grams, and that starting it on the printer waits for your approval card. Open the card (dashboard or Telegram): it is Blue and names `printer.start` on NERV-02 with the `.gcode.3mf` file and TPU. Approve it.
+Expected: the reply says it was sliced on NERV-02 with time and grams, and that starting it on the printer waits for your approval card. Open the card (dashboard or Telegram): it is Blue and names `printer.start` on NERV-02 with the `.gcode.3mf` file and TPU. Check the plate is clear, then approve it.
 
-Expected after approval: "The printer started nerv-….gcode.3mf in TPU from the external spool", and the A1 begins the print (heating, then levelling). If it says the printer is busy or the spool holds another material, nothing was sent: fix that on the printer and ask again. If it says "it has not reported the print yet", look at the printer before asking again (the command was sent once).
+Expected after approval: "The printer started nerv-….gcode.3mf in TPU from the external spool", and the A1 begins the print (heating, then levelling). If it says the printer is busy, the spool holds another material, or "is not printer …" (the certificate check), nothing was sent: fix that on the printer and ask again. If it says "it has not reported the print yet", look at the printer before asking again (the command was sent once).
 
 Record in F-087-T10: the reply, what the printer did, the first layer, and the printed part (TPU, orientation as F-087-T05 chose it).

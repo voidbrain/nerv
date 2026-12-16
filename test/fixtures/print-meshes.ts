@@ -85,10 +85,12 @@ export function storedZip(entries: Record<string, string>): Buffer {
 }
 
 /** F-087-T08: an invented sliced plate (.gcode.3mf): plate 1, its G-code and the filaments it was sliced for. */
-export function slicedPlate(materials: string[] = ['TPU']): Buffer {
+export function slicedPlate(materials: string[] = ['TPU'], options: { model?: string; plates?: number } = {}): Buffer {
   return storedZip({
     'Metadata/slice_info.config':
-      '<?xml version="1.0" encoding="UTF-8"?><config><plate><metadata key="index" value="1"/>' +
+      '<?xml version="1.0" encoding="UTF-8"?><config>' +
+      '<plate><metadata key="index" value="2"/></plate>'.repeat((options.plates ?? 1) - 1) +
+      `<plate><metadata key="index" value="1"/><metadata key="printer_model_id" value="${options.model ?? 'N2S'}"/>` +
       materials.map((type, i) => `<filament id="${i + 1}" type="${type}" color="#808080" used_g="7.5"/>`).join('') +
       '</plate></config>',
     'Metadata/plate_1.gcode': 'G28\nG1 X10 Y10\n',

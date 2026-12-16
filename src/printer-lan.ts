@@ -21,6 +21,8 @@ import { underTestRunner } from './slicer.ts';
 export interface LanPrinterConfig {
   host: string;
   serial: string;
+  /** The certificate authority file Bambu Studio ships for its printers (resources/cert/printer.cer). */
+  ca: string;
 }
 
 /** Opens one connection to the configured printer on `port`; `reuse`: the control connection whose TLS session the
@@ -42,8 +44,20 @@ const ACCESS_CODE_ID = 'printer-access-code';
 const STARTABLE = new Set(['IDLE', 'FINISH', 'FAILED']);
 const RUNNING = new Set(['PREPARE', 'RUNNING', 'SLICING']);
 const MAX_PLATE_BYTES = 256 * 1024 * 1024;
+/** The A1's model id in a sliced file's slice_info.config. */
+const A1_MODEL_ID = 'N2S';
+/** The executor's bound is 180 s (LATE_EXECUTOR_MS): the start is never sent after 140 s, and the run ends by 170 s. */
+const SEND_BY_MS = 140_000;
+const END_BY_MS = 170_000;
+const MAX_PACKET_BYTES = 1024 * 1024;
 const USAGE =
-  'Invalid prints.printer: {"host": "<the printer\'s private IPv4 address>", "serial": "<its serial number>"}.';
+  'Invalid prints.printer: {"host": "<the printer\'s private IPv4 address>", "serial": "<its serial number>", "ca": "<path to Bambu Studio\'s resources/cert/printer.cer>"}.';
+/** A printer's word (a state, a material) as it may appear in a reply. */
+const word = (value: string) =>
+  value
+    .toUpperCase()
+    .replace(/[^A-Z0-9_-]/g, '')
+    .slice(0, 20);
 
 /** A private IPv4 literal (10/8, 172.16/12, 192.168/16): the printer is reached on the home network only. */
 function privateIpv4(host: string): boolean {
@@ -57,10 +71,11 @@ function privateIpv4(host: string): boolean {
 export function validateLanPrinterConfig(value: unknown): LanPrinterConfig {
   if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error(USAGE);
   const v = value as Record<string, unknown>;
-  if (Object.keys(v).some((k) => k !== 'host' && k !== 'serial')) throw new Error(USAGE);
+  if (Object.keys(v).some((k) => k !== 'host' && k !== 'serial' && k !== 'ca')) throw new Error(USAGE);
   if (typeof v.host !== 'string' || !privateIpv4(v.host)) throw new Error(USAGE);
   if (typeof v.serial !== 'string' || !SERIAL.test(v.serial)) throw new Error(USAGE);
-  return { host: v.host, serial: v.serial };
+  if (typeof v.ca !== 'string' || !v.ca.trim() || v.ca.length > 500) throw new Error(USAGE);
+  return { host: v.host, serial: v.serial, ca: v.ca };
 }
 
 /** The printer's LAN access code, in the private key store (`nerv printer code`); never in config.json. */
@@ -73,18 +88,26 @@ export function readPrinterAccessCode(home: string): string | undefined {
   return readSeatKey(home, ACCESS_CODE_ID);
 }
 
-/** The one connection NERV opens to a printer: TLS to the configured address, the certificate naming its serial. */
+/**
+ * The one connection NERV opens to a printer: TLS to the configured address. The certificate must chain to the
+ * Bambu Lab authority in `ca` (not the public ones) and name the configured serial (an IP address is not in it).
+ */
 export function tlsPrinterConnect(config: LanPrinterConfig): PrinterConnect {
   return (port, reuse) => {
     // A test never reaches a real printer: it injects a fake one.
     if (underTestRunner()) throw new Error('A test must inject a printer connection: this one reaches a real printer.');
+    const ca = readFileSync(config.ca);
     return new Promise((done, fail) => {
       const session = (reuse as TLSSocket | undefined)?.getSession?.();
-      // The A1 presents a certificate from Bambu Lab's own authority, not a public one: the serial in it is checked.
       const socket = tlsConnect({
         host: config.host,
         port,
-        rejectUnauthorized: false,
+        ca,
+        rejectUnauthorized: true,
+        checkServerIdentity: (_host, cert) =>
+          cert.subject?.CN === config.serial
+            ? undefined
+            : new Error(`The device at ${config.host} is not printer ${config.serial}: nothing was sent.`),
         ...(session ? { session } : {}),
       });
       const timer = setTimeout(() => {
@@ -109,12 +132,14 @@ export function tlsPrinterConnect(config: LanPrinterConfig): PrinterConnect {
   };
 }
 
-/** What a sliced plate was sliced for: its one filament type (from Metadata/slice_info.config) and plate 1's G-code. */
+/** What a sliced plate was sliced for: the A1, one plate, and its one filament type (Metadata/slice_info.config). */
 export function slicedPlateMaterial(content: Buffer): string {
   const info = readZipText(content, /^Metadata\/slice_info\.config$/);
   if (info === undefined) throw new Error('The file is not a sliced plate (no Metadata/slice_info.config).');
-  if (!/<metadata\s+key="index"\s+value="1"\s*\/>/.test(info))
-    throw new Error('The sliced file has no plate 1 to print.');
+  const model = /<metadata\s+key="printer_model_id"\s+value="([^"]*)"/.exec(info)?.[1];
+  if (model !== A1_MODEL_ID) throw new Error('The file was not sliced for the A1: nothing was sent.');
+  if ((info.match(/<plate[\s>]/g) ?? []).length !== 1 || !/<metadata\s+key="index"\s+value="1"\s*\/>/.test(info))
+    throw new Error('The sliced file must hold exactly one plate, plate 1.');
   const types = [...info.matchAll(/<filament\b[^>]*\btype="([^"]*)"/g)].map((m) => m[1]!.trim().toUpperCase());
   if (types.length !== 1 || !types[0])
     throw new Error(`The plate uses ${types.length} filaments; the external spool holds one.`);
@@ -163,6 +188,10 @@ class MqttReader {
   constructor(stream: Duplex) {
     stream.on('data', (chunk: Buffer) => {
       this.buffer = Buffer.concat([this.buffer, chunk]);
+      if (this.buffer.length > MAX_PACKET_BYTES) {
+        stream.destroy();
+        return;
+      }
       for (;;) {
         let length = 0,
           shift = 0,
@@ -172,6 +201,10 @@ class MqttReader {
           shift += 7;
           if ((this.buffer[at]! & 0x80) === 0) break;
         }
+        if (at >= 5) {
+          stream.destroy();
+          return;
+        }
         if (at >= this.buffer.length || this.buffer.length < at + 1 + length) break;
         this.packets.push({ type: this.buffer[0]!, body: this.buffer.subarray(at + 1, at + 1 + length) });
         this.buffer = this.buffer.subarray(at + 1 + length);
@@ -179,11 +212,15 @@ class MqttReader {
       this.wake?.();
     });
     const end = () => {
-      this.closed = new Error('The printer closed the connection.');
+      this.closed = new Error('The connection to the printer dropped.');
       this.wake?.();
     };
+    stream.on('end', end);
     stream.on('close', end);
     stream.on('error', end);
+  }
+  get open(): boolean {
+    return !this.closed;
   }
   async next(type: number, deadline: number, what: string): Promise<Buffer> {
     for (;;) {
@@ -225,12 +262,14 @@ class FtpReader {
   constructor(stream: Duplex) {
     stream.on('data', (chunk: Buffer) => {
       this.text += chunk.toString('utf8');
+      if (this.text.length > 64 * 1024) stream.destroy();
       this.wake?.();
     });
     const end = () => {
       this.closed = new Error('The printer closed the file connection.');
       this.wake?.();
     };
+    stream.on('end', end);
     stream.on('close', end);
     stream.on('error', end);
   }
@@ -256,9 +295,15 @@ class FtpReader {
   }
 }
 
-async function upload(connect: PrinterConnect, code: string, name: string, content: Buffer): Promise<void> {
-  const deadline = Date.now() + 120_000;
+async function upload(
+  connect: PrinterConnect,
+  code: string,
+  name: string,
+  content: Buffer,
+  deadline: number,
+): Promise<void> {
   const control = await connect(990);
+  let data: Duplex | undefined;
   try {
     const replies = new FtpReader(control);
     const expect = async (codes: number[], step: string) => {
@@ -285,16 +330,27 @@ async function upload(connect: PrinterConnect, code: string, name: string, conte
     const p = /(\d+),(\d+),(\d+),(\d+),(\d+),(\d+)/.exec(pasv.text);
     if (!p) throw new Error('The printer gave no data port.');
     // Only the port is taken from the reply: the data connection goes to the configured printer address.
-    const data = await connect(Number(p[5]) * 256 + Number(p[6]), control);
+    const channel = (data = await connect(Number(p[5]) * 256 + Number(p[6]), control));
     send(`STOR ${name}`);
     await expect([125, 150], 'store');
     await new Promise<void>((done, fail) => {
-      data.once('error', fail);
-      data.end(content, () => done());
+      const timer = setTimeout(
+        () => fail(new Error('The upload to the printer did not finish in time.')),
+        Math.max(0, deadline - Date.now()),
+      );
+      channel.once('error', (error) => {
+        clearTimeout(timer);
+        fail(error);
+      });
+      channel.end(content, () => {
+        clearTimeout(timer);
+        done();
+      });
     });
     await expect([226], 'transfer');
     send('QUIT');
   } finally {
+    data?.destroy();
     control.destroy();
   }
 }
@@ -309,6 +365,7 @@ export async function startLanPrint(
   input: { home: string; gcode3mfPath: string; material: string },
   printer: { config: LanPrinterConfig; accessCode: string; connect: PrinterConnect; confirmMs?: number },
 ): Promise<LanPrintResult> {
+  const t0 = Date.now();
   const plate = readPlate(input.home, input.gcode3mfPath);
   const material = slicedPlateMaterial(plate.content);
   const asked = input.material.trim().toUpperCase();
@@ -336,20 +393,31 @@ export async function startLanPrint(
     publish({ pushing: { sequence_id: '1', command: 'pushall' } });
     const deadline = Date.now() + 15_000;
     let state: string | undefined;
-    let loaded: string | undefined;
+    let loaded = '';
+    // The full report answers pushall; a partial update without the external spool is not enough.
     while (state === undefined) {
       const report = await reader.report(deadline);
-      if (typeof report.gcode_state === 'string') {
-        state = report.gcode_state.toUpperCase();
-        const tray = report.vt_tray as Record<string, unknown> | undefined;
-        loaded = typeof tray?.tray_type === 'string' ? tray.tray_type.trim().toUpperCase() : '';
+      const tray = report.vt_tray as Record<string, unknown> | undefined;
+      if (typeof report.gcode_state === 'string' && tray && typeof tray === 'object') {
+        state = word(report.gcode_state);
+        loaded = typeof tray.tray_type === 'string' ? word(tray.tray_type.trim()) : '';
       }
     }
     if (!STARTABLE.has(state)) throw new Error(`The printer is busy (${state}): nothing was sent.`);
     if (!loaded) throw new Error('The printer reports no filament on the external spool: nothing was sent.');
     if (loaded !== material)
       throw new Error(`The external spool holds ${loaded}, the plate needs ${material}: nothing was sent.`);
-    await upload(printer.connect, printer.accessCode, name, plate.content);
+    // MQTT keep-alive while the file goes up, so the broker keeps the connection for the start command.
+    const ping = setInterval(() => mqtt.write(Buffer.from([0xc0, 0])), 20_000);
+    try {
+      await upload(printer.connect, printer.accessCode, name, plate.content, t0 + SEND_BY_MS);
+    } finally {
+      clearInterval(ping);
+    }
+    // Past the send-by time the executor may already be recorded as failed: never start then.
+    if (Date.now() > t0 + SEND_BY_MS) throw new Error('The upload took too long; the print was not started.');
+    if (!reader.open)
+      throw new Error('The connection to the printer dropped during the upload; the print was not started.');
     publish({
       print: {
         sequence_id: '2',
@@ -373,11 +441,11 @@ export async function startLanPrint(
       },
     });
     // Sent once. Watching for the start never sends it again.
-    const until = Date.now() + (printer.confirmMs ?? 30_000);
+    const until = Math.min(Date.now() + (printer.confirmMs ?? 30_000), t0 + END_BY_MS);
     try {
       for (;;) {
         const report = await reader.report(until);
-        const now = typeof report.gcode_state === 'string' ? report.gcode_state.toUpperCase() : undefined;
+        const now = typeof report.gcode_state === 'string' ? word(report.gcode_state) : undefined;
         if (now && RUNNING.has(now))
           return {
             sent: true,
