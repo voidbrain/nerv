@@ -4,10 +4,9 @@
   "parent": "B-401",
   "title": "Failing test, then the dashboard's latest brief skips owner notices",
   "goal": "Failing test, then the dashboard's latest brief skips owner notices",
-  "status": "closed",
+  "status": "implemented",
   "acceptance": [
-    "A committed test that fails first: with a daily brief and a later Runtime.notice, the dashboard's latest brief (dashboardHistory, src/store-inbox.ts) is the daily brief, not the notice; then the fix",
-    "2026-12-16, closed (derived closing, F-034-T02): #1763 merged 2026-12-16, on green CI; validation automated"
+    "A committed test that fails first: with a daily brief and a later Runtime.notice, the dashboard's latest brief (dashboardHistory, src/store-inbox.ts) is the daily brief, not the notice; then the fix"
   ],
   "dependsOn": [],
   "resources": [
@@ -28,7 +27,7 @@
     "estimate": "1 h agent",
     "basis": "Estimated 2026-12-15 at agent speed. Not a measurement.",
     "reviewed": "2026-12-15",
-    "agentHours": 0
+    "agentHours": 1
   },
   "category": "code",
   "prs": [

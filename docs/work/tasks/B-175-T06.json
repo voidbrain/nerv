@@ -12,11 +12,10 @@
   ],
   "title": "Stage 2: the owner sets the opt-in with nerv tools grant, and the Tools panel shows it",
   "goal": "The owner can turn the opt-in on and off per granted read tool without editing config.json, and sees which grants have it",
-  "status": "closed",
+  "status": "implemented",
   "acceptance": [
     "nerv tools grant takes the opt-in (read grants only); nerv tools and the dashboard Tools panel mark opted-in grants",
-    "2026-12-15, implemented on branch queue/as-1215 (PR to come, PR freeze): `nerv tools grant SERVER/TOOL --allow-tainted` sets the opt-in (validateTools still refuses it on a non-read or a public url server); granting again without the flag turns it off. `nerv tools` and the dashboard Tools panel mark the grant \"runs after tool results\" (src/tool-listing.ts carries allowTainted from the grant). Guide: docs/guides/memory-and-chat.md. Tests: test/mcp.test.ts (the CLI test: opt in, list, off, refused on an irreversible grant) and test/tool-listing.test.ts (panel marker).",
-    "2026-12-16, closed (derived closing, F-034-T02): #1782 merged 2026-12-16, on green CI; validation automated"
+    "2026-12-15, implemented on branch queue/as-1215 (PR to come, PR freeze): `nerv tools grant SERVER/TOOL --allow-tainted` sets the opt-in (validateTools still refuses it on a non-read or a public url server); granting again without the flag turns it off. `nerv tools` and the dashboard Tools panel mark the grant \"runs after tool results\" (src/tool-listing.ts carries allowTainted from the grant). Guide: docs/guides/memory-and-chat.md. Tests: test/mcp.test.ts (the CLI test: opt in, list, off, refused on an irreversible grant) and test/tool-listing.test.ts (panel marker)."
   ],
   "resources": [
     "src/cli-commands.ts",
