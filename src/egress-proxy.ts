@@ -29,9 +29,17 @@ export interface EgressLookupResult {
   readonly family: number;
 }
 
+/**
+ * Which loopback addresses a destination may reach: `explicit` (default) only a loopback IP or `localhost` named
+ * in the allowlist; `never` none, for destinations taken from outside data; `any` also a name resolved to loopback,
+ * for tests whose `lookup` maps an invented name to a local fake server.
+ */
+export type EgressLoopback = 'explicit' | 'never' | 'any';
+
 export interface EgressProxyOptions {
   readonly allowedDestinations: readonly string[];
   readonly lookup?: (host: string) => Promise<readonly EgressLookupResult[]>;
+  readonly loopback?: EgressLoopback;
   readonly onDecision?: (decision: EgressDecision) => void;
 }
 
@@ -69,6 +77,7 @@ export async function resolveAndValidateEgressTarget(
   port: number,
   allowlist: readonly EgressDestination[],
   lookup: (host: string) => Promise<readonly EgressLookupResult[]> = defaultLookup,
+  loopback: EgressLoopback = 'explicit',
 ): Promise<ResolvedTarget> {
   const normalized = host.replace(/^\[|\]$/g, '').toLowerCase();
   if (!Number.isInteger(port) || port < 1 || port > 65535) {
@@ -81,8 +90,9 @@ export async function resolveAndValidateEgressTarget(
     return { ok: false, reason: `Destination ${normalized}:${port} is not in Scrolls egressAllow.` };
   }
   const explicitLoopback = isIP(normalized) !== 0 || normalized === 'localhost';
+  const allowLoopback = loopback === 'any' || (loopback === 'explicit' && explicitLoopback);
   if (isIP(normalized) !== 0) {
-    const blocked = isBlockedEgressIp(normalized, true);
+    const blocked = isBlockedEgressIp(normalized, allowLoopback);
     return blocked ? { ok: false, reason: blocked } : { ok: true, ip: normalized, host: normalized, port };
   }
   let addrs: readonly EgressLookupResult[];
@@ -96,7 +106,7 @@ export async function resolveAndValidateEgressTarget(
   }
   if (!addrs.length) return { ok: false, reason: `DNS lookup returned no addresses for ${normalized}.` };
   for (const addr of addrs) {
-    const blocked = isBlockedEgressIp(addr.address, explicitLoopback);
+    const blocked = isBlockedEgressIp(addr.address, allowLoopback);
     if (blocked) {
       return { ok: false, reason: `DNS for ${normalized} resolved to blocked address ${addr.address}: ${blocked}` };
     }
@@ -153,6 +163,7 @@ function denyHttp(res: ServerResponse, reason: string, headerValue = 'destinatio
 export async function startEgressProxy(options: EgressProxyOptions): Promise<EgressProxyHandle> {
   const allowlist = options.allowedDestinations.map(parseEgressDestination);
   const lookup = options.lookup ?? defaultLookup;
+  const loopback = options.loopback ?? 'explicit';
   const sockets = new Set<Socket>();
   // B-378-T04: a token for this run only, in memory: a coding job's code on the same loopback cannot use the proxy.
   const token = randomBytes(32).toString('base64url');
@@ -185,7 +196,7 @@ export async function startEgressProxy(options: EgressProxyOptions): Promise<Egr
       return;
     }
     const port = target.port ? Number(target.port) : 80;
-    const resolved = await resolveAndValidateEgressTarget(target.hostname, port, allowlist, lookup);
+    const resolved = await resolveAndValidateEgressTarget(target.hostname, port, allowlist, lookup, loopback);
     if (!resolved.ok) {
       decide(false, target.hostname, port, resolved.reason);
       denyHttp(res, resolved.reason);
@@ -229,7 +240,13 @@ export async function startEgressProxy(options: EgressProxyOptions): Promise<Egr
               return;
             }
             const rPort = redirectUrl.port ? Number(redirectUrl.port) : redirectUrl.protocol === 'https:' ? 443 : 80;
-            const rCheck = await resolveAndValidateEgressTarget(redirectUrl.hostname, rPort, allowlist, lookup);
+            const rCheck = await resolveAndValidateEgressTarget(
+              redirectUrl.hostname,
+              rPort,
+              allowlist,
+              lookup,
+              loopback,
+            );
             if (!rCheck.ok) {
               upRes.destroy();
               req.unpipe(upstream);
@@ -296,7 +313,7 @@ export async function startEgressProxy(options: EgressProxyOptions): Promise<Egr
         clientSocket.end('HTTP/1.1 400 Bad Request\r\n\r\n');
         return;
       }
-      const resolved = await resolveAndValidateEgressTarget(parsed.host, parsed.port, allowlist, lookup);
+      const resolved = await resolveAndValidateEgressTarget(parsed.host, parsed.port, allowlist, lookup, loopback);
       if (clientSocket.destroyed) return;
       if (!resolved.ok) {
         decide(false, parsed.host, parsed.port, resolved.reason);

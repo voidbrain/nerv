@@ -6,7 +6,12 @@ import { createServer as createNetServer, connect as netConnect, type Server as 
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { readScrolls } from '../src/config.ts';
-import { isBlockedEgressIp, startEgressProxy, type EgressDecision } from '../src/egress-proxy.ts';
+import {
+  isBlockedEgressIp,
+  resolveAndValidateEgressTarget,
+  startEgressProxy,
+  type EgressDecision,
+} from '../src/egress-proxy.ts';
 import { EvaSandboxUnavailableError, runEvaJob } from '../src/eva-runner.ts';
 import { parseEgressDestination, validatePolicy } from '../src/policy.ts';
 
@@ -271,6 +276,25 @@ describe('F-027-T02: Scrolls egress validation and proxy enforcement', () => {
       await redirector.close();
       await denied.close();
     }
+  });
+
+  it('loopback policy: explicit by default, never for data-derived hosts, any only through a test lookup (F-143-T02 review)', async () => {
+    const allow = ['127.0.0.1:8080', 'localhost:8080', '[::1]:8080', 'images.test:8080', 'private.test:8080'].map(
+      parseEgressDestination,
+    );
+    const lookup = async (host: string) => [{ address: host === 'private.test' ? '10.0.0.7' : '127.0.0.1', family: 4 }];
+    // Existing callers keep the explicit-loopback exemption.
+    assert.equal((await resolveAndValidateEgressTarget('127.0.0.1', 8080, allow, lookup)).ok, true);
+    assert.equal((await resolveAndValidateEgressTarget('localhost', 8080, allow, lookup)).ok, true);
+    assert.equal((await resolveAndValidateEgressTarget('images.test', 8080, allow, lookup)).ok, false);
+    // 'never': a destination taken from outside data never reaches loopback, even when named explicitly.
+    for (const host of ['127.0.0.1', 'localhost', '[::1]', 'images.test']) {
+      const r = await resolveAndValidateEgressTarget(host, 8080, allow, lookup, 'never');
+      assert.equal(r.ok, false, `${host} refused`);
+    }
+    // 'any': a test lookup may map a name to loopback; private ranges stay blocked.
+    assert.equal((await resolveAndValidateEgressTarget('images.test', 8080, allow, lookup, 'any')).ok, true);
+    assert.equal((await resolveAndValidateEgressTarget('private.test', 8080, allow, lookup, 'any')).ok, false);
   });
 
   it('blocks DNS rebinding across IPv4, IPv4-mapped IPv6, NAT64, 6to4, and non-canonical IPv6', async () => {

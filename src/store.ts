@@ -1,4 +1,5 @@
 import { QueueStore, type PastQueueBatch, type ServedQueueBatch } from './queue-store.ts';
+import { WeatherForecast } from './weather.ts';
 import { OrderDraftStore, PositionsDraftStore, WorkshopViewStore } from './order-draft.ts';
 import { StepNoteStore } from './step-notes.ts';
 import { ReviewMarkStore } from './review-marks.ts';
@@ -93,6 +94,7 @@ import {
 import { PromptSampleStore } from './prompt-samples.ts';
 import { LISTS_SCHEMA, ListStore } from './lists.ts';
 import { DOCUMENTS_SCHEMA, DocumentStore } from './documents.ts';
+import { OpenverseClient } from './openverse.ts';
 import { PHOTOS_SCHEMA, PhotoStore } from './photos.ts';
 import { createCookingStoreSlice, type CookingStoreSlice } from './packs.ts';
 import { REGISTRY_SCHEMA, Registry } from './kaji.ts';
@@ -220,6 +222,8 @@ export class Store {
   readonly orchestration: OrchestrationStore;
   readonly documents: DocumentStore;
   readonly photos: PhotoStore;
+  /** F-143-T02: web image candidates; T05 wires the search into chat. */
+  readonly openverse = new OpenverseClient();
   private readonly cooking: CookingStoreSlice;
   readonly policySource: string;
   pushFetch: typeof fetch = fetch;
@@ -360,6 +364,8 @@ export class Store {
   browserDriver?: (port: number) => BrowserAdapterDriver;
   /** F-121-T02: the slicer process runner; tests set a fake slicer. */
   slicerExec?: SlicerExecFn;
+  /** F-146-T02: weather.forecast's source (Open-Meteo); tests inject a fake fetch. */
+  weather = new WeatherForecast();
   private desktopControl?: DesktopControl;
   /**
    * F-092-T05: the service's nervous process sets the live control; tests inject a fake. Any other process (a CLI
