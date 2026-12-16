@@ -96,6 +96,14 @@ import {
 import { localClock } from './brief.ts';
 import type { InboxAnswerResult } from './inbox-surfaces.ts';
 import { setModuleOn, type ModuleRow } from './modules.ts';
+import {
+  listQuickCommands,
+  runQuickCommand,
+  saveQuickCommands,
+  UnknownQuickCommand,
+  type QuickCommandView,
+  type QuickRunReply,
+} from './quick-command-run.ts';
 import { regrantChangedTools, type RegrantResult } from './tools-regrant.ts';
 import { connectWithToken } from './mcp-token.ts';
 import { AlertPoller, readGrantedAlerts } from './alert-poller.ts';
@@ -861,6 +869,29 @@ export class Runtime implements StoreApi {
     });
     this.externalCache = undefined;
     return res;
+  }
+  /** F-131-T01: the saved quick commands, each marked available or why not. */
+  quickCommands(): Promise<QuickCommandView[]> {
+    return this.home ? listQuickCommands(this.home, (f) => this.externalTools(f)) : Promise.resolve([]);
+  }
+  saveQuickCommands(list: unknown): Promise<QuickCommandView[]> {
+    if (!this.home) throw new Error('No NERV home: quick commands live in its config.json.');
+    return saveQuickCommands(this.home, list, (f) => this.externalTools(f));
+  }
+  /** F-131-T01: one saved command, by id only, as an owner action through the gate (reads only, never a card). */
+  runQuickCommand(id: string, timeoutMs?: number): Promise<QuickRunReply> {
+    if (!this.home) throw new UnknownQuickCommand('No NERV home: quick commands live in its config.json.');
+    return runQuickCommand(
+      {
+        home: this.home,
+        nervous: this.nervous,
+        toolsProcess: () => this.toolsProcess(),
+        externalTools: (f) => this.externalTools(f),
+        gate: (sortieId, action) => this.gate(sortieId, action),
+      },
+      id,
+      timeoutMs,
+    );
   }
   liveIndex(): Promise<LiveIndexView> {
     return readLiveIndex({ home: this.home, toolsProcess: () => this.toolsProcess() });
