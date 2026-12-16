@@ -275,3 +275,26 @@ test('F-138-T02 review: a flapping credential tells the owner at most once an ho
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test('F-138-T03: doctor names each failing credential and when it last failed, never the value or the reason', () => {
+  const dir = home();
+  const store = new Store(':memory:', undefined, { home: dir });
+  try {
+    const failures = authFailures(
+      join(dir, AUTH_FAILURES_FILE),
+      () => {},
+      () => Date.parse('2026-12-14T10:00:00.000Z'),
+    );
+    failures.failed('telegram', 'HTTP 401 Unauthorized');
+    failures.failed('gmail', 'invalid_grant');
+    failures.succeeded('gmail');
+    const doctor = store.doctor() as { credentialFailures?: Record<string, unknown> };
+    assert.deepEqual(doctor.credentialFailures, {
+      telegram: { failing: true, last: '2026-12-14T10:00:00.000Z' },
+      gmail: { failing: false, last: '2026-12-14T10:00:00.000Z' },
+    });
+  } finally {
+    store.close();
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
