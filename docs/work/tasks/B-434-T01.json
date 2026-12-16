@@ -1,0 +1,37 @@
+{
+  "version": 1,
+  "id": "B-434-T01",
+  "parent": "B-434",
+  "title": "Failing test, then the forecast and the river drop the stopped queues by number, not the last ones",
+  "goal": "Failing test, then the forecast and the river drop the stopped queues by number, not the last ones",
+  "status": "planned",
+  "acceptance": [
+    "The river and the forecast drop the stopped queues themselves: with A and C stopped, Queue B shows with its running batch, and the forecast still counts one running queue; a test across the controls and the river lanes"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "2 h agent",
+    "basis": "Estimated 2026-12-16 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-16",
+    "agentHours": 2
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "workshop-and-planning"
+  ]
+}
