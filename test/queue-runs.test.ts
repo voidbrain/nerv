@@ -23,6 +23,10 @@ import {
   runRowSummary,
   runLine,
   runAbout,
+  changeQueueModel,
+  forecastQueues,
+  queueControls,
+  type RunSettings,
 } from '../src/queue-runs.ts';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -313,5 +317,101 @@ describe('F-181-T30 run about', () => {
       runAbout('Run 2 agents', ['Queue A · claude · A·1, F-001-T04 now', 'Queue B · antigravity']),
       'Run 2 agents: Queue A · claude · A·1, F-001-T04 now; Queue B · antigravity',
     );
+  });
+});
+
+describe('F-185-T24 the queue menu: change the model, pause, resume, stop', () => {
+  const now = AT - 3_600_000;
+  const a = { runner: 'claude' as const, model: 'default', start: 'now' as const };
+  const b = { runner: 'antigravity' as const, model: 'default', start: 'now' as const };
+  const c = { runner: 'codex' as const, model: 'default', start: AT };
+  const settings: RunSettings & { hoursPerDay: number } = { queues: 2, hoursPerDay: 4, runs: [a, b, c] };
+
+  it('changes the model of a queue running now or set for later, keeping every other run', () => {
+    const out = changeQueueModel(settings, 2, 'gemini-4-neon-medium', now);
+    assert.deepEqual(out.runs, [a, { ...b, model: 'gemini-4-neon-medium' }, c]);
+    assert.deepEqual(changeQueueModel(settings, 3, 'gpt-6-luna', now).runs, [a, b, { ...c, model: 'gpt-6-luna' }]);
+  });
+
+  it('refuses a model the queue’s runner does not offer, with the list, and a queue with no run of its own', () => {
+    assert.throws(
+      () => changeQueueModel(settings, 1, 'gpt-6-luna', now),
+      (e: unknown) => e instanceof QueueRunError && e.problem === 'model' && e.values.runner === 'claude',
+    );
+    assert.throws(() => changeQueueModel({ queues: 2 }, 1, 'default', now), /no runner of its own/);
+  });
+
+  // F-185-T24 reworked onto F-164-T93 (owner 2026-12-16, "1800 lowers"): Pause, Resume and Stop are the queue's one
+  // stored control (/api/queues/controls); a stopped queue lowers the queue count the forecast uses, a paused one stays
+  // counted. Requirement changed on purpose: the menu no longer keeps its own `paused` list in the forecast settings.
+  it('a stopped queue lowers the queue count the forecast uses; a paused one stays counted', () => {
+    assert.equal(forecastQueues(3, []), 3);
+    assert.equal(forecastQueues(3, [{ queue: 3, control: 'stopped' }]), 2);
+    assert.equal(forecastQueues(3, [{ queue: 2, control: 'paused' }]), 3);
+    assert.equal(
+      forecastQueues(3, [
+        { queue: 2, control: 'stopped' },
+        { queue: 3, control: 'stopped' },
+      ]),
+      1,
+    );
+    assert.equal(forecastQueues(2, [{ queue: 5, control: 'stopped' }]), 2, 'a queue past the count is not counted');
+  });
+
+  it('says which controls each queue offers, from the stored controls', () => {
+    assert.deepEqual(queueControls(settings, 1, now, []), {
+      later: false,
+      models: runnerModels('claude'),
+      control: null,
+      stop: false,
+    });
+    assert.deepEqual(queueControls(settings, 2, now, [{ queue: 2, control: 'paused' }]), {
+      later: false,
+      models: runnerModels('antigravity'),
+      control: 'paused',
+      stop: true,
+    });
+    // Stopped, it offers Resume and no second Stop; the queue before it is then the last one running and may stop.
+    const stopped = [{ queue: 2, control: 'stopped' as const }];
+    assert.equal(queueControls(settings, 2, now, stopped).control, 'stopped');
+    assert.equal(queueControls(settings, 2, now, stopped).stop, false);
+    assert.equal(queueControls(settings, 1, now, stopped).stop, false, 'the only queue left running never stops');
+    assert.equal(queueControls({ ...settings, queues: 3 }, 2, now, [{ queue: 3, control: 'stopped' }]).stop, true);
+    assert.deepEqual(queueControls(settings, 3, now, []), {
+      later: true,
+      models: runnerModels('codex'),
+      control: null,
+      stop: false,
+    });
+    assert.deepEqual(queueControls({ queues: 2 }, 1, now, []).models, []);
+  });
+
+  it('keeps no paused list in the forecast settings', () => {
+    assert.throws(() => parseForecastSettings({ queues: 2, paused: [1] }), /Forecast settings take/);
+  });
+});
+
+describe('F-185-T26 a queue takes the steps the owner names', () => {
+  const run = { runner: 'claude', model: 'default', start: 'now' };
+  it('keeps the named steps in their order, bare IDs or repo:ID', () => {
+    assert.deepEqual(parseQueueRuns([{ ...run, steps: ['F-191-T15', 'nerv:B-350-T01'] }])[0]!.steps, [
+      'F-191-T15',
+      'nerv:B-350-T01',
+    ]);
+  });
+  it('refuses steps that are not a list of 1 to 20 different step IDs', () => {
+    for (const steps of [
+      [],
+      'F-191-T15',
+      ['F-191'],
+      ['soon'],
+      ['F-191-T15', 'F-191-T15'],
+      Array.from({ length: 21 }, (_, i) => `F-001-T${String(i).padStart(2, '0')}`),
+    ])
+      assert.throws(
+        () => parseQueueRuns([{ ...run, steps }]),
+        (e: unknown) => e instanceof QueueRunError && e.problem === 'steps',
+        JSON.stringify(steps),
+      );
   });
 });
