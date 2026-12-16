@@ -28,10 +28,12 @@
     "Clicking the header's agents strip (F-170-T07) opens a panel: one row per queue (and night run) with its runner and model, the step it is on, its state from F-164-T92 (Running, Waiting, Paused, Stuck with the reason, Idle), time on the step, the last report line (as herdr shows it, F-174-T05), and its usage against the provider's limit",
     "Each row has Pause, Stop and Resume (F-164-T93); a Stuck row shows its fix",
     "The strip itself shows a warning mark when any queue is Stuck",
-    "Browser test with a fake runner in each state; en and it; axe"
+    "Browser test with a fake runner in each state; en and it; axe",
+    "2026-12-16 (Queue QA6, branch queue/qa6-1216): not started. Each row's last report line is F-174-T05's (\"as herdr shows it\"), which is still planned, so F-174-T05 joins dependsOn. Also found: the queue states of F-164-T92 and F-164-T93 reach no page yet (QueueSupervisor.status() has no caller and no route serves it; GET /api/queues/controls returns only the stored Pause or Stop), so this step also adds that route, joined with the coding jobs for runner, model and start time. The Pause, Stop and Resume buttons overlap F-221-T03 (planned: the same three buttons on the Timeline, Stop confirmed in a bx-dialog, Pause all in the header): build them once, as F-221-T03's, and reuse them here"
   ],
   "dependsOn": [
-    "F-164-T93"
+    "F-164-T93",
+    "F-174-T05"
   ],
   "prs": [
     {
@@ -40,6 +42,10 @@
     {
       "pr": 1451,
       "note": "re-estimate 2026-12-10"
+    },
+    {
+      "pr": 1825,
+      "note": "Queue QA6 2026-12-16"
     }
   ],
   "resources": [

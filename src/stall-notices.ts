@@ -18,6 +18,14 @@ import type { ProjectHealth } from './workshop-health.ts';
 
 export type StallKind = 'idle' | 'no-lander' | 'queue' | 'overdue';
 
+/**
+ * The stall ledger (src/stall-watch.ts). F-191-T18: a replicated coordinator table, so every Store makes it: a new
+ * main promoted from a standby keeps the stalls the old main already said.
+ */
+export const STALL_NOTICES_SCHEMA =
+  'CREATE TABLE IF NOT EXISTS stall_notices(key TEXT PRIMARY KEY, kind TEXT NOT NULL, repo TEXT, ' +
+  'what TEXT NOT NULL, night INTEGER NOT NULL, since TEXT NOT NULL, raised TEXT)';
+
 export interface Stall {
   key: string;
   kind: StallKind;

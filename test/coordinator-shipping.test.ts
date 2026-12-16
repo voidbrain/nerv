@@ -27,6 +27,8 @@ import { pinKajiRoot, readConfig, setBase } from '../src/config.ts';
 import { KajiLink } from '../src/kaji-link.ts';
 import { Registry, baseKey, signRecord, type RegistryBody } from '../src/kaji.ts';
 import { Store } from '../src/store.ts';
+import type { Stall } from '../src/stall-notices.ts';
+import { StallLedger, checkStalls } from '../src/stall-watch.ts';
 
 /*
  * F-016-T20: the standby store kept current while serve runs. Two real data homes, each with its own
@@ -835,6 +837,45 @@ describe('F-016-T21: seed snapshot export runs off serve event loop', () => {
       );
       await assert.rejects(fencedShipper.seed(B), /no longer the active main/);
       assert.equal(sentAfterFence, 0, 'fenced main never sends a seed frame');
+    } finally {
+      await t.close();
+    }
+  });
+});
+
+describe('F-191-T18: a stall said before a coordinator hand-over is not said again by the new main', () => {
+  it('the stall ledger reaches the standby by seed and by batch, so its store, promoted, says neither stall again', async () => {
+    const t = await twoBases();
+    try {
+      const { x, b } = t;
+      const now = new Date('2026-11-24T12:00:00.000Z');
+      const since = '2026-11-24T06:00:00.000Z';
+      const stall = (key: string): Stall => ({ key, kind: 'idle', since, what: ['F-001-T01'] });
+      const said: string[] = [];
+      const check = (ledger: StallLedger, keys: string[]) =>
+        checkStalls({
+          ledger,
+          scan: async () => ({ stalls: keys.map(stall), unread: [] }),
+          notify: async (message: string) => void said.push(message),
+          language: 'en',
+          timeZone: 'Europe/Rome',
+          now,
+        });
+      // On X, the main: one stall said before the seed, a second after it, shipped by the next batch.
+      assert.deepEqual(await check(new StallLedger(x.store.db), ['idle:one']), ['idle:one']);
+      assert.match(await kaji(x.home, x.store, ['standby', B]), /Seeded NERV-02/);
+      assert.deepEqual(await check(new StallLedger(x.store.db), ['idle:one', 'idle:two']), ['idle:two']);
+      await x.lease.shipper(x.link).tick();
+      assert.deepEqual(readStandby(b.home, headOf), headOf(x.store.db));
+      assert.equal(said.length, 2);
+      // kaji promote makes B's standby store its nerv.sqlite: the new main's ledger is that store's.
+      const promoted = new DatabaseSync(join(b.home, STANDBY_DB_FILE));
+      try {
+        assert.deepEqual(await check(new StallLedger(promoted), ['idle:one', 'idle:two']), []);
+      } finally {
+        promoted.close();
+      }
+      assert.equal(said.length, 2, 'neither stall is said again');
     } finally {
       await t.close();
     }

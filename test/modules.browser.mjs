@@ -111,7 +111,7 @@ test(
           await fetch(origin + '/api/session/codes', { method: 'POST', headers: { authorization: 'Bearer ' + token } })
         ).json();
         await page('Page.navigate', { url: origin + '/full#code=' + login.code });
-        await until(`document.querySelectorAll('nerv-modules-panel [data-key]').length === 4`, 30000);
+        await until(`document.querySelectorAll('nerv-modules-panel [data-key]').length === 5`, 30000);
         await until(`!!document.querySelector('nerv-live-index-card [data-testid="li-open-workshop"]')`, 30000);
         await choose(evaluate, SELECT.theme, 'simple');
 

@@ -1,0 +1,45 @@
+{
+  "version": 1,
+  "id": "B-387-T03",
+  "parent": "B-387",
+  "title": "A lane job the cap refuses does not count as a failed job",
+  "goal": "A lane job that passed the lane gate but that the runner refuses (status not_started, the day or lane cap) stops the lane for its cap, not as one of \"two failed jobs in a row\"",
+  "status": "planned",
+  "acceptance": [
+    "src/store.ts laneJobEnded treats a not_started result as ok=false, so two runner refusals in a row stop the lane with \"two failed jobs in a row\" instead of \"its cap is reached\"; a not_started lane job stops the lane with the cap reason (or leaves its step pending), with a test. Found by the F-223-T10 design review, 2026-12-14"
+  ],
+  "dependsOn": [
+    "B-387-T02",
+    "F-223-T10"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-14 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-14",
+    "agentHours": 1
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 1689,
+      "note": "recorded from the F-223-T10 design review"
+    }
+  ],
+  "areas": [
+    "coding-agents"
+  ]
+}

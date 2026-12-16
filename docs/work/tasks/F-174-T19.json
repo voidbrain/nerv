@@ -1,0 +1,53 @@
+{
+  "version": 1,
+  "id": "F-174-T19",
+  "parent": "F-174",
+  "title": "Coding page: schema diagram of a database",
+  "goal": "Coding page: schema diagram of a database",
+  "status": "planned",
+  "acceptance": [
+    "Owner 2026-12-15 in chat, on the Coding page: \"db connect, query, view tables, visual (tables, lines)\"",
+    "Owner 2026-12-15, asked whether \"visual (tables, lines)\" meant a schema diagram or line charts of query results: \"the diagram\". Tables as boxes with their columns, foreign keys as lines, laid out automatically, click a table to browse it; no result charts. Bricks first (diagram part); browser test with axe",
+    "Owner 2026-12-15: \"also foreign keys, pk\": each box marks its primary key columns and foreign key columns; each foreign key draws a line from its column to the referenced primary key, with its name on hover"
+  ],
+  "dependsOn": [
+    "F-174-T18"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "large",
+    "estimate": "4 h agent",
+    "basis": "Estimated 2026-12-15 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-15",
+    "agentHours": 5
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 1774,
+      "note": "recorded"
+    }
+  ],
+  "areas": [
+    "coding-agents"
+  ],
+  "relates": [
+    {
+      "step": "F-174-T17",
+      "kind": "distinct",
+      "why": "F-174-T17 designs the whole database panel (connect, query, browse, diagram); F-174-T19 builds only its schema diagram from that design"
+    }
+  ]
+}

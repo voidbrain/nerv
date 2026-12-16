@@ -291,7 +291,18 @@ export class StoreSorties {
         }
       }
     }
+    // F-223-T09 (owner, 2026-12-14, "a for now, Telegram"): a lane turns on only by a tap in Telegram. A shell with the
+    // admin token can mint a dashboard session, so the dashboard, the CLI and the admin API may reject, never approve.
+    const laneCard = this.host.db
+      .prepare(
+        "SELECT x.args FROM approvals a JOIN actions x ON x.id=a.action_id WHERE a.id=? AND x.tool='lane.approve'",
+      )
+      .get(id) as { args: string } | undefined;
+    if (laneCard && decision !== 'reject' && source !== 'telegram')
+      throw new Error('A lane turns on only by a tap in Telegram; here it can only be rejected.');
     const applied = this.host.ledger.decide(id, decision, source);
+    if (laneCard && applied.decision === 'reject')
+      this.host.store.lanes.reject(String((JSON.parse(laneCard.args) as { laneId?: unknown }).laneId ?? ''));
     const action = applied.grantId ? this.host.ledger.grantAction(applied.grantId) : undefined;
     if (applied.grantId && action && !action.used && hasExecutor(action.tool)) {
       const outcome = this.run(action.sortieId, action.actionId, applied.grantId, action.tool, action.args, {

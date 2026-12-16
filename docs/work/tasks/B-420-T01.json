@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "id": "B-420-T01",
+  "parent": "B-420",
+  "title": "Failing test: a budget with headroom for Misato's full system message; then fit it",
+  "goal": "Failing test: a budget with headroom for Misato's full system message; then fit it",
+  "status": "planned",
+  "acceptance": [
+    "A Misato ask with every tool doc has headroom for new tools (a budget test with a stated margin), through shorter tool lines, offering only enabled packs' tools, or a raised limit on both sides of the remote inference contract."
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "3 h agent",
+    "basis": "Estimated 2026-12-15 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-15",
+    "agentHours": 3
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 1764,
+      "note": "recorded"
+    }
+  ],
+  "areas": [
+    "models-and-pilots"
+  ]
+}

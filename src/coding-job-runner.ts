@@ -32,6 +32,20 @@ export interface CodingJobStart {
   prompt: string;
   model?: string;
   stepId?: string;
+  /** F-223-T03: the lane that covered this start, and the commit its checks were made at (the worktree starts there). */
+  laneId?: string;
+  startRef?: string;
+}
+
+/** F-223-T03: how a job ended, for its lane. */
+export interface CodingJobEnd {
+  runId: string;
+  repoId: string;
+  stepId: string | null;
+  laneId?: string;
+  startRef?: string;
+  result?: CodingJobResult;
+  error?: string;
 }
 
 /** F-224: the `coding.push_pr` card a finished job proposes; the owner's approval still decides the push. */
@@ -43,7 +57,9 @@ export interface CodingPrProposal {
 export interface CodingJobDeps {
   db: DatabaseSync;
   allowlist: () => readonly AllowedCodingRepo[];
-  runnerFor: (agent: CodingJobAgent, model?: string) => CodingJobAgentRunner;
+  runnerFor: (agent: CodingJobAgent, model?: string, laneId?: string) => CodingJobAgentRunner;
+  /** F-223-T03: every end of a job, after its receipt is closed (the lane counts it). */
+  onEnded?: (end: CodingJobEnd) => void;
   /** Writes one line to the owner's inbox. */
   notify: (message: string) => void;
   /** F-090-T12: runs `gh` for the job's PR (tests pass a fake); the owner's login, read and review only. */
@@ -158,6 +174,11 @@ export class CodingJobs {
       if (!(SDK_MODELS as readonly string[]).includes(input.model!))
         throw new Error(`A claude-sdk job runs on Sonnet or Haiku: ${SDK_MODELS.join(' or ')}.`);
     }
+    if (
+      input.laneId !== undefined &&
+      ((input.agent !== 'claude-sdk' && input.agent !== 'opencode') || !input.startRef || !input.stepId)
+    )
+      throw new Error('A lane job runs on claude-sdk or opencode, for a step, from the commit its lane checked.');
     if (input.stepId !== undefined && !STEP_ID.test(input.stepId))
       throw new Error(
         'stepId must be a backlog step id: a letter, a dash, three digits, optionally -T and two digits.',
@@ -282,13 +303,27 @@ export class CodingJobs {
       output.end();
       this.controllers.delete(runId);
     };
+    const end = (outcome: { result?: CodingJobResult; error?: string }) =>
+      this.deps.onEnded?.({
+        runId,
+        repoId: repo.id,
+        stepId: input.stepId ?? null,
+        ...(input.laneId ? { laneId: input.laneId } : {}),
+        ...(input.startRef ? { startRef: input.startRef } : {}),
+        ...outcome,
+      });
     const run = this.routeFor(input.agent, input.model, controller.signal)
       .then((route) =>
         runCodingJobInWorktree(
           { repoId: repo.id, jobId, prompt: input.prompt },
           this.deps.allowlist(),
-          this.deps.runnerFor(input.agent, input.model),
-          { onOutput: (chunk) => output.append(chunk), signal: controller.signal, ...(route ? { route } : {}) },
+          this.deps.runnerFor(input.agent, input.model, input.laneId),
+          {
+            onOutput: (chunk) => output.append(chunk),
+            signal: controller.signal,
+            ...(input.startRef ? { startRef: input.startRef } : {}),
+            ...(route ? { route } : {}),
+          },
         ),
       )
       .then(
@@ -319,17 +354,21 @@ export class CodingJobs {
           if (limited) {
             this.jobs.finish(`coding-${runId}`, 'failed', 'usage limit');
             this.deps.notify(limited);
+            end({ result: res });
             return res;
           }
           this.jobs.finish(
             `coding-${runId}`,
-            res.status === 'completed' ? 'completed' : res.status === 'cancelled' ? 'cancelled' : 'failed',
+            res.status === 'completed' || res.status === 'cancelled' || res.status === 'not_started'
+              ? res.status
+              : 'failed',
             detail,
           );
           if (asked && 'error' in asked) {
             this.deps.notify(
               `Coding job ${runId} (${repo.id}) made a package request NERV cannot read: ${asked.error}.`,
             );
+            end({ result: res });
             return res;
           }
           if (pkg && installed) {
@@ -340,6 +379,7 @@ export class CodingJobs {
                   ? `Coding job ${runId} (${repo.id}) asks for ${id} (${pkg.why}): it needs your approval: ${installed.why}.`
                   : `Coding job ${runId} (${repo.id}) asked for ${id} (${pkg.why}); the install stopped: ${installed.why}.`,
               );
+              end({ result: res });
               return res;
             }
             const basePrompt = input.basePrompt ?? input.prompt;
@@ -353,6 +393,8 @@ export class CodingJobs {
                     `${basePrompt}\n\nNERV installed ${id} for this step: commit ${installed.commit.slice(0, 12)} on ` +
                     'this branch changes package.json and package-lock.json. Run npm ci --offline, then continue the step.',
                   runId: restartId,
+                  // F-223-T03: a lane counts the job's own commits from here, not NERV's install commit.
+                  ...(input.startRef ? { startRef: installed.commit } : {}),
                 },
                 sortieId,
               );
@@ -360,19 +402,28 @@ export class CodingJobs {
               this.deps.notify(
                 `Coding job ${runId} (${repo.id}): ${id} is installed on ${res.branch}, but the job could not restart: ${e instanceof Error ? e.message : String(e)}`,
               );
+              end({ result: res });
               return res;
             }
             this.deps.notify(
               `Coding job ${runId} (${repo.id}) asked for ${id} (${pkg.why}): pre-approved, installed on ${res.branch} and restarted as ${restartId}.`,
             );
+            // F-223-T03 with F-228: the restarted job carries the lane on; its own end is the one the lane counts.
             return res;
           }
-          this.deps.notify(
-            `Coding job ${runId} (${repo.id}, ${input.agent}${input.model ? ' ' + input.model : ''}${input.agent === 'claude-sdk' ? ', API credit' : ''}) ${res.status}: ` +
-              `${res.testResult.passed ? 'agent reports success' : 'agent reports a problem'}; branch ${res.branch}; ` +
-              `${res.spend.tokens} tokens${res.spend.costUsd ? `, $${res.spend.costUsd.toFixed(2)}` : ''}. ${res.testResult.summary.slice(0, 300)}`,
-          );
+          // B-387: a refused job never ran; it does not read as a completed one.
+          if (res.status === 'not_started')
+            this.deps.notify(
+              `Coding job ${runId} (${repo.id}, ${input.agent}) did not start. ${res.testResult.summary}`,
+            );
+          else
+            this.deps.notify(
+              `Coding job ${runId} (${repo.id}, ${input.agent}${input.model ? ' ' + input.model : ''}${input.agent === 'claude-sdk' ? ', API credit' : ''}${input.laneId ? `, lane ${input.laneId}` : ''}) ${res.status}: ` +
+                `${res.testResult.passed ? 'agent reports success' : 'agent reports a problem'}; branch ${res.branch}; ` +
+                `${res.spend.tokens} tokens${res.spend.costUsd ? `, $${res.spend.costUsd.toFixed(2)}` : ''}. ${res.testResult.summary.slice(0, 300)}`,
+            );
           this.proposePr(repo, jobId, input.stepId, res);
+          end({ result: res });
           return res;
         },
         (err: unknown) => {
@@ -382,6 +433,7 @@ export class CodingJobs {
           this.jobEnded(runId, 'failed', why, { cause: classifyRunFailure(input.agent, why).cause });
           this.jobs.finish(`coding-${runId}`, 'failed', why);
           this.deps.notify(`Coding job ${runId} (${repo.id}, ${input.agent}) could not run: ${why.slice(0, 300)}`);
+          end({ error: why });
           return undefined;
         },
       );
