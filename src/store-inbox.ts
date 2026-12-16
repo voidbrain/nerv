@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
+import { withSurface } from './inbox-surfaces.ts';
 import { checkHistory, historyPage, type HistoryPage } from './history.ts';
 import type { Ledger } from './ledger.ts';
 import type { ReminderKind } from './reminder-time.ts';
@@ -60,8 +61,11 @@ export class StoreInbox {
     checkHistory(before, limit);
     return historyPage(
       this.host.db
-        .prepare('SELECT rowid AS sequence,* FROM deliveries WHERE rowid<? ORDER BY rowid DESC LIMIT ?')
-        .all(before || Number.MAX_SAFE_INTEGER, limit + 1) as unknown as InboxEntry[],
+        .prepare(
+          'SELECT d.rowid AS sequence,d.*,s.surface AS surfaceJson,s.answer AS answerJson FROM deliveries d LEFT JOIN inbox_surfaces s ON s.delivery_id=d.id WHERE d.rowid<? ORDER BY d.rowid DESC LIMIT ?',
+        )
+        .all(before || Number.MAX_SAFE_INTEGER, limit + 1)
+        .map((row) => withSurface(row as { surfaceJson: string | null; answerJson: string | null })) as InboxEntry[],
       limit,
     );
   }
@@ -188,8 +192,10 @@ export class StoreInbox {
       }
       const rows = this.host.db
         .prepare(
-          `SELECT d.rowid AS sequence,d.id,d.message,d.created,d.kind,a.id AS approvalId,a.expires,a.decision
+          `SELECT d.rowid AS sequence,d.id,d.message,d.created,d.kind,a.id AS approvalId,a.expires,a.decision,
+        s.surface AS surfaceJson,s.answer AS answerJson
         FROM deliveries d LEFT JOIN approval_deliveries n ON n.delivery_id=d.id LEFT JOIN approvals a ON a.id=n.approval_id
+        LEFT JOIN inbox_surfaces s ON s.delivery_id=d.id
         WHERE d.rowid>? ORDER BY d.rowid LIMIT ?`,
         )
         .all(after, limit) as {
@@ -201,10 +207,12 @@ export class StoreInbox {
         approvalId: string | null;
         expires: string | null;
         decision: string | null;
+        surfaceJson: string | null;
+        answerJson: string | null;
       }[];
       const now = new Date().toISOString();
       const items: InboxEntry[] = rows.map(({ approvalId, expires, decision, ...item }) => ({
-        ...item,
+        ...withSurface(item),
         ...(approvalId && expires
           ? { approval: { id: approvalId, expires, pending: decision === null && expires > now } }
           : {}),

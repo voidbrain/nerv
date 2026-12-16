@@ -109,6 +109,8 @@ import { AUTH_FAILURES_FILE, authFailures, authFailureSummary, type AuthFailures
 import { StorePush } from './store-push.ts';
 import { StoreKajiOutbox } from './store-kaji-outbox.ts';
 import { StoreInbox, type BriefOptions } from './store-inbox.ts';
+import type { Surface, SurfaceAnswer } from '@voidbrain/bricks/contract';
+import { INBOX_SURFACES_SCHEMA, InboxSurfaces, inputSurface, type InboxAnswerResult } from './inbox-surfaces.ts';
 import { StoreSorties } from './store-sorties.ts';
 import { attackAlerts } from './attack-alerts.ts';
 export { REMINDER_KINDS, normalizeReminderKind, type ReminderKind } from './reminder-time.ts';
@@ -142,6 +144,9 @@ export interface InboxEntry {
   read_at?: string | null;
   kind: 'reminder' | 'brief' | 'approval' | 'alert' | 'alert_inbox';
   approval?: { id: string; expires: string; pending: boolean };
+  /** F-004-T11: the input surface of a question for the owner, and the owner's validated answer (null until then). */
+  surface?: Surface;
+  answer?: SurfaceAnswer | null;
 }
 export interface InboxPage {
   items: InboxEntry[];
@@ -203,6 +208,7 @@ export class Store {
   readonly watch: Watch;
   readonly memory: Memory;
   readonly deliveryChannels: DeliveryChannels;
+  private readonly inboxSurfaces: InboxSurfaces;
   private readonly alertLedger: StoreAlerts;
   readonly circuits: IncidentCircuitStore;
   private readonly fpv: FpvStoreSlice;
@@ -476,6 +482,9 @@ export class Store {
     this.db.exec(
       'CREATE TABLE IF NOT EXISTS approval_deliveries(approval_id TEXT PRIMARY KEY REFERENCES approvals(id),delivery_id TEXT NOT NULL UNIQUE REFERENCES deliveries(id))',
     );
+    // F-004-T11, additive: an inbox item's input surface and the owner's validated answer.
+    this.db.exec(INBOX_SURFACES_SCHEMA);
+    this.inboxSurfaces = new InboxSurfaces(this.db);
     // F-004-T05: Web push subscription storage and VAPID keypair
     this.db.exec(
       `CREATE TABLE IF NOT EXISTS push_subscriptions(endpoint TEXT PRIMARY KEY, p256dh TEXT NOT NULL, auth TEXT NOT NULL, created TEXT NOT NULL, user_agent TEXT);
@@ -620,6 +629,24 @@ export class Store {
   /** B-149: the owner read this inbox item in the app; the first read is kept. False for an unknown item. */
   inboxRead(id: string): boolean {
     return this.inboxController.markRead(id);
+  }
+  /**
+   * F-004-T11: a question for the owner in the inbox, with one of bricks' five input surfaces; delivered like a brief
+   * (its message is the text channels show). A surface that is not an input surface, or fails bricks' schema, is refused.
+   */
+  addInboxQuestion(message: string, surface: unknown, now = new Date()): { id: string; created: string } {
+    const checked = inputSurface(surface);
+    return transaction(this.db, () => {
+      const delivery = this.addBrief(message, now);
+      this.inboxSurfaces.attach(delivery.id, checked);
+      return { id: delivery.id, created: delivery.created };
+    });
+  }
+  /** F-004-T11: the owner's answer to an inbox question, checked against its surface; the first answer is kept. */
+  inboxAnswer(id: string, answer: unknown, now = new Date()): InboxAnswerResult {
+    if (typeof id !== 'string' || !/^[A-Za-z0-9_-]{1,64}$/.test(id))
+      return { ok: false, error: 'not-found', reason: 'Not found.' };
+    return transaction(this.db, () => this.inboxSurfaces.answer(id, answer, now));
   }
   /** Bounded dashboard facts; counts are SQL aggregates, never a downloaded full inbox. */
   dashboardHistory(since: string) {
