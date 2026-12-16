@@ -774,8 +774,8 @@ const rawToolDocs: ToolDoc[] = [
   {
     name: 'coding.start_job',
     effect: 'write-local',
-    about: 'Runs a coding agent in a fresh worktree after approval. Never pushes.',
-    args: '{"repoId": string, "agent": "claude"|"claude-sdk"|"codex"|"opencode", "prompt": string, "model"?: string, "stepId"?: step id, "steps"?: [instruction]}',
+    about: 'Runs a coding agent in a new worktree once approved. No push.',
+    args: '{"repoId": string, "agent": "claude"|"claude-sdk"|"codex"|"opencode", "prompt": string, "model"?: string, "stepId"?: step id, "steps"?: [string]}',
   },
   {
     name: 'coding.stop_job',
