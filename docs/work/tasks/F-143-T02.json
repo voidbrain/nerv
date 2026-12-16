@@ -10,7 +10,8 @@
     "Owner decision 2026-11-26 in chat (relayed by the coordinator): \"start with Openverse, stay free\". Web image candidates come from the Openverse API (openly licensed; includes Wikimedia Commons, Flickr, Smithsonian; each result carries license, license_url and attribution). No paid provider: Brave and others are out of scope unless the owner revisits; Google Custom Search shuts down 2027-01-01 and Bing image search is retired, so neither is an option.",
     "A failing test comes first, against a fake Openverse server (invented results): search by query returns up to 8 candidates with id, thumbnail, source URL, license, license_url, creator and attribution text; results without a licence or attribution are dropped",
     "Licence filter: only licences that allow reuse (Openverse license_type commercial/modification as decided in F-143-T01); rate-limit handling: 429 and Retry-After respected, anonymous quota by default, an optional Openverse client key only in private configuration, never in Git",
-    "All requests go through the egress proxy; thumbnails go to a short-lived cache served same-origin; the full image is downloaded only by an explicit call after acceptance (5 MiB, magic-byte type), never during search; results and captions are tainted data"
+    "All requests go through the egress proxy; thumbnails go to a short-lived cache served same-origin; the full image is downloaded only by an explicit call after acceptance (5 MiB, magic-byte type), never during search; results and captions are tainted data",
+    "Owner 2026-12-16 07:30 in chat: \"f-143 ok\" — both open questions answered yes: \"no derivatives\" licences are allowed (the image is attached unchanged), and Openverse is used without an account or key. Matches what #1766 merged."
   ],
   "dependsOn": [
     "F-143-T01"
