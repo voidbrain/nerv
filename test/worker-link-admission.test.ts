@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { signedHeaders } from '../src/kaji-auth.ts';
-import { fixture, item, keys, rawReady, until } from './fixtures/worker-link.ts';
+import { fixture, item, keys, rawReady, until, wait } from './fixtures/worker-link.ts';
 test(
   'F-014: invalid version and forbidden worker RPC never reach the destination gate',
   { timeout: 30000 },
@@ -264,7 +264,8 @@ test(
       f.ra.startOutbox(
         async (base, i, dispatching) => {
           await dispatching();
-          return { reached: true, result: await f.main.run(base, i, 5000) };
+          // B-262: the delivery's budget covers the gate's hold; serve gives it MODEL_TIMEOUT_MS * 2 (src/cli.ts).
+          return { reached: true, result: await f.main.run(base, i, 20000) };
         },
         30,
         (base, id, reason) => f.main.cancel(base, id, reason),
@@ -277,6 +278,9 @@ test(
           (e) => e.kind === 'kaji.result' && e.payload.outcome === 'uncertain',
         ),
       );
+      // B-262: on a slow Windows runner the stand-down above took over 5 s; the delivery still in flight must outlast
+      // it, or no terminal observation is ever recorded (CI run 49538434262). Held here on every host.
+      await wait(5500);
       release();
       await until(
         async () => (await f.ra.events(proposal.sortieId)).filter((e) => e.kind === 'kaji.result').length >= 2,

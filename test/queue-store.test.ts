@@ -501,3 +501,57 @@ describe('F-181-T31 the past batches for the River', () => {
     }
   });
 });
+
+describe('F-185-T19 the steps skipped twice', () => {
+  it('names a step its queue skipped in two batches in a row, with the later reason, until a later batch takes it', () => {
+    const q = new QueueStore(new DatabaseSync(':memory:'));
+    assert.deepEqual(q.skippedTwice(), []);
+    const close = () => {
+      q.sweep(1, 'skipped', 'nothing landed', at);
+      q.report(1, REPORT, at);
+    };
+    q.freeze(1, steps, at);
+    q.progress(1, steps[0]!, { state: 'skipped', note: 'waits on a design' }, at);
+    q.progress(1, steps[1]!, { state: 'skipped', note: 'flaky test' }, at);
+    close();
+    q.freeze(1, steps, at);
+    q.progress(1, steps[0]!, { state: 'skipped', note: 'needs a decision' }, at);
+    q.progress(1, steps[1]!, { state: 'done', pr: 4 }, at);
+    assert.deepEqual(q.skippedTwice(), [{ queue: 1, batch: 2, step: steps[0], reason: 'needs a decision' }]);
+    close();
+    // Another queue's step skipped once is not named; a later batch that takes the step again clears it.
+    q.freeze(2, ['gamma:F-003-T01'], at);
+    q.progress(2, 'gamma:F-003-T01', { state: 'skipped', note: 'later' }, at);
+    assert.equal(q.skippedTwice().length, 1);
+    q.freeze(1, [steps[0]!], at);
+    assert.deepEqual(q.skippedTwice(), []);
+  });
+
+  it('is served with the batches: GET /api/live-index/queue-batches answers skippedTwice too', async () => {
+    const store = new Store(':memory:');
+    const q = store.queues();
+    q.freeze(1, [steps[0]!], at);
+    q.progress(1, steps[0]!, { state: 'skipped', note: 'waits on a design' }, at);
+    q.sweep(1, 'skipped', 'nothing landed', at);
+    q.report(1, REPORT, at);
+    q.freeze(1, [steps[0]!], at);
+    q.progress(1, steps[0]!, { state: 'skipped', note: 'needs a decision' }, at);
+    const server = makeServer(store, 'k'.repeat(32), { language: 'en', timeZone: 'Europe/Rome' });
+    await new Promise((done) => server.listen(0, '127.0.0.1', () => done(undefined)));
+    try {
+      const { port } = server.address() as import('node:net').AddressInfo;
+      const r = await fetch(`http://127.0.0.1:${port}/api/live-index/queue-batches`, {
+        headers: { authorization: 'Bearer ' + 'k'.repeat(32) },
+      });
+      assert.equal(r.status, 200);
+      const body = (await r.json()) as { skippedTwice: unknown };
+      assert.deepEqual(body.skippedTwice, [{ queue: 1, batch: 2, step: steps[0], reason: 'needs a decision' }]);
+    } finally {
+      await new Promise((done) => {
+        server.close(() => done(undefined));
+        server.closeAllConnections();
+      });
+      store.close();
+    }
+  });
+});

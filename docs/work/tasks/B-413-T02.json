@@ -4,7 +4,7 @@
   "parent": "B-413",
   "title": "Decide and taint errors from outside readers (gmail.*, browser.*, desktop.*)",
   "goal": "An error from an outside reader can carry outside text (a server or page message) and reaches the planner; only results taint today",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Each outside reader's error is decided: it taints the sortie (here and from another base) with a test, or is recorded as carrying no outside text with the reason; test/external-readers.test.ts lists the outcome."
   ],
@@ -34,6 +34,10 @@
     {
       "pr": 1749,
       "note": "recorded"
+    },
+    {
+      "pr": 1763,
+      "note": "implemented (Queue NQ)"
     }
   ],
   "areas": [

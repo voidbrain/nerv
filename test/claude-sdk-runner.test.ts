@@ -324,6 +324,44 @@ describe('F-213-T02: a queue step on the Claude Agent SDK, billed to the API cre
     assert.equal(spend.spentOn('2026-12-13'), 2.25);
   });
 
+  it('B-426: each spend row records when it was written, and a job once the day reaches the cap is refused', async () => {
+    const { deps, spend } = setup({ caps: { jobUsd: 2, dayUsd: 5 }, cost: 2 });
+    const db = (spend as unknown as { db: DatabaseSync }).db;
+    const sdk = fakeSdk(() => success(2));
+    const run = createClaudeSdkRunner({ ...deps, query: sdk.query });
+    const before = new Date().toISOString();
+    for (let i = 0; i < 3; i++) await run('/tmp/wt', 'p', new AbortController().signal);
+    // $2 + $2 + the $1 left of the day, settled at the $2 the proxy counted: the day is past its cap.
+    assert.equal(sdk.calls.length, 3);
+    const out = await run('/tmp/wt', 'p', new AbortController().signal);
+    assert.equal(sdk.calls.length, 3, 'the fourth job never starts');
+    assert.equal(out.testPassed, false);
+    assert.match(out.testSummary, /daily API-credit cap of \$5\.00 is reached \(\$6\.00 spent today\)/);
+    const rows = db.prepare('SELECT at FROM api_credit_spend ORDER BY rowid').all() as { at: string | null }[];
+    assert.equal(rows.length, 3);
+    for (const { at } of rows) {
+      assert.match(String(at), /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/);
+      assert.ok(at! >= before && at! <= new Date().toISOString());
+    }
+  });
+
+  it('B-426: spend rows from before the timestamp still load and count, without a time', () => {
+    const db = new DatabaseSync(':memory:');
+    db.exec(
+      "CREATE TABLE api_credit_spend(day TEXT NOT NULL, usd REAL NOT NULL, counted_usd REAL, settled INTEGER); INSERT INTO api_credit_spend VALUES('2026-12-13', 1, 1, 1)",
+    );
+    const spend = new ApiCreditSpend(db);
+    new ApiCreditSpend(db); // a second open changes nothing
+    spend.add('2026-12-13', 0.5);
+    const rows = db.prepare('SELECT usd, at FROM api_credit_spend ORDER BY rowid').all() as {
+      usd: number;
+      at: string | null;
+    }[];
+    assert.equal(rows[0]!.at, null);
+    assert.match(String(rows[1]!.at), /^\d{4}-\d{2}-\d{2}T/);
+    assert.equal(spend.spentOn('2026-12-13'), 1.5);
+  });
+
   it('two jobs started together share what is left of the day, never both the same', async () => {
     const { deps } = setup({ spent: 4.5 });
     const budgets: number[] = [];

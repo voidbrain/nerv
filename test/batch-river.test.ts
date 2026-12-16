@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import {
   MILESTONE_FEATURE_STEPS,
   riverBlocks,
+  riverCarries,
   riverFind,
   riverPast,
   riverPlan,
@@ -612,8 +613,9 @@ test('F-181-T31: each past batch goes under the landed train that carried most o
     ],
   );
   assert.deepEqual(past[1]!.steps, [
-    { id: 'alpha:F-004-T01', state: 'done' },
-    { id: 'alpha:F-004-T02', state: 'skipped' },
+    // F-185-T19: a skipped step carries its reason (none given here), any other step none.
+    { id: 'alpha:F-004-T01', state: 'done', reason: null },
+    { id: 'alpha:F-004-T02', state: 'skipped', reason: null },
   ]);
   assert.equal(past[0]!.ended, Date.parse('2030-01-07T09:00:00.000Z'));
 });
@@ -698,4 +700,31 @@ test("F-166-T37: Show done off leaves a running batch's done steps out, on keeps
     steps.map((s) => s.id),
   );
   assert.deepEqual(shownSteps([], false), []);
+});
+
+test('F-185-T19: a skipped step links to the next batch of its queue that took it, which says where it came from and why', () => {
+  const b = (id: string, queue: number, batch: number, steps: [string, string, string?][]) => ({
+    id,
+    queue,
+    batch,
+    steps: steps.map(([step, state, note]) => ({ step, state, note: note ?? null })),
+  });
+  const carries = riverCarries([
+    b('q1-p6', 1, 6, [
+      ['alpha:S01', 'done'],
+      ['alpha:S02', 'skipped', 'waits on a design'],
+      ['alpha:S03', 'skipped', 'flaky test'],
+    ]),
+    b('q1-p7', 1, 7, [
+      ['alpha:S02', 'skipped', 'needs a decision'],
+      ['alpha:S04', 'done'],
+    ]),
+    // Queue 2's batch 7 holds S03, but it is another queue's: no link.
+    b('q2-b1', 2, 7, [['alpha:S03', 'open']]),
+    b('q1-b1', 1, 8, [['alpha:S05', 'open']]),
+  ]);
+  assert.deepEqual(Object.fromEntries([...carries].map(([id, m]) => [id, Object.fromEntries(m)])), {
+    'q1-p6': { 'alpha:S02': { to: 'q1-p7' } },
+    'q1-p7': { 'alpha:S02': { from: { batch: 'q1-p6', reason: 'waits on a design' } } },
+  });
 });

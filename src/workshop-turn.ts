@@ -27,6 +27,41 @@ export function yourTurn(nodes: readonly WorkGraphNode[], order: readonly string
   };
 }
 
+/** F-185-T19: a step a queue skipped twice in a row, as GET /api/live-index/queue-batches serves it. */
+export interface SkippedTwiceEntry {
+  queue: number;
+  batch: number;
+  step: string;
+  reason: string | null;
+}
+
+/**
+ * F-185-T19: the open steps a queue skipped twice in a row, which wait on the owner: each once, with its latest skip's
+ * reason, in queue order. A step done since, or not in the graph, is left out.
+ */
+export function skippedTwice(
+  nodes: readonly WorkGraphNode[],
+  entries: readonly SkippedTwiceEntry[],
+  order: readonly string[],
+): { node: WorkGraphNode; reason: string | null }[] {
+  const byId = new Map(nodes.map((n) => [n.id, n]));
+  const pos = new Map(order.map((id, i) => [id, i]));
+  const latest = new Map<string, SkippedTwiceEntry>();
+  for (const e of entries) {
+    const was = latest.get(e.step);
+    if (!was || e.batch > was.batch) latest.set(e.step, e);
+  }
+  return [...latest.values()]
+    .flatMap((e) => {
+      const node = byId.get(e.step);
+      return node && node.state !== 'done' ? [{ node, reason: e.reason }] : [];
+    })
+    .sort(
+      (a, b) =>
+        (pos.get(a.node.id) ?? Infinity) - (pos.get(b.node.id) ?? Infinity) || a.node.id.localeCompare(b.node.id),
+    );
+}
+
 export interface TurnLines {
   /** The unfinished steps the group waits on that are not in it (shown for their line), then the group's steps. */
   cards: WorkGraphNode[];

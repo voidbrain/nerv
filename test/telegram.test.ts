@@ -840,7 +840,7 @@ test('F-056-T02: Telegram /cards sends pending cards with inline buttons and rea
     const dbPath = join(home, 'nerv.sqlite');
     const seed = new Store(dbPath);
     seed.add('Water plants', '2030-01-02T08:00:00.000Z');
-    seed.addBrief('Morning brief ready.');
+    seed.addBrief('Morning brief ready.', new Date(), '2030-01-02');
     const sortie = seed.ledger.openSortie('misato', 'Telegram cards sortie', 'trusted');
     await seed.ledger.propose(sortie, {
       tool: 'memory.remember',

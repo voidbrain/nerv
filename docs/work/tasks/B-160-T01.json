@@ -4,10 +4,11 @@
   "parent": "B-160",
   "title": "Test the untested branches behind the drop",
   "goal": "src/ branch coverage 86 % or more",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "The files with the most uncovered branches get tests of real behaviour",
-    "Baseline raised in the same PR"
+    "Baseline raised in the same PR",
+    "2026-12-15, owner answer \"b\": hold the coverage floor and raise it as files are touched, instead of a test drive back to 86 %. Implemented on branch queue/ci-1215 as a records change: the floor is the committed baseline (docs/agents/coverage.json, src/ branches 83.4 %), held by CI's coverage check (.harness.json coverage.enforce true, drop 2 points); a PR that adds tests for a file it touches raises the baseline in that PR (docs/agents/coverage-guide.md: the page and baseline change only in a PR that changes coverage on purpose). No code or rule changed; the 86 % target and \"Baseline raised in the same PR\" above are superseded by this answer"
   ],
   "dependsOn": [],
   "resources": [
@@ -45,6 +46,10 @@
   "prs": [
     {
       "pr": 1725,
+      "note": "recorded"
+    },
+    {
+      "pr": 1785,
       "note": "recorded"
     },
     {
