@@ -4,12 +4,12 @@
 // meanwhile. Without one lock around every read-modify-write, A's write carries the copy it read and B's key is lost.
 // Invented data only.
 import assert from 'node:assert/strict';
-import { spawn } from 'node:child_process';
-import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { spawn, spawnSync } from 'node:child_process';
+import { existsSync, mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, describe, it } from 'node:test';
-import { initialize } from '../src/config.ts';
+import { initialize, setLanguage } from '../src/config.ts';
 
 const roots: string[] = [];
 after(() => roots.forEach((r) => rmSync(r, { recursive: true, force: true })));
@@ -71,5 +71,73 @@ describe('B-422-T01 config.json saves from two processes', () => {
     const after = JSON.parse(readFileSync(join(home, 'config.json'), 'utf8')) as Record<string, unknown>;
     assert.equal(after.timeZone, 'Asia/Tokyo', "A's key");
     assert.equal(after.language, 'it', "B's key, saved while A was between its read and its write");
+  });
+});
+
+// B-422-T01 review (#1836): the lock left by a process that stopped, the wait's bound, and a crash mid-write.
+describe('B-422-T01 config.json lock and write, after review', () => {
+  const fresh = () => {
+    const home = mkdtempSync(join(tmpdir(), 'nerv-config-lock-'));
+    roots.push(home);
+    initialize(home);
+    return home;
+  };
+  const read = (home: string) => JSON.parse(readFileSync(join(home, 'config.json'), 'utf8')) as Record<string, unknown>;
+  const lock = (home: string) => join(home, 'config.json.lock');
+
+  it('a lock whose process is gone is taken over at once', () => {
+    const home = fresh();
+    const dead = spawnSync(process.execPath, ['-e', '']).pid!;
+    writeFileSync(lock(home), String(dead));
+    const start = Date.now();
+    setLanguage(home, 'it');
+    assert.ok(Date.now() - start < 1000, 'no wait for a dead holder');
+    assert.equal(read(home).language, 'it');
+    assert.equal(existsSync(lock(home)), false);
+  });
+
+  it('a lock older than any save is taken over, even when its process id is in use', () => {
+    const home = fresh();
+    writeFileSync(lock(home), String(process.pid));
+    const old = new Date(Date.now() - 120_000);
+    utimesSync(lock(home), old, old);
+    setLanguage(home, 'it');
+    assert.equal(read(home).language, 'it');
+  });
+
+  it('a live holder makes a save give up after a short wait, writing nothing and leaving its lock', () => {
+    const home = fresh();
+    writeFileSync(lock(home), String(process.pid));
+    const start = Date.now();
+    assert.throws(() => setLanguage(home, 'it'), /another NERV process/);
+    assert.ok(Date.now() - start < 5000, `gave up after ${Date.now() - start} ms`);
+    assert.equal(read(home).language, 'en');
+    assert.equal(readFileSync(lock(home), 'utf8'), String(process.pid), "the holder's lock stays");
+  });
+
+  it('a process that dies in the middle of writing leaves config.json whole, and the next save works', async () => {
+    const home = fresh();
+    const before = readFileSync(join(home, 'config.json'), 'utf8');
+    const crash = `
+import fs from 'node:fs';
+import { syncBuiltinESMExports } from 'node:module';
+const real = fs.writeFileSync;
+fs.writeFileSync = (path, data, ...rest) => {
+  if (String(path).endsWith('config.json')) {
+    real(path, String(data).slice(0, 10), ...rest);
+    process.exit(3);
+  }
+  return real(path, data, ...rest);
+};
+syncBuiltinESMExports();
+const { setTimeZone } = await import(${JSON.stringify(CONFIG)});
+setTimeZone(${JSON.stringify(home)}, 'Asia/Tokyo');
+`;
+    const r = spawnSync(process.execPath, ['--no-warnings', '--input-type=module', '-e', crash]);
+    assert.equal(r.status, 3, String(r.stderr));
+    assert.equal(readFileSync(join(home, 'config.json'), 'utf8'), before, 'config.json as it was');
+    setLanguage(home, 'it');
+    assert.equal(read(home).language, 'it');
+    assert.equal(read(home).timeZone, 'Europe/Rome');
   });
 });
