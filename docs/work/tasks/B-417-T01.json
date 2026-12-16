@@ -4,9 +4,10 @@
   "parent": "B-417",
   "title": "Reproduce the #budget-sub timeout under load, then fix its cause",
   "goal": "Reproduce the #budget-sub timeout under load, then fix its cause",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
-    "The acceptance passes repeatedly under load; what fills #budget-sub and when is known, and the test waits on that event"
+    "The acceptance passes repeatedly under load; what fills #budget-sub and when is known, and the test waits on that event",
+    "2026-12-16, closed (derived closing, F-034-T02): #1788 merged 2026-12-15, on green CI; validation automated"
   ],
   "dependsOn": [],
   "resources": [
@@ -27,7 +28,7 @@
     "estimate": "1 h agent",
     "basis": "Estimated 2026-12-15 at agent speed. Not a measurement.",
     "reviewed": "2026-12-15",
-    "agentHours": 1
+    "agentHours": 0
   },
   "category": "code",
   "prs": [
