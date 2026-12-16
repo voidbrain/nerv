@@ -91,4 +91,23 @@ describe('F-185-T19 the steps skipped twice', () => {
       ],
     );
   });
+
+  it('B-428 leaves out a step already implemented, closed or superseded: nobody has to act on it', () => {
+    const g = readWorkGraphAnswer({
+      version: 1,
+      nodes: [
+        { id: 'alpha:F-003-T01', repo: 'alpha', state: 'available', status: 'implemented' },
+        { id: 'alpha:F-003-T02', repo: 'alpha', state: 'available', status: 'closed' },
+        { id: 'alpha:F-003-T03', repo: 'alpha', state: 'available', status: 'superseded' },
+        { id: 'alpha:F-003-T04', repo: 'alpha', state: 'available', status: 'open' },
+      ],
+      edges: [],
+      repos: [],
+    });
+    const entries = g.nodes.map((n) => ({ queue: 1, batch: 3, step: n.id, reason: 'already implemented' }));
+    assert.deepEqual(
+      skippedTwice(g.nodes, entries, []).map((s) => s.node.id),
+      ['alpha:F-003-T04'],
+    );
+  });
 });
