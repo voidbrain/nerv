@@ -104,7 +104,7 @@ import type { ReminderKind } from './reminder-time.ts';
 import { StoreWatch } from './store-watch.ts';
 import { StoreReminders } from './store-reminders.ts';
 import { failureTracker, FAILURES_FILE } from './failure-tracker.ts';
-import { AUTH_FAILURES_FILE, authFailures, type AuthFailures } from './auth-failures.ts';
+import { AUTH_FAILURES_FILE, authFailures, authFailureSummary, type AuthFailures } from './auth-failures.ts';
 import { StorePush } from './store-push.ts';
 import { StoreKajiOutbox } from './store-kaji-outbox.ts';
 import { StoreInbox, type BriefOptions } from './store-inbox.ts';
@@ -1060,7 +1060,13 @@ export class Store {
   }
   doctor() {
     return {
-      ...(this.home ? { credentials: credentialAges(this.home) } : {}),
+      ...(this.home
+        ? {
+            credentials: credentialAges(this.home),
+            credentialFailures: authFailureSummary(join(this.home, AUTH_FAILURES_FILE)),
+          }
+        : {}),
+      ...this.coordinatorDoctor(),
       instrumentality: this.instrumentality.latest(),
       database: this.db.prepare('PRAGMA quick_check').get(),
       schema: this.db.prepare('PRAGMA user_version').get(),
@@ -1071,6 +1077,19 @@ export class Store {
       policy: { source: this.policySource, ...this.ledger.policy },
       promptSizes: new PromptSampleStore(this.db).summarizeLastDay(),
       ...(this.fpv.fleetError ? { fleet: { error: this.fpv.fleetError } } : {}),
+    };
+  }
+  /** F-188-T01: this base's coordinator epoch and fence and the newest epoch in the registry, where a state exists. */
+  private coordinatorDoctor() {
+    const state = readCoordinatorFencingState(this.db);
+    if (!state) return {};
+    return {
+      coordinator: {
+        epoch: state.coordinatorEpoch,
+        fence: state.coordinatorFence,
+        mode: state.replicationMode,
+        newestSeenEpoch: this.coordinatorIdentity().maxSeenCoordinatorEpoch ?? 0,
+      },
     };
   }
   /**

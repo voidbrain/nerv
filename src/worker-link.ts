@@ -50,6 +50,8 @@ interface Settings {
   offers?: () => string[];
   onOffers?: (id: string, offers: string[]) => void;
   linkLoad?: LinkLoadTracker;
+  /** F-172-T05: an upgrade with no signature, a bad one or a replay (what no enrolled base sends by mistake). */
+  onAttack?: (detail: string) => void;
 }
 interface Pending {
   resolve: (value: unknown) => void;
@@ -592,17 +594,28 @@ export class WorkerLink {
     try {
       const { bases, main } = await this.refreshAuthority();
       if (main !== this.settings.id) throw Error('Not coordinator.');
-      const from = verifySigned(
-        request.headers as Record<string, string>,
-        'req',
-        'GET',
-        PATH,
-        '',
-        bases,
-        this.upgradeNonces,
-        undefined,
-        this.settings.trust,
-      );
+      let from: string;
+      try {
+        from = verifySigned(
+          request.headers as Record<string, string>,
+          'req',
+          'GET',
+          PATH,
+          '',
+          bases,
+          this.upgradeNonces,
+          undefined,
+          this.settings.trust,
+        );
+      } catch (e) {
+        const why = e instanceof Error ? e.message : 'invalid';
+        // As the Kaji listener (F-172-T03): an unknown base, a drifting clock or a root rotation is a fault, not an attack.
+        if (why === 'unsigned' || why === 'bad signature' || why === 'replayed')
+          this.settings.onAttack?.(
+            `${String(request.headers['x-kaji-base'] ?? 'no base').slice(0, 40)} ${PATH}: ${why}`,
+          );
+        throw e;
+      }
       if (from === this.settings.id) throw Error('Self connection.');
       if (this.stopped || socket.destroyed) throw Error('Stopped.');
       clearTimeout(deadline);
