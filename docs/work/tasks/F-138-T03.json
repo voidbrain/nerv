@@ -4,10 +4,11 @@
   "parent": "F-138",
   "title": "Dashboard row and guide for credentials",
   "goal": "The dashboard shows the list with ages and failures; the guide says how to rotate each",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Browser test of the row; guide section per credential kind",
-    "2026-12-15, implemented (Queue MN, branch queue/mn-1215): nerv doctor (and /api/doctor) gains credentialFailures from auth-failures.json, per credential only failing and the last failure's time (authFailureSummary in src/auth-failures.ts; no reason, never a value); the Doctor view's Credentials row lists each credential's age in days or 'not set', names a refused one with its day and turns to a warning with a fix hint (en, it). Guide: docs/guides/incidents.md, 'A credential was refused or is old', one row per kind (admin, telegram, cloud, gmail, web-push). Tests, failing first: test/auth-failures.test.ts (F-138-T03, doctor summary) and test/angular.browser.mjs (the row, en and it, inside the doctor-issues check). Not verified: a real refused credential on the live dashboard."
+    "2026-12-15, implemented (Queue MN, branch queue/mn-1215): nerv doctor (and /api/doctor) gains credentialFailures from auth-failures.json, per credential only failing and the last failure's time (authFailureSummary in src/auth-failures.ts; no reason, never a value); the Doctor view's Credentials row lists each credential's age in days or 'not set', names a refused one with its day and turns to a warning with a fix hint (en, it). Guide: docs/guides/incidents.md, 'A credential was refused or is old', one row per kind (admin, telegram, cloud, gmail, web-push). Tests, failing first: test/auth-failures.test.ts (F-138-T03, doctor summary) and test/angular.browser.mjs (the row, en and it, inside the doctor-issues check). Not verified: a real refused credential on the live dashboard.",
+    "2026-12-16, closed (closing sweep, lane SWEEP-NERV): #1817 merged, CI green on the first attempt (flake history read 2026-12-16); its tests on main run in CI: test/angular.browser.mjs, test/auth-failures.test.ts"
   ],
   "dependsOn": [
     "F-138-T02"
@@ -36,7 +37,7 @@
     "estimate": "0.5 h",
     "basis": "Estimated 2026-11-26: one row and one guide section. Not a measurement.",
     "reviewed": "2026-11-26",
-    "agentHours": 0.5,
+    "agentHours": 0,
     "baselineAgentHours": 0.5,
     "estimateAgentHours": 0.5
   },

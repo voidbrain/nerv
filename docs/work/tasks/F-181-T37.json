@@ -7,7 +7,8 @@
   "status": "implemented",
   "acceptance": [
     "Once NERV reconciles to the Harness release with F-145 (its work-items 13.1.1 refuses the mock field as unknown): docs/work/records/F-181.json gains mock {picture: [docs/design/river-v2/mock2-1440.png, docs/design/river-v2/mock2-390.png], source: docs/design/river-v2/mock2.html, approved, by: owner}; approved is the day the owner approved mock2 (second pass F-181-T20 on 2026-12-11, confirmed 2026-12-13 in F-181-T33): check it before writing; check:work passes; the task panel of a River step shows it (F-181-T34)",
-    "2026-12-14, kept implemented (closing sweep): acceptance names an owner, visual, device or live check: mock; manual: needs a live or visual check, or is a sweep/record step with open work"
+    "2026-12-14, kept implemented (closing sweep): acceptance names an owner, visual, device or live check: mock; manual: needs a live or visual check, or is a sweep/record step with open work",
+    "2026-12-16, kept implemented (closing sweep, lane SWEEP-NERV): waits for the NERV reconcile to the Harness release with F-145 (the mock field)"
   ],
   "dependsOn": [
     "F-181-T34",

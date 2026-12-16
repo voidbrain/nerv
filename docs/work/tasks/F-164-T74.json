@@ -4,13 +4,14 @@
   "parent": "F-164",
   "title": "Treemap colours: by project or by first-level area, with a switch",
   "goal": "Read the treemap at a glance",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Owner 2026-12-05 in chat: \"heatmap, maybe can be colored? per project or per internal first level? switch areas and task type?\" (assumption: the Treemap layout; the owner said heatmap)",
     "Boxes are coloured by a switch: Project, Area (the first level inside a project) or Category (the step's task type); a small legend names each colour; colours from the STYLE-GUIDE chart palette tokens, distinguishable in light and dark, never colour alone (the name stays in the box)",
     "Remembered on this device; Italian and English; axe contrast; tests committed failing first",
     "2026-12-05 (queue 1 batch 5): built Project and Area; Category waits for the step category F-164-T22 serves, so it is F-164-T80 (assumption, cheap to undo). Colours are the area palette tokens the cards already use (the style guide names no separate chart palette). NERV-local interim until bricks:F-017-T14 (F-178).",
-    "2026-12-06, kept implemented (verify sweep): its browser test is not in the CI browser suite (evals/suite.json; B-221-T02), so the UI check ran only locally"
+    "2026-12-06, kept implemented (verify sweep): its browser test is not in the CI browser suite (evals/suite.json; B-221-T02), so the UI check ran only locally",
+    "2026-12-16, closed (closing sweep, lane SWEEP-NERV): #1108 merged, CI green on the first attempt (flake history read 2026-12-16); its tests on main run in CI: test/workshop-layouts.test.ts, test/workshop-treemap.browser.mjs"
   ],
   "dependsOn": [],
   "resources": [
@@ -42,7 +43,7 @@
     "estimate": "1.5 h agent",
     "basis": "Estimated 2026-12-05 at agent speed. Not a measurement.",
     "reviewed": "2026-12-05",
-    "agentHours": 1.5,
+    "agentHours": 0,
     "baselineAgentHours": 1.5,
     "estimateAgentHours": 1.5
   },

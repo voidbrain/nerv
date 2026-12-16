@@ -21,13 +21,14 @@
   "parent": "B-256",
   "title": "The Workshop header keeps one line in Italian on Linux at 1440 px; workshop-top joins the CI suite",
   "goal": "Every browser test runs in CI: the eight left out pass and are listed",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Found 2026-12-09 on NERV#1333 (CI browser-extended, Linux): `the Workshop top takes few lines (it)` fails with oneLine false; English passes. Measured locally at 1440 px (macOS fonts): the header children take about 1 290 px of 1 408 in Italian (brand 117, feed 125, status 192, the Dashboard / Vista semplice / Vecchia dashboard links 309, language, theme and mode controls 548), so Linux's wider fonts wrap it. The links and controls joined the header after F-169-T10 set the one-line rule",
     "A test that fails first: workshop-top (it) fails on Linux CI as it is (the evidence above); the fix makes the header fit one line at 1440 px in both languages (a shorter group, or the controls folded), without changing the test's expectation",
     "workshop-top.browser.mjs goes back into a browser group in evals/suite.json and leaves AWAITING_FIX; CI green",
     "2026-12-15, owner answer (Queue N4 asked: the Italian Workshop header is 1486 px in a 1384 px window; one Display menu, or drop which items?): \"fold into one Display menu\" (recorded in the B-256 notes on docs/owner-answers-1214)",
-    "2026-12-15, implemented (Queue NWK, branch queue/nwk-workshop): on the Workshop the language, theme, mode and colour pickers (and CRT under Eva) sit in one Display menu (\"Display\" / \"Aspetto\"), 🧱 Bricks bx-toolbar-overflow mapped to the header and panel tokens, in web/src/dashboard/shell.ts; the dashboard keeps them inline. Test first: workshop-top.browser.mjs joined browser-workshop-a in evals/suite.json and AWAITING_FIX is empty (commit e10c61602, failing on Linux CI as found on NERV#1333); its expectation unchanged. Locally (macOS, Chrome) workshop-top, language-control, workshop-header, workshop-page, workshop-layouts, work-graph and control-theme pass; the Linux run is CI's"
+    "2026-12-15, implemented (Queue NWK, branch queue/nwk-workshop): on the Workshop the language, theme, mode and colour pickers (and CRT under Eva) sit in one Display menu (\"Display\" / \"Aspetto\"), 🧱 Bricks bx-toolbar-overflow mapped to the header and panel tokens, in web/src/dashboard/shell.ts; the dashboard keeps them inline. Test first: workshop-top.browser.mjs joined browser-workshop-a in evals/suite.json and AWAITING_FIX is empty (commit e10c61602, failing on Linux CI as found on NERV#1333); its expectation unchanged. Locally (macOS, Chrome) workshop-top, language-control, workshop-header, workshop-page, workshop-layouts, work-graph and control-theme pass; the Linux run is CI's",
+    "2026-12-16, closed (closing sweep, lane SWEEP-NERV): #1358, #1742 merged, CI green on the first attempt (flake history read 2026-12-16); its tests on main run in CI: test/browser-suite-coverage.test.ts"
   ],
   "dependsOn": [],
   "resources": [
@@ -39,7 +40,7 @@
     "estimate": "1 h agent",
     "basis": "Estimated 2026-12-09 at agent speed: one header layout change and a rerun. Not a measurement.",
     "reviewed": "2026-12-09",
-    "agentHours": 1,
+    "agentHours": 0,
     "baselineAgentHours": 1,
     "estimateAgentHours": 1
   },

@@ -4,9 +4,10 @@
   "parent": "B-387",
   "title": "A refused job leaves no worktree and offers no PR or follow-up actions",
   "goal": "A job the day cap refuses leaves no worktree or branch behind, and its job card offers neither Open the PR nor Ask for changes",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
-    "The cap check runs before the worktree and branch are created (src/coding-job.ts creates them first, so every refusal leaves a coding/<id> worktree); the coding jobs card hides Open the PR and Ask for changes for a not_started job; a test for each. Found by the B-387-T01 design review, 2026-12-14"
+    "The cap check runs before the worktree and branch are created (src/coding-job.ts creates them first, so every refusal leaves a coding/<id> worktree); the coding jobs card hides Open the PR and Ask for changes for a not_started job; a test for each. Found by the B-387-T01 design review, 2026-12-14",
+    "2026-12-16, closed (closing sweep, lane SWEEP-NERV): #1823 merged, CI green on the first attempt (flake history read 2026-12-16); its tests on main run in CI: test/claude-sdk-runner.test.ts, test/coding-job-output.test.ts, test/lanes.test.ts"
   ],
   "dependsOn": [
     "B-387-T01"
@@ -29,7 +30,7 @@
     "estimate": "1 h agent",
     "basis": "Estimated 2026-12-14 at agent speed. Not a measurement.",
     "reviewed": "2026-12-14",
-    "agentHours": 1
+    "agentHours": 0
   },
   "category": "code",
   "prs": [

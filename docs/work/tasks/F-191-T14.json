@@ -4,11 +4,12 @@
   "parent": "F-191",
   "title": "Lander join test with a real train: a temporary git checkout, a train/* push and the train PR against the fake gh",
   "goal": "Lander join test with a real train: a temporary git checkout, a train/* push and the train PR against the fake gh",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "From the design review of #1559 (Queue A batch 50): F-191-T07's join tests run the real tools/merge-when-green.mjs outside a checkout, so it lands one PR at a time; this test builds a real train: a temporary git repository with a bare remote as the checkout in codingRepos, the tool's worktree, the train/<numbers> push and the train PR opened and merged through the fake gh (as 🦺 Harness's tools/test-merge-train.mjs does), and NERV reads each member's row from GitHub after the exit",
     "No change to the lander's behaviour unless the test shows a bug (then a B- record, failing test first)",
-    "2026-12-15 (Queue W2, branch queue/w2-1215, no PR yet: PR freeze), implemented: test/lander-train.test.ts (d23427de6). A temporary checkout with a bare origin stands in for the codingRepos checkout; NERV's Lander runs the real tools/merge-when-green.mjs there for two green PRs (21, 22, mode train, --expect each head): the tool builds train/21-22 in its own worktree, pushes it once to the origin, opens train PR #101 and the fake gh (after 🦺 Harness's tools/test-merge-train.mjs) merges it, moving the origin's main to the train's head and marking the members merged; after the exit NERV reads each member with gh pr view --repo voidbrain/alpha and both rows read merged with exit 0, one notice (\"Lander for alpha landed #21, #22 (exit 0: every PR landed).\"), the tool's worktree removed. The test passed at once: no lander bug shown, so no lander change and no B- record (not a failing-first test, as the step asks only for a test)"
+    "2026-12-15 (Queue W2, branch queue/w2-1215, no PR yet: PR freeze), implemented: test/lander-train.test.ts (d23427de6). A temporary checkout with a bare origin stands in for the codingRepos checkout; NERV's Lander runs the real tools/merge-when-green.mjs there for two green PRs (21, 22, mode train, --expect each head): the tool builds train/21-22 in its own worktree, pushes it once to the origin, opens train PR #101 and the fake gh (after 🦺 Harness's tools/test-merge-train.mjs) merges it, moving the origin's main to the train's head and marking the members merged; after the exit NERV reads each member with gh pr view --repo voidbrain/alpha and both rows read merged with exit 0, one notice (\"Lander for alpha landed #21, #22 (exit 0: every PR landed).\"), the tool's worktree removed. The test passed at once: no lander bug shown, so no lander change and no B- record (not a failing-first test, as the step asks only for a test)",
+    "2026-12-16, closed (closing sweep, lane SWEEP-NERV): #1789 merged, CI green on the first attempt (flake history read 2026-12-16); its tests on main run in CI: test/lander-train.test.ts"
   ],
   "dependsOn": [
     "F-191-T07"
@@ -31,7 +32,7 @@
     "estimate": "1.5 h agent",
     "basis": "Estimated 2026-12-12 at agent speed. Not a measurement.",
     "reviewed": "2026-12-12",
-    "agentHours": 1.5
+    "agentHours": 0
   },
   "category": "code",
   "prs": [
