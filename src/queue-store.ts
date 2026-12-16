@@ -581,12 +581,14 @@ export class QueueStore {
       if (cur.batch > 1)
         for (const s of this.current(other, cur.batch - 1)?.steps ?? []) if (s.state === 'skipped') taken.add(s.step);
     }
-    // B-435: a step done in any batch is in its PR: not work again unless that PR closed without merging.
+    // B-435: a step done in a batch with a PR is in that PR: not work again for a week, unless the PR closed without
+    // merging (a merged PR makes the step implemented, which awaitsVerification leaves out). The index may not list a
+    // queue job's PR yet, so the week bounds the wait; a step marked done with no PR is not held (review of #1872).
     const prOf = new Map(nodes.map((n) => [n.id, n.prs]));
-    for (const { step, pr } of this.db.prepare("SELECT step, pr FROM queue_steps WHERE state = 'done'").all() as {
-      step: string;
-      pr: number | null;
-    }[])
+    const since = new Date(now.getTime() - 7 * 86_400_000).toISOString();
+    for (const { step, pr } of this.db
+      .prepare("SELECT step, pr FROM queue_steps WHERE state = 'done' AND pr IS NOT NULL AND updated >= ?")
+      .all(since) as { step: string; pr: number }[])
       if (!prOf.get(step)?.some((p) => p.number === pr && p.state === 'closed')) taken.add(step);
     // F-170-T15: a step drafted for a night waits for the owner's Confirm, never a day queue's batch.
     for (const { step } of this.db.prepare('SELECT step FROM queue_drafts').all() as { step: string }[])
