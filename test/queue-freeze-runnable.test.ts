@@ -100,6 +100,25 @@ describe('B-435-T01 a freeze takes only steps that can run now', () => {
     assert.deepEqual(frozen(r, 1, reopened.slice(0, 1)), ['a:F-001-T01']);
   });
 
+  it('a step marked done with no PR, or done over a week ago, is work again (review of #1872)', () => {
+    const q = new QueueStore(new DatabaseSync(':memory:'));
+    q.freeze(2, ['a:F-001-T01', 'a:F-001-T02'], at);
+    q.progress(2, 'a:F-001-T01', { state: 'done' }, at);
+    q.progress(2, 'a:F-001-T02', { state: 'done', pr: 8 }, at);
+    settle(q, 2);
+    const nodes = [node('a:F-001-T01', 1), node('a:F-001-T02', 2)];
+    assert.deepEqual(frozen(q, 1, nodes), ['a:F-001-T01']);
+    const later = new Date(at.getTime() + 8 * 86_400_000);
+    const r = new QueueStore(new DatabaseSync(':memory:'));
+    r.freeze(2, ['a:F-001-T02'], at);
+    r.progress(2, 'a:F-001-T02', { state: 'done', pr: 8 }, at);
+    settle(r, 2);
+    assert.deepEqual(
+      r.next(1, nodes, later).batch?.steps.map((s) => s.step),
+      ['a:F-001-T01', 'a:F-001-T02'],
+    );
+  });
+
   it('freezes nothing and says so when no step can run', () => {
     const q = new QueueStore(new DatabaseSync(':memory:'));
     const nodes = [
