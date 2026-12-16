@@ -4,11 +4,10 @@
   "parent": "F-135",
   "title": "A hung main base stops its heartbeat too",
   "goal": "A main base whose process lives but whose event loop or scheduler is stuck stops sending heartbeats, so the watcher sees it",
-  "status": "closed",
+  "status": "implemented",
   "acceptance": [
     "A test blocks the main base's scheduler or brain and shows heartbeats stop within the limit (failing first if they keep going)",
-    "The heartbeat reports liveness of the part that delivers reminders, not only of the socket",
-    "2026-12-16, closed (derived closing, F-034-T02): #1451 merged 2026-12-10 and #1724 merged 2026-12-15, on green CI; validation automated"
+    "The heartbeat reports liveness of the part that delivers reminders, not only of the socket"
   ],
   "dependsOn": [
     "F-135-T02"
@@ -38,7 +37,7 @@
     "estimate": "1.25 h",
     "basis": "Estimated 2026-11-26: one liveness source and one blocked-loop test. Not a measurement. Re-estimated 2026-12-10 from 1.5 h to 1.25 h by the calibration (node tools/work-items.mjs calibrate: 30 steps closed since 2026-11-26, median actual/baseline 0.75): feature build steps of 1.5–2.5 h such as F-166-T21 (0.5x), F-156-T01 (0.57x), F-170-T07 (0.67x) and F-089-T04 (0.75x) took less.",
     "reviewed": "2026-12-10",
-    "agentHours": 0,
+    "agentHours": 1.25,
     "baselineAgentHours": 1.5,
     "estimateAgentHours": 1.25
   },
