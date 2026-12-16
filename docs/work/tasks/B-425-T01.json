@@ -4,11 +4,14 @@
   "parent": "B-425",
   "title": "Show note fragments in the task panel and step recap once record_document serves them",
   "goal": "Show note fragments in the task panel and step recap once record_document serves them",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
-    "The task panel record and the recap next action show the newest note fragment first, from a record_document answer that carries the fragments (a test across record_document's answer and nextActionOf / the panel)."
+    "The task panel record and the recap next action show the newest note fragment first, from a record_document answer that carries the fragments (a test across record_document's answer and nextActionOf / the panel).",
+    "2026-12-16 (Queue QA9, branch queue/qa9-1216): implemented, no NERV code change needed. coordinator:B-032-T01 (closed, #423) has record_document merge a record's note files into its ## Notes, newest first, one \"<date>: <text>\" paragraph each; NERV's panel (readLiveIndexRecord's html) and recap (nextActionOf, the first ## Notes line) already read that text. Test across the answer and the read: test/live-index-record.test.ts \"B-425-T01\" (fake index answering in record_document's merged shape -> tools process -> /api/live-index/record): the newest fragment is the next action and shows before the record's older note; a record without its own ## Notes too. It passed on first run, so no failing-first commit: the test guards the join, not a fix"
   ],
-  "dependsOn": ["coordinator:B-032-T01"],
+  "dependsOn": [
+    "coordinator:B-032-T01"
+  ],
   "resources": [
     "AGENTS.md"
   ],

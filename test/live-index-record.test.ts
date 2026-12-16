@@ -69,6 +69,23 @@ const DOCS: Record<string, unknown> = {
     truncated: false,
     source: source('beta', 'docs/work/records/F-003.md'),
   },
+  // B-425-T01: since harness 14.6.0 a record's notes are files (docs/work/notes/<ID>/); coordinator:B-032-T01's
+  // record_document merges them into ## Notes newest first, one "<date>: <text>" paragraph each (its withNotes).
+  'beta:F-005': {
+    kind: 'record',
+    format: 'markdown',
+    text: '# F-005\n\n## Issue\n\nThe fence leans.\n\n## Notes\n\n2026-12-16: F-005-T02 waits on the varnish. Then paint.\n\n2026-12-12: Older note from the record itself.\n',
+    truncated: false,
+    source: source('beta', 'docs/work/records/F-005.md'),
+  },
+  // A record with no ## Notes of its own: record_document adds the heading before the fragments.
+  'beta:F-006': {
+    kind: 'record',
+    format: 'markdown',
+    text: '# F-006\n\n## Issue\n\nThe bench creaks.\n\n## Notes\n\n2026-12-15: F-006-T01 waits on new bolts.\n',
+    truncated: false,
+    source: source('beta', 'docs/work/records/F-006.md'),
+  },
   'beta:F-002': {
     kind: 'record',
     format: 'markdown',
@@ -304,6 +321,26 @@ describe('F-164-T14 the join: the task panel reads any repository through record
       });
       assert.equal((await get('ref=beta:F-002')).data.nextAction, null);
       assert.equal((await get('ref=beta:F-002-T01')).data.nextAction, null);
+    } finally {
+      await close();
+    }
+  });
+
+  it("B-425-T01: a record's newest note fragment (record_document's merged ## Notes) leads the panel and the recap", async () => {
+    const { get, close } = await setup(true);
+    try {
+      const merged = await get('ref=beta:F-005');
+      assert.deepEqual(merged.data.nextAction, { day: '2026-12-16', text: 'F-005-T02 waits on the varnish.' });
+      const html = String(merged.data.html);
+      assert.ok(html.indexOf('F-005-T02 waits on the varnish') >= 0, 'the fragment shows in the panel');
+      assert.ok(
+        html.indexOf('F-005-T02 waits on the varnish') < html.indexOf('Older note from the record itself'),
+        'newest first',
+      );
+      assert.deepEqual((await get('ref=beta:F-006')).data.nextAction, {
+        day: '2026-12-15',
+        text: 'F-006-T01 waits on new bolts.',
+      });
     } finally {
       await close();
     }
