@@ -62,6 +62,16 @@ describe('F-105: a pull request names itself in the backlog', () => {
     assert.deepEqual(findPrReferences(root, 13), ['docs/work/records/F-002.json']);
   });
 
+  it('Harness 14.6.0 (B-189): finds the PR in a note fragment under docs/work/notes/<ID>/, and not in a misnamed folder', () => {
+    const root = repo({ record: 'no PR here' });
+    mkdirSync(join(root, 'docs/work/notes/F-001'), { recursive: true });
+    writeFileSync(join(root, 'docs/work/notes/F-001/2030-01-02-1200-merged.md'), 'Merged in #12.\n');
+    mkdirSync(join(root, 'docs/work/notes/misc'), { recursive: true });
+    writeFileSync(join(root, 'docs/work/notes/misc/2030-01-02-1200-other.md'), 'Merged in #13.\n');
+    assert.deepEqual(findPrReferences(root, 12), ['docs/work/notes/F-001/2030-01-02-1200-merged.md']);
+    assert.deepEqual(findPrReferences(root, 13), []);
+  });
+
   it('F-190-T01 review: a malformed JSON record is read as text, never parsed, so it cannot crash the check', () => {
     // None of NERV's own readers parses a record's JSON: this check and check-threat-map read it as text or by its
     // name; the harness's work-items check refuses a malformed one.
@@ -80,7 +90,8 @@ describe('F-105: a pull request names itself in the backlog', () => {
     assert.match(missing.stderr, /PR #7 is named in no record/);
     assert.match(
       missing.stderr,
-      /docs\/work\/records\/\*\.md; docs\/work\/tasks\/\*\.json \(prs\); docs\/archive\/reconciliation/,
+      // Harness 14.6.0 (B-189): a record's note fragments are a place too, so the list names them.
+      /docs\/work\/records\/\*\.md; docs\/work\/notes\/<ID>\/\*\.md; docs\/work\/tasks\/\*\.json \(prs\); docs\/archive\/reconciliation/,
     );
     const push = run(repo(), { ref: 'refs/heads/main' });
     assert.equal(push.status, 0);

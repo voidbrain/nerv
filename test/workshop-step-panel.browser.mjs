@@ -4,6 +4,8 @@
 // project icon, name and ID, and resizes by its leading edge (pointer and keys), back to its default width on reopen.
 // In Chrome (run `npm run build` first); Italian and English; axe clean; phone keeps the full-screen panel. Neutral
 // invented data.
+// F-178-T04 (owner choice A in F-208-T02, 2026-12-11): the panel is Bricks' side sheet on the right, full height,
+// resized by its leading edge; it replaced the bottom sheet these checks measured before.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { cpSync, mkdtempSync, rmSync } from 'node:fs';
@@ -45,7 +47,7 @@ for (const [language, handleName, closeLabel] of /** @type {const} */ ([
   ['it', /Ridimensiona il pannello/, 'Chiudi dettaglio'],
 ])) {
   test(
-    `the step panel opens as a resizable bottom sheet with X close and outside click (${language})`,
+    `the step panel opens as a resizable side sheet with X close and outside click (${language})`,
     { timeout: 180000 },
     async () => {
       const root = mkdtempSync(join(tmpdir(), 'nerv-step-panel-web-'));
@@ -99,6 +101,7 @@ for (const [language, handleName, closeLabel] of /** @type {const} */ ([
       await new Promise((done) => server.listen(0, '127.0.0.1', () => done(undefined)));
       const origin = `http://127.0.0.1:${/** @type {import('node:net').AddressInfo} */ (server.address()).port}`;
       const panel = `document.querySelector('[data-testid="wg-detail"]')`;
+      const sheet = `${panel}.closest('dialog')`;
       const open = `document.querySelector('.wg-node[data-node-id="beta:F-010-T01"]').click()`;
       try {
         await browser(async ({ page, evaluate, until, errors }) => {
@@ -149,23 +152,36 @@ for (const [language, handleName, closeLabel] of /** @type {const} */ ([
           assert.deepEqual(await evaluate(AXE_ROWS), NO_FINDINGS, 'axe on the panel');
           assert.deepEqual(await evaluate(textContrast('#wg-panel-title')), [], 'the panel title contrast');
 
-          // Bottom sheet geometry: full width, anchored at the bottom, ~40% of window height.
+          // Side sheet geometry: docked to the right, full height, narrower than the window.
           const geom = await evaluate(`(() => {
-          const r = ${panel}.getBoundingClientRect();
+          const r = ${sheet}.getBoundingClientRect();
           return {
             width: Math.round(r.width),
-            height: Math.round(r.height),
+            top: Math.round(r.top),
+            right: Math.round(r.right),
             bottom: Math.round(r.bottom),
             vw: window.innerWidth,
             vh: window.innerHeight,
           };
         })()`);
-          assert.equal(geom.width, geom.vw, `bottom sheet spans full width (${JSON.stringify(geom)})`);
-          assert.ok(Math.abs(geom.bottom - geom.vh) <= 2, `bottom sheet anchored to bottom (${JSON.stringify(geom)})`);
+          assert.ok(geom.width < geom.vw && geom.width >= 280, `side sheet beside the graph (${JSON.stringify(geom)})`);
+          assert.ok(Math.abs(geom.right - geom.vw) <= 2, `side sheet docked right (${JSON.stringify(geom)})`);
           assert.ok(
-            Math.abs(geom.height - Math.max(200, Math.round(geom.vh * 0.4))) <= 4,
-            `bottom sheet defaults to 40vh (${JSON.stringify(geom)})`,
+            geom.top <= 2 && Math.abs(geom.bottom - geom.vh) <= 2,
+            `side sheet full height (${JSON.stringify(geom)})`,
           );
+
+          // Owner 2026-12-16 ("room"): the page sits beside the open sheet: the top bar, the counts and the graph end
+          // left of the sheet's leading edge, so nothing is under it; the room follows the sheet's resize (below).
+          const beside = `(() => {
+          const left = ${sheet}.getBoundingClientRect().left;
+          return ['.dash-head', '[data-testid="wg-bar"]', '[data-testid="wg-counts"]', '.wg-counts > span', '.wg-view']
+            .map((q) => [q, document.querySelector(q)])
+            .filter(([q, el]) => !el || el.getBoundingClientRect().right > left + 0.5)
+            .map(([q, el]) => q + (el ? ' ends at ' + Math.round(el.getBoundingClientRect().right) : ' missing') + ', sheet at ' + Math.round(left));
+        })()`;
+          await until(`${beside}.length === 0`, 5000).catch(() => undefined);
+          assert.deepEqual(await evaluate(beside), [], 'the page sits beside the open sheet');
 
           // Close button is an X icon at the top right of the header, never wrapping onto a second line.
           const closeInfo = await evaluate(`(() => {
@@ -187,27 +203,27 @@ for (const [language, handleName, closeLabel] of /** @type {const} */ ([
           assert.ok(closeInfo.rightGap <= 20, `close button sits at top right (${JSON.stringify(closeInfo)})`);
           assert.equal(closeInfo.sameRow, true, `close button stays on top row (${JSON.stringify(closeInfo)})`);
 
-          // Resizable by its top edge: a named, focusable horizontal handle; Up arrow and vertical drag grow it; reopening restores 40vh.
-          const height = `Math.round(${panel}.getBoundingClientRect().height)`;
-          const start = await evaluate(height);
-          const handle = `document.querySelector('[data-testid="wg-panel-resize"]')`;
-          assert.equal(await evaluate(`${handle}.getAttribute('aria-orientation')`), 'horizontal');
+          // Resizable by its leading edge: a named, focusable vertical handle; Left arrow and a drag to the left widen it; reopening restores the default width.
+          const width = `Math.round(${sheet}.getBoundingClientRect().width)`;
+          const start = await evaluate(width);
+          const handle = `${sheet}.querySelector('[role="separator"]')`;
+          assert.equal(await evaluate(`${handle}.getAttribute('aria-orientation')`), 'vertical');
           assert.match(await evaluate(`${handle}.getAttribute('aria-label')`), handleName);
           await evaluate(`${handle}.focus()`);
           await page('Input.dispatchKeyEvent', {
             type: 'keyDown',
-            key: 'ArrowUp',
-            code: 'ArrowUp',
-            windowsVirtualKeyCode: 38,
+            key: 'ArrowLeft',
+            code: 'ArrowLeft',
+            windowsVirtualKeyCode: 37,
           });
           await page('Input.dispatchKeyEvent', {
             type: 'keyUp',
-            key: 'ArrowUp',
-            code: 'ArrowUp',
-            windowsVirtualKeyCode: 38,
+            key: 'ArrowLeft',
+            code: 'ArrowLeft',
+            windowsVirtualKeyCode: 37,
           });
-          await until(`${height} > ${start}`, 5000);
-          const keyed = await evaluate(height);
+          await until(`${width} > ${start}`, 5000);
+          const keyed = await evaluate(width);
           const box = await evaluate(
             `(() => { const r = ${handle}.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; })()`,
           );
@@ -218,15 +234,17 @@ for (const [language, handleName, closeLabel] of /** @type {const} */ ([
             button: 'left',
             clickCount: 1,
           });
-          await page('Input.dispatchMouseEvent', { type: 'mouseMoved', x: box.x, y: box.y - 120, button: 'left' });
+          await page('Input.dispatchMouseEvent', { type: 'mouseMoved', x: box.x - 120, y: box.y, button: 'left' });
           await page('Input.dispatchMouseEvent', {
             type: 'mouseReleased',
-            x: box.x,
-            y: box.y - 120,
+            x: box.x - 120,
+            y: box.y,
             button: 'left',
             clickCount: 1,
           });
-          await until(`${height} >= ${keyed + 100}`, 5000);
+          await until(`${width} >= ${keyed + 100}`, 5000);
+          await until(`${beside}.length === 0`, 5000).catch(() => undefined);
+          assert.deepEqual(await evaluate(beside), [], 'the page stays beside the widened sheet');
           assert.equal(
             await evaluate(`${panel}.scrollWidth <= ${panel}.clientWidth`),
             true,
@@ -245,7 +263,7 @@ for (const [language, handleName, closeLabel] of /** @type {const} */ ([
           // Reopening restores default height; Escape closes and returns focus to opener.
           await evaluate(open);
           await until(`!!${panel}`, 5000);
-          assert.equal(await evaluate(height), start, 'reopens at the default height');
+          assert.equal(await evaluate(width), start, 'reopens at the default width');
           await page('Input.dispatchKeyEvent', {
             type: 'keyDown',
             key: 'Escape',
@@ -268,7 +286,7 @@ for (const [language, handleName, closeLabel] of /** @type {const} */ ([
           // Reopen and verify phone keeps the full-screen panel, still without sideways scroll.
           await evaluate(open);
           await until(`!!${panel}`, 5000);
-          const width = `Math.round(${panel}.getBoundingClientRect().width)`;
+          const height = `Math.round(${sheet}.getBoundingClientRect().height)`;
           await page('Emulation.setDeviceMetricsOverride', {
             width: 390,
             height: 844,
@@ -276,6 +294,11 @@ for (const [language, handleName, closeLabel] of /** @type {const} */ ([
             mobile: true,
           });
           await until(`${width} === 390 && ${height} === 844`, 10000);
+          assert.equal(
+            await evaluate(`getComputedStyle(document.querySelector('nerv-dashboard')).marginRight`),
+            '0px',
+            'below 480 px the sheet is full screen and the page keeps its width',
+          );
           assert.equal(
             await evaluate(`${panel}.scrollWidth <= ${panel}.clientWidth`),
             true,
@@ -400,7 +423,9 @@ for (const [language, copiedWord] of /** @type {const} */ ([
 
           // Scrolling the details panel keeps the top bar and X close pinned at the top right.
           const sticky = await evaluate(`(() => {
-          const panel = document.querySelector('[data-testid="wg-detail"]');
+          // The sheet scrolls (F-178-T04: Bricks' side sheet), so the scroller is the panel's nearest scrolling box.
+          let panel = document.querySelector('[data-testid="wg-detail"]');
+          while (panel && panel.scrollHeight <= panel.clientHeight) panel = panel.parentElement;
           panel.scrollTop = 400;
           const pr = panel.getBoundingClientRect();
           const hr = document.querySelector('[data-testid="wg-detail-head"]').getBoundingClientRect();

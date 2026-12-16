@@ -352,14 +352,24 @@ assert(
 );
 // F-077-T05: a record over its size budget (rules.budgets.record, tokens as characters ÷ 4) is a warning: its older
 // evidence belongs in docs/archive/evidence-<year>.md (BACKLOG-RULES, "Record and evidence requirements"). The authored
-// source is measured when the project keeps one (docs/work/records/<ID>.md), else the record's block in the ledger.
+// source is measured when the project keeps one (docs/work/records/<ID>.md, or workItems.records), else the record's
+// block in the ledger.
 const recordBudget = stamp.rules?.budgets?.record ?? 1500;
 for (let i = 0; i < headings.length; i++) {
   const id = headings[i][1];
-  const source = new URL(`../docs/work/records/${id}.md`, import.meta.url);
-  const body = existsSync(source)
-    ? readFileSync(source, 'utf8')
-    : records.slice(headings[i].index, headings[i + 1]?.index ?? records.length);
+  const recordsPath = stamp.workItems?.records ?? 'docs/work/records';
+  const source = new URL(`../${recordsPath}/${id}.md`, import.meta.url);
+  // B-189: a record's note fragments (the notes folder beside the records folder) count toward its size
+  const notes = new URL(`../${recordsPath}/../notes/${id}/`, import.meta.url);
+  const body =
+    (existsSync(source)
+      ? readFileSync(source, 'utf8')
+      : records.slice(headings[i].index, headings[i + 1]?.index ?? records.length)) +
+    (existsSync(notes)
+      ? readdirSync(notes)
+          .map((f) => readFileSync(new URL(f, notes), 'utf8'))
+          .join('')
+      : '');
   const tokens = Math.ceil(body.length / 4);
   if (tokens > recordBudget)
     warnings.push(
@@ -514,6 +524,9 @@ if (mocks.size && existsSync(taskDir))
       );
   }
 assert(!mockProblems.length, mockProblems.join('\n'));
+// B-189-T04: style guide entries (docs/style-guide/entries/) are one list item each and the guide has the line they show
+// at; new.mjs style-guide reads them the same way.
+if (existsSync(resolve(root, 'docs/style-guide/entries'))) (await import('./new.mjs')).styleGuide(root);
 // a workflow command's message escapes %, CR and LF
 const annotate = (text) => text.replace(/%/g, '%25').replace(/\r/g, '%0D').replace(/\n/g, '%0A');
 for (const w of warnings)

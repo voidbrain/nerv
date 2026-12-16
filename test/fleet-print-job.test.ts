@@ -8,15 +8,16 @@ import { execute } from '../src/executors.ts';
 import { parsePrintPartPhrase, sliceLibraryPart, type PrintPartReply } from '../src/print-job.ts';
 import type { BambuHandoffResult, SlicerExecFn } from '../src/slicer.ts';
 import { MISATO_SOURCE, Store } from '../src/store.ts';
+import { asciiStl, boxTriangles, cubeStl, threeMf } from './fixtures/print-meshes.ts';
 
 // Invented models, parts, paths and profiles only: the owner's real list stays in private fleet data.
 const PROFILES = [
   { name: 'Test TPU 0.4', machineProfile: 'test-machine.json', materialProfile: 'test-tpu.json' },
   { name: 'Test PLA 0.4', machineProfile: 'test-machine.json', materialProfile: 'test-pla.json' },
 ];
-const FOOT = 'solid foot\nendsolid foot\n';
-const BANDS = 'PK-test-bands';
-const sha = (text: string) => createHash('sha256').update(text).digest('hex');
+const FOOT = cubeStl('foot');
+const BANDS = threeMf(boxTriangles([0, 0, 0], [30, 10, 2]));
+const sha = (text: string | Buffer) => createHash('sha256').update(text).digest('hex');
 
 interface FakeSlicer {
   exec: SlicerExecFn;
@@ -253,6 +254,47 @@ describe('F-121-T02: print a part by chat, across the join', () => {
       assert.equal(slicer.calls.length, 0);
       const result = sliceLibraryPart(home, request, Buffer.from(FOOT), slicer.exec);
       assert.equal(result.estimate.filamentGrams, 7.5);
+    });
+  });
+});
+
+describe('F-087-T05: the part is checked for the A1 before slicing', () => {
+  // A T: a 10 mm post with a 40 mm slab on top. As modelled the slab's wings overhang; on its front face they do not.
+  const tee = asciiStl('tee', [...boxTriangles([15, 0, 0], [25, 10, 20]), ...boxTriangles([0, 0, 20], [40, 10, 24])]);
+
+  it('a part with a better orientation is sliced turned, and the reply says so in Italian', () => {
+    withPrintFleet((store, home, slicer) => {
+      writeFileSync(join(home, 'prints', 'kite-5', 'foot.stl'), tee);
+      const result = print(store, 'stampa i piedini di Wisp');
+      assert.equal(result.sliced, true, result.reply);
+      assert.deepEqual(result.request!.orientation, { rotateX: 90 });
+      const call = slicer.calls[0]!;
+      assert.deepEqual(call.slice(call.indexOf('--rotate-x'), call.indexOf('--rotate-x') + 2), ['--rotate-x', '90']);
+      assert.match(result.reply, /Lo stampo con la faccia davanti sul piatto; nessuna sporgenza oltre 45°/);
+    });
+  });
+
+  it('a part as modelled is sliced unturned, with the findings in English', () => {
+    withPrintFleet((store, _home, slicer) => {
+      const result = print(store, "print Wisp's feet");
+      assert.equal(result.sliced, true, result.reply);
+      assert.equal(result.request!.orientation, undefined);
+      assert.ok(!slicer.calls[0]!.includes('--rotate-x') && !slicer.calls[0]!.includes('--rotate-y'));
+      assert.match(result.reply, /Printing it as modelled; no overhang past 45°; first layer on 4 cm²\./);
+    });
+  });
+
+  it('a part that will fail stops before the slicer, with the reason', () => {
+    withPrintFleet((store, home, slicer) => {
+      writeFileSync(
+        join(home, 'prints', 'kite-5', 'foot.stl'),
+        asciiStl('fin', boxTriangles([0, 0, 0], [20, 0.3, 10])),
+      );
+      const result = print(store, 'stampa i piedini di Wisp');
+      assert.equal(result.sliced, false);
+      assert.equal(slicer.calls.length, 0);
+      assert.match(result.reply, /Non lo affetto: una parete è spessa 0\.3 mm, meno dell’ugello da 0\.4 mm/);
+      assert.equal(result.handoff, undefined);
     });
   });
 });

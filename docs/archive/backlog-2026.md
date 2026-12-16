@@ -11,7 +11,7 @@ Closed records in this archive, grouped by closing date (Monday–Sunday). Links
 
 | Closing week | Features closed | Bugs closed |
 |---|---:|---:|
-| [2026-12-14 – 2026-12-20](#archive-week-2026-12-14) | 4 | 23 |
+| [2026-12-14 – 2026-12-20](#archive-week-2026-12-14) | 5 | 23 |
 | [2026-12-07 – 2026-12-13](#archive-week-2026-12-07) | 10 | 91 |
 | [2026-11-30 – 2026-12-06](#archive-week-2026-11-30) | 8 | 23 |
 | [2026-11-23 – 2026-11-29](#archive-week-2026-11-23) | 11 | 34 |
@@ -13032,6 +13032,21 @@ Merged evidence: [PR #424](https://github.com/voidbrain/nerv/pull/424) delivered
 
 ## Closed 2026-12-15
 
+### F-132
+
+**A GitHub pilot: trigger and watch GitHub workflows, starting with the coordinator refresh**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P3 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-15: Closed as superseded by the live index: owner decision 2026-12-09 in chat ("superseed"); coordinator#258 retired refresh-views.yml; nothing was built. Branch queue/as-1215.
+
+| | |
+|---|---|
+| **Issue** | Owner request 2026-11-26: GitHub runs scheduled workflows up to about 10 hours late (seen 2026-11-25 across all voidbrain repositories), so the coordinator's hourly dashboard refresh (voidbrain/coordinator, `refresh-views.yml`) is not on time. NERV should refresh it on demand and on its own schedule, as a competence of a GitHub pilot (pilots roster, F-045) rather than a one-off job. Owner decision 2026-11-26 (chat): "Promote the GitHub pilot early", so the hourly coordinator refresh (F-132-T04) can run unattended. |
+| **Reproduce** | Ask NERV to refresh the coordinator overview: no tool can start or watch a GitHub workflow, and the only refresh is GitHub's own late schedule. |
+| **Check** | A governed `github.workflow.dispatch` tool (write-external, needs a grant, allow-list of repository + workflow pairs, first voidbrain/coordinator `refresh-views.yml`) and a read-only Green `github.runs.status` tool, tested against a fake GitHub API; a GitHub pilot entering at the prototype trust stage (watermelon stages, F-025); "Refresh the overview" from chat and a quick-command button (F-131); an hourly job on the main base, on by default with the off switch `github.coordinatorRefresh.enabled`, dispatching only voidbrain/coordinator workflow 429602416 on main unattended under the early promotion; the token in NERV's secret store only; GitHub's own schedule kept as the backup; the owner's check on NERV-01. Gauntlet (F-120-T10): the pilot-routing system case (F-120-T02) and a nerv-planner-v1 pair `coordinator-refresh-it`/`coordinator-refresh-en` ("aggiorna la panoramica" / "refresh the overview": the dispatch tool, a write that reaches the owner's card), added when the tool lands. |
 ### B-372
 
 **Timeline what-if browser test fails on Monday just after midnight**
@@ -13051,6 +13066,7 @@ Merged evidence: [PR #424](https://github.com/voidbrain/nerv/pull/424) delivered
 <details>
 <summary>Next action, estimates and evidence</summary>
 
+**Next action / closure evidence:** Closed 2026-12-15: Closed as superseded by the live index: owner decision 2026-12-09 in chat ("superseed"); coordinator#258 retired refresh-views.yml; nothing was built. Branch queue/as-1215. 2026-12-15 (queue AS, branch `queue/as-1215`): closed as superseded by the live index, the owner's answer of 2026-12-09 in chat ("superseed") to the question below; every step F-132-T01 to F-132-T08 closed with nothing built. A GitHub pilot for another workflow, if ever wanted, is a new record. 2026-12-09 (Queue B, batch 5): F-132-T01 not started, its premise is gone: 🚦 coordinator#258 (F-033-T06) retired `refresh-views.yml` (workflow 429602416 no longer exists; `gh api repos/voidbrain/coordinator/actions/workflows` lists only ci, maintenance, Dependabot and CodeQL) and the file dashboard it refreshed; the live index replaced them. Owner question: (a) close F-132 as superseded by the live index (recommended), or (b) keep a GitHub pilot for another workflow, and which one. Recorded in 𖣂 NERV#1340. 2026-11-26 owner decision (chat): "Promote the GitHub pilot early" ([#802](https://github.com/voidbrain/nerv/pull/802)). F-132-T01's design states it: the GitHub pilot enters at the test stage (eva-01, which admits write-external); unattended it may only dispatch voidbrain/coordinator workflow 429602416 on main from the hourly job and read runs; a chat or quick-command dispatch, any other dispatch, an allow-list change, a wider token scope and promotion to production still need an owner approval card. F-132-T04 rewritten: main/coordinator base only, on by default with the config off switch `github.coordinatorRefresh.enabled`, `POST /repos/voidbrain/coordinator/actions/workflows/429602416/dispatches` with ref main, skip when the latest run is under 50 minutes old or queued or in progress, one inbox entry per failure streak, tests with a fake clock and fake API committed failing first, the token from F-132-T02's private file placed in F-132-T06; 2.5 h (was 2 h). Order: F-132-T01, F-132-T02, F-132-T04, F-132-T06 (T04 waits on T02, no longer on T03; T06 waits on T04). This replaces the constraint below that kept the schedule off until a later promotion. 2026-11-26: planned at the owner's request (planning approved 2026-11-26). Steps: F-132-T01 design (can start now); F-132-T02 the two tools with a fake GitHub API; F-132-T03 the pilot, its grant and the chat request; F-132-T04 the optional hourly job on the main base (NERV-01 until F-016 is done); F-132-T05 the quick-command button, after F-131-T02; F-132-T06 🧑‍🔧 the owner creates the fine-grained token (Actions read and write on voidbrain/coordinator only) and places it; F-132-T07 🧑‍🔧 the owner's check; F-132-T08 the job and token follow the main base on relocation, after F-016-T09. Constraint for the design: a prototype pilot runs at eva-00 and a write-external call needs eva-01 (`src/eva-classes.ts`, `src/pilots.ts`), so until the pilot is promoted each dispatch is owner-approved and the unattended schedule stays off. The token is a private file in the data home like the other credentials (`src/config.ts`), never in git, config.json, logs or the relocation snapshot, and moves with the main base rather than being copied to every base upfront. Related: [F-045](../work/records/archive/backlog-2026.md#f-045), [F-025](../work/records/archive/backlog-2026.md#f-025), [F-021](../work/records/archive/backlog-2026.md#f-021), [F-123](../work/records/F-132.md#f-123), [F-084](../work/records/archive/backlog-2026.md#f-084), [F-091](../work/records/archive/backlog-2026.md#f-091), [F-016](../work/records/F-132.md#f-016), [F-131](../work/records/F-132.md#f-131). Estimates before the JSON migration (F-190-T01): Medium, estimated 2026-11-26: F-132-T01 1 h, F-132-T02 3 h, F-132-T03 2.5 h, F-132-T04 2.5 h (re-estimated 2026-11-26 after the early promotion, was 2 h), F-132-T05 0.5 h, F-132-T08 1.5 h agent; F-132-T06 0.25 h and F-132-T07 0.5 h owner. Not a measurement. Verification: Documentation, 2026-12-15: superseded, nothing to verify (owner decision 2026-12-09). PR / evidence: [#802](https://github.com/voidbrain/nerv/pull/802) (early promotion, F-132-T04 rewrite); Owner request 2026-11-26; opened in [#781](https://github.com/voidbrain/nerv/pull/781)
 **Next action / closure evidence:** Closed 2026-12-15: fix #1612 merged on green CI; B-372-T01 closed in the 2026-12-14 closing sweep (#1679); the pinned-clock test runs in CI. 2026-12-14: opened; first step B-372-T01; fix in PR #1612. 2026-12-14: B-372-T01 implemented. Committed failing first: the test pinned to 2026-12-14T00:26Z timed out on the 'local' wait in en and it (TZ UTC and Europe/Rome). The test now pins the shared clock (test/fixtures/clock.mjs, as B-347-T02), assertions unchanged; passes with the machine clock simulated (node and Chrome) at Mon 14 Dec 00:26Z, Sun 13 Dec 23:30Z, Sat 12 Dec 22:00Z and Wed 16 Dec 03:00Z under TZ UTC, Europe/Rome and America/Los_Angeles (24 of 24). Cause confirmed with src/forecast.ts: with 6 h nights, at Monday 00:26 UTC every night hour goes to the night of 2026-12-13 (Sunday); at Monday 10:00 to the night of 2026-12-14. Not changed here, a design note for the owner: the night running now is drawn on the day it began, so on a Monday from 00:00 to 05:00 the current week view does not show it (it is in last week's Sunday column).
 
 **Estimates:** No remaining effort.
@@ -13060,6 +13076,9 @@ Merged evidence: [PR #424](https://github.com/voidbrain/nerv/pull/424) delivered
 | PR / evidence | — |
 | Components | — |
 | Decisions | — |
+| Opened | 2026-11-26 |
+| Verification | Pending |
+| Reviewed | 2026-11-26 |
 | Opened | 2026-12-14 |
 | Verification | Pending |
 | Reviewed | 2026-12-14 |
