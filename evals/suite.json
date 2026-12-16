@@ -173,14 +173,7 @@
         "test/workshop-layouts.browser.mjs",
         "test/workshop-queues.browser.mjs",
         "test/workshop-macro.browser.mjs",
-        "test/workshop-gap-project.browser.mjs",
-        "test/workshop-gap-table-style.browser.mjs",
-        "test/workshop-summary-findings.browser.mjs",
-        "test/workshop-summary-launch.browser.mjs",
-        "test/workshop-summary-result.browser.mjs",
-        "test/workshop-river-what-if.browser.mjs",
-        "test/workshop-counts.browser.mjs",
-        "test/workshop-dep-status.browser.mjs"
+        "test/workshop-river-what-if.browser.mjs"
       ],
       "families": [
         "workshop-graph",
@@ -411,6 +404,13 @@
     {
       "id": "browser-workshop-h",
       "files": [
+        "test/workshop-gap-project.browser.mjs",
+        "test/workshop-gap-table-style.browser.mjs",
+        "test/workshop-summary-findings.browser.mjs",
+        "test/workshop-summary-launch.browser.mjs",
+        "test/workshop-summary-result.browser.mjs",
+        "test/workshop-counts.browser.mjs",
+        "test/workshop-dep-status.browser.mjs",
         "test/workshop-river.browser.mjs",
         "test/workshop-river-folds.browser.mjs",
         "test/workshop-river-mock.browser.mjs",
@@ -425,6 +425,8 @@
         "test/workshop-turn-skipped.browser.mjs"
       ],
       "families": [
+        "workshop-areas",
+        "workshop-graph",
         "workshop-river",
         "accessibility"
       ],

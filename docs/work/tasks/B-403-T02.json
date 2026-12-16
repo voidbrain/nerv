@@ -1,0 +1,49 @@
+{
+  "version": 1,
+  "id": "B-403-T02",
+  "parent": "B-403",
+  "title": "browser-workshop-a runs past half its budget: move seven suites to group H",
+  "goal": "Group A ends within half its CI time budget",
+  "status": "implemented",
+  "acceptance": [
+    "2026-12-16 (lane DA): browser-workshop-a ran 153-158 s against its 150 s half-budget on #1826, #1830 and #1832 (three PRs in one hour, CI busy); seven summary, gap, count and dependency suites move from A (32 files) to H (12), whose families gain workshop-areas and workshop-graph. Check: the next browser-extended runs of A and H pass on a PR"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.25 h agent",
+    "basis": "Estimated 2026-12-16 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-16",
+    "agentHours": 0.25
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 1834,
+      "note": "split group A"
+    }
+  ],
+  "areas": [
+    "ci-and-tests"
+  ],
+  "relates": [
+    {
+      "step": "B-403-T01",
+      "kind": "distinct",
+      "why": "T01 split group F; T02 splits group A"
+    }
+  ]
+}
