@@ -4,13 +4,13 @@
   "parent": "F-130",
   "title": "Simple view: chat, essentials and a link to the full dashboard",
   "goal": "A second, deliberate layout over the same components as the full dashboard shows only the chat, pending approvals, health at a glance and push on/off, with a link to the full dashboard; it grows from the web/src page (Nodo)",
-  "status": "planned",
+  "status": "closed",
   "acceptance": [
     "The simple view reuses the components of F-130-T02 (health), F-130-T04 (push), F-130-T05 (approvals) and F-130-T08 (chat) and the live data service of F-130-T01; no section logic is copied (later extracted as shared bricks, coordinator:F-012)",
     "It shows the chat, the pending approvals with their decisions, a one-line health state that links to Health, the push on/off toggle, and a link to the full dashboard; the full dashboard links back",
     "Both layouts read the same theme tokens (docs/STYLE-GUIDE.md); the plain style is the default and EVA is an optional theme in either",
     "A test renders both layouts from the same state and checks the simple one shows only its parts; an unchanged poll leaves its DOM in place; it works at phone width",
-    "2026-12-15 (Queue MX, branch queue/mx-1215): skipped, open owner question. Making / the simple view drops the reminder editor, the inbox and push to talk from it, and nowhere else in the workspace has them yet; whether the simple view keeps reminders (F-130-T17) and push to talk is the owner's open question (F-130 record, F-130-T15 note), so it waits for that answer"
+    "2026-12-15 ~22:00, owner in chat answering the T16 question (does the simple view keep reminders, inbox and push to talk?): \"Simple view leave as is for now\". Recorded as: nothing is built now; the simple view gains no reminders, inbox or push to talk, and this step is closed without a build. Assumption (cheap to undo, named in PR): \"as is\" means no change to the simple view now; a new step reopens the layout when the owner asks. F-131-T02 no longer waits on this step: its buttons go in the full dashboard and, when one exists, the simple view"
   ],
   "dependsOn": [
     "F-130-T15",
@@ -47,10 +47,10 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "2 h",
-    "basis": "Estimated 2026-11-25 (owner decision: keep a simple view): a layout and route over existing components, the link both ways and a two-layout test. Not a measurement. Re-estimated 2026-12-10 from 3 h to 2 h by the calibration (node tools/work-items.mjs calibrate: 30 steps closed since 2026-11-26, median actual/baseline 0.75): feature build steps of 3 h or more such as F-005-T15 (0.17x), F-164-T82 (0.5x) and F-164-T41 (0.83x) took less.",
-    "reviewed": "2026-12-10",
-    "agentHours": 2,
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-11-25 (owner decision: keep a simple view): a layout and route over existing components, the link both ways and a two-layout test. Not a measurement. Re-estimated 2026-12-10 from 3 h to 2 h by the calibration (node tools/work-items.mjs calibrate: 30 steps closed since 2026-11-26, median actual/baseline 0.75): feature build steps of 3 h or more such as F-005-T15 (0.17x), F-164-T82 (0.5x) and F-164-T41 (0.83x) took less. Closed 2026-12-15 by owner decision (\"Simple view leave as is for now\"), not built. No actual: nothing was built.",
+    "reviewed": "2026-12-15",
+    "agentHours": 0,
     "baselineAgentHours": 3,
     "estimateAgentHours": 2
   },
@@ -64,8 +64,8 @@
       "note": "re-estimate 2026-12-10"
     },
     {
-      "pr": 1767,
-      "note": "recorded"
+      "pr": 1802,
+      "note": "owner answer 2026-12-15"
     }
   ]
 }
