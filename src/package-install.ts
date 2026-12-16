@@ -59,6 +59,11 @@ function withoutDep(pkg: Record<string, unknown>, name: string): Record<string, 
   return out;
 }
 
+/** F-228-T07: a workspace folder inside the repository: no empty, . or .. segment. */
+function safeWorkspacePath(path: string): boolean {
+  return path.split('/').every((s) => s !== '' && s !== '.' && s !== '..');
+}
+
 /** `workspaces` as one regular expression per folder pattern; undefined for anything but plain folders and `*`. */
 function workspacePatterns(value: unknown): RegExp[] | undefined {
   const list = Array.isArray(value) ? value : (value as { packages?: unknown } | null)?.packages;
@@ -68,12 +73,14 @@ function workspacePatterns(value: unknown): RegExp[] | undefined {
     if (typeof p !== 'string' || !/^(\.\/)?[A-Za-z0-9_.@*-]+(\/[A-Za-z0-9_.@*-]+)*\/?$/.test(p) || p.includes('**'))
       return undefined;
     const clean = p.replace(/^\.\//, '').replace(/\/$/, '');
+    // A . or .. segment could name a folder outside the repository; only git's own path check would stop it.
+    if (!safeWorkspacePath(clean)) return undefined;
     out.push(
       new RegExp(
         '^' +
           clean
             .split('*')
-            .map((s) => s.replace(/[.]/g, '\\.'))
+            .map((s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
             .join('[^/]+') +
           '$',
       ),
@@ -165,7 +172,7 @@ export async function installApprovedPackage(input: InstallInput): Promise<Insta
       return { ok: false, why: 'package.json workspaces: only a list of folders, each with at most * segments' };
     const lockPaths = Object.keys((JSON.parse(before['package-lock.json']!) as { packages: object }).packages);
     for (const dir of lockPaths.filter((p) => p !== '' && !p.includes('node_modules/'))) {
-      if (!patterns.some((re) => re.test(dir)))
+      if (!safeWorkspacePath(dir) || !patterns.some((re) => re.test(dir)))
         return { ok: false, why: `the lockfile has a workspace ${dir} that package.json does not name` };
       try {
         members[`${dir}/package.json`] = show(`${dir}/package.json`);

@@ -309,7 +309,8 @@ describe('F-228-T04 install outside the sandbox', { skip }, () => {
           'packages/a': { name: 'member-a', version: '1.0.0' },
           ...extra,
         },
-        { workspaces: ['packages/*'] },
+        // The root package.json has install scripts (jobRepo), so npm's own lockfile marks its root hasInstallScript.
+        { hasInstallScript: true, workspaces: ['packages/*'] },
       );
     const wsRepo = (member: object = { name: 'member-a', version: '1.0.0' }, lock = wsLock()) => {
       const r = jobRepo({ workspaces: ['packages/*'] }, lock);
@@ -355,6 +356,16 @@ describe('F-228-T04 install outside the sandbox', { skip }, () => {
       assert.match(JSON.stringify(await run(bad)), /packages\/a\/package\.json names/);
       const stray = wsRepo(undefined, wsLock({ 'elsewhere/b': { name: 'b', version: '1.0.0' } }));
       assert.match(JSON.stringify(await run(stray)), /elsewhere\/b/);
+    });
+
+    it('refuses a workspace path with a . or .. segment, in package.json or in the lockfile', async () => {
+      const r = jobRepo(
+        { workspaces: ['../r'] },
+        lockOf('sample', {}, { hasInstallScript: true, workspaces: ['../r'] }),
+      );
+      assert.match(JSON.stringify(await run({ ...r, ...worktree(r.repo, r.root) })), /workspaces/);
+      const dotted = wsRepo(undefined, wsLock({ 'packages/..': { name: 'up', version: '1.0.0' } }));
+      assert.match(JSON.stringify(await run(dotted)), /packages\/\.\./);
     });
   });
 
