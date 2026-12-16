@@ -44,5 +44,11 @@
       "kind": "distinct",
       "why": "F-087-T08 starts one print; F-087-T07 watches it and reports the end"
     }
+  ],
+  "prs": [
+    {
+      "pr": 1839,
+      "note": "recorded"
+    }
   ]
 }

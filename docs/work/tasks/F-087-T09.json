@@ -35,5 +35,11 @@
     "basis": "Estimated 2026-12-16 at agent speed; the camera protocol is unconfirmed. Not a measurement.",
     "reviewed": "2026-12-16",
     "agentHours": 2
-  }
+  },
+  "prs": [
+    {
+      "pr": 1839,
+      "note": "recorded"
+    }
+  ]
 }

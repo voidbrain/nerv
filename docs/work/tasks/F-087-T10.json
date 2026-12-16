@@ -38,5 +38,11 @@
     "agentHours": 0,
     "ownerHours": 0.75,
     "ownerKind": "procedure"
-  }
+  },
+  "prs": [
+    {
+      "pr": 1839,
+      "note": "recorded"
+    }
+  ]
 }
