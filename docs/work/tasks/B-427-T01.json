@@ -31,7 +31,12 @@
     "agentHours": 3
   },
   "category": "code",
-  "prs": [],
+  "prs": [
+    {
+      "pr": 1857,
+      "note": "queue B job PR"
+    }
+  ],
   "areas": [
     "old-dashboard-migration"
   ]
