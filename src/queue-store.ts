@@ -575,7 +575,7 @@ export class QueueStore {
     // B-435: another queue's current batch holds its open and skipped steps, and a step it skipped in the batch before
     // waits as its note said (its done steps follow the rule below).
     for (const other of this.batches().keys()) {
-      if (other === queue) continue;
+      if (other === queue || this.control(other) === 'stopped') continue; // a stopped queue holds nothing
       const cur = this.current(other)!;
       for (const s of cur.steps) if (s.state !== 'done') taken.add(s.step);
       if (cur.batch > 1)
