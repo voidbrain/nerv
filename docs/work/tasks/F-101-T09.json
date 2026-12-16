@@ -9,7 +9,8 @@
     "The reminders of src/battery-storage-reminders.ts keep their timing (21:00 the same day, after 5 days, then daily) and wording; FPVBuddy raises them as alerts and NERV delivers them through the alert contract built for Grover (F-122), or this record names exactly which side schedules them and why",
     "Delivery is once per alert, survives a NERV restart without duplicates, and a cleared alert stops the daily repeat",
     "A test across the join: a fake FPVBuddy MCP server raises a storage alert and NERV delivers it once through the stubbed channels",
-    "Owner decision 2026-11-26 (chat): \"accept all 17 proposals\" of the cross-project audit (coordinator docs/audits/2026-11-26-cross-project.md), proposal 11: waits on fpvbuddy:F-013-T03 (FPVBuddy raises the storage alerts)."
+    "Owner decision 2026-11-26 (chat): \"accept all 17 proposals\" of the cross-project audit (coordinator docs/audits/2026-11-26-cross-project.md), proposal 11: waits on fpvbuddy:F-013-T03 (FPVBuddy raises the storage alerts).",
+    "2026-12-14 (FPVBuddy#91, FPVBuddy:F-013-T04): FPVBuddy answers {contract: \"alerts/1\", producer: \"fpvbuddy\", alerts} with key battery:<id>:storage, one since per episode and repeat {n, at}; NERV calls list_storage_alerts with no arguments: its optional timeZone argument shifts since, so a caller changing it between polls would see a new episode"
   ],
   "dependsOn": [
     "F-101-T08",

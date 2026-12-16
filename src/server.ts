@@ -1762,6 +1762,38 @@ export function makeServer(
         reply(200, {
           speech: prepareSpokenReply(b.text, b.language as VoiceLanguage | undefined),
         });
+      } else if (req.method === 'POST' && path === '/api/lanes') {
+        // F-223-T05: proposes a lane and its one approval card; it never approves (only the owner's tap does).
+        if (!store.proposeLane) {
+          reply(503, { error: 'Lanes unavailable.' });
+          return;
+        }
+        const b = await body(req);
+        if (
+          Object.keys(b).some((k) => !['refs', 'runner', 'model', 'capUsd', 'jobs', 'until'].includes(k)) ||
+          (b.runner !== undefined && typeof b.runner !== 'string') ||
+          !Array.isArray(b.refs) ||
+          b.refs.some((r) => typeof r !== 'string') ||
+          typeof b.model !== 'string' ||
+          (b.capUsd !== undefined && typeof b.capUsd !== 'number') ||
+          (b.jobs !== undefined && typeof b.jobs !== 'number') ||
+          (b.until !== undefined && typeof b.until !== 'string')
+        )
+          throw new Error(
+            'A lane needs refs (repo:STEP-ID strings), model, capUsd (or jobs for an opencode lane) and optionally until.',
+          );
+        req.setTimeout(MODEL_TIMEOUT_MS + 5000);
+        reply(
+          200,
+          await store.proposeLane({
+            refs: b.refs as string[],
+            ...(b.runner !== undefined ? { runner: b.runner as string } : {}),
+            model: b.model,
+            ...(b.capUsd !== undefined ? { capUsd: b.capUsd as number } : {}),
+            ...(b.jobs !== undefined ? { jobs: b.jobs as number } : {}),
+            ...(b.until !== undefined ? { until: b.until as string } : {}),
+          }),
+        );
       } else if (req.method === 'POST' && path === '/api/actions') {
         // Admin only: one owner action through the per-action gate (F-017). Grant IDs never appear in the reply.
         if (!store.act) {

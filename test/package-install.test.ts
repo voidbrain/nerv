@@ -6,7 +6,7 @@ import { createServer, type Server } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, afterEach, before, describe, it } from 'node:test';
-import { CodingJobs } from '../src/coding-job-runner.ts';
+import { CodingJobs, type CodingJobEnd } from '../src/coding-job-runner.ts';
 import { installApprovedPackage } from '../src/package-install.ts';
 import { gatePackage, knownPackages } from '../src/package-request.ts';
 import { Store } from '../src/store.ts';
@@ -399,13 +399,14 @@ describe('F-228 review: a branch the job wrote', { skip }, () => {
 });
 
 describe('F-228 join: job, request, gate, install, restart', { skip }, () => {
-  const setup = (requested: string) => {
+  const setup = (requested: string, work: { commit?: boolean } = {}) => {
     const { root, repo } = jobRepo();
     const other = otherRepo(root, lockOf('other', { ...entry('tiny-date', '1.2.3'), ...entry('tiny-util', '1.0.0') }));
     const store = new Store(join(root, 'nerv.db'));
     stores.push(store);
     const prompts: string[] = [];
     const inbox: string[] = [];
+    const ends: CodingJobEnd[] = [];
     const cache = temp('nerv-f228-cache-');
     const jobs = new CodingJobs({
       db: store.db,
@@ -423,6 +424,11 @@ describe('F-228 join: job, request, gate, install, restart', { skip }, () => {
             costUsd: 0,
           };
         const pkg = JSON.parse(readFileSync(join(wt, 'package.json'), 'utf8'));
+        if (work.commit) {
+          writeFileSync(join(wt, 'dates.txt'), 'dates\n');
+          git(wt, 'add', 'dates.txt');
+          git(wt, 'commit', '-qm', 'work');
+        }
         return {
           testPassed: true,
           testSummary: `deps: ${Object.keys(pkg.dependencies ?? {}).join(',')}`,
@@ -431,10 +437,11 @@ describe('F-228 join: job, request, gate, install, restart', { skip }, () => {
         };
       },
       notify: (m) => inbox.push(m),
+      onEnded: (e) => ends.push(e),
       installPackage: (o) => installApprovedPackage({ ...o, registry, cache }),
     });
     const sortie = store.ledger.openSortie('owner', 'x', 'trusted');
-    return { repo, jobs, sortie, prompts, inbox };
+    return { repo, jobs, sortie, prompts, inbox, ends };
   };
 
   it('a pre-approved request installs, commits on the job branch and restarts the job, which then finishes', async () => {
@@ -457,6 +464,35 @@ describe('F-228 join: job, request, gate, install, restart', { skip }, () => {
     assert.match(inbox[1]!, /completed.*deps: tiny-date/);
     noMarkers();
   });
+
+  // F-223-T03 with F-228: a lane counts a job a success only with a commit on its branch past its start
+  // (Store.laneJobEnded: rev-list startRef..HEAD). A package restart starts after NERV's own install commit, so
+  // that commit is not the job's work.
+  for (const commit of [false, true])
+    it(`a lane job's package restart ${commit ? 'with' : 'with no'} commit of its own is ${commit ? '' : 'not '}a lane success`, async () => {
+      const { repo, jobs, sortie, ends } = setup('tiny-date', { commit });
+      const startRef = git(repo, 'rev-parse', 'main');
+      const { jobId } = jobs.start(
+        {
+          repoId: 'sample',
+          agent: 'opencode',
+          model: 'local-small',
+          prompt: 'Add dates',
+          stepId: 'F-001-T01',
+          laneId: 'lane-1',
+          startRef,
+        },
+        sortie,
+      );
+      await jobs.settled(jobId);
+      const restarted = jobs.list().find((j) => j.jobId !== jobId)!;
+      assert.ok(restarted);
+      await jobs.settled(restarted.jobId);
+      const end = ends.find((e) => e.runId === restarted.jobId)!;
+      assert.equal(end.laneId, 'lane-1');
+      const own = Number(git(end.result!.worktreePath, 'rev-list', '--count', `${end.startRef}..HEAD`));
+      assert.equal(own, commit ? 1 : 0);
+    });
 
   it('an unknown request goes to the owner: no install, no restart', async () => {
     const { repo, jobs, sortie, prompts, inbox } = setup('stranger');
