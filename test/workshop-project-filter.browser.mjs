@@ -162,3 +162,133 @@ for (const [language, words] of /** @type {const} */ ([
     },
   );
 }
+
+// F-217-T03: the same filter on the Backlog: a project turned off leaves its records, its project in the picker and
+// the forecast the Backlog computes from the remaining steps; on again, they come back.
+for (const [language, words] of /** @type {const} */ ([
+  ['en', { all: 'All projects', one: '1 of 2 projects' }],
+  ['it', { all: 'Tutti i progetti', one: '1 di 2 progetti' }],
+])) {
+  test(
+    `a project turned off in the chip leaves the Backlog and comes back (${language})`,
+    { timeout: 180000 },
+    async () => {
+      const root = mkdtempSync(join(tmpdir(), 'nerv-filter-web-'));
+      const home = mkdtempSync(join(tmpdir(), 'nerv-filter-home-'));
+      cpSync(resolve('dist/web/browser'), root, { recursive: true });
+      const step = (repo, stepId, placement) => ({
+        id: `${repo}:${stepId}`,
+        repo,
+        stepId,
+        parent: stepId.slice(0, 5),
+        kind: 'step',
+        title: `Invented ${stepId}`,
+        state: 'available',
+        areas: ['core'],
+        area: 'core',
+        areaRank: 0,
+        remainingHours: 2,
+        dependsOn: [],
+        placement,
+      });
+      const record = (repo, recordId) => ({
+        id: `${repo}:${recordId}`,
+        repo,
+        recordId,
+        title: `Invented record ${recordId}`,
+        kind: recordId[0],
+        priority: 'P1',
+        status: 'Open',
+        steps: 1,
+        stepsDone: 0,
+      });
+      const { snapshot, unknown, ...graph } = readWorkGraphAnswer({
+        version: 1,
+        nodes: [step('beta', 'F-009-T01', 1), step('alpha', 'F-001-T01', 2)],
+        edges: [],
+        repos: [
+          { id: 'alpha', emoji: '🌱', label: 'Alpha' },
+          { id: 'beta', emoji: '🪨', label: 'Beta' },
+        ],
+        records: [record('alpha', 'F-001'), record('beta', 'F-009')],
+      });
+      const store = new Store(':memory:', undefined, { home });
+      Object.assign(store, {
+        liveIndexGraph: async () => ({ state: 'ready', screen: 'http://127.0.0.1/', snapshot, unknown, graph }),
+      });
+      const token = 'b'.repeat(32);
+      const server = makeServer(store, token, { webRoot: root, language, timeZone: 'Europe/Rome' });
+      await new Promise((done) => server.listen(0, '127.0.0.1', () => done(undefined)));
+      const origin = `http://127.0.0.1:${/** @type {import('node:net').AddressInfo} */ (server.address()).port}`;
+      const button = (tid) => `document.querySelector('[data-testid="${tid}"] button')`;
+      const view = `document.querySelector('[data-testid="wg-backlog"]')`;
+      const table = `${view}?.querySelector('[data-testid="bl-table"]')`;
+      const chip = `document.querySelector('[data-testid="li-project-chip"]')`;
+      const chipButton = `${chip}?.querySelector('.bx-fc-chip button')`;
+      const chipText = `${chipButton}?.textContent.trim()`;
+      const chipBeta = `${chip}?.querySelector('bx-toggle[title="Beta"] button')`;
+      const toggleBeta = async (evaluate, until, to) => {
+        await evaluate(`${chipButton}.click()`);
+        await until(`${chipButton}.getAttribute('aria-expanded') === 'true'`, 5000);
+        await evaluate(`${chipBeta}.click()`);
+        await until(`${chipText} === ${JSON.stringify(to)}`, 5000);
+        await evaluate(`document.body.click()`);
+      };
+      // The rows: ID, project and forecast end; the picker's projects.
+      const rows = `[...(${table}?.querySelectorAll('tbody tr:not(.panel-row)') ?? [])].map((r) => [r.cells[1].textContent.trim(), r.cells[2].textContent.trim(), r.cells[r.cells.length - 1].textContent.trim()])`;
+      const picker = `[...${view}.querySelector('select').options].map((o) => o.value)`;
+      try {
+        await browser(async ({ page, evaluate, until, errors }) => {
+          const login = await (
+            await fetch(origin + '/api/session/codes', {
+              method: 'POST',
+              headers: { authorization: 'Bearer ' + token },
+            })
+          ).json();
+          await page('Page.navigate', { url: origin + '/workshop#code=' + login.code });
+          await until(`!!${button('wg-view-backlog')} && !!${chipButton}`, 30000);
+          await until(`document.documentElement.lang === '${language}'`, 10000);
+          await evaluate(`${button('wg-view-backlog')}.click()`);
+          await until(`!!${table}?.querySelector('tbody tr')`, 10000);
+          await evaluate(
+            `(() => { const s = ${view}.querySelector('select'); s.value = '*'; s.dispatchEvent(new Event('change')); })()`,
+          );
+          await until(`${rows}.length === 2`, 5000);
+          const on = { rows: await evaluate(rows), picker: await evaluate(picker) };
+          assert.deepEqual(
+            on.rows.map((r) => r[0]),
+            ['🪨 F-009', '🌱 F-001'],
+          );
+          assert.deepEqual(on.picker, ['*', 'alpha', 'beta']);
+
+          // Beta off: its record and its project leave the Backlog; Alpha's step starts first, so it ends sooner.
+          await toggleBeta(evaluate, until, words.one);
+          await until(`${rows}.length === 1`, 5000);
+          const off = await evaluate(rows);
+          assert.deepEqual(off[0]?.[0], '🌱 F-001');
+          assert.deepEqual(await evaluate(picker), ['alpha']);
+          assert.notEqual(off[0][2], on.rows[1][2], "Alpha's forecast end without Beta's steps before it");
+          await evaluate(AXE_SOURCE);
+          assert.deepEqual(await evaluate(axeRun('nerv-live-index-card')), NO_FINDINGS, 'axe with Beta off');
+
+          // On again: the Backlog as before.
+          await toggleBeta(evaluate, until, words.all);
+          await evaluate(
+            `(() => { const s = ${view}.querySelector('select'); s.value = '*'; s.dispatchEvent(new Event('change')); })()`,
+          );
+          await until(`${rows}.length === 2`, 5000);
+          assert.deepEqual({ rows: await evaluate(rows), picker: await evaluate(picker) }, on);
+          assert.deepEqual(errors, [], 'no page errors');
+        });
+      } finally {
+        await new Promise((done) => {
+          server.close(() => done(undefined));
+          server.closeAllConnections();
+        });
+        store.close();
+        rmSync(root, { recursive: true, force: true });
+        rmSync(home, { recursive: true, force: true });
+      }
+    },
+  );
+}
