@@ -7,7 +7,8 @@
   "status": "planned",
   "acceptance": [
     "If another runner with room is allowed for that queue, the queue offers the switch (a card) instead of switching silently; unit tests with a fake runner",
-    "2026-12-14: split from F-164-T92 / F-164-T93 (Owner 2026-12-14 in chat: \"ok split T92 T93\"), part c of F-164-T92"
+    "2026-12-14: split from F-164-T92 / F-164-T93 (Owner 2026-12-14 in chat: \"ok split T92 T93\"), part c of F-164-T92",
+    "Owner 2026-12-16 in chat: \"Any runner\" (option A) — the held queue may offer any runner the owner is signed in to that has room, local models included; the owner still taps to accept each switch, never automatic."
   ],
   "dependsOn": [
     "F-221-T01"
