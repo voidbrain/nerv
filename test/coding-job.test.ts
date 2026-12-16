@@ -853,3 +853,47 @@ describe('B-412-T02 the push head check accepts SHA-1 and SHA-256 commit IDs', (
     );
   });
 });
+
+// B-412-T04: a coding.push_pr card made before F-191-T19 carries no head; approving it failed with
+// "Argument head must be a string." instead of saying what to do.
+describe('B-412-T04 a push card from before commit binding says so in plain words', () => {
+  it('pushes nothing and asks for a new PR card from the job view', async () => {
+    const { root, repoPath, remotePath } = makeRepoWithBareRemote();
+    const job = await runCodingJobInWorktree(
+      { repoId: 'sample', jobId: 'b412d', prompt: 'Bump value' },
+      [{ id: 'sample', localPath: repoPath, defaultBranch: 'main' }],
+      async (worktreePath) => {
+        writeFileSync(join(worktreePath, 'index.ts'), 'export const value = 8;\n', 'utf8');
+        execFileSync('git', ['-C', worktreePath, 'add', '.'], { stdio: 'pipe' });
+        execFileSync('git', ['-C', worktreePath, 'commit', '-m', 'bump value'], { stdio: 'pipe' });
+        return { testPassed: true, testSummary: '1/1 passed', tokens: 1, costUsd: 0 };
+      },
+    );
+    const store = new Store(join(root, 'nerv.db'));
+    let opened = false;
+    store.codingPrOpener = () => {
+      opened = true;
+      return 'https://example.invalid/org/repo/pull/7';
+    };
+    try {
+      const sortie = store.ledger.openSortie('owner', 'Push coding job', 'trusted');
+      const proposal = store.runAction(sortie, {
+        tool: 'coding.push_pr',
+        stage: 'production',
+        args: {
+          worktreePath: job.worktreePath,
+          branch: job.branch,
+          baseBranch: 'main',
+          title: 'Bump value',
+          diffSummary: job.diffSummary,
+        },
+      });
+      const decided = store.decide(proposal.approvalId!, 'approve', 'owner');
+      assert.equal(decided.error, 'This card predates commit binding; open a new PR card from the job view.');
+    } finally {
+      store.close();
+    }
+    assert.equal(opened, false);
+    assert.equal(execFileSync('git', ['ls-remote', '--heads', remotePath], { encoding: 'utf8' }).trim(), '');
+  });
+});
