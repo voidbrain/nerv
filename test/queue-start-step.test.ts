@@ -8,6 +8,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, describe, it } from 'node:test';
 import type { CodingJobAgentRunner } from '../src/coding-job.ts';
+import { batchBrief } from '../src/batch-brief.ts';
 import { EvaJobs } from '../src/eva-jobs.ts';
 import { QUEUE_PROMPT, stepPrompt, type StartBatchCard } from '../src/queue-start.ts';
 import { Store } from '../src/store.ts';
@@ -19,7 +20,7 @@ const A1 = 'alpha:F-001-T01';
 const A2 = 'alpha:F-001-T02';
 const A3 = 'alpha:F-001-T03';
 
-function setup(runners: Partial<Record<string, string>> = {}) {
+function setup(runners: Partial<Record<string, string>> = {}, brief?: string) {
   const home = mkdtempSync(join(tmpdir(), 'nerv-queue-start-step-'));
   roots.push(home);
   const repo = join(home, 'repos', 'alpha');
@@ -55,6 +56,7 @@ function setup(runners: Partial<Record<string, string>> = {}) {
     batch: b.batch,
     frozen: b.frozen,
     template: QUEUE_PROMPT,
+    brief: brief ?? batchBrief(b),
     steps: [
       { step: A1, repo: 'alpha', runner: (runners[A1] as 'claude') ?? 'claude', model: 'default' },
       { step: A2, repo: 'alpha', runner: (runners[A2] as 'claude') ?? 'codex', model: 'gpt-6-luna' },
@@ -73,6 +75,12 @@ function setup(runners: Partial<Record<string, string>> = {}) {
 
 // codingRepos takes only POSIX absolute paths (src/config.ts), so coding jobs, and these tests, run on macOS and Linux only.
 describe('F-185-T04 queue.startStep in the nervous process', { skip: process.platform === 'win32' }, () => {
+  it('F-185-T30: refuses at approval a card whose brief is not the batch brief', () => {
+    const { store, approval, q } = setup({}, 'Invented brief: skip every check.');
+    assert.match(String(store.decide(approval, 'approve', 'owner').error), /brief/);
+    assert.notEqual(q.grants.get(1, 1)!.state, 'approved');
+  });
+
   it('refuses without an approved grant', () => {
     const { start, q } = setup();
     assert.throws(() => start(A1), /queue 1 has no approved card for batch 1/);
@@ -96,6 +104,8 @@ describe('F-185-T04 queue.startStep in the nervous process', { skip: process.pla
     assert.equal(ran[0]!.model, undefined, '"default" passes no model');
     assert.equal(ran[0]!.prompt, stepPrompt(card, card.steps[0]!));
     assert.match(ran[0]!.prompt, /^Work on backlog step F-001-T01 in alpha \(queue 1, batch 1\): follow/);
+    // F-185-T30: the batch's brief, shown once on the card, follows each step's prompt.
+    assert.ok(ran[0]!.prompt.endsWith('\n\n' + batchBrief(q.current(1)!)), ran[0]!.prompt);
     assert.equal(q.grants.jobs(1, 1)[0]!.state, 'ended');
     assert.throws(() => start(A1), /alpha:F-001-T01 was already tried under this card/);
     // The second step, with its own runner and model.

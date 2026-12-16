@@ -840,3 +840,29 @@ test('the root-migration check waits for a brief database lock instead of failin
     rmSync(home, { recursive: true, force: true });
   }
 });
+
+// B-422-T01 review (#1836): the migration's config.json replacement takes the same lock as every config.json save, so a
+// save in another process (a CLI command) is never lost between its hash check and its rename.
+test('the migration waits for a config.json save in another process before it replaces config.json', async () => {
+  const f = await fixture();
+  try {
+    const lock = join(f.home, 'config.json.lock'),
+      released = join(f.root, 'released');
+    // Another process holds the config lock for 800 ms, then says when it let go.
+    const holder = spawn(process.execPath, [
+      '-e',
+      `const fs=require('node:fs');fs.writeFileSync(${JSON.stringify(lock)},String(process.pid),{flag:'wx'});setTimeout(()=>{fs.rmSync(${JSON.stringify(lock)});fs.writeFileSync(${JSON.stringify(released)},String(Date.now()));},800);`,
+    ]);
+    const exited = new Promise((done) => holder.on('exit', done));
+    while (!existsSync(lock)) await new Promise((r) => setTimeout(r, 10));
+    const result = await applyRootMigration(f.plan, options(f.plan.digest));
+    const replacedAt = Date.now();
+    await exited;
+    assert.equal(result.state, 'completed');
+    assert.ok(existsSync(released), 'the holder let go before the migration replaced config.json');
+    assert.ok(Number(readFileSync(released, 'utf8')) <= replacedAt);
+    assert.equal(readConfig(f.home).kaji?.root, f.next.publicKey);
+  } finally {
+    rmSync(f.root, { recursive: true, force: true });
+  }
+});
