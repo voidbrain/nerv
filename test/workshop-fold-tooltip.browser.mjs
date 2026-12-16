@@ -99,10 +99,16 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
               `(() => { const t = ${tip}[0]; const r = t.getBoundingClientRect(); const e = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2); return { inside: !!e && t.contains(e), hit: e ? e.tagName + '.' + e.className : 'none', text: t.textContent.trim() }; })()`,
             )
           );
-          assert.equal(top.text, await evaluate(`${button}.getAttribute('aria-label')`), 'the tooltip names the button');
+          assert.equal(
+            top.text,
+            await evaluate(`${button}.getAttribute('aria-label')`),
+            'the tooltip names the button',
+          );
           assert.ok(top.inside, `the ${key} column's tooltip is topmost at its centre, not ${top.hit}`);
           assert.deepEqual(
-            await evaluate(axeRun('nerv-live-index-card', { '.wg-node-meta': 'measured in workshop-fold.browser.mjs' })),
+            await evaluate(
+              axeRun('nerv-live-index-card', { '.wg-node-meta': 'measured in workshop-fold.browser.mjs' }),
+            ),
             { violations: [], undecided: [] },
             `axe with the ${key} tooltip open`,
           );

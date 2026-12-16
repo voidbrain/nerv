@@ -2067,6 +2067,12 @@ function readRiverLines(): boolean {
       z-index: 0;
       pointer-events: none;
     }
+    /* B-316-T01: the head is its own stacking context, so the fold button's tooltip drew under the cards and the
+       folded column's recap; while the button is hovered or focused, the head rises above them (cards 1-3, tools 4). */
+    .wg-head:has(.wg-fold:hover),
+    .wg-head:has(.wg-fold:focus-within) {
+      z-index: 5;
+    }
     .wg-head-text {
       display: block;
       padding: 2px 4px;
