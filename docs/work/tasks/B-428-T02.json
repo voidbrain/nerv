@@ -1,0 +1,38 @@
+{
+  "version": 1,
+  "id": "B-428-T02",
+  "parent": "B-428",
+  "title": "Skipped twice keeps only steps stuck on the owner: a skip waiting on other work (a dependency, a release, an open PR) stays with the agents",
+  "goal": "Skipped twice keeps only steps stuck on the owner: a skip waiting on other work (a dependency, a release, an open PR) stays with the agents",
+  "status": "planned",
+  "acceptance": [
+    "Each skip reason is classified as waiting on work or needing a person; only the second kind shows in Your turn, and its card says what the owner must decide",
+    "Tests committed first, failing: a reason naming a dependency, a release or an open PR is left out; a reason needing a decision stays"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "3 h agent",
+    "basis": "Estimated 2026-12-16 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-16",
+    "agentHours": 3
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "workshop-and-planning"
+  ]
+}
