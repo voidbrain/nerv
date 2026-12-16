@@ -9,11 +9,11 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 | | Features | | Bugs | |
 |---|---:|---:|---:|---:|
 | | **Opened** | **Closed** | **Opened** | **Closed** |
-| **This week** | 19 | 5 | 43 | 23 |
+| **This week** | 19 | 5 | 44 | 23 |
 
 | Status | Features | Bugs |
 |---|---:|---:|
-| **Open** | 120 | 146 |
+| **Open** | 120 | 147 |
 | **Require Human 🧑** | 19 | 16 |
 
 ### Require Human 🧑
@@ -40,7 +40,7 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 <!-- recap:end -->
 
 <!-- totals:start -->
-**Remaining effort:** 960.5 h agent + 29.25 h owner across 725 open steps of 119 features and 141 other records. 178.5 h of actual effort recorded on 156 steps. Generated from the task files.
+**Remaining effort:** 967.5 h agent + 29.25 h owner across 727 open steps of 119 features and 142 other records. 178.5 h of actual effort recorded on 156 steps. Generated from the task files.
 <!-- totals:end -->
 
 ## Work items
@@ -1119,7 +1119,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Effort | Step | Estimate | Actual | Remaining | Status | Depends on | Unlocks | Areas | Who | PRs |
 |---|---|---|---|---|---|---|---|---|:---:|---|
 | 🟡 Medium | <a id="f-135-t03"></a>F-135-T03 — A hung main base stops its heartbeat too | 1.25 h | 0 h | 1.25 h | Implemented; verification pending | — | [F-135-T04](#f-135-t04) | updates-and-reliability | 🤖 | [PR #1451](https://github.com/voidbrain/nerv/pull/1451) re-estimate 2026-12-10; [PR #1724](https://github.com/voidbrain/nerv/pull/1724) recorded |
-| 🟡 Medium | <a id="f-135-t06"></a>F-135-T06 — At night the silent-main notice waits for the 07:00 summary | 1.25 h | 0 h | 1.25 h | Planned | — | — | multi-node | 🤖 | [PR #1377](https://github.com/voidbrain/nerv/pull/1377) owner answers; [PR #1451](https://github.com/voidbrain/nerv/pull/1451) re-estimate 2026-12-10 |
+| 🟡 Medium | <a id="f-135-t06"></a>F-135-T06 — At night the silent-main notice waits for the 07:00 summary | 1.25 h | 0 h | 1.25 h | Implemented; verification pending | — | — | multi-node | 🤖 | [PR #1377](https://github.com/voidbrain/nerv/pull/1377) owner answers; [PR #1451](https://github.com/voidbrain/nerv/pull/1451) re-estimate 2026-12-10; [PR #1764](https://github.com/voidbrain/nerv/pull/1764) recorded |
 | 🟢 Small | <a id="f-135-t07"></a>F-135-T07 — The silent-main notice says Grover and FPVBuddy alerts are not being delivered | — | 0 h | 0.25 h | Implemented; verification pending | — | — | multi-node | 🤖 | [PR #1624](https://github.com/voidbrain/nerv/pull/1624) record; [PR #1771](https://github.com/voidbrain/nerv/pull/1771) recorded |
 | 🟢 Small | <a id="f-135-t04"></a>F-135-T04 — Owner stops the main base and sees the notice on the phone | — | 0 h | 0 h agent + 0.5 h owner | Planned | [F-135-T03](#f-135-t03) | [F-135-T05](#f-135-t05) | updates-and-reliability | ⏳ 🧑‍🔧 | — |
 | 🟢 Small | <a id="f-135-t05"></a>F-135-T05 — Record the owner's evidence and the threat-map row | 0.25 h | 0 h | 0.25 h | Planned | [F-135-T04](#f-135-t04) | — | updates-and-reliability | ⏳ 🤖 | — |
@@ -1141,7 +1141,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | Steps: F-135-T01: [PR #1313](https://github.com/voidbrain/nerv/pull/1313); [PR #1349](https://github.com/voidbrain/nerv/pull/1349); [PR #1609](https://github.com/voidbrain/nerv/pull/1609) closing sweep · F-135-T02: [PR #1375](https://github.com/voidbrain/nerv/pull/1375) batch 8; [PR #1609](https://github.com/voidbrain/nerv/pull/1609) closing sweep · F-135-T03: [PR #1451](https://github.com/voidbrain/nerv/pull/1451) re-estimate 2026-12-10; [PR #1724](https://github.com/voidbrain/nerv/pull/1724) recorded · F-135-T06: [PR #1377](https://github.com/voidbrain/nerv/pull/1377) owner answers; [PR #1451](https://github.com/voidbrain/nerv/pull/1451) re-estimate 2026-12-10 · F-135-T07: [PR #1624](https://github.com/voidbrain/nerv/pull/1624) record; [PR #1771](https://github.com/voidbrain/nerv/pull/1771) recorded. — |
+| PR / evidence | Steps: F-135-T01: [PR #1313](https://github.com/voidbrain/nerv/pull/1313); [PR #1349](https://github.com/voidbrain/nerv/pull/1349); [PR #1609](https://github.com/voidbrain/nerv/pull/1609) closing sweep · F-135-T02: [PR #1375](https://github.com/voidbrain/nerv/pull/1375) batch 8; [PR #1609](https://github.com/voidbrain/nerv/pull/1609) closing sweep · F-135-T03: [PR #1451](https://github.com/voidbrain/nerv/pull/1451) re-estimate 2026-12-10; [PR #1724](https://github.com/voidbrain/nerv/pull/1724) recorded · F-135-T06: [PR #1377](https://github.com/voidbrain/nerv/pull/1377) owner answers; [PR #1451](https://github.com/voidbrain/nerv/pull/1451) re-estimate 2026-12-10; [PR #1764](https://github.com/voidbrain/nerv/pull/1764) recorded · F-135-T07: [PR #1624](https://github.com/voidbrain/nerv/pull/1624) record; [PR #1771](https://github.com/voidbrain/nerv/pull/1771) recorded. — |
 | Components | — |
 | Decisions | — |
 | Opened | 2026-11-26 |
@@ -6427,6 +6427,48 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 ---
 
+### <a id="b-420"></a>[🐞 B-420](#top)
+
+**Misato's full system message is 29 bytes under the remote inference limit: the next tool breaks P3 probes**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🔴 Open | 🔶 P2 | 🔴 Large | 7 h | — | — | 🤖 | — | — |
+
+💻 **→** Next: B-420-T01 — Failing test: a budget with headroom for Misato's full system message; then fit it (Planned).
+
+| | |
+|---|---|
+| **Issue** | With every tool doc, misatoAsk's system message is 24,547 of the 24,576 bytes WORKER_MAX_INFER_SYSTEM_BYTES allows (main was 24,181 before weather.forecast; its doc was cut to fit in #1764). The next tool or longer doc makes test/placement-campaign.test.ts fail and a remote Misato ask over the limit be refused. |
+| **Reproduce** | Add any tool doc to src/executors.ts toolDocs, run node --test test/placement-campaign.test.ts: 'system must be non-empty text of at most 24576 bytes'. |
+| **Check** | A Misato ask with every tool doc has headroom for new tools (a budget test with a stated margin), through shorter tool lines, offering only enabled packs' tools, or a raised limit on both sides of the remote inference contract. |
+
+**Steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
+|---|---|---|---|---|---|---|---|
+| 🟡 Medium | <a id="b-420-t01"></a>B-420-T01 — Failing test: a budget with headroom for Misato's full system message; then fit it | — | 0 h | 3 h | Planned | models-and-pilots | [PR #1764](https://github.com/voidbrain/nerv/pull/1764) recorded |
+| 🟡 Medium | <a id="b-420-t02"></a>B-420-T02 — Full tool docs only for the tools a request's intent keeps; a byte budget per route | — | 0 h | 4 h | Planned | models-and-pilots | — |
+| 🔴 Large | **Total** | — | 0 h (0 of 2 steps recorded) | 7 h | 0 of 2 completed | | |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/B-420.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: B-420-T01: [PR #1764](https://github.com/voidbrain/nerv/pull/1764) recorded. — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-15 |
+| Verification | Pending |
+| Reviewed | 2026-12-15 |
+
+</details>
+
+---
+
 ### <a id="f-087"></a>[✨ F-087](#top)
 
 **3D printing: slice a model with a material profile and send it to the printer**
@@ -6607,7 +6649,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Effort | Step | Estimate | Actual | Remaining | Status | Depends on | Unlocks | Areas | Who | PRs |
 |---|---|---|---|---|---|---|---|---|:---:|---|
 | 🟡 Medium | <a id="f-101-t12"></a>F-101-T12 — Misato writes a drone check into FPVBuddy's drone log | 1.5 h | 0 h | 1.5 h | Planned | — | — | fpv | 🤖 | — |
-| 🟡 Medium | <a id="f-101-t08"></a>F-101-T08 — Move NERV's FPV data to FPVBuddy behind its MCP server; NERV keeps no FPV data or code | 2 h | 0 h | 2 h | Planned | `fpvbuddy:F-009-T02`, `fpvbuddy:F-010-T04`, `fpvbuddy:F-017-T03`, `fpvbuddy:F-016-T03` | [F-101-T07](#f-101-t07), [F-101-T09](#f-101-t09), [F-101-T10](#f-101-t10) | fpv | ⏳ 🤖 | [PR #792](https://github.com/voidbrain/nerv/pull/792) planning; [PR #802](https://github.com/voidbrain/nerv/pull/802) prerequisites |
+| 🟡 Medium | <a id="f-101-t08"></a>F-101-T08 — Move NERV's FPV data to FPVBuddy behind its MCP server; NERV keeps no FPV data or code | 2 h | 0 h | 2 h | Planned | `fpvbuddy:F-009-T02`, `fpvbuddy:F-010-T04`, `fpvbuddy:F-017-T03`, `fpvbuddy:F-016-T03` | [F-101-T07](#f-101-t07), [F-101-T09](#f-101-t09), [F-101-T10](#f-101-t10) | fpv | ⏳ 🤖 | [PR #792](https://github.com/voidbrain/nerv/pull/792) planning; [PR #802](https://github.com/voidbrain/nerv/pull/802) prerequisites; [PR #1764](https://github.com/voidbrain/nerv/pull/1764) recorded |
 | 🟡 Medium | <a id="f-101-t07"></a>F-101-T07 — Retire NERV's FPV pack views and connect NERV to FPVBuddy's MCP server | 2 h | 0 h | 2 h | Planned | [F-101-T08](#f-101-t08), `fpvbuddy:F-009-T02` | [F-101-T06](#f-101-t06), [F-101-T10](#f-101-t10), [F-131-T03](#f-131-t03) | fpv | ⏳ 🤖 | [PR #773](https://github.com/voidbrain/nerv/pull/773); [PR #792](https://github.com/voidbrain/nerv/pull/792) planning; [PR #802](https://github.com/voidbrain/nerv/pull/802) prerequisites |
 | 🟢 Small | <a id="f-101-t06"></a>F-101-T06 — NERV shows FPV data through FPVBuddy's MCP tools and surfaces | 1 h | 0 h | 1 h | Planned | [F-101-T07](#f-101-t07), `fpvbuddy:F-009-T03`, `fpvbuddy:F-009-T04` | — | fpv | ⏳ 🤖 | [PR #773](https://github.com/voidbrain/nerv/pull/773) |
 | 🟡 Medium | <a id="f-101-t09"></a>F-101-T09 — Battery storage reminders become FPVBuddy alerts delivered by NERV | 1.5 h | 0 h | 1.5 h | Planned | [F-101-T08](#f-101-t08), [F-122-T02](#f-122-t02), `fpvbuddy:F-013-T03`, [F-122-T04](#f-122-t04), `fpvbuddy:F-013-T04` | [F-101-T11](#f-101-t11) | fpv | ⏳ 🤖 | [PR #792](https://github.com/voidbrain/nerv/pull/792) planning; [PR #802](https://github.com/voidbrain/nerv/pull/802) prerequisites |
@@ -6634,7 +6676,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | Steps: F-101-T01: [PR #484](https://github.com/voidbrain/nerv/pull/484) implementation · F-101-T04: [PR #802](https://github.com/voidbrain/nerv/pull/802) closed as met by fpvbuddy:F-005-T02 · F-101-T05: [PR #792](https://github.com/voidbrain/nerv/pull/792) cancellation · F-101-T06: [PR #773](https://github.com/voidbrain/nerv/pull/773) · F-101-T07: [PR #773](https://github.com/voidbrain/nerv/pull/773); [PR #792](https://github.com/voidbrain/nerv/pull/792) planning; [PR #802](https://github.com/voidbrain/nerv/pull/802) prerequisites · F-101-T08: [PR #792](https://github.com/voidbrain/nerv/pull/792) planning; [PR #802](https://github.com/voidbrain/nerv/pull/802) prerequisites · F-101-T09: [PR #792](https://github.com/voidbrain/nerv/pull/792) planning; [PR #802](https://github.com/voidbrain/nerv/pull/802) prerequisites · F-101-T10: [PR #792](https://github.com/voidbrain/nerv/pull/792) planning; [PR #802](https://github.com/voidbrain/nerv/pull/802) prerequisites · F-101-T11: [PR #792](https://github.com/voidbrain/nerv/pull/792) planning. — |
+| PR / evidence | Steps: F-101-T01: [PR #484](https://github.com/voidbrain/nerv/pull/484) implementation · F-101-T04: [PR #802](https://github.com/voidbrain/nerv/pull/802) closed as met by fpvbuddy:F-005-T02 · F-101-T05: [PR #792](https://github.com/voidbrain/nerv/pull/792) cancellation · F-101-T06: [PR #773](https://github.com/voidbrain/nerv/pull/773) · F-101-T07: [PR #773](https://github.com/voidbrain/nerv/pull/773); [PR #792](https://github.com/voidbrain/nerv/pull/792) planning; [PR #802](https://github.com/voidbrain/nerv/pull/802) prerequisites · F-101-T08: [PR #792](https://github.com/voidbrain/nerv/pull/792) planning; [PR #802](https://github.com/voidbrain/nerv/pull/802) prerequisites; [PR #1764](https://github.com/voidbrain/nerv/pull/1764) recorded · F-101-T09: [PR #792](https://github.com/voidbrain/nerv/pull/792) planning; [PR #802](https://github.com/voidbrain/nerv/pull/802) prerequisites · F-101-T10: [PR #792](https://github.com/voidbrain/nerv/pull/792) planning; [PR #802](https://github.com/voidbrain/nerv/pull/802) prerequisites · F-101-T11: [PR #792](https://github.com/voidbrain/nerv/pull/792) planning. — |
 | Components | — |
 | Decisions | — |
 | Opened | 2026-11-14 |
@@ -6653,7 +6695,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 |---|---|---|---|---|---|:---:|:---:|:---:|
 | 🔴 Open | 🔶 P2 | 🔴 Large | 5.25 h agent + 0.5 h owner | [F-101-T10](#f-101-t10), `fpvbuddy:F-024-T03`, `fpvbuddy:F-024-T05` | — | 🤖 | ⏳ 🧑‍🔧 | — |
 
-💻 **→** Next: F-146-T02 — Weather read tool with a cached forecast (Planned).
+💻 **→** Next: F-146-T02 — Weather read tool with a cached forecast (Implemented; verification pending).
 
 | | |
 |---|---|
@@ -6665,7 +6707,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Effort | Step | Estimate | Actual | Remaining | Status | Depends on | Unlocks | Areas | Who | PRs |
 |---|---|---|---|---|---|---|---|---|:---:|---|
-| 🟡 Medium | <a id="f-146-t02"></a>F-146-T02 — Weather read tool with a cached forecast | 1.5 h | 0 h | 1.5 h | Planned | — | [F-146-T04](#f-146-t04) | fpv | 🤖 | — |
+| 🟡 Medium | <a id="f-146-t02"></a>F-146-T02 — Weather read tool with a cached forecast | 1.5 h | 0 h | 1.5 h | Implemented; verification pending | — | [F-146-T04](#f-146-t04) | fpv | 🤖 | [PR #1764](https://github.com/voidbrain/nerv/pull/1764) recorded |
 | 🟡 Medium | <a id="f-146-t04"></a>F-146-T04 — The preflight skill package: Italian and English checklist | 1.25 h | 0 h | 1.25 h | Planned | [F-146-T02](#f-146-t02), `fpvbuddy:F-024-T03`, [F-101-T10](#f-101-t10) | [F-146-T05](#f-146-t05) | fpv | ⏳ 🤖 | — |
 | 🟡 Medium | <a id="f-146-t05"></a>F-146-T05 — Evaluation: the skill against the same requests without it, held-out cases | 2 h | 0 h | 2 h | Planned | [F-146-T04](#f-146-t04) | [F-146-T06](#f-146-t06) | fpv | ⏳ 🤖 | — |
 | 🟢 Small | <a id="f-146-t06"></a>F-146-T06 — Run the evaluation on the real model and record the report | 0.5 h | 0 h | 0.5 h | Planned | [F-146-T05](#f-146-t05) | [F-146-T07](#f-146-t07) | fpv | ⏳ 🤖 | — |
@@ -6688,7 +6730,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | Steps: F-146-T01: [PR #1334](https://github.com/voidbrain/nerv/pull/1334); [PR #1609](https://github.com/voidbrain/nerv/pull/1609) closing sweep. — |
+| PR / evidence | Steps: F-146-T01: [PR #1334](https://github.com/voidbrain/nerv/pull/1334); [PR #1609](https://github.com/voidbrain/nerv/pull/1609) closing sweep · F-146-T02: [PR #1764](https://github.com/voidbrain/nerv/pull/1764) recorded. — |
 | Components | — |
 | Decisions | — |
 | Opened | 2026-11-26 |
@@ -11697,7 +11739,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 |---|---|---|---|---|---|:---:|:---:|:---:|
 | 🔴 Open | 🔹 P3 | 🔴 Large | 7.75 h agent + 0.5 h owner | — | — | 🤖 | ⏳ 🧑‍🔧 | — |
 
-💻 **→** Next: F-143-T02 — Openverse client: search, licence filter, attribution, rate-limit handling, download only after acceptance (Planned).
+💻 **→** Next: F-143-T02 — Openverse client: search, licence filter, attribution, rate-limit handling, download only after acceptance (Implemented; verification pending).
 
 | | |
 |---|---|
@@ -11709,7 +11751,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Effort | Step | Estimate | Actual | Remaining | Status | Depends on | Unlocks | Areas | Who | PRs |
 |---|---|---|---|---|---|---|---|---|:---:|---|
-| 🟡 Medium | <a id="f-143-t02"></a>F-143-T02 — Openverse client: search, licence filter, attribution, rate-limit handling, download only after acceptance | 1.5 h | 0 h | 1.5 h | Planned | — | [F-143-T05](#f-143-t05) | assistant-skills | 🤖 | [PR #822](https://github.com/voidbrain/nerv/pull/822) plan; [PR #1451](https://github.com/voidbrain/nerv/pull/1451) re-estimate 2026-12-10 |
+| 🟡 Medium | <a id="f-143-t02"></a>F-143-T02 — Openverse client: search, licence filter, attribution, rate-limit handling, download only after acceptance | 1.5 h | 0 h | 1.5 h | Implemented; verification pending | — | [F-143-T05](#f-143-t05) | assistant-skills | 🤖 | [PR #822](https://github.com/voidbrain/nerv/pull/822) plan; [PR #1451](https://github.com/voidbrain/nerv/pull/1451) re-estimate 2026-12-10; [PR #1766](https://github.com/voidbrain/nerv/pull/1766) implemented |
 | 🟢 Small | <a id="f-143-t03"></a>F-143-T03 — Find the item by chat: a recipe in NERV or a place in Hobo | 1 h | 0 h | 1 h | Implemented; verification pending | — | [F-143-T04](#f-143-t04), [F-143-T05](#f-143-t05) | assistant-skills | 🤖 | [PR #822](https://github.com/voidbrain/nerv/pull/822) plan; [PR #1736](https://github.com/voidbrain/nerv/pull/1736) recorded |
 | 🟢 Small | <a id="f-143-t04"></a>F-143-T04 — "Usa questa": an image sent in chat becomes the candidate | 1 h | 0 h | 1 h | Planned | [F-143-T03](#f-143-t03) | [F-143-T06](#f-143-t06) | assistant-skills | ⏳ 🤖 | [PR #822](https://github.com/voidbrain/nerv/pull/822) plan |
 | 🟢 Small | <a id="f-143-t05"></a>F-143-T05 — "Trovane qualcuna": search Openverse from chat | 0.75 h | 0 h | 0.75 h | Planned | [F-143-T02](#f-143-t02), [F-143-T03](#f-143-t03) | [F-143-T06](#f-143-t06) | assistant-skills | ⏳ 🤖 | [PR #822](https://github.com/voidbrain/nerv/pull/822) plan |
@@ -11734,7 +11776,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | Steps: F-143-T01: [PR #822](https://github.com/voidbrain/nerv/pull/822) plan; [PR #1339](https://github.com/voidbrain/nerv/pull/1339) implemented; [PR #1609](https://github.com/voidbrain/nerv/pull/1609) closing sweep · F-143-T02: [PR #822](https://github.com/voidbrain/nerv/pull/822) plan; [PR #1451](https://github.com/voidbrain/nerv/pull/1451) re-estimate 2026-12-10 · F-143-T03: [PR #822](https://github.com/voidbrain/nerv/pull/822) plan; [PR #1736](https://github.com/voidbrain/nerv/pull/1736) recorded · F-143-T04: [PR #822](https://github.com/voidbrain/nerv/pull/822) plan · F-143-T05: [PR #822](https://github.com/voidbrain/nerv/pull/822) plan · F-143-T06: [PR #822](https://github.com/voidbrain/nerv/pull/822) plan; [PR #1451](https://github.com/voidbrain/nerv/pull/1451) re-estimate 2026-12-10 · F-143-T07: [PR #822](https://github.com/voidbrain/nerv/pull/822) plan; [PR #1451](https://github.com/voidbrain/nerv/pull/1451) re-estimate 2026-12-10 · F-143-T08: [PR #822](https://github.com/voidbrain/nerv/pull/822) plan · F-143-T09: [PR #822](https://github.com/voidbrain/nerv/pull/822) plan. — |
+| PR / evidence | Steps: F-143-T01: [PR #822](https://github.com/voidbrain/nerv/pull/822) plan; [PR #1339](https://github.com/voidbrain/nerv/pull/1339) implemented; [PR #1609](https://github.com/voidbrain/nerv/pull/1609) closing sweep · F-143-T02: [PR #822](https://github.com/voidbrain/nerv/pull/822) plan; [PR #1451](https://github.com/voidbrain/nerv/pull/1451) re-estimate 2026-12-10; [PR #1766](https://github.com/voidbrain/nerv/pull/1766) implemented · F-143-T03: [PR #822](https://github.com/voidbrain/nerv/pull/822) plan; [PR #1736](https://github.com/voidbrain/nerv/pull/1736) recorded · F-143-T04: [PR #822](https://github.com/voidbrain/nerv/pull/822) plan · F-143-T05: [PR #822](https://github.com/voidbrain/nerv/pull/822) plan · F-143-T06: [PR #822](https://github.com/voidbrain/nerv/pull/822) plan; [PR #1451](https://github.com/voidbrain/nerv/pull/1451) re-estimate 2026-12-10 · F-143-T07: [PR #822](https://github.com/voidbrain/nerv/pull/822) plan; [PR #1451](https://github.com/voidbrain/nerv/pull/1451) re-estimate 2026-12-10 · F-143-T08: [PR #822](https://github.com/voidbrain/nerv/pull/822) plan · F-143-T09: [PR #822](https://github.com/voidbrain/nerv/pull/822) plan. — |
 | Components | — |
 | Decisions | — |
 | Opened | 2026-11-26 |

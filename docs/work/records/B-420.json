@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "B-420",
+  "kind": "bug",
+  "title": "Misato's full system message is 29 bytes under the remote inference limit: the next tool breaks P3 probes",
+  "priority": "P2",
+  "opened": "2026-12-15",
+  "reviewed": "2026-12-15"
+}
