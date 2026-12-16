@@ -4,7 +4,7 @@
   "parent": "B-431",
   "title": "Failing test, then the nervous, brain and tools processes get HOME",
   "goal": "Failing test, then the nervous, brain and tools processes get HOME",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "A ProcessClient child gets the parent's HOME (and still no provider token); on NERV-01 after the lifecycle update a claude queue job starts its agent"
   ],
