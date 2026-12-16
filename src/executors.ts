@@ -753,7 +753,7 @@ const rawToolDocs: ToolDoc[] = [
     name: 'solution.runner_pr',
     effect: 'write-external',
     about: "Sets or removes steps' runner (antigravity = Gemini) behind the owner's card; a PR per repo.",
-    args: '{"runners": [{"ref": "repo:ID-Tnn", "runner": "claude"|"antigravity"|"codex"|"opencode-local"|null}]}',
+    args: '{"runners": [{"ref": "repo:ID-Tnn", "runner": "claude"|"claude-sdk"|"antigravity"|"codex"|"opencode-local"|null}]}',
   },
   {
     name: 'solution.runner_suggest',

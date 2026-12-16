@@ -15,6 +15,7 @@ import {
 } from './job-commands.ts';
 import { readSeatKey, seatKeyPath, writeSeatKey, type ApiCreditCaps } from './config.ts';
 import type { CreditGrant } from './api-credit-proxy.ts';
+import { SDK_MODELS } from './cloud-models.ts';
 
 /**
  * F-213-T02: a coding job on the Claude Agent SDK, billed to the owner's Console API credit (the credit does not cover
@@ -23,8 +24,7 @@ import type { CreditGrant } from './api-credit-proxy.ts';
  * cap stop the job, with the reason in words.
  */
 
-/** The models a job on the API credit may use: Sonnet for most steps, Haiku for mechanical ones. */
-export const SDK_MODELS = ['claude-sonnet-5-5', 'claude-haiku-5-5'] as const;
+export { SDK_MODELS } from './cloud-models.ts';
 /** The Claude runner's boundary: read, edit and run commands in the worktree; no web, no subagents. */
 export const SDK_TOOLS = ['Read', 'Edit', 'Write', 'Glob', 'Grep', 'Bash'];
 
@@ -43,8 +43,11 @@ export function readApiCreditKey(home: string): string | undefined {
 }
 
 /** Whether the key is set, never any part of it. */
+export function apiCreditKeySet(home: string): boolean {
+  return existsSync(seatKeyPath(home, KEY_ID));
+}
 export function apiCreditKeyStatus(home: string): string {
-  return `API-credit key: ${existsSync(seatKeyPath(home, KEY_ID)) ? 'set' : 'not set'}`;
+  return `API-credit key: ${apiCreditKeySet(home) ? 'set' : 'not set'}`;
 }
 
 /**
