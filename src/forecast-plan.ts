@@ -15,6 +15,7 @@ import {
   type PlanUpgrade,
   type ProviderAllowance,
 } from './provider-allowance.ts';
+import { forecastQueues, type QueueControlState } from './queue-runs.ts';
 import type { UsageProvider } from './usage-allowance.ts';
 
 /** What the forecast is read from: the saved settings, the service's measures, the usage snapshots and the jobs. */
@@ -25,6 +26,8 @@ export interface ForecastSources {
   landingRepos?: Readonly<Record<string, number | null>>;
   usage: readonly UsageProvider[];
   jobs: readonly Pick<CodingJobSummary, 'repoId' | 'stepId' | 'agent' | 'billing' | 'started'>[];
+  /** F-185-T24: the queues' stored controls (F-164-T93); a stopped queue is one queue fewer. None read: none. */
+  controls?: readonly QueueControlState[];
 }
 
 /** The settings with each queue's provider and the allowances; the what-if's agent choice and upgrade on top. */
@@ -47,5 +50,8 @@ export function forecastPlan(
 ): { speed: Speed; settings: ForecastSettings; allowances: ProviderAllowance[] } {
   const speed = measuredSpeed(nodes, now, src.queuesRan, src.landingHours, src.landingRepos);
   const allowances = providerAllowances(src.usage, landedByProvider(nodes, src.jobs, now), now);
-  return { speed, allowances, settings: withAllowance(forecastSettings(speed, src.saved), allowances, now) };
+  const settings = forecastSettings(speed, src.saved);
+  // F-185-T24 (owner 2026-12-16, "1800 lowers"): a stopped queue lowers the count, a paused one stays counted.
+  const queues = forecastQueues(settings.queues, src.controls ?? []);
+  return { speed, allowances, settings: withAllowance({ ...settings, queues }, allowances, now) };
 }

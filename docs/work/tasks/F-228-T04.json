@@ -4,11 +4,12 @@
   "parent": "F-228",
   "title": "Install outside the sandbox: --ignore-scripts, lockfile commit on the job branch, restart the job",
   "goal": "Install outside the sandbox: --ignore-scripts, lockfile commit on the job branch, restart the job",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "For an approved request NERV runs npm install <name>@<version> --ignore-scripts from the public registry outside the job sandbox, commits only the package.json and lockfile change on the job branch, and restarts the job; a failed install, a lockfile change beyond the named package or a registry integrity mismatch stops with the reason; no install script runs; a join test across request, gate, install and restart",
     "2026-12-15 (Queue RED, #1678): merged main (conflicts in src/coding-job-runner.ts and src/store.ts: the package gate kept beside main's onJobEnd and proposePr); check:overlap failed on F-228-T01 and F-228-T04, which now carry a distinct relates note.",
-    "2026-12-15 (Queue RED, #1678): validate then failed in test/package-install.test.ts on Linux CI (NERV's install commit: Author identity unknown, the runner has no global git identity); the fixture repositories now set their own user.name and user.email, as test/coding-job.test.ts does."
+    "2026-12-15 (Queue RED, #1678): validate then failed in test/package-install.test.ts on Linux CI (NERV's install commit: Author identity unknown, the runner has no global git identity); the fixture repositories now set their own user.name and user.email, as test/coding-job.test.ts does.",
+    "2026-12-16, closed (closing sweep, lane SWEEP-NERV): #1730 merged, CI green on the first attempt (flake history read 2026-12-16); its tests on main run in CI: test/package-install.test.ts"
   ],
   "dependsOn": [
     "F-228-T03"
@@ -31,7 +32,7 @@
     "estimate": "4 h agent",
     "basis": "Estimated 2026-12-14 at agent speed. Not a measurement.",
     "reviewed": "2026-12-14",
-    "agentHours": 4
+    "agentHours": 0
   },
   "category": "code",
   "prs": [

@@ -77,7 +77,7 @@ export function stepRunner(step: string | null, run: QueueRun | null, fallback: 
 }
 
 /** What a refused queue run got wrong; the + Queue form says it in the page's language (F-185-T24). */
-export type QueueRunProblem = 'shape' | 'runner' | 'model' | 'start' | 'until' | 'runs' | 'parallel';
+export type QueueRunProblem = 'shape' | 'runner' | 'model' | 'start' | 'until' | 'runs' | 'parallel' | 'steps';
 
 /** A refused queue run: its message in English for the API, its problem and values for the form's words. */
 export class QueueRunError extends Error {
@@ -90,6 +90,7 @@ export class QueueRunError extends Error {
     until: 'qfErrUntil',
     runs: 'qfErrRuns',
     parallel: 'qfErrParallel',
+    steps: 'qfErrSteps',
   } as const;
   readonly problem: QueueRunProblem;
   readonly values: Readonly<Record<string, string>>;
@@ -109,7 +110,13 @@ export interface QueueRun {
   /** "now", or when it starts (epoch ms). */
   start: 'now' | number;
   until?: RunUntil;
+  /** F-185-T26: the steps it runs first, in their order: a bare step ID or repo:ID; then the Workshop order. */
+  steps?: string[];
 }
+
+/** F-185-T26: at most this many named steps on one queue. */
+export const MAX_NAMED_STEPS = 20;
+const STEP_ID = /^(?:[a-z][a-z0-9-]*:)?[BF]-\d{3}-T\d{2}$/;
 
 /** At most this many queues run in parallel (the forecast settings' range). */
 export const MAX_QUEUES = 8;
@@ -135,12 +142,12 @@ export function modelChoice(runner: Runner, runs: readonly QueueRun[], named?: s
 
 const isTime = (v: unknown): v is number => Number.isInteger(v) && (v as number) > 0;
 
-const RUN_KEYS = new Set(['runner', 'model', 'start', 'until']);
+const RUN_KEYS = new Set(['runner', 'model', 'start', 'until', 'steps']);
 
 function parseRun(value: unknown): QueueRun {
   const v = value as Record<string, unknown> | null;
   if (!v || typeof v !== 'object' || Array.isArray(v) || Object.keys(v).some((k) => !RUN_KEYS.has(k)))
-    throw new QueueRunError('shape', 'A queue run takes runner, model, start and until.');
+    throw new QueueRunError('shape', 'A queue run takes runner, model, start, until and steps.');
   if (!RUNNERS.includes(v.runner as Runner))
     throw new QueueRunError('runner', `runner is one of ${RUNNERS.join(', ')}.`, { list: RUNNERS.join(', ') });
   const runner = v.runner as Runner;
@@ -167,6 +174,20 @@ function parseRun(value: unknown): QueueRun {
     else if (keys.length === 1 && keys[0] === 'at' && isTime(u!.at) && (v.start === 'now' || u!.at > v.start))
       run.until = { at: u!.at as number };
     else throw new QueueRunError('until', 'until is a number of steps, from 1 to 1000, or a time after the start.');
+  }
+  if (v.steps !== undefined) {
+    const steps = v.steps;
+    if (
+      !Array.isArray(steps) ||
+      steps.length < 1 ||
+      steps.length > MAX_NAMED_STEPS ||
+      new Set(steps).size !== steps.length ||
+      steps.some((x) => typeof x !== 'string' || !STEP_ID.test(x))
+    )
+      throw new QueueRunError('steps', `steps lists 1 to ${MAX_NAMED_STEPS} different step IDs.`, {
+        n: String(MAX_NAMED_STEPS),
+      });
+    run.steps = steps as string[];
   }
   return run;
 }
@@ -211,6 +232,70 @@ export function removeLaterRun<S extends RunSettings>(settings: S, now: number, 
   if (!Number.isInteger(index) || index < 0 || index >= later.length) throw new Error('index names no later queue.');
   const gone = later[index];
   return { ...settings, runs: (settings.runs ?? []).filter((r) => r !== gone) };
+}
+
+/** F-164-T93: a queue's stored control (Pause or Stop), as GET /api/queues/controls lists it. */
+export interface QueueControlState {
+  queue: number;
+  control: 'paused' | 'stopped';
+}
+
+/**
+ * F-185-T24 (owner 2026-12-16, "1800 lowers"): the queue count the forecast uses: a stopped queue among those running
+ * lowers it, a paused one stays counted.
+ */
+export function forecastQueues(queues: number, controls: readonly QueueControlState[]): number {
+  return queues - controls.filter((c) => c.control === 'stopped' && c.queue <= queues).length;
+}
+
+/** F-185-T24: the run a queue was added with (running now or set for later), null for a queue with none. */
+function queueRun(settings: RunSettings, queue: number, now: number): QueueRun | null {
+  return (
+    runRows(settings, now)
+      .flatMap((r) => r.agents)
+      .find((a) => a.queue === queue)?.run ?? null
+  );
+}
+
+/** F-185-T24: what a queue's ⋯ menu offers: set for later or not, its runner's models, its control, and Stop. */
+export interface QueueControls {
+  later: boolean;
+  /** Its runner's models; none for a queue with no run of its own (its runner is config `queueRunner`). */
+  models: readonly string[];
+  /** Its stored control (F-164-T93): paused or stopped offers Resume; null offers Pause. */
+  control: QueueControlState['control'] | null;
+  /**
+   * The last queue still running while another runs: stopping lowers the forecast's queue count, so the stopped queues
+   * stay the last ones and no batch is drawn on another queue's lane.
+   */
+  stop: boolean;
+}
+
+export function queueControls(
+  settings: RunSettings,
+  queue: number,
+  now: number,
+  controls: readonly QueueControlState[],
+): QueueControls {
+  const queues = settings.queues ?? 1;
+  const run = queueRun(settings, queue, now);
+  const later = queue > queues;
+  const control = controls.find((c) => c.queue === queue)?.control ?? null;
+  const left = forecastQueues(queues, controls);
+  return {
+    later,
+    models: run ? runnerModels(run.runner) : [],
+    control,
+    stop: !later && control !== 'stopped' && queue === left && left > 1,
+  };
+}
+
+/** F-185-T24: a queue's model changed from its ⋯ menu; a model its runner does not offer is refused with the list. */
+export function changeQueueModel<S extends RunSettings>(settings: S, queue: number, model: string, now: number): S {
+  const run = queueRun(settings, queue, now);
+  if (!run) throw new Error(`queue ${queue} has no runner of its own: its runner is config queueRunner.`);
+  modelChoice(run.runner, [], model);
+  return { ...settings, runs: (settings.runs ?? []).map((r) => (r === run ? { ...r, model } : r)) };
 }
 
 /** F-181-T17: one queue of a Run block row, with the run + Queue added for it, if any. */

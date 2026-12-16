@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "id": "B-403-T03",
+  "parent": "B-403",
+  "title": "Split the browser-extended CI job: groups A-E run near half their budget and the job near its 20 min limit",
+  "goal": "Every browser group ends well within half its budget on a busy runner, and the job well within its time limit",
+  "status": "planned",
+  "acceptance": [
+    "2026-12-16 (lane DA): on busy CI, groups ran past 150 s: A 153-158 s (#1826, #1830, #1832), C 150.4 s (#1830), B 152.4 s (train #1840), H 178 s with seven more suites (#1834 first try). Eight groups take about 19 min of the job's 20 min, so a ninth group cannot fit. Split the job in two (for example groups A-D and E-H) on separate runners. That changes the required checks, a repository setting: owner decision first"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-16 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-16",
+    "agentHours": 1
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 1842,
+      "note": "recorded"
+    }
+  ],
+  "areas": [
+    "ci-and-tests"
+  ]
+}

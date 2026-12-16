@@ -15,6 +15,7 @@ import { ProcessClient } from '../src/process-client.ts';
 import { readQueueNext } from '../src/runtime-tools.ts';
 import { makeServer } from '../src/server.ts';
 import { Store } from '../src/store.ts';
+import { BATCH_SIZE } from '../src/queues.ts';
 
 const step = (id: string, extra: Record<string, unknown> = {}) => ({
   id,
@@ -284,6 +285,119 @@ describe('F-185-T14 the join: the next batch is frozen by the service once the b
       const r = q.next(1, nodes);
       assert.ok(!r.batch!.steps.some((s) => s.step === T(6)), 'not carried a second time');
       assert.match(r.note, /alpha:F-001-T06 skipped twice: second reason/);
+    } finally {
+      store.close();
+    }
+  });
+
+  // F-185-T26: the steps the owner named for the queue go first, in their order; one that is not ready is skipped
+  // with its reason, never run out of order; then the Workshop order fills the batch.
+  it('F-185-T26: the named steps go first; a named step not ready is skipped with its reason', () => {
+    const store = new Store(':memory:');
+    const step = (id: string, placement: number, over: object = {}) => ({
+      id,
+      kind: 'step',
+      state: 'available',
+      status: 'planned',
+      agentReady: true,
+      remainingHours: 1,
+      placement,
+      ownerKind: null,
+      category: 'code',
+      area: 'core',
+      parent: 'alpha:F-001',
+      ...over,
+    });
+    try {
+      const q = store.queues();
+      q.freeze(2, ['alpha:F-001-T09']);
+      const nodes = [
+        step('alpha:F-001-T01', 1),
+        step('alpha:F-001-T02', 2),
+        step('alpha:F-001-T05', 5),
+        step('alpha:F-001-T06', 6, { state: 'blocked', agentReady: false }),
+        step('alpha:F-001-T07', 7, { state: 'done', status: 'closed', agentReady: false }),
+        step('alpha:F-001-T09', 9),
+        step('beta:F-001-T05', 10),
+      ];
+      const r = q.next(1, nodes as never, new Date('2030-01-08T09:00:00.000Z'), new Map(), [
+        'F-001-T02',
+        'alpha:F-001-T06',
+        'F-001-T07',
+        'F-001-T09',
+        'F-001-T05',
+        'F-001-T08',
+        'alpha:F-001-T05',
+      ]);
+      assert.deepEqual(
+        r.batch!.steps.map((s) => s.step),
+        ['alpha:F-001-T02', 'alpha:F-001-T05', 'alpha:F-001-T01', 'beta:F-001-T05'],
+      );
+      assert.match(
+        r.note,
+        /alpha:F-001-T06 skipped: not ready \(a dependency is open, it is parked or it needs the owner\)/,
+      );
+      assert.match(r.note, /alpha:F-001-T07 skipped: done/);
+      assert.match(r.note, /alpha:F-001-T09 skipped: taken by another queue or a night draft/);
+      assert.match(r.note, /F-001-T05 skipped: more than one repository has it, name it repo:ID/);
+      assert.match(r.note, /F-001-T08 skipped: not a step in the work graph/);
+      // Already frozen in an earlier batch of this queue: named again, it is left out without a word.
+      for (const s of q.current(1)!.steps) q.progress(1, s.step, { state: 'done' });
+      q.sweep(1, 'done', 'invented');
+      q.report(1, 'Landed, Failed, Waiting on the owner, Next batch: invented.');
+      const again = q.next(1, nodes as never, new Date('2030-01-08T10:00:00.000Z'), new Map(), ['F-001-T02']);
+      assert.doesNotMatch(again.note, /F-001-T02/);
+    } finally {
+      store.close();
+    }
+  });
+
+  // Review of #1800: named steps fill at most the batch size and its hours; the rest stay named for the next batch.
+  it('F-185-T26: named steps are capped at the batch size and hours; the leftovers go into the next batch', () => {
+    const store = new Store(':memory:');
+    const ids = Array.from({ length: 14 }, (_, i) => `alpha:F-001-T${String(i + 1).padStart(2, '0')}`);
+    const nodes = ids.map((id, i) => ({
+      id,
+      kind: 'step',
+      state: 'available',
+      status: 'planned',
+      agentReady: true,
+      remainingHours: 0.25,
+      placement: i + 1,
+      ownerKind: null,
+      category: 'code',
+      area: 'core',
+      parent: 'alpha:F-001',
+    }));
+    try {
+      const q = store.queues();
+      const at = new Date('2030-01-08T09:00:00.000Z');
+      const first = q.next(1, nodes as never, at, new Map(), ids);
+      assert.deepEqual(
+        first.batch!.steps.map((s) => s.step),
+        ids.slice(0, BATCH_SIZE),
+      );
+      for (const s of q.current(1)!.steps) q.progress(1, s.step, { state: 'done' });
+      q.sweep(1, 'done', 'invented');
+      q.report(1, 'Landed, Failed, Waiting on the owner, Next batch: invented.');
+      // The first batch's steps are done in the graph too.
+      const after = nodes.map((n, i) => (i < BATCH_SIZE ? { ...n, state: 'done', agentReady: false } : n));
+      const next = q.next(1, after as never, at, new Map(), ids);
+      assert.deepEqual(
+        next.batch!.steps.map((s) => s.step),
+        ids.slice(BATCH_SIZE),
+      );
+      // Over the hours: a named step of 5 h, then one of 2 h: the second waits for the next batch.
+      const big = [
+        { ...nodes[0]!, id: 'beta:F-002-T01', remainingHours: 5 },
+        { ...nodes[0]!, id: 'beta:F-002-T02', remainingHours: 2 },
+      ];
+      const q2 = store.queues();
+      const r = q2.next(3, big as never, at, new Map(), ['beta:F-002-T01', 'beta:F-002-T02']);
+      assert.deepEqual(
+        r.batch!.steps.map((s) => s.step),
+        ['beta:F-002-T01'],
+      );
     } finally {
       store.close();
     }

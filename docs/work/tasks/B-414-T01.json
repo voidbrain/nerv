@@ -4,10 +4,11 @@
   "parent": "B-414",
   "title": "Reproduce the Kaji refusal flake under load, then fix it",
   "goal": "Reproduce the Kaji refusal flake under load, then fix it",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "B-414-T01: first a committed failing test or reproduction under load (e.g. the receiving base not listening yet, or not yet holding the sender as enrolled, when the backup request is sent) that shows the 403 refusal reported as unreachable; then the fix, without editing that test to pass",
-    "The refusal test passes repeatedly under load and in CI; a real 403 is never classified as EUNREACHABLE by KajiLink.sendBackup"
+    "The refusal test passes repeatedly under load and in CI; a real 403 is never classified as EUNREACHABLE by KajiLink.sendBackup",
+    "2026-12-16, closed (closing sweep, lane SWEEP-NERV): #1759 merged, CI green on the first attempt (flake history read 2026-12-16); its tests on main run in CI: test/offhost-kaji.test.ts"
   ],
   "dependsOn": [],
   "resources": [
@@ -33,7 +34,7 @@
     "estimate": "3 h agent",
     "basis": "Estimated 2026-12-15 at agent speed. Not a measurement.",
     "reviewed": "2026-12-15",
-    "agentHours": 3
+    "agentHours": 0
   },
   "category": "code",
   "prs": [

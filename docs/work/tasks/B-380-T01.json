@@ -4,10 +4,11 @@
   "parent": "B-380",
   "title": "Copy the changed files from v14.1.0, carry the adapted diffs, move the stamp",
   "goal": "Copy the changed files from v14.1.0, carry the adapted diffs, move the stamp",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "check-harness --strict matches v14.1.0; checks and CI green",
-    "2026-12-14, implemented: 14.0.0 -> 14.1.0; check-harness matches v14.1.0 except tools/verification.mjs, which keeps the JSDoc NERV added in B-155-T03 (B-380-T03). Changed: .harness.json docs/BACKLOG-RULES.md docs/agents/angular.md docs/agents/audit.md docs/agents/parallel-work.md docs/agents/procedures.md docs/backlog/steps.md tools/check-conventions.mjs tools/check-freshness.mjs tools/work-items.mjs docs/agents/audit-outputs.md docs/agents/parallel-work-landing.md docs/agents/parallel-work-queues.md docs/backlog/step-fields.md: copied files byte for byte from the tag, the split procedure pages added to copied, step-fields.md adapted, adapted pages carry the template diff; maintenance review recorded"
+    "2026-12-14, implemented: 14.0.0 -> 14.1.0; check-harness matches v14.1.0 except tools/verification.mjs, which keeps the JSDoc NERV added in B-155-T03 (B-380-T03). Changed: .harness.json docs/BACKLOG-RULES.md docs/agents/angular.md docs/agents/audit.md docs/agents/parallel-work.md docs/agents/procedures.md docs/backlog/steps.md tools/check-conventions.mjs tools/check-freshness.mjs tools/work-items.mjs docs/agents/audit-outputs.md docs/agents/parallel-work-landing.md docs/agents/parallel-work-queues.md docs/backlog/step-fields.md: copied files byte for byte from the tag, the split procedure pages added to copied, step-fields.md adapted, adapted pages carry the template diff; maintenance review recorded",
+    "2026-12-16, closed (closing sweep, lane SWEEP-NERV): landed in train #1716 (b82d65959), CI green on its first attempt; superseded since by the reconciles to 14.2.0 to 14.5.3 (F-222-T01, F-227-T01, F-237-T01), and check-harness now names only the template's newer 14.8.1"
   ],
   "dependsOn": [],
   "resources": [
@@ -28,7 +29,7 @@
     "estimate": "0.5 h agent",
     "basis": "Estimated 2026-12-14 at agent speed. Not a measurement.",
     "reviewed": "2026-12-14",
-    "agentHours": 0.5
+    "agentHours": 0
   },
   "category": "code",
   "prs": [

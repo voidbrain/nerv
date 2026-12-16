@@ -4,14 +4,15 @@
   "parent": "F-164",
   "title": "Your turn: what you can do now apart from what waits on other work, most urgent first",
   "goal": "See at once what is really yours to do now",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Owner 2026-12-05 in chat, on the Your turn tab: \"are all the 98 items waiting for me or some in queue / blocked from other?\"; \"will show if scheduled?\"; \"maybe here the slack is useful?\" (on 2026-12-05 the live index had 107 open owner steps: 60 available, 46 waiting on other steps, 45 of those on agent steps not done, 1 blocked)",
     "Three groups, each with its count: Now (available), Waiting (each names what it waits on, e.g. \"after NERV F-164-T03\", and a date wait reads \"from 15 Dec\"), Blocked; Waiting and Blocked folded by default",
     "Inside Now, most urgent first: by slack (the hours an owner step can wait before it delays the longest chain), shown as \"can wait 10 h\" or \"on the critical path\"; then the queue order",
     "The tab's count is Now's count; Italian and English; axe; tests committed failing first",
     "2026-12-05: implemented except the date wait: the live index sends no notBefore yet (🚦 Coordinator:F-033-T15 serves it); that part is F-164-T79",
-    "2026-12-06, kept implemented (verify sweep): needs the owner's check"
+    "2026-12-06, kept implemented (verify sweep): needs the owner's check",
+    "2026-12-16, closed (closing sweep, lane SWEEP-NERV): #1107 merged, CI green on the first attempt (flake history read 2026-12-16); its tests on main run in CI: test/workshop-turn.test.ts, test/workshop-turn.browser.mjs"
   ],
   "dependsOn": [],
   "resources": [
@@ -43,7 +44,7 @@
     "estimate": "2 h agent",
     "basis": "Estimated 2026-12-05 at agent speed. Not a measurement.",
     "reviewed": "2026-12-05",
-    "agentHours": 2,
+    "agentHours": 0,
     "baselineAgentHours": 2,
     "estimateAgentHours": 2
   },
