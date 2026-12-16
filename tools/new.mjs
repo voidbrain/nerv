@@ -3,6 +3,8 @@
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync, realpathSync } from 'node:fs';
 import { basename, dirname, join, relative } from 'node:path';
 import { spawnSync } from 'node:child_process';
+import { randomUUID } from 'node:crypto';
+import { homedir } from 'node:os';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { settings, notesDir, TASK_CATEGORIES, MARK_KINDS, validMarks } from './work-items.mjs';
 import { AUDIT_AREAS } from './check-audits.mjs';
@@ -235,7 +237,9 @@ function pushedNames(root) {
 export function nextId(root, kind) {
   const { records, tasks } = paths(root);
   let max = 0;
-  const see = (id) => id?.startsWith(kind + '-') && (max = Math.max(max, Number(id.slice(2, 5))));
+  // B-193: a name whose three characters after the prefix are not a number (F-12a.md) is skipped, as reserve_id does.
+  const see = (id) =>
+    id?.startsWith(kind + '-') && /^\d{3}$/.test(id.slice(2, 5)) && (max = Math.max(max, Number(id.slice(2, 5))));
   for (const dir of [records, tasks]) if (existsSync(dir)) for (const f of readdirSync(dir)) see(f);
   for (const f of openPrNames(root) ?? []) see(f);
   for (const f of pushedNames(root)) see(f);
@@ -246,6 +250,85 @@ export function nextId(root, kind) {
   for (const p of texts)
     if (existsSync(p)) for (const m of readFileSync(p, 'utf8').matchAll(/^#{2,4} ([BF]-\d{3})\b/gm)) see(m[1]);
   return `${kind}-${String(max + 1).padStart(3, '0')}`;
+}
+
+// F-150-T01: the number the coordinator's live index reserves (reserve_id, 🚦 Coordinator:F-034-T01), so parallel
+// branches stop taking the same one. Asked only when .harness.json names the project's repository id in the
+// solution (liveIndex.repo); the address and the token file come from the environment (HARNESS_INDEX_URL,
+// HARNESS_INDEX_TOKEN_FILE, defaulting to the coordinator's documented ones), never from git. Without an answer, or
+// with one below what this checkout already holds, the next number read here, said once.
+function reservedId(root, kind, local) {
+  const fallback = (why) => {
+    process.stderr.write(`! new.mjs took ${local}, read here: the live index reserved no number (${why}).\n`);
+    return local;
+  };
+  let repo;
+  try {
+    repo = JSON.parse(readFileSync(join(root, '.harness.json'), 'utf8')).liveIndex?.repo;
+  } catch {
+    /* no settings: no solution */
+  }
+  if (typeof repo !== 'string' || !repo) return fallback('no liveIndex.repo in .harness.json');
+  const url = process.env.HARNESS_INDEX_URL || 'http://127.0.0.1:7380/mcp';
+  // Review of #588: the token travels in clear over http:, so only to this machine.
+  let address;
+  try {
+    address = new URL(url);
+  } catch {
+    return fallback('HARNESS_INDEX_URL is no URL');
+  }
+  if (address.protocol !== 'https:' && !['127.0.0.1', '[::1]', 'localhost'].includes(address.hostname))
+    return fallback('HARNESS_INDEX_URL is http: and not loopback');
+  const tokenFile = process.env.HARNESS_INDEX_TOKEN_FILE || join(homedir(), '.coordinator-index', 'index-token');
+  let token;
+  try {
+    token = readFileSync(tokenFile, 'utf8').trim();
+  } catch {
+    return fallback(`no token file ${tokenFile}`);
+  }
+  // Review of #588: a file that holds no token (an .env, a key) is never sent and never printed.
+  if (!/^[\x21-\x7e]+$/.test(token)) return fallback(`${tokenFile} holds no token`);
+  const branch =
+    spawnSync('git', ['-C', root, 'rev-parse', '--abbrev-ref', 'HEAD'], {
+      encoding: 'utf8',
+      maxBuffer: 256 * 1024 * 1024, // B-188
+    }).stdout?.trim() || 'HEAD';
+  const body = JSON.stringify({
+    jsonrpc: '2.0',
+    id: 1,
+    method: 'tools/call',
+    params: { name: 'reserve_id', arguments: { repo, kind, branch, request: `new-${randomUUID()}` } },
+  });
+  // new.mjs is synchronous: a child process makes the one request, bounded at 10 s.
+  const ask =
+    'let b="";process.stdin.on("data",(d)=>(b+=d)).on("end",async()=>{try{const r=await fetch(process.argv[1],' +
+    '{method:"POST",headers:{"content-type":"application/json",authorization:"Bearer "+process.env.INDEX_TOKEN},' +
+    'body:b,signal:AbortSignal.timeout(8000)});if(!r.ok){console.log(JSON.stringify({why:"answered "+r.status}));return}' +
+    'console.log(JSON.stringify(await r.json()))}catch{console.log(JSON.stringify({why:"unreachable"}))}})';
+  const r = spawnSync(process.execPath, ['-e', ask, url], {
+    input: body,
+    encoding: 'utf8',
+    timeout: 10_000,
+    env: { ...process.env, INDEX_TOKEN: token },
+  });
+  let answer;
+  try {
+    answer = JSON.parse(r.stdout);
+  } catch {
+    return fallback(`no answer from ${url}`);
+  }
+  if (answer.why) return fallback(String(answer.why));
+  const id = answer.result?.structuredContent?.id;
+  if (answer.result?.isError || !new RegExp(`^${kind}-\\d{3}$`).test(id ?? ''))
+    return fallback(
+      // Review of #588: the server's words, without control characters, so they cannot drive the terminal.
+      `refused: ${String(answer.result?.content?.[0]?.text ?? answer.error?.message ?? 'no ID')
+        .replace(/[\t\n\r]+/g, ' ')
+        .replace(/[\x00-\x1f\x7f]/g, '')
+        .slice(0, 300)}`,
+    );
+  if (Number(id.slice(2, 5)) < Number(local.slice(2, 5))) return fallback(`it gave ${id}, already taken here`);
+  return id;
 }
 
 // B-150: the areas docs/areas.json lists, or null when the project plans without them.
@@ -385,7 +468,7 @@ export function record(root, kind, args, date = today()) {
   const title = one(o, 'title').trim().replace(/\s+/g, ' ');
   if (title.includes('|'))
     throw Error('A record title cannot contain | (the ledger reads the title up to the first table)');
-  const id = nextId(root, kind);
+  const id = reservedId(root, kind, nextId(root, kind));
   const hours = hoursOf(o);
   const stepTitle = one(o, 'step', title);
   const category = o.category ? ['--category', one(o, 'category')] : [];

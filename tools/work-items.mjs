@@ -1189,10 +1189,17 @@ function noteFragments(root, config, id) {
       const [, date, time = ''] = NOTE_FILE.exec(name) ?? [];
       if (!isDay(date) || (time && (time.slice(0, 2) > '23' || time.slice(2) > '59')))
         throw Error(`${rel}/${name}: a note file is named <YYYY-MM-DD>-<HHMM>-<lowercase-slug>.md`);
+      // B-195: every refusal names the note, so the backlog index can tie it to its record
+      if (!statSync(join(folder, name)).isFile()) throw Error(`${rel}/${name}: a notes folder holds no subfolder`);
       const text = readFileSync(join(folder, name), 'utf8').trim();
       if (!text) throw Error(`${rel}/${name}: the note is empty`);
       if (/^\s*\|/m.test(text)) throw Error(`${rel}/${name}: a note holds no table`);
-      const moved = relocateLinks(text, join(folder, name), recordFile);
+      let moved;
+      try {
+        moved = relocateLinks(text, join(folder, name), recordFile);
+      } catch (e) {
+        throw Error(`${rel}/${name}: ${e.message}`);
+      }
       return { date, key: `${date} ${time}`, name, text: moved.replace(/\s*\n\s*/g, ' ') };
     })
     .sort((a, b) => (a.key === b.key ? (a.name < b.name ? -1 : 1) : a.key < b.key ? 1 : -1));
