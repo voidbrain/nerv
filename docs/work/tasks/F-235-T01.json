@@ -38,6 +38,10 @@
     {
       "pr": 1734,
       "note": "recorded"
+    },
+    {
+      "pr": 1858,
+      "note": "queue job PR"
     }
   ],
   "areas": [
