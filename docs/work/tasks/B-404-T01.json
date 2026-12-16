@@ -4,9 +4,10 @@
   "parent": "B-404",
   "title": "Usage rings and provider allowances never read the work-usage store's allowance snapshots",
   "goal": "Usage rings and provider allowances never read the work-usage store's allowance snapshots",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
-    "A committed test reads a wrapped snapshot (and still a bare one) and fails before the fix; GET /api/usage then lists the provider."
+    "A committed test reads a wrapped snapshot (and still a bare one) and fails before the fix; GET /api/usage then lists the provider.",
+    "2026-12-16, closed (derived closing, F-034-T02): #1749 merged 2026-12-15, on green CI; validation automated"
   ],
   "dependsOn": [],
   "resources": [
@@ -27,7 +28,7 @@
     "estimate": "0.5 h agent",
     "basis": "Estimated 2026-12-14 at agent speed. Not a measurement.",
     "reviewed": "2026-12-14",
-    "agentHours": 0.5
+    "agentHours": 0
   },
   "category": "code",
   "prs": [

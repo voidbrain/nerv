@@ -4,11 +4,12 @@
   "parent": "B-155",
   "title": "Type the 15 deferred JavaScript tests",
   "goal": "tsconfig.test-js.json deferred is empty",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "JSDoc on the tool signatures the deferred tests call (gauntlet, verification, evaluate, install-deps, native release, backlog recap)",
     "Each deferred file gets // @ts-check and leaves the list",
-    "No assertion weakened"
+    "No assertion weakened",
+    "2026-12-16, closed (derived closing, F-034-T02): #1331 merged 2026-12-09 and #1780 merged 2026-12-16, on green CI; validation automated"
   ],
   "dependsOn": [
     "B-155-T02"

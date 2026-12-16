@@ -4,9 +4,10 @@
   "parent": "B-415",
   "title": "Reproduce the Windows timeout under load, then fix why start-up takes 10 s per step",
   "goal": "Reproduce the Windows timeout under load, then fix why start-up takes 10 s per step",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
-    "The test passes repeatedly under load; each start-up step is measured, and the limit is raised only with the measured reason"
+    "The test passes repeatedly under load; each start-up step is measured, and the limit is raised only with the measured reason",
+    "2026-12-16, closed (derived closing, F-034-T02): #1787 merged 2026-12-16, on green CI; validation automated"
   ],
   "dependsOn": [],
   "resources": [
@@ -29,7 +30,7 @@
     "estimate": "1 h agent",
     "basis": "Estimated 2026-12-15 at agent speed. Not a measurement.",
     "reviewed": "2026-12-15",
-    "agentHours": 1
+    "agentHours": 0
   },
   "category": "code",
   "prs": [

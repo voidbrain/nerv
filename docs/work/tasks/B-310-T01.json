@@ -4,11 +4,12 @@
   "parent": "B-310",
   "title": "Read a web file before its 200 head",
   "goal": "Read a web file before its 200 head",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "B-310-T01: test/dashboard.test.ts, committed failing first: the unreadable file answers 404 once, with no unhandled rejection.",
     "2026-12-10: src/server.ts reads the file before writeHead(200); the test failed with ERR_HTTP_HEADERS_SENT before the fix and passes after it. #1419",
-    "2026-12-14, kept implemented (closing sweep): CI needed a rerun or had a failed run on #1419 (flake history, not proof)"
+    "2026-12-14, kept implemented (closing sweep): CI needed a rerun or had a failed run on #1419 (flake history, not proof)",
+    "2026-12-16, closed (derived closing, F-034-T02): #1419 merged 2026-12-10, on green CI; validation automated"
   ],
   "dependsOn": [],
   "resources": [
@@ -29,7 +30,7 @@
     "estimate": "0.25 h agent",
     "basis": "Estimated 2026-12-10 at agent speed. Not a measurement.",
     "reviewed": "2026-12-10",
-    "agentHours": 0.25
+    "agentHours": 0
   },
   "category": "code",
   "prs": [

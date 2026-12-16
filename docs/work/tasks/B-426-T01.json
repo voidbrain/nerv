@@ -4,9 +4,10 @@
   "parent": "B-426",
   "title": "Add a timestamp per spend row and a test that the day cap refuses a job past it (failing first)",
   "goal": "Add a timestamp per spend row and a test that the day cap refuses a job past it (failing first)",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
-    "Each api_credit_spend row records when it was written; a test with a fake SDK shows a job refused with the day-cap reason once the day's spend reaches dayUsd, written to fail first"
+    "Each api_credit_spend row records when it was written; a test with a fake SDK shows a job refused with the day-cap reason once the day's spend reaches dayUsd, written to fail first",
+    "2026-12-16, closed (derived closing, F-034-T02): #1810 merged 2026-12-16 and #1811 merged 2026-12-16, on green CI; validation automated"
   ],
   "dependsOn": [],
   "resources": [
@@ -27,7 +28,7 @@
     "estimate": "2 h agent",
     "basis": "Estimated 2026-12-15 at agent speed. Not a measurement.",
     "reviewed": "2026-12-15",
-    "agentHours": 2
+    "agentHours": 0
   },
   "category": "code",
   "prs": [

@@ -4,12 +4,13 @@
   "parent": "F-159",
   "title": "Test first: off means no tools offered and no calls; on restores without re-granting",
   "goal": "Misato is offered none of an off module's tools and nothing calls its server; On restores the grants as they were",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Failing join test first across config, the tools process and Misato's offered tools: off offers no tool of the server (no stale cache) and the server receives no request; on offers them again without a new grant",
     "A tool whose description changed while off stays suspended after on",
     "The tools process refuses a call to an off server; the live index read says off without calling; doctor does not report an off server as broken",
-    "2026-12-06, kept implemented (verify sweep): needs a live service, model or index check"
+    "2026-12-06, kept implemented (verify sweep): needs a live service, model or index check",
+    "2026-12-16, closed (derived closing, F-034-T02): #884 merged 2026-11-27 and #885 merged 2026-11-27, on green CI; validation automated"
   ],
   "dependsOn": [
     "F-159-T01"

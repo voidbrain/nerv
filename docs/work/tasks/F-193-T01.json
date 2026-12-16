@@ -4,11 +4,12 @@
   "parent": "F-193",
   "title": "Plan validation: pieces, dependencies and the decision's limits (src/orchestration-plan.ts)",
   "goal": "Plan validation: pieces, dependencies and the decision's limits (src/orchestration-plan.ts)",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "As docs/decisions/specialist-orchestration.md §1 and §3: a plan of pieces (id, goal, dependsOn, item keys, domain) is validated before anything runs: maxChunksPerRun 8 (ceiling 16), maxDependencyDepth 4 (ceiling 6), no cycles or unknown ids, no nested plans; each failure has its named error (plan_chunk_limit_exceeded, plan_depth_limit_exceeded, invalid_plan_dag)",
     "Plain TypeScript in src/, unit tests committed failing first",
-    "2026-12-14: F-193-T01 implemented on branch work/f-170-t15 (Queue N1; PR freeze, the main session opens it): src/orchestration-plan.ts validates a plan of pieces (id, goal, dependsOn, items, domain) before anything runs: at most 8 pieces by default (a configured limit up to 16), dependencies at most 4 deep by default (up to 6; a piece with none is at depth 0), no cycle, unknown or repeated id, no nested plan; refusals carry plan_chunk_limit_exceeded, plan_depth_limit_exceeded, invalid_plan_dag, and invalid_plan for a malformed plan. Tests committed failing first: test/orchestration-plan.test.ts."
+    "2026-12-14: F-193-T01 implemented on branch work/f-170-t15 (Queue N1; PR freeze, the main session opens it): src/orchestration-plan.ts validates a plan of pieces (id, goal, dependsOn, items, domain) before anything runs: at most 8 pieces by default (a configured limit up to 16), dependencies at most 4 deep by default (up to 6; a piece with none is at depth 0), no cycle, unknown or repeated id, no nested plan; refusals carry plan_chunk_limit_exceeded, plan_depth_limit_exceeded, invalid_plan_dag, and invalid_plan for a malformed plan. Tests committed failing first: test/orchestration-plan.test.ts.",
+    "2026-12-16, closed (derived closing, F-034-T02): #1371 merged 2026-12-09, #1451 merged 2026-12-10, and #1722 merged 2026-12-15, on green CI; validation automated"
   ],
   "dependsOn": [],
   "resources": [
@@ -29,7 +30,7 @@
     "estimate": "1.5 h agent",
     "basis": "Estimated 2026-12-09 at agent speed. Not a measurement. Re-estimated 2026-12-10 from 2 h to 1.5 h by the calibration (node tools/work-items.mjs calibrate: 30 steps closed since 2026-11-26, median actual/baseline 0.75): feature build steps of 1.5–2.5 h such as F-166-T21 (0.5x), F-156-T01 (0.57x), F-170-T07 (0.67x) and F-089-T04 (0.75x) took less.",
     "reviewed": "2026-12-10",
-    "agentHours": 1.5,
+    "agentHours": 0,
     "baselineAgentHours": 2,
     "estimateAgentHours": 1.5
   },
