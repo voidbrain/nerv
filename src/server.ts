@@ -833,6 +833,8 @@ export function makeServer(
         reply(200, {
           batches: store.queueBatches().map((b) => ({ ...b, prWait: store.queuePrWait?.(b) ?? null })),
           past: store.queuePast?.() ?? [],
+          // F-185-T19: the steps a queue skipped twice in a row, for Your turn.
+          skippedTwice: store.queues?.().skippedTwice() ?? [],
         });
       } else if (path === '/api/live-index/baselines') {
         // F-170-T04: the forecast's baselines, saved by hand or on a committed reorder; one read with ?id=.
@@ -1868,6 +1870,16 @@ export function makeServer(
         // skips a read item. The first read is kept; an unknown item is refused without detail.
         const read = store.inboxRead ? await store.inboxRead(path.split('/')[3]!) : false;
         reply(read ? 200 : 404, read ? { ok: true } : { error: 'Not found.' });
+      } else if (req.method === 'POST' && /^\/api\/inbox\/[A-Za-z0-9_-]{1,64}\/answer$/.test(path)) {
+        // F-004-T11: the owner's answer to an inbox question, checked against its input surface and stored as data;
+        // it runs nothing (an action it leads to goes through the approval cards). The first answer is kept.
+        const b = await body(req);
+        if (Object.keys(b).some((k) => k !== 'answer') || !('answer' in b)) throw new Error('answer is required.');
+        const result = store.inboxAnswer
+          ? await store.inboxAnswer(path.split('/')[3]!, b.answer)
+          : ({ ok: false, error: 'not-found', reason: 'Not found.' } as const);
+        if (result.ok) reply(200, { answer: result.answer, answered: result.answered });
+        else reply({ 'not-found': 404, answered: 409, invalid: 400 }[result.error], { error: result.reason });
       } else if (req.method === 'GET' && path === '/api/inbox') {
         const p = await store.inboxHistory(0, 50);
         if (p.next) throw new Error('History requires /api/inbox/history.');
