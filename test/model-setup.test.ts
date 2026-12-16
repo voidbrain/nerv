@@ -12,6 +12,7 @@ import {
   modelsReport,
   planModels,
   setupAtInit,
+  CHOSEN_MODELS,
 } from '../src/model-setup.ts';
 import { makeServer } from '../src/server.ts';
 import { readConfig } from '../src/config.ts';
@@ -124,6 +125,27 @@ test('a change is planned and validated before anything is written: unknown mode
     modelsReport({}, false, { reachable: false, url: dead, models: [], error: 'No Ollama.' }),
     /Misato \(planner\): not set[\s\S]*key missing \(models key\)[\s\S]*Ollama: No Ollama\./,
   );
+});
+test('F-126-T04: init puts Misato on inkling-2-mini and Casper on qwen3-coder:30b when Ollama has them', async () => {
+  const o = await fakeOllama([
+    ...MODELS,
+    { name: CHOSEN_MODELS.planner, size: 17_000_000_000 },
+    { name: CHOSEN_MODELS.code, size: 18_000_000_000 },
+  ]);
+  const home = mkdtempSync(join(tmpdir(), 'nerv-setup-'));
+  try {
+    writeFileSync(join(home, 'config.json'), JSON.stringify({ port: 4999 }));
+    assert.match(
+      await setupAtInit(home, {}, o.url),
+      /Misato uses inkling-2-mini:26b-a5b-nvfp4, Casper qwen3-coder:30b/,
+    );
+    const roles = effectiveRoles(JSON.parse(readFileSync(join(home, 'config.json'), 'utf8')).models);
+    assert.equal(roles.misato?.model, 'inkling-2-mini:26b-a5b-nvfp4');
+    assert.equal(roles.casper?.model, 'qwen3-coder:30b');
+  } finally {
+    await o.close();
+    rmSync(home, { recursive: true, force: true });
+  }
 });
 test("init sets both roles on Ollama's largest model when nothing is set; a set route is left alone", async () => {
   const o = await fakeOllama(MODELS);

@@ -1,0 +1,37 @@
+{
+  "version": 1,
+  "id": "B-408-T01",
+  "parent": "B-408",
+  "title": "Failing test, then a result after a cut reply does not settle to the short count",
+  "goal": "Failing test, then a result after a cut reply does not settle to the short count",
+  "status": "planned",
+  "acceptance": [
+    "A job with a result whose proxy marked a reply cut does not settle to the short count (it keeps the reservation unsettled with the count beside it, or settles to a stated safe upper estimate); a failing test first"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "1.5 h agent",
+    "basis": "Estimated 2026-12-15 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-15",
+    "agentHours": 1.5
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "coding-agents"
+  ]
+}

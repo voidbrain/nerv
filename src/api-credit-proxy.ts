@@ -58,7 +58,10 @@ export function costOf(model: string, u: Usage): { tokens: number; costUsd: numb
 export interface CreditGrant {
   baseUrl: string;
   token: string;
-  usage(): { tokens: number; costUsd: number };
+  /** B-387 review: `cut` when a reply ended before its last event (a hang-up, a dropped stream): its count is short. */
+  usage(): { tokens: number; costUsd: number; cut?: boolean };
+  /** B-387: resolves once no request of the job is in flight, so its usage includes every request it made. */
+  idle(): Promise<void>;
   revoke(): void;
 }
 
@@ -66,6 +69,9 @@ interface Job {
   budgetUsd: number;
   tokens: number;
   costUsd: number;
+  inflight: number;
+  idle: (() => void)[];
+  cut: boolean;
 }
 
 const refuse = (res: ServerResponse, status: number, message: string) => {
@@ -90,12 +96,17 @@ export class ApiCreditProxy {
   async grant(budgetUsd: number): Promise<CreditGrant> {
     const port = await this.listen();
     const token = `nerv-job-${randomBytes(32).toString('base64url')}`;
-    const job: Job = { budgetUsd, tokens: 0, costUsd: 0 };
+    const job: Job = { budgetUsd, tokens: 0, costUsd: 0, inflight: 0, idle: [], cut: false };
     this.jobs.set(token, job);
     return {
       baseUrl: `http://127.0.0.1:${port}`,
       token,
-      usage: () => ({ tokens: job.tokens, costUsd: Math.round(job.costUsd * 1e6) / 1e6 }),
+      usage: () => ({
+        tokens: job.tokens,
+        costUsd: Math.round(job.costUsd * 1e6) / 1e6,
+        ...(job.cut ? { cut: true } : {}),
+      }),
+      idle: () => (job.inflight ? new Promise<void>((done) => job.idle.push(done)) : Promise.resolve()),
       revoke: () => void this.jobs.delete(token),
     };
   }
@@ -130,6 +141,16 @@ export class ApiCreditProxy {
     const header = req.headers['x-api-key'] ?? req.headers.authorization?.replace(/^Bearer /, '');
     const job = typeof header === 'string' ? this.jobs.get(header) : undefined;
     if (!job) return refuse(res, 401, 'this token is not a running job.');
+    job.inflight++;
+    try {
+      await this.forward(req, res, url, job);
+    } finally {
+      // Counted in forward's own finally, before this: a job that waits for idle sees every request's cost.
+      if (--job.inflight === 0) for (const done of job.idle.splice(0)) done();
+    }
+  }
+
+  private async forward(req: IncomingMessage, res: ServerResponse, url: URL, job: Job): Promise<void> {
     const chunks: Buffer[] = [];
     let size = 0;
     for await (const chunk of req as AsyncIterable<Buffer>) {
@@ -181,7 +202,8 @@ export class ApiCreditProxy {
           res.write(chunk);
         }
     } finally {
-      const { tokens, costUsd } = count.done();
+      const { tokens, costUsd, whole } = count.done();
+      if (!whole) job.cut = true;
       job.tokens += tokens;
       job.costUsd += costUsd;
     }
@@ -189,11 +211,16 @@ export class ApiCreditProxy {
   }
 }
 
-/** Reads the usage from a JSON reply or an event stream (message_start, then message_delta's running totals). */
+/**
+ * Reads the usage from a JSON reply or an event stream (message_start, then message_delta's running totals). `whole`
+ * says the reply ended as the API ends one: a stream with its message_stop, a JSON body that parses. A stream cut
+ * before that has counted its input but not the output it streamed, which arrives in message_delta at the end.
+ */
 function counter(model: string, contentType: string) {
   const decoder = new TextDecoder();
   let text = '';
   const usage: Usage = {};
+  let whole = false;
   const merge = (u: unknown) => {
     if (u && typeof u === 'object') Object.assign(usage, u);
   };
@@ -207,6 +234,7 @@ function counter(model: string, contentType: string) {
         const event = JSON.parse(line.slice(5)) as { type?: string; message?: { usage?: unknown }; usage?: unknown };
         if (event.type === 'message_start') merge(event.message?.usage);
         if (event.type === 'message_delta') merge(event.usage);
+        if (event.type === 'message_stop') whole = true;
       } catch {
         // not an event line
       }
@@ -223,10 +251,11 @@ function counter(model: string, contentType: string) {
       else
         try {
           merge((JSON.parse(text) as { usage?: unknown }).usage);
+          whole = true;
         } catch {
-          // an error reply carries no usage
+          // a reply cut before its end does not parse
         }
-      return costOf(model, usage);
+      return { ...costOf(model, usage), whole };
     },
   };
 }

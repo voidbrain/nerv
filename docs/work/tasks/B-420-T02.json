@@ -1,0 +1,40 @@
+{
+  "version": 1,
+  "id": "B-420-T02",
+  "parent": "B-420",
+  "title": "Full tool docs only for the tools a request's intent keeps; a byte budget per route",
+  "goal": "Misato's system message stops growing with every tool: full docs only for the tools the intent filter keeps, a one-line index for the rest",
+  "status": "planned",
+  "acceptance": [
+    "A failing test first: with every pack enabled, the system message for a request outside a domain stays within a stated byte budget per route (local, cloud, remote P3) while new tools are added.",
+    "Full docs go only to the tools filterToolsByIntent keeps (and those read with tools.read or already used, compactToolCatalogue); every other tool is one line of the subject index, so tools.read still reaches it.",
+    "The owner's Italian requests (promemoria, meteo/previsioni, stampa i piedini di Smoke, GitHub è giù?, lista della spesa) and their English twins still get the tools they need: Gauntlet planner, printer and injection packs rebuilt, cases in both languages, and a real-model run compared with the last one.",
+    "The size tests in test/placement-campaign.test.ts measure the largest message a route can send (no longer every tool doc in full), with the default and worst-case margins kept or replaced by the per-route budgets."
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "4 h agent",
+    "basis": "Estimated 2026-12-15 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-15",
+    "agentHours": 4
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "models-and-pilots"
+  ]
+}

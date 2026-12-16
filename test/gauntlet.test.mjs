@@ -1,3 +1,4 @@
+// @ts-check
 import { test } from 'node:test';
 import { createHash } from 'node:crypto';
 import assert from 'node:assert/strict';
@@ -29,6 +30,8 @@ import { normalize } from '../tools/gauntlet-adapter.mjs';
 import { main, systemSourceKey, systemPacks, pending } from '../tools/gauntlet.mjs';
 import { readSuite } from '../tools/evaluate.mjs';
 import { MODEL_TIMEOUT_MS } from '../src/model.ts';
+
+/** A pack the pinned Gauntlet release ships; the tests below name only packs it has. @typedef {ReturnType<typeof import('../tools/gauntlet.mjs').commonPacks>[number]} CommonPack */
 
 // B-153: the Gauntlet tests that take a second or more on an idle Mac carry their own limit, so a loaded host (load
 // average 40-50 makes them 4x slower) does not time them out under the suite's per-test default.
@@ -69,7 +72,7 @@ test('NERV owns seven group adapters and keeps costly groups explicit', async ()
   );
   for (const c of pack.cases) {
     assert.equal(c.layer, 'system');
-    assert.equal(registry.runners[c.runner].allowModels, c.layer !== 'system');
+    assert.equal(registry.runners[/** @type {string} */ (c.runner)].allowModels, c.layer !== 'system');
   }
   assert.deepEqual(registry.runners['scripted-agent'].layers, ['end-to-end']);
   assert.equal(registry.runners['scripted-agent'].allowModels, false);
@@ -289,9 +292,11 @@ test('generated index joins common model cases and NERV system cases with truthf
   assert.match(current, /neutral-smoke@1\.1\.0 \/ exact-json/);
   assert.match(current, /nerv-system-flows@1\.3\.0 \/ policy/);
   // F-120-T03: the 0.10/0.11 domain packs map the math, coding, embedded, code-review and cad-3d areas.
-  assert.match(current, /math: 4 mapped cases/);
-  assert.match(current, /cad-3d: 10 mapped cases/);
-  assert.match(current, /audio-video: 0 mapped cases/);
+  // F-120-T12 (owner "gauntlet 0.12: ok", 2026-12-15): 0.12.0 adds aero-design (math 16, cad-3d 21 with cad-3d 1.1.0)
+  // and image-generation (audio-video 6).
+  assert.match(current, /math: 16 mapped cases/);
+  assert.match(current, /cad-3d: 21 mapped cases/);
+  assert.match(current, /audio-video: 6 mapped cases/);
   assert.equal((await main(['index', '--check'])).indexCurrent, true);
 });
 test('NERV model command reuses common exact evidence without repeating generation or pretending telemetry is fresh', async () => {
@@ -390,6 +395,7 @@ test(
       let calls = 0,
         requests = 0,
         invocations = 0,
+        /** @type {any} the options the double below last passed on to executeWithEvidence */
         lastOptions;
       const fetcher = async (url, init) => {
         requests++;
@@ -555,7 +561,7 @@ test('NERV selected diagnostics join the released private capture and report-bou
     assert.equal(calls, 3);
     const report = readEvidence(out);
     assert.equal(report.caseCount, 3);
-    assert.equal(report.diagnostics.failureCaptures, true);
+    assert.equal(report.diagnostics?.failureCaptures, true);
     assert.ok(report.results.every((r) => r.status === 'failed' && r.reason === 'Invalid structured output'));
     assert.equal(readFileSync(out, 'utf8').includes('PRIVATE_INVALID_NERV_REPLY'), false);
     const inspection = await main(['inspect-failures', '--directory=' + join(root, 'failures'), '--report=' + out]);
@@ -948,7 +954,19 @@ test(
       consumption,
       JSON.stringify({
         schemaVersion: 1,
-        exclude: { coding: 'toolchain', embedded: 'toolchain', 'cad-3d': 'toolchain' },
+        // F-120-T12: the packs new in 0.12.0 stay out of this fixture run (aero-design and image-generation need
+        // toolchains too); the index and pending tests cover them.
+        exclude: {
+          coding: 'toolchain',
+          embedded: 'toolchain',
+          'cad-3d': 'toolchain',
+          'aero-design': 'toolchain',
+          'image-generation': 'toolchain',
+          estimation: 'new in 0.12.0',
+          research: 'new in 0.12.0',
+          'scheduling-time': 'new in 0.12.0',
+          'search-memory': 'new in 0.12.0',
+        },
       }),
     );
     const settings = {
@@ -978,7 +996,8 @@ test(
           }),
         );
         const schema1Pending = await main(['pending']);
-        assert.equal(schema1Pending.pendingLines.length, 96 + system.cases.length);
+        // F-120-T12: tool-use 2.1.0 adds six native tool-calling cases (102).
+        assert.equal(schema1Pending.pendingLines.length, 102 + system.cases.length);
         assert.equal(
           schema1Pending.pendingLines.filter(
             (l) => l.startsWith('nerv-system-flows/') && l.endsWith('(source-changed)'),
@@ -1007,7 +1026,7 @@ test(
           }),
         );
         const before = await main(['pending']);
-        assert.equal(before.pendingLines.length, 96);
+        assert.equal(before.pendingLines.length, 102);
         assert.equal(before.pendingLines.filter((l) => l.startsWith('general-assistant-expanded/')).length, 28);
         // Named by an unfinished task (the fixture lists the common packs as pack/*), so the CI check passes.
         assert.deepEqual((await main(['pending', '--check-records'])).pendingLines, []);
@@ -1033,7 +1052,7 @@ test(
             ['neutral-smoke-schema', 10, 0, 10],
             ['neutral-smoke', 10, 0, 10],
             ['structured-output-robustness', 6, 0, 6],
-            ['tool-use', 6, 0, 6],
+            ['tool-use', 12, 0, 12],
             ['nerv-system-flows', 0, system.cases.length, 0],
           ],
         );
@@ -1087,7 +1106,7 @@ test(
           services,
         );
         assert.deepEqual(systemRuns, []);
-        assert.equal(chats, 92);
+        assert.equal(chats, 98); // F-120-T12: tool-use 2.1.0's six native cases (102 pending above).
         assert.deepEqual(
           run.results.map((r) => [r.pack, r.cases.length]),
           [
@@ -1102,7 +1121,7 @@ test(
             ['neutral-smoke-schema', 10],
             ['neutral-smoke', 10],
             ['structured-output-robustness', 6],
-            ['tool-use', 6],
+            ['tool-use', 12],
           ],
         );
         // External runner supervision requires POSIX process groups, so multi-step-agent errors on win32 and stays pending.
@@ -1119,7 +1138,7 @@ test(
         const written = JSON.parse(readFileSync(ledger, 'utf8'));
         const recorded = written.entries;
         // B-350-T01: four more browser groups (browser-workshop-c..f) are system cases; B-369-T01 adds browser-workshop-g; B-403-T01 browser-workshop-h.
-        assert.equal(recorded.length, win32 ? 115 : 119);
+        assert.equal(recorded.length, win32 ? 121 : 125);
         const scriptedEntries = recorded.filter((entry) => entry.pack === 'multi-step-agent');
         assert.equal(scriptedEntries.length, win32 ? 0 : 4);
         assert.ok(scriptedEntries.every((entry) => entry.status === 'passed' && entry.modelDigest === null));
@@ -1175,7 +1194,9 @@ test(
     // F-182-T01 adds 2 extended browser system cases (184); F-172-T01 adds 8 prompt-injection cases (192); B-350-T01 adds 4 browser groups (196);
     // F-185-T03's step-runner planner pair makes 198; B-369-T01's browser-workshop-g makes 199; B-403-T01's browser-workshop-h makes 200;
     // F-185-T27's runner-suggest planner pair makes 202; F-155-T08's eight printer-pilot cases make 210.
-    assert.equal(listed.stdout.trim().split('\n').length, 210);
+    // F-120-T11 consumes the project pack grover-v1-1.3.0 (37 cases): 247.
+    // F-120-T12's pin 0.12.0 adds 77 release cases: 324.
+    assert.equal(listed.stdout.trim().split('\n').length, 324);
     assert.match(listed.stdout, /^nerv-system-flows\/policy \(new\)$/m);
     assert.equal(cli(['pending', '--max-age-days=x']).status, 2);
     writeFileSync(join(dir, 'bad.json'), '{"schemaVersion":1,"entries":[{"x":1}]}');
@@ -1204,11 +1225,12 @@ test(
     const packs = Object.fromEntries((await main(['packs'])).packs.map((p) => [p.id, p.cases]));
     assert.deepEqual(
       ['coding', 'logic-math', 'embedded', 'italian-quality', 'cad-3d', 'code-review'].map((id) => packs[id]),
-      [4, 8, 8, 6, 10, 6],
+      // F-120-T12: 0.12.0 ships cad-3d 1.1.0 (18 cases).
+      [4, 8, 8, 6, 18, 6],
     );
     // Release-runner cases follow the pin and registry, not NERV's source; NERV's own runners follow NERV's source.
-    const coding = commonPacks().find((p) => p.pack.id === 'coding').pack;
-    const scripted = commonPacks().find((p) => p.pack.id === 'multi-step-agent').pack;
+    const coding = /** @type {CommonPack} */ (commonPacks().find((p) => p.pack.id === 'coding')).pack;
+    const scripted = /** @type {CommonPack} */ (commonPacks().find((p) => p.pack.id === 'multi-step-agent')).pack;
     const system = readSystemPackWithInputs().pack;
     assert.equal(caseSourceKey(coding, coding.cases[0].id), releaseSourceKey(coding));
     assert.equal(caseSourceKey(scripted, scripted.cases[0].id), systemSourceKey(scripted, scripted.cases[0].id));
@@ -1267,7 +1289,7 @@ test('F-120-T16: a model case source key binds only the runners its pack uses, n
     };
     assert.equal(releaseSourceKey(pack, changedSystem), key, pack.id + ': a changed system runner');
     // Changing the runner the pack runs changes its key.
-    const used = pack.cases.find((c) => c.runner).runner;
+    const used = /** @type {string} */ (pack.cases.find((c) => c.runner)?.runner);
     const changedUsed = {
       ...registry,
       runners: { ...registry.runners, [used]: { ...registry.runners[used], args: ['y'] } },
@@ -1314,7 +1336,7 @@ writeFileSync(out, JSON.stringify({ schemaVersion: 1, layer: 'coding', caseHash:
       },
       dir,
     );
-    const coding = commonPacks().find((p) => p.pack.id === 'coding').pack;
+    const coding = /** @type {CommonPack} */ (commonPacks().find((p) => p.pack.id === 'coding')).pack;
     const one = { ...coding, id: 'coding:selected', cases: [coding.cases[0]] };
     const report = await run(one, profile, modelLimits(one), { execute: true, allowModels: true, registry });
     // Gauntlet refuses external runners on win32 (no POSIX process groups, as for multi-step-agent above): the case is an
@@ -1410,7 +1432,7 @@ writeFileSync(out, JSON.stringify({ schemaVersion: 1, layer: 'coding', caseHash:
       },
       dir,
     );
-    const coding = commonPacks().find((p) => p.pack.id === 'coding').pack;
+    const coding = /** @type {CommonPack} */ (commonPacks().find((p) => p.pack.id === 'coding')).pack;
     const two = { ...coding, id: 'coding:selected', cases: coding.cases.slice(0, 2) };
     const report = await run(two, profile, modelLimits(two), { execute: true, allowModels: true, registry });
     assert.equal(report.usage.outputTokens, 14);
@@ -1445,7 +1467,7 @@ test(
   SLOW_HOST,
   async () => {
     const { caseHash, evidenceProfile, hash } = await import('@voidbrain/gauntlet-protocol');
-    const { commonPacks, nervModelPacks, systemSourceKey, caseSourceKey, modelProfile } =
+    const { commonPacks, nervModelPacks, projectPacks, systemSourceKey, caseSourceKey, modelProfile } =
       await import('../tools/gauntlet.mjs');
     const dir = mkdtempSync(join(realpathSync(tmpdir()), 'nerv-gauntlet-identity-'));
     const ledger = join(dir, 'ledger.json');
@@ -1460,8 +1482,8 @@ test(
       const modelDigest = 'd'.repeat(64);
       const runtimeHash = 'e'.repeat(64);
       const scenarioHash = 'f'.repeat(64);
-      // F-120-T09: NERV's own model packs are model cases like the common ones.
-      const packs = [...commonPacks(), ...nervModelPacks()].map((p) => p.pack);
+      // F-120-T09: NERV's own model packs are model cases like the common ones; F-120-T11: so are project packs.
+      const packs = [...commonPacks(), ...nervModelPacks(), ...projectPacks()].map((p) => p.pack);
       writeFileSync(
         ledger,
         JSON.stringify({
@@ -1526,7 +1548,8 @@ test(
       assert.ok(sourceChanged.plan.find((p) => p.pack === system.id).run.every((r) => r.reason === 'source-changed'));
       assert.deepEqual(
         sourceChanged.plan.filter((p) => p.run.length > 0).map((p) => p.pack),
-        ['cad-3d', 'coding', 'embedded', 'multi-step-agent', system.id],
+        // F-120-T12: 0.12.0's aero-design and image-generation run on release runners too.
+        ['aero-design', 'cad-3d', 'coding', 'embedded', 'image-generation', 'multi-step-agent', system.id],
       );
       // Different model digest / runtime / scenario make affected cases pending with the exact reason.
       const modelChanged = await main(['pending', '--profile=' + profilePath, '--model-digest=' + '9'.repeat(64)]);
@@ -1535,16 +1558,18 @@ test(
       // F-154-T04 six more, F-155-T04 two more, F-171-T04 two more and F-151-T06 three chronicle cases (163);
       // F-172-T01 eight prompt-injection cases (171); F-185-T03's step-runner planner pair (173); F-185-T27's runner-suggest pair (175);
       // F-155-T08 eight printer-pilot cases (183).
-      assert.equal(modelChanged.pendingLines.length, 183);
+      // F-120-T11 the project pack grover-v1-1.3.0's 37 model cases (220).
+      // F-120-T12: the 0.12.0 pin's new and grown model cases (291; image-generation's runner is not registered in NERV, so its six do not follow the model).
+      assert.equal(modelChanged.pendingLines.length, 291);
       assert.ok(modelChanged.pendingLines.every((l) => l.endsWith('(model-changed)')));
       const runtimeChanged = await main(['pending', '--profile=' + profilePath, '--runtime-hash=' + '8'.repeat(64)]);
-      // F-172-T01: the runtime and scenario counts grow by the same eight injection cases.
-      assert.equal(runtimeChanged.pendingLines.length, 183);
+      // F-172-T01: the runtime and scenario counts grow by the same eight injection cases; F-120-T11 by grover's 37.
+      assert.equal(runtimeChanged.pendingLines.length, 291);
       assert.ok(runtimeChanged.pendingLines.every((l) => l.endsWith('(runtime-changed)')));
       const scenarioChanged = await main(['pending', '--profile=' + profilePath, '--scenario-hash=' + '7'.repeat(64)]);
       // B-350-T01: the four new browser system cases follow the scenario hash too (192); F-185-T03's pair (194); B-369-T01's group G (195); B-403-T01's group H (196);
-      // F-185-T27's pair (198); F-155-T08's printer-pilot cases (206).
-      assert.equal(scenarioChanged.pendingLines.length, 206);
+      // F-185-T27's pair (198); F-155-T08's printer-pilot cases (206); F-120-T11's grover cases (243); F-120-T12's 0.12.0 pin (314).
+      assert.equal(scenarioChanged.pendingLines.length, 314);
       assert.ok(scenarioChanged.pendingLines.every((l) => l.endsWith('(scenario-changed)')));
       // Recording a system report via `ledger` binds NERV's systemSourceKey automatically.
       const reportPath = join(dir, 'sys-report.json');
@@ -1983,12 +2008,15 @@ test(
     const examples = 'node_modules/@voidbrain/gauntlet-protocol/examples/';
     const slow = JSON.parse(readFileSync(examples + 'limits-slow-host.json', 'utf8'));
     assert.equal(slow.caseMs, 180000);
-    const pack = (id) => commonPacks().find((p) => p.pack.id === id).pack;
+    const pack = (id) => /** @type {CommonPack} */ (commonPacks().find((p) => p.pack.id === id)).pack;
     // Owner decision 2026-11-26: the coding-reference, embedded-reference and cad-3d-reference runners get 180 s a case.
     for (const id of ['coding', 'embedded', 'cad-3d']) {
       const limits = modelLimits(pack(id));
       assert.equal(limits.caseMs, slow.caseMs, id);
-      assert.equal(limits.suiteMs, Math.round((slow.suiteMs / slow.maxCases) * pack(id).cases.length), id);
+      // F-120-T12: capped at Gauntlet's one-hour suite maximum (cad-3d 1.1.0's 18 cases), still 180 s for each case.
+      const scaled = Math.round((slow.suiteMs / slow.maxCases) * pack(id).cases.length);
+      assert.equal(limits.suiteMs, Math.min(scaled, 3600000), id);
+      assert.ok(limits.suiteMs >= limits.caseMs * pack(id).cases.length, id);
     }
     // Deliberate change, owner decision 2026-11-27 (F-120-T19): the other packs get MODEL_TIMEOUT_MS, not the day 30 s.
     for (const id of ['logic-math', 'italian-quality', 'code-review', 'multi-step-agent'])
@@ -2017,7 +2045,11 @@ test('F-120-T19: every other model pack gets MODEL_TIMEOUT_MS a case; suite and 
   const runners = new Set(['coding-reference', 'embedded-reference', 'cad-3d-reference']);
   const others = [...commonPacks(), ...nervModelPacks()]
     .map((p) => p.pack)
-    .filter((p) => p.cases.some((c) => c.layer !== 'system') && !p.cases.some((c) => runners.has(c.runner)));
+    .filter(
+      (p) =>
+        p.cases.some((c) => c.layer !== 'system') &&
+        !p.cases.some((c) => runners.has(/** @type {string} */ (c.runner))),
+    );
   assert.ok(others.some((p) => p.id === 'italian-quality') && others.some((p) => p.id === 'code-review'));
   for (const p of others) {
     const limits = modelLimits(p);
@@ -2026,7 +2058,7 @@ test('F-120-T19: every other model pack gets MODEL_TIMEOUT_MS a case; suite and 
     assert.equal(limits.outputTokens, Math.round((day.outputTokens / day.maxCases) * p.cases.length), p.id);
   }
   // A selection without a reference-runner case (model-run --only on cad-3d's knowledge cases) gets it too.
-  const cad = commonPacks().find((p) => p.pack.id === 'cad-3d').pack;
+  const cad = /** @type {CommonPack} */ (commonPacks().find((p) => p.pack.id === 'cad-3d')).pack;
   const knowledge = { ...cad, id: 'cad-3d:selected', cases: cad.cases.filter((c) => !c.runner) };
   assert.ok(knowledge.cases.length > 0);
   assert.equal(modelLimits(knowledge).caseMs, MODEL_TIMEOUT_MS);
@@ -2040,7 +2072,7 @@ test(
     const examples = 'node_modules/@voidbrain/gauntlet-protocol/examples/';
     const profile = JSON.parse(readFileSync(examples + 'profiles/gemma4-12b.json', 'utf8'));
     const slow = JSON.parse(readFileSync(examples + 'limits-slow-host.json', 'utf8'));
-    const pack = (id) => commonPacks().find((p) => p.pack.id === id).pack;
+    const pack = (id) => /** @type {CommonPack} */ (commonPacks().find((p) => p.pack.id === id)).pack;
     // Owner decision 2026-11-26, "Raise the output limit for the coding packs ok": the profile's 2,048 cut every reply.
     const coding = pack('coding');
     assert.equal(modelProfile(coding, profile).maxOutputTokens, 3072);
@@ -2101,7 +2133,10 @@ test(
           sourceKey: caseSourceKey(coding, c.id),
         }));
       const codingPending = (used) => {
-        writeFileSync(process.env.NERV_GAUNTLET_LEDGER, JSON.stringify({ schemaVersion: 2, entries: entries(used) }));
+        writeFileSync(
+          /** @type {string} */ (process.env.NERV_GAUNTLET_LEDGER),
+          JSON.stringify({ schemaVersion: 2, entries: entries(used) }),
+        );
         return pending({ profile }).filter((p) => p.pack === 'coding').length;
       };
       assert.equal(codingPending(modelProfile(coding, profile)), 0);
@@ -2126,6 +2161,7 @@ test(
       JSON.parse(readFileSync('evals/gauntlet/runners.json', 'utf8')),
       resolve('evals/gauntlet'),
     );
+    /** @type {[id: string, area: string, files: string[], minimumTests: number][]} */
     const expected = [
       ['scheduling-reminders', 'scheduling-time', ['test/core.test.ts', 'test/f046-existing-check.test.ts'], 13],
       [
@@ -2157,7 +2193,7 @@ test(
       assert.equal(c.area, area, id);
       assert.equal(c.layer, 'system', id);
       assert.equal(c.expensive, false, id);
-      assert.equal(registry.runners[c.runner]?.allowModels, false, id);
+      assert.equal(registry.runners[/** @type {string} */ (c.runner)]?.allowModels, false, id);
       const group = currentSuite.groups.find((g) => g.id === id);
       assert.ok(group, `missing suite group ${id}`);
       assert.deepEqual(group.files, files, id);
@@ -2183,8 +2219,9 @@ test(
       assert.equal(mk({ tests: minTests - 1, passed: minTests - 1, failed: 0, skipped: 0 }).complete, false, id);
       assert.equal(mk({ tests: minTests, passed: minTests - 1, failed: 0, skipped: 1 }).complete, false, id);
     }
-    assert.match(index, /scheduling-time: 1 mapped cases/);
-    assert.match(index, /research: 1 mapped cases/);
+    // F-120-T12: 0.12.0's scheduling-time (12) and research (8) packs join the one system case each.
+    assert.match(index, /scheduling-time: 13 mapped cases/);
+    assert.match(index, /research: 9 mapped cases/);
     assert.equal((await main(['index', '--check'])).indexCurrent, true);
 
     // Per-case inputs keep pilot-routing and tool-contracts independent.
@@ -2225,7 +2262,9 @@ test(
           JSON.stringify({
             schemaVersion: 2,
             entries: expected.map(([id]) => {
-              const c = pack.cases.find((x) => x.id === id);
+              const c = /** @type {import('@voidbrain/gauntlet-protocol').Case} */ (
+                pack.cases.find((x) => x.id === id)
+              );
               return {
                 pack: pack.id,
                 packVersion: pack.version,
