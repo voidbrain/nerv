@@ -11,9 +11,10 @@
   "id": "B-169-T02",
   "title": "renderLauncher and its wiring in service install, move, update and uninstall",
   "goal": "The launcher execs the service's node, flags and cli.ts with NERV_HOME; kept current",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
-    "The launcher execs the service's node, flags and cli.ts with NERV_HOME; kept current"
+    "The launcher execs the service's node, flags and cli.ts with NERV_HOME; kept current",
+    "2026-12-16, closed (derived closing, F-034-T02): #1740 merged 2026-12-15, on green CI; validation automated"
   ],
   "resources": [
     "src/service.ts",

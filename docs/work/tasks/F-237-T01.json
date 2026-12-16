@@ -4,10 +4,11 @@
   "parent": "F-237",
   "title": "Copy the changed files from v14.5.2 and v14.5.3 and move the stamp",
   "goal": "Copy the changed files from v14.5.2 and v14.5.3 and move the stamp",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "check-harness --strict matches v14.5.3; checks and CI green",
-    "2026-12-15, implemented: 14.5.1 -> 14.5.2 (B-186) -> 14.5.3 (B-188) in one PR; check-harness --strict matches v14.5.3. 24 copied tools copied byte for byte from v14.5.3; the forked tools/check-source-sizes.mjs keeps its own walk (no git ls-files, so the B-188 maxBuffer change does not apply) and its base moves to 14.5.3; the other forks have no template change since their base; no adapted file changed"
+    "2026-12-15, implemented: 14.5.1 -> 14.5.2 (B-186) -> 14.5.3 (B-188) in one PR; check-harness --strict matches v14.5.3. 24 copied tools copied byte for byte from v14.5.3; the forked tools/check-source-sizes.mjs keeps its own walk (no git ls-files, so the B-188 maxBuffer change does not apply) and its base moves to 14.5.3; the other forks have no template change since their base; no adapted file changed",
+    "2026-12-16, closed (derived closing, F-034-T02): #1748 merged 2026-12-15, on green CI; validation automated"
   ],
   "dependsOn": [],
   "resources": [
@@ -28,7 +29,7 @@
     "estimate": "0.5 h agent",
     "basis": "Estimated 2026-12-15 at agent speed. Not a measurement.",
     "reviewed": "2026-12-15",
-    "agentHours": 0.5
+    "agentHours": 0
   },
   "category": "code",
   "prs": [

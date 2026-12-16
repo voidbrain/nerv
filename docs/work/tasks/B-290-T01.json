@@ -4,9 +4,10 @@
   "parent": "B-290",
   "title": "Compare identities, not pid numbers, when releasing an unresolved stop",
   "goal": "Compare identities, not pid numbers, when releasing an unresolved stop",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
-    "B-290-T01: release compares each planned pid's identity (start time and arguments, as the receipt records) and treats a pid with another identity as gone; a test committed failing first; the decision doc's release paragraph says so"
+    "B-290-T01: release compares each planned pid's identity (start time and arguments, as the receipt records) and treats a pid with another identity as gone; a test committed failing first; the decision doc's release paragraph says so",
+    "2026-12-16, closed (derived closing, F-034-T02): #1378 merged 2026-12-09 and #1724 merged 2026-12-15, on green CI; validation automated"
   ],
   "dependsOn": [
     "B-270-T01"
@@ -29,7 +30,7 @@
     "estimate": "1 h agent",
     "basis": "Estimated 2026-12-09 at agent speed. Not a measurement.",
     "reviewed": "2026-12-09",
-    "agentHours": 1
+    "agentHours": 0
   },
   "category": "code",
   "prs": [
