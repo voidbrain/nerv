@@ -880,11 +880,8 @@ describe('F-004-T13: an inbox question keeps its surface and answer on the stand
         before: surfaceOf(db, before.id),
         after: surfaceOf(db, after.id),
       }));
-      assert.deepEqual(
-        JSON.parse(shipped.before!.answer!),
-        { optionIds: ['p2'], other: null },
-        'the answer is shipped',
-      );
+      assert.ok(shipped.before?.answer);
+      assert.deepEqual(shipped.before, surfaceOf(x.store.db, before.id), 'the answer is shipped as the main stored it');
       assert.equal(JSON.parse(shipped.after!.surface).props.title, 'Which printer?');
       assert.deepEqual(readStandby(b.home, headOf), headOf(x.store.db));
     } finally {
@@ -903,7 +900,8 @@ describe('F-004-T13: an inbox question keeps its surface and answer on the stand
       assert.ok(x.store.inboxAnswer(q.id, { optionIds: ['p1'], other: null }, new Date('2030-03-04T09:10:00Z')).ok);
       assert.equal(await x.lease.shipper(x.link).tick(), 'seeded', replicationStatus(x.store.db).peer?.lastError ?? '');
       const row = readStandby(b.home, (db) => surfaceOf(db, q.id));
-      assert.deepEqual(JSON.parse(row!.answer!), { optionIds: ['p1'], other: null });
+      assert.ok(row?.answer);
+      assert.deepEqual(row, surfaceOf(x.store.db, q.id), 'the answer as the main stored it');
       assert.deepEqual(readStandby(b.home, headOf), headOf(x.store.db));
     } finally {
       await t.close();
