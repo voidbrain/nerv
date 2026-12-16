@@ -4,12 +4,13 @@
   "parent": "F-164",
   "title": "Narrower, taller cards: more columns, titles on three lines",
   "goal": "More steps per screen, fewer cut titles",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Owner 2026-12-05 in chat: \"with cards less witdh and more heigh would space be optimized?\" (screenshot: 300 px cards, three columns, titles cut at two lines)",
     "Cards about 220 px wide, the title on up to three lines, smaller gaps: four columns where three fit today",
     "A browser test measures cards per row at 1440 px before and after and that a typical title is not cut; axe clean; Italian and English",
-    "2026-12-06, kept implemented (verify sweep): its browser test is not in the CI browser suite (evals/suite.json; B-221-T02), so the UI check ran only locally"
+    "2026-12-06, kept implemented (verify sweep): its browser test is not in the CI browser suite (evals/suite.json; B-221-T02), so the UI check ran only locally",
+    "2026-12-16, closed (closing sweep, lane SWEEP-NERV): #1092 merged, CI green on the first attempt (flake history read 2026-12-16); its tests on main run in CI: test/work-graph.test.ts, test/workshop-columns.browser.mjs"
   ],
   "dependsOn": [],
   "resources": [
@@ -41,7 +42,7 @@
     "estimate": "1.5 h agent",
     "basis": "Estimated 2026-12-05 at agent speed. Not a measurement.",
     "reviewed": "2026-12-05",
-    "agentHours": 1.5,
+    "agentHours": 0,
     "baselineAgentHours": 1.5,
     "estimateAgentHours": 1.5
   },

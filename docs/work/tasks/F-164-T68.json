@@ -4,13 +4,14 @@
   "parent": "F-164",
   "title": "The Workshop fills the window; only its panels scroll",
   "goal": "No page scroll, more rows of steps",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Owner 2026-12-05 in chat: \"whole page not scrollable\"; earlier \"steps area still too small ... showing just 4 rows\" (a 466 px view on a 1000 px window; the window-tall fix #1077 was closed as superseded by this layout)",
     "The page is exactly the window height and never scrolls; the side column, the steps view and the task panel scroll inside themselves; the steps view takes all the height the header and toolbar leave",
     "A browser test at 1440x900 and 1000 px tall: no page scroll, the steps view fills to the bottom; axe; phone width keeps one scrolling column",
     "Decision: docs/decisions/workshop-v2.md, \"Page layout (owner decision 2026-12-05)\"",
-    "2026-12-06, kept implemented (verify sweep): its browser test is not in the CI browser suite (evals/suite.json; B-221-T02), so the UI check ran only locally"
+    "2026-12-06, kept implemented (verify sweep): its browser test is not in the CI browser suite (evals/suite.json; B-221-T02), so the UI check ran only locally",
+    "2026-12-16, closed (closing sweep, lane SWEEP-NERV): #1085's first-attempt failures were test/kaji-run.test.ts (Windows) and \"F-099-T04: the page reader…\" (validate), run 47524828534, files #1085 does not touch; rerun green; the browser test runs in CI (evals/suite.json)"
   ],
   "dependsOn": [],
   "resources": [
@@ -42,7 +43,7 @@
     "estimate": "2 h agent",
     "basis": "Estimated 2026-12-05 at agent speed. Not a measurement.",
     "reviewed": "2026-12-05",
-    "agentHours": 2,
+    "agentHours": 0,
     "baselineAgentHours": 2,
     "estimateAgentHours": 2
   },

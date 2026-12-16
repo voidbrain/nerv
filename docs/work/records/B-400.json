@@ -1,9 +1,0 @@
-{
-  "version": 1,
-  "id": "B-400",
-  "kind": "bug",
-  "title": "On a touch screen a Workshop card's move buttons run past its right edge",
-  "priority": "P3",
-  "opened": "2026-12-14",
-  "reviewed": "2026-12-14"
-}

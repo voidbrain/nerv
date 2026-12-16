@@ -9,12 +9,13 @@
   "id": "B-173-T01",
   "title": "Reproduce the exit 137 of work:pr under load, or close as not reproducible",
   "goal": "A measured run under load: the cause found with a failing test, or the record closed with the measurements",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "One measured run of work:pr under heavy model load, with exit status, time, peak memory and the kernel log",
     "A reproduced kill gets a failing test before any fix; otherwise the record closes as not reproducible",
     "2026-12-15 (Queue S8, branch queue/s8-1215): the measured run is the work:pr that opens this PR, under /usr/bin/time -l with gemma4:26b loaded in Ollama (16 GB, 100% GPU) and load average 7.7 from parallel lanes; results below",
-    "Result 2026-12-15 21:13Z: /usr/bin/time -l npm run work:pr -- B-173-T01 -- --title … --body … opened #1807 with exit 0 in 10.7 s real (2.1 s user, 1.4 s sys), maximum resident set size 194 MB, peak memory footprint 27 MB; gemma4:26b loaded (16 GB), 1-minute load average 47.5, 33% memory free. No kill, so no failing test; the kernel log was not readable from the agent sandbox (log show: Operation not permitted) and is not needed without a kill. Not reproduced: with the 2026-11-26 measurements in B-173.md, the record closes as not reproducible; the likelier cause stays an external kill of the agent shell (session interruption), and a new exit 137 of work:pr reopens it with its kernel log"
+    "Result 2026-12-15 21:13Z: /usr/bin/time -l npm run work:pr -- B-173-T01 -- --title … --body … opened #1807 with exit 0 in 10.7 s real (2.1 s user, 1.4 s sys), maximum resident set size 194 MB, peak memory footprint 27 MB; gemma4:26b loaded (16 GB), 1-minute load average 47.5, 33% memory free. No kill, so no failing test; the kernel log was not readable from the agent sandbox (log show: Operation not permitted) and is not needed without a kill. Not reproduced: with the 2026-11-26 measurements in B-173.md, the record closes as not reproducible; the likelier cause stays an external kill of the agent shell (session interruption), and a new exit 137 of work:pr reopens it with its kernel log",
+    "2026-12-16, closed (closing sweep, lane SWEEP-NERV): measured 2026-12-15 (#1807): work:pr ran with exit 0 in 10.7 s under the recorded load; the exit 137 was not reproduced, which the step allows as its outcome"
   ],
   "resources": [
     "docs/work/records/B-173.md",

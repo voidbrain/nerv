@@ -4,12 +4,13 @@
   "parent": "F-144",
   "title": "Image runner and memory interplay: contract and documentation",
   "goal": "Image runner and memory interplay: contract and documentation",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Owner decision 2026-11-26 in chat: \"ollama a+b, c as option in dashboard\".",
     "Find who calls ollama stop or --unload-ollama before ComfyUI image runs (not in this repository: name the repository and tool, or record that it is manual); fix the contract: during an image run NERV neither reloads nor warms, and resumes warming when the run ends or after a bounded wait",
     "The pinned-memory warning (16 GB for gemma4:26b, conflicts with VMs and ComfyUI) is written once in docs/INSTALL.md or the owner guide and reused by the Settings text",
-    "2026-12-14 (Queue N5), implemented on branch feat/f-170-t25-provider-whatif: the unloader is 🤖 Gauntlet's image runner (gauntlet-protocol examples/image-generation-v1/runner.mjs and generate.mjs, --unload-ollama through keep_alive 0; nothing calls ollama stop). Contract: model.warm asks ComfyUI's GET http://127.0.0.1:8188/queue first and answers image-run (no Ollama call) while a job runs or waits; the runtime retries each minute, at most 30 minutes (src/model-warmup.ts comfyBusy, warmWhenFree). The memory warning is written once in docs/guides/models-and-pilots.md with the dashboard's Keep loaded words; contract in docs/decisions/keep-model-warm.md. Test: test/model-warmup-image-run.test.ts (committed failing first)"
+    "2026-12-14 (Queue N5), implemented on branch feat/f-170-t25-provider-whatif: the unloader is 🤖 Gauntlet's image runner (gauntlet-protocol examples/image-generation-v1/runner.mjs and generate.mjs, --unload-ollama through keep_alive 0; nothing calls ollama stop). Contract: model.warm asks ComfyUI's GET http://127.0.0.1:8188/queue first and answers image-run (no Ollama call) while a job runs or waits; the runtime retries each minute, at most 30 minutes (src/model-warmup.ts comfyBusy, warmWhenFree). The memory warning is written once in docs/guides/models-and-pilots.md with the dashboard's Keep loaded words; contract in docs/decisions/keep-model-warm.md. Test: test/model-warmup-image-run.test.ts (committed failing first)",
+    "2026-12-16, closed (closing sweep, lane SWEEP-NERV): #1726 CI green on its first attempt: contract in docs/decisions/keep-model-warm.md, warning once in docs/guides/models-and-pilots.md, test/model-warmup-image-run.test.ts committed failing first"
   ],
   "dependsOn": [
     "F-144-T03",
@@ -38,7 +39,7 @@
     "estimate": "0.75 h agent",
     "basis": "Estimated 2026-11-26 at agent speed from the existing engine-provider, config and dashboard code; bounded edit plus tests. Not a measurement.",
     "reviewed": "2026-11-26",
-    "agentHours": 0.75,
+    "agentHours": 0,
     "baselineAgentHours": 0.75,
     "estimateAgentHours": 0.75
   },

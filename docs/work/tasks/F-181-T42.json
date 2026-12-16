@@ -4,12 +4,13 @@
   "parent": "F-181",
   "title": "River: adopt Bricks' compact Landing, its merged count at the zone head's right",
   "goal": "The Landing zone reads as the mock's: one compact train box, \"1 of 3 merged\" at the head's right",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Found 2026-12-14 by F-181-T33 (Queue A batch 58) comparing built-2026-12-13-1440.png with the approved docs/design/river-v2/mock2-1440.png: the mock's Landing head reads \"Landing … train #1478 · 1 of 3 merged\" at its right end and the train is one compact box (head over a row of PR chips); built: the train head, a meter with \"1 of 3 merged\" under it and the chips on a third row. The expected merge (\"about 22:40\") still has no source (F-181-T33)",
     "On 🧱 Bricks:F-033-T27: NERV passes the zone head's words in Italian and English; the meter kept or dropped as the owner's 2026-12-11 choice (F-181-T16) says, stated in the PR; the mock suite's zone 3 asserts it; browser test failing first, en and it; axe clean",
     "2026-12-15 (Queue NP, branch queue/np-1215), implemented on 🧱 Bricks 0.34.0 (F-033-T27): web/src/river-view.ts gives a landing train its name alone and its start as RiverTrain started, labels.started 'started' / 'partito alle' (rvTrainStarted now the word only), so the zone head reads 'Train #78 · 1 of 3 merged' / 'Treno #78 · 1 di 3 unite' and the train head 'Train #78' then 'started 10:40'; the meter kept (trainMeter on, owner 2026-12-11 in F-181-T16). test/workshop-river-mock.browser.mjs zone 3 asserts it, committed failing first (en and it, axe in that suite); test/workshop-river-live.browser.mjs's lander expectation changed with the requirement ('Lander · started' became 'Lander' and 'started ')",
-    "2026-12-15, visual check of #1775 at a8943fa50 beside mock2-1440.png (en and it, dark and light, 1440 px; shots in the lane scratchpad VC1775-work/shots, side-by-side-landing-*.png): not matched yet. The zone head repeats the capitalised train label ('Train #78 · 1 of 3 merged') where the mock writes 'train #1478' lowercase ('treno' in Italian); the train head draws the name in a bordered button with an orange 'checks running' badge and 'started 10:40' after a wide gap with no '·', where the mock has the plain bold name then muted '· started 22:10'. All three come from 🧱 Bricks bx-river (one label feeds both heads; the button, badge and gap are its own) and no input reaches them, so NERV adds no local workaround: recorded as 🧱 Bricks:F-033-T32 (bricks#424); NERV adopts it in its release, no NERV change before. 'about 22:40' stays out: the expected merge has no data source yet (F-181-T33). The meter stays under the head (owner 2026-12-11, F-181-T16), so the box is taller than the mock's: expected. The PR chips' differences (state icons, '· passed', plain links) are F-181-T46"
+    "2026-12-15, visual check of #1775 at a8943fa50 beside mock2-1440.png (en and it, dark and light, 1440 px; shots in the lane scratchpad VC1775-work/shots, side-by-side-landing-*.png): not matched yet. The zone head repeats the capitalised train label ('Train #78 · 1 of 3 merged') where the mock writes 'train #1478' lowercase ('treno' in Italian); the train head draws the name in a bordered button with an orange 'checks running' badge and 'started 10:40' after a wide gap with no '·', where the mock has the plain bold name then muted '· started 22:10'. All three come from 🧱 Bricks bx-river (one label feeds both heads; the button, badge and gap are its own) and no input reaches them, so NERV adds no local workaround: recorded as 🧱 Bricks:F-033-T32 (bricks#424); NERV adopts it in its release, no NERV change before. 'about 22:40' stays out: the expected merge has no data source yet (F-181-T33). The meter stays under the head (owner 2026-12-11, F-181-T16), so the box is taller than the mock's: expected. The PR chips' differences (state icons, '· passed', plain links) are F-181-T46",
+    "2026-12-16, closed (closing sweep, lane SWEEP-NERV): #1814 merged, CI green on the first attempt (flake history read 2026-12-16); its tests on main run in CI: test/workshop-river-live.browser.mjs, test/workshop-river-mock.browser.mjs"
   ],
   "dependsOn": [
     "F-181-T33",
@@ -33,7 +34,7 @@
     "estimate": "1 h agent",
     "basis": "Estimated 2026-12-14 at agent speed. Not a measurement.",
     "reviewed": "2026-12-14",
-    "agentHours": 1
+    "agentHours": 0
   },
   "category": "code",
   "prs": [

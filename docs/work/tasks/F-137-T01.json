@@ -4,12 +4,13 @@
   "parent": "F-137",
   "title": "Inventory of personal content per table, with proposed retention limits",
   "goal": "One page lists every SQLite table and file that holds personal content, how long it is kept today, and a proposed limit with its reason",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Every table in the schema is listed or named as holding no personal content",
     "States whether mail text already lands in sortie results, episodes or memory since F-086-T02",
     "Proposed limits as options for the owner; the 7-snapshot and off-host copy lag is stated",
-    "2026-12-14, kept implemented (closing sweep): manual: needs a live or visual check, or is a sweep/record step with open work"
+    "2026-12-14, kept implemented (closing sweep): manual: needs a live or visual check, or is a sweep/record step with open work",
+    "2026-12-16, closed (closing sweep, lane SWEEP-NERV): #1304, CI green on its first attempt: the inventory lists every table and the proposed limits as options; choosing one is the owner's in a later step, not this step's"
   ],
   "dependsOn": [],
   "resources": [
@@ -38,7 +39,7 @@
     "estimate": "1.5 h",
     "basis": "Estimated 2026-11-26: read the schema and write one options page. Not a measurement.",
     "reviewed": "2026-11-26",
-    "agentHours": 1.5,
+    "agentHours": 0,
     "baselineAgentHours": 1.5,
     "estimateAgentHours": 1.5
   },

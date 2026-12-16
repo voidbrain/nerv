@@ -4,9 +4,10 @@
   "parent": "B-399",
   "title": "Failing browser test, then native controls follow the light mode",
   "goal": "Failing browser test, then native controls follow the light mode",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
-    "B-399-T01: a browser test committed failing first finds an unticked checkbox drawn light in light mode; the fix"
+    "B-399-T01: a browser test committed failing first finds an unticked checkbox drawn light in light mode; the fix",
+    "2026-12-16, closed (closing sweep, lane SWEEP-NERV): landed in train #1747 (#1697; dbd2f1091 lists the list-controls browser test in CI), CI green on its first attempt"
   ],
   "dependsOn": [],
   "resources": [
@@ -27,7 +28,7 @@
     "estimate": "0.5 h agent",
     "basis": "Estimated 2026-12-14 at agent speed. Not a measurement.",
     "reviewed": "2026-12-14",
-    "agentHours": 0.5
+    "agentHours": 0
   },
   "category": "code",
   "prs": [
