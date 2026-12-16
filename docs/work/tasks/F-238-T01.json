@@ -4,7 +4,7 @@
   "parent": "F-238",
   "title": "Data: each queue step's PR state from GitHub (draft, open, checks done/total, review, conflict, in train #N, merged)",
   "goal": "The River shows where each batch's work stands on GitHub, and why anything waits",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "A failing test first: the live index gives each done queue step its PR and that PR's state (draft, open, checks done of total and failing names, review verdict, conflicting, in train #N, merged at), refreshed with the existing GitHub reads, no new polling loop; a test across the queue store and the river data"
   ],
