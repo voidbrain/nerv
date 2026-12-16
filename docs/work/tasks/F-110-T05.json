@@ -9,7 +9,8 @@
     "Regression test across two linked bases: a common change reaches the other base, signed; an override wins on that base only; an unsigned or foreign settings record is refused",
     "Owner confirms one common change on two bases",
     "2026-12-09 (queue B batch 7): skipped for a fresh-context design review: common settings add a signed Kaji route through which another base changes this base's settings, a new security behaviour (which base may sign a common change, how an override and a revoked base are treated, replay of an old settings record). The review settles that contract first; the owner check (one common change seen on two bases) stays the owner's.",
-    "2026-12-16 (night run): the fresh-context security design review is done; the contract is in docs/design/F-110-T05-common-settings.md. Build to it after the owner answers its 4 questions (🧑)."
+    "2026-12-16 (night run): the fresh-context security design review is done; the contract is in docs/design/F-110-T05-common-settings.md. Build to it after the owner answers its 4 questions (🧑).",
+    "Owner 2026-12-16 07:25 in chat: \"F-110-T05 ok\" — all four questions in docs/design/F-110-T05-common-settings.md answered as recommended: only the main base signs common changes; a revoked base's values stay, marked, until main sends new ones; no approval card, a log line and the \"common\" mark; Sync Ratio threshold and the auto-update switch stay per base. Build to the contract."
   ],
   "dependsOn": [
     "F-110-T04"
