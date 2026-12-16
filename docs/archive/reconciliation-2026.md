@@ -1053,6 +1053,9 @@ Merge train #1814: #1784, #1775, #1788, #1793, merged together from main and tes
 
 Merge train #1815: #1813, #1810, #1807, #1804, merged together from main and tested by one CI run; each PR keeps its own merge commit and its own record names.
 
+## 2026-12-16 — B-420-T01 before its record
+
+PR [#1790](https://github.com/voidbrain/nerv/pull/1790) implements B-420-T01 (Misato's system message headroom). Record B-420 is opened by #1764, which lands after this PR, so the PR is named here; whoever lands #1764 marks B-420-T01 implemented and names #1790 in it.
 ## 2026-12-16 — merge train #1816
 
 Merge train #1816: #1803, #1802, #1795, #1794, #1791, merged together from main and tested by one CI run; each PR keeps its own merge commit and its own record names.
