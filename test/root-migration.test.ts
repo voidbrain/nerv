@@ -33,10 +33,16 @@ async function fixture() {
     home = join(root, 'data');
   mkdirSync(home, { mode: 0o700 });
   initialize(home, { id: 'BASE-01', name: 'Harbor' });
-  const server = createServer();
-  await new Promise<void>((done) => server.listen(0, '127.0.0.1', done));
-  const port = (server.address() as { port: number }).port;
-  await new Promise<void>((done) => server.close(() => done()));
+  // B-204-T02: a free port below every ephemeral range (Linux from 32768), so another test's listen(0) cannot take it.
+  let port = 0;
+  while (!port) {
+    const server = createServer();
+    const tried = 20000 + Math.floor(Math.random() * 12768);
+    port = await new Promise<number>((done) => {
+      server.once('error', () => done(0));
+      server.listen(tried, '127.0.0.1', () => server.close(() => done(tried)));
+    });
+  }
   const config = JSON.parse(readFileSync(join(home, 'config.json'), 'utf8'));
   writeFileSync(join(home, 'config.json'), JSON.stringify({ ...config, port }), { mode: 0o600 });
   const old = createRootKey(pass),
@@ -120,6 +126,18 @@ test('root activation scopes trusted records/last-seen by root and preserves imm
     const replay = await applyRootMigration(f.plan, options(f.plan.digest));
     assert.deepEqual(replay, result);
     assertRootMigrationReady(f.home);
+  } finally {
+    rmSync(f.root, { recursive: true, force: true });
+  }
+});
+
+// B-204-T02: CI run 49117214810 (Linux, 2026-12-13): the interruption child failed its first port reservation (status 1,
+// "port is in use"): the fixture freed an ephemeral port and another test file's listen(0) was handed it. A port below
+// every ephemeral range (Linux from 32768, macOS and Windows from 49152) is never handed out by listen(0).
+test('B-204-T02: the fixture runtime port is below every ephemeral range, so no listen(0) elsewhere can take it', async () => {
+  const f = await fixture();
+  try {
+    assert.ok(f.port >= 1024 && f.port < 32768, `port ${f.port}`);
   } finally {
     rmSync(f.root, { recursive: true, force: true });
   }

@@ -28,7 +28,7 @@ import type { RoleTimingStats } from './timing.ts';
 /** Granted MCP tools as Misato sees them, and those suspended (F-021). */
 export interface ExternalTools {
   docs: { name: string; effect: string; about: string; args: string; version: string; source: `mcp:${string}` }[];
-  byName: Map<string, { server: string; tool: string; fingerprint: string; eva: string }>;
+  byName: Map<string, { server: string; tool: string; fingerprint: string; eva: string; allowTainted?: true }>;
   suspended: { name: string; why: string }[];
 }
 
@@ -158,6 +158,8 @@ export interface OwnerAction {
   args: Record<string, unknown>;
   stage?: Stage;
   earlier?: { request: string; reply?: string }[];
+  /** F-223-T06: set only by the lane starter, never from a request body: the gate may cover this start by the lane. */
+  lane?: string;
 }
 
 export type ActReply = ActResult & { casperError?: string };
@@ -170,6 +172,12 @@ export interface StoreApi {
   /** Regrant MCP tools whose description changed since their grant, keeping effect and EVA. */
   regrantTools?(): Promise<import('./tools-regrant.ts').RegrantResult>;
   /** F-147: the coordinator's live index, read through its granted MCP read tools. */
+  /** F-131-T01: the saved quick commands, each marked available or why not. */
+  quickCommands?(): Promise<import('./quick-command-run.ts').QuickCommandView[]>;
+  /** F-131-T01: replace the list; a new or changed command must be a granted read that can run now. */
+  saveQuickCommands?(list: unknown): Promise<import('./quick-command-run.ts').QuickCommandView[]>;
+  /** F-131-T01: run one saved command by id through the gate; unknown ids throw UnknownQuickCommand. */
+  runQuickCommand?(id: string): Promise<import('./quick-command-run.ts').QuickRunReply>;
   liveIndex?(): Promise<import('./live-index.ts').LiveIndexView>;
   /** F-160-T01: the coordinator's work graph, read through the `work_graph` read grant. */
   liveIndexGraph?(
@@ -226,6 +234,13 @@ export interface StoreApi {
   forecastSettings?(): import('./forecast-settings-store.ts').ForecastSettingsStore;
   /** F-185-T04: the owner saved the forecast settings; `countChanged` when Queues in parallel changed. */
   queuesSaved?(countChanged: boolean): Promise<void>;
+  /** F-164-T93: the queues the owner paused or stopped, one source for every page. */
+  queueControls?(): import('./queue-store.ts').QueueControlRow[];
+  /** F-164-T93: Pause, Stop or Resume one queue, or Pause all and Resume all; the controls after it. */
+  queueControl?(
+    queue: number | 'all',
+    action: 'pause' | 'stop' | 'resume',
+  ): Promise<import('./queue-store.ts').QueueControlRow[]>;
   /** B-283-T02: the average number of queues that ran a day over the last 14 days. */
   queuesRan?(): number;
   /** F-191-T03: the merge trains for the river's Landing zone. */
@@ -342,6 +357,11 @@ export interface StoreApi {
   pushOpened?(receipt: string): boolean | Promise<boolean>;
   /** B-149: the owner read an inbox item in the app, so the Telegram fallback skips it. False for an unknown item. */
   inboxRead?(id: string): boolean | Promise<boolean>;
+  /** F-004-T11: the owner's answer to an inbox question, checked against its input surface; the first is kept. */
+  inboxAnswer?(
+    id: string,
+    answer: unknown,
+  ): import('./inbox-surfaces.ts').InboxAnswerResult | Promise<import('./inbox-surfaces.ts').InboxAnswerResult>;
   deliveryState?(
     id: string,
   ): import('./delivery-state.ts').DeliveryState | Promise<import('./delivery-state.ts').DeliveryState>;
@@ -376,6 +396,15 @@ export interface StoreApi {
     | { decision: string; result?: unknown; error?: string }
     | Promise<{ decision: string; result?: unknown; error?: string }>;
   act?(action: OwnerAction): Promise<ActReply>;
+  /** F-223-T05: a pending lane and its approval card. */
+  proposeLane?(input: {
+    refs: string[];
+    runner?: string;
+    model: string;
+    capUsd?: number;
+    jobs?: number;
+    until?: string;
+  }): Promise<ActReply>;
   chat?(
     message: string,
     conversation?: string,

@@ -1,4 +1,6 @@
+import { execFileSync } from 'node:child_process';
 import { QueueStore, type PastQueueBatch, type ServedQueueBatch } from './queue-store.ts';
+import { WeatherForecast } from './weather.ts';
 import { OrderDraftStore, PositionsDraftStore, WorkshopViewStore } from './order-draft.ts';
 import { StepNoteStore } from './step-notes.ts';
 import { ReviewMarkStore } from './review-marks.ts';
@@ -13,6 +15,7 @@ import type { CodingJobAgentRunner, CodingJobPrOpener } from './coding-job.ts';
 import type { BambuConnectLauncher, SlicerExecFn } from './slicer.ts';
 import type { BrowserAdapterDriver } from './browser-control.ts';
 import { Watch, type WatchWork } from './watch.ts';
+import { STALL_NOTICES_SCHEMA } from './stall-notices.ts';
 import {
   DEFAULT_HEALTH_THRESHOLDS,
   HealthSampleStore,
@@ -53,10 +56,12 @@ import type { WorkerLease } from './worker-jobs.ts';
 import { credentialAges, DEFAULT_API_CREDIT_CAPS, readConfig } from './config.ts';
 import { createAgentRunner, type CodingJobAgent } from './coding-agents.ts';
 import { approveStartBatch, startQueueStep, type StartStepParams, type StartStepReply } from './queue-start.ts';
-import { ApiCreditSpend, createClaudeSdkRunner, readApiCreditKey } from './claude-sdk-runner.ts';
+import { ApiCreditSpend, createClaudeSdkRunner, readApiCreditKey, SDK_MODELS } from './claude-sdk-runner.ts';
 import { ApiCreditProxy } from './api-credit-proxy.ts';
 import { Lander } from './lander.ts';
-import { CODING_JOB_TIMEOUT_MS, CodingJobs, type CodingPrProposal } from './coding-job-runner.ts';
+import { CODING_JOB_TIMEOUT_MS, CodingJobs, type CodingJobEnd, type CodingPrProposal } from './coding-job-runner.ts';
+import { codingContextWindow } from './coding-route-window.ts';
+import { laneCardArgs, laneNotice, Lanes, stepSnapshot } from './lanes.ts';
 import { randomUUID } from 'node:crypto';
 import { GmailClient } from './gmail.ts';
 import { GmailTokenSource, readGmailCredentials } from './gmail-auth.ts';
@@ -70,6 +75,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { mkdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { LEDGER_SCHEMA, Ledger, type Decision, type Proposal } from './ledger.ts';
+import { ORCHESTRATION_SCHEMA, OrchestrationStore } from './orchestration-store.ts';
 import { bindBrowserClick, bindDesktopReplay, builtinTools, type AgencySnapshot } from './executors.ts';
 import { DESKTOP_SERVICE_ONLY, refusingDesktopControl, type DesktopControl } from './desktop-service.ts';
 import { MEMORY_SCHEMA, Memory, type Episode } from './memory.ts';
@@ -91,6 +97,7 @@ import {
 import { PromptSampleStore } from './prompt-samples.ts';
 import { LISTS_SCHEMA, ListStore } from './lists.ts';
 import { DOCUMENTS_SCHEMA, DocumentStore } from './documents.ts';
+import { OpenverseClient } from './openverse.ts';
 import { PHOTOS_SCHEMA, PhotoStore } from './photos.ts';
 import { createCookingStoreSlice, type CookingStoreSlice } from './packs.ts';
 import { REGISTRY_SCHEMA, Registry } from './kaji.ts';
@@ -100,14 +107,16 @@ import { RESUME_INTENT_SCHEMA, ResumeIntentStore } from './resume-intent.ts';
 import { SESSION_LIMIT_SCHEMA, SessionLimitResumes } from './session-limit-resume.ts';
 import { defaultPolicy, type Ballot, type Policy } from './policy.ts';
 import type { PushSubscriptionRecord } from './push.ts';
-import type { ReminderKind } from './reminder-time.ts';
+import { localDayTimeToUtc, type ReminderKind } from './reminder-time.ts';
 import { StoreWatch } from './store-watch.ts';
 import { StoreReminders } from './store-reminders.ts';
 import { failureTracker, FAILURES_FILE } from './failure-tracker.ts';
-import { AUTH_FAILURES_FILE, authFailures, type AuthFailures } from './auth-failures.ts';
+import { AUTH_FAILURES_FILE, authFailures, authFailureSummary, type AuthFailures } from './auth-failures.ts';
 import { StorePush } from './store-push.ts';
 import { StoreKajiOutbox } from './store-kaji-outbox.ts';
 import { StoreInbox, type BriefOptions } from './store-inbox.ts';
+import type { Surface, SurfaceAnswer } from '@voidbrain/bricks/contract';
+import { INBOX_SURFACES_SCHEMA, InboxSurfaces, inputSurface, type InboxAnswerResult } from './inbox-surfaces.ts';
 import { StoreSorties } from './store-sorties.ts';
 import { attackAlerts } from './attack-alerts.ts';
 export { REMINDER_KINDS, normalizeReminderKind, type ReminderKind } from './reminder-time.ts';
@@ -141,6 +150,9 @@ export interface InboxEntry {
   read_at?: string | null;
   kind: 'reminder' | 'brief' | 'approval' | 'alert' | 'alert_inbox';
   approval?: { id: string; expires: string; pending: boolean };
+  /** F-004-T11: the input surface of a question for the owner, and the owner's validated answer (null until then). */
+  surface?: Surface;
+  answer?: SurfaceAnswer | null;
 }
 export interface InboxPage {
   items: InboxEntry[];
@@ -202,14 +214,19 @@ export class Store {
   readonly watch: Watch;
   readonly memory: Memory;
   readonly deliveryChannels: DeliveryChannels;
+  private readonly inboxSurfaces: InboxSurfaces;
   private readonly alertLedger: StoreAlerts;
   readonly circuits: IncidentCircuitStore;
   private readonly fpv: FpvStoreSlice;
   readonly resumeIntents: ResumeIntentStore;
   readonly sessionLimits: SessionLimitResumes;
   readonly lists: ListStore;
+  /** F-193-T02: durable orchestration runs; F-193-T03 runs them and calls `recover()` at the service's start. */
+  readonly orchestration: OrchestrationStore;
   readonly documents: DocumentStore;
   readonly photos: PhotoStore;
+  /** F-143-T02: web image candidates; T05 wires the search into chat. */
+  readonly openverse = new OpenverseClient();
   private readonly cooking: CookingStoreSlice;
   readonly policySource: string;
   pushFetch: typeof fetch = fetch;
@@ -248,9 +265,12 @@ export class Store {
     this.codingJobsValue = new CodingJobs({
       db: this.db,
       allowlist: () => readConfig(home).codingRepos ?? [],
-      runnerFor: (agent, model) =>
-        this.codingAgentRunner?.(agent, model) ??
-        (agent === 'claude-sdk'
+      runnerFor: (agent, model, laneId) => {
+        const lane = laneId ? this.lanes.get(laneId) : undefined;
+        if (laneId && !lane) throw new Error(`No lane ${laneId}.`);
+        const own = this.codingAgentRunner?.(agent, model);
+        if (own) return own;
+        return agent === 'claude-sdk'
           ? createClaudeSdkRunner({
               credit: (this.apiCredit ??= new ApiCreditProxy({ key: () => readApiCreditKey(home) })),
               caps: readConfig(home).apiCredit ?? DEFAULT_API_CREDIT_CAPS,
@@ -258,12 +278,15 @@ export class Store {
               today: () => localDay(new Date().toISOString(), readConfig(home).timeZone),
               timeoutMs: CODING_JOB_TIMEOUT_MS,
               ...(model ? { model } : {}),
+              ...(lane ? { lane: { id: lane.id, capUsd: lane.capUsd } } : {}),
             })
           : createAgentRunner(agent, {
               timeoutMs: CODING_JOB_TIMEOUT_MS,
               maxBudgetUsd: 2,
               ...(model ? { model } : {}),
-            })),
+            });
+      },
+      onEnded: (end) => this.laneJobEnded(end),
       notify: (message) =>
         this.db
           .prepare(
@@ -271,12 +294,125 @@ export class Store {
           )
           .run(randomUUID(), message, new Date().toISOString()),
       sessionLimits: this.sessionLimits,
+      // F-128-T04: every job is admitted against its route's window: config first, then the reported length.
+      contextWindow: (agent, model, signal) => {
+        const config = readConfig(home);
+        return codingContextWindow(agent, model, {
+          ...(config.codingContextWindows ? { configured: config.codingContextWindows } : {}),
+          ...(config.models.local ? { ollamaUrl: config.models.local.baseUrl } : {}),
+          signal,
+        });
+      },
       packageAllowlist: () => readConfig(home).codingPackages ?? [],
       // F-185-T04: the nervous process writes a queue job's end, never the supervisor.
       onJobEnd: (runId, state, reason, end) => this.queues().grants.endJob(runId, state, reason, new Date(), end),
       proposePr: (proposal) => this.proposeCodingPr(proposal),
     });
     return this.codingJobsValue;
+  }
+  private lanesValue?: Lanes;
+  /** F-223-T03: the owner's lanes, on this database. */
+  get lanes(): Lanes {
+    return (this.lanesValue ??= new Lanes(this.db));
+  }
+  /** F-223-T03: a lane job ended: a success needs completed, the agent's success and a commit on its branch. */
+  laneJobEnded(end: CodingJobEnd): void {
+    if (!end.laneId || !end.stepId) return;
+    const res = end.result;
+    let ok = !!res && res.status === 'completed' && res.testResult.passed;
+    let why = end.error ?? res?.testResult.summary ?? 'no result';
+    if (ok && res && end.startRef) {
+      try {
+        const n = execFileSync('git', ['-C', res.worktreePath, 'rev-list', '--count', `${end.startRef}..HEAD`], {
+          encoding: 'utf8',
+          stdio: 'pipe',
+        }).trim();
+        if (Number(n) === 0) [ok, why] = [false, 'no commit on its branch'];
+      } catch {
+        [ok, why] = [false, 'its commits could not be counted'];
+      }
+    }
+    this.lanes.ended(end.laneId, end.repoId, end.stepId, ok, why);
+    this.deliverLaneNotices();
+  }
+  /**
+   * F-223-T10: one inbox message (and so Telegram) per lane that stopped or finished by itself, in the owner's language;
+   * during the watch quiet hours it waits for the lane starter's first pass after they end.
+   */
+  private deliverLaneNotices(now = new Date()): void {
+    if (this.watchController.watchIsQuiet(now)) return;
+    const language = this.home ? readConfig(this.home).language : 'en';
+    for (const lane of this.lanes.unnoticed())
+      transaction(this.db, () => {
+        if (!this.lanes.claimNotice(lane.id)) return;
+        this.db
+          .prepare(
+            "INSERT INTO deliveries(id,reminder_id,kind,message,created,read_at) VALUES(?,NULL,'coding_job',?,?,NULL)",
+          )
+          .run(randomUUID(), laneNotice(lane, language), now.toISOString());
+      });
+  }
+  /**
+   * F-223-T05: `nerv lane propose`: a pending lane, frozen with its steps' blob hashes on each repository's default
+   * branch. Nothing runs until the owner approves its card in Telegram (F-223-T09).
+   */
+  createLane(
+    input: { refs: string[]; runner?: string; model: string; capUsd?: number; jobs?: number; until?: string },
+    now = new Date(),
+  ) {
+    if (!this.home) throw new Error('Lanes need NERV home.');
+    const config = readConfig(this.home);
+    const repos = config.codingRepos ?? [];
+    const parsed = input.refs.map((ref) => {
+      const m = /^([^:\s]+):([A-Z]-\d{3}-T\d{2})$/.exec(ref);
+      if (!m) throw new Error(`"${ref}" is not repo:STEP-ID.`);
+      return { repo: m[1]!, step: m[2]! };
+    });
+    const until = input.until
+      ? new Date(input.until)
+      : localDayTimeToUtc(localDay(now.toISOString(), config.timeZone), '23:59', config.timeZone);
+    if (Number.isNaN(until.getTime())) throw new Error('until must be a time.');
+    const blobs = new Map<string, Record<string, string | null>>();
+    for (const repo of new Set(parsed.map((r) => r.repo))) {
+      const entry = repos.find((r) => r.id === repo);
+      if (!entry) continue; // propose() names the repository that is not allowlisted
+      const steps = parsed.filter((r) => r.repo === repo).map((r) => r.step);
+      const snap = stepSnapshot(entry.localPath, entry.defaultBranch, steps);
+      for (const step of steps) blobs.set(`${repo}:${step}`, snap.blobs[step]!);
+    }
+    const sdk = (input.runner ?? 'claude-sdk') === 'claude-sdk';
+    const model =
+      sdk && input.model === 'sonnet' ? SDK_MODELS[0] : sdk && input.model === 'haiku' ? SDK_MODELS[1] : input.model;
+    const lane = this.lanes.propose(
+      {
+        refs: parsed.map((r) => ({ ...r, blobs: blobs.get(`${r.repo}:${r.step}`) ?? {} })),
+        ...(input.runner !== undefined ? { runner: input.runner } : {}),
+        model,
+        ...(input.capUsd !== undefined ? { capUsd: input.capUsd } : {}),
+        ...(input.jobs !== undefined ? { jobs: input.jobs } : {}),
+        until,
+      },
+      { allowlist: repos.map((r) => r.id), dayUsd: (config.apiCredit ?? DEFAULT_API_CREDIT_CAPS).dayUsd },
+      now,
+    );
+    return { lane, card: laneCardArgs(lane) };
+  }
+  /** F-223-T06: the starts the lane starter proposes now; a repository another job holds waits. */
+  laneStarts() {
+    const held = this.db.prepare("SELECT lock_key FROM eva_jobs WHERE state IN ('running','uncertain')");
+    const busy = new Set((held.all() as { lock_key: string }[]).map((r) => r.lock_key));
+    const receipt = this.db.prepare('SELECT state FROM eva_jobs WHERE id=?');
+    const starts = this.lanes.next(
+      new Date(),
+      (repo) => busy.has(`coding:${repo}`),
+      (jobId) => (receipt.get(`coding-${jobId}`) as { state: string } | undefined)?.state === 'running',
+    );
+    this.deliverLaneNotices();
+    return starts;
+  }
+  laneList() {
+    const spend = new ApiCreditSpend(this.db);
+    return this.lanes.list().map((lane) => ({ lane, spentUsd: spend.laneUsed(lane.id) }));
   }
   /**
    * F-224: a finished job's Open PR card, through the same gate as the job view's button; `coding.push_pr` is a card
@@ -341,6 +477,8 @@ export class Store {
   browserDriver?: (port: number) => BrowserAdapterDriver;
   /** F-121-T02: the slicer process runner; tests set a fake slicer. */
   slicerExec?: SlicerExecFn;
+  /** F-146-T02: weather.forecast's source (Open-Meteo); tests inject a fake fetch. */
+  weather = new WeatherForecast();
   private desktopControl?: DesktopControl;
   /**
    * F-092-T05: the service's nervous process sets the live control; tests inject a fake. Any other process (a CLI
@@ -392,8 +530,6 @@ export class Store {
       this.db.close();
       throw new Error('Migrated trust requires root-bound peer authentication.');
     }
-    this.usage = new UsageStore(this.db);
-    this.instrumentality = new InstrumentalityRuns(this.db);
     // B-126-T03: each start-up statement below commits on its own, and at synchronous=FULL each commit waits for the
     // disk; a loaded Windows runner took over 30 s for them. They are idempotent (IF NOT EXISTS) or their own
     // transaction (a migration), so a lost one reruns at the next start. NORMAL is safe only in WAL mode (outside it a
@@ -406,6 +542,10 @@ export class Store {
     const lowered = durability > 1 && wal;
     if (lowered) this.db.exec('PRAGMA synchronous=NORMAL');
     step('journal mode and core schema');
+    // B-288: these create their tables, so they come after the switch to WAL and the lowered durability: before it,
+    // each commit went through a rollback journal at FULL, and "first reads" stalled 30 s on a loaded Windows runner.
+    this.usage = new UsageStore(this.db);
+    this.instrumentality = new InstrumentalityRuns(this.db);
     this.db.exec(`PRAGMA busy_timeout=5000;
       CREATE TABLE IF NOT EXISTS reminders(id TEXT PRIMARY KEY, title TEXT NOT NULL, due TEXT NOT NULL, created TEXT NOT NULL, delivered TEXT, cancelled TEXT);
       CREATE TABLE IF NOT EXISTS reminder_times(reminder_id TEXT PRIMARY KEY REFERENCES reminders(id) ON DELETE CASCADE, kind TEXT NOT NULL DEFAULT 'at', "end" TEXT);
@@ -464,6 +604,9 @@ export class Store {
     this.db.exec(
       'CREATE TABLE IF NOT EXISTS approval_deliveries(approval_id TEXT PRIMARY KEY REFERENCES approvals(id),delivery_id TEXT NOT NULL UNIQUE REFERENCES deliveries(id))',
     );
+    // F-004-T11, additive: an inbox item's input surface and the owner's validated answer.
+    this.db.exec(INBOX_SURFACES_SCHEMA);
+    this.inboxSurfaces = new InboxSurfaces(this.db);
     // F-004-T05: Web push subscription storage and VAPID keypair
     this.db.exec(
       `CREATE TABLE IF NOT EXISTS push_subscriptions(endpoint TEXT PRIMARY KEY, p256dh TEXT NOT NULL, auth TEXT NOT NULL, created TEXT NOT NULL, user_agent TEXT);
@@ -490,13 +633,28 @@ export class Store {
     this.db.exec(RESUME_INTENT_SCHEMA);
     this.db.exec(SESSION_LIMIT_SCHEMA);
     this.db.exec(LISTS_SCHEMA);
+    // F-193-T02, additive: orchestration runs, their pieces and handoffs; no version change.
+    this.db.exec(ORCHESTRATION_SCHEMA);
     step('feature stores');
     this.ledger = new Ledger(this.db, { policy: scrolls.policy, tools: builtinTools });
+    // F-223-T03: the lane question, with the lane's and the day's spend as the runner counts them.
+    this.ledger.laneCover = (input) => {
+      const caps = (this.home ? readConfig(this.home).apiCredit : undefined) ?? DEFAULT_API_CREDIT_CAPS;
+      const spend = new ApiCreditSpend(this.db);
+      const today = localDay(new Date().toISOString(), this.home ? readConfig(this.home).timeZone : 'UTC');
+      return this.lanes.cover({
+        ...input,
+        laneUsedUsd: spend.laneUsed(input.laneId),
+        dayLeftUsd: caps.dayUsd - spend.spentOn(today),
+        jobUsd: caps.jobUsd,
+      });
+    };
     this.memory = new Memory(this.db);
     this.circuits = new IncidentCircuitStore(this.db, this.ledger);
     this.resumeIntents = new ResumeIntentStore(this.db);
     this.sessionLimits = new SessionLimitResumes(this.db, this.resumeIntents);
     this.lists = new ListStore(this.db);
+    this.orchestration = new OrchestrationStore(this.db);
     this.db.exec(DOCUMENTS_SCHEMA);
     this.documents = new DocumentStore(this.db);
     this.db.exec(PHOTOS_SCHEMA);
@@ -507,6 +665,7 @@ export class Store {
     this.fpv = createFpvStoreSlice(this.db, this.remindersController, this.photos);
     this.cooking = createCookingStoreSlice(this.db);
     this.watch = new Watch(this.db, this.ledger);
+    this.db.exec(STALL_NOTICES_SCHEMA);
     this.policySource = scrolls.source;
     this.db.exec(
       'CREATE TABLE IF NOT EXISTS worker_legacy_outbox(id TEXT PRIMARY KEY,state TEXT NOT NULL,reason TEXT NOT NULL,created TEXT NOT NULL); CREATE TABLE IF NOT EXISTS worker_outbox_cancels(id TEXT PRIMARY KEY,reason TEXT NOT NULL,created TEXT NOT NULL); CREATE TABLE IF NOT EXISTS worker_outbox_attempts(id TEXT PRIMARY KEY,attempted TEXT NOT NULL); CREATE TABLE IF NOT EXISTS worker_outbox_reconciliations(id TEXT NOT NULL,action TEXT NOT NULL,reason TEXT NOT NULL,source TEXT NOT NULL,created TEXT NOT NULL)',
@@ -608,6 +767,24 @@ export class Store {
   /** B-149: the owner read this inbox item in the app; the first read is kept. False for an unknown item. */
   inboxRead(id: string): boolean {
     return this.inboxController.markRead(id);
+  }
+  /**
+   * F-004-T11: a question for the owner in the inbox, with one of bricks' five input surfaces; delivered like a brief
+   * (its message is the text channels show). A surface that is not an input surface, or fails bricks' schema, is refused.
+   */
+  addInboxQuestion(message: string, surface: unknown, now = new Date()): { id: string; created: string } {
+    const checked = inputSurface(surface);
+    return transaction(this.db, () => {
+      const delivery = this.addBrief(message, now);
+      this.inboxSurfaces.attach(delivery.id, checked);
+      return { id: delivery.id, created: delivery.created };
+    });
+  }
+  /** F-004-T11: the owner's answer to an inbox question, checked against its surface; the first answer is kept. */
+  inboxAnswer(id: string, answer: unknown, now = new Date()): InboxAnswerResult {
+    if (typeof id !== 'string' || !/^[A-Za-z0-9_-]{1,64}$/.test(id))
+      return { ok: false, error: 'not-found', reason: 'Not found.' };
+    return transaction(this.db, () => this.inboxSurfaces.answer(id, answer, now));
   }
   /** Bounded dashboard facts; counts are SQL aggregates, never a downloaded full inbox. */
   dashboardHistory(since: string) {
@@ -939,8 +1116,38 @@ export class Store {
   /**
    * F-089-T06: what the nervous process does with a proposal before the gate. browser.click is bound to the active
    * tab (its id, origin and page join the arguments the card shows and the grant binds); a refusal here means no card.
+   * B-413-T02: that refusal names the active page (its origin or URL) and reaches the planner, so it taints `sortieId`.
    */
-  async prepareProposal(proposal: Proposal): Promise<Proposal> {
+  async prepareProposal(proposal: Proposal, sortieId?: string): Promise<Proposal> {
+    // F-223-T03: a lane names its start's commit and lane itself; nothing else may set them.
+    if (
+      proposal.tool === 'coding.start_job' &&
+      !proposal.lane &&
+      ('laneId' in proposal.args || 'startRef' in proposal.args)
+    )
+      throw new Error('laneId and startRef are set only by a lane.');
+    if (proposal.tool === 'coding.start_job' && proposal.lane && this.home) {
+      const repo = (readConfig(this.home).codingRepos ?? []).find((r) => r.id === proposal.args.repoId);
+      const stepId = String(proposal.args.stepId ?? '');
+      // A lane job's prompt is the step's own, as the owner approved it: the owner's note on the step is not added.
+      if (repo && /^[A-Z]-\d{3}-T\d{2}$/.test(stepId)) {
+        const snap = stepSnapshot(repo.localPath, repo.defaultBranch, [stepId]);
+        return {
+          ...proposal,
+          args: { ...proposal.args, laneId: proposal.lane, startRef: snap.commit },
+          laneSnapshot: { commit: snap.commit, blobs: snap.blobs[stepId]! },
+        };
+      }
+      return proposal;
+    }
+    // F-223-T03: one approval card per lane, with exactly the lane's own arguments.
+    if (proposal.tool === 'lane.approve') {
+      const lane = this.lanes.get(String(proposal.args.laneId ?? ''));
+      if (!lane || JSON.stringify(laneCardArgs(lane)) !== JSON.stringify(proposal.args))
+        throw new Error('A lane card shows exactly a pending lane.');
+      this.lanes.claimCard(lane.id);
+      return proposal;
+    }
     // B-200: a coding job only for an allowlisted repository, refused before its card rather than after the approval.
     if (proposal.tool === 'coding.start_job' && this.home) {
       const repoId = String(proposal.args.repoId ?? '');
@@ -966,7 +1173,12 @@ export class Store {
     }
     if (proposal.tool === 'desktop.replay') return { ...proposal, args: { ...bindDesktopReplay(this, proposal.args) } };
     if (proposal.tool !== 'browser.click') return proposal;
-    return { ...proposal, args: { ...(await bindBrowserClick(this, proposal.args)) } };
+    try {
+      return { ...proposal, args: { ...(await bindBrowserClick(this, proposal.args)) } };
+    } catch (e) {
+      if (sortieId) this.ledger.intake(sortieId, 'tool:browser.click', 'tainted');
+      throw e;
+    }
   }
   /** One owner action through the gate (F-017): ballot, then on a grant the executor runs at once; otherwise it waits for the owner or stops. */
   runAction(
@@ -1058,7 +1270,13 @@ export class Store {
   }
   doctor() {
     return {
-      ...(this.home ? { credentials: credentialAges(this.home) } : {}),
+      ...(this.home
+        ? {
+            credentials: credentialAges(this.home),
+            credentialFailures: authFailureSummary(join(this.home, AUTH_FAILURES_FILE)),
+          }
+        : {}),
+      ...this.coordinatorDoctor(),
       instrumentality: this.instrumentality.latest(),
       database: this.db.prepare('PRAGMA quick_check').get(),
       schema: this.db.prepare('PRAGMA user_version').get(),
@@ -1069,6 +1287,19 @@ export class Store {
       policy: { source: this.policySource, ...this.ledger.policy },
       promptSizes: new PromptSampleStore(this.db).summarizeLastDay(),
       ...(this.fpv.fleetError ? { fleet: { error: this.fpv.fleetError } } : {}),
+    };
+  }
+  /** F-188-T01: this base's coordinator epoch and fence and the newest epoch in the registry, where a state exists. */
+  private coordinatorDoctor() {
+    const state = readCoordinatorFencingState(this.db);
+    if (!state) return {};
+    return {
+      coordinator: {
+        epoch: state.coordinatorEpoch,
+        fence: state.coordinatorFence,
+        mode: state.replicationMode,
+        newestSeenEpoch: this.coordinatorIdentity().maxSeenCoordinatorEpoch ?? 0,
+      },
     };
   }
   /**
@@ -1242,13 +1473,32 @@ export class Store {
     );
   }
   /**
+   * F-164-T93: the nervous RPC queue.stopJob: the queue's Stop stops its running job (its work kept on its branch),
+   * then marks the job row, so Resume starts its step again once it ends cancelled; null when no job of the queue
+   * runs here (none, or one that just ended): nothing to stop.
+   */
+  queueStopJob(queue: number): { jobId: string } | null {
+    const job = this.queues().grants.running(queue);
+    if (!job || !this.codingJobs) return null;
+    try {
+      this.codingJobs.stop(job.jobId);
+    } catch {
+      return null;
+    }
+    this.queues().grants.markStopped(job.jobId);
+    return { jobId: job.jobId };
+  }
+  /**
    * F-185-T04 (design item 10): at nervous start, before any job begins: a running EVA receipt whose runner is gone
    * becomes uncertain (its lock kept until `nerv eva reconcile`), then running queue jobs and approved grants are
-   * interrupted.
+   * interrupted. B-415: one transaction, so the step's table creation and recovery commit once: at the connection's
+   * own durability each commit waits for the disk, and 17 separate commits stalled a loaded Windows runner for 10 s.
    */
   recoverQueues(now = new Date()): void {
-    new EvaJobs(this.db).recover(this.ledger, now);
-    this.queues().grants.recover(now);
+    transaction(this.db, () => {
+      new EvaJobs(this.db).recover(this.ledger, now);
+      this.queues().grants.recover(now);
+    });
   }
   /** B-283-T02: the queues that ran, for the forecast's speed per queue. */
   queuesRan(): number {

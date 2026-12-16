@@ -4,11 +4,15 @@
   "parent": "F-130",
   "title": "Comms trace log with its filter, and the away debrief",
   "goal": "Chat with Misato and Maya's trace, the slash menu and the 'while you were away' debrief work in the workspace",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Split from F-130-T08 on 2026-12-09 (Queue A, batch 1)",
     "The Misato and Maya trace (dashboard events: plan steps, forwarded requests and their Kaji line, the queue position with Cancel, the checklist surface) shows in the Comms panel with the All, This sortie and Chat filter, as live.js; the chat lines of F-130-T08 join it",
-    "The away debrief shows the same items as live.js (renderAway, the brief box); a test across the handlers and the component; the old panels link to the new ones"
+    "The away debrief shows the same items as live.js (renderAway, the brief box); a test across the handlers and the component; the old panels link to the new ones",
+    "2026-12-15, implemented (Queue NN, branch queue/nn-1215): the Comms panel on /full shows the Misato and Maya trace from the live feed's sortie events (src/comms-trace.ts, as live.js loadEvents: requests, questions, replies, MAGI ballots and shadow votes, approval cards and decisions, EVA actions, the Kaji line of a forwarded request, pilot advice, skills, the debrief) with the sortie on each line, merged with the chat lines of F-130-T08 and filtered All, This sortie (the sortie picked in Sorties) and Chat only; a reply shows its checklist through Bricks' bx-surface (a tick posts /api/lists/toggle); a request queued behind others says 'Queued, N ahead.' with Cancel (DELETE /api/queue/<id>). LiveFeed loads the five newest sorties' events on the first read, then the open ones and the picked one (B-300-T01's expectation now includes that one events read). New nerv-away-panel (web/src/away-panel.ts, words in src/away-view.ts): the counts line, the ended sorties with Misato's last reply and open, Mark as read (reminders delivered since the visit and the brief read, the visit moves to now) and Hyuga's brief, read once opened; the strip's away tile now goes to it. The old Comms and Debrief panels link to /full#comms and /full#away; 'Moving here' no longer lists the trace and debrief. Tests: test/comms-trace.test.ts, test/live-feed.test.ts, test/comms-trace.browser.mjs across the real service and the component (in evals/suite.json), evaluation.browser.mjs checks the old Debrief link's contrast. Left as before: the old page's 'Forwarded to <base>' line before the answer (the workspace reads no Kaji bases yet); both pages show your request twice (the tab's line and the misato.request event), as live.js. Escalation: the Comms panel looks different (filter buttons, more lines) and the debrief is new on /full: owner check of /full in Simple and Eva. The initial bundle is 2 kB over its 500 kB warning (not the error budget).",
+    "2026-12-15, review fixes on #1773: a reply's checklist passes the step's surface through whole (bx-surface rejected it without version 1); trace lines at the same moment order by event sequence; the live feed reads the trace's sorties side by side after setting the pages, at most TRACE_KEEP events per sortie a read; TraceEvent and TRACE_KEEP moved to src/trace-event.ts so the initial bundle no longer carries the trace wording; the debrief's rows are Bricks bx-status-row with the outcome in words, Mark as read and open are bx-button, the Comms log is bx-message-log (no jump to the end while reading older lines). The Comms filter buttons stay a local copy of the Sorties pattern: Bricks has no pressed-button filter group (bx-filter-bar is text and select fields); recorded in the style guide's UI families table.",
+    "2026-12-15 ~23:30, owner in chat: \"ok comms\": the comms trace and the \"while you were away\" debrief on /full (PR #1773) are visually approved",
+    "2026-12-16, merged with B-300-T02 (#1795, repair lane XR17): the trace is read with the sorties page; a read that leaves that page out leaves the trace as it is. A sortie event that changes no dashboard page (a reply, a MAGI vote on an open sortie) sends no stream refresh under B-300-T02, so the trace shows it at the next sorties read or the 30 s safety read: follow-up B-427. Hyuga's brief in the debrief is now a Bricks bx-disclosure (F-178-T02's hand-built role check on main refused the <details>)."
   ],
   "dependsOn": [
     "F-130-T08"
@@ -57,6 +61,14 @@
     {
       "pr": 1451,
       "note": "re-estimate 2026-12-10"
+    },
+    {
+      "pr": 1773,
+      "note": "recorded"
+    },
+    {
+      "pr": 1802,
+      "note": "owner visual approval 2026-12-15"
     }
   ]
 }

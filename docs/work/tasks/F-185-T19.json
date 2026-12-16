@@ -4,11 +4,12 @@
   "parent": "F-185",
   "title": "The river shows a skipped step's reason and where it went; Your turn flags a step skipped twice",
   "goal": "The owner sees where a skipped step went, and a step skipped twice waits on them",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Split from F-185-T16 (Queue A batch 28): the data is served (GET /api/live-index/queue-batches: each batch's carried steps with their batch of origin and earlier reason; QueueStore.next's note names a step skipped twice and one not carried because it is blocked or parked); this step draws it",
     "The river: in the past band a skipped step shows ↷ with its reason; in the new batch it carries 'from batch N' and its earlier reason; a link from one to the other (🧱 Bricks:F-033-T14 for the band parts); Italian and English; words for screen readers; axe",
-    "Your turn flags a step skipped twice ('skipped twice: <reason>'); a browser test committed failing first"
+    "Your turn flags a step skipped twice ('skipped twice: <reason>'); a browser test committed failing first",
+    "2026-12-15 (agent, Queue R3, branch queue/r3-1215): implemented. Your turn: a 'Skipped twice (n)' group, open, above Ready for you, each row 'skipped twice: <reason>' (QueueStore.skippedTwice: a step its queue skipped in two batches in a row, until a later batch of that queue takes it; served as skippedTwice by GET /api/live-index/queue-batches); browser test test/workshop-turn-skipped.browser.mjs committed failing first. The River (🧱 Bricks:F-033-T14, in 0.34.1): a past band's skipped step shows ↷ with its reason (tooltip and screen-reader name) and a 'to A·1' link to the batch that took it; that batch's step shows 'from A·0', and its card says 'from A·0 · skipped: <reason>'; each link selects the other batch (riverCarries, src/batch-river.ts). en and it; axe clean (test/workshop-river-carried.browser.mjs). Screenshots: docs/design/F-185-T19/. Bricks needs, not worked around here: (1) a stacked band draws no per-step state, so in a stacked queue (the default) the past band shows only its count '1 done, 1 skipped of 2', and the ↷, reason and links show once the queue is folded; (2) a folded band's carried step has no place for the earlier reason (bx-batch-band reads reason only for state skipped); (3) a band card's meta line is not clipped, so a long reason runs past the card (docs/design/F-185-T19/river-stacked-en.png)"
   ],
   "dependsOn": [
     "F-185-T16",
@@ -39,6 +40,10 @@
     {
       "pr": 1504,
       "note": "Queue A batch 28"
+    },
+    {
+      "pr": 1798,
+      "note": "Queue R3: implemented"
     }
   ],
   "areas": [

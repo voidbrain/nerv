@@ -31,25 +31,26 @@ export const ACCENTS: Record<Accent, { base: string; tint: string; soft: string;
  * Simple Mono keeps its rounded corners and EVA Mono its square ones. The greys are Bricks' mono (🧱 bricks:F-038-T01,
  * styles/themes/accents.css); every token that held a hue (status, chart series, the EVA cages, the mark) becomes a
  * grey, so a status reads by its icon or word. Surfaces and Simple's tinted text turn to neutral greys too.
+ * B-308 (owner 2026-12-15, "mono 9"): the nine project colours are nine greys about 6 L* apart, lightest first in dark.
  */
 const MONO = {
   dark: {
     status: {
-      ok: '#e5e5e5',
-      warn: '#bdbdbd',
+      ok: '#dddddd',
+      warn: '#bbbbbb',
       danger: '#ffffff',
-      info: '#9e9e9e',
-      green: '#f5f5f5',
-      orange: '#c7c7c7',
-      blue: '#9e9e9e',
+      info: '#9b9b9b',
+      green: '#eeeeee',
+      orange: '#cccccc',
+      blue: '#8b8b8b',
     },
     base: {
       'on-danger': '#000',
       kanji: '#ffffff',
       eva00: '#d4d4d4',
-      eva01: '#b0b0b0',
+      eva01: '#ababab',
       eva02: '#f5f5f5',
-      eva03: '#8a8a8a',
+      eva03: '#7d7d7d',
     },
     surface: { bg: '#0a0a0a', panel: '#141414', panel2: '#0f0f0f', land: '#161616', sea: '#0a0a0a' },
     simple: {
@@ -63,21 +64,21 @@ const MONO = {
   },
   light: {
     status: {
-      ok: '#262626',
-      warn: '#525252',
+      ok: '#1f1f1f',
+      warn: '#474747',
       danger: '#000000',
-      info: '#6b6b6b',
-      green: '#000000',
-      orange: '#333333',
-      blue: '#525252',
+      info: '#636363',
+      green: '#131313',
+      orange: '#2c2c2c',
+      blue: '#555555',
     },
     base: {
       'on-danger': '#fff',
       kanji: '#000000',
       eva00: '#262626',
-      eva01: '#404040',
+      eva01: '#393939',
       eva02: '#000000',
-      eva03: '#5f5f5f',
+      eva03: '#717171',
     },
     surface: { bg: '#f5f5f5', panel: '#ffffff', panel2: '#fafafa', land: '#e8e8e8', sea: '#f5f5f5' },
     simple: {
@@ -148,16 +149,16 @@ function hued(theme: Theme, mode: Mode, a: (typeof ACCENTS)[Accent]): Record<str
         warn: eva ? '#ffcc00' : '#f59e0b',
         danger: eva ? '#ff0033' : '#ef4444',
         info: eva ? '#00aaff' : '#38bdf8',
-        green: '#22c55e',
-        orange: eva ? '#ff8800' : '#f59e0b',
+        green: '#a3e635',
+        orange: eva ? '#ff8800' : '#fb923c',
         blue: eva ? '#2a7fff' : '#3b82f6',
       }
     : {
         ok: '#166534',
         warn: '#a15c07',
         danger: '#b91c1c',
-        info: '#0369a1',
-        green: '#166534',
+        info: '#075985',
+        green: '#3f6212',
         orange: '#9a4708',
         blue: '#1d4ed8',
       };

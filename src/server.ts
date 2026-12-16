@@ -12,6 +12,7 @@ import {
   type QrEncoder,
 } from './pairing-qr.ts';
 import { DashboardFeed } from './dashboard-feed.ts';
+import { readGauntletResults } from './gauntlet-results.ts';
 import { toolListing } from './tool-listing.ts';
 import { createServer, type IncomingMessage, type RequestListener } from 'node:http';
 import { createServer as createHttpsServer } from 'node:https';
@@ -39,9 +40,11 @@ import type { ModelChange } from './model-setup.ts';
 import { MODEL_TIMEOUT_MS, validKeepAlive } from './model.ts';
 import { MAX_STEPS } from './misato.ts';
 import type { DocumentStore } from './documents.ts';
+import { OpenverseBusyError, type OpenverseClient } from './openverse.ts';
 import { MAX_PHOTO_BYTES, type PhotoOwnerKind, type PhotoStore } from './photos.ts';
 import { readConfig } from './config.ts';
 import { COMMAND_CATALOG } from './chat-command.ts';
+import { QUICK_RUN_TIMEOUT_MS, UnknownQuickCommand } from './quick-command-run.ts';
 import { builtinPackRegistry, fpvFleetSnapshot } from './packs.ts';
 import { PLACEMENT_PROBE_BODY_BYTES, placementProbe } from './placement-campaign.ts';
 import { applyGapDecisions } from './gap-decisions.ts';
@@ -82,6 +85,7 @@ async function body(req: IncomingMessage, limit = 8192): Promise<Record<string, 
 /** A login code for `open`: single use, short-lived, so the token itself never appears in a command line or a URL. */
 export const LOGIN_CODE_TTL_MS = 60_000;
 const MAX_LOGIN_CODES = 5;
+const QUICK_RUN_PATH = /^\/api\/quick-commands\/[a-z0-9][a-z0-9-]{0,39}\/run$/;
 /** A dashboard session lasts 12 hours at most; a restart of the service ends it sooner. */
 export const SESSION_TTL_MS = 12 * 60 * 60_000;
 const MAX_SESSIONS = 20;
@@ -156,7 +160,14 @@ export function makeServer(
   // `sessionFile` they survive a restart (an update), stored hashed and bound to the admin token (see SessionBook).
   /** F-090-T10: open job output streams (each polls the job's output every half second). */
   let outputStreams = 0;
-  const feed = store.dashboardRevision ? new DashboardFeed(() => store.dashboardRevision!()) : undefined;
+  // B-300-T02: the pages the feed compares when the revision moves, with the limits the dashboard reads them with.
+  const feed = store.dashboardRevision
+    ? new DashboardFeed(() => store.dashboardRevision!(), {
+        sorties: () => store.sorties(20),
+        approvals: () => store.approvals(20),
+        history: (since) => store.dashboardHistory(since),
+      })
+    : undefined;
   // F-196-T01: each index read goes through its last good copy, so a failed read answers it marked stale.
   let lastGood: LastGoodReads | undefined;
   const fromIndex = <T>(route: string, key: string, read: () => Promise<T>): Promise<T> => {
@@ -198,6 +209,10 @@ export function makeServer(
     // B-287: a Host this listener does not serve (a DNS-rebinding name) is refused before routing.
     const host = req.headers.host;
     if (!servesHost(host, []) && !(host && options.hostNames && servesHost(host, await options.hostNames()))) {
+      // F-172-T05: a foreign name pointing at this listener is how a web page probes it (DNS rebinding).
+      options.onAttack?.(
+        `${req.method} ${(req.url ?? '/').split('?')[0]!.slice(0, 60)} for host ${(host ?? 'none').slice(0, 60)}`,
+      );
       reply(421, { error: 'Unknown host.' });
       return;
     }
@@ -481,11 +496,16 @@ export function makeServer(
           reply(404, { error: 'Dashboard stream unavailable.' });
           return;
         }
-        if (url.search) {
-          reply(400, { error: 'Dashboard stream takes no query parameters.' });
+        // B-300-T02: an optional `since` (the history page's) asks for refreshes that name the changed parts.
+        const since = url.searchParams.get('since') ?? undefined;
+        if (
+          [...url.searchParams.keys()].some((k) => k !== 'since') ||
+          (since !== undefined && !Number.isFinite(Date.parse(since)))
+        ) {
+          reply(400, { error: 'Dashboard stream takes only a valid since.' });
           return;
         }
-        if (!feed.connect(res, () => root || sessions.has(bearer) || devices.has(bearer)))
+        if (!feed.connect(res, () => root || sessions.has(bearer) || devices.has(bearer), since))
           reply(503, { error: 'Dashboard stream capacity reached.' });
       } else if (req.method === 'GET' && path === '/api/commands') {
         reply(200, { commands: COMMAND_CATALOG });
@@ -640,6 +660,31 @@ export function makeServer(
         } catch (e) {
           const message = (e as Error).message;
           reply(message.startsWith('No module ') ? 404 : 400, { error: message });
+        }
+      } else if (path === '/api/quick-commands' && store.quickCommands && store.saveQuickCommands) {
+        // F-131-T01: any admin (dashboard session or paired phone) may edit the list; it can hold granted reads only.
+        if (req.method === 'GET') {
+          if (url.search) throw new Error('Unknown quick commands query.');
+          reply(200, { commands: await store.quickCommands() });
+        } else if (req.method === 'PUT') {
+          const b = await body(req, 64 * 1024);
+          if (Object.keys(b).length !== 1 || !('commands' in b)) throw new Error('Send {"commands": [...]}.');
+          reply(200, { commands: await store.saveQuickCommands(b.commands) });
+        } else reply(405, { error: 'Use GET or PUT.' });
+      } else if (req.method === 'POST' && QUICK_RUN_PATH.test(path) && store.runQuickCommand) {
+        // The run takes the command id only: never a server, tool or arguments, so it cannot call any granted tool.
+        if (Object.keys(await body(req)).length) {
+          reply(400, { error: 'A run takes only the command id, in its path.' });
+          return;
+        }
+        req.setTimeout(MODEL_TIMEOUT_MS + QUICK_RUN_TIMEOUT_MS + 5000);
+        res.once('finish', () => req.socket.setTimeout(15000));
+        try {
+          const out = await store.runQuickCommand(path.split('/')[3]!);
+          reply(out.result ? 200 : out.ran ? 502 : 409, out);
+        } catch (e) {
+          if (!(e instanceof UnknownQuickCommand)) throw e;
+          reply(404, { error: e.message });
         }
       } else if (req.method === 'GET' && path === '/api/live-index') {
         if (url.search) throw new Error('Unknown live index query.');
@@ -817,6 +862,8 @@ export function makeServer(
         reply(200, {
           batches: store.queueBatches().map((b) => ({ ...b, prWait: store.queuePrWait?.(b) ?? null })),
           past: store.queuePast?.() ?? [],
+          // F-185-T19: the steps a queue skipped twice in a row, for Your turn.
+          skippedTwice: store.queues?.().skippedTwice() ?? [],
         });
       } else if (path === '/api/live-index/baselines') {
         // F-170-T04: the forecast's baselines, saved by hand or on a committed reorder; one read with ?id=.
@@ -845,6 +892,25 @@ export function makeServer(
           return;
         }
         reply(200, usageView(snapshots, Date.now()));
+      } else if (path === '/api/queues/controls') {
+        // F-164-T93: Pause, Stop and Resume per queue, Pause all and Resume all (a change: admin token or owner session).
+        if (url.search) throw new Error('Unknown queue controls query.');
+        if (!store.queueControls || !store.queueControl) {
+          reply(404, { error: 'Queue state unavailable.' });
+          return;
+        }
+        if (req.method === 'GET') reply(200, { controls: store.queueControls() });
+        else if (req.method === 'POST') {
+          const b = await body(req, 200);
+          const action = b.action;
+          if (
+            Object.keys(b).some((k) => k !== 'queue' && k !== 'action') ||
+            (action !== 'pause' && action !== 'stop' && action !== 'resume') ||
+            !(b.queue === 'all' || (Number.isInteger(b.queue) && (b.queue as number) >= 1 && (b.queue as number) <= 8))
+          )
+            throw new Error('Give a queue (a number or "all") and an action: pause, stop or resume.');
+          reply(200, { controls: await store.queueControl(b.queue as number | 'all', action) });
+        } else reply(405, { error: 'Method not allowed.' });
       } else if (req.method === 'POST' && /^\/api\/queues\/\d{1,2}\/next$/.test(path)) {
         // F-185-T14: the queue's next batch once its batch is closed (admin token or owner session: a POST).
         if (url.search) throw new Error('Unknown next batch query.');
@@ -1550,6 +1616,10 @@ export function makeServer(
         const flag = action === 'pin' || action === 'unpin' ? 'pinned' : 'retired';
         const on = action === 'pin' || action === 'retire';
         reply(200, { pilots: await store.setPilotFlag(id!, flag, on) });
+      } else if (req.method === 'GET' && path === '/api/gauntlet') {
+        // F-202-T01: the Gauntlet page: packs, evaluated models and the results matrix from the committed ledger.
+        if (url.search) throw new Error('Gauntlet results take no query parameters.');
+        reply(200, readGauntletResults().toJSON());
       } else if (req.method === 'GET' && path === '/api/models/catalogue') {
         if (!store.modelCatalogue) {
           reply(503, { error: 'Model catalogue unavailable.' });
@@ -1719,6 +1789,38 @@ export function makeServer(
         reply(200, {
           speech: prepareSpokenReply(b.text, b.language as VoiceLanguage | undefined),
         });
+      } else if (req.method === 'POST' && path === '/api/lanes') {
+        // F-223-T05: proposes a lane and its one approval card; it never approves (only the owner's tap does).
+        if (!store.proposeLane) {
+          reply(503, { error: 'Lanes unavailable.' });
+          return;
+        }
+        const b = await body(req);
+        if (
+          Object.keys(b).some((k) => !['refs', 'runner', 'model', 'capUsd', 'jobs', 'until'].includes(k)) ||
+          (b.runner !== undefined && typeof b.runner !== 'string') ||
+          !Array.isArray(b.refs) ||
+          b.refs.some((r) => typeof r !== 'string') ||
+          typeof b.model !== 'string' ||
+          (b.capUsd !== undefined && typeof b.capUsd !== 'number') ||
+          (b.jobs !== undefined && typeof b.jobs !== 'number') ||
+          (b.until !== undefined && typeof b.until !== 'string')
+        )
+          throw new Error(
+            'A lane needs refs (repo:STEP-ID strings), model, capUsd (or jobs for an opencode lane) and optionally until.',
+          );
+        req.setTimeout(MODEL_TIMEOUT_MS + 5000);
+        reply(
+          200,
+          await store.proposeLane({
+            refs: b.refs as string[],
+            ...(b.runner !== undefined ? { runner: b.runner as string } : {}),
+            model: b.model,
+            ...(b.capUsd !== undefined ? { capUsd: b.capUsd as number } : {}),
+            ...(b.jobs !== undefined ? { jobs: b.jobs as number } : {}),
+            ...(b.until !== undefined ? { until: b.until as string } : {}),
+          }),
+        );
       } else if (req.method === 'POST' && path === '/api/actions') {
         // Admin only: one owner action through the per-action gate (F-017). Grant IDs never appear in the reply.
         if (!store.act) {
@@ -1852,6 +1954,16 @@ export function makeServer(
         // skips a read item. The first read is kept; an unknown item is refused without detail.
         const read = store.inboxRead ? await store.inboxRead(path.split('/')[3]!) : false;
         reply(read ? 200 : 404, read ? { ok: true } : { error: 'Not found.' });
+      } else if (req.method === 'POST' && /^\/api\/inbox\/[A-Za-z0-9_-]{1,64}\/answer$/.test(path)) {
+        // F-004-T11: the owner's answer to an inbox question, checked against its input surface and stored as data;
+        // it runs nothing (an action it leads to goes through the approval cards). The first answer is kept.
+        const b = await body(req);
+        if (Object.keys(b).some((k) => k !== 'answer') || !('answer' in b)) throw new Error('answer is required.');
+        const result = store.inboxAnswer
+          ? await store.inboxAnswer(path.split('/')[3]!, b.answer)
+          : ({ ok: false, error: 'not-found', reason: 'Not found.' } as const);
+        if (result.ok) reply(200, { answer: result.answer, answered: result.answered });
+        else reply({ 'not-found': 404, answered: 409, invalid: 400 }[result.error], { error: result.reason });
       } else if (req.method === 'GET' && path === '/api/inbox') {
         const p = await store.inboxHistory(0, 50);
         if (p.next) throw new Error('History requires /api/inbox/history.');
@@ -1913,6 +2025,24 @@ export function makeServer(
           'x-content-type-options': 'nosniff',
         });
         res.end(found.bytes);
+      } else if (req.method === 'GET' && /^\/api\/openverse\/thumbnails\/[\w-]{1,64}$/.test(path)) {
+        // F-143-T02: Openverse previews are served same-origin, so a surface never carries a third-party URL.
+        const openverse = (store as StoreApi & { openverse?: OpenverseClient }).openverse;
+        let thumb: Awaited<ReturnType<OpenverseClient['thumbnail']>>;
+        try {
+          if (!openverse) throw new Error('No Openverse client.');
+          thumb = await openverse.thumbnail(path.split('/').at(-1)!);
+        } catch (err) {
+          if (err instanceof OpenverseBusyError) reply(503, { error: err.message });
+          else reply(404, { error: 'Thumbnail not found.' });
+          return;
+        }
+        res.writeHead(200, {
+          'content-type': thumb.mime,
+          'cache-control': 'private, max-age=1800',
+          'x-content-type-options': 'nosniff',
+        });
+        res.end(thumb.bytes);
       } else if (req.method === 'GET' && path === '/api/fleet') {
         reply(200, fpvFleetSnapshot(store));
       } else if (/^\/api\/(recipes|crashes|parts|batteries)\/([^/]+)\/photos$/.test(path)) {

@@ -46,6 +46,7 @@ export const REPLICATED_COORDINATOR_TABLES = [
   'watch_steps',
   'watch_notices',
   'watch_cursors',
+  'stall_notices',
   'instrumentality_runs',
   'sorties',
   'sortie_controls',

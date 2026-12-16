@@ -36,17 +36,22 @@ export interface CodingJobAgentOutput {
   costUsd: number;
   /** F-090-T14: the agent stopped at its usage or session limit (Claude). */
   limit?: { sessionId: string; resetAt: number };
+  /** B-387: the agent never started (the API-credit day cap refused it); the summary says why. */
+  notStarted?: true;
   /** B-383: an API-credit run with no result: the reservation it left unsettled. */
   unsettledUsd?: number;
 }
 
-export type CodingJobAgentRunner = (
+export type CodingJobAgentRunner = ((
   worktreePath: string,
   prompt: string,
   signal: AbortSignal,
   /** F-090-T10: the agent's output as it comes, for the live view. */
   onOutput?: (chunk: string) => void,
-) => Promise<CodingJobAgentOutput>;
+) => Promise<CodingJobAgentOutput>) & {
+  /** B-387-T02: why the runner would refuse to start now (a cap), asked before the worktree is made. */
+  refusal?: () => string | undefined;
+};
 
 /** B-383: a runner failure that still knows what the run spent (an API-credit job counts it at the proxy). */
 export class CodingAgentError extends Error {
@@ -58,7 +63,7 @@ export class CodingAgentError extends Error {
 }
 
 export interface CodingJobResult {
-  status: 'completed' | 'cancelled' | 'failed';
+  status: 'completed' | 'cancelled' | 'failed' | 'not_started';
   repoId: string;
   worktreePath: string;
   branch: string;
@@ -503,12 +508,16 @@ export function admitCodingRoute(repoPath: string, prompt: string, route: Coding
  * B-374: the configured checkout's local default branch is never pulled, so a job starts from the remote's: fetch
  * `origin`, then `origin/<default>`. A repository with no `origin` has nothing newer to start from.
  */
-function freshDefaultRef(repoPath: string, defaultBranch: string): string {
-  const remotes = execFileSync('git', ['-C', repoPath, 'remote'], { encoding: 'utf8', stdio: 'pipe' }).split('\n');
+export function freshDefaultRef(repoPath: string, defaultBranch: string, timeoutMs?: number): string {
+  const bound = timeoutMs ? { timeout: timeoutMs } : {};
+  const remotes = execFileSync('git', ['-C', repoPath, 'remote'], { encoding: 'utf8', stdio: 'pipe', ...bound }).split(
+    '\n',
+  );
   if (!remotes.includes('origin')) return defaultBranch;
   execFileSync('git', ['-C', repoPath, 'fetch', '--quiet', 'origin', defaultBranch], {
     stdio: 'pipe',
     env: gitCommandEnv(),
+    ...bound,
   });
   return `origin/${defaultBranch}`;
 }
@@ -599,9 +608,21 @@ export async function runCodingJobInWorktree(
   repositoryGitEnv(repoPath);
   if (options.route) admitCodingRoute(repoPath, request.prompt, options.route);
   const worktreesDir = join(dirname(repoPath), `${repoPath.split(/[\\/]/).pop()}.worktrees`);
-  mkdirSync(worktreesDir, { recursive: true });
   const worktreePath = join(worktreesDir, `job-${safeJobId}`);
   const branch = `coding/${safeJobId}`;
+  // B-387-T02: a job the runner refuses (the API-credit cap) leaves no worktree or branch behind.
+  const refused = runner.refusal?.();
+  if (refused)
+    return {
+      status: 'not_started',
+      repoId: repo.id,
+      worktreePath,
+      branch,
+      diffSummary: '',
+      testResult: { passed: false, summary: refused },
+      spend: { tokens: 0, costUsd: 0 },
+    };
+  mkdirSync(worktreesDir, { recursive: true });
 
   if (!existsSync(worktreePath)) {
     const startRef = options.startRef ?? freshDefaultRef(repoPath, repo.defaultBranch);
@@ -681,7 +702,7 @@ export async function runCodingJobInWorktree(
       };
     }
     return {
-      status: 'completed',
+      status: out.notStarted ? 'not_started' : 'completed',
       repoId: repo.id,
       worktreePath,
       branch,

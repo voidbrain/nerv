@@ -8,7 +8,8 @@
   "acceptance": [
     "Bricks icon buttons with names; Stop asks once to confirm in a bx-dialog; the header's Pause all agents (with Resume all) pauses every queue",
     "Browser test: pause from the Timeline and see Paused; en and it, axe, 390 px",
-    "2026-12-14: split from F-164-T92 / F-164-T93 (Owner 2026-12-14 in chat: \"ok split T92 T93\"), part b of F-164-T93"
+    "2026-12-14: split from F-164-T92 / F-164-T93 (Owner 2026-12-14 in chat: \"ok split T92 T93\"), part b of F-164-T93",
+    "2026-12-15 (from F-164-T93, queue NU): the buttons read GET /api/queues/controls and act through POST /api/queues/controls {queue or \"all\", action: pause, stop or resume}. With the Resume button, change the Stuck fix texts in src/queue-health.ts (\"then save the queue count to ask for a new start card\", en and it) to name Resume, which already asks for a new start card."
   ],
   "dependsOn": [
     "F-164-T93"
@@ -38,6 +39,10 @@
     {
       "pr": 1636,
       "note": "split recorded"
+    },
+    {
+      "pr": 1792,
+      "note": "API and Resume wording recorded from F-164-T93"
     }
   ],
   "areas": [

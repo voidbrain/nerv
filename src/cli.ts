@@ -44,6 +44,7 @@ import { storeReceived } from './offhost.ts';
 import { admitPartTransfer, completeRemotePrint, receivePartTransfer } from './print-transfer.ts';
 
 import { checkUpdateAvailability } from './update-availability.ts';
+import { checkCoordinatorLiveness } from './coordinator-liveness.ts';
 
 import { spawnSync } from 'node:child_process';
 
@@ -84,7 +85,7 @@ import {
   retellChronicleDayWithPilot,
 } from './chronicle.ts';
 import { composeBrief, gatherBrief } from './brief.ts';
-import { MAIN_SILENCE_MS } from './main-watcher.ts';
+import { MAIN_SILENCE_MS, mainWatchQuiet } from './main-watcher.ts';
 import { failureTracker, FAILURES_FILE } from './failure-tracker.ts';
 import { KajiLink } from './kaji-link.ts';
 import {
@@ -592,6 +593,8 @@ try {
         let desktopControl: unknown = 'not checked: the service is not running here';
         // F-144-T05: the local model's time to first token, cold and warm, lives in the running service's brain.
         let firstToken: unknown = 'not checked: the service is not running here';
+        // F-204-T01: the service fetches the Coordinator's checkout; without it, main as last fetched.
+        let coordinator: unknown;
         try {
           const res = await fetch(`http://127.0.0.1:${config.port}/api/doctor`, {
             headers: { authorization: `Bearer ${readToken(home)}` },
@@ -603,8 +606,10 @@ try {
               mcp?: unknown;
               desktopControl?: unknown;
               firstToken?: unknown;
+              coordinator?: unknown;
             };
             if (live.build) runningBuild = live.build;
+            if (live.coordinator !== undefined) coordinator = live.coordinator;
             if (live.firstToken !== undefined) firstToken = live.firstToken;
             if (live.mcp !== undefined) mcp = live.mcp;
             if (live.desktopControl !== undefined) desktopControl = live.desktopControl;
@@ -612,6 +617,8 @@ try {
         } catch {
           /* service not running locally: compare against local buildInfo */
         }
+        if (coordinator === undefined && config.solution?.checkout)
+          coordinator = await checkCoordinatorLiveness(config.solution.checkout, { fetch: false });
         console.log(
           JSON.stringify(
             {
@@ -628,6 +635,7 @@ try {
               desktopControl,
               firstToken,
               update: await checkUpdateAvailability({ offline: true }),
+              ...(coordinator ? { coordinator } : {}),
               // B-169-T03: the `nerv` on PATH runs the installed copy, or a warning and the one command that fixes it.
               nervCommand: launcherCheck(process.platform, {
                 userHome: homedir(),
@@ -670,6 +678,8 @@ try {
         }
         // Misato resumes after the owner decides, wherever the decision came from (F-033).
         runtime.startResumer();
+        // F-223-T06: an active lane's next steps are proposed through the gate, one job per repository at a time.
+        runtime.startLaneStarter();
         // F-185-T04: the number of queues starts and stops agents, behind one start card per queue per batch.
         runtime.startQueueSupervisor();
         // Kaji line (F-036): this base's own key; the link starts once a root is pinned and listens only on the enrolled address.
@@ -1043,6 +1053,7 @@ try {
               notify: (message) => runtime.notice(message),
               language: () => (live().language === 'it' ? 'it' : 'en'),
               timeZone: () => live().timeZone,
+              quiet: (now) => mainWatchQuiet(now, live().timeZone ?? Intl.DateTimeFormat().resolvedOptions().timeZone),
             },
           });
           runtime.setLinkMetricsProvider(() => kaji?.linkMetrics() ?? []);

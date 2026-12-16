@@ -6,7 +6,12 @@ import { createServer as createNetServer, connect as netConnect, type Server as 
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { readScrolls } from '../src/config.ts';
-import { isBlockedEgressIp, startEgressProxy, type EgressDecision } from '../src/egress-proxy.ts';
+import {
+  isBlockedEgressIp,
+  resolveAndValidateEgressTarget,
+  startEgressProxy,
+  type EgressDecision,
+} from '../src/egress-proxy.ts';
 import { EvaSandboxUnavailableError, runEvaJob } from '../src/eva-runner.ts';
 import { parseEgressDestination, validatePolicy } from '../src/policy.ts';
 
@@ -55,6 +60,7 @@ async function startNeutralTcpServer(): Promise<{
 async function viaHttpProxy(
   proxyPort: number,
   targetUrl: string,
+  auth?: string,
 ): Promise<{ status: number; headers: Record<string, string | string[] | undefined>; body: string }> {
   return new Promise((resolve, reject) => {
     const req = httpRequest(
@@ -63,6 +69,7 @@ async function viaHttpProxy(
         port: proxyPort,
         method: 'GET',
         path: targetUrl,
+        headers: auth === undefined ? {} : { 'proxy-authorization': auth },
       },
       (res) => {
         const chunks: Buffer[] = [];
@@ -81,10 +88,15 @@ async function viaHttpProxy(
   });
 }
 
-async function viaConnectProxy(proxyPort: number, authority: string): Promise<{ statusLine: string; payload: string }> {
+async function viaConnectProxy(
+  proxyPort: number,
+  authority: string,
+  auth?: string,
+): Promise<{ statusLine: string; payload: string }> {
   return new Promise((resolve, reject) => {
     const sock = netConnect(proxyPort, '127.0.0.1', () => {
-      sock.write(`CONNECT ${authority} HTTP/1.1\r\nHost: ${authority}\r\n\r\n`);
+      const header = auth === undefined ? '' : `Proxy-Authorization: ${auth}\r\n`;
+      sock.write(`CONNECT ${authority} HTTP/1.1\r\nHost: ${authority}\r\n${header}\r\n`);
     });
     const chunks: Buffer[] = [];
     sock.on('data', (c: Buffer) => chunks.push(c));
@@ -96,6 +108,12 @@ async function viaConnectProxy(proxyPort: number, authority: string): Promise<{ 
     sock.on('error', reject);
   });
 }
+
+/** The Proxy-Authorization a client sends for a proxy URL with credentials (curl, undici and requests do the same). */
+const proxyAuth = (url: string) => {
+  const u = new URL(url);
+  return `Basic ${Buffer.from(`${decodeURIComponent(u.username)}:${decodeURIComponent(u.password)}`).toString('base64')}`;
+};
 
 describe('F-027-T02: Scrolls egress validation and proxy enforcement', () => {
   it('validates Scrolls egressAllow with default-deny and rejects wildcards, metadata, and NERV ports', () => {
@@ -156,25 +174,41 @@ describe('F-027-T02: Scrolls egress validation and proxy enforcement', () => {
     });
 
     try {
-      const rEmpty = await viaHttpProxy(emptyProxy.port, `http://127.0.0.1:${allowedHttp.port}/hello`);
+      const rEmpty = await viaHttpProxy(
+        emptyProxy.port,
+        `http://127.0.0.1:${allowedHttp.port}/hello`,
+        proxyAuth(emptyProxy.url),
+      );
       assert.equal(rEmpty.status, 403);
       assert.equal(allowedHttp.hits(), 0);
 
-      const rAllowed = await viaHttpProxy(allowProxy.port, `http://127.0.0.1:${allowedHttp.port}/ok`);
+      const rAllowed = await viaHttpProxy(
+        allowProxy.port,
+        `http://127.0.0.1:${allowedHttp.port}/ok`,
+        proxyAuth(allowProxy.url),
+      );
       assert.equal(rAllowed.status, 200);
       assert.equal(rAllowed.body, 'allowed:/ok');
       assert.equal(allowedHttp.hits(), 1);
 
-      const rDenied = await viaHttpProxy(allowProxy.port, `http://127.0.0.1:${deniedHttp.port}/secret`);
+      const rDenied = await viaHttpProxy(
+        allowProxy.port,
+        `http://127.0.0.1:${deniedHttp.port}/secret`,
+        proxyAuth(allowProxy.url),
+      );
       assert.equal(rDenied.status, 403);
       assert.equal(deniedHttp.hits(), 0, 'denied HTTP server must receive zero traffic');
 
-      const cAllowed = await viaConnectProxy(allowProxy.port, `127.0.0.1:${allowedTcp.port}`);
+      const cAllowed = await viaConnectProxy(
+        allowProxy.port,
+        `127.0.0.1:${allowedTcp.port}`,
+        proxyAuth(allowProxy.url),
+      );
       assert.match(cAllowed.statusLine, /^HTTP\/1\.1 200/);
       assert.equal(cAllowed.payload, 'OK');
       assert.equal(allowedTcp.hits(), 1);
 
-      const cDenied = await viaConnectProxy(allowProxy.port, `127.0.0.1:${deniedTcp.port}`);
+      const cDenied = await viaConnectProxy(allowProxy.port, `127.0.0.1:${deniedTcp.port}`, proxyAuth(allowProxy.url));
       assert.match(cDenied.statusLine, /^HTTP\/1\.1 403/);
       assert.equal(deniedTcp.hits(), 0, 'denied TCP server must receive zero traffic');
 
@@ -218,26 +252,49 @@ describe('F-027-T02: Scrolls egress validation and proxy enforcement', () => {
       allowedDestinations: [`127.0.0.1:${redirector.port}`],
     });
     try {
-      const r1 = await viaHttpProxy(proxy.port, `http://127.0.0.1:${redirector.port}/to-denied`);
+      const r1 = await viaHttpProxy(proxy.port, `http://127.0.0.1:${redirector.port}/to-denied`, proxyAuth(proxy.url));
       assert.equal(r1.status, 403);
       assert.equal(r1.headers['x-nerv-egress-denied'], 'redirect');
       assert.equal(denied.hits(), 0);
 
-      const r2 = await viaHttpProxy(proxy.port, `http://127.0.0.1:${redirector.port}/to-metadata`);
+      const r2 = await viaHttpProxy(
+        proxy.port,
+        `http://127.0.0.1:${redirector.port}/to-metadata`,
+        proxyAuth(proxy.url),
+      );
       assert.equal(r2.status, 403);
       assert.equal(r2.headers['x-nerv-egress-denied'], 'redirect');
 
-      const rFtp = await viaHttpProxy(proxy.port, `http://127.0.0.1:${redirector.port}/to-ftp`);
+      const rFtp = await viaHttpProxy(proxy.port, `http://127.0.0.1:${redirector.port}/to-ftp`, proxyAuth(proxy.url));
       assert.equal(rFtp.status, 403);
       assert.equal(rFtp.headers['x-nerv-egress-denied'], 'redirect');
 
-      const r3 = await viaHttpProxy(proxy.port, `http://127.0.0.1:${redirector.port}/to-self`);
+      const r3 = await viaHttpProxy(proxy.port, `http://127.0.0.1:${redirector.port}/to-self`, proxyAuth(proxy.url));
       assert.equal(r3.status, 302);
     } finally {
       await proxy.close();
       await redirector.close();
       await denied.close();
     }
+  });
+
+  it('loopback policy: explicit by default, never for data-derived hosts, any only through a test lookup (F-143-T02 review)', async () => {
+    const allow = ['127.0.0.1:8080', 'localhost:8080', '[::1]:8080', 'images.test:8080', 'private.test:8080'].map(
+      parseEgressDestination,
+    );
+    const lookup = async (host: string) => [{ address: host === 'private.test' ? '10.0.0.7' : '127.0.0.1', family: 4 }];
+    // Existing callers keep the explicit-loopback exemption.
+    assert.equal((await resolveAndValidateEgressTarget('127.0.0.1', 8080, allow, lookup)).ok, true);
+    assert.equal((await resolveAndValidateEgressTarget('localhost', 8080, allow, lookup)).ok, true);
+    assert.equal((await resolveAndValidateEgressTarget('images.test', 8080, allow, lookup)).ok, false);
+    // 'never': a destination taken from outside data never reaches loopback, even when named explicitly.
+    for (const host of ['127.0.0.1', 'localhost', '[::1]', 'images.test']) {
+      const r = await resolveAndValidateEgressTarget(host, 8080, allow, lookup, 'never');
+      assert.equal(r.ok, false, `${host} refused`);
+    }
+    // 'any': a test lookup may map a name to loopback; private ranges stay blocked.
+    assert.equal((await resolveAndValidateEgressTarget('images.test', 8080, allow, lookup, 'any')).ok, true);
+    assert.equal((await resolveAndValidateEgressTarget('private.test', 8080, allow, lookup, 'any')).ok, false);
   });
 
   it('blocks DNS rebinding across IPv4, IPv4-mapped IPv6, NAT64, 6to4, and non-canonical IPv6', async () => {
@@ -278,15 +335,15 @@ describe('F-027-T02: Scrolls egress validation and proxy enforcement', () => {
       },
     });
     try {
-      const r1 = await viaHttpProxy(proxy.port, `http://rebind.example:${localTarget.port}/`);
+      const r1 = await viaHttpProxy(proxy.port, `http://rebind.example:${localTarget.port}/`, proxyAuth(proxy.url));
       assert.equal(r1.status, 403);
       assert.equal(localTarget.hits(), 0);
 
-      const c6 = await viaConnectProxy(proxy.port, `rebind6.example:${localTarget.port}`);
+      const c6 = await viaConnectProxy(proxy.port, `rebind6.example:${localTarget.port}`, proxyAuth(proxy.url));
       assert.match(c6.statusLine, /^HTTP\/1\.1 403/);
       assert.equal(localTarget.hits(), 0);
 
-      const r2 = await viaHttpProxy(proxy.port, 'http://meta.example:80/latest/meta-data/');
+      const r2 = await viaHttpProxy(proxy.port, 'http://meta.example:80/latest/meta-data/', proxyAuth(proxy.url));
       assert.equal(r2.status, 403);
     } finally {
       await proxy.close();
@@ -403,10 +460,12 @@ describe('F-027-T02: Scrolls egress validation and proxy enforcement', () => {
         const script = [
           'const http = require("node:http"), net = require("node:net"), dns = require("node:dns");',
           'const proxy = new URL(process.env.HTTP_PROXY);',
+          // B-378-T04: as curl does for a proxy URL with credentials.
+          'const auth = "Basic " + Buffer.from(decodeURIComponent(proxy.username) + ":" + decodeURIComponent(proxy.password)).toString("base64");',
           'const out = {};',
           'function getViaProxy(target) {',
           '  return new Promise((res) => {',
-          '    const req = http.request({ host: proxy.hostname, port: Number(proxy.port), path: target, method: "GET" }, (r) => {',
+          '    const req = http.request({ host: proxy.hostname, port: Number(proxy.port), path: target, method: "GET", headers: { "proxy-authorization": auth } }, (r) => {',
           '      let b = ""; r.on("data", (c) => b += c); r.on("end", () => res({ status: r.statusCode, body: b }));',
           '    });',
           '    req.on("error", (e) => res({ err: e.code || e.message }));',
@@ -476,4 +535,65 @@ describe('F-027-T02: Scrolls egress validation and proxy enforcement', () => {
       }
     },
   );
+});
+
+describe("B-378-T04: an EVA run's egress proxy answers only the run that holds its token", () => {
+  it('refuses a request without the token, with a wrong one or a malformed one; the right one passes', async () => {
+    const seen: (string | undefined)[] = [];
+    const allowed = await startNeutralHttpServer((_u, res) => {
+      res.writeHead(200);
+      res.end('ok');
+    });
+    allowed.server.prependListener('request', (req) => seen.push(req.headers['proxy-authorization']));
+    const tcp = await startNeutralTcpServer();
+    const decisions: EgressDecision[] = [];
+    const proxy = await startEgressProxy({
+      allowedDestinations: [`127.0.0.1:${allowed.port}`, `127.0.0.1:${tcp.port}`],
+      onDecision: (d) => decisions.push(d),
+    });
+    const other = await startEgressProxy({ allowedDestinations: [] });
+    try {
+      const u = new URL(proxy.url);
+      assert.equal(u.hostname, '127.0.0.1');
+      assert.ok(u.password.length >= 32, 'the URL carries a token made for this run');
+      assert.notEqual(new URL(other.url).password, u.password, 'each run has its own token');
+      const right = proxyAuth(proxy.url);
+      const target = `http://127.0.0.1:${allowed.port}/x`;
+      const authority = `127.0.0.1:${tcp.port}`;
+      const wrong = [
+        undefined,
+        `Basic ${Buffer.from(`${u.username}:wrong-token-wrong-token-wrong-token`).toString('base64')}`,
+        proxyAuth(other.url),
+        `Bearer ${decodeURIComponent(u.password)}`,
+        'Basic !!!not-base64!!!',
+        `Basic ${Buffer.from('no-colon').toString('base64')}`,
+        `Basic ${Buffer.from(`someone:${decodeURIComponent(u.password)}`).toString('base64')}`,
+        'Basic',
+        `Basic ${'A'.repeat(8000)}`,
+      ];
+      for (const auth of wrong) {
+        const r = await viaHttpProxy(proxy.port, target, auth);
+        assert.equal(r.status, 407, `HTTP with ${String(auth).slice(0, 30)}`);
+        assert.ok(!r.body.includes(decodeURIComponent(u.password)), 'the refusal never shows the token');
+        const c = await viaConnectProxy(proxy.port, authority, auth);
+        assert.match(c.statusLine, /^HTTP\/1\.1 407/, `CONNECT with ${String(auth).slice(0, 30)}`);
+      }
+      assert.equal(allowed.hits(), 0, 'nothing reached the allowed server without the token');
+      assert.equal(tcp.hits(), 0);
+      assert.ok(decisions.length >= wrong.length * 2 && decisions.every((d) => !d.allowed));
+
+      const ok = await viaHttpProxy(proxy.port, target, right);
+      assert.equal(ok.status, 200);
+      assert.equal(ok.body, 'ok');
+      assert.deepEqual(seen, [undefined], 'the token is not forwarded upstream');
+      const c = await viaConnectProxy(proxy.port, authority, right);
+      assert.match(c.statusLine, /^HTTP\/1\.1 200/);
+      assert.equal(c.payload, 'OK');
+    } finally {
+      await proxy.close();
+      await other.close();
+      await allowed.close();
+      await tcp.close();
+    }
+  });
 });

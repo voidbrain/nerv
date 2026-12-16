@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { readWorkGraphAnswer } from '../src/live-index.ts';
-import { yourTurn } from '../src/workshop-turn.ts';
+import { skippedTwice, yourTurn } from '../src/workshop-turn.ts';
 
 const graph = readWorkGraphAnswer({
   version: 1,
@@ -57,5 +57,38 @@ describe('F-164-T75 Your turn: Now, Waiting, Blocked', () => {
       node: graph.nodes.find((n) => n.id === 'alpha:F-001-T05'),
       waitsOn: ['beta:F-002-T01'],
     });
+  });
+});
+
+describe('F-185-T19 the steps skipped twice', () => {
+  it('lists each open step a queue skipped twice in a row, once, with its latest reason, in the queue order', () => {
+    const g = readWorkGraphAnswer({
+      version: 1,
+      nodes: [
+        { id: 'alpha:F-002-T01', repo: 'alpha', state: 'available' },
+        { id: 'alpha:F-002-T02', repo: 'alpha', state: 'available' },
+        { id: 'alpha:F-002-T03', repo: 'alpha', state: 'done' },
+      ],
+      edges: [],
+      repos: [],
+    });
+    const skipped = skippedTwice(
+      g.nodes,
+      [
+        { queue: 1, batch: 2, step: 'alpha:F-002-T01', reason: 'waits on a design' },
+        { queue: 1, batch: 4, step: 'alpha:F-002-T01', reason: 'needs a decision' },
+        { queue: 2, batch: 3, step: 'alpha:F-002-T02', reason: null },
+        { queue: 1, batch: 5, step: 'alpha:F-002-T03', reason: 'done since' },
+        { queue: 1, batch: 5, step: 'alpha:F-009-T01', reason: 'not in the graph' },
+      ],
+      ['alpha:F-002-T02', 'alpha:F-002-T01'],
+    );
+    assert.deepEqual(
+      skipped.map((s) => [s.node.id, s.reason]),
+      [
+        ['alpha:F-002-T02', null],
+        ['alpha:F-002-T01', 'needs a decision'],
+      ],
+    );
   });
 });

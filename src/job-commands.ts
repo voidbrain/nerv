@@ -1,6 +1,6 @@
-import { jobGitDirs } from './coding-job.ts';
+import { jobGitDirs, toolDirs } from './coding-job.ts';
 import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync } from 'node:fs';
-import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
+import { delimiter, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 
 /**
  * B-375: the commands a coding job's agent may run (docs/decisions/coding-jobs.md, "Commands a job may run"). One
@@ -150,42 +150,96 @@ export function jobCommandVerdict(command: string, worktree: string): JobCommand
   return why ? { ok: false, why: `${why}.` } : { ok: true };
 }
 
+/** A path as the sandbox matches it: links resolved where it exists (the sandbox follows none). */
+const real = (p: string) => (existsSync(p) ? realpathSync(p) : resolve(p));
+
+/** Whether `a` is `b` or lies inside it. */
+const within = (a: string, b: string) => {
+  const rel = relative(b, a);
+  return !rel.startsWith('..') && !isAbsolute(rel);
+};
+
 /**
- * B-375: Claude Code's own sandbox for every Bash command of a job, so the code a command runs (tests and scripts the
- * agent wrote) is confined too: no network but loopback (tests bind it), writes only in the worktree and its Git
- * directory, never the Git hooks or config, no reads of NERV's data home or the owner's credentials, and no command
- * outside the sandbox. The CLI refuses to start when the sandbox cannot run.
+ * What a job's code may never read, even through the allow list: NERV's data home (its admin token, keys and database:
+ * with them a job could call NERV's loopback API as the owner) and the owner's own credentials. B-375 denied exactly
+ * these; B-378-T02 denies the whole home folder and keeps them out of every path it allows again.
  */
-/**
- * What a job's code may not read: NERV's data home (its admin token, keys and database: with them a job could call
- * NERV's loopback API as the owner) and the owner's own credentials.
- */
-export function jobDenyRead(env: NodeJS.ProcessEnv): string[] {
+function protectedPaths(env: NodeJS.ProcessEnv): string[] {
   const home = env.HOME;
-  if (!home) return [];
   const nerv = env.NERV_HOME ?? env.NODO_HOME;
   return [
-    ...(nerv ? [resolve(nerv)] : []),
-    ...['.nerv', '.nodo', '.nerv-app', '.nerv-lifecycle', '.ssh', '.gnupg', '.aws', '.config/gh', '.netrc'].map((p) =>
-      join(home, p),
-    ),
-    join(home, '.claude', '.credentials.json'),
+    ...(nerv ? [real(nerv)] : []),
+    ...(home
+      ? [
+          ...['.nerv', '.nodo', '.nerv-app', '.nerv-lifecycle', '.ssh', '.gnupg', '.aws', '.config/gh', '.netrc'],
+          '.claude/.credentials.json',
+        ].map((p) => real(join(home, p)))
+      : []),
   ];
 }
 
+/**
+ * B-378-T02 (docs/design/B-378-T01.md, "Reads"): the home folder is denied whole (and NERV's data home when it lives
+ * elsewhere); inside it a job's code reads again only its worktree and Git directory (added by `jobSandbox`) and what its
+ * toolchain needs, each with its reason:
+ * - the Node install that runs the job, its `bin` and `lib/node_modules` only (`node` and `npm`; under the home folder
+ *   with nvm, Volta or fnm): never the whole prefix, which can be a generic folder such as `~/.local`;
+ * - the npm cache, `~/.npm`, which `npm ci --offline` reads;
+ * - the tool folders on the job's PATH and `toolDirs` that lie under the home folder (`~/.local/bin`, …);
+ * - the owner's global Git config, `~/.gitconfig` and `~/.config/git/config` (the files only): git stops on a config
+ *   file it cannot read ("unable to access … Operation not permitted", B-378-T02's real test), and a commit takes its
+ *   author from there. `~/.git-credentials` and `~/.config/git/credentials` stay denied.
+ * Each must exist and is resolved to its real path; a missing entry or a dangling link is dropped, never allowed
+ * unresolved. None of them may be the home folder, hold a protected path or lie inside one: such an entry is dropped,
+ * so the job fails visibly instead of reading NERV's data or the owner's keys.
+ */
+export function jobToolchainReads(
+  env: NodeJS.ProcessEnv,
+  dirs: readonly string[],
+  execPath = process.execPath,
+): string[] {
+  const home = env.HOME ? real(env.HOME) : undefined;
+  if (!home) return [];
+  const prefix = dirname(dirname(real(execPath)));
+  const node = [join(prefix, 'bin'), join(prefix, 'lib', 'node_modules')];
+  const onPath = (env.PATH ?? '').split(delimiter).filter((d) => isAbsolute(d));
+  const guarded = protectedPaths(env);
+  const out: string[] = [];
+  const gitConfig = [join(home, '.gitconfig'), join(home, '.config', 'git', 'config')];
+  for (const p of [...node, join(home, '.npm'), ...onPath, ...dirs, ...gitConfig]
+    .filter((p) => existsSync(p))
+    .map((p) => realpathSync(p))) {
+    if (!within(p, home) || p === home || out.includes(p)) continue;
+    if (guarded.some((g) => within(p, g) || within(g, p))) continue;
+    out.push(p);
+  }
+  return out;
+}
+
+/**
+ * B-375: Claude Code's own sandbox for every Bash command of a job, so the code a command runs (tests and scripts the
+ * agent wrote) is confined too: no network but loopback (tests bind it), writes only in the worktree and its Git
+ * directory, never the Git hooks or config, no reads in the home folder but the worktree and the toolchain (B-378-T02),
+ * and no command outside the sandbox. The CLI refuses to start when the sandbox cannot run.
+ */
 export function jobSandbox(worktree: string, env: NodeJS.ProcessEnv = process.env) {
-  const root = existsSync(worktree) ? realpathSync.native(worktree) : resolve(worktree);
+  const root = real(worktree);
   // B-390: in the Git folder, only what a commit in this worktree writes.
   const git = jobGitWrites(root);
   const allowWrite = [root, ...(git?.allow ?? [])];
   const denyWrite = git ? jobGitDenied(git) : [];
+  const nerv = env.NERV_HOME ?? env.NODO_HOME;
+  const denyRead = [...(env.HOME ? [real(env.HOME)] : []), ...(nerv ? [real(nerv)] : [])];
+  // B-378-T02: the worktree and its repository's Git folder are read again (a commit reads the shared objects as
+  // alternates, and the config there), then the toolchain.
+  const allowRead = [root, ...(git ? [git.common] : []), ...jobToolchainReads(env, toolDirs(env.HOME))];
   return {
     enabled: true,
     failIfUnavailable: true,
     allowUnsandboxedCommands: false,
     autoAllowBashIfSandboxed: false,
     network: { allowedDomains: [] as string[], strictAllowlist: true, allowLocalBinding: true },
-    filesystem: { allowWrite, denyWrite, denyRead: jobDenyRead(env) },
+    filesystem: { allowWrite, denyWrite, denyRead, allowRead },
   };
 }
 

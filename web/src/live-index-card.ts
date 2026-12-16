@@ -3,6 +3,7 @@ import {
   BxCombobox,
   BxDisclosure,
   BxDraftBar,
+  BxFilterChip,
   BxSkeleton,
   BxSortableList,
   type SortableItem,
@@ -125,6 +126,7 @@ function readSideHidden(): boolean {
     LiveIndexSearchOutside,
     BxSortableList,
     BxDisclosure,
+    BxFilterChip,
   ],
   template: `
     <nerv-panel [heading]="eva() ? t().liTitleEva : t().liTitle" headingId="dash-live-index">
@@ -178,6 +180,19 @@ function readSideHidden(): boolean {
               {{ t().liTabSummary }}
             </button>
           </div>
+          @if (tab() === 'graph' && graphRepos().length) {
+            <!-- The one project filter, shown on every Workshop view; the search popover's toggles write the same reposOff. -->
+            <bx-filter-chip
+              data-testid="li-project-chip"
+              [options]="projectOptions()"
+              [on]="projectsOn()"
+              (onChange)="setProjectsOn($event)"
+              [noun]="t().liProjectsNoun"
+              [ofWord]="t().liProjectsOf"
+              [allText]="t().liProjectsAll"
+              [resetLabel]="t().liProjectsReset"
+            />
+          }
           @if (riverShown()) {
             <ng-container [ngTemplateOutlet]="riverTools.template()" />
           }
@@ -680,6 +695,18 @@ function readSideHidden(): boolean {
     .li-head-off {
       display: none;
     }
+    /* The project chip reads the Bricks tokens: map them to the workspace's, as the search does. */
+    bx-filter-chip {
+      --bx-text: var(--text);
+      --bx-text-muted: var(--muted);
+      --bx-border: var(--border);
+      --bx-control-border: var(--border);
+      --bx-control-fg: var(--text);
+      --bx-control-bg: var(--bg);
+      --bx-surface-raised: var(--panel2);
+      --bx-accent: var(--accent);
+      --bx-on-accent: var(--brand-fg);
+    }
     .li-head nerv-live-index-search {
       flex: 1 1 32rem;
     }
@@ -952,6 +979,22 @@ export class LiveIndexCard implements OnInit {
   protected readonly searchFound = signal<SearchFound | null>(null);
   /** F-169-T14: the projects the search popover's toggles leave out, of the views and the results alike. */
   protected readonly reposOff = signal<readonly string[]>([]);
+  /** F-217-T01: the panel-head chip's toggles, the same projects as the search popover's. */
+  protected readonly projectOptions = computed(() =>
+    this.graphRepos().map((r) => ({ id: r.id, label: r.label, ...(r.emoji ? { icon: r.emoji } : {}) })),
+  );
+  protected readonly projectsOn = computed(() =>
+    this.graphRepos()
+      .map((r) => r.id)
+      .filter((id) => !this.reposOff().includes(id)),
+  );
+  protected setProjectsOn(on: readonly string[]): void {
+    this.reposOff.set(
+      this.graphRepos()
+        .map((r) => r.id)
+        .filter((id) => !on.includes(id)),
+    );
+  }
   private readonly searchOutside = viewChild(LiveIndexSearchOutside);
   /**
    * The graph the Workshop views draw: the loaded one without the projects turned off, narrowed by the Queue filter

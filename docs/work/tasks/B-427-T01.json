@@ -1,0 +1,37 @@
+{
+  "version": 1,
+  "id": "B-427-T01",
+  "parent": "B-427",
+  "title": "Name sortie events in the stream's refresh (a trace part or an events cursor), failing test first",
+  "goal": "Name sortie events in the stream's refresh (a trace part or an events cursor), failing test first",
+  "status": "planned",
+  "acceptance": [
+    "A test across DashboardFeed and LiveFeed: a new event on an open sortie makes the feed read that sortie's events within one stream tick, with no read of the other pages."
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "3 h agent",
+    "basis": "Estimated 2026-12-16 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-16",
+    "agentHours": 3
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "old-dashboard-migration"
+  ]
+}

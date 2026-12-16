@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "id": "F-232-T01",
+  "parent": "F-232",
+  "title": "agy adapter for coding jobs: print mode, stream-json parsing, sandbox and usage, with a join test",
+  "goal": "agy adapter for coding jobs: print mode, stream-json parsing, sandbox and usage, with a join test",
+  "status": "planned",
+  "acceptance": [
+    "An antigravity step starts a coding job in its own worktree with agy in print mode and stream-json output, the model from the queue (the Gemini tiers agy models prints), the same sandbox and file limits as claude (B-377, B-389), its output and usage in the job view; a join test across the queue supervisor, the coding job runner and a fake agy; a refused or missing agy says so in the job."
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "4 h agent",
+    "basis": "Estimated 2026-12-14 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-14",
+    "agentHours": 4
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 1774,
+      "note": "recorded"
+    }
+  ],
+  "areas": [
+    "coding-agents"
+  ]
+}

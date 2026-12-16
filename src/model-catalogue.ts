@@ -63,7 +63,8 @@ function canonicalProfileHash(profile: RawProfile): string {
   return createHash('sha256').update(JSON.stringify(normalized)).digest('hex');
 }
 
-function loadProfileModels(profilesDir: string): Map<string, string> {
+/** The profile files by their canonical hash: the model each names (F-202-T01 also reads it). */
+export function loadProfileModels(profilesDir: string): Map<string, string> {
   const byHash = new Map<string, string>();
   if (!existsSync(profilesDir)) return byHash;
   let files: string[];

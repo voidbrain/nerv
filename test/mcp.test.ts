@@ -16,11 +16,12 @@ const server = (id = 'notes', v2 = false): McpStdioServer => ({
 test("NERV's own tools expose stable versioned descriptors in the tool registry (F-021)", () => {
   assert.equal(builtinToolDescriptors.length, builtinTools.length);
   // B-341: Misato gets her tools grouped by subject, so Land and Add to train (F-191-T07) have planner docs too
+  // F-223-T03: lane.approve is not either: only `nerv lane propose` makes its card.
   // F-185-T04: queue.start_batch is not in them either: only the service's queue supervisor proposes it.
   assert.equal(
     builtinToolDescriptors.length,
-    toolDocs.length + 2,
-    'kaji.run and queue.start_batch are not in the planner docs',
+    toolDocs.length + 3,
+    'kaji.run, lane.approve and queue.start_batch are not in the planner docs',
   );
   assert.ok(builtinToolDescriptors.every((tool) => tool.source === 'nerv'));
   assert.ok(builtinToolDescriptors.every((tool) => /^[0-9a-f]{16}$/.test(tool.version)));
@@ -381,6 +382,21 @@ test(
       assert.match(ok.stdout, /granted as a read \(Pattern Green\), EVA-00/);
       assert.match(run('tools').stdout, /notes\.read_note · read-only · granted read · EVA-00/);
       assert.match(readFileSync(join(home, 'config.json'), 'utf8'), /"fingerprint": "[0-9a-f]{16}"/);
+      // B-175-T06: the stage 2 opt-in from the CLI; granting again without the flag turns it off.
+      const optIn = run('tools', 'grant', 'notes/read_note', '--allow-tainted');
+      assert.equal(optIn.status, 0, optIn.stderr);
+      assert.match(optIn.stdout, /also runs in a conversation that saw a tool result/);
+      assert.match(readFileSync(join(home, 'config.json'), 'utf8'), /"allowTainted": true/);
+      assert.match(
+        run('tools').stdout,
+        /notes\.read_note · read-only · granted read · EVA-00 · runs after tool results/,
+      );
+      assert.equal(run('tools', 'grant', 'notes/read_note').status, 0);
+      assert.doesNotMatch(readFileSync(join(home, 'config.json'), 'utf8'), /allowTainted/);
+      assert.match(run('tools').stdout, /notes\.read_note · read-only · granted read · EVA-00\n/);
+      const change = run('tools', 'grant', 'notes/delete_note', '--effect', 'irreversible', '--allow-tainted');
+      assert.notEqual(change.status, 0);
+      assert.match(change.stderr, /allowTainted is only for a read grant/);
       assert.equal(run('tools', 'revoke', 'notes/read_note').status, 0);
       assert.match(run('tools').stdout, /notes\.read_note · read-only · not granted/);
     } finally {

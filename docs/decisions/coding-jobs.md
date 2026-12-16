@@ -34,10 +34,16 @@ tokens, cache writes 1.25 times input, 2 times for the 1-hour cache; per million
 requests once that cost reaches its budget. The credit covers the Agent SDK but not the Claude
 Code CLI (2026-12-13). Each job stops at `apiCredit.jobUsd` and no job starts past `apiCredit.dayUsd` for the owner's
 day (config.json; default $1 and $5), with the reason in words. A job reserves its budget for the day when it starts
-and settles to the proxy's count; a job with no result (cancel, timeout, SDK error) keeps the reservation unless the
-proxy counted more, marked unsettled with the proxy's count beside it (`api_credit_spend.counted_usd`, `settled = 0`;
-B-383): a call cut mid-stream may cost more than was counted, so the day cap keeps the reservation, and the job's
-detail (`nerv eva jobs`, the end of its output in the job view) names the counted cost and the unsettled reservation. The SDK's `maxBudgetUsd` and the proxy both check the budget before a model call and count after
+and settles to the proxy's count (`api_credit_spend.counted_usd`, `settled = 1`). A job with no result (cancel,
+timeout, SDK error) waits up to 15 s for the requests it still has in flight to be counted, then settles to that count
+when every reply ended whole (B-387: a reservation held forever filled the day cap with spend that never happened). A
+reply cut mid-stream (the hang-up stops the upstream call) has counted its input but not the output it streamed, which
+the API reports only at the end, so the proxy marks it cut. If a reply was cut or the requests do not end in time, the
+job keeps the reservation unless the proxy counted more, marked unsettled with the count beside it (`settled = 0`;
+B-383).
+The job's detail (`nerv eva jobs`, the end of its output in the job view) names the counted cost and whether the
+reservation settled to it or stays unsettled. A running job's row names its process (`holder`), so a refusal names
+spend and the reservations of running jobs apart; a reservation whose process is gone counts as spent in full. The SDK's `maxBudgetUsd` and the proxy both check the budget before a model call and count after
 it, so a job can pass its cap by the cost of the calls it has in flight (one, unless it makes several at once). A stream
 cut before its last event counts only the output tokens reported so far.
 
@@ -135,23 +141,30 @@ that fails blocks the command.
    2026-12-14). A linked worktree outside the job layout, or one whose `.git` file no longer names its own admin
    folder (Claude Code allows the Git folder that file names), gets no sandbox at all. Left: an owner-configured
    filter or diff driver still runs when a `.gitattributes`
-   the job wrote names it; reads: everything but NERV's data home (`NERV_HOME`, `~/.nerv`, `~/.nodo`, `~/.nerv-app`,
-   `~/.nerv-lifecycle`) and the owner's credentials (`~/.ssh`, `~/.gnupg`, `~/.aws`, `~/.config/gh`, `~/.netrc`,
-   `~/.claude/.credentials.json`). **Loopback stays open** (`allowLocalBinding`): the repository's tests start servers
+   the job wrote names it; reads (B-378-T02, `jobSandbox` in `src/job-commands.ts`): the home folder is denied whole,
+   and `NERV_HOME` when it lives elsewhere; inside it the job reads again only its worktree, the repository's Git
+   directory, the Node install that runs it, `~/.npm`, the tool folders on its PATH under the home folder, and
+   `~/.gitconfig` and `~/.config/git/config` (git stops on a config file it cannot read, and the commit's author is
+   there). No path read again may be the home folder, hold or lie inside NERV's data home (`~/.nerv`, `~/.nodo`,
+   `~/.nerv-app`, `~/.nerv-lifecycle`) or the owner's credentials (`~/.ssh`, `~/.gnupg`, `~/.aws`, `~/.config/gh`,
+   `~/.netrc`, `~/.claude/.credentials.json`): such an entry is dropped. **Loopback stays open** (`allowLocalBinding`): the repository's tests start servers
    on 127.0.0.1 and call them, and without it a job cannot run them (tried 2026-12-14: connections fail with EPERM).
-   So a job's code can call any service on the base's loopback: NERV's API refuses it without the admin token, which
-   it cannot read; any service without its own authentication answers it (Ollama, the Coordinator's MCP reads, an EVA
-   egress proxy while an EVA run is open, which forwards to its own allowlisted hosts). The read deny list is a fixed
-   set, not every secret: job code can read files it does not name (another repository's `.env`, `~/.npmrc`) and commit
-   them to its branch, so the diff on the `coding.push_pr` card is the last check before anything leaves the base.
-   Both are B-378. No settings file loads (B-385), so the owner's
+   So a job's code can call any service on the base's loopback. The owner chose to keep loopback and put a token on
+   NERV's own services (B-378-T03, "C"); each of them asks for one a job cannot hold (B-378-T04): NERV's API and the
+   native port take the admin token, a session or a paired device (the token is in NERV's data home, which a job cannot
+   read); the API-credit proxy takes the job's own token, which the CLI strips from its Bash; an EVA run's egress proxy
+   takes a token made for that run, in memory only, given to the run in its proxy URL (`http://nerv:<token>@…`,
+   `Proxy-Authorization: Basic`, compared in constant time; 407 otherwise); the Gmail sign-in callback checks its random
+   `state`. Ollama stays open by the owner's choice, and the Coordinator's MCP reads are the Coordinator's to close. Before B-378-T02 the
+   read deny list was a fixed set, and job code could read another repository's `.env` or `~/.npmrc`. No settings file loads (B-385), so the owner's
    allow rules and `sandbox` blocks cannot widen it; only managed policy settings, which every source list still
    reads, could (this machine has none, 2026-12-14). Checked with the real CLI
    (`test/api-credit-proxy.test.ts`, 2026-12-14, macOS): the job committed, its push was refused, its script could not
    write outside the worktree or into the Git hooks, and `ps` was refused; its code could not write `commondir`, `config.worktree`, `gitdir`, another worktree's admin folder, `refs/heads/main` (kept only in `packed-refs`), `packed-refs` or `refs/replace`, and its commit still landed (B-390); it could not swap a shared object, write `objects/info/alternates` directly, or write a branch, a job branch or another job's `HEAD` made while it ran, and in a reftable repository it committed and could not write the shared `reftable/tables.list` (B-392). Linux needs `bubblewrap` and `socat`
    (below), and nested user namespaces for its seccomp layer: GitHub's Ubuntu runner refuses them, so there every
-   job command fails closed and the real-CLI checks run on macOS only (2026-12-14, run 49240249462). The real test also checks that the job's code cannot read NERV's token or an SSH key. Not yet checked in a
-   real job: `npm ci --offline` and a full `npm test` inside the sandbox.
+   job command fails closed and the real-CLI checks run on macOS only (2026-12-14, run 49240249462). The real test also checks that the job's code cannot read NERV's token or an SSH key. B-378-T02's real test
+   (2026-12-15, macOS) runs a fixture repository with the worktree inside a temporary home folder: `npm ci --offline`,
+   `npm test` and `git commit` pass inside the sandbox, `~/.npmrc` and another repository's `.env` are refused.
    **No browser runs in the sandbox** (probed 2026-12-14): Chromium and Firefox must register a Mach service
    (`bootstrap_check_in`), which the sandbox refuses and no sandbox setting allows, so a job's `npm run e2e` fails at
    the browser's launch. Owner decision 2026-12-14 (B-386): browser tests stay in CI only, and the job rules

@@ -785,11 +785,12 @@ test(
           5000,
         );
         assert.equal(await evaluate(`document.documentElement.scrollWidth <= window.innerWidth`), true);
-        // F-164: on the phone the task panel is full screen, axe clean, no sideways scroll.
+        // F-164: on the phone the task panel is full screen, axe clean, no sideways scroll. F-178-T04: the panel is
+        // Bricks' side sheet, measured as the sheet (its box draws a 1 px leading border inside that width).
         await openPanel();
         assert.equal(
           await evaluate(
-            `Math.round(document.querySelector('[data-testid="wg-detail"]').getBoundingClientRect().width)`,
+            `Math.round(document.querySelector('[data-testid="wg-detail"]').closest('dialog').getBoundingClientRect().width)`,
           ),
           320,
         );

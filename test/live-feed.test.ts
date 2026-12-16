@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { computed } from '@angular/core';
 import { makeServer } from '../src/server.ts';
 import { Store } from '../src/store.ts';
-import { FALLBACK_POLL_MS, LiveFeed, MAX_BACKOFF_MS, type FeedTimers } from '../web/src/live-feed.ts';
+import { FALLBACK_POLL_MS, LiveFeed, MAX_BACKOFF_MS, STREAM_SAFETY_MS, type FeedTimers } from '../web/src/live-feed.ts';
 import { RequestError, Session, takeLoginCode, type SessionDeps } from '../web/src/session.ts';
 
 const noTimers: FeedTimers = { set: () => null, clear: () => {} };
@@ -133,17 +133,165 @@ test("B-300-T01: a page load reads each page once: the stream's first refresh do
     // The stream's first tick always says refresh (the client has no revision yet): wait past it and one more tick.
     await new Promise((done) => setTimeout(done, 1200));
     assert.deepEqual(pages(), once, 'one read of each page at load');
-    // A change still reads (B-300-T02 narrows it to the pages it touches).
+    // B-300-T02: a change reads only the pages whose answer changed.
     reads.clear();
-    store.ledger.openSortie('owner', 'Neutral sortie', 'trusted');
+    const opened = store.ledger.openSortie('owner', 'Neutral sortie', 'trusted');
     await until(() => feed.sorties().length === 1);
-    await new Promise((done) => setTimeout(done, 200));
-    assert.deepEqual(pages(), once, 'a change reads again');
+    await new Promise((done) => setTimeout(done, 1200));
+    // F-130-T26: a read of the sorties page also keeps an open sortie's trace current, once.
+    assert.deepEqual(
+      pages(),
+      { '/api/sorties': 1, [`/api/sorties/${opened}/events`]: 1 },
+      'a new sortie reads the sorties page, and its trace, only',
+    );
+
+    reads.clear();
+    store.add('Neutral reminder', '2099-01-01T00:00:00Z');
+    await until(() => (feed.history()?.reminders.length ?? 0) === 1);
+    await new Promise((done) => setTimeout(done, 1200));
+    assert.deepEqual(pages(), { '/api/dashboard/history': 1 }, 'a reminder added reads the history page only');
+
+    reads.clear();
+    const two = store.ledger.openSortie('owner', 'Neutral sortie two', 'trusted');
+    store.runAction(two, {
+      tool: 'reminders.add',
+      args: { title: 'Neutral waiting reminder', due: '2099-01-02T00:00:00Z' },
+      stage: 'prototype',
+    });
+    await until(() => feed.approvals().length === 1);
+    await new Promise((done) => setTimeout(done, 1200));
+    assert.deepEqual(
+      pages(),
+      {
+        '/api/sorties': 1,
+        '/api/approvals': 1,
+        [`/api/sorties/${opened}/events`]: 1,
+        [`/api/sorties/${two}/events`]: 1,
+      },
+      'a new approval card reads approvals, and sorties whose summary changed with their open traces, only',
+    );
   } finally {
     feed.stop();
     server.closeAllConnections();
     server.close();
     store.close();
+  }
+});
+
+test('B-300-T02: partial refreshes never push back the full safety read; the fallback poll reads every page', async () => {
+  const reads: string[] = [];
+  let push: (text: string) => void = () => {};
+  let end: () => void = () => {};
+  const fetcher: typeof fetch = async (input) => {
+    const path = String(input);
+    if (path.startsWith('/api/dashboard/stream')) {
+      assert.match(path, /\?since=2026-11-25T00%3A00%3A00\.000Z$/, 'the stream is told the history page asked for');
+      const body = new ReadableStream<Uint8Array>({
+        start(c) {
+          push = (text) => c.enqueue(new TextEncoder().encode(text));
+          end = () => c.close();
+        },
+      });
+      return new Response(body, { status: 200 });
+    }
+    reads.push(path.split('?')[0]!);
+    const body = path.includes('history')
+      ? { delivered: 0, pending: 0, brief: null }
+      : path.includes('doctor')
+        ? {}
+        : [];
+    return new Response(JSON.stringify(body), { status: 200 });
+  };
+  const { timers, due } = manualTimers();
+  const { feed } = await feedWith(fetcher, timers);
+  const safety = () => [...due.entries()].filter(([, d]) => d.ms === STREAM_SAFETY_MS);
+  try {
+    feed.start();
+    await until(() => feed.mode() === 'stream' && reads.length === 4);
+    push(': connected\n\nevent: refresh\ndata: {"parts":["sorties","approvals","history","doctor"]}\n\n');
+    await settle();
+    assert.equal(reads.length, 4, 'the first refresh after the load reads nothing more');
+    const [timer] = safety();
+    assert.ok(timer, 'the safety read is due');
+    for (let i = 0; i < 3; i++) {
+      reads.length = 0;
+      push('event: refresh\ndata: {"parts":["approvals"]}\n\n');
+      await settle();
+      assert.deepEqual(reads, ['/api/approvals'], 'a partial refresh reads its page only');
+      assert.deepEqual(safety(), [timer], 'and leaves the safety read where it was');
+    }
+    reads.length = 0;
+    due.delete(timer[0]);
+    timer[1].run();
+    await settle();
+    assert.deepEqual(reads.sort(), ['/api/approvals', '/api/dashboard/history', '/api/doctor', '/api/sorties']);
+    assert.equal(safety().length, 1, 'a full read sets the next safety read');
+
+    end();
+    await until(() => feed.mode() === 'poll');
+    reads.length = 0;
+    const [poll] = [...due.entries()].filter(([, d]) => d.ms === FALLBACK_POLL_MS);
+    assert.ok(poll, 'the fallback poll is due');
+    due.delete(poll[0]);
+    poll[1].run();
+    await settle();
+    assert.deepEqual(reads.sort(), ['/api/approvals', '/api/dashboard/history', '/api/doctor', '/api/sorties']);
+  } finally {
+    feed.stop();
+  }
+});
+
+test('B-300-T02 review: after a failed partial read the next refresh reads every page; the banner stays until it succeeds', async () => {
+  const reads: string[] = [];
+  let push: (text: string) => void = () => {};
+  let failApprovals = false;
+  const fetcher: typeof fetch = async (input) => {
+    const path = String(input);
+    if (path.startsWith('/api/dashboard/stream')) {
+      const body = new ReadableStream<Uint8Array>({
+        start(c) {
+          push = (text) => c.enqueue(new TextEncoder().encode(text));
+        },
+      });
+      return new Response(body, { status: 200 });
+    }
+    reads.push(path.split('?')[0]!);
+    if (failApprovals && path.includes('approvals'))
+      return new Response('{"error":"Database is locked."}', { status: 500 });
+    const body = path.includes('history')
+      ? { delivered: 0, pending: 0, brief: null }
+      : path.includes('doctor')
+        ? {}
+        : [];
+    return new Response(JSON.stringify(body), { status: 200 });
+  };
+  const { timers } = manualTimers();
+  const { feed } = await feedWith(fetcher, timers);
+  const event = (parts: string[]) => `event: refresh\ndata: ${JSON.stringify({ parts })}\n\n`;
+  try {
+    feed.start();
+    await until(() => feed.mode() === 'stream' && reads.length === 4);
+    push(event(['sorties', 'approvals', 'history', 'doctor']));
+    await settle();
+    failApprovals = true;
+    push(event(['approvals']));
+    await settle();
+    assert.equal(feed.problem()?.kind, 'server', 'the failed read shows');
+
+    reads.length = 0;
+    push(event(['sorties']));
+    await settle();
+    assert.ok(reads.includes('/api/approvals'), 'the failed page is read again with the next refresh');
+    assert.equal(feed.problem()?.kind, 'server', 'the banner stays while it still fails');
+
+    failApprovals = false;
+    reads.length = 0;
+    push(event(['sorties']));
+    await settle();
+    assert.ok(reads.includes('/api/approvals'));
+    assert.equal(feed.problem(), null, 'cleared once the failed page is read again');
+  } finally {
+    feed.stop();
   }
 });
 
@@ -299,4 +447,108 @@ test('F-130-T01: the login code leaves the address before the app starts', () =>
   assert.equal(takeLoginCode(win), 'c'.repeat(32));
   assert.equal(replaced, '/full');
   assert.equal(takeLoginCode({ ...win, location: { ...win.location, hash: '#other' } } as typeof win), null);
+});
+
+test('F-130-T26: the live feed loads the sortie events of the trace from the real API, only the new ones', async () => {
+  const store = new Store(':memory:');
+  const token = 'f'.repeat(32);
+  const server = makeServer(store, token);
+  await new Promise<void>((done) => server.listen(0, '127.0.0.1', done));
+  const address = server.address();
+  assert.ok(address && typeof address === 'object');
+  const origin = `http://127.0.0.1:${address.port}`;
+  const http: typeof fetch = (input, init) => fetch(origin + String(input), init);
+  try {
+    const open = store.ledger.openSortie('owner', 'Neutral open sortie', 'trusted');
+    const ended = store.ledger.openSortie('owner', 'Neutral ended sortie', 'trusted');
+    store.ledger.reply(ended, 'Neutral answer');
+    store.ledger.close(ended, 'done');
+    const session = new Session(deps({ fetch: http }));
+    await session.signIn(token);
+    const feed = new LiveFeed(session, http, noTimers, '2026-11-25T00:00:00.000Z');
+    await feed.refresh();
+    const first = feed.trace();
+    assert.ok(
+      first.some((e) => e.sortieId === ended && e.kind === 'misato.reply'),
+      'the first read loads the newest sorties',
+    );
+
+    await feed.refresh();
+    assert.equal(feed.trace(), first, 'no new events keep the same array');
+
+    store.ledger.reply(open, 'Still open answer');
+    store.ledger.reply(ended, 'Ignored after the first read');
+    await feed.refresh();
+    const replies = feed
+      .trace()
+      .filter((e) => e.kind === 'misato.reply')
+      .map((e) => e.payload);
+    assert.deepEqual(
+      replies.map((p) => (p as { text: string }).text),
+      ['Neutral answer', 'Still open answer'],
+      'later reads keep only the open sorties current, each event once',
+    );
+
+    await feed.follow(ended);
+    assert.ok(
+      feed.trace().some((e) => (e.payload as { text?: string }).text === 'Ignored after the first read'),
+      'a followed sortie loads at once',
+    );
+
+    await feed.seen('2026-12-15T00:00:00.000Z');
+    assert.equal(feed.since, '2026-12-15T00:00:00.000Z', 'Mark as read moves the visit');
+  } finally {
+    await new Promise((done) => {
+      server.close(done);
+      server.closeAllConnections();
+    });
+    store.close();
+  }
+});
+
+test('F-130-T26 review: trace reads run side by side, the history does not wait for them, a first load is bounded', async () => {
+  const long = 'aaaa0000-0000-0000-0000-000000000000';
+  const short = 'bbbb0000-0000-0000-0000-000000000000';
+  const asked: string[] = [];
+  let inFlight = 0,
+    most = 0;
+  let release!: () => void;
+  const held = new Promise<void>((done) => (release = done));
+  const fetcher: typeof fetch = async (input) => {
+    const url = String(input);
+    const json = (body: unknown) => new Response(JSON.stringify(body), { status: 200 });
+    const events = /\/api\/sorties\/([^/]+)\/events\?after=(\d+)/.exec(url);
+    if (!events) {
+      if (url.startsWith('/api/sorties')) {
+        const sortie = (id: string) => ({ id, status: 'done', title: 'Neutral', created: '2026-12-15T09:00:00.000Z' });
+        return json([sortie(long), sortie(short)]);
+      }
+      if (url.startsWith('/api/approvals')) return json([]);
+      if (url.startsWith('/api/dashboard/history')) return json({ delivered: 0, pending: 0, brief: null });
+      return json({});
+    }
+    asked.push(url);
+    inFlight++;
+    most = Math.max(most, inFlight);
+    await held;
+    inFlight--;
+    const after = Number(events[2]);
+    // The long sortie never runs out of events; the short one has one.
+    if (events[1] === short)
+      return json(after ? [] : [{ sequence: 1, kind: 'misato.reply', created: '', payload: {} }]);
+    return json(
+      Array.from({ length: 50 }, (_, i) => ({ sequence: after + i + 1, kind: 'ballot', created: '', payload: {} })),
+    );
+  };
+  const { feed } = await feedWith(fetcher);
+  const reading = feed.refresh();
+  await until(() => !!feed.history());
+  assert.equal(feed.trace().length, 0, 'the history is set while the trace reads wait');
+  await until(() => most === 2);
+  release();
+  await reading;
+  assert.equal(most, 2, 'both sorties are read at once');
+  const longPages = asked.filter((u) => u.includes(long)).length;
+  assert.ok(longPages > 1 && longPages <= 6, `a first load reads a bounded number of pages (${longPages})`);
+  assert.equal(feed.trace().filter((e) => e.sortieId === short).length, 1);
 });

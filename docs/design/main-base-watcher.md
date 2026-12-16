@@ -35,6 +35,8 @@ expected time back; the watcher waits for that time plus the limit before it spe
 Mac delivers no reminders, so the owner should know; the owner who sleeps it every night can choose C, or a quiet window
 (no notice between 23:00 and 07:00, one summary at 07:00).
 
+The notice also says that Grover and FPVBuddy alerts are not being delivered while the main base is silent (F-135-T07): module alerts go through the main base.
+
 Recovery: one message when the first heartbeat returns after a notice. A return before the limit sends nothing.
 
 ## A single base
@@ -48,3 +50,8 @@ The Health page and `nerv doctor` say so on a single base ("no second base watch
 
 Which silence limit: A (15 min, recommended), B (5 min) or C (60 min)? And should sleep page you at night, or wait for a
 07:00 summary?
+
+Answered 2026-12-09 in chat: A ("15min is ok") and "wait for a 07:00 summary". F-135-T06 builds it
+(`mainWatchQuiet` in `src/main-watcher.ts`): between 23:00 and 07:00 in the owner's time zone no notice and no recovery
+message is sent; the first heartbeat round from 07:00 sends one summary naming each silence that ended at night, with its
+start, end and length, and the usual notice for a main still silent.

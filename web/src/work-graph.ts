@@ -80,10 +80,15 @@ import {
 import type { WorkshopViews } from '../../src/order-draft.ts';
 import { WorkshopViewsStore } from './workshop-views.ts';
 import { areaPositions, type WorkshopArea } from '../../src/workshop-areas.ts';
-import { turnLines, yourTurn } from '../../src/workshop-turn.ts';
+import { skippedTwice, turnLines, yourTurn, type SkippedTwiceEntry } from '../../src/workshop-turn.ts';
 import {
+  areaOrderAfterMove,
+  orderAfterAreaOrder,
   orderAfterPositions,
+  positionsAfterDrop,
   positionsAfterMove,
+  positionsAfterRecordMove,
+  type Positions,
   positionsAfterPark,
   positionsAfterPin,
   positionsAfterPrioritise,
@@ -128,6 +133,7 @@ import {
 import { bridgeHidden, readHiddenCategories } from '../../src/workshop-filters.ts';
 import { StallAlerts } from './stall-alerts.ts';
 import {
+  BxDialog,
   BxDraftBar,
   BxDisclosure,
   BxIcon,
@@ -154,6 +160,9 @@ import { formatDate, startWhen, type FormattedDate } from '../../src/dates.ts';
 import { RUNNERS } from '../../src/queue-runs.ts';
 import { back, EMPTY_HISTORY, forward, visit, type PanelHistory } from '../../src/panel-history.ts';
 import { forecast, isoDay, ownerSessions, SESSION_HOUR, sureToStart } from '../../src/forecast.ts';
+
+/** F-197-T02: a Tree row that groups steps: a project, an area or a record. */
+type TreeGroupRow = Extract<TreeRow<WorkGraphNode>, { kind: 'group' }>;
 
 /**
  * F-160-T02 & F-160-T04, F-164: plain SVG dependency graph laid out by queue order (SVG edges + native focusable HTML node
@@ -303,6 +312,7 @@ function readRiverLines(): boolean {
   imports: [
     StepNote,
     MockCompare,
+    BxDialog,
     PrButtons,
     BxDisclosure,
     BxIcon,
@@ -571,7 +581,7 @@ function readRiverLines(): boolean {
               }
             </select>
           </label>
-          <ng-template #turnRow let-n let-why="why">
+          <ng-template #turnRow let-n let-why="why" let-agent="agent">
                 <button
                   type="button"
                   class="wg-node wg-list-row"
@@ -586,9 +596,10 @@ function readRiverLines(): boolean {
                   <span class="wg-list-icon" aria-hidden="true">{{ r && r.mark !== r.name ? r.mark : '' }}</span>
                   <span class="wg-list-project">{{ r?.name ?? n.repo }}</span>
                   <span class="wg-node-id">{{ n.stepId }}</span>
+                  <!-- An agent step skipped twice has no owner kind to name. -->
                   <span class="wg-list-kind"
-                    ><span data-testid="owner-face" aria-hidden="true">{{ ownerFace(n.ownerKind) }}</span>
-                    {{ kindWord(n.ownerKind ?? '') }}</span
+                    >@if (!agent) {<span data-testid="owner-face" aria-hidden="true">{{ ownerFace(n.ownerKind) }}</span>
+                    {{ kindWord(n.ownerKind ?? '') }}}</span
                   >
                   <span class="wg-node-title" [title]="n.title">@for (part of titleParts(n.title); track $index) {@if (part.mark) {<mark>{{ part.text }}</mark>} @else {{{ part.text }}}}</span>
                   <span class="wg-list-area">{{ areaName(n) }}</span>
@@ -628,6 +639,16 @@ function readRiverLines(): boolean {
                   </span>
                 }
           </ng-template>
+          <!-- A step its queue skipped twice in a row waits on the owner, with the latest skip's reason. -->
+          @if (turnSkipped().length) {
+            <bx-disclosure data-testid="wg-turn-skipped" [summary]="t().wgTurnSkipped + ' (' + turnSkipped().length + ')'" [open]="true">
+              <ul class="wg-list wg-turn-cards" [attr.aria-label]="t().wgTurnSkipped">
+                @for (s of turnSkipped(); track s.node.id) {
+                  <li><ng-container *ngTemplateOutlet="turnRow; context: { $implicit: s.node, agent: true, why: t().wgTurnSkippedWhy.replace('{reason}', s.reason ?? t().wgTurnSkippedNoReason) }" /></li>
+                }
+              </ul>
+            </bx-disclosure>
+          }
           <bx-disclosure
             data-testid="wg-turn-now"
             [summary]="t().wgTurnNow + ' (' + turn().now.length + ')'"
@@ -735,7 +756,17 @@ function readRiverLines(): boolean {
           <ng-container *ngTemplateOutlet="catLegendTpl" />
           <ul class="wg-tree" [attr.aria-label]="t().wgViewTree">
             @for (r of tree(); track r.key) {
-              <li class="wg-tree-row" [style.padding-inline-start.px]="r.depth * 18">
+              <li
+                class="wg-tree-row"
+                [style.padding-inline-start.px]="r.depth * 18"
+                [class.wg-drop]="dropOn() === r.key"
+                [attr.draggable]="treeDraggable(r) ? 'true' : null"
+                (dragstart)="treeDragStart($event, r)"
+                (dragover)="treeDragOver($event, r)"
+                (dragleave)="dropOn.set('')"
+                (drop)="treeDrop($event, r)"
+                (dragend)="treeDragEnd()"
+              >
                 @if (r.kind === 'node') {
                   <span class="wg-tree-gap" aria-hidden="true"></span>
                   <button
@@ -829,6 +860,7 @@ function readRiverLines(): boolean {
                     [attr.data-key]="r.key"
                     [class.critical]="r.critical"
                     [attr.aria-expanded]="r.expanded"
+                    [attr.title]="r.level === 'project' ? t().wgTreeProjectNoMove : null"
                     (click)="toggleTree(r.key)"
                   >
                     <span class="wg-tree-chev" [class.open]="r.expanded" aria-hidden="true"></span>
@@ -838,6 +870,32 @@ function readRiverLines(): boolean {
                     }
                     {{ groupName(r) }} · {{ groupText(r) }}
                   </button>
+                  @if (r.level !== 'project' && r.open) {
+                    <span
+                      class="wg-move wg-move-row"
+                      data-testid="wg-tree-move"
+                      role="group"
+                      [attr.data-key]="r.key"
+                      [attr.aria-label]="t().wgMove + ' ' + r.name"
+                    >
+                      <bx-icon-button
+                        size="sm"
+                        data-testid="wg-move-earlier"
+                        icon="chevron-up"
+                        [label]="t().wgMoveEarlier + ' ' + r.name"
+                        [disabled]="!canMoveGroup(r, -1)"
+                        (pressed)="moveGroup(r, -1)"
+                      />
+                      <bx-icon-button
+                        size="sm"
+                        data-testid="wg-move-later"
+                        icon="chevron-down"
+                        [label]="t().wgMoveLater + ' ' + r.name"
+                        [disabled]="!canMoveGroup(r, 1)"
+                        (pressed)="moveGroup(r, 1)"
+                      />
+                    </span>
+                  }
                 } @else {
                   <button
                     type="button"
@@ -1291,381 +1349,370 @@ function readRiverLines(): boolean {
       </div>
 
       @if (selectedNode(); as sel) {
-        <div
-          #panel
-          class="wg-detail wg-panel"
-          data-testid="wg-detail"
-          role="dialog"
-          aria-labelledby="wg-panel-title"
-          tabindex="-1"
-          [style.height.px]="panelHeight()"
-          (keydown.escape)="closePanel()"
+        <!-- The step details are Bricks' side sheet (the owner's choice A): beside the graph,
+             resizable by its leading edge, Escape closes it, full screen on a phone. -->
+        <bx-dialog
+          class="wg-sheet"
+          side
+          [open]="true"
+          [label]="sel.title"
+          [resizeLabel]="t().wgPanelResize"
+          (closed)="closePanel()"
         >
-          <div
-            class="wg-panel-resize"
-            data-testid="wg-panel-resize"
-            role="separator"
-            tabindex="0"
-            aria-orientation="horizontal"
-            [attr.aria-label]="t().wgPanelResize"
-            [attr.aria-valuenow]="panelHeight() ?? defaultPanelHeight()"
-            [attr.aria-valuemin]="minPanelHeight"
-            [style.bottom]="'calc(' + (panelHeight() ? panelHeight() + 'px' : 'max(200px, 40vh)') + ' - 4px)'"
-            (pointerdown)="startResize($event)"
-            (keydown)="resizeByKey($event)"
-          ></div>
-          <div class="wg-detail-head" data-testid="wg-detail-head">
-            <div class="wg-detail-meta">
-              @let r = repoMark(graph().repos, sel.repo);
-              <span class="wg-detail-id-wrap">
-                <button
-                  type="button"
-                  class="wg-detail-id"
-                  data-testid="wg-copy-id"
-                  [attr.title]="t().wgCopyId"
-                  [attr.aria-label]="t().wgCopyId + ' ' + sel.id"
-                  (click)="copyId(sel.id)"
-                >
-                  @if (r && r.mark !== r.name) {
-                    <span aria-hidden="true">{{ r.mark }}</span>
-                  }
-                  <strong>{{ sel.id }}</strong>
-                </button>
-                <span class="wg-copied" role="status" aria-live="polite" data-testid="wg-copied">{{
-                  copiedId() === sel.id ? t().wgCopied : ''
-                }}</span>
-              </span>
-              · <span class="wg-state-word">{{ isToVerify(sel) ? t().wgVerify : (waitsUntil(sel) ?? stateWord(sel.state)) }}</span>
-              @if (working().get(sel.id); as w) {
-                · <span class="wg-working" data-testid="wg-working-full">{{ workingFull(w) }}</span>
-              }
-              @if (sel.onCriticalPath) {
-                · <span class="wg-crit-badge">{{ t().wgCritical }}</span>
-              }
-            </div>
-            <span class="wg-detail-actions">
-              <!-- Back and Forward through the steps this panel showed, as a browser does. -->
-              <button
-                type="button"
-                class="wg-btn"
-                data-testid="wg-panel-back"
-                [disabled]="!history().canBack"
-                [attr.aria-label]="t().wgPanelBack"
-                [attr.title]="t().wgPanelBack"
-                (click)="goBack()"
-              >
-                <span class="wg-arrow" data-arrow="←" aria-hidden="true"></span>
-              </button>
-              <button
-                type="button"
-                class="wg-btn"
-                data-testid="wg-panel-forward"
-                [disabled]="!history().canForward"
-                [attr.aria-label]="t().wgPanelForward"
-                [attr.title]="t().wgPanelForward"
-                (click)="goForward()"
-              >
-                <span class="wg-arrow" data-arrow="→" aria-hidden="true"></span>
-              </button>
-              @if (sel.state !== 'done') {
+          <div #panel class="wg-detail wg-panel" data-testid="wg-detail" tabindex="-1">
+            <div class="wg-detail-head" data-testid="wg-detail-head">
+              <div class="wg-detail-meta">
+                @let r = repoMark(graph().repos, sel.repo);
+                <span class="wg-detail-id-wrap">
+                  <button
+                    type="button"
+                    class="wg-detail-id"
+                    data-testid="wg-copy-id"
+                    [attr.title]="t().wgCopyId"
+                    [attr.aria-label]="t().wgCopyId + ' ' + sel.id"
+                    (click)="copyId(sel.id)"
+                  >
+                    @if (r && r.mark !== r.name) {
+                      <span aria-hidden="true">{{ r.mark }}</span>
+                    }
+                    <strong>{{ sel.id }}</strong>
+                  </button>
+                  <span class="wg-copied" role="status" aria-live="polite" data-testid="wg-copied">{{
+                    copiedId() === sel.id ? t().wgCopied : ''
+                  }}</span>
+                </span>
+                · <span class="wg-state-word">{{ isToVerify(sel) ? t().wgVerify : (waitsUntil(sel) ?? stateWord(sel.state)) }}</span>
+                @if (working().get(sel.id); as w) {
+                  · <span class="wg-working" data-testid="wg-working-full">{{ workingFull(w) }}</span>
+                }
+                @if (sel.onCriticalPath) {
+                  · <span class="wg-crit-badge">{{ t().wgCritical }}</span>
+                }
+              </div>
+              <span class="wg-detail-actions">
+                <!-- Back and Forward through the steps this panel showed, as a browser does. -->
                 <button
                   type="button"
                   class="wg-btn"
-                  data-testid="wg-pin"
-                  [attr.aria-pressed]="pinned(sel.id)"
-                  (click)="pin(sel.id, !pinned(sel.id))"
+                  data-testid="wg-panel-back"
+                  [disabled]="!history().canBack"
+                  [attr.aria-label]="t().wgPanelBack"
+                  [attr.title]="t().wgPanelBack"
+                  (click)="goBack()"
                 >
-                  {{ pinned(sel.id) ? t().wgUnpin : t().wgPinNow }}
+                  <span class="wg-arrow" data-arrow="←" aria-hidden="true"></span>
                 </button>
-              }
-              <button
-                type="button"
-                class="wg-btn wg-panel-close"
-                data-testid="wg-panel-close"
-                [attr.aria-label]="t().wgCloseDetail"
-                [attr.title]="t().wgCloseDetail"
-                (click)="closePanel()"
-              >
-                <span aria-hidden="true">×</span>
-              </button>
-            </span>
-          </div>
-          <h3 id="wg-panel-title" class="wg-detail-title">{{ sel.title }}</h3>
-          @if (sel.ownerKind && sel.state !== 'done') {
-            <!-- An owner step opens with what the problem is and what to do or decide. -->
-            <section class="wg-owner-brief" data-testid="wg-owner-brief" [attr.aria-label]="t().wgBrief">
-              @if (recordProblem(); as problem) {
-                <p><span class="wg-recap-label">{{ t().wgBriefProblem }}</span> {{ problem }}</p>
-              }
-              @if (sel.ownerKind !== 'decision') {
-                <p>
-                  <span class="wg-recap-label">{{ t().wgBriefDo }}</span>
-                  @if (stepPaste().length) {
-                    @for (c of stepPaste(); track c) {
-                      <code>{{ c }}</code>
-                    }
-                  } @else {
-                    {{ sel.title }}
-                  }
-                </p>
-              }
-              @if (sel.ownerKind !== 'procedure') {
-                <p>
-                  <span class="wg-recap-label">{{ t().wgBriefDecide }}</span>
-                  @if (!stepOptions().length) {
-                    {{ sel.title }}
-                  }
-                </p>
-                @if (stepOptions().length) {
-                  <ul>
-                    @for (o of stepOptions(); track o) {
-                      <li>{{ o }}</li>
-                    }
-                  </ul>
+                <button
+                  type="button"
+                  class="wg-btn"
+                  data-testid="wg-panel-forward"
+                  [disabled]="!history().canForward"
+                  [attr.aria-label]="t().wgPanelForward"
+                  [attr.title]="t().wgPanelForward"
+                  (click)="goForward()"
+                >
+                  <span class="wg-arrow" data-arrow="→" aria-hidden="true"></span>
+                </button>
+                @if (sel.state !== 'done') {
+                  <button
+                    type="button"
+                    class="wg-btn"
+                    data-testid="wg-pin"
+                    [attr.aria-pressed]="pinned(sel.id)"
+                    (click)="pin(sel.id, !pinned(sel.id))"
+                  >
+                    {{ pinned(sel.id) ? t().wgUnpin : t().wgPinNow }}
+                  </button>
                 }
+                <button
+                  type="button"
+                  class="wg-btn wg-panel-close"
+                  data-testid="wg-panel-close"
+                  [attr.aria-label]="t().wgCloseDetail"
+                  [attr.title]="t().wgCloseDetail"
+                  (click)="closePanel()"
+                >
+                  <span aria-hidden="true">×</span>
+                </button>
+              </span>
+            </div>
+            <h3 id="wg-panel-title" class="wg-detail-title">{{ sel.title }}</h3>
+            @if (sel.ownerKind && sel.state !== 'done') {
+              <!-- An owner step opens with what the problem is and what to do or decide. -->
+              <section class="wg-owner-brief" data-testid="wg-owner-brief" [attr.aria-label]="t().wgBrief">
+                @if (recordProblem(); as problem) {
+                  <p><span class="wg-recap-label">{{ t().wgBriefProblem }}</span> {{ problem }}</p>
+                }
+                @if (sel.ownerKind !== 'decision') {
+                  <p>
+                    <span class="wg-recap-label">{{ t().wgBriefDo }}</span>
+                    @if (stepPaste().length) {
+                      @for (c of stepPaste(); track c) {
+                        <code>{{ c }}</code>
+                      }
+                    } @else {
+                      {{ sel.title }}
+                    }
+                  </p>
+                }
+                @if (sel.ownerKind !== 'procedure') {
+                  <p>
+                    <span class="wg-recap-label">{{ t().wgBriefDecide }}</span>
+                    @if (!stepOptions().length) {
+                      {{ sel.title }}
+                    }
+                  </p>
+                  @if (stepOptions().length) {
+                    <ul>
+                      @for (o of stepOptions(); track o) {
+                        <li>{{ o }}</li>
+                      }
+                    </ul>
+                  }
+                }
+              </section>
+            }
+            @let recap = recapOf(sel);
+            <section class="wg-recap" data-testid="wg-recap" [attr.aria-label]="t().wgRecap">
+              <p class="wg-recap-state" data-testid="wg-recap-state">{{ recapWords().state[recap.state] }}</p>
+              @if (recap.waits.length) {
+                <p class="wg-recap-waits">
+                  <span class="wg-recap-label">{{ t().wgRecapWaitingOn }}</span>
+                  @for (w of recap.waits; track w.id) {
+                    <button type="button" class="wg-chip" data-testid="wg-recap-wait" (click)="selectNode(w.id)">
+                      {{ refLabel(w.id) }} <span class="wg-dep-status" [attr.data-s]="w.status">{{ recapWords().status[w.status] }}</span>
+                    </button>
+                  }
+                </p>
+              } @else if (recap.block; as b) {
+                <p class="wg-recap-waits" data-testid="wg-recap-block">
+                  @if (hasNode(b.id)) {
+                    <button type="button" class="wg-chip" (click)="selectNode(b.id)">{{ blockWords(b) }}</button>
+                  } @else {
+                    {{ blockWords(b) }}
+                  }
+                </p>
+              }
+              @if (recapNext(); as next) {
+                <p class="wg-recap-next" data-testid="wg-recap-next">
+                  <span class="wg-recap-label">{{ t().wgRecapNext }}@if (next.day) {
+                      · <time [attr.datetime]="next.day" [title]="day(next.day).full"
+                        ><span class="bx-sr-only">{{ day(next.day).full }}</span
+                        ><span aria-hidden="true">{{ day(next.day).short }}</span></time
+                      >
+                    }</span>
+                  {{ next.text }}
+                </p>
               }
             </section>
-          }
-          @let recap = recapOf(sel);
-          <section class="wg-recap" data-testid="wg-recap" [attr.aria-label]="t().wgRecap">
-            <p class="wg-recap-state" data-testid="wg-recap-state">{{ recapWords().state[recap.state] }}</p>
-            @if (recap.waits.length) {
-              <p class="wg-recap-waits">
-                <span class="wg-recap-label">{{ t().wgRecapWaitingOn }}</span>
-                @for (w of recap.waits; track w.id) {
-                  <button type="button" class="wg-chip" data-testid="wg-recap-wait" (click)="selectNode(w.id)">
-                    {{ refLabel(w.id) }} <span class="wg-dep-status" [attr.data-s]="w.status">{{ recapWords().status[w.status] }}</span>
-                  </button>
-                }
-              </p>
-            } @else if (recap.block; as b) {
-              <p class="wg-recap-waits" data-testid="wg-recap-block">
-                @if (hasNode(b.id)) {
-                  <button type="button" class="wg-chip" (click)="selectNode(b.id)">{{ blockWords(b) }}</button>
-                } @else {
-                  {{ blockWords(b) }}
-                }
-              </p>
-            }
-            @if (recapNext(); as next) {
-              <p class="wg-recap-next" data-testid="wg-recap-next">
-                <span class="wg-recap-label">{{ t().wgRecapNext }}@if (next.day) {
-                    · <time [attr.datetime]="next.day" [title]="day(next.day).full"
-                      ><span class="bx-sr-only">{{ day(next.day).full }}</span
-                      ><span aria-hidden="true">{{ day(next.day).short }}</span></time
-                    >
-                  }</span>
-                {{ next.text }}
-              </p>
-            }
-          </section>
-          <dl class="wg-detail-dl">
-            <dt>{{ t().wgFilterRepo }}</dt>
-            <dd data-testid="wg-project">{{ repoMark(graph().repos, sel.repo).name }}</dd>
-            <dt>{{ t().wgFilterLane }}</dt>
-            <dd>{{ sel.lane }}</dd>
-            <dt>{{ t().wgEstimate }}</dt>
-            <dd>
-              {{ sel.estimateMissing ? t().wgMissingEst : (sel.remainingHours ?? 0) + ' ' + t().wgHours }}
-            </dd>
-            @if (sel.actualHours !== null) {
-              <dt>{{ t().wgActual }}</dt>
-              <dd>{{ sel.actualHours }} {{ t().wgHours }}</dd>
-            }
-            @if (startsLong(sel)) {
-              <dt>{{ t().wgStartsLabel }}</dt>
-              <dd data-testid="wg-starts">@if (startAt(sel); as d) {<time [attr.datetime]="d.iso" [title]="d.full"
-                    ><span class="bx-sr-only">{{ d.full }}</span
-                    ><span aria-hidden="true">{{ d.short }}</span></time
-                  >}@if (prerequisites(sel); as p) {
-                  · {{ p }}
-                }@if (startAt(sel)) {
-                  <span data-testid="wg-starts-plan"> · {{ startsPlan() }}</span>
-                }</dd>
-            }
-            @if (slackLong(sel); as k) {
-              <dt>{{ t().wgSlack }}</dt>
-              <dd data-testid="wg-slack">{{ k }}</dd>
-            }
-            @if (sel.areas.length) {
-              <dt>{{ t().wgAreas }}</dt>
-              <dd>{{ sel.areas.join(', ') }}</dd>
-            }
-            @if (sel.block; as b) {
-              <dt>{{ t().wgBlockedBy }}</dt>
-              <dd data-testid="wg-block">
-                @if (hasNode(b.id)) {
-                  <button type="button" class="wg-chip" (click)="selectNode(b.id)">{{ blockWords(b) }}</button>
-                } @else {
-                  {{ blockWords(b) }}
-                }
+            <dl class="wg-detail-dl">
+              <dt>{{ t().wgFilterRepo }}</dt>
+              <dd data-testid="wg-project">{{ repoMark(graph().repos, sel.repo).name }}</dd>
+              <dt>{{ t().wgFilterLane }}</dt>
+              <dd>{{ sel.lane }}</dd>
+              <dt>{{ t().wgEstimate }}</dt>
+              <dd>
+                {{ sel.estimateMissing ? t().wgMissingEst : (sel.remainingHours ?? 0) + ' ' + t().wgHours }}
               </dd>
-            }
-            @if (ownerLink(); as link) {
-              <dt>{{ t().wgProcedure }}</dt>
-              <dd class="wg-chips">
-                <button type="button" class="wg-chip" data-testid="wg-owner-link" (click)="openOwnerLink(sel.repo, link)">
-                  {{ link }}
-                </button>
-                @if (githubFile(link); as u) {
-                  <a [href]="u" target="_blank" rel="noopener" data-testid="wg-owner-link-github">{{ t().wgOpenExternally }}</a>
-                }
-              </dd>
-            }
-            @if (sel.dependsOn.length) {
-              <dt>{{ t().wgDependsOn }}</dt>
-              <dd class="wg-chips">
-                @for (d of sel.dependsOn; track d) {
-                  <button type="button" class="wg-chip" data-testid="wg-dep" (click)="selectNode(d)">
-                    {{ refLabel(d) }} <span class="wg-dep-status" [attr.data-s]="depOf(d)">{{ depWord(d) }}</span>
-                  </button>
-                }
-              </dd>
-            }
-            @if (sel.unlocks.length) {
-              <dt>{{ t().wgUnlocks }}</dt>
-              <dd class="wg-chips">
-                @for (u of sel.unlocks; track u) {
-                  <button type="button" class="wg-chip" data-testid="wg-unlock" (click)="selectNode(u)">
-                    {{ refLabel(u) }} <span class="wg-dep-status" [attr.data-s]="depOf(u)">{{ depWord(u) }}</span>
-                  </button>
-                }
-              </dd>
-            }
-            @if (sel.prs.length) {
-              <dt>{{ t().wgPrs }}</dt>
-              <dd data-testid="wg-prs">
-                @for (p of sel.prs; track p.number) {
-                  @if (prUrl(sel, p.number); as url) {
-                    <a class="wg-pr" data-testid="wg-pr" [href]="url" target="_blank" rel="noopener"
-                      >#{{ p.number }} · {{ prStateWord(p.state) }}</a
-                    >
+              @if (sel.actualHours !== null) {
+                <dt>{{ t().wgActual }}</dt>
+                <dd>{{ sel.actualHours }} {{ t().wgHours }}</dd>
+              }
+              @if (startsLong(sel)) {
+                <dt>{{ t().wgStartsLabel }}</dt>
+                <dd data-testid="wg-starts">@if (startAt(sel); as d) {<time [attr.datetime]="d.iso" [title]="d.full"
+                      ><span class="bx-sr-only">{{ d.full }}</span
+                      ><span aria-hidden="true">{{ d.short }}</span></time
+                    >}@if (prerequisites(sel); as p) {
+                    · {{ p }}
+                  }@if (startAt(sel)) {
+                    <span data-testid="wg-starts-plan"> · {{ startsPlan() }}</span>
+                  }</dd>
+              }
+              @if (slackLong(sel); as k) {
+                <dt>{{ t().wgSlack }}</dt>
+                <dd data-testid="wg-slack">{{ k }}</dd>
+              }
+              @if (sel.areas.length) {
+                <dt>{{ t().wgAreas }}</dt>
+                <dd>{{ sel.areas.join(', ') }}</dd>
+              }
+              @if (sel.block; as b) {
+                <dt>{{ t().wgBlockedBy }}</dt>
+                <dd data-testid="wg-block">
+                  @if (hasNode(b.id)) {
+                    <button type="button" class="wg-chip" (click)="selectNode(b.id)">{{ blockWords(b) }}</button>
                   } @else {
-                    <span class="wg-pr" data-testid="wg-pr">#{{ p.number }} · {{ prStateWord(p.state) }}</span>
+                    {{ blockWords(b) }}
                   }
-                  @if (p.state === 'open') {
-                    <!-- The open PR's buttons, each the owner's card. -->
-                    <nerv-pr-buttons [repo]="sel.repo" [pr]="p.number" [about]="sel.id" />
+                </dd>
+              }
+              @if (ownerLink(); as link) {
+                <dt>{{ t().wgProcedure }}</dt>
+                <dd class="wg-chips">
+                  <button type="button" class="wg-chip" data-testid="wg-owner-link" (click)="openOwnerLink(sel.repo, link)">
+                    {{ link }}
+                  </button>
+                  @if (githubFile(link); as u) {
+                    <a [href]="u" target="_blank" rel="noopener" data-testid="wg-owner-link-github">{{ t().wgOpenExternally }}</a>
                   }
-                }
-              </dd>
+                </dd>
+              }
+              @if (sel.dependsOn.length) {
+                <dt>{{ t().wgDependsOn }}</dt>
+                <dd class="wg-chips">
+                  @for (d of sel.dependsOn; track d) {
+                    <button type="button" class="wg-chip" data-testid="wg-dep" (click)="selectNode(d)">
+                      {{ refLabel(d) }} <span class="wg-dep-status" [attr.data-s]="depOf(d)">{{ depWord(d) }}</span>
+                    </button>
+                  }
+                </dd>
+              }
+              @if (sel.unlocks.length) {
+                <dt>{{ t().wgUnlocks }}</dt>
+                <dd class="wg-chips">
+                  @for (u of sel.unlocks; track u) {
+                    <button type="button" class="wg-chip" data-testid="wg-unlock" (click)="selectNode(u)">
+                      {{ refLabel(u) }} <span class="wg-dep-status" [attr.data-s]="depOf(u)">{{ depWord(u) }}</span>
+                    </button>
+                  }
+                </dd>
+              }
+              @if (sel.prs.length) {
+                <dt>{{ t().wgPrs }}</dt>
+                <dd data-testid="wg-prs">
+                  @for (p of sel.prs; track p.number) {
+                    @if (prUrl(sel, p.number); as url) {
+                      <a class="wg-pr" data-testid="wg-pr" [href]="url" target="_blank" rel="noopener"
+                        >#{{ p.number }} · {{ prStateWord(p.state) }}</a
+                      >
+                    } @else {
+                      <span class="wg-pr" data-testid="wg-pr">#{{ p.number }} · {{ prStateWord(p.state) }}</span>
+                    }
+                    @if (p.state === 'open') {
+                      <!-- The open PR's buttons, each the owner's card. -->
+                      <nerv-pr-buttons [repo]="sel.repo" [pr]="p.number" [about]="sel.id" />
+                    }
+                  }
+                </dd>
+              }
+            </dl>
+            @if (acceptance().length) {
+              <section class="wg-acceptance" data-testid="wg-acceptance" [attr.aria-label]="t().wgAcceptance">
+                <!-- Folded, closed by default; agents read it in the step file. -->
+                <bx-disclosure [summary]="t().wgAcceptance">
+                  <ul>
+                    @for (a of acceptance(); track $index) {
+                      <li>
+                        <span class="wg-check" [class.on]="sel.state === 'done'" aria-hidden="true"></span>
+                        <span class="wg-sr">{{ sel.state === 'done' ? t().wgAcceptanceMet : t().wgAcceptanceOpen }}</span>
+                        {{ a }}
+                      </li>
+                    }
+                  </ul>
+                </bx-disclosure>
+              </section>
             }
-          </dl>
-          @if (acceptance().length) {
-            <section class="wg-acceptance" data-testid="wg-acceptance" [attr.aria-label]="t().wgAcceptance">
-              <!-- Folded, closed by default; agents read it in the step file. -->
-              <bx-disclosure [summary]="t().wgAcceptance">
+            @if (proposals().length) {
+              <!-- The step's open proposals, read only; Accept and Decline come with their own step. -->
+              <section class="wg-proposals" data-testid="wg-proposals" [attr.aria-label]="t().wgProposals">
+                <h4>{{ t().wgProposals }}</h4>
                 <ul>
-                  @for (a of acceptance(); track $index) {
-                    <li>
-                      <span class="wg-check" [class.on]="sel.state === 'done'" aria-hidden="true"></span>
-                      <span class="wg-sr">{{ sel.state === 'done' ? t().wgAcceptanceMet : t().wgAcceptanceOpen }}</span>
-                      {{ a }}
+                  @for (p of proposals(); track p.id) {
+                    @let target = proposalDocTarget(p.file, p.doc);
+                    <li data-testid="wg-proposal">
+                      <span data-testid="wg-proposal-title"
+                        ><span class="wg-proposal-id">{{ p.id }}</span> · {{ p.title }}</span
+                      >
+                      @if (p.detailHtml || target) {
+                        <bx-disclosure data-testid="wg-proposal-inspect" [summary]="t().wgProposalInspect">
+                          @if (p.detailHtml) {
+                            <div
+                              class="wg-doc-body"
+                              data-testid="wg-proposal-detail"
+                              [innerHTML]="p.detailHtml"
+                              (click)="onDocClick($event, p.file)"
+                            ></div>
+                          }
+                          @if (target && 'inside' in target) {
+                            <button
+                              type="button"
+                              class="wg-chip"
+                              data-testid="wg-proposal-doc"
+                              (click)="openOwnerLink(sel.repo, target.inside)"
+                            >
+                              {{ t().wgProposalDoc }}
+                            </button>
+                          } @else if (target && 'outside' in target) {
+                            <a [href]="target.outside" target="_blank" rel="noopener" data-testid="wg-proposal-doc">{{
+                              t().wgProposalDoc
+                            }}</a>
+                          }
+                        </bx-disclosure>
+                      }
                     </li>
                   }
                 </ul>
-              </bx-disclosure>
-            </section>
-          }
-          @if (proposals().length) {
-            <!-- The step's open proposals, read only; Accept and Decline come with their own step. -->
-            <section class="wg-proposals" data-testid="wg-proposals" [attr.aria-label]="t().wgProposals">
-              <h4>{{ t().wgProposals }}</h4>
-              <ul>
-                @for (p of proposals(); track p.id) {
-                  @let target = proposalDocTarget(p.file, p.doc);
-                  <li data-testid="wg-proposal">
-                    <span data-testid="wg-proposal-title"
-                      ><span class="wg-proposal-id">{{ p.id }}</span> · {{ p.title }}</span
-                    >
-                    @if (p.detailHtml || target) {
-                      <bx-disclosure data-testid="wg-proposal-inspect" [summary]="t().wgProposalInspect">
-                        @if (p.detailHtml) {
-                          <div
-                            class="wg-doc-body"
-                            data-testid="wg-proposal-detail"
-                            [innerHTML]="p.detailHtml"
-                            (click)="onDocClick($event, p.file)"
-                          ></div>
-                        }
-                        @if (target && 'inside' in target) {
-                          <button
-                            type="button"
-                            class="wg-chip"
-                            data-testid="wg-proposal-doc"
-                            (click)="openOwnerLink(sel.repo, target.inside)"
-                          >
-                            {{ t().wgProposalDoc }}
-                          </button>
-                        } @else if (target && 'outside' in target) {
-                          <a [href]="target.outside" target="_blank" rel="noopener" data-testid="wg-proposal-doc">{{
-                            t().wgProposalDoc
-                          }}</a>
-                        }
-                      </bx-disclosure>
-                    }
-                  </li>
-                }
-              </ul>
-            </section>
-          }
-          @if (featureMock(); as fm) {
-            <nerv-mock-compare [mock]="fm" />
-          }
-          @if (sel.source.url) {
-            <p class="wg-detail-link">
-              <a [href]="sel.source.url" target="_blank" rel="noopener">{{ t().wgOpenExternally }}</a>
-              <span class="wg-doc-file">{{ sel.source.file }}</span>
-            </p>
-          }
-          @if (sel.ownerKind && sel.state !== 'done') {
-            <section class="wg-explain" [attr.aria-label]="t().wgExplain">
-              <button type="button" class="wg-btn" data-testid="wg-explain" (click)="explain(sel.id)">
-                {{ t().wgExplain }}
-              </button>
-              <p class="wg-explain-state" role="status" aria-live="polite" data-testid="wg-explain-state">
-                {{ explainState() }}
-              </p>
-              @if (explainText()) {
-                <p class="wg-explain-label">{{ t().wgExplainModel }}</p>
-                <p class="wg-explain-text" data-testid="wg-explain-text">{{ explainText() }}</p>
-              }
-            </section>
-          }
-          @if (sel.kind === 'step') {
-            <nerv-step-note
-              [note]="notes().get(sel.id) ?? ''"
-              (save)="saveNote(sel.id, $event)"
-              (remove)="removeNote(sel.id)"
-              [count]="notes().size"
-              [commitState]="noteCommit()"
-              [waits]="prWaits()"
-              (commit)="commitNotes()"
-            />
-          }
-          <section class="wg-doc" data-testid="wg-doc" [attr.aria-label]="t().wgRecord + ' ' + docFile()">
-            <div class="wg-doc-head">
-              <strong>{{ t().wgRecord }}</strong> <span class="wg-doc-file">{{ docFile() }}</span>
-              @if (docUrl(); as u) {
-                · <a [href]="u" target="_blank" rel="noopener" data-testid="wg-doc-external">{{ t().wgOpenExternally }}</a>
-              }
-            </div>
-            @switch (doc().state) {
-              @case ('loading') {
-                <p class="wg-doc-note" role="status">{{ t().wgDocLoading }}</p>
-              }
-              @case ('missing') {
-                <p class="wg-doc-note" role="status">{{ t().wgDocMissing }} {{ doc().reason }}</p>
-              }
-              @case ('ready') {
-                @if (doc().truncated) {
-                  <p class="wg-doc-note" data-testid="wg-doc-truncated">{{ t().wgDocTruncated }}</p>
-                }
-                <div class="wg-doc-body" data-testid="wg-doc-body" [innerHTML]="doc().html" (click)="onDocClick($event)"></div>
-              }
+              </section>
             }
-          </section>
-        </div>
+            @if (featureMock(); as fm) {
+              <nerv-mock-compare [mock]="fm" />
+            }
+            @if (sel.source.url) {
+              <p class="wg-detail-link">
+                <a [href]="sel.source.url" target="_blank" rel="noopener">{{ t().wgOpenExternally }}</a>
+                <span class="wg-doc-file">{{ sel.source.file }}</span>
+              </p>
+            }
+            @if (sel.ownerKind && sel.state !== 'done') {
+              <section class="wg-explain" [attr.aria-label]="t().wgExplain">
+                <button type="button" class="wg-btn" data-testid="wg-explain" (click)="explain(sel.id)">
+                  {{ t().wgExplain }}
+                </button>
+                <p class="wg-explain-state" role="status" aria-live="polite" data-testid="wg-explain-state">
+                  {{ explainState() }}
+                </p>
+                @if (explainText()) {
+                  <p class="wg-explain-label">{{ t().wgExplainModel }}</p>
+                  <p class="wg-explain-text" data-testid="wg-explain-text">{{ explainText() }}</p>
+                }
+              </section>
+            }
+            @if (sel.kind === 'step') {
+              <nerv-step-note
+                [note]="notes().get(sel.id) ?? ''"
+                (save)="saveNote(sel.id, $event)"
+                (remove)="removeNote(sel.id)"
+                [count]="notes().size"
+                [commitState]="noteCommit()"
+                [waits]="prWaits()"
+                (commit)="commitNotes()"
+              />
+            }
+            <section class="wg-doc" data-testid="wg-doc" [attr.aria-label]="t().wgRecord + ' ' + docFile()">
+              <div class="wg-doc-head">
+                <strong>{{ t().wgRecord }}</strong> <span class="wg-doc-file">{{ docFile() }}</span>
+                @if (docUrl(); as u) {
+                  · <a [href]="u" target="_blank" rel="noopener" data-testid="wg-doc-external">{{ t().wgOpenExternally }}</a>
+                }
+              </div>
+              @switch (doc().state) {
+                @case ('loading') {
+                  <p class="wg-doc-note" role="status">{{ t().wgDocLoading }}</p>
+                }
+                @case ('missing') {
+                  <p class="wg-doc-note" role="status">{{ t().wgDocMissing }} {{ doc().reason }}</p>
+                }
+                @case ('ready') {
+                  @if (doc().truncated) {
+                    <p class="wg-doc-note" data-testid="wg-doc-truncated">{{ t().wgDocTruncated }}</p>
+                  }
+                  <div class="wg-doc-body" data-testid="wg-doc-body" [innerHTML]="doc().html" (click)="onDocClick($event)"></div>
+                }
+              }
+            </section>
+          </div>
+        </bx-dialog>
       }
       <bx-menu
         data-testid="wg-card-menu"
@@ -2037,15 +2084,20 @@ function readRiverLines(): boolean {
     }
     .wg-head-col {
       display: flex;
+      flex-wrap: wrap;
       align-items: center;
-      gap: 4px;
+      align-content: center;
+      gap: 2px 4px;
       background: var(--panel2);
     }
     .wg-head-col .wg-head-text {
+      flex: 1 1 0;
       min-width: 0;
     }
-    /* The done steps Show done hides, counted in the Done column head with the switch in place. */
+    /* The done steps Show done hides, counted in the Done column head with the switch in place: on its own line under
+       the column's name, so the name stays whole. */
     .wg-done-hidden {
+      flex-basis: 100%;
       display: inline-flex;
       align-items: center;
       gap: 4px;
@@ -2779,6 +2831,11 @@ function readRiverLines(): boolean {
       align-items: center;
       gap: 4px;
     }
+    /* The row a dragged Tree row would land on. */
+    .wg-tree-row.wg-drop {
+      outline: 2px dashed var(--accent);
+      outline-offset: -2px;
+    }
     .wg-tree-gap {
       flex: none;
       width: 24px;
@@ -2870,41 +2927,20 @@ function readRiverLines(): boolean {
       background: var(--accent);
       color: var(--brand-fg);
     }
-    .wg-panel {
-      position: fixed;
-      left: 0;
-      right: 0;
-      bottom: 0;
-      top: auto;
-      z-index: 20;
-      box-sizing: border-box;
-      width: 100%;
-      height: 40vh;
-      min-height: 200px;
-      max-height: 90vh;
-      overflow-y: auto;
-      align-content: start;
-      border-radius: 8px 8px 0 0;
-      box-shadow: 0 -1px 0 0 var(--border);
+    /* The Bricks side sheet takes the panel's own colour and lets its sticky top bar reach the edges. */
+    .wg-sheet {
+      --bx-dialog-padding: 0;
+      --bx-dialog-bg: var(--panel2);
+      --bx-dialog-fg: var(--text);
     }
-    /* The top edge drags (or arrow keys move) to grow or shrink the sheet; it reopens at its default height. */
-    .wg-panel-resize {
-      position: fixed;
-      z-index: 21;
-      left: 0;
-      right: 0;
-      height: 8px;
-      cursor: row-resize;
-      touch-action: none;
-    }
-    .wg-panel-resize:hover,
-    .wg-panel-resize:focus-visible {
-      background: var(--accent);
-      outline: none;
+    .wg-detail.wg-panel {
+      border: 0;
+      border-radius: 0;
     }
     /* Text fits the panel: long words, paths and table cells wrap; code wraps too, so nothing scrolls sideways. */
+    /* clip, not hidden: the sheet's box scrolls, and a hidden overflow here would stop the top bar sticking. */
     .wg-panel {
-      overflow-x: hidden;
+      overflow-x: clip;
     }
     .wg-doc-body ::ng-deep table {
       width: 100%;
@@ -3038,19 +3074,6 @@ function readRiverLines(): boolean {
     .wg-doc-head a {
       color: var(--accent);
     }
-    @media (max-width: 640px) {
-      /* Full screen on the phone; the page underneath is hidden by the global wg-sheet-open rule (styles.css). */
-      .wg-panel {
-        top: 0;
-        width: 100vw !important;
-        height: 100% !important;
-        max-height: none;
-        border-radius: 0;
-      }
-      .wg-panel-resize {
-        display: none;
-      }
-    }
     .wg-detail {
       border: 1px solid var(--border);
       border-radius: 6px;
@@ -3171,8 +3194,15 @@ export class WorkGraphView {
   protected readonly positionsDraft = inject(PositionsDraft);
   /** F-164-T41: the order the views draw and number: the placement, with the uncommitted draft applied at once. */
   protected readonly order = computed(() => {
-    const d = this.positionsDraft.draft()?.positions;
-    return d ? orderAfterPositions(this.placed(), this.graph().nodes, d) : this.placed();
+    const draft = this.positionsDraft.draft();
+    const d = draft?.positions;
+    const placed = d ? orderAfterPositions(this.placed(), this.graph().nodes, d) : this.placed();
+    // F-197-T02: an area order the draft changed is followed at once too.
+    const view = this.positionsDraft.view();
+    const was = view?.state === 'ready' ? view.areaOrder : [];
+    return d && draft?.areaOrder && draft.areaOrder.join() !== was.join()
+      ? orderAfterAreaOrder(placed, this.graph().nodes, d, draft.areaOrder)
+      : placed;
   });
   /** F-164-T41: a card's Move earlier (-1) or later (+1): one place inside its area, or inside Now when pinned. */
   protected async move(id: string, by: -1 | 1): Promise<void> {
@@ -3184,6 +3214,98 @@ export class WorkGraphView {
   protected canMove(id: string, by: -1 | 1): boolean {
     if (this.positionsDraft.view()?.state !== 'ready') return true;
     return !!positionsAfterMove(this.positionsDraft.positions(), this.graph().nodes, id, by);
+  }
+  /** F-197-T02: the Tree's area or record rows beside `r` under the same parent row, in the Tree's order. */
+  private treeSiblings(r: TreeGroupRow): string[] {
+    const prefix = r.key.slice(0, r.key.lastIndexOf(':') + 1);
+    return this.tree()
+      .filter((x): x is TreeGroupRow => x.kind === 'group' && x.level === r.level && x.key.startsWith(prefix))
+      .map((x) => x.key);
+  }
+  /** F-197-T02: an area row's move (the solution's area order) or a record row's (its open steps as one block). */
+  private groupMoved(r: TreeGroupRow, by: -1 | 1): { positions?: Positions; areaOrder?: string[] } | null {
+    const [, repo = '', area = ''] = r.key.split(':');
+    if (r.level === 'record') {
+      const next = positionsAfterRecordMove(
+        this.positionsDraft.positions(),
+        this.graph().nodes,
+        `${repo}:${area}`,
+        r.name,
+        by,
+      );
+      return next && { positions: next };
+    }
+    if (r.level !== 'area') return null;
+    const siblings = this.treeSiblings(r);
+    const neighbour = siblings[siblings.indexOf(r.key) + by];
+    if (!neighbour) return null;
+    return {
+      areaOrder: areaOrderAfterMove(this.positionsDraft.areaOrder(), `${repo}:${area}`, neighbour.slice(2), by),
+    };
+  }
+  protected async moveGroup(r: TreeGroupRow, by: -1 | 1): Promise<void> {
+    if (!(await this.positionsDraft.ready())) return;
+    const next = this.groupMoved(r, by);
+    if (next) await this.positionsDraft.save(next);
+  }
+  protected canMoveGroup(r: TreeGroupRow, by: -1 | 1): boolean {
+    if (this.positionsDraft.view()?.state !== 'ready') return true;
+    return !!this.groupMoved(r, by);
+  }
+  /** F-197-T02: the Tree row being dragged and the row a drop would land on (NERV's own rows: the Tree is not Bricks'). */
+  private dragged: TreeRow<WorkGraphNode> | null = null;
+  protected readonly dropOn = signal('');
+  protected treeDraggable(r: TreeRow<WorkGraphNode>): boolean {
+    return r.kind === 'node' ? r.node.state !== 'done' : r.kind === 'group' && r.level !== 'project' && r.open > 0;
+  }
+  protected treeDragStart(e: DragEvent, r: TreeRow<WorkGraphNode>): void {
+    if (!this.treeDraggable(r)) return;
+    this.dragged = r;
+    e.dataTransfer?.setData('text/plain', r.key);
+    if (e.dataTransfer) e.dataTransfer.effectAllowed = 'move';
+  }
+  /** F-197-T02: where the dragged row would go if dropped on `r`, or null when it cannot go there. */
+  private dropped(r: TreeRow<WorkGraphNode>): { positions?: Positions; areaOrder?: string[] } | null {
+    const d = this.dragged;
+    if (!d || d.key === r.key || d.kind !== r.kind) return null;
+    if (d.kind === 'node' && r.kind === 'node') {
+      const next = positionsAfterDrop(this.positionsDraft.positions(), this.graph().nodes, {
+        kind: 'step',
+        id: d.node.id,
+        target: r.node.id,
+      });
+      return next && { positions: next };
+    }
+    if (d.kind !== 'group' || r.kind !== 'group' || d.level !== r.level || !this.treeSiblings(d).includes(r.key))
+      return null;
+    const [, repo = '', area = ''] = d.key.split(':');
+    if (d.level === 'area') {
+      const siblings = this.treeSiblings(d);
+      const by = siblings.indexOf(r.key) < siblings.indexOf(d.key) ? -1 : 1;
+      return { areaOrder: areaOrderAfterMove(this.positionsDraft.areaOrder(), `${repo}:${area}`, r.key.slice(2), by) };
+    }
+    const next = positionsAfterDrop(this.positionsDraft.positions(), this.graph().nodes, {
+      kind: 'record',
+      areaRef: `${repo}:${area}`,
+      record: d.name,
+      target: r.name,
+    });
+    return next && { positions: next };
+  }
+  protected treeDragOver(e: DragEvent, r: TreeRow<WorkGraphNode>): void {
+    if (this.positionsDraft.view()?.state !== 'ready' || !this.dropped(r)) return;
+    e.preventDefault();
+    this.dropOn.set(r.key);
+  }
+  protected async treeDrop(e: DragEvent, r: TreeRow<WorkGraphNode>): Promise<void> {
+    e.preventDefault();
+    const next = this.dropped(r);
+    this.treeDragEnd();
+    if (next) await this.positionsDraft.save(next);
+  }
+  protected treeDragEnd(): void {
+    this.dragged = null;
+    this.dropOn.set('');
   }
   protected pinned(id: string): boolean {
     return this.positionsDraft.positions().now.includes(id);
@@ -3814,6 +3936,19 @@ export class WorkGraphView {
     const t = yourTurn(this.graph().nodes, this.order());
     return { now: t.now.filter(keep), waiting: t.waiting.filter((w) => keep(w.node)), blocked: t.blocked.filter(keep) };
   });
+  /** F-185-T19: the steps a queue skipped twice in a row (GET /api/live-index/queue-batches), read for Your turn. */
+  private readonly skippedEntries = signal<readonly SkippedTwiceEntry[]>([]);
+  protected readonly turnSkipped = computed(() =>
+    skippedTwice(this.graph().nodes, this.skippedEntries(), this.order()).filter((s) => !this.hidden(s.node)),
+  );
+  private async readSkippedTwice(): Promise<void> {
+    try {
+      const r = (await this.session.request('live-index/queue-batches')) as { skippedTwice?: SkippedTwiceEntry[] };
+      this.skippedEntries.set(r.skippedTwice ?? []);
+    } catch {
+      /* Not read: Your turn shows no skipped steps. */
+    }
+  }
   /**
    * F-164-T82: Waiting and Blocked drawn by bricks' bx-work-graph when their steps wait on unfinished steps: the steps
    * waited on outside the group first, dimmed, then the group's; a line per dependency. No lines: the grid stays.
@@ -3997,6 +4132,10 @@ export class WorkGraphView {
   constructor() {
     void this.viewsStore.read();
     void this.readNotes();
+    // F-185-T19: Your turn reads the steps skipped twice when it shows.
+    effect(() => {
+      if (this.todo()) untracked(() => void this.readSkippedTwice());
+    });
     // Lines go on a canvas: one element under every card, so no line ever sits partly under a card's text.
     afterRenderEffect(() => {
       this.drawn();
@@ -4093,7 +4232,8 @@ export class WorkGraphView {
       ev.composedPath().some((el) => el instanceof Element && el.localName === 'nerv-workshop-chat');
     const onDocClick = (ev: MouseEvent) => {
       if (!this.selectedId() || this.ignoreOutsideClick) return;
-      const panel = this.panel()?.nativeElement;
+      // The whole Bricks sheet counts as the panel, its resize edge too.
+      const panel = this.panel()?.nativeElement.closest('dialog');
       if (panel && ev.composedPath().includes(panel)) return;
       // F-164-T57: the Misato chat talks about the selected step, so using it keeps the selection.
       if (inChat(ev)) return;
@@ -4108,6 +4248,22 @@ export class WorkGraphView {
     document.addEventListener('click', onDocClick);
     document.addEventListener('keydown', onDocKeydown);
     effect(() => document.documentElement.classList.toggle('wg-sheet-open', !!this.selectedNode()));
+    // Owner 2026-12-16 ("room"): the open sheet never covers the Workshop; the page (its top bar and graph) sits
+    // beside it, as wide as the sheet is now, its resize too (web/src/styles.css). Bricks keeps that width inside
+    // bx-dialog, so it is measured here.
+    effect((cleanup) => {
+      const sheet = this.panel()?.nativeElement.closest('dialog');
+      if (!sheet || typeof ResizeObserver !== 'function') return;
+      const html = document.documentElement;
+      const observer = new ResizeObserver(() =>
+        html.style.setProperty('--wg-sheet-room', Math.round(sheet.getBoundingClientRect().width) + 'px'),
+      );
+      observer.observe(sheet);
+      cleanup(() => {
+        observer.disconnect();
+        html.style.removeProperty('--wg-sheet-room');
+      });
+    });
     destroy.onDestroy(() => {
       document.removeEventListener('click', onDocClick);
       document.removeEventListener('keydown', onDocKeydown);
@@ -4627,40 +4783,7 @@ export class WorkGraphView {
     return kind === 'decision' ? t.liDecision : kind === 'both' ? t.liBoth : t.liProcedure;
   }
 
-  /** The sheet height while open, null for its 40vh default; dragging or arrow keys on its top edge set it. */
-  protected readonly panelHeight = signal<number | null>(null);
-  protected readonly minPanelHeight = 200;
   private ignoreOutsideClick = false;
-  protected defaultPanelHeight(): number {
-    return Math.max(this.minPanelHeight, Math.round(innerHeight * 0.4));
-  }
-  private setPanelHeight(height: number): void {
-    this.panelHeight.set(Math.round(Math.min(innerHeight * 0.9, Math.max(this.minPanelHeight, height))));
-  }
-  protected startResize(ev: PointerEvent): void {
-    const handle = ev.currentTarget as HTMLElement;
-    const panel = handle.parentElement!;
-    const start = panel.getBoundingClientRect().height;
-    const y0 = ev.clientY;
-    ev.preventDefault();
-    handle.setPointerCapture?.(ev.pointerId);
-    const move = (e: PointerEvent) => this.setPanelHeight(start + y0 - e.clientY);
-    const end = () => {
-      handle.removeEventListener('pointermove', move);
-      handle.removeEventListener('pointerup', end);
-      handle.removeEventListener('pointercancel', end);
-    };
-    handle.addEventListener('pointermove', move);
-    handle.addEventListener('pointerup', end);
-    handle.addEventListener('pointercancel', end);
-  }
-  protected resizeByKey(ev: KeyboardEvent): void {
-    const step = ev.key === 'ArrowUp' ? 40 : ev.key === 'ArrowDown' ? -40 : 0;
-    if (!step) return;
-    ev.preventDefault();
-    const panel = (ev.currentTarget as HTMLElement).parentElement!;
-    this.setPanelHeight(panel.getBoundingClientRect().height + step);
-  }
   /** A step named in the panel as its project's icon and name and its ID (🚦 Alpha:F-001-T01), never the slug. */
   protected refLabel(id: string): string {
     return refLabel(this.graph().repos, id);
@@ -4680,7 +4803,6 @@ export class WorkGraphView {
   }
 
   protected closePanel(): void {
-    this.panelHeight.set(null);
     this.copiedId.set(null);
     if (this.copyTimer) {
       clearTimeout(this.copyTimer);

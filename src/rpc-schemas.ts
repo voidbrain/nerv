@@ -10,6 +10,34 @@ const history = {
   additionalProperties: false,
 };
 const empty = { type: 'object', properties: {}, additionalProperties: false };
+/**
+ * F-004-T11: an answer to one of bricks' five input surfaces, bounded by bricks' own limits (ids 120, choice options
+ * 20, order items 50, form fields 12, texts 500/1000/2000). Its values are checked against the surface by bricks'
+ * validateSurfaceAnswer in the store, which also refuses an answer over the route's 8 KB body.
+ */
+const surfaceId = { type: 'string', maxLength: 120 };
+const answerNote = (max: number) => ({ anyOf: [{ type: 'string', maxLength: max }, { type: 'null' }] });
+const answerShape = (properties: Record<string, unknown>) => ({
+  type: 'object',
+  required: Object.keys(properties),
+  properties,
+  additionalProperties: false,
+});
+const inboxAnswer = {
+  anyOf: [
+    answerShape({ optionIds: { type: 'array', maxItems: 20, items: surfaceId }, other: answerNote(500) }),
+    answerShape({ order: { type: 'array', maxItems: 50, items: surfaceId } }),
+    answerShape({ decision: { type: 'string', maxLength: 20 }, until: answerNote(10), reason: answerNote(500) }),
+    answerShape({ result: { type: 'string', maxLength: 10 }, note: answerNote(1000) }),
+    answerShape({
+      values: {
+        type: 'object',
+        maxProperties: 12,
+        additionalProperties: { anyOf: [{ type: 'number' }, { type: 'string', maxLength: 2000 }, { type: 'null' }] },
+      },
+    }),
+  ],
+};
 const workerContext = {
   type: 'object',
   required: ['session', 'epoch', 'expires'],
@@ -88,6 +116,20 @@ const cloudSpend = {
 export const methodSchemas = {
   'coding.modelLeases': { type: 'object', additionalProperties: false },
   'coding.list': { type: 'object', additionalProperties: false },
+  'lanes.next': { type: 'object', additionalProperties: false },
+  'lanes.propose': {
+    type: 'object',
+    required: ['refs', 'model'],
+    properties: {
+      refs: { type: 'array', minItems: 1, maxItems: 30, items: { type: 'string', maxLength: 120 } },
+      runner: { type: 'string', maxLength: 40 },
+      model: { type: 'string', maxLength: 60 },
+      capUsd: { type: 'number', exclusiveMinimum: 0 },
+      jobs: { type: 'integer', minimum: 1, maximum: 30 },
+      until: { type: 'string', maxLength: 40 },
+    },
+    additionalProperties: false,
+  },
   'coding.output': {
     type: 'object',
     required: ['jobId', 'after'],
@@ -107,6 +149,12 @@ export const methodSchemas = {
       approval: { type: 'string', pattern: '^[a-zA-Z0-9-]{1,80}$' },
       retry: { type: 'boolean' },
     },
+    additionalProperties: false,
+  },
+  'queue.stopJob': {
+    type: 'object',
+    required: ['queue'],
+    properties: { queue: { type: 'integer', minimum: 1, maximum: 8 } },
     additionalProperties: false,
   },
   'usage.cloudSpend': {
@@ -329,6 +377,15 @@ export const methodSchemas = {
     type: 'object',
     required: ['id'],
     properties: { id: { type: 'string', minLength: 1, maxLength: 64, pattern: '^[A-Za-z0-9_-]+$' } },
+    additionalProperties: false,
+  },
+  'inbox.answer': {
+    type: 'object',
+    required: ['id', 'answer'],
+    properties: {
+      id: { type: 'string', minLength: 1, maxLength: 64, pattern: '^[A-Za-z0-9_-]+$' },
+      answer: inboxAnswer,
+    },
     additionalProperties: false,
   },
   'deliveries.state': {
@@ -1075,6 +1132,7 @@ export const methodSchemas = {
       },
       agency: { type: 'object' },
       agenda: { type: 'object' },
+      lane: { type: 'string', pattern: '^lane-[a-f0-9]{8}$' },
     },
     additionalProperties: false,
   },

@@ -94,7 +94,16 @@ import {
   type ExternalToolsCache,
 } from './runtime-tools.ts';
 import { localClock } from './brief.ts';
+import type { InboxAnswerResult } from './inbox-surfaces.ts';
 import { setModuleOn, type ModuleRow } from './modules.ts';
+import {
+  listQuickCommands,
+  runQuickCommand,
+  saveQuickCommands,
+  UnknownQuickCommand,
+  type QuickCommandView,
+  type QuickRunReply,
+} from './quick-command-run.ts';
 import { regrantChangedTools, type RegrantResult } from './tools-regrant.ts';
 import { connectWithToken } from './mcp-token.ts';
 import { AlertPoller, readGrantedAlerts } from './alert-poller.ts';
@@ -166,6 +175,7 @@ import {
   batchPrWait,
   type PastQueueBatch,
   type QueueBatch,
+  type QueueControlRow,
   type QueueNext,
   type ServedQueueBatch,
 } from './queue-store.ts';
@@ -194,6 +204,8 @@ import {
 } from './health-samples.ts';
 import type { BaseLinkMetrics } from './link-load.ts';
 import type { PendingRemotePrint, PrintPartReply } from './print-job.ts';
+import { LaneStarter } from './lane-starter.ts';
+import type { LaneStart } from './lanes.ts';
 import { warmWhenFree, type WarmOutcome } from './model-warmup.ts';
 export class Runtime implements StoreApi {
   readonly nervous: ProcessClient;
@@ -399,6 +411,10 @@ export class Runtime implements StoreApi {
   async inboxRead(id: string) {
     return (await this.nervous.call('inbox.read', { id })) as boolean;
   }
+  /** F-004-T11: the owner's answer to an inbox question. */
+  async inboxAnswer(id: string, answer: unknown) {
+    return (await this.nervous.call('inbox.answer', { id, answer })) as InboxAnswerResult;
+  }
   async deliveryState(id: string) {
     return (await this.nervous.call('deliveries.state', { id })) as DeliveryState;
   }
@@ -518,6 +534,45 @@ export class Runtime implements StoreApi {
           .catch(() => undefined);
       throw e;
     }
+  }
+  private laneStarter?: LaneStarter;
+  /** F-223-T06: the lane starter: while a lane is active, its next steps are proposed through the gate. */
+  startLaneStarter(everyMs = 15_000): void {
+    (this.laneStarter ??= new LaneStarter({
+      next: async () => (await this.nervous.call('lanes.next', {})) as LaneStart[],
+      act: (action) => this.act(action),
+    })).start(everyMs);
+  }
+  /**
+   * F-223-T05: `nerv lane propose`: a pending lane and its one approval card. The card goes through the gate (Casper)
+   * like any Blue action; only the owner's tap in Telegram approves it (F-223-T09).
+   */
+  async proposeLane(input: {
+    refs: string[];
+    runner?: string;
+    model: string;
+    capUsd?: number;
+    jobs?: number;
+    until?: string;
+  }): Promise<ActReply> {
+    const card = (await this.nervous.call('lanes.propose', input)) as {
+      laneId: string;
+      steps: string[];
+      runner?: string;
+      model: string;
+      capUsd?: number;
+      jobs?: number;
+      until: string;
+    };
+    // F-223-T07: a local lane is capped by its job count, not dollars.
+    const limit = card.jobs !== undefined ? `at most ${card.jobs} job(s)` : `up to $${card.capUsd!.toFixed(2)}`;
+    return this.act({
+      request:
+        `Approve lane ${card.laneId}: ${card.steps.length} ${card.runner ?? 'claude-sdk'} step(s) on ${card.model}, one per ` +
+        `repository at a time, ${limit}, until ${card.until}: ${card.steps.join(', ')}`,
+      tool: 'lane.approve',
+      args: card,
+    });
   }
   /** Veto-only extra seats attached by action class (F-025-T01); new seats start in shadow unless `shadow: false`. */
   private readonly startedAt = new Date();
@@ -814,6 +869,29 @@ export class Runtime implements StoreApi {
     });
     this.externalCache = undefined;
     return res;
+  }
+  /** F-131-T01: the saved quick commands, each marked available or why not. */
+  quickCommands(): Promise<QuickCommandView[]> {
+    return this.home ? listQuickCommands(this.home, (f) => this.externalTools(f)) : Promise.resolve([]);
+  }
+  saveQuickCommands(list: unknown): Promise<QuickCommandView[]> {
+    if (!this.home) throw new Error('No NERV home: quick commands live in its config.json.');
+    return saveQuickCommands(this.home, list, (f) => this.externalTools(f));
+  }
+  /** F-131-T01: one saved command, by id only, as an owner action through the gate (reads only, never a card). */
+  runQuickCommand(id: string, timeoutMs?: number): Promise<QuickRunReply> {
+    if (!this.home) throw new UnknownQuickCommand('No NERV home: quick commands live in its config.json.');
+    return runQuickCommand(
+      {
+        home: this.home,
+        nervous: this.nervous,
+        toolsProcess: () => this.toolsProcess(),
+        externalTools: (f) => this.externalTools(f),
+        gate: (sortieId, action) => this.gate(sortieId, action),
+      },
+      id,
+      timeoutMs,
+    );
   }
   liveIndex(): Promise<LiveIndexView> {
     return readLiveIndex({ home: this.home, toolsProcess: () => this.toolsProcess() });
@@ -1796,6 +1874,7 @@ export class Runtime implements StoreApi {
           { decision: string | null; expires: string } | undefined) ?? null,
       act: (action) => this.act(action),
       startStep: (params) => this.nervous.call('queue.startStep', { ...params }) as Promise<StartStepReply>,
+      stopJob: (queue) => this.nervous.call('queue.stopJob', { queue }),
       openPrs: this.testOpenPrs ?? ((repo) => countOpenPrs(repo, (a) => ghList(a, 5_000))),
       ...(config()?.queueOpenPrLimit !== undefined ? { prLimit: config()!.queueOpenPrLimit! } : {}),
       // F-221-T01: a Stuck queue tells the inbox once; a usage limit's reset comes from the allowance snapshots.
@@ -1823,6 +1902,15 @@ export class Runtime implements StoreApi {
    */
   queuesSaved(countChanged: boolean): Promise<void> {
     return this.queueSupervisor().settingsSaved(countChanged);
+  }
+  /** F-164-T93: the queues the owner paused or stopped. */
+  queueControls(): QueueControlRow[] {
+    return this.queues().controls();
+  }
+  /** F-164-T93: Pause, Stop or Resume through the supervisor, which obeys it at once; the controls after it. */
+  async queueControl(queue: number | 'all', action: 'pause' | 'stop' | 'resume'): Promise<QueueControlRow[]> {
+    await this.queueSupervisor().control(queue, action);
+    return this.queueControls();
   }
   private stallLedger?: StallLedger;
   private stallTimer?: NodeJS.Timeout;
@@ -1905,6 +1993,7 @@ export class Runtime implements StoreApi {
   }
   /** B-118: the child processes are always stopped (bounded by ProcessClient.close), even when a step before throws. */
   async close() {
+    this.laneStarter?.stop();
     try {
       this.queueSupervisorValue?.stop();
       this.queueSupervisorValue = undefined;

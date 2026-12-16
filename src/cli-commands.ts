@@ -1,13 +1,18 @@
 import { batchPrWait, queueBatchText, REPORT_HEADINGS } from './queue-store.ts';
+import { batchBrief } from './batch-brief.ts';
 import { readSweepEvidence, sweepProposal, sweepProposalText } from './queue-sweep.ts';
 import { countOpenPrs, ghList } from './open-prs.ts';
 import { serveQueueMcp } from './mcp-queue-server.ts';
+import { BLUEPRINTS_SERVER } from './blueprints-bom.ts';
 import { assertNoPromotionInProgress } from './coordinator-promote.ts';
 import { assertRootMigrationReady } from './root-migration.ts';
 import { guardLocalService } from './node-lifecycle-execution.ts';
 import { codingJobArgs } from './coding-job-start.ts';
 import { isCodingAgent } from './coding-agents.ts';
-import { apiCreditKeyStatus, writeApiCreditKey } from './claude-sdk-runner.ts';
+import { ApiCreditSpend, apiCreditKeyStatus, writeApiCreditKey } from './claude-sdk-runner.ts';
+import { laneLine, Lanes } from './lanes.ts';
+import { localDay } from './chronicle.ts';
+import { localDayTimeToUtc } from './reminder-time.ts';
 import {
   GMAIL_NOT_CONNECTED,
   connectGmail,
@@ -277,8 +282,8 @@ export async function tryRunCliCommand(
     const usage =
       'Usage: queue N [--json] | queue N freeze STEP… [--note TEXT] [--brief STEP=TEXT]… | queue N done|skip|open STEP [--pr N] [--note TEXT]' +
       ' | queue N start STEP --runner R | queue N end' +
-      ' | queue N sweep done|skip|open [--note TEXT] | queue N report --file PATH|- | queue N report --template' +
-      ' | queue N sweep [--json] | queue N next';
+      ' | queue N sweep done|skip|open [--note TEXT] | queue N report --file PATH|- [--hours H [--context-out]] | queue N report --template' +
+      ' | queue N sweep [--json] | queue N next | queue N brief';
     const json = args.includes('--json');
     const rest = args.filter((a) => a !== '--json');
     const flag = (name: string) => {
@@ -293,6 +298,13 @@ export async function tryRunCliCommand(
     const note = flag('note');
     const file = flag('file');
     const runner = flag('runner');
+    // F-185-T17: the report's hours done and whether the agent's context ran out, for the batch budget.
+    const hours = flag('hours');
+    const contextOut = rest.includes('--context-out');
+    if (contextOut) rest.splice(rest.indexOf('--context-out'), 1);
+    if ((hours !== null || contextOut) && rest[1] !== 'report') throw new Error(usage);
+    if (contextOut && hours === null) throw new Error('--context-out goes with --hours H.');
+    if (hours !== null && !/^\d+(\.\d+)?$/.test(hours)) throw new Error('--hours is a number of hours, as 3.5.');
     // F-185-T07: a freeze's brief per step, --brief STEP=TEXT, as often as there are steps to brief.
     const briefs: Record<string, string> = {};
     for (let b = flag('brief'); b !== null; b = flag('brief')) {
@@ -334,6 +346,13 @@ export async function tryRunCliCommand(
         console.log(json ? JSON.stringify(items, null, 2) : sweepProposalText(queue, b.batch, items));
         return true;
       }
+      // F-185-T09: the batch's opening instructions step, read before its first step.
+      if (sub === 'brief' && !steps.length && pr === null && note === null && file === null && runner === null) {
+        const b = q.current(queue);
+        if (!b) throw new Error(`queue ${queue} has no batch.`);
+        console.log(json ? JSON.stringify({ brief: batchBrief(b) }, null, 2) : batchBrief(b));
+        return true;
+      }
       // B-368-T02: an agent outside NERV's runner says when it starts, advances (start the next step) and ends.
       if (sub === 'start' || sub === 'end') {
         if (sub === 'start' ? steps.length !== 1 || runner === null : steps.length || runner !== null)
@@ -353,7 +372,12 @@ export async function tryRunCliCommand(
       else if (sub === 'sweep' && steps.length === 1 && ['done', 'skip', 'open'].includes(steps[0]!) && pr === null)
         q.sweep(queue, steps[0] === 'skip' ? 'skipped' : (steps[0] as 'done' | 'open'), note);
       else if (sub === 'report' && !steps.length && file !== null && pr === null && note === null) {
-        q.report(queue, readFileSync(file === '-' ? 0 : file, 'utf8'));
+        q.report(
+          queue,
+          readFileSync(file === '-' ? 0 : file, 'utf8'),
+          new Date(),
+          hours === null ? undefined : { hours: Number(hours), contextOut },
+        );
         said = await next().catch((e: Error) => e.message);
       } else if (sub === 'next' && !steps.length && pr === null && note === null && file === null) said = await next();
       else if (sub !== undefined || pr !== null || note !== null || file !== null || template) throw new Error(usage);
@@ -996,14 +1020,14 @@ export async function tryRunCliCommand(
       const i = rest.indexOf('--' + name);
       return i >= 0 ? (rest[i + 1] ?? d) : d;
     };
-    const usage = `Usage: tools | tools add ID COMMAND [ARGS…] | tools add ID https://HOST/mcp | tools remove ID | tools token ID [status] | tools grant SERVER/TOOL [--effect ${effects.join('|')}] [--eva 00|01|02|03] | tools revoke SERVER/TOOL | tools regrant`;
+    const usage = `Usage: tools | tools add ID COMMAND [ARGS…] | tools add ID https://HOST/mcp | tools remove ID | tools token ID [status] | tools grant SERVER/TOOL [--effect ${effects.join('|')}] [--eva 00|01|02|03] [--allow-tainted] | tools revoke SERVER/TOOL | tools regrant`;
     const listOf = async (id: string) => {
       const s = tools.mcp.find((x) => x.id === id);
       if (!s) throw new Error(`No MCP server ${id}: nerv tools add ${id} COMMAND …`);
       if (s.off) throw new Error(`${id} is off: nerv modules on ${id}, then grant.`);
       const c = connectWithToken(home, s);
       try {
-        return await c.listTools();
+        return { list: await c.listTools(), name: c.serverName };
       } finally {
         c.close();
       }
@@ -1027,7 +1051,7 @@ export async function tryRunCliCommand(
         }
         let list: McpTool[];
         try {
-          list = await listOf(s.id);
+          ({ list } = await listOf(s.id));
         } catch (e) {
           console.log(
             `${s.id} · ${serverLabel(s)}\n   could not list its tools: ${e instanceof Error ? e.message : 'unknown error'}`,
@@ -1042,7 +1066,7 @@ export async function tryRunCliCommand(
             ? 'not granted'
             : g.fingerprint !== fp
               ? 'SUSPENDED: changed since granted, grant it again'
-              : `granted ${g.effect} · EVA-${g.eva}`;
+              : `granted ${g.effect} · EVA-${g.eva}${g.allowTainted ? ' · runs after tool results' : ''}`;
           const hint =
             t.annotations?.destructiveHint === true
               ? ' · destructive'
@@ -1118,19 +1142,31 @@ export async function tryRunCliCommand(
         saveTools(home, { ...tools, grants: tools.grants.filter((g) => !(g.server === server && g.tool === tool)) });
         console.log(`${toolName(server, tool)} revoked: Misato no longer sees it.`);
       } else {
-        const t = (await listOf(server)).find((x) => x.name === tool);
+        const { list, name } = await listOf(server);
+        const t = list.find((x) => x.name === tool);
         if (!t) throw new Error(`${server} has no tool ${tool}: nerv tools lists them.`);
         // A change runs in EVA-01 (bounded) by default: EVA-00 is shadow work and refuses every outside effect.
         const effect = opt('effect', 'read'),
           eva = opt('eva', effect === 'read' ? '00' : '01');
         const srv = tools.mcp.find((x) => x.id === server)!;
-        const no = grantRefusal(t, effect, eva, isHttpServer(srv));
+        // A server that names itself blueprints is guarded as Blueprints under any id.
+        const no = grantRefusal(t, effect, eva, isHttpServer(srv), name === BLUEPRINTS_SERVER ? name : server);
         if (no) throw new Error(`${toolName(server, tool)} not granted: ${no}.`);
+        // B-175-T06: the stage 2 opt-in; granting again without the flag turns it off. validateTools refuses it
+        // on anything but a read on a command server or a tailnet url server.
+        const allowTainted = rest.includes('--allow-tainted');
         saveTools(home, {
           ...tools,
           grants: [
             ...tools.grants.filter((g) => !(g.server === server && g.tool === tool)),
-            { server, tool, effect: effect as Effect, eva: eva as Eva, fingerprint: toolFingerprint(t) },
+            {
+              server,
+              tool,
+              effect: effect as Effect,
+              eva: eva as Eva,
+              fingerprint: toolFingerprint(t),
+              ...(allowTainted ? { allowTainted: true as const } : {}),
+            },
           ],
         });
         // The Pattern the gate gives it with trusted context and no Scrolls of its own (untrusted input raises it).
@@ -1142,7 +1178,7 @@ export async function tryRunCliCommand(
               ? 'Pattern Orange: the MAGI vote on each call, Blue after untrusted input'
               : 'Pattern Blue: you approve each call on a card';
         console.log(
-          `${toolName(server, tool)} granted as ${effect === 'read' ? 'a read' : effect} (${how}), EVA-${eva}${eva === '03' ? ': it will not run until EVAs exist' : ''}. Pinned to its current description: if the server changes it, the grant is suspended.`,
+          `${toolName(server, tool)} granted as ${effect === 'read' ? 'a read' : effect} (${how}), EVA-${eva}${eva === '03' ? ': it will not run until EVAs exist' : ''}. Pinned to its current description: if the server changes it, the grant is suspended.${allowTainted ? ' It also runs in a conversation that saw a tool result; grant it again without --allow-tainted to stop that.' : ''}`,
         );
       }
     } else throw new Error(usage);
@@ -1459,6 +1495,86 @@ export async function tryRunCliCommand(
     const value = (await response.json()) as { error?: string };
     if (!response.ok) throw new Error(value.error ?? 'The job could not be proposed.');
     console.log(JSON.stringify(value, null, 2));
+  } else if (command === 'lane') {
+    // F-223-T05: proposes a lane (only a Telegram tap turns it on (F-223-T09)), lists and revokes lanes.
+    const [sub, ...rest] = args;
+    if (sub === 'propose') {
+      const value = (name: string) => {
+        const i = rest.indexOf(name);
+        return i >= 0 ? rest[i + 1] : rest.find((a) => a.startsWith(`${name}=`))?.slice(name.length + 1);
+      };
+      const refs = rest.filter((a, i) => !a.startsWith('--') && !rest[i - 1]?.startsWith('--'));
+      const model = value('--model');
+      const cap = value('--cap-usd');
+      const until = value('--until');
+      const runner = value('--agent');
+      const jobs = value('--jobs');
+      const config = readConfig(home);
+      // F-223-T07: a local (opencode) lane gives a job count instead of a dollar cap; the service checks which.
+      if (!refs.length || !model || (cap === undefined) === (jobs === undefined))
+        throw new Error(
+          'Usage: lane propose <repo:STEP-ID>... --model sonnet|haiku --cap-usd N [--until HH:MM]\n' +
+            '   or: lane propose <repo:STEP-ID>... --agent opencode --model LOCAL-MODEL --jobs N [--until HH:MM]',
+        );
+      let untilIso: string | undefined;
+      if (until !== undefined) {
+        if (!/^\d{2}:\d{2}$/.test(until)) throw new Error('--until is HH:MM, your local time today.');
+        untilIso = localDayTimeToUtc(
+          localDay(new Date().toISOString(), config.timeZone),
+          until,
+          config.timeZone,
+        ).toISOString();
+      }
+      const response = await fetch(`http://127.0.0.1:${config.port}/api/lanes`, {
+        method: 'POST',
+        headers: { authorization: `Bearer ${readToken(home)}`, 'content-type': 'application/json' },
+        body: JSON.stringify({
+          refs,
+          ...(runner ? { runner } : {}),
+          model,
+          ...(cap !== undefined ? { capUsd: Number(cap) } : {}),
+          ...(jobs !== undefined ? { jobs: Number(jobs) } : {}),
+          ...(untilIso ? { until: untilIso } : {}),
+        }),
+      }).catch(() => {
+        throw new Error('NERV Agency is not running: start it with serve or service start.');
+      });
+      const reply = (await response.json()) as {
+        error?: string;
+        approvalId?: string;
+        outcome?: string;
+        reason?: string;
+      };
+      if (!response.ok) throw new Error(reply.error ?? 'The lane could not be proposed.');
+      console.log(
+        reply.approvalId
+          ? 'Lane proposed. It turns on only when you approve its card in Telegram (the dashboard can only reject it).'
+          : `The lane's card was not made: ${reply.reason ?? reply.outcome ?? 'no reason given'}.`,
+      );
+      console.log(JSON.stringify(reply, null, 2));
+    } else if (sub === 'list' || sub === 'revoke') {
+      // B-126: wait for the service's transaction instead of failing with "database is locked".
+      const db = new DatabaseSync(databasePath(home), { timeout: 5000 });
+      try {
+        const lanes = new Lanes(db);
+        const spend = new ApiCreditSpend(db);
+        if (sub === 'list') {
+          const all = lanes.list();
+          if (!all.length) console.log('No lanes.');
+          for (const lane of all) console.log(laneLine(lane, spend.laneUsed(lane.id)));
+        } else {
+          const id = rest[0];
+          if (!id) throw new Error('Usage: lane revoke <lane-id>');
+          const lane = lanes.revoke(id);
+          console.log(`${laneLine(lane, spend.laneUsed(lane.id))}\nNo new job starts; a running job finishes.`);
+        }
+      } finally {
+        db.close();
+      }
+    } else
+      throw new Error(
+        'Usage: lane propose <repo:STEP-ID>... --model M (--cap-usd N | --agent opencode --jobs N) [--until HH:MM] | lane list | lane revoke <id>',
+      );
   } else if (command === 'act') {
     // Through the running service, like ask: the gate, Casper and the executors live there.
     const [request, tool, json] = args;

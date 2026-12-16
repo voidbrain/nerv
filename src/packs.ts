@@ -2,7 +2,7 @@
  * Domain pack manifest, core-services interface, and pack registry (F-114-T01).
  *
  * Packs declare their tools, SQLite tables, chat phrases, Telegram captions, and dashboard panels.
- * `config.json` (`packs.<id>: false`) turns a pack off: its tools are not offered to Misato,
+ * `config.json` (`packs.<id>: false`) turns a pack off (`true` turns on a pack that starts off, F-146-T02): its tools are not offered to Misato,
  * its chat phrases are not routed, and its dashboard panels are hidden, while its data stays.
  */
 
@@ -48,6 +48,8 @@ export interface PackManifest {
   readonly chatPhrases: readonly PackPhraseDeclaration[];
   readonly telegramCaptions: readonly string[];
   readonly dashboardPanels: readonly PackPanelDeclaration[];
+  /** F-146-T02: off until the owner turns it on (`packs.<id>: true`), for a pack that calls a third party. */
+  readonly defaultOff?: true;
   readonly init?: (core: CoreServices) => void;
   readonly handleChatMessage?: (
     message: string,
@@ -129,8 +131,9 @@ export class PackRegistry {
   }
 
   isEnabled(packId: string, config?: PacksConfig): boolean {
-    if (!this.manifests.has(packId)) return false;
-    return config?.[packId] !== false;
+    const manifest = this.manifests.get(packId);
+    if (!manifest) return false;
+    return config?.[packId] ?? !manifest.defaultOff;
   }
 
   enabledPacks(config?: PacksConfig): PackManifest[] {
@@ -269,3 +272,7 @@ import { cookingPackManifest, createCookingStoreSlice, type CookingStoreSlice } 
 export { createCookingStoreSlice, type CookingStoreSlice };
 
 builtinPackRegistry.register(cookingPackManifest);
+
+import { weatherPackManifest } from './weather.ts';
+
+builtinPackRegistry.register(weatherPackManifest);

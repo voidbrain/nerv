@@ -49,6 +49,7 @@ import type { PromptMetrics } from './prompt-samples.ts';
 import { RpcFault, type Method } from './rpc.ts';
 import type { ExternalTools } from './runtime-api.ts';
 import { readLiveIndexOrderAnswer, type SolutionOrderView } from './solution-order.ts';
+import { ReleaseReader } from './released-prerequisites.ts';
 
 export async function callModelWithUsage(options: {
   home?: string;
@@ -144,7 +145,13 @@ export async function loadExternalTools(options: {
       value.suspended.push({ name, why: formatChangedGrantError(g.server, g.tool, g.effect, g.eva) });
       continue;
     }
-    value.byName.set(name, { server: g.server, tool: g.tool, fingerprint: g.fingerprint, eva: g.eva });
+    value.byName.set(name, {
+      server: g.server,
+      tool: g.tool,
+      fingerprint: g.fingerprint,
+      eva: g.eva,
+      ...(g.allowTainted ? { allowTainted: true as const } : {}),
+    });
     value.docs.push({
       name,
       effect: g.effect,
@@ -216,7 +223,9 @@ export async function callGrantedMcp(options: {
   finishBestEffort?: boolean;
   /** F-159-T07: false for a call made for another base: its answer never writes into this base's inbox. */
   deliverInbox?: boolean;
-}): Promise<{ text?: string; error?: string }> {
+  /** F-131-T01: a quick command waits about 20 s, as the live index does; every other caller keeps 120 s. */
+  timeoutMs?: number;
+}): Promise<{ text?: string; error?: string; structured?: unknown }> {
   const t0 = performance.now();
   const { granted } = options;
   let out = (await options
@@ -224,7 +233,7 @@ export async function callGrantedMcp(options: {
     .call(
       'tools.call',
       { server: granted.server, tool: granted.tool, args: options.args, fingerprint: granted.fingerprint },
-      120_000,
+      options.timeoutMs ?? 120_000,
     )
     .catch((e) => ({ error: e instanceof Error ? e.message : 'The tools process did not answer.' }))) as {
     text?: string;
@@ -498,6 +507,9 @@ export async function readQueuePreview(
   return { state: 'ready', snapshot: view.snapshot, queues };
 }
 
+/** F-185-T22: the service's one release reader, so its GitHub reads are kept across freezes. */
+const releases = new ReleaseReader();
+
 /**
  * F-185-T14: the queue's next batch, frozen from `work_graph` once its batch is closed (`QueueStore.next`); refused
  * with the reason, nothing frozen, when the work graph cannot be read.
@@ -510,7 +522,8 @@ export async function readQueueNext(
   const view = await readLiveIndexGraph(options);
   if (view.state !== 'ready')
     throw new Error(`The live index cannot be read (${'reason' in view ? view.reason : view.state}): nothing frozen.`);
-  return queues.next(queue, view.graph.nodes);
+  // F-185-T22: a step waiting on a library change no published release carries is not ready.
+  return queues.next(queue, view.graph.nodes, new Date(), await releases.unreleased(view.graph.nodes));
 }
 
 /** F-170-T15: Confirm batch: the night queue's drafts packed by their hours from `work_graph`; refused unread. */
