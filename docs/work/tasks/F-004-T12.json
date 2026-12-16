@@ -9,7 +9,8 @@
     "Owner 2026-12-15 in chat: \"split\"; the page side of F-004-T11 (a)'s original scope: the renderer draws the five input surfaces in chat and the inbox, agent questions in the inbox use Choice, an owner check in Your turn uses Owner check, each answer goes to the validated route of F-004-T11 and any action it leads to goes through the existing approval cards",
     "Italian and English; axe clean; a test across the component and the route; tests committed failing first, including invalid answers",
     "2026-12-15 (review of F-004-T11, PR #1796): the stored answer and the surface's texts are rendered as text (interpolation or textContent), never innerHTML",
-    "2026-12-16 (Queue QA6, branch queue/qa6-1216): not started, escalated by its rule (scope). Read against the code: the inbox half has its route (POST /api/inbox/:id/answer answers an inbox delivery), but \"an owner check in Your turn uses Owner check\" has none: Your turn rows are live-index steps of other projects, not inbox deliveries, and no approval-card tool records an owner check's pass or fail on a step. Two readings change the result, so the owner picks: (1) each owner check in Your turn becomes an inbox question (an owner-check surface on a delivery), answered through the F-004-T11 route, and a pass then proposes the step's verification through an approval card; or (2) Your turn keeps its own route for a step's owner check (a new validated route and approval-card tool), the inbox route stays for agent questions. Also in scope: the chat renderer (web/src/surface-renderer.ts on the local shared/surface.ts catalogue) must draw the five input cards, through 🧱 Bricks bx-surface (released in 0.34.0, no Bricks need). With either reading, about 3–4 h, more than the 2 h estimate"
+    "2026-12-16 (Queue QA6, branch queue/qa6-1216): not started, escalated by its rule (scope). Read against the code: the inbox half has its route (POST /api/inbox/:id/answer answers an inbox delivery), but \"an owner check in Your turn uses Owner check\" has none: Your turn rows are live-index steps of other projects, not inbox deliveries, and no approval-card tool records an owner check's pass or fail on a step. Two readings change the result, so the owner picks: (1) each owner check in Your turn becomes an inbox question (an owner-check surface on a delivery), answered through the F-004-T11 route, and a pass then proposes the step's verification through an approval card; or (2) Your turn keeps its own route for a step's owner check (a new validated route and approval-card tool), the inbox route stays for agent questions. Also in scope: the chat renderer (web/src/surface-renderer.ts on the local shared/surface.ts catalogue) must draw the five input cards, through 🧱 Bricks bx-surface (released in 0.34.0, no Bricks need). With either reading, about 3–4 h, more than the 2 h estimate",
+    "Owner 2026-12-16 07:25 in chat: \"f-004-t12 inbox\" — each owner check in Your turn becomes an inbox question, answered through the existing F-004-T11 inbox answer route (option 1; about 3-4 h)."
   ],
   "dependsOn": [
     "F-004-T11"
@@ -54,6 +55,10 @@
     {
       "pr": 1825,
       "note": "Queue QA6 2026-12-16"
+    },
+    {
+      "pr": 1827,
+      "note": "owner answers 2026-12-16"
     }
   ],
   "areas": [
