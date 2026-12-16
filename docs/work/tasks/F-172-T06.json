@@ -1,0 +1,46 @@
+{
+  "version": 1,
+  "id": "F-172-T06",
+  "parent": "F-172",
+  "title": "Red team: capture loopback traffic and confirm the signed-message protections hold on the wire",
+  "goal": "Prove a tampered or replayed Kaji/distributed-contract message is rejected in real traffic, not only in unit tests",
+  "status": "planned",
+  "acceptance": [
+    "On NERV-01, an owner-approved capture of the loopback traffic between modules (the signed distributed-contract / Kaji messages) with a packet tool (e.g. tcpdump/Wireshark on lo) while a planted red-team peer replays a captured message and sends one with a broken signature",
+    "The blue team's alerts (F-172-T03, src/attack-alerts.ts) fire for the replay and the bad signature, and the receiver rejects both; the capture and the alert rows are the evidence, recorded in the step (no payload bytes with secrets kept)",
+    "If the wire check finds a gap the unit tests missed, each becomes a B- record"
+  ],
+  "dependsOn": [
+    "F-172-T03"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Captured bytes stay local; only the outcome is recorded.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "The capture runs on NERV-01 and needs the owner's OK (it is a live, on-host step); material scope growth goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "3 h agent",
+    "basis": "Estimated 2026-12-16 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-16",
+    "agentHours": 3
+  },
+  "category": "owner-check",
+  "areas": [
+    "security"
+  ],
+  "prs": [
+    {
+      "pr": 1813,
+      "note": "recorded"
+    }
+  ]
+}

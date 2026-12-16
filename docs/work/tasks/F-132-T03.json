@@ -4,12 +4,13 @@
   "parent": "F-132",
   "title": "GitHub pilot at the prototype stage, its grant and \"Refresh the overview\" from chat",
   "goal": "A GitHub pilot on the roster that owns the two tools, enters at prototype, and answers \"Refresh the overview\" by dispatching the coordinator refresh and reporting the run",
-  "status": "planned",
+  "status": "closed",
   "acceptance": [
     "The roster has a GitHub pilot (domain GitHub workflows, tools github.workflow.dispatch and github.runs.status, stage test by the early promotion in F-132-T01) chosen for GitHub requests like other pilots (F-045)",
     "A dispatch requested in chat is shown as an owner-approved card; after approval the pilot watches the run with github.runs.status and replies with its result and link",
     "Demotion signals (F-025-T04) apply to the pilot like any other",
-    "A test across chat routing, the approval gate and the fake GitHub API: \"Refresh the overview\" ends with one dispatch after approval and none without it"
+    "A test across chat routing, the approval gate and the fake GitHub API: \"Refresh the overview\" ends with one dispatch after approval and none without it",
+    "2026-12-15, closed as superseded on branch queue/as-1215 (owner decision 2026-12-09 in chat, \"superseed\": close F-132 as superseded by the live index): 🚦 coordinator#258 (coordinator:F-033-T06) retired refresh-views.yml (workflow 429602416) and the file dashboard it refreshed; nothing was built under this step."
   ],
   "dependsOn": [
     "F-132-T02"
@@ -36,10 +37,10 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "2 h",
-    "basis": "Estimated 2026-11-26: a roster entry, a grant and a chat route over existing pilots and approvals. Not a measurement. Re-estimated 2026-12-10 from 2.5 h to 2 h by the calibration (node tools/work-items.mjs calibrate: 30 steps closed since 2026-11-26, median actual/baseline 0.75): feature build steps of 1.5–2.5 h such as F-166-T21 (0.5x), F-156-T01 (0.57x), F-170-T07 (0.67x) and F-089-T04 (0.75x) took less.",
-    "reviewed": "2026-12-10",
-    "agentHours": 2,
+    "estimate": "0 remaining (superseded)",
+    "basis": "Estimated 2026-11-26: a roster entry, a grant and a chat route over existing pilots and approvals. Not a measurement. Re-estimated 2026-12-10 from 2.5 h to 2 h by the calibration (node tools/work-items.mjs calibrate: 30 steps closed since 2026-11-26, median actual/baseline 0.75): feature build steps of 1.5–2.5 h such as F-166-T21 (0.5x), F-156-T01 (0.57x), F-170-T07 (0.67x) and F-089-T04 (0.75x) took less. 2026-12-15: superseded by the live index; no actual: nothing was built.",
+    "reviewed": "2026-12-15",
+    "agentHours": 0,
     "baselineAgentHours": 2.5,
     "estimateAgentHours": 2
   },

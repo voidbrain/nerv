@@ -14,10 +14,14 @@ export interface SliceEstimate {
   filamentMeters?: number;
 }
 
+/** F-087-T05: one quarter or half turn about X or Y that puts the chosen face on the plate. */
+export type SliceRotation = { rotateX: 90 | -90 | 180 } | { rotateY: 90 | -90 };
+
 export interface SliceRequest {
   inputPath: string;
   outputPath: string;
   profileName: string;
+  rotation?: SliceRotation;
   slicerBin?: string;
   timeoutMs?: number;
 }
@@ -188,6 +192,8 @@ function planSlice(request: SliceRequest, allowlist: readonly SlicerProfile[]): 
     profile.materialProfile,
     '--export-3mf',
     request.outputPath,
+    ...(request.rotation && 'rotateX' in request.rotation ? ['--rotate-x', String(request.rotation.rotateX)] : []),
+    ...(request.rotation && 'rotateY' in request.rotation ? ['--rotate-y', String(request.rotation.rotateY)] : []),
     request.inputPath,
   ];
   return { profile, bin, args, timeoutMs: request.timeoutMs ?? DEFAULT_TIMEOUT_MS };

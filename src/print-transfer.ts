@@ -96,11 +96,23 @@ function parseRequest(value: unknown): PartSliceRequest | undefined {
     (r.prints as number) > 100
   )
     return undefined;
+  // F-087-T05: the orientation is one rotation the slicer knows, or none.
+  const o = r.orientation as Record<string, unknown> | undefined;
+  const orientation =
+    o === undefined
+      ? undefined
+      : o && typeof o === 'object' && Object.keys(o).length === 1 && [90, -90, 180].includes(o.rotateX as number)
+        ? { rotateX: o.rotateX as 90 | -90 | 180 }
+        : o && typeof o === 'object' && Object.keys(o).length === 1 && [90, -90].includes(o.rotateY as number)
+          ? { rotateY: o.rotateY as 90 | -90 }
+          : null;
+  if (orientation === null) return undefined;
   return {
     version: 1,
     part: { file: part.file, sha256: part.sha256, bytes: part.bytes as number },
     profileName: r.profileName,
     prints: r.prints as number,
+    ...(orientation ? { orientation } : {}),
   };
 }
 

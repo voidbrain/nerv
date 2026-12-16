@@ -6,6 +6,7 @@ import {
   CoordinatorAuthorityError,
   advanceCoordinatorFence,
   assertActiveCoordinator,
+  coordinatorEpochLine,
   isActiveCoordinator,
 } from '../src/coordinator-authority.ts';
 import { COORDINATOR_STATE_SCHEMA } from '../src/coordinator-snapshot.ts';
@@ -332,6 +333,69 @@ describe('F-016-T05: leader epoch in signed registry records and fencing checks 
         assert.throws(
           () => store.tick(new Date(nowMs)),
           (err: unknown) => err instanceof CoordinatorAuthorityError && err.reason === 'coordinator_not_active',
+        );
+      } finally {
+        store.close();
+      }
+    } finally {
+      rmSync(home, { recursive: true, force: true });
+    }
+  });
+
+  it("F-188-T01: doctor and kaji main show this base's coordinator epoch and fence beside the newest epoch in the registry", () => {
+    const home = mkdtempSync(join(tmpdir(), 'nerv-epoch-'));
+    try {
+      const root = generateKeyPairSync('ed25519');
+      const rootPub = root.publicKey.export({ type: 'spki', format: 'der' }).toString('base64');
+      setBase(home, { id: 'NERV-01', name: 'Tokyo' });
+      pinKajiRoot(home, rootPub, true);
+      const store = new Store(join(home, 'nerv.sqlite'), undefined, { home });
+      try {
+        const reg = new Registry(store.db, rootPub);
+        let serial = 0;
+        const add = (body: Omit<Parameters<typeof signRecord>[1], 'serial' | 'issued'>) =>
+          reg.add(signRecord(root.privateKey, { ...body, serial: ++serial, issued: '2026-11-24T10:00:00.000Z' }));
+        add({
+          kind: 'enrol',
+          baseId: 'NERV-01',
+          name: 'NERV-01',
+          publicKey: generateKeyPairSync('ed25519')
+            .publicKey.export({ type: 'spki', format: 'der' })
+            .toString('base64'),
+          address: '127.0.0.1:4320',
+        });
+        add({ kind: 'main', baseId: 'NERV-01', coordinatorEpoch: 2 });
+        // A single host with no coordinator state: doctor names none, kaji main says so.
+        assert.equal((store.doctor() as { coordinator?: unknown }).coordinator, undefined);
+        assert.equal(
+          coordinatorEpochLine(store.coordinatorFencingState(), 2),
+          'This base holds no coordinator state; the newest coordinator epoch in the registry is 2.',
+        );
+
+        store.db.exec(COORDINATOR_STATE_SCHEMA);
+        store.db
+          .prepare(
+            "INSERT INTO coordinator_state(id, coordinator_epoch, coordinator_fence, replication_mode, head_seq, lease_expires_at, state_digest) VALUES (1, 2, 7, 'active', 0, 0, 'd')",
+          )
+          .run();
+        assert.deepEqual((store.doctor() as { coordinator?: unknown }).coordinator, {
+          epoch: 2,
+          fence: 7,
+          mode: 'active',
+          newestSeenEpoch: 2,
+        });
+        assert.equal(
+          coordinatorEpochLine(store.coordinatorFencingState(), 2),
+          "This base's coordinator state: epoch 2, fence 7, active; the newest coordinator epoch in the registry is 2.",
+        );
+
+        // Split brain: the owner moved main on at epoch 3; this base's epoch trails the registry.
+        add({ kind: 'main', baseId: 'NERV-01', coordinatorEpoch: 3 });
+        assert.equal((store.doctor() as { coordinator?: { newestSeenEpoch: number } }).coordinator?.newestSeenEpoch, 3);
+        assert.equal(
+          coordinatorEpochLine(store.coordinatorFencingState(), 3),
+          "This base's coordinator state: epoch 2, fence 7, active; the newest coordinator epoch in the registry is 3. " +
+            'This base trails it: the base at epoch 3 holds the later state, and this one runs no coordinator effects.',
         );
       } finally {
         store.close();

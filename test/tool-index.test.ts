@@ -8,6 +8,7 @@ import { Runtime } from '../src/runtime.ts';
 import { misatoAsk, formatToolDoc, type Step } from '../src/misato.ts';
 import { BUILTIN_TOOL_SUBJECTS, execute, toolDocs, type ReminderBackend } from '../src/executors.ts';
 import { measureMisatoPrompt } from '../src/prompt-samples.ts';
+import { builtinPackRegistry } from '../src/packs.ts';
 import {
   MAX_FREE_SUBJECT_READS,
   TOOL_INDEX_READ,
@@ -234,4 +235,20 @@ test('F-113-T02 join: reading the same subject twice is refused back to the plan
       assert.match(chat.reply!, /empty/);
     },
   );
+});
+
+test('a tool doc that says "as for <tool>" is always offered with that tool (B-420)', () => {
+  // A skill is offered only its own tools, read tools one by one, so a read tool never points to another tool's doc;
+  // other filters keep a name prefix (intent), a subject (the compact index) and a pack together.
+  const packOf = (name: string) => builtinPackRegistry.list().find((m) => m.tools.includes(name))?.id;
+  for (const doc of toolDocs) {
+    for (const [, target] of `${doc.about} ${doc.args}`.matchAll(/as for ([a-z_]+\.[a-z_]+)/g)) {
+      const other = toolDocs.find((t) => t.name === target);
+      assert.ok(other, `${doc.name} refers to ${target}, which is not a tool`);
+      assert.notEqual(doc.effect, 'read', `${doc.name} is a read tool a skill can be offered alone`);
+      assert.equal(doc.subject, other.subject, `${doc.name} and ${target} have different subjects`);
+      assert.equal(doc.name.split('.')[0], target.split('.')[0], `${doc.name} and ${target} have different prefixes`);
+      assert.equal(packOf(doc.name), packOf(target), `${doc.name} and ${target} are in different packs`);
+    }
+  }
 });

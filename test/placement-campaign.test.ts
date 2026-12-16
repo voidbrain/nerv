@@ -128,6 +128,39 @@ test('the placement HTTP routes accept a Misato-sized probe and pass its system 
   }
 });
 
+test("Misato's system message with every tool doc leaves at least 2,000 bytes under the remote limit (B-420)", () => {
+  // Every subject read: the largest system message a remote Misato ask can carry. The margin is room for the next tools.
+  const bytes = Buffer.byteLength(misato().system ?? '', 'utf8');
+  assert.ok(
+    WORKER_MAX_INFER_SYSTEM_BYTES - bytes >= 2_000,
+    `system message is ${bytes} bytes: ${WORKER_MAX_INFER_SYSTEM_BYTES - bytes} under ${WORKER_MAX_INFER_SYSTEM_BYTES}`,
+  );
+});
+
+test("Misato's largest system message, with a clarification, Italian and a persona name, stays 1,250 bytes under the limit (B-420)", () => {
+  // A skill offers only its own read tools, so the largest message is this one, with every tool doc and no skill.
+  // 1,250 is a margin, not a limit (coordinator, 2026-12-15): with #1764, #1770 and #1777 it is 1,355; B-420-T02 stops the growth.
+  const ask = misatoAsk(
+    {
+      request: 'sì, alle 9',
+      history: [],
+      tools: toolDocs,
+      clarification: true,
+      context: [{ request: 'ricordami di annaffiare le piante', reply: 'A che ora?' }],
+      language: 'it',
+      personaName: 'é'.repeat(40), // the longest name a persona config accepts, two bytes a character
+      now: '2031-01-01T10:00:00Z',
+      timeZone: 'Europe/Rome',
+    },
+    'local',
+  );
+  const bytes = Buffer.byteLength(ask.system ?? '', 'utf8');
+  assert.ok(
+    WORKER_MAX_INFER_SYSTEM_BYTES - bytes >= 1_250,
+    `system message is ${bytes} bytes: ${WORKER_MAX_INFER_SYSTEM_BYTES - bytes} under ${WORKER_MAX_INFER_SYSTEM_BYTES}`,
+  );
+});
+
 test('a placement probe total budget covers its input bound and its output, within the orchestration ceiling (B-131)', () => {
   const ask = misato();
   const bytes = Buffer.byteLength(ask.prompt, 'utf8') + Buffer.byteLength(ask.system ?? '', 'utf8');

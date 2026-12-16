@@ -109,6 +109,9 @@ test('native TLS pairing enforces trust, read-only scope, revocation and browser
     const readPath = '/api/inbox/' + (notice as unknown as { id: string }).id + '/read';
     assert.equal((await call(readPath, 'POST')).status, 401);
     assert.equal((await call(readPath, 'POST', token)).status, 403);
+    // F-004-T11 review: answering an inbox question is a write too: refused for a read-only native peer.
+    const answerPath = '/api/inbox/' + (notice as unknown as { id: string }).id + '/answer';
+    assert.equal((await call(answerPath, 'POST', token, { answer: { result: 'pass', note: null } })).status, 403);
     assert.equal(
       store.inbox().every((d) => (d as { read_at: unknown }).read_at === null),
       true,

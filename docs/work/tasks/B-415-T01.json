@@ -4,13 +4,15 @@
   "parent": "B-415",
   "title": "Reproduce the Windows timeout under load, then fix why start-up takes 10 s per step",
   "goal": "Reproduce the Windows timeout under load, then fix why start-up takes 10 s per step",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "The test passes repeatedly under load; each start-up step is measured, and the limit is raised only with the measured reason"
   ],
   "dependsOn": [],
   "resources": [
-    "AGENTS.md"
+    "src/store.ts",
+    "test/startup-commits.test.ts",
+    "docs/work/records/B-415.md"
   ],
   "capabilities": [
     "bounded-edit"
@@ -30,7 +32,12 @@
     "agentHours": 1
   },
   "category": "code",
-  "prs": [],
+  "prs": [
+    {
+      "pr": 1787,
+      "note": "recorded"
+    }
+  ],
   "areas": [
     "ci-and-tests"
   ]

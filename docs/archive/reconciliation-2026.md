@@ -1041,6 +1041,9 @@ Merge train #1756: #1741, #1749, merged together from main and tested by one CI 
 
 Merge train #1759: #1746, #1753, #1750, #1751, merged together from main and tested by one CI run; each PR keeps its own merge commit and its own record names.
 
+## 2026-12-15 — 🦺 Harness 14.6.1 reconcile (#1805)
+
+14.5.3 → 14.6.1 (B-188 work-items buffer, B-189 note fragments and style guide entries, B-191 lander gate jobs, F-148 parallel-work split). Copied from the tag: check-backlog, check-freshness, merge-when-green, new, reconcile-draft, work-items, parallel-work and procedures; new copied page docs/agents/parallel-work-tasks.md. Fork tools/check-pr-record.mjs merged to base 14.6.1: NERV's places (records .md and .json, the reconciliation log) kept, the template's note fragments added. Template diffs carried into AGENTS (style guide line), BACKLOG-RULES, backlog/records and STYLE-GUIDE (## Components with the `<!-- style-entries -->` line). `.harness.json` `lander.gateJobs: ["validate"]` (validate becomes the gate job with #1788). Existing ## Notes are not migrated (14.6.0: nothing to migrate). NERV's readers of record notes (task panel, step recap next action) read the Coordinator's record_document, which serves the raw record file without fragments: recorded as B-425.
 ## 2026-12-15 — merge train #1789
 
 Merge train #1789: #1762, #1772, #1769, #1736, merged together from main and tested by one CI run; each PR keeps its own merge commit and its own record names.
@@ -1048,3 +1051,30 @@ Merge train #1789: #1762, #1772, #1769, #1736, merged together from main and tes
 ## 2026-12-15 — merge train #1814
 
 Merge train #1814: #1784, #1775, #1788, #1793, merged together from main and tested by one CI run; each PR keeps its own merge commit and its own record names.
+
+## 2026-12-15 — merge train #1815
+
+Merge train #1815: #1813, #1810, #1807, #1804, merged together from main and tested by one CI run; each PR keeps its own merge commit and its own record names.
+
+## 2026-12-16 — B-420-T01 before its record
+
+PR [#1790](https://github.com/voidbrain/nerv/pull/1790) implements B-420-T01 (Misato's system message headroom). Record B-420 is opened by #1764, which lands after this PR, so the PR is named here; whoever lands #1764 marks B-420-T01 implemented and names #1790 in it.
+## 2026-12-16 — merge train #1816
+
+Merge train #1816: #1803, #1802, #1795, #1794, #1791, merged together from main and tested by one CI run; each PR keeps its own merge commit and its own record names.
+
+## 2026-12-16 — merge train #1817
+
+Merge train #1817: #1776, #1771, #1785, #1783, merged together from main and tested by one CI run; each PR keeps its own merge commit and its own record names.
+
+## 2026-12-16 — merge train #1818
+
+Merge train #1818: #1811, #1808, #1798, #1787, #1796, merged together from main and tested by one CI run; each PR keeps its own merge commit and its own record names.
+
+## 2026-12-16 — merge train #1819
+
+Merge train #1819: #1792, #1790, #1758, #1761, #1763, merged together from main and tested by one CI run; each PR keeps its own merge commit and its own record names.
+
+## 2026-12-16 — merge train #1820
+
+Merge train #1820: #1805, #1812, #1799, #1797, #1782, merged together from main and tested by one CI run; each PR keeps its own merge commit and its own record names.

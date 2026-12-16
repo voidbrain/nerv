@@ -36,14 +36,14 @@ const WORDS: Record<
 > = {
   en: {
     down: (main, since, minutes) =>
-      `⚠️ The main base ${main} has not answered since ${since} (${minutes}). What it sends, reminders and cards, waits until it is back; you will hear here when it answers again.`,
+      `⚠️ The main base ${main} has not answered since ${since} (${minutes}). What it sends, reminders and cards, waits until it is back, and Grover and FPVBuddy alerts are not being delivered while it is silent. You will hear here when it answers again.`,
     back: (main, minutes) => `✅ The main base ${main} answers again, after ${minutes} of silence.`,
     night: (main, from, to, minutes) =>
       `🌙 During the night the main base ${main} did not answer from ${from} to ${to} (${minutes}); it answers again.`,
   },
   it: {
     down: (main, since, minutes) =>
-      `⚠️ La base principale ${main} non risponde dalle ${since} (${minutes}). Quello che invia, promemoria e schede, aspetta finché non torna; qui saprai quando risponde di nuovo.`,
+      `⚠️ La base principale ${main} non risponde dalle ${since} (${minutes}). Quello che invia, promemoria e schede, aspetta finché non torna. Gli avvisi di Grover e FPVBuddy non vengono consegnati finché tace. Qui saprai quando risponde di nuovo.`,
     back: (main, minutes) => `✅ La base principale ${main} risponde di nuovo, dopo ${minutes} di silenzio.`,
     night: (main, from, to, minutes) =>
       `🌙 Stanotte la base principale ${main} non ha risposto dalle ${from} alle ${to} (${minutes}); ora risponde di nuovo.`,
