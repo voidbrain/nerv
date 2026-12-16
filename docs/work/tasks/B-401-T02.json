@@ -4,9 +4,10 @@
   "parent": "B-401",
   "title": "Failing test, then the dashboard's latest brief skips owner notices",
   "goal": "Failing test, then the dashboard's latest brief skips owner notices",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
-    "A committed test that fails first: with a daily brief and a later Runtime.notice, the dashboard's latest brief (dashboardHistory, src/store-inbox.ts) is the daily brief, not the notice; then the fix"
+    "A committed test that fails first: with a daily brief and a later Runtime.notice, the dashboard's latest brief (dashboardHistory, src/store-inbox.ts) is the daily brief, not the notice; then the fix",
+    "2026-12-16, closed (closing sweep, lane SWEEP-NERV): #1763's first attempt: validate cancelled at its time limit (run 49604874563, no test failed; B-416); rerun green; test/brief-notice-checkpoint.test.ts runs in npm test"
   ],
   "dependsOn": [],
   "resources": [
@@ -27,7 +28,7 @@
     "estimate": "1 h agent",
     "basis": "Estimated 2026-12-15 at agent speed. Not a measurement.",
     "reviewed": "2026-12-15",
-    "agentHours": 1
+    "agentHours": 0
   },
   "category": "code",
   "prs": [

@@ -4,10 +4,11 @@
   "parent": "B-383",
   "title": "On timeout a claude-sdk job keeps its work: committed or named in the job's detail, with the timeout and the cost shown",
   "goal": "On timeout a claude-sdk job keeps its work: committed or named in the job's detail, with the timeout and the cost shown",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Test with a fake SDK that edits then hangs: on timeout the runner commits the work in progress on the job branch (or keeps the worktree and says so), and the job detail names the worktree and branch, the timeout and the counted cost; the counted cost is recorded beside the reservation, so a timed-out job's real spend is known; the timeout and the per-job cost are shown in the job view",
-    "2026-12-15 (Queue RED, #1654): Windows CI failed in test/coding-job-timeout.test.ts: the test's fake agent could not overwrite the worktree's .git file, which Git for Windows hides (EPERM); the test now removes it first. Merged main."
+    "2026-12-15 (Queue RED, #1654): Windows CI failed in test/coding-job-timeout.test.ts: the test's fake agent could not overwrite the worktree's .git file, which Git for Windows hides (EPERM); the test now removes it first. Merged main.",
+    "2026-12-16, closed (closing sweep, lane SWEEP-NERV): #1654, CI green on its first attempt (after the recorded Windows test fix); test/coding-job-timeout.test.ts runs in npm test"
   ],
   "dependsOn": [],
   "resources": [
@@ -28,7 +29,7 @@
     "estimate": "3 h agent",
     "basis": "Estimated 2026-12-14 at agent speed. Not a measurement.",
     "reviewed": "2026-12-14",
-    "agentHours": 3
+    "agentHours": 0
   },
   "category": "code",
   "prs": [

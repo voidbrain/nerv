@@ -4,11 +4,12 @@
   "parent": "F-159",
   "title": "Register Blueprints' MCP server and its read tools in the planner",
   "goal": "Blueprints is one more MCP module: NERV lists it, the planner is offered its read tools under read grants, and its switch turns it off and on like Grover",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Owner 2026-12-10 in chat: \"blueprints all yes\", yes to Q0 of the Blueprints evaluation (coordinator docs/ideas/blueprints.md, \"Evaluation (F-027-T05, 2026-12-10)\"): \"Create Blueprints now, starting with the data and the read tools\"",
     "Serves blueprints:F-002-T01 (blueprint_lookup, part_file) and blueprints:F-002-T02 (bom_check): the server is registered with nerv tools add, its read tools are Green read grants offered to the planner, its write tools (upload, unlink) are never granted as reads",
-    "nerv modules lists Blueprints with on or off, reachable and its tool count; a test with a fake Blueprints MCP server lists, grants and calls a read tool, and an unreachable server is reported"
+    "nerv modules lists Blueprints with on or off, reachable and its tool count; a test with a fake Blueprints MCP server lists, grants and calls a read tool, and an unreachable server is reported",
+    "2026-12-16, closed (closing sweep, lane SWEEP-NERV): #1819 merged, CI green on the first attempt (flake history read 2026-12-16); its tests on main run in CI: test/blueprints-module.test.ts, test/orchestration-store.test.ts, test/fixtures/fake-blueprints-mcp.mjs"
   ],
   "dependsOn": [],
   "resources": [
@@ -34,7 +35,7 @@
     "estimate": "1 h agent",
     "basis": "Estimated 2026-12-10 in the F-027-T05 evaluation; not a measurement.",
     "reviewed": "2026-12-10",
-    "agentHours": 1,
+    "agentHours": 0,
     "baselineAgentHours": 1,
     "estimateAgentHours": 1
   },

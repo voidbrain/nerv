@@ -1,9 +1,0 @@
-{
-  "version": 1,
-  "id": "F-190",
-  "kind": "feature",
-  "title": "Records as JSON and prose: NERV reads them and migrates its own",
-  "priority": "P2",
-  "opened": "2026-12-09",
-  "reviewed": "2026-12-09"
-}

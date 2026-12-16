@@ -4,9 +4,10 @@
   "parent": "B-393",
   "title": "Read the newest Bricks release beside the projects and each project's template release",
   "goal": "Read the newest Bricks release beside the projects and each project's template release",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
-    "The same test passes: every project carries latestBricks and latestHarness through the real tools process"
+    "The same test passes: every project carries latestBricks and latestHarness through the real tools process",
+    "2026-12-16, closed (closing sweep, lane SWEEP-NERV): #1673, CI green on its first attempt; the latestBricks and latestHarness test runs in npm test through the real tools process"
   ],
   "dependsOn": [],
   "resources": [
@@ -27,7 +28,7 @@
     "estimate": "0.25 h agent",
     "basis": "Estimated 2026-12-14 at agent speed. Not a measurement.",
     "reviewed": "2026-12-14",
-    "agentHours": 0.25
+    "agentHours": 0
   },
   "category": "code",
   "prs": [
