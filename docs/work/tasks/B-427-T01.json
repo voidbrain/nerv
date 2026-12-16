@@ -36,6 +36,10 @@
     {
       "pr": 1857,
       "note": "queue B job PR"
+    },
+    {
+      "pr": 1870,
+      "note": "derived closing 2026-12-17"
     }
   ],
   "areas": [

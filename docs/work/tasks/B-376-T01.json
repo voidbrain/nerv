@@ -35,6 +35,10 @@
     {
       "pr": 1661,
       "note": "fix: push and gh pr create run in the repository's checkout, never the job's worktree"
+    },
+    {
+      "pr": 1870,
+      "note": "derived closing 2026-12-17"
     }
   ],
   "areas": [
