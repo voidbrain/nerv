@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "id": "F-238-T04",
+  "parent": "F-238",
+  "title": "Landing panel: per repository, open PRs, checks, landers running, and what is stuck and why",
+  "goal": "Landing panel: per repository, open PRs, checks, landers running, and what is stuck and why",
+  "status": "planned",
+  "acceptance": [
+    "After F-238-T01 and B-368-T02 (landers write NERV's landings). A failing browser test first: one panel lists per repository the open PRs with draft, checks done of total, review, conflict and train, the landers running, and each stuck PR's reason in plain words; en and it, axe, 390 and 1440 px"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "3 h agent",
+    "basis": "Estimated 2026-12-16 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-16",
+    "agentHours": 3
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 1871,
+      "note": "recorded"
+    }
+  ],
+  "areas": [
+    "workshop-and-planning"
+  ]
+}
