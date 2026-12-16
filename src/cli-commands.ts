@@ -102,6 +102,7 @@ import {
   setLanguage,
   setting,
   setEvaJobUser,
+  updateConfig,
 } from './config.ts';
 import { STAGES, addPilot, describePilots, setPilotFlag, updatePilot, type EvaClass, type Stage } from './pilots.ts';
 import { DEFAULT_UPDATE_SCHEDULE, defaultAutoUpdatePolicy } from './update-policy.ts';
@@ -128,15 +129,8 @@ import { builtinToolDescriptors } from './executors.ts';
 
 import { cloudBudgetLine, monthStart, type CloudSpend } from './cloud-budget.ts';
 import { cloudCategoriesReport } from './cloud-privacy.ts';
-import {
-  detectOllama,
-  modelsReport,
-  ollamaUrlOf,
-  parseRoleSet,
-  planModels,
-  writeModels,
-  type ModelChange,
-} from './model-setup.ts';
+import { detectOllama, modelsReport, ollamaUrlOf, parseRoleSet, planModels, type ModelChange } from './model-setup.ts';
+import { writeModels } from './model-setup-store.ts';
 import { runPilotChoice } from './pilot-choice-cli.ts';
 
 export interface CliCommandContext {
@@ -808,12 +802,7 @@ export async function tryRunCliCommand(
             `Several chats sent /start; choose one: ${chats.map((c) => `telegram link ${c.chatId} (${c.name})`).join(' | ')}`,
           );
         }
-        const path = join(home, 'config.json');
-        const current = existsSync(path) ? (JSON.parse(readFileSync(path, 'utf8')) as Record<string, unknown>) : {};
-        writeFileSync(path, JSON.stringify({ ...current, telegram: { chatId: pick.chatId } }, null, 2) + '\n', {
-          mode: 0o600,
-        });
-        chmodSync(path, 0o600);
+        updateConfig(home, (current) => ({ ...current, telegram: { chatId: pick.chatId } }), {});
         readConfig(home);
         console.log(`Aoba linked to ${pick.name} (chat ${pick.chatId}). Restart the service to start it.`);
       }

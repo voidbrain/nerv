@@ -366,6 +366,7 @@
         "test/card-ids.browser.mjs",
         "test/mobile-viewport.browser.mjs",
         "test/running-agents.browser.mjs",
+        "test/workshop-project-filter.browser.mjs",
         "test/workshop-summary-findings.browser.mjs",
         "test/workshop-summary-launch.browser.mjs",
         "test/workshop-summary-result.browser.mjs",

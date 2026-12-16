@@ -6,14 +6,8 @@ import { readConfig, readModelKey } from './config.ts';
 import { parsePrices, type Price } from './model-usage.ts';
 import { MODEL_TIMEOUT_MS, type Ask, type Reply, type RouteName } from './model.ts';
 import { buildModelCatalogue, type ModelCatalogue } from './model-catalogue.ts';
-import {
-  detectOllama,
-  ollamaUrlOf,
-  planModels,
-  writeModels,
-  type ModelChange,
-  type ModelSetup,
-} from './model-setup.ts';
+import { detectOllama, ollamaUrlOf, planModels, type ModelChange, type ModelSetup } from './model-setup.ts';
+import { writeModels } from './model-setup-store.ts';
 import type { ProcessClient } from './process-client.ts';
 import type { McpHealth } from './runtime-tools.ts';
 import { FAILURES_FILE, failingReasons } from './failure-tracker.ts';

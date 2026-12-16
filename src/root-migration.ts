@@ -18,7 +18,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createServer } from 'node:net';
 import { DatabaseSync } from 'node:sqlite';
-import { databasePath, readConfig } from './config.ts';
+import { databasePath, readConfig, withConfigLock } from './config.ts';
 import {
   canonical,
   Registry,
@@ -640,7 +640,8 @@ export async function applyRootMigration(value: unknown, options: RootApplyOptio
         null,
         2,
       ) + '\n';
-    replace(join(plan.home, 'config.json'), next, plan.configHash, hash(next));
+    // B-422-T01: under the lock every config.json save takes, so none is lost between the hash check and the rename.
+    withConfigLock(plan.home, () => replace(join(plan.home, 'config.json'), next, plan.configHash, hash(next)));
     progress('config');
     options.onPhase?.('config');
     if (
