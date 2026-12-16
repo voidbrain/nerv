@@ -4,11 +4,12 @@
   "parent": "F-191",
   "title": "An approved push records its head: coding.push_pr and NERV's queue jobs keep the SHA they pushed",
   "goal": "An approved push records its head: coding.push_pr and NERV's queue jobs keep the SHA they pushed",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Found 2026-12-15 (Queue W2, F-191-T11 skipped): coding.push_pr returns {branch, remote, prUrl} and a queue job's PR is known only by its coding/<jobId> branch, so automatic landing cannot bind to the head the owner approved. coding.push_pr's result and each NERV queue job's PR record the pushed head SHA (the Ledger keeps it with the action), so F-191-T11 lands only that head (--expect); tests committed failing first",
     "2026-12-15 (Queue NF, branch queue/nf-1215): implemented. pushBranchAndOpenPr reads the branch's head, pushes exactly that SHA (<sha>:refs/heads/<branch>) and returns it as head beside branch, remote and prUrl; coding.push_pr's action.done event in the Ledger keeps it. NERV's queue (coding) jobs push only through this card, so their PR's head is the same record. Test: test/coding-job.test.ts (F-084-T03 and F-091-T01 expectations gain head: requirement changed)",
-    "2026-12-15 (#1736 review fix, branch queue/nf-1215): the push is bound to the card: coding.push_pr's args carry head (the SHA the diffSummary describes: the auto card reads it with the stat in the repository's checkout, the job view's Open PR with its diff, the harness card from its branch); the executor requires a 40-character SHA, refuses with a plain message when the branch moved past it (nothing pushed; the job view opens a new card for the newer commits, since F-224's one-card-per-branch rule is unchanged) and pushes <sha>:refs/heads/<branch> without -u (no upstream with a SHA source). NERV's own record PRs (solution-order-job) pass the commit they just made. Tests: test/coding-job.test.ts (\"F-191-T19 an approved push is bound to the commit on its card\"), coding-job-pr-proposal and coding-job-view; planner pack rebuilt for the new argument"
+    "2026-12-15 (#1736 review fix, branch queue/nf-1215): the push is bound to the card: coding.push_pr's args carry head (the SHA the diffSummary describes: the auto card reads it with the stat in the repository's checkout, the job view's Open PR with its diff, the harness card from its branch); the executor requires a 40-character SHA, refuses with a plain message when the branch moved past it (nothing pushed; the job view opens a new card for the newer commits, since F-224's one-card-per-branch rule is unchanged) and pushes <sha>:refs/heads/<branch> without -u (no upstream with a SHA source). NERV's own record PRs (solution-order-job) pass the commit they just made. Tests: test/coding-job.test.ts (\"F-191-T19 an approved push is bound to the commit on its card\"), coding-job-pr-proposal and coding-job-view; planner pack rebuilt for the new argument",
+    "2026-12-16, closed (closing sweep, lane SWEEP-NERV): #1789 merged, CI green on the first attempt (flake history read 2026-12-16); its tests on main run in CI: test/external-readers.test.ts, test/coding-job.test.ts, test/blueprint-print.test.ts and 2 more"
   ],
   "dependsOn": [],
   "resources": [
@@ -34,7 +35,7 @@
     "estimate": "1 h agent",
     "basis": "Estimated 2026-12-15 at agent speed. Not a measurement.",
     "reviewed": "2026-12-15",
-    "agentHours": 1
+    "agentHours": 0
   },
   "category": "code",
   "prs": [

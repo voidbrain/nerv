@@ -4,9 +4,10 @@
   "parent": "B-380",
   "title": "Settle tools/verification.mjs: carry the B-155-T03 JSDoc into the template, or mark the file forked",
   "goal": "Settle tools/verification.mjs: carry the B-155-T03 JSDoc into the template, or mark the file forked",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
-    "check-harness --strict matches the template: the JSDoc NERV added to the copied tools/verification.mjs (B-155-T03) is either released in 🦺 Harness core/tools/verification.mjs or the file moves to forked with its base"
+    "check-harness --strict matches the template: the JSDoc NERV added to the copied tools/verification.mjs (B-155-T03) is either released in 🦺 Harness core/tools/verification.mjs or the file moves to forked with its base",
+    "2026-12-16, closed (closing sweep, lane SWEEP-NERV): #1760, CI green on its first attempt: tools/verification.mjs matches 🦺 Harness v14.5.3 (6f612d69d), the JSDoc upstreamed in harness#527"
   ],
   "dependsOn": [],
   "resources": [
@@ -27,7 +28,7 @@
     "estimate": "0.5 h agent",
     "basis": "Estimated 2026-12-14 at agent speed. Not a measurement.",
     "reviewed": "2026-12-14",
-    "agentHours": 0.5
+    "agentHours": 0
   },
   "category": "code",
   "prs": [

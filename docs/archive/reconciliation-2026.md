@@ -1091,6 +1091,9 @@ Merge train #1822: #1764, #1766, merged together from main and tested by one CI 
 
 Merge train #1823: #1662, #1768, #1774, #1779, #1780, merged together from main and tested by one CI run; each PR keeps its own merge commit and its own record names.
 
+## 2026-12-16 — 🦺 Harness 14.8.1 reconcile (#1830)
+
+14.6.1 → 14.8.1 (F-149-T02 newer PR push cancels the older run, F-150-T01 new.mjs record numbers from the live index, B-192-T01 lander gate rerun, B-195-T01 one bad note fragment fails only its record). Copied from the tag: merge-when-green, new, work-items, docs/backlog/records.md; new adapted page docs/backlog/records-json.md (in `adapted` and the maintenance inputs); docs/agents/parallel-work-tasks.md re-copied (already `copied`). tools/solution.mjs and tools/backlog-index.mjs are the Coordinator's, not in NERV. ci.yml takes 14.7.0's concurrency (a run-id group outside PRs, cancel only on a PR); test/verification-policy.test.mjs's B-156 and trigger tests changed on purpose for it. No `liveIndex` key yet. Maintenance review recorded (inputs changed by template copies only). No review: check-harness --strict matched v14.8.1 for the copied files; ci.yml and the test are project files, a few lines.
 ## 2026-12-16 — merge train #1833
 
 Merge train #1833: #1824, #1826, merged together from main and tested by one CI run; each PR keeps its own merge commit and its own record names.
@@ -1098,3 +1101,7 @@ Merge train #1833: #1824, #1826, merged together from main and tested by one CI 
 ## 2026-12-16 — merge train #1838
 
 Merge train #1838: #1661, #1829, merged together from main and tested by one CI run; each PR keeps its own merge commit and its own record names.
+
+## 2026-12-16 — merge train #1844
+
+Merge train #1844: #1834, #1837, #1831, #1830, #1800, merged together from main and tested by one CI run; each PR keeps its own merge commit and its own record names.

@@ -18,7 +18,7 @@ import { Language } from './language.ts';
  * F-185-T10: + Queue, a 🧱 Bricks bx-dialog form that adds a queue with its runner, model (a pick list: the one that
  * runner used last, else its default), when it starts (now, or a day and time) and its length (without end, a number
  * of steps, or until a time). Kept in the shared forecast settings, so the river and the Timeline follow at once; a
- * plan until 𖣂 NERV:F-185-T04 starts agents, and the line says so.
+ * plan until 𖣂 NERV:F-185-T04 starts agents, and the line says so. F-185-T26: the steps it runs first, if any.
  */
 @Component({
   selector: 'nerv-queue-form',
@@ -68,6 +68,10 @@ import { Language } from './language.ts';
             </bx-form-field>
           </div>
         }
+        <!-- The steps it runs first, then the Workshop order. -->
+        <bx-form-field [label]="t().qfFirst">
+          <bx-input data-testid="qf-first" [(value)]="first" />
+        </bx-form-field>
         <p class="qf-error" data-testid="qf-error" role="alert">{{ error() }}</p>
         <bx-button type="submit" size="sm" data-testid="qf-save">{{ t().qfSave }}</bx-button>
       </form>
@@ -124,6 +128,7 @@ export class QueueForm {
   protected readonly steps = signal('10');
   protected readonly untilDay = signal('');
   protected readonly untilTime = signal('07:00');
+  protected readonly first = signal('');
 
   protected readonly runners: SelectOption[] = RUNNERS.map((r) => ({ value: r, label: r }));
   protected readonly models = computed<SelectOption[]>(() =>
@@ -147,6 +152,7 @@ export class QueueForm {
     this.error.set('');
     this.day.set(this.today());
     this.untilDay.set(this.today());
+    this.first.set('');
     this.model.set(modelChoice(this.runner(), this.runs()));
     this.open.set(true);
   }
@@ -169,6 +175,10 @@ export class QueueForm {
     };
     if (this.length() === 'steps') run['until'] = { steps: Number(this.steps()) };
     if (this.length() === 'until') run['until'] = { at: this.at(this.untilDay(), this.untilTime()) };
+    const first = this.first()
+      .split(/[\s,]+/)
+      .filter(Boolean);
+    if (first.length) run['steps'] = first;
     try {
       const [checked] = parseQueueRuns([run]);
       this.store.keep(addRun(this.store.saved(), checked!));

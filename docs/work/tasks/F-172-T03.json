@@ -4,11 +4,12 @@
   "parent": "F-172",
   "title": "Blue team: alert on attack signals",
   "goal": "An attack attempt reaches the owner, not only a log",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "A failed Kaji signature, a refused local request and a detected planted instruction each raise one rate-limited owner alert through the existing delivery path",
     "A test across the detector and the delivery (the join)",
-    "2026-12-14, implemented: src/attack-alerts.ts raises one inbox alert per signal an hour per process and counts what it held back; details are printable ASCII, bounded, and a planted-instruction alert names only the tool and sortie, never the content. Signals: the API listener's 415 (a non-JSON POST to an unauthenticated route, a browser simple request) and a browser Origin on the native listener; the Kaji listener's unsigned, bad-signature and replayed messages (clock drift, unknown or revoked bases, root rotation and a full replay cache are faults, not attacks); results of browser.click, desktop.replay, gmail.search and gmail.read whose text carries instruction-override phrasing in English or Italian (whitespace folded, so line breaks do not hide it). A failing alert never breaks the action it was raised in. Tests, failing first, each across detector and inbox: test/attack-alerts.test.ts. Review: fresh-context design-reviewer, no blockers; its should-fixes done; the worker channel's signature check and B-287's 421 are F-172-T05. Not verified: alerts on the running service."
+    "2026-12-14, implemented: src/attack-alerts.ts raises one inbox alert per signal an hour per process and counts what it held back; details are printable ASCII, bounded, and a planted-instruction alert names only the tool and sortie, never the content. Signals: the API listener's 415 (a non-JSON POST to an unauthenticated route, a browser simple request) and a browser Origin on the native listener; the Kaji listener's unsigned, bad-signature and replayed messages (clock drift, unknown or revoked bases, root rotation and a full replay cache are faults, not attacks); results of browser.click, desktop.replay, gmail.search and gmail.read whose text carries instruction-override phrasing in English or Italian (whitespace folded, so line breaks do not hide it). A failing alert never breaks the action it was raised in. Tests, failing first, each across detector and inbox: test/attack-alerts.test.ts. Review: fresh-context design-reviewer, no blockers; its should-fixes done; the worker channel's signature check and B-287's 421 are F-172-T05. Not verified: alerts on the running service.",
+    "2026-12-16, closed (closing sweep, lane SWEEP-NERV): #1716 merged, CI green on the first attempt (flake history read 2026-12-16); its tests on main run in CI: test/attack-alerts.test.ts"
   ],
   "dependsOn": [
     "F-172-T02"
@@ -36,7 +37,7 @@
     "estimate": "1.5 h",
     "basis": "Estimated 2026-12-03 at agent speed. Not a measurement. Re-estimated 2026-12-10 from 2 h to 1.5 h by the calibration (node tools/work-items.mjs calibrate: 30 steps closed since 2026-11-26, median actual/baseline 0.75): feature build steps of 1.5–2.5 h such as F-166-T21 (0.5x), F-156-T01 (0.57x), F-170-T07 (0.67x) and F-089-T04 (0.75x) took less.",
     "reviewed": "2026-12-10",
-    "agentHours": 1.5,
+    "agentHours": 0,
     "baselineAgentHours": 2,
     "estimateAgentHours": 1.5
   },

@@ -6,7 +6,8 @@
   "goal": "Failing layout test, then gutter lines set apart from the rows",
   "status": "implemented",
   "acceptance": [
-    "B-397-T01: a layout test committed failing first keeps every gutter lane clearly apart from the rows' edge; a real screenshot shows lines, not borders"
+    "B-397-T01: a layout test committed failing first keeps every gutter lane clearly apart from the rows' edge; a real screenshot shows lines, not borders",
+    "2026-12-16, kept implemented (closing sweep, lane SWEEP-NERV): needs a visual check (against the mock or screenshots on a running build), not done in this sweep"
   ],
   "dependsOn": [],
   "resources": [

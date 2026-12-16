@@ -4,13 +4,14 @@
   "parent": "F-155",
   "title": "Italian cases per pilot and a re-run rule",
   "goal": "Italian and English cases for each pilot pack and a rule that a new local model or a new cloud model re-runs the selector",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Italian cases added next to the English ones, invented data",
     "A changed model or pack hash marks the old choice stale and asks the owner",
     "Implemented 2026-12-02 (tests first): the nerv-planner pack 1.3.0 -> 1.4.0 adds the coding-pilot scenario `coding-job-ask-it` and `coding-job-ask-en` (an agency-subject turn where the coding job's repository is unnamed, so the planner must ask; the coding job tool is offered in the prompt; invented neutral data). Pending cases this change makes (listed for check:gauntlet-runs): nerv-planner/coding-job-ask-it and nerv-planner/coding-job-ask-en, rerunning needs the owner-approved campaign. The release-pinned pilot packs (coding, tool-use, cad-3d, embedded, multi-step-agent) are English-only in the pinned Gauntlet release and their Italian cases are upstream gauntlet-protocol work, not editable from this repository.",
     "The stale rule is pure: `pilotChoiceStaleness` in src/pilot-model-choice.ts marks an applied choice stale and asks the owner to re-confirm it when the chosen model gains a newer ledger run, the pack runs on a different version than the choice was graded on, the model left the candidate list, or a candidate appears the selector never ranked (a new local model or a new priced cloud model). Nothing is applied yet, so no choices exist to compare: when the confirmed table is stored, the proposal CLI prints these staleness lines under the table.",
-    "2026-12-06, kept implemented (verify sweep): needs the owner's check"
+    "2026-12-06, kept implemented (verify sweep): needs the owner's check",
+    "2026-12-16, closed (closing sweep, lane SWEEP-NERV): #926 CI green on its first attempt; the Italian cases and pilotChoiceStaleness (src/pilot-model-choice.ts) are tested in npm test; \"asks the owner\" is the behaviour under test, not an owner check"
   ],
   "dependsOn": [
     "F-155-T01"
@@ -42,7 +43,7 @@
     "estimate": "1 h",
     "basis": "Estimated 2026-11-27 from the code paths read for this plan. Not a measurement.",
     "reviewed": "2026-11-27",
-    "agentHours": 1,
+    "agentHours": 0,
     "baselineAgentHours": 1,
     "estimateAgentHours": 1
   },
