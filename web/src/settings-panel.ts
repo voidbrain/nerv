@@ -4,6 +4,8 @@ import {
   deviceLine,
   pairingRefusal,
   pairingView,
+  commonWrite,
+  settingSources,
   settingsModel,
   settingsWrites,
   type SettingsDraft,
@@ -78,6 +80,12 @@ type Note = {
             </span>
           </div>
           <p class="meta">{{ t().stTimeZone }} {{ draft().timeZone }}</p>
+          @if (sources()) {
+            <p class="meta" data-testid="st-sources">{{ sources() }}</p>
+          }
+          @if (isMain()) {
+            <label><input type="checkbox" data-testid="st-every-base" [checked]="everyBase()" [disabled]="busy()" (change)="everyBase.set($any($event.target).checked)" /> {{ t().stEveryBase }}</label>
+          }
           <p class="actions">
             <button type="submit" class="open" data-testid="st-save" [disabled]="busy()">
               {{ busy() ? t().stApplying : t().stSave }}
@@ -322,6 +330,11 @@ export class SettingsPanel {
 
   private readonly policy = signal<unknown>(null);
   private readonly schedule = signal<unknown>(null);
+  /** F-110-T05: GET /api/settings/common; null on a base that is not on the Kaji line. */
+  private readonly common = signal<unknown>(null);
+  protected readonly sources = computed(() => settingSources(this.common(), this.language.lang()));
+  protected readonly isMain = computed(() => (this.common() as { main?: unknown } | null)?.main === true);
+  protected readonly everyBase = signal(false);
   private readonly edited = signal<SettingsDraft | null>(null);
   protected readonly draft = computed(() => this.edited() ?? settingsModel(this.policy(), this.schedule()));
   protected readonly dirty = computed(() => this.edited() !== null);
@@ -358,12 +371,14 @@ export class SettingsPanel {
   }
 
   private async load(): Promise<void> {
-    const [policy, schedule] = await Promise.all([
+    const [policy, schedule, common] = await Promise.all([
       this.session.request('update/policy').catch(() => null),
       this.session.request('settings/schedule').catch(() => null),
+      this.session.request('settings/common').catch(() => null),
     ]);
     this.policy.set(policy);
     this.schedule.set(schedule);
+    this.common.set(common);
   }
 
   /** The form's values as typed: the draft follows every change until Apply saves it. */
@@ -391,6 +406,10 @@ export class SettingsPanel {
     this.busy.set(true);
     this.saveNote.set(null);
     try {
+      // F-110-T05: on the main base, "every base" saves the schedule and brief as common values first, so the writes
+      // below match what is now in force and pin no override here.
+      if (this.isMain() && this.everyBase())
+        await this.session.request('settings/common', { method: 'PUT', body: JSON.stringify(commonWrite(writes)) });
       const r = (await this.session.request('update/policy', {
         method: 'POST',
         body: JSON.stringify(writes.policy),
@@ -404,6 +423,7 @@ export class SettingsPanel {
       };
       this.policy.set({ ...(this.policy() as object), policy: r.policy });
       this.schedule.set({ brief: ss.brief, timeZone: ss.timeZone });
+      this.common.set(await this.session.request('settings/common').catch(() => null));
       this.edited.set(null);
       this.saveNote.set({ tone: 'ok', key: 'stSaved' });
     } catch (e) {

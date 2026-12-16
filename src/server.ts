@@ -1,3 +1,4 @@
+import { CommonSettingsRefused } from './common-settings.ts';
 import { explainActionFailure } from './action-failure.ts';
 import { SessionBook } from './session-book.ts';
 import { DEVICE_IDLE_MS, DeviceBook, deviceName, PairingCodes, QR_PAIRING_CODE_TTL_MS } from './device-book.ts';
@@ -1561,6 +1562,21 @@ export function makeServer(
           reply(200, { ok: true, ...schedule });
         } catch (e) {
           reply(400, { error: (e as Error).message });
+        }
+      } else if (req.method === 'GET' && path === '/api/settings/common') {
+        // F-110-T05: null on a base that is not on the Kaji line.
+        reply(200, (await store.commonSettings?.()) ?? null);
+      } else if (req.method === 'PUT' && path === '/api/settings/common') {
+        if (!store.setCommonSettings) {
+          reply(503, { error: 'Common settings unavailable.' });
+          return;
+        }
+        const b = await body(req);
+        try {
+          reply(200, { ok: true, ...(await store.setCommonSettings(b.values)) });
+        } catch (e) {
+          if (!(e instanceof CommonSettingsRefused)) throw e;
+          reply(e.status, { error: e.message, code: e.code });
         }
       } else if (req.method === 'GET' && path === '/api/settings/language') {
         if (!store.languageSettings) {
