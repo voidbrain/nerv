@@ -193,7 +193,14 @@ for (const [language, words] of /** @type {const} */ ([
         await until(`!!${menu}`, 10000);
         await until(choose(words.runner), 10000);
         await until(`${items}.includes(${JSON.stringify(words.none)})`, 10000);
-        assert.deepEqual(await evaluate(items), ['claude', 'antigravity', '✓ codex', 'opencode-local', words.none]);
+        assert.deepEqual(await evaluate(items), [
+          'claude',
+          'claude-sdk',
+          'antigravity',
+          '✓ codex',
+          'opencode-local',
+          words.none,
+        ]);
         assert.equal(await evaluate(`document.activeElement?.getAttribute('role')`), 'menuitem');
         await evaluate(AXE_SOURCE);
         assert.deepEqual(await evaluate(AXE), NO_FINDINGS, 'axe with the runner list open');
