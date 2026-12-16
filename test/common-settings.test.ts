@@ -194,10 +194,16 @@ test('F-110-T05 (d): an older seq, or the same seq with other values, is refused
   const twin = forge(A, { seq: 2, values: { 'brief.at': '04:00' } });
   assert.throws(() => B.common.receive(twin, trustOf(B.reg)), refused(409, /stale_settings/));
   // A restart: a new connection on the same file keeps the order; nothing lives only in memory.
-  const reopened = new CommonSettings(new DatabaseSync(join(dir, 'b.db')));
-  assert.throws(() => reopened.receive(one, trustOf(B.reg)), refused(409, /stale_settings/));
-  assert.deepEqual(reopened.head(), { epoch: 1, seq: 2 });
-  assert.equal(reopened.overlay()['brief.at'], '08:30');
+  const file = new DatabaseSync(join(dir, 'b.db'));
+  try {
+    const reopened = new CommonSettings(file);
+    assert.throws(() => reopened.receive(one, trustOf(B.reg)), refused(409, /stale_settings/));
+    assert.deepEqual(reopened.head(), { epoch: 1, seq: 2 });
+    assert.equal(reopened.overlay()['brief.at'], '08:30');
+  } finally {
+    // Windows cannot remove the test folder while this connection holds b.db open.
+    file.close();
+  }
 });
 
 test("F-110-T05 (e): after a relocation the old main's record is refused and the new main's seq 1 wins", async (t) => {
