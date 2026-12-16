@@ -1,0 +1,37 @@
+{
+  "version": 1,
+  "id": "B-409-T01",
+  "parent": "B-409",
+  "title": "Failing test, then ref writes from repositoryGitEnv paths stay in the real common dir",
+  "goal": "Failing test, then ref writes from repositoryGitEnv paths stay in the real common dir",
+  "status": "planned",
+  "acceptance": [
+    "A test plants commondir in the common Git folder and shows the ref writes from repositoryGitEnv paths stay in the real common dir (or refuse), and docs/decisions/coding-jobs.md says how"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "4 h agent",
+    "basis": "Estimated 2026-12-15 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-15",
+    "agentHours": 4
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "coding-agents"
+  ]
+}
