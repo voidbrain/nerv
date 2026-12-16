@@ -234,6 +234,20 @@ function checkBody(b: RegistryBody): void {
     publicKeyFrom(b.publicKey);
   }
 }
+const latestMain = (records: SignedRecord[]): SignedRecord | undefined =>
+  records.filter((r) => r.body.kind === 'main').sort((a, b) => b.body.serial - a.body.serial)[0];
+/**
+ * The main base and its coordinator epoch from verified records and the bases they give (Registry.main, mainEpoch;
+ * F-110-T05 reads it from a registry port): the newest main record names it while that base is enrolled.
+ */
+export function mainOf(records: SignedRecord[], bases: BaseEntry[]): { main: string | undefined; epoch: number } {
+  const latest = latestMain(records)?.body;
+  return {
+    main:
+      latest && bases.some((b) => b.baseId === latest.baseId && b.status === 'enrolled') ? latest.baseId : undefined,
+    epoch: latest?.coordinatorEpoch ?? 0,
+  };
+}
 export interface BaseEntry {
   baseId: string;
   name: string;
@@ -390,18 +404,15 @@ export class Registry {
     return [...out.values()].sort((a, b) => a.baseId.localeCompare(b.baseId));
   }
   private latestMainRecord(): SignedRecord | undefined {
-    return this.records()
-      .filter((r) => r.body.kind === 'main')
-      .sort((a, b) => b.body.serial - a.body.serial)[0];
+    return latestMain(this.records());
   }
   /** The owner's main base: the newest main record, while that base is enrolled and not revoked. No election: unset until the owner names one. */
   main(): string | undefined {
-    const latest = this.latestMainRecord()?.body.baseId;
-    return latest && this.bases().some((b) => b.baseId === latest && b.status === 'enrolled') ? latest : undefined;
+    return mainOf(this.records(), this.bases()).main;
   }
   /** Monotonic coordinator epoch from the newest main record (0 for legacy main records without the field). */
   mainEpoch(): number {
-    return this.latestMainRecord()?.body.coordinatorEpoch ?? 0;
+    return mainOf(this.records(), this.bases()).epoch;
   }
   /** Next monotonic coordinatorEpoch to embed when signing a new main record. */
   nextMainEpoch(): number {

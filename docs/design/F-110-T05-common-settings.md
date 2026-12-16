@@ -60,3 +60,14 @@ Fresh-context security design review, 2026-12-16 night run, read on origin/main 
 2. A revoked base's earlier settings stay, marked, until main sends new ones? Recommended: yes, they stay.
 3. No approval card when a common change arrives, only a log line and the "common" mark? Recommended: yes, no card.
 4. Sync Ratio threshold and the auto-update on/off switch stay set on each base, never common? Recommended: yes.
+
+## Built (2026-12-16, Queue QA8)
+
+The owner answered the four questions as recommended (2026-12-16, PR #1827). Built to the contract, with these refinements:
+
+- **The update schedule is one value.** Its five fields (`mode`, `checkHour`, `applyHour`, `quietFrom`, `quietUntil`) travel as `updatePolicy.schedule`, because they are validated together: an apply hour inside the no-apply window is refused.
+- **config.json is the layer below.** The value in force is this base's override, then the common value, then config.json or the code default. The state stays in SQLite; after every change the service writes the values in force to `settings-in-force.json` in the data home (replaced whole by rename), and `readConfig` applies that file in every process: the service, the model process (at its start and on Reload models, as for config.json) and the CLI. A base started without a Kaji root removes the file.
+- **An override is written only for a changed value.** The Settings form sends every field on Apply; a field equal to the value in force pins nothing. Clearing an override is F-110-T09.
+- **Who may push, who may be pulled from.** `POST /kaji/settings` also needs the sending base to be main. `GET /kaji/settings` answers any enrolled base, since the record carries the main base's signature and the puller checks it again.
+- **Known limit after a relocation.** The new main's first record at the new epoch starts from the common values it holds. If it was behind the old main (it holds seq 3 while others hold seq 7), that first record carries the older values to every base, and a record of the old epoch can no longer be pulled (item 3 needs the current epoch). The owner sees the values and seq in Settings; a common edit on the new main sets them again. Found by the fresh-context review, 2026-12-16; accepted as a known limit for the owner's check rather than a pull of old-epoch records, which item 3 refuses on purpose.
+- **Review fixes (2026-12-16).** One main check shared with the registry (`mainOf` in src/kaji.ts); a malformed push answers 400; pushes go to every base at once; the second SQLite connection waits at most 1 s; a genuine main record pushed by a non-main base is refused for its sender (tested).
