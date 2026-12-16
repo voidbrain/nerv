@@ -49,71 +49,86 @@ describe('F-213-T04 claude-sdk as a queue runner', () => {
     assert.equal(without.runners[0]!.runner, 'claude');
   });
 
-  it('the join: Runner ▸ → runner PR → the queue card → queue.startStep runs a claude-sdk job on the API credit', async () => {
-    // Runner ▸ asks for a runner PR; the PR writes the step file.
-    const request = parseRunnerPrRequest({ runners: [{ ref: STEP, runner: 'claude-sdk' }] });
-    const file = withRunner(
-      JSON.stringify({ id: 'F-001-T01', status: 'planned', title: 'Paint the shed' }, null, 2) + '\n',
-      request.runners[0]!.runner,
-    );
-    const written = (JSON.parse(file) as { runner: string }).runner;
-    assert.equal(written, 'claude-sdk');
-    // The queue's card takes the step's runner over the default.
-    const choice = stepRunner(written, null, DEFAULT_QUEUE_RUNNER);
-    assert.deepEqual(choice, { runner: 'claude-sdk', model: 'default' });
+  // A real coding job in a git worktree, as F-185-T04's queue.startStep join: not on Windows.
+  it(
+    'the join: Runner ▸ → runner PR → the queue card → queue.startStep runs a claude-sdk job on the API credit',
+    { skip: process.platform === 'win32' },
+    async () => {
+      // Runner ▸ asks for a runner PR; the PR writes the step file.
+      const request = parseRunnerPrRequest({ runners: [{ ref: STEP, runner: 'claude-sdk' }] });
+      const file = withRunner(
+        JSON.stringify({ id: 'F-001-T01', status: 'planned', title: 'Paint the shed' }, null, 2) + '\n',
+        request.runners[0]!.runner,
+      );
+      const written = (JSON.parse(file) as { runner: string }).runner;
+      assert.equal(written, 'claude-sdk');
+      // The queue's card takes the step's runner over the default.
+      const choice = stepRunner(written, null, DEFAULT_QUEUE_RUNNER);
+      assert.deepEqual(choice, { runner: 'claude-sdk', model: 'default' });
 
-    const home = mkdtempSync(join(tmpdir(), 'nerv-f213t04-'));
-    roots.push(home);
-    const repo = join(home, 'repos', 'alpha');
-    mkdirSync(repo, { recursive: true });
-    execFileSync('git', ['init', '-q', '-b', 'main', repo]);
-    writeFileSync(join(repo, 'a.txt'), '1\n');
-    execFileSync('git', ['-C', repo, 'add', '.']);
-    execFileSync('git', ['-C', repo, '-c', 'user.email=t@example.invalid', '-c', 'user.name=t', 'commit', '-qm', 'a']);
-    writeFileSync(
-      join(home, 'config.json'),
-      JSON.stringify({
-        port: 4317,
-        language: 'en',
-        timeZone: 'Europe/Rome',
-        codingRepos: [{ id: 'alpha', localPath: repo, defaultBranch: 'main' }],
-      }),
-    );
-    const store = new Store(join(home, 'nerv.db'), undefined, { home });
-    const ran: { agent: string; model: string | undefined }[] = [];
-    store.codingAgentRunner =
-      (agent, model): CodingJobAgentRunner =>
-      async () => {
-        ran.push({ agent, model });
-        return { testPassed: true, testSummary: 'invented: ok', tokens: 1, costUsd: 0.01 };
+      const home = mkdtempSync(join(tmpdir(), 'nerv-f213t04-'));
+      roots.push(home);
+      const repo = join(home, 'repos', 'alpha');
+      mkdirSync(repo, { recursive: true });
+      execFileSync('git', ['init', '-q', '-b', 'main', repo]);
+      writeFileSync(join(repo, 'a.txt'), '1\n');
+      execFileSync('git', ['-C', repo, 'add', '.']);
+      execFileSync('git', [
+        '-C',
+        repo,
+        '-c',
+        'user.email=t@example.invalid',
+        '-c',
+        'user.name=t',
+        'commit',
+        '-qm',
+        'a',
+      ]);
+      writeFileSync(
+        join(home, 'config.json'),
+        JSON.stringify({
+          port: 4317,
+          language: 'en',
+          timeZone: 'Europe/Rome',
+          codingRepos: [{ id: 'alpha', localPath: repo, defaultBranch: 'main' }],
+        }),
+      );
+      const store = new Store(join(home, 'nerv.db'), undefined, { home });
+      const ran: { agent: string; model: string | undefined }[] = [];
+      store.codingAgentRunner =
+        (agent, model): CodingJobAgentRunner =>
+        async () => {
+          ran.push({ agent, model });
+          return { testPassed: true, testSummary: 'invented: ok', tokens: 1, costUsd: 0.01 };
+        };
+      store.forecastSettings().save({ queues: 1 });
+      const q = store.queues();
+      const b = q.freeze(1, [STEP]);
+      const card: StartBatchCard = {
+        queue: 1,
+        batch: b.batch,
+        frozen: b.frozen,
+        template: QUEUE_PROMPT,
+        steps: [{ step: STEP, repo: 'alpha', ...choice }],
       };
-    store.forecastSettings().save({ queues: 1 });
-    const q = store.queues();
-    const b = q.freeze(1, [STEP]);
-    const card: StartBatchCard = {
-      queue: 1,
-      batch: b.batch,
-      frozen: b.frozen,
-      template: QUEUE_PROMPT,
-      steps: [{ step: STEP, repo: 'alpha', ...choice }],
-    };
-    const grant = q.grants.propose(1, b.batch, b.frozen, card.steps)!;
-    const sortieId = store.ledger.openSortie('owner', 'Queue A, batch 1', 'trusted');
-    const res = store.runAction(sortieId, { tool: 'queue.start_batch', args: { ...card }, stage: 'production' });
-    q.grants.setApproval(1, b.batch, grant.round, res.approvalId!);
-    assert.equal(store.decide(res.approvalId!, 'approve', 'owner').error, undefined);
-    const out = store.queueStartStep({ queue: 1, batch: b.batch, step: STEP, approval: res.approvalId! });
-    assert.equal(out.state, 'running');
-    const jobId = (out as { jobId: string }).jobId;
-    await store.codingJobs!.settled(jobId);
-    assert.deepEqual(
-      ran,
-      [{ agent: 'claude-sdk', model: SDK_MODELS[0] }],
-      '"default" is Sonnet, the job’s own default',
-    );
-    const job = store.codingJobs!.list().find((j) => j.jobId === jobId);
-    assert.equal(job?.billing, 'api-credit');
-    assert.equal(q.grants.jobs(1, 1)[0]!.runner, 'claude-sdk');
-    store.close();
-  });
+      const grant = q.grants.propose(1, b.batch, b.frozen, card.steps)!;
+      const sortieId = store.ledger.openSortie('owner', 'Queue A, batch 1', 'trusted');
+      const res = store.runAction(sortieId, { tool: 'queue.start_batch', args: { ...card }, stage: 'production' });
+      q.grants.setApproval(1, b.batch, grant.round, res.approvalId!);
+      assert.equal(store.decide(res.approvalId!, 'approve', 'owner').error, undefined);
+      const out = store.queueStartStep({ queue: 1, batch: b.batch, step: STEP, approval: res.approvalId! });
+      assert.equal(out.state, 'running');
+      const jobId = (out as { jobId: string }).jobId;
+      await store.codingJobs!.settled(jobId);
+      assert.deepEqual(
+        ran,
+        [{ agent: 'claude-sdk', model: SDK_MODELS[0] }],
+        '"default" is Sonnet, the job’s own default',
+      );
+      const job = store.codingJobs!.list().find((j) => j.jobId === jobId);
+      assert.equal(job?.billing, 'api-credit');
+      assert.equal(q.grants.jobs(1, 1)[0]!.runner, 'claude-sdk');
+      store.close();
+    },
+  );
 });
