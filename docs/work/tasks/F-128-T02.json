@@ -4,7 +4,7 @@
   "parent": "F-128",
   "title": "Run long coding jobs as steps with a persisted handoff",
   "goal": "A coding job longer than one step runs each step in a fresh session that starts from a handoff persisted in SQLite",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "A failing-first test across the join (coding job -> runner -> handoff store): a two-step job starts step 2 in a fresh session whose prompt holds step 1 handoff and the full instruction load",
     "The handoff survives a NERV restart between steps and a step never runs twice",
@@ -53,6 +53,10 @@
     {
       "pr": 1451,
       "note": "re-estimate 2026-12-10"
+    },
+    {
+      "pr": 1770,
+      "note": "recorded"
     }
   ]
 }

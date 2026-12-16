@@ -1,0 +1,43 @@
+{
+  "version": 1,
+  "id": "F-185-T29",
+  "parent": "F-185",
+  "title": "Agent check: a real claude and codex queue job reach the queue MCP server",
+  "goal": "queue_progress arrives from a real queue job",
+  "status": "planned",
+  "acceptance": [
+    "On this Mac with the dev stack (never the live service): a queue job on claude and one on codex each call queue_progress through `nerv mcp-queue`, and the queue's state shows it; codex exec under workspace-write is checked for an MCP approval prompt that would stall a headless job (F-185-T04 design review, change 5)",
+    "Found 2026-12-15 while implementing F-185-T20 (Queue CA): the argv is tested, a real run is not"
+  ],
+  "dependsOn": [
+    "F-185-T20"
+  ],
+  "resources": [
+    "src/coding-agents.ts",
+    "src/mcp-queue-server.ts",
+    "docs/design/F-185-T04.md",
+    "docs/work/records/F-185.md"
+  ],
+  "capabilities": [
+    "evidence-review"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git.",
+  "validation": [
+    "Evidence (command output or log) in the record"
+  ],
+  "escalation": [
+    "A stalled codex approval goes to the owner with options"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.5 h agent",
+    "basis": "Estimated 2026-12-15 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-15",
+    "agentHours": 0.5
+  },
+  "category": "docs",
+  "prs": [],
+  "areas": [
+    "coding-agents"
+  ]
+}

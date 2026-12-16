@@ -109,6 +109,8 @@ export interface ReminderBackend {
   /** F-092-T05: the desktop control (Store builds the live macOS one; tests inject a fake). */
   desktop?: DesktopControl;
   codingPrOpener?: CodingJobPrOpener;
+  /** F-173-T03: opens the thread of a PR NERV opened, which the PR poller then follows. */
+  watchPr?: (url: string) => void;
   /** F-090-T07: headless coding jobs (Store builds them from config codingRepos; tests inject fakes). */
   codingJobs?: import('./coding-job-runner.ts').CodingJobs;
   /** F-223-T03: the owner's lanes (Store builds them on its database). */
@@ -779,8 +781,8 @@ const rawToolDocs: ToolDoc[] = [
   {
     name: 'coding.start_job',
     effect: 'write-local',
-    about: 'Runs a coding agent in a fresh worktree after approval. Never pushes.',
-    args: '{"repoId": string, "agent": "claude"|"claude-sdk"|"codex"|"opencode", "prompt": string, "model"?: string, "stepId"?: step id}',
+    about: 'Runs a coding agent in a new worktree once approved. No push.',
+    args: '{"repoId": string, "agent": "claude"|"claude-sdk"|"codex"|"opencode", "prompt": string, "model"?: string, "stepId"?: step id, "steps"?: [string]}',
   },
   {
     name: 'coding.stop_job',
@@ -1709,7 +1711,7 @@ function executeRaw(
       // B-412-T04: a card made before F-191-T19 names no commit; nothing is pushed.
       if (args.head === undefined)
         throw new Error('This card predates commit binding; open a new PR card from the job view.');
-      return pushBranchAndOpenPr(
+      const pushed = pushBranchAndOpenPr(
         {
           worktreePath: text(args, 'worktreePath'),
           branch: text(args, 'branch'),
@@ -1721,6 +1723,13 @@ function executeRaw(
         },
         backend.codingPrOpener,
       );
+      // F-173-T03: a PR whose URL cannot be read still counts as opened; only its thread is missing.
+      try {
+        backend.watchPr?.(pushed.prUrl);
+      } catch (e) {
+        console.error(`PR thread not opened: ${e instanceof Error ? e.message : String(e)}`);
+      }
+      return pushed;
     }
     case 'solution.reorder_pr': {
       only(args, ['refs', 'base', 'deps', 'added']);
@@ -1821,7 +1830,9 @@ function executeRaw(
       return backend.queueStartBatch(args, context.approvalId);
     }
     case 'coding.start_job': {
-      only(args, ['repoId', 'agent', 'prompt', 'model', 'stepId', 'laneId', 'startRef']);
+      only(args, ['repoId', 'agent', 'prompt', 'model', 'stepId', 'steps', 'laneId', 'startRef']);
+      if (args.steps !== undefined && (!Array.isArray(args.steps) || args.steps.some((x) => typeof x !== 'string')))
+        throw new Error('steps must be a list of step instructions.');
       if (!backend.codingJobs) throw new Error('Coding jobs are not available on this base.');
       if (!context.sortieId) throw new Error('coding.start_job needs a sortie.');
       const agent = text(args, 'agent');
@@ -1836,6 +1847,7 @@ function executeRaw(
               prompt: text(args, 'prompt'),
               ...(args.model !== undefined ? { model: text(args, 'model') } : {}),
               ...(args.stepId !== undefined ? { stepId: text(args, 'stepId') } : {}),
+              ...(args.steps !== undefined ? { steps: args.steps as string[] } : {}),
               ...(laneId ? { laneId, startRef: text(args, 'startRef') } : {}),
             },
             context.sortieId!,
