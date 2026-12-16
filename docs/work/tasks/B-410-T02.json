@@ -31,7 +31,12 @@
     "agentHours": 1
   },
   "category": "code",
-  "prs": [],
+  "prs": [
+    {
+      "pr": 1855,
+      "note": "queue B job PR"
+    }
+  ],
   "areas": [
     "coding-agents"
   ]
