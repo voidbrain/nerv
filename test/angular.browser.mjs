@@ -361,7 +361,9 @@ test(
                 database: { quick_check: 'failed' },
                 processes: { nervous: 0, brain: 1234, brainAlive: false },
                 routes: { local: { state: 'down', error: 'ECONNREFUSED' } },
-                degraded: ['test degraded notice']
+                degraded: ['test degraded notice'],
+                credentials: { admin: { ageSeconds: 864000 }, cloud: null },
+                credentialFailures: { telegram: { failing: true, last: '2026-12-14T10:00:00.000Z' } }
               }), { status: 200, headers: { 'Content-Type': 'application/json', 'ngsw-bypass': '1' } }))
             : original(input, init);
           window.restoreDoctorFetch = () => { window.fetch = original; delete window.restoreDoctorFetch; };
@@ -381,6 +383,15 @@ test(
         assert.ok(
           (await evaluate(`document.querySelectorAll('.doctor-fix').length`)) >= 3,
           'multiple fix hints rendered for issues and degraded items',
+        );
+        // F-138-T03: the credentials row names the refused credential and each one's age, never a value
+        assert.equal(
+          await evaluate(
+            `[...document.querySelectorAll('.doctor-check.check-warn')].map(c=>c.textContent).find(x=>x.includes(${JSON.stringify(lang === 'it' ? 'Credenziali' : 'Credentials')}))?.match(/telegram [^·]+2026-12-14 · admin 10 d · cloud [a-z ]+/)?.[0].trim()`,
+          ),
+          lang === 'it'
+            ? 'telegram rifiutata il 2026-12-14 · admin 10 d · cloud non impostata'
+            : 'telegram refused on 2026-12-14 · admin 10 d · cloud not set',
         );
         await audit(lang + '-doctor-issues');
         await evaluate('window.restoreDoctorFetch()');

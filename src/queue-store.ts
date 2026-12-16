@@ -545,6 +545,23 @@ export class QueueStore {
   }
 
   /**
+   * F-185-T19: the steps a queue skipped in two batches in a row (the freeze leaves them out, QueueStore.next), with
+   * the later skip's reason, until a later batch of that queue takes the step again: they wait on the owner.
+   */
+  skippedTwice(): { queue: number; batch: number; step: string; reason: string | null }[] {
+    return (
+      this.db
+        .prepare(
+          'SELECT s.queue, s.batch, s.step, s.note AS reason FROM queue_steps s ' +
+            'JOIN queue_steps p ON p.queue = s.queue AND p.batch = s.batch - 1 AND p.step = s.step ' +
+            "WHERE s.state = 'skipped' AND p.state = 'skipped' AND NOT EXISTS (SELECT 1 FROM queue_steps l " +
+            'WHERE l.queue = s.queue AND l.batch > s.batch AND l.step = s.step) ORDER BY s.queue, s.batch, s.position',
+        )
+        .all() as { queue: number; batch: number; step: string; reason: string | null }[]
+    ).map((r) => ({ ...r }));
+  }
+
+  /**
    * F-181-T31: the batches before each queue's latest that ended in the last `days` days, oldest first: the River draws
    * them in its past, each under the train that carried its PRs.
    */

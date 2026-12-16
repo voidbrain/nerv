@@ -156,7 +156,14 @@ export function makeServer(
   // `sessionFile` they survive a restart (an update), stored hashed and bound to the admin token (see SessionBook).
   /** F-090-T10: open job output streams (each polls the job's output every half second). */
   let outputStreams = 0;
-  const feed = store.dashboardRevision ? new DashboardFeed(() => store.dashboardRevision!()) : undefined;
+  // B-300-T02: the pages the feed compares when the revision moves, with the limits the dashboard reads them with.
+  const feed = store.dashboardRevision
+    ? new DashboardFeed(() => store.dashboardRevision!(), {
+        sorties: () => store.sorties(20),
+        approvals: () => store.approvals(20),
+        history: (since) => store.dashboardHistory(since),
+      })
+    : undefined;
   // F-196-T01: each index read goes through its last good copy, so a failed read answers it marked stale.
   let lastGood: LastGoodReads | undefined;
   const fromIndex = <T>(route: string, key: string, read: () => Promise<T>): Promise<T> => {
@@ -198,6 +205,10 @@ export function makeServer(
     // B-287: a Host this listener does not serve (a DNS-rebinding name) is refused before routing.
     const host = req.headers.host;
     if (!servesHost(host, []) && !(host && options.hostNames && servesHost(host, await options.hostNames()))) {
+      // F-172-T05: a foreign name pointing at this listener is how a web page probes it (DNS rebinding).
+      options.onAttack?.(
+        `${req.method} ${(req.url ?? '/').split('?')[0]!.slice(0, 60)} for host ${(host ?? 'none').slice(0, 60)}`,
+      );
       reply(421, { error: 'Unknown host.' });
       return;
     }
@@ -481,11 +492,16 @@ export function makeServer(
           reply(404, { error: 'Dashboard stream unavailable.' });
           return;
         }
-        if (url.search) {
-          reply(400, { error: 'Dashboard stream takes no query parameters.' });
+        // B-300-T02: an optional `since` (the history page's) asks for refreshes that name the changed parts.
+        const since = url.searchParams.get('since') ?? undefined;
+        if (
+          [...url.searchParams.keys()].some((k) => k !== 'since') ||
+          (since !== undefined && !Number.isFinite(Date.parse(since)))
+        ) {
+          reply(400, { error: 'Dashboard stream takes only a valid since.' });
           return;
         }
-        if (!feed.connect(res, () => root || sessions.has(bearer) || devices.has(bearer)))
+        if (!feed.connect(res, () => root || sessions.has(bearer) || devices.has(bearer), since))
           reply(503, { error: 'Dashboard stream capacity reached.' });
       } else if (req.method === 'GET' && path === '/api/commands') {
         reply(200, { commands: COMMAND_CATALOG });
@@ -817,6 +833,8 @@ export function makeServer(
         reply(200, {
           batches: store.queueBatches().map((b) => ({ ...b, prWait: store.queuePrWait?.(b) ?? null })),
           past: store.queuePast?.() ?? [],
+          // F-185-T19: the steps a queue skipped twice in a row, for Your turn.
+          skippedTwice: store.queues?.().skippedTwice() ?? [],
         });
       } else if (path === '/api/live-index/baselines') {
         // F-170-T04: the forecast's baselines, saved by hand or on a committed reorder; one read with ?id=.
@@ -1852,6 +1870,16 @@ export function makeServer(
         // skips a read item. The first read is kept; an unknown item is refused without detail.
         const read = store.inboxRead ? await store.inboxRead(path.split('/')[3]!) : false;
         reply(read ? 200 : 404, read ? { ok: true } : { error: 'Not found.' });
+      } else if (req.method === 'POST' && /^\/api\/inbox\/[A-Za-z0-9_-]{1,64}\/answer$/.test(path)) {
+        // F-004-T11: the owner's answer to an inbox question, checked against its input surface and stored as data;
+        // it runs nothing (an action it leads to goes through the approval cards). The first answer is kept.
+        const b = await body(req);
+        if (Object.keys(b).some((k) => k !== 'answer') || !('answer' in b)) throw new Error('answer is required.');
+        const result = store.inboxAnswer
+          ? await store.inboxAnswer(path.split('/')[3]!, b.answer)
+          : ({ ok: false, error: 'not-found', reason: 'Not found.' } as const);
+        if (result.ok) reply(200, { answer: result.answer, answered: result.answered });
+        else reply({ 'not-found': 404, answered: 409, invalid: 400 }[result.error], { error: result.reason });
       } else if (req.method === 'GET' && path === '/api/inbox') {
         const p = await store.inboxHistory(0, 50);
         if (p.next) throw new Error('History requires /api/inbox/history.');

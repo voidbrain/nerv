@@ -4,9 +4,10 @@
   "parent": "B-268",
   "title": "Make kaji-link's two-base test wait on the event, not 6 s of wall time",
   "goal": "Make kaji-link's two-base test wait on the event, not 6 s of wall time",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
-    "B-268-T01: find which wait at line 286 is slow under load (heartbeat interval, registry catch-up); a committed test that reproduces it with a slowed clock or interval fails first; the fix bounds the wait on the event, not on wall time; it passes in CI"
+    "B-268-T01: find which wait at line 286 is slow under load (heartbeat interval, registry catch-up); a committed test that reproduces it with a slowed clock or interval fails first; the fix bounds the wait on the event, not on wall time; it passes in CI",
+    "2026-12-15, implemented on branch queue/ci-1215: the wait at line 286 polls 6 s for a heartbeat round that may not come: when a round fails (a slow store, a refused connection) the next tick is a full interval away (200 ms there, 60 s in F-107-T02's test), and under load the one round left could fail or run late. A committed test (B-268: a first heartbeat that fails…) fails first with 'timed out' when B's first round fails; the fix heardAfterHeartbeats() runs heartbeat rounds until both bases have heard each other (at most 5, each bounded by the link's request timeout), used at the two-base wait and F-107-T02's wait. test/kaji-link.test.ts passes locally (13 of 13); CI pending"
   ],
   "dependsOn": [],
   "resources": [
@@ -40,6 +41,10 @@
     },
     {
       "pr": 1725,
+      "note": "recorded"
+    },
+    {
+      "pr": 1785,
       "note": "recorded"
     }
   ],
