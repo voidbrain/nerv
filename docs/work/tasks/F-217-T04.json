@@ -4,12 +4,13 @@
   "parent": "F-217",
   "title": "Timeline's project scope becomes the project filter",
   "goal": "One filter on the Timeline: no second picker, no dead scope code",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Owner 2026-12-14 in chat (\"ok filter\"): Timeline's project scope (F-170-T09) becomes this filter, with no second picker",
     "Any Timeline-only scope state, helpers and tests are removed (no dead code); test/workshop-timeline-scope.browser.mjs drives the chip instead of the search popover and still shows a project turned off leaving the Timeline. 2026-12-14 note: F-170-T09's 2026-12-11 entry says the scope already comes from the search's toggles with no new code; if no separate state exists, the step is the test change and that finding",
     "Italian and English; axe",
-    "Estimate: 1 h agent"
+    "Estimate: 1 h agent",
+    "2026-12-16 (Queue QA9, branch queue/qa9-1216): implemented as the test change and the finding the 2026-12-14 note foresaw: the Timeline has no scope state, helpers or picker of its own (web/src/timeline-view.ts reads the Workshop's filtered nodes, the one reposOff of live-index-card.ts), so nothing was removed. test/workshop-timeline-scope.browser.mjs now drives the panel-head chip instead of the search popover: Beta off leaves its area, on again it comes back; no project control inside the Timeline; axe with Beta off; en and it. Not a failing-first change: it replaces the driver of a passing test"
   ],
   "dependsOn": [
     "F-217-T01"
@@ -54,6 +55,10 @@
     {
       "pr": 1621,
       "note": "recorded"
+    },
+    {
+      "pr": 1836,
+      "note": "Queue QA9 2026-12-16"
     }
   ],
   "areas": [

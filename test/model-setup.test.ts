@@ -11,9 +11,9 @@ import {
   effectiveRoles,
   modelsReport,
   planModels,
-  setupAtInit,
   CHOSEN_MODELS,
 } from '../src/model-setup.ts';
+import { setupAtInit } from '../src/model-setup-store.ts';
 import { makeServer } from '../src/server.ts';
 import { readConfig } from '../src/config.ts';
 /** A fake Ollama: its model list, and an OpenAI-compatible chat endpoint for the brain. */

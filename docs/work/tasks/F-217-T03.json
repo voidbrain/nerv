@@ -4,12 +4,13 @@
   "parent": "F-217",
   "title": "Backlog applies the project filter",
   "goal": "A project turned off leaves the Backlog",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Owner 2026-12-14 in chat (\"ok filter\"): the same filter applies on Backlog",
     "A browser test turns a project off through the chip and the Backlog lists none of its records or steps, its forecast too (web/src/backlog-view.ts computes one from ForecastStore); on again, they come back; committed failing first",
     "Italian and English; axe",
-    "Estimate: 1.5 h agent"
+    "Estimate: 1.5 h agent",
+    "2026-12-16 (Queue QA9, branch queue/qa9-1216): implemented. The part that ignored the filter: the Workshop's filtered graph (live-index-card.ts shownGraph) dropped the projects off from its nodes only, so the Backlog, which lists graph.records, kept a project's records and its picker entry; shownGraph now drops them from records too (inProjects). The Backlog's forecast (ForecastStore plan, then forecast over graph.nodes) already read the filtered nodes. Browser test test/workshop-project-filter.browser.mjs (en, it) committed failing first: All projects lists Alpha and Beta; Beta off in the chip leaves only Alpha's record, the picker only Alpha, and Alpha's forecast end moves a day earlier without Beta's step before it; axe; on again the Backlog is as before. After the failing commit the test's fixture gained one queue at two hours a day (with the defaults both ends fell on the same day, so the forecast assertion could not tell); the record assertions are unchanged. Screenshot with invented data at 1440 px (Beta off) checked; no approved mock is named"
   ],
   "dependsOn": [
     "F-217-T01"
@@ -54,6 +55,10 @@
     {
       "pr": 1621,
       "note": "recorded"
+    },
+    {
+      "pr": 1836,
+      "note": "Queue QA9 2026-12-16"
     }
   ],
   "areas": [
