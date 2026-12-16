@@ -809,3 +809,47 @@ describe('B-412-T01 jobBranchCommits reads the head once', () => {
     assert.doesNotMatch(commits.stat, /second\.txt/);
   });
 });
+
+// B-412-T02: the head check took only 40-character SHA-1 IDs, so a SHA-256 repository could never push.
+describe('B-412-T02 the push head check accepts SHA-1 and SHA-256 commit IDs', () => {
+  const pushFrom = (format: 'sha1' | 'sha256') => {
+    const root = mkdtempSync(join(tmpdir(), 'nerv-coding-job-'));
+    dirs.push(root);
+    const remotePath = join(root, 'remote.git');
+    const repoPath = join(root, 'repo');
+    const git = (...args: string[]) => execFileSync('git', args, { encoding: 'utf8', stdio: 'pipe' }).trim();
+    git('init', '-q', '--bare', `--object-format=${format}`, remotePath);
+    git('init', '-q', '-b', 'main', `--object-format=${format}`, repoPath);
+    git('-C', repoPath, 'config', 'user.email', 'test@example.invalid');
+    git('-C', repoPath, 'config', 'user.name', 'Test');
+    git('-C', repoPath, 'remote', 'add', 'origin', remotePath);
+    writeFileSync(join(repoPath, 'index.ts'), 'export const value = 1;\n', 'utf8');
+    git('-C', repoPath, 'add', '.');
+    git('-C', repoPath, 'commit', '-q', '-m', 'init');
+    git('-C', repoPath, 'checkout', '-q', '-b', 'job');
+    const head = git('-C', repoPath, 'rev-parse', 'HEAD');
+    const request = { worktreePath: repoPath, branch: 'job', baseBranch: 'main', title: 'Job', head };
+    return { head, request, remoteHead: () => git('-C', remotePath, 'rev-parse', 'refs/heads/job') };
+  };
+
+  for (const [format, length] of [
+    ['sha1', 40],
+    ['sha256', 64],
+  ] as const) {
+    it(`pushes a ${length}-character ${format} head`, () => {
+      const { head, request, remoteHead } = pushFrom(format);
+      assert.equal(head.length, length);
+      const pushed = pushBranchAndOpenPr(request, () => 'https://example.invalid/pull/2');
+      assert.equal(pushed.head, head);
+      assert.equal(remoteHead(), head);
+    });
+  }
+
+  it('refuses another length with a message naming both formats', () => {
+    const { request } = pushFrom('sha1');
+    assert.throws(
+      () => pushBranchAndOpenPr({ ...request, head: 'a'.repeat(50) }, () => 'https://example.invalid/pull/3'),
+      /40-character SHA-1 or 64-character SHA-256/,
+    );
+  });
+});
