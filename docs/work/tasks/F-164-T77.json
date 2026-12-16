@@ -4,13 +4,14 @@
   "parent": "F-164",
   "title": "Card time: its own hours and the wait before it, with a clock icon",
   "goal": "Read a card's timing without guessing",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Owner 2026-12-05 in chat, on F-164-T12's card in the Situation tree: \"4h after 9h. something like [clock icon] 4h + 9h queue?\" and \"(slack gone?)\"",
     "A card reads \"⏱ 4 h · 9 h before it\" (its own remaining hours, then the unfinished hours on its longest chain of prerequisites), the clock an icon with a name for screen readers, never colour alone; the panel says it in full",
     "Slack shows on the card too when the step is off the critical path (\"can wait 10 h\"), and \"critical path\" when it is on it; the slack value comes from work_graph (node.slack)",
     "Italian and English; tests committed failing first",
-    "2026-12-06, kept implemented (verify sweep): its browser test is not in the CI browser suite (evals/suite.json; B-221-T02), so the UI check ran only locally"
+    "2026-12-06, kept implemented (verify sweep): its browser test is not in the CI browser suite (evals/suite.json; B-221-T02), so the UI check ran only locally",
+    "2026-12-16, closed (closing sweep, lane SWEEP-NERV): #1106 merged, CI green on the first attempt (flake history read 2026-12-16); its tests on main run in CI: test/card-ids.browser.mjs, test/workshop-cards.test.ts"
   ],
   "dependsOn": [],
   "resources": [
@@ -42,7 +43,7 @@
     "estimate": "1 h agent",
     "basis": "Estimated 2026-12-05 at agent speed. Not a measurement.",
     "reviewed": "2026-12-05",
-    "agentHours": 1,
+    "agentHours": 0,
     "baselineAgentHours": 1,
     "estimateAgentHours": 1
   },

@@ -4,11 +4,12 @@
   "parent": "F-164",
   "title": "The reorder job writes the order as JSON",
   "goal": "Reorders land in docs/solution-order.json",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "The reorder job reads and writes the coordinator order JSON (project-harness:F-124 schema) instead of the Markdown list; pending notes kept; tests committed failing first",
     "2026-12-05 (queue 1 batch 5): the job already wrote whatever file the manifest names (JSON since coordinator:F-032-T04); NERV now defaults to docs/solution-order.json when the manifest names none, and its fake coordinator keeps the order as JSON with notes, so every reorder test runs on the JSON format.",
-    "2026-12-06, kept implemented (verify sweep): its acceptance still names work or a wait"
+    "2026-12-06, kept implemented (verify sweep): its acceptance still names work or a wait",
+    "2026-12-16, closed (derived closing, F-034-T02): #1111 merged 2026-12-05, on green CI; validation automated"
   ],
   "dependsOn": [
     "coordinator:F-032-T04"
@@ -38,7 +39,7 @@
     "estimate": "1.5 h",
     "basis": "Estimated 2026-12-03 at agent speed. Not a measurement.",
     "reviewed": "2026-12-03",
-    "agentHours": 1.5,
+    "agentHours": 0,
     "baselineAgentHours": 1.5,
     "estimateAgentHours": 1.5
   },

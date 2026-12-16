@@ -1,6 +1,21 @@
-import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
-import { delimiter, dirname, join, resolve } from 'node:path';
+import { execFile, execFileSync, spawn } from 'node:child_process';
+import { randomBytes } from 'node:crypto';
+import { promisify } from 'node:util';
+import {
+  existsSync,
+  lstatSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  realpathSync,
+  renameSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs';
+import { tmpdir } from 'node:os';
+import { basename, delimiter, dirname, join, resolve } from 'node:path';
 
 export interface AllowedCodingRepo {
   id: string;
@@ -75,12 +90,16 @@ export interface CodingJobPushRequest {
   title: string;
   body?: string;
   remote?: string;
+  /** B-376: the repository's own checkout; by default the one a coding job's worktree (`<repo>.worktrees/job-<id>`) belongs to. */
+  repoPath?: string;
   /** F-191-T19: the commit the owner approved (the one the card's diff describes); only this commit is pushed. */
   head: string;
 }
 
 export type CodingJobPrOpener = (opts: {
   worktreePath: string;
+  /** B-376: the repository's own checkout, where gh runs. */
+  repoPath: string;
   branch: string;
   baseBranch: string;
   remote: string;
@@ -125,7 +144,7 @@ export const GH_MISSING =
 
 /** Opens the PR with the GitHub CLI; a missing `gh` is a plain setup message, never ENOENT (B-196). */
 export function defaultPrOpener(
-  opts: { worktreePath: string; branch: string; baseBranch: string; title: string; body: string },
+  opts: { repoPath: string; branch: string; baseBranch: string; title: string; body: string },
   dirs: readonly string[] = toolDirs(),
 ): string {
   try {
@@ -133,16 +152,227 @@ export function defaultPrOpener(
       'gh',
       ['pr', 'create', '--head', opts.branch, '--base', opts.baseBranch, '--title', opts.title, '--body', opts.body],
       {
-        cwd: opts.worktreePath,
+        cwd: opts.repoPath,
         stdio: ['ignore', 'pipe', 'pipe'],
         encoding: 'utf8',
-        env: gitCommandEnv(process.env, dirs),
+        env: repositoryGitEnv(opts.repoPath, gitCommandEnv(process.env, dirs)),
       },
     ).trim();
   } catch (e) {
     if ((e as { code?: string }).code === 'ENOENT') throw new Error(GH_MISSING);
     throw e;
   }
+}
+
+/** B-376: the repository a coding job's worktree belongs to, from its path (`<repo>.worktrees/job-<id>`). */
+export function jobRepoPath(worktreePath: string): string {
+  const parent = dirname(worktreePath);
+  if (!basename(worktreePath).startsWith('job-') || !parent.endsWith('.worktrees'))
+    throw new Error(`${worktreePath} is not a coding-job worktree; name the repository to push from.`);
+  return join(dirname(parent), basename(parent).slice(0, -'.worktrees'.length));
+}
+
+/**
+ * B-376: the environment for git and gh on the push and PR path. A job writes its worktree (its `.git` file too) and the
+ * common Git folder except its config and hooks, so git never runs in the worktree: it runs in the repository's own
+ * checkout with its Git folder named outright (a `commondir` planted there is ignored), its hooks and push guard are
+ * the checkout's, and no fsmonitor runs. A repository that reads per-worktree config, which the job could write, is
+ * refused.
+ */
+export function repositoryGitEnv(repoPath: string, base: NodeJS.ProcessEnv = gitCommandEnv()): NodeJS.ProcessEnv {
+  const gitDir = join(resolve(repoPath), '.git');
+  if (!existsSync(gitDir) || !statSync(gitDir).isDirectory())
+    throw new Error(`${repoPath} has no .git folder: NERV pushes only from a repository's own checkout.`);
+  const config = (key: string, fallback: string, ...type: string[]) =>
+    execFileSync('git', ['config', '--file', join(gitDir, 'config'), ...type, `--default=${fallback}`, key], {
+      encoding: 'utf8',
+      stdio: 'pipe',
+    }).trim();
+  if (config('extensions.worktreeConfig', 'false', '--type=bool') === 'true')
+    throw new Error(
+      `${repoPath} sets extensions.worktreeConfig: a coding job could write the config git reads, so NERV does not push from it.`,
+    );
+  // B-376: a reftable repository keeps a job's HEAD in ref tables in its admin folder, which the job writes, and git
+  // follows `../` in a table name there (up to deleting a shared table after compaction).
+  if (config('extensions.refStorage', 'files') !== 'files')
+    throw new Error(
+      `${repoPath} sets extensions.refStorage (reftable): a coding job could write the ref tables git reads, so NERV runs no coding job in it.`,
+    );
+  // No fsmonitor, and no recursion into a submodule the job's index names (git would run it with that submodule's own
+  // Git folder and config).
+  return withGitConfig(
+    { ...base, GIT_DIR: gitDir, GIT_COMMON_DIR: gitDir, GIT_WORK_TREE: resolve(repoPath) },
+    { 'core.fsmonitor': 'false', 'diff.ignoreSubmodules': 'all' },
+  );
+}
+
+/** Adds git config entries after the `GIT_CONFIG_*` ones the environment already passes. */
+function withGitConfig(env: NodeJS.ProcessEnv, entries: Record<string, string>): NodeJS.ProcessEnv {
+  const count = Number(env.GIT_CONFIG_COUNT) || 0;
+  const config = Object.entries(entries).flatMap(([key, value], i) => [
+    [`GIT_CONFIG_KEY_${count + i}`, key],
+    [`GIT_CONFIG_VALUE_${count + i}`, value],
+  ]);
+  return { ...env, GIT_CONFIG_COUNT: String(count + Object.keys(entries).length), ...Object.fromEntries(config) };
+}
+
+/**
+ * B-390: a coding job's Git folders, from the job layout alone (never from a `.git` file or `commondir` the job could
+ * write): the repository's own `.git` folder and the job's admin folder in it, `worktrees/job-<id>`, real paths.
+ */
+export function jobGitDirs(worktreePath: string): { repoPath: string; common: string; admin: string; branch: string } {
+  const repoPath = jobRepoPath(resolve(worktreePath));
+  const dotGit = join(repoPath, '.git');
+  if (!lstatSync(dotGit, { throwIfNoEntry: false })?.isDirectory())
+    throw new Error(`${repoPath} has no .git folder: NERV runs git about a job only from a repository's own checkout.`);
+  const common = realpathSync.native(dotGit);
+  const admin = join(common, 'worktrees', basename(worktreePath));
+  return { repoPath, common, admin, branch: `coding/${basename(worktreePath).slice('job-'.length)}` };
+}
+
+/**
+ * B-390, B-383: the one environment for git about a coding job's worktree (status, diff, ls-files, log, the WIP commit),
+ * as on the push path (B-376): its Git folders are named outright, so a `.git` file or `commondir` the job wrote is not
+ * followed; a repository that reads per-worktree config, which the job could write, is refused; no fsmonitor, hook,
+ * signing or submodule runs; and only PATH and HOME come from NERV's environment. Run it with the worktree as the
+ * working directory.
+ */
+export function jobWorktreeGitEnv(worktreePath: string): NodeJS.ProcessEnv {
+  const { repoPath, admin } = jobGitDirs(worktreePath);
+  const gitdir = join(admin, 'gitdir');
+  if (
+    !lstatSync(admin, { throwIfNoEntry: false })?.isDirectory() ||
+    !existsSync(gitdir) ||
+    realpathSync.native(dirname(readFileSync(gitdir, 'utf8').trim())) !== realpathSync.native(worktreePath)
+  )
+    throw new Error(`${worktreePath} is not a worktree of ${repoPath}.`);
+  const { PATH, HOME } = gitCommandEnv();
+  return withGitConfig(
+    { ...repositoryGitEnv(repoPath, { PATH, HOME }), GIT_DIR: admin, GIT_WORK_TREE: resolve(worktreePath) },
+    {
+      'core.hooksPath': '/dev/null',
+      'core.untrackedCache': 'false',
+      'commit.gpgSign': 'false',
+      'tag.gpgSign': 'false',
+      'log.showSignature': 'false',
+      'core.logAllRefUpdates': 'false',
+    },
+  );
+}
+
+/**
+ * B-376: NERV never writes through a file in the job's admin folder, where the job may have left a link to a file
+ * elsewhere: a new file of NERV's own (created exclusively) is renamed over the name, which replaces a link and
+ * never follows it.
+ */
+function replaceAdminFile(admin: string, name: string, data: string | Buffer): void {
+  const own = join(admin, `${name}.nerv-${randomBytes(8).toString('hex')}`);
+  writeFileSync(own, data, { flag: 'wx' });
+  try {
+    renameSync(own, join(admin, name));
+  } catch (e) {
+    rmSync(own, { force: true });
+    throw e;
+  }
+}
+
+/**
+ * B-392, B-376: detaches the job's HEAD at `commit` with no reflog line, since the job can write its `logs/`: the HEAD
+ * file is replaced (`replaceAdminFile`). A reftable repository, whose HEAD would be in the job's ref tables, is refused
+ * (`repositoryGitEnv`).
+ */
+function pointJobHead(worktreePath: string, commit: string): void {
+  jobWorktreeGitEnv(worktreePath); // refuses a folder that is no job worktree of an accepted repository
+  replaceAdminFile(jobGitDirs(worktreePath).admin, 'HEAD', `${commit}\n`);
+}
+
+/**
+ * B-392: before a run, the job's object folder is made and its HEAD is detached at its branch, so a commit in the job moves only the job's own HEAD and
+ * writes no shared ref (the sandbox lets it write none, `jobSandbox`).
+ */
+export function detachJobHead(worktreePath: string): void {
+  const { repoPath, admin, branch } = jobGitDirs(worktreePath);
+  mkdirSync(join(admin, 'objects'), { recursive: true });
+  const tip = execFileSync('git', ['rev-parse', '--verify', '--end-of-options', `refs/heads/${branch}^{commit}`], {
+    cwd: repoPath,
+    encoding: 'utf8',
+    stdio: 'pipe',
+    env: repositoryGitEnv(repoPath),
+  }).trim();
+  pointJobHead(worktreePath, tip);
+}
+
+const execFileAsync = promisify(execFile);
+
+/** B-392: the longest NERV waits to take a job's objects; the import stops after it. */
+const ADOPT_TIMEOUT_MS = 10 * 60_000;
+
+/**
+ * B-392: after a run, the objects the job wrote in its own folder (`jobGitEnv`) go into the repository through
+ * `index-pack`, which names each object by its content, so a file the job named after another object cannot replace
+ * it; then the job's branch moves to its detached HEAD, once every object that commit needs is in the repository. The
+ * folder may hold only loose objects as regular files (no FIFO, link, pack or `info/alternates` the job put there);
+ * anything else refuses the run's commits. The import runs as child processes with a time limit, never blocking NERV.
+ */
+export async function adoptJobCommits(worktreePath: string): Promise<void> {
+  const { repoPath, admin, branch } = jobGitDirs(worktreePath);
+  const own = join(admin, 'objects');
+  const { GIT_OBJECT_DIRECTORY: _o, GIT_ALTERNATE_OBJECT_DIRECTORIES: _a, ...repoEnv } = repositoryGitEnv(repoPath);
+  const refuse = (what: string) => {
+    throw new Error(`${own} holds ${what}: NERV takes only loose objects from a job's object folder.`);
+  };
+  const ids: string[] = [];
+  const top = lstatSync(own, { throwIfNoEntry: false });
+  if (top && !top.isDirectory()) refuse('no folder');
+  for (const dir of top ? readdirSync(own) : []) {
+    if (!/^[0-9a-f]{2}$/.test(dir) || !lstatSync(join(own, dir)).isDirectory()) refuse(`"${dir}"`);
+    for (const file of readdirSync(join(own, dir))) {
+      const kind = lstatSync(join(own, dir, file));
+      if (!kind.isFile()) refuse(`"${dir}/${file}", not a regular file`);
+      // git's own temporary files of a write that did not finish are left out.
+      if (/^([0-9a-f]{38}|[0-9a-f]{62})$/.test(file)) ids.push(dir + file);
+    }
+  }
+  const run = (args: string[], env: NodeJS.ProcessEnv) =>
+    execFileAsync('git', args, { cwd: repoPath, env, timeout: ADOPT_TIMEOUT_MS });
+  if (ids.length) {
+    // pack-objects reads the listed objects (the repository's own copy first); index-pack names each by its content.
+    const pack = spawn('git', ['pack-objects', '--stdout', '-q'], {
+      cwd: repoPath,
+      env: { ...repoEnv, GIT_ALTERNATE_OBJECT_DIRECTORIES: own },
+      stdio: ['pipe', 'pipe', 'ignore'],
+      timeout: ADOPT_TIMEOUT_MS,
+    });
+    const index = spawn('git', ['index-pack', '--stdin'], {
+      cwd: repoPath,
+      env: repoEnv,
+      stdio: ['pipe', 'ignore', 'pipe'],
+      timeout: ADOPT_TIMEOUT_MS,
+    });
+    pack.stdout.pipe(index.stdin);
+    pack.stdin.end(ids.join('\n') + '\n');
+    const exit = (p: typeof pack | typeof index) => new Promise<number | null>((r) => p.on('close', r));
+    const [packed, indexed] = await Promise.all([exit(pack), exit(index)]);
+    if (packed !== 0 || indexed !== 0) throw new Error(`NERV could not take the job's objects from ${own}.`);
+  }
+  rmSync(own, { recursive: true, force: true });
+  mkdirSync(own);
+  const jobEnv = jobWorktreeGitEnv(worktreePath);
+  const at = (args: string[]) =>
+    execFileAsync('git', args, { cwd: worktreePath, env: jobEnv, timeout: ADOPT_TIMEOUT_MS });
+  // A HEAD that names a branch (main, another job's) would give the job's branch commits the job did not make.
+  if (
+    await at(['symbolic-ref', '-q', 'HEAD']).then(
+      () => true,
+      () => false,
+    )
+  )
+    throw new Error(
+      `${worktreePath}: the job's HEAD names a branch, not its own commit; NERV does not move ${branch}.`,
+    );
+  const head = (await at(['rev-parse', '--verify', '--end-of-options', 'HEAD^{commit}'])).stdout.trim();
+  await run(['rev-list', '--objects', '--quiet', head, '--not', '--branches', '--tags', '--remotes'], repoEnv);
+  await run(['update-ref', `refs/heads/${branch}`, head], repoEnv);
 }
 
 /**
@@ -162,35 +392,46 @@ export function pushBranchAndOpenPr(
   if (!branch || !baseBranch || !title) {
     throw new Error('branch, baseBranch, and title are required to push and open a PR.');
   }
+  const repoPath = resolve(request.repoPath ?? jobRepoPath(worktreePath));
   const head = request.head.trim();
   // B-412-T02: a SHA-256 repository's commit IDs are 64 characters.
   if (!/^([0-9a-f]{40}|[0-9a-f]{64})$/.test(head))
     throw new Error('head must be the commit the card approves: a 40-character SHA-1 or 64-character SHA-256 ID.');
-  // F-191-T19: the branch must still be at the approved commit: newer commits were never on the owner's card.
-  const now = branchHead(worktreePath, branch);
+  // F-191-T19: the branch must still be at the approved commit: newer commits were never on the owner's card. B-376:
+  // read in the repository's own checkout, like the push.
+  const now = execFileSync('git', ['rev-parse', '--verify', `refs/heads/${branch}^{commit}`], {
+    cwd: repoPath,
+    stdio: ['ignore', 'pipe', 'pipe'],
+    encoding: 'utf8',
+    env: repositoryGitEnv(repoPath),
+  }).trim();
   if (now !== head)
     throw new Error(
       `${branch} moved past the approved commit ${head.slice(0, 8)} (now ${now.slice(0, 8)}): nothing was pushed. Open a new PR card for the newer commits.`,
     );
-  // Push the approved SHA itself, not the branch name; with a SHA source `-u` would set no upstream, so none is asked.
-  execFileSync('git', ['-C', worktreePath, 'push', remote, `${head}:refs/heads/${branch}`], {
+  // B-376: pushed from the repository's own checkout, never from the job's worktree. F-191-T19: the approved SHA itself,
+  // not the branch name; with a SHA source `-u` would set no upstream, so none is asked.
+  execFileSync('git', ['push', remote, `${head}:refs/heads/${branch}`], {
+    cwd: repoPath,
     stdio: ['ignore', 'pipe', 'pipe'],
     encoding: 'utf8',
-    env: gitCommandEnv(),
+    env: repositoryGitEnv(repoPath),
   });
   try {
-    const prUrl = opener({ worktreePath, branch, baseBranch, remote, title, body }).trim();
+    const prUrl = opener({ worktreePath, repoPath, branch, baseBranch, remote, title, body }).trim();
     if (!prUrl) {
       throw new Error('PR opener did not return a pull request URL.');
     }
     return { branch, remote, prUrl, head };
   } catch (e) {
-    // B-312: no PR names the pushed branch: delete it from the remote too, then report the opener's error.
+    // B-312: no PR names the pushed branch: delete it from the remote too, then report the opener's error. B-376: from
+    // the repository's own checkout, like the push.
     try {
-      execFileSync('git', ['-C', worktreePath, 'push', remote, '--delete', branch], {
+      execFileSync('git', ['push', remote, '--delete', branch], {
+        cwd: repoPath,
         stdio: ['ignore', 'pipe', 'pipe'],
         encoding: 'utf8',
-        env: gitCommandEnv(),
+        env: repositoryGitEnv(repoPath),
       });
     } catch {
       // The opener's error is the one to report; a branch left behind is what happened before.
@@ -208,11 +449,12 @@ export function branchHead(worktreePath: string, branch: string): string {
   }).trim();
 }
 
-function summarizeWorktreeDiff(repoPath: string, worktreePath: string): string {
+function summarizeWorktreeDiff(worktreePath: string): string {
   try {
-    const run = worktreeGit(repoPath, worktreePath);
+    const run = worktreeGit(worktreePath);
     return [run('diff', '--stat'), run('status', '--short')].filter(Boolean).join('\n') || '(no changes)';
   } catch (e) {
+    // B-392: after NERV refused a job's commits, its index may name objects the repository does not have.
     return `(no diff summary: ${e instanceof Error ? e.message.split('\n')[0] : String(e)})`;
   }
 }
@@ -282,62 +524,85 @@ export function freshDefaultRef(repoPath: string, defaultBranch: string, timeout
   return `origin/${defaultBranch}`;
 }
 
-/**
- * B-383: git in a job's worktree after the agent ran. The worktree's files are the agent's, its `.git` file and its admin
- * folder's `commondir` too (the sandbox lets a job write there): git is pointed at the repository's own Git folders, not
- * at what they name, no hook, fsmonitor or signing runs, and only PATH and HOME come from NERV's environment. As B-376's
- * push path (#1661): the common folder is the checkout's `.git` folder itself, never found through git, which would
- * follow a `commondir` the job planted there; a repository that reads per-worktree config, which the job could write,
- * is refused, and git does not recurse into a submodule the job wrote into the index.
- */
-function worktreeGit(repoPath: string, worktreePath: string): (...args: string[]) => string {
-  const common = join(resolve(repoPath), '.git');
-  if (!existsSync(common) || !statSync(common).isDirectory())
-    throw new Error(`${repoPath} has no .git folder, so its Git folder cannot be named`);
-  const worktreeConfig = execFileSync(
-    'git',
-    ['config', '--file', join(common, 'config'), '--type=bool', '--default=false', 'extensions.worktreeConfig'],
-    { encoding: 'utf8', stdio: 'pipe' },
-  ).trim();
-  if (worktreeConfig === 'true')
-    throw new Error(`${repoPath} sets extensions.worktreeConfig, which the job could write`);
-  const gitDir = join(common, 'worktrees', worktreePath.split(/[\\/]/).pop()!);
-  const { PATH, HOME } = gitCommandEnv();
-  const env = { PATH, HOME, GIT_DIR: gitDir, GIT_COMMON_DIR: common, GIT_WORK_TREE: worktreePath };
-  const safe = [
-    'core.hooksPath=/dev/null',
-    'core.fsmonitor=false',
-    'core.untrackedCache=false',
-    'diff.ignoreSubmodules=all',
-    'commit.gpgsign=false',
-  ];
-  return (...args) =>
-    execFileSync('git', [...safe.flatMap((c) => ['-c', c]), ...args], {
-      cwd: worktreePath,
-      encoding: 'utf8',
-      stdio: 'pipe',
-      env,
-    }).trim();
+/** B-383: git in a job's worktree after the agent ran, through the one job environment (`jobWorktreeGitEnv`). */
+function worktreeGit(worktreePath: string): (...args: string[]) => string {
+  const env = jobWorktreeGitEnv(worktreePath);
+  return (...args) => execFileSync('git', args, { cwd: worktreePath, encoding: 'utf8', stdio: 'pipe', env }).trim();
 }
 
 /**
  * B-383: a run that failed after it began (a timeout, an SDK error) keeps its work: whatever the agent left uncommitted
  * is committed on the job branch as work in progress, never pushed. Returns what the job's detail says about it.
+ * B-392: the job's HEAD is detached for the run and NERV has moved the branch to it (`adoptJobCommits`), so the WIP
+ * commit is made only when HEAD is still detached at the branch's tip, and the branch moves to it only from that tip.
+ * B-376: the commit is built with plumbing, never through the job's HEAD, index, COMMIT_EDITMSG or logs: the worktree
+ * goes into an index in a folder of NERV's own, `commit-tree` makes the commit on the tip, and the branch moves in the
+ * repository's own checkout. A HEAD the job re-points meanwhile moves nothing; NERV then detaches HEAD at the commit
+ * and puts its index in place, both by renaming (`replaceAdminFile`).
  */
-function keepWork(repoPath: string, worktreePath: string, branch: string, timedOut: boolean): string {
+function keepWork(worktreePath: string, branch: string, timedOut: boolean): string {
   const where = `branch ${branch}, worktree ${worktreePath}`;
   const message = `WIP: job ${timedOut ? 'timed out' : 'failed'}`;
   try {
-    const run = worktreeGit(repoPath, worktreePath);
-    // The admin folder's HEAD is the agent's to write as well: commit only on the job's own branch.
-    if (run('symbolic-ref', 'HEAD') !== `refs/heads/${branch}`) throw new Error(`HEAD is not ${branch}`);
-    if (!run('status', '--porcelain')) return `No uncommitted work was left (${where}).`;
-    run('add', '-A');
-    run('commit', '--no-verify', '-q', '-m', message);
-    return `The work in progress is committed as "${message}" (${where}); nothing was pushed.`;
+    const commit = commitOnJobTip(worktreePath, message, (add) => add('-A'));
+    return commit
+      ? `The work in progress is committed as "${message}" (${where}); nothing was pushed.`
+      : `No uncommitted work was left (${where}).`;
   } catch (e) {
     const why = e instanceof Error ? e.message.split('\n')[0] : String(e);
     return `The work in progress could not be committed (${why}): it stays uncommitted in ${where}.`;
+  }
+}
+
+/**
+ * B-392, B-376: a commit NERV makes on the job's branch (keepWork's WIP commit, F-228's package files), built with
+ * plumbing, never through the job's HEAD, index, COMMIT_EDITMSG or logs: `stage` adds the worktree's files into an index
+ * in a folder of NERV's own, `commit-tree` makes the commit on the branch tip, and the branch moves in the repository's
+ * own checkout. Only while the job's HEAD is still detached at the tip (`adoptJobCommits` moved the branch there); a
+ * HEAD the job re-points meanwhile moves nothing. NERV then detaches HEAD at the commit and puts its index in place, both
+ * by renaming (`replaceAdminFile`). Returns the commit, or null when the stage changed nothing.
+ */
+export function commitOnJobTip(
+  worktreePath: string,
+  message: string,
+  stage: (add: (...args: string[]) => void) => void,
+): string | null {
+  const { repoPath, common, admin, branch } = jobGitDirs(worktreePath);
+  const scratch = mkdtempSync(join(tmpdir(), 'nerv-wip-'));
+  try {
+    const index = join(scratch, 'index');
+    const jobEnv = { ...jobWorktreeGitEnv(worktreePath), GIT_INDEX_FILE: index };
+    // Refs are read and written through a Git folder of NERV's own that names the common one: git's ref store follows
+    // a `commondir` file in the folder it runs in whatever GIT_COMMON_DIR says, and its HEAD is never the job's.
+    const own = join(scratch, 'git');
+    mkdirSync(own);
+    writeFileSync(join(own, 'commondir'), `${common}\n`);
+    const repoEnv = { ...repositoryGitEnv(repoPath), GIT_DIR: own };
+    const git = (env: NodeJS.ProcessEnv, ...args: string[]) =>
+      execFileSync('git', args, { cwd: worktreePath, encoding: 'utf8', stdio: 'pipe', env }).trim();
+    writeFileSync(join(own, 'HEAD'), `${git(jobEnv, 'rev-parse', '--verify', `refs/heads/${branch}^{commit}`)}\n`);
+    // The admin folder's HEAD is the agent's to write as well: a HEAD that names a branch, or a commit NERV refused to
+    // adopt, gets no commit.
+    const tip = git(repoEnv, 'rev-parse', '--verify', '--end-of-options', `refs/heads/${branch}^{commit}`);
+    let attached = true;
+    try {
+      git(jobEnv, 'symbolic-ref', '-q', 'HEAD');
+    } catch {
+      attached = false;
+    }
+    if (attached || git(jobEnv, 'rev-parse', '--verify', 'HEAD^{commit}') !== tip)
+      throw new Error(`HEAD is not ${branch}`);
+    git(jobEnv, 'read-tree', tip);
+    stage((...args) => git(jobEnv, 'add', ...args));
+    const tree = git(jobEnv, 'write-tree');
+    if (tree === git(repoEnv, 'rev-parse', `${tip}^{tree}`)) return null;
+    const commit = git(repoEnv, 'commit-tree', tree, '-p', tip, '-m', message);
+    git(repoEnv, 'update-ref', '-m', message, `refs/heads/${branch}`, commit, tip);
+    pointJobHead(worktreePath, commit);
+    replaceAdminFile(admin, 'index', readFileSync(index));
+    return commit;
+  } finally {
+    rmSync(scratch, { recursive: true, force: true });
   }
 }
 
@@ -362,6 +627,8 @@ export async function runCodingJobInWorktree(
   }
 
   const repoPath = resolve(repo.localPath);
+  // B-376: a repository NERV runs no job in (per-worktree config, reftable) is refused before any worktree is made.
+  repositoryGitEnv(repoPath);
   if (options.route) admitCodingRoute(repoPath, request.prompt, options.route);
   const worktreesDir = join(dirname(repoPath), `${repoPath.split(/[\\/]/).pop()}.worktrees`);
   const worktreePath = join(worktreesDir, `job-${safeJobId}`);
@@ -403,26 +670,37 @@ export async function runCodingJobInWorktree(
       execFileSync('git', ['-C', repoPath, 'rev-parse', '--git-common-dir'], {
         encoding: 'utf8',
         stdio: 'pipe',
-        env: gitCommandEnv(),
+        env: repositoryGitEnv(repoPath),
       }).trim(),
     ),
     'config',
   );
   const savedConfig = readFileSync(sharedConfig);
+  // B-376: a config the job replaced with a link is replaced by renaming, never written through.
   const configChanged = () => {
-    if (existsSync(sharedConfig) && readFileSync(sharedConfig).equals(savedConfig)) return false;
-    writeFileSync(sharedConfig, savedConfig);
+    if (lstatSync(sharedConfig, { throwIfNoEntry: false })?.isFile() && readFileSync(sharedConfig).equals(savedConfig))
+      return false;
+    replaceAdminFile(dirname(sharedConfig), 'config', savedConfig);
     return true;
   };
   const CONFIG_CHANGED = "The job changed the repository's shared Git config; NERV put it back and failed the job.";
 
   try {
+    detachJobHead(worktreePath);
+    // B-392: the job's commits are taken after every run, also a failed or cancelled one; the agent's own error stays
+    // first when NERV refuses them too. B-389: the shared config is put back before NERV runs git on the job's objects.
+    const adopted = () =>
+      adoptJobCommits(worktreePath).then(
+        () => '',
+        (e: unknown) => `; ${e instanceof Error ? e.message : String(e)}`,
+      );
     let out: CodingJobAgentOutput;
     try {
       out = await runner(worktreePath, request.prompt, controller.signal, options.onOutput);
     } catch (err) {
-      if (configChanged()) throw new Error(CONFIG_CHANGED);
-      throw err;
+      const first = configChanged() ? new Error(CONFIG_CHANGED) : err;
+      const why = await adopted();
+      throw why ? new Error(`${first instanceof Error ? first.message : String(first)}${why}`) : first;
     }
     if (configChanged())
       return {
@@ -430,17 +708,18 @@ export async function runCodingJobInWorktree(
         repoId: repo.id,
         worktreePath,
         branch,
-        diffSummary: summarizeWorktreeDiff(repoPath, worktreePath),
-        testResult: { passed: false, summary: CONFIG_CHANGED },
+        diffSummary: summarizeWorktreeDiff(worktreePath),
+        testResult: { passed: false, summary: `${CONFIG_CHANGED}${await adopted()}` },
         spend: { tokens: out.tokens, costUsd: out.costUsd },
       };
+    await adoptJobCommits(worktreePath);
     if (controller.signal.aborted) {
       return {
         status: 'cancelled',
         repoId: repo.id,
         worktreePath,
         branch,
-        diffSummary: summarizeWorktreeDiff(repoPath, worktreePath),
+        diffSummary: summarizeWorktreeDiff(worktreePath),
         testResult: { passed: false, summary: 'Cancelled before completion' },
         spend: { tokens: out.tokens, costUsd: out.costUsd },
       };
@@ -450,7 +729,7 @@ export async function runCodingJobInWorktree(
       repoId: repo.id,
       worktreePath,
       branch,
-      diffSummary: summarizeWorktreeDiff(repoPath, worktreePath),
+      diffSummary: summarizeWorktreeDiff(worktreePath),
       testResult: { passed: out.testPassed, summary: out.testSummary },
       spend: {
         tokens: out.tokens,
@@ -466,13 +745,13 @@ export async function runCodingJobInWorktree(
         repoId: repo.id,
         worktreePath,
         branch,
-        diffSummary: summarizeWorktreeDiff(repoPath, worktreePath),
+        diffSummary: summarizeWorktreeDiff(worktreePath),
         testResult: { passed: false, summary: 'Cancelled; worktree preserved for inspection' },
         spend: err instanceof CodingAgentError ? err.spend : { tokens: 0, costUsd: 0 },
       };
     }
     const why = err instanceof Error ? err.message : String(err);
-    const diffSummary = summarizeWorktreeDiff(repoPath, worktreePath);
+    const diffSummary = summarizeWorktreeDiff(worktreePath);
     return {
       status: 'failed',
       repoId: repo.id,
@@ -481,7 +760,7 @@ export async function runCodingJobInWorktree(
       diffSummary,
       testResult: {
         passed: false,
-        summary: `${why}. ${keepWork(repoPath, worktreePath, branch, /timed out after \d+ ms/.test(why))}`,
+        summary: `${why}. ${keepWork(worktreePath, branch, /timed out after \d+ ms/.test(why))}`,
       },
       spend: err instanceof CodingAgentError ? err.spend : { tokens: 0, costUsd: 0 },
       error: why,

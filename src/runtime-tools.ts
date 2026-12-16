@@ -521,12 +521,13 @@ export async function readQueueNext(
   options: { home?: string; toolsProcess: () => ProcessClient },
   queues: QueueStore,
   queue: number,
+  named: readonly string[] = [],
 ): Promise<QueueNext> {
   const view = await readLiveIndexGraph(options);
   if (view.state !== 'ready')
     throw new Error(`The live index cannot be read (${'reason' in view ? view.reason : view.state}): nothing frozen.`);
-  // F-185-T22: a step waiting on a library change no published release carries is not ready.
-  return queues.next(queue, view.graph.nodes, new Date(), await releases.unreleased(view.graph.nodes));
+  // F-185-T22: a step waiting on a library change no published release carries is not ready; F-185-T26: named first.
+  return queues.next(queue, view.graph.nodes, new Date(), await releases.unreleased(view.graph.nodes), named);
 }
 
 /** F-170-T15: Confirm batch: the night queue's drafts packed by their hours from `work_graph`; refused unread. */

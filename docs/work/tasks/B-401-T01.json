@@ -4,10 +4,11 @@
   "parent": "B-401",
   "title": "Failing test, then keep notices out of lastBrief",
   "goal": "Failing test, then keep notices out of lastBrief",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "A committed test that fails first: a Runtime.notice before brief time leaves the daily brief due and its since-window unchanged.",
-    "2026-12-15 (Queue NB, agent, branch queue/nb-1215): implemented. The test failed first (test/brief-notice-checkpoint.test.ts: lastBrief returned the 10:00 notice, not yesterday's daily brief); lastBrief (src/store-inbox.ts) now reads only a brief written for its day (daily_briefs), so Runtime.notice, watch and session-limit notices never count. Deliberate test changes: test/brief-recovery.test.ts and test/ledger.test.ts wrote their \"daily brief\" fixture with no day, which is now an owner notice; they pass the day as the scheduler does."
+    "2026-12-15 (Queue NB, agent, branch queue/nb-1215): implemented. The test failed first (test/brief-notice-checkpoint.test.ts: lastBrief returned the 10:00 notice, not yesterday's daily brief); lastBrief (src/store-inbox.ts) now reads only a brief written for its day (daily_briefs), so Runtime.notice, watch and session-limit notices never count. Deliberate test changes: test/brief-recovery.test.ts and test/ledger.test.ts wrote their \"daily brief\" fixture with no day, which is now an owner notice; they pass the day as the scheduler does.",
+    "2026-12-16, closed (closing sweep, lane SWEEP-NERV): #1756 merged, CI green on the first attempt (flake history read 2026-12-16); its tests on main run in CI: test/brief-recovery.test.ts, test/ledger.test.ts, test/brief-notice-checkpoint.test.ts"
   ],
   "dependsOn": [],
   "resources": [
@@ -28,7 +29,7 @@
     "estimate": "1 h agent",
     "basis": "Estimated 2026-12-14 at agent speed. Not a measurement.",
     "reviewed": "2026-12-14",
-    "agentHours": 1
+    "agentHours": 0
   },
   "category": "code",
   "prs": [

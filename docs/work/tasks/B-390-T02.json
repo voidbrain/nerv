@@ -1,0 +1,49 @@
+{
+  "version": 1,
+  "id": "B-390-T02",
+  "parent": "B-390",
+  "title": "Narrow a job's Git reads: objects, refs, packed-refs, config and its own admin folder",
+  "goal": "A job's code cannot read other jobs' admin folders or unadopted objects",
+  "status": "planned",
+  "acceptance": [
+    "Review of the #1661 merge (2026-12-16): jobSandbox allowRead names the whole common .git folder (as main's parent did); a job can read other jobs' worktrees/job-*/ objects and index. Narrow it to objects, refs, packed-refs, config and the job's own admin folder, with a test that another job's admin folder is unreadable; check git.common against protectedPaths"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "1.5 h agent",
+    "basis": "Estimated 2026-12-16 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-16",
+    "agentHours": 1.5
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 1661,
+      "note": "recorded from the merge review"
+    }
+  ],
+  "areas": [
+    "coding-agents"
+  ],
+  "relates": [
+    {
+      "step": "B-392-T01",
+      "kind": "distinct",
+      "why": "T01 separates the job object writes; T02 narrows what the job reads"
+    }
+  ]
+}

@@ -4,10 +4,11 @@
   "parent": "F-222",
   "title": "Copy the changed files from v14.2.0 and move the stamp",
   "goal": "Copy the changed files from v14.2.0 and move the stamp",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "check-harness --strict matches v14.2.0; checks and CI green",
-    "2026-12-14, implemented: 14.1.0 -> 14.2.0; check-harness --strict matches v14.2.0. Copied byte for byte from the tag: docs/agents/skills.md, tools/behaviour.mjs; .harness.json version moved; maintenance review recorded where its inputs changed"
+    "2026-12-14, implemented: 14.1.0 -> 14.2.0; check-harness --strict matches v14.2.0. Copied byte for byte from the tag: docs/agents/skills.md, tools/behaviour.mjs; .harness.json version moved; maintenance review recorded where its inputs changed",
+    "2026-12-16, closed (closing sweep, lane SWEEP-NERV): landed in train #1716 (93b8b37c0), CI green on its first attempt (#1642 was folded into #1677); later reconciles F-227-T01 and F-237-T01 moved on from it"
   ],
   "dependsOn": [],
   "resources": [

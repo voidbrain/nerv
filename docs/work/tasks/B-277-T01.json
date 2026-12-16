@@ -4,10 +4,11 @@
   "parent": "B-277",
   "title": "The Workshop page test waits for the dashboard status line",
   "goal": "The Workshop page test waits for the dashboard status line",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "B-277-T01: a failing test first that delays the dashboard's status read (or makes the fixture snapshot older than the test's clock assumes) and shows the miss; the test waits for the status line instead of reading the card once, and its expected age does not depend on how long the run took",
-    "2026-12-15, implemented on branch queue/nci-flaky-tests (PR opened later by the coordinator): cause named: the test read the dashboard card once, right after its link, while the status follows a separate index read; the wait for the status line already landed in c134c8587 (2026-12-14, F-181-T33). test/workshop-page.browser.mjs now answers the status read 1.5 s late; with that wait removed (local, not committed) it fails with the CI text 'Work across projectsRefreshOpen the Workshop', with the wait it passes. The fixture snapshot is taken at each read, five minutes before the answer, so the expected age (5 or 6 min) does not depend on how long the run took. No failing commit: the fix was already on main. CI evidence pending."
+    "2026-12-15, implemented on branch queue/nci-flaky-tests (PR opened later by the coordinator): cause named: the test read the dashboard card once, right after its link, while the status follows a separate index read; the wait for the status line already landed in c134c8587 (2026-12-14, F-181-T33). test/workshop-page.browser.mjs now answers the status read 1.5 s late; with that wait removed (local, not committed) it fails with the CI text 'Work across projectsRefreshOpen the Workshop', with the wait it passes. The fixture snapshot is taken at each read, five minutes before the answer, so the expected age (5 or 6 min) does not depend on how long the run took. No failing commit: the fix was already on main. CI evidence pending.",
+    "2026-12-16, closed (closing sweep, lane SWEEP-NERV): #1742 merged, CI green on the first attempt (flake history read 2026-12-16); its tests on main run in CI: test/workshop-page.browser.mjs"
   ],
   "dependsOn": [],
   "resources": [
@@ -28,7 +29,7 @@
     "estimate": "1 h agent",
     "basis": "Estimated 2026-12-08 at agent speed. Not a measurement.",
     "reviewed": "2026-12-08",
-    "agentHours": 1
+    "agentHours": 0
   },
   "category": "code",
   "prs": [

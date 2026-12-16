@@ -4,9 +4,10 @@
   "parent": "B-400",
   "title": "Failing coarse-pointer browser test, then the controls placed for 44 px buttons",
   "goal": "Failing coarse-pointer browser test, then the controls placed for 44 px buttons",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
-    "B-400-T01: a browser test committed failing first, with a coarse pointer emulated, finds the buttons inside the row and clear of its text; the fix"
+    "B-400-T01: a browser test committed failing first, with a coarse pointer emulated, finds the buttons inside the row and clear of its text; the fix",
+    "2026-12-16, closed (closing sweep, lane SWEEP-NERV): landed in train #1747 (#1697), CI green on its first attempt; the coarse-pointer browser test runs in CI"
   ],
   "dependsOn": [],
   "resources": [
@@ -27,7 +28,7 @@
     "estimate": "1 h agent",
     "basis": "Estimated 2026-12-14 at agent speed. Not a measurement.",
     "reviewed": "2026-12-14",
-    "agentHours": 1
+    "agentHours": 0
   },
   "category": "code",
   "prs": [

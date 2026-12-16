@@ -4,11 +4,12 @@
   "parent": "F-126",
   "title": "Switch the configured models: inkling-2-mini main, qwen3-coder:30b for code and review",
   "goal": "NERV's defaults and live roles use the models the owner chose",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Owner 2026-12-03 in chat: \"inkling + qwen3-coder\" (F-126-T03)",
     "The defaults, setup hints and documentation name inkling-2-mini for the chat and planner roles and qwen3-coder:30b for coding and review; gemma4:26b no longer named as main",
-    "The owner gets the copy-paste commands for the live base (pull and models set per role) with the expected result"
+    "The owner gets the copy-paste commands for the live base (pull and models set per role) with the expected result",
+    "2026-12-16, closed (closing sweep, lane SWEEP-NERV): #1780 (34c5c7a8f; landed in train #1823), CI green on its first attempt; test/model-setup.test.ts; the copy-paste for the live base is in F-126 (2026-12-15 line); running it on the base is the owner's, not this step's"
   ],
   "dependsOn": [
     "F-126-T03"
@@ -35,7 +36,7 @@
     "size": "small",
     "estimate": "0.75 h",
     "basis": "Estimated 2026-11-25: default and documentation change plus the owner's commands. Not a measurement. 2026-11-27: waits on F-126-T03's confirmation after the quality report.",
-    "agentHours": 0.75,
+    "agentHours": 0,
     "reviewed": "2026-11-27",
     "baselineAgentHours": 0.75,
     "estimateAgentHours": 0.75

@@ -4,9 +4,10 @@
   "parent": "B-311",
   "title": "The forecast starts a step no earlier than its not-before date",
   "goal": "The forecast starts a step no earlier than its not-before date",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
-    "B-311-T01: a failing test first in test/forecast.test.ts: a step with notBefore ahead starts no earlier than that day (at the session hour the forecast uses), the steps after it in its queue are not held back by it, and the areas forecast ends no earlier than that day; then the fix in src/forecast.ts."
+    "B-311-T01: a failing test first in test/forecast.test.ts: a step with notBefore ahead starts no earlier than that day (at the session hour the forecast uses), the steps after it in its queue are not held back by it, and the areas forecast ends no earlier than that day; then the fix in src/forecast.ts.",
+    "2026-12-16, closed (derived closing, F-034-T02): #1448 merged 2026-12-10 and #1666 merged 2026-12-14, on green CI; validation automated"
   ],
   "dependsOn": [],
   "resources": [
@@ -27,7 +28,7 @@
     "estimate": "1 h agent",
     "basis": "Estimated 2026-12-10 at agent speed. Not a measurement.",
     "reviewed": "2026-12-10",
-    "agentHours": 1
+    "agentHours": 0
   },
   "category": "code",
   "prs": [

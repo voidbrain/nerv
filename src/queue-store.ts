@@ -12,6 +12,7 @@ import {
   awaitsVerification,
   stepAgentHours,
   freezeBatch,
+  namedSteps,
   OPEN_PR_LIMIT,
   prWait,
   type OpenPrCount,
@@ -551,13 +552,15 @@ export class QueueStore {
    * nothing and says so. F-185-T16: the closed batch's skipped steps go first, in their order, unless the graph no
    * longer lets an agent start them (blocked or parked); a step skipped twice stays out, and the note says why.
    * F-185-T22: a step waiting on a prerequisite in `unreleased` (merged, in no published release; its reason by id) is
-   * neither carried nor frozen, and the note says why.
+   * neither carried nor frozen, and the note says why. F-185-T26: the steps the owner named for the queue (its + Queue
+   * run's `steps`) go first, in their order.
    */
   next(
     queue: number,
     nodes: readonly WorkGraphNode[],
     now = new Date(),
     unreleased: ReadonlyMap<string, string> = new Map(),
+    named: readonly string[] = [],
   ): QueueNext {
     checkQueue(queue);
     // F-170-T15: a night queue runs only what the owner confirmed (Confirm batch), never a batch planned for it.
@@ -575,8 +578,30 @@ export class QueueStore {
       taken.add(step);
     const carry: string[] = [];
     const notes: string[] = [];
-    const before = last && last.batch > 1 ? this.current(queue, last.batch - 1) : null;
+    const earlier = new Set(
+      (this.db.prepare('SELECT step FROM queue_steps WHERE queue = ?').all(queue) as { step: string }[]).map(
+        (r) => r.step,
+      ),
+    );
+    const first = namedSteps(named, nodes, { taken, earlier });
+    notes.push(...first.skipped);
+    // Review of #1800: the named steps fill at most the batch's size and hours (the first always goes); the rest stay
+    // named and wait for the next batch, out of this one's Workshop-order picks.
     const node = new Map(nodes.map((n) => [n.id, n]));
+    const ratio = measuredSpeed(nodes, now.getTime()).medianRatio;
+    const hoursOf = (id: string) => (node.get(id) ? stepAgentHours(node.get(id)!) : 1) * ratio;
+    // F-185-T17: up to the queue's budget, measured from its past batches' reports.
+    const budget = this.budget(queue).hours;
+    const kept: string[] = [];
+    let namedHours = 0;
+    for (const id of first.steps) {
+      if (kept.length && (kept.length >= BATCH_SIZE || namedHours + hoursOf(id) > budget + 1e-9)) continue;
+      kept.push(id);
+      namedHours += hoursOf(id);
+    }
+    first.steps.forEach((s) => taken.add(s));
+    first.steps = kept;
+    const before = last && last.batch > 1 ? this.current(queue, last.batch - 1) : null;
     const waitsRelease = (n: WorkGraphNode) =>
       unreleased.size ? n.dependsOn.find((d) => unreleased.has(d)) : undefined;
     for (const s of last?.steps ?? []) {
@@ -595,19 +620,17 @@ export class QueueStore {
       } else carry.push(s.step);
     }
     carry.forEach((s) => taken.add(s));
+    const lead = [...first.steps, ...carry];
     // B-323: a step awaiting verification (merged, only its closing left) is not work to freeze; the river still shows it.
     const open = nodes.filter((n) => !awaitsVerification(n));
     // F-185-T23: capped by calibrated agent hours (the ratio of actual to estimated hours the forecast measures).
-    const ratio = measuredSpeed(nodes, now.getTime()).medianRatio;
-    // F-185-T17: up to the queue's budget, measured from its past batches' reports.
-    const budget = this.budget(queue).hours;
-    const carried = carry.reduce((sum, id) => sum + (node.get(id) ? stepAgentHours(node.get(id)!) : 1) * ratio, 0);
+    const carried = lead.reduce((sum, id) => sum + hoursOf(id), 0);
     const fresh =
-      carry.length && carried >= budget
+      lead.length && carried >= budget
         ? []
         : freezeBatch(open, {
             taken,
-            size: BATCH_SIZE - carry.length,
+            size: BATCH_SIZE - lead.length,
             hours: budget - carried,
             ratio,
             unreleased: new Set(unreleased.keys()),
@@ -616,7 +639,7 @@ export class QueueStore {
     for (const n of open)
       if (n.kind === 'step' && agentCanStart(n) && !taken.has(n.id) && waitsRelease(n))
         notes.push(`${n.id} not ready: ${unreleased.get(waitsRelease(n)!)}`);
-    const steps = [...carry, ...fresh];
+    const steps = [...lead, ...fresh];
     const said = notes.length ? ` ${notes.join('; ')}.` : '';
     if (!steps.length) return { frozen: false, batch: last, note: `no step can start now: nothing frozen.${said}` };
     const batch = this.freeze(queue, steps, now);

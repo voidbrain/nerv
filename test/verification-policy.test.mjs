@@ -53,7 +53,8 @@ test('CI has PR and push-to-main triggers, manual/periodic selection and a full 
   assert.match(workflow, /^ {2}push:\n {4}branches: \[main\]/m);
   assert.match(workflow, /workflow_dispatch:/);
   assert.match(workflow, /schedule:/);
-  assert.match(workflow, /cancel-in-progress: true/);
+  // Harness 14.7.0 (F-149-T02), requirement changed on purpose: only a PR's newer push cancels its older run.
+  assert.match(workflow, /cancel-in-progress: \$\{\{ github\.event_name == 'pull_request' \}\}/);
   const marker = workflow.slice(workflow.indexOf('  full-suite:'));
   // B-272-T03: native-macos runs after merge and nightly (native.yml), so the PR's full marker no longer waits on it.
   assert.match(marker, /needs: \[plan, validate, browser-extended, windows\]/);
@@ -168,19 +169,22 @@ test('retired-reference metadata selects documentation checks without hiding unk
 // B-156: the weekly scheduled full run (cron in ci.yml) used to share the per-ref group with pushes to main.
 test('B-156: a scheduled run has its own concurrency group, so a push to main does not cancel it', () => {
   const group = /concurrency:\n\s+group: (.+)\n/.exec(workflow)?.[1] ?? '';
-  // GitHub expressions' && and || behave as in JavaScript: evaluate the group for a push and a schedule on main.
-  const resolve = (event) =>
+  // GitHub expressions' && and || behave as in JavaScript; == is compared here as ===.
+  const resolve = (event, run_id) =>
     group.replace(/\$\{\{ (.+?) \}\}/g, (_, expression) =>
-      new Function('github', `return ${expression}`)({
+      new Function('github', `return ${expression.replace(/==/g, '===')}`)({
         workflow: 'CI',
         event_name: event,
-        event: { pull_request: {} }, // GitHub reads a missing property as null
-        ref: 'refs/heads/main',
+        run_id,
+        ref: event === 'pull_request' ? 'refs/pull/7/merge' : 'refs/heads/main',
       }),
     );
-  assert.equal(resolve('push'), 'CI-refs/heads/main');
-  assert.notEqual(resolve('schedule'), resolve('push'));
-  assert.match(workflow, /cancel-in-progress: true/);
+  // Harness 14.7.0 (F-149-T02), requirement changed on purpose: every push to main and every scheduled run has a group
+  // of its own (its run id), so neither cancels nor queues behind another; a PR's pushes share one group.
+  assert.notEqual(resolve('schedule', 1), resolve('push', 2));
+  assert.notEqual(resolve('push', 1), resolve('push', 2));
+  assert.equal(resolve('pull_request', 1), resolve('pull_request', 2));
+  assert.match(workflow, /cancel-in-progress: \$\{\{ github\.event_name == 'pull_request' \}\}/);
 });
 
 // B-240 (found 2026-12-06): three web/src PRs merged green with backlog IDs in shown strings, because the selected

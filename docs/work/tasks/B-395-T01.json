@@ -4,10 +4,11 @@
   "parent": "B-395",
   "title": "Failing browser test, then the List row keeps room for its buttons",
   "goal": "Failing browser test, then the List row keeps room for its buttons",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "B-395-T01: a browser test committed failing first finds the state word and the title clear of the buttons on every row; the fix keeps room for them",
-    "2026-12-15 (#1697 CI, browser-extended): at phone width the room kept beside a List row's text for its buttons (98 px of a 240 px row) wrapped its top line, so the title ran past the row into the next (axe: overlapped). A narrow List row (640 px and less) now keeps its buttons in a 28 px band under its text instead (ROW_BAND_NARROW); test/workshop-list-layout.browser.mjs, failing before, passes with test/workshop-list-controls.browser.mjs"
+    "2026-12-15 (#1697 CI, browser-extended): at phone width the room kept beside a List row's text for its buttons (98 px of a 240 px row) wrapped its top line, so the title ran past the row into the next (axe: overlapped). A narrow List row (640 px and less) now keeps its buttons in a 28 px band under its text instead (ROW_BAND_NARROW); test/workshop-list-layout.browser.mjs, failing before, passes with test/workshop-list-controls.browser.mjs",
+    "2026-12-16, closed (closing sweep, lane SWEEP-NERV): the fix (6e6166799) landed in train #1747 (#1693 was closed), CI green on its first attempt; its browser test runs in CI"
   ],
   "dependsOn": [],
   "resources": [
@@ -28,7 +29,7 @@
     "estimate": "1 h agent",
     "basis": "Estimated 2026-12-14 at agent speed. Not a measurement.",
     "reviewed": "2026-12-14",
-    "agentHours": 1
+    "agentHours": 0
   },
   "category": "code",
   "prs": [

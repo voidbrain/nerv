@@ -4,14 +4,15 @@
   "parent": "F-160",
   "title": "The plain graph on the Work across projects card",
   "goal": "The card shows the dependency graph in swimlanes with the critical path and slack; a node opens its record",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "The card has a Graph view beside the existing list, with a switch for lanes by who acts or per repository; critical path and slack as the component draws them; a node click opens a panel with the record or step, its estimate and recorded actual hours, and the source link at its commit",
     "Labels in both voices and both languages the card already has; tokens only; narrow width shows the text list",
     "Browser test across the API and the built card with a fake index: both lane switches, node click and source link, the unreachable state, phone width, axe",
     "The plain look is the default in Simple and in Eva until T04",
     "2026-12-06, kept implemented (verify sweep): its browser test is not in the CI browser suite (evals/suite.json; B-221-T02), so the UI check ran only locally",
-    "2026-12-14, kept implemented (closing sweep): acceptance names an owner, visual, device or live check: phone; CI needed a rerun or had a failed run on #901 (flake history, not proof)"
+    "2026-12-14, kept implemented (closing sweep): acceptance names an owner, visual, device or live check: phone; CI needed a rerun or had a failed run on #901 (flake history, not proof)",
+    "2026-12-16, closed (closing sweep, lane SWEEP-NERV): #901 (first-attempt failure unrelated, see F-160-T01); the acceptance puts phone width and axe in the browser test, test/work-graph.browser.mjs, which now runs in CI (evals/suite.json, B-221-T02)"
   ],
   "dependsOn": [
     "F-160-T01",

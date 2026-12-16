@@ -4,12 +4,13 @@
   "parent": "F-159",
   "title": "Test first: the Modules panel on the full dashboard; off hides the module's cards and stops their polling",
   "goal": "A Modules panel on the full dashboard switches each module, and an off module's cards hide",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Failing tests first: GET /api/modules and PUT /api/modules/NAME; the panel lists rows with on/off, reachable and tools and switches them",
     "Off hides the live index card (its polling stops) and the FPV battery cards; on brings them back",
     "Plain and Eva voices, Italian and English, no backlog IDs; var(--…) tokens only; axe clean; readable at phone width; a browser join test across config, the tools process, offered tools and the dashboard",
-    "2026-12-06, kept implemented (verify sweep): needs a live service, model or index check"
+    "2026-12-06, kept implemented (verify sweep): needs a live service, model or index check",
+    "2026-12-16, closed (closing sweep, lane SWEEP-NERV): #885 merged, CI green on the first attempt (flake history read 2026-12-16); its tests on main run in CI: test/modules.browser.mjs, test/modules.test.ts"
   ],
   "dependsOn": [
     "F-159-T02"
