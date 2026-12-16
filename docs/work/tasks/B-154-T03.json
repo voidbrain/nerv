@@ -49,6 +49,10 @@
     {
       "pr": 1780,
       "note": "recorded"
+    },
+    {
+      "pr": 1831,
+      "note": "closing sweep 2026-12-16 (202 steps closed, 52 records archived)"
     }
   ]
 }
