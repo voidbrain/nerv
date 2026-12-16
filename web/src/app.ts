@@ -28,6 +28,13 @@ export const routes: Routes = [
     title: 'NERV · Workshop',
   },
   {
+    // F-202-T01: the Gauntlet page: packs, evaluated models and results, in the same signed-in shell.
+    path: 'gauntlet',
+    loadComponent: () => import('./dashboard/shell.ts').then((m) => m.DashboardShell),
+    data: { gauntlet: true },
+    title: 'NERV · Gauntlet',
+  },
+  {
     // F-174-T11: the Coding page, the coding jobs and their job view, in the same signed-in shell.
     path: 'coding',
     loadComponent: () => import('./dashboard/shell.ts').then((m) => m.DashboardShell),

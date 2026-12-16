@@ -1,13 +1,13 @@
 {
   "schemaVersion": 1,
   "name": "@voidbrain/gauntlet-protocol",
-  "version": "0.11.1",
+  "version": "0.12.0",
   "repository": "https://github.com/voidbrain/gauntlet-protocol",
-  "sourceCommit": "bc0c6d6251e34d4351ed2acdc8b622d76eda0783",
-  "implementationPR": "https://github.com/voidbrain/gauntlet-protocol/pull/108",
-  "ciRun": "45596944582",
-  "artifact": "voidbrain-gauntlet-protocol-0.11.1.tgz",
-  "sha256": "a225987abd8dc9edde8ee404cf265b41d5c8ec1a212d051d69bbd39ac3c15b9d",
+  "sourceCommit": "757b91a6c25c120b132b3aa1482048367e1039d9",
+  "implementationPR": "https://github.com/voidbrain/gauntlet-protocol/pull/206",
+  "ciRun": "49417828752",
+  "artifact": "voidbrain-gauntlet-protocol-0.12.0.tgz",
+  "sha256": "a03d3d6bcc9e76086bf8561c068974b60a73a044a8e0b2eaf99da1c8ed928077",
   "reason": "Pinned source-included npm artifact allows deterministic installation without private repository credentials; not a copied mutable implementation.",
-  "releaseTag": "v0.11.1"
+  "releaseTag": "v0.12.0"
 }

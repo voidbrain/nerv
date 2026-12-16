@@ -9,7 +9,8 @@
     "Owner decision 2026-11-26 in chat: \"ok to all\" (accepts proposal from coordinator:F-016, docs/reviews/2026-11-shared-assets/gauntlet-nerv.md); same message: \"nerv and all modules will need to work with Italian\".",
     "nerv's campaign takes grover-v1, fpvbuddy-v1 and hobo-v1 from each project's tagged release and records them in the ledger like its own packs; a project pack without a tag is refused",
     "The packs include Italian phrasings (owner 2026-11-26); a pack without them is reported, not run silently",
-    "Depends on grover:F-027 (grover-v1), fpvbuddy:F-022 (fpvbuddy-v1) and hobo:F-011-T03 (hobo-v1) releases; covers F-123, F-131, F-101"
+    "Depends on grover:F-027 (grover-v1), fpvbuddy:F-022 (fpvbuddy-v1) and hobo:F-011-T03 (hobo-v1) releases; covers F-123, F-131, F-101",
+    "2026-12-15, partly implemented on branch queue/ci2-1215 (Queue CI2): evals/gauntlet/consumption.json `projectPacks` names a project pack copied byte for byte from its tagged release into evals/gauntlet/projects/ (tag, repository, commit, source path, sha256); tools/gauntlet.mjs `projectPacks` refuses an entry without a tag naming the pack's id and version or whose copy differs from the release, and leaves out a pack with no Italian case, reported in `gauntlet.mjs packs` as `projectPacksNotRun`. Consumed: grover/* (🌱 Grover tag grover-v1-1.3.0, commit 87013a3, 37 cases, Italian and English), now pending as new. Test: test/gauntlet-projects.test.mjs (failing first). Still open: the model run of grover/* (owner, escalation), and fpvbuddy-v1 and hobo-v1, which have no release tag yet; no model ran."
   ],
   "dependsOn": [
     "F-120-T09"
@@ -44,5 +45,11 @@
   "category": "code",
   "areas": [
     "gauntlet-coverage"
+  ],
+  "prs": [
+    {
+      "pr": 1781,
+      "note": "recorded"
+    }
   ]
 }
