@@ -7,6 +7,7 @@
  * finishes, nothing new starts. Plain TypeScript; the runtime gives it the live index, the gate and the RPC.
  */
 import type { DatabaseSync } from 'node:sqlite';
+import { batchBrief } from './batch-brief.ts';
 import { EvaJobs } from './eva-jobs.ts';
 import type { WorkGraphNode } from './live-index.ts';
 import type { GrantState, QueueGrant, QueueJob } from './queue-grants.ts';
@@ -422,6 +423,7 @@ export class QueueSupervisor {
       batch: b.batch,
       frozen: b.frozen,
       template: QUEUE_PROMPT,
+      brief: batchBrief(b),
       steps: b.steps
         .filter((s) => s.state === 'open')
         .map((s) => {

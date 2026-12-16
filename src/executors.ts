@@ -928,7 +928,7 @@ const UNLISTED_DESCRIPTORS: Record<string, { about: string; args: string }> = {
   'queue.start_batch': {
     about:
       "Starts a queue's batch of coding jobs, one step at a time, with the runners and the prompt the card lists, after the owner's card; proposed only by the service.",
-    args: '{"queue": 1-8, "batch": number, "frozen": string, "template": string, "steps": [{"step", "repo", "runner", "model", "note"?}]}',
+    args: '{"queue": 1-8, "batch": number, "frozen": string, "template": string, "brief"?: string, "steps": [{"step", "repo", "runner", "model", "note"?}]}',
   },
   'kaji.run': {
     about: "Runs one gated action on another of the owner's enrolled bases; live offers supply the available tools.",

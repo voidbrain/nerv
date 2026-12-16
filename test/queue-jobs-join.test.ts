@@ -159,8 +159,8 @@ describe(
         assert.equal((await startCards()).length, 1, 'one card per queue per batch');
         const card = cards[0]!.card.args;
         // F-185-T30: the card shows the batch's brief once (src/batch-brief.ts); every agent is told it.
-        assert.match(card.brief, /^Queue 1, batch 1: read this brief before step 1\.\n/);
-        assert.match(card.brief, /1\. alpha:F-001-T01\n2\. alpha:F-001-T02\n/);
+        assert.match(String(card.brief), /^Queue 1, batch 1: read this brief before step 1\.\n/);
+        assert.match(String(card.brief), /1\. alpha:F-001-T01\n2\. alpha:F-001-T02\n/);
         assert.deepEqual(
           card.steps.map((s) => [s.step, s.runner]),
           [

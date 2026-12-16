@@ -6,6 +6,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, describe, it } from 'node:test';
+import { batchBrief } from '../src/batch-brief.ts';
 import { builtinTools } from '../src/executors.ts';
 import { ballot, defaultPolicy } from '../src/policy.ts';
 import { QUEUE_PROMPT, type StartBatchCard } from '../src/queue-start.ts';
@@ -34,6 +35,7 @@ function setup(queues = 2, queue = 1) {
     batch: b.batch,
     frozen: b.frozen,
     template: QUEUE_PROMPT,
+    brief: batchBrief(b),
     steps: STEPS.map((step) => ({ step, repo: 'alpha', runner: 'claude', model: 'default' })),
   };
   /** Proposes the grant, then its card through the gate, as the supervisor does; returns the card's approval id. */
