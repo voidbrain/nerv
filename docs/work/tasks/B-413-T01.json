@@ -4,9 +4,10 @@
   "parent": "B-413",
   "title": "Decide and mark kaji.run, fpv.import_build, fpv.add_doc, coding.* and github.* results, with tests",
   "goal": "Decide and mark kaji.run, fpv.import_build, fpv.add_doc, coding.* and github.* results, with tests",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
-    "Each listed tool is decided: marked outside: true with a test that its result taints the sortie, or recorded as not carrying outside text with the reason (in tools/check-threat-map.mjs NOT_OUTSIDE_READERS or the record); test/external-readers.test.ts lists the outcome."
+    "Each listed tool is decided: marked outside: true with a test that its result taints the sortie, or recorded as not carrying outside text with the reason (in tools/check-threat-map.mjs NOT_OUTSIDE_READERS or the record); test/external-readers.test.ts lists the outcome.",
+    "2026-12-16, closed (derived closing, F-034-T02): #1749 merged 2026-12-15, on green CI; validation automated"
   ],
   "dependsOn": [],
   "resources": [
@@ -27,7 +28,7 @@
     "estimate": "2 h agent",
     "basis": "Estimated 2026-12-15 at agent speed. Not a measurement.",
     "reviewed": "2026-12-15",
-    "agentHours": 2
+    "agentHours": 0
   },
   "category": "code",
   "prs": [

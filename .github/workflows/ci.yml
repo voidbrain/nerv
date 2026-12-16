@@ -13,10 +13,11 @@ on:
         default: true
   schedule:
     - cron: '0 7 * * 1'
-# B-156: the weekly scheduled full run has its own group, so a push to main no longer cancels it.
+# Harness 14.7.0 (F-149-T02): a newer push to a PR cancels that PR's older run; a push to main, a scheduled run (B-156)
+# or a merge-group run has a group of its own (its run id), so it is never cancelled nor queued behind another.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event_name == 'schedule' && 'schedule' || github.event.pull_request.number || github.ref }}
-  cancel-in-progress: true
+  group: ci-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 permissions:
   contents: read
   actions: read

@@ -4,10 +4,11 @@
   "parent": "F-188",
   "title": "kaji main and doctor print the coordinator epoch and fence",
   "goal": "kaji main and doctor print the coordinator epoch and fence",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "F-188-T01: nerv kaji main (and doctor) print this base's coordinator epoch and fence and the newest epoch seen in the registry; the incidents guide's split-brain step compares them; a test with an invented coordinator state, failing first",
-    "2026-12-15, implemented (Queue MN, branch queue/mn-1215): nerv kaji main prints, under the main base, this base's coordinator epoch, fence and mode beside the newest epoch in the registry, and says when this base trails it (coordinatorEpochLine in src/coordinator-authority.ts); nerv doctor (and /api/doctor) gains coordinator {epoch, fence, mode, newestSeenEpoch} where a coordinator state exists. docs/guides/incidents.md, 'Two bases both act as main', step 1 compares the epochs; the 'No command prints' line is gone. Test, failing first: test/coordinator-authority.test.ts (F-188-T01, invented state: none, level, trailing). Not verified: on two real bases."
+    "2026-12-15, implemented (Queue MN, branch queue/mn-1215): nerv kaji main prints, under the main base, this base's coordinator epoch, fence and mode beside the newest epoch in the registry, and says when this base trails it (coordinatorEpochLine in src/coordinator-authority.ts); nerv doctor (and /api/doctor) gains coordinator {epoch, fence, mode, newestSeenEpoch} where a coordinator state exists. docs/guides/incidents.md, 'Two bases both act as main', step 1 compares the epochs; the 'No command prints' line is gone. Test, failing first: test/coordinator-authority.test.ts (F-188-T01, invented state: none, level, trailing). Not verified: on two real bases.",
+    "2026-12-16, closed (closing sweep, lane SWEEP-NERV): #1817 merged, CI green on the first attempt (flake history read 2026-12-16); its tests on main run in CI: test/coordinator-authority.test.ts"
   ],
   "dependsOn": [],
   "resources": [
@@ -28,7 +29,7 @@
     "estimate": "1 h agent",
     "basis": "Estimated 2026-12-09 at agent speed. Not a measurement.",
     "reviewed": "2026-12-09",
-    "agentHours": 1
+    "agentHours": 0
   },
   "category": "code",
   "prs": [

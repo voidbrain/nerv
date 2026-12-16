@@ -4,10 +4,11 @@
   "parent": "F-202",
   "title": "Gauntlet page: packs, evaluated models, results table",
   "goal": "Gauntlet page: packs, evaluated models, results table",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Failing tests first: a src/ function builds packs, models and a pack-by-model results matrix (score, date, evidence link) from evals/gauntlet/ledger.json and the pack files; an API route serves it; a NERV page lists packs with their case counts, the evaluated models, and the results table (bx-data-table), Italian and English, axe, a join test across the API and the page; a model with no run shows as not evaluated, never as zero",
-    "2026-12-15, implemented (Queue MX, branch queue/mx-1215, PR to come; tests committed first): src/gauntlet-results.ts builds the packs (from the ledger and NERV's pack files, case counts from the file, else the cases the ledger saw), the evaluated models (a profile's model name, an unknown profile by its hash, NERV's system cases as 'no model') and the pack-by-model matrix (newest graded run per case; score, newest date, newest report hash); GET /api/gauntlet (admin) serves it; /gauntlet (linked from the dashboard header) shows the packs and results in bx-data-table and the models as a list, Italian and English (src/gauntlet-view.ts). A model with no run reads 'not evaluated', never 0%. Evidence link: each result links to the committed ledger on GitHub (the reports are private; the ledger holds their hashes), an assumption cheap to change. Tests: test/gauntlet-results.test.ts; test/gauntlet-page.browser.mjs across the API and the page (en and it, axe in every theme and mode, 390 px), in evals/suite.json; /gauntlet in test/axe-routes.browser.mjs"
+    "2026-12-15, implemented (Queue MX, branch queue/mx-1215, PR to come; tests committed first): src/gauntlet-results.ts builds the packs (from the ledger and NERV's pack files, case counts from the file, else the cases the ledger saw), the evaluated models (a profile's model name, an unknown profile by its hash, NERV's system cases as 'no model') and the pack-by-model matrix (newest graded run per case; score, newest date, newest report hash); GET /api/gauntlet (admin) serves it; /gauntlet (linked from the dashboard header) shows the packs and results in bx-data-table and the models as a list, Italian and English (src/gauntlet-view.ts). A model with no run reads 'not evaluated', never 0%. Evidence link: each result links to the committed ledger on GitHub (the reports are private; the ledger holds their hashes), an assumption cheap to change. Tests: test/gauntlet-results.test.ts; test/gauntlet-page.browser.mjs across the API and the page (en and it, axe in every theme and mode, 390 px), in evals/suite.json; /gauntlet in test/axe-routes.browser.mjs",
+    "2026-12-16, closed (closing sweep, lane SWEEP-NERV): #1821 merged, CI green on the first attempt (flake history read 2026-12-16); its tests on main run in CI: test/axe-routes.browser.mjs, test/gauntlet-page.browser.mjs, test/gauntlet-results.test.ts"
   ],
   "dependsOn": [],
   "resources": [
@@ -28,7 +29,7 @@
     "estimate": "2 h agent",
     "basis": "Estimated 2026-12-10 at agent speed. Not a measurement. Re-estimated 2026-12-10 from 3 h to 2 h by the calibration (node tools/work-items.mjs calibrate: 30 steps closed since 2026-11-26, median actual/baseline 0.75): feature build steps of 3 h or more such as F-005-T15 (0.17x), F-164-T82 (0.5x) and F-164-T41 (0.83x) took less.",
     "reviewed": "2026-12-10",
-    "agentHours": 2,
+    "agentHours": 0,
     "baselineAgentHours": 3,
     "estimateAgentHours": 2
   },

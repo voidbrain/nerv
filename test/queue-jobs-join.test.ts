@@ -158,6 +158,9 @@ describe(
         await new Promise((r) => setTimeout(r, 1000));
         assert.equal((await startCards()).length, 1, 'one card per queue per batch');
         const card = cards[0]!.card.args;
+        // F-185-T30: the card shows the batch's brief once (src/batch-brief.ts); every agent is told it.
+        assert.match(String(card.brief), /^Queue 1, batch 1: read this brief before step 1\.\n/);
+        assert.match(String(card.brief), /1\. alpha:F-001-T01\n2\. alpha:F-001-T02\n/);
         assert.deepEqual(
           card.steps.map((s) => [s.step, s.runner]),
           [
@@ -179,6 +182,7 @@ describe(
         const first = await until('the first fake agent', () => lines()[0]);
         assert.equal(first.agent, 'claude');
         assert.equal(first.prompt, stepPrompt(card, card.steps[0]!));
+        assert.ok(first.prompt.endsWith('\n\n' + card.brief), 'the agent reads the batch brief');
         assert.match(first.worktree, /alpha\.worktrees\/job-f-001-t01-/);
         // The fake agent ended at once; the nervous process wrote the end, so a later tick starts the second step.
         const second = await until('the second fake agent', () => lines()[1]);

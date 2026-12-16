@@ -1,9 +1,0 @@
-{
-  "version": 1,
-  "id": "B-271",
-  "kind": "bug",
-  "title": "Project colours depend on list order: only NERV is fixed, the others shift between views and repeat",
-  "priority": "P2",
-  "opened": "2026-12-08",
-  "reviewed": "2026-12-08"
-}

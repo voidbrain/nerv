@@ -4,14 +4,15 @@
   "parent": "F-164",
   "title": "\"Starts after XX h\": the unfinished work a step waits on, with its start date",
   "goal": "How far a step is, beside how much it can slip",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Owner 2026-12-03 in chat (\"i would add a multiple click selection (ctrl click or a multiselect mode?) showing the totals hours maybe useful. i the calendar too? slack hours is useful.. but what about XX hours before this?\", then \"yes\")",
     "Each card and the step panel show the hours of unfinished work on the step's longest chain of prerequisites (its earliest start) and the forecast date it can start (F-170 capacity, weekends counted); a Ready step reads \"can start now\"",
     "Slack stays in the step panel; Italian and English; axe clean; tests committed failing first",
     "Built 2026-12-04, split stated in the PR: the hours come from the live index (coordinator:F-033-T12, `earliestStart`, landed first), counted on the whole graph; a card reads \"now\" or \"after 6 h\" (\"after ≥6 h\" when a prerequisite has no estimate), the panel the sentence. The forecast start date waits on F-170's forecast and moved to F-164-T37",
     "2026-12-06, kept implemented (verify sweep): needs a live service, model or index check",
-    "2026-12-14, kept implemented (closing sweep): acceptance names an owner, visual, device or live check: live index; earlier sweep kept it: kept implemented (verify sweep): needs a live service, model or index check"
+    "2026-12-14, kept implemented (closing sweep): acceptance names an owner, visual, device or live check: live index; earlier sweep kept it: kept implemented (verify sweep): needs a live service, model or index check",
+    "2026-12-16, closed (closing sweep, lane SWEEP-NERV): #1013 merged, CI green on the first attempt (flake history read 2026-12-16); its tests on main run in CI: test/work-graph.test.ts, test/card-ids.browser.mjs, test/workshop-cards.test.ts"
   ],
   "dependsOn": [
     "coordinator:F-033-T12"
@@ -45,7 +46,7 @@
     "estimate": "1.5 h agent",
     "basis": "Estimated 2026-12-04 at agent speed. Not a measurement.",
     "reviewed": "2026-12-04",
-    "agentHours": 1.5,
+    "agentHours": 0,
     "baselineAgentHours": 1.5,
     "estimateAgentHours": 1.5
   },

@@ -4,12 +4,13 @@
   "parent": "B-296",
   "title": "Now cards: one height per row, the title on up to two lines",
   "goal": "Now cards: one height per row, the title on up to two lines",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "A browser test committed failing first: at 1440 px every Now card in a row has the same height (the grid stretches them; the title clamps at two lines with the whole title in its tooltip), and the session line stays at the bottom",
     "Fixes the card side of F-164-T83 (implemented); STYLE-GUIDE Your turn cards line updated",
     "2026-12-10, implemented (Queue A, 2026-12-10): a Now card's title clamps at two lines with the whole title in its tooltip, one height per row at 1440 px; test/workshop-turn-cards.browser.mjs committed first; STYLE-GUIDE updated; both browser tests and npm test green",
-    "2026-12-14, kept implemented (closing sweep): CI needed a rerun or had a failed run on #1434 (flake history, not proof)"
+    "2026-12-14, kept implemented (closing sweep): CI needed a rerun or had a failed run on #1434 (flake history, not proof)",
+    "2026-12-16, closed (closing sweep, lane SWEEP-NERV): #1434 (first attempt: native-macos cancelled; rerun green); test/workshop-turn-cards.browser.mjs runs in CI (evals/suite.json)"
   ],
   "dependsOn": [],
   "resources": [
@@ -30,7 +31,7 @@
     "estimate": "0.75 h agent",
     "basis": "Estimated 2026-12-09 at agent speed. Not a measurement.",
     "reviewed": "2026-12-09",
-    "agentHours": 0.75
+    "agentHours": 0
   },
   "category": "code",
   "prs": [

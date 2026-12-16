@@ -3,6 +3,7 @@
 // runner's last one or its default, never free text), when it starts and its length. A queue that starts now joins the
 // queues in parallel; one set for later shows as a dashed head with its start. Kept in the shared forecast settings;
 // the line says it is a plan. Italian and English; axe clean. In Chrome (run `npm run build` first). Invented data.
+// F-185-T26: the form takes the steps the queue runs first, in their order; the Run block names them on that queue.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { cpSync, mkdtempSync, rmSync } from 'node:fs';
@@ -26,6 +27,8 @@ const WORDS = {
     later: /^Start 1 agent at /,
     agent: /^Queue B · claude · claude-opus-5-5/,
     noStart: /^Pick when it starts/,
+    first: /· first F-001-T02, alpha:F-001-T03$/,
+    badFirst: /^Steps first are step IDs/,
   },
   it: {
     add: '+ Coda',
@@ -38,6 +41,8 @@ const WORDS = {
     later: /^Avvia 1 agente alle /,
     agent: /^Coda B · claude · claude-opus-5-5/,
     noStart: /^Scegli quando parte/,
+    first: /· prima F-001-T02, alpha:F-001-T03$/,
+    badFirst: /^I passi da fare prima sono ID di passi/,
   },
 };
 
@@ -185,6 +190,11 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         assert.match(await evaluate(`${q('.rv-tools [data-testid="qf-error"]')}.textContent.trim()`), w.noStart);
         await evaluate(type('qf-day', dayFrom(1)));
         await evaluate(type('qf-time', '01:00'));
+        // F-185-T26: the steps it runs first; a word that is no step ID is refused in the page's language.
+        await evaluate(type('qf-first', 'F-001-T02 soon'));
+        await evaluate(`${q('.rv-tools [data-testid="qf-save"] button')}.click()`);
+        await until(`${w.badFirst}.test(${q('.rv-tools [data-testid="qf-error"]')}.textContent.trim())`, 5000);
+        await evaluate(type('qf-first', 'F-001-T02, alpha:F-001-T03'));
         await evaluate(`${q('.rv-tools [data-testid="qf-save"] button')}.click()`);
         await until(`!${dialog}?.querySelector('dialog[open]')`, 5000);
         s = await saved();
@@ -192,12 +202,16 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         assert.equal(s.runs[1].runner, 'antigravity');
         assert.equal(s.runs[1].start, new Date(`${dayFrom(1)}T01:00`).getTime());
         assert.equal(s.queues, 2, 'a later queue does not run yet');
+        assert.deepEqual(s.runs[1].steps, ['F-001-T02', 'alpha:F-001-T03']);
         const later = q('[data-testid="wg-river"] bx-river .bx-rv-head[data-later]');
         await until(`!!${later}`, 5000);
         assert.match(await evaluate(`${later}.textContent`), w.starts);
         // F-181-T17: the later queue is its own row in the Run block, one line, its full text as the title.
         await until(`${rows}.length === 2`, 5000);
         assert.match(await evaluate(`${rows}[1].textContent.trim()`), w.later);
+        await evaluate(`${rows}[1].click()`);
+        await until(`${agents}.length === 3`, 5000);
+        assert.match(await evaluate(`${agents}[2].textContent.trim()`), w.first);
         assert.deepEqual(await evaluate(axeRun(run)), { violations: [], undecided: [] });
         assert.deepEqual(errors, [], 'no page errors');
       });

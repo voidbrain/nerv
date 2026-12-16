@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "reviewed": "2026-12-15T20:47:22.682Z",
-  "policy": "009f08abfadf83e2e078aba2ee98d6e8b122e347305dce732904beabf8de0f16",
+  "reviewed": "2026-12-16T07:24:54.500Z",
+  "policy": "79b0d3ea5819d8eef8f5917a6b2750aead0e0d7da13ea244a82496d71b348e09",
   "inputs": {
     "AGENTS.md": "c2bc9f2c9a59fbc62ce21eae3259251e187b18f6dd0e986f4d78cb45dcfd6a73",
     "docs/BACKLOG-RULES.md": "3dc75d2f27c791a56f56a7efd9d7dc7df59b1d4c617a2e9968b877f9e2b962b7",
@@ -38,13 +38,14 @@
     "docs/backlog/ordering.md": "35ec769581d2b76853238f098133b7300ae9260cab518b3915aa5b451cf20c42",
     "docs/backlog/outcomes.md": "c6f1d8e4ac3afd85e6d90ac7cef8ae39fba765b13c821522fb005edd2b5b88e4",
     "docs/backlog/ownership.md": "17680a87035d9324bcbeaf4d8f1fd6292ce2619fd9c791e2e9f7800108ed233a",
-    "docs/backlog/records.md": "aa06de007a0c010bafe8041bb92e05bc76277245e3a8cc15a7b2a80db42ba6ee",
+    "docs/backlog/records-json.md": "087495426ed6cee4bb8c3577b70014c38c53bd8ae48656f534b1a63e1cee6ca4",
+    "docs/backlog/records.md": "7b89a65d554d5d9130fb7ee892925b253c8e8152e6e58cf8a9f67bae23cccd7c",
     "docs/backlog/review.md": "9f492461b0b4162000926ccbefe01d8c43572bf9ad000bfbf7bbfbb5e7f61244",
     "docs/backlog/step-fields.md": "b6e31d9eab0ca16969f18e0a0b2143a3abe94a9f0a7e0db06c43ff8660d826c0",
     "docs/backlog/steps.md": "2932359c4ec6f3c6551576d7336c1d865f703d3b7ba8be5f3ef80b91a6be3ea6",
     "tools/task-claims.mjs": "38e261747c07a61846dc2a215ad3355f2c4556bca08317cf999a75728580953e",
     "tools/usage-launch.mjs": "f4e77eca2eedddad6d7297a73513cd7345ec262e6fc413935e51c6a494254ee6",
-    "tools/work-items.mjs": "1cd55ff4f8f22c9a69354c3e81a220f328733f1af766f528b3e283fd40f74602",
+    "tools/work-items.mjs": "82a673609cf3fafa007268b611a08277d5799f3b213daf4a05d5747b87359181",
     "tools/work-usage.mjs": "dce1d86985bebe45ab0885608d76ef5cf9d0d15e422e52c9939991383d58df20"
   },
   "measurements": {
@@ -101,64 +102,9 @@
   },
   "outcomes": [
     {
-      "kind": "tool",
-      "disposition": "implemented",
-      "target": "tools/work-items.mjs",
-      "evidence": "2026-12-14 (B-380-T01): Harness reconcile v14.0.0 -> v14.1.0: copied files byte-identical to the v14.1.0 tag (check-harness), the split procedure pages (parallel-work-landing, parallel-work-queues, audit-outputs) added to copied, step-fields.md adapted, template diffs carried into BACKLOG-RULES.md and steps.md and docs/agents/angular.md."
-    },
-    {
-      "kind": "tool",
-      "disposition": "backlog",
-      "target": "B-275",
-      "evidence": "tools/verification.mjs still differs from its template copy by B-155-T03's JSDoc: B-275-T02, unchanged by this reconcile"
-    },
-    {
-      "kind": "none",
-      "disposition": "backlog",
-      "target": "B-380",
-      "evidence": "conventions.uiRoles and docs/ui-baseline.json wait on Bricks' role map (Bricks:F-062-T01, Bricks#338; no ui-roles.json on npm on 2026-12-14); B-380-T02 holds the step."
-    },
-    {
       "kind": "none",
       "disposition": "no-change",
-      "target": "docs/agents/skills.md",
-      "evidence": "F-222-T01: Harness 14.1.0 -> 14.2.0 copied docs/agents/skills.md (Adopted external skills: modern-web-guidance pinned 1.0.4, telemetry off) and tools/behaviour.mjs (grader fix) byte for byte; no project rule changes."
-    },
-    {
-      "kind": "none",
-      "disposition": "no-change",
-      "target": "tools/work-items.mjs",
-      "evidence": "F-227-T01: Harness 14.2.0 -> 14.2.1 copied tools/work-items.mjs (work:pr refuses a record ID unless --all-steps), tools/verification.mjs (JSDoc) and docs/agents/pull-requests.md byte for byte; no project rule changes."
-    },
-    {
-      "kind": "rule",
-      "disposition": "implemented",
-      "target": "AGENTS.md",
-      "evidence": "F-231-T01: Harness 14.3.0 reconciled: the push-guard line names the adapter refusals of an unbriefed agent, a PR updated from main and a merge outside the lander (Harness B-179, #542); tools/guard.mjs and tools/new.mjs copied from the tag."
-    },
-    {
-      "kind": "rule",
-      "disposition": "implemented",
-      "target": "docs/agents/parallel-work.md",
-      "evidence": "Harness 14.4.0 -> 14.5.0 (F-147): copied tools/worktree-sweep.mjs (new, in copied, worktree:sweep script), check-freshness.mjs, new.mjs and docs/agents/parallel-work.md (\"Free the lane's disk\") byte for byte; tools/install-deps.mjs here is NERV's own guarded install (B-098), a fork of the template copy, and gets the same disk.minFreeGB refusal through the template's diskCheck, read from the project root (B-407-T01); disk.minFreeGB left at its default (10 GB)."
-    },
-    {
-      "kind": "none",
-      "disposition": "no-change",
-      "target": "docs/agents/parallel-work-landing.md",
-      "evidence": "Harness 14.5.0 -> 14.5.1 copied tools/merge-when-green.mjs and docs/agents/parallel-work-landing.md (ready PRs land within ten rounds while others get new heads, B-184) byte for byte; no project rule changes."
-    },
-    {
-      "kind": "none",
-      "disposition": "no-change",
-      "target": "docs/agents/maintenance.md",
-      "evidence": "Harness 14.5.1 -> 14.5.3 (F-237-T01): 24 copied tools copied byte for byte from v14.5.3; they compare real paths in their main-module check (B-186) and read git and gh answers up to 256 MiB (B-188). The forked tools/check-source-sizes.mjs runs no git, so B-188 does not apply; no project rule or setting changes."
-    },
-    {
-      "kind": "none",
-      "disposition": "no-change",
-      "target": "docs/backlog/records.md",
-      "evidence": "Harness 14.5.3 -> 14.6.1: copied tools and parallel-work/procedures from v14.6.1, new copied docs/agents/parallel-work-tasks.md, forked check-pr-record merged (note fragments added, NERV places kept); AGENTS style guide line, BACKLOG-RULES, backlog/records and STYLE-GUIDE Components take the template text for note fragments and style entries (B-189); lander.gateJobs [validate] (B-191). Existing notes not migrated. NERV readers of record notes read the Coordinator record_document: B-425."
+      "evidence": "Harness 14.8.1 reconcile (2026-12-16): the inputs changed only by template copies (records.md moved its JSON-record section to records-json.md, now an input); NERV keeps the template text unchanged, no rule of its own to add."
     }
   ]
 }

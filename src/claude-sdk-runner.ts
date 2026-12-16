@@ -8,6 +8,7 @@ import { redactOutput } from './coding-job-output.ts';
 import {
   JOB_RULES,
   jobCommandVerdict,
+  jobGitEnv,
   jobHookOutput,
   jobReadHookOutput,
   jobSandbox,
@@ -318,6 +319,8 @@ export function createClaudeSdkRunner(options: ClaudeSdkRunnerOptions): CodingJo
           // servers, and runs it in the default mode whatever is asked. No telemetry or other calls past the proxy.
           env: {
             ...scrubAgentEnv(gitCommandEnv(env, toolDirs(env.HOME))),
+            // B-392: the job's git writes its objects in a folder of its own.
+            ...jobGitEnv(worktree),
             ANTHROPIC_BASE_URL: grant.baseUrl,
             ANTHROPIC_API_KEY: grant.token,
             CLAUDE_CODE_SUBPROCESS_ENV_SCRUB: '1',

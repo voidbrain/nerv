@@ -10,7 +10,8 @@
     "The future zone is one long zone divided by day: a date line with the weekday (\"Wed 10 Dec\"), each day's batches per queue, its night as a band with the night queue's free slot (F-170-T15), and the owner's session at 19:00 as a mark; planned dashed, unplanned dotted (F-181-T01)",
     "Zoom: hours, day and week levels besides the genes view; zooming keeps the now line and the selected step in view; Ctrl/pinch and two buttons",
     "Drawn by 🧱 bricks:F-033-T03 (day lines and time zoom in bx-river), Bricks first; Italian and English; axe clean; tests committed failing first",
-    "2026-12-14, kept implemented (closing sweep): manual: needs a live or visual check, or is a sweep/record step with open work"
+    "2026-12-14, kept implemented (closing sweep): manual: needs a live or visual check, or is a sweep/record step with open work",
+    "2026-12-16, kept implemented (closing sweep, lane SWEEP-NERV): its 2026-12-14 note asks for a look at the River on a running build; not done here"
   ],
   "dependsOn": [
     "F-181-T03",

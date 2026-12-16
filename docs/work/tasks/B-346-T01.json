@@ -10,7 +10,8 @@
     "2026-12-12 (Queue A batch 46), Bricks 0.28.0 adopted and re-measured (numbers in docs/work/records/B-346.md): on current main the batch 45 slowness no longer reproduces, so the budget test could not be committed failing first: test/workshop-river-budget.browser.mjs (River ready within twice the Timeline's time plus 50 ms, median of three switches, the live index's shape) passes on 0.27.0 and on 0.28.0 and stays as a guard. Left: the owner's look on the live index after the update (open the Workshop, Timeline then River).",
     "2026-12-13 fresh-context review of #1555: the guard's index draws 8 batches, 6 lines and no pool chips, so it barely exercises line routing; margin is thin (River 1.5-2x Timeline against 2x + 50 ms) and could trip on a busy CI runner; owner decision pending on accepting the guard (asked in chat)",
     "2026-12-13 (Queue A batch 54, #1564): the guard fails on 🧱 Bricks 0.30.0 (River about 28 s per route with dependency lines on, 1.36 s with them off, against a 220 ms budget); cause in bx-river's routing with milestone labels as obstacles, recorded as 🧱 Bricks:B-053 (bricks#300); no NERV fix; the guard stays unchanged (numbers in docs/work/records/B-346.md)",
-    "2026-12-14, kept implemented (closing sweep): manual: needs a live or visual check, or is a sweep/record step with open work"
+    "2026-12-14, kept implemented (closing sweep): manual: needs a live or visual check, or is a sweep/record step with open work",
+    "2026-12-16, kept implemented (closing sweep, lane SWEEP-NERV): the owner decision on accepting the guard is pending, and the guard fails on 🧱 Bricks 0.30.0 (🧱 Bricks:B-053)"
   ],
   "dependsOn": [
     "bricks:B-049-T01"

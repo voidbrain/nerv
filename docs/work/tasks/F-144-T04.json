@@ -4,13 +4,14 @@
   "parent": "F-144",
   "title": "C: \"keep loaded always\" option (keep_alive -1), off by default",
   "goal": "C: \"keep loaded always\" option (keep_alive -1), off by default",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Owner decision 2026-11-26 in chat: \"ollama a+b, c as option in dashboard\".",
     "A setting keepLoadedAlways (default false) makes the keep-alive value -1; the validated settings API accepts only a boolean; tests cover default off, on, and that it overrides the duration",
     "Image runs: when an image run unloads Ollama models (the runner flag --unload-ollama, owned outside this repository: T06 finds where) NERV does not reload them straight away while the run is active",
     "2026-12-06, kept implemented (verify sweep): its PRs change no test that CI runs",
-    "2026-12-14, kept implemented (closing sweep): earlier sweep kept it: kept implemented (verify sweep): its PRs change no test that CI runs"
+    "2026-12-14, kept implemented (closing sweep): earlier sweep kept it: kept implemented (verify sweep): its PRs change no test that CI runs",
+    "2026-12-16, closed (closing sweep, lane SWEEP-NERV): implemented in #845 (d9a9a5797, feat/f-144-keep-warm), not plan PR #826; #845 CI green on its first attempt; the settings tests run in npm test"
   ],
   "dependsOn": [
     "F-144-T02"
@@ -40,7 +41,7 @@
     "estimate": "0.75 h agent",
     "basis": "Estimated 2026-11-26 at agent speed from the existing engine-provider, config and dashboard code; bounded edit plus tests. Not a measurement. Kept open 2026-12-04 in the B-202-T01 sweep: its image-run part depends on a runner flag owned outside this repository (T06).",
     "reviewed": "2026-12-04",
-    "agentHours": 0.5,
+    "agentHours": 0,
     "baselineAgentHours": 0.75,
     "estimateAgentHours": 0.75
   },

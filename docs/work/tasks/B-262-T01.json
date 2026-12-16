@@ -25,7 +25,8 @@
   "acceptance": [
     "Evidence: 11 of the 30 most recent failed NERV CI runs on 2026-12-08 include it; #1248 Windows job 2026-12-07 23:16 UTC",
     "A measured reproduction (the test in a loop on the Windows runner) or a committed failing test first; the cause recorded",
-    "Ten Windows CI runs without the failure, no reruns"
+    "Ten Windows CI runs without the failure, no reruns",
+    "2026-12-16, kept implemented (closing sweep, lane SWEEP-NERV): #1791 landed on 2026-12-16: not yet ten Windows runs since; the worker-link heartbeat test (B-066-T02) still failed once on Linux on 2026-12-16 (PR CI)"
   ],
   "dependsOn": [],
   "resources": [

@@ -4,9 +4,10 @@
   "parent": "B-367",
   "title": "Failing test with another Node, then the blocker names both Node paths and the command to use",
   "goal": "Failing test with another Node, then the blocker names both Node paths and the command to use",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
-    "The blocked plan names the definition's Node path and the running CLI's Node path, and says to run the CLI with the definition's Node (the exact command); a unit test with a different execPath gets both paths in the blocker; the recovery list of an uncertain update says the same"
+    "The blocked plan names the definition's Node path and the running CLI's Node path, and says to run the CLI with the definition's Node (the exact command); a unit test with a different execPath gets both paths in the blocker; the recovery list of an uncertain update says the same",
+    "2026-12-16, closed (derived closing, F-034-T02): #1582 merged 2026-12-13 and #1724 merged 2026-12-15, on green CI; validation automated"
   ],
   "dependsOn": [],
   "resources": [
@@ -27,7 +28,7 @@
     "estimate": "1 h agent",
     "basis": "Estimated 2026-12-13 at agent speed. Not a measurement.",
     "reviewed": "2026-12-13",
-    "agentHours": 1
+    "agentHours": 0
   },
   "category": "code",
   "prs": [

@@ -4,11 +4,12 @@
   "parent": "F-179",
   "title": "An update says what entered: merged PRs and steps, at the end of the update and in the chronicle",
   "goal": "The owner knows what an update brought, right after it and later",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Owner 2026-12-05 in chat: \"possible to add 'release notes' when nerv update? to know what entered?\"",
     "Owner correction 2026-12-05: \"nerv update dont approve\": an update has no approval card. The lifecycle update reads the first-parent merges between the installed commit and the new one (git, no network beyond the fetch it already does) and lists each PR number, title and the backlog IDs it names, newest first: printed when the update ends, and kept in the chronicle so the dashboard shows it later (long lists folded after 10)",
-    "Words for an empty or unreadable range, never an empty card; Italian and English; tests on a fixture repository committed failing first"
+    "Words for an empty or unreadable range, never an empty card; Italian and English; tests on a fixture repository committed failing first",
+    "2026-12-16, closed (closing sweep, lane SWEEP-NERV): #1732 merged, CI green on the first attempt (flake history read 2026-12-16); its tests on main run in CI: test/update-notes.test.ts"
   ],
   "resources": [
     "src/**",
@@ -30,7 +31,7 @@
     "estimate": "2 h agent",
     "basis": "Estimated 2026-12-05 at agent speed. Not a measurement. Re-estimated 2026-12-10 from 3 h to 2 h by the calibration (node tools/work-items.mjs calibrate: 30 steps closed since 2026-11-26, median actual/baseline 0.75): feature build steps of 3 h or more such as F-005-T15 (0.17x), F-164-T82 (0.5x) and F-164-T41 (0.83x) took less.",
     "reviewed": "2026-12-10",
-    "agentHours": 2,
+    "agentHours": 0,
     "baselineAgentHours": 3,
     "estimateAgentHours": 2
   },

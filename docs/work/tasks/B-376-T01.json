@@ -4,7 +4,7 @@
   "parent": "B-376",
   "title": "Failing test, then push with a scrubbed environment or the default branch's guard",
   "goal": "Failing test, then push with a scrubbed environment or the default branch's guard",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "The push after an approved coding.push_pr runs no code from the job's worktree with NERV's environment (a scrubbed environment, or the guard taken from the default branch); a test proves it"
   ],
@@ -30,7 +30,12 @@
     "agentHours": 2
   },
   "category": "code",
-  "prs": [],
+  "prs": [
+    {
+      "pr": 1661,
+      "note": "fix: push and gh pr create run in the repository's checkout, never the job's worktree"
+    }
+  ],
   "areas": [
     "coding-agents"
   ]

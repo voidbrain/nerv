@@ -13,7 +13,8 @@
     "Then node tools/gauntlet.mjs pending | grep -E '^(cad-3d|coding|embedded)/' prints nothing, and the ledger change goes into a PR (check:gauntlet-ledger passes). Coding cases take up to 180 s each: at most about 36 min for the 12",
     "Until then this step names cad-3d/*, coding/* and embedded/* so check:gauntlet-runs passes",
     "2026-12-06, kept implemented (verify sweep): needs a live service, model or index check",
-    "2026-12-14, kept implemented (closing sweep): acceptance names an owner, visual, device or live check: in a night; earlier sweep kept it: kept implemented (verify sweep): needs a live service, model or index check"
+    "2026-12-14, kept implemented (closing sweep): acceptance names an owner, visual, device or live check: in a night; earlier sweep kept it: kept implemented (verify sweep): needs a live service, model or index check",
+    "2026-12-16, kept implemented (closing sweep, lane SWEEP-NERV): needs a real model run or the live service, which this sweep does not touch"
   ],
   "dependsOn": [
     "F-120-T16"
