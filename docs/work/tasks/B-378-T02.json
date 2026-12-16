@@ -9,10 +9,11 @@
   "id": "B-378-T02",
   "title": "Failing real-sandbox test, then an allow-read list: the home folder denied, the job's toolchain allowed",
   "goal": "A job's code reads no file outside its worktree except what its toolchain needs",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "From the B-378-T01 design (docs/design/B-378-T01.md, \"Reads\"): jobSandbox denies $HOME (and NERV_HOME) and allows the worktree, its common Git directory, the Node install, ~/.npm and the job's tool folders; jobDenyRead goes",
-    "A real-sandbox test (macOS, as test/api-credit-proxy.test.ts), committed failing first: a job script cannot read a file in a temporary $HOME outside the worktree; npm ci --offline and npm test of a fixture repository still pass inside the sandbox; whether git commit needs ~/.gitconfig is recorded"
+    "A real-sandbox test (macOS, as test/api-credit-proxy.test.ts), committed failing first: a job script cannot read a file in a temporary $HOME outside the worktree; npm ci --offline and npm test of a fixture repository still pass inside the sandbox; whether git commit needs ~/.gitconfig is recorded",
+    "2026-12-15: B-378-T02 implemented on branch queue/nk-1215 (Queue NK). Failing first: the real-sandbox test (test/api-credit-proxy.test.ts, \"B-378-T02\") read ~/.npmrc before the fix. jobSandbox (src/job-commands.ts) now denies $HOME whole, and NERV_HOME when it lives elsewhere; jobDenyRead is gone. Read again inside the home folder, each with its reason: the job's worktree (its work); the repository's common Git directory (a commit reads objects and config there); the Node install that runs the job, dirname(dirname(realpath(process.execPath))) (node and npm, under the home folder with nvm, Volta or fnm); ~/.npm (the npm cache npm ci --offline reads); the absolute PATH entries and toolDirs under the home folder (the job's tools, e.g. ~/.local/bin); ~/.gitconfig and ~/.config/git/config, the files only (the real test showed git stops with \"unable to access ~/.gitconfig: Operation not permitted\" on every command, git add included, and the commit's author is there). Dropped from the allow list whatever is the home folder, contains or lies inside NERV's data home (NERV_HOME, ~/.nerv, ~/.nodo, ~/.nerv-app, ~/.nerv-lifecycle) or a credential path of B-375 (~/.ssh, ~/.gnupg, ~/.aws, ~/.config/gh, ~/.netrc, ~/.claude/.credentials.json), so nothing denied before is readable now; ~/.git-credentials and ~/.config/git/credentials stay denied. Real test, macOS: ~/.npmrc and another repository's .env refused; npm ci --offline (a file: dependency), npm test and git commit pass inside the sandbox; the B-375 checks (NERV token, SSH key) still pass."
   ],
   "dependsOn": [
     "B-378-T01"
@@ -40,6 +41,12 @@
     "estimate": "2 h agent",
     "basis": "Estimated 2026-12-14 at agent speed from the B-378-T01 design. Not a measurement.",
     "reviewed": "2026-12-14",
-    "agentHours": 2
-  }
+    "agentHours": 0
+  },
+  "prs": [
+    {
+      "pr": 1758,
+      "note": "recorded"
+    }
+  ]
 }
