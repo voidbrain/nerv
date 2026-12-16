@@ -344,6 +344,11 @@ export interface StoreApi {
   pushOpened?(receipt: string): boolean | Promise<boolean>;
   /** B-149: the owner read an inbox item in the app, so the Telegram fallback skips it. False for an unknown item. */
   inboxRead?(id: string): boolean | Promise<boolean>;
+  /** F-004-T11: the owner's answer to an inbox question, checked against its input surface; the first is kept. */
+  inboxAnswer?(
+    id: string,
+    answer: unknown,
+  ): import('./inbox-surfaces.ts').InboxAnswerResult | Promise<import('./inbox-surfaces.ts').InboxAnswerResult>;
   deliveryState?(
     id: string,
   ): import('./delivery-state.ts').DeliveryState | Promise<import('./delivery-state.ts').DeliveryState>;

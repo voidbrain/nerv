@@ -121,6 +121,7 @@ export const communicationGraph = [
       'deliveries.fallback',
       'push.opened',
       'inbox.read',
+      'inbox.answer',
       'inbox.list',
       'inbox.brief',
       'inbox.lastBrief',

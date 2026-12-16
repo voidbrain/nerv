@@ -372,6 +372,25 @@ export class DoctorView {
       });
     }
 
+    // 9. Credentials (F-138-T03): age of each, and the ones the last use refused; never a value
+    const ages = d['credentials'] as Record<string, { ageSeconds: number } | null> | undefined;
+    const failures = d['credentialFailures'] as Record<string, { failing: boolean; last: string }> | undefined;
+    if (ages || failures) {
+      const failing = Object.entries(failures ?? {})
+        .filter(([, f]) => f.failing)
+        .map(([name, f]) => `${name} ${t.credentialRefused} ${f.last.slice(0, 10)}`);
+      const listed = Object.entries(ages ?? {}).map(([name, age]) =>
+        age ? `${name} ${Math.floor(age.ageSeconds / 86_400)} d` : `${name} ${t.credentialNotSet}`,
+      );
+      result.push({
+        id: 'credentials',
+        label: t.checkCredentials,
+        status: failing.length ? 'warn' : 'ok',
+        detail: [...failing, ...listed].join(' · '),
+        hint: failing.length ? t.credentialsFixHint : undefined,
+      });
+    }
+
     return result;
   });
 

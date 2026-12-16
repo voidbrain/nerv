@@ -7,6 +7,7 @@ import {
   type AllowedCodingRepo,
   type CodingJobAgentRunner,
   type CodingJobResult,
+  type CodingRoute,
 } from './coding-job.ts';
 import { EvaJobs } from './eva-jobs.ts';
 import { SDK_MODELS } from './claude-sdk-runner.ts';
@@ -71,6 +72,15 @@ export interface CodingJobDeps {
   installPackage?: (input: InstallInput) => Promise<InstallOutcome>;
   /** F-185-T04: hears each run's end (completed: ended; anything else: failed, with why), so a queue job's row ends. */
   onJobEnd?: (runId: string, state: 'ended' | 'failed', reason: string, end?: JobEnd) => void;
+  /**
+   * F-128-T04: the context window each job is admitted against (config first, then the model's reported length);
+   * undefined refuses the job. Absent, jobs run unadmitted (tests that do not exercise admission).
+   */
+  contextWindow?: (
+    agent: CodingJobAgent,
+    model: string | undefined,
+    signal: AbortSignal,
+  ) => Promise<number | undefined>;
   /** F-224: makes the job's Open PR card (once per job); absent, the owner opens it from the job view. */
   proposePr?: (proposal: CodingPrProposal) => void;
 }
@@ -230,6 +240,23 @@ export class CodingJobs {
     return { jobId, approved: location.branch };
   }
 
+  /** F-128-T04: the route a job is admitted against; a window no source knows refuses the job, naming the setting. */
+  private async routeFor(
+    agent: CodingJobAgent,
+    model: string | undefined,
+    signal: AbortSignal,
+  ): Promise<CodingRoute | undefined> {
+    if (!this.deps.contextWindow) return undefined;
+    const contextTokens = await this.deps.contextWindow(agent, model, signal);
+    if (signal.aborted) throw new Error('Cancelled before the agent started.');
+    if (contextTokens === undefined)
+      throw new Error(
+        `Coding route refused: the context window of ${agent}${model ? ' ' + model : ''} is not known; set it in ` +
+          `config.json codingContextWindows.${agent}["${model ?? 'default'}"].`,
+      );
+    return { contextTokens };
+  }
+
   private runningOn(jobId: string): boolean {
     return [...this.recent.values()].some((r) => r.summary.worktreeJob === jobId && r.summary.state === 'running');
   }
@@ -285,116 +312,131 @@ export class CodingJobs {
         ...(input.startRef ? { startRef: input.startRef } : {}),
         ...outcome,
       });
-    const run = runCodingJobInWorktree(
-      { repoId: repo.id, jobId, prompt: input.prompt },
-      this.deps.allowlist(),
-      this.deps.runnerFor(input.agent, input.model, input.laneId),
-      {
-        onOutput: (chunk) => output.append(chunk),
-        signal: controller.signal,
-        ...(input.startRef ? { startRef: input.startRef } : {}),
-      },
-    ).then(
-      async (res) => {
-        freeLease();
-        // F-228: a job that asked for a package: the gate, then the install, while the repository lock is held.
-        const asked =
-          res.status === 'completed' && !res.limit ? parsePackageRequest(res.testResult.summary) : undefined;
-        const pkg = asked && 'error' in asked ? undefined : asked;
-        const installed = pkg ? await this.packageFor(input, res, pkg, controller.signal) : undefined;
-        // B-383: a run with no result says what it counted and that its reservation stays; nerv eva jobs and the job
-        // view (the end of its output) both show it, with where the work is.
-        const unsettled = res.spend.unsettledUsd;
-        const detail =
-          unsettled === undefined
-            ? res.testResult.summary
-            : `${res.testResult.summary} API credit: $${res.spend.costUsd.toFixed(2)} counted by the proxy; the ` +
-              `$${unsettled.toFixed(2)} reservation stays unsettled for the day cap (no result).`;
-        if (res.status !== 'completed' || unsettled !== undefined) output.append(`\n${detail}\n`);
-        ended(res.limit ? 'failed' : res.status);
-        const limited = this.handOff(runId, res);
-        this.jobEnded(
-          runId,
-          res.status === 'completed' && !res.limit ? 'ended' : 'failed',
-          limited ?? `${res.status}: ${res.testResult.summary}`,
-          jobEnd(input.agent, res, limited),
-        );
-        if (limited) {
-          this.jobs.finish(`coding-${runId}`, 'failed', 'usage limit');
-          this.deps.notify(limited);
-          end({ result: res });
-          return res;
-        }
-        this.jobs.finish(`coding-${runId}`, res.status, detail);
-        if (asked && 'error' in asked) {
-          this.deps.notify(`Coding job ${runId} (${repo.id}) made a package request NERV cannot read: ${asked.error}.`);
-          end({ result: res });
-          return res;
-        }
-        if (pkg && installed) {
-          const id = `${pkg.name}@${pkg.version}`;
-          if (!installed.ok) {
+    const run = this.routeFor(input.agent, input.model, controller.signal)
+      .then((route) =>
+        runCodingJobInWorktree(
+          { repoId: repo.id, jobId, prompt: input.prompt },
+          this.deps.allowlist(),
+          this.deps.runnerFor(input.agent, input.model, input.laneId),
+          {
+            onOutput: (chunk) => output.append(chunk),
+            signal: controller.signal,
+            ...(input.startRef ? { startRef: input.startRef } : {}),
+            ...(route ? { route } : {}),
+          },
+        ),
+      )
+      .then(
+        async (res) => {
+          freeLease();
+          // F-228: a job that asked for a package: the gate, then the install, while the repository lock is held.
+          const asked =
+            res.status === 'completed' && !res.limit ? parsePackageRequest(res.testResult.summary) : undefined;
+          const pkg = asked && 'error' in asked ? undefined : asked;
+          const installed = pkg ? await this.packageFor(input, res, pkg, controller.signal) : undefined;
+          // B-383: a run with no result says what it counted and that its reservation stays; nerv eva jobs and the job
+          // view (the end of its output) both show it, with where the work is.
+          const unsettled = res.spend.unsettledUsd;
+          const detail =
+            unsettled === undefined
+              ? res.testResult.summary
+              : `${res.testResult.summary} API credit: $${res.spend.costUsd.toFixed(2)} counted by the proxy; the ` +
+                `$${unsettled.toFixed(2)} reservation stays unsettled for the day cap (no result).`;
+          if (res.status !== 'completed' || unsettled !== undefined) output.append(`\n${detail}\n`);
+          ended(res.limit ? 'failed' : res.status);
+          const limited = this.handOff(runId, res);
+          this.jobEnded(
+            runId,
+            res.status === 'completed' && !res.limit ? 'ended' : 'failed',
+            limited ?? `${res.status}: ${res.testResult.summary}`,
+            jobEnd(input.agent, res, limited),
+          );
+          if (limited) {
+            this.jobs.finish(`coding-${runId}`, 'failed', 'usage limit');
+            this.deps.notify(limited);
+            end({ result: res });
+            return res;
+          }
+          this.jobs.finish(
+            `coding-${runId}`,
+            res.status === 'completed' || res.status === 'cancelled' || res.status === 'not_started'
+              ? res.status
+              : 'failed',
+            detail,
+          );
+          if (asked && 'error' in asked) {
             this.deps.notify(
-              installed.owner
-                ? `Coding job ${runId} (${repo.id}) asks for ${id} (${pkg.why}): it needs your approval: ${installed.why}.`
-                : `Coding job ${runId} (${repo.id}) asked for ${id} (${pkg.why}); the install stopped: ${installed.why}.`,
+              `Coding job ${runId} (${repo.id}) made a package request NERV cannot read: ${asked.error}.`,
             );
             end({ result: res });
             return res;
           }
-          const basePrompt = input.basePrompt ?? input.prompt;
-          const restartId = `${jobId}-p${randomUUID().slice(0, 4)}`;
-          try {
-            this.launch(
-              {
-                ...input,
-                basePrompt,
-                prompt:
-                  `${basePrompt}\n\nNERV installed ${id} for this step: commit ${installed.commit.slice(0, 12)} on ` +
-                  'this branch changes package.json and package-lock.json. Run npm ci --offline, then continue the step.',
-                runId: restartId,
-                // F-223-T03: a lane counts the job's own commits from here, not NERV's install commit.
-                ...(input.startRef ? { startRef: installed.commit } : {}),
-              },
-              sortieId,
-            );
-          } catch (e) {
+          if (pkg && installed) {
+            const id = `${pkg.name}@${pkg.version}`;
+            if (!installed.ok) {
+              this.deps.notify(
+                installed.owner
+                  ? `Coding job ${runId} (${repo.id}) asks for ${id} (${pkg.why}): it needs your approval: ${installed.why}.`
+                  : `Coding job ${runId} (${repo.id}) asked for ${id} (${pkg.why}); the install stopped: ${installed.why}.`,
+              );
+              end({ result: res });
+              return res;
+            }
+            const basePrompt = input.basePrompt ?? input.prompt;
+            const restartId = `${jobId}-p${randomUUID().slice(0, 4)}`;
+            try {
+              this.launch(
+                {
+                  ...input,
+                  basePrompt,
+                  prompt:
+                    `${basePrompt}\n\nNERV installed ${id} for this step: commit ${installed.commit.slice(0, 12)} on ` +
+                    'this branch changes package.json and package-lock.json. Run npm ci --offline, then continue the step.',
+                  runId: restartId,
+                  // F-223-T03: a lane counts the job's own commits from here, not NERV's install commit.
+                  ...(input.startRef ? { startRef: installed.commit } : {}),
+                },
+                sortieId,
+              );
+            } catch (e) {
+              this.deps.notify(
+                `Coding job ${runId} (${repo.id}): ${id} is installed on ${res.branch}, but the job could not restart: ${e instanceof Error ? e.message : String(e)}`,
+              );
+              end({ result: res });
+              return res;
+            }
             this.deps.notify(
-              `Coding job ${runId} (${repo.id}): ${id} is installed on ${res.branch}, but the job could not restart: ${e instanceof Error ? e.message : String(e)}`,
+              `Coding job ${runId} (${repo.id}) asked for ${id} (${pkg.why}): pre-approved, installed on ${res.branch} and restarted as ${restartId}.`,
             );
-            end({ result: res });
+            // F-223-T03 with F-228: the restarted job carries the lane on; its own end is the one the lane counts.
             return res;
           }
-          this.deps.notify(
-            `Coding job ${runId} (${repo.id}) asked for ${id} (${pkg.why}): pre-approved, installed on ${res.branch} and restarted as ${restartId}.`,
-          );
-          // F-223-T03 with F-228: the restarted job carries the lane on; its own end is the one the lane counts.
+          // B-387: a refused job never ran; it does not read as a completed one.
+          if (res.status === 'not_started')
+            this.deps.notify(
+              `Coding job ${runId} (${repo.id}, ${input.agent}) did not start. ${res.testResult.summary}`,
+            );
+          else
+            this.deps.notify(
+              `Coding job ${runId} (${repo.id}, ${input.agent}${input.model ? ' ' + input.model : ''}${input.agent === 'claude-sdk' ? ', API credit' : ''}${input.laneId ? `, lane ${input.laneId}` : ''}) ${res.status}: ` +
+                `${res.testResult.passed ? 'agent reports success' : 'agent reports a problem'}; branch ${res.branch}; ` +
+                `${res.spend.tokens} tokens${res.spend.costUsd ? `, $${res.spend.costUsd.toFixed(2)}` : ''}. ${res.testResult.summary.slice(0, 300)}`,
+            );
+          this.proposePr(repo, jobId, input.stepId, res);
+          end({ result: res });
           return res;
-        }
-        // B-387: a refused job never ran; it does not read as a completed one.
-        if (res.status === 'not_started')
-          this.deps.notify(`Coding job ${runId} (${repo.id}, ${input.agent}) did not start. ${res.testResult.summary}`);
-        else
-          this.deps.notify(
-            `Coding job ${runId} (${repo.id}, ${input.agent}${input.model ? ' ' + input.model : ''}${input.agent === 'claude-sdk' ? ', API credit' : ''}${input.laneId ? `, lane ${input.laneId}` : ''}) ${res.status}: ` +
-              `${res.testResult.passed ? 'agent reports success' : 'agent reports a problem'}; branch ${res.branch}; ` +
-              `${res.spend.tokens} tokens${res.spend.costUsd ? `, $${res.spend.costUsd.toFixed(2)}` : ''}. ${res.testResult.summary.slice(0, 300)}`,
-          );
-        this.proposePr(repo, jobId, input.stepId, res);
-        end({ result: res });
-        return res;
-      },
-      (err: unknown) => {
-        freeLease();
-        ended('failed');
-        const why = err instanceof Error ? err.message : String(err);
-        this.jobEnded(runId, 'failed', why, { cause: classifyRunFailure(input.agent, why).cause });
-        this.jobs.finish(`coding-${runId}`, 'failed', why);
-        this.deps.notify(`Coding job ${runId} (${repo.id}, ${input.agent}) could not run: ${why.slice(0, 300)}`);
-        end({ error: why });
-        return undefined;
-      },
-    );
+        },
+        (err: unknown) => {
+          freeLease();
+          ended('failed');
+          const why = err instanceof Error ? err.message : String(err);
+          this.jobEnded(runId, 'failed', why, { cause: classifyRunFailure(input.agent, why).cause });
+          this.jobs.finish(`coding-${runId}`, 'failed', why);
+          this.deps.notify(`Coding job ${runId} (${repo.id}, ${input.agent}) could not run: ${why.slice(0, 300)}`);
+          end({ error: why });
+          return undefined;
+        },
+      );
     this.runs.set(runId, run);
   }
 

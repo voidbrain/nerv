@@ -11,13 +11,14 @@
   "id": "B-169-T04",
   "title": "INSTALL.md and area note: the installed base uses the launcher; npm link is development only",
   "goal": "Docs match the behaviour",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Docs match the behaviour"
   ],
   "resources": [
     "docs/INSTALL.md",
-    "docs/agents/areas.md",
+    "docs/agents/areas/local-core.md",
+    "docs/guides/memory-and-chat.md",
     "docs/work/records/B-169.md",
     "generated:backlog-views"
   ],
@@ -41,5 +42,11 @@
   "category": "code",
   "areas": [
     "updates-and-reliability"
+  ],
+  "prs": [
+    {
+      "pr": 1787,
+      "note": "recorded"
+    }
   ]
 }
