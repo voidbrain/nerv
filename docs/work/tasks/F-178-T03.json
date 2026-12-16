@@ -8,7 +8,8 @@
   "acceptance": [
     "Owner 2026-12-04 in chat: \"bricks is the shared ui and should be always the base for components. why did you miss it? other duplicated loose in the way? calendar? gantt? kanban? don't loose the domains of things\"",
     "The Workshop tabs use bx-tabs; the Show done, highlight and line switches and the modules switches bx-toggle; the coding jobs output, the unranked stack and the panel folds bx-disclosure; what Bricks lacks becomes a Bricks step first; the replaced markup, styles and tests are removed; Italian and English; axe clean",
-    "Skipped 2026-12-11 (Queue A batch 18): the Workshop tabs sit on the panel's title line, apart from the views under them, while bx-tabs (Bricks 0.21.0) draws its tablist with its panels below it; 51 test files click the tabs by their data-testid, which bx-tabs' tabs do not carry. Owner question: move the tabs down to the views (bx-tabs as it is, the title line loses them), or keep them on the title line with a tablist-only bx-tabs added in Bricks first? The switches and folds follow in the same step once that is answered"
+    "Skipped 2026-12-11 (Queue A batch 18): the Workshop tabs sit on the panel's title line, apart from the views under them, while bx-tabs (Bricks 0.21.0) draws its tablist with its panels below it; 51 test files click the tabs by their data-testid, which bx-tabs' tabs do not carry. Owner question: move the tabs down to the views (bx-tabs as it is, the title line loses them), or keep them on the title line with a tablist-only bx-tabs added in Bricks first? The switches and folds follow in the same step once that is answered",
+    "2026-12-15 (~22:30 CET), owner in chat: \"tabs on title, left / right\": the Workshop tabs stay on the panel's title line. Read as: the title on the left, the tabs on the right of the same line (an assumption, cheap to undo: if the owner meant otherwise, only the placement changes). The tabs use a tablist-only bx-tabs that 🧱 Bricks:F-003-T10 adds first (bricks#438), so this step depends on it; the tabs keep their data-testid through the variant's host test id. The switches and folds follow in the same step."
   ],
   "resources": [
     "web/src/**",
@@ -39,7 +40,8 @@
   },
   "category": "code",
   "dependsOn": [
-    "F-178-T01"
+    "F-178-T01",
+    "bricks:F-003-T10"
   ],
   "privacy": "Neutral fixtures and invented data only; no secrets, tokens or personal data in Git.",
   "escalation": [
@@ -56,6 +58,10 @@
     {
       "pr": 1483,
       "note": "Queue A batch 18"
+    },
+    {
+      "pr": 1803,
+      "note": "owner answer 2026-12-15"
     }
   ]
 }
