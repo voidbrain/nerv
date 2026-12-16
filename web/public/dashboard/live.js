@@ -216,21 +216,28 @@
   async function loadUsage(before = usageBefore, back = usageBack) {
     if (usageBusy) return false;
     usageBusy = true;
-    try { const page = await api("model-usage?limit=5" + (before == null ? "" : "&before=" + before)); usageBefore = before; usageBack = back; usagePage = page; usageNext = page.next; usageError = false; return true; }
-    catch (e) { if (e.status === 401) throw e; usageError = true; return false; }
-    finally { usageBusy = false; }
+    return usageLoading = (async () => {
+      try { const page = await api("model-usage?limit=5" + (before == null ? "" : "&before=" + before)); usageBefore = before; usageBack = back; usagePage = page; usageNext = page.next; usageError = false; return true; }
+      catch (e) { if (e.status === 401) throw e; usageError = true; return false; }
+      finally { usageBusy = false; }
+    })();
   }
+  // B-417: the load in flight, and whether it is the owner's page move. A move waits for the 3-second refresh's load
+  // instead of being dropped (a dropped click left #budget-sub on the old page); a second click during a move is ignored.
+  let usageLoading = null, usageMoving = false;
   async function moveUsage(direction) {
-    if (usageBusy) return false;
+    while (usageBusy) await usageLoading.catch(() => {});
     if (direction === "older" && usageNext != null) return loadUsage(usageNext, [...usageBack, usageBefore]);
     if (direction === "newer" && usageBack.length) return loadUsage(usageBack[usageBack.length - 1], usageBack.slice(0,-1));
     return false;
   }
   document.addEventListener("click", async e => {
-    const button = e.target.closest("[data-usage-page]"); if (!button || usageBusy) return;
+    const button = e.target.closest("[data-usage-page]"); if (!button || usageMoving) return;
     const direction = button.dataset.usagePage;
+    usageMoving = true;
     try { await moveUsage(direction); }
     catch (e) { if (e.status === 401) { token = ""; forgetSession(); signIn(ended()); } return; }
+    finally { usageMoving = false; }
     button.blur(); renderBudget(); const nextButton = document.querySelector('[data-usage-page="' + direction + '"]:not(:disabled)') || document.querySelector('[data-usage-page]:not(:disabled)'); if (nextButton) nextButton.focus();
   });
   document.addEventListener("change", async e => {

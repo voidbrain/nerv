@@ -25,6 +25,8 @@ export interface CodingJobView {
   /** F-090-T12: what the job view's Open PR card (coding.push_pr) needs. */
   baseBranch: string;
   worktreePath: string;
+  /** F-191-T19: the commit the diff describes; the Open PR card approves this one. */
+  head: string;
   pr: { number: number; state: string; url: string } | null;
   checks: { name: string; status: string; conclusion: string }[];
   comments: { author: string; state?: string; body: string }[];
@@ -104,7 +106,8 @@ export function readCodingJobView(loc: CodingJobLocation, gh: GhRunner = default
   } catch {
     pr = null; // no PR yet, or gh unavailable
   }
-  const range = `${baseBranch}...HEAD`;
+  const head = gitOut(worktreePath, ['rev-parse', 'HEAD']).trim();
+  const range = `${baseBranch}...${head}`;
   let diff = gitOut(worktreePath, ['diff', range]);
   if (diff.length > MAX_DIFF) diff = diff.slice(0, MAX_DIFF) + '\n[diff truncated]\n';
   const changedFiles = lines(gitOut(worktreePath, ['diff', '--name-only', range]));
@@ -117,6 +120,7 @@ export function readCodingJobView(loc: CodingJobLocation, gh: GhRunner = default
     branch,
     baseBranch,
     worktreePath,
+    head,
     pr: pr ? { number: pr.number, state: pr.state, url: pr.url } : null,
     checks: (pr?.statusCheckRollup ?? []).map((c) => ({
       name: c.name ?? c.context ?? '',

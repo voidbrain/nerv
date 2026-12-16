@@ -6,10 +6,12 @@
   "goal": "Automatic landing: trains by default, only for pushes the owner approved",
   "status": "planned",
   "acceptance": [
-    "Split from F-191-T02 (docs/design/F-191-T02.md, build part 7; owner 2026-12-11: on by default, only for pushes the owner approved): a setting (on by default), the scheduler that fills trains while green PRs wait, and the approved-push filter (a push from a card the owner approved, recorded by the Ledger, or a session under a queue batch the owner froze); any other PR needs Land; F-191-T01 says when it cannot land; tests committed failing first"
+    "Split from F-191-T02 (docs/design/F-191-T02.md, build part 7; owner 2026-12-11: on by default, only for pushes the owner approved): a setting (on by default), the scheduler that fills trains while green PRs wait, and the approved-push filter (a push from a card the owner approved, recorded by the Ledger, or a session under a queue batch the owner froze); any other PR needs Land; F-191-T01 says when it cannot land; tests committed failing first",
+    "2026-12-15 (Queue W2, branch queue/w2-1215), skipped, not started: the approved-push filter cannot bind to what the owner approved today. coding.push_pr returns {branch, remote, prUrl} and records no pushed head SHA, and a queue job's PR is known only by its coding/<jobId> branch, so a later push to the same branch (a follow-up job the Sync Ratio granted, or any shell with the owner's gh) would land under the earlier approval; automatic landing must pass the approved head to the lander (--expect), as Land does. Needed first, as small steps with tests: coding.push_pr and NERV's queue jobs record the head they pushed (the Ledger keeps it with the owner's approval); then this step's setting, scheduler (service lifecycle: a timer in the service, stopped with it) and filter over those heads, with a fresh-context review before it lands, since it is a merge path with no card (recorded as F-191-T19, now a dependency)"
   ],
   "dependsOn": [
-    "F-191-T07"
+    "F-191-T07",
+    "F-191-T19"
   ],
   "resources": [
     "AGENTS.md"
