@@ -392,8 +392,6 @@ export class Store {
       this.db.close();
       throw new Error('Migrated trust requires root-bound peer authentication.');
     }
-    this.usage = new UsageStore(this.db);
-    this.instrumentality = new InstrumentalityRuns(this.db);
     // B-126-T03: each start-up statement below commits on its own, and at synchronous=FULL each commit waits for the
     // disk; a loaded Windows runner took over 30 s for them. They are idempotent (IF NOT EXISTS) or their own
     // transaction (a migration), so a lost one reruns at the next start. NORMAL is safe only in WAL mode (outside it a
@@ -406,6 +404,10 @@ export class Store {
     const lowered = durability > 1 && wal;
     if (lowered) this.db.exec('PRAGMA synchronous=NORMAL');
     step('journal mode and core schema');
+    // B-288: these create their tables, so they come after the switch to WAL and the lowered durability: before it,
+    // each commit went through a rollback journal at FULL, and "first reads" stalled 30 s on a loaded Windows runner.
+    this.usage = new UsageStore(this.db);
+    this.instrumentality = new InstrumentalityRuns(this.db);
     this.db.exec(`PRAGMA busy_timeout=5000;
       CREATE TABLE IF NOT EXISTS reminders(id TEXT PRIMARY KEY, title TEXT NOT NULL, due TEXT NOT NULL, created TEXT NOT NULL, delivered TEXT, cancelled TEXT);
       CREATE TABLE IF NOT EXISTS reminder_times(reminder_id TEXT PRIMARY KEY REFERENCES reminders(id) ON DELETE CASCADE, kind TEXT NOT NULL DEFAULT 'at', "end" TEXT);
