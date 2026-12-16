@@ -181,7 +181,7 @@ function readSideHidden(): boolean {
             </button>
           </div>
           @if (tab() === 'graph' && graphRepos().length) {
-            <!-- F-217-T01: the one project filter, shown on every Workshop view; the search popover's toggles write the same reposOff. -->
+            <!-- The one project filter, shown on every Workshop view; the search popover's toggles write the same reposOff. -->
             <bx-filter-chip
               data-testid="li-project-chip"
               [options]="projectOptions()"
@@ -695,7 +695,7 @@ function readSideHidden(): boolean {
     .li-head-off {
       display: none;
     }
-    /* F-217-T01: the project chip reads the Bricks tokens: map them to the workspace's, as the search does. */
+    /* The project chip reads the Bricks tokens: map them to the workspace's, as the search does. */
     bx-filter-chip {
       --bx-text: var(--text);
       --bx-text-muted: var(--muted);
