@@ -5,9 +5,9 @@
   "title": "`npm run work:pr` was killed with exit 137 (SIGKILL) during an agent's PR run on the owner's Mac",
   "priority": "P3",
   "opened": "2026-11-26",
-  "reviewed": "2026-11-26",
+  "reviewed": "2026-12-15",
   "hold": {
     "state": "Investigate",
-    "why": "B-173-T01 reproduces it, or closes the record as not reproducible, the next time an agent run sees exit 137."
+    "why": "Not reproduced 2026-12-15 under model load (B-173-T01, #1807): closes as not reproducible at the sweep."
   }
 }

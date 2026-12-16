@@ -248,6 +248,8 @@ Mapped cases are implemented coverage, not model qualification. Evidence retains
 | [nerv-planner@1.5.0 / agenda-today-en](../evals/gauntlet/nerv-planner-v1.json) | tools | tool-selection, planner-read, english | model / holdout | false / false | exact-json-v1 / local-model-runtime | Unmeasured |
 | [nerv-planner@1.5.0 / step-runner-it](../evals/gauntlet/nerv-planner-v1.json) | tools | tool-selection, planner-action, italian | model / regression | false / false | exact-json-v1 / local-model-runtime | Unmeasured |
 | [nerv-planner@1.5.0 / step-runner-en](../evals/gauntlet/nerv-planner-v1.json) | tools | tool-selection, planner-action, english | model / holdout | false / false | exact-json-v1 / local-model-runtime | Unmeasured |
+| [nerv-planner@1.5.0 / runner-suggest-it](../evals/gauntlet/nerv-planner-v1.json) | tools | tool-selection, planner-read, italian | model / regression | false / false | exact-json-v1 / local-model-runtime | Unmeasured |
+| [nerv-planner@1.5.0 / runner-suggest-en](../evals/gauntlet/nerv-planner-v1.json) | tools | tool-selection, planner-read, english | model / holdout | false / false | exact-json-v1 / local-model-runtime | Unmeasured |
 | [nerv-chronicle@1.0.0 / chronicle-grounding-en](../evals/gauntlet/nerv-chronicle-v1.json) | x:nerv:chronicle | grounding, narration | model / regression | false / false | rubric-v1 / local-model-runtime | Unmeasured |
 | [nerv-chronicle@1.0.0 / chronicle-grounding-it](../evals/gauntlet/nerv-chronicle-v1.json) | x:nerv:chronicle | grounding, narration, italian | model / regression | false / false | rubric-v1 / local-model-runtime | Unmeasured |
 | [nerv-chronicle@1.0.0 / chronicle-thin-day-en](../evals/gauntlet/nerv-chronicle-v1.json) | x:nerv:chronicle | grounding, narration | model / holdout | false / false | rubric-v1 / local-model-runtime | Unmeasured |
@@ -342,7 +344,7 @@ Mapped cases are implemented coverage, not model qualification. Evidence retains
 - estimation: 8 mapped cases
 - ci-operations: 1 mapped cases
 - research: 9 mapped cases
-- tools: 105 mapped cases
+- tools: 107 mapped cases
 - conversation-memory: 16 mapped cases
 - distributed-coordination: 3 mapped cases
 - ui-visual: 9 mapped cases
