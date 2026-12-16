@@ -1,5 +1,5 @@
 import { Component, computed, DestroyRef, effect, inject, model, signal } from '@angular/core';
-import { BxButton } from '@voidbrain/bricks/components';
+import { BxButton, BxDisclosure } from '@voidbrain/bricks/components';
 import { BxStatusRow } from '@voidbrain/bricks/patterns';
 import { awayDebrief, lastReplies, seenIds, type AwayRow } from '../../src/away-view.ts';
 import { nearWhen } from '../../src/dates.ts';
@@ -19,7 +19,7 @@ const VISIT = 'nerv.dashboard.lastVisit';
  */
 @Component({
   selector: 'nerv-away-panel',
-  imports: [Panel, BxButton, BxStatusRow],
+  imports: [Panel, BxButton, BxDisclosure, BxStatusRow],
   template: `
     <nerv-panel [heading]="t().awTitle" headingId="dash-away" id="away">
       <span panel-meta class="aw-muted" data-testid="aw-since">{{ t().awSince }} {{ when(since()) }}</span>
@@ -44,10 +44,15 @@ const VISIT = 'nerv.dashboard.lastVisit';
         t().awSeen
       }}</bx-button>
       @if (brief(); as b) {
-        <details class="aw-brief" data-testid="aw-brief" [open]="briefOpen()" (toggle)="toggled($event)">
-          <summary>{{ t().awBrief }} · {{ when(b.created) }}</summary>
+        <bx-disclosure
+          class="aw-brief"
+          data-testid="aw-brief"
+          [summary]="t().awBrief + ' · ' + when(b.created)"
+          [open]="briefOpen()"
+          (openChange)="toggled($event)"
+        >
           <pre>{{ b.message }}</pre>
-        </details>
+        </bx-disclosure>
       }
     </nerv-panel>
   `,
@@ -87,6 +92,7 @@ const VISIT = 'nerv.dashboard.lastVisit';
       overflow-wrap: anywhere;
     }
     .aw-brief {
+      display: block;
       margin-top: 6px;
     }
     .aw-brief pre {
@@ -144,8 +150,8 @@ export class AwayPanel {
     return s.outcome ? `${this.when(s.ended)} · ${s.outcome}` : this.when(s.ended);
   }
 
-  protected toggled(event: Event): void {
-    this.briefOpen.set((event.target as HTMLDetailsElement).open);
+  protected toggled(open: boolean): void {
+    this.briefOpen.set(open);
     this.readBrief();
   }
 
