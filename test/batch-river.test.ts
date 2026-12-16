@@ -3,6 +3,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  laneStatus,
+  stepState,
   MILESTONE_FEATURE_STEPS,
   riverBlocks,
   riverCarries,
@@ -753,4 +755,77 @@ test('F-185-T19: a skipped step links to the next batch of its queue that took i
     'q1-p6': { 'alpha:S02': { to: 'q1-p7' } },
     'q1-p7': { 'alpha:S02': { from: { batch: 'q1-p6', reason: 'waits on a design' } } },
   });
+});
+
+// B-435-T02 (seen 2026-12-16 on NERV-01): the river named queue 2's batch 18 "B·1" and drew it Running after its queue
+// closed it, its skipped steps as open ticks, a done step as next and a skipped one on the next-step line.
+test("B-435-T02: a batch shows its queue's own number; a closed batch leaves its lane and hands on its skipped steps", () => {
+  const nodes = Array.from({ length: 30 }, (_, i) => node('S' + String(i).padStart(2, '0'), { placement: i }));
+  const id = (i: number) => nodes[i]!.id;
+  const current = new Map([
+    [
+      1,
+      [
+        { step: id(0), state: 'done' },
+        { step: id(1), state: 'skipped', note: 'needs a part' },
+        { step: id(2), state: 'open' },
+      ],
+    ],
+  ]);
+  const closed = new Map([
+    [
+      2,
+      {
+        steps: [
+          { step: id(10), state: 'done' },
+          { step: id(11), state: 'skipped', note: 'later' },
+          { step: id(12), state: 'skipped', note: 'again' },
+        ],
+        before: [{ step: id(12), state: 'skipped' }],
+      },
+    ],
+  ]);
+  const numbers = new Map([
+    [1, 22],
+    [2, 18],
+  ]);
+  const plan = riverPlan(nodes, { queues: 2, current, closed, numbers, rounds: 2 });
+  assert.deepEqual(
+    plan.map((b) => [b.id, b.number, b.zone]),
+    [
+      ['q1-b1', 22, 'running'],
+      ['q2-b1', 19, 'queued'],
+      ['q1-b2', 23, 'queued'],
+      ['q2-b2', 20, 'queued'],
+    ],
+  );
+  const [a, b] = plan;
+  // The store's skipped step is skipped with its reason; the done one is never next; the open one is.
+  assert.deepEqual(
+    a!.steps.map((s) => [s.id.split(':')[1], s.done, s.skipped, s.reason, s.next]),
+    [
+      ['S00', true, false, null, false],
+      ['S01', false, true, 'needs a part', false],
+      ['S02', false, false, null, true],
+    ],
+  );
+  // Queue 2's next batch takes its skipped step first (not the one skipped twice), never its done step.
+  assert.deepEqual(steps(b!).slice(0, 2), ['S11', 'S03']);
+  assert.ok(!plan.some((x) => steps(x).includes('S10') || steps(x).includes('S12')));
+  // Times leave the skipped step out of its batch: the open one starts now (the skipped one waits in the next batch).
+  const times = riverTimes(plan, new Map(), 0);
+  assert.equal(times.steps.get(id(2))?.start, 0);
+});
+
+test('B-435-T02: a store batch is Running only while a job runs one of its steps', () => {
+  assert.equal(laneStatus('running', true), 'running');
+  assert.equal(laneStatus('running', false), 'waiting');
+  assert.equal(laneStatus('done', false), 'done');
+  assert.equal(laneStatus('waiting', true), 'waiting');
+  // A tick: done, skipped, running (its job), else to do.
+  const step = { id: 'a:S1', done: false, skipped: false };
+  assert.equal(stepState({ ...step, done: true }, 'a:S1'), 'done');
+  assert.equal(stepState({ ...step, skipped: true }, 'a:S1'), 'skipped');
+  assert.equal(stepState(step, 'a:S1'), 'running');
+  assert.equal(stepState(step, undefined), 'todo');
 });

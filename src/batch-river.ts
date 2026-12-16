@@ -20,6 +20,10 @@ export interface RiverPlanStep {
   verify: boolean;
   /** F-181-T07: closed or implemented (or done in NERV's queue state): it counts as done in its batch. */
   done: boolean;
+  /** B-435-T02: skipped in its store batch: drawn skipped, never its next step. */
+  skipped: boolean;
+  /** B-435-T02: why its store batch skipped it, else null. */
+  reason: string | null;
   /** F-181-T07: it cannot start yet, its prerequisites not done: a hatched gene. */
   waiting: boolean;
   /** F-181-T16: the owner's step (🧑 on its icon). */
@@ -37,6 +41,8 @@ export interface RiverPlanBatch {
   id: string;
   queue: number;
   round: number;
+  /** B-435-T02: the queue's own batch number, as `nerv queue N` says it: its store batch, then the ones after it. */
+  number: number;
   zone: 'running' | 'queued' | 'future';
   /** B-368: a store batch whose steps are all done or skipped is done, even before its sweep. */
   status: 'running' | 'waiting' | 'done';
@@ -62,6 +68,24 @@ const hoursOf = (n: WorkGraphNode) => n.remainingHours ?? n.agentHours;
 export interface KeptStep {
   step: string;
   state: string;
+  /** B-435-T02: a skipped step's reason. */
+  note?: string | null;
+}
+
+/** B-435-T02: a step's tick on its band: done, skipped (its store batch skipped it), running (its job runs) or to do. */
+export function stepState(
+  s: Pick<RiverPlanStep, 'id' | 'done' | 'skipped'>,
+  active: string | undefined,
+): 'done' | 'skipped' | 'running' | 'todo' {
+  return s.done ? 'done' : s.skipped ? 'skipped' : s.id === active ? 'running' : 'todo';
+}
+
+/**
+ * B-435-T02: the status a batch shows: a store batch runs only while a job (or an agent's claim) runs one of its steps;
+ * else it waits.
+ */
+export function laneStatus(status: RiverPlanBatch['status'], active: boolean): RiverPlanBatch['status'] {
+  return status === 'running' && !active ? 'waiting' : status;
 }
 
 /**
@@ -87,6 +111,8 @@ export function riverPlan(
     current = new Map(),
     frozen: frozenAt = new Map(),
     controls = [],
+    numbers = new Map(),
+    closed = new Map(),
   }: {
     queues: number;
     /** B-434: the queues' stored controls; a stopped queue draws no batch, by its number (a paused one still does). */
@@ -96,6 +122,14 @@ export function riverPlan(
     current?: ReadonlyMap<number, readonly KeptStep[]>;
     /** B-330: each store batch's frozen time (ms), by queue. */
     frozen?: ReadonlyMap<number, number>;
+    /** B-435-T02: each queue's latest store batch number, open or closed. */
+    numbers?: ReadonlyMap<number, number>;
+    /**
+     * B-435-T02: each queue's latest store batch once closed (its sweep done or skipped), with the batch before it: its
+     * steps leave the lane; as QueueStore.next freezes, its done steps are not work again, its skipped ones go first into
+     * its queue's next batch unless skipped there twice, and no other queue takes them.
+     */
+    closed?: ReadonlyMap<number, { steps: readonly KeptStep[]; before: readonly KeptStep[] }>;
   },
 ): RiverPlanBatch[] {
   const byId = new Map(nodes.map((n) => [n.id, n]));
@@ -113,9 +147,24 @@ export function riverPlan(
   const ended = new Set<number>();
   const stopped = new Set(controls.filter((c) => c.control === 'stopped').map((c) => c.queue));
   const lanes = Array.from({ length: queues }, (_, i) => i + 1).filter((q) => !stopped.has(q));
+  const reasons = new Map<string, string>();
+  const first = new Map<number, string[]>();
+  for (const [queue, b] of closed) {
+    const twice = new Set(b.before.filter((s) => s.state === 'skipped').map((s) => s.step));
+    b.steps.filter((s) => s.state === 'done').forEach((s) => taken.add(s.step));
+    const skips = b.steps.filter((s) => s.state === 'skipped' && byId.has(s.step));
+    skips.forEach((s) => taken.add(s.step));
+    first.set(
+      queue,
+      skips
+        .filter((s) => !twice.has(s.step) && agentCanStart(byId.get(s.step)!) && !awaitsVerification(byId.get(s.step)!))
+        .map((s) => s.step),
+    );
+  }
   for (const queue of lanes) {
     const own = (current.get(queue) ?? []).filter((s) => byId.has(s.step));
     own.filter((s) => s.state === 'done').forEach((s) => doneInStore.add(s.step));
+    own.forEach((s) => s.note && s.state === 'skipped' && reasons.set(s.step, s.note));
     const moved = new Set(own.filter((s) => s.state === 'skipped').map((s) => s.step));
     // B-334: a step awaiting verification still holds its store batch: it shows on no planned batch.
     const held = (n: WorkGraphNode) => !isDone(n) || awaitsVerification(n);
@@ -129,7 +178,8 @@ export function riverPlan(
       if (own.every((s) => s.state !== 'open' || byId.get(s.step)!.state === 'done')) ended.add(queue);
     }
   }
-  [...kept.values()].flat().forEach((id) => taken.add(id));
+  const held = new Set([...kept.values()].flat());
+  held.forEach((id) => taken.add(id));
   const verifying = nodes.filter((n) => awaitsVerification(n)).map((n) => n.id);
   for (let round = 1; round <= rounds; round++) {
     const finished = new Set(taken);
@@ -145,7 +195,11 @@ export function riverPlan(
       // verification shows only on the store batch that holds it.
       const batch =
         round === 1
-          ? (kept.get(queue) ?? freezeBatch(nodes, { taken: new Set([...taken, ...verifying]) }))
+          ? (kept.get(queue) ??
+            [
+              ...(first.get(queue) ?? []).filter((id) => !held.has(id)),
+              ...freezeBatch(nodes, { taken: new Set([...taken, ...verifying]) }),
+            ].slice(0, BATCH_SIZE))
           : [
               ...(round === 2 ? (carry.get(queue) ?? []) : []).filter((id) => {
                 const n = byId.get(id)!;
@@ -164,7 +218,9 @@ export function riverPlan(
     for (const [queue, batch] of frozen) {
       const id = `q${queue}-b${round}`;
       batch.forEach((s) => holder.set(s, id));
-      const unskipped = new Map([...frozen].map(([q, b]) => [q, b.filter((s) => !skipped.has(s))]));
+      const unskipped = new Map(
+        [...frozen].map(([q, b]) => [q, b.filter((s) => !skipped.has(s) && !doneInStore.has(s))]),
+      );
       const next = round === 1 ? nextInQueue(queue, nodes, { batches: unskipped, running: new Map() }).step : null;
       const own = batch.map((s) => byId.get(s)!);
       const open = own.filter((n) => !isDone(n) && !(round === 1 && skipped.has(n.id)));
@@ -173,6 +229,7 @@ export function riverPlan(
         id,
         queue,
         round,
+        number: (numbers.get(queue) ?? 0) + round - (kept.has(queue) ? 1 : 0),
         // B-334: only a batch kept in NERV's queue store runs; a queue with none shows its first batch as planned.
         zone: kept.has(queue) && round === 1 ? 'running' : round <= 2 ? 'queued' : 'future',
         status: kept.has(queue) && round === 1 ? (ended.has(queue) ? 'done' : 'running') : 'waiting',
@@ -184,6 +241,8 @@ export function riverPlan(
           next: n.id === next,
           verify: awaitsVerification(n),
           done: isDone(n),
+          skipped: round === 1 && skipped.has(n.id),
+          reason: (round === 1 && skipped.has(n.id) && reasons.get(n.id)) || null,
           waiting: !isDone(n) && !agentCanStart(n),
           owner: isOwnersStep(n),
           ownerKind: n.ownerKind ?? null,
@@ -241,7 +300,7 @@ export function riverTimes(
     const end = ends.get(queue) ?? Infinity;
     let at = now;
     for (const b of plan.filter((x) => x.queue === queue).sort((x, y) => x.round - y.round)) {
-      const open = b.steps.filter((s) => !s.done);
+      const open = b.steps.filter((s) => !s.done && !s.skipped);
       const first = open.find((s) => s.id === active.get(b.id));
       if (at >= end) break;
       if (b.zone !== 'running') starts.set(b.id, at);

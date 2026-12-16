@@ -32,6 +32,7 @@ test('F-181-T10: a batch keeps its queue, round, start, counts and steps as the 
     id: 'q1-b2',
     queue: 1,
     round: 2,
+    number: 7,
     zone: 'queued',
     status: 'waiting',
     steps: [
@@ -43,6 +44,8 @@ test('F-181-T10: a batch keeps its queue, round, start, counts and steps as the 
         next: true,
         verify: false,
         done: false,
+        skipped: false,
+        reason: null,
         waiting: false,
         owner: false,
         ownerKind: null,
@@ -60,6 +63,8 @@ test('F-181-T10: a batch keeps its queue, round, start, counts and steps as the 
   assert.equal(g.kind, 'batch');
   assert.equal(g.id, 'q1-b2');
   assert.deepEqual([g.queue, g.round, g.start, g.done, g.hoursLeft], [1, 2, 1000, 0, 2]);
+  // B-435-T02: the queue's own batch number, for the panel's heading.
+  assert.equal(g.kind === 'batch' && g.number, 7);
   assert.deepEqual(g.steps, [
     { id: 'alpha:S1', title: 'Step S1', hours: 2, done: false, next: true, verify: false, waiting: false },
   ]);
