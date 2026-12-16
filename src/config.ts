@@ -19,7 +19,7 @@ import { statSync } from 'node:fs';
 import { validateModels, type Models } from './model.ts';
 import { defaultPolicy, validatePolicy, type Policy } from './policy.ts';
 import { validateHealthThresholds, type HealthThresholds } from './health-samples.ts';
-import { validateAutoUpdatePolicy, type AutoUpdatePolicy } from './update-policy.ts';
+import { validateAutoUpdatePolicy, type AutoUpdatePolicy, type UpdateSchedule } from './update-policy.ts';
 import { validateSeatPool, type SeatPoolEntry } from './seat-pool.ts';
 import { validateOperatorConfig, type OperatorConfig } from './operator-directory.ts';
 import { validateEvaLimits, type EvaLimits } from './eva-pool.ts';
@@ -359,6 +359,35 @@ export function readConfig(home: string): Config {
   if (!['it', 'en'].includes(config.language)) throw new Error('Invalid language: use it or en.');
   if (typeof config.timeZone !== 'string') throw new Error('Invalid timezone.');
   validateTimeZone(config.timeZone);
+  return withOverlay(home, config);
+}
+/** F-110-T05: the common settings and this base's overrides in force, already validated (src/common-settings.ts). */
+export interface SettingsOverlay {
+  'updatePolicy.schedule'?: UpdateSchedule;
+  'brief.at'?: string;
+  timeZone?: string;
+  channelFreshSeconds?: number;
+}
+const overlays = new Map<string, () => SettingsOverlay>();
+/** F-110-T05: the running service registers its values in force for its data home; config.json stays the layer below. */
+export function setSettingsOverlay(home: string, overlay: (() => SettingsOverlay) | undefined): void {
+  if (overlay) overlays.set(resolve(home), overlay);
+  else overlays.delete(resolve(home));
+}
+function withOverlay(home: string, config: Config): Config {
+  const read = overlays.get(resolve(home));
+  if (!read) return config;
+  const o = read();
+  if (o.timeZone !== undefined) config.timeZone = o.timeZone;
+  if (o.channelFreshSeconds !== undefined) config.channelFreshSeconds = o.channelFreshSeconds;
+  if (o['brief.at'] === 'off') delete config.brief;
+  else if (o['brief.at'] !== undefined) config.brief = { at: o['brief.at'] };
+  // The on/off switch, channels and targets stay this base's own; only the schedule may be common.
+  if (o['updatePolicy.schedule'])
+    config.updatePolicy = {
+      ...(config.updatePolicy ?? { enabled: false, channels: [], targets: [] }),
+      schedule: o['updatePolicy.schedule'],
+    };
   return config;
 }
 /** An IANA time zone name, checked once per process (B-177). */

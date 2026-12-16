@@ -36,6 +36,8 @@ import {
   type LanguageCode,
   type ScheduleSettings,
 } from './config.ts';
+import { CommonSettingsRefused, type CommonSettingsService, type CommonSettingsView } from './common-settings.ts';
+import { DEFAULT_UPDATE_SCHEDULE, type UpdateSchedule } from './update-policy.ts';
 import type { ActionDetail, Approval, Decision, SortieSummary } from './ledger.ts';
 import type { SortieEvent } from './events.ts';
 import type { WorkerLink } from './worker-link.ts';
@@ -1441,7 +1443,14 @@ export class Runtime implements StoreApi {
       throw new Error('brief must be HH:MM or off.');
     const timeZone = 'timeZone' in p ? validateTimeZone(p.timeZone) : undefined;
     const fresh = 'channelFreshSeconds' in p ? validateChannelFresh(p.channelFreshSeconds) : undefined;
-    if (this.home) {
+    if (this.home && this.common) {
+      // F-110-T05: on a linked base an edit here is this base's override; common values come only from the main base.
+      const now = this.scheduleSettings();
+      this.common.overrideChanged(
+        { 'brief.at': brief as string | undefined, timeZone, channelFreshSeconds: fresh },
+        { 'brief.at': now.brief, timeZone: now.timeZone, channelFreshSeconds: now.channelFreshSeconds },
+      );
+    } else if (this.home) {
       if (brief !== undefined) setSchedule(this.home, { brief });
       if (timeZone !== undefined) setTimeZone(this.home, timeZone);
       if (fresh !== undefined) setChannelFresh(this.home, fresh);
@@ -1452,6 +1461,24 @@ export class Runtime implements StoreApi {
         channelFreshSeconds: fresh ?? this.memorySchedule.channelFreshSeconds,
       };
     return this.scheduleSettings();
+  }
+  private common?: CommonSettingsService;
+  /** F-110-T05: set by `serve` on a linked base; without it the settings routes write config.json as before. */
+  useCommonSettings(service: CommonSettingsService): void {
+    this.common = service;
+  }
+  async commonSettings(): Promise<CommonSettingsView | undefined> {
+    return this.common?.view();
+  }
+  async setCommonSettings(values: unknown): Promise<{ seq: number; took: number }> {
+    if (!this.common) throw new CommonSettingsRefused(404, 'not_linked', 'this base is not on the Kaji line.');
+    return this.common.change(values);
+  }
+  /** F-110-T05: a schedule saved from this base's dashboard is its override when it differs from the one in force. */
+  overrideUpdateSchedule(schedule: UpdateSchedule | undefined): void {
+    if (!this.home || !this.common || !schedule) return;
+    const now = readConfig(this.home).updatePolicy?.schedule ?? DEFAULT_UPDATE_SCHEDULE;
+    this.common.overrideChanged({ 'updatePolicy.schedule': schedule }, { 'updatePolicy.schedule': now });
   }
   /** F-110-T04: the Telegram freshness window the doctor, status and bases read, from the saved setting. */
   channelFreshMs(): number {

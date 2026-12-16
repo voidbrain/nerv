@@ -5,7 +5,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { generateKeyPairSync, type KeyObject } from 'node:crypto';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { DatabaseSync } from 'node:sqlite';
 import { tmpdir } from 'node:os';
@@ -17,11 +17,14 @@ import {
   CommonSettings,
   CommonSettingsRefused,
   commonSettingsPort,
+  commonSettingsService,
   signCommonSettings,
   type CommonSettingsBody,
   type CommonTrust,
 } from '../src/common-settings.ts';
 import { readConfig, setSettingsOverlay } from '../src/config.ts';
+import { Runtime } from '../src/runtime.ts';
+import { makeServer } from '../src/server.ts';
 
 const freePort = async () => {
   const s = createServer();
@@ -296,3 +299,78 @@ test('F-110-T05: the value in force reaches readConfig on the base that register
   assert.equal(cfg.updatePolicy?.schedule?.mode, 'notify');
   assert.equal(cfg.updatePolicy?.enabled, false, 'the on/off switch stays this base’s own');
 });
+
+test(
+  'F-110-T05 join: on a linked base the dashboard routes write overrides, the main base edits common values, both read live',
+  { timeout: 30000 },
+  async (t) => {
+    const home = mkdtempSync(join(tmpdir(), 'nerv-common-api-'));
+    writeFileSync(
+      join(home, 'config.json'),
+      JSON.stringify({ port: 4317, language: 'en', timeZone: 'Europe/Rome', base: { id: 'NERV-01', name: 'Test' } }),
+    );
+    const store = new Store(':memory:');
+    const reg = new Registry(store.db, root.publicKey);
+    const k = keys();
+    reg.add(rec({ kind: 'enrol', baseId: 'NERV-01', name: 'one', publicKey: k.publicKey, address: '127.0.0.1:9' }));
+    reg.add(rec({ kind: 'main', baseId: 'NERV-01', coordinatorEpoch: 1 }));
+    const common = new CommonSettings(new DatabaseSync(':memory:'));
+    const pushed: unknown[] = [];
+    const runtime = new Runtime(join(home, 'nerv.sqlite'), undefined, home);
+    runtime.useCommonSettings(
+      commonSettingsService({
+        store: common,
+        trust: async () => trustOf(reg),
+        signer: { baseId: 'NERV-01', ...k },
+        push: async (r) => (pushed.push(r), 0),
+      }),
+    );
+    setSettingsOverlay(home, () => common.overlay());
+    const token = 's'.repeat(32);
+    const server = makeServer(runtime, token, { language: 'en', timeZone: 'Europe/Rome' });
+    await new Promise<void>((d) => server.listen(0, '127.0.0.1', d));
+    t.after(async () => {
+      setSettingsOverlay(home, undefined);
+      await new Promise((d) => {
+        server.close(d);
+        server.closeAllConnections();
+      });
+      await runtime.close();
+      store.close();
+      rmSync(home, { recursive: true, force: true });
+    });
+    const base = `http://127.0.0.1:${(server.address() as { port: number }).port}`;
+    const headers = { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' };
+    const call = (method: string, path: string, body?: unknown) =>
+      fetch(base + path, { method, headers, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
+    await runtime.ready();
+    // An unchanged form pins nothing; a changed field becomes this base's override, not a config.json edit.
+    assert.equal((await call('PUT', '/api/settings/schedule', { timeZone: 'Asia/Tokyo', brief: 'off' })).status, 200);
+    assert.deepEqual(Object.keys(common.inForce(reg.bases())), ['timeZone']);
+    assert.equal(JSON.parse(readFileSync(join(home, 'config.json'), 'utf8')).timeZone, 'Europe/Rome');
+    assert.equal(runtime.scheduleSettings().timeZone, 'Asia/Tokyo');
+    // The main base's common edit: signed, pushed, and in force here except where this base overrides it.
+    const changed = await call('PUT', '/api/settings/common', {
+      values: { timeZone: 'Europe/Paris', 'brief.at': '07:15' },
+    });
+    assert.equal(changed.status, 200);
+    assert.deepEqual(await changed.json(), { ok: true, seq: 1, took: 0 });
+    assert.equal(pushed.length, 1);
+    assert.deepEqual(runtime.scheduleSettings(), { brief: '07:15', timeZone: 'Asia/Tokyo', channelFreshSeconds: 90 });
+    const view = (await (await call('GET', '/api/settings/common')).json()) as {
+      main: boolean;
+      settings: Record<string, { from: string; seq?: number }>;
+    };
+    assert.equal(view.main, true);
+    assert.deepEqual(view.settings['brief.at'], { value: '07:15', from: 'common', issuer: 'NERV-01', seq: 1 });
+    assert.equal(view.settings.timeZone?.from, 'base');
+    const refusedEdit = await call('PUT', '/api/settings/common', { values: { syncThreshold: 50 } });
+    assert.equal(refusedEdit.status, 400);
+    assert.equal(((await refusedEdit.json()) as { code: string }).code, 'not_allowed');
+    // The update schedule saved from this base's Settings is its override; the switch stays in config.json.
+    const schedule = { mode: 'notify', checkHour: 21, applyHour: 4, quietFrom: 8, quietUntil: 23 };
+    runtime.overrideUpdateSchedule(schedule as never);
+    assert.equal(common.inForce(reg.bases())['updatePolicy.schedule']?.from, 'base');
+    assert.deepEqual(readConfig(home).updatePolicy?.schedule, schedule);
+  },
+);

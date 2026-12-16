@@ -14,6 +14,7 @@ import { createServer, request as httpRequest, type IncomingMessage, type Server
 import { type BaseEntry, type SignedRecord } from './kaji.ts';
 import { OFFER_NAME } from './mcp.ts';
 import { MainWatcher, type MainWatchOptions } from './main-watcher.ts';
+import { CommonSettingsRefused, type CommonSettingsPort } from './common-settings.ts';
 /**
  * The Kaji line's live link (F-036, phase 1b). Each base listens on its enrolled address only (the Tailscale IP),
  * speaks only to enrolled bases, and signs every request and reply with its own base key. Heartbeats every 30 s give
@@ -236,6 +237,7 @@ export class KajiLink {
   private every = HEARTBEAT_MS;
   private readonly watcher: MainWatcher | undefined;
   private readonly trust?: RootTrust;
+  private readonly settings?: CommonSettingsPort;
   constructor(options: {
     trust?: RootTrust;
     worker?: WorkerAdapter;
@@ -297,8 +299,11 @@ export class KajiLink {
     ranOrAckedEpoch?: () => number;
     /** F-135-T02: on a base that is not the main one, tell the owner when the main base goes silent and comes back. */
     watchMain?: MainWatchOptions;
+    /** F-110-T05: common settings, pushed by the main base and pulled by a base that is behind. */
+    settings?: CommonSettingsPort;
   }) {
     this.trust = options.trust;
+    this.settings = options.settings;
     this.baseId = options.baseId;
     this.key = options.key;
     this.publicKey = options.publicKey;
@@ -671,16 +676,38 @@ export class KajiLink {
         const operator = this.ownOperator?.();
         const reachable = this.ownReachable(bases);
         this.onReachable?.(this.baseId, reachable);
+        const settings = this.settings?.head();
         reply(200, {
           head: head(await this.port.records()),
           seen: await this.port.lastSeen(),
           reachable,
+          ...(settings ? { settings } : {}),
           ...(health ? { health } : {}),
           ...(offers ? { offers } : {}),
           ...(pilots ? { pilots } : {}),
           ...(channel ? { channel } : {}),
           ...(operator ? { operator } : {}),
         });
+        return;
+      }
+      // F-110-T05: a common settings record. Pushed only by the main base; anyone may pull the one held here, since the
+      // record carries the main base's own signature and every base checks it again on receipt.
+      if (req.url === '/kaji/settings' && (req.method === 'POST' || req.method === 'GET')) {
+        if (!this.settings) {
+          reply(404, { error: 'this base takes no common settings' });
+          return;
+        }
+        if (req.method === 'GET') {
+          reply(200, { record: this.settings.record() ?? null });
+          return;
+        }
+        try {
+          reply(200, { outcome: await this.settings.receive(JSON.parse(body), from) });
+        } catch (e) {
+          if (!(e instanceof CommonSettingsRefused)) throw e;
+          this.log(`Kaji: common settings from ${from} refused (${e.message}).`);
+          reply(e.status, { error: e.code });
+        }
         return;
       }
       if (req.method === 'GET' && req.url === '/kaji/registry') {
@@ -1378,6 +1405,26 @@ export class KajiLink {
       throw e;
     }
   }
+  /** F-110-T05, on the main base: sends a common settings record to every other enrolled base; answers how many took it. */
+  async pushSettings(record: unknown): Promise<number> {
+    let took = 0;
+    for (const peer of (await this.bases()).filter((b) => b.status === 'enrolled' && b.publicKey !== this.publicKey))
+      try {
+        await this.call(peer, 'POST', '/kaji/settings', record);
+        took++;
+      } catch (e) {
+        this.log(`Kaji: common settings not taken by ${peer.baseId} (${e instanceof Error ? e.message : 'error'}).`);
+      }
+    return took;
+  }
+  private async pullSettings(peer: BaseEntry): Promise<void> {
+    try {
+      const got = (await this.call(peer, 'GET', '/kaji/settings')) as { record?: unknown };
+      if (got.record) await this.settings!.receive(got.record);
+    } catch (e) {
+      this.log(`Kaji: common settings from ${peer.baseId} not applied (${e instanceof Error ? e.message : 'error'}).`);
+    }
+  }
   /** One round: greet every other enrolled base, merge what they have seen, catch up on the registry if behind. */
   async heartbeat(): Promise<void> {
     const me = await this.me();
@@ -1405,9 +1452,11 @@ export class KajiLink {
         const operator = this.ownOperator?.();
         const ownReach = this.ownReachable(bases);
         this.onReachable?.(this.baseId, ownReach);
+        const settingsHead = this.settings?.head();
         const r = (await this.call(peer, 'POST', '/kaji/heartbeat', {
           seen: await this.port.lastSeen(),
           reachable: ownReach,
+          ...(settingsHead ? { settings: settingsHead } : {}),
           ...(health ? { health } : {}),
           ...(offers ? { offers } : {}),
           ...(pilots ? { pilots } : {}),
@@ -1422,6 +1471,7 @@ export class KajiLink {
           channel?: unknown;
           operator?: unknown;
           reachable?: unknown;
+          settings?: unknown;
         };
         await this.port.seen({ ...sanitizeSeen(r.seen, bases), [peer.baseId]: new Date().toISOString() });
         this.mark(peer.baseId, true);
@@ -1438,6 +1488,8 @@ export class KajiLink {
           const added = await this.port.add(got.records);
           if (added) this.log(`Kaji: ${added} new registry record(s) from ${peer.baseId}.`);
         }
+        // F-110-T05: behind on common settings (after the registry, so a new main is known first): pull and check.
+        if (this.settings && newerSettings(r.settings, this.settings.head())) await this.pullSettings(peer);
       } catch (e) {
         this.mark(peer.baseId, false, e instanceof Error ? e.message : 'error');
       }
@@ -1537,4 +1589,12 @@ function sanitizeSeen(seen: unknown, bases: BaseEntry[]): Record<string, string>
     )
       out[id] = new Date(Date.parse(at)).toISOString();
   return out;
+}
+/** F-110-T05: whether a peer's (epoch, seq) head is newer than this base's; a malformed head is not. */
+function newerSettings(theirs: unknown, mine: { epoch: number; seq: number } | undefined): boolean {
+  if (!theirs || typeof theirs !== 'object') return false;
+  const { epoch, seq } = theirs as { epoch?: unknown; seq?: unknown };
+  if (!Number.isSafeInteger(epoch) || !Number.isSafeInteger(seq)) return false;
+  if (!mine) return true;
+  return (epoch as number) > mine.epoch || (epoch === mine.epoch && (seq as number) > mine.seq);
 }

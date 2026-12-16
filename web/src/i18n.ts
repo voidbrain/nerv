@@ -286,6 +286,7 @@ export const messages = {
     stApplying: 'Applico…',
     stSaved: 'Impostazioni salvate.',
     stUnsaved: 'Modifiche non salvate',
+    stEveryBase: 'Salva orario e riepilogo per tutte le basi',
     stWorkshop: 'Workshop',
     stShowDoneHelp:
       'Mostra i passi e le aree finiti nel Workshop, nel Riepilogo e nei lotti in corso del Fiume dei lotti; è la stessa scelta del loro interruttore.',
@@ -1813,6 +1814,7 @@ export const messages = {
     stApplying: 'Applying…',
     stSaved: 'Settings saved.',
     stUnsaved: 'Unsaved changes',
+    stEveryBase: 'Save the schedule and brief for every base',
     stWorkshop: 'Workshop',
     stShowDoneHelp:
       'Shows finished steps and areas in the Workshop, the Summary and the running batches of the Batch river; the same choice as their switch.',

@@ -8,6 +8,8 @@ import { join } from 'node:path';
 import { Store } from '../src/store.ts';
 import { makeServer } from '../src/server.ts';
 import {
+  commonWrite,
+  settingSources,
   DEFAULT_SCHEDULE,
   deviceLine,
   pairingRefusal,
@@ -127,4 +129,28 @@ test('F-130-T03 join: the policy, schedule, devices and pairing APIs give the fo
     store.close();
     rmSync(dir, { recursive: true, force: true });
   }
+});
+
+test('F-110-T05: each setting is marked common (issuer, seq, a revoked issuer named) or this base; nothing when not linked', () => {
+  const view = {
+    main: false,
+    settings: {
+      'updatePolicy.schedule': { value: {}, from: 'common', issuer: 'NERV-01', seq: 3 },
+      'brief.at': { value: '07:30', from: 'base' },
+      timeZone: { value: 'Europe/Rome', from: 'common', issuer: 'NERV-04', seq: 2, revokedIssuer: true },
+    },
+  };
+  assert.equal(
+    settingSources(view, 'en'),
+    'Update schedule: common · NERV-01 · seq 3 · Daily brief: this base · Time zone: common · from revoked base NERV-04 · seq 2',
+  );
+  assert.match(
+    settingSources(view, 'it'),
+    /^Orario aggiornamenti: comune · NERV-01 · seq 3 · Riepilogo quotidiano: questa base/,
+  );
+  assert.equal(settingSources(null, 'en'), '');
+  const schedule = { mode: 'apply', checkHour: 20, applyHour: 3, quietFrom: 8, quietUntil: 23 };
+  assert.deepEqual(commonWrite({ policy: { enabled: true, schedule }, schedule: { brief: 'off' } }), {
+    values: { 'updatePolicy.schedule': schedule, 'brief.at': 'off' },
+  });
 });
