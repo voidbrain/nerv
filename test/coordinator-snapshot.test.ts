@@ -176,6 +176,10 @@ describe('F-016-T13: standby snapshot import into coordinator-standby.sqlite', (
           "INSERT INTO deliveries(rowid, id, reminder_id, kind, message, created, read_at) VALUES (?, ?, NULL, 'brief', ?, ?, NULL)",
         )
         .run(77, 'del-77', 'Standby delivery 77', '2026-11-19T08:00:00Z');
+      // F-004-T13: the question's surface and the owner's answer go with it.
+      mainStore.db
+        .prepare('INSERT INTO inbox_surfaces(delivery_id, surface, answer, answered) VALUES (?, ?, ?, ?)')
+        .run('del-77', '{"component":"nerv-choice-card"}', '{"optionIds":["a"]}', '2026-11-19T08:05:00Z');
       mainStore.db
         .prepare(
           "INSERT INTO facts(id, text, status, source, sortie_id, tainted, shareable, created, updated) VALUES ('fact-1', 'Standby drone uses 6S packs', 'active', 'user', NULL, 0, 0, '2026-11-19T08:00:00Z', '2026-11-19T08:00:00Z')",
@@ -279,6 +283,10 @@ describe('F-016-T13: standby snapshot import into coordinator-standby.sqlite', (
       };
       assert.equal(standbyDel.rowid, 77);
       assert.equal(standbyDel.id, 'del-77');
+      assert.deepEqual(
+        { ...(standbyStore.db.prepare('SELECT delivery_id, answer FROM inbox_surfaces').get() as object) },
+        { delivery_id: 'del-77', answer: '{"optionIds":["a"]}' },
+      );
       const localDel = localHostStore.db.prepare('SELECT rowid, id FROM deliveries').get() as {
         rowid: number;
         id: string;

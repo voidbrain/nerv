@@ -22,6 +22,7 @@ import {
   type Verdict,
 } from './policy.ts';
 import type { Step } from './misato.ts';
+import type { StepTokens } from './run-trace.ts';
 import { type RoleTimingStats } from './timing.ts';
 import {
   EVENT_SCHEMA_VERSION,
@@ -493,6 +494,7 @@ export class Ledger {
     forwarded?: { id: string; name: string },
     now = new Date(),
     durationMs?: number,
+    tokens: StepTokens = {},
   ): { text: string; expires: string } {
     return this.tx(() => {
       if (this.question(conversation, now)) throw new Error('A clarification already waits in this conversation.');
@@ -509,7 +511,7 @@ export class Ledger {
           conversation,
           expires,
           ...(forwarded ? { forwarded } : {}),
-          ...(durationMs !== undefined ? { durationMs } : {}),
+          ...(durationMs !== undefined ? { durationMs, ...tokens } : {}),
         },
         now,
       );
@@ -780,7 +782,14 @@ export class Ledger {
     return { count: rows.length, sorties: rows.slice(0, 5).map(({ id, title }) => ({ id, title })), proposal };
   }
   /** Misato's reply to the owner, kept with the sortie it answers. */
-  reply(sortieId: string, text: string, now = new Date(), durationMs?: number, model?: string): void {
+  reply(
+    sortieId: string,
+    text: string,
+    now = new Date(),
+    durationMs?: number,
+    model?: string,
+    tokens: StepTokens = {},
+  ): void {
     this.tx(() =>
       this.event(
         sortieId,
@@ -788,7 +797,7 @@ export class Ledger {
         'misato.reply',
         {
           text: text.slice(0, 4000),
-          ...(durationMs !== undefined ? { durationMs } : {}),
+          ...(durationMs !== undefined ? { durationMs, ...tokens } : {}),
           ...(model ? { model: model.slice(0, 200) } : {}),
         },
         now,
