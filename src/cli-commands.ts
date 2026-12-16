@@ -10,6 +10,7 @@ import { guardLocalService } from './node-lifecycle-execution.ts';
 import { codingJobArgs } from './coding-job-start.ts';
 import { isCodingAgent } from './coding-agents.ts';
 import { ApiCreditSpend, apiCreditKeyStatus, writeApiCreditKey } from './claude-sdk-runner.ts';
+import { writePrinterAccessCode } from './printer-lan.ts';
 import { laneLine, Lanes } from './lanes.ts';
 import { localDay } from './chronicle.ts';
 import { localDayTimeToUtc } from './reminder-time.ts';
@@ -1402,6 +1403,11 @@ export async function tryRunCliCommand(
       );
       console.log(`Saved. ${await ctx.reloadIfRunning(home, config.port)}`);
     }
+  } else if (command === 'printer') {
+    // F-087-T08: the LAN printer's access code, typed at a hidden prompt, into the private key store; never shown.
+    if (args[0] !== 'code' || args[1] !== undefined) throw new Error('Usage: printer code');
+    writePrinterAccessCode(home, await ctx.readSecret("The printer's LAN access code (not shown): "));
+    console.log("Saved to NERV's private key store (readable only by you).");
   } else if (command === 'seats') {
     const config = readConfig(home);
     const sub = args[0] ?? 'check';

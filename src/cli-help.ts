@@ -164,6 +164,7 @@ export const HELP_GROUPS: HelpGroup[] = [
         about: "A queue's batch and progress over MCP on stdio, for an agent's own MCP client to start",
       },
       { name: 'seats', args: '[check | key SEAT-ID]', about: 'MAGI seats and their keys' },
+      { name: 'printer', args: 'code', about: "The LAN printer's access code, typed hidden (prints.printer)" },
       {
         name: 'placement',
         args: 'plan PROBE.json | run PROBE.json --execute | report EVIDENCE.json',

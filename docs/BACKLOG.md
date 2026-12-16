@@ -14,7 +14,7 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 | Status | Features | Bugs |
 |---|---:|---:|
 | **Open** | 112 | 113 |
-| **Require Human 🧑** | 22 | 16 |
+| **Require Human 🧑** | 23 | 16 |
 
 ### Require Human 🧑
 
@@ -27,20 +27,21 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 | [F-012](#f-012) | [F-140](#f-140) | [B-182](#b-182) |  |
 | [F-083](#f-083) | [F-156](#f-156) | [B-057](#b-057) |  |
 | [F-090](#f-090) | [F-110](#f-110) | [B-068](#b-068) |  |
-| [F-082](#f-082) | [F-177](#f-177) | [B-128](#b-128) |  |
-| [F-086](#f-086) |  | [B-149](#b-149) |  |
-| [F-088](#f-088) |  | [B-180](#b-180) |  |
-| [F-092](#f-092) |  | [B-190](#b-190) |  |
-| [F-117](#f-117) |  | [B-099](#b-099) |  |
-| [F-133](#f-133) |  | [B-056](#b-056) |  |
-| [F-139](#f-139) |  | [B-192](#b-192) |  |
-| [F-159](#f-159) |  | [B-193](#b-193) |  |
-| [F-007](#f-007) |  | [B-194](#b-194) |  |
-| [F-129](#f-129) |  | [B-196](#b-196) |  |
+| [F-087](#f-087) | [F-177](#f-177) | [B-128](#b-128) |  |
+| [F-082](#f-082) |  | [B-149](#b-149) |  |
+| [F-086](#f-086) |  | [B-180](#b-180) |  |
+| [F-088](#f-088) |  | [B-190](#b-190) |  |
+| [F-092](#f-092) |  | [B-099](#b-099) |  |
+| [F-117](#f-117) |  | [B-056](#b-056) |  |
+| [F-133](#f-133) |  | [B-192](#b-192) |  |
+| [F-139](#f-139) |  | [B-193](#b-193) |  |
+| [F-159](#f-159) |  | [B-194](#b-194) |  |
+| [F-007](#f-007) |  | [B-196](#b-196) |  |
+| [F-129](#f-129) |  |  |  |
 <!-- recap:end -->
 
 <!-- totals:start -->
-**Remaining effort:** 727.25 h agent + 29.25 h owner across 516 open steps of 109 features and 84 other records. 178.5 h of actual effort recorded on 156 steps. Generated from the task files.
+**Remaining effort:** 732.25 h agent + 29.75 h owner across 518 open steps of 109 features and 84 other records. 178.5 h of actual effort recorded on 156 steps. Generated from the task files.
 <!-- totals:end -->
 
 ## Work items
@@ -5319,60 +5320,6 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 ---
 
-### <a id="f-087"></a>[✨ F-087](#top)
-
-**3D printing: slice a model with a material profile and send it to the printer**
-
-| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
-|---|---|---|---|---|---|:---:|:---:|:---:|
-| 🔴 Open | 🔶 P2 | 🔴 Large | 5.5 h agent + 0.75 h owner | — | — | 🤖 | 🧑‍🔧 | ⏳ 🤔 |
-
-💻 **→** Next: F-087-T05 — Print agent: check a part is printable before slicing (overhangs, walls, orientation), then slice and hand off (Implemented; verification pending).
-
-| | |
-|---|---|
-| **Issue** | Owner job 2026-11-14: "print that STL with PLA settings". The owner's printer (a Bambu Lab A1, owner 2026-12-10) takes jobs from other software only through the vendor's desktop app (Bambu Connect, Bambu Lab's official path for third-party tools). Starting a print or reading its status from outside needs the firmware's Developer Mode, which is LAN-only and disconnects the printer from the vendor cloud. So NERV prepares and hands off the job; the owner presses Print in the app. The signed-in vendor app runs on Tabgha (NERV-02, Windows 11), where NERV runs as a background service with no window: the job goes to Tabgha (F-050), and opening the app needs the owner's logged-in desktop session. |
-| **Reproduce** | Ask to print an STL with a named material. |
-| **Check** | The model is sliced with a named material profile (Bambu Studio or OrcaSlicer, on the base that has the app); time and material are reported; the sliced file opens in Bambu Connect (`bambu-connect://import-file` link) with a checklist for the owner (printer, plate, nozzle, filament and AMS mapping, clear plate, someone nearby for the first layer); NERV never reports a print as started, because it cannot see the printer; an unknown profile is refused. Developer Mode control is out of scope unless the owner chooses it in T01. |
-
-**Feature steps**
-
-| Effort | Step | Estimate | Actual | Remaining | Status | Depends on | Unlocks | Areas | Who | PRs |
-|---|---|---|---|---|---|---|---|---|:---:|---|
-| 🟢 Small | <a id="f-087-t04"></a>F-087-T04 — Owner check on the real printer | — | 0 h | 0 h agent + 0.5 h owner | Planned | — | [F-087-T06](#f-087-t06) | assistant-skills | [🧑‍🔧](decisions/bambu-print-handoff.md) | — |
-| 🟡 Medium | <a id="f-087-t05"></a>F-087-T05 — Print agent: check a part is printable before slicing (overhangs, walls, orientation), then slice and hand off | — | 0 h | 2.5 h | Implemented; verification pending | — | — | assistant-skills | 🤖 | [PR #1465](https://github.com/voidbrain/nerv/pull/1465) recorded; [PR #1782](https://github.com/voidbrain/nerv/pull/1782) recorded |
-| 🟢 Small | <a id="f-087-t06"></a>F-087-T06 — Owner: decide when to turn on the A1's Developer Mode | — | 0 h | 0 h agent + 0.25 h owner | Planned | [F-087-T04](#f-087-t04) | [F-087-T07](#f-087-t07) | assistant-skills | ⏳ 🤔 | [PR #1465](https://github.com/voidbrain/nerv/pull/1465) recorded |
-| 🟡 Medium | <a id="f-087-t07"></a>F-087-T07 — Print agent: watch the A1's print over the local network and report when it ends or fails | — | 0 h | 3 h | Planned | [F-087-T06](#f-087-t06) | — | assistant-skills | ⏳ 🤖 | [PR #1465](https://github.com/voidbrain/nerv/pull/1465) recorded |
-| 🔴 Large | **Total** | 2.5 h (3 of 7 steps) | 0.25 h (1 of 7 steps recorded) | 5.5 h agent + 0.75 h owner | 3 of 7 completed | | | | | |
-
-<details><summary>Done steps (3)</summary>
-
-| Effort | Step | Estimate | Actual | Status | PRs |
-|---|---|---|---|---|---|
-| — | <a id="f-087-t01"></a>F-087-T01 — Decision: slicer, Bambu Connect hand-off and base | 0.5 h | 0.25 h (measured) | Completed | — |
-| — | <a id="f-087-t02"></a>F-087-T02 — Slice with a material profile | 1 h | 0 h | Completed | [PR #491](https://github.com/voidbrain/nerv/pull/491) implementation |
-| — | <a id="f-087-t03"></a>F-087-T03 — Hand off to Bambu Connect with the owner checklist | 1 h | 0 h | Completed | [PR #633](https://github.com/voidbrain/nerv/pull/633) Hand off to Bambu Connect with owner checklist behind Orange approval (F-087-T03) |
-
-</details>
-
-<details>
-<summary>Next action, estimates and evidence</summary>
-
-[Full notes & evidence](work/records/F-087.md)
-
-| Field | Value |
-|---|---|
-| PR / evidence | Steps: F-087-T02: [PR #491](https://github.com/voidbrain/nerv/pull/491) implementation · F-087-T03: [PR #633](https://github.com/voidbrain/nerv/pull/633) Hand off to Bambu Connect with owner checklist behind Orange approval (F-087-T03) · F-087-T05: [PR #1465](https://github.com/voidbrain/nerv/pull/1465) recorded; [PR #1782](https://github.com/voidbrain/nerv/pull/1782) recorded · F-087-T06: [PR #1465](https://github.com/voidbrain/nerv/pull/1465) recorded · F-087-T07: [PR #1465](https://github.com/voidbrain/nerv/pull/1465) recorded. — |
-| Components | — |
-| Decisions | — |
-| Opened | 2026-11-14 |
-| Verification | Pending |
-| Reviewed | 2026-11-18 |
-
-</details>
-
----
-
 ### <a id="f-122"></a>[✨ F-122](#top)
 
 **Deliver Grover alerts**
@@ -6208,6 +6155,63 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Components | — |
 | Decisions | — |
 | Opened | 2026-11-05 |
+| Verification | Pending |
+| Reviewed | 2026-11-18 |
+
+</details>
+
+---
+
+### <a id="f-087"></a>[✨ F-087](#top)
+
+**3D printing: slice a model with a material profile and send it to the printer**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🔴 Open | 🔶 P2 | 🟣 Very large | 10.5 h agent + 1.25 h owner | — | — | 🤖 | 🧑‍🔧 | — |
+
+💻 **→** Next: F-087-T05 — Print agent: check a part is printable before slicing (overhangs, walls, orientation), then slice and hand off (Implemented; verification pending).
+
+| | |
+|---|---|
+| **Issue** | Owner job 2026-11-14: "print that STL with PLA settings". The owner's printer (a Bambu Lab A1, owner 2026-12-10) takes jobs from other software only through the vendor's desktop app (Bambu Connect, Bambu Lab's official path for third-party tools). Starting a print or reading its status from outside needs the firmware's Developer Mode, which is LAN-only and disconnects the printer from the vendor cloud. So NERV prepares and hands off the job; the owner presses Print in the app. The signed-in vendor app runs on Tabgha (NERV-02, Windows 11), where NERV runs as a background service with no window: the job goes to Tabgha (F-050), and opening the app needs the owner's logged-in desktop session. |
+| **Reproduce** | Ask to print an STL with a named material. |
+| **Check** | The model is sliced with a named material profile (Bambu Studio or OrcaSlicer, on the base that has the app); time and material are reported; the sliced file opens in Bambu Connect (`bambu-connect://import-file` link) with a checklist for the owner (printer, plate, nozzle, filament and AMS mapping, clear plate, someone nearby for the first layer); NERV never reports a print as started, because it cannot see the printer; an unknown profile is refused. With Developer Mode (owner 2026-12-16, F-087-T06), a print starts on the A1 over the LAN from the owner's approval card (F-087-T08), refused when the printer is busy or its external spool holds another material, and the owner's first test print of gps_o4_v2.stl in Generic TPU runs (F-087-T10); without it, the hand-off above stays the path. |
+
+**Feature steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Depends on | Unlocks | Areas | Who | PRs |
+|---|---|---|---|---|---|---|---|---|:---:|---|
+| 🟢 Small | <a id="f-087-t04"></a>F-087-T04 — Owner check on the real printer | — | 0 h | 0 h agent + 0.5 h owner | Planned | — | — | assistant-skills | [🧑‍🔧](decisions/bambu-print-handoff.md) | — |
+| 🟡 Medium | <a id="f-087-t05"></a>F-087-T05 — Print agent: check a part is printable before slicing (overhangs, walls, orientation), then slice and hand off | — | 0 h | 2.5 h | Implemented; verification pending | — | — | assistant-skills | 🤖 | [PR #1465](https://github.com/voidbrain/nerv/pull/1465) recorded; [PR #1782](https://github.com/voidbrain/nerv/pull/1782) recorded |
+| 🟡 Medium | <a id="f-087-t08"></a>F-087-T08 — Print agent: start a print over the LAN on the owner's command, on Tabgha | — | 0 h | 3 h | Implemented; verification pending | — | [F-087-T07](#f-087-t07), [F-087-T10](#f-087-t10) | assistant-skills | 🤖 | [PR #1839](https://github.com/voidbrain/nerv/pull/1839) recorded |
+| 🟡 Medium | <a id="f-087-t07"></a>F-087-T07 — Print agent: watch the A1's print over the local network and report when it ends or fails | — | 0 h | 3 h | Planned | [F-087-T08](#f-087-t08) | [F-087-T09](#f-087-t09) | assistant-skills | ⏳ 🤖 | [PR #1465](https://github.com/voidbrain/nerv/pull/1465) recorded; [PR #1839](https://github.com/voidbrain/nerv/pull/1839) recorded |
+| 🟡 Medium | <a id="f-087-t09"></a>F-087-T09 — Print agent: a camera snapshot from the A1's LAN camera on the print's inbox item | — | 0 h | 2 h | Planned | [F-087-T07](#f-087-t07) | — | assistant-skills | ⏳ 🤖 | [PR #1839](https://github.com/voidbrain/nerv/pull/1839) recorded |
+| 🟢 Small | <a id="f-087-t10"></a>F-087-T10 — Owner: turn on Developer Mode on the A1, set Tabgha and the Mac, and run one test print in TPU | — | 0 h | 0 h agent + 0.75 h owner | Planned | [F-087-T08](#f-087-t08) | — | assistant-skills | ⏳ 🧑‍🔧 | [PR #1839](https://github.com/voidbrain/nerv/pull/1839) recorded |
+| 🟣 Very large | **Total** | 2.5 h (3 of 10 steps) | 0.25 h (1 of 10 steps recorded) | 10.5 h agent + 1.25 h owner | 4 of 10 completed | | | | | |
+
+<details><summary>Done steps (4)</summary>
+
+| Effort | Step | Estimate | Actual | Status | PRs |
+|---|---|---|---|---|---|
+| — | <a id="f-087-t01"></a>F-087-T01 — Decision: slicer, Bambu Connect hand-off and base | 0.5 h | 0.25 h (measured) | Completed | — |
+| — | <a id="f-087-t02"></a>F-087-T02 — Slice with a material profile | 1 h | 0 h | Completed | [PR #491](https://github.com/voidbrain/nerv/pull/491) implementation |
+| — | <a id="f-087-t03"></a>F-087-T03 — Hand off to Bambu Connect with the owner checklist | 1 h | 0 h | Completed | [PR #633](https://github.com/voidbrain/nerv/pull/633) Hand off to Bambu Connect with owner checklist behind Orange approval (F-087-T03) |
+| — | <a id="f-087-t06"></a>F-087-T06 — Owner: decide when to turn on the A1's Developer Mode | — | 0 h | Completed | [PR #1465](https://github.com/voidbrain/nerv/pull/1465) recorded |
+
+</details>
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/F-087.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: F-087-T02: [PR #491](https://github.com/voidbrain/nerv/pull/491) implementation · F-087-T03: [PR #633](https://github.com/voidbrain/nerv/pull/633) Hand off to Bambu Connect with owner checklist behind Orange approval (F-087-T03) · F-087-T05: [PR #1465](https://github.com/voidbrain/nerv/pull/1465) recorded; [PR #1782](https://github.com/voidbrain/nerv/pull/1782) recorded · F-087-T06: [PR #1465](https://github.com/voidbrain/nerv/pull/1465) recorded · F-087-T07: [PR #1465](https://github.com/voidbrain/nerv/pull/1465) recorded; [PR #1839](https://github.com/voidbrain/nerv/pull/1839) recorded · F-087-T08: [PR #1839](https://github.com/voidbrain/nerv/pull/1839) recorded · F-087-T09: [PR #1839](https://github.com/voidbrain/nerv/pull/1839) recorded · F-087-T10: [PR #1839](https://github.com/voidbrain/nerv/pull/1839) recorded. — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-11-14 |
 | Verification | Pending |
 | Reviewed | 2026-11-18 |
 

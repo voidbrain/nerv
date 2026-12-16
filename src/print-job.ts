@@ -71,6 +71,8 @@ export interface PrintPartReply {
   estimate?: SliceResult['estimate'];
   /** The `bambu.handoff` arguments to propose next (Blue: the owner's approval card). */
   handoff?: Record<string, string | number>;
+  /** F-087-T08: the `printer.start` arguments, when the slicing base has a LAN printer (Blue too); proposed instead. */
+  lanPrint?: { gcode3mfPath: string; material: string };
   /** F-121-T04: the base that sliced it, and where `bambu.handoff` must run (through `kaji.run`). */
   slicedOn?: string;
   handoffBase?: string;
@@ -386,6 +388,8 @@ export interface SlicedPlate {
   outputPath: string;
   profileName: string;
   estimate: SliceResult['estimate'];
+  /** F-087-T08: the base that sliced it starts prints on its LAN printer (printer.start). */
+  lanPrinter?: true;
 }
 
 /** F-121-T04: a slice waiting to be sent to the slicing base; the coordinator sends it over the Kaji line. */
@@ -506,15 +510,23 @@ export function finishPrintPart(
     repeats: prints,
   };
   const where = slicedOn ? ` on ${slicedOn}` : '';
-  const card = slicedOn
-    ? `Opening it in Bambu Connect on ${slicedOn} waits for your approval card (kaji.run on ${slicedOn} with tool bambu.handoff and the handoff arguments); NERV does not start the print.`
-    : 'Opening it in Bambu Connect waits for your approval card (bambu.handoff with the handoff arguments); NERV does not start the print.';
+  // F-087-T08: the printer starts from the external spool only, one print per approval.
+  const lanPrint =
+    outcome.lanPrinter && prepared.externalSpool
+      ? { gcode3mfPath: outcome.outputPath, material: prepared.material }
+      : undefined;
+  const card = lanPrint
+    ? `Starting it on the printer waits for your approval card (${slicedOn ? `kaji.run on ${slicedOn} with tool printer.start` : 'printer.start'} and the lanPrint arguments): one print per approval; clear the plate and load ${prepared.material} on the external spool first.`
+    : slicedOn
+      ? `Opening it in Bambu Connect on ${slicedOn} waits for your approval card (kaji.run on ${slicedOn} with tool bambu.handoff and the handoff arguments); NERV does not start the print.`
+      : 'Opening it in Bambu Connect waits for your approval card (bambu.handoff with the handoff arguments); NERV does not start the print.';
   return {
     handled: true,
     sliced: true,
     request,
     estimate,
     handoff,
+    ...(lanPrint ? { lanPrint } : {}),
     ...(slicedOn ? { slicedOn, handoffBase: slicedOn } : {}),
     reply: `Sliced${where} ${plan}: ${perPrint || 'no estimate'} per print${total}.${prepared.check ? ` ${prepared.check}` : ''} ${card}`,
   };
@@ -526,6 +538,8 @@ export function printPartByChat(
   home: string | undefined,
   phrase: string,
   slice: PartSlicer,
+  /** F-087-T08: this base starts prints on its LAN printer. */
+  lanPrinter = false,
 ): PrintPartReply {
   const ready = preparePrintPart(fleet, home, phrase);
   if ('reply' in ready) return ready.reply;
@@ -539,6 +553,7 @@ export function printPartByChat(
     outputPath: result.outputPath,
     profileName: result.profile.name,
     estimate: result.estimate,
+    ...(lanPrinter ? { lanPrinter: true as const } : {}),
   });
 }
 
