@@ -1,5 +1,6 @@
 import type { Ballot, Executor, Trust } from './policy.ts';
 import type { Step } from './misato.ts';
+import type { StepTokens } from './run-trace.ts';
 /**
  * Sortie event schema (F-024): the one shape the ledger writes and every reader (CLI, REST, RPC, the F-019 dashboard,
  * a later OpenTelemetry export) consumes. Each stored event records the schema version it was written under.
@@ -45,20 +46,20 @@ export interface EventPayloads {
   'approval.expired': { approvalId: string; source: 'ttl' };
   'spear': { reason: string; revoked: number; stoodDown: number; happenedCount: number; happened: Happened[] };
   /** F-129-T01: `model` is the model that answered, when the round was timed. */
-  'misato.reply': { text: string; durationMs?: number; model?: string };
+  'misato.reply': { text: string; durationMs?: number; model?: string } & StepTokens;
   'misato.asked': {
     text: string;
     conversation: string;
     expires: string;
     forwarded?: { id: string; name: string };
     durationMs?: number;
-  };
+  } & StepTokens;
   'misato.answered': { text: string; questionSequence: number };
   'misato.unanswered': { questionSequence: number };
   'misato.request': { text: string; conversation?: string };
   /** B-175-T09: a failed misato.context read is recorded instead of looking identical to an empty conversation. */
   'misato.context.error': { conversation: string; error: string };
-  'misato.step': { step: Step; actionId?: string; durationMs?: number; model?: string };
+  'misato.step': { step: Step; actionId?: string; durationMs?: number; model?: string } & StepTokens;
   'misato.waiting': { approvalIds: string[] };
   /** F-025: a consultant's advice before Misato planned (no vote); kept with the sortie for the trace. */
   'misato.consult': {
@@ -66,7 +67,7 @@ export interface EventPayloads {
     model: string;
     pilot?: { id: string; name: string; why: 'pinned' | 'keywords' };
     durationMs?: number;
-  };
+  } & StepTokens;
   'misato.resumed': Record<string, never>;
   /** F-051: this request went to the main base over the Kaji line, and what came back. */
   'kaji.forwarded': { base: { id: string; name: string } };

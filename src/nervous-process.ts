@@ -3,6 +3,7 @@ import type { DeliveryChannel, DeliveryOutcome } from './delivery-state.ts';
 import type { WorkerItem, WorkerContext, WorkerLease } from './worker-jobs.ts';
 import type { RunReason } from './instrumentality-runs.ts';
 import { parsePrices, type UsageObservation } from './model-usage.ts';
+import { stepTokens } from './run-trace.ts';
 import { MISATO_SOURCE, OWNER_SOURCE, Store, settledOutcome } from './store.ts';
 import { createCdpBrowserDriver } from './browser-cdp-driver.ts';
 import { liveDesktopControl } from './desktop-macos-driver.ts';
@@ -389,6 +390,7 @@ process.on('message', (value: unknown) => {
             new Date(),
             typeof params.durationMs === 'number' ? params.durationMs : undefined,
             typeof params.model === 'string' ? params.model : undefined,
+            stepTokens({ inputTokens: params.tokensIn, outputTokens: params.tokensOut }),
           );
         return params.status ? store.ledger.close(id, params.status as 'done' | 'failed') : false;
       }
@@ -567,6 +569,7 @@ process.on('message', (value: unknown) => {
           params.forwarded as { id: string; name: string } | undefined,
           new Date(),
           typeof params.durationMs === 'number' ? params.durationMs : undefined,
+          stepTokens({ inputTokens: params.tokensIn, outputTokens: params.tokensOut }),
         );
       case 'misato.answer':
         return store.ledger.answer(params.conversation as string, params.sequence as number, params.text as string);

@@ -11,6 +11,7 @@ import type { ProcessClient } from './process-client.ts';
 import type { RequestQueue } from './request-queue.ts';
 import type { ChatReply, LogVerbosity } from './runtime-api.ts';
 import { askedWhy, explainRecord } from './why.ts';
+import type { StepTokens } from './run-trace.ts';
 
 export type ChatNoteKind =
   | 'misato.request'
@@ -491,7 +492,15 @@ export class RuntimeChat {
   }
 
   /** Records a step, cutting an oversized result so the event stays within its bound. */
-  async record(sortieId: string, steps: Step[], step: Step, actionId?: string, durationMs?: number, model?: string) {
+  async record(
+    sortieId: string,
+    steps: Step[],
+    step: Step,
+    actionId?: string,
+    durationMs?: number,
+    model?: string,
+    tokens: StepTokens = {},
+  ) {
     const fitted = JSON.stringify(step).length > 12000 ? { ...step, result: { truncated: true } } : step;
     steps.push(fitted);
     await this.note(sortieId, 'misato.step', {
@@ -499,6 +508,7 @@ export class RuntimeChat {
       ...(actionId ? { actionId } : {}),
       ...(durationMs !== undefined ? { durationMs } : {}),
       ...(model ? { model: model.slice(0, 200) } : {}),
+      ...(durationMs !== undefined ? tokens : {}),
     });
   }
 }

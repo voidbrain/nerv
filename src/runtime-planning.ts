@@ -28,7 +28,8 @@ import { MODEL_TIMEOUT_MS, type CloudRoute } from './model.ts';
 import { misatoCloudFallback, type LocalFailure } from './model-fallback.ts';
 import { cloudBudgetRefusal, monthStart, type CloudSpend } from './cloud-budget.ts';
 import { cloudAllows, cloudStepInput } from './cloud-privacy.ts';
-import { parsePrices, type Price } from './model-usage.ts';
+import { parsePrices, type Price, type UsageObservation } from './model-usage.ts';
+import { stepTokens, type StepTokens } from './run-trace.ts';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { EvaSandboxUnavailableError } from './eva-runner.ts';
@@ -59,7 +60,12 @@ import type { WorkerLease } from './worker-jobs.ts';
 export interface RuntimePlanningHost {
   readonly nervous: ProcessClient;
   readonly home?: string;
-  modelCall(method: Method, params: Record<string, unknown>, timeoutMs: number): Promise<unknown>;
+  modelCall(
+    method: Method,
+    params: Record<string, unknown>,
+    timeoutMs: number,
+    onUsage?: (observation: UsageObservation | null) => void,
+  ): Promise<unknown>;
   reminderPage(offset: number, limit: number): Promise<{ items: Reminder[] }>;
   note(sortieId: string, kind: ChatNoteKind, payload: object): Promise<unknown>;
   record(
@@ -69,6 +75,7 @@ export interface RuntimePlanningHost {
     actionId?: string,
     durationMs?: number,
     model?: string,
+    tokens?: StepTokens,
   ): Promise<void>;
   baseNames(): Promise<{ id: string; name: string }[]>;
   /** Bases the owner revoked (B-094): named as revoked, never as offline. */
@@ -156,8 +163,18 @@ export class RuntimePlanning {
     let skill: AppliedSkill | undefined;
     // F-129-T01: a timed round (a step or the reply) records the model that answered this turn.
     let stepModel: string | undefined;
+    // F-211-T03: the tokens the same round's route reported, logged with it so its trace span carries them.
+    let roundTokens: StepTokens = {};
     const record = (sortieId: string, steps: Step[], step: Step, actionId?: string, durationMs?: number) =>
-      this.host.record(sortieId, steps, step, actionId, durationMs, durationMs !== undefined ? stepModel : undefined);
+      this.host.record(
+        sortieId,
+        steps,
+        step,
+        actionId,
+        durationMs,
+        durationMs !== undefined ? stepModel : undefined,
+        durationMs !== undefined ? roundTokens : undefined,
+      );
     const finish = async (
       status: 'done' | 'failed',
       reply?: string,
@@ -195,7 +212,9 @@ export class RuntimePlanning {
           sortieId,
           status,
           ...(reply ? { reply } : {}),
-          ...(durationMs !== undefined ? { durationMs, ...(stepModel ? { model: stepModel } : {}) } : {}),
+          ...(durationMs !== undefined
+            ? { durationMs, ...(stepModel ? { model: stepModel } : {}), ...roundTokens }
+            : {}),
         });
       const surfaceStep = [...steps]
         .reverse()
@@ -277,6 +296,7 @@ export class RuntimePlanning {
     const askAdviser = async (pilot: Chosen | undefined): Promise<string | undefined> => {
       const fullPilot = pilot ? this.host.pilots().find((p) => p.id === pilot.id) : undefined;
       const t0 = performance.now();
+      let tokens: StepTokens = {};
       return this.host
         .modelCall(
           'consultant.advise',
@@ -308,6 +328,7 @@ export class RuntimePlanning {
             ...(offered.length ? { tools: offered } : {}),
           },
           MODEL_TIMEOUT_MS,
+          (o) => (tokens = stepTokens(o)),
         )
         .then(
           (r) => r as { advice: string | null; model?: string; domain?: string },
@@ -325,6 +346,7 @@ export class RuntimePlanning {
             model: r.model ?? '',
             ...(pilot ? { pilot: { id: pilot.id, name: pilot.name, why: pilot.why } } : {}),
             durationMs,
+            ...tokens,
           });
           return r.advice;
         });
@@ -461,6 +483,7 @@ export class RuntimePlanning {
         ? { docs: [], byName: new Map(), suspended: [] }
         : await this.host.externalTools();
       const stepT0 = performance.now();
+      roundTokens = {};
       const out = (await this.host
         .modelCall(
           'misato.step',
@@ -485,6 +508,7 @@ export class RuntimePlanning {
             ...(matchedReminders.length ? { reminders: matchedReminders } : {}),
           },
           MODEL_TIMEOUT_MS,
+          (o) => (roundTokens = stepTokens(o)),
         )
         .catch(() => ({ error: 'Brain unavailable.' }))) as {
         plan?: Plan;
@@ -555,6 +579,7 @@ export class RuntimePlanning {
           text: out.plan.ask,
           conversation: followup?.conversation ?? 'cli',
           durationMs: stepDurationMs,
+          ...roundTokens,
         })) as { text: string; expires: string };
         return { sortieId, reply: question.text, question, steps, waiting };
       }
