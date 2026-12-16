@@ -4,7 +4,7 @@
   "parent": "B-435",
   "title": "The river shows the queue's own batch number, Running only while a job runs, and each tick's own hover",
   "goal": "The river shows the queue's own batch number, Running only while a job runs, and each tick's own hover",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "A failing browser test first: the river batch label equals nerv queue N's batch number and a closed batch leaves its lane; Running only while a queue job runs (else Waiting with the reason); skipped ticks draw as skipped and the count says '1 done, 3 skipped of 5'; a carried step says why ('skipped in B·17'); a done step never reads 'next'; the next-step line never names a skipped step; a tick's hover names its own step, never another repository's train; the header counts only queues not stopped"
   ],
