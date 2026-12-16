@@ -35,9 +35,12 @@ export interface SkippedTwiceEntry {
   reason: string | null;
 }
 
+const NO_ACTION_STATUSES = new Set(['implemented', 'closed', 'superseded']);
+
 /**
  * F-185-T19: the open steps a queue skipped twice in a row, which wait on the owner: each once, with its latest skip's
- * reason, in queue order. A step done since, or not in the graph, is left out.
+ * reason, in queue order. A step done since, or not in the graph, is left out; so is one
+ * whose status is implemented, closed or superseded (B-428): nobody has to act on it.
  */
 export function skippedTwice(
   nodes: readonly WorkGraphNode[],
@@ -54,7 +57,7 @@ export function skippedTwice(
   return [...latest.values()]
     .flatMap((e) => {
       const node = byId.get(e.step);
-      return node && node.state !== 'done' ? [{ node, reason: e.reason }] : [];
+      return node && node.state !== 'done' && !NO_ACTION_STATUSES.has(node.status) ? [{ node, reason: e.reason }] : [];
     })
     .sort(
       (a, b) =>
