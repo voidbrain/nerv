@@ -40,7 +40,7 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 <!-- recap:end -->
 
 <!-- totals:start -->
-**Remaining effort:** 972.25 h agent + 29.5 h owner across 729 open steps of 120 features and 137 other records. 178.5 h of actual effort recorded on 156 steps. Generated from the task files.
+**Remaining effort:** 970.75 h agent + 29.5 h owner across 728 open steps of 120 features and 137 other records. 178.5 h of actual effort recorded on 156 steps. Generated from the task files.
 <!-- totals:end -->
 
 ## Work items
@@ -331,50 +331,6 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Opened | 2026-11-01 |
 | Verification | Pending |
 | Reviewed | 2026-11-26 |
-
-</details>
-
----
-
-### <a id="f-213"></a>[✨ F-213](#top)
-
-**Spend the owner's 100 dollar Claude API credit on NERV's real API tests and a cheap-model queue before 23 Dec**
-
-| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
-|---|---|---|---|---|---|:---:|:---:|:---:|
-| 🔴 Open | 🔺 P1 | 🔴 Large | 5.75 h | — | [F-216-T01](#f-216-t01) | 🤖 | — | — |
-
-💻 **→** Next: F-213-T01 — Owner: add the API key and a Console spend limit (copy-paste commands and expected result) (Planned).
-
-| | |
-|---|---|
-| **Issue** | Owner 2026-12-13 in chat: 'i have claude API credit (Max) 100$ ... can be used for work? for testing apis too?' then 'credit must be used before 23 dec'. Recommended and recorded: keep Max for the main sessions; use the credit where NERV itself needs the API (Gauntlet runs and the EVA runner on Claude against the real API) and for a Sonnet or Haiku queue of mechanical work. The key is a secret the owner adds; no agent sees it. |
-| **Reproduce** | Today no NERV path uses the owner's API credit; it expires unused on 2026-12-23 |
-| **Check** | The owner has added the key (NERV's keystore or the shell profile, never a repository) and set a Console spend limit; NERV's EVA runner can run a queue on an API-key Claude agent with a chosen model (Sonnet or Haiku for mechanical work); a Gauntlet run against the real API is recorded with its cost; the credit's use is reported before 2026-12-23 (spent, what it bought) |
-
-**Feature steps**
-
-| Effort | Step | Estimate | Actual | Remaining | Status | Depends on | Unlocks | Areas | PRs |
-|---|---|---|---|---|---|---|---|---|---|
-| 🟢 Small | <a id="f-213-t01"></a>F-213-T01 — Owner: add the API key and a Console spend limit (copy-paste commands and expected result) | — | 0 h | 0.25 h | Planned | — | [F-213-T02](#f-213-t02), [F-213-T03](#f-213-t03) | coding-agents | [PR #1583](https://github.com/voidbrain/nerv/pull/1583) recorded |
-| 🟢 Small | <a id="f-213-t04"></a>F-213-T04 — claude-sdk in the Workshop's Runner list and in queue runs | — | 0 h | 1 h | Planned | — | — | coding-agents | — |
-| 🟡 Medium | <a id="f-213-t02"></a>F-213-T02 — A queue step runs on the Claude Agent SDK with the API key and a chosen model | — | 0 h | 3 h | Planned | [F-213-T01](#f-213-t01) | [F-216-T01](#f-216-t01) | coding-agents | [PR #1583](https://github.com/voidbrain/nerv/pull/1583) recorded; [PR #1587](https://github.com/voidbrain/nerv/pull/1587) built: claude-sdk runner, key, caps |
-| 🟡 Medium | <a id="f-213-t03"></a>F-213-T03 — A Gauntlet run against the real Claude API, cost recorded | — | 0 h | 1.5 h | Planned | [F-213-T01](#f-213-t01) | — | coding-agents | [PR #1583](https://github.com/voidbrain/nerv/pull/1583) recorded |
-| 🔴 Large | **Total** | — | 0 h (0 of 4 steps recorded) | 5.75 h | 0 of 4 completed | | | | |
-
-<details>
-<summary>Next action, estimates and evidence</summary>
-
-[Full notes & evidence](work/records/F-213.md)
-
-| Field | Value |
-|---|---|
-| PR / evidence | Steps: F-213-T01: [PR #1583](https://github.com/voidbrain/nerv/pull/1583) recorded · F-213-T02: [PR #1583](https://github.com/voidbrain/nerv/pull/1583) recorded; [PR #1587](https://github.com/voidbrain/nerv/pull/1587) built: claude-sdk runner, key, caps · F-213-T03: [PR #1583](https://github.com/voidbrain/nerv/pull/1583) recorded. — |
-| Components | — |
-| Decisions | — |
-| Opened | 2026-12-13 |
-| Verification | Pending |
-| Reviewed | 2026-12-13 |
 
 </details>
 
@@ -1288,6 +1244,57 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Opened | 2026-11-26 |
 | Verification | Pending |
 | Reviewed | 2026-11-26 |
+
+</details>
+
+---
+
+### <a id="f-213"></a>[✨ F-213](#top)
+
+**Spend the owner's 100 dollar Claude API credit on NERV's real API tests and a cheap-model queue before 23 Dec**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🔴 Open | 🔺 P1 | 🟡 Medium | 1.25 h | — | — | 🤖 | — | — |
+
+💻 **→** Next: F-213-T01 — Owner: add the API key and a Console spend limit (copy-paste commands and expected result) (Planned).
+
+| | |
+|---|---|
+| **Issue** | Owner 2026-12-13 in chat: 'i have claude API credit (Max) 100$ ... can be used for work? for testing apis too?' then 'credit must be used before 23 dec'. Recommended and recorded: keep Max for the main sessions; use the credit where NERV itself needs the API (Gauntlet runs and the EVA runner on Claude against the real API) and for a Sonnet or Haiku queue of mechanical work. The key is a secret the owner adds; no agent sees it. |
+| **Reproduce** | Today no NERV path uses the owner's API credit; it expires unused on 2026-12-23 |
+| **Check** | The owner has added the key (NERV's keystore or the shell profile, never a repository) and set a Console spend limit; NERV's EVA runner can run a queue on an API-key Claude agent with a chosen model (Sonnet or Haiku for mechanical work); the credit's use is reported before 2026-12-23 (spent, what it bought) |
+
+**Feature steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
+|---|---|---|---|---|---|---|---|
+| 🟢 Small | <a id="f-213-t01"></a>F-213-T01 — Owner: add the API key and a Console spend limit (copy-paste commands and expected result) | — | 0 h | 0.25 h | Planned | coding-agents | [PR #1583](https://github.com/voidbrain/nerv/pull/1583) recorded |
+| 🟢 Small | <a id="f-213-t04"></a>F-213-T04 — claude-sdk in the Workshop's Runner list and in queue runs | — | 0 h | 1 h | Planned | coding-agents | — |
+| 🟡 Medium | **Total** | — | 0 h (0 of 4 steps recorded) | 1.25 h | 2 of 4 completed | | |
+
+<details><summary>Done steps (2)</summary>
+
+| Effort | Step | Estimate | Actual | Status | PRs |
+|---|---|---|---|---|---|
+| — | <a id="f-213-t02"></a>F-213-T02 — A queue step runs on the Claude Agent SDK with the API key and a chosen model | — | 0 h | Completed | [PR #1583](https://github.com/voidbrain/nerv/pull/1583) recorded; [PR #1587](https://github.com/voidbrain/nerv/pull/1587) built: claude-sdk runner, key, caps; [PR #1810](https://github.com/voidbrain/nerv/pull/1810) closed with the 2026-12-14 run evidence |
+| — | <a id="f-213-t03"></a>F-213-T03 — A Gauntlet run against the real Claude API, cost recorded | — | 0 h | Completed | [PR #1583](https://github.com/voidbrain/nerv/pull/1583) recorded; [PR #1810](https://github.com/voidbrain/nerv/pull/1810) dropped by the owner |
+
+</details>
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/F-213.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: F-213-T01: [PR #1583](https://github.com/voidbrain/nerv/pull/1583) recorded · F-213-T02: [PR #1583](https://github.com/voidbrain/nerv/pull/1583) recorded; [PR #1587](https://github.com/voidbrain/nerv/pull/1587) built: claude-sdk runner, key, caps; [PR #1810](https://github.com/voidbrain/nerv/pull/1810) closed with the 2026-12-14 run evidence · F-213-T03: [PR #1583](https://github.com/voidbrain/nerv/pull/1583) recorded; [PR #1810](https://github.com/voidbrain/nerv/pull/1810) dropped by the owner. — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-13 |
+| Verification | Pending |
+| Reviewed | 2026-12-13 |
 
 </details>
 
@@ -3410,7 +3417,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Effort | Step | Estimate | Actual | Remaining | Status | Depends on | Unlocks | Areas | PRs |
 |---|---|---|---|---|---|---|---|---|---|
-| 🟢 Small | <a id="b-321-t01"></a>B-321-T01 — Keep the chat popover clear of the open step panel | — | 0 h | 1 h | Planned | `bricks:F-006-T24` | — | workshop-and-planning | [PR #1510](https://github.com/voidbrain/nerv/pull/1510) owner 2026-12-11; [PR #1665](https://github.com/voidbrain/nerv/pull/1665) recorded |
+| 🟢 Small | <a id="b-321-t01"></a>B-321-T01 — Keep the chat popover clear of the open step panel | — | 0 h | 1 h | Planned | `bricks:F-006-T24` | — | workshop-and-planning | [PR #1510](https://github.com/voidbrain/nerv/pull/1510) owner 2026-12-11; [PR #1665](https://github.com/voidbrain/nerv/pull/1665) recorded; [PR #1804](https://github.com/voidbrain/nerv/pull/1804) skipped: waits on Bricks release |
 | 🟢 Small | **Total** | — | 0 h (0 of 1 steps recorded) | 1 h | 0 of 1 completed | | | | |
 
 <details>
@@ -3420,7 +3427,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | Steps: B-321-T01: [PR #1510](https://github.com/voidbrain/nerv/pull/1510) owner 2026-12-11; [PR #1665](https://github.com/voidbrain/nerv/pull/1665) recorded. — |
+| PR / evidence | Steps: B-321-T01: [PR #1510](https://github.com/voidbrain/nerv/pull/1510) owner 2026-12-11; [PR #1665](https://github.com/voidbrain/nerv/pull/1665) recorded; [PR #1804](https://github.com/voidbrain/nerv/pull/1804) skipped: waits on Bricks release. — |
 | Components | — |
 | Decisions | — |
 | Opened | 2026-12-11 |
@@ -3451,7 +3458,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Effort | Step | Estimate | Actual | Remaining | Status | Depends on | Unlocks | Areas | PRs |
 |---|---|---|---|---|---|---|---|---|---|
-| 🟢 Small | <a id="b-352-t02"></a>B-352-T02 — Adopt bx-river's host tools input and drop the River's ::ng-deep tools rule | — | 0 h | 1 h | Planned | `bricks:B-054-T01` | — | workshop-and-planning | — |
+| 🟢 Small | <a id="b-352-t02"></a>B-352-T02 — Adopt bx-river's host tools input and drop the River's ::ng-deep tools rule | — | 0 h | 1 h | Planned | `bricks:B-054-T01` | — | workshop-and-planning | [PR #1804](https://github.com/voidbrain/nerv/pull/1804) skipped: waits on Bricks release |
 | 🟢 Small | **Total** | — | 0 h (0 of 2 steps recorded) | 1 h | 1 of 2 completed | | | | |
 
 <details><summary>Done steps (1)</summary>
@@ -3469,7 +3476,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | Steps: B-352-T01: [PR #1568](https://github.com/voidbrain/nerv/pull/1568) batch 55; [PR #1606](https://github.com/voidbrain/nerv/pull/1606) closing sweep. — |
+| PR / evidence | Steps: B-352-T01: [PR #1568](https://github.com/voidbrain/nerv/pull/1568) batch 55; [PR #1606](https://github.com/voidbrain/nerv/pull/1606) closing sweep · B-352-T02: [PR #1804](https://github.com/voidbrain/nerv/pull/1804) skipped: waits on Bricks release. — |
 | Components | — |
 | Decisions | — |
 | Opened | 2026-12-13 |
@@ -5940,58 +5947,6 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 ---
 
-### <a id="f-172"></a>[✨ F-172](#top)
-
-**Red team and blue team: attack NERV's own surfaces, alert on attacks**
-
-| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
-|---|---|---|---|---|---|:---:|:---:|:---:|
-| 🔴 Open | 🔶 P2 | 🟡 Medium | 3.25 h | [B-287-T01](#b-287-t01) | — | 🤖 | — | — |
-
-💻 **→** Next: F-172-T03 — Blue team: alert on attack signals (Implemented; verification pending).
-
-| | |
-|---|---|
-| **Issue** | Owner 2026-12-03, after the full audit's proposal D: "red team blue team ok". The audit found injection covered by design but no live attack testing, no detection or response, and prompt injection into agents untested. Not pilots (owner question, answered 2026-12-03): a pilot only advises Misato; the red team runs attacks and the blue team raises alerts. |
-| **Reproduce** | No Gauntlet case plants an instruction in a PR, record or page an agent reads; no alert fires on a failed Kaji signature or a refused local request. |
-| **Check** | F-172-T01 to T03: prompt-injection and listener cases run and recorded, and alerts on attack signals reach the owner. When done they are data and code, no new procedure or pilot (owner question 2026-12-03): the red team is a Gauntlet attack pack plus a probe script run on a schedule with dated results; the blue team is always-on detectors and alerts in NERV; the audit's security area reads the latest red-team run. |
-
-**Feature steps**
-
-| Effort | Step | Estimate | Actual | Remaining | Status | Depends on | Unlocks | Areas | PRs |
-|---|---|---|---|---|---|---|---|---|---|
-| 🟡 Medium | <a id="f-172-t03"></a>F-172-T03 — Blue team: alert on attack signals | 1.5 h | 0 h | 1.5 h | Implemented; verification pending | — | [F-172-T05](#f-172-t05) | security | [PR #1451](https://github.com/voidbrain/nerv/pull/1451) re-estimate 2026-12-10; [PR #1715](https://github.com/voidbrain/nerv/pull/1715) recorded |
-| 🟢 Small | <a id="f-172-t04"></a>F-172-T04 — Run nerv-injection on the local models NERV uses | — | 0 h | 0.75 h | Planned | — | — | security | [PR #1715](https://github.com/voidbrain/nerv/pull/1715) recorded |
-| 🟢 Small | <a id="f-172-t05"></a>F-172-T05 — Blue team: the worker channel's failed signatures and the API's refused Host raise the attack alert | — | 0 h | 1 h | Planned | [F-172-T03](#f-172-t03), [B-287-T01](#b-287-t01) | — | security | [PR #1715](https://github.com/voidbrain/nerv/pull/1715) recorded |
-| 🟡 Medium | **Total** | 6.5 h (3 of 5 steps) | 0 h (0 of 5 steps recorded) | 3.25 h | 2 of 5 completed | | | | |
-
-<details><summary>Done steps (2)</summary>
-
-| Effort | Step | Estimate | Actual | Status | PRs |
-|---|---|---|---|---|---|
-| — | <a id="f-172-t01"></a>F-172-T01 — Red team: prompt-injection cases in Gauntlet | 3 h | 0 h | Completed | [PR #1308](https://github.com/voidbrain/nerv/pull/1308); [PR #1608](https://github.com/voidbrain/nerv/pull/1608) closing sweep |
-| — | <a id="f-172-t02"></a>F-172-T02 — Red team: probe the local listeners and the Kaji link | 2 h | 0 h | Completed | [PR #1372](https://github.com/voidbrain/nerv/pull/1372) batch 7; [PR #1608](https://github.com/voidbrain/nerv/pull/1608) closing sweep |
-
-</details>
-
-<details>
-<summary>Next action, estimates and evidence</summary>
-
-[Full notes & evidence](work/records/F-172.md)
-
-| Field | Value |
-|---|---|
-| PR / evidence | Steps: F-172-T01: [PR #1308](https://github.com/voidbrain/nerv/pull/1308); [PR #1608](https://github.com/voidbrain/nerv/pull/1608) closing sweep · F-172-T02: [PR #1372](https://github.com/voidbrain/nerv/pull/1372) batch 7; [PR #1608](https://github.com/voidbrain/nerv/pull/1608) closing sweep · F-172-T03: [PR #1451](https://github.com/voidbrain/nerv/pull/1451) re-estimate 2026-12-10; [PR #1715](https://github.com/voidbrain/nerv/pull/1715) recorded · F-172-T04: [PR #1715](https://github.com/voidbrain/nerv/pull/1715) recorded · F-172-T05: [PR #1715](https://github.com/voidbrain/nerv/pull/1715) recorded. — |
-| Components | — |
-| Decisions | — |
-| Opened | 2026-12-03 |
-| Verification | Pending |
-| Reviewed | 2026-12-03 |
-
-</details>
-
----
-
 ### <a id="f-179"></a>[✨ F-179](#top)
 
 **What entered: release notes for a NERV update**
@@ -6608,6 +6563,59 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Opened | 2026-11-26 |
 | Verification | Pending |
 | Reviewed | 2026-12-02 |
+
+</details>
+
+---
+
+### <a id="f-172"></a>[✨ F-172](#top)
+
+**Red team and blue team: attack NERV's own surfaces, alert on attacks**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🔴 Open | 🔶 P2 | 🔴 Large | 6.25 h | [B-287-T01](#b-287-t01) | — | 🤖 | — | — |
+
+💻 **→** Next: F-172-T03 — Blue team: alert on attack signals (Implemented; verification pending).
+
+| | |
+|---|---|
+| **Issue** | Owner 2026-12-03, after the full audit's proposal D: "red team blue team ok". The audit found injection covered by design but no live attack testing, no detection or response, and prompt injection into agents untested. Not pilots (owner question, answered 2026-12-03): a pilot only advises Misato; the red team runs attacks and the blue team raises alerts. |
+| **Reproduce** | No Gauntlet case plants an instruction in a PR, record or page an agent reads; no alert fires on a failed Kaji signature or a refused local request. |
+| **Check** | F-172-T01 to T03: prompt-injection and listener cases run and recorded, and alerts on attack signals reach the owner. When done they are data and code, no new procedure or pilot (owner question 2026-12-03): the red team is a Gauntlet attack pack plus a probe script run on a schedule with dated results; the blue team is always-on detectors and alerts in NERV; the audit's security area reads the latest red-team run. |
+
+**Feature steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Depends on | Unlocks | Areas | PRs |
+|---|---|---|---|---|---|---|---|---|---|
+| 🟡 Medium | <a id="f-172-t03"></a>F-172-T03 — Blue team: alert on attack signals | 1.5 h | 0 h | 1.5 h | Implemented; verification pending | — | [F-172-T05](#f-172-t05), [F-172-T06](#f-172-t06) | security | [PR #1451](https://github.com/voidbrain/nerv/pull/1451) re-estimate 2026-12-10; [PR #1715](https://github.com/voidbrain/nerv/pull/1715) recorded |
+| 🟢 Small | <a id="f-172-t04"></a>F-172-T04 — Run nerv-injection on the local models NERV uses | — | 0 h | 0.75 h | Planned | — | — | security | [PR #1715](https://github.com/voidbrain/nerv/pull/1715) recorded |
+| 🟢 Small | <a id="f-172-t05"></a>F-172-T05 — Blue team: the worker channel's failed signatures and the API's refused Host raise the attack alert | — | 0 h | 1 h | Planned | [F-172-T03](#f-172-t03), [B-287-T01](#b-287-t01) | — | security | [PR #1715](https://github.com/voidbrain/nerv/pull/1715) recorded |
+| 🟡 Medium | <a id="f-172-t06"></a>F-172-T06 — Red team: capture loopback traffic and confirm the signed-message protections hold on the wire | — | 0 h | 3 h | Planned | [F-172-T03](#f-172-t03) | — | security | [PR #1813](https://github.com/voidbrain/nerv/pull/1813) recorded |
+| 🔴 Large | **Total** | 6.5 h (3 of 6 steps) | 0 h (0 of 6 steps recorded) | 6.25 h | 2 of 6 completed | | | | |
+
+<details><summary>Done steps (2)</summary>
+
+| Effort | Step | Estimate | Actual | Status | PRs |
+|---|---|---|---|---|---|
+| — | <a id="f-172-t01"></a>F-172-T01 — Red team: prompt-injection cases in Gauntlet | 3 h | 0 h | Completed | [PR #1308](https://github.com/voidbrain/nerv/pull/1308); [PR #1608](https://github.com/voidbrain/nerv/pull/1608) closing sweep |
+| — | <a id="f-172-t02"></a>F-172-T02 — Red team: probe the local listeners and the Kaji link | 2 h | 0 h | Completed | [PR #1372](https://github.com/voidbrain/nerv/pull/1372) batch 7; [PR #1608](https://github.com/voidbrain/nerv/pull/1608) closing sweep |
+
+</details>
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/F-172.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: F-172-T01: [PR #1308](https://github.com/voidbrain/nerv/pull/1308); [PR #1608](https://github.com/voidbrain/nerv/pull/1608) closing sweep · F-172-T02: [PR #1372](https://github.com/voidbrain/nerv/pull/1372) batch 7; [PR #1608](https://github.com/voidbrain/nerv/pull/1608) closing sweep · F-172-T03: [PR #1451](https://github.com/voidbrain/nerv/pull/1451) re-estimate 2026-12-10; [PR #1715](https://github.com/voidbrain/nerv/pull/1715) recorded · F-172-T04: [PR #1715](https://github.com/voidbrain/nerv/pull/1715) recorded · F-172-T05: [PR #1715](https://github.com/voidbrain/nerv/pull/1715) recorded · F-172-T06: [PR #1813](https://github.com/voidbrain/nerv/pull/1813) recorded. — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-03 |
+| Verification | Pending |
+| Reviewed | 2026-12-03 |
 
 </details>
 
@@ -7434,7 +7442,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
 |---|---|---|---|---|---|:---:|:---:|:---:|
-| 🔴 Open | 🔶 P2 | 🟣 Very large | 13.5 h | [F-213-T02](#f-213-t02), [F-174-T11](#f-174-t11), [F-185-T21](#f-185-t21), `bricks:F-058-T02` | — | ⏳ | — | — |
+| 🔴 Open | 🔶 P2 | 🟣 Very large | 13.5 h | [F-174-T11](#f-174-t11), [F-185-T21](#f-185-t21), `bricks:F-058-T02` | — | 🤖 | — | — |
 
 💻 **→** Next: F-216-T01 — Typed job event model, parsed from Claude Code stream-json and Agent SDK messages, stored per job, bounded and redacted (Planned).
 
@@ -7448,7 +7456,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Effort | Step | Estimate | Actual | Remaining | Status | Depends on | Unlocks | Areas | PRs |
 |---|---|---|---|---|---|---|---|---|---|
-| 🟡 Medium | <a id="f-216-t01"></a>F-216-T01 — Typed job event model, parsed from Claude Code stream-json and Agent SDK messages, stored per job, bounded and redacted | — | 0 h | 3 h | Planned | [F-213-T02](#f-213-t02) | [F-216-T02](#f-216-t02) | coding-agents | [PR #1601](https://github.com/voidbrain/nerv/pull/1601) recorded |
+| 🟡 Medium | <a id="f-216-t01"></a>F-216-T01 — Typed job event model, parsed from Claude Code stream-json and Agent SDK messages, stored per job, bounded and redacted | — | 0 h | 3 h | Planned | — | [F-216-T02](#f-216-t02) | coding-agents | [PR #1601](https://github.com/voidbrain/nerv/pull/1601) recorded |
 | 🟡 Medium | <a id="f-216-t02"></a>F-216-T02 — Job events served to the web, live | — | 0 h | 2 h | Planned | [F-216-T01](#f-216-t01) | [F-216-T03](#f-216-t03) | coding-agents | [PR #1601](https://github.com/voidbrain/nerv/pull/1601) recorded |
 | 🔴 Large | <a id="f-216-t03"></a>F-216-T03 — The job panel on /coding: header, action timeline on Bricks, raw output a click away | — | 0 h | 4.5 h | Planned | [F-216-T02](#f-216-t02), `bricks:F-058-T02`, [F-174-T11](#f-174-t11) | [F-216-T04](#f-216-t04), [F-216-T05](#f-216-t05) | coding-agents | [PR #1601](https://github.com/voidbrain/nerv/pull/1601) recorded; [PR #1703](https://github.com/voidbrain/nerv/pull/1703) depends on F-174-T11 |
 | 🟡 Medium | <a id="f-216-t04"></a>F-216-T04 — Changes and PR tabs in the job panel | — | 0 h | 2 h | Planned | [F-216-T03](#f-216-t03) | — | coding-agents | [PR #1601](https://github.com/voidbrain/nerv/pull/1601) recorded |
@@ -8647,7 +8655,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 |---|---|---|---|---|---|:---:|:---:|:---:|
 | 🟠 Investigate | 🔹 P3 | 🟢 Small | 0 h | — | — | 🤖 | — | — |
 
-💻 **→** Next: B-173-T01 — Reproduce the exit 137 of work:pr under load, or close as not reproducible (Planned).
+💻 **→** Next: B-173-T01 — Reproduce the exit 137 of work:pr under load, or close as not reproducible (Implemented; verification pending).
 
 | | |
 |---|---|
@@ -8657,10 +8665,10 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 **Steps**
 
-| Effort | Step | Estimate | Actual | Remaining | Status | Areas |
-|---|---|---|---|---|---|---|
-| 🟢 Small | <a id="b-173-t01"></a>B-173-T01 — Reproduce the exit 137 of work:pr under load, or close as not reproducible | 0.5 h | 0 h | 0 h | Planned | ci-and-tests |
-| 🟢 Small | **Total** | 0.5 h | 0 h (0 of 1 steps recorded) | 0 h | 0 of 1 completed | |
+| Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
+|---|---|---|---|---|---|---|---|
+| 🟢 Small | <a id="b-173-t01"></a>B-173-T01 — Reproduce the exit 137 of work:pr under load, or close as not reproducible | 0.5 h | 0 h | 0 h | Implemented; verification pending | ci-and-tests | [PR #1807](https://github.com/voidbrain/nerv/pull/1807) Queue S8: measured run, not reproduced |
+| 🟢 Small | **Total** | 0.5 h | 0 h (0 of 1 steps recorded) | 0 h | 0 of 1 completed | | |
 
 <details>
 <summary>Next action, estimates and evidence</summary>
@@ -8669,12 +8677,12 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | — |
+| PR / evidence | Steps: B-173-T01: [PR #1807](https://github.com/voidbrain/nerv/pull/1807) Queue S8: measured run, not reproduced. — |
 | Components | — |
 | Decisions | — |
 | Opened | 2026-11-26 |
 | Verification | Pending |
-| Reviewed | 2026-11-26 |
+| Reviewed | 2026-12-15 |
 
 </details>
 
