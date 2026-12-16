@@ -267,6 +267,11 @@ async function egressGet(
     throw new Error(`Unsupported protocol ${target.protocol}`);
   const port = Number(target.port) || (target.protocol === 'https:' ? 443 : 80);
   const proxy = await startEgressProxy({ ...proxyOptions, allowedDestinations: [`${target.hostname}:${port}`] });
+  // B-378-T04: the proxy answers only the holder of its token, given as the credentials of its URL.
+  const proxyUrl = new URL(proxy.url);
+  const proxyAuthorization =
+    'Basic ' +
+    Buffer.from(`${decodeURIComponent(proxyUrl.username)}:${decodeURIComponent(proxyUrl.password)}`).toString('base64');
   const signal = AbortSignal.timeout(timeoutMs);
   try {
     const res = await new Promise<IncomingMessage>((resolve, reject) => {
@@ -276,7 +281,7 @@ async function egressGet(
             host: '127.0.0.1',
             port: proxy.port,
             path: target.href,
-            headers: { ...headers, host: target.host },
+            headers: { ...headers, host: target.host, 'proxy-authorization': proxyAuthorization },
             signal,
           },
           resolve,
@@ -290,6 +295,7 @@ async function egressGet(
         port: proxy.port,
         method: 'CONNECT',
         path: `${target.hostname}:${port}`,
+        headers: { 'proxy-authorization': proxyAuthorization },
         signal,
       });
       tunnel.on('error', reject);
