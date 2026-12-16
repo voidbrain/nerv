@@ -4,9 +4,10 @@
   "parent": "F-191",
   "title": "A stall said before a coordinator hand-over is not said again by the new main",
   "goal": "A stall said before a coordinator hand-over is not said again by the new main",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
-    "Found in the F-191-T17 design review (2026-12-14): the stall_notices ledger (src/stall-watch.ts) is not among REPLICATED_COORDINATOR_TABLES (src/coordinator-snapshot.ts), so after kaji promote the new main starts with an empty ledger and says a stall the old main already said once more. Replicate the ledger with the coordinator state (or record why not); test across the promotion swap and the stall check committed failing first"
+    "Found in the F-191-T17 design review (2026-12-14): the stall_notices ledger (src/stall-watch.ts) is not among REPLICATED_COORDINATOR_TABLES (src/coordinator-snapshot.ts), so after kaji promote the new main starts with an empty ledger and says a stall the old main already said once more. Replicate the ledger with the coordinator state (or record why not); test across the promotion swap and the stall check committed failing first",
+    "2026-12-16, closed (derived closing, F-034-T02): #1780 merged 2026-12-16, on green CI; validation automated"
   ],
   "dependsOn": [
     "F-191-T17"
@@ -29,7 +30,7 @@
     "estimate": "1 h agent",
     "basis": "Estimated 2026-12-14 at agent speed. Not a measurement.",
     "reviewed": "2026-12-14",
-    "agentHours": 1
+    "agentHours": 0
   },
   "category": "code",
   "prs": [

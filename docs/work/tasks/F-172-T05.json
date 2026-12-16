@@ -4,10 +4,11 @@
   "parent": "F-172",
   "title": "Blue team: the worker channel's failed signatures and the API's refused Host raise the attack alert",
   "goal": "The two listeners F-172-T03 left out report to the same rate-limited alert",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "A failed signature on the worker channel (src/worker-link.ts, verifySigned on upgrade) and, once B-287 has landed, a foreign Host refused with 421 by the API listener each raise the F-172-T03 alert ('kaji-signature', 'local-request'); a failing-first test across each detector and the inbox",
-    "2026-12-15, implemented (Queue MN, branch queue/mn-1215): the worker channel's upgrade (src/worker-link.ts) reports an unsigned, badly signed or replayed upgrade to onAttack, as the Kaji listener does (an unknown base, a drifting clock or a root rotation stays a fault), and KajiLink passes its onAttack ('kaji-signature') to the WorkerLink it creates; the API listener's B-287 refusal (421, src/server.ts) reports method, path and the foreign Host to onAttack ('local-request'). Tests, committed failing first: test/attack-alerts.test.ts, F-172-T05, one per detector across WorkerLink or makeServer and the store's inbox, each once with a held-back repeat and a non-attack refusal that raises nothing."
+    "2026-12-15, implemented (Queue MN, branch queue/mn-1215): the worker channel's upgrade (src/worker-link.ts) reports an unsigned, badly signed or replayed upgrade to onAttack, as the Kaji listener does (an unknown base, a drifting clock or a root rotation stays a fault), and KajiLink passes its onAttack ('kaji-signature') to the WorkerLink it creates; the API listener's B-287 refusal (421, src/server.ts) reports method, path and the foreign Host to onAttack ('local-request'). Tests, committed failing first: test/attack-alerts.test.ts, F-172-T05, one per detector across WorkerLink or makeServer and the store's inbox, each once with a held-back repeat and a non-attack refusal that raises nothing.",
+    "2026-12-16, closed (derived closing, F-034-T02): #1715 merged 2026-12-14 and #1771 merged 2026-12-16, on green CI; validation automated"
   ],
   "dependsOn": [
     "F-172-T03",
@@ -37,7 +38,7 @@
     "estimate": "1 h agent",
     "basis": "Estimated 2026-12-14 at agent speed from F-172-T03's wiring. Not a measurement.",
     "reviewed": "2026-12-14",
-    "agentHours": 1
+    "agentHours": 0
   },
   "category": "code",
   "areas": [

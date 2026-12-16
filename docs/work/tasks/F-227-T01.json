@@ -4,10 +4,11 @@
   "parent": "F-227",
   "title": "Copy the changed files from v14.2.1 and move the stamp",
   "goal": "Copy the changed files from v14.2.1 and move the stamp",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "check-harness --strict matches v14.2.1; checks and CI green",
-    "2026-12-14, implemented: 14.2.0 -> 14.2.1; check-harness --strict matches v14.2.1. Copied byte for byte from the tag: tools/work-items.mjs, tools/verification.mjs, docs/agents/pull-requests.md; .harness.json version moved; maintenance review recorded where its inputs changed"
+    "2026-12-14, implemented: 14.2.0 -> 14.2.1; check-harness --strict matches v14.2.1. Copied byte for byte from the tag: tools/work-items.mjs, tools/verification.mjs, docs/agents/pull-requests.md; .harness.json version moved; maintenance review recorded where its inputs changed",
+    "2026-12-16, closed (derived closing, F-034-T02): #1677 merged 2026-12-14, on green CI; validation automated"
   ],
   "dependsOn": [],
   "resources": [
@@ -28,7 +29,7 @@
     "estimate": "0.25 h agent",
     "basis": "Estimated 2026-12-14 at agent speed. Not a measurement.",
     "reviewed": "2026-12-14",
-    "agentHours": 0.25
+    "agentHours": 0
   },
   "category": "code",
   "prs": [

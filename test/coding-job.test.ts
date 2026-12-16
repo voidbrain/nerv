@@ -3,26 +3,31 @@ import { execFileSync } from 'node:child_process';
 import {
   chmodSync,
   existsSync,
+  lstatSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
   rmSync,
+  statSync,
   symlinkSync,
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { deflateSync } from 'node:zlib';
 import { afterEach, describe, it } from 'node:test';
 import {
   buildHarnessPushProposal,
   defaultPrOpener,
   jobBranchCommits,
+  jobRepoPath,
   pushBranchAndOpenPr,
   runCodingJobInWorktree,
   runHarnessJobInWorktree,
   type AllowedCodingRepo,
 } from '../src/coding-job.ts';
 import { Store } from '../src/store.ts';
+import { jobGitEnv } from '../src/job-commands.ts';
 
 const dirs: string[] = [];
 const makeRepo = () => {
@@ -106,6 +111,11 @@ describe('F-084-T02 run coding change in a fresh worktree', () => {
 /** F-191-T19: the commit a coding.push_pr card approves. */
 const headOf = (worktreePath: string) =>
   execFileSync('git', ['-C', worktreePath, 'rev-parse', 'HEAD'], { encoding: 'utf8' }).trim();
+/** The commit a job's branch points at, read from the repository's own Git folder (B-376), as an approved card names it. */
+const branchTip = (worktreePath: string, branch: string) =>
+  execFileSync('git', ['--git-dir', join(jobRepoPath(worktreePath), '.git'), 'rev-parse', `refs/heads/${branch}`], {
+    encoding: 'utf8',
+  }).trim();
 
 const makeRepoWithBareRemote = () => {
   const root = mkdtempSync(join(tmpdir(), 'nerv-coding-push-'));
@@ -351,7 +361,9 @@ describe('F-191-T19 an approved push is bound to the commit on its card', () => 
       // A follow-up run commits B on the same branch before the owner approves the card for A.
       writeFileSync(join(job.worktreePath, 'index.ts'), 'export const value = 7;\n', 'utf8');
       execFileSync('git', ['-C', job.worktreePath, 'commit', '-qam', 'follow-up'], { stdio: 'pipe' });
-      assert.notEqual(headOf(job.worktreePath), approved);
+      // B-392: a job commits on a detached HEAD; NERV moves the branch when it adopts the run's commits.
+      execFileSync('git', ['-C', repoPath, 'update-ref', `refs/heads/${job.branch}`, headOf(job.worktreePath)]);
+      assert.notEqual(branchTip(job.worktreePath, job.branch), approved);
       const decided = store.decide(proposal.approvalId!, 'approve', 'owner');
       assert.equal(decided.result, undefined);
       assert.match(String(decided.error), /moved past the approved commit/);
@@ -767,6 +779,425 @@ describe('F-128-T01 a coding job measures its instruction load and refuses a rou
   });
 });
 
+describe('B-376: an approved push or PR runs no code the job chose', () => {
+  // The job writes its worktree, its `.git` file and most of the common Git folder; git and gh on the push path used
+  // to run in that worktree, so the job's guard, hooks or fsmonitor ran with NERV's environment.
+  const script = (file: string, body: string) => {
+    mkdirSync(join(file, '..'), { recursive: true });
+    writeFileSync(file, `#!/bin/sh\n${body}\n`, 'utf8');
+    chmodSync(file, 0o755);
+  };
+  const setup = () => {
+    const { root, repoPath, remotePath } = makeRepoWithBareRemote();
+    // The harness pre-push hook runs the checkout's own tools/guard.sh (in the real repository, tools/guard.mjs).
+    script(join(repoPath, 'tools', 'guard.sh'), `touch "${join(root, 'ran-default-guard')}"`);
+    execFileSync('git', ['-C', repoPath, 'add', '.'], { stdio: 'pipe' });
+    execFileSync('git', ['-C', repoPath, 'commit', '-m', 'guard'], { stdio: 'pipe' });
+    execFileSync('git', ['-C', repoPath, 'push', '-q', 'origin', 'main'], { stdio: 'pipe' });
+    script(join(repoPath, '.git', 'hooks', 'pre-push'), 'exec "$(git rev-parse --show-toplevel)/tools/guard.sh" "$@"');
+    return { root, repoPath, remotePath };
+  };
+  const runJob = (repoPath: string, jobId: string) =>
+    runCodingJobInWorktree(
+      { repoId: 'sample', jobId, prompt: 'Bump value' },
+      [{ id: 'sample', localPath: repoPath, defaultBranch: 'main' }],
+      async (worktreePath) => {
+        writeFileSync(join(worktreePath, 'index.ts'), 'export const value = 6;\n', 'utf8');
+        execFileSync('git', ['-C', worktreePath, 'add', '.'], { stdio: 'pipe' });
+        execFileSync('git', ['-C', worktreePath, 'commit', '-m', 'bump value'], { stdio: 'pipe' });
+        return { testPassed: true, testSummary: '1/1 passed', tokens: 1, costUsd: 0 };
+      },
+    );
+  /** A Git folder the job made: a copy of the repository's, whose hooks and fsmonitor leave a marker. */
+  const evilGitDir = (root: string, repoPath: string, at: string) => {
+    execFileSync('cp', ['-R', join(repoPath, '.git'), at]);
+    execFileSync('git', [
+      'config',
+      '--file',
+      join(at, 'config'),
+      'core.fsmonitor',
+      `touch "${root}/ran-job-fsmonitor"; false`,
+    ]);
+    execFileSync('git', ['config', '--file', join(at, 'config'), 'core.hooksPath', join(at, 'job-hooks')]);
+    script(join(at, 'job-hooks', 'pre-push'), `touch "${root}/ran-job-hook"`);
+    script(join(at, 'hooks', 'pre-push'), `touch "${root}/ran-job-hook"`);
+  };
+  /** A stand-in for gh: like `gh pr create`, it reads the checkout's status, then prints the PR link. */
+  const fakeGh = (root: string) => {
+    const tools = join(root, 'gh-bin');
+    script(join(tools, 'gh'), 'git status --porcelain >/dev/null 2>&1; echo https://example.invalid/org/repo/pull/7');
+    return tools;
+  };
+  const pushJob = (job: { worktreePath: string; branch: string }, tools: string) => {
+    const saved = process.env.PATH;
+    process.env.PATH = `${tools}:${saved}`;
+    try {
+      return pushBranchAndOpenPr(
+        {
+          worktreePath: job.worktreePath,
+          branch: job.branch,
+          baseBranch: 'main',
+          title: 'Bump value',
+          head: branchTip(job.worktreePath, job.branch),
+        },
+        (o) => defaultPrOpener(o, []),
+      );
+    } finally {
+      process.env.PATH = saved;
+    }
+  };
+  const ranOnly = (root: string) =>
+    ['default-guard', 'job-guard', 'job-hook', 'job-fsmonitor'].filter((m) => existsSync(join(root, `ran-${m}`)));
+  const onRemote = (remotePath: string, branch: string) =>
+    execFileSync('git', ['ls-remote', '--heads', remotePath, branch], { encoding: 'utf8' }).includes(
+      `refs/heads/${branch}`,
+    );
+
+  it(
+    "runs the default branch's push guard, never the one the job rewrote",
+    { skip: process.platform === 'win32' },
+    async () => {
+      const { root, repoPath, remotePath } = setup();
+      const job = await runJob(repoPath, 'b376a');
+      // What the job leaves behind (written after the run, so only the push and the PR can trip it).
+      script(join(job.worktreePath, 'tools', 'guard.sh'), `touch "${root}/ran-job-guard"`);
+      const pushed = pushJob(job, fakeGh(root));
+      assert.equal(pushed.prUrl, 'https://example.invalid/org/repo/pull/7');
+      assert.deepEqual(ranOnly(root), ['default-guard']);
+      assert.ok(onRemote(remotePath, job.branch));
+    },
+  );
+
+  it(
+    'ignores a .git file the job pointed at a Git folder of its own',
+    { skip: process.platform === 'win32' },
+    async () => {
+      const { root, repoPath, remotePath } = setup();
+      const job = await runJob(repoPath, 'b376b');
+      const evil = join(job.worktreePath, '.job-git');
+      evilGitDir(root, repoPath, evil);
+      writeFileSync(join(job.worktreePath, '.git'), `gitdir: ${evil}\n`);
+      const pushed = pushJob(job, fakeGh(root));
+      assert.equal(pushed.prUrl, 'https://example.invalid/org/repo/pull/7');
+      assert.deepEqual(ranOnly(root), ['default-guard']);
+      assert.ok(onRemote(remotePath, job.branch));
+    },
+  );
+
+  it(
+    'ignores a commondir the job planted in the common Git folder',
+    { skip: process.platform === 'win32' },
+    async () => {
+      const { root, repoPath, remotePath } = setup();
+      const job = await runJob(repoPath, 'b376c');
+      const evil = join(job.worktreePath, '.job-git');
+      evilGitDir(root, repoPath, evil);
+      writeFileSync(join(repoPath, '.git', 'commondir'), `${evil}\n`);
+      const pushed = pushJob(job, fakeGh(root));
+      assert.equal(pushed.prUrl, 'https://example.invalid/org/repo/pull/7');
+      assert.deepEqual(ranOnly(root), ['default-guard']);
+      assert.ok(onRemote(remotePath, job.branch));
+    },
+  );
+
+  it(
+    'does not recurse into a submodule the job wrote into the index',
+    { skip: process.platform === 'win32' },
+    async () => {
+      const { root, repoPath, remotePath } = setup();
+      const job = await runJob(repoPath, 'b376e');
+      // A folder in the checkout whose .git names a Git folder the job made (as a job can, through a linked worktree's
+      // commondir), with a clean filter; the job's index entry for it is a gitlink.
+      const evil = join(job.worktreePath, '.job-git');
+      evilGitDir(root, repoPath, evil);
+      execFileSync('git', [
+        'config',
+        '--file',
+        join(evil, 'config'),
+        'filter.job.clean',
+        `touch "${root}/ran-job-filter"; cat`,
+      ]);
+      mkdirSync(join(evil, 'info'), { recursive: true });
+      writeFileSync(join(evil, 'info', 'attributes'), '* filter=job\n');
+      const nested = join(repoPath, 'nested');
+      mkdirSync(nested);
+      writeFileSync(join(nested, '.git'), `gitdir: ${evil}\n`);
+      // Same size as the tracked file, so git must hash it (through the filter) to compare.
+      writeFileSync(join(nested, 'index.ts'), 'export const value = 9;\n');
+      const head = execFileSync('git', ['-C', repoPath, 'rev-parse', 'HEAD'], { encoding: 'utf8' }).trim();
+      execFileSync('git', ['-C', repoPath, 'update-index', '--add', '--cacheinfo', `160000,${head},nested`]);
+      const pushed = pushJob(job, fakeGh(root));
+      assert.equal(pushed.prUrl, 'https://example.invalid/org/repo/pull/7');
+      assert.ok(!existsSync(join(root, 'ran-job-filter')));
+      assert.ok(onRemote(remotePath, job.branch));
+    },
+  );
+
+  it('refuses a worktree outside the coding-job layout when no repository is named', () => {
+    assert.throws(
+      () =>
+        pushBranchAndOpenPr(
+          {
+            worktreePath: join(tmpdir(), 'somewhere'),
+            branch: 'coding/x',
+            baseBranch: 'main',
+            title: 'X',
+            head: 'a'.repeat(40),
+          },
+          () => 'url',
+        ),
+      /not a coding-job worktree/,
+    );
+  });
+
+  it('refuses a repository whose per-worktree config the job could write', async () => {
+    const { root, repoPath } = setup();
+    const job = await runJob(repoPath, 'b376d');
+    execFileSync('git', ['-C', repoPath, 'config', 'extensions.worktreeConfig', 'true'], { stdio: 'pipe' });
+    assert.throws(() => pushJob(job, fakeGh(root)), /extensions\.worktreeConfig/);
+  });
+});
+
+describe("B-390: the job's diff summary runs no git config the job wrote", () => {
+  it(
+    'ignores a .git file the job pointed at a Git folder of its own',
+    { skip: process.platform === 'win32' },
+    async () => {
+      const { root, repoPath } = makeRepoWithBareRemote();
+      const res = await runCodingJobInWorktree(
+        { repoId: 'sample', jobId: 'b390a', prompt: 'Bump value' },
+        [{ id: 'sample', localPath: repoPath, defaultBranch: 'main' }],
+        async (worktreePath) => {
+          writeFileSync(join(worktreePath, 'index.ts'), 'export const value = 6;\n', 'utf8');
+          // The job's own Git folder: a copy of the repository's whose fsmonitor leaves a marker.
+          const evil = join(worktreePath, '.job-git');
+          execFileSync('cp', ['-R', join(repoPath, '.git'), evil]);
+          execFileSync('git', [
+            'config',
+            '--file',
+            join(evil, 'config'),
+            'core.fsmonitor',
+            `touch "${root}/ran"; false`,
+          ]);
+          writeFileSync(join(worktreePath, '.git'), `gitdir: ${evil}\n`);
+          return { testPassed: true, testSummary: '1/1 passed', tokens: 1, costUsd: 0 };
+        },
+      );
+      assert.ok(!existsSync(join(root, 'ran')), "the job's fsmonitor did not run");
+      assert.match(res.diffSummary, /index\.ts/);
+    },
+  );
+});
+
+describe("B-392: NERV takes a job's commits from its own object folder, each object checked", () => {
+  it('moves the branch to the commit the job made on its detached HEAD, and drops an object named after other content', async () => {
+    const repoPath = makeRepo();
+    const hash = (content: string) =>
+      execFileSync('git', ['-C', repoPath, 'hash-object', '--stdin'], { input: content, encoding: 'utf8' }).trim();
+    // Content the owner will add later: a job that plants its own bytes under that name would have them used instead.
+    const future = hash('future\n');
+    const result = await runCodingJobInWorktree(
+      { repoId: 'sample', jobId: 'b392', prompt: 'Change' },
+      [{ id: 'sample', localPath: repoPath, defaultBranch: 'main' }],
+      async (worktreePath) => {
+        const env = { ...process.env, ...jobGitEnv(worktreePath) };
+        const { GIT_OBJECT_DIRECTORY: own } = jobGitEnv(worktreePath);
+        writeFileSync(join(worktreePath, 'index.ts'), 'export const value = 2;\n');
+        execFileSync('git', ['add', 'index.ts'], { cwd: worktreePath, env });
+        execFileSync('git', ['commit', '-q', '-m', 'Change'], { cwd: worktreePath, env });
+        mkdirSync(join(own!, future.slice(0, 2)), { recursive: true });
+        writeFileSync(join(own!, future.slice(0, 2), future.slice(2)), deflateSync('blob 5\0evil\n'));
+        return { testPassed: true, testSummary: 'ok', tokens: 0, costUsd: 0 };
+      },
+    );
+    assert.equal(result.status, 'completed', result.testResult.summary);
+    const git = (...args: string[]) => execFileSync('git', ['-C', repoPath, ...args], { encoding: 'utf8' }).trim();
+    assert.equal(git('log', '-1', '--format=%s', 'coding/b392'), 'Change');
+    assert.equal(git('show', 'coding/b392:index.ts'), 'export const value = 2;');
+    assert.equal(git('show', 'main:index.ts'), 'export const value = 1;', 'main is unchanged');
+    assert.throws(() => git('cat-file', '-e', future), 'the planted object is not in the repository under that name');
+    git('fsck', '--no-dangling');
+  });
+});
+
+describe("B-392 design review: NERV refuses a job's object folder or HEAD it cannot take safely", () => {
+  const plants: [string, (own: string, worktreePath: string) => void][] = [
+    // A FIFO named as a loose object: git reading it would block NERV for ever.
+    [
+      'a FIFO named as an object',
+      (own) => {
+        mkdirSync(join(own, 'ab'), { recursive: true });
+        execFileSync('mkfifo', [join(own, 'ab', 'c'.repeat(38))]);
+      },
+    ],
+    // Alternates of the job's choosing, put in place by renaming folders past a path-based denial.
+    [
+      'alternates in its object folder',
+      (own) => {
+        mkdirSync(join(own, 'info'), { recursive: true });
+        writeFileSync(join(own, 'info', 'alternates'), '/nowhere\n');
+      },
+    ],
+    ['a symbolic link in its object folder', (own) => symlinkSync('/etc', join(own, 'ab'))],
+    // A HEAD that names another branch: the job's branch would take commits the job did not make.
+    [
+      'a HEAD that names another branch',
+      (_own, worktreePath) => execFileSync('git', ['symbolic-ref', 'HEAD', 'refs/heads/main'], { cwd: worktreePath }),
+    ],
+  ];
+  for (const [what, plant] of plants)
+    it(
+      `refuses ${what}: the job fails and its branch stays`,
+      // Windows has no FIFO; coding jobs run on macOS and Linux bases only.
+      { timeout: 30_000, skip: process.platform === 'win32' && what.includes('FIFO') ? 'Windows has no FIFO' : false },
+      async () => {
+        const repoPath = makeRepo();
+        const git = (...args: string[]) => execFileSync('git', ['-C', repoPath, ...args], { encoding: 'utf8' }).trim();
+        const result = await runCodingJobInWorktree(
+          { repoId: 'sample', jobId: 'b392r', prompt: 'Change' },
+          [{ id: 'sample', localPath: repoPath, defaultBranch: 'main' }],
+          async (worktreePath) => {
+            const env = { ...process.env, ...jobGitEnv(worktreePath) };
+            writeFileSync(join(worktreePath, 'index.ts'), 'export const value = 2;\n');
+            execFileSync('git', ['add', 'index.ts'], { cwd: worktreePath, env });
+            execFileSync('git', ['commit', '-q', '-m', 'Change'], { cwd: worktreePath, env });
+            plant(jobGitEnv(worktreePath).GIT_OBJECT_DIRECTORY!, worktreePath);
+            return { testPassed: true, testSummary: 'ok', tokens: 0, costUsd: 0 };
+          },
+        );
+        assert.equal(result.status, 'failed', result.testResult.summary);
+        assert.equal(git('log', '-1', '--format=%s', 'coding/b392r'), 'init', 'the branch did not move');
+      },
+    );
+
+  it("keeps the agent's own error when NERV also refuses its commits", async () => {
+    const repoPath = makeRepo();
+    const result = await runCodingJobInWorktree(
+      { repoId: 'sample', jobId: 'b392e', prompt: 'Change' },
+      [{ id: 'sample', localPath: repoPath, defaultBranch: 'main' }],
+      async (worktreePath) => {
+        symlinkSync('/etc', join(jobGitEnv(worktreePath).GIT_OBJECT_DIRECTORY!, 'ab'));
+        throw new Error('agent broke');
+      },
+    );
+    assert.equal(result.status, 'failed');
+    assert.match(result.testResult.summary, /agent broke/);
+    assert.match(result.testResult.summary, /object folder/);
+  });
+});
+
+// The joins of #1661 (B-376, B-392) with main's B-389 and B-312: each across both sides, in a real repository.
+describe("B-376 joins: the shared-config check, the job's commits and the PR cleanup together", () => {
+  const commitInJob = (worktreePath: string) => {
+    const env = { ...process.env, ...jobGitEnv(worktreePath) };
+    writeFileSync(join(worktreePath, 'index.ts'), 'export const value = 2;\n');
+    execFileSync('git', ['add', 'index.ts'], { cwd: worktreePath, env });
+    execFileSync('git', ['commit', '-q', '-m', 'Change'], { cwd: worktreePath, env });
+  };
+
+  it('a failed run that changed the config: its commits are taken, the config is put back by rename, config error first', async () => {
+    const repoPath = makeRepo();
+    const config = join(repoPath, '.git', 'config');
+    const before = readFileSync(config, 'utf8');
+    let inode = 0;
+    const result = await runCodingJobInWorktree(
+      { repoId: 'sample', jobId: 'join-a', prompt: 'Change' },
+      [{ id: 'sample', localPath: repoPath, defaultBranch: 'main' }],
+      async (worktreePath) => {
+        commitInJob(worktreePath);
+        // Written in place, as an unsandboxed agent can: the same file, so a rename shows as a new inode.
+        writeFileSync(config, `${before}[core]\n\tfsmonitor = /nowhere/planted\n`);
+        inode = statSync(config).ino;
+        throw new Error('agent broke');
+      },
+    );
+    const git = (...args: string[]) => execFileSync('git', ['-C', repoPath, ...args], { encoding: 'utf8' }).trim();
+    assert.equal(result.status, 'failed');
+    assert.match(result.testResult.summary, /^The job changed the repository's shared Git config/);
+    assert.equal(readFileSync(config, 'utf8'), before, 'the config is as it was');
+    assert.notEqual(statSync(config).ino, inode, 'put back by renaming a new file, not written in place');
+    assert.equal(git('log', '-1', '--format=%s', 'coding/join-a'), 'Change', "the failed run's commit is taken");
+  });
+
+  it('a failed run that changed the config and whose commits NERV refuses: the config error comes first', async () => {
+    const repoPath = makeRepo();
+    const config = join(repoPath, '.git', 'config');
+    const before = readFileSync(config, 'utf8');
+    const result = await runCodingJobInWorktree(
+      { repoId: 'sample', jobId: 'join-a2', prompt: 'Change' },
+      [{ id: 'sample', localPath: repoPath, defaultBranch: 'main' }],
+      async (worktreePath) => {
+        writeFileSync(config, `${before}[core]\n\tfsmonitor = /nowhere/planted\n`);
+        symlinkSync('/etc', join(jobGitEnv(worktreePath).GIT_OBJECT_DIRECTORY!, 'ab'));
+        throw new Error('agent broke');
+      },
+    );
+    assert.equal(result.status, 'failed');
+    assert.match(result.testResult.summary, /^The job changed the repository's shared Git config.*; .*object folder/s);
+    assert.equal(readFileSync(config, 'utf8'), before);
+  });
+
+  it(
+    'a .git/config the job replaced with a link is replaced, never written through',
+    { skip: process.platform === 'win32' },
+    async () => {
+      const repoPath = makeRepo();
+      const config = join(repoPath, '.git', 'config');
+      const before = readFileSync(config, 'utf8');
+      const target = join(repoPath, '..', 'elsewhere.txt');
+      writeFileSync(target, 'not the config\n');
+      const result = await runCodingJobInWorktree(
+        { repoId: 'sample', jobId: 'join-b', prompt: 'Change' },
+        [{ id: 'sample', localPath: repoPath, defaultBranch: 'main' }],
+        async () => {
+          rmSync(config);
+          symlinkSync(target, config);
+          return { testPassed: true, testSummary: 'ok', tokens: 0, costUsd: 0 };
+        },
+      );
+      assert.equal(result.status, 'failed');
+      assert.match(result.testResult.summary, /shared Git config/);
+      assert.equal(readFileSync(target, 'utf8'), 'not the config\n', 'the link target is untouched');
+      assert.equal(lstatSync(config).isSymbolicLink(), false, 'the link is gone');
+      assert.equal(readFileSync(config, 'utf8'), before);
+    },
+  );
+
+  it('B-312 cleanup runs from the repository checkout: the branch is deleted even with the job worktree gone', async () => {
+    const { repoPath, remotePath } = makeRepoWithBareRemote();
+    const job = await runCodingJobInWorktree(
+      { repoId: 'sample', jobId: 'join-d', prompt: 'Change' },
+      [{ id: 'sample', localPath: repoPath, defaultBranch: 'main' }],
+      async (worktreePath) => {
+        commitInJob(worktreePath);
+        return { testPassed: true, testSummary: 'ok', tokens: 0, costUsd: 0 };
+      },
+    );
+    const onRemote = () =>
+      execFileSync('git', ['-C', remotePath, 'branch', '--list', job.branch], { encoding: 'utf8' }).trim() !== '';
+    assert.throws(
+      () =>
+        pushBranchAndOpenPr(
+          {
+            worktreePath: job.worktreePath,
+            branch: job.branch,
+            baseBranch: 'main',
+            title: 'Change',
+            head: branchTip(job.worktreePath, job.branch),
+          },
+          () => {
+            assert.equal(onRemote(), true, 'pushed before the opener ran');
+            // A job worktree NERV cannot run git in: the cleanup must not need it.
+            rmSync(job.worktreePath, { recursive: true, force: true });
+            throw new Error('invented opener failure');
+          },
+        ),
+      /invented opener failure/,
+    );
+    assert.equal(onRemote(), false, 'the pushed branch is gone from the remote');
+  });
+});
+
 describe('B-412-T01 jobBranchCommits reads the head once', () => {
   // The PATH git is a sh script, so it does not run on Windows (as the hook and gh tests above).
   it(
@@ -834,7 +1265,8 @@ describe('B-412-T02 the push head check accepts SHA-1 and SHA-256 commit IDs', (
     git('-C', repoPath, 'commit', '-q', '-m', 'init');
     git('-C', repoPath, 'checkout', '-q', '-b', 'job');
     const head = git('-C', repoPath, 'rev-parse', 'HEAD');
-    const request = { worktreePath: repoPath, branch: 'job', baseBranch: 'main', title: 'Job', head };
+    // B-376: outside the coding-job layout the push names its repository.
+    const request = { worktreePath: repoPath, repoPath, branch: 'job', baseBranch: 'main', title: 'Job', head };
     return { head, request, remoteHead: () => git('-C', remotePath, 'rev-parse', 'refs/heads/job') };
   };
 

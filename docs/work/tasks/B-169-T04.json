@@ -11,9 +11,10 @@
   "id": "B-169-T04",
   "title": "INSTALL.md and area note: the installed base uses the launcher; npm link is development only",
   "goal": "Docs match the behaviour",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
-    "Docs match the behaviour"
+    "Docs match the behaviour",
+    "2026-12-16, closed (derived closing, F-034-T02): #1787 merged 2026-12-16, on green CI; validation automated"
   ],
   "resources": [
     "docs/INSTALL.md",

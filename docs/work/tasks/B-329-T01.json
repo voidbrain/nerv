@@ -4,10 +4,11 @@
   "parent": "B-329",
   "title": "Name and fix the 404-before-409 race in the forwarded dispatch",
   "goal": "Name and fix the 404-before-409 race in the forwarded dispatch",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Name the race between the forwarded request's record and the second ask (what answers 404 before the record exists), fix it with a test that fails first under a held response (as B-320's hold-requests helper), 20 runs under load",
-    "2026-12-15, implemented on branch queue/nci-flaky-tests (PR opened later by the coordinator): race named: not in the dispatch code: Tabgha's port was picked free by freePort() at the start of the test and bound only at its end, by lb2, seconds later; on a busy runner another test's server took it meanwhile, KajiLink.start logged the failed listen silently (the test's log is a no-op) and the signed request met that other server, which answered 404. Shown by a server that takes the port mid-test (committed failing first: actual 404, expected 409); fixed by keeping the port bound (every connection dropped) until lb2 needs it. Evidence: 20 runs under load (load average 41 to 57) without a failure. Not changed: KajiLink.start still only logs a failed listen. CI evidence pending."
+    "2026-12-15, implemented on branch queue/nci-flaky-tests (PR opened later by the coordinator): race named: not in the dispatch code: Tabgha's port was picked free by freePort() at the start of the test and bound only at its end, by lb2, seconds later; on a busy runner another test's server took it meanwhile, KajiLink.start logged the failed listen silently (the test's log is a no-op) and the signed request met that other server, which answered 404. Shown by a server that takes the port mid-test (committed failing first: actual 404, expected 409); fixed by keeping the port bound (every connection dropped) until lb2 needs it. Evidence: 20 runs under load (load average 41 to 57) without a failure. Not changed: KajiLink.start still only logs a failed listen. CI evidence pending.",
+    "2026-12-16, closed (derived closing, F-034-T02): #1518 merged 2026-12-11 and #1729 merged 2026-12-15, on green CI; validation automated"
   ],
   "dependsOn": [],
   "resources": [
@@ -28,7 +29,7 @@
     "estimate": "1 h agent",
     "basis": "Estimated 2026-12-11 at agent speed. Not a measurement.",
     "reviewed": "2026-12-11",
-    "agentHours": 1
+    "agentHours": 0
   },
   "category": "code",
   "prs": [
