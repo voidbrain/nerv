@@ -49,6 +49,7 @@ import { parseConsult } from '../src/misato.ts';
 import { builtinTools } from '../src/executors.ts';
 import { readConfig } from '../src/config.ts';
 import { Runtime } from '../src/runtime.ts';
+import { STARTUP_MS } from '../src/process-client.ts';
 import { Store } from '../src/store.ts';
 import { signRecord } from '../src/kaji.ts';
 const pilot = (over: Partial<Pilot> & { id: string }): Pilot => ({
@@ -177,7 +178,8 @@ async function fake() {
 }
 test(
   "through every process: the pilot whose keywords fit advises on its own model, named in Misato's prompt and the trace; otherwise the generic pilot; a roster change applies at once",
-  { timeout: 30000 },
+  // B-328: the nervous child's start-up (up to STARTUP_MS on a loaded Windows runner), then this test's own work.
+  { timeout: STARTUP_MS + 30_000 },
   async () => {
     const { Runtime } = await import('../src/runtime.ts');
     const { readConfig, savePilots } = await import('../src/config.ts');

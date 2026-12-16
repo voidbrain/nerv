@@ -4,9 +4,10 @@
   "parent": "F-172",
   "title": "Blue team: the worker channel's failed signatures and the API's refused Host raise the attack alert",
   "goal": "The two listeners F-172-T03 left out report to the same rate-limited alert",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
-    "A failed signature on the worker channel (src/worker-link.ts, verifySigned on upgrade) and, once B-287 has landed, a foreign Host refused with 421 by the API listener each raise the F-172-T03 alert ('kaji-signature', 'local-request'); a failing-first test across each detector and the inbox"
+    "A failed signature on the worker channel (src/worker-link.ts, verifySigned on upgrade) and, once B-287 has landed, a foreign Host refused with 421 by the API listener each raise the F-172-T03 alert ('kaji-signature', 'local-request'); a failing-first test across each detector and the inbox",
+    "2026-12-15, implemented (Queue MN, branch queue/mn-1215): the worker channel's upgrade (src/worker-link.ts) reports an unsigned, badly signed or replayed upgrade to onAttack, as the Kaji listener does (an unknown base, a drifting clock or a root rotation stays a fault), and KajiLink passes its onAttack ('kaji-signature') to the WorkerLink it creates; the API listener's B-287 refusal (421, src/server.ts) reports method, path and the foreign Host to onAttack ('local-request'). Tests, committed failing first: test/attack-alerts.test.ts, F-172-T05, one per detector across WorkerLink or makeServer and the store's inbox, each once with a held-back repeat and a non-attack refusal that raises nothing."
   ],
   "dependsOn": [
     "F-172-T03",
@@ -45,6 +46,10 @@
   "prs": [
     {
       "pr": 1715,
+      "note": "recorded"
+    },
+    {
+      "pr": 1771,
       "note": "recorded"
     }
   ]

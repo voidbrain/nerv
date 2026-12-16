@@ -1,10 +1,10 @@
 {
   "schemaVersion": 1,
-  "reviewed": "2026-12-15T14:34:07.317Z",
-  "policy": "56639743e78e09f9aadfc1fb403fd3f7a491215ec5fa9d4189bdf9104ec44744",
+  "reviewed": "2026-12-15T20:47:22.682Z",
+  "policy": "009f08abfadf83e2e078aba2ee98d6e8b122e347305dce732904beabf8de0f16",
   "inputs": {
-    "AGENTS.md": "f2280de380e6bbb9116baa24c598934f8efeb6a345da85542b2073a7dc4f3fa3",
-    "docs/BACKLOG-RULES.md": "58d037d729c7524342401ae002507298647060693f8449a4f6341ab949228aeb",
+    "AGENTS.md": "c2bc9f2c9a59fbc62ce21eae3259251e187b18f6dd0e986f4d78cb45dcfd6a73",
+    "docs/BACKLOG-RULES.md": "3dc75d2f27c791a56f56a7efd9d7dc7df59b1d4c617a2e9968b877f9e2b962b7",
     "docs/agents/architecture-review.md": "510f31a98b5d3baf8ea2a86609588c81d67b55c49918f70e9aeb05c9d9b9af5b",
     "docs/agents/areas.md": "19890dcd2fb04557fcb9b9bb1df4dcbd2e584736e53a5989908bb822ef020d1c",
     "docs/agents/audit-outputs.md": "72ce9e97cd1942c876b2f0aec23f1b5bdc613b332e48e6f5fca82a1ada0b5d4d",
@@ -17,8 +17,9 @@
     "docs/agents/parallel-work-landing.md": "dda2b7b76751564219811839832cf72eae0031ad54853cb247d518e96c1fae6e",
     "docs/agents/parallel-work-plans.md": "d171d89ec5431668ff770e5fcb0098ad518da6289a0d12a56aafdae60930d567",
     "docs/agents/parallel-work-queues.md": "81ea54d09382d9efd68af429e021a6ba0019527100fa69bb8570c3b3826f4fed",
-    "docs/agents/parallel-work.md": "576a9067719a44ffbeccfc6a2df07d4cc63ea2819328987b1db49c817c2ad013",
-    "docs/agents/procedures.md": "b368b36afa6302ca2ed48ff16cfa884a0a260e9804ef5f0dd5577ab4d7d06c92",
+    "docs/agents/parallel-work-tasks.md": "bbb6ce338d8fb12c2d36633480dff9a5d013037b886f9419d8ffba83bffe397c",
+    "docs/agents/parallel-work.md": "d45e6b845d97d63df84412e3f084bba93a7ea8b1de5ab374db6f8f900a33a629",
+    "docs/agents/procedures.md": "01b236507a63e53a9419e8bfd9cd658f56f6020755a5c8f799ca8323b7cddf54",
     "docs/agents/prompt-caching.md": "3b8962bd4f2f713d5730e999e65338ebdd90347ee09dffbd9c8da98e2405a21e",
     "docs/agents/rule-review.md": "e6e554032dcf934aed5ffc609aa1c1e4bf43a46a9da598562c6c8374bafe09cd",
     "docs/agents/skills-discovery.md": "ad322a2b93f2dc1b8f27d0b052248d57c050ca852077589ba889447577357057",
@@ -37,13 +38,13 @@
     "docs/backlog/ordering.md": "35ec769581d2b76853238f098133b7300ae9260cab518b3915aa5b451cf20c42",
     "docs/backlog/outcomes.md": "c6f1d8e4ac3afd85e6d90ac7cef8ae39fba765b13c821522fb005edd2b5b88e4",
     "docs/backlog/ownership.md": "17680a87035d9324bcbeaf4d8f1fd6292ce2619fd9c791e2e9f7800108ed233a",
-    "docs/backlog/records.md": "dad8a8564c11a213644fc2d89ce466fde7d456711785e4f619267c8bbdd82d67",
+    "docs/backlog/records.md": "aa06de007a0c010bafe8041bb92e05bc76277245e3a8cc15a7b2a80db42ba6ee",
     "docs/backlog/review.md": "9f492461b0b4162000926ccbefe01d8c43572bf9ad000bfbf7bbfbb5e7f61244",
     "docs/backlog/step-fields.md": "b6e31d9eab0ca16969f18e0a0b2143a3abe94a9f0a7e0db06c43ff8660d826c0",
     "docs/backlog/steps.md": "2932359c4ec6f3c6551576d7336c1d865f703d3b7ba8be5f3ef80b91a6be3ea6",
     "tools/task-claims.mjs": "38e261747c07a61846dc2a215ad3355f2c4556bca08317cf999a75728580953e",
     "tools/usage-launch.mjs": "f4e77eca2eedddad6d7297a73513cd7345ec262e6fc413935e51c6a494254ee6",
-    "tools/work-items.mjs": "fbd9c3c2297931b8bc37bd2f39967fedc3e4309463c14ddcce7179a505a5abe7",
+    "tools/work-items.mjs": "1cd55ff4f8f22c9a69354c3e81a220f328733f1af766f528b3e283fd40f74602",
     "tools/work-usage.mjs": "dce1d86985bebe45ab0885608d76ef5cf9d0d15e422e52c9939991383d58df20"
   },
   "measurements": {
@@ -152,6 +153,12 @@
       "disposition": "no-change",
       "target": "docs/agents/maintenance.md",
       "evidence": "Harness 14.5.1 -> 14.5.3 (F-237-T01): 24 copied tools copied byte for byte from v14.5.3; they compare real paths in their main-module check (B-186) and read git and gh answers up to 256 MiB (B-188). The forked tools/check-source-sizes.mjs runs no git, so B-188 does not apply; no project rule or setting changes."
+    },
+    {
+      "kind": "none",
+      "disposition": "no-change",
+      "target": "docs/backlog/records.md",
+      "evidence": "Harness 14.5.3 -> 14.6.1: copied tools and parallel-work/procedures from v14.6.1, new copied docs/agents/parallel-work-tasks.md, forked check-pr-record merged (note fragments added, NERV places kept); AGENTS style guide line, BACKLOG-RULES, backlog/records and STYLE-GUIDE Components take the template text for note fragments and style entries (B-189); lander.gateJobs [validate] (B-191). Existing notes not migrated. NERV readers of record notes read the Coordinator record_document: B-425."
     }
   ]
 }

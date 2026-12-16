@@ -84,7 +84,7 @@ export async function regrantChangedTools(options: {
       }
       const fp = toolFingerprint(t);
       if (fp === g.fingerprint) continue;
-      const no = grantRefusal(t, g.effect, g.eva, isHttpServer(srv));
+      const no = grantRefusal(t, g.effect, g.eva, isHttpServer(srv), serverId);
       if (no) {
         result.refused.push({ server: serverId, tool: g.tool, reason: no });
         continue;

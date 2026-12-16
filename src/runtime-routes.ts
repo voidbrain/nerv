@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { channelIsFresh, type ChannelState } from './channel-state.ts';
+import { checkCoordinatorLiveness, type CoordinatorLiveness } from './coordinator-liveness.ts';
 import { readConfig, readModelKey } from './config.ts';
 import { parsePrices, type Price } from './model-usage.ts';
 import { MODEL_TIMEOUT_MS, type Ask, type Reply, type RouteName } from './model.ts';
@@ -151,8 +152,20 @@ export class RuntimeRoutes {
       ],
       mcp,
       localModels: await this.localModels(),
+      ...(await this.coordinator()),
       agentLoop: 'not implemented',
     };
+  }
+
+  /** F-204-T01: the Coordinator's checkout against its origin/main (fetched now), when config.json names it. */
+  private async coordinator(): Promise<{ coordinator?: CoordinatorLiveness }> {
+    let checkout: string | undefined;
+    try {
+      checkout = this.host.home ? readConfig(this.host.home).solution?.checkout : undefined;
+    } catch {
+      return {};
+    }
+    return checkout ? { coordinator: await checkCoordinatorLiveness(checkout, { fetch: true }) } : {};
   }
 
   /** B-161-T03: each repeat-failure class failing now (backup, push, update check), with its first failure time. */

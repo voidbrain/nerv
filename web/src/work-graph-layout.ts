@@ -28,7 +28,7 @@ export interface PlacedEdge {
 
 /** F-164-T29: a heading on the stage: a matrix row or column, or a treemap project, area or record. */
 export interface LayoutHead {
-  kind: 'row' | 'col' | 'project' | 'area' | 'record';
+  kind: 'row' | 'col' | 'macro' | 'project' | 'area' | 'record';
   key: string;
   x: number;
   y: number;
@@ -266,8 +266,8 @@ function lines(placed: PlacedNode[], edges: readonly WorkGraphEdge[], queue: rea
   return out;
 }
 
-/** F-185-T06: rows by queue (NERV's queue state) and by lane (who runs the step) too. */
-export type MatrixRows = 'area' | 'project' | 'queue' | 'lane';
+/** F-185-T06: rows by queue (NERV's queue state) and by lane (who runs the step) too. F-198-T03: by macro-area. */
+export type MatrixRows = 'area' | 'project' | 'queue' | 'lane' | 'macro';
 export type MatrixCols = 'state' | 'kanban';
 export type KanbanColumn = 'planned' | 'progress' | 'pr' | 'verify' | 'done';
 // B-230: a step to verify (F-164-T59) has its own column by State too, never Available.
@@ -319,7 +319,9 @@ export function layoutMatrix(
         ? String(queues.get(n.id) ?? 'none')
         : rows === 'lane'
           ? n.lane
-          : `${n.repo}:${n.area}`;
+          : rows === 'macro'
+            ? macroOf(n)
+            : `${n.repo}:${n.area}`;
   const colOf = (n: WorkGraphNode): string =>
     cols === 'kanban' ? kanbanColumn(n, running) : n.state !== 'done' && toVerify(n) ? 'verify' : n.state;
   const colKeys: string[] = cols === 'kanban' ? KANBAN_COLUMNS : STATE_COLUMNS;
@@ -406,12 +408,23 @@ export function layoutMatrix(
   };
 }
 
+/** F-198-T03: a step's macro-area, "unmapped" when it has none. */
+export function macroOf(n: Pick<WorkGraphNode, 'macroArea'>): string {
+  return n.macroArea || 'unmapped';
+}
+
+/** F-198-T03: what the Treemap and the Tree start from: projects (the default) or macro-areas. */
+export type WorkGroup = 'project' | 'macro';
+
+type TreemapLevel = { kind: LayoutHead['kind']; key: (n: WorkGraphNode) => string };
 /** F-164-T55: the treemap's levels: projects, a project's areas, an area's records; below them a record's steps. */
-const TREEMAP_LEVELS: { kind: LayoutHead['kind']; key: (n: WorkGraphNode) => string }[] = [
+const TREEMAP_LEVELS: TreemapLevel[] = [
   { kind: 'project', key: (n) => n.repo },
   { kind: 'area', key: (n) => `${n.repo}:${n.area}` },
   { kind: 'record', key: (n) => `${n.repo}:${n.parent ?? n.stepId}` },
 ];
+/** F-198-T03: grouped by macro-area, the macro-areas come first, then the levels above. */
+const MACRO_LEVELS: TreemapLevel[] = [{ kind: 'macro', key: macroOf }, ...TREEMAP_LEVELS];
 
 /** Boxes for weighted items, near square: the items halved by weight along the longer side, again and again. */
 function treemapBoxes(
@@ -452,13 +465,15 @@ export function layoutTreemap(
   height: number,
   path: readonly string[],
   size: TreemapSize = 'hours',
+  group: WorkGroup = 'project',
 ): WorkGraphLayout {
+  const levels = group === 'macro' ? MACRO_LEVELS : TREEMAP_LEVELS;
   // F-164-T84: by hours left (a done step a quarter, an unestimated one half an hour), or one per step.
   const weight = (n: WorkGraphNode) =>
     size === 'steps' ? 1 : n.state === 'done' ? 0.25 : Math.max(n.remainingHours ?? 0, 0.5);
-  const level = Math.min(path.length, TREEMAP_LEVELS.length);
-  const inside = nodes.filter((n) => path.every((k, i) => TREEMAP_LEVELS[i]?.key(n) === k));
-  const keyOf = level < TREEMAP_LEVELS.length ? TREEMAP_LEVELS[level]!.key : (n: WorkGraphNode) => n.id;
+  const level = Math.min(path.length, levels.length);
+  const inside = nodes.filter((n) => path.every((k, i) => levels[i]?.key(n) === k));
+  const keyOf = level < levels.length ? levels[level]!.key : (n: WorkGraphNode) => n.id;
   const groups = new Map<string, number>();
   for (const n of inside) groups.set(keyOf(n), (groups.get(keyOf(n)) ?? 0) + weight(n));
   const boxes: { key: string; x: number; y: number; width: number; height: number }[] = [];
@@ -466,7 +481,7 @@ export function layoutTreemap(
     .map(([key, w]) => ({ key, weight: w }))
     .sort((a, b) => b.weight - a.weight || a.key.localeCompare(b.key));
   if (items.length) treemapBoxes(items, 0, 0, width, height, boxes);
-  if (level === TREEMAP_LEVELS.length) {
+  if (level === levels.length) {
     const byId = new Map(inside.map((n) => [n.id, n]));
     const placed = boxes.map((b) => ({
       node: byId.get(b.key)!,
@@ -483,7 +498,7 @@ export function layoutTreemap(
     height,
     nodes: [],
     edges: [],
-    heads: boxes.map((b) => ({ kind: TREEMAP_LEVELS[level]!.kind, ...b })),
+    heads: boxes.map((b) => ({ kind: levels[level]!.kind, ...b })),
     recaps: [],
   };
 }
@@ -506,7 +521,7 @@ export function treemapColourKey(
 ): string | null {
   if (by === 'category') {
     if ('id' in box) return box.category ?? null;
-    const level = TREEMAP_LEVELS.find((l) => l.kind === box.kind)!;
+    const level = MACRO_LEVELS.find((l) => l.kind === box.kind)!;
     const count = new Map<string, number>();
     for (const n of nodes)
       if (n.category && level.key(n) === box.key) count.set(n.category, (count.get(n.category) ?? 0) + 1);
@@ -515,9 +530,12 @@ export function treemapColourKey(
   }
   const repoOf = (key: string) => key.split(':')[0]!;
   if ('id' in box) return by === 'project' ? box.repo : box.area;
+  // F-198-T03: a macro-area box holds many projects and areas, so none.
+  if (box.kind === 'macro') return null;
   if (by === 'project') return repoOf(box.key);
   if (box.kind === 'project') return null;
-  const area = box.kind === 'area' ? box.key : (path[1] ?? '');
+  // A record box sits under its area, the last level open.
+  const area = box.kind === 'area' ? box.key : (path.at(-1) ?? '');
   return area.slice(area.indexOf(':') + 1) || null;
 }
 

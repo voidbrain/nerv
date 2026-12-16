@@ -44,6 +44,7 @@ import { storeReceived } from './offhost.ts';
 import { admitPartTransfer, completeRemotePrint, receivePartTransfer } from './print-transfer.ts';
 
 import { checkUpdateAvailability } from './update-availability.ts';
+import { checkCoordinatorLiveness } from './coordinator-liveness.ts';
 
 import { spawnSync } from 'node:child_process';
 
@@ -102,7 +103,9 @@ import {
   command as runCommand,
 } from './node-lifecycle-execution.ts';
 import { ROOT_KEY_FILE, baseKey, createRootKey, fingerprint } from './kaji.ts';
-import { rotateServiceLogs, serviceCommand } from './service.ts';
+import { launcherCheck, rotateServiceLogs, serviceCommand } from './service.ts';
+import { serviceSource } from './install-source.ts';
+import { homedir } from 'node:os';
 import { startUpdaterJob } from './updater-job.ts';
 import { reportUpdaterResult } from './updater-result.ts';
 import { serviceMove } from './install-move-cli.ts';
@@ -590,6 +593,8 @@ try {
         let desktopControl: unknown = 'not checked: the service is not running here';
         // F-144-T05: the local model's time to first token, cold and warm, lives in the running service's brain.
         let firstToken: unknown = 'not checked: the service is not running here';
+        // F-204-T01: the service fetches the Coordinator's checkout; without it, main as last fetched.
+        let coordinator: unknown;
         try {
           const res = await fetch(`http://127.0.0.1:${config.port}/api/doctor`, {
             headers: { authorization: `Bearer ${readToken(home)}` },
@@ -601,8 +606,10 @@ try {
               mcp?: unknown;
               desktopControl?: unknown;
               firstToken?: unknown;
+              coordinator?: unknown;
             };
             if (live.build) runningBuild = live.build;
+            if (live.coordinator !== undefined) coordinator = live.coordinator;
             if (live.firstToken !== undefined) firstToken = live.firstToken;
             if (live.mcp !== undefined) mcp = live.mcp;
             if (live.desktopControl !== undefined) desktopControl = live.desktopControl;
@@ -610,6 +617,8 @@ try {
         } catch {
           /* service not running locally: compare against local buildInfo */
         }
+        if (coordinator === undefined && config.solution?.checkout)
+          coordinator = await checkCoordinatorLiveness(config.solution.checkout, { fetch: false });
         console.log(
           JSON.stringify(
             {
@@ -626,6 +635,15 @@ try {
               desktopControl,
               firstToken,
               update: await checkUpdateAvailability({ offline: true }),
+              ...(coordinator ? { coordinator } : {}),
+              // B-169-T03: the `nerv` on PATH runs the installed copy, or a warning and the one command that fixes it.
+              nervCommand: launcherCheck(process.platform, {
+                userHome: homedir(),
+                home,
+                source: serviceSource({ userHome: homedir() }),
+                node: process.execPath,
+                pathEnv: process.env.PATH ?? '',
+              }),
               delivery: 'Durable local inbox; phone notifications not configured.',
               workers: {
                 protocol: 1,
@@ -1039,8 +1057,8 @@ try {
           if (kaji) {
             const link = kaji;
             // F-121-T04: a print request sends the part to the slicing base (`prints.slicer`) over this line.
-            runtime.useRemotePrint((pending) =>
-              completeRemotePrint(home, pending, (base, message) => link.sendPartTransfer(base, message)),
+            runtime.useRemotePrint((pending, content) =>
+              completeRemotePrint(home, pending, (base, message) => link.sendPartTransfer(base, message), content),
             );
             runtime.setRemoteSortie(
               (baseId, sortieId) =>

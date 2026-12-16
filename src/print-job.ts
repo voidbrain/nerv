@@ -23,8 +23,10 @@ import {
   type SliceResult,
   type SlicerExecAsyncFn,
   type SlicerExecFn,
+  type SliceRotation,
   type SlicerProfile,
 } from './slicer.ts';
+import { checkPrintability } from './printability.ts';
 
 /**
  * F-121-T02: "stampa i piedini di Smoke" / "print the Kite feet". The phrase resolves a drone or a model, then
@@ -54,6 +56,8 @@ export interface PartSliceRequest {
   profileName: string;
   /** Times the sliced plate is printed. */
   prints: number;
+  /** F-087-T05: the orientation the printability check chose, as a slicer rotation; none keeps it as modelled. */
+  orientation?: SliceRotation;
 }
 
 export type PartSlicer = (request: PartSliceRequest, content: Buffer) => SliceResult;
@@ -297,7 +301,10 @@ function stageLibraryPart(
   home: string,
   request: PartSliceRequest,
   content: Buffer,
-): { allowlist: SlicerProfile[]; slice: { inputPath: string; outputPath: string; profileName: string } } {
+): {
+  allowlist: SlicerProfile[];
+  slice: { inputPath: string; outputPath: string; profileName: string; rotation?: SliceRotation };
+} {
   const file = validatePrintPath(request.part.file);
   const digest = createHash('sha256').update(content).digest('hex');
   if (
@@ -331,7 +338,15 @@ function stageLibraryPart(
   // One file per slice: a later slice never replaces the file an earlier hand-off card points at, and a file that
   // already exists can never pass for a slice that did not run.
   const output = join(out, `${digest.slice(0, 16)}-${profileSlug(profile.name)}-${randomUUID().slice(0, 8)}.gcode.3mf`);
-  return { allowlist, slice: { inputPath: input, outputPath: output, profileName: profile.name } };
+  return {
+    allowlist,
+    slice: {
+      inputPath: input,
+      outputPath: output,
+      profileName: profile.name,
+      ...(request.orientation ? { rotation: request.orientation } : {}),
+    },
+  };
 }
 
 const cachedHash = (path: string) =>
@@ -362,6 +377,8 @@ export interface PreparedPrint {
   request: PartSliceRequest;
   material: string;
   externalSpool: boolean;
+  /** F-087-T05: what the printability check found, in the owner's language. */
+  check?: string;
 }
 
 /** What a slicer reports back, wherever it ran. */
@@ -417,6 +434,20 @@ export function preparePrintPart(fleet: FleetStore, home: string | undefined, ph
   const read = readLibraryPart(home, part.file);
   if (read.status !== 'ok')
     return { reply: { handled: true, sliced: false, reply: `${plan}. Not sliced: ${read.reason}` } };
+  // F-087-T05: measured for the A1 before any slicer runs; a part that will fail stops here.
+  const check = checkPrintability(
+    read.content,
+    part.file.slice(part.file.lastIndexOf('.')),
+    /^\s*(?:per\s+favore\s+)?stampa/iu.test(phrase) ? 'it' : 'en',
+  );
+  if (!check.ok) return { reply: { handled: true, sliced: false, reply: `${plan}. ${check.text}` } };
+  const rotation = check.best?.orientation;
+  const orientation =
+    rotation?.rotateX !== undefined
+      ? { rotateX: rotation.rotateX }
+      : rotation?.rotateY !== undefined
+        ? { rotateY: rotation.rotateY }
+        : undefined;
   return {
     prepared: {
       plan,
@@ -425,9 +456,11 @@ export function preparePrintPart(fleet: FleetStore, home: string | undefined, ph
         part: { file: part.file, sha256: read.sha256, bytes: read.content.length },
         profileName: part.slicerProfile,
         prints,
+        ...(orientation ? { orientation } : {}),
       },
       material: part.material,
       externalSpool: part.externalSpool,
+      check: check.text,
     },
     content: read.content,
   };
@@ -483,7 +516,7 @@ export function finishPrintPart(
     estimate,
     handoff,
     ...(slicedOn ? { slicedOn, handoffBase: slicedOn } : {}),
-    reply: `Sliced${where} ${plan}: ${perPrint || 'no estimate'} per print${total}. ${card}`,
+    reply: `Sliced${where} ${plan}: ${perPrint || 'no estimate'} per print${total}.${prepared.check ? ` ${prepared.check}` : ''} ${card}`,
   };
 }
 
@@ -526,6 +559,6 @@ export function preparePrintPartFor(
     sliced: false,
     request: ready.prepared.request,
     remote: { base, prepared: ready.prepared },
-    reply: `${ready.prepared.plan}. Sending it to ${base} to slice.`,
+    reply: `${ready.prepared.plan}.${ready.prepared.check ? ` ${ready.prepared.check}` : ''} Sending it to ${base} to slice.`,
   };
 }

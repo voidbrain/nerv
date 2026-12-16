@@ -168,7 +168,7 @@ const pinned: [
   Same<ReturnType<CodingJobs['followUp']>, { jobId: string; runId: string; state: 'running' }>,
   Same<ReturnType<CodingJobs['stop']>, { jobId: string; stopping: string[] }>,
   Same<ReturnType<CodingJobs['approvePr']>, { jobId: string; approved: string }>,
-  Same<CodingJobPushResult, { branch: string; remote: string; prUrl: string }>,
+  Same<CodingJobPushResult, { branch: string; remote: string; prUrl: string; head: string }>,
   Same<ReturnType<typeof updateBranch>, { repo: string; pr: number; head: string }>,
   Same<ReturnType<typeof rerunFailed>, { repo: string; pr: number; reran: number[] }>,
   // github.land_pr and github.train_add return these four fields of the lander's row (src/executors.ts).
@@ -278,6 +278,42 @@ test('an error from a solution PR tool taints the sortie, here and from another 
       { base: 'NERV-02', text: 'Tabgha failed.' },
     );
     assert.equal(store.ledger.trust(there), 'tainted');
+  } finally {
+    store.close();
+  }
+});
+
+// B-413-T02: an error reaches the planner too (its step history; another base's answer text). Decided for every outside
+// reader: its error taints the sortie, because each can carry outside text: gmail.* Google's API message, browser.click
+// the page's control names and origin, desktop.record and desktop.replay the front window's title. Committed failing
+// first: only an outside reader's result tainted here; another base's answer already tainted (B-413-T01).
+test("an outside reader's error taints the sortie, here and from another base", () => {
+  const store = new Store(':memory:');
+  try {
+    const sorties = (
+      store as unknown as {
+        sortiesController: {
+          ran: (s: string, a: string, t: string, o: { error: string }, t0: number, d: boolean) => unknown;
+        };
+      }
+    ).sortiesController;
+    for (const tool of OUTSIDE_READERS) {
+      const sortie = store.ledger.openSortie('misato', 'Fixture failed read', 'trusted');
+      try {
+        sorties.ran(sortie, 'fixture-action', tool, { error: 'Fixture server message' }, performance.now(), false);
+      } catch {
+        // the fixture action is not in the ledger; the taint is taken before the action is closed
+      }
+      assert.equal(store.ledger.trust(sortie), 'tainted', `${tool}: its error taints the sortie`);
+      const there = store.ledger.openSortie('misato', 'Fixture remote failed read', 'trusted');
+      const q = store.queueRemote(there, 'NERV-02', tool, {});
+      store.outboxDone(
+        q.id,
+        { outcome: 'grant', error: 'Fixture server message' },
+        { base: 'NERV-02', text: 'Tabgha failed.' },
+      );
+      assert.equal(store.ledger.trust(there), 'tainted', `${tool}: another base's error taints the sortie`);
+    }
   } finally {
     store.close();
   }

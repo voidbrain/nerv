@@ -94,6 +94,7 @@ import {
   type ExternalToolsCache,
 } from './runtime-tools.ts';
 import { localClock } from './brief.ts';
+import type { InboxAnswerResult } from './inbox-surfaces.ts';
 import { setModuleOn, type ModuleRow } from './modules.ts';
 import { regrantChangedTools, type RegrantResult } from './tools-regrant.ts';
 import { connectWithToken } from './mcp-token.ts';
@@ -115,8 +116,7 @@ import {
   showPositionsFromOrigin,
 } from './solution-order-job.ts';
 import { parseAreaEditRequest, type AreaEditProposal } from './area-edit.ts';
-import { parseRunnerSuggestRequest, suggestRunners } from './step-runner.ts';
-import { pilotChoiceEvidence } from './pilot-choice-cli.ts';
+import { suggestRunnersFromEvidence } from './step-runner.ts';
 import { parsePositionsRequest, type PositionsProposal, type PositionsView } from './workshop-positions.ts';
 import { parseReorderRequest, type OrderProposal, type SolutionOrderView } from './solution-order.ts';
 import type { LiveIndexAreasView } from './workshop-areas.ts';
@@ -167,6 +167,7 @@ import {
   batchPrWait,
   type PastQueueBatch,
   type QueueBatch,
+  type QueueControlRow,
   type QueueNext,
   type ServedQueueBatch,
 } from './queue-store.ts';
@@ -400,6 +401,10 @@ export class Runtime implements StoreApi {
   async inboxRead(id: string) {
     return (await this.nervous.call('inbox.read', { id })) as boolean;
   }
+  /** F-004-T11: the owner's answer to an inbox question. */
+  async inboxAnswer(id: string, answer: unknown) {
+    return (await this.nervous.call('inbox.answer', { id, answer })) as InboxAnswerResult;
+  }
   async deliveryState(id: string) {
     return (await this.nervous.call('deliveries.state', { id })) as DeliveryState;
   }
@@ -549,7 +554,7 @@ export class Runtime implements StoreApi {
     return this.approvalsController.useExtraSeat(spec);
   }
   /** F-121-T04: how this base sends a part to its slicing base (`prints.slicer`); serve wires the Kaji line. */
-  useRemotePrint(send: ((pending: PendingRemotePrint) => Promise<PrintPartReply>) | undefined): void {
+  useRemotePrint(send: ((pending: PendingRemotePrint, content?: Buffer) => Promise<PrintPartReply>) | undefined): void {
     this.approvalsController.useRemotePrint(send);
   }
   /** External/remote consultant without a vote (F-025-T03): receives only Scrolls-allowed data. */
@@ -632,6 +637,7 @@ export class Runtime implements StoreApi {
       channelFreshMs: () => this.channelFreshMs(),
       updatePostpone: (text) => this.updatePostpone?.(text),
       notice: (message) => this.notice(message),
+      toolsProcess: () => this.toolsProcess(),
       resolveOperator: (query, opts) => this.resolveOperator(query, opts),
       loop: (sortieId, request, steps, context, opts) => this.loop(sortieId, request, steps, context, opts),
     }));
@@ -937,24 +943,8 @@ export class Runtime implements StoreApi {
    * F-185-T03: a runner proposed for steps from the Gauntlet coding pack (F-155 selector, the CLI's 0.9 threshold and
    * 30-day age limit); it writes nothing: the client posts the owner's card.
    */
-  async suggestRunners(input: unknown): Promise<ReturnType<typeof suggestRunners>> {
-    const { refs } = parseRunnerSuggestRequest(input);
-    try {
-      const { candidates, entries } = pilotChoiceEvidence(
-        this.home ? { pricesPath: join(this.home, 'model-prices.json') } : {},
-      );
-      return suggestRunners(refs, {
-        candidates: [...candidates.values()],
-        entries,
-        threshold: 0.9,
-        maxAgeDays: 30,
-        now: new Date().toISOString(),
-      });
-    } catch (e) {
-      const message = e instanceof Error ? e.message : String(e);
-      // F-185-T28: an install with no ledger yet has no Gauntlet runs: the menu item says so, disabled.
-      return /^No Gauntlet ledger at /.test(message) ? { ok: false, message, noRuns: true } : { ok: false, message };
-    }
+  async suggestRunners(input: unknown): Promise<ReturnType<typeof suggestRunnersFromEvidence>> {
+    return suggestRunnersFromEvidence(input, this.home);
   }
   /** F-169-T07: checks a new record's project against its origin before the Orange card. */
   async proposeNewRecord(
@@ -1812,6 +1802,7 @@ export class Runtime implements StoreApi {
           { decision: string | null; expires: string } | undefined) ?? null,
       act: (action) => this.act(action),
       startStep: (params) => this.nervous.call('queue.startStep', { ...params }) as Promise<StartStepReply>,
+      stopJob: (queue) => this.nervous.call('queue.stopJob', { queue }),
       openPrs: this.testOpenPrs ?? ((repo) => countOpenPrs(repo, (a) => ghList(a, 5_000))),
       ...(config()?.queueOpenPrLimit !== undefined ? { prLimit: config()!.queueOpenPrLimit! } : {}),
       // F-221-T01: a Stuck queue tells the inbox once; a usage limit's reset comes from the allowance snapshots.
@@ -1839,6 +1830,15 @@ export class Runtime implements StoreApi {
    */
   queuesSaved(countChanged: boolean): Promise<void> {
     return this.queueSupervisor().settingsSaved(countChanged);
+  }
+  /** F-164-T93: the queues the owner paused or stopped. */
+  queueControls(): QueueControlRow[] {
+    return this.queues().controls();
+  }
+  /** F-164-T93: Pause, Stop or Resume through the supervisor, which obeys it at once; the controls after it. */
+  async queueControl(queue: number | 'all', action: 'pause' | 'stop' | 'resume'): Promise<QueueControlRow[]> {
+    await this.queueSupervisor().control(queue, action);
+    return this.queueControls();
   }
   private stallLedger?: StallLedger;
   private stallTimer?: NodeJS.Timeout;

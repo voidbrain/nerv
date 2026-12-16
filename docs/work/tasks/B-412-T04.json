@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "id": "B-412-T04",
+  "parent": "B-412",
+  "title": "A push card from before commit binding says so in plain words",
+  "goal": "A push card from before commit binding says so in plain words",
+  "status": "planned",
+  "acceptance": [
+    "Approving a coding.push_pr card with no head (made before F-191-T19) pushes nothing and replies 'This card predates commit binding; open a new PR card from the job view.' instead of 'Argument head must be a string.'; test failing first"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.5 h agent",
+    "basis": "Estimated 2026-12-15 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-15",
+    "agentHours": 0.5
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 1736,
+      "note": "planned (review notes on #1736)"
+    }
+  ],
+  "areas": [
+    "workshop-and-planning"
+  ]
+}
