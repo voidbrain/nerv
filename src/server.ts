@@ -52,6 +52,7 @@ import { applyFindingDecisions } from './finding-decisions.ts';
 import { readAllowances, usageView, workUsageStore } from './usage-allowance.ts';
 import { readReviewTokens } from './review-tokens.ts';
 import { LastGoodReads } from './live-index-cache.ts';
+import { readHostUsage } from './host-usage.ts';
 
 type PhotoStoreHost = StoreApi & {
   photos?: PhotoStore;
@@ -1524,6 +1525,8 @@ export function makeServer(
         }
       } else if (req.method === 'GET' && path === '/api/eva/instances') {
         reply(200, store.evaInstances ? await store.evaInstances() : { machines: [] });
+      } else if (req.method === 'GET' && path === '/api/host-usage') {
+        reply(200, await readHostUsage());
       } else if (req.method === 'GET' && path === '/api/health/metrics') {
         reply(
           200,

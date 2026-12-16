@@ -33,8 +33,9 @@ import { messages } from '../web/src/i18n.ts';
 const AT = Date.UTC(2030, 0, 8, 0, 0);
 
 describe('F-185-T10 queue runs', () => {
-  it('knows the four runners, each with its configured default first and never free text', () => {
-    assert.deepEqual(RUNNERS, ['claude', 'antigravity', 'codex', 'opencode-local']);
+  it('knows the five runners, each with its configured default first and never free text', () => {
+    // F-213-T04 (owner 2026-12-14, "but no claude api runner?"): claude-sdk joined the four of F-185-T03.
+    assert.deepEqual(RUNNERS, ['claude', 'claude-sdk', 'antigravity', 'codex', 'opencode-local']);
     for (const r of RUNNERS) assert.equal(runnerModels(r)[0], 'default');
     assert.ok(runnerModels('claude').includes('claude-opus-5-5'));
     // Owner 2026-12-12: "Codex chatgpt": the ChatGPT models the installed codex CLI lists.
@@ -210,6 +211,7 @@ describe('F-185-T04: the runner a queue job uses', () => {
       RUNNERS.map((r) => [r, runnerAgent(r)]),
       [
         ['claude', 'claude'],
+        ['claude-sdk', 'claude-sdk'],
         ['antigravity', null],
         ['codex', 'codex'],
         ['opencode-local', 'opencode'],

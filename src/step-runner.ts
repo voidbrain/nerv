@@ -4,6 +4,8 @@
  * copy. A proposal from evidence reads the F-155 selector over the Gauntlet `coding` pack and writes nothing.
  */
 import { join } from 'node:path';
+import { apiCreditKeySet } from './claude-sdk-runner.ts';
+import { SDK_MODELS } from './cloud-models.ts';
 import { pilotChoiceEvidence } from './pilot-choice-cli.ts';
 import { choosePilotModels, type ChoiceCandidate, type LedgerRow } from './pilot-model-choice.ts';
 import { RUNNERS, type Runner } from './queue-runs.ts';
@@ -97,6 +99,7 @@ export function parseRunnerSuggestRequest(value: unknown): { refs: string[] } {
 /**
  * The runner the evidence proposes: the F-155 selector with one pseudo-pilot on the Gauntlet `coding` pack. A local
  * winner runs on opencode-local, a Claude model on claude; any other winner, or none, proposes nothing and says why.
+ * F-213-T04: with the API-credit key set, a Sonnet or Haiku winner runs on claude-sdk (the credit, its cost caps).
  * Until steps carry a tier (F-185-T25) the evidence is per pack, so every step gets the same proposal.
  */
 export function suggestRunners(
@@ -107,6 +110,8 @@ export function suggestRunners(
     threshold: number;
     maxAgeDays: number;
     now: string;
+    /** F-213-T04: the owner's API-credit key is set, so claude-sdk can run. */
+    apiCredit?: boolean;
   },
 ):
   | { ok: true; runners: RunnerSuggestion[]; passed: number; cases: number }
@@ -118,7 +123,13 @@ export function suggestRunners(
   if (!choice?.model || choice.passRate === null || !choice.finished)
     return { ok: false, message: `No runner to propose: ${choice?.reason ?? 'no evidence'}` };
   const runner: Runner | null =
-    choice.route === 'local' ? 'opencode-local' : /^claude/i.test(choice.model) ? 'claude' : null;
+    choice.route === 'local'
+      ? 'opencode-local'
+      : input.apiCredit && (SDK_MODELS as readonly string[]).includes(choice.model)
+        ? 'claude-sdk'
+        : /^claude/i.test(choice.model)
+          ? 'claude'
+          : null;
   if (!runner) return { ok: false, message: `${choice.model} passes the coding pack, but no runner runs it.` };
   const evidence = `coding pack: ${choice.model} ${choice.passRate.toFixed(2)}, ${choice.finished.slice(0, 10)}, pilot-choice table; the same for every step until steps carry a tier`;
   // F-185-T28: the winner's fresh coding cases, as the selector counted them, for the menu's n/m.
@@ -150,6 +161,7 @@ export function suggestRunnersFromEvidence(
       threshold: 0.9,
       maxAgeDays: 30,
       now: now.toISOString(),
+      apiCredit: !!home && apiCreditKeySet(home),
     });
   } catch (e) {
     const message = e instanceof Error ? e.message : String(e);
