@@ -1494,8 +1494,8 @@ const ACCENTS = {
 };
 /* F-194-T01: Mono, greys only (Bricks' mono): every token that held a hue becomes a grey; equal to src/dashboard-theme.ts. */
 const MONO = {
-  dark:{ status:{ ok:"#e5e5e5", warn:"#bdbdbd", danger:"#ffffff", info:"#9e9e9e", green:"#f5f5f5", orange:"#c7c7c7", blue:"#9e9e9e" }, base:{ "on-danger":"#000", kanji:"#ffffff", eva00:"#d4d4d4", eva01:"#b0b0b0", eva02:"#f5f5f5", eva03:"#8a8a8a" }, surface:{ bg:"#0a0a0a", panel:"#141414", panel2:"#0f0f0f", land:"#161616", sea:"#0a0a0a" }, simple:{ border:"#3a3a3a", text:"#ededed", muted:"#a3a3a3", "hdr-fg":"#a3a3a3", title:"#ededed", topo:"#333333" } },
-  light:{ status:{ ok:"#262626", warn:"#525252", danger:"#000000", info:"#6b6b6b", green:"#000000", orange:"#333333", blue:"#525252" }, base:{ "on-danger":"#fff", kanji:"#000000", eva00:"#262626", eva01:"#404040", eva02:"#000000", eva03:"#5f5f5f" }, surface:{ bg:"#f5f5f5", panel:"#ffffff", panel2:"#fafafa", land:"#e8e8e8", sea:"#f5f5f5" }, simple:{ border:"#d4d4d4", text:"#171717", muted:"#525252", "hdr-fg":"#525252", title:"#171717", topo:"#c4c4c4" } }
+  dark:{ status:{ ok:"#dddddd", warn:"#bbbbbb", danger:"#ffffff", info:"#9b9b9b", green:"#eeeeee", orange:"#cccccc", blue:"#8b8b8b" }, base:{ "on-danger":"#000", kanji:"#ffffff", eva00:"#d4d4d4", eva01:"#ababab", eva02:"#f5f5f5", eva03:"#7d7d7d" }, surface:{ bg:"#0a0a0a", panel:"#141414", panel2:"#0f0f0f", land:"#161616", sea:"#0a0a0a" }, simple:{ border:"#3a3a3a", text:"#ededed", muted:"#a3a3a3", "hdr-fg":"#a3a3a3", title:"#ededed", topo:"#333333" } },
+  light:{ status:{ ok:"#1f1f1f", warn:"#474747", danger:"#000000", info:"#636363", green:"#131313", orange:"#2c2c2c", blue:"#555555" }, base:{ "on-danger":"#fff", kanji:"#000000", eva00:"#262626", eva01:"#393939", eva02:"#000000", eva03:"#717171" }, surface:{ bg:"#f5f5f5", panel:"#ffffff", panel2:"#fafafa", land:"#e8e8e8", sea:"#f5f5f5" }, simple:{ border:"#d4d4d4", text:"#171717", muted:"#525252", "hdr-fg":"#525252", title:"#171717", topo:"#c4c4c4" } }
 };
 function palette(theme, mode, accent) {
   if (accent === "mono") { const m = mode !== "light" ? MONO.dark : MONO.light; return Object.assign(hued(theme, mode, ACCENTS.mono), m.surface, theme !== "simple" ? {} : m.simple, m.status, m.base); }
@@ -1505,8 +1505,8 @@ function hued(theme, mode, a) {
   const eva = theme !== "simple", dark = mode !== "light";
   const rgba = (hex, al) => "rgba(" + [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16)).join(",") + "," + String(al).replace(/^0\./, ".") + ")";
   const mix = (hex, to, t) => "#" + [1, 3, 5].map(i => Math.round(parseInt(hex.slice(i, i + 2), 16) * (1 - t) + parseInt(to.slice(i, i + 2), 16) * t).toString(16).padStart(2, "0")).join("");
-  const status = dark ? { ok:"#22c55e", warn:eva ? "#ffcc00" : "#f59e0b", danger:eva ? "#ff0033" : "#ef4444", info:eva ? "#00aaff" : "#38bdf8", green:"#22c55e", orange:eva ? "#ff8800" : "#f59e0b", blue:eva ? "#2a7fff" : "#3b82f6" }
-    : { ok:"#166534", warn:"#a15c07", danger:"#b91c1c", info:"#0369a1", green:"#166534", orange:"#9a4708", blue:"#1d4ed8" };
+  const status = dark ? { ok:"#22c55e", warn:eva ? "#ffcc00" : "#f59e0b", danger:eva ? "#ff0033" : "#ef4444", info:eva ? "#00aaff" : "#38bdf8", green:"#a3e635", orange:eva ? "#ff8800" : "#fb923c", blue:eva ? "#2a7fff" : "#3b82f6" }
+    : { ok:"#166534", warn:"#a15c07", danger:"#b91c1c", info:"#0369a1", green:"#3f6212", orange:"#9a4708", blue:"#1d4ed8" };
   // The four EVA cages keep their own colours (prototype, test, production, quarantine), deeper on light panels.
   const base = dark ? { "on-danger":"#000", kanji:eva ? "#ff0033" : "#ef4444", eva00:"#2a7fff", eva01:"#9b5cff", eva02:"#ff3b30", eva03:"#8a8a8a" } : { "on-danger":"#fff", kanji:"#b91c1c", eva00:"#1d5fd1", eva01:"#7e3fc4", eva02:"#c0261c", eva03:"#5f5f5f" };
   if (eva && dark) return Object.assign({ bg:"#050508", panel:"#0d0d12", panel2:"#09090d", border:rgba(a.base, .4), text:a.tint, muted:a.soft, accent:a.base, "hdr-bg":a.base, "hdr-fg":"#000", "brand-bg":a.base, "brand-fg":"#000", title:a.tint, topo:rgba(a.base, .42), land:"#0c0a0a", sea:"#050508", glow:rgba(a.base, .35) }, status, base);

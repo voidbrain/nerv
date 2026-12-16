@@ -57,6 +57,7 @@ import { ApiCreditSpend, createClaudeSdkRunner, readApiCreditKey } from './claud
 import { ApiCreditProxy } from './api-credit-proxy.ts';
 import { Lander } from './lander.ts';
 import { CODING_JOB_TIMEOUT_MS, CodingJobs, type CodingPrProposal } from './coding-job-runner.ts';
+import { codingContextWindow } from './coding-route-window.ts';
 import { randomUUID } from 'node:crypto';
 import { GmailClient } from './gmail.ts';
 import { GmailTokenSource, readGmailCredentials } from './gmail-auth.ts';
@@ -271,6 +272,15 @@ export class Store {
           )
           .run(randomUUID(), message, new Date().toISOString()),
       sessionLimits: this.sessionLimits,
+      // F-128-T04: every job is admitted against its route's window: config first, then the reported length.
+      contextWindow: (agent, model, signal) => {
+        const config = readConfig(home);
+        return codingContextWindow(agent, model, {
+          ...(config.codingContextWindows ? { configured: config.codingContextWindows } : {}),
+          ...(config.models.local ? { ollamaUrl: config.models.local.baseUrl } : {}),
+          signal,
+        });
+      },
       packageAllowlist: () => readConfig(home).codingPackages ?? [],
       // F-185-T04: the nervous process writes a queue job's end, never the supervisor.
       onJobEnd: (runId, state, reason, end) => this.queues().grants.endJob(runId, state, reason, new Date(), end),
