@@ -20,10 +20,10 @@ import { Panel } from '../ui.ts';
 import { ACCENTS, type Accent, type Theme, type ThemeSetting } from '../../../src/dashboard-theme.ts';
 import { UpdatePrompt } from '../update-prompt';
 import { CommsPanel } from '../comms-panel.ts';
-import { GauntletPanel } from '../gauntlet-panel.ts';
 import { HealthPanel } from '../health-panel.ts';
 import { NeedsPanel } from '../needs-panel.ts';
 import { SortiesPanel } from '../sorties-panel.ts';
+import { GauntletPanel } from '../gauntlet-panel.ts';
 import { SortieDetail } from '../sortie-detail.ts';
 import { ComingUp } from '../coming-up-panel.ts';
 import { ModelUsage, UsagePanel } from '../usage-panel.ts';
@@ -82,10 +82,10 @@ const ACCENT_KEY = {
     CodingJobsCard,
     LanguageControl,
     CommsPanel,
-    GauntletPanel,
     HealthPanel,
     NeedsPanel,
     SortiesPanel,
+    GauntletPanel,
     SortieDetail,
     ComingUp,
     UsagePanel,
