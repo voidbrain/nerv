@@ -899,6 +899,14 @@ export class Ledger {
       return changed;
     });
   }
+  /** B-427: the last event sequence of each open sortie (the newest 50 with events): the stream compares it to hear a new event. */
+  openEventCursors(): { id: string; sequence: number }[] {
+    return this.db
+      .prepare(
+        "SELECT e.sortie_id AS id, MAX(e.sequence) AS sequence FROM events e JOIN sorties s ON s.id=e.sortie_id WHERE s.status='open' GROUP BY e.sortie_id ORDER BY sequence DESC LIMIT 50",
+      )
+      .all() as { id: string; sequence: number }[];
+  }
   /** Events in order after `after`: at most `limit`, and fewer when their payloads would exceed one frame (always at least one). Page on with the last sequence. */
   events(sortieId: string, after = 0, limit = 50): SortieEvent[] {
     if (

@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "id": "F-185-T34",
+  "parent": "F-185",
+  "title": "An approved queue batch opens its jobs' PRs without a push card each",
+  "goal": "A queue runs batch after batch on the owner's start card alone: the batch's approval covers pushing each of its jobs' branches and opening their PRs",
+  "status": "planned",
+  "acceptance": [
+    "Owner 2026-12-16 in chat: 'make queue B run without a card each batch', 'approved queues instead of approved single tasks already exist'. A job started by an approved queue.start_batch grant pushes its branch and opens its PR through coding.push_pr bound to that grant (same executor, same Ledger receipt, no separate Telegram card); a job outside a queue, a job whose grant is refused, stopped or ended, or a push to a branch that is not the job's own still asks with the card (F-224); merging stays the lander's after CI and review; a test across the supervisor, the job end and the push executor; design-reviewed (security) before merge"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "3 h agent",
+    "basis": "Estimated 2026-12-16 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-16",
+    "agentHours": 3
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 1863,
+      "note": "recorded"
+    }
+  ],
+  "areas": [
+    "coding-agents"
+  ]
+}

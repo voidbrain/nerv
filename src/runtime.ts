@@ -308,6 +308,10 @@ export class Runtime implements StoreApi {
     this.thinkingNow.snapshot();
     return `${a}:${Number(b) + this.thinkingNow.version}`;
   }
+  /** B-427: the last event of each open sortie, for the dashboard stream's trace part. */
+  async openEventCursors() {
+    return (await this.nervous.call('events.cursors')) as { id: string; sequence: number }[];
+  }
   async ready() {
     await this.nervous.call('runtime.ping');
   }
