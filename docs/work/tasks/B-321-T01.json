@@ -45,6 +45,10 @@
     {
       "pr": 1804,
       "note": "skipped: waits on Bricks release"
+    },
+    {
+      "pr": 1824,
+      "note": "Queue QA 2026-12-16"
     }
   ],
   "areas": [
