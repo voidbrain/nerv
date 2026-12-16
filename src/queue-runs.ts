@@ -265,8 +265,8 @@ export interface QueueControls {
   /** Its stored control (F-164-T93): paused or stopped offers Resume; null offers Pause. */
   control: QueueControlState['control'] | null;
   /**
-   * The last queue still running while another runs: stopping lowers the forecast's queue count, so the stopped queues
-   * stay the last ones and no batch is drawn on another queue's lane.
+   * The last queue still running (by number) while another runs (F-185-T24); the river drops the stopped queues by
+   * number (B-434), so a queue stopped from the API before it keeps its lane apart.
    */
   stop: boolean;
 }
@@ -282,11 +282,15 @@ export function queueControls(
   const later = queue > queues;
   const control = controls.find((c) => c.queue === queue)?.control ?? null;
   const left = forecastQueues(queues, controls);
+  // B-434: the last queue not stopped, by number (an earlier queue may be the stopped one).
+  const stoppedQueues = new Set(controls.filter((c) => c.control === 'stopped').map((c) => c.queue));
+  let last = queues;
+  while (last > 0 && stoppedQueues.has(last)) last--;
   return {
     later,
     models: run ? runnerModels(run.runner) : [],
     control,
-    stop: !later && control !== 'stopped' && queue === left && left > 1,
+    stop: !later && control !== 'stopped' && queue === last && left > 1,
   };
 }
 
