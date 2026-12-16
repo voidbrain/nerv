@@ -119,6 +119,15 @@ describe('B-435-T01 a freeze takes only steps that can run now', () => {
     );
   });
 
+  it('a stopped queue holds none of its steps (owner 2026-12-17: "if queue is holding nothing can i remove it?")', () => {
+    const q = new QueueStore(new DatabaseSync(':memory:'));
+    const nodes = [node('a:F-001-T01', 1), node('a:F-001-T02', 2)];
+    q.freeze(2, ['a:F-001-T01', 'a:F-001-T02'], at);
+    q.progress(2, 'a:F-001-T02', { state: 'skipped', note: 'later' }, at);
+    q.setControl(2, 'stopped', at);
+    assert.deepEqual(frozen(q, 1, nodes), ['a:F-001-T01', 'a:F-001-T02']);
+  });
+
   it('freezes nothing and says so when no step can run', () => {
     const q = new QueueStore(new DatabaseSync(':memory:'));
     const nodes = [
