@@ -1,4 +1,5 @@
 import { QueueStore, type PastQueueBatch, type ServedQueueBatch } from './queue-store.ts';
+import { WeatherForecast } from './weather.ts';
 import { OrderDraftStore, PositionsDraftStore, WorkshopViewStore } from './order-draft.ts';
 import { StepNoteStore } from './step-notes.ts';
 import { ReviewMarkStore } from './review-marks.ts';
@@ -360,6 +361,8 @@ export class Store {
   browserDriver?: (port: number) => BrowserAdapterDriver;
   /** F-121-T02: the slicer process runner; tests set a fake slicer. */
   slicerExec?: SlicerExecFn;
+  /** F-146-T02: weather.forecast's source (Open-Meteo); tests inject a fake fetch. */
+  weather = new WeatherForecast();
   private desktopControl?: DesktopControl;
   /**
    * F-092-T05: the service's nervous process sets the live control; tests inject a fake. Any other process (a CLI

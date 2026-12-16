@@ -76,8 +76,8 @@ export function setModuleOn(home: string, id: string, on: boolean): ModuleRow {
   if (row.packs.length) {
     const packs = { ...config.packs };
     for (const p of row.packs)
-      if (on) delete packs[p];
-      else packs[p] = false;
+      if (on && !builtinPackRegistry.get(p)?.defaultOff) delete packs[p];
+      else packs[p] = on;
     savePacks(home, packs);
   }
   if (row.servers.length) {
