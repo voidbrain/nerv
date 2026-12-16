@@ -7,8 +7,10 @@ export interface DashboardPages {
   sorties(): unknown;
   approvals(): unknown;
   history(since: string): unknown;
+  /** B-427: the last event of each open sortie: a new event on one moves this page and no other. */
+  events(): unknown;
 }
-type Hashes = { sorties: string; approvals: string; history: string };
+type Hashes = { sorties: string; approvals: string; history: string; trace: string };
 interface Client {
   authorized: () => boolean;
   revision?: string;
@@ -103,8 +105,9 @@ export class DashboardFeed {
     const out = new Map<string, Hashes>();
     if (!this.pages || !since.size) return out;
     const sorties = hash(await this.pages.sorties()),
-      approvals = hash(await this.pages.approvals());
-    for (const s of since) out.set(s, { sorties, approvals, history: hash(await this.pages.history(s)) });
+      approvals = hash(await this.pages.approvals()),
+      trace = hash(await this.pages.events());
+    for (const s of since) out.set(s, { sorties, approvals, trace, history: hash(await this.pages.history(s)) });
     return out;
   }
   /** What a refresh says: `{}` (every page) for a client that does not narrow, else the parts whose hash moved. */
@@ -114,7 +117,7 @@ export class DashboardFeed {
     const before = c.hashes;
     c.hashes = now;
     const parts = before
-      ? (['sorties', 'approvals', 'history'] as const).filter((p) => before[p] !== now[p])
+      ? (['sorties', 'approvals', 'history', 'trace'] as const).filter((p) => before[p] !== now[p])
       : DASHBOARD_PARTS;
     return parts.length ? JSON.stringify({ parts }) : undefined;
   }
