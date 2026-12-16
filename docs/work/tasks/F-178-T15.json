@@ -7,7 +7,8 @@
   "status": "planned",
   "acceptance": [
     "Split from F-178-T07 (part c, 2026-12-14): every Treemap tile draws its step as bx-step-card size box, with the area colour switch and legend unchanged",
-    "Browser tests on each place, committed failing first; axe; en and it; NERV's own step markup and its CSS for these places go (no dead code)"
+    "Browser tests on each place, committed failing first; axe; en and it; NERV's own step markup and its CSS for these places go (no dead code)",
+    "2026-12-16 (Queue QA7, branch queue/qa7-1216): skipped, the Bricks part does not exist yet. 🧱 Bricks 0.34.0's bx-step-card box (the size this step names) has a 72 px minimum height (min-block-size) and its own fill (14 % of the tone over the raised surface), while the Treemap's tiles take the exact width and height the layout gives them in proportion to hours or steps (web/src/work-graph-layout.ts treemapBoxes, no minimum), so small tiles would overlap and the colour switch's fill would change. It also draws only the project mark, category, ID and title in a pill: the tile's hours, runner, queue, working and note marks would be lost, and it has no context menu or long-press of its own (the host can keep those on a wrapper). Bricks need, to open in Bricks (searched 2026-12-16: no open Bricks step or PR covers it; B-021-T01 and F-017-T22 are the row size's): bx-step-card box fills the size its host gives it (no minimum height) and takes the host's fill colour, and shows the meta (hours) and what runs on it when they fit. This step moves to the Bricks release that carries it"
   ],
   "dependsOn": [
     "F-178-T07"
