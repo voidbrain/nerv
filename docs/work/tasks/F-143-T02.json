@@ -63,5 +63,12 @@
   ],
   "areas": [
     "assistant-skills"
+  ],
+  "relates": [
+    {
+      "step": "F-143-T05",
+      "kind": "distinct",
+      "why": "T02 is the Openverse client (search, licence filter, rate limits); T05 is the chat request that calls it"
+    }
   ]
 }
