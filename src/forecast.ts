@@ -44,8 +44,6 @@ export interface ForecastSettings {
   emptied?: readonly string[];
   /** F-185-T10: the queues added with their runner, model, start and length. */
   runs?: readonly QueueRun[];
-  /** F-185-T24: the queues paused from their ⋯ menu. */
-  paused?: readonly number[];
   /**
    * F-170-T25: each queue's provider and each provider's weekly allowance, read beside the settings and never saved
    * with them: a week whose allowance runs out moves the queue's next step to the week after.

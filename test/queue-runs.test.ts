@@ -24,8 +24,7 @@ import {
   runLine,
   runAbout,
   changeQueueModel,
-  pauseQueue,
-  stopQueue,
+  forecastQueues,
   queueControls,
   type RunSettings,
 } from '../src/queue-runs.ts';
@@ -340,54 +339,53 @@ describe('F-185-T24 the queue menu: change the model, pause, resume, stop', () =
     assert.throws(() => changeQueueModel({ queues: 2 }, 1, 'default', now), /no runner of its own/);
   });
 
-  it('pauses and resumes a queue running now; a paused queue is kept in the settings', () => {
-    const paused = pauseQueue(settings, 2, true);
-    assert.deepEqual(paused.paused, [2]);
-    assert.deepEqual(pauseQueue(paused, 1, true).paused, [1, 2]);
-    assert.deepEqual(pauseQueue(paused, 2, true).paused, [2], 'twice is once');
-    assert.equal(pauseQueue(paused, 2, false).paused, undefined);
-    assert.throws(() => pauseQueue(settings, 3, true), /runs now/);
+  // F-185-T24 reworked onto F-164-T93 (owner 2026-12-16, "1800 lowers"): Pause, Resume and Stop are the queue's one
+  // stored control (/api/queues/controls); a stopped queue lowers the queue count the forecast uses, a paused one stays
+  // counted. Requirement changed on purpose: the menu no longer keeps its own `paused` list in the forecast settings.
+  it('a stopped queue lowers the queue count the forecast uses; a paused one stays counted', () => {
+    assert.equal(forecastQueues(3, []), 3);
+    assert.equal(forecastQueues(3, [{ queue: 3, control: 'stopped' }]), 2);
+    assert.equal(forecastQueues(3, [{ queue: 2, control: 'paused' }]), 3);
+    assert.equal(
+      forecastQueues(3, [
+        { queue: 2, control: 'stopped' },
+        { queue: 3, control: 'stopped' },
+      ]),
+      1,
+    );
+    assert.equal(forecastQueues(2, [{ queue: 5, control: 'stopped' }]), 2, 'a queue past the count is not counted');
   });
 
-  it('stops the last queue running now: one queue fewer, its run and its pause gone; a later queue leaves the river', () => {
-    const out = stopQueue({ ...settings, paused: [2] }, 2, now);
-    assert.deepEqual(out, { queues: 1, hoursPerDay: 4, runs: [a, c] });
-    assert.deepEqual(stopQueue(settings, 3, now).runs, [a, b]);
-    assert.throws(() => stopQueue(settings, 1, now), /last queue/);
-    assert.throws(() => stopQueue({ queues: 1, runs: [a] }, 1, now), /last queue/);
-  });
-
-  it('says which controls each queue offers', () => {
-    assert.deepEqual(queueControls(settings, 1, now), {
+  it('says which controls each queue offers, from the stored controls', () => {
+    assert.deepEqual(queueControls(settings, 1, now, []), {
       later: false,
       models: runnerModels('claude'),
-      paused: false,
+      control: null,
       stop: false,
     });
-    assert.deepEqual(queueControls({ ...settings, paused: [2] }, 2, now), {
+    assert.deepEqual(queueControls(settings, 2, now, [{ queue: 2, control: 'paused' }]), {
       later: false,
       models: runnerModels('antigravity'),
-      paused: true,
+      control: 'paused',
       stop: true,
     });
-    assert.deepEqual(queueControls(settings, 3, now), {
+    // Stopped, it offers Resume and no second Stop; the queue before it is then the last one running and may stop.
+    const stopped = [{ queue: 2, control: 'stopped' as const }];
+    assert.equal(queueControls(settings, 2, now, stopped).control, 'stopped');
+    assert.equal(queueControls(settings, 2, now, stopped).stop, false);
+    assert.equal(queueControls(settings, 1, now, stopped).stop, false, 'the only queue left running never stops');
+    assert.equal(queueControls({ ...settings, queues: 3 }, 2, now, [{ queue: 3, control: 'stopped' }]).stop, true);
+    assert.deepEqual(queueControls(settings, 3, now, []), {
       later: true,
       models: runnerModels('codex'),
-      paused: false,
-      stop: true,
+      control: null,
+      stop: false,
     });
-    assert.deepEqual(queueControls({ queues: 2 }, 1, now).models, []);
+    assert.deepEqual(queueControls({ queues: 2 }, 1, now, []).models, []);
   });
 
-  it('clears the pause of a queue the queue count no longer runs (review of #1800)', () => {
-    assert.deepEqual(parseForecastSettings({ queues: 1, paused: [1, 2] }), { queues: 1, paused: [1] });
-    assert.deepEqual(parseForecastSettings({ queues: 1, paused: [2] }), { queues: 1 });
-  });
-
-  it('keeps the paused queues in the forecast settings, checked', () => {
-    assert.deepEqual(parseForecastSettings({ queues: 2, paused: [1, 2] }), { queues: 2, paused: [1, 2] });
-    for (const paused of [[0], [9], [1, 1], ['1'], {}])
-      assert.throws(() => parseForecastSettings({ paused }), /paused lists/);
+  it('keeps no paused list in the forecast settings', () => {
+    assert.throws(() => parseForecastSettings({ queues: 2, paused: [1] }), /Forecast settings take/);
   });
 });
 

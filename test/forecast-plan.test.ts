@@ -112,3 +112,14 @@ test("F-170-T34: the Timeline's what-if adds its agent choice and upgrade to the
   const up = withAllowance(settings, allowances, now, {}, { provider: 'claude', factor: 2, from: 0, weeks: 1 });
   assert.deepEqual(up.allowance?.upgrade, { provider: 'claude', factor: 2, from: 0, weeks: 1 });
 });
+
+// F-185-T24 (owner 2026-12-16, "1800 lowers"): a queue stopped through its control (F-164-T93) lowers the queue count
+// every view's forecast uses; a paused queue stays counted.
+test('F-185-T24: a stopped queue lowers the forecast queue count, a paused one does not', () => {
+  const saved = { ...sources.saved, queues: 3 };
+  const plan = (controls: { queue: number; control: 'paused' | 'stopped' }[]) =>
+    forecastPlan(nodes, { ...sources, saved, controls }, now).settings.queues;
+  assert.equal(plan([]), 3);
+  assert.equal(plan([{ queue: 3, control: 'stopped' }]), 2);
+  assert.equal(plan([{ queue: 3, control: 'paused' }]), 3);
+});

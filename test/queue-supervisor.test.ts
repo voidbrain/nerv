@@ -56,7 +56,7 @@ function harness(
 ) {
   const db = new DatabaseSync(':memory:');
   const queues = new QueueStore(db);
-  const settings: { queues?: number; runs?: QueueRun[]; paused?: number[] } = {
+  const settings: { queues?: number; runs?: QueueRun[] } = {
     ...('queues' in options ? (options.queues === undefined ? {} : { queues: options.queues }) : { queues: 2 }),
     ...(options.runs ? { runs: options.runs } : {}),
   };
@@ -340,35 +340,6 @@ describe('F-185-T04 QueueSupervisor: starting steps', () => {
     assert.equal(h.starts.length, 1, 'nothing new starts above the count');
     assert.equal(h.queues.grants.get(2, 1)!.state, 'approved', 'its grant stays');
     h.settings.queues = 2;
-    await h.supervisor.saved();
-    assert.deepEqual(
-      h.starts.map((s) => s.step),
-      [B1, B2],
-    );
-  });
-
-  it('F-185-T24: a paused queue finishes its running job, starts nothing new and says so; resumed, it goes on', async () => {
-    const h = harness();
-    h.queues.freeze(1, [A1]);
-    h.queues.freeze(2, [B1, B2]);
-    await h.supervisor.tick();
-    h.approve(1);
-    await h.supervisor.tick();
-    assert.deepEqual(
-      h.starts.map((s) => s.step),
-      [B1],
-    );
-    h.settings.paused = [2];
-    await h.supervisor.saved();
-    assert.equal(h.queues.grants.running(2)?.state, 'running', 'the running job is left alone');
-    assert.match(h.status(2).wait!, /paused: finishes this step/);
-    assert.equal(h.status(2).state, 'paused');
-    h.endJob('job-1');
-    await h.supervisor.tick();
-    assert.equal(h.starts.length, 1, 'nothing new starts while paused');
-    assert.match(h.status(2).wait!, /^paused by you/);
-    assert.equal(h.status(2).state, 'paused');
-    delete h.settings.paused;
     await h.supervisor.saved();
     assert.deepEqual(
       h.starts.map((s) => s.step),
