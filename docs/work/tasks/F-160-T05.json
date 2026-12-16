@@ -10,7 +10,8 @@
     "Switch Theme to Eva. Expected: the same graph as a skill tree, locked, available and done steps told apart by shape and word; switch to Simple: the plain look returns",
     "Drag one step past an independent step in its lane and approve. Expected: a PR link in voidbrain/coordinator changing only docs/solution-order.md (do not merge it unless you want the new order). Then drag a step past one it depends on. Expected: the step snaps back and the card says \"X depends on Y\"",
     "Resize to phone width (or open on the phone). Expected: the text list replaces the drawing",
-    "Owner 2026-12-04 in a 𖣂 nerv session (\"revaluate human steps, convert to agent where possible\"): the agent runs this check itself (browser automation with screenshots, the CLI, logs or CI on this Mac, the dev stack or the base) and records the evidence; a part only a person or a physical device can show goes back to the owner as a new step"
+    "Owner 2026-12-04 in a 𖣂 nerv session (\"revaluate human steps, convert to agent where possible\"): the agent runs this check itself (browser automation with screenshots, the CLI, logs or CI on this Mac, the dev stack or the base) and records the evidence; a part only a person or a physical device can show goes back to the owner as a new step",
+    "2026-12-16 (Queue N1, branch queue/n1-1216): skipped, waits on F-160-T03 (skipped today, needs the owner's decision) and opens a real PR in voidbrain/coordinator from NERV-01, which needs the live service"
   ],
   "dependsOn": [
     "F-160-T03",

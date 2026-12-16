@@ -10,7 +10,8 @@
     "A refusal from the component or from the path (\"X depends on Y\", stale base) is shown on the card and the graph reloads; the drag between dependent items is refused before any call is made",
     "Tests across the join (graph to reorder call to fake coordinator): accepted move, move across a dependency, stale base",
     "2026-12-07: built on F-184-T07 (one draft store, docs/entities.json, owner \"approve all\"); not a parallel copy",
-    "Its pending change is a kind of the one draft table (src/draft-store.ts, F-184-T07) and uses the one Commit bar, never a table or bar of its own"
+    "Its pending change is a kind of the one draft table (src/draft-store.ts, F-184-T07) and uses the one Commit bar, never a table or bar of its own",
+    "2026-12-16 (Queue N1, branch queue/n1-1216): skipped, needs a decision: the Workshop graph (web/src/work-graph.ts) has no reorderRequest drag; its cards already move with Move earlier/later and the menu through the positions kind of the one draft table and the Commit bar (F-164-T41), and 🧱 bricks:F-017-T05 is still planned. Owner question: is this step met by F-164-T41's moves (close it), or should a pointer drag on graph cards still be built, writing docs/solution-order.json through the order kind?"
   ],
   "dependsOn": [
     "F-160-T02",
