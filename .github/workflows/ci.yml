@@ -63,7 +63,60 @@ jobs:
           fi
           echo "docs_only=$docs_only" >> "$GITHUB_OUTPUT"
           echo "Docs-only pull request: $docs_only"
+  # B-416: the required check. The suite with coverage (tests) and every other check (checks) run side by side, each
+  # inside its own limit: in one job they took 14 to 20 minutes against a 20-minute limit (the suite alone 10.4 to 15.4
+  # minutes over the 20 green runs of 2026-12-15, every test file about 1.5 times slower on a slow runner).
   validate:
+    needs: [plan, checks, tests]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Both halves passed, or the plan selected no Node work for the suite
+        env:
+          PLAN: ${{ needs.plan.result }}
+          CHECKS: ${{ needs.checks.result }}
+          TESTS: ${{ needs.tests.result }}
+          NODE_WORK: ${{ needs.plan.outputs.full == 'true' || needs.plan.outputs.unit == 'true' }}
+        run: |
+          test "$PLAN" = success
+          test "$CHECKS" = success
+          test "$TESTS" = success || { test "$TESTS" = skipped && test "$NODE_WORK" = false; }
+  tests:
+    needs: plan
+    if: needs.plan.outputs.full == 'true' || needs.plan.outputs.unit == 'true'
+    runs-on: ubuntu-latest
+    # A hang fails in minutes instead of holding the PR for hours (the Windows test hang of 2026-11-05).
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # as in checks: a test may read the history
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      # bubblewrap for the EVA sandbox; socat too for the Claude Code CLI's Bash sandbox, which a claude-sdk job's
+      # subprocess scrub requires on Linux (F-213-T02, test/api-credit-proxy.test.ts).
+      - name: Install Linux sandboxes (bubblewrap, socat)
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq bubblewrap socat
+      # The suite once, with coverage; the table is printed and a drop of more than coverage.drop points fails (B-159).
+      - if: needs.plan.outputs.full == 'true'
+        run: npm run test:coverage
+      - name: Test file timings
+        if: always() && needs.plan.outputs.full == 'true'
+        run: node tools/test-timing-reporter.mjs
+      - name: Affected Node regressions
+        if: needs.plan.outputs.full != 'true' && needs.plan.outputs.unit == 'true'
+        run: node tools/selected-tests.mjs
+        env:
+          NERV_VERIFY_GROUPS: ${{ needs.plan.outputs.groups }}
+          NERV_VERIFY_PATHS: ${{ needs.plan.outputs.paths }}
+      - name: Code coverage table (fails a drop against main's baseline, B-159)
+        if: needs.plan.outputs.full == 'true'
+        run: node tools/coverage-table.mjs --check --github
+  checks:
     needs: plan
     runs-on: ubuntu-latest
     # A hang fails in minutes instead of holding the PR for hours (the Windows test hang of 2026-11-05).
@@ -114,21 +167,6 @@ jobs:
       - run: npm run check:tooling
       - if: needs.plan.outputs.unit == 'true'
         run: npm run typecheck
-      # The suite once, with coverage; the table is printed and a drop of more than coverage.drop points fails (B-159).
-      - if: needs.plan.outputs.full == 'true'
-        run: npm run test:coverage
-      - name: Test file timings
-        if: always() && needs.plan.outputs.full == 'true'
-        run: node tools/test-timing-reporter.mjs
-      - name: Affected Node regressions
-        if: needs.plan.outputs.full != 'true' && needs.plan.outputs.unit == 'true'
-        run: node tools/selected-tests.mjs
-        env:
-          NERV_VERIFY_GROUPS: ${{ needs.plan.outputs.groups }}
-          NERV_VERIFY_PATHS: ${{ needs.plan.outputs.paths }}
-      - name: Code coverage table (fails a drop against main's baseline, B-159)
-        if: needs.plan.outputs.full == 'true'
-        run: node tools/coverage-table.mjs --check --github
       - if: needs.plan.outputs.frontend == 'true' || needs.plan.outputs.service == 'true'
         run: npm run build
       - name: Angular bilingual browser acceptance

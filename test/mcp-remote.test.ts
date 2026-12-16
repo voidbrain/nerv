@@ -12,6 +12,8 @@ import { McpHttpClient, grantRefusal, httpFailure, urlRefusal, validateTools } f
 
 /** The one wording for a server that cannot be reached, whatever the code. */
 const UNREACHABLE = /is unreachable \([A-Z_]+\): is that machine on, and is this one on the same tailnet\?/;
+/** B-360: the stand-in hub listens on 127.0.0.1, so its failure is a service on this Mac (requirement changed by B-360). */
+const LOOPBACK_DOWN = /is unreachable \([A-Z_]+\): the hub service on this Mac did not answer; is it running\?/;
 import { toolListing } from '../src/tool-listing.ts';
 import { Store } from '../src/store.ts';
 import type { ChatReply } from '../src/runtime-api.ts';
@@ -36,7 +38,7 @@ const TOOLS = [
 ];
 
 /** A stand-in hub: streamable HTTP MCP at /mcp, a session id after initialize, the pump's answer as an SSE stream. */
-async function fakeHub() {
+async function fakeHub(resets = 0) {
   const calls: { name: string; args: Record<string, unknown> }[] = [];
   const sessions: (string | undefined)[] = [];
   const body = (req: IncomingMessage) =>
@@ -45,6 +47,8 @@ async function fakeHub() {
       req.on('data', (d) => (raw += d)).on('end', () => done(raw));
     });
   const s: Server = createServer((req, res) => {
+    // B-360: the first `resets` requests lose their connection, as a kept-alive socket the server closed.
+    if (resets-- > 0) return void req.socket.destroy();
     void (async () => {
       if (req.url !== '/mcp' || req.method !== 'POST') {
         res.statusCode = 404;
@@ -201,7 +205,7 @@ test('the HTTP client: a session kept, an SSE answer read, a wrong path and a de
   } finally {
     await hub.close();
   }
-  await assert.rejects(new McpHttpClient({ id: 'hub', url: hub.url }).listTools(), UNREACHABLE);
+  await assert.rejects(new McpHttpClient({ id: 'hub', url: hub.url }).listTools(), LOOPBACK_DOWN);
 });
 
 test('a busy index: an initialize or a listing that times out once is asked again; a call never is (B-243)', async () => {
@@ -469,7 +473,7 @@ test(
       await r.decide(ask2.waiting[0]!.approvalId, 'approve');
       const notRun = (await resumed2).steps.find((s) => s.tool === 'hub.hub_run_pump' && s.outcome === 'grant')!;
       assert.equal(notRun.reason, 'The owner approved it, but it did not run.');
-      assert.match(notRun.error ?? '', new RegExp(`Approved, but it did not run: .*${UNREACHABLE.source}`));
+      assert.match(notRun.error ?? '', new RegExp(`Approved, but it did not run: .*${LOOPBACK_DOWN.source}`));
       assert.ok(!hub.calls.some((c) => c.args.pumpId === 'p2'));
       const gone = toolListing(await r.externalTools(true));
       assert.equal(gone.tools.filter((t) => t.source === 'mcp:hub').length, 0);
@@ -477,10 +481,10 @@ test(
         gone.suspended.map((x) => x.name),
         ['hub.hub_overview', 'hub.hub_run_pump'],
       );
-      assert.match(gone.suspended[0]!.why, UNREACHABLE);
+      assert.match(gone.suspended[0]!.why, LOOPBACK_DOWN);
       assert.match(
         (await cli('tools')).stdout,
-        new RegExp(`hub · http://127\\.0\\.0\\.1:\\d+/mcp\\n\\s+could not list its tools: .*${UNREACHABLE.source}`),
+        new RegExp(`hub · http://127\\.0\\.0\\.1:\\d+/mcp\\n\\s+could not list its tools: .*${LOOPBACK_DOWN.source}`),
       );
     } finally {
       await r?.close();
@@ -490,3 +494,41 @@ test(
     }
   },
 );
+
+test('B-360: a loopback server that does not answer is a service on this Mac, never the tailnet', () => {
+  const cause = (code: string) => Object.assign(new TypeError('fetch failed'), { cause: { code } });
+  for (const host of ['127.0.0.1:7380', 'localhost:7380', '[::1]:7380'])
+    for (const code of ['ECONNRESET', 'ECONNREFUSED', 'UND_ERR_SOCKET']) {
+      const words = httpFailure(host, cause(code), 'coordinator');
+      assert.match(
+        words,
+        new RegExp(
+          `^${host.replace(/[\\^$.*+?()[\]{}|]/g, '\\$&')} is unreachable \\(${code}\\): the Coordinator service on this Mac did not answer`,
+        ),
+      );
+      assert.match(words, /launchctl list \| grep coordinator/);
+      assert.doesNotMatch(words, /tailnet|that machine/);
+    }
+  assert.match(httpFailure('hub.example', cause('ECONNRESET'), 'hub'), UNREACHABLE);
+});
+
+test('B-360: one reset connection is retried at once before anything shows; a second is reported', async () => {
+  const once = await fakeHub(1);
+  try {
+    assert.deepEqual(
+      (await new McpHttpClient({ id: 'coordinator', url: once.url }).listTools()).map((t) => t.name),
+      ['hub_overview', 'hub_run_pump'],
+    );
+  } finally {
+    await once.close();
+  }
+  const twice = await fakeHub(2);
+  try {
+    await assert.rejects(
+      new McpHttpClient({ id: 'coordinator', url: twice.url }).listTools(),
+      /the Coordinator service on this Mac did not answer/,
+    );
+  } finally {
+    await twice.close();
+  }
+});

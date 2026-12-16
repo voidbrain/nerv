@@ -57,6 +57,7 @@ import { ApiCreditSpend, createClaudeSdkRunner, readApiCreditKey } from './claud
 import { ApiCreditProxy } from './api-credit-proxy.ts';
 import { Lander } from './lander.ts';
 import { CODING_JOB_TIMEOUT_MS, CodingJobs, type CodingPrProposal } from './coding-job-runner.ts';
+import { codingContextWindow } from './coding-route-window.ts';
 import { randomUUID } from 'node:crypto';
 import { GmailClient } from './gmail.ts';
 import { GmailTokenSource, readGmailCredentials } from './gmail-auth.ts';
@@ -104,10 +105,12 @@ import type { ReminderKind } from './reminder-time.ts';
 import { StoreWatch } from './store-watch.ts';
 import { StoreReminders } from './store-reminders.ts';
 import { failureTracker, FAILURES_FILE } from './failure-tracker.ts';
-import { AUTH_FAILURES_FILE, authFailures, type AuthFailures } from './auth-failures.ts';
+import { AUTH_FAILURES_FILE, authFailures, authFailureSummary, type AuthFailures } from './auth-failures.ts';
 import { StorePush } from './store-push.ts';
 import { StoreKajiOutbox } from './store-kaji-outbox.ts';
 import { StoreInbox, type BriefOptions } from './store-inbox.ts';
+import type { Surface, SurfaceAnswer } from '@voidbrain/bricks/contract';
+import { INBOX_SURFACES_SCHEMA, InboxSurfaces, inputSurface, type InboxAnswerResult } from './inbox-surfaces.ts';
 import { StoreSorties } from './store-sorties.ts';
 import { attackAlerts } from './attack-alerts.ts';
 export { REMINDER_KINDS, normalizeReminderKind, type ReminderKind } from './reminder-time.ts';
@@ -141,6 +144,9 @@ export interface InboxEntry {
   read_at?: string | null;
   kind: 'reminder' | 'brief' | 'approval' | 'alert' | 'alert_inbox';
   approval?: { id: string; expires: string; pending: boolean };
+  /** F-004-T11: the input surface of a question for the owner, and the owner's validated answer (null until then). */
+  surface?: Surface;
+  answer?: SurfaceAnswer | null;
 }
 export interface InboxPage {
   items: InboxEntry[];
@@ -202,6 +208,7 @@ export class Store {
   readonly watch: Watch;
   readonly memory: Memory;
   readonly deliveryChannels: DeliveryChannels;
+  private readonly inboxSurfaces: InboxSurfaces;
   private readonly alertLedger: StoreAlerts;
   readonly circuits: IncidentCircuitStore;
   private readonly fpv: FpvStoreSlice;
@@ -271,6 +278,15 @@ export class Store {
           )
           .run(randomUUID(), message, new Date().toISOString()),
       sessionLimits: this.sessionLimits,
+      // F-128-T04: every job is admitted against its route's window: config first, then the reported length.
+      contextWindow: (agent, model, signal) => {
+        const config = readConfig(home);
+        return codingContextWindow(agent, model, {
+          ...(config.codingContextWindows ? { configured: config.codingContextWindows } : {}),
+          ...(config.models.local ? { ollamaUrl: config.models.local.baseUrl } : {}),
+          signal,
+        });
+      },
       packageAllowlist: () => readConfig(home).codingPackages ?? [],
       // F-185-T04: the nervous process writes a queue job's end, never the supervisor.
       onJobEnd: (runId, state, reason, end) => this.queues().grants.endJob(runId, state, reason, new Date(), end),
@@ -392,8 +408,6 @@ export class Store {
       this.db.close();
       throw new Error('Migrated trust requires root-bound peer authentication.');
     }
-    this.usage = new UsageStore(this.db);
-    this.instrumentality = new InstrumentalityRuns(this.db);
     // B-126-T03: each start-up statement below commits on its own, and at synchronous=FULL each commit waits for the
     // disk; a loaded Windows runner took over 30 s for them. They are idempotent (IF NOT EXISTS) or their own
     // transaction (a migration), so a lost one reruns at the next start. NORMAL is safe only in WAL mode (outside it a
@@ -406,6 +420,10 @@ export class Store {
     const lowered = durability > 1 && wal;
     if (lowered) this.db.exec('PRAGMA synchronous=NORMAL');
     step('journal mode and core schema');
+    // B-288: these create their tables, so they come after the switch to WAL and the lowered durability: before it,
+    // each commit went through a rollback journal at FULL, and "first reads" stalled 30 s on a loaded Windows runner.
+    this.usage = new UsageStore(this.db);
+    this.instrumentality = new InstrumentalityRuns(this.db);
     this.db.exec(`PRAGMA busy_timeout=5000;
       CREATE TABLE IF NOT EXISTS reminders(id TEXT PRIMARY KEY, title TEXT NOT NULL, due TEXT NOT NULL, created TEXT NOT NULL, delivered TEXT, cancelled TEXT);
       CREATE TABLE IF NOT EXISTS reminder_times(reminder_id TEXT PRIMARY KEY REFERENCES reminders(id) ON DELETE CASCADE, kind TEXT NOT NULL DEFAULT 'at', "end" TEXT);
@@ -464,6 +482,9 @@ export class Store {
     this.db.exec(
       'CREATE TABLE IF NOT EXISTS approval_deliveries(approval_id TEXT PRIMARY KEY REFERENCES approvals(id),delivery_id TEXT NOT NULL UNIQUE REFERENCES deliveries(id))',
     );
+    // F-004-T11, additive: an inbox item's input surface and the owner's validated answer.
+    this.db.exec(INBOX_SURFACES_SCHEMA);
+    this.inboxSurfaces = new InboxSurfaces(this.db);
     // F-004-T05: Web push subscription storage and VAPID keypair
     this.db.exec(
       `CREATE TABLE IF NOT EXISTS push_subscriptions(endpoint TEXT PRIMARY KEY, p256dh TEXT NOT NULL, auth TEXT NOT NULL, created TEXT NOT NULL, user_agent TEXT);
@@ -608,6 +629,24 @@ export class Store {
   /** B-149: the owner read this inbox item in the app; the first read is kept. False for an unknown item. */
   inboxRead(id: string): boolean {
     return this.inboxController.markRead(id);
+  }
+  /**
+   * F-004-T11: a question for the owner in the inbox, with one of bricks' five input surfaces; delivered like a brief
+   * (its message is the text channels show). A surface that is not an input surface, or fails bricks' schema, is refused.
+   */
+  addInboxQuestion(message: string, surface: unknown, now = new Date()): { id: string; created: string } {
+    const checked = inputSurface(surface);
+    return transaction(this.db, () => {
+      const delivery = this.addBrief(message, now);
+      this.inboxSurfaces.attach(delivery.id, checked);
+      return { id: delivery.id, created: delivery.created };
+    });
+  }
+  /** F-004-T11: the owner's answer to an inbox question, checked against its surface; the first answer is kept. */
+  inboxAnswer(id: string, answer: unknown, now = new Date()): InboxAnswerResult {
+    if (typeof id !== 'string' || !/^[A-Za-z0-9_-]{1,64}$/.test(id))
+      return { ok: false, error: 'not-found', reason: 'Not found.' };
+    return transaction(this.db, () => this.inboxSurfaces.answer(id, answer, now));
   }
   /** Bounded dashboard facts; counts are SQL aggregates, never a downloaded full inbox. */
   dashboardHistory(since: string) {
@@ -1058,7 +1097,13 @@ export class Store {
   }
   doctor() {
     return {
-      ...(this.home ? { credentials: credentialAges(this.home) } : {}),
+      ...(this.home
+        ? {
+            credentials: credentialAges(this.home),
+            credentialFailures: authFailureSummary(join(this.home, AUTH_FAILURES_FILE)),
+          }
+        : {}),
+      ...this.coordinatorDoctor(),
       instrumentality: this.instrumentality.latest(),
       database: this.db.prepare('PRAGMA quick_check').get(),
       schema: this.db.prepare('PRAGMA user_version').get(),
@@ -1069,6 +1114,19 @@ export class Store {
       policy: { source: this.policySource, ...this.ledger.policy },
       promptSizes: new PromptSampleStore(this.db).summarizeLastDay(),
       ...(this.fpv.fleetError ? { fleet: { error: this.fpv.fleetError } } : {}),
+    };
+  }
+  /** F-188-T01: this base's coordinator epoch and fence and the newest epoch in the registry, where a state exists. */
+  private coordinatorDoctor() {
+    const state = readCoordinatorFencingState(this.db);
+    if (!state) return {};
+    return {
+      coordinator: {
+        epoch: state.coordinatorEpoch,
+        fence: state.coordinatorFence,
+        mode: state.replicationMode,
+        newestSeenEpoch: this.coordinatorIdentity().maxSeenCoordinatorEpoch ?? 0,
+      },
     };
   }
   /**
@@ -1244,11 +1302,14 @@ export class Store {
   /**
    * F-185-T04 (design item 10): at nervous start, before any job begins: a running EVA receipt whose runner is gone
    * becomes uncertain (its lock kept until `nerv eva reconcile`), then running queue jobs and approved grants are
-   * interrupted.
+   * interrupted. B-415: one transaction, so the step's table creation and recovery commit once: at the connection's
+   * own durability each commit waits for the disk, and 17 separate commits stalled a loaded Windows runner for 10 s.
    */
   recoverQueues(now = new Date()): void {
-    new EvaJobs(this.db).recover(this.ledger, now);
-    this.queues().grants.recover(now);
+    transaction(this.db, () => {
+      new EvaJobs(this.db).recover(this.ledger, now);
+      this.queues().grants.recover(now);
+    });
   }
   /** B-283-T02: the queues that ran, for the forecast's speed per queue. */
   queuesRan(): number {

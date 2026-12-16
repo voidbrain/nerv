@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
+  DASHBOARD_PARTS,
   healthGlance,
   keyed,
   mapStatus,
@@ -135,9 +136,22 @@ test('F-130-T01: structural equality for poll replies', () => {
 
 test('F-130-T01: the stream reader finds refresh events across chunks and bounds what it holds', () => {
   let r = readStream('', ': connected\n\nevent: ref');
-  assert.equal(r.refresh, false);
+  assert.deepEqual(r.parts, [], 'no refresh yet');
+  // B-300-T02: an older server sends `{}`: every part.
   r = readStream(r.pending, 'resh\ndata: {}\n\n: heartbeat\n\n');
-  assert.equal(r.refresh, true);
+  assert.deepEqual(r.parts, [...DASHBOARD_PARTS]);
   assert.equal(r.pending, '');
   assert.throws(() => readStream('', 'x'.repeat(STREAM_BOUND + 1)), /exceeds bound/);
+});
+
+test('B-300-T02: the stream reader unions the parts of every refresh in a chunk; anything unknown reads all', () => {
+  const event = (data: string) => `event: refresh\ndata: ${data}\n\n`;
+  assert.deepEqual(
+    readStream('', event('{"parts":["approvals"]}') + ': heartbeat\n\n' + event('{"parts":["history","approvals"]}'))
+      .parts,
+    ['approvals', 'history'],
+  );
+  for (const data of ['{"parts":["approvals","weather"]}', 'not json', '{"parts":"approvals"}', '[]', 'null'])
+    assert.deepEqual(readStream('', event(data)).parts, [...DASHBOARD_PARTS], data);
+  assert.deepEqual(readStream('', 'event: refresh\n\n').parts, [...DASHBOARD_PARTS], 'no data line');
 });
