@@ -1021,7 +1021,10 @@ try {
             },
             // F-121-T04: a part another base sends to slice here, when `prints.accept` names that base.
             admitPartTransfer: (from, bytes) => admitPartTransfer(home, live().prints?.accept ?? [], from, bytes),
-            onPartTransfer: async (from, body) => receivePartTransfer(home, live().prints?.accept ?? [], from, body),
+            onPartTransfer: async (from, body) =>
+              receivePartTransfer(home, live().prints?.accept ?? [], from, body, {
+                lanPrinter: Boolean(live().prints?.printer),
+              }),
             ...createPeerHandlers({
               base: config.base,
               getAoba: () => aoba,

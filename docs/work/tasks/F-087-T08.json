@@ -1,0 +1,47 @@
+{
+  "version": 1,
+  "parent": "F-087",
+  "resources": [
+    "AGENTS.md",
+    "docs/decisions/bambu-print-handoff.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "areas": [
+    "assistant-skills"
+  ],
+  "id": "F-087-T08",
+  "title": "Print agent: start a print over the LAN on the owner's command, on Tabgha",
+  "goal": "Print agent: start a print over the LAN on the owner's command, on Tabgha",
+  "status": "implemented",
+  "acceptance": [
+    "Owner 2026-12-16 in chat: \"dev mode yes\", \"should be all automated, so can print on command if printer on and set\", Generic TPU on the external spool. On Tabgha (NERV-02) the sliced .gcode.3mf is uploaded over the A1's LAN file service and started with the local MQTT print command, on the external spool with no AMS mapping; it refuses unless the printer reports idle and the job's material matches the loaded external filament; one print per command, no queueing and no retry that starts a second print; the trigger is the chat or CLI command plus the owner's approval card (Blue: the command is not itself the approval, because Misato reads it and the card shows the exact file, material and printer); tests against a fake printer (an MQTT and file-service double), and the test runner can never reach a real printer",
+    "2026-12-16, implemented: printer.start (Blue, effect physical, src/executors.ts) runs startLanPrint (src/printer-lan.ts). Config prints.printer {host: private IPv4, serial} on Tabgha; access code via nerv printer code into the private key store (seat-keys/printer-access-code). Before sending: the file must be a .gcode.3mf in Tabgha's prints-out, sliced for one filament whose type equals the card's material; MQTT pushall must report gcode_state IDLE, FINISH or FAILED and vt_tray.tray_type equal to that material. Then FTPS upload (implicit TLS 990, PASV port only, the data connection to the configured address, TLS session resumed) and one project_file (plate 1, use_ams false, md5), then up to 30 s watching for PREPARE/RUNNING; never resent. TLS to the configured address only, certificate CN must equal the serial; the default connection refuses under the test runner. The chat print reply carries lanPrint when the slicing base has prints.printer (the Kaji slice answer's lanPrinter) and the part is on the external spool; Misato proposes printer.start (kaji.run on NERV-02) instead of bambu.handoff. CLI: nerv act \"…\" printer.start '{\"gcode3mfPath\":…,\"material\":\"TPU\"}' takes the same card. Tests: test/printer-lan.test.ts (fake broker and FTPS double over in-memory streams; busy, wrong spool, wrong card material, outside prints-out, two filaments, wrong code, no confirmation sends once, gate join with the Blue card), test/print-transfer.test.ts (lanPrinter over the Kaji line). Assumed until F-087-T10 runs on the real A1: the certificate CN is the serial, file:///sdcard/<name> as the project_file URL, and the Bambu Studio preset file names"
+  ],
+  "dependsOn": [
+    "F-087-T06"
+  ],
+  "category": "code",
+  "effort": {
+    "size": "medium",
+    "estimate": "3 h agent",
+    "basis": "Estimated 2026-12-16 at agent speed: a minimal MQTT and FTPS client, the gate wiring and a fake printer. Not a measurement.",
+    "reviewed": "2026-12-16",
+    "agentHours": 3
+  },
+  "relates": [
+    {
+      "step": "F-087-T07",
+      "kind": "distinct",
+      "why": "F-087-T08 starts one print; F-087-T07 watches it and reports the end"
+    }
+  ]
+}

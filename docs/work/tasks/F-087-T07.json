@@ -6,10 +6,11 @@
   "goal": "Print agent: watch the A1's print over the local network and report when it ends or fails",
   "status": "planned",
   "acceptance": [
-    "Owner 2026-12-10 in chat: the print agent does \"both, dev mode later\". Only after the owner turns on Developer Mode (F-087-T06): Tabgha reads the A1's state on the local network (progress, layer, time left, errors), and NERV sends one inbox item when the print ends or fails, with the time and grams against the slice's estimate; nothing starts or stops a print by itself; tests against a fake printer"
+    "Owner 2026-12-10 in chat: the print agent does \"both, dev mode later\". Only after the owner turns on Developer Mode (F-087-T06): Tabgha reads the A1's state on the local network (progress, layer, time left, errors), and NERV sends one inbox item when the print ends or fails, with the time and grams against the slice's estimate; nothing starts or stops a print by itself; tests against a fake printer",
+    "2026-12-16: the owner chose Developer Mode (F-087-T06). Builds on F-087-T08's LAN connection (src/printer-lan.ts: TLS MQTT to the configured printer, the report topic): after a printer.start, the same watch reads the reports until the print ends or fails"
   ],
   "dependsOn": [
-    "F-087-T06"
+    "F-087-T08"
   ],
   "resources": [
     "AGENTS.md"

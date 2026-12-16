@@ -4,9 +4,10 @@
   "parent": "F-087",
   "title": "Owner: decide when to turn on the A1's Developer Mode",
   "goal": "Owner: decide when to turn on the A1's Developer Mode",
-  "status": "planned",
+  "status": "closed",
   "acceptance": [
-    "Owner 2026-12-10 in chat: the printer is a Bambu Lab A1 (\"the printer F-087 was built for\"), and the print agent does \"both, dev mode later\". Developer Mode lets NERV read the print's progress over the local network, but it turns off Bambu's cloud, Bambu Handy and Bambu Connect (docs/decisions/bambu-print-handoff.md, section 2); the owner decides when, or never; until then NERV only hands off"
+    "Owner 2026-12-10 in chat: the printer is a Bambu Lab A1 (\"the printer F-087 was built for\"), and the print agent does \"both, dev mode later\". Developer Mode lets NERV read the print's progress over the local network, but it turns off Bambu's cloud, Bambu Handy and Bambu Connect (docs/decisions/bambu-print-handoff.md, section 2); the owner decides when, or never; until then NERV only hands off",
+    "Owner 2026-12-16 in chat, answering this step: \"dev mode yes\"; \"should be all automated, so can print on command if printer on and set\"; material \"Generic TPU\" on the external spool (the AMS lite takes PLA only); first test model gps_o4_v2.stl; \"there is a cam too, later can use to monitor\". Decided: Developer Mode is used, and the Bambu Connect hand-off stays the path when the printer is not in it (docs/decisions/bambu-print-handoff.md, section 2). Turning it on stays an owner step: F-087-T10"
   ],
   "dependsOn": [
     "F-087-T04"
@@ -27,10 +28,10 @@
   "effort": {
     "size": "small",
     "estimate": "0.25 h agent",
-    "basis": "Estimated 2026-12-10 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-10",
+    "basis": "Estimated 2026-12-10 at agent speed. Not a measurement. Owner answered in chat 2026-12-16.",
+    "reviewed": "2026-12-16",
     "agentHours": 0,
-    "ownerHours": 0.25,
+    "ownerHours": 0,
     "ownerKind": "decision"
   },
   "category": "owner-check",
@@ -45,9 +46,9 @@
   ],
   "relates": [
     {
-      "step": "F-087-T07",
+      "step": "F-087-T08",
       "kind": "distinct",
-      "why": "the owner decides on Developer Mode; F-087-T07 is the agent building the watch once it is on"
+      "why": "the owner decided on Developer Mode; F-087-T08 starts prints over it"
     }
   ]
 }

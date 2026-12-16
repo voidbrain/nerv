@@ -27,6 +27,7 @@ import { parsePositionsRequest } from './workshop-positions.ts';
 import { parseReorderRequest } from './solution-order.ts';
 import { handOffToBambuConnect, readSlicerProfiles, type BambuConnectLauncher, type SlicerExecFn } from './slicer.ts';
 import { preparePrintPartFor, printPartByChat, sliceLibraryPart } from './print-job.ts';
+import { readPrinterAccessCode, startLanPrint, tlsPrinterConnect, type PrinterConnect } from './printer-lan.ts';
 import type { GmailClient } from './gmail.ts';
 import type { WeatherForecast } from './weather.ts';
 import { GMAIL_NOT_CONNECTED } from './gmail-auth.ts';
@@ -117,6 +118,8 @@ export interface ReminderBackend {
   /** F-191-T07: NERV's lander (Store builds it from config codingRepos; tests inject one). */
   lander?: import('./lander.ts').Lander;
   bambuLauncher?: BambuConnectLauncher;
+  /** F-087-T08: the connection to the LAN printer (tests inject a fake printer; the default refuses under them). */
+  printerConnect?: PrinterConnect;
   /** F-121-T02: the slicer process runner (tests pass a fake slicer). */
   slicerExec?: SlicerExecFn;
   /** F-089-T06: the browser driver on config.json's debugging port (tests inject one; the default refuses under them). */
@@ -278,6 +281,9 @@ export const builtinTools: Tool[] = [
   // F-087-T03: opening Bambu Connect on the owner's desktop. Owner decision 2026-11-24 (F-121): always the owner's
   // card (Blue), whatever Casper or the Scrolls say.
   { name: 'bambu.handoff', effect: 'write-external', owner: true },
+  // F-087-T08: starting a print moves a machine: always the owner's card (Blue). The owner's chat or CLI command is not
+  // the approval: Misato reads the command, and the card shows the exact file, material and printer to approve.
+  { name: 'printer.start', effect: 'physical', owner: true },
   // F-089-T06 (owner decision F-089-T05: A): one click on the allowed browser page is Orange, and every click waits for
   // the owner's approval card, whatever the Sync Ratio.
   { name: 'browser.click', effect: 'write-external', card: true, outside: true },
@@ -387,6 +393,7 @@ export const BUILTIN_TOOL_SUBJECTS: Readonly<Record<string, ToolSubject>> = {
   'coding.followup_job': 'agency',
   'coding.approve_pr': 'agency',
   'bambu.handoff': 'agency',
+  'printer.start': 'agency',
   'browser.click': 'browser',
   'github.update_branch': 'agency',
   'github.rerun_failed': 'agency',
@@ -662,7 +669,7 @@ const rawToolDocs: ToolDoc[] = [
     name: 'fleet.print',
     effect: 'write-local',
     about:
-      'Prints a drone\'s or drone model\'s printed part ("stampa i piedini di Smoke", "print the AOS feet"): resolves part, file, count and profile, slices it (on the slicing base when set) and replies with file, count, profile, time and grams; asks back (needsAnswer) when the drone, model or part is ambiguous or unknown; reports a missing file or an unreachable slicing base. When the result has handoff, propose bambu.handoff with exactly those arguments, or, when it also has handoffBase, kaji.run with that base, tool bambu.handoff and those arguments: Bambu Connect always waits for the owner\'s approval card.',
+      'Prints a drone\'s or drone model\'s printed part ("stampa i piedini di Smoke", "print the AOS feet"): resolves part, file, count and profile, slices it (on the slicing base when set) and replies with file, count, profile, time and grams; asks back (needsAnswer) when the drone, model or part is ambiguous or unknown; reports a missing file or an unreachable slicing base. When the result has handoff, propose bambu.handoff with exactly those arguments, or, when it also has handoffBase, kaji.run with that base, tool bambu.handoff and those arguments: Bambu Connect always waits for the owner\'s approval card. When the result has lanPrint, propose printer.start with exactly those arguments instead (kaji.run with handoffBase and tool printer.start when it has handoffBase): the printer starts only from the owner\'s approval card.',
     args: '{"phrase": the owner\'s Italian or English print request}',
   },
   {
@@ -798,6 +805,13 @@ const rawToolDocs: ToolDoc[] = [
     effect: 'write-external',
     about: "Opens a sliced .gcode.3mf in Bambu Connect after the owner's approval card; returns the owner checklist.",
     args: '{"gcode3mfPath": string, "profileName": string, "printTimeText"?: string, "filamentGrams"?: number, "printerName"?: string, "plateType"?: string, "nozzleSize"?: string, "amsMapping"?: string, "sourceFile"?: string, "repeats"?: integer}',
+  },
+  {
+    name: 'printer.start',
+    effect: 'physical',
+    about:
+      "Starts one print of a sliced .gcode.3mf on this base's LAN printer (Developer Mode), from the external spool, after the owner's approval card; refuses unless the printer runs no job and its external spool holds the plate's material. One print per approval, never retried.",
+    args: '{"gcode3mfPath": string, "material": string}',
   },
   {
     name: 'browser.click',
@@ -1031,6 +1045,8 @@ const LATE_EXECUTOR_MS: Readonly<Record<string, number>> = {
   'gmail.read': 60_000,
   'gmail.draft': 60_000,
   'gmail.send': 60_000,
+  // F-087-T08: the status read, the upload over the LAN and up to 30 s waiting for the printer to report the start.
+  'printer.start': 180_000,
 };
 export function lateExecutorMs(tool: string): number {
   return LATE_EXECUTOR_MS[tool] ?? 60_000;
@@ -1414,8 +1430,12 @@ function executeRaw(
       if (slicer && slicer !== config.base.id) {
         return preparePrintPartFor(backend.fleet, home, text(args, 'phrase'), slicer);
       }
-      return printPartByChat(backend.fleet, home, text(args, 'phrase'), (request, content) =>
-        sliceLibraryPart(home!, request, content, backend.slicerExec),
+      return printPartByChat(
+        backend.fleet,
+        home,
+        text(args, 'phrase'),
+        (request, content) => sliceLibraryPart(home!, request, content, backend.slicerExec),
+        Boolean(config?.prints?.printer),
       );
     }
     case 'batteries.due':
@@ -1885,6 +1905,19 @@ function executeRaw(
           ...(repeats !== undefined ? { repeats: repeats as number } : {}),
         },
         backend.bambuLauncher,
+      );
+    }
+    case 'printer.start': {
+      only(args, ['gcode3mfPath', 'material']);
+      const home = backend.home;
+      const printer = home ? readConfig(home).prints?.printer : undefined;
+      if (!home || !printer)
+        throw new Error('No LAN printer is set on this base (prints.printer): use bambu.handoff instead.');
+      const accessCode = readPrinterAccessCode(home);
+      if (!accessCode) throw new Error("The printer's LAN access code is not set: run nerv printer code on this base.");
+      return startLanPrint(
+        { home, gcode3mfPath: text(args, 'gcode3mfPath'), material: text(args, 'material') },
+        { config: printer, accessCode, connect: backend.printerConnect ?? tlsPrinterConnect(printer) },
       );
     }
     case 'browser.click': {
