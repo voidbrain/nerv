@@ -4,13 +4,14 @@
   "parent": "F-217",
   "title": "Panel-head chip shows the project filter and opens its toggles",
   "goal": "The project filter shows where it acts: a chip in the panel head that opens the same toggles",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Owner 2026-12-14 in chat: \"in graph page (and other) i cannot filter by project?\", then \"ok filter\": the active filter shows in the panel head as a chip, for example \"3 of 11 projects\", that opens the same toggles",
     "Still the one filter: F-169-T15 (owner 2026-12-09, \"replace\": \"the project toggles inside the search popover are the only project filter\") holds, now visible; the chip and the search popover's toggles read and write the same reposOff (web/src/live-index-search.ts, web/src/live-index-card.ts), no second state",
     "Uses 🧱 Bricks:F-061-T01's bx-filter-chip once a Bricks release ships it; shows on every Workshop view the filter acts on (Graph, Tree, Kanban, Treemap, List, River, Timeline, Backlog), unlike the search box, which shows on its own tabs only (F-169-T08)",
     "A browser test across the chip and the search popover: turning a project off in either updates both and the view; committed failing first; Italian and English; axe; STYLE-GUIDE tokens only",
-    "Estimate: 2 h agent (wiring 1 h, browser test 0.75 h, style guide 0.25 h); Bricks adoption is its own release step"
+    "Estimate: 2 h agent (wiring 1 h, browser test 0.75 h, style guide 0.25 h); Bricks adoption is its own release step",
+    "2026-12-16 (Queue QA6, branch queue/qa6-1216): implemented. bx-filter-chip (🧱 Bricks 0.34.0, pinned) in the panel head after the view tabs on the Steps tab, so on every Steps view (Graph, Tree, Kanban, Treemap, List, River, Timeline, Backlog); it reads and writes the card's one reposOff, which the search popover's toggles share (no second state); words liProjectsNoun, liProjectsOf, liProjectsAll, liProjectsReset in Italian and English; the Bricks tokens mapped to the workspace's. Browser test test/workshop-project-chip.browser.mjs committed failing first: a project off in the chip leaves the view and shows off in the popover, on again in the popover resets the chip; axe with the chip open; en and it. STYLE-GUIDE: Project chip. Screenshot with invented data checked; no approved mock is named"
   ],
   "dependsOn": [
     "bricks:F-061-T01"
@@ -55,6 +56,10 @@
     {
       "pr": 1621,
       "note": "recorded"
+    },
+    {
+      "pr": 1825,
+      "note": "Queue QA6 2026-12-16"
     }
   ],
   "areas": [
