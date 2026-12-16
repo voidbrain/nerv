@@ -4,13 +4,14 @@
   "parent": "F-164",
   "title": "A button hides and shows the whole side column",
   "goal": "Room for the steps when wanted",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Owner 2026-12-05 in chat: \"anyway, left panel hide show btn?\"",
     "One button at the top of the side column hides it, and the steps view takes the width; the same button (in place) brings it back; remembered on this device; aria-expanded and a name; Italian and English",
     "The Timeline view (F-170-T02) uses the same hidden state",
     "Bricks first for the button; axe; tests committed failing first",
-    "2026-12-06, kept implemented (verify sweep): its browser test is not in the CI browser suite (evals/suite.json; B-221-T02), so the UI check ran only locally"
+    "2026-12-06, kept implemented (verify sweep): its browser test is not in the CI browser suite (evals/suite.json; B-221-T02), so the UI check ran only locally",
+    "2026-12-16, closed (closing sweep, lane SWEEP-NERV): #1104 merged, CI green on the first attempt (flake history read 2026-12-16); its tests on main run in CI: test/workshop-side-toggle.browser.mjs"
   ],
   "dependsOn": [],
   "resources": [
@@ -42,7 +43,7 @@
     "estimate": "1 h agent",
     "basis": "Estimated 2026-12-05 at agent speed. Not a measurement.",
     "reviewed": "2026-12-05",
-    "agentHours": 1,
+    "agentHours": 0,
     "baselineAgentHours": 1,
     "estimateAgentHours": 1
   },

@@ -16,6 +16,7 @@ import { forecastPlan } from '../../src/forecast-plan.ts';
 import type { CodingJobSummary } from '../../src/coding-job-output.ts';
 import type { WorkGraphGoal, WorkGraphNode } from '../../src/live-index.ts';
 import type { NightPlan } from '../../src/night-queue.ts';
+import type { QueueControlState } from '../../src/queue-runs.ts';
 import type { UsageProvider, UsageView } from '../../src/usage-allowance.ts';
 import { Session } from './session.ts';
 
@@ -60,6 +61,8 @@ export class ForecastStore {
    * sets them when it reads the job list. None: every landed step counts for Claude.
    */
   readonly jobs = signal<readonly CodingJobSummary[]>([]);
+  /** F-185-T24: each queue's stored Pause or Stop (F-164-T93, /api/queues/controls); none until read. */
+  readonly controls = signal<readonly QueueControlState[]>([]);
 
   constructor() {
     void this.load();
@@ -81,6 +84,12 @@ export class ForecastStore {
       })
       .catch(() => this.landingHours.set(null));
     void this.loadNights();
+    void this.session
+      .request('queues/controls')
+      .then((r) => this.controls.set((r as { controls: QueueControlState[] }).controls))
+      .catch(() => {
+        /* not read: no queue is drawn paused or stopped */
+      });
     void this.session
       .request('usage')
       .then((r) => {
@@ -157,9 +166,19 @@ export class ForecastStore {
         landingRepos: this.landingRepos(),
         usage: this.usage(),
         jobs: this.jobs(),
+        controls: this.controls(),
       },
       now,
     );
+  }
+
+  /** F-185-T24: Pause, Stop or Resume a queue through its one stored control (F-164-T93); the controls after it. */
+  async control(queue: number, action: 'pause' | 'stop' | 'resume'): Promise<void> {
+    const r = (await this.session.request('queues/controls', {
+      method: 'POST',
+      body: JSON.stringify({ queue, action }),
+    })) as { controls: QueueControlState[] };
+    this.controls.set(r.controls);
   }
 
   keep(next: Partial<ForecastSettings>): void {

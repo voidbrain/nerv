@@ -4,7 +4,7 @@
   "parent": "B-314",
   "title": "Rename Now to Pinned (Fissati) everywhere; the Pinned row starts at its steps' real forecast start",
   "goal": "Rename Now to Pinned (Fissati) everywhere; the Pinned row starts at its steps' real forecast start",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Owner 2026-12-11 in chat: \"now cant be in the future. now is now. doing now. otherwise is not now.\", then \"you dont put in a now bar / section a task that will start in 4 hours. that is faking\"; told that Now is the pin list (F-164-T25, a name from Claude's option B the owner okayed as a whole, never chosen by name), the owner chose: \"rename. pinned, priority bucket, choose something\": Claude chose Pinned",
     "Every user-facing word that names the pin list or the action reads Pinned / Fissati, in every page and the task panel (details): web/src/i18n.ts wgNow (Pinned / Fissati), wgNowWhat, wgNowEmpty (Nothing pinned / Niente di fissato), wgArrangeWhat and the arrange help, wgArrangeLane, wgNowLine (— above: Pinned —), wgNowRemoveDone, wgPinNow (Pin / Fissa, not \"Pin to Now\" / \"Fissa in Ora\"), wgUnpin (Unpin / Togli dai fissati, not \"Togli da Ora\"), tlNow (the Timeline's row); the card menu (F-164-T99), the move buttons (F-164-T41), tooltips, aria labels and screen-reader lines; Misato's words when she names the list; docs/STYLE-GUIDE.md and the Workshop guide. Dated decisions and archives keep their words",
@@ -13,7 +13,8 @@
     "The Timeline's Pinned row starts at its first step's real forecast start; nothing is drawn earlier than it starts",
     "Browser tests that assert the old words change deliberately, named in the PR; en and it; docs/STYLE-GUIDE.md and the Workshop guide use the new name",
     "2026-12-14 (area 8 agent): renamed in web/src/i18n.ts (en and it: wgNow, wgNowEmpty, wgArrangeWhat, wgArrangeHint, wgArrangeLane, wgNowRemoveDone, wgNowLine, wgPinNow Pin / Fissa, wgUnpin Unpin / Togli dai fissati, tlNow, ffPins), docs/STYLE-GUIDE.md and docs/design/ui-families.md; test/pinned-words.test.ts committed failing first; browser tests changed deliberately for the new words: workshop-card-menu, workshop-move, workshop-side-folds, workshop-fastest-order. The Timeline's Pinned row already started at its steps' real forecast start (B-282): test/forecast.test.ts now guards it for a pinned step waiting on an unpinned one. Kept: the coordinator reorder job's PR title \"Reorder solution positions and Now pins\" (a cross-repo title, not a NERV page; tests and the Coordinator fixture use it) and the stored field `now`; the model-facing description of the positions PR tool in src/executors.ts (\"the Now pins\"): changing it rebuilds the nerv-planner Gauntlet pack and makes its cases pending again (test/gauntlet-planner.test.mjs), so it waits for the next planner pack rebuild; Misato names the list from the page words. No Workshop guide exists under docs/guides",
-    "2026-12-15 (Queue RED, #1713): merged main (docs/STYLE-GUIDE.md: the Pinned wording kept, main's new Queues line added); browser-extended's group F budget is fixed on main by #1701."
+    "2026-12-15 (Queue RED, #1713): merged main (docs/STYLE-GUIDE.md: the Pinned wording kept, main's new Queues line added); browser-extended's group F budget is fixed on main by #1701.",
+    "2026-12-16, closed (closing sweep, lane SWEEP-NERV): #1720 merged, CI green on the first attempt (flake history read 2026-12-16); its tests on main run in CI: test/forecast.test.ts, test/workshop-card-menu.browser.mjs, test/workshop-fastest-order.browser.mjs and 3 more"
   ],
   "dependsOn": [],
   "resources": [
@@ -34,7 +35,7 @@
     "estimate": "2 h agent",
     "basis": "Estimated 2026-12-10 at agent speed. Not a measurement.",
     "reviewed": "2026-12-10",
-    "agentHours": 2
+    "agentHours": 0
   },
   "category": "code",
   "prs": [

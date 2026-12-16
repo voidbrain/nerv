@@ -3,6 +3,11 @@
 // bx-menu at the button: a queue running now offers Stack or Unstack (what the head's Stack does) and Ask Misato (what
 // the Run block's link does); a queue set for later offers Remove, which takes its run out of the saved runs, so its
 // dashed head and its Run block row go. On the mock suite's live-shaped fixture (test/fixtures/river-mock.mjs).
+// F-185-T24 (expectations changed on purpose, the menu grew): a queue + Queue added offers Change model… (a 🧱 Bricks
+// bx-dialog with its runner's models), a queue running now Pause or Resume, the last queue still running Stop, and a
+// queue set for later Change model… and Remove. Reworked onto F-164-T93 (expectation changed on purpose, owner
+// 2026-12-16 "1800 lowers"): Pause, Resume and Stop set the queue's one stored control (/api/queues/controls); a stopped
+// queue keeps its head, offering Resume, and the forecast counts one queue fewer.
 // Italian and English; axe clean with the menu open. In Chrome (run `npm run build` first). Neutral invented data.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -16,17 +21,27 @@ const CLOCK = pinClock();
 const WORDS = {
   en: {
     more: 'Actions for Queue A',
-    running: ['Unstack', 'Ask Misato'],
-    folded: ['Stack', 'Ask Misato'],
-    later: ['Remove'],
+    running: ['Unstack', 'Change model…', 'Pause', 'Ask Misato'],
+    folded: ['Stack', 'Change model…', 'Pause', 'Ask Misato'],
+    last: ['Unstack', 'Change model…', 'Pause', 'Stop', 'Ask Misato'],
+    lastPaused: ['Unstack', 'Change model…', 'Resume', 'Stop', 'Ask Misato'],
+    stopped: ['Unstack', 'Change model…', 'Resume', 'Ask Misato'],
+    later: ['Change model…', 'Remove'],
     laterRow: /^Start 1 agent at /,
+    model: 'Model',
+    save: 'Save',
   },
   it: {
     more: 'Azioni per Coda A',
-    running: ['Non impilare', 'Chiedi a Misato'],
-    folded: ['Impila', 'Chiedi a Misato'],
-    later: ['Rimuovi'],
+    running: ['Non impilare', 'Cambia modello…', 'Metti in pausa', 'Chiedi a Misato'],
+    folded: ['Impila', 'Cambia modello…', 'Metti in pausa', 'Chiedi a Misato'],
+    last: ['Non impilare', 'Cambia modello…', 'Metti in pausa', 'Ferma', 'Chiedi a Misato'],
+    lastPaused: ['Non impilare', 'Cambia modello…', 'Riprendi', 'Ferma', 'Chiedi a Misato'],
+    stopped: ['Non impilare', 'Cambia modello…', 'Riprendi', 'Chiedi a Misato'],
+    later: ['Cambia modello…', 'Rimuovi'],
     laterRow: /^Avvia 1 agente alle /,
+    model: 'Modello',
+    save: 'Salva',
   },
 };
 
@@ -67,21 +82,75 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         await until(`document.querySelectorAll('[data-testid="rv-queue-menu"] [role="menuitem"]').length > 0`, 5000);
         assert.deepEqual(await evaluate(items), w.folded);
         // Ask Misato opens the Workshop's chat, as the Run block's link does.
-        await evaluate(choose(w.folded[1]));
+        await evaluate(choose(w.folded[3]));
         await until(`!!document.querySelector('nerv-workshop-chat .bx-chat-panel')`, 5000);
         await evaluate(`document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))`);
 
+        // F-185-T24: the last queue running now, Queue B (antigravity), pauses and resumes, and offers Stop.
+        const menuOf = async (/** @type {number} */ i) => {
+          await evaluate(`${more(i)}.click()`);
+          await until(`document.querySelectorAll('[data-testid="rv-queue-menu"] [role="menuitem"]').length > 0`, 5000);
+          return evaluate(items);
+        };
+        assert.deepEqual(await menuOf(1), w.last);
+        await evaluate(choose(w.last[2]));
+        await until(`!document.querySelector('[data-testid="rv-queue-menu"] [role="menuitem"]')`, 5000);
+        assert.deepEqual(await fixture.controls(), [{ queue: 2, control: 'paused' }]);
+        assert.deepEqual(await menuOf(1), w.lastPaused);
+        await evaluate(choose(w.lastPaused[2]));
+        await until(`!document.querySelector('[data-testid="rv-queue-menu"] [role="menuitem"]')`, 5000);
+        assert.deepEqual(await menuOf(1), w.last);
+        // Change model… opens a dialog with the runner's models; saved, the Run block names the new model.
+        await evaluate(choose(w.last[1]));
+        await until(`!!document.querySelector('[data-testid="rv-model-select"] select')`, 5000);
+        assert.deepEqual(
+          await evaluate(
+            `[...document.querySelector('[data-testid="rv-model-select"] select').options].map((o) => o.value)`,
+          ),
+          ['default', 'gemini-4-hydrogen-medium', 'gemini-4-neon-medium', 'gemini-4-carbon-high'],
+        );
+        await evaluate(AXE_SOURCE);
+        assert.deepEqual(await evaluate(axeRun('[data-testid="rv-model-dialog"]')), { violations: [], undecided: [] });
+        await evaluate(
+          `(() => { const s = document.querySelector('[data-testid="rv-model-select"] select'); s.value = 'gemini-4-neon-medium'; s.dispatchEvent(new Event('change', { bubbles: true })); })()`,
+        );
+        await evaluate(`document.querySelector('[data-testid="rv-model-save"] button').click()`);
+        await until(`!document.querySelector('[data-testid="rv-model-select"]')`, 5000);
+        await until(
+          `[...document.querySelectorAll('[data-testid="rv-run-agent"]')].some((r) => r.textContent.includes('gemini-4-neon-medium'))`,
+          5000,
+        );
+
         // The queue set for later: Remove takes its run out; its dashed head and its Run block row go.
         assert.equal(await evaluate(`${river}.querySelectorAll('.bx-rv-head[data-later]').length`), 1);
-        await evaluate(`${more(2)}.click()`);
-        await until(`document.querySelectorAll('[data-testid="rv-queue-menu"] [role="menuitem"]').length > 0`, 5000);
-        assert.deepEqual(await evaluate(items), w.later);
-        await evaluate(choose(w.later[0]));
+        assert.deepEqual(await menuOf(2), w.later);
+        await evaluate(choose(w.later[1]));
         await until(`${river}.querySelectorAll('.bx-rv-head[data-later]').length === 0`, 5000);
         const rows = await evaluate(
           `[...document.querySelectorAll('[data-testid="rv-run-row"] summary')].map((s) => s.textContent.trim())`,
         );
         assert.ok(!rows.some((/** @type {string} */ r) => w.laterRow.test(r)), JSON.stringify(rows));
+
+        // The menu closes before its POST lands: wait for the stored controls, up to 5 s.
+        const settled = async (/** @type {unknown} */ want) => {
+          for (let i = 0; i < 50; i++) {
+            const now = await fixture.controls();
+            if (JSON.stringify(now) === JSON.stringify(want)) return now;
+            await new Promise((r) => setTimeout(r, 100));
+          }
+          return fixture.controls();
+        };
+        // Stop on the last queue still running: its stored control is stopped, its head stays and offers Resume.
+        assert.deepEqual(await fixture.controls(), []);
+        await menuOf(1);
+        await evaluate(choose(w.last[3]));
+        await until(`!document.querySelector('[data-testid="rv-queue-menu"] [role="menuitem"]')`, 5000);
+        assert.deepEqual(await settled([{ queue: 2, control: 'stopped' }]), [{ queue: 2, control: 'stopped' }]);
+        assert.equal(await evaluate(`${river}.querySelectorAll('.bx-rv-head .bx-rv-more').length`), 2);
+        assert.deepEqual(await menuOf(1), w.stopped);
+        await evaluate(choose(w.stopped[2]));
+        await until(`!document.querySelector('[data-testid="rv-queue-menu"] [role="menuitem"]')`, 5000);
+        assert.deepEqual(await settled([]), []);
       });
     } finally {
       fixture.close();

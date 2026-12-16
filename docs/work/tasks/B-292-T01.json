@@ -4,10 +4,11 @@
   "parent": "B-292",
   "title": "One-line Fix-in and actions, theme-coloured buttons, weighted Missing and Evidence",
   "goal": "One-line Fix-in and actions, theme-coloured buttons, weighted Missing and Evidence",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "B-292-T01: Fix-in and the three actions keep one line each (no break inside a label; the actions wrap as whole buttons at phone width); the buttons take the theme's button tokens in every theme, mode and accent (Simple Dark Orange checked); Missing and Evidence read with weight (Missing as the row's title, Evidence as muted body); a browser test committed failing first; screenshots before and after. B-292-T02: the evidence's links collapse to one link button per row (a menu or the row panel lists them), axe clean, Italian and English",
-    "2026-12-14, kept implemented (closing sweep): acceptance names an owner, visual, device or live check: phone, screenshot; CI needed a rerun or had a failed run on #1432 (flake history, not proof)"
+    "2026-12-14, kept implemented (closing sweep): acceptance names an owner, visual, device or live check: phone, screenshot; CI needed a rerun or had a failed run on #1432 (flake history, not proof)",
+    "2026-12-16, closed (closing sweep, lane SWEEP-NERV): #1432's first attempt failed only because native-macos was cancelled (run 48578490585, no test failed); rerun green; its browser test runs in CI (evals/suite.json)"
   ],
   "dependsOn": [],
   "resources": [
@@ -28,7 +29,7 @@
     "estimate": "1.5 h agent",
     "basis": "Estimated 2026-12-09 at agent speed. Not a measurement.",
     "reviewed": "2026-12-09",
-    "agentHours": 1.5
+    "agentHours": 0
   },
   "category": "code",
   "prs": [

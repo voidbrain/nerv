@@ -81,6 +81,12 @@ export async function riverMock({ language, clock, past }) {
   const at = (/** @type {number} */ min) => new Date(Date.now() - min * 60_000).toISOString();
   Object.assign(store, {
     ...(past ? { queuePast: () => past(Date.now()) } : {}),
+    // F-164-T93: each queue's one stored control, as the service's supervisor keeps it (no supervisor runs here).
+    queueControls: () => store.queues().controls(),
+    queueControl: async (/** @type {number} */ queue, /** @type {'pause' | 'stop' | 'resume'} */ action) => {
+      store.queues().setControl(queue, action === 'resume' ? null : action === 'pause' ? 'paused' : 'stopped');
+      return store.queues().controls();
+    },
     liveIndexGraph: () => ({ state: 'ready', screen: 'http://127.0.0.1/', snapshot, unknown, graph }),
     landingZone: async () => ({
       state: 'ready',
@@ -137,6 +143,13 @@ export async function riverMock({ language, clock, past }) {
       await until(`document.documentElement.lang === '${language}'`, 10000);
       await evaluate(`document.querySelector('[data-testid="wg-view-river"] button').click()`);
       await until(`!!document.querySelector('[data-testid="wg-river"] bx-river bx-batch-band')`, 10000);
+    },
+    /** F-164-T93: the queues' stored controls, without their times. */
+    controls() {
+      return store
+        .queues()
+        .controls()
+        .map(({ queue, control }) => ({ queue, control }));
     },
     close() {
       server.close();

@@ -4,10 +4,11 @@
   "parent": "B-276",
   "title": "The orchestration endpoint test waits on an injected clock, not real time",
   "goal": "The orchestration endpoint test waits on an injected clock, not real time",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "B-276-T01: a failing test first that shows the dependence on wall-clock time (a slowed fixture clock or a delayed endpoint); the test waits on an injected clock or an event instead of real milliseconds, so a slow host cannot fail it; the budget logic keeps its own test",
-    "2026-12-15, implemented on branch queue/nci-flaky-tests (PR opened later by the coordinator): cause named: the success step's 2000 ms waitBudgetMs raced the Mac's real connect time (over 2 s on the loaded Windows runner); test/orchestration-selection.test.ts now brings the Mac online after 2.1 s (committed failing first: 'expired after waiting 2000 ms') and the wait ends on the connect event under a 30 s ceiling; the expiry keeps its own 80 ms check (step 1). Local: the file passes 8/8; CI evidence pending."
+    "2026-12-15, implemented on branch queue/nci-flaky-tests (PR opened later by the coordinator): cause named: the success step's 2000 ms waitBudgetMs raced the Mac's real connect time (over 2 s on the loaded Windows runner); test/orchestration-selection.test.ts now brings the Mac online after 2.1 s (committed failing first: 'expired after waiting 2000 ms') and the wait ends on the connect event under a 30 s ceiling; the expiry keeps its own 80 ms check (step 1). Local: the file passes 8/8; CI evidence pending.",
+    "2026-12-16, closed (closing sweep, lane SWEEP-NERV): #1742 merged, CI green on the first attempt (flake history read 2026-12-16); its tests on main run in CI: test/orchestration-selection.test.ts"
   ],
   "dependsOn": [],
   "resources": [
@@ -28,7 +29,7 @@
     "estimate": "1 h agent",
     "basis": "Estimated 2026-12-08 at agent speed. Not a measurement.",
     "reviewed": "2026-12-08",
-    "agentHours": 1
+    "agentHours": 0
   },
   "category": "code",
   "prs": [

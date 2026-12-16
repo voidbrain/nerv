@@ -68,12 +68,21 @@ import { AssignMenu } from './assign-menu.ts';
 import { PlanColumn } from './plan-column.ts';
 import { PositionsDraft } from './positions-draft.ts';
 import { ChatOpen } from './chat-open.ts';
-import { QueueMenu, type QueueAction } from './queue-menu.ts';
+import { QueueMenu, type QueueChoice } from './queue-menu.ts';
 import { QueueForm } from './queue-form.ts';
 import { RunBlock } from './run-block.ts';
 import { RiverTools } from './river-tools.ts';
 import { WorkshopViewsStore } from './workshop-views.ts';
-import { batchRunner, laterRuns, queueLetter, removeLaterRun, runLine, runRows } from '../../src/queue-runs.ts';
+import {
+  batchRunner,
+  changeQueueModel,
+  laterRuns,
+  queueControls,
+  queueLetter,
+  removeLaterRun,
+  runLine,
+  runRows,
+} from '../../src/queue-runs.ts';
 import { ownerFace, ownerKindWord } from '../../src/owner-kind.ts';
 import { prWaitText, type PrWait } from '../../src/queues.ts';
 
@@ -885,7 +894,7 @@ export class RiverView {
     const t = this.t();
     const lang = this.lang.lang() === 'it' ? 'it' : 'en';
     return runLine(
-      runRows({ ...this.store.saved(), queues: this.settings().queues }, this.now),
+      runRows({ ...this.store.saved(), queues: this.lanes() }, this.now),
       {
         now: t.rvRunNow,
         nowOne: t.rvRunNowOne,
@@ -942,6 +951,11 @@ export class RiverView {
   /** F-170-T34: the Timeline's forecast plan: its measured speed, saved settings and provider allowances. */
   private readonly forecastPlan = computed(() => this.store.plan(this.nodes(), this.now));
   protected readonly settings = computed(() => this.forecastPlan().settings);
+  /**
+   * F-185-T24: the queues in parallel the river draws, a stopped one included (its head offers Resume); the forecast's
+   * count (`settings().queues`) leaves the stopped ones out (owner 2026-12-16, "1800 lowers").
+   */
+  private readonly lanes = computed(() => this.store.saved().queues ?? 1);
   protected readonly forecast = computed(() =>
     forecast(this.nodes(), this.settings(), this.forecastPlan().speed, this.now),
   );
@@ -1011,7 +1025,7 @@ export class RiverView {
    */
   private readonly runners = computed(() => {
     const set = new Map(
-      runRows({ ...this.store.saved(), queues: this.settings().queues + this.extra() }, this.now)
+      runRows({ ...this.store.saved(), queues: this.lanes() + this.extra() }, this.now)
         .flatMap((r) => r.agents)
         .flatMap((a) => (a.run ? [[a.queue, a.run.runner as string] as const] : [])),
     );
@@ -1026,7 +1040,7 @@ export class RiverView {
     return set;
   });
   /** The queues the river draws: the queues in parallel, and the agents a what-if adds now (F-181-T21). */
-  protected readonly queueNames = computed(() => this.namesFor(this.settings().queues + this.extra()));
+  protected readonly queueNames = computed(() => this.namesFor(this.lanes() + this.extra()));
   /** F-185-T10: the queues, then those set for a later time, their heads dashed with when they start. */
   protected readonly riverQueues = computed(() => this.riverQueuesFor(this.queueNames()));
   private riverQueuesFor(names: readonly string[]): (string | RiverQueue)[] {
@@ -1038,7 +1052,11 @@ export class RiverView {
       }),
       ...laterRuns(this.store.saved(), this.now).map((r, i) => ({
         name: this.queueName(names.length + i + 1),
-        start: this.t().qfStarts.replace('{when}', this.when(r.start as number)),
+        // F-185-T26: the steps the owner named for it, before it starts.
+        start: [
+          this.t().qfStarts.replace('{when}', this.when(r.start as number)),
+          ...(r.steps ? [this.t().rvRunFirst.replace('{steps}', r.steps.join(', '))] : []),
+        ].join(' · '),
       })),
     ];
   }
@@ -1120,7 +1138,7 @@ export class RiverView {
    * F-181-T31: the store's finished batches in the past, each under the landed train that carried its PRs (🧱 Bricks
    * RiverBatch train), labelled with its store number ("A·12"), one tick per step; one in no train stays in the past.
    */
-  private readonly pastList = computed(() => riverPast(this.pastKept(), this.landing(), this.settings().queues));
+  private readonly pastList = computed(() => riverPast(this.pastKept(), this.landing(), this.lanes()));
   /**
    * F-185-T19: the links between a skipped step and the next batch of its queue that took it, among the past and
    * running batches the River draws (🧱 Bricks:F-033-T14).
@@ -1210,7 +1228,7 @@ export class RiverView {
   private readonly runEnds = computed(
     () =>
       new Map(
-        runRows({ ...this.store.saved(), queues: this.settings().queues }, this.now)
+        runRows({ ...this.store.saved(), queues: this.lanes() }, this.now)
           .flatMap((r) => r.agents)
           .flatMap((a) => (a.run?.until && 'at' in a.run.until ? [[a.queue, a.run.until.at] as const] : [])),
       ),
@@ -1361,16 +1379,41 @@ export class RiverView {
   private readonly chat = inject(ChatOpen);
   protected openQueueMenu(name: string, x: number, y: number): void {
     const later = !this.queueNames().includes(name);
-    this.queueMenu()?.openAt(name, later ? 'later' : this.shownNames().includes(name) ? 'stacked' : 'folded', x, y);
+    const queue = this.queueNumber(name);
+    const settings = this.runSettings();
+    const preview = !later && queue > settings.queues;
+    const model =
+      runRows(settings, this.now)
+        .flatMap((r) => r.agents)
+        .find((a) => a.queue === queue)?.run?.model ?? 'default';
+    this.queueMenu()?.openAt(
+      name,
+      later ? 'later' : this.shownNames().includes(name) ? 'stacked' : 'folded',
+      x,
+      y,
+      preview ? null : queueControls(settings, queue, this.now, this.store.controls()),
+      model,
+    );
   }
-  protected queueAction({ queue, action }: { queue: string; action: QueueAction }): void {
+  /**
+   * F-185-T24: a queue's number from its head's name: the queues in parallel (a what-if's preview queues after them),
+   * then those set for later, numbered as if no preview were drawn.
+   */
+  private queueNumber(name: string): number {
+    const i = this.riverQueues().findIndex((q) => (typeof q === 'string' ? q : q.name) === name);
+    return i < this.queueNames().length ? i + 1 : i + 1 - this.extra();
+  }
+  /** The saved settings with the queues in parallel the river draws (a what-if's extra agents left out). */
+  private runSettings() {
+    return { ...this.store.saved(), queues: this.lanes() };
+  }
+  protected queueAction({ queue, action, model }: QueueChoice): void {
+    const n = this.queueNumber(queue);
     if (action === 'stack') this.stackToggle(queue);
     else if (action === 'ask') this.chat.open.set(true);
-    else {
-      const index = this.riverQueues().findIndex((q) => (typeof q === 'string' ? q : q.name) === queue);
-      const later = index - this.queueNames().length;
-      if (later >= 0) this.store.keep(removeLaterRun(this.store.saved(), this.now, later));
-    }
+    else if (action === 'model') this.store.keep(changeQueueModel(this.runSettings(), n, model!, this.now));
+    else if (action === 'remove') this.store.keep(removeLaterRun(this.store.saved(), this.now, n - this.lanes() - 1));
+    else void this.store.control(n, action);
   }
   protected showAll(on: boolean): void {
     this.keepFolds(on ? [] : this.queueNames().map((_, i) => i + 1));
@@ -1577,7 +1620,7 @@ export class RiverView {
         ? [`${milestone.get(first.id)}, ${t.rvWhatIfWas.replace('{day}', day(first.was))}`]
         : []),
     ].join(' · ');
-    const base = this.namesFor(this.settings().queues);
+    const base = this.namesFor(this.lanes());
     const basePool = this.toPool(this.poolPlan());
     return {
       changes,
@@ -1598,7 +1641,7 @@ export class RiverView {
   });
   /** F-181-T21: Apply: the what-if's queues become Queues in parallel, the Timeline's one setting. */
   protected applyWhatIf(): void {
-    const queues = this.settings().queues + this.extra();
+    const queues = this.lanes() + this.extra();
     this.discardWhatIf();
     this.store.keep({ ...this.store.saved(), queues });
   }

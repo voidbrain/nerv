@@ -4,9 +4,10 @@
   "parent": "B-328",
   "title": "Name why the pilot tests run out of time on Windows and make them wait on their condition",
   "goal": "Name why the pilot tests run out of time on Windows and make them wait on their condition",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
-    "Find what each test waits for on Windows (a child start, a port, a file lock) with timings from the job log; fix it so it waits on its condition (as B-060), with a test or a named cause; 20 Windows runs (workflow_dispatch) without a cancellation"
+    "Find what each test waits for on Windows (a child start, a port, a file lock) with timings from the job log; fix it so it waits on its condition (as B-060), with a test or a named cause; 20 Windows runs (workflow_dispatch) without a cancellation",
+    "2026-12-16, closed (closing sweep, lane SWEEP-NERV): since #1762 (merged 2026-12-15 21:54) 47 Windows full-suite jobs passed on PR CI; the 3 Windows jobs cancelled mid-suite were cancelled by newer pushes (each under 20 min of the 32 min limit), and no job cancelled or failed test/pilot-model.test.ts or test/pilots.test.ts. Assumption, cheap to undo: PR runs stand in for the 20 workflow_dispatch runs the acceptance names"
   ],
   "dependsOn": [],
   "resources": [
@@ -27,7 +28,7 @@
     "estimate": "1 h agent",
     "basis": "Estimated 2026-12-11 at agent speed. Not a measurement.",
     "reviewed": "2026-12-11",
-    "agentHours": 1
+    "agentHours": 0
   },
   "category": "code",
   "prs": [

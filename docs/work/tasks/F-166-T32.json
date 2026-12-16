@@ -4,7 +4,7 @@
   "parent": "F-166",
   "title": "Procedures explained: each with what it checks, its last result and links to its guide and report, for every project and the whole solution",
   "goal": "Procedures explained: each with what it checks, its last result and links to its guide and report, for every project and the whole solution",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Owner 2026-12-10 in chat on the Summary tab: \"Projects compared procedures ... has explanation for each procedure and link to doc/result. would add for Whole solution too\"",
     "Each procedure column (audit, maintenance, reviews …) gets a one-line explanation (from its guide's first sentence, read from the project), its last date and result, a link to its guide and one to its latest report; the Whole solution row shows the coordinator's solution procedures (cross-project review, gap review) the same way; relates to F-166-T24 and F-166-T26",
@@ -12,7 +12,8 @@
     "2026-12-11 (Queue A batch 16), skipped, not started: most of it is on the Summary already (each review's one-line explanation from smKindsHelp, its last date, its result mark and an Open result button; the solution checks the same in their panel). What is missing needs the index: a link to each procedure's guide and its first sentence \"read from the project\" need the guide's path per review kind, which coordinator's src/health.mjs does not serve (reviews carry kind, last, days, result, runs); a NERV-side map from kind to a guide file would guess at each project's .harness.json reviews. Needs a 🚦 Coordinator step: serve each review's and solution check's guide path (from the harness procedure index or .harness.json), then NERV links it and reads its first sentence through live-index/doc. Not recorded in the Coordinator by this batch (context); the main session records it.",
     "2026-12-11 (queue 1, batch 29), skipped again: the index part is now 🚦 Coordinator:F-033-T36 (project_health serves each review's guide path, first sentence and latest report), still planned on coordinator main; dependsOn added. Builds once that is live in the index.",
     "2026-12-13: coordinator:F-033-T36 met (externalMet): closed (coordinator#345, #358) (2026-12-13 gap review proposal 5, coordinator:F-039-T03, accepted by the owner in chat (\"accept all\"))",
-    "2026-12-14, implemented: each review's guide sentence explains it in the project panel with Open guide; the Whole solution checks take theirs from the solution repository's review of that kind"
+    "2026-12-14, implemented: each review's guide sentence explains it in the project panel with Open guide; the Whole solution checks take theirs from the solution repository's review of that kind",
+    "2026-12-16, closed (closing sweep, lane SWEEP-NERV): #1719 merged, CI green on the first attempt (flake history read 2026-12-16); its tests on main run in CI: test/live-index-health.test.ts, test/workshop-summary.browser.mjs"
   ],
   "dependsOn": [
     "coordinator:F-033-T36"
@@ -38,7 +39,7 @@
     "estimate": "1.25 h agent",
     "basis": "Estimated 2026-12-10 at agent speed. Not a measurement. Re-estimated 2026-12-10 from 1.5 h to 1.25 h by the calibration (node tools/work-items.mjs calibrate: 30 steps closed since 2026-11-26, median actual/baseline 0.75): feature build steps of 1.5–2.5 h such as F-166-T21 (0.5x), F-156-T01 (0.57x), F-170-T07 (0.67x) and F-089-T04 (0.75x) took less.",
     "reviewed": "2026-12-10",
-    "agentHours": 1.25,
+    "agentHours": 0,
     "baselineAgentHours": 1.5,
     "estimateAgentHours": 1.25
   },
