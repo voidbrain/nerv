@@ -124,7 +124,13 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         await evaluate(`${open}.click()`);
         await until(`!!${dialog}.querySelector('dialog[open]')`, 5000);
         assert.match(await evaluate(`${dialog}.textContent`), new RegExp(w.heading));
-        assert.deepEqual(await evaluate(options('qf-runner')), ['claude', 'antigravity', 'codex', 'opencode-local']);
+        assert.deepEqual(await evaluate(options('qf-runner')), [
+          'claude',
+          'claude-sdk',
+          'antigravity',
+          'codex',
+          'opencode-local',
+        ]);
         assert.ok((await evaluate(options('qf-model'))).includes('claude-opus-5-5'));
         await evaluate(AXE_SOURCE);
         assert.deepEqual(await evaluate(axeRun('.rv-tools nerv-queue-form bx-dialog')), {

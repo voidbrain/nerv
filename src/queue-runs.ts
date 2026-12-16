@@ -3,11 +3,11 @@
  * with the forecast settings (F-170-T10); it stays a plan until 𖣂 NERV:F-185-T04 starts and stops agents. Plain
  * TypeScript.
  */
-import { CLOUD_MODELS } from './cloud-models.ts';
+import { CLOUD_MODELS, SDK_MODELS } from './cloud-models.ts';
 import type { CodingJobSummary } from './coding-job-output.ts';
 
-/** The runners F-185-T03 names. */
-export const RUNNERS = ['claude', 'antigravity', 'codex', 'opencode-local'] as const;
+/** The runners F-185-T03 names, and claude-sdk (F-213-T04: the Agent SDK on the owner's API credit, its cost caps). */
+export const RUNNERS = ['claude', 'claude-sdk', 'antigravity', 'codex', 'opencode-local'] as const;
 export type Runner = (typeof RUNNERS)[number];
 
 /**
@@ -17,6 +17,8 @@ export type Runner = (typeof RUNNERS)[number];
  */
 const MODELS: Record<Runner, readonly string[]> = {
   claude: ['default', ...CLOUD_MODELS],
+  // F-213-T04: "default" is Sonnet (the job's own default); Haiku for mechanical work.
+  'claude-sdk': ['default', ...SDK_MODELS],
   // Hydrogen (fast), Neon (middle), Carbon (deep reasoning), each with the effort level the owner set (2026-12-13):
   // Hydrogen and Neon at Medium, Carbon at High.
   antigravity: ['default', 'gemini-4-hydrogen-medium', 'gemini-4-neon-medium', 'gemini-4-carbon-high'],
@@ -29,8 +31,16 @@ export function runnerModels(runner: Runner): readonly string[] {
 }
 
 /** F-185-T04: the coding job agent a runner starts; null for antigravity, which has no headless job adapter. */
-export function runnerAgent(runner: Runner): 'claude' | 'codex' | 'opencode' | null {
-  return ({ claude: 'claude', codex: 'codex', 'opencode-local': 'opencode', antigravity: null } as const)[runner];
+export function runnerAgent(runner: Runner): 'claude' | 'claude-sdk' | 'codex' | 'opencode' | null {
+  return (
+    {
+      claude: 'claude',
+      'claude-sdk': 'claude-sdk',
+      codex: 'codex',
+      'opencode-local': 'opencode',
+      antigravity: null,
+    } as const
+  )[runner];
 }
 
 /** F-185-T04: a runner and one of its models. */

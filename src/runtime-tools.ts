@@ -59,6 +59,8 @@ export async function callModelWithUsage(options: {
   params: Record<string, unknown>;
   timeoutMs: number;
   onPromptMetrics?: (metrics: PromptMetrics) => void;
+  /** F-211-T03: what the route reported for this call (tokens among it), for the step that logs it. */
+  onUsage?: (observation: UsageObservation | null) => void;
 }): Promise<unknown> {
   const id = (await options.nervous.call('usage.begin', { operation: options.method })) as string;
   // F-156: the month's estimated cloud spend goes with the call; the brain refuses a cloud call over the limit.
@@ -99,6 +101,7 @@ export async function callModelWithUsage(options: {
     observation: reply.accounting ?? null,
     prices: prices.filter((p) => p.route === reply.accounting?.route && p.model === reply.accounting.returnedModel),
   });
+  options.onUsage?.(reply.accounting ?? null);
   if (reply.failure) throw new RpcFault(-32010, reply.failure);
   return reply.value;
 }
