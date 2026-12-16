@@ -4,9 +4,10 @@
   "parent": "B-412",
   "title": "jobBranchCommits reads the head once and diffs over it",
   "goal": "jobBranchCommits reads the head once and diffs over it",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
-    "jobBranchCommits (src/coding-job.ts) reads the branch head once and runs the count and the diff --stat over that SHA, so the card's stat and head describe the same commit; test failing first"
+    "jobBranchCommits (src/coding-job.ts) reads the branch head once and runs the count and the diff --stat over that SHA, so the card's stat and head describe the same commit; test failing first",
+    "2026-12-16 (Queue QA): implemented on branch queue/qa-1216: jobBranchCommits reads the branch once (for-each-ref: commit ID and subject) and runs rev-list --count and diff --stat over that commit; test/coding-job.test.ts 'B-412-T01' (a git on PATH moves the branch after the diff) committed failing first"
   ],
   "dependsOn": [],
   "resources": [
@@ -34,6 +35,10 @@
     {
       "pr": 1736,
       "note": "planned (review notes on #1736)"
+    },
+    {
+      "pr": 1824,
+      "note": "Queue QA 2026-12-16"
     }
   ],
   "areas": [
