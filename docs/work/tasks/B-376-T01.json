@@ -4,9 +4,10 @@
   "parent": "B-376",
   "title": "Failing test, then push with a scrubbed environment or the default branch's guard",
   "goal": "Failing test, then push with a scrubbed environment or the default branch's guard",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
-    "The push after an approved coding.push_pr runs no code from the job's worktree with NERV's environment (a scrubbed environment, or the guard taken from the default branch); a test proves it"
+    "The push after an approved coding.push_pr runs no code from the job's worktree with NERV's environment (a scrubbed environment, or the guard taken from the default branch); a test proves it",
+    "2026-12-17, closed (derived closing, F-034-T02): #1661 merged 2026-12-16, on green CI; validation automated"
   ],
   "dependsOn": [],
   "resources": [
@@ -27,7 +28,7 @@
     "estimate": "2 h agent",
     "basis": "Estimated 2026-12-14 at agent speed. Not a measurement.",
     "reviewed": "2026-12-14",
-    "agentHours": 2
+    "agentHours": 0
   },
   "category": "code",
   "prs": [

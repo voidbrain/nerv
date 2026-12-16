@@ -4,11 +4,12 @@
   "parent": "F-128",
   "title": "Run long coding jobs as steps with a persisted handoff",
   "goal": "A coding job longer than one step runs each step in a fresh session that starts from a handoff persisted in SQLite",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "A failing-first test across the join (coding job -> runner -> handoff store): a two-step job starts step 2 in a fresh session whose prompt holds step 1 handoff and the full instruction load",
     "The handoff survives a NERV restart between steps and a step never runs twice",
-    "Each step passes F-128-T01 admission"
+    "Each step passes F-128-T01 admission",
+    "2026-12-17, closed (derived closing, F-034-T02): #1451 merged 2026-12-10 and #1770 merged 2026-12-16, on green CI; validation automated"
   ],
   "dependsOn": [
     "F-128-T01"
@@ -41,7 +42,7 @@
     "estimate": "2 h agent",
     "basis": "Estimated 2026-11-25: a step loop with a SQLite handoff table, restart handling and a join test. Not a measurement. Re-estimated 2026-12-10 from 3 h to 2 h by the calibration (node tools/work-items.mjs calibrate: 30 steps closed since 2026-11-26, median actual/baseline 0.75): feature build steps of 3 h or more such as F-005-T15 (0.17x), F-164-T82 (0.5x) and F-164-T41 (0.83x) took less.",
     "reviewed": "2026-12-10",
-    "agentHours": 2,
+    "agentHours": 0,
     "baselineAgentHours": 3,
     "estimateAgentHours": 2
   },

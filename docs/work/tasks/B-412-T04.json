@@ -4,10 +4,11 @@
   "parent": "B-412",
   "title": "A push card from before commit binding says so in plain words",
   "goal": "A push card from before commit binding says so in plain words",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Approving a coding.push_pr card with no head (made before F-191-T19) pushes nothing and replies 'This card predates commit binding; open a new PR card from the job view.' instead of 'Argument head must be a string.'; test failing first",
-    "2026-12-16 (Queue QA): implemented on branch queue/qa-1216: the coding.push_pr executor refuses a card with no head before any push with 'This card predates commit binding; open a new PR card from the job view.'; test/coding-job.test.ts 'B-412-T04' committed failing first (a later commit narrowed its remote check to the job branch, as the fixture's remote holds main; the reply assertion is unchanged); F-191-T19's no-head case accepts the new wording"
+    "2026-12-16 (Queue QA): implemented on branch queue/qa-1216: the coding.push_pr executor refuses a card with no head before any push with 'This card predates commit binding; open a new PR card from the job view.'; test/coding-job.test.ts 'B-412-T04' committed failing first (a later commit narrowed its remote check to the job branch, as the fixture's remote holds main; the reply assertion is unchanged); F-191-T19's no-head case accepts the new wording",
+    "2026-12-17, closed (derived closing, F-034-T02): #1736 merged 2026-12-15 and #1824 merged 2026-12-16, on green CI; validation automated"
   ],
   "dependsOn": [],
   "resources": [
@@ -28,7 +29,7 @@
     "estimate": "0.5 h agent",
     "basis": "Estimated 2026-12-15 at agent speed. Not a measurement.",
     "reviewed": "2026-12-15",
-    "agentHours": 0.5
+    "agentHours": 0
   },
   "category": "code",
   "prs": [

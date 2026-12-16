@@ -4,10 +4,11 @@
   "parent": "B-412",
   "title": "jobBranchCommits reads the head once and diffs over it",
   "goal": "jobBranchCommits reads the head once and diffs over it",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "jobBranchCommits (src/coding-job.ts) reads the branch head once and runs the count and the diff --stat over that SHA, so the card's stat and head describe the same commit; test failing first",
-    "2026-12-16 (Queue QA): implemented on branch queue/qa-1216: jobBranchCommits reads the branch once (for-each-ref: commit ID and subject) and runs rev-list --count and diff --stat over that commit; test/coding-job.test.ts 'B-412-T01' (a git on PATH moves the branch after the diff) committed failing first"
+    "2026-12-16 (Queue QA): implemented on branch queue/qa-1216: jobBranchCommits reads the branch once (for-each-ref: commit ID and subject) and runs rev-list --count and diff --stat over that commit; test/coding-job.test.ts 'B-412-T01' (a git on PATH moves the branch after the diff) committed failing first",
+    "2026-12-17, closed (derived closing, F-034-T02): #1736 merged 2026-12-15 and #1824 merged 2026-12-16, on green CI; validation automated"
   ],
   "dependsOn": [],
   "resources": [
@@ -28,7 +29,7 @@
     "estimate": "0.5 h agent",
     "basis": "Estimated 2026-12-15 at agent speed. Not a measurement.",
     "reviewed": "2026-12-15",
-    "agentHours": 0.5
+    "agentHours": 0
   },
   "category": "code",
   "prs": [
