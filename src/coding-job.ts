@@ -610,13 +610,17 @@ export function jobBranchCommits(repo: AllowedCodingRepo, branch: string): JobBr
   } catch {
     // No origin copy of the default branch: the job started from the local one.
   }
-  const ref = `refs/heads/${branch}`;
+  // B-412-T01: the branch is read once; the count and the stat run over that commit, so all describe the same head.
+  // for-each-ref, not log: log honours log.showSignature and gpg.program from the shared config a job can write.
+  const read = run(['for-each-ref', '--format=%(objectname) %(subject)', `refs/heads/${branch}`]);
+  const space = read.indexOf(' ');
+  const head = space < 0 ? read : read.slice(0, space);
+  if (!/^[0-9a-f]{40}([0-9a-f]{24})?$/.test(head)) throw new Error(`Branch ${branch} has no commit.`);
   return {
     base,
-    count: Number(run(['rev-list', '--count', `${base}..${ref}`])),
-    // for-each-ref, not log: log honours log.showSignature and gpg.program from the shared config a job can write.
-    tip: run(['for-each-ref', '--format=%(subject)', ref]),
-    stat: run(['diff', '--stat', `${base}...${ref}`]),
-    head: run(['rev-parse', '--verify', `${ref}^{commit}`]),
+    count: Number(run(['rev-list', '--count', `${base}..${head}`])),
+    tip: space < 0 ? '' : read.slice(space + 1),
+    stat: run(['diff', '--stat', `${base}...${head}`]),
+    head,
   };
 }
