@@ -1,7 +1,7 @@
 import { Component, computed, inject, input, output, signal } from '@angular/core';
 import { BxButton, BxDisclosure } from '@voidbrain/bricks/components';
 import type { WorkGraphNode } from '../../src/live-index.ts';
-import { generateQueue, type GeneratedNote, type GeneratedQueue } from '../../src/queues.ts';
+import { generateQueue, generatedQueueNote, type GeneratedNote, type GeneratedQueue } from '../../src/queues.ts';
 import { queueRows, type QueueRow } from '../../src/workshop-filters.ts';
 import { Language } from './language.ts';
 import { PositionsDraft } from './positions-draft.ts';
@@ -183,13 +183,7 @@ export class QueuesPanel {
   }
 
   protected summary(g: GeneratedQueue): string {
-    const t = this.t();
-    if (!g.steps.length) return t.wgQueueGeneratedNone;
-    const words = (g.target === null ? t.wgQueueGeneratedFirst : t.wgQueueGenerated)
-      .replace('{n}', String(g.queue))
-      .replace('{steps}', String(g.steps.length))
-      .replace('{hours}', String(Math.round(g.hours * 10) / 10));
-    return words.replace('{target}', String(Math.round((g.target ?? 0) * 10) / 10));
+    return generatedQueueNote(g, this.t());
   }
 
   protected why(n: GeneratedNote): string {
