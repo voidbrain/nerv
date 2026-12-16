@@ -21,6 +21,7 @@ import {
   isDue,
   stallLine,
   stallMessage,
+  STALL_NOTICES_SCHEMA,
   type StallInput,
   type StallKind,
   type StallScan,
@@ -44,10 +45,7 @@ export class StallLedger {
   private readonly db: DatabaseSync;
   constructor(db: DatabaseSync) {
     this.db = db;
-    db.exec(
-      'CREATE TABLE IF NOT EXISTS stall_notices(key TEXT PRIMARY KEY, kind TEXT NOT NULL, repo TEXT, ' +
-        'what TEXT NOT NULL, night INTEGER NOT NULL, since TEXT NOT NULL, raised TEXT)',
-    );
+    db.exec(STALL_NOTICES_SCHEMA);
   }
 
   /** Keeps the stalls found, drops those gone (unless their source was unread); a known since replaces first sight. */

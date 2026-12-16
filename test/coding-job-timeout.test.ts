@@ -55,7 +55,10 @@ describe('B-383: a claude-sdk job that times out keeps its work and its real cos
         baseUrl: 'http://127.0.0.1:9',
         token: 'nerv-job-TESTTOKENTESTTOKENTESTTOKEN',
         // What the proxy counted from the API's replies before the timeout.
-        usage: () => ({ tokens: 4321, costUsd: 0.3 }),
+        // As the proxy: the timeout hangs up, the upstream call stops, and the reply it cut is marked so its count is
+        // known to be short (B-387 review): the reservation stays.
+        usage: () => ({ tokens: 4321, costUsd: 0.3, cut: true }),
+        idle: async () => {},
         revoke: () => {},
       }),
     };
@@ -110,7 +113,7 @@ describe('B-383: a claude-sdk job that times out keeps its work and its real cos
 });
 
 /** A claude-sdk job on `query` in a fresh repository, with the proxy reporting $0.30, until it ends. */
-async function runJob(query: SdkQuery) {
+async function runJob(query: SdkQuery, cut = true) {
   const repo = makeRepo();
   const db = new DatabaseSync(':memory:');
   dbs.push(db);
@@ -119,7 +122,9 @@ async function runJob(query: SdkQuery) {
     grant: async () => ({
       baseUrl: 'http://127.0.0.1:9',
       token: 'nerv-job-TESTTOKENTESTTOKENTESTTOKEN',
-      usage: () => ({ tokens: 4321, costUsd: 0.3 }),
+      // As the proxy: a reply the hang-up cut is marked (the default), else every reply ended and was counted.
+      usage: () => ({ tokens: 4321, costUsd: 0.3, ...(cut ? { cut: true } : {}) }),
+      idle: async () => {},
       revoke: () => {},
     }),
   };
@@ -140,7 +145,7 @@ async function runJob(query: SdkQuery) {
   const { jobId } = jobs.start({ repoId: 'sample', agent: 'claude-sdk', prompt: 'p', stepId: 'B-383-T01' }, 's1');
   const res = (await jobs.settled(jobId))!;
   const detail = new EvaJobs(db).list().find((r) => r.id === `coding-${jobId}`)?.detail ?? '';
-  return { repo, res, detail, jobs, jobId };
+  return { repo, res, detail, jobs, jobId, db };
 }
 
 const hang = (signal: AbortSignal) =>
@@ -222,5 +227,29 @@ describe('B-383 / B-389: a planted commondir does not redirect the WIP commit', 
     assert.equal(existsSync(marker), false, 'no command from the planted Git folder ran');
     assert.equal(git(repo, 'log', '-1', '--format=%s', res.branch), 'WIP: job timed out');
     assert.equal(git(repo, 'show', `${res.branch}:a.txt`), '2');
+  });
+});
+
+describe('B-387 on B-383: a timed-out job whose replies all ended settles to their count', () => {
+  it('keeps its work, names the counted cost in the detail and settles the row to it', async () => {
+    const query: SdkQuery = ({ options }) =>
+      (async function* () {
+        writeFileSync(join(options.cwd!, 'a.txt'), '2\n');
+        await hang(options.abortController!.signal);
+        yield* [] as never[];
+      })();
+    const { repo, res, detail, db } = await runJob(query, false);
+    assert.equal(git(repo, 'log', '-1', '--format=%s', res.branch), 'WIP: job timed out');
+    assert.deepEqual(res.spend, { tokens: 4321, costUsd: 0.3 });
+    assert.match(
+      detail,
+      /timed out after 50 ms\. API credit: \$0\.30 counted by the proxy; the reservation settled to it/,
+    );
+    assert.doesNotMatch(detail, /unsettled/);
+    const rows = db.prepare('SELECT usd, counted_usd, settled, holder FROM api_credit_spend').all();
+    assert.deepEqual(
+      rows.map((r) => ({ ...r })),
+      [{ usd: 0.3, counted_usd: 0.3, settled: 1, holder: null }],
+    );
   });
 });

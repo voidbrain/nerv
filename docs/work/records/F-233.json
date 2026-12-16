@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "F-233",
+  "kind": "feature",
+  "title": "Later: charts and dashboards from database queries, Power BI style",
+  "priority": "P3",
+  "opened": "2026-12-15",
+  "reviewed": "2026-12-15"
+}

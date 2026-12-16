@@ -158,6 +158,8 @@ export interface OwnerAction {
   args: Record<string, unknown>;
   stage?: Stage;
   earlier?: { request: string; reply?: string }[];
+  /** F-223-T06: set only by the lane starter, never from a request body: the gate may cover this start by the lane. */
+  lane?: string;
 }
 
 export type ActReply = ActResult & { casperError?: string };
@@ -170,6 +172,12 @@ export interface StoreApi {
   /** Regrant MCP tools whose description changed since their grant, keeping effect and EVA. */
   regrantTools?(): Promise<import('./tools-regrant.ts').RegrantResult>;
   /** F-147: the coordinator's live index, read through its granted MCP read tools. */
+  /** F-131-T01: the saved quick commands, each marked available or why not. */
+  quickCommands?(): Promise<import('./quick-command-run.ts').QuickCommandView[]>;
+  /** F-131-T01: replace the list; a new or changed command must be a granted read that can run now. */
+  saveQuickCommands?(list: unknown): Promise<import('./quick-command-run.ts').QuickCommandView[]>;
+  /** F-131-T01: run one saved command by id through the gate; unknown ids throw UnknownQuickCommand. */
+  runQuickCommand?(id: string): Promise<import('./quick-command-run.ts').QuickRunReply>;
   liveIndex?(): Promise<import('./live-index.ts').LiveIndexView>;
   /** F-160-T01: the coordinator's work graph, read through the `work_graph` read grant. */
   liveIndexGraph?(
@@ -388,6 +396,15 @@ export interface StoreApi {
     | { decision: string; result?: unknown; error?: string }
     | Promise<{ decision: string; result?: unknown; error?: string }>;
   act?(action: OwnerAction): Promise<ActReply>;
+  /** F-223-T05: a pending lane and its approval card. */
+  proposeLane?(input: {
+    refs: string[];
+    runner?: string;
+    model: string;
+    capUsd?: number;
+    jobs?: number;
+    until?: string;
+  }): Promise<ActReply>;
   chat?(
     message: string,
     conversation?: string,
