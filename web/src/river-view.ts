@@ -959,7 +959,8 @@ export class RiverView {
   protected readonly forecast = computed(() =>
     forecast(this.nodes(), this.settings(), this.forecastPlan().speed, this.now),
   );
-  private readonly plan = computed(() => this.planFor(this.settings().queues, this.forecast()));
+  // B-434: the plan spans the drawn lanes and drops the stopped queues by number, not the last ones.
+  private readonly plan = computed(() => this.planFor(this.lanes(), this.forecast()));
   /** The forecast's items by step, for the cards' and notes' times. */
   private readonly forecastById = computed(() => new Map(this.forecast().items.map((i) => [i.id, i])));
   private planFor(queues: number, fc: Forecast): RiverPlanBatch[] {
@@ -967,6 +968,7 @@ export class RiverView {
     const night = new Set(fc.items.filter((i) => i.night !== undefined).map((i) => i.id));
     return riverPlan(night.size ? this.nodes().filter((n) => !night.has(n.id)) : this.nodes(), {
       queues,
+      controls: this.store.controls(),
       starts: new Map(fc.items.map((i) => [i.id, i.start])),
       current: this.kept(),
       frozen: this.frozenAt(),
@@ -1566,7 +1568,7 @@ export class RiverView {
     if (this.extra() === 0) return null;
     const settings = { ...this.settings(), queues: this.settings().queues + this.extra() };
     const fc = forecast(this.nodes(), settings, this.forecastPlan().speed, this.now);
-    const plan = this.planFor(settings.queues, fc);
+    const plan = this.planFor(this.lanes() + this.extra(), fc);
     const pool = riverPool(this.nodes(), plan, fc.items, this.now, this.positions().parked ?? [], this.zoom());
     return { fc, plan, pool };
   });

@@ -6,6 +6,7 @@
 import { agentCanStart, isOwnersStep, type StepCategory, type WorkGraphNode } from './live-index.ts';
 import { awaitsVerification, BATCH_SIZE, freezeBatch, nextInQueue } from './queues.ts';
 import { isoDay } from './forecast.ts';
+import type { QueueControlState } from './queue-runs.ts';
 import type { StepBlock } from './workshop-runway.ts';
 
 export interface RiverPlanStep {
@@ -85,8 +86,11 @@ export function riverPlan(
     starts = new Map(),
     current = new Map(),
     frozen: frozenAt = new Map(),
+    controls = [],
   }: {
     queues: number;
+    /** B-434: the queues' stored controls; a stopped queue draws no batch, by its number (a paused one still does). */
+    controls?: readonly QueueControlState[];
     rounds?: number;
     starts?: ReadonlyMap<string, number>;
     current?: ReadonlyMap<number, readonly KeptStep[]>;
@@ -107,7 +111,9 @@ export function riverPlan(
   const kept = new Map<number, string[]>();
   // B-368: the store batches whose every step is done or skipped (or done in the graph): finished, sweep or not.
   const ended = new Set<number>();
-  for (let queue = 1; queue <= queues; queue++) {
+  const stopped = new Set(controls.filter((c) => c.control === 'stopped').map((c) => c.queue));
+  const lanes = Array.from({ length: queues }, (_, i) => i + 1).filter((q) => !stopped.has(q));
+  for (const queue of lanes) {
     const own = (current.get(queue) ?? []).filter((s) => byId.has(s.step));
     own.filter((s) => s.state === 'done').forEach((s) => doneInStore.add(s.step));
     const moved = new Set(own.filter((s) => s.state === 'skipped').map((s) => s.step));
@@ -134,7 +140,7 @@ export function riverPlan(
       n.block === null &&
       n.dependsOn.every((d) => finished.has(d) || byId.get(d)?.state === 'done');
     const frozen = new Map<number, string[]>();
-    for (let queue = 1; queue <= queues; queue++) {
+    for (const queue of lanes) {
       // B-334: a planned batch holds only work left, as the store's freeze does since B-323; a step awaiting
       // verification shows only on the store batch that holds it.
       const batch =
