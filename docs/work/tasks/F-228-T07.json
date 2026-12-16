@@ -4,9 +4,10 @@
   "parent": "F-228",
   "title": "Package requests in a repository with npm workspaces",
   "goal": "Package requests in a repository with npm workspaces",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
-    "A job in a workspaces repository (Grover) can ask for a package: the install copies the workspace package.json files it needs, the checks still allow only the named package and its gated new entries, and a test covers it; today such a request stops with 'not supported yet'"
+    "A job in a workspaces repository (Grover) can ask for a package: the install copies the workspace package.json files it needs, the checks still allow only the named package and its gated new entries, and a test covers it; today such a request stops with 'not supported yet'",
+    "2026-12-16, implemented on job branch (queue q2-b16, not pushed): src/package-install.ts reads each workspace package.json from the job branch (folders taken from the lockfile, each must match a `workspaces` pattern of plain folders and `*`), refuses a member naming a package by URL/git/path, copies the members to the install folder, and refuses a changed workspace lockfile entry; test/package-install.test.ts 'workspaces' covers the install and both refusals. check:fast passes; the test file could not run in the job sandbox (npm pack fails there), so CI is its first run"
   ],
   "dependsOn": [
     "F-228-T04"
@@ -32,7 +33,12 @@
     "agentHours": 2
   },
   "category": "code",
-  "prs": [],
+  "prs": [
+    {
+      "pr": 1856,
+      "note": "queue B job PR"
+    }
+  ],
   "areas": [
     "security"
   ]
