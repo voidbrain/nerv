@@ -213,6 +213,8 @@ for (const [language, words] of /** @type {const} */ ([
         records: [record('alpha', 'F-001'), record('beta', 'F-009')],
       });
       const store = new Store(':memory:', undefined, { home });
+      // One queue, two hours a day: Beta's step fills the first day, so Alpha's ends a day later while Beta is on.
+      store.forecastSettings().save({ queues: 1, hoursPerDay: 2 });
       Object.assign(store, {
         liveIndexGraph: async () => ({ state: 'ready', screen: 'http://127.0.0.1/', snapshot, unknown, graph }),
       });
