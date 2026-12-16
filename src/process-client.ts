@@ -66,6 +66,8 @@ export class ProcessClient {
       env: {
         PATH: process.env.PATH ?? '',
         LANG: process.env.LANG ?? 'C.UTF-8',
+        // B-431: HOME, so a coding job finds the agents in the user's tool folders (~/.local/bin) and their logins.
+        ...(process.env.HOME ? { HOME: process.env.HOME } : {}),
         // F-121-T02: children of a test run know it, so they refuse to open desktop apps (src/slicer.ts).
         ...(process.env.NODE_TEST_CONTEXT || process.env.NERV_TEST_RUNNER ? { NERV_TEST_RUNNER: '1' } : {}),
       },

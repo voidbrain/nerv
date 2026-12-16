@@ -230,3 +230,24 @@ test('F-013: timeout never frees admission while the child still holds the reque
     rmSync(dir, { recursive: true, force: true });
   }
 });
+test('B-431: a child gets the parent HOME, so a coding job finds ~/.local/bin and its agent login; no provider token', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'nerv-pc-'));
+  const f = join(dir, 'env-child.mjs');
+  writeFileSync(
+    f,
+    `process.on('message',m=>process.send({jsonrpc:'2.0',id:m.id,result:{role:'brain',home:process.env.HOME??null,key:process.env.ANTHROPIC_API_KEY??null}}));process.send({nerv:'ready'});process.on('disconnect',()=>process.exit(0));process.on('SIGTERM',()=>process.exit(0));`,
+  );
+  const saved = { HOME: process.env.HOME, ANTHROPIC_API_KEY: process.env.ANTHROPIC_API_KEY };
+  process.env.HOME = '/home/b431-owner';
+  process.env.ANTHROPIC_API_KEY = 'sk-test-not-for-children';
+  const c = new ProcessClient(pathToFileURL(f), [], 'brain', 2000);
+  for (const [k, v] of Object.entries(saved))
+    if (v === undefined) delete process.env[k];
+    else process.env[k] = v;
+  try {
+    assert.deepEqual(await c.call('runtime.ping'), { role: 'brain', home: '/home/b431-owner', key: null });
+  } finally {
+    await c.close();
+    rmSync(dir, { recursive: true, force: true });
+  }
+});

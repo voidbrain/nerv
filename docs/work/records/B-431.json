@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "B-431",
+  "kind": "bug",
+  "title": "Coding jobs started by the service cannot find claude: the runner process has no HOME",
+  "priority": "P1",
+  "opened": "2026-12-16",
+  "reviewed": "2026-12-16"
+}
