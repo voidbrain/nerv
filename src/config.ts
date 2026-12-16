@@ -11,6 +11,8 @@ import {
   chmodSync,
   renameSync,
   rmSync,
+  openSync,
+  closeSync,
 } from 'node:fs';
 import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
@@ -557,104 +559,134 @@ export function readTelegramToken(home: string): string | undefined {
     throw new Error(`Invalid token in ${file}: run nerv telegram token and paste the token BotFather gave you.`);
   return token;
 }
+const CONFIG_LOCK_WAIT_MS = 10_000;
+/** A lock older than this was left by a process that stopped mid-save. */
+const CONFIG_LOCK_STALE_MS = 30_000;
+/**
+ * B-422-T01: every change to config.json reads it, changes it and writes it whole while holding config.json.lock, so
+ * two NERV processes (the service, its child processes, a CLI command) saving different keys at once never lose one.
+ * `missing` is what a missing file reads as; null keeps the read's error. `change` may throw: nothing is written.
+ */
+export function updateConfig(
+  home: string,
+  change: (current: Record<string, unknown>) => Record<string, unknown>,
+  missing: Record<string, unknown> | null = defaults,
+): void {
+  const path = join(home, 'config.json');
+  const lock = join(home, 'config.json.lock');
+  const pause = new Int32Array(new SharedArrayBuffer(4));
+  for (const until = Date.now() + CONFIG_LOCK_WAIT_MS; ;) {
+    try {
+      closeSync(openSync(lock, 'wx', 0o600));
+      break;
+    } catch (e) {
+      if ((e as NodeJS.ErrnoException).code !== 'EEXIST') throw e;
+      let age: number;
+      try {
+        age = Date.now() - statSync(lock).mtimeMs;
+      } catch {
+        continue; // released meanwhile
+      }
+      if (age > CONFIG_LOCK_STALE_MS) rmSync(lock, { force: true });
+      else if (Date.now() > until) throw new Error('config.json is being saved by another NERV process: try again.');
+      else Atomics.wait(pause, 0, 0, 20);
+    }
+  }
+  try {
+    const current =
+      missing && !existsSync(path)
+        ? { ...missing }
+        : (JSON.parse(readFileSync(path, 'utf8')) as Record<string, unknown>);
+    writeFileSync(path, JSON.stringify(change(current), null, 2) + '\n', { mode: 0o600 });
+    chmodSync(path, 0o600);
+  } finally {
+    rmSync(lock, { force: true });
+  }
+}
 /** Sets this machine's base identity in config.json, keeping every other setting. */
 export function setBase(home: string, base: Base): Base {
-  const path = join(home, 'config.json');
   const valid = validateBase(base);
-  const current = existsSync(path)
-    ? (JSON.parse(readFileSync(path, 'utf8')) as Record<string, unknown>)
-    : { ...defaults };
-  writeFileSync(path, JSON.stringify({ ...current, base: valid }, null, 2) + '\n', { mode: 0o600 });
-  chmodSync(path, 0o600);
+  updateConfig(home, (current) => ({ ...current, base: valid }));
   readConfig(home);
   return valid;
 }
 /** Persists the opt-in automatic update policy in config.json, keeping every other setting. */
 export function setUpdatePolicy(home: string, policy: unknown): AutoUpdatePolicy {
-  const path = join(home, 'config.json');
   const valid = validateAutoUpdatePolicy(policy);
-  const current = existsSync(path)
-    ? (JSON.parse(readFileSync(path, 'utf8')) as Record<string, unknown>)
-    : { ...defaults };
   mkdirSync(home, { recursive: true, mode: 0o700 });
-  writeFileSync(path, JSON.stringify({ ...current, updatePolicy: valid }, null, 2) + '\n', { mode: 0o600 });
-  chmodSync(path, 0o600);
+  updateConfig(home, (current) => ({ ...current, updatePolicy: valid }));
   readConfig(home);
   return valid;
 }
 /** Persists health threshold settings in config.json, keeping every other setting. */
 export function setHealthThresholds(home: string, thresholds: unknown): HealthThresholds {
-  const path = join(home, 'config.json');
   const valid = validateHealthThresholds(thresholds);
-  const current = existsSync(path)
-    ? (JSON.parse(readFileSync(path, 'utf8')) as Record<string, unknown>)
-    : { ...defaults };
   mkdirSync(home, { recursive: true, mode: 0o700 });
-  writeFileSync(path, JSON.stringify({ ...current, health: { thresholds: valid } }, null, 2) + '\n', { mode: 0o600 });
-  chmodSync(path, 0o600);
+  updateConfig(home, (current) => ({ ...current, health: { thresholds: valid } }));
   readConfig(home);
   return valid;
 }
 /** Pins the owner's root public key on this base: every registry record must verify against it. */
 export function pinKajiRoot(home: string, root: string, rootBinding = false): void {
-  const path = join(home, 'config.json');
-  const current = existsSync(path)
-    ? (JSON.parse(readFileSync(path, 'utf8')) as Record<string, unknown>)
-    : { ...defaults };
-  const previous = current.kaji as Record<string, unknown> | undefined;
-  if (previous?.root && keyIdentity(String(previous.root)) !== keyIdentity(root))
-    throw new Error('Existing root cannot be repinned; use the reviewed root-migration workflow.');
-  writeFileSync(
-    path,
-    JSON.stringify(
-      {
-        ...current,
-        kaji: { ...(current.kaji as object | undefined), root, ...(rootBinding ? { rootBinding: true } : {}) },
-      },
-      null,
-      2,
-    ) + '\n',
-    { mode: 0o600 },
-  );
-  chmodSync(path, 0o600);
+  updateConfig(home, (current) => {
+    const previous = current.kaji as Record<string, unknown> | undefined;
+    if (previous?.root && keyIdentity(String(previous.root)) !== keyIdentity(root))
+      throw new Error('Existing root cannot be repinned; use the reviewed root-migration workflow.');
+    return {
+      ...current,
+      kaji: { ...(current.kaji as object | undefined), root, ...(rootBinding ? { rootBinding: true } : {}) },
+    };
+  });
   readConfig(home);
 }
 /** The actions this base offers to the main base (F-036 slice 3b); an empty list offers nothing. */
 /** B-099-T02: EVA jobs run as this user in this shared folder (docs/guides/eva-job-user.md), or as the owner (null). */
 export function setEvaJobUser(home: string, jobUser: { name: string; sharedRoot: string } | null): void {
-  const path = join(home, 'config.json');
-  const current = (existsSync(path) ? JSON.parse(readFileSync(path, 'utf8')) : {}) as Record<string, unknown>;
-  const eva = { ...((current.eva as Record<string, unknown> | undefined) ?? {}) };
-  if (jobUser) eva.jobUser = jobUser;
-  else delete eva.jobUser;
-  const next: Record<string, unknown> = { ...current, eva };
-  if (!Object.keys(eva).length) delete next.eva;
-  validateJobUser(jobUser ?? undefined);
-  writeFileSync(path, JSON.stringify(next, null, 2) + '\n', { mode: 0o600 });
-  chmodSync(path, 0o600);
+  updateConfig(
+    home,
+    (current) => {
+      const eva = { ...((current.eva as Record<string, unknown> | undefined) ?? {}) };
+      if (jobUser) eva.jobUser = jobUser;
+      else delete eva.jobUser;
+      const next: Record<string, unknown> = { ...current, eva };
+      if (!Object.keys(eva).length) delete next.eva;
+      validateJobUser(jobUser ?? undefined);
+      return next;
+    },
+    {},
+  );
   readConfig(home);
 }
 export function setKajiOffers(home: string, offers: string[]): void {
-  const path = join(home, 'config.json');
-  const current = JSON.parse(readFileSync(path, 'utf8')) as Record<string, unknown>;
-  const k = current.kaji as Record<string, unknown> | undefined;
-  if (!k?.root) throw new Error('No root pinned on this base yet: kaji import --root FINGERPRINT first.');
-  const next = { ...current, kaji: { ...k, root: k.root, ...(offers.length ? { offers } : { offers: undefined }) } };
-  if (!offers.length) delete (next.kaji as Record<string, unknown>).offers;
-  validateKajiOffersOnly(next);
-  writeFileSync(path, JSON.stringify(next, null, 2) + '\n', { mode: 0o600 });
-  chmodSync(path, 0o600);
+  updateConfig(
+    home,
+    (current) => {
+      const k = current.kaji as Record<string, unknown> | undefined;
+      if (!k?.root) throw new Error('No root pinned on this base yet: kaji import --root FINGERPRINT first.');
+      const next = {
+        ...current,
+        kaji: { ...k, root: k.root, ...(offers.length ? { offers } : { offers: undefined }) },
+      };
+      if (!offers.length) delete (next.kaji as Record<string, unknown>).offers;
+      validateKajiOffersOnly(next);
+      return next;
+    },
+    null,
+  );
   readConfig(home);
 }
 /** How another base's Casper votes on this base's actions (F-036 phase 2): shadow (logged), veto (may stop it) or off. */
 export function setKajiSeat(home: string, baseId: string, mode: 'shadow' | 'veto' | 'off'): void {
-  const path = join(home, 'config.json');
-  const current = JSON.parse(readFileSync(path, 'utf8')) as Record<string, unknown>;
-  const k = current.kaji as Record<string, unknown> | undefined;
-  if (!k?.root) throw new Error('No root pinned on this base yet.');
-  const seats = { ...(k.seats as Record<string, string> | undefined), [baseId]: mode };
-  writeFileSync(path, JSON.stringify({ ...current, kaji: { ...k, seats } }, null, 2) + '\n', { mode: 0o600 });
-  chmodSync(path, 0o600);
+  updateConfig(
+    home,
+    (current) => {
+      const k = current.kaji as Record<string, unknown> | undefined;
+      if (!k?.root) throw new Error('No root pinned on this base yet.');
+      const seats = { ...(k.seats as Record<string, string> | undefined), [baseId]: mode };
+      return { ...current, kaji: { ...k, seats } };
+    },
+    null,
+  );
   readConfig(home);
 }
 function validateKajiOffersOnly(c: Record<string, unknown>) {
@@ -664,52 +696,42 @@ function validateKajiOffersOnly(c: Record<string, unknown>) {
 }
 /** Writes the pilot roster (F-045); validated first, so a bad change leaves config.json as it was. */
 export function savePilots(home: string, pilots: Pilot[]): void {
-  const path = join(home, 'config.json');
-  const current = existsSync(path)
-    ? (JSON.parse(readFileSync(path, 'utf8')) as Record<string, unknown>)
-    : { ...defaults };
   const list = validatePilots(pilots);
-  const next: Record<string, unknown> = { ...current, pilots: list };
-  if (!list.length) delete next.pilots;
-  writeFileSync(path, JSON.stringify(next, null, 2) + '\n', { mode: 0o600 });
-  chmodSync(path, 0o600);
+  updateConfig(home, (current) => {
+    const next: Record<string, unknown> = { ...current, pilots: list };
+    if (!list.length) delete next.pilots;
+    return next;
+  });
   readConfig(home);
 }
 /** Writes the tools section (F-021); validated first, so a bad change leaves config.json as it was. */
 export function saveTools(home: string, tools: ToolsConfig): void {
-  const path = join(home, 'config.json');
-  const current = existsSync(path)
-    ? (JSON.parse(readFileSync(path, 'utf8')) as Record<string, unknown>)
-    : { ...defaults };
   const t = validateTools(tools);
-  const next: Record<string, unknown> = { ...current, tools: t };
-  if (!t.mcp.length && !t.grants.length) delete next.tools;
-  writeFileSync(path, JSON.stringify(next, null, 2) + '\n', { mode: 0o600 });
-  chmodSync(path, 0o600);
+  updateConfig(home, (current) => {
+    const next: Record<string, unknown> = { ...current, tools: t };
+    if (!t.mcp.length && !t.grants.length) delete next.tools;
+    return next;
+  });
   readConfig(home);
 }
 /** F-131-T01: writes the quick commands; validated first, so a bad list leaves config.json as it was. */
 export function saveQuickCommands(home: string, list: QuickCommand[]): void {
-  const path = join(home, 'config.json');
-  const current = existsSync(path)
-    ? (JSON.parse(readFileSync(path, 'utf8')) as Record<string, unknown>)
-    : { ...defaults };
-  const next: Record<string, unknown> = { ...current, quickCommands: validateQuickCommands(list) };
-  if (!list.length) delete next.quickCommands;
-  writeFileSync(path, JSON.stringify(next, null, 2) + '\n', { mode: 0o600 });
-  chmodSync(path, 0o600);
+  const quickCommands = validateQuickCommands(list);
+  updateConfig(home, (current) => {
+    const next: Record<string, unknown> = { ...current, quickCommands };
+    if (!list.length) delete next.quickCommands;
+    return next;
+  });
   readConfig(home);
 }
 /** F-159: the packs switches (`packs.<id>: false` turns a pack off); an empty map leaves no `packs` key. */
 export function savePacks(home: string, packs: PacksConfig): void {
-  const path = join(home, 'config.json');
-  const current = existsSync(path)
-    ? (JSON.parse(readFileSync(path, 'utf8')) as Record<string, unknown>)
-    : { ...defaults };
-  const next: Record<string, unknown> = { ...current, packs: validatePacksConfig(packs) };
-  if (!Object.keys(packs).length) delete next.packs;
-  writeFileSync(path, JSON.stringify(next, null, 2) + '\n', { mode: 0o600 });
-  chmodSync(path, 0o600);
+  const valid = validatePacksConfig(packs);
+  updateConfig(home, (current) => {
+    const next: Record<string, unknown> = { ...current, packs: valid };
+    if (!Object.keys(packs).length) delete next.packs;
+    return next;
+  });
   readConfig(home);
 }
 export type ScheduleValue = string | null;
@@ -735,31 +757,24 @@ export function setSchedule(
     !time.test(patch.instrumentality)
   )
     throw new Error('instrumentality is HH:MM, idle or off.');
-  const path = join(home, 'config.json');
-  const current = existsSync(path)
-    ? (JSON.parse(readFileSync(path, 'utf8')) as Record<string, unknown>)
-    : { ...defaults };
-  if (patch.brief !== undefined) {
-    if (patch.brief === 'off') delete current.brief;
-    else current.brief = { at: patch.brief };
-  }
-  if (patch.instrumentality !== undefined) {
-    if (patch.instrumentality === 'off') delete current.instrumentality;
-    else current.instrumentality = patch.instrumentality === 'idle' ? { when: 'idle' } : { at: patch.instrumentality };
-  }
-  writeFileSync(path, JSON.stringify(current, null, 2) + '\n', { mode: 0o600 });
-  chmodSync(path, 0o600);
+  updateConfig(home, (current) => {
+    if (patch.brief !== undefined) {
+      if (patch.brief === 'off') delete current.brief;
+      else current.brief = { at: patch.brief };
+    }
+    if (patch.instrumentality !== undefined) {
+      if (patch.instrumentality === 'off') delete current.instrumentality;
+      else
+        current.instrumentality = patch.instrumentality === 'idle' ? { when: 'idle' } : { at: patch.instrumentality };
+    }
+    return current;
+  });
   readConfig(home);
   return { previous, now: readSchedule(home) };
 }
 /** Writes one validated config.json field, keeping every other field; nothing is written when the value is invalid. */
 function setField(home: string, key: 'timeZone' | 'channelFreshSeconds', value: string | number): void {
-  const path = join(home, 'config.json');
-  const current = existsSync(path)
-    ? (JSON.parse(readFileSync(path, 'utf8')) as Record<string, unknown>)
-    : { ...defaults };
-  writeFileSync(path, JSON.stringify({ ...current, [key]: value }, null, 2) + '\n', { mode: 0o600 });
-  chmodSync(path, 0o600);
+  updateConfig(home, (current) => ({ ...current, [key]: value }));
   readConfig(home);
 }
 /** F-110-T04: the fallback time zone (brief, dates), an IANA name. */
@@ -785,12 +800,7 @@ export function validateLanguage(value: unknown): LanguageCode {
 export function setLanguage(home: string, value: unknown): { previous: LanguageCode; now: LanguageCode } {
   const language = validateLanguage(value);
   const previous = readConfig(home).language;
-  const path = join(home, 'config.json');
-  const current = existsSync(path)
-    ? (JSON.parse(readFileSync(path, 'utf8')) as Record<string, unknown>)
-    : { ...defaults };
-  writeFileSync(path, JSON.stringify({ ...current, language }, null, 2) + '\n', { mode: 0o600 });
-  chmodSync(path, 0o600);
+  updateConfig(home, (current) => ({ ...current, language }));
   readConfig(home);
   return { previous, now: language };
 }

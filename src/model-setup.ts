@@ -1,5 +1,4 @@
-import { existsSync, readFileSync, writeFileSync, chmodSync } from 'node:fs';
-import { join } from 'node:path';
+import { updateConfig } from './config.ts';
 import { localParamsOf, paramsText, validateModels, type CloudModel, type LocalParams, type Models } from './model.ts';
 import type { CloudCategories } from './cloud-privacy.ts';
 import type { RoleParams } from './model-catalogue-types.ts';
@@ -228,10 +227,7 @@ export function parseRoleSet(role: 'misato' | 'casper' | 'consultant', rest: str
 /** Writes models into config.json, keeping every other setting; validated before anything is written. */
 export function writeModels(home: string, models: Models): void {
   const valid = validateModels(models);
-  const path = join(home, 'config.json');
-  const current = existsSync(path) ? (JSON.parse(readFileSync(path, 'utf8')) as Record<string, unknown>) : {};
-  writeFileSync(path, JSON.stringify({ ...current, models: valid }, null, 2) + '\n', { mode: 0o600 });
-  chmodSync(path, 0o600);
+  updateConfig(home, (current) => ({ ...current, models: valid }), {});
 }
 /** What the CLI and the dashboard show: the settings (never the key, only whether it is there) and what Ollama has. */
 export interface ModelSetup {

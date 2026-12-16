@@ -4,9 +4,10 @@
   "parent": "B-422",
   "title": "Serialise config.json read-modify-write with a failing test first",
   "goal": "Serialise config.json read-modify-write with a failing test first",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
-    "Test committed failing first: two overlapping saves of different config.json keys both survive; every config.json writer goes through the same serialised read-modify-write."
+    "Test committed failing first: two overlapping saves of different config.json keys both survive; every config.json writer goes through the same serialised read-modify-write.",
+    "2026-12-16 (Queue QA9, branch queue/qa9-1216): implemented. src/config.ts updateConfig(home, change, missing) reads, changes and writes config.json while holding config.json.lock (created with O_EXCL; a waiter retries every 20 ms for up to 10 s, then says another NERV process is saving; a lock older than 30 s, left by a process that stopped mid-save, is removed). Every config.json read-modify-write goes through it: setBase, setUpdatePolicy, setHealthThresholds, pinKajiRoot, setEvaJobUser, setKajiOffers, setKajiSeat, savePilots, saveTools, saveQuickCommands, savePacks, setSchedule, setTimeZone and setChannelFresh (setField), setLanguage, model-setup.ts writeModels and the CLI's telegram link; each keeps its validation first and its old reading of a missing file. initialize's first write (create-only, flag wx) is not a read-modify-write. Test committed failing first: test/config-write-race.test.ts, two processes, A held between its read and its write while B saves another key; without the lock B's language was lost, with it both keys survive. The 255 tests of the touched writers pass"
   ],
   "dependsOn": [],
   "resources": [
