@@ -23,7 +23,7 @@ import type { WorkGraphGoal, WorkGraphNode } from '../../src/live-index.ts';
 import { planVersusActual, type Baseline, type BaselineSummary, type GroupDrift } from '../../src/forecast-baseline.ts';
 import { BxDataTable, type TableCellActionEvent, type TableColumn, type TableRow } from '@voidbrain/bricks/patterns';
 import { ownerFace, ownerKindWord } from '../../src/owner-kind.ts';
-import { prWaitText, type PrWait } from '../../src/queues.ts';
+import { batchBudgetText, prWaitText, type BatchBudget, type PrWait } from '../../src/queues.ts';
 import { areaOrder, areaTokens, repoMark, type RepoName } from '../../src/workshop-cards.ts';
 import type { WorkshopArea } from '../../src/workshop-areas.ts';
 import { readTimelineRows, timelineBars, type TimelineRows } from '../../src/timeline-rows.ts';
@@ -773,7 +773,11 @@ export class TimelineView {
       s.samples >= 5
         ? `${t.tlRatio} ×${s.medianRatio.toFixed(2)}–×${s.highRatio.toFixed(2)} (${s.samples})`
         : `${t.tlRatio} ×1–×1.5 (${t.tlFewSamples})`;
-    return [...basisLines(s, this.draft(), t), ratios];
+    // F-185-T17: each queue's batch budget and its basis.
+    const budgets = [...this.budgets()].map(([q, b]) =>
+      batchBudgetText(b, t.rvQueue.replace('{n}', queueLetter(q)), t),
+    );
+    return [...basisLines(s, this.draft(), t), ratios, ...budgets];
   });
   /** F-170-T18: what one more queue does to the last landing shown, and what sets it. */
   protected readonly reason = computed(() => {
@@ -1060,12 +1064,15 @@ export class TimelineView {
 
   /** F-185-T12: each queue's open PR wait before its next step, as the river reads it. */
   private readonly prWaits = signal<ReadonlyMap<number, PrWait>>(new Map());
+  /** F-185-T17: each stored queue's batch budget, read with the waits. */
+  private readonly budgets = signal<ReadonlyMap<number, BatchBudget>>(new Map());
   private async readPrWaits(): Promise<void> {
     try {
       const r = (await this.session.request('live-index/queue-batches')) as {
-        batches?: { queue: number; prWait?: PrWait | null }[];
+        batches?: { queue: number; prWait?: PrWait | null; budget?: BatchBudget }[];
       };
       this.prWaits.set(new Map((r.batches ?? []).flatMap((b) => (b.prWait ? [[b.queue, b.prWait] as const] : []))));
+      this.budgets.set(new Map((r.batches ?? []).flatMap((b) => (b.budget ? [[b.queue, b.budget] as const] : []))));
     } catch {
       /* not read: the queue rows say no wait */
     }

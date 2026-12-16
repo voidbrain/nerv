@@ -27,8 +27,10 @@
 // Every check counts, not only the required ones: a failing optional check (code scanning, say) still stops it.
 // One exception (B-134): when every failing check is a job GitHub cancelled before any runner took it (no step ran, no
 // runner named; hosted macOS capacity, say), nothing of the PR ran: its run is rerun once (`gh run rerun --failed`) and
-// the wait goes on. The same job cancelled again, a job that ran, a rerun GitHub refuses, or any other failing check
-// still stops it (exit 3).
+// the wait goes on. A gate job of the same run named in .harness.json `lander.gateJobs` (it needs the others and runs
+// with always()) that started only after every other job of its run ended, with one failed step, counts with it
+// (B-191). The same job cancelled again, a run already rerun (attempt 2 or later), a job that ran, a rerun GitHub
+// refuses, or any other failing check still stops it (exit 3).
 // Without a merge queue, a green PR whose head lacks commits of its base branch (GitHub's compare) is not merged: its
 // checks ran against an older base, whatever the branch protection says (B-125). The tool updates the branch from the
 // base (GitHub's "update branch": a merge commit, never a force-push) and merges only once the new head's checks pass.
@@ -342,18 +344,69 @@ const readIncident = async () => {
     return undefined; // the status page is advice, never a reason to stop
   }
 };
-// B-134: the workflow run of a check GitHub cancelled before any runner took it, or null; the job is read from the
-// check's details URL (…/actions/runs/<run>/job/<job>).
-const unstartedRun = (c) => {
+// B-134: the job behind a check, read from its details URL (…/actions/runs/<run>/job/<job>), with its run; null when
+// unreadable (a failure like any other).
+const jobOf = (c) => {
   const m = /\/actions\/runs\/(\d+)\/job\/(\d+)/.exec(c.detailsUrl ?? '');
-  if (String(c.conclusion).toUpperCase() !== 'CANCELLED' || !m) return null;
+  if (!m) return null;
   try {
-    const job = JSON.parse(gh('api', `repos/${repoOwner}/${repoName}/actions/jobs/${m[2]}`));
-    return !job.runner_name && !(job.steps ?? []).length ? m[1] : null;
+    return { ...JSON.parse(gh('api', `repos/${repoOwner}/${repoName}/actions/jobs/${m[2]}`)), run: m[1] };
   } catch {
-    return null; // unreadable: a failure like any other
+    return null;
   }
 };
+// B-134: the workflow run of each failing check when every one is a job GitHub cancelled before any runner took it, or
+// (B-191) a gate job of such a job's run: named in lander.gateJobs, it started at or after every other job of its run
+// ended (so it ran after all it can need, with always()) and only one of its steps failed. Null otherwise: a job that ran and failed is never
+// rerun, nor a run GitHub already reran (its attempt above 1: a restarted lander forgets its own reruns).
+// B-191: the gate jobs the project names in .harness.json (`lander.gateJobs`); none named, none is rerun
+const gateJobs = (() => {
+  let names;
+  try {
+    names = JSON.parse(readFileSync('.harness.json', 'utf8')).lander?.gateJobs ?? [];
+  } catch {
+    return [];
+  }
+  if (Array.isArray(names) && names.every((n) => typeof n === 'string' && n)) return names;
+  console.log(`.harness.json lander.gateJobs must be a list of job names (["validate"]), not ${JSON.stringify(names)}`);
+  process.exit(1);
+})();
+/** Every job of a workflow run, page by page. */
+const runJobs = (run) => {
+  const all = [];
+  for (let page = 1; ; page++) {
+    const { jobs = [], total_count: total } = JSON.parse(
+      gh('api', `repos/${repoOwner}/${repoName}/actions/runs/${run}/jobs?per_page=100&page=${page}`),
+    );
+    all.push(...jobs);
+    if (!jobs.length || all.length >= total) return all;
+  }
+};
+const unstartedRuns = (failing) => {
+  if (!failing.some((c) => String(c.conclusion).toUpperCase() === 'CANCELLED')) return null;
+  const jobs = failing.map(jobOf);
+  if (jobs.some((j) => !j || (j.run_attempt ?? 1) > 1)) return null;
+  const cut = jobs.map(
+    (j, k) => String(failing[k].conclusion).toUpperCase() === 'CANCELLED' && !j.runner_name && !(j.steps ?? []).length,
+  );
+  const gate = (j, name) => {
+    if (!gateJobs.includes(name) || !jobs.some((u, k) => cut[k] && u.run === j.run)) return false;
+    if ((j.steps ?? []).filter((s) => String(s.conclusion).toLowerCase() === 'failure').length > 1) return false;
+    const start = Date.parse(j.started_at);
+    let others;
+    try {
+      others = runJobs(j.run).filter((o) => o.id !== j.id);
+    } catch {
+      return false; // unreadable: a failure like any other
+    }
+    return others.every((o) => start >= Date.parse(o.completed_at));
+  };
+  return jobs.every((j, k) => cut[k] || gate(j, failing[k].name || failing[k].context)) ? jobs.map((j) => j.run) : null;
+};
+const rerunWhy = (c) =>
+  String(c.conclusion).toUpperCase() === 'CANCELLED'
+    ? 'was cancelled before any runner took it'
+    : 'failed only because a job it needs never started';
 const rerun = new Map(); // `${pr}\0${check name}` rerun once already → the cancelled job's details URL
 const failedAt = new Map(),
   updatedFrom = new Map(),
@@ -763,18 +816,16 @@ if (trainSize) {
             running.push(n);
             continue;
           }
-          // B-134: jobs cancelled before any runner took them are rerun once and waited for
-          const runs = failing.map((c) => (rerun.has(key(c)) ? null : unstartedRun(c)));
-          if (runs.every(Boolean)) {
+          // B-134: jobs cancelled before any runner took them (and gates that failed on them, B-191) are rerun once
+          const runs = failing.some((c) => rerun.has(key(c))) ? null : unstartedRuns(failing);
+          if (runs) {
             try {
               for (const r of new Set(runs)) {
                 gh('run', 'rerun', r, '--failed', ...(repoSlug ? ['--repo', repoSlug] : []));
                 failing.forEach((c, k) => {
                   if (runs[k] !== r) return;
                   rerun.set(key(c), c.detailsUrl);
-                  console.log(
-                    `#${n}: ${c.name || c.context} was cancelled before any runner took it; rerunning it once`,
-                  );
+                  console.log(`#${n}: ${c.name || c.context} ${rerunWhy(c)}; rerunning it once`);
                 });
               }
               failedAt.delete(n);
@@ -1017,8 +1068,8 @@ for (;;) {
         wait(pr, true);
         continue;
       }
-      const runs = failed.map((name, i) => (rerun.has(`${pr}\0${name}`) ? null : unstartedRun(failing[i])));
-      if (runs.every(Boolean)) {
+      const runs = failed.some((name) => rerun.has(`${pr}\0${name}`)) ? null : unstartedRuns(failing);
+      if (runs) {
         try {
           for (const run of new Set(runs))
             gh('run', 'rerun', run, '--failed', ...(repoSlug ? ['--repo', repoSlug] : []));
@@ -1033,7 +1084,7 @@ for (;;) {
         }
         failed.forEach((name, i) => {
           rerun.set(`${pr}\0${name}`, failing[i].detailsUrl);
-          console.log(`#${pr}: ${name} was cancelled before any runner took it; rerunning it once`);
+          console.log(`#${pr}: ${name} ${rerunWhy(failing[i])}; rerunning it once`);
         });
         failedAt.delete(pr);
         wait(pr, true);

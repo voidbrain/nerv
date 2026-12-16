@@ -21,12 +21,12 @@ const WORDS: Record<
 > = {
   en: {
     down: (main, since, minutes) =>
-      `⚠️ The main base ${main} has not answered since ${since} (${minutes}). What it sends, reminders and cards, waits until it is back; you will hear here when it answers again.`,
+      `⚠️ The main base ${main} has not answered since ${since} (${minutes}). What it sends, reminders and cards, waits until it is back, and Grover and FPVBuddy alerts are not being delivered while it is silent. You will hear here when it answers again.`,
     back: (main, minutes) => `✅ The main base ${main} answers again, after ${minutes} of silence.`,
   },
   it: {
     down: (main, since, minutes) =>
-      `⚠️ La base principale ${main} non risponde dalle ${since} (${minutes}). Quello che invia, promemoria e schede, aspetta finché non torna; qui saprai quando risponde di nuovo.`,
+      `⚠️ La base principale ${main} non risponde dalle ${since} (${minutes}). Quello che invia, promemoria e schede, aspetta finché non torna. Gli avvisi di Grover e FPVBuddy non vengono consegnati finché tace. Qui saprai quando risponde di nuovo.`,
     back: (main, minutes) => `✅ La base principale ${main} risponde di nuovo, dopo ${minutes} di silenzio.`,
   },
 };

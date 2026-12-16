@@ -57,11 +57,13 @@ export class ApiCreditSpend {
   constructor(db: DatabaseSync) {
     this.db = db;
     db.exec('CREATE TABLE IF NOT EXISTS api_credit_spend(day TEXT NOT NULL, usd REAL NOT NULL)');
-    // B-383: rows from before these columns have neither: their counted cost was never recorded.
+    // B-383: rows from before these columns have neither: their counted cost was never recorded. B-426: nor a time
+    // (`at`, UTC ISO when the row was written), so a day's spend before it cannot be set against a cap change.
     const columns = (db.prepare('PRAGMA table_info(api_credit_spend)').all() as { name: string }[]).map((c) => c.name);
     for (const [name, type] of [
       ['counted_usd', 'REAL'],
       ['settled', 'INTEGER'],
+      ['at', 'TEXT'],
     ])
       if (!columns.includes(name))
         try {
@@ -74,7 +76,9 @@ export class ApiCreditSpend {
   /** Reserves `usd` for a job: unsettled until the job ends. */
   add(day: string, usd: number): number {
     return Number(
-      this.db.prepare('INSERT INTO api_credit_spend(day, usd, settled) VALUES(?, ?, 0)').run(day, usd).lastInsertRowid,
+      this.db
+        .prepare('INSERT INTO api_credit_spend(day, usd, settled, at) VALUES(?, ?, 0, ?)')
+        .run(day, usd, new Date().toISOString()).lastInsertRowid,
     );
   }
   /** The job's cost is known: the row becomes it. */

@@ -1,10 +1,10 @@
 // One generator for the documents the rules used to describe in prose (F-119): `node tools/new.mjs <kind> [options]`.
 // Each kind is one template below; the checks (check:work, check:backlog) still enforce every format.
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync, realpathSync } from 'node:fs';
-import { basename, join, relative } from 'node:path';
+import { basename, dirname, join, relative } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { settings, TASK_CATEGORIES, MARK_KINDS, validMarks } from './work-items.mjs';
+import { settings, notesDir, TASK_CATEGORIES, MARK_KINDS, validMarks } from './work-items.mjs';
 import { AUDIT_AREAS } from './check-audits.mjs';
 import { load, neighbours, NEIGHBOURS } from './overlap.mjs';
 
@@ -41,6 +41,76 @@ function paths(root) {
   if (!c?.enabled) throw Error('new.mjs record|step needs workItems.enabled in .harness.json');
   return { records: join(root, c.records), tasks: join(root, c.tasks) };
 }
+// B-189-T03: a note on a record kept as JSON is one file of its own, docs/work/notes/<ID>/<date>-<HHMM>-<slug>.md (UTC),
+// so two PRs that each add a note never edit the same file; the record view merges the notes by date (work-items.mjs).
+const slugOf = (text) =>
+  text
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, ' ')
+    .trim()
+    .split(' ')
+    .slice(0, 8)
+    .join('-')
+    .slice(0, 60)
+    .replace(/-$/, '') || 'note';
+const utcTime = () => new Date().toISOString().slice(11, 16).replace(':', '');
+function noteFile(root, id, text, date, time, slug = slugOf(text)) {
+  const { records } = paths(root);
+  if (!existsSync(join(records, `${id}.json`)))
+    throw Error(
+      existsSync(join(records, `${id}.md`))
+        ? `${id} is kept as Markdown: note fragments need records kept as JSON: run work-items migrate (node tools/work-items.mjs migrate); edit its Next action line`
+        : `No active record ${id}`,
+    );
+  if (/^\s*\|/m.test(text)) throw Error('A note holds no table');
+  const file = `${notesDir(settings(root))}/${id}/${date}-${time}-${slug}.md`;
+  if (existsSync(join(root, file))) throw Error(`${file} already exists: give the note other words`);
+  return file;
+}
+export function note(root, id, args, date = today(), time = utcTime()) {
+  const text = one(options(args, ['text']), 'text').trim();
+  const file = noteFile(root, id, text, date, time);
+  mkdirSync(dirname(join(root, file)), { recursive: true });
+  writeFileSync(join(root, file), text + '\n');
+  return { file };
+}
+// B-189-T04: a style guide entry is one file of its own, docs/style-guide/entries/<slug>.md, one list item; the guide
+// shows them in name order where it holds the <!-- style-entries --> marker.
+const STYLE_ENTRIES = 'docs/style-guide/entries';
+export function styleEntry(root, args) {
+  const o = options(args, ['name', 'text']);
+  const name = one(o, 'name').trim();
+  if (/[\r\n]/.test(name)) throw Error('--name is one line');
+  const [first, ...more] = one(o, 'text').trim().split(/\r?\n/);
+  const file = `${STYLE_ENTRIES}/${slugOf(name)}.md`;
+  if (existsSync(join(root, file))) throw Error(`${file} already exists: edit it`);
+  mkdirSync(join(root, STYLE_ENTRIES), { recursive: true });
+  writeFileSync(join(root, file), [`- **${name}**: ${first}`, ...more.map((l) => `  ${l.trim()}`)].join('\n') + '\n');
+  return { file };
+}
+export function styleGuide(root) {
+  const folder = join(root, STYLE_ENTRIES);
+  if (!existsSync(join(root, 'docs/STYLE-GUIDE.md')))
+    throw Error(
+      `${STYLE_ENTRIES}/ holds entries but docs/STYLE-GUIDE.md is missing: add the guide with its <!-- style-entries --> line`,
+    );
+  const guide = readFileSync(join(root, 'docs/STYLE-GUIDE.md'), 'utf8');
+  const entries = (existsSync(folder) ? readdirSync(folder) : [])
+    .filter((f) => f.endsWith('.md'))
+    .sort()
+    .map((f) => {
+      const text = readFileSync(join(folder, f), 'utf8').trimEnd();
+      if (!text.startsWith('- **')) throw Error(`${STYLE_ENTRIES}/${f}: an entry is one list item, "- **Name**: …"`);
+      if (/\n- /.test(text)) throw Error(`${STYLE_ENTRIES}/${f}: one entry per file`);
+      return text;
+    });
+  if (!entries.length) return guide;
+  const marker = /^<!-- style-entries -->\n/m;
+  if (!marker.test(guide))
+    throw Error(`docs/STYLE-GUIDE.md needs a <!-- style-entries --> line where ${STYLE_ENTRIES} shows`);
+  return guide.replace(marker, () => entries.join('\n') + '\n');
+}
+
 // B-162: the record and step files the repository's open PRs add or change (their names, such as B-050.md or
 // F-185-T20.json), so parallel branches do not take the same next number; null when gh does not answer, said once.
 let openPrFiles;
@@ -777,7 +847,7 @@ export function checkRelease(root) {
     problems.push(`VERSION ${version} but package.json names another`);
   return problems;
 }
-export function release(root, args, date = today()) {
+export function release(root, args, date = today(), time = utcTime()) {
   // Every input and file is read and checked first; nothing is written until all of it is valid.
   const o = options(args, ['version', 'headline', 'summary', 'record']);
   const version = one(o, 'version');
@@ -794,15 +864,14 @@ export function release(root, args, date = today()) {
     if (!existsSync(file)) throw Error(`No record ${record}`);
     const text = readFileSync(file, 'utf8');
     const said = `${date}: release ${version} prepared (VERSION, CHANGELOG).`;
-    // F-125-T04: a record kept as JSON and prose takes the line first in its ## Notes.
-    if (existsSync(join(paths(root).records, `${record}.json`)))
+    // B-189-T03: a record kept as JSON takes the line as a note fragment (it was the first line of its ## Notes).
+    if (existsSync(join(paths(root).records, `${record}.json`))) {
+      const line = said.slice(date.length + 2);
       out.set(
-        file,
-        /^## Notes[ \t]*\r?\n/m.test(text)
-          ? text.replace(/^## Notes[ \t]*\r?\n(?:[ \t]*\r?\n)?/m, () => `## Notes\n\n${said}\n\n`)
-          : `${text.trimEnd()}\n\n## Notes\n\n${said}\n`,
+        join(root, noteFile(root, record, line, date, time, `release-${version.replaceAll('.', '-')}-prepared`)),
+        line + '\n',
       );
-    else if (!text.includes(lead)) throw Error(`${record} has no Next action / closure evidence line`);
+    } else if (!text.includes(lead)) throw Error(`${record} has no Next action / closure evidence line`);
     else
       out.set(
         file,
@@ -826,7 +895,10 @@ export function release(root, args, date = today()) {
     return true;
   });
   json('.harness.json', (d) => d.version === old && (d.version = version));
-  for (const [file, text] of out) writeFileSync(file, text);
+  for (const [file, text] of out) {
+    mkdirSync(dirname(file), { recursive: true });
+    writeFileSync(file, text);
+  }
 }
 
 // A night run script (F-119-T10): wait for the start, keep the machine awake until the deadline, stop what an earlier
@@ -972,6 +1044,10 @@ const USAGE = `node tools/new.mjs <kind> [options]
              prints the owner's copy-paste steps, each with its expected result
   audit --topic T --baseline SHA --reviewed ISO-TIME [--areas code,tests…]  writes the report and manifest to fill in
   release --version X.Y.Z --headline H --summary S [--record ID]  bumps VERSION and adds the CHANGELOG entry
+  note <ID> --text T                                         writes docs/work/notes/<ID>/<date>-<HHMM>-<slug>.md (a record
+             kept as JSON; one file per note, so parallel PRs do not conflict)
+  style-entry --name N --text T                              writes docs/style-guide/entries/<slug>.md
+  style-guide                                                prints docs/STYLE-GUIDE.md with its entries in place
   night --name N --repo PATH --deadline HH:MM --cleanup CMD (--stage S --minutes M --run CMD)… [--start HH:MM]
              [--log FILE]                                          prints the night run script
   handoff --repo R --task ID --base SHA --branch B… --goal G… --worktree W… --pr P… --running X… --checks C…
@@ -1009,6 +1085,12 @@ if (isMain()) {
     } else if (kind === 'release') {
       release(process.cwd(), [target, ...rest]);
       console.log('Release prepared: review the CHANGELOG entry, run the checks, open the PR; tag after the merge.');
+    } else if (kind === 'note') {
+      console.log(`Wrote ${note(process.cwd(), target, rest).file}.`);
+    } else if (kind === 'style-entry') {
+      console.log(`Wrote ${styleEntry(process.cwd(), [target, ...rest]).file}.`);
+    } else if (kind === 'style-guide') {
+      process.stdout.write(styleGuide(process.cwd()));
     } else if (kind === 'night') {
       process.stdout.write(night([target, ...rest]));
     } else if (kind === 'handoff') {
