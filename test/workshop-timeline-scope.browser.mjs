@@ -1,6 +1,7 @@
 // @ts-check
-// F-170-T09: on the Timeline a folded area shows its forecast end as a marker, in words of the page's language, and the
-// search's project toggles scope the Timeline to the projects left on. Italian and English; axe clean. In Chrome (run
+// F-170-T09: on the Timeline a folded area shows its forecast end as a marker, in words of the page's language.
+// F-217-T04: the Timeline's project scope is the one project filter: the panel-head chip (F-217-T01) turns a project
+// off and it leaves the Timeline; there is no second picker. Italian and English; axe clean. In Chrome (run
 // `npm run build` first). Neutral invented data.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -14,13 +15,13 @@ import { browser } from './fixtures/browser.mjs';
 import { AXE_SOURCE, axeRun } from './fixtures/axe.mjs';
 
 const WORDS = {
-  en: { end: /^garden ends \d{1,2} [A-Z][a-z]{2} \d{4}$/, projects: 'Projects' },
-  it: { end: /^garden finisce il \d{1,2} [a-z]{3} \d{4}$/, projects: 'Progetti' },
+  en: { end: /^garden ends \d{1,2} [A-Z][a-z]{2} \d{4}$/, all: 'All projects', one: '1 of 2 projects' },
+  it: { end: /^garden finisce il \d{1,2} [a-z]{3} \d{4}$/, all: 'Tutti i progetti', one: '1 di 2 progetti' },
 };
 
 for (const language of /** @type {const} */ (['en', 'it'])) {
   test(
-    `the Timeline marks a folded area's end and follows the project toggles (${language})`,
+    `the Timeline marks a folded area's end and follows the project filter chip (${language})`,
     { timeout: 180000 },
     async () => {
       const words = WORDS[language];
@@ -61,9 +62,17 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
       const origin = `http://127.0.0.1:${/** @type {import('node:net').AddressInfo} */ (server.address()).port}`;
       const q = (sel) => `document.querySelector(${JSON.stringify(sel)})`;
       const group = (name) => q(`nerv-timeline bx-gantt button[data-gantt-group="${name}"]`);
-      const type = (text) =>
-        `(() => { const i = document.querySelector('[data-testid="li-search"] input[role="combobox"]'); i.value = ${JSON.stringify(text)}; i.dispatchEvent(new Event('input')); })()`;
-      const beta = `[...document.querySelectorAll('[data-testid="li-search"] [role="group"][aria-label="${words.projects}"] button')].find((b) => b.title === 'Beta')`;
+      const chip = q('[data-testid="li-project-chip"]');
+      const chipButton = `${chip}?.querySelector('.bx-fc-chip button')`;
+      const chipText = `${chipButton}?.textContent.trim()`;
+      const beta = `${chip}?.querySelector('bx-toggle[title="Beta"] button')`;
+      const toggleBeta = async (evaluate, until, to) => {
+        await evaluate(`${chipButton}.click()`);
+        await until(`${chipButton}.getAttribute('aria-expanded') === 'true'`, 5000);
+        await evaluate(`${beta}.click()`);
+        await until(`${chipText} === ${JSON.stringify(to)}`, 5000);
+        await evaluate(`document.body.click()`);
+      };
       try {
         await browser(async ({ page, evaluate, until, errors }) => {
           const login = await (
@@ -93,13 +102,23 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           );
           assert.deepEqual(ax.violations, [], 'axe with a folded area');
 
-          // Scope: a project toggled off in the search leaves the Timeline; on again, it comes back.
-          await evaluate(type('Invented'));
-          await until(`!!(${beta})`, 10000);
-          await evaluate(`${beta}.click()`);
-          await until(`${beta}.getAttribute('aria-pressed') === 'false'`, 5000);
+          // Scope: a project turned off in the chip leaves the Timeline; on again, it comes back. No second picker.
+          assert.equal(await evaluate(`document.querySelectorAll('nerv-timeline [data-testid*="project"]').length`), 0);
+          await toggleBeta(evaluate, until, words.one);
           await until(`!${group('hall')} && !!${group('garden')}`, 5000);
-          await evaluate(`${beta}.click()`);
+          assert.deepEqual(
+            (
+              await evaluate(
+                axeRun('nerv-timeline bx-gantt', {
+                  '.bx-gantt-tick': 'covered by bars',
+                  'button[data-gantt-group]': 'glyph',
+                }),
+              )
+            ).violations,
+            [],
+            'axe with Beta off',
+          );
+          await toggleBeta(evaluate, until, words.all);
           await until(`!!${group('hall')}`, 5000);
           assert.deepEqual(errors, [], 'no page errors');
         });
