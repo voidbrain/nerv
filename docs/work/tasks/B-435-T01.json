@@ -1,0 +1,37 @@
+{
+  "version": 1,
+  "id": "B-435-T01",
+  "parent": "B-435",
+  "title": "Freeze only steps that can run now",
+  "goal": "Freeze only steps that can run now",
+  "status": "planned",
+  "acceptance": [
+    "A failing test first: a freeze leaves out steps whose dependsOn are not closed, steps with an open PR, and steps skipped in the last batch whose task is unchanged; when nothing is left the queue says so in plain words and proposes no card"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "2 h agent",
+    "basis": "Estimated 2026-12-16 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-16",
+    "agentHours": 2
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "workshop-and-planning"
+  ]
+}
