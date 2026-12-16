@@ -48,6 +48,9 @@ export async function detectOllama(url = OLLAMA_URL, fetchFn: typeof fetch = fet
 export function ollamaUrlOf(models: Models): string {
   return models.local ? models.local.baseUrl.replace(/\/v1$/, '') : OLLAMA_URL;
 }
+/** F-126-T04, owner 2026-12-03 ("inkling + qwen3-coder"): the chat and planner model, and the code and review model
+    (the F-126-T08 night and the 2026-11-26 night, docs/evaluations/2026-11-26-f126-t02-gemma4-26b-gauntlet.md). */
+export const CHOSEN_MODELS = { planner: 'inkling-2-mini:26b-a5b-nvfp4', code: 'qwen3-coder:30b' } as const;
 /** The largest installed model, by size on disk: a sensible first choice for both roles until the owner picks. */
 export function defaultModel(found: LocalModel[]): string | undefined {
   return [...found].sort((a, b) => (b.size ?? 0) - (a.size ?? 0))[0]?.name;
@@ -55,10 +58,12 @@ export function defaultModel(found: LocalModel[]): string | undefined {
 /** F-154-T05: the evidence-based parameter defaults per known local model. A default changes only with a new report
     cited. gemma4:26b: the 2026-11-29 night (F-126-T06) — without thinking it solves coding 4/4 in 7 to 16 s where
     thinking runs out of reply; the 4,096 cap and 8,192 context are the night's profiles, so a long answer is not cut
-    off. gemma4:12b: the F-126-T07 night ran it at its example profile (2,048 cap). */
+    off. gemma4:12b: the F-126-T07 night ran it at its example profile (2,048 cap). inkling-2-mini: the F-126-T08 night
+    ran it with thinking on at a 4,096 cap and 8,192 context. */
 export const MODEL_PARAMETER_DEFAULTS: Record<string, LocalParams> = {
   'gemma4:26b': { think: false, numPredict: 4096, numCtx: 8192 },
   'gemma4:12b': { numPredict: 2048 },
+  [CHOSEN_MODELS.planner]: { numPredict: 4096, numCtx: 8192 },
 };
 /** The parameters a role change carries (only the ones set; unset means the engine default or the model's default). */
 function changeParams(p: RoleParams): RoleParams {
@@ -277,7 +282,7 @@ export function modelsReport(m: Models, cloudKey: boolean, found: Detected, spen
     `Cloud route (Umbilical): ${m.cloud?.enabled ? 'on' : 'off'} · ${m.cloud?.model ?? 'claude-opus-5-5'} · key ${cloudKey ? 'saved' : 'missing (models key)'}`,
     ...(spendLine ? [spendLine] : []),
     found.reachable
-      ? `Ollama at ${found.url}: ${found.models.length ? found.models.map((x) => x.name + (x.parameters ? ` (${x.parameters})` : '')).join(', ') : 'no models yet (ollama pull gemma4:12b)'}`
+      ? `Ollama at ${found.url}: ${found.models.length ? found.models.map((x) => x.name + (x.parameters ? ` (${x.parameters})` : '')).join(', ') : `no models yet (ollama pull ${CHOSEN_MODELS.planner})`}`
       : `Ollama: ${found.error ?? 'not found'}`,
     '',
     'Change: models set misato|consultant local MODEL | cloud [haiku|sonnet|opus] | models set casper MODEL | models set consultant off | models cloud on|off [MODEL] | models cloud limit EUROS | models cloud rate EUR_PER_USD | models cloud categories | models cloud allow|deny CATEGORY | models key',
@@ -295,14 +300,19 @@ export async function setupAtInit(
   if (!found.reachable) return `Model routes: none yet. ${found.error} Then run: models`;
   const pick = defaultModel(found.models);
   if (!pick)
-    return `Ollama is running at ${found.url} but has no models yet: ollama pull gemma4:12b, then: models set misato gemma4:12b`;
+    return `Ollama is running at ${found.url} but has no models yet: ollama pull ${CHOSEN_MODELS.planner}, then: models set misato ${CHOSEN_MODELS.planner}`;
+  // F-126-T04: the chosen models when installed, else the largest one.
+  const installed = (name: string) => (found.models.some((x) => x.name === name) ? name : pick);
+  const misato = installed(CHOSEN_MODELS.planner),
+    casper = installed(CHOSEN_MODELS.code);
   writeModels(
     home,
     planModels(
       current,
-      { misato: { route: 'local', model: pick }, casper: { model: pick } },
+      { misato: { route: 'local', model: misato }, casper: { model: casper } },
       found.models.map((x) => x.name),
     ),
   );
-  return `Model routes: Ollama at ${found.url} with ${found.models.length} model(s); Misato and Casper use ${pick}. Change with: models set misato MODEL, models set casper MODEL (or the dashboard's Models panel).`;
+  const uses = misato === casper ? `Misato and Casper use ${misato}` : `Misato uses ${misato}, Casper ${casper}`;
+  return `Model routes: Ollama at ${found.url} with ${found.models.length} model(s); ${uses}. Change with: models set misato MODEL, models set casper MODEL (or the dashboard's Models panel).`;
 }

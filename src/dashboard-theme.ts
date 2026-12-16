@@ -157,7 +157,7 @@ function hued(theme: Theme, mode: Mode, a: (typeof ACCENTS)[Accent]): Record<str
         ok: '#166534',
         warn: '#a15c07',
         danger: '#b91c1c',
-        info: '#0369a1',
+        info: '#075985',
         green: '#3f6212',
         orange: '#9a4708',
         blue: '#1d4ed8',

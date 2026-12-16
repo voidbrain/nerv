@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "B-422",
+  "kind": "bug",
+  "title": "config.json writers read-modify-write without a lock",
+  "priority": "P3",
+  "opened": "2026-12-15",
+  "reviewed": "2026-12-15"
+}

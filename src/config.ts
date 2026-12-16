@@ -33,6 +33,7 @@ import { validateAppWorkflowConfig, type AppWorkflowConfig } from './app-workflo
 import { validateSolutionConfig, type SolutionConfig } from './solution-order-job.ts';
 import { validateVapidSubject } from './push.ts';
 import { validateAlertsConfig, type AlertsConfig } from './alerts.ts';
+import { validateQuickCommands, type QuickCommand } from './quick-commands.ts';
 import { isLoopbackBase, pairingBase } from './pairing-address.ts';
 import { validateQueueRunner, type RunnerChoice } from './queue-runs.ts';
 import { validateCodingContextWindows, type CodingContextWindows } from './coding-route-window.ts';
@@ -84,6 +85,8 @@ export interface Config {
   channelFreshSeconds?: number;
   /** F-122-T04: the alert producers NERV reads (registered MCP servers and their granted alerts tool). */
   alerts?: AlertsConfig;
+  /** F-131-T01: buttons that each run one granted MCP read with fixed arguments, through the gate. */
+  quickCommands?: QuickCommand[];
   /** F-185-T11: a queue takes no new step while its repository has more open PRs than this (default 10). */
   queueOpenPrLimit?: number;
   /** F-185-T04: the runner a queue job takes when neither the step nor its queue names one (default claude). */
@@ -181,6 +184,7 @@ export function readConfig(home: string): Config {
   if ('solution' in raw) config.solution = validateSolutionConfig(raw.solution);
   if ('phone' in raw) config.phone = validatePhone(raw.phone);
   if ('alerts' in raw) config.alerts = validateAlertsConfig(raw.alerts);
+  if ('quickCommands' in raw) config.quickCommands = validateQuickCommands(raw.quickCommands);
   if ('channelFreshSeconds' in raw) config.channelFreshSeconds = validateChannelFresh(raw.channelFreshSeconds);
   if ('queueOpenPrLimit' in raw) {
     const limit = (raw as Record<string, unknown>).queueOpenPrLimit;
@@ -680,6 +684,18 @@ export function saveTools(home: string, tools: ToolsConfig): void {
   const t = validateTools(tools);
   const next: Record<string, unknown> = { ...current, tools: t };
   if (!t.mcp.length && !t.grants.length) delete next.tools;
+  writeFileSync(path, JSON.stringify(next, null, 2) + '\n', { mode: 0o600 });
+  chmodSync(path, 0o600);
+  readConfig(home);
+}
+/** F-131-T01: writes the quick commands; validated first, so a bad list leaves config.json as it was. */
+export function saveQuickCommands(home: string, list: QuickCommand[]): void {
+  const path = join(home, 'config.json');
+  const current = existsSync(path)
+    ? (JSON.parse(readFileSync(path, 'utf8')) as Record<string, unknown>)
+    : { ...defaults };
+  const next: Record<string, unknown> = { ...current, quickCommands: validateQuickCommands(list) };
+  if (!list.length) delete next.quickCommands;
   writeFileSync(path, JSON.stringify(next, null, 2) + '\n', { mode: 0o600 });
   chmodSync(path, 0o600);
   readConfig(home);
