@@ -4,8 +4,10 @@
 // the Run block's link does); a queue set for later offers Remove, which takes its run out of the saved runs, so its
 // dashed head and its Run block row go. On the mock suite's live-shaped fixture (test/fixtures/river-mock.mjs).
 // F-185-T24 (expectations changed on purpose, the menu grew): a queue + Queue added offers Change model… (a 🧱 Bricks
-// bx-dialog with its runner's models), a queue running now Pause or Resume, the last queue running now Stop (one queue
-// fewer), and a queue set for later Change model… and Remove.
+// bx-dialog with its runner's models), a queue running now Pause or Resume, the last queue still running Stop, and a
+// queue set for later Change model… and Remove. Reworked onto F-164-T93 (expectation changed on purpose, owner
+// 2026-12-16 "1800 lowers"): Pause, Resume and Stop set the queue's one stored control (/api/queues/controls); a stopped
+// queue keeps its head, offering Resume, and the forecast counts one queue fewer.
 // Italian and English; axe clean with the menu open. In Chrome (run `npm run build` first). Neutral invented data.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -23,6 +25,7 @@ const WORDS = {
     folded: ['Stack', 'Change model…', 'Pause', 'Ask Misato'],
     last: ['Unstack', 'Change model…', 'Pause', 'Stop', 'Ask Misato'],
     lastPaused: ['Unstack', 'Change model…', 'Resume', 'Stop', 'Ask Misato'],
+    stopped: ['Unstack', 'Change model…', 'Resume', 'Ask Misato'],
     later: ['Change model…', 'Remove'],
     laterRow: /^Start 1 agent at /,
     model: 'Model',
@@ -34,6 +37,7 @@ const WORDS = {
     folded: ['Impila', 'Cambia modello…', 'Metti in pausa', 'Chiedi a Misato'],
     last: ['Non impilare', 'Cambia modello…', 'Metti in pausa', 'Ferma', 'Chiedi a Misato'],
     lastPaused: ['Non impilare', 'Cambia modello…', 'Riprendi', 'Ferma', 'Chiedi a Misato'],
+    stopped: ['Non impilare', 'Cambia modello…', 'Riprendi', 'Chiedi a Misato'],
     later: ['Cambia modello…', 'Rimuovi'],
     laterRow: /^Avvia 1 agente alle /,
     model: 'Modello',
@@ -91,6 +95,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         assert.deepEqual(await menuOf(1), w.last);
         await evaluate(choose(w.last[2]));
         await until(`!document.querySelector('[data-testid="rv-queue-menu"] [role="menuitem"]')`, 5000);
+        assert.deepEqual(await fixture.controls(), [{ queue: 2, control: 'paused' }]);
         assert.deepEqual(await menuOf(1), w.lastPaused);
         await evaluate(choose(w.lastPaused[2]));
         await until(`!document.querySelector('[data-testid="rv-queue-menu"] [role="menuitem"]')`, 5000);
@@ -126,10 +131,17 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         );
         assert.ok(!rows.some((/** @type {string} */ r) => w.laterRow.test(r)), JSON.stringify(rows));
 
-        // Stop on the last queue running now: one queue fewer, its head gone.
+        // Stop on the last queue still running: its stored control is stopped, its head stays and offers Resume.
+        assert.deepEqual(await fixture.controls(), []);
         await menuOf(1);
         await evaluate(choose(w.last[3]));
-        await until(`${river}.querySelectorAll('.bx-rv-head .bx-rv-more').length === 1`, 5000);
+        await until(`!document.querySelector('[data-testid="rv-queue-menu"] [role="menuitem"]')`, 5000);
+        assert.deepEqual(await fixture.controls(), [{ queue: 2, control: 'stopped' }]);
+        assert.equal(await evaluate(`${river}.querySelectorAll('.bx-rv-head .bx-rv-more').length`), 2);
+        assert.deepEqual(await menuOf(1), w.stopped);
+        await evaluate(choose(w.stopped[2]));
+        await until(`!document.querySelector('[data-testid="rv-queue-menu"] [role="menuitem"]')`, 5000);
+        assert.deepEqual(await fixture.controls(), []);
       });
     } finally {
       fixture.close();
