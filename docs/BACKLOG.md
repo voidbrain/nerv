@@ -9,11 +9,11 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 | | Features | | Bugs | |
 |---|---:|---:|---:|---:|
 | | **Opened** | **Closed** | **Opened** | **Closed** |
-| **This week** | 21 | 15 | 59 | 65 |
+| **This week** | 22 | 15 | 60 | 65 |
 
 | Status | Features | Bugs |
 |---|---:|---:|
-| **Open** | 112 | 120 |
+| **Open** | 113 | 121 |
 | **Require Human 🧑** | 23 | 16 |
 
 ### Require Human 🧑
@@ -41,7 +41,7 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 <!-- recap:end -->
 
 <!-- totals:start -->
-**Remaining effort:** 757.75 h agent + 29.75 h owner across 533 open steps of 109 features and 91 other records. 178.5 h of actual effort recorded on 156 steps. Generated from the task files.
+**Remaining effort:** 771.25 h agent + 29.75 h owner across 540 open steps of 110 features and 92 other records. 178.5 h of actual effort recorded on 156 steps. Generated from the task files.
 <!-- totals:end -->
 
 ## Work items
@@ -1406,6 +1406,93 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Opened | 2026-12-14 |
 | Verification | Pending |
 | Reviewed | 2026-12-14 |
+
+</details>
+
+---
+
+### <a id="b-435"></a>[🐞 B-435](#top)
+
+**Queue batches refreeze steps that cannot run, and the river misreports the queues**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🔴 Open | 🔺 P1 | 🔴 Large | 5 h | — | — | 🤖 | — | — |
+
+💻 **→** Next: B-435-T01 — Freeze only steps that can run now (Planned).
+
+| | |
+|---|---|
+| **Issue** | The queues and the river disagree with what runs. Seen 2026-12-16 23:00 to 2026-12-17 00:05 on NERV-01 (owner: "still cant understand fucking situation"; "from b-17 what? why is that there?"; "done next? one or the other?"; "why minimized days still show tasks?"; "word cut out"). Freeze: 1. A batch is frozen with steps that cannot run: dependencies not done (F-170-T13, F-221-T04), already in an open PR (F-235-T01 #1858, B-316-T01 #1860, B-428-T01 #1868: B-428-T01 ran twice), or skipped by a job for a reason that still holds (F-221-T03 needs a Bricks part, B-208-T02 needs the live index). Closing such a batch freezes the same steps again at once (queue 1 batches 23 and 24). River (queue lanes): 2. A batch says Running with no job running, and the next-step line names a skipped step (B·1: "NERV:B-402-T01 ~05:03"). 3. Batches are numbered A·1 and B·1 where `nerv queue N` says batch 22/23 and 18/19, and the lane still shows a batch the queue closed. 4. Skipped steps draw as empty open ticks; the batch says "1/5 done" with 3 of 5 skipped. 5. A step re-frozen from an earlier batch shows a bare "from B·17" link with no word on why it is there (it was skipped in batch 17). 6. A done step reads "done · next" in the batch panel. 7. Hovering a queue B tick shows OpenBando train PRs. 8. The header says "Run · 3 queues in parallel" with queue C stopped. River (Not in a batch yet): 9. A collapsed day (▸) still shows its milestone rows. 10. The time column cuts "tomorrow ~02:05" to "morrow ~02:05". |
+| **Reproduce** | Queue 1 batch 22 with F-221-T03 skipped and F-221-T04 waiting on it; close it: the next freeze takes the same blocked steps. Open the Workshop river at 1440 px: the lanes read as above. |
+| **Check** | A freeze takes only steps that can run now and otherwise says so with no card; the river's batch number, state, ticks, panel and hover match `nerv queue N`; collapsed days hide their rows; the time column is not cut. A failing test first for each part. |
+
+**Steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
+|---|---|---|---|---|---|---|---|
+| 🟡 Medium | <a id="b-435-t01"></a>B-435-T01 — Freeze only steps that can run now | — | 0 h | 2 h | Planned | workshop-and-planning | [PR #1871](https://github.com/voidbrain/nerv/pull/1871) recorded |
+| 🟡 Medium | <a id="b-435-t02"></a>B-435-T02 — The river shows the queue's own batch number, Running only while a job runs, and each tick's own hover | — | 0 h | 2 h | Planned | workshop-and-planning | [PR #1871](https://github.com/voidbrain/nerv/pull/1871) recorded |
+| 🟢 Small | <a id="b-435-t03"></a>B-435-T03 — Not in a batch yet: a collapsed day hides its rows, and the time column shows its whole label | — | 0 h | 1 h | Planned | workshop-and-planning | [PR #1871](https://github.com/voidbrain/nerv/pull/1871) recorded |
+| 🔴 Large | **Total** | — | 0 h (0 of 3 steps recorded) | 5 h | 0 of 3 completed | | |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/B-435.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: B-435-T01: [PR #1871](https://github.com/voidbrain/nerv/pull/1871) recorded · B-435-T02: [PR #1871](https://github.com/voidbrain/nerv/pull/1871) recorded · B-435-T03: [PR #1871](https://github.com/voidbrain/nerv/pull/1871) recorded. — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-17 |
+| Verification | Pending |
+| Reviewed | 2026-12-17 |
+
+</details>
+
+---
+
+### <a id="f-238"></a>[✨ F-238](#top)
+
+**The River shows where each batch's work stands on GitHub, and why anything waits**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🔴 Open | 🔺 P1 | 🟣 Very large | 8.5 h | — | — | 🤖 | — | — |
+
+💻 **→** Next: F-238-T01 — Data: each queue step's PR state from GitHub (draft, open, checks done/total, review, conflict, in train #N, merged) (Planned).
+
+| | |
+|---|---|
+| **Issue** | Owner 2026-12-17 (screenshot of the river): 'why trains are shown in this way when closed queues as cards? the finished are finished but waiting to merge? what is their situation? git status? how many checks done/to do? put some loaders or the hand emoji to show waiting. maybe a github (or more generic status) panel. clicking ticks should show task. generally should be able to know what is running what is paused, what is stuck, what is stopped. and why.' Today a batch says Finished when its steps are done or skipped, with nothing about their PRs: B·17 Finished while #1858 and #1860 are drafts sent back by review, B·18 Finished while #1868 is open and unreviewed. Trains draw as separate bars with no link to the batches whose PRs they carried. |
+| **Reproduce** | Open the Workshop river after a queue batch finishes with its PRs still open: the card says Finished and nothing says the PRs wait, on what, or how many checks are left. |
+| **Check** | Each batch card separates steps from landing; each tick shows its step and PR on hover and opens the step on click; a train links its batches; one landing panel per repository says what waits and why; browser tests en and it, axe, 390 and 1440 px |
+
+**Feature steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
+|---|---|---|---|---|---|---|---|
+| 🟡 Medium | <a id="f-238-t01"></a>F-238-T01 — Data: each queue step's PR state from GitHub (draft, open, checks done/total, review, conflict, in train #N, merged) | — | 0 h | 2 h | Planned | workshop-and-planning | [PR #1871](https://github.com/voidbrain/nerv/pull/1871) recorded |
+| 🟡 Medium | <a id="f-238-t02"></a>F-238-T02 — Batch card: steps and landing on two lines, a waiting mark with its reason | — | 0 h | 2 h | Planned | workshop-and-planning | [PR #1871](https://github.com/voidbrain/nerv/pull/1871) recorded |
+| 🟡 Medium | <a id="f-238-t03"></a>F-238-T03 — A tick shows its step and PR on hover and opens the step on click | — | 0 h | 1.5 h | Planned | workshop-and-planning | [PR #1871](https://github.com/voidbrain/nerv/pull/1871) recorded |
+| 🟡 Medium | <a id="f-238-t04"></a>F-238-T04 — Landing panel: per repository, open PRs, checks, landers running, and what is stuck and why | — | 0 h | 3 h | Planned | workshop-and-planning | [PR #1871](https://github.com/voidbrain/nerv/pull/1871) recorded |
+| 🟣 Very large | **Total** | — | 0 h (0 of 4 steps recorded) | 8.5 h | 0 of 4 completed | | |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/F-238.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: F-238-T01: [PR #1871](https://github.com/voidbrain/nerv/pull/1871) recorded · F-238-T02: [PR #1871](https://github.com/voidbrain/nerv/pull/1871) recorded · F-238-T03: [PR #1871](https://github.com/voidbrain/nerv/pull/1871) recorded · F-238-T04: [PR #1871](https://github.com/voidbrain/nerv/pull/1871) recorded. — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-16 |
+| Verification | Pending |
+| Reviewed | 2026-12-16 |
 
 </details>
 
