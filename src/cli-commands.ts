@@ -129,15 +129,8 @@ import { builtinToolDescriptors } from './executors.ts';
 
 import { cloudBudgetLine, monthStart, type CloudSpend } from './cloud-budget.ts';
 import { cloudCategoriesReport } from './cloud-privacy.ts';
-import {
-  detectOllama,
-  modelsReport,
-  ollamaUrlOf,
-  parseRoleSet,
-  planModels,
-  writeModels,
-  type ModelChange,
-} from './model-setup.ts';
+import { detectOllama, modelsReport, ollamaUrlOf, parseRoleSet, planModels, type ModelChange } from './model-setup.ts';
+import { writeModels } from './model-setup-store.ts';
 import { runPilotChoice } from './pilot-choice-cli.ts';
 
 export interface CliCommandContext {

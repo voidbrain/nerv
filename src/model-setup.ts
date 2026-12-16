@@ -1,4 +1,3 @@
-import { updateConfig } from './config.ts';
 import { localParamsOf, paramsText, validateModels, type CloudModel, type LocalParams, type Models } from './model.ts';
 import type { CloudCategories } from './cloud-privacy.ts';
 import type { RoleParams } from './model-catalogue-types.ts';
@@ -224,11 +223,6 @@ export function parseRoleSet(role: 'misato' | 'casper' | 'consultant', rest: str
   if (rest.length > (local ? 2 : 1)) usage();
   return role === 'misato' ? { misato: { route: 'local', model } } : { consultant: { route: 'local', model } };
 }
-/** Writes models into config.json, keeping every other setting; validated before anything is written. */
-export function writeModels(home: string, models: Models): void {
-  const valid = validateModels(models);
-  updateConfig(home, (current) => ({ ...current, models: valid }), {});
-}
 /** What the CLI and the dashboard show: the settings (never the key, only whether it is there) and what Ollama has. */
 export interface ModelSetup {
   models: Models;
@@ -283,32 +277,4 @@ export function modelsReport(m: Models, cloudKey: boolean, found: Detected, spen
     '',
     'Change: models set misato|consultant local MODEL | cloud [haiku|sonnet|opus] | models set casper MODEL | models set consultant off | models cloud on|off [MODEL] | models cloud limit EUROS | models cloud rate EUR_PER_USD | models cloud categories | models cloud allow|deny CATEGORY | models key',
   ].join('\n');
-}
-/** The model step of `init` (F-038): when nothing is set yet and Ollama is running, both roles start on its largest model. */
-export async function setupAtInit(
-  home: string,
-  current: Models,
-  url = OLLAMA_URL,
-  fetchFn: typeof fetch = fetch,
-): Promise<string> {
-  if (current.local || current.cloud) return 'Model routes: already set (see them with: models).';
-  const found = await detectOllama(url, fetchFn);
-  if (!found.reachable) return `Model routes: none yet. ${found.error} Then run: models`;
-  const pick = defaultModel(found.models);
-  if (!pick)
-    return `Ollama is running at ${found.url} but has no models yet: ollama pull ${CHOSEN_MODELS.planner}, then: models set misato ${CHOSEN_MODELS.planner}`;
-  // F-126-T04: the chosen models when installed, else the largest one.
-  const installed = (name: string) => (found.models.some((x) => x.name === name) ? name : pick);
-  const misato = installed(CHOSEN_MODELS.planner),
-    casper = installed(CHOSEN_MODELS.code);
-  writeModels(
-    home,
-    planModels(
-      current,
-      { misato: { route: 'local', model: misato }, casper: { model: casper } },
-      found.models.map((x) => x.name),
-    ),
-  );
-  const uses = misato === casper ? `Misato and Casper use ${misato}` : `Misato uses ${misato}, Casper ${casper}`;
-  return `Model routes: Ollama at ${found.url} with ${found.models.length} model(s); ${uses}. Change with: models set misato MODEL, models set casper MODEL (or the dashboard's Models panel).`;
 }

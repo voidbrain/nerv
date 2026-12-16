@@ -115,7 +115,8 @@ import { Runtime, type ChatReply } from './runtime.ts';
 
 import { MODEL_TIMEOUT_MS } from './model.ts';
 import { MAX_STEPS } from './misato.ts';
-import { OLLAMA_URL, setupAtInit } from './model-setup.ts';
+import { OLLAMA_URL } from './model-setup.ts';
+import { setupAtInit } from './model-setup-store.ts';
 const [command, ...args] = process.argv.slice(2);
 /** --base NERV-02 --name "Tabgha" (both, or neither). */
 function baseFlags(list: string[]): Base | undefined {
