@@ -115,7 +115,8 @@ import { Runtime, type ChatReply } from './runtime.ts';
 
 import { MODEL_TIMEOUT_MS } from './model.ts';
 import { MAX_STEPS } from './misato.ts';
-import { OLLAMA_URL, setupAtInit } from './model-setup.ts';
+import { OLLAMA_URL } from './model-setup.ts';
+import { setupAtInit } from './model-setup-store.ts';
 const [command, ...args] = process.argv.slice(2);
 /** --base NERV-02 --name "Tabgha" (both, or neither). */
 function baseFlags(list: string[]): Base | undefined {
@@ -1021,7 +1022,10 @@ try {
             },
             // F-121-T04: a part another base sends to slice here, when `prints.accept` names that base.
             admitPartTransfer: (from, bytes) => admitPartTransfer(home, live().prints?.accept ?? [], from, bytes),
-            onPartTransfer: async (from, body) => receivePartTransfer(home, live().prints?.accept ?? [], from, body),
+            onPartTransfer: async (from, body) =>
+              receivePartTransfer(home, live().prints?.accept ?? [], from, body, {
+                lanPrinter: Boolean(live().prints?.printer),
+              }),
             ...createPeerHandlers({
               base: config.base,
               getAoba: () => aoba,

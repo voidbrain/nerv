@@ -1008,7 +1008,10 @@ export class LiveIndexCard implements OnInit {
     if (!gr || (!off.length && !pick && !macro)) return gr;
     const queues = this.stepQueue();
     const parked = new Set(this.positions().parked ?? []);
-    const graph = off.length ? { ...gr.graph, nodes: inProjects(gr.graph.nodes, off) } : gr.graph;
+    // F-217-T03: the records too, so the Backlog lists none of a project turned off.
+    const graph = off.length
+      ? { ...gr.graph, nodes: inProjects(gr.graph.nodes, off), records: inProjects(gr.graph.records, off) }
+      : gr.graph;
     if (!pick && !macro) return { ...gr, graph };
     return {
       ...gr,

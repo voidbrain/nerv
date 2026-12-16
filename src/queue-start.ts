@@ -5,6 +5,7 @@
  * re-checks again and starts one step through the store's own CodingJobs. Plain TypeScript.
  */
 import type { DatabaseSync } from 'node:sqlite';
+import { batchBrief } from './batch-brief.ts';
 import type { CodingJobStart } from './coding-job-runner.ts';
 import type { CardStep, QueueGrants } from './queue-grants.ts';
 import { RUNNERS, queueLetter, runnerAgent, runnerModels, type Runner } from './queue-runs.ts';
@@ -22,24 +23,32 @@ export interface StartBatchCard {
   batch: number;
   frozen: string;
   template: string;
+  /**
+   * F-185-T30: the batch's brief (src/batch-brief.ts), shown once on the card and told to every agent after its
+   * prompt. A card approved before it has none, and its agents are told none.
+   */
+  brief?: string;
   steps: CardStep[];
 }
 
 const STEP_REF = /^([a-z0-9][a-z0-9-]{0,40}):([A-Z]-\d{3}-T\d{2})$/;
 const NOTE_MAX = 2100;
 const MODEL_MAX = 100;
+const BRIEF_MAX = 6000;
 
 /** A queue.start_batch card's arguments, checked. */
 export function parseStartBatchCard(value: unknown): StartBatchCard {
   const v = value as Record<string, unknown> | null;
-  const keys = ['queue', 'batch', 'frozen', 'template', 'steps'];
+  const keys = ['queue', 'batch', 'frozen', 'template', 'brief', 'steps'];
   if (!v || typeof v !== 'object' || Array.isArray(v) || Object.keys(v).some((k) => !keys.includes(k)))
-    throw new Error('A start card takes queue, batch, frozen, template and steps.');
+    throw new Error('A start card takes queue, batch, frozen, template, brief and steps.');
   if (!Number.isInteger(v.queue) || (v.queue as number) < 1 || (v.queue as number) > 8)
     throw new Error('queue is a whole number from 1 to 8.');
   if (!Number.isInteger(v.batch) || (v.batch as number) < 1) throw new Error('batch is a positive whole number.');
   if (typeof v.frozen !== 'string' || !v.frozen) throw new Error('frozen is the time the batch was frozen.');
   if (v.template !== QUEUE_PROMPT) throw new Error('template is the fixed queue prompt.');
+  if (v.brief !== undefined && (typeof v.brief !== 'string' || !v.brief || v.brief.length > BRIEF_MAX))
+    throw new Error(`brief is the batch's brief, 1 to ${BRIEF_MAX} characters.`);
   if (!Array.isArray(v.steps) || !v.steps.length || v.steps.length > BATCH_SIZE)
     throw new Error(`steps lists 1 to ${BATCH_SIZE} steps.`);
   const steps = v.steps.map((raw: unknown): CardStep => {
@@ -76,18 +85,25 @@ export function parseStartBatchCard(value: unknown): StartBatchCard {
     batch: v.batch as number,
     frozen: v.frozen,
     template: QUEUE_PROMPT,
+    ...(v.brief !== undefined ? { brief: v.brief as string } : {}),
     steps,
   };
 }
 
-/** The prompt one step's agent is told: the card's template filled for the step, then the owner's note, if any. */
-export function stepPrompt(card: Pick<StartBatchCard, 'queue' | 'batch' | 'template'>, step: CardStep): string {
+/**
+ * The prompt one step's agent is told: the card's template filled for the step, then the owner's note, if any, then
+ * the batch's brief (F-185-T30).
+ */
+export function stepPrompt(
+  card: Pick<StartBatchCard, 'queue' | 'batch' | 'template' | 'brief'>,
+  step: CardStep,
+): string {
   const text = card.template
     .replace('<step>', step.step.slice(step.step.indexOf(':') + 1))
     .replace('<repo>', step.repo)
     .replace('<queue>', String(card.queue))
     .replace('<batch>', String(card.batch));
-  return step.note ? `${text}\n\n${step.note}` : text;
+  return [text, step.note, card.brief].filter(Boolean).join('\n\n');
 }
 
 /** The card's title, in NERV's language: the queue, its batch, each step with its runner, and the limits. */
@@ -138,7 +154,10 @@ export function approveStartBatch(
   );
   const grant = stores.grants.get(card.queue, card.batch);
   if (!grant || grant.state !== 'proposed' || !approvalId || grant.approval !== approvalId) throw stale;
-  checkBatch(stores, card.queue, card.batch, card.frozen);
+  const current = checkBatch(stores, card.queue, card.batch, card.frozen);
+  // F-185-T30: the consent covers what every agent is told, so the brief on the card is the batch's own.
+  if (card.brief !== batchBrief(current))
+    throw new Error("The card's brief is not this batch's brief: nothing starts.");
   if (grant.frozen !== card.frozen || JSON.stringify(grant.steps) !== JSON.stringify(card.steps))
     throw new Error("The card's steps differ from the ones proposed for this batch: nothing starts.");
   if (!stores.grants.approve(card.queue, card.batch, approvalId)) throw stale;

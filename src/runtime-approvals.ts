@@ -192,6 +192,7 @@ export class RuntimeApprovals {
               outputPath: sliced.outputPath,
               profileName: sliced.profile.name,
               estimate: sliced.estimate,
+              ...(readConfig(home).prints?.printer ? { lanPrinter: true as const } : {}),
             }),
           (e: unknown) => finishPrintPart(ready.prepared, e instanceof Error ? e : new Error('the slicer failed')),
         );

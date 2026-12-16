@@ -58,6 +58,7 @@ import type { WorkerLease } from './worker-jobs.ts';
 import { credentialAges, DEFAULT_API_CREDIT_CAPS, readConfig } from './config.ts';
 import { createAgentRunner, type CodingJobAgent } from './coding-agents.ts';
 import { approveStartBatch, startQueueStep, type StartStepParams, type StartStepReply } from './queue-start.ts';
+import type { PrinterConnect } from './printer-lan.ts';
 import { ApiCreditSpend, createClaudeSdkRunner, readApiCreditKey, SDK_MODELS } from './claude-sdk-runner.ts';
 import { ApiCreditProxy } from './api-credit-proxy.ts';
 import { Lander } from './lander.ts';
@@ -508,6 +509,8 @@ export class Store {
     this.landerValue = value;
   }
   bambuLauncher?: BambuConnectLauncher;
+  /** F-087-T08: the LAN printer connection for printer.start; tests inject a fake printer. */
+  printerConnect?: PrinterConnect;
   /** B-132: overrides how long an executor that answers later may take before it ends as action.failed (tests). */
   executorTimeoutMs?: number;
   /** F-089-T06: the browser driver for browser.click (tests inject one; the default refuses under the test runner). */
