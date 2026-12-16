@@ -7,7 +7,8 @@
   "status": "planned",
   "acceptance": [
     "If another runner with room is allowed for that queue, the queue offers the switch (a card) instead of switching silently; unit tests with a fake runner",
-    "2026-12-14: split from F-164-T92 / F-164-T93 (Owner 2026-12-14 in chat: \"ok split T92 T93\"), part c of F-164-T92"
+    "2026-12-14: split from F-164-T92 / F-164-T93 (Owner 2026-12-14 in chat: \"ok split T92 T93\"), part c of F-164-T92",
+    "2026-12-16 (Queue QA9, branch queue/qa9-1216), skipped for an owner question: nothing in NERV says which runners are allowed for a queue. A queue has one runner per step, fixed on the start card the owner approved (src/queue-start.ts, stepRunner from the step's runner, the queue's + Queue run, else config queueRunner), and the allowance snapshots (F-170-T06) say a provider's room. Two readings that change the result: (A) any other runner NERV can start (installed, signed in) whose provider has room; (B) only runners the owner lists for that queue (a new setting on + Queue or the Timeline row). Either way the offer would be a new queue.start_batch card for the held steps with the other runner (the owner's consent covers runner per step), the queue still waiting for the reset until approved. Owner question, in plain words: \"When a queue is stopped by a usage limit, which other agents may NERV offer to finish its batch: any agent that is signed in and has room left (A), or only agents you pick for that queue beforehand (B)?\""
   ],
   "dependsOn": [
     "F-221-T01"
