@@ -5,7 +5,8 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Runtime } from '../src/runtime.ts';
-import { traceSpans } from '../src/run-trace.ts';
+import { stepTokens, traceSpans } from '../src/run-trace.ts';
+import { validateParams } from '../src/rpc.ts';
 
 // F-211-T03 (found by F-211-T01, #1532): a trace's spans had null tokens because no step logged its own. Each model
 // call of a Misato turn (the consulting pilot and every planning round) now logs the tokens its route reported.
@@ -105,4 +106,19 @@ test("F-211-T03: a Misato turn logs each model call's tokens, and its trace span
     });
     rmSync(home, { recursive: true, force: true });
   }
+});
+
+test('F-211-T03: token counts are whole non-negative numbers; anything else is refused or left out', () => {
+  for (const method of ['sorties.finish', 'misato.ask'] as const) {
+    const base =
+      method === 'sorties.finish'
+        ? { sortieId: 's1', reply: 'ok', durationMs: 5 }
+        : { sortieId: 's1', text: 'Which day?', conversation: 'cli', durationMs: 5 };
+    assert.doesNotThrow(() => validateParams(method, { ...base, tokensIn: 10, tokensOut: 0 }));
+    for (const bad of [-1, 1.5, '10', null])
+      assert.throws(() => validateParams(method, { ...base, tokensIn: bad }), /Invalid method parameters/, `${bad}`);
+  }
+  assert.deepEqual(stepTokens({ inputTokens: 4, outputTokens: 2 }), { tokensIn: 4, tokensOut: 2 });
+  assert.deepEqual(stepTokens({ inputTokens: null, outputTokens: -3 }), {});
+  assert.deepEqual(stepTokens(null), {});
 });
