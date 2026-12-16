@@ -1246,6 +1246,9 @@ export class Store {
   events(sortieId: string, after = 0, limit = 50) {
     return this.sortiesController.events(sortieId, after, limit);
   }
+  openEventCursors() {
+    return this.sortiesController.openEventCursors();
+  }
   sorties(limit = 20, before?: string, q?: string) {
     return this.sortiesController.sorties(limit, before, q);
   }

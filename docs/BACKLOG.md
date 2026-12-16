@@ -4931,9 +4931,9 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
 |---|---|---|---|---|---|:---:|:---:|:---:|
-| 🔴 Open | 🔶 P2 | 🟡 Medium | 3 h | — | — | 🤖 | — | — |
+| 🟡 Implemented | 🔶 P2 | 🟡 Medium | 3 h | — | — | 🤖 | — | — |
 
-💻 **→** Next: B-427-T01 — Name sortie events in the stream's refresh (a trace part or an events cursor), failing test first (Planned).
+💻 **→** Next: B-427-T01 — Name sortie events in the stream's refresh (a trace part or an events cursor), failing test first (Implemented; verification pending).
 
 | | |
 |---|---|
@@ -4943,10 +4943,10 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 **Steps**
 
-| Effort | Step | Estimate | Actual | Remaining | Status | Areas |
-|---|---|---|---|---|---|---|
-| 🟡 Medium | <a id="b-427-t01"></a>B-427-T01 — Name sortie events in the stream's refresh (a trace part or an events cursor), failing test first | — | 0 h | 3 h | Planned | old-dashboard-migration |
-| 🟡 Medium | **Total** | — | 0 h (0 of 1 steps recorded) | 3 h | 0 of 1 completed | |
+| Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
+|---|---|---|---|---|---|---|---|
+| 🟡 Medium | <a id="b-427-t01"></a>B-427-T01 — Name sortie events in the stream's refresh (a trace part or an events cursor), failing test first | — | 0 h | 3 h | Implemented; verification pending | old-dashboard-migration | [PR #1857](https://github.com/voidbrain/nerv/pull/1857) queue B job PR |
+| 🟡 Medium | **Total** | — | 0 h (0 of 1 steps recorded) | 3 h | 0 of 1 completed | | |
 
 <details>
 <summary>Next action, estimates and evidence</summary>
@@ -4955,7 +4955,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | — |
+| PR / evidence | Steps: B-427-T01: [PR #1857](https://github.com/voidbrain/nerv/pull/1857) queue B job PR. — |
 | Components | — |
 | Decisions | — |
 | Opened | 2026-12-16 |
@@ -6794,7 +6794,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | 🟡 Medium | <a id="f-228-t01"></a>F-228-T01 — Design note: package requests, the gate and the threat model | — | 0 h | 2 h | Planned | — | — | security | — |
 | 🟡 Medium | <a id="f-228-t03"></a>F-228-T03 — Package request and gate: a job stops with name, exact version and why; the gate decides | — | 0 h | 3 h | Implemented; verification pending | — | [F-228-T05](#f-228-t05) | security | [PR #1685](https://github.com/voidbrain/nerv/pull/1685) implementation, stacked on #1678 |
 | 🟢 Small | <a id="f-228-t06"></a>F-228-T06 — Fold the package install commit onto the job git of B-390 and B-392 | — | 0 h | 1 h | Planned | — | — | security | — |
-| 🟡 Medium | <a id="f-228-t07"></a>F-228-T07 — Package requests in a repository with npm workspaces | — | 0 h | 2 h | Planned | — | — | security | — |
+| 🟡 Medium | <a id="f-228-t07"></a>F-228-T07 — Package requests in a repository with npm workspaces | — | 0 h | 2 h | Implemented; verification pending | — | — | security | [PR #1856](https://github.com/voidbrain/nerv/pull/1856) queue B job PR |
 | 🟡 Medium | <a id="f-228-t05"></a>F-228-T05 — Telegram card for an unknown package: the owner's tap approves or refuses | — | 0 h | 3 h | Planned | [F-228-T03](#f-228-t03) | — | security | — |
 | 🟣 Very large | **Total** | — | 0 h (0 of 7 steps recorded) | 11 h | 2 of 7 completed | | | | |
 
@@ -6814,7 +6814,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | Steps: F-228-T03: [PR #1685](https://github.com/voidbrain/nerv/pull/1685) implementation, stacked on #1678 · F-228-T04: [PR #1685](https://github.com/voidbrain/nerv/pull/1685) implementation, stacked on #1678. — |
+| PR / evidence | Steps: F-228-T03: [PR #1685](https://github.com/voidbrain/nerv/pull/1685) implementation, stacked on #1678 · F-228-T04: [PR #1685](https://github.com/voidbrain/nerv/pull/1685) implementation, stacked on #1678 · F-228-T07: [PR #1856](https://github.com/voidbrain/nerv/pull/1856) queue B job PR. — |
 | Components | — |
 | Decisions | — |
 | Opened | 2026-12-14 |
