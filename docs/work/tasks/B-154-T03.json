@@ -4,7 +4,7 @@
   "parent": "B-154",
   "title": "The whole old dashboard passes axe in every combination",
   "goal": "A page-wide axe of /dashboard/ in all 20 combinations, with violations and undecided contrast empty or named",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Eva · Light · Orange .shadow .muted reaches AA",
     "The region rule is fixed or named with its reason",
@@ -43,5 +43,11 @@
   "category": "code",
   "areas": [
     "ci-and-tests"
+  ],
+  "prs": [
+    {
+      "pr": 1780,
+      "note": "recorded"
+    }
   ]
 }

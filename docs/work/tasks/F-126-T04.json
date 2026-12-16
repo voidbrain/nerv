@@ -4,7 +4,7 @@
   "parent": "F-126",
   "title": "Switch the configured models: inkling-2-mini main, qwen3-coder:30b for code and review",
   "goal": "NERV's defaults and live roles use the models the owner chose",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Owner 2026-12-03 in chat: \"inkling + qwen3-coder\" (F-126-T03)",
     "The defaults, setup hints and documentation name inkling-2-mini for the chat and planner roles and qwen3-coder:30b for coding and review; gemma4:26b no longer named as main",
@@ -48,6 +48,10 @@
     {
       "pr": 984,
       "note": "Owner decision and plan"
+    },
+    {
+      "pr": 1780,
+      "note": "recorded"
     }
   ],
   "areas": [

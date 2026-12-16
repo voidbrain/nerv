@@ -121,6 +121,7 @@ test('F-159-T01: one row per module; the FPV pack is FPVBuddy, and an FPVBuddy s
     [
       ['fpvbuddy', 'FPVBuddy', true, true, fpvTools + 1],
       ['cooking', 'Cooking', false, true, builtinPackRegistry.get('cooking')!.tools.length],
+      ['weather', 'Weather', false, true, 1],
       ['grover', 'Grover', false, null, 1],
     ],
   );

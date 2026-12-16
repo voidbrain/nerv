@@ -55,3 +55,7 @@ A forecast line reads, for example, "vento 12 km/h, raffiche 25 km/h, pioggia 10
 ## Outcome
 
 A free source meets the need, so `F-146-T02` stays planned with this page as its input.
+
+## Built (`F-146-T02`, 2026-12-15)
+
+`weather.forecast` (`src/weather.ts`) is a read tool in its own module, **Weather** (`packs.weather`), which starts off: Misato is offered it only after `nerv modules on weather` (or `"packs": {"weather": true}` in `config.json`). Its network use: one HTTPS GET to `https://api.open-meteo.com/v1/forecast` with the spot rounded to 2 decimals, the day, the four daily maxima (`wind_speed_10m_max`, `wind_gusts_10m_max`, `precipitation_probability_max`, `temperature_2m_max`) and `timezone=auto`; nothing else, no key, no header of its own, a 10 s time limit. It refuses coordinates out of range and a day before today or more than 15 days ahead before sending anything, keeps one answer per rounded spot, day and language for an hour, and answers `available: false` with "meteo non disponibile" / "weather not available" when the source is down or its answer lacks a field. Each answer carries the attribution line. The spot comes from the request for now; saved FPVBuddy or Hobo spots wait on their MCP tools. Daily maxima rather than hourly values: an assumption, cheap to change, since a pre-flight check cares about the day's worst wind and rain.

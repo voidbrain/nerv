@@ -92,6 +92,8 @@ export const communicationGraph = [
       'coding.modelLeases',
       'coding.list',
       'coding.output',
+      'lanes.next',
+      'lanes.propose',
       'queue.startStep',
       'queue.stopJob',
       'runtime.ping',

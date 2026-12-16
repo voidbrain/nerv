@@ -8,7 +8,8 @@
   "acceptance": [
     "One quick-commands component, used by the simple view (F-130-T16) and the full dashboard, reads the list from F-131-T01",
     "A surface result renders with the web/src surface renderer (bricks surface components) in NERV's theme tokens; an MCP Apps page or link opens as such; an unavailable command says so",
-    "A test across the API and the component with a fake MCP result; checked at desktop and phone width, light and dark"
+    "A test across the API and the component with a fake MCP result; checked at desktop and phone width, light and dark",
+    "From the F-131 design review (2026-12-15): the returned payload is untrusted data from another project: render it with 🧱 Bricks surface components, never as HTML; allow a link only when it is http: or https:; MCP Apps pages open only through F-234's sandboxed host; a second tap waits while a run is in flight; a needed Bricks part that does not exist is recorded in Bricks, not built locally"
   ],
   "dependsOn": [
     "F-131-T01",

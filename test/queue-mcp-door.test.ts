@@ -69,7 +69,7 @@ describe('F-185-T20 the queue MCP server in the job configuration', () => {
     const jobs = new CodingJobs({
       db: store.db,
       allowlist: () => [{ id: 'sample', localPath: repo, defaultBranch: 'main' }],
-      runnerFor: (_agent, _model, queue) => {
+      runnerFor: (_agent, _model, { queue } = {}) => {
         queues.push(queue);
         return async () => ({ testPassed: true, testSummary: 'ok', tokens: 0, costUsd: 0 });
       },

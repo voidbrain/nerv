@@ -245,6 +245,9 @@ describe('F-213-T02: the API-credit proxy keeps the key in NERV', () => {
     ac.abort();
     for (let i = 0; i < 50 && !upstreamClosed; i++) await new Promise((r) => setTimeout(r, 20));
     assert.equal(upstreamClosed, true);
+    // B-387 review: the reply ended before message_stop, so its count is marked short (a whole reply carries no mark).
+    await grant.idle();
+    assert.equal(grant.usage().cut, true);
   });
 
   it('prices Sonnet and Haiku, with the Haiku long-prompt rate above 100K input tokens', () => {
@@ -437,6 +440,67 @@ describe("B-385: a real claude-sdk job loads none of the owner's settings (bundl
       proxy.close();
       api.close();
       rmSync(root, { recursive: true, force: true });
+    }
+  });
+});
+
+describe('B-387: the runner and the proxy settle a job that ends without a result', () => {
+  it('a timed-out job whose reply was cut mid-stream keeps its reservation, unsettled, with the partial count', async () => {
+    // B-387 review: a fake API that starts a reply, streams output (whose usage comes only in message_delta, at the
+    // end) and never finishes it. The partial count is input only, far below what the API bills; it must not settle.
+    const api = createServer((req, res) => {
+      req.resume();
+      res.writeHead(200, { 'content-type': 'text/event-stream' });
+      res.write(
+        'event: message_start\ndata: {"type":"message_start","message":{"usage":{"input_tokens":150000,"output_tokens":1}}}\n\n',
+      );
+      for (let i = 0; i < 300; i++)
+        res.write(
+          `event: content_block_delta\ndata: {"type":"content_block_delta","delta":{"type":"text_delta","text":"${'x'.repeat(400)}"}}\n\n`,
+        );
+    });
+    await new Promise<void>((r) => api.listen(0, '127.0.0.1', () => r()));
+    const proxy = new ApiCreditProxy({
+      key: () => FAKE_KEY,
+      upstream: `http://127.0.0.1:${(api.address() as AddressInfo).port}`,
+    });
+    const db = new DatabaseSync(':memory:');
+    const spend = new ApiCreditSpend(db);
+    try {
+      await assert.rejects(
+        createClaudeSdkRunner({
+          credit: proxy,
+          caps: { jobUsd: 20, dayUsd: 50 },
+          spend,
+          today: () => '2026-12-14',
+          timeoutMs: 300,
+          query: ({ options }) =>
+            (async function* () {
+              const r = await fetch(`${options.env!.ANTHROPIC_BASE_URL}/v1/messages`, {
+                method: 'POST',
+                headers: { 'x-api-key': String(options.env!.ANTHROPIC_API_KEY), 'content-type': 'application/json' },
+                body: JSON.stringify({ model: 'claude-sonnet-5-5' }),
+                signal: options.abortController!.signal,
+              });
+              try {
+                for await (const _ of r.body as AsyncIterable<Uint8Array>);
+              } catch {
+                // aborted by the timeout
+              }
+              yield* [] as never[];
+            })(),
+        })('/tmp/wt', 'p', new AbortController().signal),
+        /timed out/,
+      );
+      // Requirement changed (review of #1662): the input-only count of a cut reply is not its cost, so the $20
+      // reservation stays for the day cap (B-383), with the count beside it.
+      const row = { ...(db.prepare('SELECT usd, counted_usd, settled, holder FROM api_credit_spend').get() as object) };
+      assert.deepEqual(row, { usd: 20, counted_usd: 0.30001, settled: 0, holder: null });
+      assert.deepEqual(spend.usedOn('2026-12-14'), { settled: 20, held: 0 });
+    } finally {
+      proxy.close();
+      api.closeAllConnections();
+      api.close();
     }
   });
 });
