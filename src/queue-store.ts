@@ -575,10 +575,12 @@ export class QueueStore {
     // B-435: another queue's current batch holds its open and skipped steps, and a step it skipped in the batch before
     // waits as its note said (its done steps follow the rule below).
     for (const other of this.batches().keys()) {
-      if (other === queue || this.control(other) === 'stopped') continue; // a stopped queue holds nothing
+      if (other === queue) continue;
       const cur = this.current(other)!;
-      for (const s of cur.steps) if (s.state !== 'done') taken.add(s.step);
-      if (cur.batch > 1)
+      // A stopped queue holds only its open steps (a freeze refuses those elsewhere); its skips are free.
+      const stopped = this.control(other) === 'stopped';
+      for (const s of cur.steps) if (s.state === 'open' || (s.state === 'skipped' && !stopped)) taken.add(s.step);
+      if (cur.batch > 1 && !stopped)
         for (const s of this.current(other, cur.batch - 1)?.steps ?? []) if (s.state === 'skipped') taken.add(s.step);
     }
     // B-435: a step done in a batch with a PR is in that PR: not work again for a week, unless the PR closed without
