@@ -391,10 +391,19 @@ export class CodingJobs {
         ...outcome,
       });
     const queue = /^queue (\d+)$/.exec(input.onBehalfOf ?? '')?.[1];
-    const runner = this.deps.runnerFor(input.agent, input.model, {
-      ...(queue === undefined ? {} : { queue: Number(queue) }),
-      ...(input.laneId ? { laneId: input.laneId } : {}),
-    });
+    let runner: CodingJobAgentRunner;
+    try {
+      runner = this.deps.runnerFor(input.agent, input.model, {
+        ...(queue === undefined ? {} : { queue: Number(queue) }),
+        ...(input.laneId ? { laneId: input.laneId } : {}),
+      });
+    } catch (e) {
+      // B-410: a launch that throws after jobs.begin ends its EVA row, its lease and its summary; the caller sees the throw.
+      freeLease();
+      ended('failed');
+      this.jobs.finish(`coding-${runId}`, 'failed', `${e instanceof Error ? e.message : String(e)} ${actedBy}`);
+      throw e;
+    }
     const options = {
       onOutput: (chunk: string) => output.append(chunk),
       signal: controller.signal,
