@@ -67,6 +67,19 @@ export function readCoordinatorFencingState(db: DatabaseSync): CoordinatorFencin
 }
 
 /**
+ * F-188-T01: this base's coordinator epoch and fence beside the newest epoch in the registry, so the owner can tell
+ * which of two bases acting as main holds the later state (kaji main; the incidents guide's split-brain step).
+ */
+export function coordinatorEpochLine(state: CoordinatorFencingState | undefined, newestSeenEpoch: number): string {
+  const newest = `the newest coordinator epoch in the registry is ${newestSeenEpoch}.`;
+  if (!state) return `This base holds no coordinator state; ${newest}`;
+  const line = `This base's coordinator state: epoch ${state.coordinatorEpoch}, fence ${state.coordinatorFence}, ${state.replicationMode}; ${newest}`;
+  return state.coordinatorEpoch < newestSeenEpoch
+    ? `${line} This base trails it: the base at epoch ${newestSeenEpoch} holds the later state, and this one runs no coordinator effects.`
+    : line;
+}
+
+/**
  * Synchronous effect-boundary authority check (F-016-T05):
  * verifies active replication_mode, main base identity, coordinatorEpoch >= maxSeenCoordinatorEpoch,
  * and non-expired wall/monotonic lease when armed.

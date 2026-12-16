@@ -6,7 +6,8 @@
   "goal": "Reproduce the cut tooltip, then keep it inside the page (in Bricks first, if the fault is there)",
   "status": "planned",
   "acceptance": [
-    "B-402-T01: a browser test committed failing first finds a card button's tooltip (\"Actions for F-185-T04\") inside the page and inside its scroll area at 1600 px with the live list; the fix, in Bricks first if the fault is there"
+    "B-402-T01: a browser test committed failing first finds a card button's tooltip (\"Actions for F-185-T04\") inside the page and inside its scroll area at 1600 px with the live list; the fix, in Bricks first if the fault is there",
+    "2026-12-15 (Queue NP, branch queue/np-1215): skipped, not reproduced. A probe of the built app on Bricks 0.34.0 (same place() as 0.33.0) at 1584 and 1600 px, 40 to 811 rows over eight projects, short and long unbreakable titles, Select mode: the 'Actions for' tooltip sits at the button's end, inside .wg-canvas-wrap (its nearest clipping container), .wg-view.fill and the page. Reproducing needs the live list's rows (the live service), which a queue lane does not touch. Seen in Bricks' place(): it clamps to the nearest clipping container only and stops (break), so an outer container narrower than the inner one would still cut the tooltip; not met by NERV's List at these widths, so not changed without a reproduction"
   ],
   "dependsOn": [],
   "resources": [
@@ -30,7 +31,12 @@
     "agentHours": 1
   },
   "category": "code",
-  "prs": [],
+  "prs": [
+    {
+      "pr": 1775,
+      "note": "Queue NP, skipped"
+    }
+  ],
   "areas": [
     "workshop-and-planning"
   ]

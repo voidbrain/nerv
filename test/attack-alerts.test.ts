@@ -4,7 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { generateKeyPairSync } from 'node:crypto';
-import { request } from 'node:http';
+import { createServer as httpServer, request } from 'node:http';
 import { createServer } from 'node:net';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -14,6 +14,8 @@ import { makeServer } from '../src/server.ts';
 import { attackAlerts, plantedInstruction } from '../src/attack-alerts.ts';
 import { Registry, createRootKey, signRecord, unlockRootKey, type RegistryBody } from '../src/kaji.ts';
 import { KajiLink, signedHeaders, type RegistryPort } from '../src/kaji-link.ts';
+import { WorkerLink } from '../src/worker-link.ts';
+import { WebSocket } from 'ws';
 
 const send = (port: number, method: string, path: string, headers: Record<string, string>, body = '') =>
   new Promise<number>((done, fail) => {
@@ -223,5 +225,106 @@ test('F-172-T03 review: a failing alert never breaks the action it was raised in
   } finally {
     store.close();
     rmSync(home, { recursive: true, force: true });
+  }
+});
+
+test('F-172-T05: a foreign Host refused with 421 by the API listener reaches the inbox once', async () => {
+  const store = new Store(':memory:');
+  const alert = attackAlerts((m) => void store.addBrief(m));
+  const server = makeServer(store, 'a'.repeat(32), { onAttack: (detail) => alert('local-request', detail) });
+  await new Promise<void>((d) => server.listen(0, '127.0.0.1', d));
+  const port = (server.address() as { port: number }).port;
+  try {
+    // A Host the listener serves (loopback) is not an attack signal, even refused for its missing token.
+    assert.equal(await send(port, 'GET', '/api/doctor', { host: `127.0.0.1:${port}` }), 401);
+    assert.deepEqual(alerts(store), []);
+    for (let i = 0; i < 2; i++)
+      assert.equal(await send(port, 'GET', '/api/doctor', { host: 'rebind.example.invalid' }), 421);
+    const told = alerts(store);
+    assert.equal(told.length, 1);
+    assert.match(told[0]!, /\(GET \/api\/doctor for host rebind\.example\.invalid\)/);
+  } finally {
+    await new Promise<void>((d) => server.close(() => d()));
+    store.close();
+  }
+});
+
+test('F-172-T05: a worker channel upgrade failing its signature check reaches the inbox once', async () => {
+  const rootKey = (() => {
+    const f = createRootKey('a long test passphrase');
+    return unlockRootKey(f.file, 'a long test passphrase');
+  })();
+  let serial = 0;
+  const rec = (body: Omit<RegistryBody, 'serial' | 'issued'>) =>
+    signRecord(rootKey.privateKey, { ...body, serial: ++serial, issued: new Date().toISOString() } as RegistryBody);
+  const keys = () => {
+    const k = generateKeyPairSync('ed25519');
+    return {
+      privateKey: k.privateKey,
+      publicKey: k.publicKey.export({ type: 'spki', format: 'der' }).toString('base64'),
+    };
+  };
+  const A = keys(),
+    B = keys(),
+    stranger = keys();
+  const store = new Store(':memory:');
+  const server = httpServer();
+  await new Promise<void>((d) => server.listen(0, '127.0.0.1', d));
+  const address = `127.0.0.1:${(server.address() as { port: number }).port}`;
+  const reg = new Registry(store.db, rootKey.publicKey);
+  reg.add(rec({ kind: 'enrol', baseId: 'NERV-01', name: 'Base one', publicKey: A.publicKey, address }));
+  reg.add(rec({ kind: 'enrol', baseId: 'NERV-02', name: 'Base two', publicKey: B.publicKey, address: '127.0.0.1:1' }));
+  reg.add(rec({ kind: 'main', baseId: 'NERV-01' } as Omit<RegistryBody, 'serial' | 'issued'>));
+  const alert = attackAlerts((m) => void store.addBrief(m));
+  const link = new WorkerLink({
+    id: 'NERV-01',
+    key: A.privateKey,
+    registry: {
+      bases: async () => reg.bases(),
+      records: async () => reg.records(),
+      add: async () => 0,
+      seen: async (u) => reg.seen(u),
+      lastSeen: async () => reg.lastSeen(),
+      main: async () => reg.main(),
+    },
+    adapter: {
+      open: async () => ({ epoch: 1, cursor: 0 }),
+      close: async () => {},
+      cancel: async () => ({ status: 'cancelled' }),
+      run: async () => ({ outcome: 'grant', items: [] }),
+    },
+    address: (s) => 'ws://' + s,
+    onAttack: (detail) => alert('kaji-signature', detail),
+  });
+  link.attach(server);
+  const upgrade = (headers: Record<string, string>) =>
+    new Promise<number>((done) => {
+      const ws = new WebSocket(`ws://${address}/kaji/worker`, { headers });
+      ws.on('error', () => {});
+      ws.once('unexpected-response', (req, res) => {
+        res.resume();
+        done(res.statusCode ?? 0);
+        req.destroy();
+      });
+      ws.once('open', () => {
+        ws.terminate();
+        done(101);
+      });
+    });
+  try {
+    link.start();
+    // A base nobody enrolled is a fault, not an attack.
+    assert.equal(await upgrade(signedHeaders('NERV-09', stranger.privateKey, 'req', 'GET', '/kaji/worker', '')), 401);
+    assert.deepEqual(alerts(store), []);
+    // A key nobody enrolled, claiming an enrolled base; then an unsigned upgrade.
+    assert.equal(await upgrade(signedHeaders('NERV-02', stranger.privateKey, 'req', 'GET', '/kaji/worker', '')), 401);
+    assert.equal(await upgrade({}), 401);
+    const told = alerts(store);
+    assert.equal(told.length, 1);
+    assert.match(told[0]!, /Kaji message failed its signature check \(NERV-02 \/kaji\/worker: bad signature\)/);
+  } finally {
+    await link.stop();
+    await new Promise<void>((d) => server.close(() => d()));
+    store.close();
   }
 });

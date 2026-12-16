@@ -8,7 +8,8 @@
   "acceptance": [
     "Split from F-130-T08 on 2026-12-09 (Queue A, batch 1)",
     "The Misato and Maya trace (dashboard events: plan steps, forwarded requests and their Kaji line, the queue position with Cancel, the checklist surface) shows in the Comms panel with the All, This sortie and Chat filter, as live.js; the chat lines of F-130-T08 join it",
-    "The away debrief shows the same items as live.js (renderAway, the brief box); a test across the handlers and the component; the old panels link to the new ones"
+    "The away debrief shows the same items as live.js (renderAway, the brief box); a test across the handlers and the component; the old panels link to the new ones",
+    "2026-12-15 ~23:30, owner in chat: \"ok comms\": the comms trace and the \"while you were away\" debrief on /full (PR #1773) are visually approved"
   ],
   "dependsOn": [
     "F-130-T08"
@@ -57,6 +58,10 @@
     {
       "pr": 1451,
       "note": "re-estimate 2026-12-10"
+    },
+    {
+      "pr": 1802,
+      "note": "owner visual approval 2026-12-15"
     }
   ]
 }

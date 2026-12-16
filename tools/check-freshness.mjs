@@ -1,7 +1,7 @@
 // Is the backlog behind the default branch, are merged branches left over, does this branch change harness files or files
 // the impact map names, do declared evaluation dependencies have pending cases, is the last audit too old, and is the harness template newer? Prints what to do first (AGENTS: session start). Ordinary reminders are warnings; required maintenance and invalid/enforced audit evidence fail.
 // --github formats reminders for GitHub Actions.
-import { existsSync, readFileSync, readdirSync, realpathSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync, realpathSync, statSync } from 'node:fs';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { join } from 'node:path';
@@ -121,7 +121,11 @@ else if (live) {
     .filter((f) => /reconciliation-\d{4}\.md$/.test(f))
     .map((f) => readFileSync(f, 'utf8'))
     .join('\n');
-  const recordText = [...files(dir('records', 'docs/work/records')), ...archive]
+  // B-189-T03: a record's note fragments (docs/work/notes/<ID>/*.md, beside the records folder) name PRs as its prose does
+  const notes = files(join(dir('records', 'docs/work/records'), '..', 'notes'))
+    .filter((d) => statSync(d).isDirectory())
+    .flatMap(files);
+  const recordText = [...files(dir('records', 'docs/work/records')), ...notes, ...archive]
     .map((f) => readFileSync(f, 'utf8'))
     .join('\n');
   const names = (text, pr) => new RegExp(`(?<![\\w/])#${pr}\\b|/pull/${pr}\\b`).test(text);

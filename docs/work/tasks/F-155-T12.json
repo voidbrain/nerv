@@ -1,0 +1,44 @@
+{
+  "version": 1,
+  "id": "F-155-T12",
+  "parent": "F-155",
+  "title": "Retire the generated pilots file-system-access, time-request and fpv-inventory",
+  "goal": "The three generated pilots the owner dropped on 2026-12-15 are retired in the live roster, so they are never chosen and no pack is owed for them",
+  "status": "planned",
+  "acceptance": [
+    "Owner 2026-12-15 ~22:00 in chat: \"drop pilots, will be reproposed if case?\" (option C of F-155-T08): run nerv pilots retire file-system-access, nerv pilots retire time-request and nerv pilots retire fpv-inventory against the live install (~/.nerv-app config), never by editing the install folder's files",
+    "nerv pilots lists the three under retired and the active roster without them; nerv models pilot-choice no longer lists them as pilots with no pack; paste both outputs into this step",
+    "No pack is written for them; if a real need appears, the pilot generator (F-045: the generic pilot counts unmatched domains and proposes a new pilot, the owner approves it) proposes one again, or nerv pilots restore ID brings one back"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.25 h agent",
+    "basis": "Estimated 2026-12-15 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-15",
+    "agentHours": 0.25
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 1802,
+      "note": "owner answer 2026-12-15"
+    }
+  ],
+  "areas": [
+    "models-and-pilots"
+  ]
+}

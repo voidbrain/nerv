@@ -106,23 +106,30 @@ that fails blocks the command.
 2. **Claude Code's sandbox** confines what those commands run, since the agent writes the tests and scripts it runs:
    `enabled`, `failIfUnavailable` (no sandbox, no job), `allowUnsandboxedCommands: false`; network: no domain allowed
    (`strictAllowlist`); writes: the worktree and the repository's Git directory (a commit writes objects there), never
-   its `hooks/` or `config`; reads: everything but NERV's data home (`NERV_HOME`, `~/.nerv`, `~/.nodo`, `~/.nerv-app`,
-   `~/.nerv-lifecycle`) and the owner's credentials (`~/.ssh`, `~/.gnupg`, `~/.aws`, `~/.config/gh`, `~/.netrc`,
-   `~/.claude/.credentials.json`). **Loopback stays open** (`allowLocalBinding`): the repository's tests start servers
+   its `hooks/` or `config`; reads (B-378-T02, `jobSandbox` in `src/job-commands.ts`): the home folder is denied whole,
+   and `NERV_HOME` when it lives elsewhere; inside it the job reads again only its worktree, the repository's Git
+   directory, the Node install that runs it, `~/.npm`, the tool folders on its PATH under the home folder, and
+   `~/.gitconfig` and `~/.config/git/config` (git stops on a config file it cannot read, and the commit's author is
+   there). No path read again may be the home folder, hold or lie inside NERV's data home (`~/.nerv`, `~/.nodo`,
+   `~/.nerv-app`, `~/.nerv-lifecycle`) or the owner's credentials (`~/.ssh`, `~/.gnupg`, `~/.aws`, `~/.config/gh`,
+   `~/.netrc`, `~/.claude/.credentials.json`): such an entry is dropped. **Loopback stays open** (`allowLocalBinding`): the repository's tests start servers
    on 127.0.0.1 and call them, and without it a job cannot run them (tried 2026-12-14: connections fail with EPERM).
-   So a job's code can call any service on the base's loopback: NERV's API refuses it without the admin token, which
-   it cannot read; any service without its own authentication answers it (Ollama, the Coordinator's MCP reads, an EVA
-   egress proxy while an EVA run is open, which forwards to its own allowlisted hosts). The read deny list is a fixed
-   set, not every secret: job code can read files it does not name (another repository's `.env`, `~/.npmrc`) and commit
-   them to its branch, so the diff on the `coding.push_pr` card is the last check before anything leaves the base.
-   Both are B-378. No settings file loads (B-385), so the owner's
+   So a job's code can call any service on the base's loopback. The owner chose to keep loopback and put a token on
+   NERV's own services (B-378-T03, "C"); each of them asks for one a job cannot hold (B-378-T04): NERV's API and the
+   native port take the admin token, a session or a paired device (the token is in NERV's data home, which a job cannot
+   read); the API-credit proxy takes the job's own token, which the CLI strips from its Bash; an EVA run's egress proxy
+   takes a token made for that run, in memory only, given to the run in its proxy URL (`http://nerv:<token>@…`,
+   `Proxy-Authorization: Basic`, compared in constant time; 407 otherwise); the Gmail sign-in callback checks its random
+   `state`. Ollama stays open by the owner's choice, and the Coordinator's MCP reads are the Coordinator's to close. Before B-378-T02 the
+   read deny list was a fixed set, and job code could read another repository's `.env` or `~/.npmrc`. No settings file loads (B-385), so the owner's
    allow rules and `sandbox` blocks cannot widen it; only managed policy settings, which every source list still
    reads, could (this machine has none, 2026-12-14). Checked with the real CLI
    (`test/api-credit-proxy.test.ts`, 2026-12-14, macOS): the job committed, its push was refused, its script could not
    write outside the worktree or into the Git hooks, and `ps` was refused. Linux needs `bubblewrap` and `socat`
    (below), and nested user namespaces for its seccomp layer: GitHub's Ubuntu runner refuses them, so there every
-   job command fails closed and the real-CLI checks run on macOS only (2026-12-14, run 49240249462). The real test also checks that the job's code cannot read NERV's token or an SSH key. Not yet checked in a
-   real job: `npm ci --offline` and a full `npm test` inside the sandbox.
+   job command fails closed and the real-CLI checks run on macOS only (2026-12-14, run 49240249462). The real test also checks that the job's code cannot read NERV's token or an SSH key. B-378-T02's real test
+   (2026-12-15, macOS) runs a fixture repository with the worktree inside a temporary home folder: `npm ci --offline`,
+   `npm test` and `git commit` pass inside the sandbox, `~/.npmrc` and another repository's `.env` are refused.
    **No browser runs in the sandbox** (probed 2026-12-14): Chromium and Firefox must register a Mach service
    (`bootstrap_check_in`), which the sandbox refuses and no sandbox setting allows, so a job's `npm run e2e` fails at
    the browser's launch. Owner decision 2026-12-14 (B-386): browser tests stay in CI only, and the job rules

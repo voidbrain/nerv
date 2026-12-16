@@ -42,6 +42,11 @@ const PLANNED = {
   ],
 };
 
+const BUDGET = {
+  en: 'Queue A batch: up to 6 agent hours, the default until a batch report records its hours done',
+  it: 'Lotto di Coda A: fino a 6 ore agente, il valore predefinito finché un resoconto non registra le ore fatte',
+};
+
 for (const language of /** @type {const} */ (['en', 'it'])) {
   test(`the Timeline forecasts every open step with a what-if (${language})`, { timeout: 180000 }, async () => {
     const root = mkdtempSync(join(tmpdir(), 'nerv-timeline-web-'));
@@ -85,6 +90,8 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
     Object.assign(store, {
       liveIndexGraph: () => ({ state: 'ready', screen: 'http://127.0.0.1/', snapshot, unknown, graph }),
     });
+    // F-185-T17: queue 1 holds a batch, so the info states its budget (the default: no report recorded hours yet).
+    store.queues().freeze(1, ['beta:F-009-T01'], new Date());
     const token = 'k'.repeat(32);
     const server = makeServer(store, token, { webRoot: root, language, timeZone: 'Europe/Rome' });
     // B-336-T01: no state is shared between these files: the page starts in English and takes NERV's saved language
@@ -259,6 +266,10 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         for (const id of ['tl-speed', 'tl-cal-basis'])
           await until(`document.querySelector('[data-testid="${id}"]').innerText.includes(': 2 × 4 h = 8 h')`, 5000);
         assert.equal(await evaluate(planned), PLANNED[language][1]);
+        await until(
+          `document.querySelector('[data-testid="tl-speed"]').innerText.includes(${JSON.stringify(BUDGET[language])})`,
+          5000,
+        );
 
         // F-170-T03: the owner's step waits under Not scheduled with its proposed session until kept.
         // F-170-T21: as a table: Project, Step (it opens the task panel), Title, Hours, Proposed and Keep; on a phone
