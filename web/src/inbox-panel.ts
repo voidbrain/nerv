@@ -12,6 +12,7 @@ import {
 } from '@angular/core';
 import { messages } from './i18n';
 import { keyed } from '../../src/dashboard-view.ts';
+import { actorLine, type Actor } from '../../src/actor.ts';
 import { Session } from './session.ts';
 
 type Messages = { [K in keyof (typeof messages)['en']]: string };
@@ -19,6 +20,8 @@ interface InboxItem {
   id: string;
   message: string;
   read_at?: string | null;
+  /** F-173-T04: who acted, on a coding job's line. */
+  actor?: Actor;
 }
 interface Page<T> {
   items: T[];
@@ -34,17 +37,21 @@ interface Page<T> {
 @Component({
   selector: 'nerv-inbox',
   host: { style: 'display: contents' },
-  template: `<section class="panel inbox"><h3>{{t().inbox}}</h3>@for(item of inbox();track item.id){<p [attr.data-inbox-id]="item.id">{{item.message}}</p>}@empty{<p class="hint">{{t().inboxHint}}</p>}<div role="group" data-history="inbox" [attr.aria-label]="t().inboxPages"><button class="quiet" (click)="page(false)" [disabled]="before().length===1" [attr.aria-disabled]="paging()||busy()||before().length===1">{{t().previous}}</button><button class="quiet" (click)="page(true)" [disabled]="next()===null" [attr.aria-disabled]="paging()||busy()||next()===null">{{t().next}}</button></div><div role="status">{{paging()||busy()?t().loading:t().pageReady}}</div></section>`,
+  template: `<section class="panel inbox"><h3>{{t().inbox}}</h3>@for(item of inbox();track item.id){<p [attr.data-inbox-id]="item.id">{{item.message}}@if(item.actor){<small class="actor">{{t().actedBy}}: {{actor(item.actor)}}</small>}</p>}@empty{<p class="hint">{{t().inboxHint}}</p>}<div role="group" data-history="inbox" [attr.aria-label]="t().inboxPages"><button class="quiet" (click)="page(false)" [disabled]="before().length===1" [attr.aria-disabled]="paging()||busy()||before().length===1">{{t().previous}}</button><button class="quiet" (click)="page(true)" [disabled]="next()===null" [attr.aria-disabled]="paging()||busy()||next()===null">{{t().next}}</button></div><div role="status">{{paging()||busy()?t().loading:t().pageReady}}</div></section>`,
 })
 export class InboxPanel {
   private readonly session = inject(Session);
   private readonly injector = inject(Injector);
   readonly t = input.required<Messages>();
+  readonly language = input.required<string>();
   /** Changes when the page refreshes: the component re-reads its first page. */
   readonly reload = input(0);
   /** The page's own refresh runs: paging waits, as when one guard served the whole page. */
   readonly busy = input(false);
   readonly failed = output<string>();
+  actor(actor: Actor): string {
+    return actorLine(actor, this.language() === 'it' ? 'it' : 'en');
+  }
   readonly inbox = signal<readonly InboxItem[]>([]);
   readonly before = signal([0]);
   readonly next = signal<number | null>(null);

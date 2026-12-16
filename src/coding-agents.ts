@@ -19,7 +19,17 @@ export interface AgentCommandInput {
   worktree: string;
   model?: string;
   maxBudgetUsd?: number;
+  /** F-185-T20: a queue job's MCP server (`nerv mcp-queue --queue N`), named by its full path past `scrubAgentEnv`. */
+  queueMcp?: QueueMcpServer;
 }
+
+export interface QueueMcpServer {
+  command: string;
+  args: string[];
+}
+
+/** The queue's MCP server name, so its tools read `mcp__nerv-queue__queue_progress`. */
+const QUEUE_MCP = 'nerv-queue';
 
 export interface AgentResult {
   ok: boolean;
@@ -55,12 +65,29 @@ export function buildAgentCommand(kind: CodingAgentKind, input: AgentCommandInpu
       '--append-system-prompt',
       JOB_RULES,
     );
+    // F-185-T20: only the queue's server (strict: none of the owner's own MCP servers), and only its tools allowed.
+    if (input.queueMcp)
+      args.push(
+        '--mcp-config',
+        JSON.stringify({ mcpServers: { [QUEUE_MCP]: { type: 'stdio', ...input.queueMcp } } }),
+        '--strict-mcp-config',
+        '--allowedTools',
+        `mcp__${QUEUE_MCP}__*`,
+      );
     if (input.maxBudgetUsd !== undefined) args.push('--max-budget-usd', String(input.maxBudgetUsd));
     if (input.model) args.push('--model', input.model);
     return { file, args };
   }
   if (kind === 'codex') {
     const args = ['exec', '--json', '-C', input.worktree, '--sandbox', 'workspace-write'];
+    // F-185-T20: the queue's server as config overrides (TOML values); the sandbox stays workspace-write.
+    if (input.queueMcp)
+      args.push(
+        '-c',
+        `mcp_servers.${QUEUE_MCP}.command=${JSON.stringify(input.queueMcp.command)}`,
+        '-c',
+        `mcp_servers.${QUEUE_MCP}.args=${JSON.stringify(input.queueMcp.args)}`,
+      );
     if (input.model) args.push('-m', input.model);
     args.push(input.prompt);
     return { file, args };
@@ -131,6 +158,7 @@ export interface AgentRunnerOptions {
   env?: NodeJS.ProcessEnv;
   /** B-199: folders searched after PATH; default the known tool folders of the environment's HOME. */
   toolDirs?: readonly string[];
+  queueMcp?: QueueMcpServer;
 }
 
 const tail = (s: string, n = 600) => (s.length > n ? '…' + s.slice(-n) : s);
@@ -150,6 +178,7 @@ export function createAgentRunner(
         worktree,
         ...(options.model ? { model: options.model } : {}),
         ...(options.maxBudgetUsd !== undefined ? { maxBudgetUsd: options.maxBudgetUsd } : {}),
+        ...(options.queueMcp ? { queueMcp: options.queueMcp } : {}),
       });
       const bin = options.bin ?? command.file;
       const env = options.env ?? process.env;

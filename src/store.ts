@@ -44,6 +44,8 @@ import {
   type ReplicationBatch,
 } from './coordinator-replication.ts';
 import { transaction } from './sqlite-transaction.ts';
+import type { Actor } from './actor.ts';
+import { PrThreads } from './pr-threads.ts';
 import { StoreAlerts } from './store-alerts.ts';
 import {
   DeliveryChannels,
@@ -64,6 +66,7 @@ import { CODING_JOB_TIMEOUT_MS, CodingJobs, type CodingJobEnd, type CodingPrProp
 import { codingContextWindow } from './coding-route-window.ts';
 import { laneCardArgs, laneNotice, Lanes, stepSnapshot } from './lanes.ts';
 import { randomUUID } from 'node:crypto';
+import { fileURLToPath } from 'node:url';
 import { GmailClient } from './gmail.ts';
 import { GmailTokenSource, readGmailCredentials } from './gmail-auth.ts';
 import { UPGRADE_CONTRACT } from './upgrade-contract.ts';
@@ -151,6 +154,8 @@ export interface InboxEntry {
   read_at?: string | null;
   kind: 'reminder' | 'brief' | 'approval' | 'alert' | 'alert_inbox';
   approval?: { id: string; expires: string; pending: boolean };
+  /** F-173-T04: who acted, for a line a coding job wrote. */
+  actor?: Actor;
   /** F-004-T11: the input surface of a question for the owner, and the owner's validated answer (null until then). */
   surface?: Surface;
   answer?: SurfaceAnswer | null;
@@ -266,7 +271,7 @@ export class Store {
     this.codingJobsValue = new CodingJobs({
       db: this.db,
       allowlist: () => readConfig(home).codingRepos ?? [],
-      runnerFor: (agent, model, laneId) => {
+      runnerFor: (agent, model, { queue, laneId } = {}) => {
         const lane = laneId ? this.lanes.get(laneId) : undefined;
         if (laneId && !lane) throw new Error(`No lane ${laneId}.`);
         const own = this.codingAgentRunner?.(agent, model);
@@ -285,15 +290,26 @@ export class Store {
               timeoutMs: CODING_JOB_TIMEOUT_MS,
               maxBudgetUsd: 2,
               ...(model ? { model } : {}),
+              // F-185-T20: a queue job's agent reports through `nerv mcp-queue`, this checkout's CLI on this node.
+              ...(queue === undefined
+                ? {}
+                : {
+                    queueMcp: {
+                      command: process.execPath,
+                      args: [
+                        fileURLToPath(new URL('./cli.ts', import.meta.url)),
+                        'mcp-queue',
+                        '--queue',
+                        String(queue),
+                        '--home',
+                        home,
+                      ],
+                    },
+                  }),
             });
       },
       onEnded: (end) => this.laneJobEnded(end),
-      notify: (message) =>
-        this.db
-          .prepare(
-            "INSERT INTO deliveries(id,reminder_id,kind,message,created,read_at) VALUES(?,NULL,'coding_job',?,?,NULL)",
-          )
-          .run(randomUUID(), message, new Date().toISOString()),
+      notify: (message, actor) => this.addCodingJobNotice(message, actor),
       sessionLimits: this.sessionLimits,
       // F-128-T04: every job is admitted against its route's window: config first, then the reported length.
       contextWindow: (agent, model, signal) => {
@@ -310,6 +326,27 @@ export class Store {
       proposePr: (proposal) => this.proposeCodingPr(proposal),
     });
     return this.codingJobsValue;
+  }
+  private prThreadsValue?: PrThreads;
+  /** F-173-T03: PR threads, their state events and waits (the nervous process runs the one poller). */
+  get prThreads(): PrThreads {
+    return (this.prThreadsValue ??= new PrThreads(this.db));
+  }
+  watchPr(url: string): void {
+    this.prThreads.watch(url);
+  }
+  /** A coding job's inbox line; F-173-T04: with who acted, kept beside it (the inbox shows it in the page's language). */
+  addCodingJobNotice(message: string, actor?: Actor): void {
+    transaction(this.db, () => {
+      const id = randomUUID();
+      this.db
+        .prepare(
+          "INSERT INTO deliveries(id,reminder_id,kind,message,created,read_at) VALUES(?,NULL,'coding_job',?,?,NULL)",
+        )
+        .run(id, message, new Date().toISOString());
+      if (actor)
+        this.db.prepare('INSERT INTO delivery_actors(delivery_id, actor) VALUES(?, ?)').run(id, JSON.stringify(actor));
+    });
   }
   private lanesValue?: Lanes;
   /** F-223-T03: the owner's lanes, on this database. */
@@ -602,6 +639,10 @@ export class Store {
     // Additive daily identities preserve the inbox's existing rowids and UUIDs.
     this.db.exec(
       'CREATE TABLE IF NOT EXISTS daily_briefs(day TEXT PRIMARY KEY,delivery_id TEXT NOT NULL UNIQUE REFERENCES deliveries(id))',
+    );
+    // F-173-T04: who acted for an inbox line, additive beside it so rowids and channel cursors stay as they are.
+    this.db.exec(
+      'CREATE TABLE IF NOT EXISTS delivery_actors(delivery_id TEXT PRIMARY KEY REFERENCES deliveries(id), actor TEXT NOT NULL)',
     );
     // Approval delivery identities are additive: existing reminder/brief rowids remain channel cursors.
     this.db.exec(

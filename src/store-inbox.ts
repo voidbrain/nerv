@@ -1,3 +1,4 @@
+import { parseActor } from './actor.ts';
 import { randomUUID } from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
 import { withSurface } from './inbox-surfaces.ts';
@@ -59,13 +60,25 @@ export class StoreInbox {
 
   inboxHistory(before = 0, limit = 20): HistoryPage<InboxEntry> {
     checkHistory(before, limit);
+    // F-173-T04: a coding job's line carries who acted; F-004-T11: a question carries its surface and answer.
+    const rows = this.host.db
+      .prepare(
+        'SELECT d.rowid AS sequence,d.*,a.actor AS actor,s.surface AS surfaceJson,s.answer AS answerJson FROM deliveries d LEFT JOIN delivery_actors a ON a.delivery_id=d.id LEFT JOIN inbox_surfaces s ON s.delivery_id=d.id WHERE d.rowid<? ORDER BY d.rowid DESC LIMIT ?',
+      )
+      .all(before || Number.MAX_SAFE_INTEGER, limit + 1) as unknown as (Omit<
+      InboxEntry,
+      'actor' | 'surface' | 'answer'
+    > & {
+      actor: string | null;
+      surfaceJson: string | null;
+      answerJson: string | null;
+    })[];
     return historyPage(
-      this.host.db
-        .prepare(
-          'SELECT d.rowid AS sequence,d.*,s.surface AS surfaceJson,s.answer AS answerJson FROM deliveries d LEFT JOIN inbox_surfaces s ON s.delivery_id=d.id WHERE d.rowid<? ORDER BY d.rowid DESC LIMIT ?',
-        )
-        .all(before || Number.MAX_SAFE_INTEGER, limit + 1)
-        .map((row) => withSurface(row as { surfaceJson: string | null; answerJson: string | null })) as InboxEntry[],
+      rows.map(({ actor, ...row }) => {
+        const entry = withSurface(row) as InboxEntry;
+        const parsed = parseActor(actor);
+        return parsed ? { ...entry, actor: parsed } : entry;
+      }),
       limit,
     );
   }

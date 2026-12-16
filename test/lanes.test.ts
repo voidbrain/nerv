@@ -122,7 +122,7 @@ function setup(opts: { commit?: boolean; cost?: number; fail?: boolean; dayUsd?:
       { id: 'alpha', localPath: alpha.local, defaultBranch: 'main' },
       { id: 'beta', localPath: beta.local, defaultBranch: 'main' },
     ],
-    runnerFor: (agent, model, laneId) => {
+    runnerFor: (agent, model, { laneId } = {}) => {
       // F-223-T07: a fake local runner (opencode on a local model): no dollar meter, it commits or not.
       if (agent === 'opencode')
         return async (cwd: string) => {
