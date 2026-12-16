@@ -8,7 +8,8 @@
   "acceptance": [
     "Split from F-166-T39 2026-12-13 (queue 2 batch 15, #1584): the Forecast start and Forecast end cells hold the coarse dates only; coarseWhen's full text (the full dates and the range in days) is the cell's tooltip and screen-reader line; an end that waits on the owner's session is a mark of its own named in the cell's accessible name, not text after the date (owner 2026-12-10, \"to verify and waits on your session on the dates columns\")",
     "Waits on 🧱 Bricks:F-044-T05 (bricks#313): bx-data-table has no text cell with a hint or marks (string cells carry neither) and its release in NERV",
-    "Browser tests committed failing first; axe in every theme; en and it; STYLE-GUIDE Summary areas"
+    "Browser tests committed failing first; axe in every theme; en and it; STYLE-GUIDE Summary areas",
+    "2026-12-16 (Queue N1, branch queue/n1-1216): skipped, Bricks need: 🧱 Bricks:F-044-T05 (bricks#313, a bx-data-table text cell with a hint and marks) is still planned and not in Bricks 0.35.0's CHANGELOG"
   ],
   "dependsOn": [
     "F-166-T39",
@@ -38,6 +39,10 @@
   "prs": [
     {
       "pr": 1584,
+      "note": "recorded"
+    },
+    {
+      "pr": 1845,
       "note": "recorded"
     }
   ],

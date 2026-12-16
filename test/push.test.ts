@@ -46,7 +46,7 @@ test('F-004-T05: VAPID key generation and JWT header', () => {
   assert.equal(rawPub[0], 0x04, 'uncompressed point starts with 0x04');
 
   const endpoint = 'https://push.services.mozilla.com/v1/sub-123';
-  const header = buildVapidHeader(endpoint, keys.publicKey, keys.privateKey, 'mailto:test@example.com', 3600);
+  const header = buildVapidHeader(endpoint, keys, 'mailto:test@example.com', 3600);
   assert.match(header, /^vapid t=([a-zA-Z0-9_-]+)\.([a-zA-Z0-9_-]+)\.([a-zA-Z0-9_-]+), k=([a-zA-Z0-9_-]+)$/);
 
   const match = /^vapid t=([a-zA-Z0-9_-]+)\.([a-zA-Z0-9_-]+)\.([a-zA-Z0-9_-]+), k=([a-zA-Z0-9_-]+)$/.exec(header)!;
