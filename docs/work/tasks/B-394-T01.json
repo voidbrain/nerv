@@ -4,10 +4,11 @@
   "parent": "B-394",
   "title": "Singular and plural in the generated-queue note, test first",
   "goal": "Singular and plural in the generated-queue note, test first",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "One step reads '1 step' / '1 passo', more read 'N steps' / 'N passi', en and it",
-    "2026-12-15 (Queue W1), implemented on branch queue/w1-1215 (PR opened later by the coordinator): test/queue-generated-note.test.ts committed failing first; src/queues.ts generatedQueueNote picks wgQueueStepsOne ('1 step' / '1 passo') or wgQueueSteps ('N steps' / 'N passi'); the Queues panel reads it"
+    "2026-12-15 (Queue W1), implemented on branch queue/w1-1215 (PR opened later by the coordinator): test/queue-generated-note.test.ts committed failing first; src/queues.ts generatedQueueNote picks wgQueueStepsOne ('1 step' / '1 passo') or wgQueueSteps ('N steps' / 'N passi'); the Queues panel reads it",
+    "2026-12-16, closed (derived closing, F-034-T02): #1768 merged 2026-12-16, on green CI; validation automated"
   ],
   "dependsOn": [],
   "resources": [
@@ -28,7 +29,7 @@
     "estimate": "0.5 h agent",
     "basis": "Estimated 2026-12-14 at agent speed. Not a measurement.",
     "reviewed": "2026-12-14",
-    "agentHours": 0.5
+    "agentHours": 0
   },
   "category": "code",
   "prs": [

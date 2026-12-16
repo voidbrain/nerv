@@ -4,11 +4,12 @@
   "parent": "B-163",
   "title": "Tool registry marks external readers; each returns tainted results",
   "goal": "Each tool that reads mail, MCP results, browser pages, files or Telegram media is marked and its results are tainted",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "B-163-T03 passes unchanged",
     "Registering an unmarked tool that reads outside data fails a check, not only the test",
-    "The threat map cites the test"
+    "The threat map cites the test",
+    "2026-12-16, closed (derived closing, F-034-T02): #1740 merged 2026-12-15, on green CI; validation automated"
   ],
   "dependsOn": [
     "B-163-T03"
@@ -41,7 +42,7 @@
     "estimate": "2 h",
     "basis": "Estimated 2026-11-26: one registry field, marks on the readers, any missing taint. Not a measurement.",
     "reviewed": "2026-11-26",
-    "agentHours": 2,
+    "agentHours": 0,
     "baselineAgentHours": 2,
     "estimateAgentHours": 2
   },

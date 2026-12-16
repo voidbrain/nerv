@@ -1,0 +1,43 @@
+{
+  "version": 1,
+  "id": "B-390-T01",
+  "parent": "B-390",
+  "title": "Failing tests, then the job view, approve card and job sandbox stop following git pointers the job wrote",
+  "goal": "Failing tests, then the job view, approve card and job sandbox stop following git pointers the job wrote",
+  "status": "implemented",
+  "acceptance": [
+    "Opening the job view, approving its PR and starting the next job run no git config, hook or fsmonitor the job wrote; a test per path proves it",
+    "2026-12-15 (Queue RED, #1661): Windows CI failed in the B-390 sandbox tests (test/job-commands.test.ts) and the B-392 FIFO plant: coding jobs and their sandbox run on macOS and Linux only and Windows has no FIFO, so those tests skip on Windows. Merged main."
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "3 h agent",
+    "basis": "Estimated 2026-12-14 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-14",
+    "agentHours": 3
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 1667,
+      "note": "fix: git about a job names its Git folders outright; the job sandbox writes only its own index, HEAD, logs, branch and objects"
+    }
+  ],
+  "areas": [
+    "coding-agents"
+  ]
+}

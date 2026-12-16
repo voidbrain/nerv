@@ -1,6 +1,6 @@
 import { spawn } from 'node:child_process';
 import { gitCommandEnv, toolDirs, type CodingJobAgentRunner } from './coding-job.ts';
-import { JOB_RULES, jobCliSettings } from './job-commands.ts';
+import { JOB_RULES, jobCliSettings, jobGitEnv } from './job-commands.ts';
 
 /**
  * F-090-T06: headless coding agent adapters (docs/decisions/coding-jobs.md). Each adapter builds the agent's exact
@@ -156,7 +156,11 @@ export function createAgentRunner(
       const child = spawn(bin, command.args, {
         cwd: worktree,
         // B-199: a service manager's bare PATH gains NERV's node and the known tool folders, so the agent is found.
-        env: scrubAgentEnv(gitCommandEnv(env, options.toolDirs ?? toolDirs(env.HOME))),
+        // B-392: a claude job's git writes its objects in a folder of its own, as its sandbox requires.
+        env: {
+          ...scrubAgentEnv(gitCommandEnv(env, options.toolDirs ?? toolDirs(env.HOME))),
+          ...(kind === 'claude' ? jobGitEnv(worktree) : {}),
+        },
         detached: true,
         stdio: ['ignore', 'pipe', 'pipe'],
       });
