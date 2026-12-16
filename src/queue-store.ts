@@ -10,6 +10,7 @@ import {
   batchBudget,
   type BatchBudget,
   awaitsVerification,
+  waitsOnPrerequisite,
   stepAgentHours,
   freezeBatch,
   namedSteps,
@@ -571,8 +572,16 @@ export class QueueStore {
       return { frozen: false, batch: last, note: `batch ${last.batch} is open: nothing to freeze.` };
     this.refuseUnclosed(queue, last);
     const taken = new Set<string>();
+    // B-435: another queue's current batch holds its steps whatever their state: one it skipped waits as it said.
     for (const other of this.batches().keys())
-      if (other !== queue) for (const s of this.current(other)!.steps) if (s.state === 'open') taken.add(s.step);
+      if (other !== queue) for (const s of this.current(other)!.steps) taken.add(s.step);
+    // B-435: a step done in any batch is in its PR: not work again unless that PR closed without merging.
+    const prOf = new Map(nodes.map((n) => [n.id, n.prs]));
+    for (const { step, pr } of this.db.prepare("SELECT step, pr FROM queue_steps WHERE state = 'done'").all() as {
+      step: string;
+      pr: number | null;
+    }[])
+      if (!prOf.get(step)?.some((p) => p.number === pr && p.state === 'closed')) taken.add(step);
     // F-170-T15: a step drafted for a night waits for the owner's Confirm, never a day queue's batch.
     for (const { step } of this.db.prepare('SELECT step FROM queue_drafts').all() as { step: string }[])
       taken.add(step);
@@ -610,7 +619,7 @@ export class QueueStore {
       if (before?.steps.some((b) => b.step === s.step && b.state === 'skipped')) {
         notes.push(`${s.step} skipped twice: ${s.note ?? 'no reason'}`);
         taken.add(s.step);
-      } else if (!n || n.kind !== 'step' || !agentCanStart(n))
+      } else if (!n || n.kind !== 'step' || !agentCanStart(n) || waitsOnPrerequisite(n, node))
         notes.push(`${s.step} not carried: blocked or parked now`);
       // B-331: merged, only its closing left: no more work for a queue (B-323 applies to carried steps too).
       else if (awaitsVerification(n)) notes.push(`${s.step} not carried: awaiting verification`);

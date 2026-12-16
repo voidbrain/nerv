@@ -63,6 +63,17 @@ export function awaitsVerification(n: Pick<WorkGraphNode, 'state' | 'status' | '
   return n.state !== 'done' && (toVerify(n) || n.remainingHours === 0);
 }
 
+/**
+ * B-435: a prerequisite still in the graph and neither done nor merged keeps the step waiting, even when the index calls
+ * it ready (a prerequisite in another repository); one no longer in the graph is closed.
+ */
+export function waitsOnPrerequisite(n: WorkGraphNode, byId: ReadonlyMap<string, WorkGraphNode>): boolean {
+  return n.dependsOn.some((d) => {
+    const p = byId.get(d);
+    return !!p && p.state !== 'done' && p.status !== 'implemented';
+  });
+}
+
 const byOrder = (a: WorkGraphNode, b: WorkGraphNode) =>
   (a.placement ?? Infinity) - (b.placement ?? Infinity) || a.id.localeCompare(b.id);
 
@@ -93,11 +104,13 @@ export function freezeBatch(
     unreleased?: ReadonlySet<string>;
   },
 ): string[] {
+  const byId = new Map(nodes.map((n) => [n.id, n]));
   const ready = nodes
     .filter(
       (n) =>
         n.kind === 'step' &&
         agentCanStart(n) &&
+        !waitsOnPrerequisite(n, byId) &&
         !taken.has(n.id) &&
         !parked.has(n.id) &&
         !(unreleased.size && n.dependsOn.some((d) => unreleased.has(d))),
