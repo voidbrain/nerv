@@ -7,7 +7,8 @@
 // line per landed train; 3 the Landing zone's cells; 4 the queue heads under the now line, the runner muted; 5 the
 // running batch's one-line head, its note and its step ticks; 6 the time rail; 7 the pool's flow; 8 the Run block;
 // 9 the calendar's head row and legend; 10 a stacked card's kind, state, hours and expected finish (F-181-T40);
-// 11 the running card's finish at now plus its hours, before the next card's (F-181-T43).
+// 11 the running card's finish at now plus its hours, before the next card's (F-181-T43). Zone 3 is the mock's compact
+// Landing: the merged count at the zone head's right, the train's start in its head (F-181-T42).
 // Italian and English; axe clean. In Chrome (run `npm run build` first). Neutral invented data.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -25,7 +26,9 @@ const WORDS = {
     steps: 'Steps',
     queueA: 'Queue A',
     queueB: 'Queue B',
-    train: /^Train #78 · started \d\d:\d\d$/,
+    train: /^Train #78$/,
+    landingCount: 'Train #78 · 1 of 3 merged',
+    started: /^started \d\d:\d\d/,
     landed: /^Train #71 · landed \d\d:\d\d · 2 PRs · checks passed$/,
     pastBy: 'by train',
     cell: /^🅰 Alpha#73 Queue B batch 6 /,
@@ -48,7 +51,9 @@ const WORDS = {
     steps: 'Passi',
     queueA: 'Coda A',
     queueB: 'Coda B',
-    train: /^Treno #78 · partito alle \d\d:\d\d$/,
+    train: /^Treno #78$/,
+    landingCount: 'Treno #78 · 1 di 3 unite',
+    started: /^partito alle \d\d:\d\d/,
     landed: /^Treno #71 · atterrato alle \d\d:\d\d · 2 PR · controlli superati$/,
     pastBy: 'per treno',
     cell: /^🅰 Alpha#73 Queue B batch 6 /,
@@ -136,6 +141,20 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           assert.ok(
             trains.some((t) => w.train.test(t)),
             JSON.stringify(trains),
+          );
+          // F-181-T42: as the mock, the zone head carries the train and its merged count at its right end; the train is
+          // one box, its head (name, then "started 22:10") over its PR chips, the meter kept (owner 2026-12-11, F-181-T16).
+          assert.equal(
+            await evaluate(`${river}.querySelector('.bx-rv-landing-count').textContent.trim()`),
+            w.landingCount,
+          );
+          assert.match(
+            await evaluate(`${river}.querySelector('[data-train-id="alpha#78"] .bx-rv-train-eta').textContent.trim()`),
+            w.started,
+          );
+          assert.ok(
+            await evaluate(`!!${river}.querySelector('[data-train-id="alpha#78"] .bx-rv-train-progress')`),
+            'the train keeps its meter',
           );
           const cells = await evaluate(
             // The mock compares what shows: 🧱 Bricks 0.34.0's "opens in a new tab" (B-055-T01) is a screen-reader-only name.

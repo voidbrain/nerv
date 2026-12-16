@@ -112,4 +112,17 @@ test('F-021-T05: the Tools panel shows granted tools first, suspended ones with 
     }).includes('&lt;b&gt;x&lt;/b&gt;'),
   );
   assert.match(toolsHtml({ error: 'down' }), /danger/);
+  // B-175-T06: an opted-in read grant is marked in the panel.
+  assert.doesNotMatch(html, /runs after tool results/);
+  const optedIn: ExternalTools = {
+    ...external,
+    byName: new Map([
+      [
+        'notes.read_note',
+        { server: 'notes', tool: 'read_note', fingerprint: 'abc123', eva: '00', allowTainted: true as const },
+      ],
+    ]),
+  };
+  assert.equal(toolListing(optedIn).tools.find((t) => t.name === 'notes.read_note')?.allowTainted, true);
+  assert.match(toolsHtml(toolListing(optedIn)), /granted · mcp:notes · EVA-00 · runs after tool results/);
 });

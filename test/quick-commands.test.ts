@@ -135,9 +135,12 @@ test(
         ev.some((e) => e.kind === 'grant.used'),
         'the single-use grant was used',
       );
+      const done = ev.find((e) => e.kind === 'action.done');
+      assert.ok(done, 'the action finished in the ledger');
+      // Owner 2026-12-15: the log keeps the text a quick command returned, as chat does.
       assert.ok(
-        ev.some((e) => e.kind === 'action.done'),
-        'the action finished in the ledger',
+        JSON.stringify((done.payload as { result: unknown }).result).includes('Shelf: 4 example cells.'),
+        'the ledger entry holds the returned text',
       );
       const sortie = await b.r.sortie(sortieId);
       assert.equal(sortie?.status, 'done');

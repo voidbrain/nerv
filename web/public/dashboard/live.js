@@ -216,21 +216,28 @@
   async function loadUsage(before = usageBefore, back = usageBack) {
     if (usageBusy) return false;
     usageBusy = true;
-    try { const page = await api("model-usage?limit=5" + (before == null ? "" : "&before=" + before)); usageBefore = before; usageBack = back; usagePage = page; usageNext = page.next; usageError = false; return true; }
-    catch (e) { if (e.status === 401) throw e; usageError = true; return false; }
-    finally { usageBusy = false; }
+    return usageLoading = (async () => {
+      try { const page = await api("model-usage?limit=5" + (before == null ? "" : "&before=" + before)); usageBefore = before; usageBack = back; usagePage = page; usageNext = page.next; usageError = false; return true; }
+      catch (e) { if (e.status === 401) throw e; usageError = true; return false; }
+      finally { usageBusy = false; }
+    })();
   }
+  // B-417: the load in flight, and whether it is the owner's page move. A move waits for the 3-second refresh's load
+  // instead of being dropped (a dropped click left #budget-sub on the old page); a second click during a move is ignored.
+  let usageLoading = null, usageMoving = false;
   async function moveUsage(direction) {
-    if (usageBusy) return false;
+    while (usageBusy) await usageLoading.catch(() => {});
     if (direction === "older" && usageNext != null) return loadUsage(usageNext, [...usageBack, usageBefore]);
     if (direction === "newer" && usageBack.length) return loadUsage(usageBack[usageBack.length - 1], usageBack.slice(0,-1));
     return false;
   }
   document.addEventListener("click", async e => {
-    const button = e.target.closest("[data-usage-page]"); if (!button || usageBusy) return;
+    const button = e.target.closest("[data-usage-page]"); if (!button || usageMoving) return;
     const direction = button.dataset.usagePage;
+    usageMoving = true;
     try { await moveUsage(direction); }
     catch (e) { if (e.status === 401) { token = ""; forgetSession(); signIn(ended()); } return; }
+    finally { usageMoving = false; }
     button.blur(); renderBudget(); const nextButton = document.querySelector('[data-usage-page="' + direction + '"]:not(:disabled)') || document.querySelector('[data-usage-page]:not(:disabled)'); if (nextButton) nextButton.focus();
   });
   document.addEventListener("change", async e => {
@@ -410,7 +417,7 @@
     if (data.error) return "<div class='small danger'>" + esc(data.error) + "</div>";
     const tools = data.tools || [];
     const granted = tools.filter(t => t.grant === "granted"), own = tools.filter(t => t.grant !== "granted");
-    const card = t => "<div class='card'><div class='row'><span class='b'>" + esc(t.name) + "</span><span class='tiny muted'>" + esc("granted · " + t.source + (t.eva ? " · EVA-" + t.eva : "")) + "</span></div><div class='row tiny muted'><span>" + esc(t.effect) + "</span><span>version " + esc(String(t.version).slice(0, 12)) + "</span></div></div>";
+    const card = t => "<div class='card'><div class='row'><span class='b'>" + esc(t.name) + "</span><span class='tiny muted'>" + esc("granted · " + t.source + (t.eva ? " · EVA-" + t.eva : "") + (t.allowTainted ? " · runs after tool results" : "")) + "</span></div><div class='row tiny muted'><span>" + esc(t.effect) + "</span><span>version " + esc(String(t.version).slice(0, 12)) + "</span></div></div>";
     const suspended = (data.suspended || []).map(s => {
       const btn = /changed since it was granted/i.test(s.why || "")
         ? "<div class='row' style='margin-top:4px'><button type='button' class='btn' data-regrant>Grant again</button></div>"

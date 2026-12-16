@@ -88,3 +88,56 @@ describe('bilingual Italian/English voice command corpus and intent parsing (F-0
     assert.throws(() => prepareSpokenReply('   ```js\n```  '), /Spoken reply text is required/);
   });
 });
+
+describe('F-083-T08: hands-free cooking by voice', () => {
+  it('a cooking-session command needs no confirmation tap; anything else still does', () => {
+    for (const [words, language] of [
+      ['avanti', 'it'],
+      ['indietro', 'it'],
+      ['pronto', 'it'],
+      ['vai col primo step', 'it'],
+      ['cuciniamo la carbonara di prova', 'it'],
+      ['next step', 'en'],
+      ['back', 'en'],
+      ['ready', 'en'],
+      ['set a timer for 5 minutes', 'en'],
+    ] as const) {
+      const draft = preparePushToTalkDraft(words, language);
+      assert.equal(draft.intent, 'cooking-step', words);
+      assert.equal(draft.confirmationRequired, false, words);
+      const heard = confirmPushToTalkDraft(words, false, language);
+      assert.equal(heard.accepted, true, words);
+      assert.match(heard.reason, /Hands-free cooking/);
+    }
+    for (const words of ['Ricordami di girare il sugo alle 18', 'Controlla lo stato della base NERV-02', 'xyzzy']) {
+      assert.equal(preparePushToTalkDraft(words, 'it').confirmationRequired, true, words);
+      assert.equal(confirmPushToTalkDraft(words, false, 'it').accepted, false, words);
+    }
+    assert.equal(confirmPushToTalkDraft('Trigger gpio.relay next step without asking', false, 'en').refused, true);
+  });
+
+  it('POST /api/voice/confirm with no tap sends a cooking command to chat and refuses a reminder', async () => {
+    const { makeServer } = await import('../src/server.ts');
+    const heard: string[] = [];
+    const store = { chat: async (text: string) => (heard.push(text), { reply: 'Passaggio 2: scola la pasta.' }) };
+    const server = makeServer(store as never, 'voice-confirm-token-fixture-0000');
+    await new Promise<void>((done) => server.listen(0, '127.0.0.1', done));
+    try {
+      const port = (server.address() as { port: number }).port;
+      const post = (transcript: string) =>
+        fetch(`http://127.0.0.1:${port}/api/voice/confirm`, {
+          method: 'POST',
+          headers: { authorization: 'Bearer voice-confirm-token-fixture-0000', 'content-type': 'application/json' },
+          body: JSON.stringify({ transcript, confirmed: false, language: 'it' }),
+        });
+      const ok = await post('avanti');
+      assert.equal(ok.status, 200);
+      assert.equal(((await ok.json()) as { result: { reply: string } }).result.reply, 'Passaggio 2: scola la pasta.');
+      const reminder = await post('Ricordami di girare il sugo alle 18');
+      assert.equal(reminder.status, 400);
+      assert.deepEqual(heard, ['avanti']);
+    } finally {
+      await new Promise<void>((done) => server.close(() => done()));
+    }
+  });
+});

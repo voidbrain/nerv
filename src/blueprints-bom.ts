@@ -6,6 +6,11 @@
  * call made for another base delivers nothing here.
  */
 export const BLUEPRINTS_SERVER = 'blueprints';
+/**
+ * F-159-T06: Blueprints' read tools (blueprints:F-002). Its server does not annotate its tools, so NERV grants only
+ * these as reads: a write tool it may offer later (upload, unlink) is granted as a change or not at all.
+ */
+export const BLUEPRINTS_READS: readonly string[] = ['blueprint_lookup', 'bom_check', 'part_file'];
 /** The inbox bound (`inbox.brief`'s `message`). */
 const INBOX_MAX = 4000;
 

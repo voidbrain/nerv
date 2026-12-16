@@ -65,3 +65,10 @@ export function authFailures(file: string, notify: (message: string) => void, cl
     },
   };
 }
+
+/** F-138-T03: per credential, whether it is failing and when it last failed, for doctor and the dashboard; no reason. */
+export function authFailureSummary(file: string): Partial<Record<AuthCredential, { failing: boolean; last: string }>> {
+  return Object.fromEntries(
+    Object.entries(read(file)).map(([credential, state]) => [credential, { failing: state.failing, last: state.last }]),
+  );
+}

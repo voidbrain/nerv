@@ -94,6 +94,7 @@ import {
   type ExternalToolsCache,
 } from './runtime-tools.ts';
 import { localClock } from './brief.ts';
+import type { InboxAnswerResult } from './inbox-surfaces.ts';
 import { setModuleOn, type ModuleRow } from './modules.ts';
 import {
   listQuickCommands,
@@ -174,6 +175,7 @@ import {
   batchPrWait,
   type PastQueueBatch,
   type QueueBatch,
+  type QueueControlRow,
   type QueueNext,
   type ServedQueueBatch,
 } from './queue-store.ts';
@@ -406,6 +408,10 @@ export class Runtime implements StoreApi {
   /** B-149: the owner read an inbox item in the app. */
   async inboxRead(id: string) {
     return (await this.nervous.call('inbox.read', { id })) as boolean;
+  }
+  /** F-004-T11: the owner's answer to an inbox question. */
+  async inboxAnswer(id: string, answer: unknown) {
+    return (await this.nervous.call('inbox.answer', { id, answer })) as InboxAnswerResult;
   }
   async deliveryState(id: string) {
     return (await this.nervous.call('deliveries.state', { id })) as DeliveryState;
@@ -1827,6 +1833,7 @@ export class Runtime implements StoreApi {
           { decision: string | null; expires: string } | undefined) ?? null,
       act: (action) => this.act(action),
       startStep: (params) => this.nervous.call('queue.startStep', { ...params }) as Promise<StartStepReply>,
+      stopJob: (queue) => this.nervous.call('queue.stopJob', { queue }),
       openPrs: this.testOpenPrs ?? ((repo) => countOpenPrs(repo, (a) => ghList(a, 5_000))),
       ...(config()?.queueOpenPrLimit !== undefined ? { prLimit: config()!.queueOpenPrLimit! } : {}),
       // F-221-T01: a Stuck queue tells the inbox once; a usage limit's reset comes from the allowance snapshots.
@@ -1854,6 +1861,15 @@ export class Runtime implements StoreApi {
    */
   queuesSaved(countChanged: boolean): Promise<void> {
     return this.queueSupervisor().settingsSaved(countChanged);
+  }
+  /** F-164-T93: the queues the owner paused or stopped. */
+  queueControls(): QueueControlRow[] {
+    return this.queues().controls();
+  }
+  /** F-164-T93: Pause, Stop or Resume through the supervisor, which obeys it at once; the controls after it. */
+  async queueControl(queue: number | 'all', action: 'pause' | 'stop' | 'resume'): Promise<QueueControlRow[]> {
+    await this.queueSupervisor().control(queue, action);
+    return this.queueControls();
   }
   private stallLedger?: StallLedger;
   private stallTimer?: NodeJS.Timeout;

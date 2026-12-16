@@ -7,7 +7,8 @@
   "status": "planned",
   "acceptance": [
     "Owner 2026-12-15 in chat: \"split\"; the page side of F-004-T11 (a)'s original scope: the renderer draws the five input surfaces in chat and the inbox, agent questions in the inbox use Choice, an owner check in Your turn uses Owner check, each answer goes to the validated route of F-004-T11 and any action it leads to goes through the existing approval cards",
-    "Italian and English; axe clean; a test across the component and the route; tests committed failing first, including invalid answers"
+    "Italian and English; axe clean; a test across the component and the route; tests committed failing first, including invalid answers",
+    "2026-12-15 (review of F-004-T11, PR #1796): the stored answer and the surface's texts are rendered as text (interpolation or textContent), never innerHTML"
   ],
   "dependsOn": [
     "F-004-T11"

@@ -10,7 +10,8 @@
     "Running a command calls the owning project's MCP tool through NERV's MCP client and returns its result unchanged: a surface-typed payload, an MCP Apps page or a link; NERV builds no view of its own (coordinator docs/DOMAINS.md, \"The rule for screens\")",
     "A test across the join: a fake MCP server returns a surface-typed result and the endpoint returns it; a failing or slow server gives a bounded error",
     "2026-12-15: design settled by the fresh-context review docs/reviews/F-131-design-review.md (option B, reads only through the Ledger gate, seven tests); build as it recommends. Assumption: the ledger keeps the result text as chat does, until the owner answers the review's question",
-    "2026-12-15, implemented on option B: quickCommands in config.json (src/quick-commands.ts shape, src/quick-command-run.ts checks and run); GET/PUT /api/quick-commands and POST /api/quick-commands/<id>/run (id only, admin only); refused before propose unless actions.preview says Green with no intent check; callGrantedMcp returns the structured answer and takes a 20 s timeout for this path (other callers keep 120 s); the run closes its own sortie. test/quick-commands.test.ts covers the review's seven tests (join through HTTP, gate and tools process with test/fixtures/fake-mcp.mjs --quick). Needs a fresh-context security review before merge: it touches the Ledger gate"
+    "2026-12-15, implemented on option B: quickCommands in config.json (src/quick-commands.ts shape, src/quick-command-run.ts checks and run); GET/PUT /api/quick-commands and POST /api/quick-commands/<id>/run (id only, admin only); refused before propose unless actions.preview says Green with no intent check; callGrantedMcp returns the structured answer and takes a 20 s timeout for this path (other callers keep 120 s); the run closes its own sortie. test/quick-commands.test.ts covers the review's seven tests (join through HTTP, gate and tools process with test/fixtures/fake-mcp.mjs --quick). Needs a fresh-context security review before merge: it touches the Ledger gate",
+    "Owner 2026-12-15 ~22:00 in chat, on the log question (keep the returned text, or only that the button ran and whether it worked?): \"i would keep the text\". NERV's log (the ledger) keeps the text a quick command returned, up to the same limit and in the same way as chat; a test checks the run's ledger entry holds the returned text"
   ],
   "dependsOn": [],
   "resources": [
@@ -50,6 +51,10 @@
     {
       "pr": 1451,
       "note": "re-estimate 2026-12-10"
+    },
+    {
+      "pr": 1802,
+      "note": "owner answer 2026-12-15"
     },
     {
       "pr": 1779,
