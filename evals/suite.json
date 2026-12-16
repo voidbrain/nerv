@@ -330,7 +330,6 @@
         "test/sorties-panel.browser.mjs",
         "test/coming-up.browser.mjs",
         "test/comms-panel.browser.mjs",
-        "test/comms-trace.browser.mjs",
         "test/gauntlet-page.browser.mjs",
         "test/header-chrome.browser.mjs",
         "test/agenda-card.browser.mjs",

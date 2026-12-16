@@ -4,8 +4,7 @@
  * the component only draws what these functions return. Italian and English.
  */
 export type CommsLanguage = 'en' | 'it';
-/** F-130-T26: the trace adds the MAGI, Pen Pen (approval cards) and the EVA that ran an action. */
-export type CommsWho = 'you' | 'misato' | 'maya' | 'magi' | 'penpen' | 'eva';
+export type CommsWho = 'you' | 'misato' | 'maya';
 export type CommsTone = 'ok' | 'warn' | 'danger' | 'none';
 
 export interface CommsLine {
@@ -54,7 +53,7 @@ const WORDS = {
 /** The speaker's name as the trace shows it. */
 export function speaker(who: CommsWho, language: CommsLanguage): string {
   if (who === 'you') return language === 'it' ? 'Tu' : 'You';
-  return { misato: 'Misato', maya: 'Maya', magi: 'MAGI', penpen: 'Pen Pen', eva: 'EVA' }[who];
+  return who === 'misato' ? 'Misato' : 'Maya';
 }
 
 /** GET /api/commands as composer commands in the page's language; anything malformed is left out. */
