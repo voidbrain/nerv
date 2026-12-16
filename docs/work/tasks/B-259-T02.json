@@ -6,7 +6,8 @@
   "goal": "Verify: B-165 passes under load once B-280 is fixed",
   "status": "planned",
   "acceptance": [
-    "After B-280-T01, a full npm test on a loaded Mac and the main CI runs pass test/gauntlet-ledger.test.mjs (B-165); then B-259-T01 closes"
+    "After B-280-T01, a full npm test on a loaded Mac and the main CI runs pass test/gauntlet-ledger.test.mjs (B-165); then B-259-T01 closes",
+    "2026-12-16: Windows slow-host test (B-165) took 318 s against its 280 s limit on #1839, 2026-12-16"
   ],
   "dependsOn": [
     "B-259-T01",
@@ -37,6 +38,10 @@
     {
       "pr": 1753,
       "note": "recorded"
+    },
+    {
+      "pr": 1847,
+      "note": "timing note"
     }
   ],
   "areas": [

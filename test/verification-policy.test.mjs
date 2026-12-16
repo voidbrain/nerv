@@ -244,3 +244,53 @@ test('B-416: the suite with coverage runs in its own job and the required valida
   ])
     assert.equal(passes({ ...ok, ...bad }), false, JSON.stringify(bad));
 });
+
+test('B-403-T03: browser groups A-D and E-H run in two parallel jobs and the required browser-extended check passes only when both did', () => {
+  const job = (name) => {
+    const start = workflow.indexOf('\n  ' + name + ':\n');
+    assert.ok(start >= 0, name + ' job');
+    const next = workflow.slice(start + 1).search(/\n {2}[a-z0-9-]+:\n/);
+    return workflow.slice(start, next < 0 ? undefined : start + 2 + next);
+  };
+  const halves = [job('browser-extended-1'), job('browser-extended-2')],
+    gate = job('browser-extended');
+  for (const [i, groups] of [
+    ['abcd', 'efgh'],
+    ['efgh', 'abcd'],
+  ].entries()) {
+    for (const g of groups[0]) assert.match(halves[i], new RegExp('--only=browser-workshop-' + g + '\\n'));
+    for (const g of groups[1]) assert.doesNotMatch(halves[i], new RegExp('--only=browser-workshop-' + g + '\\n'));
+    assert.match(halves[i], /needs: plan\n/, 'halves run in parallel, not one after the other');
+    assert.match(halves[i], /timeout-minutes: 20/);
+    assert.match(halves[i], new RegExp('name: evaluation-evidence-browser-extended-' + (i + 1) + '\\n'));
+  }
+  assert.match(gate, /needs: \[plan, browser-extended-1, browser-extended-2\]/);
+  assert.match(gate, /if: always\(\)/);
+  assert.doesNotMatch(gate, /evaluate\.mjs|npm /, 'the gate only checks results');
+  const script = /run: \|\n((?: {10}.*\n)+)/.exec(gate);
+  assert.ok(script, 'browser-extended checks the results in a script');
+  const passes = (env) => {
+    try {
+      execFileSync('bash', ['-e', '-c', script[1]], { env: { ...process.env, ...env }, stdio: 'ignore' });
+      return true;
+    } catch {
+      return false;
+    }
+  };
+  const ok = { PLAN: 'success', HALF_1: 'success', HALF_2: 'success', FRONTEND: 'true' };
+  assert.equal(passes(ok), true);
+  assert.equal(
+    passes({ ...ok, HALF_1: 'skipped', HALF_2: 'skipped', FRONTEND: 'false' }),
+    true,
+    'no frontend work: both halves are skipped',
+  );
+  for (const bad of [
+    { HALF_1: 'failure' },
+    { HALF_2: 'failure' },
+    { HALF_1: 'cancelled' },
+    { HALF_2: 'cancelled' },
+    { HALF_2: 'skipped' },
+    { PLAN: 'failure' },
+  ])
+    assert.equal(passes({ ...ok, ...bad }), false, JSON.stringify(bad));
+});

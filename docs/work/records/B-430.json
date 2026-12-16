@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "B-430",
+  "kind": "bug",
+  "title": "Browser test workshop-river-queue-menu (it) reads the queue controls before the pause request is saved",
+  "priority": "P2",
+  "opened": "2026-12-16",
+  "reviewed": "2026-12-16"
+}
