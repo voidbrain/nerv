@@ -130,6 +130,7 @@
       "files": [
         "test/angular.browser.mjs",
         "test/axe-routes.browser.mjs",
+        "test/dashboard-axe.browser.mjs",
         "test/evaluation.browser.mjs",
         "test/pwa.browser.mjs",
         "test/browser-click.browser.mjs",

@@ -11,7 +11,5 @@
     "test/*.mjs",
     "test/fixtures/*.mjs"
   ],
-  "deferred": [
-    "test/gauntlet.test.mjs"
-  ]
+  "deferred": []
 }

@@ -15,6 +15,7 @@ import type { CodingJobAgentRunner, CodingJobPrOpener } from './coding-job.ts';
 import type { BambuConnectLauncher, SlicerExecFn } from './slicer.ts';
 import type { BrowserAdapterDriver } from './browser-control.ts';
 import { Watch, type WatchWork } from './watch.ts';
+import { STALL_NOTICES_SCHEMA } from './stall-notices.ts';
 import {
   DEFAULT_HEALTH_THRESHOLDS,
   HealthSampleStore,
@@ -664,6 +665,7 @@ export class Store {
     this.fpv = createFpvStoreSlice(this.db, this.remindersController, this.photos);
     this.cooking = createCookingStoreSlice(this.db);
     this.watch = new Watch(this.db, this.ledger);
+    this.db.exec(STALL_NOTICES_SCHEMA);
     this.policySource = scrolls.source;
     this.db.exec(
       'CREATE TABLE IF NOT EXISTS worker_legacy_outbox(id TEXT PRIMARY KEY,state TEXT NOT NULL,reason TEXT NOT NULL,created TEXT NOT NULL); CREATE TABLE IF NOT EXISTS worker_outbox_cancels(id TEXT PRIMARY KEY,reason TEXT NOT NULL,created TEXT NOT NULL); CREATE TABLE IF NOT EXISTS worker_outbox_attempts(id TEXT PRIMARY KEY,attempted TEXT NOT NULL); CREATE TABLE IF NOT EXISTS worker_outbox_reconciliations(id TEXT NOT NULL,action TEXT NOT NULL,reason TEXT NOT NULL,source TEXT NOT NULL,created TEXT NOT NULL)',

@@ -292,6 +292,13 @@ function writeLedger(ledger) {
 const entryKey = (e) => JSON.stringify([e.pack, e.case, e.profileHash]);
 // A selected run (one system case, or a model pack's pending cases) ran the same case definitions as the full pack:
 // Gauntlet checks the report against the selected pack it actually ran, and the entries are kept under the full pack.
+/**
+ * @param {import('@voidbrain/gauntlet-protocol').Ledger} ledger
+ * @param {import('@voidbrain/gauntlet-protocol').Report} report
+ * @param {import('@voidbrain/gauntlet-protocol').Pack} full the whole pack the entries are kept under
+ * @param {import('@voidbrain/gauntlet-protocol').Pack} selected the cases the report actually ran
+ * @param {string | null | ((caseId: string) => string | null)} [sourceKey] one key for the run, or one per case
+ */
 export function recordSelected(ledger, report, full, selected, sourceKey = null) {
   const entries = new Map(ledger.entries.map((e) => [entryKey(e), e]));
   // B-179: Gauntlet checks the whole report against the pack it ran; a per-case source key is set on each entry after,
@@ -367,6 +374,14 @@ export function pending({ maxAgeDays, profile, modelDigest, runtimeHash, scenari
 }
 
 // -------------------------------------------------------------------------------------------------- commands
+/**
+ * Runs one command (plan, run, model-run, pending, …) with the Gauntlet settings read once at its start.
+ * @param {string[]} [args] the command and its `--name=value` options
+ * @param {{ execute?: (pack: any, profile: any, limits: any, options: any) => Promise<any>, fetch?: (url: any, init?: any) => Promise<Response>,
+ *   signal?: AbortSignal }} [services] the evidence runner (tests pass a double that answers without running the
+ *   pack), and the model route's fetch and abort signal for role runs
+ * @returns {Promise<any>} the command's answer, whose shape depends on the command (a plan, a run report, a list)
+ */
 export function main(args = process.argv.slice(2), services = { execute: executeWithEvidence }) {
   if (commandSettings.getStore()) return command(args, services);
   const settings = Object.fromEntries(SETTINGS.map((name) => [name, process.env[name]]));
