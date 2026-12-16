@@ -6,7 +6,8 @@
   "goal": "Keep the chat popover clear of the open step panel",
   "status": "planned",
   "acceptance": [
-    "A browser test committed failing first at 1440, 1024 and 390 px: with a step panel open, the chat popover and the panel never overlap (the popover opens beside the panel, or the panel's own Ask Misato opens the chat inside the panel), the floating button stays reachable, focus order panel then chat; Italian and English; axe"
+    "A browser test committed failing first at 1440, 1024 and 390 px: with a step panel open, the chat popover and the panel never overlap (the popover opens beside the panel, or the panel's own Ask Misato opens the chat inside the panel), the floating button stays reachable, focus order panel then chat; Italian and English; axe",
+    "2026-12-16 (Queue QA, branch queue/qa-1216): skipped, still waits on a Bricks release: 🧱 Bricks:F-006-T24 (bx-chat-popover bottomInset, Bricks#414) is implemented but only in Bricks' changelog/unreleased; the latest on npm is 0.34.1"
   ],
   "dependsOn": [
     "bricks:F-006-T24"
