@@ -178,3 +178,50 @@ export function pairingView(answer: unknown, pageHost: string, language: DateLan
 export function pairingRefusal(status: number, message: string, language: DateLanguage): string {
   return status === 403 ? WORDS[language].deviceCannot : message;
 }
+
+const SOURCE_WORDS = {
+  en: {
+    'updatePolicy.schedule': 'Update schedule',
+    'brief.at': 'Daily brief',
+    timeZone: 'Time zone',
+    channelFreshSeconds: 'Telegram freshness',
+    common: 'common',
+    base: 'this base',
+    revoked: 'from revoked base',
+    seq: 'seq',
+  },
+  it: {
+    'updatePolicy.schedule': 'Orario aggiornamenti',
+    'brief.at': 'Riepilogo quotidiano',
+    timeZone: 'Fuso orario',
+    channelFreshSeconds: 'Freschezza Telegram',
+    common: 'comune',
+    base: 'questa base',
+    revoked: 'da base revocata',
+    seq: 'seq',
+  },
+} satisfies Record<DateLanguage, Record<string, string>>;
+const SOURCE_KEYS = ['updatePolicy.schedule', 'brief.at', 'timeZone', 'channelFreshSeconds'] as const;
+
+/**
+ * F-110-T05: where each setting's value comes from, from GET /api/settings/common: "common" with its issuer and seq
+ * (marked when that base was revoked) or "this base". Empty on a base that is not on the Kaji line.
+ */
+export function settingSources(view: unknown, language: DateLanguage): string {
+  const w = SOURCE_WORDS[language],
+    settings = obj(obj(view)['settings']);
+  return SOURCE_KEYS.flatMap((key) => {
+    const s = obj(settings[key]);
+    if (s['from'] === 'base') return [`${w[key]}: ${w.base}`];
+    if (s['from'] !== 'common') return [];
+    const issuer = String(s['issuer'] ?? '');
+    return [
+      `${w[key]}: ${w.common} · ${s['revokedIssuer'] ? `${w.revoked} ${issuer}` : issuer} · ${w.seq} ${Number(s['seq'])}`,
+    ];
+  }).join(' · ');
+}
+
+/** F-110-T05, on the main base: the common values Apply sends for every base (PUT /api/settings/common). */
+export function commonWrite(writes: { policy: Obj; schedule: Obj }): { values: Obj } {
+  return { values: { 'updatePolicy.schedule': writes.policy['schedule'], 'brief.at': writes.schedule['brief'] } };
+}

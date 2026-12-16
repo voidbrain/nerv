@@ -23,7 +23,12 @@ import { statSync } from 'node:fs';
 import { validateModels, type Models } from './model.ts';
 import { defaultPolicy, validatePolicy, type Policy } from './policy.ts';
 import { validateHealthThresholds, type HealthThresholds } from './health-samples.ts';
-import { validateAutoUpdatePolicy, type AutoUpdatePolicy } from './update-policy.ts';
+import {
+  validateAutoUpdatePolicy,
+  validateUpdateSchedule,
+  type AutoUpdatePolicy,
+  type UpdateSchedule,
+} from './update-policy.ts';
 import { validateSeatPool, type SeatPoolEntry } from './seat-pool.ts';
 import { validateOperatorConfig, type OperatorConfig } from './operator-directory.ts';
 import { validateEvaLimits, type EvaLimits } from './eva-pool.ts';
@@ -363,6 +368,65 @@ export function readConfig(home: string): Config {
   if (!['it', 'en'].includes(config.language)) throw new Error('Invalid language: use it or en.');
   if (typeof config.timeZone !== 'string') throw new Error('Invalid timezone.');
   validateTimeZone(config.timeZone);
+  return withOverlay(home, config);
+}
+/** F-110-T05: the common settings and this base's overrides in force, already validated (src/common-settings.ts). */
+export interface SettingsOverlay {
+  'updatePolicy.schedule'?: UpdateSchedule;
+  'brief.at'?: string;
+  timeZone?: string;
+  channelFreshSeconds?: number;
+}
+/**
+ * F-110-T05: the values in force, written by the running service whenever its common settings or overrides change
+ * (state in SQLite; this file is its copy for every process: the service, the model process, the CLI). Replaced whole
+ * by rename, so a reader never sees half a file.
+ */
+export const SETTINGS_IN_FORCE_FILE = 'settings-in-force.json';
+export function writeSettingsInForce(home: string, overlay: SettingsOverlay): void {
+  const path = join(home, SETTINGS_IN_FORCE_FILE),
+    temp = `${path}.${process.pid}.tmp`;
+  writeFileSync(temp, JSON.stringify(overlay, null, 2) + '\n', { mode: 0o600 });
+  renameSync(temp, path);
+}
+/** F-110-T05: a base no longer on the Kaji line runs on config.json alone again. */
+export function clearSettingsInForce(home: string): void {
+  rmSync(join(home, SETTINGS_IN_FORCE_FILE), { force: true });
+}
+function readSettingsInForce(home: string): SettingsOverlay {
+  const path = join(home, SETTINGS_IN_FORCE_FILE);
+  if (!existsSync(path)) return {};
+  const raw: unknown = JSON.parse(readFileSync(path, 'utf8'));
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) throw new Error(`Invalid ${SETTINGS_IN_FORCE_FILE}.`);
+  const o = raw as Record<string, unknown>,
+    out: SettingsOverlay = {};
+  for (const key of Object.keys(o))
+    if (!['updatePolicy.schedule', 'brief.at', 'timeZone', 'channelFreshSeconds'].includes(key))
+      throw new Error(`Invalid ${SETTINGS_IN_FORCE_FILE}: ${key.slice(0, 40)} is not a common setting.`);
+  if (o.timeZone !== undefined) out.timeZone = validateTimeZone(o.timeZone);
+  if (o.channelFreshSeconds !== undefined) out.channelFreshSeconds = validateChannelFresh(o.channelFreshSeconds);
+  if (o['updatePolicy.schedule'] !== undefined)
+    out['updatePolicy.schedule'] = validateUpdateSchedule(o['updatePolicy.schedule']);
+  if (o['brief.at'] !== undefined) {
+    const at = o['brief.at'];
+    if (typeof at !== 'string' || (at !== 'off' && !/^([01]\d|2[0-3]):[0-5]\d$/.test(at)))
+      throw new Error(`Invalid ${SETTINGS_IN_FORCE_FILE}: brief.at is HH:MM or off.`);
+    out['brief.at'] = at;
+  }
+  return out;
+}
+function withOverlay(home: string, config: Config): Config {
+  const o = readSettingsInForce(home);
+  if (o.timeZone !== undefined) config.timeZone = o.timeZone;
+  if (o.channelFreshSeconds !== undefined) config.channelFreshSeconds = o.channelFreshSeconds;
+  if (o['brief.at'] === 'off') delete config.brief;
+  else if (o['brief.at'] !== undefined) config.brief = { at: o['brief.at'] };
+  // The on/off switch, channels and targets stay this base's own; only the schedule may be common.
+  if (o['updatePolicy.schedule'])
+    config.updatePolicy = {
+      ...(config.updatePolicy ?? { enabled: false, channels: [], targets: [] }),
+      schedule: o['updatePolicy.schedule'],
+    };
   return config;
 }
 /** An IANA time zone name, checked once per process (B-177). */

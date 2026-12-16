@@ -1,4 +1,6 @@
 #!/usr/bin/env -S node --use-system-ca
+import { DatabaseSync } from 'node:sqlite';
+import { CommonSettings, commonSettingsPort, commonSettingsService } from './common-settings.ts';
 import { createStatusReader } from './service-status.ts';
 import { decideApproval } from './coding-job-start.ts';
 import { offersOn } from './modules.ts';
@@ -64,6 +66,8 @@ import {
   initialize,
   pinKajiRoot,
   readConfig,
+  writeSettingsInForce,
+  clearSettingsInForce,
   readScrolls,
   readSeatKey,
   readTelegramToken,
@@ -688,6 +692,7 @@ try {
         runtime.setBaseKey(own.publicKey, own.privateKey);
         let kaji: KajiLink | undefined;
         let stopLease: (() => void) | undefined;
+        let stopCommon: (() => void) | undefined;
         // Schedules are re-read every minute, so the owner can change them by chat or by hand without a restart.
         const live = () => {
           try {
@@ -806,7 +811,12 @@ try {
               });
             },
             readUpdatePolicy: () => readConfig(home).updatePolicy ?? defaultAutoUpdatePolicy(),
-            saveUpdatePolicy: (policy) => setUpdatePolicy(home, policy),
+            saveUpdatePolicy: (policy) => {
+              // F-110-T05: on a linked base a changed schedule is this base's override; the switch stays in config.json.
+              runtime.overrideUpdateSchedule(policy.schedule);
+              setUpdatePolicy(home, policy);
+              return readConfig(home).updatePolicy ?? policy;
+            },
             exposeUpdateControl: (control) => {
               updateControl = control;
             },
@@ -886,6 +896,7 @@ try {
           void aoba?.stop();
           void kaji?.stop();
           stopLease?.();
+          stopCommon?.();
           void Promise.all(
             servers.map(
               (s) =>
@@ -985,6 +996,8 @@ try {
         void runtime.closeInterrupted().then((n) => {
           if (n) console.log(`Closed ${n} sortie(s) a restart had interrupted.`);
         });
+        // F-110-T05: off the Kaji line, no common settings: config.json alone is in force.
+        if (!config.kaji?.root) clearSettingsInForce(home);
         if (config.kaji?.root) {
           // F-016-T16: the coordinator lease (renewal and self-fencing here, acks on a standby base).
           const lease = coordinatorLeaseService({
@@ -996,7 +1009,25 @@ try {
             privateKey: own.privateKey,
           });
           stopLease = () => lease.stop();
+          // F-110-T05: common settings from the main base and this base's overrides, in SQLite; in force through config.
+          const commonDb = new DatabaseSync(databasePath(home));
+          // A short wait: a write here (a rare settings change) runs on the service's event loop.
+          commonDb.exec('PRAGMA busy_timeout = 1000');
+          const common = new CommonSettings(
+            commonDb,
+            (line) => console.log(line),
+            (overlay) => writeSettingsInForce(home, overlay),
+          );
+          writeSettingsInForce(home, common.overlay());
+          const root = config.kaji.root;
+          const commonTrust = async () => ({
+            root,
+            bases: await runtime.kaji.bases(),
+            records: await runtime.kaji.records(),
+          });
+          stopCommon = () => commonDb.close();
           kaji = new KajiLink({
+            settings: commonSettingsPort(common, commonTrust),
             ...lease.kajiOptions(),
             trust: { root: config.kaji.root, required: config.kaji.rootBinding === true },
             worker: runtime.worker,
@@ -1061,6 +1092,17 @@ try {
             },
           });
           runtime.setLinkMetricsProvider(() => kaji?.linkMetrics() ?? []);
+          {
+            const link = kaji;
+            runtime.useCommonSettings(
+              commonSettingsService({
+                store: common,
+                trust: commonTrust,
+                signer: { baseId: config.base.id, privateKey: own.privateKey, publicKey: own.publicKey },
+                push: (record) => link.pushSettings(record),
+              }),
+            );
+          }
           if (kaji) {
             const link = kaji;
             // F-121-T04: a print request sends the part to the slicing base (`prints.slicer`) over this line.

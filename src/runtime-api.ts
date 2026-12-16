@@ -1,3 +1,4 @@
+import type { CommonSettingsView } from './common-settings.ts';
 import type { CodingJobView } from './coding-job-view.ts';
 import type { ScheduleSettings } from './config.ts';
 import type { SkillOverview } from './skills.ts';
@@ -461,6 +462,10 @@ export interface StoreApi {
   scheduleSettings?(): ScheduleSettings | Promise<ScheduleSettings>;
   /** F-110-T04: brief time, time zone and Telegram freshness; every given field is checked before any is saved. */
   setScheduleSettings?(patch: unknown): ScheduleSettings | Promise<ScheduleSettings>;
+  /** F-110-T05: whether this base is main and where each common setting's value comes from; none when not linked. */
+  commonSettings?(): Promise<CommonSettingsView | undefined>;
+  /** F-110-T05, main base only: the owner's edit of the values every base shares, signed and pushed. */
+  setCommonSettings?(values: unknown): Promise<{ seq: number; took: number }>;
   languageSettings?(): { language: 'it' | 'en' } | Promise<{ language: 'it' | 'en' }>;
   setLanguage?(language: unknown): { language: 'it' | 'en' } | Promise<{ language: 'it' | 'en' }>;
   genericPilot?(): Pilot | Promise<Pilot>;

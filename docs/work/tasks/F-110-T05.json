@@ -4,13 +4,14 @@
   "parent": "F-110",
   "title": "Common settings for every base, with a per-base override",
   "goal": "Settings edited once on the main base reach every base over the Kaji line; a base may override a value and the dashboard shows which",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Regression test across two linked bases: a common change reaches the other base, signed; an override wins on that base only; an unsigned or foreign settings record is refused",
     "Owner confirms one common change on two bases",
     "2026-12-09 (queue B batch 7): skipped for a fresh-context design review: common settings add a signed Kaji route through which another base changes this base's settings, a new security behaviour (which base may sign a common change, how an override and a revoked base are treated, replay of an old settings record). The review settles that contract first; the owner check (one common change seen on two bases) stays the owner's.",
     "2026-12-16 (night run): the fresh-context security design review is done; the contract is in docs/design/F-110-T05-common-settings.md. Build to it after the owner answers its 4 questions (🧑).",
-    "Owner 2026-12-16 07:25 in chat: \"F-110-T05 ok\" — all four questions in docs/design/F-110-T05-common-settings.md answered as recommended: only the main base signs common changes; a revoked base's values stay, marked, until main sends new ones; no approval card, a log line and the \"common\" mark; Sync Ratio threshold and the auto-update switch stay per base. Build to the contract."
+    "Owner 2026-12-16 07:25 in chat: \"F-110-T05 ok\" — all four questions in docs/design/F-110-T05-common-settings.md answered as recommended: only the main base signs common changes; a revoked base's values stay, marked, until main sends new ones; no approval card, a log line and the \"common\" mark; Sync Ratio threshold and the auto-update switch stay per base. Build to the contract.",
+    "2026-12-16 (Queue QA8, branch queue/qa8-1216): implemented to the contract with the owner's four answers. src/common-settings.ts (record, checks on every receipt, (epoch, seq) in SQLite, allow-list, overrides), POST and GET /kaji/settings with heartbeat heads for catch-up (src/kaji-link.ts), values in force read through config by the running service, PUT /api/settings/common on main and the Settings panel's 'every base' box and common / this base marks. Regression tests (a)-(i) of contract item 12 committed first, failing (test/common-settings.test.ts). Refinements, in the design doc's Built section: the five schedule fields travel as one value; config.json stays the layer below; an override is written only for a changed value. Clearing an override is F-110-T09. The owner check (one common change seen on two bases) stays the owner's."
   ],
   "dependsOn": [
     "F-110-T04"
@@ -64,6 +65,10 @@
     {
       "pr": 1827,
       "note": "owner answers 2026-12-16"
+    },
+    {
+      "pr": 1835,
+      "note": "Queue QA8 2026-12-16"
     }
   ]
 }
