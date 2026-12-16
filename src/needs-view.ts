@@ -236,7 +236,7 @@ export function glanceTiles(input: GlanceInput, language: DateLanguage): GlanceT
       value: `${count('done')} ${w.done}`,
       detail: `${count('failed')} ${w.failed} · ${count('stood-down')} ${w.stopped} · ${input.delivered} ${w.reminders}`,
       tone: trouble ? 'attn' : 'calm',
-      target: 'dash-sorties',
+      target: 'away',
     },
     {
       key: 'next',

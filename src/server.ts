@@ -12,6 +12,7 @@ import {
   type QrEncoder,
 } from './pairing-qr.ts';
 import { DashboardFeed } from './dashboard-feed.ts';
+import { readGauntletResults } from './gauntlet-results.ts';
 import { toolListing } from './tool-listing.ts';
 import { createServer, type IncomingMessage, type RequestListener } from 'node:http';
 import { createServer as createHttpsServer } from 'node:https';
@@ -1587,6 +1588,10 @@ export function makeServer(
         const flag = action === 'pin' || action === 'unpin' ? 'pinned' : 'retired';
         const on = action === 'pin' || action === 'retire';
         reply(200, { pilots: await store.setPilotFlag(id!, flag, on) });
+      } else if (req.method === 'GET' && path === '/api/gauntlet') {
+        // F-202-T01: the Gauntlet page: packs, evaluated models and the results matrix from the committed ledger.
+        if (url.search) throw new Error('Gauntlet results take no query parameters.');
+        reply(200, readGauntletResults().toJSON());
       } else if (req.method === 'GET' && path === '/api/models/catalogue') {
         if (!store.modelCatalogue) {
           reply(503, { error: 'Model catalogue unavailable.' });

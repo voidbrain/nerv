@@ -4,9 +4,10 @@
   "parent": "F-202",
   "title": "Gauntlet page: packs, evaluated models, results table",
   "goal": "Gauntlet page: packs, evaluated models, results table",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
-    "Failing tests first: a src/ function builds packs, models and a pack-by-model results matrix (score, date, evidence link) from evals/gauntlet/ledger.json and the pack files; an API route serves it; a NERV page lists packs with their case counts, the evaluated models, and the results table (bx-data-table), Italian and English, axe, a join test across the API and the page; a model with no run shows as not evaluated, never as zero"
+    "Failing tests first: a src/ function builds packs, models and a pack-by-model results matrix (score, date, evidence link) from evals/gauntlet/ledger.json and the pack files; an API route serves it; a NERV page lists packs with their case counts, the evaluated models, and the results table (bx-data-table), Italian and English, axe, a join test across the API and the page; a model with no run shows as not evaluated, never as zero",
+    "2026-12-15, implemented (Queue MX, branch queue/mx-1215, PR to come; tests committed first): src/gauntlet-results.ts builds the packs (from the ledger and NERV's pack files, case counts from the file, else the cases the ledger saw), the evaluated models (a profile's model name, an unknown profile by its hash, NERV's system cases as 'no model') and the pack-by-model matrix (newest graded run per case; score, newest date, newest report hash); GET /api/gauntlet (admin) serves it; /gauntlet (linked from the dashboard header) shows the packs and results in bx-data-table and the models as a list, Italian and English (src/gauntlet-view.ts). A model with no run reads 'not evaluated', never 0%. Evidence link: each result links to the committed ledger on GitHub (the reports are private; the ledger holds their hashes), an assumption cheap to change. Tests: test/gauntlet-results.test.ts; test/gauntlet-page.browser.mjs across the API and the page (en and it, axe in every theme and mode, 390 px), in evals/suite.json; /gauntlet in test/axe-routes.browser.mjs"
   ],
   "dependsOn": [],
   "resources": [
@@ -40,6 +41,10 @@
     {
       "pr": 1451,
       "note": "re-estimate 2026-12-10"
+    },
+    {
+      "pr": 1767,
+      "note": "recorded"
     }
   ],
   "areas": [
