@@ -9,11 +9,11 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 | | Features | | Bugs | |
 |---|---:|---:|---:|---:|
 | | **Opened** | **Closed** | **Opened** | **Closed** |
-| **This week** | 21 | 15 | 54 | 65 |
+| **This week** | 21 | 15 | 55 | 65 |
 
 | Status | Features | Bugs |
 |---|---:|---:|
-| **Open** | 112 | 115 |
+| **Open** | 112 | 116 |
 | **Require Human 🧑** | 23 | 16 |
 
 ### Require Human 🧑
@@ -41,7 +41,7 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 <!-- recap:end -->
 
 <!-- totals:start -->
-**Remaining effort:** 736.25 h agent + 29.75 h owner across 521 open steps of 109 features and 86 other records. 178.5 h of actual effort recorded on 156 steps. Generated from the task files.
+**Remaining effort:** 741.25 h agent + 29.75 h owner across 524 open steps of 109 features and 87 other records. 178.5 h of actual effort recorded on 156 steps. Generated from the task files.
 <!-- totals:end -->
 
 ## Work items
@@ -180,7 +180,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Effort | Step | Estimate | Actual | Remaining | Status | Depends on | Unlocks | Areas | Who | PRs |
 |---|---|---|---|---|---|---|---|---|:---:|---|
-| 🟡 Medium | <a id="f-004-t12"></a>F-004-T12 — Answer cards in the inbox, (b) the cards on the page and the joins | — | 0 h | 2 h | Planned | — | — | workshop-and-planning | 🤖 | [PR #1734](https://github.com/voidbrain/nerv/pull/1734) recorded; [PR #1825](https://github.com/voidbrain/nerv/pull/1825) Queue QA6 2026-12-16; [PR #1827](https://github.com/voidbrain/nerv/pull/1827) owner answers 2026-12-16 |
+| 🟡 Medium | <a id="f-004-t12"></a>F-004-T12 — Answer cards in the inbox, (b) the cards on the page and the joins | — | 0 h | 2 h | Planned | — | — | workshop-and-planning | 🤖 | [PR #1734](https://github.com/voidbrain/nerv/pull/1734) recorded; [PR #1825](https://github.com/voidbrain/nerv/pull/1825) Queue QA6 2026-12-16; [PR #1827](https://github.com/voidbrain/nerv/pull/1827) owner answers 2026-12-16; [PR #1835](https://github.com/voidbrain/nerv/pull/1835) Queue QA8 2026-12-16 |
 | 🟢 Small | <a id="f-004-t13"></a>F-004-T13 — Replicate inbox questions' surfaces and answers to a standby | — | 0 h | 1 h | Implemented; verification pending | — | — | updates-and-reliability | 🤖 | [PR #1796](https://github.com/voidbrain/nerv/pull/1796) recorded; [PR #1826](https://github.com/voidbrain/nerv/pull/1826) Queue QA7 2026-12-16 |
 | 🟢 Small | <a id="f-004-t10"></a>F-004-T10 — Owner check: push first, Telegram as fallback on the phone | — | 0 h | 0 h agent + 0.75 h owner | Planned | [B-170-T06](#b-170-t06) | [F-122-T02](#f-122-t02) | old-dashboard-migration | ⏳ 🧑‍🔧 | — |
 | 🟡 Medium | **Total** | 19 h (9 of 13 steps) | 4.5 h (6 of 13 steps recorded) | 3 h agent + 0.75 h owner | 10 of 13 completed | | | | | |
@@ -209,7 +209,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | Steps: F-004-T08: [PR #729](https://github.com/voidbrain/nerv/pull/729) · F-004-T09: [PR #760](https://github.com/voidbrain/nerv/pull/760) · F-004-T11: [PR #992](https://github.com/voidbrain/nerv/pull/992) recorded; [PR #1282](https://github.com/voidbrain/nerv/pull/1282) wait recorded; [PR #1293](https://github.com/voidbrain/nerv/pull/1293) wait on Bricks F-036-T01 recorded; [PR #1451](https://github.com/voidbrain/nerv/pull/1451) re-estimate 2026-12-10; [PR #1734](https://github.com/voidbrain/nerv/pull/1734) recorded; [PR #1796](https://github.com/voidbrain/nerv/pull/1796) implemented · F-004-T12: [PR #1734](https://github.com/voidbrain/nerv/pull/1734) recorded; [PR #1825](https://github.com/voidbrain/nerv/pull/1825) Queue QA6 2026-12-16; [PR #1827](https://github.com/voidbrain/nerv/pull/1827) owner answers 2026-12-16 · F-004-T13: [PR #1796](https://github.com/voidbrain/nerv/pull/1796) recorded; [PR #1826](https://github.com/voidbrain/nerv/pull/1826) Queue QA7 2026-12-16. — |
+| PR / evidence | Steps: F-004-T08: [PR #729](https://github.com/voidbrain/nerv/pull/729) · F-004-T09: [PR #760](https://github.com/voidbrain/nerv/pull/760) · F-004-T11: [PR #992](https://github.com/voidbrain/nerv/pull/992) recorded; [PR #1282](https://github.com/voidbrain/nerv/pull/1282) wait recorded; [PR #1293](https://github.com/voidbrain/nerv/pull/1293) wait on Bricks F-036-T01 recorded; [PR #1451](https://github.com/voidbrain/nerv/pull/1451) re-estimate 2026-12-10; [PR #1734](https://github.com/voidbrain/nerv/pull/1734) recorded; [PR #1796](https://github.com/voidbrain/nerv/pull/1796) implemented · F-004-T12: [PR #1734](https://github.com/voidbrain/nerv/pull/1734) recorded; [PR #1825](https://github.com/voidbrain/nerv/pull/1825) Queue QA6 2026-12-16; [PR #1827](https://github.com/voidbrain/nerv/pull/1827) owner answers 2026-12-16; [PR #1835](https://github.com/voidbrain/nerv/pull/1835) Queue QA8 2026-12-16 · F-004-T13: [PR #1796](https://github.com/voidbrain/nerv/pull/1796) recorded; [PR #1826](https://github.com/voidbrain/nerv/pull/1826) Queue QA7 2026-12-16. — |
 | Components | — |
 | Decisions | — |
 | Opened | 2026-11-01 |
@@ -4790,6 +4790,48 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Field | Value |
 |---|---|
 | PR / evidence | — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-16 |
+| Verification | Pending |
+| Reviewed | 2026-12-16 |
+
+</details>
+
+---
+
+### <a id="b-428"></a>[🐞 B-428](#top)
+
+**Your turn's Skipped twice lists steps that are already implemented**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🔴 Open | 🔶 P2 | 🟡 Medium | 4 h | — | — | 🤖 | — | — |
+
+💻 **→** Next: B-428-T01 — Skipped twice leaves out implemented, closed and superseded steps (Planned).
+
+| | |
+|---|---|
+| **Issue** | Workshop Your turn shows Skipped twice (19); many cards read 'skipped twice: already implemented, carried over from batch 12 by B-331' (bricks:F-033-T07 to T12, 0 h, To verify). skippedTwice in src/workshop-turn.ts drops only state done, so implemented, closed and superseded steps stay in though no one has to act. |
+| **Reproduce** | Open Workshop, Your turn: the Skipped twice group lists steps whose status is implemented. |
+| **Check** | A test committed failing first: a skipped step whose status is implemented, closed or superseded is left out; an open skipped step stays. Decision on 'carried over by B-331' entries recorded. |
+
+**Steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
+|---|---|---|---|---|---|---|---|
+| 🟢 Small | <a id="b-428-t01"></a>B-428-T01 — Skipped twice leaves out implemented, closed and superseded steps | — | 0 h | 1 h | Planned | workshop-and-planning | [PR #1832](https://github.com/voidbrain/nerv/pull/1832) recorded |
+| 🟡 Medium | <a id="b-428-t02"></a>B-428-T02 — Skipped twice keeps only steps stuck on the owner: a skip waiting on other work (a dependency, a release, an open PR) stays with the agents | — | 0 h | 3 h | Implemented; verification pending | workshop-and-planning | [PR #1835](https://github.com/voidbrain/nerv/pull/1835) Queue QA8 2026-12-16 |
+| 🟡 Medium | **Total** | — | 0 h (0 of 2 steps recorded) | 4 h | 0 of 2 completed | | |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/B-428.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: B-428-T01: [PR #1832](https://github.com/voidbrain/nerv/pull/1832) recorded · B-428-T02: [PR #1835](https://github.com/voidbrain/nerv/pull/1835) Queue QA8 2026-12-16. — |
 | Components | — |
 | Decisions | — |
 | Opened | 2026-12-16 |
@@ -10228,7 +10270,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
 |---|---|---|---|---|---|:---:|:---:|:---:|
-| 🔴 Open | 🔹 P3 | 🔴 Large | 4.75 h agent + 0.25 h owner | — | — | 🤖 | — | 🤔 |
+| 🔴 Open | 🔹 P3 | 🔴 Large | 5.75 h agent + 0.25 h owner | — | — | 🤖 | — | 🤔 |
 
 💻 **→** Next: F-110-T03 — Dashboard settings panel for the chosen settings (Implemented; verification pending).
 
@@ -10243,10 +10285,11 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Effort | Step | Estimate | Actual | Remaining | Status | Depends on | Unlocks | Areas | Who | PRs |
 |---|---|---|---|---|---|---|---|---|:---:|---|
 | 🟡 Medium | <a id="f-110-t03"></a>F-110-T03 — Dashboard settings panel for the chosen settings | 2 h | 0 h | 2 h | Implemented; verification pending | — | — | old-dashboard-migration | 🤖 | [PR #583](https://github.com/voidbrain/nerv/pull/583) implementation |
-| 🟡 Medium | <a id="f-110-t05"></a>F-110-T05 — Common settings for every base, with a per-base override | 1.5 h | 0 h | 1.5 h | Planned | — | — | old-dashboard-migration | 🤖 | [PR #1372](https://github.com/voidbrain/nerv/pull/1372) batch 7; [PR #1451](https://github.com/voidbrain/nerv/pull/1451) re-estimate 2026-12-10; [PR #1825](https://github.com/voidbrain/nerv/pull/1825) Queue QA6 2026-12-16; [PR #1827](https://github.com/voidbrain/nerv/pull/1827) owner answers 2026-12-16 |
+| 🟡 Medium | <a id="f-110-t05"></a>F-110-T05 — Common settings for every base, with a per-base override | 1.5 h | 0 h | 1.5 h | Implemented; verification pending | — | [F-110-T09](#f-110-t09) | old-dashboard-migration | 🤖 | [PR #1372](https://github.com/voidbrain/nerv/pull/1372) batch 7; [PR #1451](https://github.com/voidbrain/nerv/pull/1451) re-estimate 2026-12-10; [PR #1825](https://github.com/voidbrain/nerv/pull/1825) Queue QA6 2026-12-16; [PR #1827](https://github.com/voidbrain/nerv/pull/1827) owner answers 2026-12-16; [PR #1835](https://github.com/voidbrain/nerv/pull/1835) Queue QA8 2026-12-16 |
 | 🟢 Small | <a id="f-110-t07"></a>F-110-T07 — Owner: how is a change to the Sync Ratio threshold guarded? | — | 0 h | 0 h agent + 0.25 h owner | Planned | — | [F-110-T08](#f-110-t08) | old-dashboard-migration | [🤔](work/records/F-110.md#notes) | [PR #1295](https://github.com/voidbrain/nerv/pull/1295) recorded |
 | 🟡 Medium | <a id="f-110-t08"></a>F-110-T08 — Sync Ratio threshold as a dashboard setting, guarded as the owner chose | 1.25 h | 0 h | 1.25 h | Planned | [F-110-T07](#f-110-t07) | — | old-dashboard-migration | ⏳ 🤖 | [PR #1295](https://github.com/voidbrain/nerv/pull/1295) recorded; [PR #1451](https://github.com/voidbrain/nerv/pull/1451) re-estimate 2026-12-10 |
-| 🔴 Large | **Total** | 8.5 h (6 of 8 steps) | 2.25 h (2 of 8 steps recorded) | 4.75 h agent + 0.25 h owner | 4 of 8 completed | | | | | |
+| 🟢 Small | <a id="f-110-t09"></a>F-110-T09 — Clear a base's override so the common value applies again | — | 0 h | 1 h | Planned | [F-110-T05](#f-110-t05) | — | old-dashboard-migration | ⏳ 🤖 | [PR #1835](https://github.com/voidbrain/nerv/pull/1835) Queue QA8 2026-12-16 |
+| 🔴 Large | **Total** | 8.5 h (6 of 9 steps) | 2.25 h (2 of 9 steps recorded) | 5.75 h agent + 0.25 h owner | 4 of 9 completed | | | | | |
 
 <details><summary>Done steps (4)</summary>
 
@@ -10266,7 +10309,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | Steps: F-110-T02: [PR #539](https://github.com/voidbrain/nerv/pull/539) the fix; CI green · F-110-T03: [PR #583](https://github.com/voidbrain/nerv/pull/583) implementation · F-110-T04: [PR #1295](https://github.com/voidbrain/nerv/pull/1295); [PR #1606](https://github.com/voidbrain/nerv/pull/1606) closing sweep · F-110-T05: [PR #1372](https://github.com/voidbrain/nerv/pull/1372) batch 7; [PR #1451](https://github.com/voidbrain/nerv/pull/1451) re-estimate 2026-12-10; [PR #1825](https://github.com/voidbrain/nerv/pull/1825) Queue QA6 2026-12-16; [PR #1827](https://github.com/voidbrain/nerv/pull/1827) owner answers 2026-12-16 · F-110-T07: [PR #1295](https://github.com/voidbrain/nerv/pull/1295) recorded · F-110-T08: [PR #1295](https://github.com/voidbrain/nerv/pull/1295) recorded; [PR #1451](https://github.com/voidbrain/nerv/pull/1451) re-estimate 2026-12-10. — |
+| PR / evidence | Steps: F-110-T02: [PR #539](https://github.com/voidbrain/nerv/pull/539) the fix; CI green · F-110-T03: [PR #583](https://github.com/voidbrain/nerv/pull/583) implementation · F-110-T04: [PR #1295](https://github.com/voidbrain/nerv/pull/1295); [PR #1606](https://github.com/voidbrain/nerv/pull/1606) closing sweep · F-110-T05: [PR #1372](https://github.com/voidbrain/nerv/pull/1372) batch 7; [PR #1451](https://github.com/voidbrain/nerv/pull/1451) re-estimate 2026-12-10; [PR #1825](https://github.com/voidbrain/nerv/pull/1825) Queue QA6 2026-12-16; [PR #1827](https://github.com/voidbrain/nerv/pull/1827) owner answers 2026-12-16; [PR #1835](https://github.com/voidbrain/nerv/pull/1835) Queue QA8 2026-12-16 · F-110-T07: [PR #1295](https://github.com/voidbrain/nerv/pull/1295) recorded · F-110-T08: [PR #1295](https://github.com/voidbrain/nerv/pull/1295) recorded; [PR #1451](https://github.com/voidbrain/nerv/pull/1451) re-estimate 2026-12-10 · F-110-T09: [PR #1835](https://github.com/voidbrain/nerv/pull/1835) Queue QA8 2026-12-16. — |
 | Components | — |
 | Decisions | — |
 | Opened | 2026-11-18 |

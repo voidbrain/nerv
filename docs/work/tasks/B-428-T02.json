@@ -1,0 +1,44 @@
+{
+  "version": 1,
+  "id": "B-428-T02",
+  "parent": "B-428",
+  "title": "Skipped twice keeps only steps stuck on the owner: a skip waiting on other work (a dependency, a release, an open PR) stays with the agents",
+  "goal": "Skipped twice keeps only steps stuck on the owner: a skip waiting on other work (a dependency, a release, an open PR) stays with the agents",
+  "status": "implemented",
+  "acceptance": [
+    "Each skip reason is classified as waiting on work or needing a person; only the second kind shows in Your turn, and its card says what the owner must decide",
+    "Tests committed first, failing: a reason naming a dependency, a release or an open PR is left out; a reason needing a decision stays",
+    "2026-12-16 (Queue QA8, branch queue/qa8-1216, built on PR #1832's branch fix/skipped-twice-implemented, merged in while #1832 is open): implemented. skipNeedsPerson in src/workshop-turn.ts classifies the latest skip reason: one naming what only a person gives (the owner, a decision or question, an approval, a purchase, hardware, a phone or device, a secret, a pick) shows in Your turn; one that waits on other work (waits on or depends on a step or record, a release or version, an open PR) stays with the agents; no reason, or one naming neither, shows, so the owner looks. The card keeps its line, \"skipped twice: <reason>\": the reason left is the one naming what the owner must decide. Test committed first, failing (test/workshop-turn.test.ts)."
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "3 h agent",
+    "basis": "Estimated 2026-12-16 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-16",
+    "agentHours": 3
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 1835,
+      "note": "Queue QA8 2026-12-16"
+    }
+  ],
+  "areas": [
+    "workshop-and-planning"
+  ]
+}
