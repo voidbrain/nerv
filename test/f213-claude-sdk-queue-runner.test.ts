@@ -8,6 +8,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, describe, it } from 'node:test';
 import type { CodingJobAgentRunner } from '../src/coding-job.ts';
+import { batchBrief } from '../src/batch-brief.ts';
 import { SDK_MODELS } from '../src/cloud-models.ts';
 import type { ChoiceCandidate, LedgerRow } from '../src/pilot-model-choice.ts';
 import { DEFAULT_QUEUE_RUNNER, RUNNERS, runnerAgent, runnerModels, stepRunner } from '../src/queue-runs.ts';
@@ -109,6 +110,8 @@ describe('F-213-T04 claude-sdk as a queue runner', () => {
         batch: b.batch,
         frozen: b.frozen,
         template: QUEUE_PROMPT,
+        // F-185-T30 (requirement changed): the card carries the batch's brief, which approval checks.
+        brief: batchBrief(b),
         steps: [{ step: STEP, repo: 'alpha', ...choice }],
       };
       const grant = q.grants.propose(1, b.batch, b.frozen, card.steps)!;

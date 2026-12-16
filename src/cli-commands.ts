@@ -10,6 +10,7 @@ import { guardLocalService } from './node-lifecycle-execution.ts';
 import { codingJobArgs } from './coding-job-start.ts';
 import { isCodingAgent } from './coding-agents.ts';
 import { ApiCreditSpend, apiCreditKeyStatus, writeApiCreditKey } from './claude-sdk-runner.ts';
+import { writePrinterAccessCode } from './printer-lan.ts';
 import { laneLine, Lanes } from './lanes.ts';
 import { localDay } from './chronicle.ts';
 import { localDayTimeToUtc } from './reminder-time.ts';
@@ -102,6 +103,7 @@ import {
   setLanguage,
   setting,
   setEvaJobUser,
+  updateConfig,
 } from './config.ts';
 import { STAGES, addPilot, describePilots, setPilotFlag, updatePilot, type EvaClass, type Stage } from './pilots.ts';
 import { DEFAULT_UPDATE_SCHEDULE, defaultAutoUpdatePolicy } from './update-policy.ts';
@@ -128,15 +130,8 @@ import { builtinToolDescriptors } from './executors.ts';
 
 import { cloudBudgetLine, monthStart, type CloudSpend } from './cloud-budget.ts';
 import { cloudCategoriesReport } from './cloud-privacy.ts';
-import {
-  detectOllama,
-  modelsReport,
-  ollamaUrlOf,
-  parseRoleSet,
-  planModels,
-  writeModels,
-  type ModelChange,
-} from './model-setup.ts';
+import { detectOllama, modelsReport, ollamaUrlOf, parseRoleSet, planModels, type ModelChange } from './model-setup.ts';
+import { writeModels } from './model-setup-store.ts';
 import { runPilotChoice } from './pilot-choice-cli.ts';
 
 export interface CliCommandContext {
@@ -808,12 +803,7 @@ export async function tryRunCliCommand(
             `Several chats sent /start; choose one: ${chats.map((c) => `telegram link ${c.chatId} (${c.name})`).join(' | ')}`,
           );
         }
-        const path = join(home, 'config.json');
-        const current = existsSync(path) ? (JSON.parse(readFileSync(path, 'utf8')) as Record<string, unknown>) : {};
-        writeFileSync(path, JSON.stringify({ ...current, telegram: { chatId: pick.chatId } }, null, 2) + '\n', {
-          mode: 0o600,
-        });
-        chmodSync(path, 0o600);
+        updateConfig(home, (current) => ({ ...current, telegram: { chatId: pick.chatId } }), {});
         readConfig(home);
         console.log(`Aoba linked to ${pick.name} (chat ${pick.chatId}). Restart the service to start it.`);
       }
@@ -1413,6 +1403,11 @@ export async function tryRunCliCommand(
       );
       console.log(`Saved. ${await ctx.reloadIfRunning(home, config.port)}`);
     }
+  } else if (command === 'printer') {
+    // F-087-T08: the LAN printer's access code, typed at a hidden prompt, into the private key store; never shown.
+    if (args[0] !== 'code' || args[1] !== undefined) throw new Error('Usage: printer code');
+    writePrinterAccessCode(home, await ctx.readSecret("The printer's LAN access code (not shown): "));
+    console.log("Saved to NERV's private key store (readable only by you).");
   } else if (command === 'seats') {
     const config = readConfig(home);
     const sub = args[0] ?? 'check';

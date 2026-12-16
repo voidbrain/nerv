@@ -72,7 +72,13 @@ interface Bases {
 
 /** Two enrolled bases on loopback with their own data homes; Tabgha accepts part files from the Mac. */
 async function bases(
-  options: { accept?: string[]; maxBytes?: number; profiles?: typeof PROFILES; exec?: SlicerExecAsyncFn } = {},
+  options: {
+    accept?: string[];
+    maxBytes?: number;
+    profiles?: typeof PROFILES;
+    exec?: SlicerExecAsyncFn;
+    lanPrinter?: boolean;
+  } = {},
 ) {
   const dir = mkdtempSync(join(tmpdir(), 'nerv-print-transfer-')),
     mac = join(dir, 'mac'),
@@ -149,6 +155,7 @@ async function bases(
       receivePartTransfer(tabgha, options.accept ?? ['NERV-01'], from, body, {
         exec: options.exec ?? fake,
         ...(options.maxBytes ? { maxBytes: options.maxBytes } : {}),
+        ...(options.lanPrinter ? { lanPrinter: true } : {}),
       }),
   });
   const sent: PartTransfer[] = [];
@@ -222,6 +229,28 @@ test('F-121-T04: the Mac sends the part over the Kaji line; Tabgha verifies, cac
     assert.equal(existsSync(first), true, 'the first slice is still there for its card');
   } finally {
     await b.done();
+  }
+});
+
+test('F-087-T08: a slicing base with a LAN printer says so, and the reply proposes printer.start on it', async () => {
+  for (const lanPrinter of [true, false]) {
+    const b = await bases({ lanPrinter });
+    try {
+      await b.la.start(60_000);
+      await b.lb.start(60_000);
+      const reply = await b.print('stampa i piedini di Wisp');
+      assert.equal(reply.sliced, true, reply.reply);
+      assert.equal(reply.handoffBase, 'NERV-02');
+      if (lanPrinter) {
+        assert.deepEqual(reply.lanPrint, { gcode3mfPath: reply.handoff!.gcode3mfPath, material: 'TPU' });
+        assert.match(reply.reply, /kaji\.run on NERV-02 with tool printer\.start/);
+      } else {
+        assert.equal(reply.lanPrint, undefined);
+        assert.match(reply.reply, /bambu\.handoff/);
+      }
+    } finally {
+      await b.done();
+    }
   }
 });
 
