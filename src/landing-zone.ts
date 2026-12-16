@@ -11,7 +11,7 @@ import { join } from 'node:path';
 import { promisify } from 'node:util';
 import { gitCommandEnv } from './coding-job.ts';
 import { parsePrState, PR_VIEW_FIELDS, type PrRepos } from './pr-state.ts';
-import { prLandings, type PrLanding } from './step-landing.ts';
+import { prLandings, TRAIN, type PrLanding } from './step-landing.ts';
 
 export type LandingChecks = 'passed' | 'running' | 'failed' | 'waiting';
 
@@ -71,7 +71,6 @@ export type LandingZoneView =
     }
   | { state: 'failed'; reason: string };
 
-const TRAIN = /^train\/(\d+(?:-\d+)*)$/;
 /** A repository's gh PR list, and each open train's latest run attempt by workflow (F-191-T13). */
 type RepoList = [repo: string, list: unknown, runs: Record<number, Record<string, number>>];
 const DAY_MS = 24 * 60 * 60_000;

@@ -41,7 +41,7 @@ const FAILED = new Set(['FAILURE', 'CANCELLED', 'TIMED_OUT', 'ACTION_REQUIRED', 
 const PASSED = new Set(['SUCCESS', 'NEUTRAL', 'SKIPPED']);
 
 /** One check of the rollup: a CheckRun has status and conclusion, a StatusContext only state. */
-function outcome(c: Record<string, unknown>): 'passed' | 'pending' | 'failed' {
+export function outcome(c: Record<string, unknown>): 'passed' | 'pending' | 'failed' {
   const status = String(c.status ?? '').toUpperCase();
   const result = String((status && status !== 'COMPLETED' ? '' : c.conclusion) || c.state || '').toUpperCase();
   if (FAILED.has(result)) return 'failed';

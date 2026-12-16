@@ -1,4 +1,3 @@
-import { stepLandings } from './step-landing.ts';
 import { CommonSettingsRefused } from './common-settings.ts';
 import { explainActionFailure } from './action-failure.ts';
 import { SessionBook } from './session-book.ts';
@@ -55,6 +54,7 @@ import { readAllowances, usageView, workUsageStore } from './usage-allowance.ts'
 import { readReviewTokens } from './review-tokens.ts';
 import { LastGoodReads } from './live-index-cache.ts';
 import { readHostUsage } from './host-usage.ts';
+import { stepLandings } from './step-landing.ts';
 
 type PhotoStoreHost = StoreApi & {
   photos?: PhotoStore;
