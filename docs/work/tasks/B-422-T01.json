@@ -7,7 +7,8 @@
   "status": "implemented",
   "acceptance": [
     "Test committed failing first: two overlapping saves of different config.json keys both survive; every config.json writer goes through the same serialised read-modify-write.",
-    "2026-12-16 (Queue QA9, branch queue/qa9-1216): implemented. src/config.ts updateConfig(home, change, missing) reads, changes and writes config.json while holding config.json.lock (created with O_EXCL; a waiter retries every 20 ms for up to 10 s, then says another NERV process is saving; a lock older than 30 s, left by a process that stopped mid-save, is removed). Every config.json read-modify-write goes through it: setBase, setUpdatePolicy, setHealthThresholds, pinKajiRoot, setEvaJobUser, setKajiOffers, setKajiSeat, savePilots, saveTools, saveQuickCommands, savePacks, setSchedule, setTimeZone and setChannelFresh (setField), setLanguage, model-setup.ts writeModels and the CLI's telegram link; each keeps its validation first and its old reading of a missing file. initialize's first write (create-only, flag wx) is not a read-modify-write. Test committed failing first: test/config-write-race.test.ts, two processes, A held between its read and its write while B saves another key; without the lock B's language was lost, with it both keys survive. The 255 tests of the touched writers pass"
+    "2026-12-16 (Queue QA9, branch queue/qa9-1216): implemented. src/config.ts updateConfig(home, change, missing) reads, changes and writes config.json while holding config.json.lock (created with O_EXCL; a waiter retries every 20 ms for up to 10 s, then says another NERV process is saving; a lock older than 30 s, left by a process that stopped mid-save, is removed). Every config.json read-modify-write goes through it: setBase, setUpdatePolicy, setHealthThresholds, pinKajiRoot, setEvaJobUser, setKajiOffers, setKajiSeat, savePilots, saveTools, saveQuickCommands, savePacks, setSchedule, setTimeZone and setChannelFresh (setField), setLanguage, model-setup.ts writeModels and the CLI's telegram link; each keeps its validation first and its old reading of a missing file. initialize's first write (create-only, flag wx) is not a read-modify-write. Test committed failing first: test/config-write-race.test.ts, two processes, A held between its read and its write while B saves another key; without the lock B's language was lost, with it both keys survive. The 255 tests of the touched writers pass",
+    "2026-12-16 review fixes (#1836, fresh-context review, tests committed failing first): updateConfig writes a file of its own (.tmp-<hex>-config.json, flag wx) and renames it over config.json while holding the lock (a rename refused with EPERM or EBUSY, as Windows does, is tried up to 5 times), so a crash mid-write leaves config.json whole; the lock holds its holder's process id and a lock whose process is gone is taken over at once, one older than 30 s too; a stale lock is moved aside under a name of its own before it is removed (and put back when another waiter's fresh lock was moved), so two waiters never both hold it; a live holder is waited for at most 3 s (the wait blocks the thread). withConfigLock is exported: the root migration's config.json replacement (src/root-migration.ts, hash check then rename) runs under it. Exception, by reason: the operation-backup restore (src/node-lifecycle-apply.ts restoreVerifiedUpdateBackup, renaming the staged config.json over the live one) does not take the lock: it runs only from nodes lifecycle-recover with the owner's confirmed operation digest, after it checked that the service and every descendant are stopped, and it restores the whole data home from one backup on purpose, so a save racing it is overwritten by design. Tests: test/config-write-race.test.ts (a dead holder's lock taken over at once, an old lock taken over, a live holder makes a save give up within 5 s writing nothing and keeping its lock, a process dying mid-write leaves config.json whole and the next save works) and test/root-migration.test.ts (the migration waits for another process's lock before it replaces config.json)"
   ],
   "dependsOn": [],
   "resources": [
@@ -31,7 +32,12 @@
     "agentHours": 2
   },
   "category": "code",
-  "prs": [],
+  "prs": [
+    {
+      "pr": 1836,
+      "note": "Queue QA9 2026-12-16"
+    }
+  ],
   "areas": [
     "updates-and-reliability"
   ]

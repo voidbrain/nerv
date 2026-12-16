@@ -13,6 +13,8 @@ import {
   rmSync,
   openSync,
   closeSync,
+  writeSync,
+  linkSync,
 } from 'node:fs';
 import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
@@ -559,13 +561,97 @@ export function readTelegramToken(home: string): string | undefined {
     throw new Error(`Invalid token in ${file}: run nerv telegram token and paste the token BotFather gave you.`);
   return token;
 }
-const CONFIG_LOCK_WAIT_MS = 10_000;
-/** A lock older than this was left by a process that stopped mid-save. */
+/** How long a save waits for another process's save; a save takes milliseconds, and the wait blocks its thread. */
+const CONFIG_LOCK_WAIT_MS = 3_000;
+/** A lock older than this was left by a process that stopped mid-save, even if its process id is in use again. */
 const CONFIG_LOCK_STALE_MS = 30_000;
+const pause = (ms: number) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+function processAlive(pid: number): boolean {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (e) {
+    return (e as NodeJS.ErrnoException).code === 'EPERM';
+  }
+}
 /**
- * B-422-T01: every change to config.json reads it, changes it and writes it whole while holding config.json.lock, so
- * two NERV processes (the service, its child processes, a CLI command) saving different keys at once never lose one.
- * `missing` is what a missing file reads as; null keeps the read's error. `change` may throw: nothing is written.
+ * B-422-T01 review: a lock whose process is gone, or older than any save, is moved aside under a name of its own
+ * before it is removed, so two waiters never both break it; true when the caller should try to take the lock again.
+ */
+function breakStaleLock(lock: string): boolean {
+  let seen: ReturnType<typeof statSync>, pid: number;
+  try {
+    seen = statSync(lock);
+    pid = Number(readFileSync(lock, 'utf8'));
+  } catch {
+    return true; // released meanwhile
+  }
+  const dead = Number.isInteger(pid) && pid > 0 && !processAlive(pid);
+  if (!dead && Date.now() - seen.mtimeMs <= CONFIG_LOCK_STALE_MS) return false;
+  const aside = `${lock}.stale-${randomBytes(6).toString('hex')}`;
+  try {
+    renameSync(lock, aside);
+  } catch {
+    return true; // another waiter moved it first
+  }
+  // Between the check and the move another waiter may have broken it and taken a lock of its own: put that one back.
+  if (statSync(aside).ino !== seen.ino)
+    try {
+      linkSync(aside, lock);
+    } catch {
+      // a third process holds the lock now
+    }
+  rmSync(aside, { force: true });
+  return true;
+}
+/** Windows refuses a rename over a file another process has open for a moment: try again a few times. */
+function renameOver(from: string, to: string): void {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return renameSync(from, to);
+    } catch (e) {
+      const code = (e as NodeJS.ErrnoException).code;
+      if (attempt >= 5 || (code !== 'EPERM' && code !== 'EBUSY')) throw e;
+      pause(20);
+    }
+  }
+}
+/**
+ * B-422-T01: runs `fn` holding config.json.lock (its holder's process id inside), so no two NERV processes (the
+ * service, its child processes, a CLI command, a root migration) change config.json at once. A lock left by a process
+ * that is gone is taken over; a live holder is waited for at most {@link CONFIG_LOCK_WAIT_MS}.
+ */
+export function withConfigLock<T>(home: string, fn: () => T): T {
+  const lock = join(home, 'config.json.lock');
+  for (const until = Date.now() + CONFIG_LOCK_WAIT_MS; ;) {
+    let fd: number;
+    try {
+      fd = openSync(lock, 'wx', 0o600);
+    } catch (e) {
+      if ((e as NodeJS.ErrnoException).code !== 'EEXIST') throw e;
+      if (breakStaleLock(lock)) continue;
+      if (Date.now() > until) throw new Error('config.json is being saved by another NERV process: try again.');
+      pause(10);
+      continue;
+    }
+    try {
+      writeSync(fd, String(process.pid));
+    } finally {
+      closeSync(fd);
+    }
+    break;
+  }
+  try {
+    return fn();
+  } finally {
+    rmSync(lock, { force: true });
+  }
+}
+/**
+ * B-422-T01: every change to config.json reads it, changes it and replaces it under {@link withConfigLock}, so two
+ * processes saving different keys at once never lose one. The new text goes to a file of its own first and is renamed
+ * over config.json, so a crash mid-write leaves config.json whole. `missing` is what a missing file reads as; null
+ * keeps the read's error. `change` may throw: nothing is written.
  */
 export function updateConfig(
   home: string,
@@ -573,35 +659,21 @@ export function updateConfig(
   missing: Record<string, unknown> | null = defaults,
 ): void {
   const path = join(home, 'config.json');
-  const lock = join(home, 'config.json.lock');
-  const pause = new Int32Array(new SharedArrayBuffer(4));
-  for (const until = Date.now() + CONFIG_LOCK_WAIT_MS; ;) {
-    try {
-      closeSync(openSync(lock, 'wx', 0o600));
-      break;
-    } catch (e) {
-      if ((e as NodeJS.ErrnoException).code !== 'EEXIST') throw e;
-      let age: number;
-      try {
-        age = Date.now() - statSync(lock).mtimeMs;
-      } catch {
-        continue; // released meanwhile
-      }
-      if (age > CONFIG_LOCK_STALE_MS) rmSync(lock, { force: true });
-      else if (Date.now() > until) throw new Error('config.json is being saved by another NERV process: try again.');
-      else Atomics.wait(pause, 0, 0, 20);
-    }
-  }
-  try {
+  withConfigLock(home, () => {
     const current =
       missing && !existsSync(path)
         ? { ...missing }
         : (JSON.parse(readFileSync(path, 'utf8')) as Record<string, unknown>);
-    writeFileSync(path, JSON.stringify(change(current), null, 2) + '\n', { mode: 0o600 });
-    chmodSync(path, 0o600);
-  } finally {
-    rmSync(lock, { force: true });
-  }
+    const text = JSON.stringify(change(current), null, 2) + '\n';
+    const temporary = join(home, `.tmp-${randomBytes(8).toString('hex')}-config.json`);
+    try {
+      writeFileSync(temporary, text, { flag: 'wx', mode: 0o600 });
+      renameOver(temporary, path);
+      chmodSync(path, 0o600);
+    } finally {
+      rmSync(temporary, { force: true });
+    }
+  });
 }
 /** Sets this machine's base identity in config.json, keeping every other setting. */
 export function setBase(home: string, base: Base): Base {
