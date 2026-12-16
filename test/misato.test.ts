@@ -23,6 +23,7 @@ import { Runtime } from '../src/runtime.ts';
 import { activateSkillVersion, stageSkillPackage } from '../src/skills.ts';
 import { makeServer } from '../src/server.ts';
 import { Store } from '../src/store.ts';
+import { cubeStl } from './fixtures/print-meshes.ts';
 test('Misato is asked for one JSON step with the tools, the time and the latest steps; its reply is read strictly', () => {
   const ask = misatoAsk(
     {
@@ -1170,7 +1171,7 @@ test(
   'F-121-T02: "stampa i piedini di Wisp" through chat: fleet.print slices with the slicer on PATH, then the hand-off waits for the owner even when Casper approves',
   { skip: process.platform === 'win32' ? 'a #! script on PATH cannot run on Windows' : false },
   async () => {
-    const foot = 'solid foot\nendsolid foot\n';
+    const foot = cubeStl('foot');
     // The planner copies the result's handoff arguments (each slice has its own output file).
     const script: Scripted[] = [
       '{"action":{"tool":"fleet.print","args":{"phrase":"stampa i piedini di Wisp"}}}',
@@ -1276,7 +1277,7 @@ test(
 // F-121-T04 across every process: the Mac's nervous process resolves and hashes the part, its coordinator sends it over
 // a real Kaji line to Tabgha, which verifies, caches and slices it with a fake slicer; the hand-off is proposed on Tabgha.
 test('F-121-T04: "stampa i piedini di Wisp" with NERV-02 as the slicing base: the part goes over the Kaji line, the hand-off card targets NERV-02', async () => {
-  const foot = 'solid foot\nendsolid foot\n';
+  const foot = cubeStl('foot');
   const digest = createHash('sha256').update(foot).digest('hex');
   const dir = mkdtempSync(join(tmpdir(), 'nerv-tabgha-'));
   const tabgha = join(dir, 'home');

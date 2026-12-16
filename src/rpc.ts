@@ -95,6 +95,7 @@ export const communicationGraph = [
       'lanes.next',
       'lanes.propose',
       'queue.startStep',
+      'queue.stopJob',
       'runtime.ping',
       'runtime.doctor',
       'reminders.list',

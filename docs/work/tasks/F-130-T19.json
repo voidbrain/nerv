@@ -10,7 +10,8 @@
     "Backend producers (src/lists.ts, src/documents.ts, src/cooking-pack.ts, src/cooking-session.ts) emit data that validates against bricks' surface schemas; a join test sends each surface kind from the producer through the API into bx-surface; POST /api/lists/toggle keeps working",
     "A surface type bricks lacks is raised as a bricks proposal, not kept as a NERV copy",
     "Owner decision 2026-11-26 (chat): \"accept all 17 proposals\" of the cross-project audit (coordinator docs/audits/2026-11-26-cross-project.md), proposal 13; for it the owner accepted the recommendation \"use bricks' surface cards in F-130\" (bricks:F-002-T02 ships the four surfaces with their schemas).",
-    "2026-12-09 (queue B batch 7): skipped, Bricks first: the producers in src/ (plain TypeScript, no framework imports) must validate against bricks' schemas, which Bricks 0.18.0 publishes only inside @voidbrain/bricks/surfaces, a bundle that imports Angular; waits for bricks:F-036-T01 (a framework-free surface contract entry point), already recorded and planned. Then the web renders through bx-surface and shared/surface.ts and web/src/surface-renderer.ts go"
+    "2026-12-09 (queue B batch 7): skipped, Bricks first: the producers in src/ (plain TypeScript, no framework imports) must validate against bricks' schemas, which Bricks 0.18.0 publishes only inside @voidbrain/bricks/surfaces, a bundle that imports Angular; waits for bricks:F-036-T01 (a framework-free surface contract entry point), already recorded and planned. Then the web renders through bx-surface and shared/surface.ts and web/src/surface-renderer.ts go",
+    "2026-12-15 (queue R7): skipped again, Bricks first: the blockers of 2026-12-09 are gone (Bricks 0.34.0 ships @voidbrain/bricks/contract, framework free, and bx-surface), but bx-status-card shows the status as a bare badge (\"ok\") with no label input, while NERV's status card reads \"Status: ok\" / \"Stato: ok\" (owner 2026-11-27: a bare \"ok\" said nothing; test/surface-dom.test.mjs). Moving to bx-surface would undo that owner fix, so it waits for a Bricks step that gives bx-status-card (and bx-surface's labels) a status label the consumer passes in its language; the Bricks record is to be opened by the coordinator (not found in the Bricks backlog on 2026-12-15). bx-surface emits checklistToggle as NERV's renderer does"
   ],
   "dependsOn": [
     "F-130-T18",
@@ -67,6 +68,10 @@
     {
       "pr": 1451,
       "note": "re-estimate 2026-12-10"
+    },
+    {
+      "pr": 1797,
+      "note": "queue R7, skipped"
     }
   ],
   "areas": [

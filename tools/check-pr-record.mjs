@@ -1,13 +1,19 @@
 // F-105: a pull request names itself in the backlog before it merges, so the ledger never falls behind main.
 // B-370: and no implemented step is left naming no PR, on every run.
-// Reads the PR number from the GitHub event (or --pr N) and looks for it in the record sources, the task files'
-// `prs` entries and the reconciliation log on the branch. Skips runs with no PR and bot-authored PRs.
+// Reads the PR number from the GitHub event (or --pr N) and looks for it in the record sources (their note fragments
+// included, harness 14.6.0), the task files' `prs` entries and the reconciliation log on the branch. Skips runs with no
+// PR and bot-authored PRs.
 import { existsSync, readdirSync, readFileSync, realpathSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-/** Where a PR may name itself: a record, a task's `prs` entry, or a reconciliation log entry. */
-export const PLACES = ['docs/work/records/*.md', 'docs/work/tasks/*.json (prs)', 'docs/archive/reconciliation-<year>.md'];
+/** Where a PR may name itself: a record, its note fragments, a task's `prs` entry, or a reconciliation log entry. */
+export const PLACES = [
+  'docs/work/records/*.md',
+  'docs/work/notes/<ID>/*.md',
+  'docs/work/tasks/*.json (prs)',
+  'docs/archive/reconciliation-<year>.md',
+];
 
 const files = (dir, pattern) =>
   existsSync(dir)
@@ -15,6 +21,17 @@ const files = (dir, pattern) =>
         .filter((name) => pattern.test(name))
         .map((name) => join(dir, name))
     : [];
+
+/** B-189-T03 (harness 14.6.0): the note fragments folder, beside workItems.records. */
+function notesFolder(root) {
+  let records = 'docs/work/records';
+  try {
+    records = JSON.parse(readFileSync(join(root, '.harness.json'), 'utf8')).workItems?.records ?? records;
+  } catch {
+    /* no stamp: the default folders */
+  }
+  return join(root, records, '..', 'notes');
+}
 
 /**
  * The files on the branch that name PR `pr`: `#N` or `/pull/N` in Markdown or a record's JSON (F-190-T01: a
@@ -26,6 +43,8 @@ export function findPrReferences(root, pr) {
   const found = [];
   for (const path of [
     ...files(join(root, 'docs/work/records'), /\.(?:md|json)$/),
+    // B-189-T03: a record's note fragments, in the notes folder beside workItems.records
+    ...files(notesFolder(root), /^[BF]-\d{3,}$/).flatMap((dir) => files(dir, /\.md$/)),
     ...files(join(root, 'docs/archive'), /^reconciliation-\d{4}\.md$/),
   ])
     if (inText.test(readFileSync(path, 'utf8'))) found.push(shown(root, path));

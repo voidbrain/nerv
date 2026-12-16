@@ -863,6 +863,25 @@ export function makeServer(
           return;
         }
         reply(200, usageView(snapshots, Date.now()));
+      } else if (path === '/api/queues/controls') {
+        // F-164-T93: Pause, Stop and Resume per queue, Pause all and Resume all (a change: admin token or owner session).
+        if (url.search) throw new Error('Unknown queue controls query.');
+        if (!store.queueControls || !store.queueControl) {
+          reply(404, { error: 'Queue state unavailable.' });
+          return;
+        }
+        if (req.method === 'GET') reply(200, { controls: store.queueControls() });
+        else if (req.method === 'POST') {
+          const b = await body(req, 200);
+          const action = b.action;
+          if (
+            Object.keys(b).some((k) => k !== 'queue' && k !== 'action') ||
+            (action !== 'pause' && action !== 'stop' && action !== 'resume') ||
+            !(b.queue === 'all' || (Number.isInteger(b.queue) && (b.queue as number) >= 1 && (b.queue as number) <= 8))
+          )
+            throw new Error('Give a queue (a number or "all") and an action: pause, stop or resume.');
+          reply(200, { controls: await store.queueControl(b.queue as number | 'all', action) });
+        } else reply(405, { error: 'Method not allowed.' });
       } else if (req.method === 'POST' && /^\/api\/queues\/\d{1,2}\/next$/.test(path)) {
         // F-185-T14: the queue's next batch once its batch is closed (admin token or owner session: a POST).
         if (url.search) throw new Error('Unknown next batch query.');

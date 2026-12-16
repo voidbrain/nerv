@@ -20,10 +20,11 @@ import {
 } from '../src/print-transfer.ts';
 import { execSlicerAsync, type SlicerExecAsyncFn } from '../src/slicer.ts';
 import { Store } from '../src/store.ts';
+import { cubeStl } from './fixtures/print-meshes.ts';
 
 // F-121-T04: the Mac (NERV-01) holds the part library, Tabgha (NERV-02) slices. Invented parts and profiles only.
 const PROFILES = [{ name: 'Test TPU 0.4', machineProfile: 'test-machine.json', materialProfile: 'test-tpu.json' }];
-const FOOT = 'solid foot\nendsolid foot\n';
+const FOOT = cubeStl('foot');
 const sha = (text: string | Buffer) => createHash('sha256').update(text).digest('hex');
 
 const root = (() => {
@@ -256,16 +257,18 @@ test('F-121-T04: a file Tabgha already has is not sent again; a changed file is'
 
 test('F-121-T04: a tampered, oversized or unaccepted file is refused before anything is written', async () => {
   const b = await bases({ maxBytes: 64 });
+  // The receiving side only: a small invented file under the 64-byte cap (the printability check runs on the sender).
+  const SMALL = 'solid foot\nendsolid foot\n';
   try {
     await b.la.start(60_000);
     await b.lb.start(60_000);
     const request = {
       version: 1 as const,
-      part: { file: 'kite-5/foot.stl', sha256: sha(FOOT), bytes: FOOT.length },
+      part: { file: 'kite-5/foot.stl', sha256: sha(SMALL), bytes: SMALL.length },
       profileName: 'Test TPU 0.4',
       prints: 1,
     };
-    const tampered = Buffer.from(FOOT.replace('foot', 'fool')).toString('base64');
+    const tampered = Buffer.from(SMALL.replace('foot', 'fool')).toString('base64');
     await assert.rejects(b.la.sendPartTransfer('NERV-02', { version: 1, request, content: tampered }), (e: Error) => {
       assert.equal((e as { code?: string }).code, 'EREFUSED');
       assert.equal((e as { status?: number }).status, 422);
@@ -287,7 +290,7 @@ test('F-121-T04: a tampered, oversized or unaccepted file is refused before anyt
       b.la.sendPartTransfer('NERV-02', {
         version: 1,
         request: { ...request, part: { ...request.part, file: '../../evil.stl' } },
-        content: Buffer.from(FOOT).toString('base64'),
+        content: Buffer.from(SMALL).toString('base64'),
       }),
       (e: Error) => (e as { status?: number }).status === 400,
     );
@@ -570,5 +573,50 @@ test('F-121-T04: /kaji/print refuses an oversized or unaccepted sender before re
     assert.equal(await ask({ 'content-length': '1000', 'x-kaji-base': 'NERV-09' }), 403);
   } finally {
     await b.done();
+  }
+});
+
+test('F-087-T05: the slicing base turns the part as the sender’s check chose, and refuses any other rotation', async () => {
+  const home = mkdtempSync(join(tmpdir(), 'nerv-print-orientation-'));
+  try {
+    writeFileSync(join(home, 'slicer-profiles.json'), JSON.stringify(PROFILES));
+    const calls: string[][] = [];
+    const exec: SlicerExecAsyncFn = (_bin, args) => {
+      calls.push(args);
+      writeFileSync(args[args.indexOf('--export-3mf') + 1]!, 'PK-sliced');
+      return 'estimated printing time: 1m\n';
+    };
+    const request = {
+      version: 1,
+      part: { file: 'kite-5/foot.stl', sha256: sha(FOOT), bytes: FOOT.length },
+      profileName: 'Test TPU 0.4',
+      prints: 1,
+    };
+    const content = Buffer.from(FOOT).toString('base64');
+    const turned = await receivePartTransfer(
+      home,
+      ['NERV-01'],
+      'NERV-01',
+      { version: 1, request: { ...request, orientation: { rotateY: -90 } }, content },
+      { exec },
+    );
+    assert.equal(turned.status, 200);
+    assert.deepEqual(calls[0]!.slice(calls[0]!.indexOf('--rotate-y'), calls[0]!.indexOf('--rotate-y') + 2), [
+      '--rotate-y',
+      '-90',
+    ]);
+    for (const orientation of [{ rotateX: 45 }, { rotateY: 180 }, { rotateX: 90, rotateY: 90 }, 'flip']) {
+      const refused = await receivePartTransfer(
+        home,
+        ['NERV-01'],
+        'NERV-01',
+        { version: 1, request: { ...request, orientation }, content },
+        { exec },
+      );
+      assert.equal(refused.status, 400, JSON.stringify(orientation));
+    }
+    assert.equal(calls.length, 1);
+  } finally {
+    rmSync(home, { recursive: true, force: true });
   }
 });

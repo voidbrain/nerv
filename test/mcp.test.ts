@@ -382,6 +382,21 @@ test(
       assert.match(ok.stdout, /granted as a read \(Pattern Green\), EVA-00/);
       assert.match(run('tools').stdout, /notes\.read_note · read-only · granted read · EVA-00/);
       assert.match(readFileSync(join(home, 'config.json'), 'utf8'), /"fingerprint": "[0-9a-f]{16}"/);
+      // B-175-T06: the stage 2 opt-in from the CLI; granting again without the flag turns it off.
+      const optIn = run('tools', 'grant', 'notes/read_note', '--allow-tainted');
+      assert.equal(optIn.status, 0, optIn.stderr);
+      assert.match(optIn.stdout, /also runs in a conversation that saw a tool result/);
+      assert.match(readFileSync(join(home, 'config.json'), 'utf8'), /"allowTainted": true/);
+      assert.match(
+        run('tools').stdout,
+        /notes\.read_note · read-only · granted read · EVA-00 · runs after tool results/,
+      );
+      assert.equal(run('tools', 'grant', 'notes/read_note').status, 0);
+      assert.doesNotMatch(readFileSync(join(home, 'config.json'), 'utf8'), /allowTainted/);
+      assert.match(run('tools').stdout, /notes\.read_note · read-only · granted read · EVA-00\n/);
+      const change = run('tools', 'grant', 'notes/delete_note', '--effect', 'irreversible', '--allow-tainted');
+      assert.notEqual(change.status, 0);
+      assert.match(change.stderr, /allowTainted is only for a read grant/);
       assert.equal(run('tools', 'revoke', 'notes/read_note').status, 0);
       assert.match(run('tools').stdout, /notes\.read_note · read-only · not granted/);
     } finally {

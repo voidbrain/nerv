@@ -151,6 +151,12 @@ export const methodSchemas = {
     },
     additionalProperties: false,
   },
+  'queue.stopJob': {
+    type: 'object',
+    required: ['queue'],
+    properties: { queue: { type: 'integer', minimum: 1, maximum: 8 } },
+    additionalProperties: false,
+  },
   'usage.cloudSpend': {
     type: 'object',
     required: ['since'],
