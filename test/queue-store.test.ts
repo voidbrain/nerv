@@ -360,7 +360,7 @@ describe("B-368-T02 a queue's agent outside NERV's runner", () => {
     assert.throws(() => q.start(1, steps[0]!, 'claude', at), /queue 1 has no batch/);
     q.freeze(1, steps, at);
     assert.throws(() => q.start(1, 'alpha:F-009-T01', 'claude', at), /is not in queue 1's batch/);
-    assert.throws(() => q.start(1, steps[0]!, 'someone', at), /runner is one of claude, antigravity/);
+    assert.throws(() => q.start(1, steps[0]!, 'someone', at), /runner is one of claude, claude-sdk, antigravity/);
     assert.equal(q.served()[0]!.agent, null);
     q.start(1, steps[0]!, 'claude', at);
     assert.deepEqual(q.served()[0]!.agent, { runner: 'claude', step: steps[0], since: at.toISOString(), ended: null });

@@ -9,7 +9,8 @@ import type { InstrumentalityRun } from './instrumentality-runs.ts';
 import type { KeyObject } from 'node:crypto';
 import { join } from 'node:path';
 import { AUTH_FAILURES_FILE, authFailures } from './auth-failures.ts';
-import { type UsageRecord } from './model-usage.ts';
+import { type UsageObservation, type UsageRecord } from './model-usage.ts';
+import type { StepTokens } from './run-trace.ts';
 import { REFUSED_BEFORE_GATE, RpcFault, type Method } from './rpc.ts';
 import { gateCallTimeoutMs } from './executors.ts';
 import type { HistoryPage } from './history.ts';
@@ -278,7 +279,12 @@ export class Runtime implements StoreApi {
     }
   }
   /** Persist before dispatch. Missing/late brain replies keep a durable unknown record. */
-  private async modelCall(method: Method, params: Record<string, unknown>, timeoutMs: number): Promise<unknown> {
+  private async modelCall(
+    method: Method,
+    params: Record<string, unknown>,
+    timeoutMs: number,
+    onUsage?: (observation: UsageObservation | null) => void,
+  ): Promise<unknown> {
     return callModelWithUsage({
       home: this.home,
       nervous: this.nervous,
@@ -287,6 +293,7 @@ export class Runtime implements StoreApi {
       params,
       timeoutMs,
       onPromptMetrics: (m) => this.recordPromptSample(m),
+      ...(onUsage ? { onUsage } : {}),
     });
   }
   async modelUsage(before?: number, limit?: number) {
@@ -723,8 +730,9 @@ export class Runtime implements StoreApi {
     actionId?: string,
     durationMs?: number,
     model?: string,
+    tokens?: StepTokens,
   ) {
-    return this.chatController.record(sortieId, steps, step, actionId, durationMs, model);
+    return this.chatController.record(sortieId, steps, step, actionId, durationMs, model, tokens);
   }
   /**
    * Misato's loop: plan one action, gate it, show Misato the outcome, repeat until Misato replies or the step limit is
@@ -735,11 +743,11 @@ export class Runtime implements StoreApi {
     return (this._planningController ??= new RuntimePlanning({
       nervous: this.nervous,
       home: this.home,
-      modelCall: (method, params, timeoutMs) => this.modelCall(method, params, timeoutMs),
+      modelCall: (method, params, timeoutMs, onUsage) => this.modelCall(method, params, timeoutMs, onUsage),
       reminderPage: (offset, limit) => this.reminderPage(offset, limit),
       note: (sortieId, kind, payload) => this.note(sortieId, kind, payload),
-      record: (sortieId, steps, step, actionId, durationMs, model) =>
-        this.record(sortieId, steps, step, actionId, durationMs, model),
+      record: (sortieId, steps, step, actionId, durationMs, model, tokens) =>
+        this.record(sortieId, steps, step, actionId, durationMs, model, tokens),
       baseNames: () => this.baseNames(),
       revokedBases: () => this.revokedBases(),
       pilots: () => this.pilots?.() ?? [],

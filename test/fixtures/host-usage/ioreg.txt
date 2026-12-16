@@ -1,0 +1,6 @@
++-o AGXAcceleratorG15X  <class AGXAcceleratorG15X, id 0x100000a1b, registered, matched, active, busy 0 (0 ms), retain 42>
+    {
+      "IOClass" = "AGXAcceleratorG15X"
+      "PerformanceStatistics" = {"In use system memory (driver)"=0,"Alloc system memory"=4200000000,"Tiler Utilization %"=7,"recoveryCount"=0,"Renderer Utilization %"=11,"In use system memory"=1234567890,"Device Utilization %"=13,"SplitSceneCount"=0}
+      "model" = "Invented GPU"
+    }

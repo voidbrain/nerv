@@ -13,9 +13,10 @@ const sample = JSON.parse(readFileSync(new URL('./fixtures/trace-sample.json', i
 
 test('F-211-T01: the sample turn becomes nested spans on a time axis, with models and times', () => {
   const spans = traceSpans(sample.sortieId, sample.events, sample.jobs);
-  // the fixture's token counts are invented for the design; nothing logs them per step yet, so they come out null
-  const untokened = sample.spans.map((s) => ({ ...s, tokensIn: null, tokensOut: null }));
-  assert.deepEqual(spans, untokened);
+  // F-211-T03: consult and model spans carry the tokens their step logged; a coding job's runner reports only a total,
+  // so the job span's invented counts come out null
+  const logged = sample.spans.map((s) => (s.kind === 'job' ? { ...s, tokensIn: null, tokensOut: null } : s));
+  assert.deepEqual(spans, logged);
   const root = spans[0]!;
   assert.equal(root.parent, null);
   assert.equal(root.kind, 'turn');
