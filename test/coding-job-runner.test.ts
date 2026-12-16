@@ -211,6 +211,45 @@ describe('F-090-T07 coding job from NERV', () => {
     },
   );
 
+  it('B-410-T02: a package restart whose launch throws ends its EVA row failed with the reason and reports the first end', async () => {
+    const { root, repo } = makeRepo();
+    const store = new Store(join(root, 'nerv.db'));
+    stores.push(store);
+    const inbox: string[] = [];
+    const ends: string[] = [];
+    let bound = 0;
+    const jobs = new CodingJobs({
+      db: store.db,
+      allowlist: () => [{ id: 'sample', localPath: repo, defaultBranch: 'main' }],
+      // The restart's launch asks for its runner after jobs.begin: that is where it throws.
+      runnerFor: () => {
+        if (++bound > 1) throw new Error('runner binding failed');
+        return async () => ({
+          testPassed: false,
+          testSummary: 'I need a package.\nNERV-PACKAGE-REQUEST {"name":"tiny-date","version":"1.2.3","why":"dates"}',
+          tokens: 1,
+          costUsd: 0,
+        });
+      },
+      packageAllowlist: () => ['tiny-date@1.2.3'],
+      installPackage: async () => ({ ok: true, commit: 'a'.repeat(40) }),
+      notify: (message) => inbox.push(message),
+      onEnded: (e) => ends.push(e.runId),
+    });
+    const sortie = store.ledger.openSortie('owner', 'x', 'trusted');
+    const { jobId } = jobs.start({ repoId: 'sample', agent: 'claude', prompt: 'Add dates' }, sortie);
+    await jobs.settled(jobId);
+    assert.match(inbox.join('\n'), /could not restart: runner binding failed/);
+    assert.deepEqual(ends, [jobId], 'the first job end is reported once');
+    const rows = store.db.prepare("SELECT state, detail FROM eva_jobs WHERE id LIKE 'coding-%-p%'").all() as {
+      state: string;
+      detail: string;
+    }[];
+    assert.equal(rows.length, 1);
+    assert.equal(rows[0]!.state, 'failed');
+    assert.match(rows[0]!.detail, /runner binding failed/);
+  });
+
   it('refuses a repository outside the allowlist, a bad agent, a bad step id and an empty prompt', () => {
     const { root } = makeRepo();
     const store = new Store(join(root, 'nerv.db'));
