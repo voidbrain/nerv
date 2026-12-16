@@ -299,7 +299,66 @@ describe('F-228-T04 install outside the sandbox', { skip }, () => {
     assert.equal(git(repo, 'rev-parse', branch), git(repo, 'rev-parse', 'main'));
   });
 
-  it('refuses a workspace repository, a package already listed and a worktree file that is a link', async () => {
+  // F-228-T07: a repository with npm workspaces (Grover): the member package.json files go to the install folder too.
+  describe('workspaces', () => {
+    const wsLock = (extra: Record<string, object> = {}) =>
+      lockOf(
+        'sample',
+        {
+          'node_modules/member-a': { resolved: 'packages/a', link: true },
+          'packages/a': { name: 'member-a', version: '1.0.0' },
+          ...extra,
+        },
+        { workspaces: ['packages/*'] },
+      );
+    const wsRepo = (member: object = { name: 'member-a', version: '1.0.0' }, lock = wsLock()) => {
+      const r = jobRepo({ workspaces: ['packages/*'] }, lock);
+      mkdirSync(join(r.repo, 'packages', 'a'), { recursive: true });
+      writeFileSync(join(r.repo, 'packages', 'a', 'package.json'), JSON.stringify(member) + '\n');
+      git(r.repo, 'add', '.');
+      git(r.repo, 'commit', '-qm', 'member');
+      git(r.repo, 'push', '-q', 'origin', 'main');
+      return { ...r, ...worktree(r.repo, r.root) };
+    };
+    const run = (r: { repo: string; wt: string; branch: string }) => {
+      const known = knownPackages([
+        lockOf('other', { ...entry('tiny-date', '1.2.3'), ...entry('tiny-util', '1.0.0') }),
+      ]);
+      return installApprovedPackage({
+        repoPath: r.repo,
+        worktreePath: r.wt,
+        branch: r.branch,
+        baseBranch: 'main',
+        request: { name: 'tiny-date', version: '1.2.3', dev: false, why: 'dates' },
+        gate: (p) => gatePackage(p, known, []),
+        registry,
+        cache: temp('nerv-f228-cache-'),
+      });
+    };
+
+    it('installs the named package and its gated entries and leaves the members as they were', async () => {
+      const r = wsRepo();
+      const out = await run(r);
+      assert.equal(out.ok, true, JSON.stringify(out));
+      noMarkers();
+      assert.deepEqual(git(r.repo, 'diff', '--name-only', 'main', r.branch).split('\n'), [
+        'package-lock.json',
+        'package.json',
+      ]);
+      const lock = JSON.parse(git(r.repo, 'show', `${r.branch}:package-lock.json`));
+      assert.equal(lock.packages['node_modules/tiny-date'].integrity, integrity.get('tiny-date@1.2.3'));
+      assert.deepEqual(lock.packages['packages/a'], { name: 'member-a', version: '1.0.0' });
+    });
+
+    it('refuses a member that names a package by URL and a workspace package.json does not name', async () => {
+      const bad = wsRepo({ name: 'member-a', version: '1.0.0', dependencies: { x: 'github:someone/x' } });
+      assert.match(JSON.stringify(await run(bad)), /packages\/a\/package\.json names/);
+      const stray = wsRepo(undefined, wsLock({ 'elsewhere/b': { name: 'b', version: '1.0.0' } }));
+      assert.match(JSON.stringify(await run(stray)), /elsewhere\/b/);
+    });
+  });
+
+  it('refuses a package already listed and a worktree file that is a link', async () => {
     const known = knownPackages([lockOf('other', { ...entry('tiny-date', '1.2.3'), ...entry('tiny-util', '1.0.0') })]);
     const run = (repo: string, wt: string, branch: string) =>
       installApprovedPackage({
@@ -312,9 +371,6 @@ describe('F-228-T04 install outside the sandbox', { skip }, () => {
         registry,
         cache: temp('nerv-f228-cache-'),
       });
-    const ws = jobRepo({ workspaces: ['packages/*'] });
-    const a = worktree(ws.repo, ws.root);
-    assert.match(JSON.stringify(await run(ws.repo, a.wt, a.branch)), /workspaces/);
     const listed = jobRepo({ devDependencies: { 'tiny-date': '1.0.0' } });
     const b = worktree(listed.repo, listed.root);
     assert.match(JSON.stringify(await run(listed.repo, b.wt, b.branch)), /already/);
