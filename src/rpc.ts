@@ -93,6 +93,7 @@ export const communicationGraph = [
       'coding.list',
       'coding.output',
       'queue.startStep',
+      'queue.stopJob',
       'runtime.ping',
       'runtime.doctor',
       'reminders.list',

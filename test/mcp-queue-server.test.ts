@@ -102,6 +102,8 @@ describe('F-185-T08 queue MCP server', () => {
     assert.equal(batch.structuredContent.batch, 1);
     assert.equal(batch.structuredContent.prWait, null);
     assert.match(batch.content[0].text, /Queue 1, batch 1: 2 steps/);
+    // F-185-T09: the batch's brief follows, for an agent with no shell.
+    assert.match(batch.content[1].text, /^Queue 1, batch 1: read this brief before step 1\./);
     await s.send(call(3, 'queue_progress', { step: steps[0], state: 'done', pr: 12, note: 'merged in a train' }));
     assert.match(s.reply(3).result.content[0].text, /\[x\] alpha:F-001-T01 · #12 · merged in a train/);
     await s.send(call(4, 'queue_progress', { step: steps[1], state: 'skipped', note: 'waits on a design' }));
@@ -150,6 +152,11 @@ describe('F-185-T08 queue MCP server', () => {
       ['queue_report', { text: 42 }, /A report is 1 to 8000 characters/],
       ['queue_report', { text: 'Landed: #12' }, /missing Failed, Waiting on the owner, Next batch/],
       ['queue_report', { text: report, queue: 2 }, /queue is not an argument of queue_report/],
+      // F-185-T17: the hours done and the context, checked by the store.
+      ['queue_report', { text: report, contextOut: true }, /contextOut goes with hours/],
+      ['queue_report', { text: report, hours: 0 }, /hours done are a number above 0, up to 24/],
+      ['queue_report', { text: report, hours: '3' }, /hours done are a number above 0, up to 24/],
+      ['queue_report', { text: report, hours: 3, contextOut: 'yes' }, /context ran out is true or false/],
     ];
     let id = 10;
     for (const [tool, args, why] of refusals) {
@@ -167,6 +174,8 @@ describe('F-185-T08 queue MCP server', () => {
     assert.equal(s.reply(31).result.structuredContent.closing.report, report);
     const closing = new QueueStore(s.db).closing(1)!;
     assert.deepEqual([closing.sweep, closing.note, closing.report], ['done', '#20', report]);
+    await s.send(call(32, 'queue_report', { text: report, hours: 3.5, contextOut: true }));
+    assert.deepEqual(new QueueStore(s.db).effort(1, 1), { hours: 3.5, contextOut: true });
     s.input.end();
     await s.done;
   });

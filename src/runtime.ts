@@ -167,6 +167,7 @@ import {
   batchPrWait,
   type PastQueueBatch,
   type QueueBatch,
+  type QueueControlRow,
   type QueueNext,
   type ServedQueueBatch,
 } from './queue-store.ts';
@@ -1801,6 +1802,7 @@ export class Runtime implements StoreApi {
           { decision: string | null; expires: string } | undefined) ?? null,
       act: (action) => this.act(action),
       startStep: (params) => this.nervous.call('queue.startStep', { ...params }) as Promise<StartStepReply>,
+      stopJob: (queue) => this.nervous.call('queue.stopJob', { queue }),
       openPrs: this.testOpenPrs ?? ((repo) => countOpenPrs(repo, (a) => ghList(a, 5_000))),
       ...(config()?.queueOpenPrLimit !== undefined ? { prLimit: config()!.queueOpenPrLimit! } : {}),
       // F-221-T01: a Stuck queue tells the inbox once; a usage limit's reset comes from the allowance snapshots.
@@ -1828,6 +1830,15 @@ export class Runtime implements StoreApi {
    */
   queuesSaved(countChanged: boolean): Promise<void> {
     return this.queueSupervisor().settingsSaved(countChanged);
+  }
+  /** F-164-T93: the queues the owner paused or stopped. */
+  queueControls(): QueueControlRow[] {
+    return this.queues().controls();
+  }
+  /** F-164-T93: Pause, Stop or Resume through the supervisor, which obeys it at once; the controls after it. */
+  async queueControl(queue: number | 'all', action: 'pause' | 'stop' | 'resume'): Promise<QueueControlRow[]> {
+    await this.queueSupervisor().control(queue, action);
+    return this.queueControls();
   }
   private stallLedger?: StallLedger;
   private stallTimer?: NodeJS.Timeout;
