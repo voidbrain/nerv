@@ -13,6 +13,8 @@ export interface ListedTool {
   readonly grant: 'built-in' | 'granted';
   /** The EVA class an MCP grant names, when it names one. */
   readonly eva?: string;
+  /** B-175-T06: a read grant the owner opted in to run in a conversation that saw a tool result. */
+  readonly allowTainted?: true;
 }
 
 export interface ToolListing {
@@ -39,6 +41,7 @@ export function toolListing(external?: ExternalTools): ToolListing {
       version: d.version,
       grant: 'granted',
       ...(g?.eva ? { eva: g.eva } : {}),
+      ...(g?.allowTainted ? { allowTainted: true as const } : {}),
     };
   });
   return {

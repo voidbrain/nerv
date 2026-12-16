@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "B-425",
+  "kind": "bug",
+  "title": "Task panel record and step recap miss note fragments under docs/work/notes",
+  "priority": "P3",
+  "opened": "2026-12-15",
+  "reviewed": "2026-12-15"
+}

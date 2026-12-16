@@ -9,7 +9,8 @@
     "Owner idea 2026-11-26 in chat: \"in future I will be able to recover a recipe or a hobo place, say it was without image, I will be able to put it in chat and tell to use that, or to find some on the web, propose (using genUI?) and save the accepted.\" Italian is required for every model-facing feature.",
     "Owner decision 2026-11-26 in chat (relayed by the coordinator): \"start with Openverse, stay free\". Web image candidates come from the Openverse API (openly licensed; includes Wikimedia Commons, Flickr, Smithsonian; each result carries license, license_url and attribution). No paid provider: Brave and others are out of scope unless the owner revisits; Google Custom Search shuts down 2027-01-01 and Bing image search is retired, so neither is an option.",
     "\"trovane qualcuna\" / \"find some\" after F-143-T03 builds a query from the item (recipe title, place name and town) and calls the F-143-T02 client; no results or a rate limit is told to the owner in Italian or English; nothing is downloaded beyond thumbnails",
-    "Test across the join: chat request → client (fake Openverse server) → candidates ready for the image-choice surface with attribution"
+    "Test across the join: chat request → client (fake Openverse server) → candidates ready for the image-choice surface with attribution",
+    "Security review of #1766: the candidates' `tainted: true` is only a marker in F-143-T02; this step applies the sortie-taint rule to Openverse results (title, creator, attribution and URLs are outside data) wherever chat or a model reads them"
   ],
   "dependsOn": [
     "F-143-T02",

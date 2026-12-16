@@ -1,4 +1,4 @@
-import { signal } from '@angular/core';
+import { signal, type WritableSignal } from '@angular/core';
 import {
   DASHBOARD_PARTS,
   healthGlance,
@@ -14,6 +14,7 @@ import {
   type HealthGlance,
   type SortieRow,
 } from '../../src/dashboard-view.ts';
+import { TRACE_KEEP, type TraceEvent } from '../../src/trace-event.ts';
 import { RequestError, SW_BYPASS, type Session } from './session.ts';
 
 /**
@@ -27,7 +28,7 @@ import { RequestError, SW_BYPASS, type Session } from './session.ts';
 export interface History {
   delivered: number;
   pending: number;
-  brief: { message: string; created: string } | null;
+  brief: { id?: string; message: string; created: string; read_at?: string | null } | null;
   /** F-130-T05: the coming reminders, earliest first (Coming up on the strip). */
   reminders: { id: string; title: string; due: string }[];
   /** F-130-T09: reminders delivered in the last 24 hours and not done, newest first (Coming up offers Done). */
@@ -65,12 +66,23 @@ export class LiveFeed {
   readonly build = signal<unknown>(null, { equal: sameValue });
   /** The last read failed; the values shown are the last good ones. A 401 instead ends the session. */
   readonly problem = signal<FeedProblem | null>(null, { equal: sameValue });
+  /** F-130-T26: the loaded sortie events (Comms trace, the away debrief); a new array only when events arrived. */
+  readonly trace = signal<readonly TraceEvent[]>([]);
 
   private readonly session: Session;
   private readonly fetcher: typeof fetch;
   private readonly timers: FeedTimers;
-  /** The last visit (ISO): what happened after it counts as "while you were away". */
-  readonly since: string;
+  /** The last visit (ISO): what happened after it counts as "while you were away"; Mark as read moves it. */
+  private readonly sinceAt: WritableSignal<string>;
+  /** Per sortie, the last event sequence loaded. */
+  private readonly traced = new Map<string, number>();
+  /** Per sortie, the read of its events under way: a second read of the same sortie waits for it. */
+  private readonly tracing = new Map<string, Promise<TraceEvent[]>>();
+  /** Sorties whose last read stopped at the page bound: the next read goes on with them. */
+  private readonly behind = new Set<string>();
+  /** Sorties whose trace stays current besides the open ones (the picked sortie). */
+  private readonly followed = new Set<string>();
+  private firstTrace = true;
   private running = false;
   private paused = false;
   private reading: Promise<void> | null = null;
@@ -88,7 +100,25 @@ export class LiveFeed {
     this.session = session;
     this.fetcher = fetcher;
     this.timers = timers;
-    this.since = since;
+    this.sinceAt = signal(since);
+  }
+
+  get since(): string {
+    return this.sinceAt();
+  }
+
+  /** F-130-T26 (Mark as read): what happens after `at` counts as away from now on; the history is read again. */
+  seen(at: string): Promise<void> {
+    this.sinceAt.set(at);
+    return this.refresh();
+  }
+
+  /** F-130-T26: keeps a sortie's trace current (the picked one) and loads it now. */
+  async follow(realId: string | null): Promise<void> {
+    this.followed.clear();
+    if (!realId) return;
+    this.followed.add(realId);
+    if (this.session.token()) await this.loadTrace([realId]);
   }
 
   /** Starts reading: one read now, then the stream with the fallback poll. Calling it again does nothing. */
@@ -191,6 +221,14 @@ export class LiveFeed {
         this.problem.set(null);
         this.readFailures = 0;
       }
+      // As live.js: the first read of the sorties page loads the five newest sorties' traces, so Comms is not empty;
+      // later reads of it keep the open ones, the followed one and any left behind by the page bound current. The
+      // pages above are already set. B-300-T02: a read that leaves the sorties page out leaves the trace as it is.
+      if (sorties) {
+        const open = this.firstTrace ? sorties.slice(0, 5) : sorties.filter((s) => s.status === 'open');
+        this.firstTrace = false;
+        await this.loadTrace([...new Set([...open.map((s) => s.id), ...this.followed, ...this.behind])]);
+      }
     } catch (e) {
       const status = e instanceof RequestError ? e.status : 0;
       if (status === 401) {
@@ -207,6 +245,55 @@ export class LiveFeed {
           : { kind: 'server', status, message: e instanceof Error ? e.message : 'Request failed' },
       );
     }
+  }
+
+  /** Reads the new events of these sorties side by side; a sortie that fails is skipped. */
+  private async loadTrace(ids: readonly string[]): Promise<void> {
+    const added = (await Promise.all(ids.map((id) => this.loadSortie(id)))).flat();
+    if (added.length) this.trace.set([...this.trace(), ...added].slice(-2 * TRACE_KEEP));
+  }
+
+  /** One sortie's new events, after any read of it under way. */
+  private loadSortie(id: string): Promise<TraceEvent[]> {
+    const next = (this.tracing.get(id) ?? Promise.resolve([])).then(() => this.readEvents(id));
+    this.tracing.set(id, next);
+    void next.finally(() => this.tracing.get(id) === next && this.tracing.delete(id));
+    return next;
+  }
+
+  /** Pages of 50 after the last event loaded, at most TRACE_KEEP events a read: the next read goes on from there. */
+  private async readEvents(id: string): Promise<TraceEvent[]> {
+    const added: TraceEvent[] = [];
+    let after = this.traced.get(id) ?? 0;
+    this.behind.delete(id);
+    try {
+      for (let pages = 0; ; pages++) {
+        if (pages === TRACE_KEEP / 50) {
+          this.behind.add(id);
+          break;
+        }
+        const page = (await this.session.request(`sorties/${id}/events?after=${after}`)) as Omit<
+          TraceEvent,
+          'sortieId'
+        >[];
+        if (!Array.isArray(page) || !page.length) break;
+        added.push(
+          ...page.map((e) => ({
+            sortieId: id,
+            sequence: e.sequence,
+            kind: e.kind,
+            created: e.created,
+            payload: e.payload,
+          })),
+        );
+        after = page[page.length - 1]!.sequence;
+        if (page.length < 50) break;
+      }
+    } catch {
+      /* the next read tries again from the last event loaded */
+    }
+    this.traced.set(id, after);
+    return added;
   }
 
   /** The next safety or fallback read, by whether the stream is open, later after each failure. */

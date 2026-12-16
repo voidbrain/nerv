@@ -8,7 +8,8 @@
   "acceptance": [
     "Owner 2026-12-10 in chat: \"why we wasted tokens and time reconciling with bricks!?! ARE THERE OTHER BY HANDS!?!?!\". Counted on origin/main that night in web/ and src/ (tests left out): 197 <button>, 44 <input>, 27 <select>, 1 <table>, 2 dialogs, 15 hand-made tabs, 12 <details>, and 19 files mapping --bx- tokens by hand (B-299), against 88 bricks elements. The F-130 swaps replaced named components one at a time and F-178-T02's check never shipped, so new UI kept being written by hand",
     "Each becomes bx-button, bx-icon-button, bx-input, bx-select, bx-form-field, bx-data-table, bx-dialog (F-178-T04), bx-tabs and bx-disclosure (F-178-T03) or bx-toggle; a role bricks lacks gets a bricks step first; docs/ui-baseline.json (project-harness F-139-T04) starts at these counts and this step ends with zero or a listed reason per remaining file; screenshots of the old dashboard and the Workshop in every theme before and after",
-    "Split into batches of about ten files, each its own commit with browser tests passing; no visual regression in every theme, mode and accent (B-299-T01's test)"
+    "Split into batches of about ten files, each its own commit with browser tests passing; no visual regression in every theme, mode and accent (B-299-T01's test)",
+    "2026-12-15 (Queue MX, branch queue/mx-1215): skipped, Bricks need. Its acceptance starts from docs/ui-baseline.json, which B-380-T02 writes from Bricks' role map; @voidbrain/bricks 0.33.0 ships no ui-roles.json yet (🧱 Bricks:F-062-T01, Bricks#338), so there is no baseline to count down from. The Bricks parts it swaps to (bx-button, bx-icon-button, bx-input, bx-select, bx-form-field, bx-data-table, bx-dialog, bx-tabs, bx-disclosure, bx-toggle) are all in 0.33.0. Counted on origin/main 2026-12-15 in web/src and src (.ts, tests left out): 172 <button, 36 <input, 19 <select, 1 <table, 10 <details in 35 files"
   ],
   "dependsOn": [
     "F-178-T02"
@@ -37,6 +38,10 @@
   "prs": [
     {
       "pr": 1407,
+      "note": "recorded"
+    },
+    {
+      "pr": 1767,
       "note": "recorded"
     }
   ],
