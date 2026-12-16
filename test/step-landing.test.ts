@@ -63,6 +63,17 @@ describe('F-238-T01 the landing of each done queue step', () => {
       ['merged', '2030-01-07T08:30:00Z', 20],
     );
     assert.deepEqual(prLandings('alpha', 'not a list'), []);
+    // Review of #1877: gh lists newest first; a closed train carries nothing, and the newest open or landed one wins.
+    const trains = [
+      pr(25, { headRefName: 'train/11-12' }),
+      pr(21, { headRefName: 'train/12', state: 'CLOSED' }),
+      pr(20, { headRefName: 'train/11', state: 'MERGED', mergedAt: '2030-01-07T07:00:00Z' }),
+      pr(12),
+      pr(11),
+    ];
+    const t = new Map(prLandings('alpha', trains).map((p) => [p.number, p.train]));
+    assert.deepEqual([t.get(11), t.get(12)], [25, 25]);
+    assert.equal(prLandings('alpha', [pr(30, { headRefName: 'train/31', state: 'CLOSED' }), pr(31)])[1]!.train, null);
   });
 
   it("matches done steps to their repository's PRs; a PR not in the list is unknown; open or skipped steps have none", () => {
@@ -73,6 +84,7 @@ describe('F-238-T01 the landing of each done queue step', () => {
       { step: 'alpha:F-001-T03', state: 'open' },
       { step: 'alpha:F-001-T04', state: 'skipped' },
       { step: 'alpha:F-001-T05', state: 'done', pr: null },
+      { step: 'no-colon', state: 'done', pr: 12 },
     ];
     const got = stepLandings(steps, prLandings('alpha', LIST));
     assert.deepEqual(
