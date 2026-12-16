@@ -4,12 +4,13 @@
   "parent": "F-217",
   "title": "River applies the project filter",
   "goal": "A project turned off leaves the River",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Owner 2026-12-14 in chat (\"ok filter\"): the same filter applies on River",
     "A browser test turns a project off through the chip and River shows none of its items, lanes or dependency lines; on again, they come back; committed failing first. River reads the Workshop's graph (web/src/work-graph.ts, nerv-river) but its forecast comes from ForecastStore: the test shows which part ignores the filter",
     "Italian and English; axe",
-    "Estimate: 1.5 h agent"
+    "Estimate: 1.5 h agent",
+    "2026-12-16 (Queue QA9, branch queue/qa9-1216): implemented as a test and a finding, no code change: the River already applies the filter. It reads the Workshop's filtered graph (live-index-card.ts shownGraph drops the projects off, nerv-work-graph passes graph().nodes to nerv-river), and its forecast, batches, kept batches' steps, pool and lines are computed from those nodes; ForecastStore gives only the settings and the measured speed. test/workshop-project-filter.browser.mjs (en, it): a kept batch (queue store) and a planned batch holding Beta steps and a dependency line from a Beta step; Beta off in the chip leaves no Beta text, name, title or data value on the River and no dependency line, the kept batch counts Alpha's two steps; on again, the River is as before; axe and textContrast with Beta off. It passed on its first run, so nothing was committed failing first. Seen: an Alpha step that waits on a step of a project turned off leaves its batch for the pool (its dependency is unknown to the forecast while hidden); not in this step's check"
   ],
   "dependsOn": [
     "F-217-T01"
@@ -54,6 +55,10 @@
     {
       "pr": 1621,
       "note": "recorded"
+    },
+    {
+      "pr": 1836,
+      "note": "Queue QA9 2026-12-16"
     }
   ],
   "areas": [
