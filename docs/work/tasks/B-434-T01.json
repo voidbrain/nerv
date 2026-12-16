@@ -4,7 +4,7 @@
   "parent": "B-434",
   "title": "Failing test, then the forecast and the river drop the stopped queues by number, not the last ones",
   "goal": "Failing test, then the forecast and the river drop the stopped queues by number, not the last ones",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "The river and the forecast drop the stopped queues themselves: with A and C stopped, Queue B shows with its running batch, and the forecast still counts one running queue; a test across the controls and the river lanes"
   ],
@@ -34,6 +34,10 @@
     {
       "pr": 1852,
       "note": "recorded"
+    },
+    {
+      "pr": 1862,
+      "note": "queue job PR"
     }
   ],
   "areas": [

@@ -377,6 +377,10 @@ describe('F-185-T24 the queue menu: change the model, pause, resume, stop', () =
     assert.equal(queueControls(settings, 2, now, stopped).stop, false);
     assert.equal(queueControls(settings, 1, now, stopped).stop, false, 'the only queue left running never stops');
     assert.equal(queueControls({ ...settings, queues: 3 }, 2, now, [{ queue: 3, control: 'stopped' }]).stop, true);
+    // B-434 (review of #1862): with queue 1 stopped of 3, Stop stays on the last queue still running (3), not on 2.
+    const firstStopped = [{ queue: 1, control: 'stopped' as const }];
+    assert.equal(queueControls({ ...settings, queues: 3 }, 2, now, firstStopped).stop, false);
+    assert.equal(queueControls({ ...settings, queues: 3 }, 3, now, firstStopped).stop, true);
     assert.deepEqual(queueControls(settings, 3, now, []), {
       later: true,
       models: runnerModels('codex'),
