@@ -169,19 +169,37 @@ export function keyed<T>(prev: readonly T[], next: readonly T[], key: (row: T) =
 /** The longest notification the stream may leave unfinished, as in live.js. */
 export const STREAM_BOUND = 8192;
 
+/** B-300-T02: the pages a stream refresh can name; the doctor is named only when every page is. */
+export const DASHBOARD_PARTS = ['sorties', 'approvals', 'history', 'doctor'] as const;
+export type DashboardPart = (typeof DASHBOARD_PARTS)[number];
+
+/** The parts one refresh's `data` names; an older server's `{}`, an unknown part or malformed data mean every part. */
+function refreshParts(data: string | undefined): readonly DashboardPart[] {
+  try {
+    const parts = (JSON.parse(data ?? '') as { parts?: unknown } | null)?.parts;
+    if (Array.isArray(parts) && parts.length && parts.every((p) => (DASHBOARD_PARTS as readonly unknown[]).includes(p)))
+      return parts as DashboardPart[];
+  } catch {
+    /* malformed: every part */
+  }
+  return DASHBOARD_PARTS;
+}
+
 /**
  * Reads one chunk of GET /api/dashboard/stream: server-sent messages separated by a blank line. Returns what is
- * still unfinished and whether a `refresh` event arrived. The stream only says that something changed; the feed then
- * re-reads its pages, so a missed message costs one poll, never a wrong state.
+ * still unfinished and the union of the parts every `refresh` event named (none: no refresh). The stream only says
+ * what changed; the feed then re-reads those pages, so a missed message costs one poll, never a wrong state.
  */
-export function readStream(pending: string, chunk: string): { pending: string; refresh: boolean } {
+export function readStream(pending: string, chunk: string): { pending: string; parts: DashboardPart[] } {
   let rest = pending + chunk,
-    refresh = false,
     end: number;
+  const parts = new Set<DashboardPart>();
   while ((end = rest.indexOf('\n\n')) >= 0) {
-    if (rest.slice(0, end).split('\n').includes('event: refresh')) refresh = true;
+    const lines = rest.slice(0, end).split('\n');
+    if (lines.includes('event: refresh'))
+      for (const p of refreshParts(lines.find((l) => l.startsWith('data: '))?.slice(6))) parts.add(p);
     rest = rest.slice(end + 2);
   }
   if (rest.length > STREAM_BOUND) throw new Error('Dashboard notification exceeds bound.');
-  return { pending: rest, refresh };
+  return { pending: rest, parts: [...parts] };
 }

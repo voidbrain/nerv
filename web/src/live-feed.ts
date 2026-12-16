@@ -1,5 +1,6 @@
 import { signal, type WritableSignal } from '@angular/core';
 import {
+  DASHBOARD_PARTS,
   healthGlance,
   keyed,
   readStream,
@@ -7,6 +8,7 @@ import {
   toApproval,
   toSortie,
   type ApprovalRow,
+  type DashboardPart,
   type FeedApproval,
   type FeedSortie,
   type HealthGlance,
@@ -16,8 +18,8 @@ import { TRACE_KEEP, type TraceEvent } from '../../src/trace-event.ts';
 import { RequestError, SW_BYPASS, type Session } from './session.ts';
 
 /**
- * F-130-T01: the one live data service of the workspace dashboard. GET /api/dashboard/stream says that something
- * changed; the feed then re-reads its pages. While the stream is down it polls /api/dashboard/history and the pages on
+ * F-130-T01: the one live data service of the workspace dashboard. GET /api/dashboard/stream says which parts
+ * changed (B-300-T02); the feed then re-reads those pages. While the stream is down it polls /api/dashboard/history and the pages on
  * a timer and retries the stream, waiting longer after each failure and nothing while the page is hidden. Every value is a signal that changes only when its content changed: lists are
  * keyed (unchanged rows keep their object, an unchanged list keeps its array), other values compare by structure, so
  * an unchanged poll notifies nothing and leaves the DOM in place (the live-view rule, docs/STYLE-GUIDE.md).
@@ -84,11 +86,14 @@ export class LiveFeed {
   private running = false;
   private paused = false;
   private reading: Promise<void> | null = null;
-  private again = false;
+  /** The parts asked for while a read ran: read once more after it. */
+  private again = new Set<DashboardPart>();
   private stream: AbortController | null = null;
   private pollTimer: unknown = null;
   private retryTimer: unknown = null;
   private readFailures = 0;
+  /** Review of #1795: the parts whose last read failed; the problem clears only once each is read again. */
+  private readonly stale = new Set<DashboardPart>();
   private streamFailures = 0;
 
   constructor(session: Session, fetcher: typeof fetch, timers: FeedTimers, since: string) {
@@ -150,19 +155,23 @@ export class LiveFeed {
     void this.watch(true);
   }
 
-  /** Re-reads every page once; a refresh asked for while one runs runs once more after it. */
-  refresh(): Promise<void> {
+  /** Re-reads the pages of `parts` (every page by default) once; a refresh asked for while one runs runs once more
+   * after it, with the parts of every such ask. B-300-T02: only a read of every page sets the next safety read, so
+   * partial reads never push it back. */
+  refresh(parts: readonly DashboardPart[] = DASHBOARD_PARTS): Promise<void> {
     if (this.reading) {
-      this.again = true;
+      for (const p of parts) this.again.add(p);
       return this.reading;
     }
-    this.reading = this.read().finally(() => {
+    const full = DASHBOARD_PARTS.every((p) => parts.includes(p));
+    this.reading = this.read(new Set(parts)).finally(() => {
       this.reading = null;
-      if (this.again && this.active()) {
-        this.again = false;
-        void this.refresh();
+      if (this.again.size && this.active()) {
+        const next = [...this.again];
+        this.again.clear();
+        void this.refresh(next);
       }
-      this.schedule();
+      if (full) this.schedule();
     });
     return this.reading;
   }
@@ -179,37 +188,47 @@ export class LiveFeed {
     this.pollTimer = this.retryTimer = null;
   }
 
-  private async read(): Promise<void> {
+  private async read(parts: ReadonlySet<DashboardPart>): Promise<void> {
     if (!this.session.token()) return;
     try {
+      const page = (part: DashboardPart, path: string) => (parts.has(part) ? this.session.request(path) : null);
       const [sorties, approvals, doctor, history] = await Promise.all([
-        this.session.request('sorties?limit=20') as Promise<FeedSortie[]>,
-        this.session.request('approvals?limit=20') as Promise<FeedApproval[]>,
-        this.session.request('doctor'),
-        this.session.request('dashboard/history?since=' + encodeURIComponent(this.since)) as Promise<History>,
+        page('sorties', 'sorties?limit=20') as Promise<FeedSortie[] | null>,
+        page('approvals', 'approvals?limit=20') as Promise<FeedApproval[] | null>,
+        page('doctor', 'doctor'),
+        page('history', 'dashboard/history?since=' + encodeURIComponent(this.since)) as Promise<History | null>,
       ]);
-      this.sorties.set(keyed(this.sorties(), sorties.map(toSortie), (s) => s.realId));
-      this.approvals.set(keyed(this.approvals(), approvals.map(toApproval), (a) => a.id));
-      this.health.set(healthGlance(doctor));
-      const reasons = (doctor as { degraded?: unknown } | null)?.degraded;
-      this.degraded.set(Array.isArray(reasons) ? reasons.map(String) : []);
-      const language = (doctor as { language?: unknown } | null)?.language;
-      if (typeof language === 'string') this.language.set(language);
-      this.build.set((doctor as { build?: unknown } | null)?.build ?? null);
-      this.history.set({
-        delivered: history.delivered,
-        pending: history.pending,
-        brief: history.brief,
-        reminders: (history.reminders ?? []).map((r) => ({ id: r.id, title: r.title, due: r.due })),
-        recent: (history.recent ?? []).map((r) => ({ id: r.id, title: r.title, due: r.due })),
-      });
-      this.problem.set(null);
-      this.readFailures = 0;
-      // As live.js: the first read loads the five newest sorties' traces, so Comms is not empty; later reads keep the
-      // open ones, the followed one and any left behind by the page bound current. The pages above are already set.
-      const open = this.firstTrace ? sorties.slice(0, 5) : sorties.filter((s) => s.status === 'open');
-      this.firstTrace = false;
-      await this.loadTrace([...new Set([...open.map((s) => s.id), ...this.followed, ...this.behind])]);
+      if (sorties) this.sorties.set(keyed(this.sorties(), sorties.map(toSortie), (s) => s.realId));
+      if (approvals) this.approvals.set(keyed(this.approvals(), approvals.map(toApproval), (a) => a.id));
+      if (parts.has('doctor')) {
+        this.health.set(healthGlance(doctor));
+        const reasons = (doctor as { degraded?: unknown } | null)?.degraded;
+        this.degraded.set(Array.isArray(reasons) ? reasons.map(String) : []);
+        const language = (doctor as { language?: unknown } | null)?.language;
+        if (typeof language === 'string') this.language.set(language);
+        this.build.set((doctor as { build?: unknown } | null)?.build ?? null);
+      }
+      if (history)
+        this.history.set({
+          delivered: history.delivered,
+          pending: history.pending,
+          brief: history.brief,
+          reminders: (history.reminders ?? []).map((r) => ({ id: r.id, title: r.title, due: r.due })),
+          recent: (history.recent ?? []).map((r) => ({ id: r.id, title: r.title, due: r.due })),
+        });
+      for (const p of parts) this.stale.delete(p);
+      if (!this.stale.size) {
+        this.problem.set(null);
+        this.readFailures = 0;
+      }
+      // As live.js: the first read of the sorties page loads the five newest sorties' traces, so Comms is not empty;
+      // later reads of it keep the open ones, the followed one and any left behind by the page bound current. The
+      // pages above are already set. B-300-T02: a read that leaves the sorties page out leaves the trace as it is.
+      if (sorties) {
+        const open = this.firstTrace ? sorties.slice(0, 5) : sorties.filter((s) => s.status === 'open');
+        this.firstTrace = false;
+        await this.loadTrace([...new Set([...open.map((s) => s.id), ...this.followed, ...this.behind])]);
+      }
     } catch (e) {
       const status = e instanceof RequestError ? e.status : 0;
       if (status === 401) {
@@ -219,6 +238,7 @@ export class LiveFeed {
         return;
       }
       this.readFailures++;
+      for (const p of parts) this.stale.add(p);
       this.problem.set(
         status === 0
           ? { kind: 'offline' }
@@ -294,7 +314,8 @@ export class LiveFeed {
     const controller = new AbortController();
     this.stream = controller;
     try {
-      const response = await this.fetcher('/api/dashboard/stream', {
+      // B-300-T02: with the history page's `since`, each refresh names the parts whose page changed.
+      const response = await this.fetcher('/api/dashboard/stream?since=' + encodeURIComponent(this.since), {
         headers: { Authorization: 'Bearer ' + token, ...SW_BYPASS },
         signal: controller.signal,
       });
@@ -311,8 +332,9 @@ export class LiveFeed {
           if (next.done) break;
           const read = readStream(pending, decoder.decode(next.value, { stream: true }));
           pending = read.pending;
-          if (read.refresh) {
-            if (!withRead || this.readFailures) void this.refresh();
+          if (read.parts.length) {
+            // Review of #1795: after a failed read every page is read again, so no failed page stays stale.
+            if (!withRead || this.readFailures) void this.refresh(this.readFailures ? DASHBOARD_PARTS : read.parts);
             withRead = false;
           }
         }

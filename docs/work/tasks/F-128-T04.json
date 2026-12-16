@@ -6,7 +6,7 @@
   "goal": "Every coding job is admitted against its route's real context window",
   "status": "planned",
   "acceptance": [
-    "Owner question first: where a coding route's window comes from: (a) a per-agent and per-model value in config.json, (b) the model's reported context length (Ollama /api/show for opencode on a local model) and a fixed known window for claude and codex, or (c) both, config overriding; recommendation (b)",
+    "Window source, owner in chat 2026-12-15 (~22:30 CET): \"c\": a coding route's context window is the config.json value for that agent and model when set, else the model's reported context length: Ollama /api/show for a local model (opencode), a fixed known window for claude and for codex. A test covers each: the config value wins over the reported length, the /api/show length is used when config has none, and claude and codex take their fixed window",
     "CodingJobs passes the window as runCodingJobInWorktree's route for every job; a test across CodingJobs → runCodingJobInWorktree shows a refused job lands in the inbox with the measured numbers and no worktree"
   ],
   "dependsOn": [
@@ -37,12 +37,12 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "1.5 h agent",
-    "basis": "Estimated 2026-12-09 at agent speed. Not a measurement. Re-estimated 2026-12-10 from 2 h to 1.5 h by the calibration (node tools/work-items.mjs calibrate: 30 steps closed since 2026-11-26, median actual/baseline 0.75): feature build steps of 1.5–2.5 h such as F-166-T21 (0.5x), F-156-T01 (0.57x), F-170-T07 (0.67x) and F-089-T04 (0.75x) took less.",
-    "reviewed": "2026-12-10",
-    "agentHours": 1.5,
+    "estimate": "2 h agent",
+    "basis": "Estimated 2026-12-09 at agent speed. Not a measurement. Re-estimated 2026-12-10 from 2 h to 1.5 h by the calibration (node tools/work-items.mjs calibrate: 30 steps closed since 2026-11-26, median actual/baseline 0.75): feature build steps of 1.5–2.5 h such as F-166-T21 (0.5x), F-156-T01 (0.57x), F-170-T07 (0.67x) and F-089-T04 (0.75x) took less. Re-estimated 2026-12-15 from 1.5 h to 2 h: the owner chose (c), config.json first and the reported length second, so both sources and their order are built and tested.",
+    "reviewed": "2026-12-15",
+    "agentHours": 2,
     "baselineAgentHours": 2,
-    "estimateAgentHours": 1.5
+    "estimateAgentHours": 2
   },
   "category": "code",
   "prs": [
@@ -53,6 +53,10 @@
     {
       "pr": 1451,
       "note": "re-estimate 2026-12-10"
+    },
+    {
+      "pr": 1803,
+      "note": "owner answer 2026-12-15"
     }
   ],
   "areas": [
