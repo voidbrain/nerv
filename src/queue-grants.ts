@@ -61,6 +61,8 @@ export interface QueueJob {
   resetAt: string | null;
   /** F-221-T01: when the owner was told the queue is Stuck on this job (once, across restarts). */
   notified: string | null;
+  /** F-164-T93: when the queue's Stop reached this job; ended cancelled, its step goes back to Ready for Resume. */
+  stopped: string | null;
 }
 
 const SCHEMA =
@@ -81,9 +83,9 @@ interface GrantRow extends Omit<QueueGrant, 'steps'> {
 const toGrant = (r: GrantRow): QueueGrant => ({ ...r, steps: JSON.parse(r.steps) as CardStep[] });
 const JOB_COLUMNS =
   'queue, batch, step, job_id AS jobId, runner, model, state, round, reason, started, ended, cause, ' +
-  'reset_at AS resetAt, notified FROM queue_jobs';
-/** F-221-T01, additive: a job's end cause, a limit's reset and the Stuck message's mark. */
-const JOB_END_COLUMNS = ['cause', 'reset_at', 'notified'];
+  'reset_at AS resetAt, notified, stopped FROM queue_jobs';
+/** F-221-T01, additive: a job's end cause, a limit's reset and the Stuck message's mark; F-164-T93: a queue Stop. */
+const JOB_END_COLUMNS = ['cause', 'reset_at', 'notified', 'stopped'];
 
 export class QueueGrants {
   private readonly db: DatabaseSync;
@@ -216,6 +218,13 @@ export class QueueGrants {
         .prepare('UPDATE queue_jobs SET notified = ? WHERE job_id = ? AND notified IS NULL')
         .run(now.toISOString(), jobId).changes > 0
     );
+  }
+
+  /** F-164-T93: the queue's Stop is stopping this running job; its step is started again on Resume. */
+  markStopped(jobId: string, now = new Date()): void {
+    this.db
+      .prepare("UPDATE queue_jobs SET stopped = ? WHERE job_id = ? AND state = 'running'")
+      .run(now.toISOString(), jobId);
   }
 
   /** F-221-T01: a Stuck queue's approved grant is refused with why; saving the queue count asks for a new card. */

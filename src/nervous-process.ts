@@ -173,6 +173,8 @@ process.on('message', (value: unknown) => {
         return store.codingJobs?.output(params.jobId as string, params.after as number) ?? null;
       case 'queue.startStep':
         return store.queueStartStep(params as unknown as import('./queue-start.ts').StartStepParams);
+      case 'queue.stopJob':
+        return store.queueStopJob(params.queue as number);
       case 'coding.modelLeases':
         // F-090-T14: local model slots held by running coding jobs, for the brain's per-model budget.
         return store.codingJobs?.modelLeases() ?? {};

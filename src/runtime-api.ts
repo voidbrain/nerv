@@ -226,6 +226,13 @@ export interface StoreApi {
   forecastSettings?(): import('./forecast-settings-store.ts').ForecastSettingsStore;
   /** F-185-T04: the owner saved the forecast settings; `countChanged` when Queues in parallel changed. */
   queuesSaved?(countChanged: boolean): Promise<void>;
+  /** F-164-T93: the queues the owner paused or stopped, one source for every page. */
+  queueControls?(): import('./queue-store.ts').QueueControlRow[];
+  /** F-164-T93: Pause, Stop or Resume one queue, or Pause all and Resume all; the controls after it. */
+  queueControl?(
+    queue: number | 'all',
+    action: 'pause' | 'stop' | 'resume',
+  ): Promise<import('./queue-store.ts').QueueControlRow[]>;
   /** B-283-T02: the average number of queues that ran a day over the last 14 days. */
   queuesRan?(): number;
   /** F-191-T03: the merge trains for the river's Landing zone. */
