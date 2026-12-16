@@ -29,7 +29,8 @@
 // runner named; hosted macOS capacity, say), nothing of the PR ran: its run is rerun once (`gh run rerun --failed`) and
 // the wait goes on. A gate job of the same run named in .harness.json `lander.gateJobs` (it needs the others and runs
 // with always()) that started only after every other job of its run ended, with one failed step, counts with it
-// (B-191). The same job cancelled again, a run already rerun (attempt 2 or later), a job that ran, a rerun GitHub
+// (B-191); a job that needs that gate in the workflow file (`needs:`, read at the run's head; unreadable: none) is left
+// out of "every other job", and when it failed too it is rerun with it (B-192). The same job cancelled again, a run already rerun (attempt 2 or later), a job that ran, a rerun GitHub
 // refuses, or any other failing check still stops it (exit 3).
 // Without a merge queue, a green PR whose head lacks commits of its base branch (GitHub's compare) is not merged: its
 // checks ran against an older base, whatever the branch protection says (B-125). The tool updates the branch from the
@@ -357,7 +358,9 @@ const jobOf = (c) => {
 };
 // B-134: the workflow run of each failing check when every one is a job GitHub cancelled before any runner took it, or
 // (B-191) a gate job of such a job's run: named in lander.gateJobs, it started at or after every other job of its run
-// ended (so it ran after all it can need, with always()) and only one of its steps failed. Null otherwise: a job that ran and failed is never
+// ended (so it ran after all it can need, with always()) and only one of its steps failed; the jobs that need the gate
+// in the run's workflow file (`needs:`, read at the run's head) are left out of that, and when they failed they are
+// rerun with it (B-192). Null otherwise: a job that ran and failed is never
 // rerun, nor a run GitHub already reran (its attempt above 1: a restarted lander forgets its own reruns).
 // B-191: the gate jobs the project names in .harness.json (`lander.gateJobs`); none named, none is rerun
 const gateJobs = (() => {
@@ -382,6 +385,68 @@ const runJobs = (run) => {
     if (!jobs.length || all.length >= total) return all;
   }
 };
+// B-192: the names of the jobs that need a gate job, directly or through other jobs, read from the `needs:` of the
+// run's workflow file at the run's head; an empty set when the file cannot be read or parsed, or when two of its jobs
+// share a display name (no job is a dependant).
+const workflowNeeds = (text) => {
+  const lines = text.split('\n');
+  const at = lines.findIndex((l) => /^jobs:\s*$/.test(l));
+  if (at < 0) return null;
+  const jobs = new Map(); // job id → { name, needs }
+  let job, indent, list;
+  for (const line of lines.slice(at + 1)) {
+    if (/^\S/.test(line)) break;
+    if (!line.trim() || /^\s*#/.test(line)) continue;
+    const pad = /^ */.exec(line)[0].length;
+    indent ??= pad;
+    if (pad === indent) {
+      const m = /^ *([\w-]+):\s*$/.exec(line);
+      if (!m) return null;
+      jobs.set(m[1], (job = { name: m[1], needs: [] }));
+      list = false;
+      continue;
+    }
+    if (!job) return null;
+    const item = /^ *- *['"]?([\w-]+)['"]? *$/.exec(line);
+    if (list && item) {
+      job.needs.push(item[1]);
+      continue;
+    }
+    list = false;
+    const key = /^ *(name|needs):\s*(.*?)\s*$/.exec(line);
+    if (!key || pad !== indent * 2) continue;
+    const value = key[2].replace(/^(['"])(.*)\1$/, '$2');
+    if (key[1] === 'name') job.name = value;
+    else if (!value) list = true;
+    else
+      job.needs = value
+        .replace(/^\[|\]$/g, '')
+        .split(',')
+        .map((n) => n.trim().replace(/^(['"])(.*)\1$/, '$2'));
+  }
+  return jobs;
+};
+const dependantsOf = (run, gateName) => {
+  try {
+    const { path, head_sha: sha } = JSON.parse(gh('api', `repos/${repoOwner}/${repoName}/actions/runs/${run}`));
+    if (!path || !sha) return new Set();
+    const { content } = JSON.parse(gh('api', `repos/${repoOwner}/${repoName}/contents/${path}?ref=${sha}`));
+    const jobs = workflowNeeds(Buffer.from(content, 'base64').toString('utf8'));
+    // two jobs with one display name: a check's name cannot tell them apart, so none is a dependant
+    if (!jobs || new Set([...jobs.values()].map((j) => j.name)).size !== jobs.size) return new Set();
+    const gate = [...jobs].find(([, j]) => j.name === gateName)?.[0];
+    if (!gate) return new Set();
+    const ids = new Set([gate]);
+    for (let grew = true; grew;) {
+      grew = false;
+      for (const [id, j] of jobs) if (!ids.has(id) && j.needs.some((n) => ids.has(n))) grew = ids.add(id);
+    }
+    ids.delete(gate);
+    return new Set([...ids].map((id) => jobs.get(id).name));
+  } catch {
+    return new Set(); // unreadable: no job is a dependant
+  }
+};
 const unstartedRuns = (failing) => {
   if (!failing.some((c) => String(c.conclusion).toUpperCase() === 'CANCELLED')) return null;
   const jobs = failing.map(jobOf);
@@ -393,16 +458,38 @@ const unstartedRuns = (failing) => {
     if (!gateJobs.includes(name) || !jobs.some((u, k) => cut[k] && u.run === j.run)) return false;
     if ((j.steps ?? []).filter((s) => String(s.conclusion).toLowerCase() === 'failure').length > 1) return false;
     const start = Date.parse(j.started_at);
+    // B-192: the jobs that need the gate in the workflow file (full-suite, always()) run after it: they do not count
+    const after = dependantsOf(j.run, name);
     let others;
     try {
-      others = runJobs(j.run).filter((o) => o.id !== j.id);
+      others = runJobs(j.run).filter((o) => o.id !== j.id && !after.has(o.name));
     } catch {
       return false; // unreadable: a failure like any other
     }
-    return others.every((o) => start >= Date.parse(o.completed_at));
+    if (!others.every((o) => start >= Date.parse(o.completed_at))) return false;
+    return after;
   };
-  return jobs.every((j, k) => cut[k] || gate(j, failing[k].name || failing[k].context)) ? jobs.map((j) => j.run) : null;
+  const gates = jobs.map((j, k) => !cut[k] && gate(j, failing[k].name || failing[k].context));
+  // B-192: a failing job that needs such a gate in the workflow file is rerun with it
+  const dependant = (j, name) => jobs.some((g, k) => gates[k] && g.run === j.run && gates[k].has(name));
+  return jobs.every((j, k) => cut[k] || gates[k] || dependant(j, failing[k].name || failing[k].context))
+    ? jobs.map((j) => j.run)
+    : null;
 };
+// F-149-T02: a CI workflow cancels a PR's run when a newer push supersedes it (its concurrency group): when every
+// failing check is a job cancelled on another head than the PR's, that run was superseded, not failed; the lander waits
+// for the new head's run and never reruns the old one. Unreadable jobs count as failures.
+const superseded = (failing, head) =>
+  failing.length > 0 &&
+  failing.every((c) => String(c.conclusion).toUpperCase() === 'CANCELLED') &&
+  failing.every((c) => {
+    const j = jobOf(c);
+    return Boolean(j?.head_sha) && j.head_sha !== head;
+  });
+const sayingSuperseded = (pr, failing) =>
+  failing.forEach((c) =>
+    console.log(`#${pr}: ${c.name || c.context} was cancelled by a newer push; waiting for the new run`),
+  );
 const rerunWhy = (c) =>
   String(c.conclusion).toUpperCase() === 'CANCELLED'
     ? 'was cancelled before any runner took it'
@@ -809,7 +896,13 @@ if (trainSize) {
                 : '';
         // F-141-T03: a head --expect did not name stops at once, before any wait for its checks
         if (!why && !expectedHead(n, p.headRefOid)) why = 'its head is not the one --expect named';
-        if (!why && failing.length && !replaced) {
+        // a superseded run waits as a pending one does, its rounds counted below (review of #583)
+        const stale = !why && failing.length > 0 && !replaced && superseded(failing, p.headRefOid);
+        if (stale) {
+          sayingSuperseded(n, failing);
+          failedAt.delete(n);
+        }
+        if (!why && failing.length && !replaced && !stale) {
           // a failure counts when seen twice on the same head, as on the path of one PR (review of #455)
           if (failedAt.get(n) !== p.headRefOid) {
             failedAt.set(n, p.headRefOid);
@@ -1060,8 +1153,20 @@ for (;;) {
     }
     const checks = p.statusCheckRollup ?? [];
     const failed = checks.filter((c) => outcome(c) === 'fail').map((c) => c.name || c.context);
+    // a superseded run waits as a pending one does, its rounds counted below (review of #583)
+    const stale =
+      failed.length > 0 &&
+      superseded(
+        checks.filter((c) => outcome(c) === 'fail'),
+        p.headRefOid,
+      );
+    if (stale)
+      sayingSuperseded(
+        pr,
+        checks.filter((c) => outcome(c) === 'fail'),
+      );
     // a failure counts when seen twice on the same commit: just after a push, GitHub can still report the last run
-    if (failed.length && failedAt.get(pr) === p.headRefOid) {
+    if (!stale && failed.length && failedAt.get(pr) === p.headRefOid) {
       const failing = checks.filter((c) => outcome(c) === 'fail');
       // just after a rerun GitHub can still show the job it replaced: wait for the new one (review of #386)
       if (failing.every((c) => c.detailsUrl && rerun.get(`${pr}\0${failed[failing.indexOf(c)]}`) === c.detailsUrl)) {
@@ -1096,7 +1201,7 @@ for (;;) {
       console.log(`#${pr}: failed: ${named.join(', ')}`);
       process.exit(3);
     }
-    if (failed.length) {
+    if (!stale && failed.length) {
       failedAt.set(pr, p.headRefOid);
       wait(pr, false);
       continue;
