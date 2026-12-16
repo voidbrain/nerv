@@ -1,0 +1,102 @@
+# F-087: print over the LAN on the A1 (setup and first test print)
+
+Owner page for nerv:F-087-T10, written 2026-12-16 with nerv:F-087-T08. Owner decisions in chat on 2026-12-16: "dev mode yes" (F-087-T06), "should be all automated, so can print on command if printer on and set", material "Generic TPU" on the external spool (the AMS lite takes PLA only), first test model `gps_o4_v2.stl`. The record stays the status source.
+
+What it does: a print request on the Mac (NERV-01) slices the part on Tabgha (NERV-02) as before (F-121). Because Tabgha now has a LAN printer, the reply proposes `printer.start` on Tabgha instead of the Bambu Connect hand-off. Your approval card (Blue) is the go: Tabgha checks the printer is not printing and that its external spool holds the plate's material, uploads the file to the printer and starts it once. Nothing is queued or retried. When the printer is not in Developer Mode, `bambu.handoff` (Bambu Connect) stays the path.
+
+Never paste the access code into chat, a commit, a log or this page: it goes only into the hidden prompt of `nerv printer code` on Tabgha.
+
+## 1. On the printer (A1 screen)
+
+1. Settings ▸ WLAN ▸ turn on **LAN Only**, then **Developer Mode**. Bambu Handy, Bambu Cloud and Bambu Connect stop reaching the printer while it is on.
+2. On the same WLAN page read and write down (on paper, not in chat): the printer's **IP address**, its **Access Code** (8 characters).
+3. Read the printer's **serial number** (Settings ▸ Device, or the label on the printer).
+4. In your router, reserve that IP address for the printer (a DHCP reservation), so it does not change.
+5. Load Generic TPU on the **external spool** and, on the printer screen, set the external spool's filament to **TPU** (Generic TPU). NERV refuses to start when the printer reports another material there.
+
+Expected: the printer shows LAN Only and Developer Mode on.
+
+## 2. On Tabgha (NERV-02, PowerShell, as you)
+
+Replace `192.168.1.50` and `0300AA000000000` with the IP address and serial from step 1 (invented examples here).
+
+```powershell
+# 2a. Slicer profile allowlist: the A1 0.4 nozzle with Generic TPU (Bambu Studio's system presets).
+$bbl = "C:\Program Files\Bambu Studio\resources\profiles\BBL"
+Test-Path "$bbl\machine\Bambu Lab A1 0.4 nozzle.json"
+Test-Path "$bbl\filament\Generic TPU @BBL A1.json"
+Test-Path "C:\Program Files\Bambu Studio\resources\cert\printer.cer"
+```
+
+Expected: `True` three times. If a line says `False`, run `Get-ChildItem "$bbl\filament" -Filter "Generic TPU*"` and use the file it lists for the A1 in the next command; for a `False` on the third, run `Get-ChildItem "C:\Program Files\Bambu Studio\resources\cert"` and use the printer certificate file it lists in 2c (the preset and certificate file names are assumed from Bambu Studio's resources, not checked in this repository).
+
+```powershell
+# 2b. Add the "Generic TPU" entry (keeps the entries already there).
+$f = "$env:USERPROFILE\.nerv\slicer-profiles.json"
+$list = @(); if (Test-Path $f) { $list = @(Get-Content $f -Raw | ConvertFrom-Json) }
+$list = @($list | Where-Object { $_.name -ne 'Generic TPU' }) + [pscustomobject]@{
+  name = 'Generic TPU'
+  machineProfile = "$bbl\machine\Bambu Lab A1 0.4 nozzle.json"
+  materialProfile = "$bbl\filament\Generic TPU @BBL A1.json"
+}
+[IO.File]::WriteAllText($f, (ConvertTo-Json -InputObject $list -Depth 5))
+
+# 2c. config.json: accept slices from the Mac, and the printer's address, serial and Bambu's printer certificate authority (no access code here).
+$c = "$env:USERPROFILE\.nerv\config.json"
+$cfg = Get-Content $c -Raw | ConvertFrom-Json
+$cfg | Add-Member -Force -NotePropertyName prints -NotePropertyValue ([pscustomobject]@{
+  accept = @('NERV-01')
+  printer = [pscustomobject]@{ host = '192.168.1.50'; serial = '0300AA000000000'; ca = 'C:\Program Files\Bambu Studio\resources\cert\printer.cer' }
+})
+[IO.File]::WriteAllText($c, (ConvertTo-Json -InputObject $cfg -Depth 20))
+
+# 2d. The access code, typed at a hidden prompt into NERV's private key store.
+nerv printer code
+
+# 2e. Offer the LAN print to the Mac, keeping the actions already offered: run the first line, then add printer.start.
+nerv kaji offer
+nerv kaji offer <the actions it listed> bambu.handoff printer.start
+
+# 2f. Make the running service read the change.
+nerv reload
+```
+
+Expected: `nerv printer code` says "Saved to NERV's private key store"; `nerv kaji offer` lists `printer.start`; `nerv reload` prints the models without an error. A wrong `prints.printer` (a public address, a host name, another key) stops with "Invalid prints.printer".
+
+## 3. On the Mac (NERV-01, Terminal)
+
+```bash
+# 3a. Slicing goes to Tabgha (keeps the rest of config.json).
+node -e 'const f=require("os").homedir()+"/.nerv/config.json",fs=require("fs"),c=JSON.parse(fs.readFileSync(f,"utf8"));c.prints={...(c.prints||{}),slicer:"NERV-02"};fs.writeFileSync(f,JSON.stringify(c,null,2)+"\n")'
+
+# 3b. The Mac's own allowlist names the profile parts may use (the paths are Tabgha's; the Mac only checks the name).
+node -e 'const f=require("os").homedir()+"/.nerv/slicer-profiles.json",fs=require("fs"),l=fs.existsSync(f)?JSON.parse(fs.readFileSync(f,"utf8")):[];fs.writeFileSync(f,JSON.stringify([...l.filter(p=>p.name!=="Generic TPU"),{name:"Generic TPU",machineProfile:"Bambu Lab A1 0.4 nozzle.json",materialProfile:"Generic TPU @BBL A1.json"}],null,2)+"\n")'
+
+# 3c. The part library, with the test model.
+mkdir -p ~/.nerv/prints/gps
+cp ~/Library/CloudStorage/OneDrive-*/Documents/STL/gps_o4_v2/gps_o4_v2.stl ~/.nerv/prints/gps/
+
+# 3d. A model with the part, in TPU on the external spool.
+cat > /tmp/nerv-gps-fleet.json <<'EOF'
+{"version":1,"models":[{"name":"GPS O4","parts":[{"name":"gps mount","aliases":["gps"],"file":"gps/gps_o4_v2.stl","count":1,"material":"TPU","externalSpool":true,"profile":"Generic TPU"}]}],"drones":[]}
+EOF
+nerv fleet import /tmp/nerv-gps-fleet.json && rm /tmp/nerv-gps-fleet.json
+nerv fleet prints "GPS O4"
+nerv reload
+```
+
+Expected: `fleet prints` lists `gps mount`, file `gps/gps_o4_v2.stl`, profile Generic TPU, TPU, external spool.
+
+## 4. The first test print
+
+Clear the build plate, printer on, TPU on the external spool. Then on the Mac:
+
+```bash
+nerv chat "stampa il gps del modello GPS O4"
+```
+
+Expected: the reply says it was sliced on NERV-02 with time and grams, and that starting it on the printer waits for your approval card. Open the card (dashboard or Telegram): it is Blue and names `printer.start` on NERV-02 with the `.gcode.3mf` file and TPU. Check the plate is clear, then approve it.
+
+Expected after approval: "The printer started nerv-….gcode.3mf in TPU from the external spool", and the A1 begins the print (heating, then levelling). If it says the printer is busy, the spool holds another material, or "is not printer …" (the certificate check), nothing was sent: fix that on the printer and ask again. If it says "it has not reported the print yet", look at the printer before asking again (the command was sent once).
+
+Record in F-087-T10: the reply, what the printer did, the first layer, and the printed part (TPU, orientation as F-087-T05 chose it).

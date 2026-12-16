@@ -13,6 +13,7 @@ import {
   type SlicedPlate,
 } from './print-job.ts';
 import type { SliceEstimate, SlicerExecAsyncFn } from './slicer.ts';
+import { validateLanPrinterConfig, type LanPrinterConfig } from './printer-lan.ts';
 
 /**
  * F-121-T04: a print request carries the part file from the base holding the library (the Mac) to the slicing base
@@ -27,16 +28,18 @@ import type { SliceEstimate, SlicerExecAsyncFn } from './slicer.ts';
 export interface PrintsConfig {
   slicer?: string;
   accept?: string[];
+  /** F-087-T08: the Bambu Lab printer on this base's network, in Developer Mode (printer.start). */
+  printer?: LanPrinterConfig;
 }
 
 const BASE_ID = /^[A-Z0-9-]{2,16}$/;
 const USAGE =
-  'Invalid prints: {"slicer": "NERV-02"} on the base with the part library, {"accept": ["NERV-01"]} on the slicing base.';
+  'Invalid prints: {"slicer": "NERV-02"} on the base with the part library, {"accept": ["NERV-01"]} and optionally {"printer": {"host", "serial"}} on the slicing base.';
 
 export function validatePrintsConfig(value: unknown): PrintsConfig {
   if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error(USAGE);
   const v = value as Record<string, unknown>;
-  if (Object.keys(v).some((k) => k !== 'slicer' && k !== 'accept')) throw new Error(USAGE);
+  if (Object.keys(v).some((k) => k !== 'slicer' && k !== 'accept' && k !== 'printer')) throw new Error(USAGE);
   const out: PrintsConfig = {};
   if ('slicer' in v) {
     if (typeof v.slicer !== 'string' || !BASE_ID.test(v.slicer)) throw new Error(USAGE);
@@ -53,6 +56,7 @@ export function validatePrintsConfig(value: unknown): PrintsConfig {
       throw new Error(USAGE);
     out.accept = list as string[];
   }
+  if ('printer' in v) out.printer = validateLanPrinterConfig(v.printer);
   return out;
 }
 
@@ -155,7 +159,8 @@ export async function receivePartTransfer(
   accept: readonly string[],
   from: string,
   body: unknown,
-  options: { exec?: SlicerExecAsyncFn; maxBytes?: number } = {},
+  /** `lanPrinter`: this base starts prints on its LAN printer (prints.printer, F-087-T08). */
+  options: { exec?: SlicerExecAsyncFn; maxBytes?: number; lanPrinter?: boolean } = {},
 ): Promise<PartTransferAnswer> {
   if (!accept.includes(from)) return { status: 403, value: { error: `this base does not slice parts for ${from}` } };
   const message = body as Partial<PartTransfer> | null;
@@ -212,7 +217,12 @@ export async function receivePartTransfer(
       return {
         status: 200,
         value: {
-          sliced: { outputPath: result.outputPath, profileName: result.profile.name, estimate: result.estimate },
+          sliced: {
+            outputPath: result.outputPath,
+            profileName: result.profile.name,
+            estimate: result.estimate,
+            ...(options.lanPrinter ? { lanPrinter: true as const } : {}),
+          },
         },
       };
     } catch (error) {
@@ -280,7 +290,14 @@ function parseAnswer(value: unknown): { need: 'content' } | { sliced: SlicedPlat
     s.profileName.length > 200
   )
     return undefined;
-  return { sliced: { outputPath: s.outputPath, profileName: s.profileName, estimate } };
+  return {
+    sliced: {
+      outputPath: s.outputPath,
+      profileName: s.profileName,
+      estimate,
+      ...(s.lanPrinter === true ? { lanPrinter: true as const } : {}),
+    },
+  };
 }
 
 /** Why a print did not reach the slicer: one sentence, nothing sliced and no hand-off proposed. */

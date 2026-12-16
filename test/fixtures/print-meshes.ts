@@ -42,30 +42,57 @@ export function threeMf(triangles: [V, V, V][]): Buffer {
     '</vertices><triangles>' +
     triangles.map((_, i) => `<triangle v1="${3 * i}" v2="${3 * i + 1}" v3="${3 * i + 2}"/>`).join('') +
     '</triangles></mesh></object></resources><build><item objectid="1"/></build></model>';
-  const name = Buffer.from('3D/3dmodel.model');
-  const data = Buffer.from(model);
-  const crc = crc32(data);
-  const local = Buffer.alloc(30);
-  local.writeUInt32LE(0x04034b50, 0);
-  local.writeUInt16LE(20, 4);
-  local.writeUInt32LE(crc, 14);
-  local.writeUInt32LE(data.length, 18);
-  local.writeUInt32LE(data.length, 22);
-  local.writeUInt16LE(name.length, 26);
-  const central = Buffer.alloc(46);
-  central.writeUInt32LE(0x02014b50, 0);
-  central.writeUInt16LE(20, 4);
-  central.writeUInt16LE(20, 6);
-  central.writeUInt32LE(crc, 16);
-  central.writeUInt32LE(data.length, 20);
-  central.writeUInt32LE(data.length, 24);
-  central.writeUInt16LE(name.length, 28);
-  const centralAt = local.length + name.length + data.length;
+  return storedZip({ '3D/3dmodel.model': model });
+}
+
+/** A zip of stored (uncompressed) text entries. */
+export function storedZip(entries: Record<string, string>): Buffer {
+  const parts: Buffer[] = [];
+  const centrals: Buffer[] = [];
+  let offset = 0;
+  for (const [entry, text] of Object.entries(entries)) {
+    const name = Buffer.from(entry);
+    const data = Buffer.from(text);
+    const crc = crc32(data);
+    const local = Buffer.alloc(30);
+    local.writeUInt32LE(0x04034b50, 0);
+    local.writeUInt16LE(20, 4);
+    local.writeUInt32LE(crc, 14);
+    local.writeUInt32LE(data.length, 18);
+    local.writeUInt32LE(data.length, 22);
+    local.writeUInt16LE(name.length, 26);
+    const central = Buffer.alloc(46);
+    central.writeUInt32LE(0x02014b50, 0);
+    central.writeUInt16LE(20, 4);
+    central.writeUInt16LE(20, 6);
+    central.writeUInt32LE(crc, 16);
+    central.writeUInt32LE(data.length, 20);
+    central.writeUInt32LE(data.length, 24);
+    central.writeUInt16LE(name.length, 28);
+    central.writeUInt32LE(offset, 42);
+    parts.push(local, name, data);
+    centrals.push(central, name);
+    offset += local.length + name.length + data.length;
+  }
+  const directory = Buffer.concat(centrals);
   const end = Buffer.alloc(22);
   end.writeUInt32LE(0x06054b50, 0);
-  end.writeUInt16LE(1, 8);
-  end.writeUInt16LE(1, 10);
-  end.writeUInt32LE(central.length + name.length, 12);
-  end.writeUInt32LE(centralAt, 16);
-  return Buffer.concat([local, name, data, central, name, end]);
+  end.writeUInt16LE(centrals.length / 2, 8);
+  end.writeUInt16LE(centrals.length / 2, 10);
+  end.writeUInt32LE(directory.length, 12);
+  end.writeUInt32LE(offset, 16);
+  return Buffer.concat([...parts, directory, end]);
+}
+
+/** F-087-T08: an invented sliced plate (.gcode.3mf): plate 1, its G-code and the filaments it was sliced for. */
+export function slicedPlate(materials: string[] = ['TPU'], options: { model?: string; plates?: number } = {}): Buffer {
+  return storedZip({
+    'Metadata/slice_info.config':
+      '<?xml version="1.0" encoding="UTF-8"?><config>' +
+      '<plate><metadata key="index" value="2"/></plate>'.repeat((options.plates ?? 1) - 1) +
+      `<plate><metadata key="index" value="1"/><metadata key="printer_model_id" value="${options.model ?? 'N2S'}"/>` +
+      materials.map((type, i) => `<filament id="${i + 1}" type="${type}" color="#808080" used_g="7.5"/>`).join('') +
+      '</plate></config>',
+    'Metadata/plate_1.gcode': 'G28\nG1 X10 Y10\n',
+  });
 }
