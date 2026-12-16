@@ -4066,6 +4066,22 @@ export class WorkGraphView {
     document.addEventListener('click', onDocClick);
     document.addEventListener('keydown', onDocKeydown);
     effect(() => document.documentElement.classList.toggle('wg-sheet-open', !!this.selectedNode()));
+    // Owner 2026-12-16 ("room"): the open sheet never covers the Workshop; the page (its top bar and graph) sits
+    // beside it, as wide as the sheet is now, its resize too (web/src/styles.css). Bricks keeps that width inside
+    // bx-dialog, so it is measured here.
+    effect((cleanup) => {
+      const sheet = this.panel()?.nativeElement.closest('dialog');
+      if (!sheet || typeof ResizeObserver !== 'function') return;
+      const html = document.documentElement;
+      const observer = new ResizeObserver(() =>
+        html.style.setProperty('--wg-sheet-room', Math.round(sheet.getBoundingClientRect().width) + 'px'),
+      );
+      observer.observe(sheet);
+      cleanup(() => {
+        observer.disconnect();
+        html.style.removeProperty('--wg-sheet-room');
+      });
+    });
     destroy.onDestroy(() => {
       document.removeEventListener('click', onDocClick);
       document.removeEventListener('keydown', onDocKeydown);

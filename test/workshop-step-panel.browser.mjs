@@ -171,6 +171,18 @@ for (const [language, handleName, closeLabel] of /** @type {const} */ ([
             `side sheet full height (${JSON.stringify(geom)})`,
           );
 
+          // Owner 2026-12-16 ("room"): the page sits beside the open sheet: the top bar, the counts and the graph end
+          // left of the sheet's leading edge, so nothing is under it; the room follows the sheet's resize (below).
+          const beside = `(() => {
+          const left = ${sheet}.getBoundingClientRect().left;
+          return ['.dash-head', '[data-testid="wg-bar"]', '[data-testid="wg-counts"]', '.wg-counts > span', '.wg-view']
+            .map((q) => [q, document.querySelector(q)])
+            .filter(([q, el]) => !el || el.getBoundingClientRect().right > left + 0.5)
+            .map(([q, el]) => q + (el ? ' ends at ' + Math.round(el.getBoundingClientRect().right) : ' missing') + ', sheet at ' + Math.round(left));
+        })()`;
+          await until(`${beside}.length === 0`, 5000).catch(() => undefined);
+          assert.deepEqual(await evaluate(beside), [], 'the page sits beside the open sheet');
+
           // Close button is an X icon at the top right of the header, never wrapping onto a second line.
           const closeInfo = await evaluate(`(() => {
           const btn = document.querySelector('[data-testid="wg-panel-close"]');
@@ -231,6 +243,8 @@ for (const [language, handleName, closeLabel] of /** @type {const} */ ([
             clickCount: 1,
           });
           await until(`${width} >= ${keyed + 100}`, 5000);
+          await until(`${beside}.length === 0`, 5000).catch(() => undefined);
+          assert.deepEqual(await evaluate(beside), [], 'the page stays beside the widened sheet');
           assert.equal(
             await evaluate(`${panel}.scrollWidth <= ${panel}.clientWidth`),
             true,
@@ -280,6 +294,11 @@ for (const [language, handleName, closeLabel] of /** @type {const} */ ([
             mobile: true,
           });
           await until(`${width} === 390 && ${height} === 844`, 10000);
+          assert.equal(
+            await evaluate(`getComputedStyle(document.querySelector('nerv-dashboard')).marginRight`),
+            '0px',
+            'below 480 px the sheet is full screen and the page keeps its width',
+          );
           assert.equal(
             await evaluate(`${panel}.scrollWidth <= ${panel}.clientWidth`),
             true,
