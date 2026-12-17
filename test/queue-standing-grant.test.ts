@@ -505,6 +505,31 @@ describe(
       assert.equal(told(), 0, 'nothing more to tell the owner');
     });
 
+    it('review 3: a Stop from another connection between the resume check and its approval pushes nothing', async () => {
+      const h = setup();
+      const { restarted, opened, told } = await crashBeforePush(h);
+      const other = new DatabaseSync(h.dbPath);
+      const otherQueues = new QueueStore(other);
+      const grants = restarted.queues().grants;
+      const live = grants.standingLive.bind(grants);
+      let stopped = false;
+      grants.standingLive = ((...args: Parameters<typeof live>) => {
+        const out = live(...args);
+        // The owner's Stop commits right after the first check, before the resume's transaction.
+        if (!stopped) {
+          otherQueues.setControl(1, 'stopped');
+          stopped = true;
+        }
+        return out;
+      }) as typeof grants.standingLive;
+      restarted.resumeGrantPushes();
+      grants.standingLive = live;
+      other.close();
+      assert.equal(stopped, true);
+      assert.equal(opened.length, 0, 'no push under a grant the Stop ended');
+      assert.equal(told(), 1, 'the owner is told once');
+    });
+
     it('review 3: a crashed covered push whose queue grant ended is told once and can get a card again', async () => {
       const h = setup();
       const { restarted, opened, push, told } = await crashBeforePush(h, true);
