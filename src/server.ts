@@ -965,6 +965,14 @@ export function makeServer(
         else if (req.method === 'POST' && what === 'confirm' && store.queueConfirm)
           reply(200, { batch: await store.queueConfirm(queue) });
         else reply(405, { error: 'Method not allowed.' });
+      } else if (req.method === 'GET' && path === '/api/queues/health') {
+        // B-441-T01: each queue's health: idle after 10 minutes on with a batch and no job, with its cause and action.
+        if (url.search) throw new Error('Unknown queue health query.');
+        if (!store.queueHealth) {
+          reply(404, { error: 'Queue health unavailable.' });
+          return;
+        }
+        reply(200, { queues: store.queueHealth() });
       } else if (req.method === 'GET' && path === '/api/queues') {
         // F-164-T12: each queue's closed batch and its next step, a preview.
         if ([...url.searchParams.keys()].some((k) => k !== 'count')) throw new Error('Unknown queues query.');
