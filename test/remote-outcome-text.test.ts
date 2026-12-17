@@ -16,6 +16,22 @@ test('B-094: a refusal whose reason already ends a sentence gets one full stop',
   );
 });
 
+test('F-121-T08: an action that failed after the owner approved its card names its error, not a refusal', () => {
+  // The shape a worker job finishes with when the approved action failed (store-sorties decide).
+  assert.equal(
+    remoteOutcomeText('Tabgha', 'printer.start', {
+      outcome: 'reject',
+      decision: 'approve',
+      error: 'The file was not sliced for the A1: nothing was sent.',
+    }),
+    'Tabgha could not run printer.start: The file was not sliced for the A1: nothing was sent.',
+  );
+  assert.equal(
+    remoteOutcomeText('Tabgha', 'printer.start', { outcome: 'reject', decision: 'reject' }),
+    'Tabgha refused printer.start: its gate said no.',
+  );
+});
+
 test('B-094: a reply after kaji.run carries the results already recorded, and keeps its words when none arrived', async () => {
   const { withRemoteResults } = await import('../src/runtime-api.ts');
   assert.equal(withRemoteResults('Sent to Tabgha; the result follows.', []), 'Sent to Tabgha; the result follows.');

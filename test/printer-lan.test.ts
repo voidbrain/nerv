@@ -321,6 +321,22 @@ describe('F-087-T08: printer.start over the LAN', () => {
   it('reads the material a plate was sliced for', () => {
     assert.equal(slicedPlateMaterial(slicedPlate(['tpu'])), 'TPU');
   });
+
+  it("F-121-T08: a CLI slice with no printer_model_id is the A1's when its printer_model is Bambu Lab A1, nothing weaker", () => {
+    assert.equal(slicedPlateMaterial(slicedPlate(['TPU'], { model: '', printerModel: 'Bambu Lab A1' })), 'TPU');
+    for (const printerModel of ['Bambu Lab A1 mini', 'Bambu Lab P1S', ''])
+      assert.throws(
+        () => slicedPlateMaterial(slicedPlate(['TPU'], { model: '', printerModel })),
+        /not sliced for the A1/,
+        printerModel,
+      );
+    assert.throws(() => slicedPlateMaterial(slicedPlate(['TPU'], { model: '' })), /not sliced for the A1/);
+    // A non-empty id still decides alone.
+    assert.throws(
+      () => slicedPlateMaterial(slicedPlate(['TPU'], { model: 'C12', printerModel: 'Bambu Lab A1' })),
+      /not sliced for the A1/,
+    );
+  });
 });
 
 describe('F-087-T08: printer.start through the gate', () => {
