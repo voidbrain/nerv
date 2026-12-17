@@ -374,6 +374,7 @@
         "test/health-diagnostics.browser.mjs",
         "test/reminders-inbox.browser.mjs",
         "test/workshop-river-panels.browser.mjs",
+        "test/workshop-river-unbatched.browser.mjs",
         "test/workshop-mock.browser.mjs",
         "test/timeline-step-cards.browser.mjs"
       ],

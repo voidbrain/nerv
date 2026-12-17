@@ -41,7 +41,7 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 <!-- recap:end -->
 
 <!-- totals:start -->
-**Remaining effort:** 778.25 h agent + 29.75 h owner across 543 open steps of 110 features and 93 other records. 178.5 h of actual effort recorded on 156 steps. Generated from the task files.
+**Remaining effort:** 778.75 h agent + 29.75 h owner across 544 open steps of 110 features and 93 other records. 178.5 h of actual effort recorded on 156 steps. Generated from the task files.
 <!-- totals:end -->
 
 ## Work items
@@ -1417,7 +1417,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
 |---|---|---|---|---|---|:---:|:---:|:---:|
-| 🔴 Open | 🔺 P1 | 🔴 Large | 6.5 h | — | — | 🤖 | — | — |
+| 🔴 Open | 🔺 P1 | 🔴 Large | 7 h | — | — | 🤖 | — | — |
 
 💻 **→** Next: B-435-T01 — Freeze only steps that can run now (Implemented; verification pending).
 
@@ -1433,9 +1433,10 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 |---|---|---|---|---|---|---|---|
 | 🟡 Medium | <a id="b-435-t01"></a>B-435-T01 — Freeze only steps that can run now | — | 0 h | 2 h | Implemented; verification pending | workshop-and-planning | [PR #1871](https://github.com/voidbrain/nerv/pull/1871) recorded; [PR #1872](https://github.com/voidbrain/nerv/pull/1872) fix |
 | 🟡 Medium | <a id="b-435-t02"></a>B-435-T02 — The river shows the queue's own batch number, Running only while a job runs, and each tick's own hover | — | 0 h | 2 h | Implemented; verification pending | workshop-and-planning | [PR #1871](https://github.com/voidbrain/nerv/pull/1871) recorded; [PR #1878](https://github.com/voidbrain/nerv/pull/1878) recorded |
-| 🟢 Small | <a id="b-435-t03"></a>B-435-T03 — Not in a batch yet: a collapsed day hides its rows, and the time column shows its whole label | — | 0 h | 1 h | Planned | workshop-and-planning | [PR #1871](https://github.com/voidbrain/nerv/pull/1871) recorded |
+| 🟢 Small | <a id="b-435-t03"></a>B-435-T03 — Not in a batch yet: a collapsed day hides its rows, and the time column shows its whole label | — | 0 h | 1 h | Implemented; verification pending | workshop-and-planning | [PR #1871](https://github.com/voidbrain/nerv/pull/1871) recorded; [PR #1879](https://github.com/voidbrain/nerv/pull/1879) recorded |
 | 🟡 Medium | <a id="b-435-t04"></a>B-435-T04 — A stuck queue sends the owner an information card saying why | — | 0 h | 1.5 h | Planned | workshop-and-planning | [PR #1872](https://github.com/voidbrain/nerv/pull/1872) recorded |
-| 🔴 Large | **Total** | — | 0 h (0 of 4 steps recorded) | 6.5 h | 0 of 4 completed | | |
+| 🟢 Small | <a id="b-435-t05"></a>B-435-T05 — Drop the River's pool workarounds once Bricks B-076 is released | — | 0 h | 0.5 h | Planned | workshop-and-planning | — |
+| 🔴 Large | **Total** | — | 0 h (0 of 5 steps recorded) | 7 h | 0 of 5 completed | | |
 
 <details>
 <summary>Next action, estimates and evidence</summary>
@@ -1444,7 +1445,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | Steps: B-435-T01: [PR #1871](https://github.com/voidbrain/nerv/pull/1871) recorded; [PR #1872](https://github.com/voidbrain/nerv/pull/1872) fix · B-435-T02: [PR #1871](https://github.com/voidbrain/nerv/pull/1871) recorded; [PR #1878](https://github.com/voidbrain/nerv/pull/1878) recorded · B-435-T03: [PR #1871](https://github.com/voidbrain/nerv/pull/1871) recorded · B-435-T04: [PR #1872](https://github.com/voidbrain/nerv/pull/1872) recorded. — |
+| PR / evidence | Steps: B-435-T01: [PR #1871](https://github.com/voidbrain/nerv/pull/1871) recorded; [PR #1872](https://github.com/voidbrain/nerv/pull/1872) fix · B-435-T02: [PR #1871](https://github.com/voidbrain/nerv/pull/1871) recorded; [PR #1878](https://github.com/voidbrain/nerv/pull/1878) recorded · B-435-T03: [PR #1871](https://github.com/voidbrain/nerv/pull/1871) recorded; [PR #1879](https://github.com/voidbrain/nerv/pull/1879) recorded · B-435-T04: [PR #1872](https://github.com/voidbrain/nerv/pull/1872) recorded. — |
 | Components | — |
 | Decisions | — |
 | Opened | 2026-12-17 |
