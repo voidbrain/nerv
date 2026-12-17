@@ -6,7 +6,7 @@
   "goal": "Fix by itself what NERV can fix, each fix logged",
   "status": "planned",
   "acceptance": [
-    "On idle: an interrupted or finished batch gets its next batch frozen and its card sent; a self-update left uncertain with no job running is recovered (stop, release with evidence, start at the same revision); a job that ended without progress gets its step marked from its PR (B-437); a repository over its open-PR limit gets a lander for its green PRs and the failing ones named; a known flaky check is re-run once; low disk runs the sweep (B-440). Each action is one line in the queue's log and the message; failing test first per fix."
+    "On idle: an interrupted or finished batch gets its next batch frozen and its card sent; a self-update left uncertain is never released by NERV (F-005: the release is the owner's confirmed step, a safeguard) but is said within minutes with the copy-paste recovery and its cause (B-364); a job that ended without progress gets its step marked from its PR (B-437); a repository over its open-PR limit gets a lander for its green PRs and the failing ones named; a known flaky check is re-run once; low disk runs the sweep (B-440). Each action is one line in the queue's log and the message; failing test first per fix."
   ],
   "dependsOn": [],
   "resources": [
