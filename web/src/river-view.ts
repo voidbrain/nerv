@@ -32,6 +32,7 @@ import {
   type RiverWhatIfView,
 } from '@voidbrain/bricks/components';
 import {
+  openMilestones,
   riverBlocks,
   riverCarries,
   riverFind,
@@ -40,7 +41,6 @@ import {
   riverPool,
   riverTimes,
   shownSteps,
-  openMilestones,
   type CarryBatch,
   type KeptStep,
   type PastBatchInput,

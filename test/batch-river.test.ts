@@ -4,10 +4,10 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   MILESTONE_FEATURE_STEPS,
-  openMilestones,
   riverBlocks,
   riverCarries,
   riverFind,
+  openMilestones,
   riverPast,
   riverPlan,
   riverPool,
@@ -576,6 +576,22 @@ test('B-351: the pool groups by the zoom level, from days to one group', () => {
   );
 });
 
+// B-435-T03 (seen 2026-12-16 on NERV-01): a collapsed day of the unbatched list still drew its milestone rows.
+test("B-435-T03: the pool draws only an open group's milestones at Day and Week; wider zooms keep them all", () => {
+  const groups = [
+    { id: 'today', folded: false },
+    { id: 'next-week', folded: true },
+  ];
+  const ms = [
+    { id: 'a', group: 'today' },
+    { id: 'b', group: 'next-week' },
+  ];
+  const ids = (list: { id: string }[]) => list.map((m) => m.id);
+  assert.deepEqual(ids(openMilestones(ms, groups, null, 'day')), ['a']);
+  assert.deepEqual(ids(openMilestones(ms, groups, ['next-week'], 'week')), ['b']);
+  assert.deepEqual(ids(openMilestones(ms, groups, [], 'month')), ['a', 'b']);
+});
+
 // B-368-T01 (owner 2026-12-13, "i think i still dont see situation real time"): a store batch whose steps are all
 // done or skipped is finished, even before its sweep: it stays where it ran (the sweep is still to write) but reads
 // Finished, never Running; a step still open in the store (B-334) keeps it running.
@@ -754,20 +770,4 @@ test('F-185-T19: a skipped step links to the next batch of its queue that took i
     'q1-p6': { 'alpha:S02': { to: 'q1-p7' } },
     'q1-p7': { 'alpha:S02': { from: { batch: 'q1-p6', reason: 'waits on a design' } } },
   });
-});
-
-// B-435-T03 (seen 2026-12-16 on NERV-01): a collapsed day of the unbatched list still drew its milestone rows.
-test("B-435-T03: the pool draws only an open group's milestones at Day and Week; wider zooms keep them all", () => {
-  const groups = [
-    { id: 'today', folded: false },
-    { id: 'next-week', folded: true },
-  ];
-  const ms = [
-    { id: 'a', group: 'today' },
-    { id: 'b', group: 'next-week' },
-  ];
-  const ids = (list: { id: string }[]) => list.map((m) => m.id);
-  assert.deepEqual(ids(openMilestones(ms, groups, null, 'day')), ['a']);
-  assert.deepEqual(ids(openMilestones(ms, groups, ['next-week'], 'week')), ['b']);
-  assert.deepEqual(ids(openMilestones(ms, groups, [], 'month')), ['a', 'b']);
 });
