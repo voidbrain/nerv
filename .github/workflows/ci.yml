@@ -369,13 +369,13 @@ jobs:
       # B-198: two test files at a time on the Windows runner, not three: with three, process-spawning tests starved
       # each other and a different timing-sensitive test failed on most runs. Same files, same assertions.
       # B-444-T01: the test:windows-ci script with its shard flag before the file globs (after them node reads it as a
-      # file pattern; NODE_OPTIONS would shard the node --test runs that tests start themselves). Limit: about 1.5x
-      # the slowest shard's measured time.
+      # file pattern; NODE_OPTIONS would shard the node --test runs that tests start themselves). It runs in cmd.exe,
+      # as npm run does: under Git Bash, GNU tar comes first on PATH and cannot open C:\ paths. Limit: about 1.5x the
+      # slowest shard's measured time.
       - name: npm run test:windows-ci, shard ${{ matrix.shard }} of 3
         if: needs.plan.outputs.full == 'true'
-        shell: bash
-        run: eval "$(node -p "require('./package.json').scripts['test:windows-ci'].replace('node --test ', 'node --test --test-shard=${{ matrix.shard }}/3 ')")"
-        timeout-minutes: 15
+        run: node -e "const s = require('./package.json').scripts['test:windows-ci'].replace('node --test ', 'node --test --test-shard=${{ matrix.shard }}/3 '); process.exit(require('node:child_process').spawnSync(s, { shell: true, stdio: 'inherit' }).status ?? 1)"
+        timeout-minutes: 16
       # B-118: the slowest files, and any file that started but never finished (the one a stopped run hung in).
       - name: Test file timings
         if: always() && needs.plan.outputs.full == 'true'
