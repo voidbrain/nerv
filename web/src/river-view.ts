@@ -365,7 +365,7 @@ function storedFlag(key: string): boolean {
           >
             {{ runLine() }}
           </button>
-          <!-- F-238-T02: a batch whose steps are done says so apart from where its PRs stand, and links their train. -->
+          <!-- A batch whose steps are done says so apart from where its PRs stand, and links their train. -->
           @if (pickedLanding(); as l) {
             <div class="rv-landing" data-testid="rv-landing">
               <p>{{ t().rvStepsFinished }}</p>
@@ -661,7 +661,7 @@ function storedFlag(key: string): boolean {
       text-overflow: ellipsis;
       text-align: start;
     }
-    /* F-238-T02: the finished steps over where their PRs stand, each line whole (it wraps), the train a link. */
+    /* The finished steps over where their PRs stand, each line whole (it wraps), the train a link. */
     .rv-landing {
       flex: none;
       padding: var(--bx-space-2) var(--bx-space-3);
