@@ -149,6 +149,7 @@
     {
       "id": "browser-workshop-a",
       "files": [
+        "test/workshop-river-queue-lanes.browser.mjs",
         "test/workshop-waits-until.browser.mjs",
         "test/workshop-turn-from.browser.mjs",
         "test/workshop-done-area.browser.mjs",

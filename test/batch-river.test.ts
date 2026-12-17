@@ -3,6 +3,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  laneStatus,
+  laneRuns,
+  servedLanes,
+  waitReason,
+  tickState,
   MILESTONE_FEATURE_STEPS,
   riverBlocks,
   riverCarries,
@@ -770,4 +775,164 @@ test('F-185-T19: a skipped step links to the next batch of its queue that took i
     'q1-p6': { 'alpha:S02': { to: 'q1-p7' } },
     'q1-p7': { 'alpha:S02': { from: { batch: 'q1-p6', reason: 'waits on a design' } } },
   });
+});
+
+// B-435-T02 (seen 2026-12-16 on NERV-01): the river named queue 2's batch 18 "B·1" and drew it Running after its queue
+// closed it, its skipped steps as open ticks, a done step as next and a skipped one on the next-step line.
+test("B-435-T02: a batch shows its queue's own number; a closed batch leaves its lane and hands on its skipped steps", () => {
+  const nodes = Array.from({ length: 30 }, (_, i) => node('S' + String(i).padStart(2, '0'), { placement: i }));
+  const id = (i: number) => nodes[i]!.id;
+  const current = new Map([
+    [
+      1,
+      [
+        { step: id(0), state: 'done' },
+        { step: id(1), state: 'skipped', note: 'needs a part' },
+        { step: id(2), state: 'open' },
+      ],
+    ],
+  ]);
+  const closed = new Map([
+    [
+      2,
+      {
+        steps: [
+          { step: id(10), state: 'done' },
+          { step: id(11), state: 'skipped', note: 'later' },
+          { step: id(12), state: 'skipped', note: 'again' },
+        ],
+        // Batch 17 skipped S12 (skipped again in 18) and S04 (not skipped in 18).
+        before: [id(12), id(4)],
+      },
+    ],
+  ]);
+  const numbers = new Map([
+    [1, 22],
+    [2, 18],
+  ]);
+  const plan = riverPlan(nodes, { queues: 2, current, closed, numbers, rounds: 2 });
+  assert.deepEqual(
+    plan.map((b) => [b.id, b.number, b.zone]),
+    [
+      ['q1-b1', 22, 'running'],
+      ['q2-b1', 19, 'queued'],
+      ['q1-b2', 23, 'queued'],
+      ['q2-b2', 20, 'queued'],
+    ],
+  );
+  const [a, b] = plan;
+  // The store's skipped step is skipped with its reason; the done one is never next; the open one is.
+  assert.deepEqual(
+    a!.steps.map((s) => [s.id.split(':')[1], s.done, s.skipped, s.reason, s.next]),
+    [
+      ['S00', true, false, null, false],
+      ['S01', false, true, 'needs a part', false],
+      ['S02', false, false, null, true],
+    ],
+  );
+  // Queue 2's next batch takes its skipped step first (not the one skipped twice), never its done step.
+  // Re-review of #1878: as QueueStore.next, queue 2's own freeze takes S04, which its batch before skipped but its
+  // last batch did not.
+  assert.deepEqual(steps(b!).slice(0, 3), ['S11', 'S03', 'S04']);
+  // Review of #1878: as QueueStore.next, the step skipped twice is held for the next freeze only; the done one for good.
+  assert.ok(!plan.some((x) => steps(x).includes('S10')));
+  assert.ok(!plan.filter((x) => x.round === 1).some((x) => steps(x).includes('S12')));
+  // Re-review of #1878: queue 2's batch 18 is the batch before its next one, so its skips stay held from queue 1's
+  // round 2 too; only queue 2's own freeze after that may take S12.
+  assert.ok(steps(plan.find((x) => x.id === 'q2-b2')!).includes('S12'));
+  assert.ok(!steps(plan.find((x) => x.id === 'q1-b2')!).includes('S12'));
+  // B-435-T01: a skipped step whose prerequisite is not done is not carried; a stopped queue's skips are free.
+  const waits = nodes.map((n, i) => (i === 11 ? { ...n, dependsOn: [id(29)] } : n));
+  assert.deepEqual(steps(riverPlan(waits, { queues: 2, current, closed, numbers, rounds: 1 })[1]!).slice(0, 1), [
+    'S03',
+  ]);
+  const controls = [{ queue: 2, control: 'stopped' as const }];
+  const free = riverPlan(nodes, { queues: 2, current, closed, numbers, rounds: 2, controls });
+  assert.ok(!free.some((x) => x.queue === 2));
+  assert.ok(steps(free[1]!).includes('S11'), 'queue 1 may take the stopped queue 2 skip');
+  assert.ok(!steps(free[1]!).includes('S10'), 'a done step is never work again');
+  // Times leave the skipped step out of its batch: the open one starts now (the skipped one waits in the next batch).
+  const times = riverTimes(plan, new Map(), 0);
+  assert.equal(times.steps.get(id(2))?.start, 0);
+});
+
+test('B-435-T02: a store batch is Running only while a job runs one of its steps', () => {
+  assert.equal(laneStatus('running', true), 'running');
+  assert.equal(laneStatus('running', false), 'waiting');
+  assert.equal(laneStatus('done', false), 'done');
+  assert.equal(laneStatus('waiting', true), 'waiting');
+  // A tick: done, skipped, running (its job), else to do.
+  const step = { id: 'a:S1', done: false, skipped: false };
+  assert.equal(tickState({ ...step, done: true }, 'a:S1'), 'done');
+  assert.equal(tickState({ ...step, skipped: true }, 'a:S1'), 'skipped');
+  assert.equal(tickState(step, 'a:S1'), 'running');
+  assert.equal(tickState(step, undefined), 'todo');
+});
+
+// Review of #1878: which served batches are closed, what the river knows of the batch before a closed one, whether a
+// store batch runs and why it waits: plain functions, not the component's.
+test('B-435-T02: a served batch whose sweep is not open is closed; its batch before is read from what is served', () => {
+  const served = [
+    {
+      queue: 1,
+      batch: 7,
+      frozen: '2030-01-01T00:00:00Z',
+      closing: { sweep: 'open', updated: null },
+      carried: [],
+      steps: [{ step: 'a:S1', state: 'open', pr: null }],
+    },
+    {
+      queue: 2,
+      batch: 18,
+      frozen: '2030-01-01T00:00:00Z',
+      closing: { sweep: 'done', updated: '2030-01-02T00:00:00Z' },
+      // S5 was skipped in batch 17 and taken again; batch 17 ended over a day ago, so it is not in the past.
+      carried: [{ step: 'a:S5', from: 17, reason: 'later' }],
+      steps: [
+        { step: 'a:S4', state: 'done', pr: 3 },
+        { step: 'a:S5', state: 'skipped', pr: null },
+      ],
+    },
+    { queue: 3, batch: 2, frozen: '2030-01-01T00:00:00Z', closing: null, carried: [], steps: [] },
+  ];
+  const past = [
+    { queue: 3, batch: 1, ended: '2030-01-01T00:00:00Z', steps: [{ step: 'a:S9', state: 'skipped', pr: null }] },
+  ];
+  const lanes = servedLanes(served, past);
+  assert.deepEqual(
+    lanes.open.map((b) => b.queue),
+    [1, 3],
+  );
+  assert.deepEqual(
+    [...lanes.numbers],
+    [
+      [1, 7],
+      [2, 18],
+      [3, 2],
+    ],
+  );
+  assert.deepEqual(lanes.past, [{ queue: 2, batch: 18, ended: '2030-01-02T00:00:00Z', steps: served[1]!.steps }]);
+  assert.deepEqual([...lanes.closed], [[2, { steps: served[1]!.steps, before: ['a:S5'] }]]);
+  // A closed batch whose batch before ended in the last day reads its skips from the past too.
+  const closed3 = servedLanes([{ ...served[2]!, closing: { sweep: 'skipped', updated: null } }], past).closed.get(3);
+  assert.deepEqual(closed3?.before, ['a:S9']);
+});
+
+test('B-435-T02: a store batch runs while its job, claim or agent runs, between steps too; else it says why it waits', () => {
+  const steps = ['a:S1', 'a:S2'];
+  const running = { repoId: 'a', stepId: 'S1', state: 'running' as const };
+  assert.equal(laneRuns(steps, { active: 'a:S2', agent: null, jobs: [] }), true);
+  // The agent marked S1 done and has not started S2: it has not ended, so the batch runs.
+  assert.equal(laneRuns(steps, { active: undefined, agent: { ended: null }, jobs: [] }), true);
+  assert.equal(laneRuns(steps, { active: undefined, agent: { ended: '2030-01-01T00:00:00Z' }, jobs: [] }), false);
+  assert.equal(laneRuns(steps, { active: undefined, agent: null, jobs: [running] }), true);
+  assert.equal(laneRuns(steps, { active: undefined, agent: null, jobs: [{ ...running, state: 'completed' }] }), false);
+  const store = { zone: 'running' as const, status: 'running' as const };
+  assert.equal(waitReason(store, true, { paused: false, prWait: false }), null);
+  assert.equal(waitReason(store, false, { paused: false, prWait: false }), 'no-job');
+  assert.equal(waitReason(store, false, { paused: true, prWait: false }), 'paused');
+  // The PR wait is said already by its own words.
+  assert.equal(waitReason(store, false, { paused: false, prWait: true }), null);
+  assert.equal(waitReason({ ...store, status: 'done' }, false, { paused: false, prWait: false }), null);
+  assert.equal(waitReason({ zone: 'queued', status: 'waiting' }, false, { paused: false, prWait: false }), null);
 });

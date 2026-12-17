@@ -41,7 +41,13 @@ import {
   riverPool,
   riverTimes,
   shownSteps,
+  laneStatus,
+  laneRuns,
+  servedLanes,
+  waitReason,
+  tickState,
   type CarryBatch,
+  type ClosedLane,
   type KeptStep,
   type PastBatchInput,
   type RiverStepTime,
@@ -666,6 +672,12 @@ export class RiverView {
   private readonly storeBatches = signal<readonly CarryBatch[]>([]);
   /** F-181-T31: the store's batches before each queue's latest that ended in the last day. */
   private readonly pastKept = signal<readonly PastBatchInput[]>([]);
+  /** B-435-T02: each queue's latest store batch once its sweep closed it: drawn in the past, never on its lane. */
+  private readonly closedKept = signal<readonly PastBatchInput[]>([]);
+  /** B-435-T02: each queue's closed latest store batch, as the river plans from it. */
+  private readonly closedLanes = signal<ReadonlyMap<number, ClosedLane>>(new Map());
+  /** B-435-T02: each queue's latest store batch number, open or closed. */
+  private readonly numbers = signal<ReadonlyMap<number, number>>(new Map());
   /** B-330: each store batch's frozen time (ms), by queue. */
   private readonly frozenAt = signal<ReadonlyMap<number, number>>(new Map());
   /** F-185-T07: each store batch's note and its steps' briefs from the freeze, by queue and by step. */
@@ -804,7 +816,7 @@ export class RiverView {
     void this.session
       .request('live-index/queue-batches')
       .then((r) => {
-        const batches =
+        const served =
           (
             r as {
               batches?: {
@@ -813,11 +825,20 @@ export class RiverView {
                 frozen: string;
                 note?: string;
                 prWait?: PrWait | null;
-                steps: (KeptStep & { brief?: string; note?: string | null })[];
+                steps: (KeptStep & { brief?: string; pr: number | null })[];
                 agent?: QueueAgent | null;
+                closing?: { sweep: string; updated: string | null } | null;
+                carried?: { step: string; from: number }[];
               }[];
             }
           ).batches ?? [];
+        const past = (r as { past?: PastBatchInput[] }).past ?? [];
+        // B-435-T02: each queue's batch number; a batch its sweep closed leaves its lane for the past.
+        const lanes = servedLanes(served, past);
+        const batches = lanes.open;
+        this.numbers.set(lanes.numbers);
+        this.closedKept.set(lanes.past);
+        this.closedLanes.set(lanes.closed);
         this.prWaits.set(new Map(batches.flatMap((b) => (b.prWait ? [[b.queue, b.prWait] as const] : []))));
         this.batchNotes.set(new Map(batches.flatMap((b) => (b.note ? [[b.queue, b.note] as const] : []))));
         this.briefs.set(
@@ -825,11 +846,16 @@ export class RiverView {
         );
         this.kept.set(new Map(batches.map((b) => [b.queue, b.steps])));
         this.storeBatches.set(
-          batches.map((b) => ({ id: `q${b.queue}-b1`, queue: b.queue, batch: b.batch, steps: b.steps })),
+          served.map((b) => ({
+            id: batches.includes(b) ? `q${b.queue}-b1` : `q${b.queue}-p${b.batch}`,
+            queue: b.queue,
+            batch: b.batch,
+            steps: b.steps,
+          })),
         );
         this.frozenAt.set(new Map(batches.map((b) => [b.queue, Date.parse(b.frozen)])));
         this.agents.set(new Map(batches.flatMap((b) => (b.agent ? [[b.queue, b.agent] as const] : []))));
-        this.pastKept.set((r as { past?: PastBatchInput[] }).past ?? []);
+        this.pastKept.set(past);
       })
       .catch(() => {
         /* not read: every queue's batch is frozen from the order, as before */
@@ -915,6 +941,13 @@ export class RiverView {
         queuesOne: t.rvRunQueuesOne,
       },
       (at) => nearWhen(at, this.now, lang),
+      // B-435-T02: a stopped queue is not one in parallel.
+      new Set(
+        this.store
+          .controls()
+          .filter((c) => c.control === 'stopped')
+          .map((c) => c.queue),
+      ),
     );
   });
   /** F-181-T32: the Run summary opens the Run panel in place of the batch panel (full screen on a phone). */
@@ -982,6 +1015,8 @@ export class RiverView {
       starts: new Map(fc.items.map((i) => [i.id, i.start])),
       current: this.kept(),
       frozen: this.frozenAt(),
+      numbers: this.numbers(),
+      closed: this.closedLanes(),
     });
   }
   /** F-164-T05: what runs on each step, from evidence only. */
@@ -1010,6 +1045,22 @@ export class RiverView {
           const s = said ?? b.steps.find((x) => !x.done && (working.get(x.id)?.source ?? 'pr') !== 'pr');
           return s ? [[b.id, s.id] as const] : [];
         }),
+    );
+  });
+  /** Review of #1878: the store batches that run now (laneRuns): a step run, its agent not ended, or a NERV job. */
+  private readonly runs = computed(() => {
+    const active = this.activeStep();
+    return new Set(
+      this.plan()
+        .filter(
+          (b) =>
+            b.zone === 'running' &&
+            laneRuns(
+              b.steps.map((x) => x.id),
+              { active: active.get(b.id), agent: this.agents().get(b.queue), jobs: this.jobs() },
+            ),
+        )
+        .map((b) => b.id),
     );
   });
   private readonly areas = computed(() => areaOrder(this.nodes()));
@@ -1089,7 +1140,7 @@ export class RiverView {
     return out;
   });
   protected label(b: RiverPlanBatch): string {
-    return `${queueLetter(b.queue)}·${b.round}`;
+    return `${queueLetter(b.queue)}·${b.number}`;
   }
   private clock(at: number): string {
     return formatDate(new Date(at).toISOString(), this.language()).time;
@@ -1121,7 +1172,13 @@ export class RiverView {
     const repos = this.repos();
     if (b.zone === 'running') {
       const now = this.activeStep().get(b.id);
-      const open = b.steps.filter((s) => !s.done && s.id !== now);
+      const open = b.steps.filter((s) => !s.done && !s.skipped && s.id !== now);
+      // B-435-T02: a store batch with open work and no job on it says why it waits.
+      const reason = waitReason(b, this.runs().has(b.id), {
+        paused: this.store.controls().some((c) => c.queue === b.queue && c.control === 'paused'),
+        prWait: this.prWaits().has(b.queue),
+      });
+      const why = reason === 'paused' ? t.rvQueuePaused : reason === 'no-job' ? t.rvNoJob : null;
       const next = open[0];
       const at = next ? (times.get(next.id)?.start ?? this.forecastById().get(next.id)?.start) : undefined;
       const parts = [
@@ -1129,6 +1186,7 @@ export class RiverView {
         ...(this.prWaits().has(b.queue) ? [this.prWaitWords(this.prWaits().get(b.queue)!)] : []),
         // F-185-T07: the freeze's batch note, which the queue file used to hold.
         ...(this.batchNotes().has(b.queue) ? [this.batchNotes().get(b.queue)!] : []),
+        ...(why ? [why] : []),
         ...(now ? [t.rvRunStepNow.replace('{step}', refName(repos, now))] : []),
         ...(next && at !== undefined && at !== null
           ? [t.rvNoteNext.replace('{step}', refName(repos, next.id)).replace('{time}', this.clock(at))]
@@ -1150,7 +1208,9 @@ export class RiverView {
    * F-181-T31: the store's finished batches in the past, each under the landed train that carried its PRs (🧱 Bricks
    * RiverBatch train), labelled with its store number ("A·12"), one tick per step; one in no train stays in the past.
    */
-  private readonly pastList = computed(() => riverPast(this.pastKept(), this.landing(), this.lanes()));
+  private readonly pastList = computed(() =>
+    riverPast([...this.pastKept(), ...this.closedKept()], this.landing(), this.lanes()),
+  );
   /**
    * F-185-T19: the links between a skipped step and the next batch of its queue that took it, among the past and
    * running batches the River draws (🧱 Bricks:F-033-T14).
@@ -1188,10 +1248,12 @@ export class RiverView {
         ]),
     );
   });
-  /** F-185-T19: a carry link's batch as the band labels it: a past batch by its store number, a running one by its round. */
+  /** F-185-T19: a carry link's batch as the band labels it; B-435-T02: by its store number, a running one's too. */
   private carryLabel(id: string): string {
-    const m = /^q(\d+)-([pb])(\d+)$/.exec(id);
-    return m ? `${queueLetter(Number(m[1]))}·${m[3]}` : id;
+    const b = this.plan().find((x) => x.id === id);
+    if (b) return this.label(b);
+    const m = /^q(\d+)-p(\d+)$/.exec(id);
+    return m ? `${queueLetter(Number(m[1]))}·${m[2]}` : id;
   }
   /** F-185-T19: a carried step's link or skipped step's link selects the other batch and brings it into view. */
   protected goToBatch(id: string): void {
@@ -1276,13 +1338,14 @@ export class RiverView {
         done: b.done,
         total: b.steps.length,
         hoursLeft: b.hoursLeft,
-        status: b.status,
+        status: laneStatus(b.status, this.runs().has(b.id)),
         steps: folded
           ? b.steps.map((s) => ({
               id: refName(repos, s.id),
               area: workGraphAreaStyle(s.area, this.areas()),
               waiting: s.waiting,
-              state: s.done ? ('done' as const) : active.get(b.id) === s.id ? ('running' as const) : ('todo' as const),
+              state: tickState(s, active.get(b.id)),
+              ...(s.reason ? { reason: s.reason } : {}),
               owner: s.owner,
               waitsOnOwner: !s.owner && s.waitsOnOwner,
               ...(from(s.id)
@@ -1308,6 +1371,8 @@ export class RiverView {
                 // bx-batch-band edges a card in its step's category style: the area's colour.
                 category: area,
                 waiting: s.waiting,
+                // B-435-T02: a skipped step is counted skipped ("1 done, 3 skipped of 5"); no icon on a stacked band.
+                ...(s.skipped ? { state: 'skipped' as const } : {}),
                 card: {
                   id: refName(repos, s.id),
                   title: s.title,
@@ -1318,23 +1383,27 @@ export class RiverView {
                   meta: [
                     ...(face ? [face] : kind ? [kinds[kind].toLocaleLowerCase(this.language())] : []),
                     // F-185-T19: a carried step's card says from where and why it was skipped there.
+                    // B-435-T02: "skipped in A·1: why".
                     ...(from(s.id)
                       ? [
-                          t.rvCarriedFrom.replace('{batch}', this.carryLabel(from(s.id)!.batch)),
-                          ...(from(s.id)!.reason ? [t.rvCarriedWhy.replace('{reason}', from(s.id)!.reason!)] : []),
+                          t.rvCarriedFrom.replace('{batch}', this.carryLabel(from(s.id)!.batch)) +
+                            (from(s.id)!.reason ? `: ${from(s.id)!.reason}` : ''),
                         ]
                       : []),
-                    // F-166-T37: a done card says done in place of its waits, hours and finish, as the group panel.
+                    // F-166-T37: a done card says done in place of its waits, hours and finish, as the group panel;
+                    // B-435-T02: a skipped one says skipped and why.
                     ...(s.done
                       ? [t.rvBandDone]
-                      : [
-                          active.get(b.id) === s.id ? t.rvActive : t.rvBandTodo,
-                          ...(!s.owner && s.waitsOnOwner ? [t.rvBandWaitsOnOwner] : []),
-                          ...(s.hours === null ? [] : [s.hours + ' h']),
-                          ...(end === undefined ? [] : ['~' + this.eta(end)]),
-                          // F-185-T07: the step's brief from the freeze, on the running batch's card.
-                          ...(b.zone === 'running' && this.briefs().has(s.id) ? [this.briefs().get(s.id)!] : []),
-                        ]),
+                      : s.skipped
+                        ? [t.rvBandSkipped + (s.reason ? `: ${s.reason}` : '')]
+                        : [
+                            active.get(b.id) === s.id ? t.rvActive : t.rvBandTodo,
+                            ...(!s.owner && s.waitsOnOwner ? [t.rvBandWaitsOnOwner] : []),
+                            ...(s.hours === null ? [] : [s.hours + ' h']),
+                            ...(end === undefined ? [] : ['~' + this.eta(end)]),
+                            // F-185-T07: the step's brief from the freeze, on the running batch's card.
+                            ...(b.zone === 'running' && this.briefs().has(s.id) ? [this.briefs().get(s.id)!] : []),
+                          ]),
                   ].join(' · '),
                 },
               };

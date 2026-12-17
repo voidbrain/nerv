@@ -17,14 +17,14 @@ const WORDS = {
   en: {
     skipped: /F-001-T05: skipped, waits on a design/,
     to: 'to A·1',
-    from: 'from A·0',
-    why: /skipped: waits on a design/,
+    from: 'skipped in A·0',
+    why: /waits on a design/,
   },
   it: {
     skipped: /F-001-T05: saltato, waits on a design/,
     to: 'in A·1',
-    from: 'da A·0',
-    why: /saltato: waits on a design/,
+    from: 'saltato in A·0',
+    why: /waits on a design/,
   },
 };
 
@@ -60,7 +60,8 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         const text = (/** @type {string} */ el) => evaluate(`${el}.textContent.replace(/\\s+/g, ' ')`);
         // The store's batches arrive after the first draw: wait for queue A's kept batch.
         await until(`/3\\/10/.test(${now}.textContent)`, 10000);
-        assert.match(await text(now), new RegExp(`${w.from} · ${w.why.source}`));
+        // B-435-T02 (owner 2026-12-17, "from b-17 what?"): the card and the link say where it was skipped.
+        assert.match(await text(now), new RegExp(`${w.from}: ${w.why.source}`));
         // Folded, each step is an icon: the skipped one ↷ with its reason, both linked to the other batch.
         await evaluate(`${river}.querySelectorAll('.bx-rv-head .bx-rv-stack')[0].click()`);
         const old = `${river}.querySelector('[data-zone="past"] [data-batch-id="q1-p0"]')`;
