@@ -868,7 +868,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
 |---|---|---|---|---|---|---|---|
 | 🟢 Small | <a id="b-364-t02"></a>B-364-T02 — Live check: an update on a warming-up service ends healthy, not uncertain | — | 0 h | 0.25 h | Planned | updates-and-reliability | [PR #1734](https://github.com/voidbrain/nerv/pull/1734) recorded |
-| 🟡 Medium | <a id="b-364-t03"></a>B-364-T03 — The 2026-12-17 self-update ended uncertain: 'Final service state did not match the operation' | — | 0 h | 2 h | Planned | updates-and-reliability | [PR #1897](https://github.com/voidbrain/nerv/pull/1897) record; [PR #1900](https://github.com/voidbrain/nerv/pull/1900) receipt excerpt and lead |
+| 🟡 Medium | <a id="b-364-t03"></a>B-364-T03 — The 2026-12-17 self-update ended uncertain: 'Final service state did not match the operation' | — | 0 h | 2 h | Implemented; verification pending | updates-and-reliability | [PR #1897](https://github.com/voidbrain/nerv/pull/1897) record; [PR #1900](https://github.com/voidbrain/nerv/pull/1900) receipt excerpt and lead; [PR #1901](https://github.com/voidbrain/nerv/pull/1901) queue 1 batch 30 job |
 | 🟡 Medium | **Total** | — | 0 h (0 of 3 steps recorded) | 2.25 h | 1 of 3 completed | | |
 
 <details><summary>Done steps (1)</summary>
@@ -886,7 +886,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | Steps: B-364-T01: [PR #1576](https://github.com/voidbrain/nerv/pull/1576) recorded; [PR #1593](https://github.com/voidbrain/nerv/pull/1593) fix; [PR #1679](https://github.com/voidbrain/nerv/pull/1679) closing sweep · B-364-T02: [PR #1734](https://github.com/voidbrain/nerv/pull/1734) recorded · B-364-T03: [PR #1897](https://github.com/voidbrain/nerv/pull/1897) record; [PR #1900](https://github.com/voidbrain/nerv/pull/1900) receipt excerpt and lead. — |
+| PR / evidence | Steps: B-364-T01: [PR #1576](https://github.com/voidbrain/nerv/pull/1576) recorded; [PR #1593](https://github.com/voidbrain/nerv/pull/1593) fix; [PR #1679](https://github.com/voidbrain/nerv/pull/1679) closing sweep · B-364-T02: [PR #1734](https://github.com/voidbrain/nerv/pull/1734) recorded · B-364-T03: [PR #1897](https://github.com/voidbrain/nerv/pull/1897) record; [PR #1900](https://github.com/voidbrain/nerv/pull/1900) receipt excerpt and lead; [PR #1901](https://github.com/voidbrain/nerv/pull/1901) queue 1 batch 30 job. — |
 | Components | — |
 | Decisions | — |
 | Opened | 2026-12-13 |
