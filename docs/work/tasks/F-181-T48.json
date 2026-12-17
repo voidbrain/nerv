@@ -32,7 +32,10 @@
   },
   "category": "code",
   "prs": [
-    1916
+    {
+      "pr": 1916,
+      "note": "bump to ^0.36.0; River ticks as links"
+    }
   ],
   "areas": [
     "workshop-and-planning"
