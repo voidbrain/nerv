@@ -4,7 +4,7 @@
   "parent": "B-435",
   "title": "Not in a batch yet: a collapsed day hides its rows, and the time column shows its whole label",
   "goal": "Not in a batch yet: a collapsed day hides its rows, and the time column shows its whole label",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "A failing browser test first: a collapsed day (▸) shows no step or milestone rows; at 1440 px the time column shows 'tomorrow ~02:05' uncut, Italian and English"
   ],
