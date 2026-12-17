@@ -5063,9 +5063,9 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
 |---|---|---|---|---|---|:---:|:---:|:---:|
-| 🔴 Open | 🔶 P2 | 🟡 Medium | 4 h | — | — | 🤖 | — | — |
+| 🟡 Implemented | 🔶 P2 | 🟡 Medium | 4 h | — | — | 🤖 | — | — |
 
-💻 **→** Next: B-428-T01 — Skipped twice leaves out implemented, closed and superseded steps (Planned).
+💻 **→** Next: B-428-T01 — Skipped twice leaves out implemented, closed and superseded steps (Implemented; verification pending).
 
 | | |
 |---|---|
@@ -5077,7 +5077,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
 |---|---|---|---|---|---|---|---|
-| 🟢 Small | <a id="b-428-t01"></a>B-428-T01 — Skipped twice leaves out implemented, closed and superseded steps | — | 0 h | 1 h | Planned | workshop-and-planning | [PR #1832](https://github.com/voidbrain/nerv/pull/1832) recorded |
+| 🟢 Small | <a id="b-428-t01"></a>B-428-T01 — Skipped twice leaves out implemented, closed and superseded steps | — | 0 h | 1 h | Implemented; verification pending | workshop-and-planning | [PR #1832](https://github.com/voidbrain/nerv/pull/1832) recorded; [PR #1869](https://github.com/voidbrain/nerv/pull/1869) records only: the fix landed with #1832 (5b9d8c6bf) |
 | 🟡 Medium | <a id="b-428-t02"></a>B-428-T02 — Skipped twice keeps only steps stuck on the owner: a skip waiting on other work (a dependency, a release, an open PR) stays with the agents | — | 0 h | 3 h | Implemented; verification pending | workshop-and-planning | [PR #1835](https://github.com/voidbrain/nerv/pull/1835) Queue QA8 2026-12-16 |
 | 🟡 Medium | **Total** | — | 0 h (0 of 2 steps recorded) | 4 h | 0 of 2 completed | | |
 
@@ -5088,7 +5088,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | Steps: B-428-T01: [PR #1832](https://github.com/voidbrain/nerv/pull/1832) recorded · B-428-T02: [PR #1835](https://github.com/voidbrain/nerv/pull/1835) Queue QA8 2026-12-16. — |
+| PR / evidence | Steps: B-428-T01: [PR #1832](https://github.com/voidbrain/nerv/pull/1832) recorded; [PR #1869](https://github.com/voidbrain/nerv/pull/1869) records only: the fix landed with #1832 (5b9d8c6bf) · B-428-T02: [PR #1835](https://github.com/voidbrain/nerv/pull/1835) Queue QA8 2026-12-16. — |
 | Components | — |
 | Decisions | — |
 | Opened | 2026-12-16 |
