@@ -23,7 +23,14 @@ import { Store } from '../src/store.ts';
 import { cubeStl } from './fixtures/print-meshes.ts';
 
 // F-121-T04: the Mac (NERV-01) holds the part library, Tabgha (NERV-02) slices. Invented parts and profiles only.
-const PROFILES = [{ name: 'Test TPU 0.4', machineProfile: 'test-machine.json', materialProfile: 'test-tpu.json' }];
+const PROFILES = [
+  {
+    name: 'Test TPU 0.4',
+    machineProfile: 'test-machine.json',
+    materialProfile: 'test-tpu.json',
+    processProfile: 'test-process.json',
+  },
+];
 const FOOT = cubeStl('foot');
 const sha = (text: string | Buffer) => createHash('sha256').update(text).digest('hex');
 
@@ -343,7 +350,11 @@ test('F-121-T04: a tampered, oversized or unaccepted file is refused before anyt
 });
 
 test("F-121-T04: Tabgha's own allowlist decides; a profile it does not have slices nothing", async () => {
-  const b = await bases({ profiles: [{ name: 'Other PLA', machineProfile: 'm.json', materialProfile: 'p.json' }] });
+  const b = await bases({
+    profiles: [
+      { name: 'Other PLA', machineProfile: 'm.json', materialProfile: 'p.json', processProfile: 'test-process.json' },
+    ],
+  });
   try {
     await b.la.start(60_000);
     await b.lb.start(60_000);
@@ -398,6 +409,16 @@ test('F-121-T04: the transfer cap fits the largest part file, and the prints con
   assert.throws(() => validatePrintsConfig({ slicer: 'tabgha' }), /Invalid prints/);
   assert.throws(() => validatePrintsConfig({ accept: 'NERV-01' }), /Invalid prints/);
   assert.throws(() => validatePrintsConfig({ other: true }), /Invalid prints/);
+});
+
+test('F-121-T07: prints.slicerBin is an absolute path to the slicer', () => {
+  const win = 'C:\\Program Files\\Bambu Studio\\bambu-studio.exe';
+  assert.deepEqual(validatePrintsConfig({ slicerBin: win }), { slicerBin: win });
+  assert.deepEqual(validatePrintsConfig({ slicerBin: '/opt/bambu/bambu-studio' }), {
+    slicerBin: '/opt/bambu/bambu-studio',
+  });
+  for (const bad of ['bambu-studio', '', 3, '/opt/x\nrm'])
+    assert.throws(() => validatePrintsConfig({ slicerBin: bad }), /Invalid prints/);
 });
 
 test('F-121-T04: receivePartTransfer refuses a malformed message', async () => {

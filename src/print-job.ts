@@ -26,6 +26,7 @@ import {
   type SliceRotation,
   type SlicerProfile,
 } from './slicer.ts';
+import { readConfig } from './config.ts';
 import { checkPrintability } from './printability.ts';
 
 /**
@@ -305,7 +306,7 @@ function stageLibraryPart(
   content: Buffer,
 ): {
   allowlist: SlicerProfile[];
-  slice: { inputPath: string; outputPath: string; profileName: string; rotation?: SliceRotation };
+  slice: { inputPath: string; outputPath: string; profileName: string; rotation?: SliceRotation; slicerBin?: string };
 } {
   const file = validatePrintPath(request.part.file);
   const digest = createHash('sha256').update(content).digest('hex');
@@ -339,6 +340,7 @@ function stageLibraryPart(
   }
   // One file per slice: a later slice never replaces the file an earlier hand-off card points at, and a file that
   // already exists can never pass for a slice that did not run.
+  const slicerBin = readConfig(home).prints?.slicerBin;
   const output = join(out, `${digest.slice(0, 16)}-${profileSlug(profile.name)}-${randomUUID().slice(0, 8)}.gcode.3mf`);
   return {
     allowlist,
@@ -347,6 +349,7 @@ function stageLibraryPart(
       outputPath: output,
       profileName: profile.name,
       ...(request.orientation ? { rotation: request.orientation } : {}),
+      ...(slicerBin ? { slicerBin } : {}),
     },
   };
 }

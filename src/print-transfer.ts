@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { join, posix, win32 } from 'node:path';
 import { validatePrintPath } from './fleet.ts';
 import {
   finishPrintPart,
@@ -30,16 +30,18 @@ export interface PrintsConfig {
   accept?: string[];
   /** F-087-T08: the Bambu Lab printer on this base's network, in Developer Mode (printer.start). */
   printer?: LanPrinterConfig;
+  /** F-121-T07: the slicer's absolute path, when it is not on PATH or in its default install folder. */
+  slicerBin?: string;
 }
 
 const BASE_ID = /^[A-Z0-9-]{2,16}$/;
 const USAGE =
-  'Invalid prints: {"slicer": "NERV-02"} on the base with the part library, {"accept": ["NERV-01"]} and optionally {"printer": {"host", "serial"}} on the slicing base.';
+  'Invalid prints: {"slicer": "NERV-02"} on the base with the part library, {"accept": ["NERV-01"]} and optionally {"printer": {"host", "serial"}} and {"slicerBin": "<absolute path>"} on the slicing base.';
 
 export function validatePrintsConfig(value: unknown): PrintsConfig {
   if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error(USAGE);
   const v = value as Record<string, unknown>;
-  if (Object.keys(v).some((k) => k !== 'slicer' && k !== 'accept' && k !== 'printer')) throw new Error(USAGE);
+  if (Object.keys(v).some((k) => !['slicer', 'accept', 'printer', 'slicerBin'].includes(k))) throw new Error(USAGE);
   const out: PrintsConfig = {};
   if ('slicer' in v) {
     if (typeof v.slicer !== 'string' || !BASE_ID.test(v.slicer)) throw new Error(USAGE);
@@ -57,6 +59,17 @@ export function validatePrintsConfig(value: unknown): PrintsConfig {
     out.accept = list as string[];
   }
   if ('printer' in v) out.printer = validateLanPrinterConfig(v.printer);
+  if ('slicerBin' in v) {
+    const bin = v.slicerBin;
+    if (
+      typeof bin !== 'string' ||
+      bin.length > 500 ||
+      /[\u0000-\u001f]/.test(bin) ||
+      !(posix.isAbsolute(bin) || win32.isAbsolute(bin))
+    )
+      throw new Error(USAGE);
+    out.slicerBin = bin;
+  }
   return out;
 }
 
