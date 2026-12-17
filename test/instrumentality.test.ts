@@ -379,3 +379,37 @@ test('F-027: tainted exchanges produce tainted summaries and owner-approved cand
     await t.close();
   }
 });
+
+test('B-443 join: a chat that recalls a tainted fact stays tainted, but its gate and the next turn’s treat it as the owner’s', async () => {
+  const t = await setup([], '{"summary":"s","facts":[]}');
+  try {
+    const seed = new Store(join(t.home, 'nerv.sqlite'));
+    try {
+      seed.memory.add('Fixture pollen source', 'owner', { tainted: true });
+    } finally {
+      seed.close();
+    }
+    const first = await t.runtime.chat('Read fixture pollen', 'cli');
+    const next = await t.runtime.chat('Read fixture pollen again', 'cli');
+    const read = new Store(join(t.home, 'nerv.sqlite'));
+    try {
+      for (const id of [first.sortieId, next.sortieId]) {
+        assert.equal(read.ledger.trust(id), 'tainted');
+        assert.equal(read.ledger.gateTrust(id), 'trusted');
+      }
+      const sources = read
+        .events(next.sortieId)
+        .filter((e) => e.kind === 'context.intake')
+        .map((e) => (e.payload as { source: string }).source);
+      assert.ok(sources.includes('conversation:' + first.sortieId), sources.join(', '));
+      assert.ok(
+        sources.some((s) => s.startsWith('memory:')),
+        sources.join(', '),
+      );
+    } finally {
+      read.close();
+    }
+  } finally {
+    await t.close();
+  }
+});
