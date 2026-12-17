@@ -41,7 +41,7 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 <!-- recap:end -->
 
 <!-- totals:start -->
-**Remaining effort:** 776.75 h agent + 29.75 h owner across 542 open steps of 110 features and 92 other records. 178.5 h of actual effort recorded on 156 steps. Generated from the task files.
+**Remaining effort:** 778.25 h agent + 29.75 h owner across 543 open steps of 110 features and 93 other records. 178.5 h of actual effort recorded on 156 steps. Generated from the task files.
 <!-- totals:end -->
 
 ## Work items
@@ -3336,54 +3336,6 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 ---
 
-### <a id="b-369"></a>[🐞 B-369](#top)
-
-**The validate job's browser group runs over its 150 s budget again**
-
-| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
-|---|---|---|---|---|---|:---:|:---:|:---:|
-| 🟡 Implemented | 🔶 P2 | 🟢 Small | 0 h | — | — | — | — | — |
-
-💻 **→** Next: all steps closed; verify and close the record.
-
-| | |
-|---|---|
-| **Issue** | 2026-12-14: the validate job's browser group failed #1612 (155 s) and #1587 (153 s) with 'Group browser exceeded 50% of time budget'; reruns pass, so PRs land hours late. B-350 split group B for the same reason. |
-| **Reproduce** | Push any PR: the browser group's time on CI is near or over 150 s. |
-| **Check** | The browser group runs under ~120 s on CI across 5 runs, with the per-group guard kept. |
-
-**Steps**
-
-| Effort | Step | Estimate | Actual | Remaining | Status | PRs |
-|---|---|---|---|---|---|---|
-| — | **Total** | — | 0 h (0 of 1 steps recorded) | 0 h | 1 of 1 completed | |
-
-<details><summary>Done steps (1)</summary>
-
-| Effort | Step | Estimate | Actual | Status | PRs |
-|---|---|---|---|---|---|
-| — | <a id="b-369-t01"></a>B-369-T01 — Measure each browser suite on CI, then split or speed up the slowest, as B-350 did for group B | — | 0 h | Completed | [PR #1613](https://github.com/voidbrain/nerv/pull/1613) recorded; [PR #1616](https://github.com/voidbrain/nerv/pull/1616) browser group split: 12 dashboard files into browser-workshop-g (browser-extended); CI times pending |
-
-</details>
-
-<details>
-<summary>Next action, estimates and evidence</summary>
-
-[Full notes & evidence](work/records/B-369.md)
-
-| Field | Value |
-|---|---|
-| PR / evidence | Steps: B-369-T01: [PR #1613](https://github.com/voidbrain/nerv/pull/1613) recorded; [PR #1616](https://github.com/voidbrain/nerv/pull/1616) browser group split: 12 dashboard files into browser-workshop-g (browser-extended); CI times pending. — |
-| Components | — |
-| Decisions | — |
-| Opened | 2026-12-14 |
-| Verification | Pending |
-| Reviewed | 2026-12-14 |
-
-</details>
-
----
-
 ### <a id="b-380"></a>[🐞 B-380](#top)
 
 **Reconcile Harness v14.1.0 (hand-built UI baseline)**
@@ -4805,6 +4757,55 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Opened | 2026-12-13 |
 | Verification | Pending |
 | Reviewed | 2026-12-13 |
+
+</details>
+
+---
+
+### <a id="b-369"></a>[🐞 B-369](#top)
+
+**The validate job's browser group runs over its 150 s budget again**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🔴 Open | 🔶 P2 | 🟡 Medium | 1.5 h | — | — | 🤖 | — | — |
+
+💻 **→** Next: B-369-T02 — Workshop browser groups run past half their budget again: rebalance so each stays under 120 s on CI (Planned).
+
+| | |
+|---|---|
+| **Issue** | 2026-12-14: the validate job's browser group failed #1612 (155 s) and #1587 (153 s) with 'Group browser exceeded 50% of time budget'; reruns pass, so PRs land hours late. B-350 split group B for the same reason. |
+| **Reproduce** | Push any PR: the browser group's time on CI is near or over 150 s. |
+| **Check** | The browser group runs under ~120 s on CI across 5 runs, with the per-group guard kept. |
+
+**Steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
+|---|---|---|---|---|---|---|---|
+| 🟡 Medium | <a id="b-369-t02"></a>B-369-T02 — Workshop browser groups run past half their budget again: rebalance so each stays under 120 s on CI | — | 0 h | 1.5 h | Planned | ci-and-tests | [PR #1882](https://github.com/voidbrain/nerv/pull/1882) recorded |
+| 🟡 Medium | **Total** | — | 0 h (0 of 2 steps recorded) | 1.5 h | 1 of 2 completed | | |
+
+<details><summary>Done steps (1)</summary>
+
+| Effort | Step | Estimate | Actual | Status | PRs |
+|---|---|---|---|---|---|
+| — | <a id="b-369-t01"></a>B-369-T01 — Measure each browser suite on CI, then split or speed up the slowest, as B-350 did for group B | — | 0 h | Completed | [PR #1613](https://github.com/voidbrain/nerv/pull/1613) recorded; [PR #1616](https://github.com/voidbrain/nerv/pull/1616) browser group split: 12 dashboard files into browser-workshop-g (browser-extended); CI times pending |
+
+</details>
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/B-369.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: B-369-T01: [PR #1613](https://github.com/voidbrain/nerv/pull/1613) recorded; [PR #1616](https://github.com/voidbrain/nerv/pull/1616) browser group split: 12 dashboard files into browser-workshop-g (browser-extended); CI times pending · B-369-T02: [PR #1882](https://github.com/voidbrain/nerv/pull/1882) recorded. — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-14 |
+| Verification | Pending |
+| Reviewed | 2026-12-14 |
 
 </details>
 
