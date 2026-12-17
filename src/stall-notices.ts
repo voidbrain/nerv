@@ -13,6 +13,7 @@ import type { ForecastSettings } from './forecast.ts';
 import { nightLength } from './night-queue.ts';
 import { agentCanStart, inProgress, liveClaim, type WorkGraphNode } from './live-index.ts';
 import { awaitsVerification } from './queues.ts';
+import type { QueueHealth } from './queue-idle.ts';
 import { projectName } from './running-agents.ts';
 import type { ProjectHealth } from './workshop-health.ts';
 
@@ -58,6 +59,8 @@ export interface StallInput {
   settings: Pick<ForecastSettings, 'nights' | 'runs'>;
   /** Each project's reviews and activities; null when the index cannot be read. */
   health: readonly ProjectHealth[] | null;
+  /** B-441-T01: each queue's health from the supervisor (src/queue-idle.ts); an idle one is named with its cause. */
+  queues?: readonly Pick<QueueHealth, 'queue' | 'state' | 'wait' | 'since' | 'action'>[];
 }
 
 export interface StallScan {
@@ -133,8 +136,19 @@ export function scanStalls(input: StallInput): StallScan {
     }
   }
 
+  // B-441-T01: each queue on with a batch and no job for 10 minutes, with the supervisor's wait reason and NERV's action.
+  const idleQueues: Stall[] = (input.queues ?? [])
+    .filter((q) => q.state === 'idle' && q.since)
+    .map((q) => ({
+      key: `idle:queue:${q.queue}`,
+      kind: 'idle',
+      since: q.since!,
+      what: [q.wait ?? '', q.action ?? ''],
+    }));
+  stalls.push(...idleQueues);
+
   if (input.nodes === null) unread.push('idle', 'queue:', 'night:');
-  else if (!queues.length) {
+  else if (!queues.length && !idleQueues.length) {
     // A late queue says it alone: no idle notice beside it.
     const agentRuns =
       input.jobs.some((j) => j.state === 'running') ||
@@ -201,6 +215,13 @@ export function stallLine(
   const project = projectName(stall.repo ?? '');
   switch (stall.kind) {
     case 'idle':
+      if (stall.key.startsWith('idle:queue:')) {
+        const [wait, action] = stall.what;
+        const q = stall.key.slice('idle:queue:'.length);
+        return it
+          ? `La coda ${q} non avvia nulla da ${when}: ${wait || 'motivo sconosciuto'}. NERV ${action}.`
+          : `Queue ${q} starts nothing since ${when}: ${wait || 'no reason known'}. NERV ${action}.`;
+      }
       return it
         ? `Nessun agente al lavoro da ${when}: ${n} ${n === 1 ? 'passo pronto aspetta' : 'passi pronti aspettano'} (${what}).`
         : `No agent running since ${when}: ${n} ready ${n === 1 ? 'step waits' : 'steps wait'} (${what}).`;

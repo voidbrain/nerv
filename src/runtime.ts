@@ -191,6 +191,7 @@ import type { PrWait } from './queues.ts';
 import { scanStalls, type StallsView } from './stall-notices.ts';
 import { checkStalls, readStallInput, StallLedger, stallsView } from './stall-watch.ts';
 import { nightAt } from './night-queue.ts';
+import type { QueueHealth } from './queue-idle.ts';
 import { ReviewMarkStore } from './review-marks.ts';
 import { parseNewRecordRequest } from './new-record.ts';
 import { readWorkshopDoc, workshopDocText, type WorkshopDoc } from './workshop-doc.ts';
@@ -681,6 +682,10 @@ export class Runtime implements StoreApi {
   }
   queueStatus(): QueueSnapshot {
     return this.requestQueue.snapshot();
+  }
+  /** B-441-T01: each queue's health from the supervisor's last pass; none before it runs. */
+  queueHealth(): QueueHealth[] {
+    return this.queueSupervisorValue?.health() ?? [];
   }
   cancelQueued(id: string): boolean {
     return this.requestQueue.cancel(id);
@@ -1985,6 +1990,7 @@ export class Runtime implements StoreApi {
       jobs: () => this.codingJobList(),
       health: () => this.liveIndexHealth(),
       queueAgents: () => this.queueBatches().flatMap((b) => (b.agent ? [b.agent] : [])),
+      queueHealth: () => this.queueHealth(),
       // F-170-T15: the night queues live in the queue state, beside the settings.
       settings: () => ({ ...this.forecastSettings().get(), nights: this.queues().nightPlans() }),
       allowlist: () => (this.home ? (readConfig(this.home).codingRepos ?? []) : []).map((r) => r.id),
