@@ -54,6 +54,7 @@ import { readAllowances, usageView, workUsageStore } from './usage-allowance.ts'
 import { readReviewTokens } from './review-tokens.ts';
 import { LastGoodReads } from './live-index-cache.ts';
 import { readHostUsage } from './host-usage.ts';
+import { stepLandings } from './step-landing.ts';
 
 type PhotoStoreHost = StoreApi & {
   photos?: PhotoStore;
@@ -868,6 +869,20 @@ export function makeServer(
           // F-185-T19: the steps a queue skipped twice in a row, for Your turn.
           skippedTwice: store.queues?.().skippedTwice() ?? [],
         });
+      } else if (req.method === 'GET' && path === '/api/live-index/step-landings') {
+        // F-238-T01: each done queue step of the river's batches with its PR's state on GitHub, from the Landing zone.
+        if (url.search) throw new Error('Unknown step landings query.');
+        if (!store.queueBatches || !store.landingZone) {
+          reply(404, { error: 'Step landings unavailable.' });
+          return;
+        }
+        const steps = [...store.queueBatches(), ...(store.queuePast?.() ?? [])].flatMap((b) => b.steps);
+        const zone = await store.landingZone();
+        if (zone.state !== 'ready') {
+          reply(200, { state: 'failed', reason: zone.reason });
+          return;
+        }
+        reply(200, { state: 'ready', steps: stepLandings(steps, zone.prs) });
       } else if (path === '/api/live-index/baselines') {
         // F-170-T04: the forecast's baselines, saved by hand or on a committed reorder; one read with ?id=.
         if (!store.baselines) {
