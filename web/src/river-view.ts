@@ -306,7 +306,6 @@ function storedFlag(key: string): boolean {
         [queueMenus]="true"
         (queueMenu)="openQueueMenu($event.id, $event.x, $event.y)"
         (stepOpen)="openPoolStep($event)"
-        (itemSelect)="goToBatch($event.batch)"
         (stepMenu)="assign()?.openAt($event.id, $event.x, $event.y)"
       />
       @if (planOpen() || (wide() && !picked())) {
@@ -1349,15 +1348,6 @@ export class RiverView {
     if (b) return this.label(b);
     const m = /^q(\d+)-p(\d+)$/.exec(id);
     return m ? `${queueLetter(Number(m[1]))}·${m[2]}` : id;
-  }
-  /** F-185-T19: a carried step's link or skipped step's link selects the other batch and brings it into view. */
-  protected goToBatch(id: string): void {
-    this.selected.set(id);
-    setTimeout(() =>
-      this.host.nativeElement
-        .querySelector(`[data-batch-id="${CSS.escape(id)}"]`)
-        ?.scrollIntoView({ block: 'nearest' }),
-    );
   }
   private readonly pastBands = computed((): RiverBatch[] => {
     const repos = this.repos();

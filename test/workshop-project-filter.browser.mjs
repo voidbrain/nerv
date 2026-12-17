@@ -100,7 +100,7 @@ for (const [language, words] of /** @type {const} */ ([
       const chip = `document.querySelector('[data-testid="li-project-chip"]')`;
       const chipButton = `${chip}?.querySelector('.bx-fc-chip button')`;
       const chipText = `${chipButton}?.textContent.trim()`;
-      const chipBeta = `${chip}?.querySelector('bx-toggle[title="Beta"] button')`;
+      const chipBeta = `${chip}?.querySelector('bx-button[title="Beta"] button')`;
       // Everything the River says about a project: its text, names and titles, and the steps its bands and lines hold.
       const said = (repo) =>
         `(() => { const r = ${river}; const all = [r, ...r.querySelectorAll('*')]; const bits = all.flatMap((e) => [e.getAttribute('aria-label'), e.getAttribute('title'), ...Object.values(e.dataset ?? {})]); bits.push(r.innerText); return bits.filter((b) => b && (b.includes('${repo === 'beta' ? 'F-010-' : 'F-001-'}') || b.includes('${repo === 'beta' ? 'Shed lights' : 'Garden'}'))); })()`;
@@ -232,7 +232,7 @@ for (const [language, words] of /** @type {const} */ ([
       const chip = `document.querySelector('[data-testid="li-project-chip"]')`;
       const chipButton = `${chip}?.querySelector('.bx-fc-chip button')`;
       const chipText = `${chipButton}?.textContent.trim()`;
-      const chipBeta = `${chip}?.querySelector('bx-toggle[title="Beta"] button')`;
+      const chipBeta = `${chip}?.querySelector('bx-button[title="Beta"] button')`;
       const toggleBeta = async (evaluate, until, to) => {
         await evaluate(`${chipButton}.click()`);
         await until(`${chipButton}.getAttribute('aria-expanded') === 'true'`, 5000);
