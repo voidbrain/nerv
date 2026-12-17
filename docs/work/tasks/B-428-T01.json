@@ -35,6 +35,10 @@
     {
       "pr": 1832,
       "note": "recorded"
+    },
+    {
+      "pr": 1869,
+      "note": "records only: the fix landed with #1832 (5b9d8c6bf)"
     }
   ],
   "areas": [
