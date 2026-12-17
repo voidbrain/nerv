@@ -38,5 +38,8 @@
   ],
   "areas": [
     "updates-and-reliability"
+  ],
+  "notes": [
+    "2026-12-17 receipt excerpt (lifecycle journal operations rowid 494, fence 494, digest 81eb5b12…): action update to f4bca2985 from f1acb8ef9; steps backup, fetch, rehearse, checkout, dependencies, build, start all completed, verify started; health {ok: true, database ok, nervous true, brain true, failures [], checkedAt 08:34:49Z, waitedMs 2719}; error 'Final service state did not match the operation.' (src/node-lifecycle-apply.ts, verify step). Lead: verify reads `current = await host.inspect()` before `host.health(p)` waits for the service, then compares that earlier snapshot after health passed, so a service still starting at inspect time fails the final-state check although health is ok. Test first: a fake host whose inspect returns runtime 'starting' until health has waited, then 'owned'; the update must end healthy. Released by hand 09:10Z (releases row 7)."
   ]
 }

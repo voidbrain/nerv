@@ -1,0 +1,39 @@
+{
+  "version": 1,
+  "id": "B-441-T06",
+  "parent": "B-441",
+  "title": "The River shows each queue's health from GET /api/queues/health",
+  "goal": "The River shows each queue's health from GET /api/queues/health",
+  "status": "planned",
+  "acceptance": [
+    "After B-441-T01: the River's queue lane shows each queue's wait reason, since when and what NERV is doing, from GET /api/queues/health; Bricks parts only; browser test committed failing first; en and it; a real screenshot beside the approved mock (docs/design/river-v2/mock2-1440.png); interactive session, not a queue job (needs a browser)."
+  ],
+  "dependsOn": [
+    "B-441-T01"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "1.5 h agent",
+    "basis": "Estimated 2026-12-17 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-17",
+    "agentHours": 1.5
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "workshop-and-planning"
+  ]
+}
