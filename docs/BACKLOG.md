@@ -41,7 +41,7 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 <!-- recap:end -->
 
 <!-- totals:start -->
-**Remaining effort:** 824.75 h agent + 29.75 h owner across 567 open steps of 110 features and 101 other records. 178.5 h of actual effort recorded on 156 steps. Generated from the task files.
+**Remaining effort:** 831.25 h agent + 29.75 h owner across 570 open steps of 110 features and 101 other records. 178.5 h of actual effort recorded on 156 steps. Generated from the task files.
 <!-- totals:end -->
 
 ## Work items
@@ -1235,47 +1235,6 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 ---
 
-### <a id="b-443"></a>[🐞 B-443](#top)
-
-**A recalled tainted memory blocks every external tool for any request that mentions it, and the reply wrongly says a new conversation fixes it**
-
-| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
-|---|---|---|---|---|---|:---:|:---:|:---:|
-| 🔴 Open | 🔺 P1 | 🟡 Medium | 3 h | — | — | 🤖 | — | — |
-
-💻 **→** Next: B-443-T01 — A recalled tainted memory blocks every external tool for any request that mentions it, and the reply wrongly says a new conversation fixes it (Planned).
-
-| | |
-|---|---|
-| **Issue** | 2026-12-17, sorties S-B381 and S-9CAE ('stampa il foot sx di Smoke', the second in a new dashboard conversation): context.intake recalled episodes 7cd5facf and e6937af4 (Smoke crash reports, 22-26 Nov, tainted because they summarise tool results), so the request was tainted and balthasar rejected fpvbuddy.get_drone ('EVA-03 outside code requires isolation'); Misato replied 'Apri una nuova conversazione', which cannot help because the same memories come back. Any print or fleet request naming Smoke is blocked this way. Also: Misato (gemma4:26b) chose fpvbuddy.get_drone instead of fleet.print. |
-| **Reproduce** | Ask 'stampa il foot sx di Smoke' in a new conversation: events show context.intake memory:… trust tainted, then the ballot rejects the read. |
-| **Check** | A tainted recalled memory does not block a read the owner asked for in a trusted request, or the reply names the real cause and a way that works (owner decision on which: this is a safeguard, not removed without the owner); the planner picks fleet.print for an Italian print request (with F-120-T21); failing test first with the 2026-12-17 shape. |
-
-**Steps**
-
-| Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
-|---|---|---|---|---|---|---|---|
-| 🟡 Medium | <a id="b-443-t01"></a>B-443-T01 — A recalled tainted memory blocks every external tool for any request that mentions it, and the reply wrongly says a new conversation fixes it | — | 0 h | 3 h | Planned | security | [PR #1908](https://github.com/voidbrain/nerv/pull/1908) record |
-| 🟡 Medium | **Total** | — | 0 h (0 of 1 steps recorded) | 3 h | 0 of 1 completed | | |
-
-<details>
-<summary>Next action, estimates and evidence</summary>
-
-[Full notes & evidence](work/records/B-443.md)
-
-| Field | Value |
-|---|---|
-| PR / evidence | Steps: B-443-T01: [PR #1908](https://github.com/voidbrain/nerv/pull/1908) record. — |
-| Components | — |
-| Decisions | — |
-| Opened | 2026-12-17 |
-| Verification | Pending |
-| Reviewed | 2026-12-17 |
-
-</details>
-
----
-
 ### <a id="f-005"></a>[✨ F-005](#top)
 
 **Discover, install and operate enrolled remote workers**
@@ -1693,6 +1652,48 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Field | Value |
 |---|---|
 | PR / evidence | Steps: B-435-T01: [PR #1871](https://github.com/voidbrain/nerv/pull/1871) recorded; [PR #1872](https://github.com/voidbrain/nerv/pull/1872) fix · B-435-T02: [PR #1871](https://github.com/voidbrain/nerv/pull/1871) recorded; [PR #1878](https://github.com/voidbrain/nerv/pull/1878) recorded · B-435-T03: [PR #1871](https://github.com/voidbrain/nerv/pull/1871) recorded; [PR #1879](https://github.com/voidbrain/nerv/pull/1879) recorded · B-435-T04: [PR #1872](https://github.com/voidbrain/nerv/pull/1872) recorded; [PR #1884](https://github.com/voidbrain/nerv/pull/1884) the stuck card. — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-17 |
+| Verification | Pending |
+| Reviewed | 2026-12-17 |
+
+</details>
+
+---
+
+### <a id="b-443"></a>[🐞 B-443](#top)
+
+**A recalled tainted memory blocks every external tool for any request that mentions it, and the reply wrongly says a new conversation fixes it**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🔴 Open | 🔺 P1 | 🔴 Large | 4.5 h | — | — | 🤖 | — | — |
+
+💻 **→** Next: B-443-T01 — A recalled tainted memory blocks every external tool for any request that mentions it, and the reply wrongly says a new conversation fixes it (Planned).
+
+| | |
+|---|---|
+| **Issue** | 2026-12-17, sorties S-B381 and S-9CAE ('stampa il foot sx di Smoke', the second in a new dashboard conversation): context.intake recalled episodes 7cd5facf and e6937af4 (Smoke crash reports, 22-26 Nov, tainted because they summarise tool results), so the request was tainted and balthasar rejected fpvbuddy.get_drone ('EVA-03 outside code requires isolation'); Misato replied 'Apri una nuova conversazione', which cannot help because the same memories come back. Any print or fleet request naming Smoke is blocked this way. Also: Misato (gemma4:26b) chose fpvbuddy.get_drone instead of fleet.print. |
+| **Reproduce** | Ask 'stampa il foot sx di Smoke' in a new conversation: events show context.intake memory:… trust tainted, then the ballot rejects the read. |
+| **Check** | A tainted recalled memory does not block a read the owner asked for in a trusted request, or the reply names the real cause and a way that works (owner decision on which: this is a safeguard, not removed without the owner); the planner picks fleet.print for an Italian print request (with F-120-T21); failing test first with the 2026-12-17 shape. |
+
+**Steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
+|---|---|---|---|---|---|---|---|
+| 🟡 Medium | <a id="b-443-t01"></a>B-443-T01 — A recalled tainted memory blocks every external tool for any request that mentions it, and the reply wrongly says a new conversation fixes it | — | 0 h | 3 h | Planned | security | [PR #1908](https://github.com/voidbrain/nerv/pull/1908) record; [PR #1912](https://github.com/voidbrain/nerv/pull/1912) owner decision (option 1) |
+| 🟡 Medium | <a id="b-443-t02"></a>B-443-T02 — memory forget-episode drops a recalled episode, with the owner's approval | — | 0 h | 1.5 h | Planned | security | [PR #1912](https://github.com/voidbrain/nerv/pull/1912) record |
+| 🔴 Large | **Total** | — | 0 h (0 of 2 steps recorded) | 4.5 h | 0 of 2 completed | | |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/B-443.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: B-443-T01: [PR #1908](https://github.com/voidbrain/nerv/pull/1908) record; [PR #1912](https://github.com/voidbrain/nerv/pull/1912) owner decision (option 1) · B-443-T02: [PR #1912](https://github.com/voidbrain/nerv/pull/1912) record. — |
 | Components | — |
 | Decisions | — |
 | Opened | 2026-12-17 |
@@ -10379,60 +10380,6 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 ---
 
-### <a id="f-121"></a>[✨ F-121](#top)
-
-**Printed parts per drone: "print Smoke's feet"**
-
-| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
-|---|---|---|---|---|---|:---:|:---:|:---:|
-| 🔴 Open | 🔹 P3 | 🟡 Medium | 4 h agent + 0.5 h owner | — | — | 🤖 | — | — |
-
-💻 **→** Next: F-121-T03 — Owner: print one part and confirm the hand-off (Planned).
-
-| | |
-|---|---|
-| **Issue** | Owner request 2026-11-24: each drone model in the fleet (F-098) has its own 3D-printed parts. AOS 5: 4 motor feet, a rear tail with mounts for the two O4 antennas, a GPS enclosure, a buzzer enclosure and 2 camera cage bands (one per side). Pavo20 Pro: the same GPS and buzzer enclosures only. "Print Smoke's feet" or "print the AOS feet" should resolve the drone, its model, the part, its file, the count and the print settings (default TPU from the external spool, the profile's own temperatures) and go through the existing slice and Bambu Connect hand-off (F-087). |
-| **Reproduce** | `nerv chat "stampa i piedini di Smoke"`: NERV has no printed parts in the fleet and cannot name a file or profile. |
-| **Check** | Printed parts belong to a drone model with a count, file and print profile; a drone inherits its model's parts; a chat request names the part, file, count and profile and asks approval before the hand-off; the owner's part list and file paths stay in the private fleet data, never in Git. Gauntlet (F-120-T10): the nerv-planner-v1 pairs `print-feet-it`/`print-feet-en` and `print-feet-switched-off-it`/`print-feet-switched-off-en`; slicing is covered by the adopted cad-3d-v1. |
-
-**Feature steps**
-
-| Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
-|---|---|---|---|---|---|---|---|
-| 🟢 Small | <a id="f-121-t03"></a>F-121-T03 — Owner: print one part and confirm the hand-off | 0 h | 0 h | 0 h agent + 0.5 h owner | Planned | fpv | [PR #1458](https://github.com/voidbrain/nerv/pull/1458) reduced to print one |
-| 🟡 Medium | <a id="f-121-t06"></a>F-121-T06 — A print request names parts in Italian and may ask for several: "stampa un piedino sx e uno dx per Smoke" | — | 0 h | 3 h | Planned | fpv | [PR #1905](https://github.com/voidbrain/nerv/pull/1905) record |
-| 🟢 Small | <a id="f-121-t07"></a>F-121-T07 — The slicing base passes a process preset and finds Bambu Studio without PATH; the reply names the spool | — | 0 h | 1 h | Planned | fpv | [PR #1908](https://github.com/voidbrain/nerv/pull/1908) record; [PR #1909](https://github.com/voidbrain/nerv/pull/1909) code: processProfile, slicerBin, external spool wording |
-| 🟡 Medium | **Total** | 12 h (5 of 7 steps) | 10 h (3 of 7 steps recorded) | 4 h agent + 0.5 h owner | 4 of 7 completed | | |
-
-<details><summary>Done steps (4)</summary>
-
-| Effort | Step | Estimate | Actual | Status | PRs |
-|---|---|---|---|---|---|
-| — | <a id="f-121-t01"></a>F-121-T01 — Printed parts on drone models | 3 h | 3 h (stated) | Completed | [PR #715](https://github.com/voidbrain/nerv/pull/715) implementation |
-| — | <a id="f-121-t02"></a>F-121-T02 — Print a part by chat | 3 h | 3.5 h (stated) | Completed | [PR #718](https://github.com/voidbrain/nerv/pull/718) implementation |
-| — | <a id="f-121-t04"></a>F-121-T04 — Send the part file with the print job | 3.5 h | 3.5 h (stated) | Completed | [PR #722](https://github.com/voidbrain/nerv/pull/722) implementation |
-| — | <a id="f-121-t05"></a>F-121-T05 — Print by chat reads the part file through FPVBuddy and Blueprints' part&#95;file | 2.5 h | 0 h | Completed | [PR #1458](https://github.com/voidbrain/nerv/pull/1458) planned; [PR #1736](https://github.com/voidbrain/nerv/pull/1736) implemented (Queue NF) |
-
-</details>
-
-<details>
-<summary>Next action, estimates and evidence</summary>
-
-[Full notes & evidence](work/records/F-121.md)
-
-| Field | Value |
-|---|---|
-| PR / evidence | Steps: F-121-T01: [PR #715](https://github.com/voidbrain/nerv/pull/715) implementation · F-121-T02: [PR #718](https://github.com/voidbrain/nerv/pull/718) implementation · F-121-T03: [PR #1458](https://github.com/voidbrain/nerv/pull/1458) reduced to print one · F-121-T04: [PR #722](https://github.com/voidbrain/nerv/pull/722) implementation · F-121-T05: [PR #1458](https://github.com/voidbrain/nerv/pull/1458) planned; [PR #1736](https://github.com/voidbrain/nerv/pull/1736) implemented (Queue NF) · F-121-T06: [PR #1905](https://github.com/voidbrain/nerv/pull/1905) record · F-121-T07: [PR #1908](https://github.com/voidbrain/nerv/pull/1908) record; [PR #1909](https://github.com/voidbrain/nerv/pull/1909) code: processProfile, slicerBin, external spool wording. — |
-| Components | — |
-| Decisions | — |
-| Opened | 2026-11-24 |
-| Verification | Pending |
-| Reviewed | 2026-11-25 |
-
-</details>
-
----
-
 ### <a id="f-131"></a>[✨ F-131](#top)
 
 **Quick commands: shortcut buttons that show other projects' cards through MCP**
@@ -11295,6 +11242,62 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Opened | 2026-12-14 |
 | Verification | Pending |
 | Reviewed | 2026-12-14 |
+
+</details>
+
+---
+
+### <a id="f-121"></a>[✨ F-121](#top)
+
+**Printed parts per drone: "print Smoke's feet"**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🔴 Open | 🔹 P3 | 🟣 Very large | 9 h agent + 0.5 h owner | — | — | 🤖 | — | — |
+
+💻 **→** Next: F-121-T03 — Owner: print one part and confirm the hand-off (Planned).
+
+| | |
+|---|---|
+| **Issue** | Owner request 2026-11-24: each drone model in the fleet (F-098) has its own 3D-printed parts. AOS 5: 4 motor feet, a rear tail with mounts for the two O4 antennas, a GPS enclosure, a buzzer enclosure and 2 camera cage bands (one per side). Pavo20 Pro: the same GPS and buzzer enclosures only. "Print Smoke's feet" or "print the AOS feet" should resolve the drone, its model, the part, its file, the count and the print settings (default TPU from the external spool, the profile's own temperatures) and go through the existing slice and Bambu Connect hand-off (F-087). |
+| **Reproduce** | `nerv chat "stampa i piedini di Smoke"`: NERV has no printed parts in the fleet and cannot name a file or profile. |
+| **Check** | Printed parts belong to a drone model with a count, file and print profile; a drone inherits its model's parts; a chat request names the part, file, count and profile and asks approval before the hand-off; the owner's part list and file paths stay in the private fleet data, never in Git. Gauntlet (F-120-T10): the nerv-planner-v1 pairs `print-feet-it`/`print-feet-en` and `print-feet-switched-off-it`/`print-feet-switched-off-en`; slicing is covered by the adopted cad-3d-v1. |
+
+**Feature steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
+|---|---|---|---|---|---|---|---|
+| 🟢 Small | <a id="f-121-t03"></a>F-121-T03 — Owner: print one part and confirm the hand-off | 0 h | 0 h | 0 h agent + 0.5 h owner | Planned | fpv | [PR #1458](https://github.com/voidbrain/nerv/pull/1458) reduced to print one |
+| 🟡 Medium | <a id="f-121-t06"></a>F-121-T06 — A print request names parts in Italian and may ask for several: "stampa un piedino sx e uno dx per Smoke" | — | 0 h | 3 h | Planned | fpv | [PR #1905](https://github.com/voidbrain/nerv/pull/1905) record |
+| 🟢 Small | <a id="f-121-t07"></a>F-121-T07 — The slicing base passes a process preset and finds Bambu Studio without PATH; the reply names the spool | — | 0 h | 1 h | Planned | fpv | [PR #1908](https://github.com/voidbrain/nerv/pull/1908) record; [PR #1909](https://github.com/voidbrain/nerv/pull/1909) code: processProfile, slicerBin, external spool wording |
+| 🟡 Medium | <a id="f-121-t08"></a>F-121-T08 — A Bambu slice is right for the A1 and its material: profiles resolve their inherits, the A1 check reads printer&#95;model, a failed remote action says why | — | 0 h | 2 h | Planned | fpv | [PR #1912](https://github.com/voidbrain/nerv/pull/1912) record |
+| 🟡 Medium | <a id="f-121-t09"></a>F-121-T09 — One approval starts a LAN print from chat: the approved card on the main base also covers printer.start on the slicing base | — | 0 h | 3 h | Planned | fpv | [PR #1912](https://github.com/voidbrain/nerv/pull/1912) record |
+| 🟣 Very large | **Total** | 12 h (5 of 9 steps) | 10 h (3 of 9 steps recorded) | 9 h agent + 0.5 h owner | 4 of 9 completed | | |
+
+<details><summary>Done steps (4)</summary>
+
+| Effort | Step | Estimate | Actual | Status | PRs |
+|---|---|---|---|---|---|
+| — | <a id="f-121-t01"></a>F-121-T01 — Printed parts on drone models | 3 h | 3 h (stated) | Completed | [PR #715](https://github.com/voidbrain/nerv/pull/715) implementation |
+| — | <a id="f-121-t02"></a>F-121-T02 — Print a part by chat | 3 h | 3.5 h (stated) | Completed | [PR #718](https://github.com/voidbrain/nerv/pull/718) implementation |
+| — | <a id="f-121-t04"></a>F-121-T04 — Send the part file with the print job | 3.5 h | 3.5 h (stated) | Completed | [PR #722](https://github.com/voidbrain/nerv/pull/722) implementation |
+| — | <a id="f-121-t05"></a>F-121-T05 — Print by chat reads the part file through FPVBuddy and Blueprints' part&#95;file | 2.5 h | 0 h | Completed | [PR #1458](https://github.com/voidbrain/nerv/pull/1458) planned; [PR #1736](https://github.com/voidbrain/nerv/pull/1736) implemented (Queue NF) |
+
+</details>
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/F-121.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: F-121-T01: [PR #715](https://github.com/voidbrain/nerv/pull/715) implementation · F-121-T02: [PR #718](https://github.com/voidbrain/nerv/pull/718) implementation · F-121-T03: [PR #1458](https://github.com/voidbrain/nerv/pull/1458) reduced to print one · F-121-T04: [PR #722](https://github.com/voidbrain/nerv/pull/722) implementation · F-121-T05: [PR #1458](https://github.com/voidbrain/nerv/pull/1458) planned; [PR #1736](https://github.com/voidbrain/nerv/pull/1736) implemented (Queue NF) · F-121-T06: [PR #1905](https://github.com/voidbrain/nerv/pull/1905) record · F-121-T07: [PR #1908](https://github.com/voidbrain/nerv/pull/1908) record; [PR #1909](https://github.com/voidbrain/nerv/pull/1909) code: processProfile, slicerBin, external spool wording · F-121-T08: [PR #1912](https://github.com/voidbrain/nerv/pull/1912) record · F-121-T09: [PR #1912](https://github.com/voidbrain/nerv/pull/1912) record. — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-11-24 |
+| Verification | Pending |
+| Reviewed | 2026-11-25 |
 
 </details>
 
