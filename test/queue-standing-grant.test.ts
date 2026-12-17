@@ -1,0 +1,403 @@
+// F-185-T34 (owner 2026-12-16 "make queue B run without a card each batch"; 2026-12-17 "queue request, not per job"):
+// one queue.allow card per queue; once approved, each next batch of that queue starts and each of its jobs' PRs opens
+// with no card, every start and push still its own Ledger action approved with source 'grant:<id>' and never delivered.
+// Across the join: a real Store (ledger, gate, executors, queue tables, CodingJobs with a fake agent that commits in
+// its real worktree), the QueueSupervisor wired to it as the service wires it over RPC, a bare origin and a fake PR
+// opener. Invented steps and repositories only; nothing reaches GitHub.
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterEach, describe, it } from 'node:test';
+import { CodingJobs } from '../src/coding-job-runner.ts';
+import type { CodingJobAgentOutput } from '../src/coding-job.ts';
+import type { WorkGraphNode } from '../src/live-index.ts';
+import { approveQueueAllow, type StartBatchCard } from '../src/queue-start.ts';
+import { QueueSupervisor } from '../src/queue-supervisor.ts';
+import type { RunnerChoice } from '../src/queue-runs.ts';
+import { Store } from '../src/store.ts';
+
+const A1 = 'alpha:F-001-T01';
+const A2 = 'alpha:F-001-T02';
+const A3 = 'alpha:F-001-T03';
+
+const node = (id: string, extra: Partial<WorkGraphNode> = {}): WorkGraphNode =>
+  ({
+    id,
+    repo: id.split(':')[0]!,
+    stepId: id.split(':')[1]!,
+    kind: 'step',
+    title: `Invented ${id}`,
+    state: 'available',
+    status: 'planned',
+    remainingHours: 1,
+    dependsOn: [],
+    category: 'code',
+    runner: null,
+    placement: null,
+    ...extra,
+  }) as unknown as WorkGraphNode;
+
+const git = (cwd: string, ...args: string[]) =>
+  execFileSync('git', ['-C', cwd, '-c', 'user.email=t@example.invalid', '-c', 'user.name=t', ...args], {
+    encoding: 'utf8',
+  });
+
+const ok: CodingJobAgentOutput = { testPassed: true, testSummary: 'checks pass', tokens: 1, costUsd: 0 };
+
+const dirs: string[] = [];
+const stores: Store[] = [];
+// Held fake agents are let go and their jobs settled before the stores close.
+const releases: (() => void)[] = [];
+afterEach(async () => {
+  for (const r of releases.splice(0)) r();
+  for (const s of stores) for (const j of s.codingJobs?.list() ?? []) await s.codingJobs!.settled(j.jobId);
+  for (const s of stores.splice(0)) s.close();
+  for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true });
+});
+
+interface Row {
+  tool: string;
+  args: Record<string, unknown>;
+  decision: string | null;
+  source: string | null;
+  approvalId: string;
+}
+
+function setup(options: { nodes?: WorkGraphNode[]; language?: 'en' | 'it'; runner?: RunnerChoice } = {}) {
+  const root = mkdtempSync(join(tmpdir(), 'nerv-queue-grant-'));
+  dirs.push(root);
+  const origin = join(root, 'origin.git');
+  execFileSync('git', ['init', '-q', '--bare', '-b', 'main', origin]);
+  const repo = join(root, 'alpha');
+  execFileSync('git', ['init', '-q', '-b', 'main', repo]);
+  writeFileSync(join(repo, 'a.txt'), '1\n');
+  git(repo, 'add', '.');
+  git(repo, 'commit', '-qm', 'a');
+  git(repo, 'remote', 'add', 'origin', origin);
+  git(repo, 'push', '-q', 'origin', 'main');
+  git(repo, 'fetch', '-q', 'origin');
+  const store = new Store(join(root, 'nerv.db'));
+  stores.push(store);
+  store.forecastSettings().save({ queues: 1 });
+  // The fake agent commits one file; a test may hold it until it lets it go.
+  let hold: Promise<void> | null = null;
+  const agents: string[] = [];
+  store.codingJobs = new CodingJobs({
+    db: store.db,
+    allowlist: () => [{ id: 'alpha', localPath: repo, defaultBranch: 'main' }],
+    runnerFor: () => async (worktree, prompt) => {
+      agents.push(prompt);
+      if (hold) await hold;
+      writeFileSync(join(worktree, `b-${agents.length}.txt`), 'b\n');
+      git(worktree, 'add', '.');
+      git(worktree, 'commit', '-qm', `step ${agents.length}`);
+      return ok;
+    },
+    notify: () => {},
+    onJobEnd: (runId, state, reason, end) => store.queues().grants.endJob(runId, state, reason, new Date(), end),
+    proposePr: (proposal) => store.proposeCodingPr(proposal),
+  });
+  const opened: { branch: string; title: string }[] = [];
+  store.codingPrOpener = (o) => {
+    opened.push({ branch: o.branch, title: o.title });
+    return `https://example.invalid/alpha/pull/${opened.length}`;
+  };
+  const requests: { tool: string; request: string }[] = [];
+  let clock: Date | null = null;
+  let runner: RunnerChoice = options.runner ?? { runner: 'claude', model: 'default' };
+  const supervisor = new QueueSupervisor({
+    db: store.db,
+    settings: () => store.forecastSettings().get(),
+    nodes: async () => options.nodes ?? [node(A1), node(A2), node(A3)],
+    repos: () => ['alpha'],
+    queueRunner: () => runner,
+    localModel: () => undefined,
+    language: () => options.language ?? 'en',
+    timeZone: () => 'UTC',
+    note: () => undefined,
+    approval: (id) =>
+      (store.db.prepare('SELECT decision, expires FROM approvals WHERE id = ?').get(id) as
+        { decision: string | null; expires: string } | undefined) ?? null,
+    // As Runtime.act: one owner sortie and the gate; the card waits for the owner.
+    act: async (action) => {
+      requests.push({ tool: action.tool, request: action.request });
+      const sortie = store.ledger.openSortie('owner', action.request.slice(0, 200), 'trusted');
+      const r = store.runAction(sortie, { tool: action.tool, stage: 'production', args: action.args });
+      return { ...(r.approvalId ? { approvalId: r.approvalId } : {}), outcome: r.outcome, reason: r.reason };
+    },
+    // The nervous RPCs, called in-process here.
+    startStep: async (p) => store.queueStartStep(p),
+    stopJob: async (q) => store.queueStopJob(q),
+    coverBatch: async (p) => store.queueCoverBatch(p),
+    now: () => clock ?? new Date(),
+  });
+  const rows = (): Row[] =>
+    (
+      store.db
+        .prepare(
+          'SELECT x.tool, x.args, a.decision, a.source, a.id AS approvalId FROM actions x JOIN approvals a ON a.action_id = x.id ORDER BY x.created, x.rowid',
+        )
+        .all() as { tool: string; args: string; decision: string | null; source: string | null; approvalId: string }[]
+    ).map((r) => ({ ...r, args: JSON.parse(r.args) as Record<string, unknown> }));
+  const pending = () => rows().filter((r) => r.decision === null);
+  const of = (tool: string) => rows().filter((r) => r.tool === tool);
+  const settled = async () => {
+    for (const j of store.codingJobs!.list()) await store.codingJobs!.settled(j.jobId);
+  };
+  const grantId = () =>
+    (store.db.prepare("SELECT id FROM queue_standing WHERE state = 'approved'").get() as { id: string } | undefined)
+      ?.id;
+  return {
+    store,
+    repo,
+    origin,
+    supervisor,
+    requests,
+    opened,
+    agents,
+    rows,
+    pending,
+    of,
+    settled,
+    grantId,
+    /** Holds every fake agent until the returned function lets them go. */
+    hold: () => {
+      let release!: () => void;
+      hold = new Promise<void>((r) => (release = r));
+      releases.push(release);
+      return () => {
+        hold = null;
+        release();
+      };
+    },
+    setClock: (d: Date) => (clock = d),
+    setRunner: (r: RunnerChoice) => (runner = r),
+    queues: store.queues(),
+  };
+}
+
+const approveAllow = (h: ReturnType<typeof setup>) => {
+  const card = h.pending().find((r) => r.tool === 'queue.allow');
+  assert.ok(card, 'a queue card waits');
+  const out = h.store.decide(card.approvalId, 'approve', 'telegram') as { error?: string };
+  assert.equal(out.error, undefined, 'the queue card approves its grant');
+  return card;
+};
+
+describe('F-185-T34 one queue approval: batches start and PRs open with no card each', { skip: process.platform === 'win32' }, () => {
+  it('the join: grant → batch 1 and its push with no card → batch 2 with no card → Pause: push asks → Stop, Resume: the queue asks again', async () => {
+    const h = setup();
+    h.queues.freeze(1, [A1]);
+    await h.supervisor.tick();
+    // One queue card, and no batch card: nothing starts before the owner approves the queue.
+    assert.deepEqual(
+      h.pending().map((r) => r.tool),
+      ['queue.allow'],
+    );
+    assert.deepEqual(h.pending()[0]!.args, { queue: 1, runner: 'claude', model: 'default' });
+    assert.equal(
+      h.requests[0]!.request,
+      "Queue A runs on claude until you stop it: each next batch starts and each job's PR opens without a card. Pause or Stop ends this; the lander still merges.",
+    );
+    assert.equal(h.agents.length, 0);
+    approveAllow(h);
+    const grant = h.grantId();
+    assert.ok(grant, 'the queue grant is approved');
+
+    // Batch 1 starts with no card: its start card is its own Ledger action, approved by the grant, never pending.
+    await h.supervisor.tick();
+    await h.settled();
+    assert.equal(h.agents.length, 1, 'the step started');
+    const starts = h.of('queue.start_batch');
+    assert.equal(starts.length, 1);
+    assert.equal(starts[0]!.decision, 'approve');
+    assert.equal(starts[0]!.source, `grant:${grant}`);
+    // Its job's push went through coding.push_pr, bound to the grant: pushed and opened, no card.
+    const pushes = h.of('coding.push_pr');
+    assert.equal(pushes.length, 1);
+    assert.equal(pushes[0]!.decision, 'approve');
+    assert.equal(pushes[0]!.source, `grant:${grant}`);
+    assert.equal(h.opened.length, 1, 'the PR opened');
+    assert.match(git(h.origin, 'branch', '--list', 'coding/*'), /coding\/f-001-t01-/, 'the branch was pushed');
+    assert.deepEqual(h.pending(), [], 'no card at all');
+
+    // Batch 1 done; batch 2 frozen: it starts with no new card.
+    h.queues.progress(1, A1, { state: 'done', pr: 1 });
+    await h.supervisor.tick();
+    h.queues.freeze(1, [A2, A3]);
+    const release = h.hold();
+    await h.supervisor.tick();
+    assert.equal(h.agents.length, 2, 'batch 2 started');
+    assert.equal(h.of('queue.start_batch').length, 2);
+    assert.equal(h.of('queue.start_batch')[1]!.source, `grant:${grant}`);
+    assert.deepEqual(h.pending(), [], 'still no card');
+
+    // Pause ends the grant: the running job finishes, and its push asks with the owner's card.
+    await h.supervisor.control(1, 'pause');
+    release();
+    await h.settled();
+    const second = h.of('coding.push_pr')[1]!;
+    assert.equal(second.decision, null, 'the push waits for the owner');
+    assert.equal(h.opened.length, 1, 'nothing more was pushed');
+    assert.equal(h.grantId(), undefined, 'no approved queue grant is left');
+
+    // Stop, then Resume: the queue asks again, and no batch starts on the old grant.
+    await h.supervisor.control(1, 'stop');
+    await h.supervisor.control(1, 'resume');
+    await h.supervisor.tick();
+    assert.equal(h.agents.length, 2, 'nothing started after Resume');
+    assert.equal(h.of('queue.start_batch').length, 2);
+    assert.deepEqual(
+      h.pending()
+        .map((r) => r.tool)
+        .sort(),
+      ['coding.push_pr', 'queue.allow'],
+    );
+  });
+
+  it('a declined queue card starts nothing and covers no push; a save asks again', async () => {
+    const h = setup();
+    h.queues.freeze(1, [A1]);
+    await h.supervisor.tick();
+    const card = h.pending()[0]!;
+    h.store.decide(card.approvalId, 'reject', 'telegram');
+    await h.supervisor.tick();
+    await h.supervisor.tick();
+    assert.equal(h.agents.length, 0);
+    assert.equal(h.of('queue.start_batch').length, 0, 'no batch card either: the declined queue waits');
+    assert.equal(h.supervisor.status()[0]!.wait, 'declined: save the queue count to ask again');
+    await h.supervisor.saved();
+    assert.deepEqual(
+      h.pending().map((r) => r.tool),
+      ['queue.allow'],
+    );
+  });
+
+  it('the grant is bound to the queue’s runner and model: a change ends it and asks again', async () => {
+    const h = setup();
+    h.queues.freeze(1, [A1]);
+    await h.supervisor.tick();
+    approveAllow(h);
+    const first = h.grantId();
+    h.setRunner({ runner: 'codex', model: 'default' });
+    h.hold();
+    await h.supervisor.tick();
+    assert.equal(h.agents.length, 0, 'no batch starts on a grant for another runner');
+    assert.equal(h.grantId(), undefined);
+    const ended = h.store.db.prepare('SELECT state FROM queue_standing WHERE id = ?').get(first!) as { state: string };
+    assert.equal(ended.state, 'ended');
+    assert.deepEqual(h.pending()[0]!.args, { queue: 1, runner: 'codex', model: 'default' });
+  });
+
+  it('a step on another runner than the grant’s asks with its batch card', async () => {
+    const h = setup({ nodes: [node(A1, { runner: 'codex' } as Partial<WorkGraphNode>), node(A2)] });
+    h.queues.freeze(1, [A1]);
+    await h.supervisor.tick();
+    approveAllow(h);
+    await h.supervisor.tick();
+    assert.equal(h.agents.length, 0);
+    const start = h.of('queue.start_batch');
+    assert.equal(start.length, 1);
+    assert.equal(start[0]!.decision, null, 'the batch card waits for the owner');
+    assert.equal((start[0]!.args as unknown as StartBatchCard).steps[0]!.runner, 'codex');
+  });
+
+  it('its end time ends it: no next batch starts, the covered batch is interrupted, the queue asks again', async () => {
+    const h = setup();
+    const at = Date.now() + 3_600_000;
+    h.store.forecastSettings().save({
+      queues: 1,
+      runs: [{ runner: 'claude', model: 'default', start: 'now', until: { at } }],
+    });
+    h.queues.freeze(1, [A1, A2]);
+    await h.supervisor.tick();
+    const until = new Date(at).toISOString();
+    assert.deepEqual(h.pending()[0]!.args, { queue: 1, runner: 'claude', model: 'default', until });
+    assert.match(h.requests[0]!.request, /^Queue A runs on claude until \S+ \d\d:\d\d or until you stop it:/);
+    approveAllow(h);
+    h.hold();
+    await h.supervisor.tick();
+    assert.equal(h.agents.length, 1);
+    h.setClock(new Date(at + 1000));
+    await h.supervisor.tick();
+    const g = h.queues.grants.get(1, 1)!;
+    assert.equal(g.state, 'interrupted', 'the covered batch takes no more steps');
+    assert.equal(h.grantId(), undefined);
+    assert.equal(h.pending().filter((r) => r.tool === 'queue.allow').length, 1, 'a new queue card');
+  });
+
+  it('the card speaks Italian when NERV does', async () => {
+    const h = setup({ language: 'it' });
+    h.queues.freeze(1, [A1]);
+    await h.supervisor.tick();
+    assert.equal(
+      h.requests[0]!.request,
+      'La coda A gira su claude finché non la fermi: ogni lotto successivo parte e la PR di ogni job si apre senza carta. Pausa o Stop la chiudono; il merge resta al lander.',
+    );
+  });
+
+  it('a push outside the grant asks: a job outside a queue, and a branch or worktree not the job’s own', async () => {
+    const h = setup();
+    h.queues.freeze(1, [A1]);
+    await h.supervisor.tick();
+    approveAllow(h);
+    await h.supervisor.tick();
+    await h.settled();
+    const covered = h.of('coding.push_pr')[0]!;
+    assert.equal(covered.source?.startsWith('grant:'), true);
+    // A job the owner started himself, outside any queue, while the queue's grant is live: its card waits.
+    const sortie = h.store.ledger.openSortie('owner', 'job', 'trusted');
+    const { jobId } = h.store.codingJobs!.start({ repoId: 'alpha', agent: 'claude', prompt: 'work' }, sortie);
+    await h.store.codingJobs!.settled(jobId);
+    const outside = h.of('coding.push_pr').find((r) => String(r.args.branch).endsWith(jobId))!;
+    assert.equal(outside.decision, null);
+    // The queue job's id with another branch, or another worktree: not covered.
+    const queueJob = h.queues.grants.jobs(1, 1)[0]!.jobId;
+    const args = covered.args as Record<string, string>;
+    const id1 = h.store.proposeCodingPr({
+      jobId: queueJob,
+      args: { ...(args as never), branch: 'main', worktreePath: args.worktreePath! + '-x' },
+    });
+    const id2 = h.store.proposeCodingPr({
+      jobId: queueJob,
+      args: { ...(args as never), worktreePath: join(h.repo, '..', 'elsewhere', `job-${queueJob}`) },
+    });
+    for (const id of [id1, id2]) {
+      const r = h.rows().find((x) => x.approvalId === id)!;
+      assert.equal(r.decision, null, 'the card waits for the owner');
+    }
+    assert.equal(h.opened.length, 1, 'only the covered push opened a PR');
+  });
+
+  it('queue.startStep refuses a covered batch whose grant is no longer approved', async () => {
+    const h = setup();
+    h.queues.freeze(1, [A1, A2]);
+    await h.supervisor.tick();
+    approveAllow(h);
+    h.hold();
+    await h.supervisor.tick();
+    const g = h.queues.grants.get(1, 1)!;
+    h.store.db.prepare("UPDATE queue_standing SET state = 'ended'").run();
+    h.store.db.prepare("UPDATE queue_jobs SET state = 'ended'").run();
+    assert.throws(
+      () => h.store.queueStartStep({ queue: 1, batch: 1, step: A2, approval: g.approval! }),
+      /queue grant/,
+    );
+  });
+
+  it('the queue card approves only the grant proposed with it, unchanged, for a running queue', async () => {
+    const h = setup();
+    h.queues.freeze(1, [A1]);
+    await h.supervisor.tick();
+    const card = h.pending()[0]!;
+    const stores = { grants: h.queues.grants, queues: h.queues, count: 1 };
+    assert.throws(() => approveQueueAllow(stores, { ...card.args, model: 'opus' }, card.approvalId), /differ/);
+    assert.throws(() => approveQueueAllow(stores, card.args, 'another-card'), /not the card/);
+    assert.throws(() => approveQueueAllow({ ...stores, count: 0 }, card.args, card.approvalId), /above/);
+    h.queues.setControl(1, 'paused');
+    assert.throws(() => approveQueueAllow(stores, card.args, card.approvalId), /not the card|paused/);
+    assert.equal(h.grantId(), undefined, 'nothing approved');
+  });
+});
