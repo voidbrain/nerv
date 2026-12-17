@@ -62,6 +62,8 @@ export interface QueueJob {
   ended: string | null;
   cause: JobEndCause | null;
   resetAt: string | null;
+  /** F-185-T34: the queue grant it started under, if any. */
+  grant: string | null;
   /** F-221-T01: when the owner was told the queue is Stuck on this job (once, across restarts). */
   notified: string | null;
   /** F-164-T93: when the queue's Stop reached this job; ended cancelled, its step goes back to Ready for Resume. */
@@ -81,7 +83,7 @@ const SCHEMA =
   "CREATE UNIQUE INDEX IF NOT EXISTS queue_jobs_running ON queue_jobs(queue) WHERE state = 'running';" +
   // F-185-T34: the owner's one approval of a queue, bound to its runner and model, until a time or until stopped.
   'CREATE TABLE IF NOT EXISTS queue_standing(id TEXT PRIMARY KEY, queue INTEGER NOT NULL, runner TEXT NOT NULL, ' +
-  "model TEXT NOT NULL, until TEXT, approval TEXT, state TEXT NOT NULL CHECK(state IN ('proposed','approved','refused','ended')), " +
+  "model TEXT NOT NULL, until TEXT, steps INTEGER, approval TEXT, state TEXT NOT NULL CHECK(state IN ('proposed','approved','refused','ended')), " +
   'reason TEXT, created TEXT NOT NULL, decided TEXT);' +
   // One live queue grant (waiting for its card, or approved) per queue.
   "CREATE UNIQUE INDEX IF NOT EXISTS queue_standing_live ON queue_standing(queue) WHERE state IN ('proposed', 'approved')";
@@ -97,6 +99,8 @@ export interface StandingGrant {
   model: string;
   /** When it ends (ISO time); null: until the owner pauses or stops the queue. */
   until: string | null;
+  /** Review of #1888: the number of steps it starts (a + Queue run of N steps); null: no count. */
+  steps: number | null;
   approval: string | null;
   state: StandingState;
   reason: string | null;
@@ -110,9 +114,9 @@ interface GrantRow extends Omit<QueueGrant, 'steps'> {
 const toGrant = (r: GrantRow): QueueGrant => ({ ...r, steps: JSON.parse(r.steps) as CardStep[] });
 const JOB_COLUMNS =
   'queue, batch, step, job_id AS jobId, runner, model, state, round, reason, started, ended, cause, ' +
-  'reset_at AS resetAt, notified, stopped FROM queue_jobs';
+  'reset_at AS resetAt, notified, stopped, grant_id AS "grant" FROM queue_jobs';
 /** F-221-T01, additive: a job's end cause, a limit's reset and the Stuck message's mark; F-164-T93: a queue Stop. */
-const JOB_END_COLUMNS = ['cause', 'reset_at', 'notified', 'stopped'];
+const JOB_END_COLUMNS = ['cause', 'reset_at', 'notified', 'stopped', 'grant_id'];
 
 export class QueueGrants {
   private readonly db: DatabaseSync;
@@ -124,6 +128,10 @@ export class QueueGrants {
     // F-185-T34, additive: the queue grant a batch was started under.
     const grantColumns = (db.prepare('PRAGMA table_info(queue_grants)').all() as { name: string }[]).map((c) => c.name);
     if (!grantColumns.includes('cover')) db.exec('ALTER TABLE queue_grants ADD COLUMN cover TEXT');
+    const standingColumns = (db.prepare('PRAGMA table_info(queue_standing)').all() as { name: string }[]).map(
+      (c) => c.name,
+    );
+    if (!standingColumns.includes('steps')) db.exec('ALTER TABLE queue_standing ADD COLUMN steps INTEGER');
   }
 
   /** F-185-T34: the queue's live grant (its card waits, or approved), else its newest one; null when it never had one. */
@@ -148,15 +156,15 @@ export class QueueGrants {
    */
   proposeStanding(
     queue: number,
-    choice: { runner: Runner; model: string; until: string | null },
+    choice: { runner: Runner; model: string; until: string | null; steps: number | null },
     now = new Date(),
   ): StandingGrant | null {
     const id = randomUUID();
     const changed = this.db
       .prepare(
-        "INSERT OR IGNORE INTO queue_standing(id, queue, runner, model, until, approval, state, reason, created) VALUES(?, ?, ?, ?, ?, NULL, 'proposed', NULL, ?)",
+        "INSERT OR IGNORE INTO queue_standing(id, queue, runner, model, until, steps, approval, state, reason, created) VALUES(?, ?, ?, ?, ?, ?, NULL, 'proposed', NULL, ?)",
       )
-      .run(id, queue, choice.runner, choice.model, choice.until, now.toISOString()).changes;
+      .run(id, queue, choice.runner, choice.model, choice.until, choice.steps, now.toISOString()).changes;
     return changed ? this.standingById(id) : null;
   }
 
@@ -205,6 +213,20 @@ export class QueueGrants {
       .run(reason.slice(0, 500), at, queue);
   }
 
+  /** Review of #1888: the distinct steps started under a queue grant (a retry of a step counts once). */
+  stepsUsed(id: string): string[] {
+    return (
+      this.db.prepare('SELECT DISTINCT step FROM queue_jobs WHERE grant_id = ?').all(id) as { step: string }[]
+    ).map((r) => r.step);
+  }
+
+  /** Review of #1888: the grant may start this step: no step count, the step already started under it, or room left. */
+  stepAllowed(s: StandingGrant, step: string): boolean {
+    if (s.steps === null) return true;
+    const used = this.stepsUsed(s.id);
+    return used.includes(step) || used.length < s.steps;
+  }
+
   /** F-185-T34: the queue grant is approved and its end time not reached. */
   standingLive(s: StandingGrant | null, now = new Date()): s is StandingGrant {
     return !!s && s.state === 'approved' && (s.until === null || s.until > now.toISOString());
@@ -229,10 +251,12 @@ export class QueueGrants {
     jobId: string,
     push: { branch: string; worktreePath: string },
     repoPath: (repo: string) => string | undefined,
+    count: number,
     now = new Date(),
   ): StandingGrant | null {
     const job = this.db.prepare(`SELECT ${JOB_COLUMNS} WHERE job_id = ?`).get(jobId) as QueueJob | undefined;
-    if (!job) return null;
+    // Review of #1888: a queue above the count runs on no grant.
+    if (!job || job.queue > count) return null;
     const grant = this.get(job.queue, job.batch);
     if (!grant?.cover || !['approved', 'ended'].includes(grant.state) || grant.round !== job.round) return null;
     const entry = grant.steps.find((s) => s.step === job.step);
@@ -331,15 +355,33 @@ export class QueueGrants {
    * unique index refuses a second running job of the queue.
    */
   claimJob(
-    job: { queue: number; batch: number; step: string; runner: string; model: string; round: number },
+    job: {
+      queue: number;
+      batch: number;
+      step: string;
+      runner: string;
+      model: string;
+      round: number;
+      grant?: string | null;
+    },
     now = new Date(),
   ): string {
     const claim = `claim-${randomUUID()}`;
     this.db
       .prepare(
-        "INSERT INTO queue_jobs(queue, batch, step, job_id, runner, model, state, round, reason, started) VALUES(?, ?, ?, ?, ?, ?, 'running', ?, NULL, ?)",
+        "INSERT INTO queue_jobs(queue, batch, step, job_id, runner, model, state, round, reason, started, grant_id) VALUES(?, ?, ?, ?, ?, ?, 'running', ?, NULL, ?, ?)",
       )
-      .run(job.queue, job.batch, job.step, claim, job.runner, job.model, job.round, now.toISOString());
+      .run(
+        job.queue,
+        job.batch,
+        job.step,
+        claim,
+        job.runner,
+        job.model,
+        job.round,
+        now.toISOString(),
+        job.grant ?? null,
+      );
     return claim;
   }
 

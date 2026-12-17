@@ -523,13 +523,16 @@ describe(
     });
 
     it('review 7: a queue above the count loses its grant, and its push asks', async () => {
+      // The count's least is 1, so queue 2 is the one that drops above it.
       const h = setup();
-      h.queues.freeze(1, [A1]);
+      h.store.forecastSettings().save({ queues: 2 });
+      h.queues.freeze(2, [A1]);
       await h.supervisor.tick();
       approveAllow(h);
       const release = h.hold();
       await h.supervisor.tick();
-      h.store.forecastSettings().save({ queues: 0 });
+      assert.equal(h.agents.length, 1, 'queue 2 started under its grant');
+      h.store.forecastSettings().save({ queues: 1 });
       release();
       await h.settled();
       assert.equal(h.of('coding.push_pr')[0]!.decision, null, 'the push asks');

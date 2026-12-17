@@ -174,6 +174,8 @@ export interface AllowCard {
   runner: Runner;
   model: string;
   until?: string;
+  /** Review of #1888: the steps it starts (a + Queue run of N steps). */
+  steps?: number;
 }
 
 /** F-185-T34: a queue.allow card's arguments, checked. */
@@ -183,9 +185,9 @@ export function parseAllowCard(value: unknown): AllowCard {
     !v ||
     typeof v !== 'object' ||
     Array.isArray(v) ||
-    Object.keys(v).some((k) => !['queue', 'runner', 'model', 'until'].includes(k))
+    Object.keys(v).some((k) => !['queue', 'runner', 'model', 'until', 'steps'].includes(k))
   )
-    throw new Error('A queue card takes queue, runner, model and until.');
+    throw new Error('A queue card takes queue, runner, model, until and steps.');
   if (!Number.isInteger(v.queue) || (v.queue as number) < 1 || (v.queue as number) > 8)
     throw new Error('queue is a whole number from 1 to 8.');
   if (!RUNNERS.includes(v.runner as Runner)) throw new Error(`runner is one of ${RUNNERS.join(', ')}.`);
@@ -193,11 +195,14 @@ export function parseAllowCard(value: unknown): AllowCard {
     throw new Error(`model has 1 to ${MODEL_MAX} characters.`);
   if (v.until !== undefined && (typeof v.until !== 'string' || Number.isNaN(Date.parse(v.until))))
     throw new Error('until is an ISO time.');
+  if (v.steps !== undefined && (!Number.isInteger(v.steps) || (v.steps as number) < 1 || (v.steps as number) > 1000))
+    throw new Error('steps is a whole number from 1 to 1000.');
   return {
     queue: v.queue as number,
     runner: v.runner as Runner,
     model: v.model,
     ...(v.until !== undefined ? { until: v.until as string } : {}),
+    ...(v.steps !== undefined ? { steps: v.steps as number } : {}),
   };
 }
 
@@ -214,9 +219,21 @@ export function allowRequest(
         ...(options.timeZone ? { timeZone: options.timeZone } : {}),
       })
     : null;
+  const n = card.steps;
+  const it = when
+    ? `fino a ${when} o finché non la fermi`
+    : n
+      ? `per ${n} ${n === 1 ? 'passo' : 'passi'} o finché non la fermi`
+      : 'finché non la fermi';
+  const en = when
+    ? `until ${when} or until you stop it`
+    : n
+      ? `for ${n} ${n === 1 ? 'step' : 'steps'} or until you stop it`
+      : 'until you stop it';
+  // Review of #1888: the card says the grant outlives a service restart.
   return language === 'it'
-    ? `La coda ${letter} gira su ${on} ${when ? `fino a ${when} o finché non la fermi` : 'finché non la fermi'}: ogni lotto successivo parte e la PR di ogni job si apre senza carta. Pausa o Stop la chiudono; il merge resta al lander.`
-    : `Queue ${letter} runs on ${on} ${when ? `until ${when} or until you stop it` : 'until you stop it'}: each next batch starts and each job's PR opens without a card. Pause or Stop ends this; the lander still merges.`;
+    ? `La coda ${letter} gira su ${on} ${it}: ogni lotto successivo parte e la PR di ogni job si apre senza carta. Resta valido anche dopo un riavvio del servizio; Pausa o Stop lo chiudono; il merge resta al lander.`
+    : `Queue ${letter} runs on ${on} ${en}: each next batch starts and each job's PR opens without a card. It holds across a service restart; Pause or Stop ends it; the lander still merges.`;
 }
 
 /**
@@ -238,7 +255,12 @@ export function approveQueueAllow(
   if (card.queue > stores.count)
     throw new Error(`queue ${card.queue} is above the ${stores.count} that run: nothing runs.`);
   if (stores.queues.control(card.queue)) throw new Error(`queue ${card.queue} is paused or stopped: nothing runs.`);
-  if (s.runner !== card.runner || s.model !== card.model || (s.until ?? undefined) !== card.until)
+  if (
+    s.runner !== card.runner ||
+    s.model !== card.model ||
+    (s.until ?? undefined) !== card.until ||
+    (s.steps ?? undefined) !== card.steps
+  )
     throw new Error("The card's runner, model or end differ from the ones proposed for this queue: nothing runs.");
   if (s.until !== null && s.until <= now.toISOString()) throw new Error("The card's end has passed: nothing runs.");
   if (!stores.grants.approveStanding(s.id, approvalId, now)) throw new Error('This card was already decided.');
@@ -299,6 +321,8 @@ export function startQueueStep(
       const s = deps.grants.standingById(grant.cover);
       if (!deps.grants.standingLive(s) || s.queue !== queue || !onGrantRunner(s, [entry]))
         throw new Error(`queue ${queue}'s queue grant no longer holds: nothing starts.`);
+      if (!deps.grants.stepAllowed(s, step))
+        throw new Error(`queue ${queue}'s queue grant has started its ${s.steps} steps: nothing starts.`);
     }
     const agent = runnerAgent(entry.runner);
     if (!agent) throw new Error(`${step}: ${entry.runner} has no headless job adapter.`);
@@ -315,6 +339,7 @@ export function startQueueStep(
       runner: entry.runner,
       model: entry.model,
       round: grant.round,
+      grant: grant.cover,
     });
     return { claim, card, entry, agent, sortieId: row.sortieId };
   });

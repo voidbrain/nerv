@@ -300,6 +300,13 @@ export class StoreSorties {
       .get(id) as { args: string } | undefined;
     if (laneCard && decision !== 'reject' && source !== 'telegram')
       throw new Error('A lane turns on only by a tap in Telegram; here it can only be rejected.');
+    // Review of #1888 (F-185-T34), following F-223-T09: a queue card covers every batch and push of the queue, so it too
+    // turns on only by a tap in Telegram.
+    const queueCard = this.host.db
+      .prepare("SELECT 1 FROM approvals a JOIN actions x ON x.id=a.action_id WHERE a.id=? AND x.tool='queue.allow'")
+      .get(id);
+    if (queueCard && decision !== 'reject' && source !== 'telegram')
+      throw new Error('A queue card is approved only by a tap in Telegram; here it can only be rejected.');
     const applied = this.host.ledger.decide(id, decision, source);
     if (laneCard && applied.decision === 'reject')
       this.host.store.lanes.reject(String((JSON.parse(laneCard.args) as { laneId?: unknown }).laneId ?? ''));

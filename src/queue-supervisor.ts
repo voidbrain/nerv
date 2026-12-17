@@ -151,6 +151,8 @@ const WORDS = {
     grantEnd: "the queue grant's end passed",
     grantChanged: "the queue's runner or model changed",
     runEnded: "the queue's end passed: nothing more starts",
+    stepsDone: "the queue grant's steps are done",
+    aboveCount: 'the queue is above the queue count',
   },
   it: {
     noBatch: 'nessun lotto congelato',
@@ -189,6 +191,8 @@ const WORDS = {
     grantEnd: 'il permesso della coda è scaduto',
     grantChanged: 'il runner o il modello della coda è cambiato',
     runEnded: 'la fine della coda è passata: non parte altro',
+    stepsDone: 'i passi del permesso della coda sono finiti',
+    aboveCount: 'la coda è oltre il numero di code',
   },
 } as const;
 
@@ -340,6 +344,8 @@ export class QueueSupervisor {
         continue;
       }
       if (queue > count) {
+        // Review of #1888: a queue above the count runs on no grant; its running job's push asks.
+        if (this.deps.coverBatch) this.store.grants.endStanding(queue, this.words.aboveCount, now);
         // Draining: the running job finishes; nothing new starts until the count rises again.
         st.wait = running ? this.words.drains : g?.state === 'approved' ? this.words.above : null;
         continue;
@@ -434,12 +440,14 @@ export class QueueSupervisor {
     queue: number,
     settings: { runs?: readonly QueueRun[]; queues?: number },
     now: Date,
-  ): { runner: Runner; model: string; until: string | null } {
+  ): { runner: Runner; model: string; until: string | null; steps: number | null } {
     const run = runRows(settings, now.getTime())[0]!.agents.find((a) => a.queue === queue)?.run ?? null;
     const base = run ? { runner: run.runner, model: run.model } : this.deps.queueRunner();
     const model = base.runner === 'opencode-local' ? (this.deps.localModel() ?? 'default') : base.model;
     const until = run?.until && 'at' in run.until ? new Date(run.until.at).toISOString() : null;
-    return { runner: base.runner, model, until };
+    // Review of #1888: a run of N steps binds its grant to N steps.
+    const steps = run?.until && 'steps' in run.until ? run.until.steps : null;
+    return { runner: base.runner, model, until, steps };
   }
 
   /** F-185-T34: an approved queue grant ends once its end passes or the queue's runner or model changes. */
@@ -448,6 +456,9 @@ export class QueueSupervisor {
     if (s?.state !== 'approved') return;
     if (s.until !== null && s.until <= now.toISOString())
       return this.store.grants.endStanding(queue, this.words.grantEnd, now);
+    // Its steps started and the last one ended: it ends (that job's push was covered when it ended).
+    if (s.steps !== null && this.stepsDone(s) && !this.store.grants.running(queue))
+      return this.store.grants.endStanding(queue, this.words.stepsDone, now);
     const c = this.queueChoice(queue, settings, now);
     if (c.runner !== s.runner || c.model !== s.model)
       this.store.grants.endStanding(queue, this.words.grantChanged, now);
@@ -480,6 +491,9 @@ export class QueueSupervisor {
     }
     // A declined or expired queue card is asked again only by a save; an ended grant (Pause, Stop, its end) at once.
     if (s?.state === 'refused' && !ctx.resaved) return void (st.wait = s.reason);
+    // Review of #1888: a run of N steps whose grant started them all is over; only a save asks again.
+    if (s?.state === 'ended' && s.steps !== null && this.stepsDone(s) && !ctx.resaved)
+      return void (st.wait = this.words.runEnded);
     if (!this.store.grants.standingLive(s, ctx.now)) return this.proposeAllow(queue, ctx);
     const nodes = await ctx.graph();
     if (!nodes) return void (st.wait = this.words.index);
@@ -499,6 +513,11 @@ export class QueueSupervisor {
     const g = this.store.grants.get(queue, b.batch);
     st.grant = g?.state ?? null;
     if (g?.state === 'approved') return this.advance(queue, b, g, ctx);
+  }
+
+  /** Review of #1888: every step the grant may start has started. */
+  private stepsDone(s: StandingGrant): boolean {
+    return s.steps !== null && this.store.grants.stepsUsed(s.id).length >= s.steps;
   }
 
   /** F-185-T34: a proposed queue grant's card: null while it waits; else why it ended, and the grant is refused. */
@@ -531,6 +550,7 @@ export class QueueSupervisor {
       runner: choice.runner,
       model: choice.model,
       ...(choice.until ? { until: choice.until } : {}),
+      ...(choice.steps !== null ? { steps: choice.steps } : {}),
     };
     const timeZone = this.deps.timeZone?.();
     try {

@@ -69,6 +69,12 @@ if (codingAgentLog && underTestRunner()) {
 }
 // F-191-T07: landings a stopped service left running wait again and run (only the service lands, never a CLI process).
 store.lander?.resume();
+// F-185-T34, review of #1888: a push a queue grant approved whose executor never ran (a stop in between) runs now, once.
+try {
+  store.resumeGrantPushes();
+} catch (e) {
+  console.error(`Queue grant pushes not resumed: ${e instanceof Error ? e.message : String(e)}`);
+}
 // F-173-T03: the one PR poller inside NERV, never one per agent: it follows the PRs that have a thread.
 const prPoller = new PrPoller(store.prThreads, (args) => defaultGh(args, process.cwd()));
 prPoller.start();

@@ -477,13 +477,22 @@ export class Store {
     // Before the sortie opens: on a standby base nothing is left behind.
     this.assertActiveCoordinator();
     // F-185-T34: a queue job's own push under its queue's live grant: the same card, approved by that grant at once.
-    const cover = this.queues().grants.pushCover(proposal.jobId, args, (repo) => this.codingJobs?.repoPath(repo));
-    const card = () => {
+    // Review of #1888: the check and the approval are one write transaction, so a Stop or Pause committed by the service
+    // either lands before the check (no cover) or waits until the approval is written.
+    const covered = transaction(this.db, () => {
+      const cover = this.queues().grants.pushCover(
+        proposal.jobId,
+        args,
+        (repo) => this.codingJobs?.repoPath(repo),
+        this.queueCount(),
+      );
+      if (!cover) return undefined;
+      return { cover, approvalId: this.grantApproved(cover.id, 'coding.push_pr', { ...args }, proposal.jobId) };
+    });
+    if (!covered) {
       const sortieId = this.ledger.openSortie(
         OWNER_SOURCE,
-        cover
-          ? `NERV opens the PR of coding job ${proposal.jobId} under queue grant ${cover.id}`
-          : `NERV proposes: Open PR for coding job ${proposal.jobId}`,
+        `NERV proposes: Open PR for coding job ${proposal.jobId}`,
         'trusted',
       );
       const result = this.runAction(sortieId, {
@@ -494,21 +503,67 @@ export class Store {
       });
       if (result.outcome !== 'approval' || !result.approvalId)
         throw new Error(`the gate answered ${result.outcome}: ${result.reason}`);
-      // In the same transaction as the card: a covered card is never pending, so it is never delivered.
-      if (cover) this.ledger.decide(result.approvalId, 'approve', `grant:${cover.id}`);
       return result.approvalId;
-    };
-    if (!cover) return card();
-    const approvalId = transaction(this.db, card);
-    // The decision is recorded; this runs its executor once (coding.push_pr: push the approved commit, open the PR).
+    }
+    this.runGrantPush(covered.approvalId, covered.cover.id, proposal.jobId);
+    return covered.approvalId;
+  }
+  /**
+   * F-185-T34: an action approved by a queue grant: its card is made through the gate (ballot, ledger action, approval)
+   * and decided at once with source `grant:<id>`, in the caller's transaction. Review of #1888: never delivered (no inbox
+   * entry, never pending for Telegram); the Ledger keeps it. Returns the approval id; its executor has not run yet.
+   */
+  private grantApproved(grant: string, tool: string, args: Record<string, unknown>, what: string): string {
+    const sortieId = this.ledger.openSortie(
+      OWNER_SOURCE,
+      `NERV ${tool} for ${what} under queue grant ${grant}`,
+      'trusted',
+    );
+    const p = this.ledger.propose(sortieId, { tool, stage: 'production', args, approvalTtlMs: AUTO_PR_CARD_TTL_MS });
+    if (p.ballot.outcome !== 'approval' || !p.approvalId)
+      throw new Error(`the gate answered ${p.ballot.outcome}: ${p.ballot.reason}`);
+    this.ledger.decide(p.approvalId, 'approve', `grant:${grant}`);
+    return p.approvalId;
+  }
+  /** F-185-T34: runs a grant-approved push's executor once (push the approved commit, open the PR); a failure is told. */
+  private runGrantPush(approvalId: string, grant: string, jobId: string): void {
     const told = (error: string) =>
       this.addCodingJobNotice(
-        `Coding job ${proposal.jobId}: its PR under queue ${cover.queue}'s grant did not open: ${error.slice(0, 300)}`,
+        `Coding job ${jobId}: its PR under a queue grant did not open: ${error.slice(0, 300)} Open it from the job view.`,
       );
-    const out = this.decide(approvalId, 'approve', `grant:${cover.id}`);
-    if (out.pending) void out.pending.then((o) => ('error' in o && o.error ? told(o.error) : undefined));
-    else if (out.error) told(out.error);
-    return approvalId;
+    try {
+      const out = this.decide(approvalId, 'approve', `grant:${grant}`);
+      if (out.pending) void out.pending.then((o) => ('error' in o && o.error ? told(o.error) : undefined));
+      else if (out.error) told(out.error);
+    } catch (e) {
+      told(e instanceof Error ? e.message : String(e));
+    }
+  }
+  /**
+   * F-185-T34, review of #1888: at start, a push a queue grant approved whose executor never ran (the service stopped
+   * in between) runs now, once, if its grant still holds; otherwise the owner is told to open it from the job view.
+   */
+  resumeGrantPushes(): void {
+    const rows = this.db
+      .prepare(
+        "SELECT a.id, a.source, x.args, x.sortie_id AS sortieId FROM approvals a JOIN actions x ON x.id = a.action_id JOIN grants g ON g.action_id = x.id WHERE x.tool = 'coding.push_pr' AND a.decision = 'approve' AND a.source LIKE 'grant:%' AND g.used IS NULL AND g.revoked IS NULL",
+      )
+      .all() as { id: string; source: string; args: string; sortieId: string }[];
+    for (const r of rows) {
+      const grant = r.source.slice('grant:'.length);
+      const branch = String((JSON.parse(r.args) as { branch?: unknown }).branch ?? '');
+      const jobId = branch.startsWith('coding/') ? branch.slice('coding/'.length) : branch;
+      const s = this.queues().grants.standingById(grant);
+      if (!this.queues().grants.standingLive(s) || s.queue > this.queueCount()) {
+        this.addCodingJobNotice(
+          `Coding job ${jobId}: its PR under a queue grant was approved but not opened before the service stopped, and that grant has ended. Open it from the job view.`,
+        );
+        // Its single-use grant is revoked, so it is told once and never runs later.
+        this.ledger.spear(r.sortieId, 'its queue grant ended before the push ran');
+        continue;
+      }
+      this.runGrantPush(r.id, grant, jobId);
+    }
   }
   /** F-090-T10: the newest coding jobs and their live output (the service reads these through the nervous process). */
   codingJobList() {
@@ -1560,18 +1615,16 @@ export class Store {
       if (!batch || batch.state !== 'proposed' || batch.approval !== null)
         throw new Error(`batch ${card.batch} of queue ${card.queue} is not waiting for its start.`);
       this.assertActiveCoordinator();
-      const sortieId = this.ledger.openSortie(
-        OWNER_SOURCE,
-        `NERV starts queue ${card.queue}'s batch ${card.batch} under queue grant ${s.id}`,
-        'trusted',
+      const approvalId = this.grantApproved(
+        s.id,
+        'queue.start_batch',
+        { ...card },
+        `queue ${card.queue}'s batch ${card.batch}`,
       );
-      const result = this.runAction(sortieId, { tool: 'queue.start_batch', stage: 'production', args: { ...card } });
-      if (result.outcome !== 'approval' || !result.approvalId)
-        throw new Error(`the gate answered ${result.outcome}: ${result.reason}`);
-      grants.setCover(card.queue, card.batch, batch.round, result.approvalId, s.id);
-      const out = this.decide(result.approvalId, 'approve', `grant:${s.id}`);
+      grants.setCover(card.queue, card.batch, batch.round, approvalId, s.id);
+      const out = this.decide(approvalId, 'approve', `grant:${s.id}`);
       if (out.pending || out.error) throw new Error(out.error ?? 'queue.start_batch did not answer at once.');
-      return { approvalId: result.approvalId };
+      return { approvalId };
     });
   }
   /** F-185-T04: the nervous RPC queue.startStep: one step of an approved batch, started through this store's jobs. */
