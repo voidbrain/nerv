@@ -1916,6 +1916,12 @@ export class Runtime implements StoreApi {
           { decision: string | null; expires: string } | undefined) ?? null,
       act: (action) => this.act(action),
       startStep: (params) => this.nervous.call('queue.startStep', { ...params }) as Promise<StartStepReply>,
+      // F-185-T34: one queue card; each batch under it starts in the nervous process with no card.
+      coverBatch: (params) =>
+        this.nervous.call('queue.coverBatch', { ...params, card: { ...params.card } }) as Promise<{
+          approvalId: string;
+        }>,
+      timeZone: () => config()?.timeZone,
       stopJob: (queue) => this.nervous.call('queue.stopJob', { queue }),
       openPrs: this.testOpenPrs ?? ((repo) => countOpenPrs(repo, (a) => ghList(a, 5_000))),
       ...(config()?.queueOpenPrLimit !== undefined ? { prLimit: config()!.queueOpenPrLimit! } : {}),
