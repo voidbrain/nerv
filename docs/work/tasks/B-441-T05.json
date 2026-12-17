@@ -6,7 +6,8 @@
   "goal": "Owner check: a day of queues with no idle spell left untold",
   "status": "planned",
   "acceptance": [
-    "Owner: after one day of queues, the River and Telegram showed every idle spell with its cause and what NERV did; none found by asking."
+    "Owner: after one day of queues, the River and Telegram showed every idle spell with its cause and what NERV did; none found by asking.",
+    "2026-12-18: category owner-check: a job cannot do it (a day of live queues read by the owner); queues refroze it in batches 32, 33 and queue 3 batch 3."
   ],
   "dependsOn": [],
   "resources": [
@@ -29,7 +30,7 @@
     "reviewed": "2026-12-17",
     "agentHours": 1
   },
-  "category": "code",
+  "category": "owner-check",
   "prs": [],
   "areas": [
     "updates-and-reliability"
