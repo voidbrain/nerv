@@ -65,13 +65,19 @@ export function awaitsVerification(n: Pick<WorkGraphNode, 'state' | 'status' | '
 
 /**
  * B-435: a prerequisite still in the graph and neither done nor merged keeps the step waiting, even when the index calls
- * it ready (a prerequisite in another repository); one no longer in the graph is closed.
+ * it ready (a prerequisite in another repository); one no longer in the graph is closed. B-435-T04: the step's open
+ * prerequisites, in its order.
  */
-export function waitsOnPrerequisite(n: WorkGraphNode, byId: ReadonlyMap<string, WorkGraphNode>): boolean {
-  return (n.dependsOn ?? []).some((d) => {
+export function openPrerequisites(n: WorkGraphNode, byId: ReadonlyMap<string, WorkGraphNode>): string[] {
+  return (n.dependsOn ?? []).filter((d) => {
     const p = byId.get(d);
     return !!p && p.state !== 'done' && p.status !== 'implemented';
   });
+}
+
+/** B-435: the first prerequisite the step still waits on (openPrerequisites), or undefined when none. */
+export function waitsOnPrerequisite(n: WorkGraphNode, byId: ReadonlyMap<string, WorkGraphNode>): string | undefined {
+  return openPrerequisites(n, byId)[0];
 }
 
 const byOrder = (a: WorkGraphNode, b: WorkGraphNode) =>

@@ -1927,6 +1927,8 @@ export class Runtime implements StoreApi {
       ...(config()?.queueOpenPrLimit !== undefined ? { prLimit: config()!.queueOpenPrLimit! } : {}),
       // F-221-T01: a Stuck queue tells the inbox once; a usage limit's reset comes from the allowance snapshots.
       notify: (message) => void this.notice(message).catch(() => console.error('Queue stuck notice failed.')),
+      // B-435-T04 (owner 2026-12-17: no notice every few minutes at night): NERV's quiet hours hold a stuck queue's card.
+      quiet: (at) => watchQuiet(at, this.scheduleSettings().timeZone, config()?.watch?.quietHours),
       allowances: () => {
         try {
           return readAllowances(workUsageStore());
