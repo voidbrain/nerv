@@ -17,11 +17,12 @@ test("NERV's own tools expose stable versioned descriptors in the tool registry 
   assert.equal(builtinToolDescriptors.length, builtinTools.length);
   // B-341: Misato gets her tools grouped by subject, so Land and Add to train (F-191-T07) have planner docs too
   // F-223-T03: lane.approve is not either: only `nerv lane propose` makes its card.
-  // F-185-T04: queue.start_batch is not in them either: only the service's queue supervisor proposes it.
+  // F-185-T04: queue.start_batch is not in them either: only the service's queue supervisor proposes it; nor is
+  // F-185-T34's queue.allow, for the same reason.
   assert.equal(
     builtinToolDescriptors.length,
-    toolDocs.length + 3,
-    'kaji.run, lane.approve and queue.start_batch are not in the planner docs',
+    toolDocs.length + 4,
+    'kaji.run, lane.approve, queue.start_batch and queue.allow are not in the planner docs',
   );
   assert.ok(builtinToolDescriptors.every((tool) => tool.source === 'nerv'));
   assert.ok(builtinToolDescriptors.every((tool) => /^[0-9a-f]{16}$/.test(tool.version)));

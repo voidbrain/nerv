@@ -622,6 +622,11 @@ export class CodingJobs {
     }
   }
 
+  /** F-185-T34: an allowlisted repository's checkout path (a queue grant's push is bound to its job's worktree there). */
+  repoPath(repoId: string): string | undefined {
+    return this.deps.allowlist().find((r) => r.id === repoId)?.localPath;
+  }
+
   /** F-090-T10: the newest jobs, newest first. */
   list(): CodingJobSummary[] {
     return [...this.recent.values()].map((r) => ({ ...r.summary })).reverse();

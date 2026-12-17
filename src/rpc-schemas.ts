@@ -151,6 +151,17 @@ export const methodSchemas = {
     },
     additionalProperties: false,
   },
+  // F-185-T34: a batch started under the queue's grant; the card is checked again by parseStartBatchCard.
+  'queue.coverBatch': {
+    type: 'object',
+    required: ['grant', 'request', 'card'],
+    properties: {
+      grant: { type: 'string', pattern: '^[a-zA-Z0-9-]{1,80}$' },
+      request: { type: 'string', maxLength: 4000 },
+      card: { type: 'object' },
+    },
+    additionalProperties: false,
+  },
   'queue.stopJob': {
     type: 'object',
     required: ['queue'],

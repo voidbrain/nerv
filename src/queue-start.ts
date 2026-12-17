@@ -7,7 +7,8 @@
 import type { DatabaseSync } from 'node:sqlite';
 import { batchBrief } from './batch-brief.ts';
 import type { CodingJobStart } from './coding-job-runner.ts';
-import type { CardStep, QueueGrants } from './queue-grants.ts';
+import { nearWhen } from './dates.ts';
+import type { CardStep, QueueGrants, StandingGrant } from './queue-grants.ts';
 import { RUNNERS, queueLetter, runnerAgent, runnerModels, type Runner } from './queue-runs.ts';
 import { BATCH_SIZE } from './queues.ts';
 import type { QueueStore } from './queue-store.ts';
@@ -164,6 +165,113 @@ export function approveStartBatch(
   return { queue: card.queue, batch: card.batch, approved: true, steps: card.steps.length };
 }
 
+/**
+ * F-185-T34: the queue.allow card's arguments: the queue, the runner and model its grant is bound to, and when it ends
+ * (absent: when the owner pauses or stops the queue).
+ */
+export interface AllowCard {
+  queue: number;
+  runner: Runner;
+  model: string;
+  until?: string;
+  /** Review of #1888: the steps it starts (a + Queue run of N steps). */
+  steps?: number;
+}
+
+/** F-185-T34: a queue.allow card's arguments, checked. */
+export function parseAllowCard(value: unknown): AllowCard {
+  const v = value as Record<string, unknown> | null;
+  if (
+    !v ||
+    typeof v !== 'object' ||
+    Array.isArray(v) ||
+    Object.keys(v).some((k) => !['queue', 'runner', 'model', 'until', 'steps'].includes(k))
+  )
+    throw new Error('A queue card takes queue, runner, model, until and steps.');
+  if (!Number.isInteger(v.queue) || (v.queue as number) < 1 || (v.queue as number) > 8)
+    throw new Error('queue is a whole number from 1 to 8.');
+  if (!RUNNERS.includes(v.runner as Runner)) throw new Error(`runner is one of ${RUNNERS.join(', ')}.`);
+  if (typeof v.model !== 'string' || !v.model || v.model.length > MODEL_MAX)
+    throw new Error(`model has 1 to ${MODEL_MAX} characters.`);
+  if (v.until !== undefined && (typeof v.until !== 'string' || Number.isNaN(Date.parse(v.until))))
+    throw new Error('until is an ISO time.');
+  if (v.steps !== undefined && (!Number.isInteger(v.steps) || (v.steps as number) < 1 || (v.steps as number) > 1000))
+    throw new Error('steps is a whole number from 1 to 1000.');
+  return {
+    queue: v.queue as number,
+    runner: v.runner as Runner,
+    model: v.model,
+    ...(v.until !== undefined ? { until: v.until as string } : {}),
+    ...(v.steps !== undefined ? { steps: v.steps as number } : {}),
+  };
+}
+
+/** F-185-T34: the queue card's title, in NERV's language: the queue, its runner and model, until when, and the limits. */
+export function allowRequest(
+  card: AllowCard,
+  language: 'en' | 'it',
+  options: { now: Date; timeZone?: string },
+): string {
+  const on = `${card.runner}${card.model === 'default' ? '' : ` ${card.model}`}`;
+  const letter = queueLetter(card.queue);
+  const when = card.until
+    ? nearWhen(Date.parse(card.until), options.now.getTime(), language, {
+        ...(options.timeZone ? { timeZone: options.timeZone } : {}),
+      })
+    : null;
+  const n = card.steps;
+  const it = when
+    ? `fino a ${when} o finché non la fermi`
+    : n
+      ? `per ${n} ${n === 1 ? 'passo' : 'passi'} o finché non la fermi`
+      : 'finché non la fermi';
+  const en = when
+    ? `until ${when} or until you stop it`
+    : n
+      ? `for ${n} ${n === 1 ? 'step' : 'steps'} or until you stop it`
+      : 'until you stop it';
+  // Review of #1888: the card says the grant outlives a service restart.
+  return language === 'it'
+    ? `La coda ${letter} gira su ${on} ${it}: ogni lotto successivo parte e la PR di ogni job si apre senza carta. Resta valido anche dopo un riavvio del servizio; Pausa o Stop lo chiudono; il merge resta al lander.`
+    : `Queue ${letter} runs on ${on} ${en}: each next batch starts and each job's PR opens without a card. It holds across a service restart; Pause or Stop ends it; the lander still merges.`;
+}
+
+/**
+ * F-185-T34: the queue.allow executor: approves only the queue grant proposed with this very card, unchanged, for a
+ * queue within the count that is neither paused nor stopped; a stale or changed card approves nothing.
+ */
+export function approveQueueAllow(
+  stores: Stores,
+  args: Record<string, unknown>,
+  approvalId: string | undefined,
+  now = new Date(),
+): { queue: number; approved: true; until: string | null } {
+  const card = parseAllowCard(args);
+  const s = stores.grants.standing(card.queue);
+  if (!s || s.state !== 'proposed' || !approvalId || s.approval !== approvalId)
+    throw new Error(
+      `This card is not the card queue ${card.queue} waits for (a newer card replaced it, it was decided, or the queue was paused or stopped): nothing runs.`,
+    );
+  if (card.queue > stores.count)
+    throw new Error(`queue ${card.queue} is above the ${stores.count} that run: nothing runs.`);
+  if (stores.queues.control(card.queue)) throw new Error(`queue ${card.queue} is paused or stopped: nothing runs.`);
+  if (
+    s.runner !== card.runner ||
+    s.model !== card.model ||
+    (s.until ?? undefined) !== card.until ||
+    (s.steps ?? undefined) !== card.steps
+  )
+    throw new Error("The card's runner, model or end differ from the ones proposed for this queue: nothing runs.");
+  if (s.until !== null && s.until <= now.toISOString()) throw new Error("The card's end has passed: nothing runs.");
+  if (!stores.grants.approveStanding(s.id, approvalId, now)) throw new Error('This card was already decided.');
+  return { queue: card.queue, approved: true, until: s.until };
+}
+
+/** F-185-T34: every step of the card runs on the queue grant's runner and model. */
+export function onGrantRunner(s: Pick<StandingGrant, 'runner' | 'model'>, steps: readonly CardStep[]): boolean {
+  return steps.every((x) => x.runner === s.runner && x.model === s.model);
+}
+
 export interface StartStepParams {
   queue: number;
   batch: number;
@@ -208,6 +316,14 @@ export function startQueueStep(
     const card = parseStartBatchCard(JSON.parse(row.args));
     const entry = card.steps.find((s) => s.step === step);
     if (!entry) throw new Error(`${step} is not on the card.`);
+    // F-185-T34: a batch started under a queue grant takes a step only while that grant holds, on its runner and model.
+    if (grant.cover) {
+      const s = deps.grants.standingById(grant.cover);
+      if (!deps.grants.standingLive(s) || s.queue !== queue || !onGrantRunner(s, [entry]))
+        throw new Error(`queue ${queue}'s queue grant no longer holds: nothing starts.`);
+      if (!deps.grants.stepAllowed(s, step))
+        throw new Error(`queue ${queue}'s queue grant has started its ${s.steps} steps: nothing starts.`);
+    }
     const agent = runnerAgent(entry.runner);
     if (!agent) throw new Error(`${step}: ${entry.runner} has no headless job adapter.`);
     const running = deps.grants.running(queue);
@@ -223,6 +339,7 @@ export function startQueueStep(
       runner: entry.runner,
       model: entry.model,
       round: grant.round,
+      grant: grant.cover,
     });
     return { claim, card, entry, agent, sortieId: row.sortieId };
   });
