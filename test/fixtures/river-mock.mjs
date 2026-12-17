@@ -13,11 +13,12 @@ import { readWorkGraphAnswer } from '../../src/live-index.ts';
 
 /**
  * Serves the built Workshop on the fixture; `open` logs a page in and shows the River.
- * @param {{ language: 'en' | 'it', clock: string, past?: (now: number) => object[], setup?: (store: Store) => void }} o
+ * @param {{ language: 'en' | 'it', clock: string, past?: (now: number) => object[], setup?: (store: Store) => void, prs?: object[], implemented?: number[] }} o
  *   `past` (F-181-T31): the store's past batches, from the page's time; `setup` (B-435-T02): more queue state, after
- *   the fixture's own.
+ *   the fixture's own; `prs` (F-238-T02): the Landing zone's PRs, as src/step-landing.ts reads them; `implemented`
+ *   (F-238-T02): the steps (by number) whose PR is open, so their batch is drawn Finished on its lane.
  */
-export async function riverMock({ language, clock, past, setup }) {
+export async function riverMock({ language, clock, past, setup, prs = [], implemented = [] }) {
   const root = mkdtempSync(join(tmpdir(), 'nerv-river-mock-web-'));
   const home = mkdtempSync(join(tmpdir(), 'nerv-river-mock-home-'));
   cpSync(resolve('dist/web/browser'), root, { recursive: true });
@@ -46,7 +47,7 @@ export async function riverMock({ language, clock, past, setup }) {
       ? node(i + 1, { claim })
       : i === 5
         ? node(i + 1, { title: 'Invented owner check', ownerKind: 'check', ownerHours: 0.5, agentHours: 0 })
-        : node(i + 1),
+        : node(i + 1, implemented.includes(i + 1) ? { status: 'implemented' } : {}),
   );
   const { snapshot, unknown, ...graph } = readWorkGraphAnswer({
     version: 1,
@@ -92,6 +93,7 @@ export async function riverMock({ language, clock, past, setup }) {
     liveIndexGraph: () => ({ state: 'ready', screen: 'http://127.0.0.1/', snapshot, unknown, graph }),
     landingZone: async () => ({
       state: 'ready',
+      prs,
       trains: [
         {
           repo: 'alpha',

@@ -4,7 +4,7 @@
   "parent": "F-238",
   "title": "Batch card: steps and landing on two lines, a waiting mark with its reason",
   "goal": "Batch card: steps and landing on two lines, a waiting mark with its reason",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "After F-238-T01. A failing browser test first: a batch card says 'Steps finished' apart from its landing line ('1 waiting for review · 1 checks 9/14 ⏳ · 1 sent back ✋'), and that line links the train it landed in (B-356-T01's train panel lists the batches); Finished only when every PR merged or none was opened; en and it, axe, 390 and 1440 px"
   ],
@@ -38,6 +38,10 @@
     {
       "pr": 1891,
       "note": "coding job PR"
+    },
+    {
+      "pr": 1885,
+      "note": "implementation"
     }
   ],
   "areas": [

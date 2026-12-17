@@ -41,7 +41,7 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 <!-- recap:end -->
 
 <!-- totals:start -->
-**Remaining effort:** 809.25 h agent + 29.75 h owner across 561 open steps of 110 features and 99 other records. 178.5 h of actual effort recorded on 156 steps. Generated from the task files.
+**Remaining effort:** 810.25 h agent + 29.75 h owner across 562 open steps of 110 features and 99 other records. 178.5 h of actual effort recorded on 156 steps. Generated from the task files.
 <!-- totals:end -->
 
 ## Work items
@@ -1718,7 +1718,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
 |---|---|---|---|---|---|:---:|:---:|:---:|
-| 🔴 Open | 🔺 P1 | 🟣 Very large | 8.5 h | — | — | 🤖 | — | — |
+| 🔴 Open | 🔺 P1 | 🟣 Very large | 9.5 h | — | — | 🤖 | — | — |
 
 💻 **→** Next: F-238-T01 — Data: each queue step's PR state from GitHub (draft, open, checks done/total, review, conflict, in train #N, merged) (Implemented; verification pending).
 
@@ -1733,10 +1733,11 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
 |---|---|---|---|---|---|---|---|
 | 🟡 Medium | <a id="f-238-t01"></a>F-238-T01 — Data: each queue step's PR state from GitHub (draft, open, checks done/total, review, conflict, in train #N, merged) | — | 0 h | 2 h | Implemented; verification pending | workshop-and-planning | [PR #1871](https://github.com/voidbrain/nerv/pull/1871) recorded; [PR #1877](https://github.com/voidbrain/nerv/pull/1877) implementation |
-| 🟡 Medium | <a id="f-238-t02"></a>F-238-T02 — Batch card: steps and landing on two lines, a waiting mark with its reason | — | 0 h | 2 h | Planned | workshop-and-planning | [PR #1871](https://github.com/voidbrain/nerv/pull/1871) recorded; [PR #1891](https://github.com/voidbrain/nerv/pull/1891) coding job PR |
+| 🟡 Medium | <a id="f-238-t02"></a>F-238-T02 — Batch card: steps and landing on two lines, a waiting mark with its reason | — | 0 h | 2 h | Implemented; verification pending | workshop-and-planning | [PR #1871](https://github.com/voidbrain/nerv/pull/1871) recorded; [PR #1891](https://github.com/voidbrain/nerv/pull/1891) coding job PR; [PR #1885](https://github.com/voidbrain/nerv/pull/1885) implementation |
 | 🟡 Medium | <a id="f-238-t03"></a>F-238-T03 — A tick shows its step and PR on hover and opens the step on click | — | 0 h | 1.5 h | Planned | workshop-and-planning | [PR #1871](https://github.com/voidbrain/nerv/pull/1871) recorded; [PR #1880](https://github.com/voidbrain/nerv/pull/1880) recorded: adoption of bricks#469 |
 | 🟡 Medium | <a id="f-238-t04"></a>F-238-T04 — Landing panel: per repository, open PRs, checks, landers running, and what is stuck and why | — | 0 h | 3 h | Planned | workshop-and-planning | [PR #1871](https://github.com/voidbrain/nerv/pull/1871) recorded |
-| 🟣 Very large | **Total** | — | 0 h (0 of 4 steps recorded) | 8.5 h | 0 of 4 completed | | |
+| 🟢 Small | <a id="f-238-t05"></a>F-238-T05 — The landing read covers every PR a shown batch names | — | 0 h | 1 h | Planned | workshop-and-planning | — |
+| 🟣 Very large | **Total** | — | 0 h (0 of 5 steps recorded) | 9.5 h | 0 of 5 completed | | |
 
 <details>
 <summary>Next action, estimates and evidence</summary>
@@ -1745,7 +1746,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | Steps: F-238-T01: [PR #1871](https://github.com/voidbrain/nerv/pull/1871) recorded; [PR #1877](https://github.com/voidbrain/nerv/pull/1877) implementation · F-238-T02: [PR #1871](https://github.com/voidbrain/nerv/pull/1871) recorded; [PR #1891](https://github.com/voidbrain/nerv/pull/1891) coding job PR · F-238-T03: [PR #1871](https://github.com/voidbrain/nerv/pull/1871) recorded; [PR #1880](https://github.com/voidbrain/nerv/pull/1880) recorded: adoption of bricks#469 · F-238-T04: [PR #1871](https://github.com/voidbrain/nerv/pull/1871) recorded. — |
+| PR / evidence | Steps: F-238-T01: [PR #1871](https://github.com/voidbrain/nerv/pull/1871) recorded; [PR #1877](https://github.com/voidbrain/nerv/pull/1877) implementation · F-238-T02: [PR #1871](https://github.com/voidbrain/nerv/pull/1871) recorded; [PR #1891](https://github.com/voidbrain/nerv/pull/1891) coding job PR; [PR #1885](https://github.com/voidbrain/nerv/pull/1885) implementation · F-238-T03: [PR #1871](https://github.com/voidbrain/nerv/pull/1871) recorded; [PR #1880](https://github.com/voidbrain/nerv/pull/1880) recorded: adoption of bricks#469 · F-238-T04: [PR #1871](https://github.com/voidbrain/nerv/pull/1871) recorded. — |
 | Components | — |
 | Decisions | — |
 | Opened | 2026-12-16 |
