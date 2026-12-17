@@ -28,6 +28,8 @@ export type StepGroup =
       id: string;
       queue: number;
       round: number;
+      /** B-435-T02: the queue's own batch number. */
+      number: number;
       /** The forecast start (ms), or null. */
       start: number | null;
       /** B-330: a running store batch's frozen time (ms), or null. */
@@ -56,6 +58,7 @@ export function batchGroup(b: RiverPlanBatch): StepGroup {
     id: b.id,
     queue: b.queue,
     round: b.round,
+    number: b.number,
     start: b.start,
     since: b.since,
     done: b.done,

@@ -92,7 +92,7 @@ export class GroupPanel {
   });
   protected readonly heading = computed(() => {
     const g = this.group();
-    return g.kind === 'batch' ? `${queueLetter(g.queue)}·${g.round}` : this.when(g.start);
+    return g.kind === 'batch' ? `${queueLetter(g.queue)}·${g.number}` : this.when(g.start);
   });
   protected readonly meta = computed(() => {
     const t = this.t();

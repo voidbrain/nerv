@@ -308,6 +308,9 @@ describe('F-181-T32 run line', () => {
     assert.equal(runLine(runRows({ queues: 1 }, AT), words('en'), when), 'Run · 1 queue');
     assert.equal(runLine(runRows({ queues: 3 }, AT), words('it'), when), 'Esecuzione · 3 code in parallelo');
   });
+  it('B-435-T02: counts only the queues not stopped', () => {
+    assert.equal(runLine(runRows({ queues: 3 }, AT), words('en'), when, new Set([3])), 'Run · 2 queues in parallel');
+  });
 });
 
 // F-181-T30: each run row asks Misato about its agents: the chat opens with the row and its agents as its About line.
