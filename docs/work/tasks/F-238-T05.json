@@ -1,0 +1,37 @@
+{
+  "version": 1,
+  "id": "F-238-T05",
+  "parent": "F-238",
+  "title": "The landing read covers every PR a shown batch names",
+  "goal": "The landing read covers every PR a shown batch names",
+  "status": "planned",
+  "acceptance": [
+    "After F-238-T02. A failing test first: a PR a shown batch names that is outside its repository's newest 30 (src/landing-zone.ts reads only those) is read on its own (gh pr view for the missing numbers, kept as the Landing zone's lists are) and its status reaches the batch card; a merged PR from earlier in the day reads merged, never 'not known'"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-17 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-17",
+    "agentHours": 1
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "workshop-and-planning"
+  ]
+}

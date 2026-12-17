@@ -1,0 +1,46 @@
+{
+  "version": 1,
+  "id": "B-441-T01",
+  "parent": "B-441",
+  "title": "The idle stall notice names each queue's cause, served by GET /api/queues/health (backend only)",
+  "goal": "A queue that should work sits idle for hours and nobody is told: NERV must see it, say why, fix what it can and pause what holds others",
+  "status": "planned",
+  "acceptance": [
+    "Builds on F-191-T01 (src/stall-watch.ts) and B-435-T04, not beside them: the 'idle' stall and the stuck card name, per queue that is on with a batch to run and no job for 10 minutes, the supervisor's own wait reason (PR limit, repository held, prerequisite, unreleased dependency, card waiting, update uncertain, disk), since when, and what NERV is doing about it; the same per-queue health is served by GET /api/queues/health. 2026-12-17's notice at 08:02 listed 30 waiting steps with no cause. Failing test first for each 2026-12-17 cause. The River view of it is B-441-T06."
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "2.5 h agent",
+    "basis": "Estimated 2026-12-17 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-17",
+    "agentHours": 2.5
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 1897,
+      "note": "record"
+    },
+    {
+      "pr": 1900,
+      "note": "split; River view to T06"
+    }
+  ],
+  "areas": [
+    "updates-and-reliability"
+  ]
+}

@@ -73,9 +73,10 @@ export function stepLandings(
   const byKey = new Map(prs.map((p) => [`${p.repo}#${p.number}`, p]));
   const seen = new Set<string>();
   return steps.flatMap((s) => {
-    // A step done again in a later batch keeps the PR of the latest one (the latest batches come first).
-    if (s.state !== 'done' || typeof s.pr !== 'number' || !s.step.includes(':') || seen.has(s.step)) return [];
-    seen.add(s.step);
+    // Review of #1885: a step done again in a later batch keeps each PR, so each batch finds the one its row names.
+    const key = `${s.step}#${s.pr}`;
+    if (s.state !== 'done' || typeof s.pr !== 'number' || !s.step.includes(':') || seen.has(key)) return [];
+    seen.add(key);
     const repo = s.step.slice(0, s.step.indexOf(':'));
     const landing = byKey.get(`${repo}#${s.pr}`) ?? { repo, number: s.pr, status: 'unknown' as const };
     return [{ step: s.step, pr: s.pr, landing }];
