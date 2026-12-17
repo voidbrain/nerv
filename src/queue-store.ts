@@ -806,6 +806,11 @@ export class QueueStore {
     this.db.prepare('DELETE FROM queue_stuck WHERE queue = ?').run(queue);
   }
 
+  /** B-441-T02: whether any queue is in a stuck spell, said or not (its card names the cause, not the idle notice). */
+  anyStuck(): boolean {
+    return this.db.prepare('SELECT 1 FROM queue_stuck LIMIT 1').get() !== undefined;
+  }
+
   /** B-435-T04: the stuck queues whose card has not gone out yet, by number. */
   unsaidStuck(): QueueStuck[] {
     return (
