@@ -1,0 +1,37 @@
+{
+  "version": 1,
+  "id": "B-437-T01",
+  "parent": "B-437",
+  "title": "A queue job on the claude-sdk runner cannot report its progress, so its finished step stays open",
+  "goal": "A queue job on the claude-sdk runner cannot report its progress, so its finished step stays open",
+  "status": "planned",
+  "acceptance": [
+    "A failing test first across the join: a claude-sdk queue job gets the nerv-queue tools (queue_progress, queue_report) with the same queue fixed at start and the same checks as the claude runner; its done step is marked done with its PR; a job that ends completed without reporting is marked from the job's own result by the supervisor, or flagged to the owner once"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "2 h agent",
+    "basis": "Estimated 2026-12-17 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-17",
+    "agentHours": 2
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "coding-agents"
+  ]
+}

@@ -1,0 +1,37 @@
+{
+  "version": 1,
+  "id": "B-436-T01",
+  "parent": "B-436",
+  "title": "The nervous process queue fills up and Telegram delivery, card cleanup and Kaji calls fail with 'Process queue is full'",
+  "goal": "The nervous process queue fills up and Telegram delivery, card cleanup and Kaji calls fail with 'Process queue is full'",
+  "status": "planned",
+  "acceptance": [
+    "A failing test first: under the load of two running queues, Telegram delivery and card cleanup are never refused (calls wait or are coalesced, polling does not pile up); a refused call is retried, not lost; the log shows at most a rate-limited warning"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "2 h agent",
+    "basis": "Estimated 2026-12-17 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-17",
+    "agentHours": 2
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "updates-and-reliability"
+  ]
+}
