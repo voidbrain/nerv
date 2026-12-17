@@ -29,7 +29,14 @@ export function shardArgs(script, shard, total) {
   return [...words.slice(1, first), ...dealt.filter((_, i) => i % total === shard - 1)];
 }
 
-if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
+const direct = (() => {
+  try {
+    return realpathSync(fileURLToPath(import.meta.url)) === realpathSync(process.argv[1] ?? '');
+  } catch {
+    return false;
+  }
+})();
+if (direct) {
   const script = JSON.parse(readFileSync('package.json', 'utf8')).scripts['test:windows-ci'];
   const args = shardArgs(script, Number(process.argv[2]), Number(process.argv[3]));
   process.exit(spawnSync(process.execPath, args, { stdio: 'inherit' }).status ?? 1);
