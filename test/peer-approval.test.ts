@@ -206,11 +206,15 @@ describe('F-121-T09: one approval covers printer.start on the slicing base', () 
   });
 
   it('a malformed approval is refused', async () => {
-    await withBases(async (_main, slicer) => {
-      const good = mintPeerApproval('NERV-02', 'printer.start', PRINT)!;
-      ownCard(await receive(slicer, 'NERV-01', 'printer.start', PRINT, { ...good, token: 'not-a-token' }));
-      ownCard(await receive(slicer, 'NERV-01', 'printer.start', PRINT, { ...good, expires: 1.5 }));
-    });
+    const good = mintPeerApproval('NERV-02', 'printer.start', PRINT)!;
+    // One job at a time per base: each malformed approval on a fresh slicing base.
+    for (const bad of [
+      { ...good, token: 'not-a-token' },
+      { ...good, expires: 1.5 },
+    ])
+      await withBases(async (_main, slicer) => {
+        ownCard(await receive(slicer, 'NERV-01', 'printer.start', PRINT, bad));
+      });
   });
 
   it('an approval whose expiry is too far ahead is refused', async () => {

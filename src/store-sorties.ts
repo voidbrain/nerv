@@ -352,7 +352,11 @@ export class StoreSorties {
       const covered = peerApproval !== undefined && this.peerApprovalCovers(worker.owner, proposal, peerApproval);
       const result = this.runActionCore(sortieId, proposal, worker.expires, agency, agenda, covered);
       if (result.approvalId) this.host.workerJobs.bindApproval(worker, result.approvalId, result);
-      if (!covered || !result.approvalId || result.approvalIds) return result;
+      if (!covered || !result.approvalId || result.approvalIds) {
+        // Covered only a single card: any card it does not approve reaches the owner as usual.
+        if (covered) for (const id of result.approvalIds ?? [result.approvalId]) if (id) this.deliverApproval(id);
+        return result;
+      }
       // F-121-T09: the owner approved this exact action on the sending base: used once, logged as that base's approval.
       this.host.db
         .prepare('INSERT INTO peer_approvals_used VALUES(?,?,?,?)')

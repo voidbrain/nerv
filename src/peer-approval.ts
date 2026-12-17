@@ -10,6 +10,11 @@ import { argsHash } from './ledger.ts';
  */
 export const PEER_APPROVED_TOOLS: ReadonlySet<string> = new Set(['printer.start']);
 export const PEER_APPROVAL_MS = 5 * 60_000;
+/**
+ * What a base says in its Kaji heartbeat when it takes such an approval. The main base sends one only to a base that
+ * said so lately: an older base refuses a worker item carrying an unknown field, so it gets the plain request instead.
+ */
+export const PEER_APPROVAL_FEATURE = 'peer-approval-v1';
 export interface PeerApproval {
   /** One use: the base asked records it and refuses it a second time. */
   token: string;
