@@ -557,21 +557,23 @@ export class Store {
       const grant = r.source.slice('grant:'.length);
       const branch = String((JSON.parse(r.args) as { branch?: unknown }).branch ?? '');
       const jobId = branch.startsWith('coding/') ? branch.slice('coding/'.length) : branch;
-      const s = this.queues().grants.standingById(grant);
-      if (!this.queues().grants.standingLive(s) || s.queue > this.queueCount()) {
-        this.addCodingJobNotice(
-          `Coding job ${jobId}: its PR under a queue grant was approved but not opened before the service stopped, and that grant has ended. Open it from the job view.`,
-        );
-        // Its single-use grant is revoked, so it is told once and never runs later.
-        this.ledger.spear(r.sortieId, 'its queue grant ended before the push ran');
-        continue;
-      }
       const args = JSON.parse(r.args) as Record<string, unknown>;
+      // Re-review of #1888: the queue grant's check and the new approval are one write transaction, so a Stop or Pause
+      // committed by the service either lands before the check (no push) or waits until the approval is written.
       const fresh = transaction(this.db, () => {
+        const s = this.queues().grants.standingById(grant);
+        if (!this.queues().grants.standingLive(s) || s.queue > this.queueCount()) {
+          this.addCodingJobNotice(
+            `Coding job ${jobId}: its PR under a queue grant was approved but not opened before the service stopped, and that grant has ended. Open it from the job view.`,
+          );
+          // Its single-use grant is revoked, so it is told once and never runs later.
+          this.ledger.spear(r.sortieId, 'its queue grant ended before the push ran');
+          return null;
+        }
         this.ledger.spear(r.sortieId, 'replaced after a restart by a fresh grant-approved push');
         return this.grantApproved(grant, 'coding.push_pr', args, jobId);
       });
-      this.runGrantPush(fresh, grant, jobId);
+      if (fresh) this.runGrantPush(fresh, grant, jobId);
     }
   }
   /** F-090-T10: the newest coding jobs and their live output (the service reads these through the nervous process). */
