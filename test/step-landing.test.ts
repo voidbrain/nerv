@@ -6,7 +6,8 @@ import { describe, it } from 'node:test';
 import type { AddressInfo } from 'node:net';
 import { LandingZoneReader } from '../src/landing-zone.ts';
 import { makeServer } from '../src/server.ts';
-import { batchLanding, landingParts, prLandings, stepLandings, type PrLanding } from '../src/step-landing.ts';
+import { batchLanding, landingParts } from '../src/batch-landing.ts';
+import { prLandings, stepLandings, type PrLanding } from '../src/step-landing.ts';
 import { Store } from '../src/store.ts';
 
 const at = new Date('2030-01-07T09:00:00Z');
