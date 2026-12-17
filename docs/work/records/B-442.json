@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "B-442",
+  "kind": "bug",
+  "title": "Tabgha (NERV-02) refused every update since 2026-11-26 and nobody was told: it runs a 3-week-old NERV",
+  "priority": "P1",
+  "opened": "2026-12-17",
+  "reviewed": "2026-12-17"
+}
