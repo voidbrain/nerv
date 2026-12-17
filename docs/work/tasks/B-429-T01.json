@@ -4,9 +4,10 @@
   "parent": "B-429",
   "title": "The Workshop header does not say live while the index is stale",
   "goal": "The Workshop header does not say live while the index is stale",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
-    "A test committed failing first: while the stale-index line is shown (F-196-T02), the Workshop header does not read \"Connected · live\" (English and Italian); when the index answers again it does. Seen in docs/design/workshop-stale/built-2026-12-16-en-stale-1440.png (F-196-T05)"
+    "A test committed failing first: while the stale-index line is shown (F-196-T02), the Workshop header does not read \"Connected · live\" (English and Italian); when the index answers again it does. Seen in docs/design/workshop-stale/built-2026-12-16-en-stale-1440.png (F-196-T05)",
+    "2026-12-17 (queue 2, batch 19), done by the agent on branch job b-429-t01: test/feed-label.test.ts committed failing first (f88047134), then src/feed-label.ts with the header reading \"Connected · index out of date\" / \"Connesso · indice non aggiornato\" while WorkshopStatus.stale is set (af1293369); unit tests green in both languages, check:fast green. Not run here: a browser look at the header (CI only); the test's one later edit dropped a stale flag from the offline case, which the requirement does not cover. Not pushed; PR number follows from NERV"
   ],
   "dependsOn": [],
   "resources": [
