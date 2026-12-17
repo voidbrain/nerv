@@ -1,6 +1,6 @@
 /**
  * F-191-T01 (owner 2026-12-09: "an alert 'no agent running / available, ... xx not executed / since'"): what stalls
- * unseen, the pure parts. Four stalls: ready agent steps with no agent running (said after 2 h), green PRs
+ * unseen, the pure parts. Four stalls: ready agent steps with no agent running (said after 10 min, B-441-T02), green PRs
  * with no lander (30 min), a queue set for a time, or the night queue, that did not start (15 min), and an overdue
  * procedure (at once). Each names what waits and since when; the ledger (src/stall-watch.ts) says each once and drops
  * it when it no longer holds. Jobs a queue or a lane starts are NERV coding jobs: one running is an agent running.
@@ -73,7 +73,8 @@ const MIN = 60_000;
 const HOUR = 60 * MIN;
 /** How long each stall lasts before it is said. */
 export const STALL_AFTER_MS: Record<StallKind, number> = {
-  idle: 2 * HOUR,
+  // B-441-T02 (owner 2026-12-17: "stuck when supposed to work is inacceptable"): minutes, not 2 h; quiet hours hold it.
+  idle: 10 * MIN,
   'no-lander': 30 * MIN,
   queue: 15 * MIN,
   overdue: 0,
@@ -240,6 +241,28 @@ export function stallLine(
 /** F-191-T16: the stalls said, each in a line, as Your turn reads them (GET /api/stalls). */
 export interface StallsView {
   stalls: { key: string; line: string }[];
+}
+
+/** B-441-T02: the stalls a moving-again notice is sent for, once said and then cleared. */
+export const MOVES_AGAIN: ReadonlySet<StallKind> = new Set(['idle', 'queue']);
+
+/** B-441-T02: a said idle or queue stall that cleared, in a line. */
+export function movedLine(
+  stall: Pick<Stall, 'kind' | 'night'> & { since: string },
+  language: DateLanguage,
+  { now, timeZone }: { now: Date; timeZone: string },
+): string {
+  const it = language === 'it';
+  const when = nearWhen(Date.parse(stall.since), now.getTime(), language, { timeZone });
+  if (stall.kind === 'idle')
+    return it ? `Un agente è di nuovo al lavoro (nessuno da ${when}).` : `An agent runs again (none since ${when}).`;
+  if (stall.night) return it ? `La coda notturna di ${when} è partita.` : `The night queue of ${when} started.`;
+  return it ? `La coda prevista per ${when} è partita.` : `The queue set for ${when} started.`;
+}
+
+/** B-441-T02: the stalls that cleared in one check, in one message. */
+export function movedMessage(lines: readonly string[], language: DateLanguage): string {
+  return [language === 'it' ? 'Di nuovo in moto:' : 'Moving again:', ...lines.map((l) => `• ${l}`)].join('\n');
 }
 
 /** Every stall said in one check, in one message: one push. */
