@@ -10,6 +10,7 @@ import {
   batchBudget,
   type BatchBudget,
   awaitsVerification,
+  waitsOnPrerequisite,
   stepAgentHours,
   freezeBatch,
   namedSteps,
@@ -571,8 +572,26 @@ export class QueueStore {
       return { frozen: false, batch: last, note: `batch ${last.batch} is open: nothing to freeze.` };
     this.refuseUnclosed(queue, last);
     const taken = new Set<string>();
-    for (const other of this.batches().keys())
-      if (other !== queue) for (const s of this.current(other)!.steps) if (s.state === 'open') taken.add(s.step);
+    // B-435: another queue's current batch holds its open and skipped steps, and a step it skipped in the batch before
+    // waits as its note said (its done steps follow the rule below).
+    for (const other of this.batches().keys()) {
+      if (other === queue) continue;
+      const cur = this.current(other)!;
+      // A stopped queue holds only its open steps (a freeze refuses those elsewhere); its skips are free.
+      const stopped = this.control(other) === 'stopped';
+      for (const s of cur.steps) if (s.state === 'open' || (s.state === 'skipped' && !stopped)) taken.add(s.step);
+      if (cur.batch > 1 && !stopped)
+        for (const s of this.current(other, cur.batch - 1)?.steps ?? []) if (s.state === 'skipped') taken.add(s.step);
+    }
+    // B-435: a step done in a batch with a PR is in that PR: not work again for a week, unless the PR closed without
+    // merging (a merged PR makes the step implemented, which awaitsVerification leaves out). The index may not list a
+    // queue job's PR yet, so the week bounds the wait; a step marked done with no PR is not held (review of #1872).
+    const prOf = new Map(nodes.map((n) => [n.id, n.prs]));
+    const since = new Date(now.getTime() - 7 * 86_400_000).toISOString();
+    for (const { step, pr } of this.db
+      .prepare("SELECT step, pr FROM queue_steps WHERE state = 'done' AND pr IS NOT NULL AND updated >= ?")
+      .all(since) as { step: string; pr: number }[])
+      if (!prOf.get(step)?.some((p) => p.number === pr && p.state === 'closed')) taken.add(step);
     // F-170-T15: a step drafted for a night waits for the owner's Confirm, never a day queue's batch.
     for (const { step } of this.db.prepare('SELECT step FROM queue_drafts').all() as { step: string }[])
       taken.add(step);
@@ -610,7 +629,7 @@ export class QueueStore {
       if (before?.steps.some((b) => b.step === s.step && b.state === 'skipped')) {
         notes.push(`${s.step} skipped twice: ${s.note ?? 'no reason'}`);
         taken.add(s.step);
-      } else if (!n || n.kind !== 'step' || !agentCanStart(n))
+      } else if (!n || n.kind !== 'step' || !agentCanStart(n) || waitsOnPrerequisite(n, node))
         notes.push(`${s.step} not carried: blocked or parked now`);
       // B-331: merged, only its closing left: no more work for a queue (B-323 applies to carried steps too).
       else if (awaitsVerification(n)) notes.push(`${s.step} not carried: awaiting verification`);
