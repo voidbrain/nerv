@@ -100,11 +100,11 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         await evaluate(`${river}.querySelectorAll('.bx-rv-head .bx-rv-stack')[0].click()`);
         await until(`${a}.querySelectorAll('li[data-state="skipped"]').length === 3`, 10000);
         assert.match(await text(`${a}.querySelector('.bx-bb-meta')`), new RegExp(w.count));
-        const carried = `[...${a}.querySelectorAll('li')].find((li) => li.querySelector('button'))`;
-        assert.equal(await evaluate(`${carried}.querySelector('button').textContent.trim()`), w.carried);
+        const carried = `[...${a}.querySelectorAll('.bx-bb-tick')].find((t) => t.getAttribute('aria-label').includes(', ${w.carried}'))`;
+        assert.ok(await evaluate(`!!${carried}`), 'a tick names where its step was skipped');
         // A tick's hover names its own step, or nothing: never another step's or a train's words.
         const hovers = await evaluate(
-          `[...${a}.querySelectorAll('li')].map((li) => [li.querySelector('.bx-bb-tick [aria-label]')?.getAttribute('aria-label') ?? li.querySelector('.bx-bb-sr')?.textContent ?? '', li.closest('[title]')?.getAttribute('title') ?? null])`,
+          `[...${a}.querySelectorAll('li')].map((li) => [li.querySelector('.bx-bb-tick')?.getAttribute('aria-label') ?? '', li.closest('[title]')?.getAttribute('title') ?? null])`,
         );
         assert.equal(hovers.length, 5);
         for (const [name, title] of hovers) {
