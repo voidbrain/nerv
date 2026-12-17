@@ -48,6 +48,8 @@ export interface PrintPartPhrase {
   words?: string;
   /** Pieces the owner named; the part's own count is used otherwise. */
   count?: number;
+  /** F-121-T06: the part began with "un", "uno", "una", "a" or "an": one piece of it. */
+  one?: true;
 }
 
 /** What the slicing base receives: the part identity and the job, never a path outside its own cache. */
@@ -59,7 +61,40 @@ export interface PartSliceRequest {
   prints: number;
   /** F-087-T05: the orientation the printability check chose, as a slicer rotation; none keeps it as modelled. */
   orientation?: SliceRotation;
+  /** F-121-T06: copies of `part` on the plate; one when absent. */
+  copies?: number;
+  /** F-121-T06: further parts on the same plate, each with its copies; the slicer orients and arranges them all. */
+  others?: PlatePart[];
 }
+
+/** F-121-T06: one more part on a plate. */
+export interface PlatePart {
+  file: string;
+  sha256: string;
+  bytes: number;
+  copies: number;
+}
+
+/** F-121-T06: the most models on one plate (the A1's bed is 256 x 256 mm) and the most different parts. */
+export const MAX_PLATE_COPIES = 50;
+export const MAX_PLATE_PARTS = 8;
+
+/** The part file's bytes, or for a plate every part's bytes in the request's order (`part`, then `others`). */
+export type PartContent = Buffer | readonly Buffer[];
+
+/** F-121-T06: the request's parts with their bytes, in order; a count that does not match throws. */
+export function plateParts(
+  request: PartSliceRequest,
+  content: PartContent,
+): { part: PartSliceRequest['part']; copies: number; content: Buffer }[] {
+  const contents = Buffer.isBuffer(content) ? [content] : content;
+  const parts = [{ ...request.part, copies: request.copies ?? 1 }, ...(request.others ?? [])];
+  if (contents.length !== parts.length) throw new Error('The plate has a different number of parts and files.');
+  return parts.map(({ copies, ...part }, i) => ({ part, copies, content: contents[i]! }));
+}
+
+/** F-121-T06: the request slices more than one model. */
+export const isPlate = (request: PartSliceRequest) => Boolean(request.others?.length) || (request.copies ?? 1) > 1;
 
 export type PartSlicer = (request: PartSliceRequest, content: Buffer) => SliceResult;
 
@@ -83,7 +118,32 @@ export interface PrintPartReply {
 
 const VERB = /^(?:per\s+favore\s+|please\s+)?(?:stampa(?:mi|re)?|print)\s+(.+?)[\s.!?]*$/iu;
 const LEADING_COUNT = /^(\d{1,3})\s+(.+)$/u;
-const TRAILING_COUNT = /^(.+?)\s+(?:x\s*(\d{1,3})|(\d{1,3})\s*x|(\d{1,3})\s+(?:pezzi|copie|pieces|copies))$/iu;
+/** F-121-T06: "Smoke, anche 2 copie", "Smoke due copie", "Smoke x2". */
+const TRAILING_COUNT =
+  /^(.+?)[,;]?\s+(?:(?:e|and|anche|also)\s+)*(?:x\s*(\d{1,3})|(\d{1,3})\s*x|(\d{1,3}|[a-z]+)\s+(?:pezzi|copie|pieces|copies))$/iu;
+/** F-121-T06: count words in Italian and English. */
+export const NUMBER_WORDS: Record<string, number> = {
+  un: 1,
+  uno: 1,
+  una: 1,
+  a: 1,
+  an: 1,
+  one: 1,
+  due: 2,
+  two: 2,
+  tre: 3,
+  three: 3,
+  quattro: 4,
+  four: 4,
+  cinque: 5,
+  five: 5,
+  sei: 6,
+  six: 6,
+  otto: 8,
+  eight: 8,
+};
+const countOf = (text: string) => (/^\d+$/.test(text) ? Number(text) : NUMBER_WORDS[text.toLowerCase()]);
+const ONE = /^(?:un|uno|una|a|an)\s+/iu;
 const CONNECTOR =
   /^(.+)\s+(?:di|del|della|dello|dei|degli|delle|per|for|of)\s+(?:(?:il|lo|la|the)\s+)?(?:(?:drone|modello|model)\s+)?(.+)$/iu;
 const POSSESSIVE = /^(.+?)['’]s\s+(.+)$/u;
@@ -103,13 +163,20 @@ export function parsePrintPartPhrase(phrase: string): PrintPartPhrase | undefine
     rest = leading[2]!;
   }
   const trailing = TRAILING_COUNT.exec(rest);
-  if (trailing) {
-    count = Number(trailing[2] ?? trailing[3] ?? trailing[4]);
+  const trailingCount = trailing ? countOf(trailing[2] ?? trailing[3] ?? trailing[4]!) : undefined;
+  if (trailing && trailingCount) {
+    count = trailingCount;
     rest = trailing[1]!;
   }
   const withCount = count ? { count } : {};
   const connected = CONNECTOR.exec(rest);
-  if (connected) return { part: stripArticle(connected[1]!), target: stripArticle(connected[2]!), ...withCount };
+  if (connected)
+    return {
+      part: stripArticle(connected[1]!),
+      target: stripArticle(connected[2]!),
+      ...withCount,
+      ...(ONE.test(connected[1]!.trim()) ? { one: true as const } : {}),
+    };
   const possessive = POSSESSIVE.exec(stripArticle(rest));
   if (possessive) return { part: stripArticle(possessive[2]!), target: possessive[1]!.trim(), ...withCount };
   const words = stripArticle(rest);
@@ -281,7 +348,7 @@ const profileSlug = (name: string) =>
 export function sliceLibraryPart(
   home: string,
   request: PartSliceRequest,
-  content: Buffer,
+  content: PartContent,
   exec?: SlicerExecFn,
 ): SliceResult {
   const staged = stageLibraryPart(home, request, content);
@@ -292,7 +359,7 @@ export function sliceLibraryPart(
 export async function sliceLibraryPartAsync(
   home: string,
   request: PartSliceRequest,
-  content: Buffer,
+  content: PartContent,
   exec?: SlicerExecAsyncFn,
 ): Promise<SliceResult> {
   const staged = stageLibraryPart(home, request, content);
@@ -303,52 +370,66 @@ export async function sliceLibraryPartAsync(
 function stageLibraryPart(
   home: string,
   request: PartSliceRequest,
-  content: Buffer,
+  content: PartContent,
 ): {
   allowlist: SlicerProfile[];
-  slice: { inputPath: string; outputPath: string; profileName: string; rotation?: SliceRotation; slicerBin?: string };
+  slice: {
+    inputPath: string;
+    outputPath: string;
+    profileName: string;
+    rotation?: SliceRotation;
+    plate?: string[];
+    slicerBin?: string;
+  };
 } {
-  const file = validatePrintPath(request.part.file);
-  const digest = createHash('sha256').update(content).digest('hex');
-  if (
-    !/^[0-9a-f]{64}$/.test(request.part.sha256) ||
-    digest !== request.part.sha256 ||
-    content.length !== request.part.bytes
-  ) {
-    throw new Error(`Part file prints/${file} does not match its SHA-256; nothing was sliced.`);
+  const parts = plateParts(request, content);
+  for (const { part, content: bytes } of parts) {
+    const file = validatePrintPath(part.file);
+    const digest = createHash('sha256').update(bytes).digest('hex');
+    if (!/^[0-9a-f]{64}$/.test(part.sha256) || digest !== part.sha256 || bytes.length !== part.bytes) {
+      throw new Error(`Part file prints/${file} does not match its SHA-256; nothing was sliced.`);
+    }
   }
   const allowlist = readSlicerProfiles(home);
   const profile = resolveAllowedSlicerProfile(request.profileName, allowlist);
-  const ext = file.slice(file.lastIndexOf('.')).toLowerCase();
   const cache = join(home, 'prints-cache');
   const out = join(home, 'prints-out');
   mkdirSync(cache, { recursive: true, mode: 0o700 });
   mkdirSync(out, { recursive: true, mode: 0o700 });
-  const input = join(cache, `${digest}${ext}`);
-  if (cachedHash(input) !== digest) {
-    // A unique temporary name, then a rename: two writers of one hash write the same bytes, and a reader never sees
-    // a half-written file. On Windows a rename onto a file another process holds open can fail; the copy already
-    // there is then used when it has the right hash.
-    const temp = `${input}.${randomUUID()}.tmp`;
-    try {
-      writeFileSync(temp, content, { mode: 0o600 });
-      renameSync(temp, input);
-    } catch (error) {
-      if (existsSync(temp)) unlinkSync(temp);
-      if (cachedHash(input) !== digest) throw error;
+  const inputs = parts.map(({ part, content: bytes }) => {
+    const file = validatePrintPath(part.file);
+    const ext = file.slice(file.lastIndexOf('.')).toLowerCase();
+    const input = join(cache, `${part.sha256}${ext}`);
+    if (cachedHash(input) !== part.sha256) {
+      // A unique temporary name, then a rename: two writers of one hash write the same bytes, and a reader never sees
+      // a half-written file. On Windows a rename onto a file another process holds open can fail; the copy already
+      // there is then used when it has the right hash.
+      const temp = `${input}.${randomUUID()}.tmp`;
+      try {
+        writeFileSync(temp, bytes, { mode: 0o600 });
+        renameSync(temp, input);
+      } catch (error) {
+        if (existsSync(temp)) unlinkSync(temp);
+        if (cachedHash(input) !== part.sha256) throw error;
+      }
     }
-  }
+    return input;
+  });
   // One file per slice: a later slice never replaces the file an earlier hand-off card points at, and a file that
   // already exists can never pass for a slice that did not run.
   const slicerBin = readConfig(home).prints?.slicerBin;
+  const digest = request.part.sha256;
   const output = join(out, `${digest.slice(0, 16)}-${profileSlug(profile.name)}-${randomUUID().slice(0, 8)}.gcode.3mf`);
+  // F-121-T06: every copy of every part is loaded once; the slicer orients and arranges the plate.
+  const plate = isPlate(request) ? parts.flatMap(({ copies }, i) => Array<string>(copies).fill(inputs[i]!)) : undefined;
   return {
     allowlist,
     slice: {
-      inputPath: input,
+      inputPath: inputs[0]!,
       outputPath: output,
       profileName: profile.name,
-      ...(request.orientation ? { rotation: request.orientation } : {}),
+      ...(request.orientation && !plate ? { rotation: request.orientation } : {}),
+      ...(plate ? { plate } : {}),
       ...(slicerBin ? { slicerBin } : {}),
     },
   };
@@ -481,6 +562,16 @@ export function finishPrintPart(
 ): PrintPartReply {
   const { plan, request } = prepared;
   if (outcome instanceof Error) {
+    // F-121-T06: Bambu Studio cannot arrange the models on the bed (CLI_OBJECT_ARRANGE_FAILED, -21, or objects left
+    // partly outside the plate).
+    if (isPlate(request) && /arrang|return -21\b|partly inside|outside the plate|boundary/i.test(outcome.message)) {
+      return {
+        handled: true,
+        sliced: false,
+        request,
+        reply: `${plan}. Not sliced: the parts do not fit on one plate of the A1 (256 x 256 mm); ask again with fewer copies.`,
+      };
+    }
     return { handled: true, sliced: false, request, reply: `${plan}. Not sliced: ${outcome.message}` };
   }
   const { estimate } = outcome;
@@ -509,7 +600,7 @@ export function finishPrintPart(
     printTimeText: estimate.printTimeText,
     ...(estimate.filamentGrams !== undefined ? { filamentGrams: estimate.filamentGrams } : {}),
     amsMapping: `${prepared.externalSpool ? 'External spool' : 'AMS'} (${prepared.material})`,
-    sourceFile: request.part.file,
+    sourceFile: [request.part.file, ...(request.others ?? []).map((other) => other.file)].join(', '),
     repeats: prints,
   };
   const where = slicedOn ? ` on ${slicedOn}` : '';
@@ -531,7 +622,7 @@ export function finishPrintPart(
     handoff,
     ...(lanPrint ? { lanPrint } : {}),
     ...(slicedOn ? { slicedOn, handoffBase: slicedOn } : {}),
-    reply: `Sliced${where} ${plan}: ${perPrint || 'no estimate'} per print${total}.${prepared.check ? ` ${prepared.check}` : ''} ${card}`,
+    reply: `Sliced${where} ${plan}: ${perPrint || 'no estimate'} ${isPlate(request) && prints === 1 ? 'for the plate' : 'per print'}${total}.${prepared.check ? ` ${prepared.check}` : ''} ${card}`,
   };
 }
 
