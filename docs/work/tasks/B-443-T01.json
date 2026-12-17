@@ -39,6 +39,10 @@
     {
       "pr": 1912,
       "note": "owner decision (option 1)"
+    },
+    {
+      "pr": 1915,
+      "note": "fix: recalled tainted memory no longer blocks tools in owner requests; fleet.print planner hint"
     }
   ],
   "areas": [

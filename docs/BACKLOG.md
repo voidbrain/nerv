@@ -1682,7 +1682,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
 |---|---|---|---|---|---|---|---|
-| 🟡 Medium | <a id="b-443-t01"></a>B-443-T01 — A recalled tainted memory blocks every external tool for any request that mentions it, and the reply wrongly says a new conversation fixes it | — | 0 h | 3 h | Planned | security | [PR #1908](https://github.com/voidbrain/nerv/pull/1908) record; [PR #1912](https://github.com/voidbrain/nerv/pull/1912) owner decision (option 1) |
+| 🟡 Medium | <a id="b-443-t01"></a>B-443-T01 — A recalled tainted memory blocks every external tool for any request that mentions it, and the reply wrongly says a new conversation fixes it | — | 0 h | 3 h | Planned | security | [PR #1908](https://github.com/voidbrain/nerv/pull/1908) record; [PR #1912](https://github.com/voidbrain/nerv/pull/1912) owner decision (option 1); [PR #1915](https://github.com/voidbrain/nerv/pull/1915) fix: recalled tainted memory no longer blocks tools in owner requests; fleet.print planner hint |
 | 🟡 Medium | <a id="b-443-t02"></a>B-443-T02 — memory forget-episode drops a recalled episode, with the owner's approval | — | 0 h | 1.5 h | Planned | security | [PR #1912](https://github.com/voidbrain/nerv/pull/1912) record |
 | 🔴 Large | **Total** | — | 0 h (0 of 2 steps recorded) | 4.5 h | 0 of 2 completed | | |
 
@@ -1693,7 +1693,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | Steps: B-443-T01: [PR #1908](https://github.com/voidbrain/nerv/pull/1908) record; [PR #1912](https://github.com/voidbrain/nerv/pull/1912) owner decision (option 1) · B-443-T02: [PR #1912](https://github.com/voidbrain/nerv/pull/1912) record. — |
+| PR / evidence | Steps: B-443-T01: [PR #1908](https://github.com/voidbrain/nerv/pull/1908) record; [PR #1912](https://github.com/voidbrain/nerv/pull/1912) owner decision (option 1); [PR #1915](https://github.com/voidbrain/nerv/pull/1915) fix: recalled tainted memory no longer blocks tools in owner requests; fleet.print planner hint · B-443-T02: [PR #1912](https://github.com/voidbrain/nerv/pull/1912) record. — |
 | Components | — |
 | Decisions | — |
 | Opened | 2026-12-17 |
