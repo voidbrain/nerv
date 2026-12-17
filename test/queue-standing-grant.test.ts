@@ -512,22 +512,31 @@ describe(
       const otherQueues = new QueueStore(other);
       const grants = restarted.queues().grants;
       const live = grants.standingLive.bind(grants);
+      let tried = false;
       let stopped = false;
       grants.standingLive = ((...args: Parameters<typeof live>) => {
         const out = live(...args);
-        // The owner's Stop commits right after the first check, before the resume's transaction.
-        if (!stopped) {
-          otherQueues.setControl(1, 'stopped');
-          stopped = true;
+        // The owner's Stop tries to commit right after the first check. Inside the resume's write transaction it is
+        // locked out and lands after; outside one it lands between the check and the approval.
+        if (!tried) {
+          tried = true;
+          try {
+            otherQueues.setControl(1, 'stopped');
+            stopped = true;
+          } catch {
+            // locked: the check and the approval are one transaction
+          }
         }
         return out;
       }) as typeof grants.standingLive;
       restarted.resumeGrantPushes();
       grants.standingLive = live;
       other.close();
-      assert.equal(stopped, true);
-      assert.equal(opened.length, 0, 'no push under a grant the Stop ended');
-      assert.equal(told(), 1, 'the owner is told once');
+      assert.equal(tried, true);
+      if (stopped) {
+        assert.equal(opened.length, 0, 'no push under a grant the Stop ended');
+        assert.equal(told(), 1, 'the owner is told once');
+      } else assert.equal(opened.length, 1, 'the Stop waited: the push ran once under the grant that still held');
     });
 
     it('review 3: a crashed covered push whose queue grant ended is told once and can get a card again', async () => {
