@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   MILESTONE_FEATURE_STEPS,
+  openMilestones,
   riverBlocks,
   riverCarries,
   riverFind,
@@ -753,4 +754,20 @@ test('F-185-T19: a skipped step links to the next batch of its queue that took i
     'q1-p6': { 'alpha:S02': { to: 'q1-p7' } },
     'q1-p7': { 'alpha:S02': { from: { batch: 'q1-p6', reason: 'waits on a design' } } },
   });
+});
+
+// B-435-T03 (seen 2026-12-16 on NERV-01): a collapsed day of the unbatched list still drew its milestone rows.
+test("B-435-T03: the pool draws only an open group's milestones at Day and Week; wider zooms keep them all", () => {
+  const groups = [
+    { id: 'today', folded: false },
+    { id: 'next-week', folded: true },
+  ];
+  const ms = [
+    { id: 'a', group: 'today' },
+    { id: 'b', group: 'next-week' },
+  ];
+  const ids = (list: { id: string }[]) => list.map((m) => m.id);
+  assert.deepEqual(ids(openMilestones(ms, groups, null, 'day')), ['a']);
+  assert.deepEqual(ids(openMilestones(ms, groups, ['next-week'], 'week')), ['b']);
+  assert.deepEqual(ids(openMilestones(ms, groups, [], 'month')), ['a', 'b']);
 });

@@ -505,6 +505,22 @@ function zoomBucket(now: number, t: number | null, zoom: PoolZoom): Bucket {
 }
 
 /**
+ * B-435-T03 (owner 2026-12-17, "why minimized days still show tasks?"): the milestones the pool draws: those under an
+ * open group (`open`, else every group not folded) at Day and Week; the wider zooms fold every group to its count and
+ * keep their milestones.
+ */
+export function openMilestones<M extends { group: string }>(
+  milestones: readonly M[],
+  groups: readonly { id: string; folded: boolean }[],
+  open: readonly string[] | null,
+  zoom: PoolZoom,
+): M[] {
+  if (zoom !== 'day' && zoom !== 'week') return [...milestones];
+  const ids = new Set(open ?? groups.filter((g) => !g.folded).map((g) => g.id));
+  return milestones.filter((m) => ids.has(m.group));
+}
+
+/**
  * F-181-T44 (owner rule, F-181-T36): the open steps a feature needs before the future draws its milestone.
  */
 export const MILESTONE_FEATURE_STEPS = 5;
