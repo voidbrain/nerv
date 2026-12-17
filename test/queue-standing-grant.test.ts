@@ -452,8 +452,8 @@ describe(
       assert.ok(!(stopLanded && push.decision === 'approve'), 'a push approved by a grant the Stop had already ended');
     });
 
-    it('review 3: a covered push whose executor never ran (a crash) runs on the next start, once', async () => {
-      const h = setup();
+    // Re-review of #1888: the ledger grant of a covered push lives 60 s, so a restart after longer finds it expired.
+    const crashBeforePush = async (h: ReturnType<typeof setup>, stop = false) => {
       h.queues.freeze(1, [A1]);
       await h.supervisor.tick();
       approveAllow(h);
@@ -468,6 +468,14 @@ describe(
       h.store.decide = decide;
       assert.equal(h.opened.length, 0, 'the crash left the approved push unexecuted');
       assert.equal(h.of('coding.push_pr')[0]!.decision, 'approve');
+      if (stop) await h.supervisor.control(1, 'stop');
+      // The restart comes more than a minute later: the push's ledger grant has expired.
+      h.store.db
+        .prepare(
+          "UPDATE grants SET expires = '2000-01-01T00:00:00.000Z' WHERE action_id IN (SELECT id FROM actions WHERE tool = 'coding.push_pr')",
+        )
+        .run();
+      const push = h.of('coding.push_pr')[0]!;
       stores.splice(stores.indexOf(h.store), 1);
       h.store.close();
       const restarted = new Store(h.dbPath);
@@ -477,9 +485,40 @@ describe(
         opened.push(o.branch);
         return 'https://example.invalid/alpha/pull/9';
       };
+      const notices = () =>
+        (
+          restarted.db.prepare("SELECT message FROM deliveries WHERE kind = 'coding_job'").all() as {
+            message: string;
+          }[]
+        ).filter((r) => r.message.includes('queue grant'));
+      // The crash itself already told the owner once (its PR did not open); only what the start adds counts here.
+      const before = notices().length;
+      return { restarted, opened, push, told: () => notices().length - before };
+    };
+
+    it('review 3: a covered push whose executor never ran (a crash) runs on the next start, once, its grant expired', async () => {
+      const h = setup();
+      const { restarted, opened, told } = await crashBeforePush(h);
       restarted.resumeGrantPushes();
       restarted.resumeGrantPushes();
       assert.equal(opened.length, 1, 'the PR opened once');
+      assert.equal(told(), 0, 'nothing more to tell the owner');
+    });
+
+    it('review 3: a crashed covered push whose queue grant ended is told once and can get a card again', async () => {
+      const h = setup();
+      const { restarted, opened, push, told } = await crashBeforePush(h, true);
+      restarted.resumeGrantPushes();
+      restarted.resumeGrantPushes();
+      assert.equal(opened.length, 0, 'nothing pushed on an ended grant');
+      assert.equal(told(), 1, 'told once');
+      const args = push.args as unknown as CodingPrProposal['args'];
+      const again = restarted.proposeCodingPr({ jobId: String(args.branch).slice('coding/'.length), args });
+      assert.ok(again, 'the branch gets a new card');
+      const card = restarted.db.prepare('SELECT decision FROM approvals WHERE id = ?').get(again) as {
+        decision: string | null;
+      };
+      assert.equal(card.decision, null, 'the new card waits for the owner');
     });
 
     it('review 4: covered starts and pushes put nothing in the inbox; only the queue card does', async () => {
