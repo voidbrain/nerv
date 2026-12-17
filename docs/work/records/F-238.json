@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "F-238",
+  "kind": "feature",
+  "title": "The River shows where each batch's work stands on GitHub, and why anything waits",
+  "priority": "P1",
+  "opened": "2026-12-16",
+  "reviewed": "2026-12-16"
+}

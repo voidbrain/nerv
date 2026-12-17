@@ -1,0 +1,43 @@
+{
+  "version": 1,
+  "id": "B-435-T02",
+  "parent": "B-435",
+  "title": "The river shows the queue's own batch number, Running only while a job runs, and each tick's own hover",
+  "goal": "The river shows the queue's own batch number, Running only while a job runs, and each tick's own hover",
+  "status": "planned",
+  "acceptance": [
+    "A failing browser test first: the river batch label equals nerv queue N's batch number and a closed batch leaves its lane; Running only while a queue job runs (else Waiting with the reason); skipped ticks draw as skipped and the count says '1 done, 3 skipped of 5'; a carried step says why ('skipped in B·17'); a done step never reads 'next'; the next-step line never names a skipped step; a tick's hover names its own step, never another repository's train; the header counts only queues not stopped",
+    "Review of #1872: the river's predicted next batch uses the same taken rules as QueueStore.next (other queues' open and skipped steps, done steps with their PR open), not only freezeBatch's, so a prediction never shows a step the real freeze leaves out"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "2 h agent",
+    "basis": "Estimated 2026-12-16 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-16",
+    "agentHours": 2
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 1871,
+      "note": "recorded"
+    }
+  ],
+  "areas": [
+    "workshop-and-planning"
+  ]
+}

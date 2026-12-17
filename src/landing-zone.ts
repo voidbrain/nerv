@@ -11,6 +11,7 @@ import { join } from 'node:path';
 import { promisify } from 'node:util';
 import { gitCommandEnv } from './coding-job.ts';
 import { parsePrState, PR_VIEW_FIELDS, type PrRepos } from './pr-state.ts';
+import { prLandings, TRAIN, type PrLanding } from './step-landing.ts';
 
 export type LandingChecks = 'passed' | 'running' | 'failed' | 'waiting';
 
@@ -61,9 +62,15 @@ export interface LandingMemberView {
   merged: boolean;
 }
 
-export type LandingZoneView = { state: 'ready'; trains: LandingTrainView[] } | { state: 'failed'; reason: string };
+export type LandingZoneView =
+  | {
+      state: 'ready';
+      trains: LandingTrainView[];
+      /** F-238-T01: every PR of the lists read, with its status, checks and train, for the queue steps' landing. */
+      prs: PrLanding[];
+    }
+  | { state: 'failed'; reason: string };
 
-const TRAIN = /^train\/(\d+(?:-\d+)*)$/;
 /** A repository's gh PR list, and each open train's latest run attempt by workflow (F-191-T13). */
 type RepoList = [repo: string, list: unknown, runs: Record<number, Record<string, number>>];
 const DAY_MS = 24 * 60 * 60_000;
@@ -252,6 +259,7 @@ export class LandingZoneReader {
     if (!('lists' in fresh)) return fresh;
     return {
       state: 'ready',
+      prs: fresh.lists.flatMap(([repo, list]) => prLandings(repo, list)),
       trains: fresh.lists.flatMap(([repo, list, runs]) => {
         const rows = new Map(
           (list as Record<string, unknown>[]).flatMap((r) =>

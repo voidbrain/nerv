@@ -38,6 +38,10 @@
     {
       "pr": 1714,
       "note": "recorded"
+    },
+    {
+      "pr": 1876,
+      "note": "adds the maintenance area to docs/areas.json, which the index needs for this step (owner pasted index problem, 2026-12-17)"
     }
   ],
   "areas": [

@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "id": "B-435-T03",
+  "parent": "B-435",
+  "title": "Not in a batch yet: a collapsed day hides its rows, and the time column shows its whole label",
+  "goal": "Not in a batch yet: a collapsed day hides its rows, and the time column shows its whole label",
+  "status": "planned",
+  "acceptance": [
+    "A failing browser test first: a collapsed day (▸) shows no step or milestone rows; at 1440 px the time column shows 'tomorrow ~02:05' uncut, Italian and English"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-16 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-16",
+    "agentHours": 1
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 1871,
+      "note": "recorded"
+    }
+  ],
+  "areas": [
+    "workshop-and-planning"
+  ]
+}
