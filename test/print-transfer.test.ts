@@ -400,6 +400,16 @@ test('F-121-T04: the transfer cap fits the largest part file, and the prints con
   assert.throws(() => validatePrintsConfig({ other: true }), /Invalid prints/);
 });
 
+test('F-121-T07: prints.slicerBin is an absolute path to the slicer', () => {
+  const win = 'C:\\Program Files\\Bambu Studio\\bambu-studio.exe';
+  assert.deepEqual(validatePrintsConfig({ slicerBin: win }), { slicerBin: win });
+  assert.deepEqual(validatePrintsConfig({ slicerBin: '/opt/bambu/bambu-studio' }), {
+    slicerBin: '/opt/bambu/bambu-studio',
+  });
+  for (const bad of ['bambu-studio', '', 3, '/opt/x\nrm'])
+    assert.throws(() => validatePrintsConfig({ slicerBin: bad }), /Invalid prints/);
+});
+
 test('F-121-T04: receivePartTransfer refuses a malformed message', async () => {
   const home = mkdtempSync(join(tmpdir(), 'nerv-print-receive-'));
   try {

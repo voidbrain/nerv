@@ -6,6 +6,8 @@ import { afterEach, describe, it } from 'node:test';
 import {
   handOffToBambuConnect,
   parseSlicerEstimate,
+  readSlicerProfiles,
+  resolveSlicerBin,
   sliceModelWithProfile,
   type BambuHandoffResult,
   type SlicerProfile,
@@ -28,11 +30,13 @@ const ALLOWLIST: SlicerProfile[] = [
     name: 'PLA-Basic',
     machineProfile: 'C:/profiles/Bambu_Lab_A1_0.4.json',
     materialProfile: 'C:/profiles/Generic_PLA_Basic.json',
+    processProfile: 'C:/profiles/0.20mm_Standard_A1.json',
   },
   {
     name: 'PETG-HF',
     machineProfile: 'C:/profiles/Bambu_Lab_A1_0.4.json',
     materialProfile: 'C:/profiles/Generic_PETG_HF.json',
+    processProfile: 'C:/profiles/0.20mm_Standard_A1.json',
   },
 ];
 
@@ -65,7 +69,7 @@ describe('F-087-T02 slice with a material profile', () => {
       '--slice',
       '0',
       '--load-settings',
-      'C:/profiles/Bambu_Lab_A1_0.4.json',
+      'C:/profiles/Bambu_Lab_A1_0.4.json;C:/profiles/0.20mm_Standard_A1.json',
       '--load-filaments',
       'C:/profiles/Generic_PLA_Basic.json',
       '--export-3mf',
@@ -195,5 +199,55 @@ describe('F-121-T02: no test opens the real Bambu Connect', () => {
       process.env.PATH = path;
     }
     assert.equal(existsSync(called), false, 'no opener ran');
+  });
+});
+
+describe('F-121-T07: Bambu Studio slices with a process preset and is found without PATH', () => {
+  it('an entry without processProfile still loads, and its slice stops naming the missing processProfile', () => {
+    const dir = makeDir();
+    const old = { name: 'Old TPU', machineProfile: 'C:/m.json', materialProfile: 'C:/tpu.json' };
+    writeFileSync(join(dir, 'slicer-profiles.json'), JSON.stringify([old, ALLOWLIST[0]]));
+    assert.deepEqual(readSlicerProfiles(dir), [old, ALLOWLIST[0]]);
+    let called = false;
+    assert.throws(
+      () =>
+        sliceModelWithProfile(
+          { inputPath: join(dir, 'a.stl'), outputPath: join(dir, 'a.gcode.3mf'), profileName: 'Old TPU' },
+          [old],
+          () => {
+            called = true;
+            return '';
+          },
+        ),
+      /Slicer profile "Old TPU" has no processProfile .*slicer-profiles\.json/,
+    );
+    assert.equal(called, false);
+  });
+
+  it('processProfile is checked like the other profile paths', () => {
+    const dir = makeDir();
+    for (const processProfile of ['', '  ', 3, null]) {
+      writeFileSync(
+        join(dir, 'slicer-profiles.json'),
+        JSON.stringify([{ name: 'X', machineProfile: 'm.json', materialProfile: 'f.json', processProfile }]),
+      );
+      assert.throws(() => readSlicerProfiles(dir), /processProfile/);
+    }
+  });
+
+  it('the slicer is prints.slicerBin, else bambu-studio on PATH, else the platform default install', () => {
+    const none = () => false;
+    assert.equal(resolveSlicerBin('D:/Apps/bambu-studio.exe', 'win32', '', none), 'D:/Apps/bambu-studio.exe');
+    assert.equal(
+      resolveSlicerBin(undefined, 'win32', 'C:\\Tools', none),
+      'C:\\Program Files\\Bambu Studio\\bambu-studio.exe',
+    );
+    assert.equal(
+      resolveSlicerBin(undefined, 'darwin', '/usr/bin', none),
+      '/Applications/BambuStudio.app/Contents/MacOS/BambuStudio',
+    );
+    assert.equal(resolveSlicerBin(undefined, 'linux', '/usr/bin', none), 'bambu-studio');
+    const onPath = (file: string) => file === join('/opt/bambu', 'bambu-studio');
+    assert.equal(resolveSlicerBin(undefined, 'darwin', '/usr/bin:/opt/bambu', onPath), 'bambu-studio');
   });
 });
