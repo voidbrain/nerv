@@ -1,0 +1,37 @@
+{
+  "version": 1,
+  "id": "B-439-T06",
+  "parent": "B-439",
+  "title": "A usage source that stops is flagged within a day",
+  "goal": "A usage source that stops is flagged within a day",
+  "status": "planned",
+  "acceptance": [
+    "nerv doctor and the bar flag a provider whose newest reading is older than a day while it ran jobs, naming the command that should write it (the statusLine path that broke on 2026-11-28); failing test first."
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-17 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-17",
+    "agentHours": 1
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "coding-agents"
+  ]
+}

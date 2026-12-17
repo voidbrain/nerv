@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "id": "B-364-T03",
+  "parent": "B-364",
+  "title": "The 2026-12-17 self-update ended uncertain: 'Final service state did not match the operation'",
+  "goal": "The 2026-12-17 self-update ended uncertain: 'Final service state did not match the operation'",
+  "status": "planned",
+  "acceptance": [
+    "Failing test first from the 2026-12-17 09:33-09:34 receipt (automatic update to f4bca2985, fence 494, steps and health in the lifecycle journal): find why the final service state did not match while the service was in fact up and serving, fix it so the same update ends healthy; B-364-T02's live check then passes on the next update. Evidence: the service was running (launchctl, /api 200) and every CLI action was refused until a manual release at ~11:10."
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "2 h agent",
+    "basis": "Estimated 2026-12-17 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-17",
+    "agentHours": 2
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 1897,
+      "note": "record"
+    }
+  ],
+  "areas": [
+    "updates-and-reliability"
+  ]
+}
