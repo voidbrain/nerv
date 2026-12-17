@@ -4,7 +4,7 @@
   "parent": "B-403",
   "title": "browser-workshop-a runs past half its budget: move four suites to group F",
   "goal": "Group A ends within half its CI time budget",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "2026-12-16 (lane DA): browser-workshop-a ran 153-158 s against its 150 s half-budget on #1826, #1830 and #1832 (three PRs in one hour, CI busy); four summary and count suites move from A (32 files) to F (15), the group with the most headroom (110 s on #1834; H ran 178 s with seven more, so H stays as it is). Check: the next browser-extended runs of A and F pass on a PR"
   ],
@@ -24,16 +24,20 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "0.25 h agent",
-    "basis": "Estimated 2026-12-16 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-16",
-    "agentHours": 0.25
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-16 at agent speed. Not a measurement. Closed 2026-12-18 (closing sweep #1920): superseded for its check: #1834 (train #1844) moved the suites on green CI, but group A ran 157 s again on 2026-12-17; the rebalance and its check moved to B-369-T02 (#1883) and the job split to B-403-T03. No actual: a records sweep cannot tell when the step started.",
+    "reviewed": "2026-12-18",
+    "agentHours": 0
   },
   "category": "code",
   "prs": [
     {
       "pr": 1834,
       "note": "split group A"
+    },
+    {
+      "pr": 1920,
+      "note": "closing sweep"
     }
   ],
   "areas": [

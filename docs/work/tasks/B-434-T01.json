@@ -4,7 +4,7 @@
   "parent": "B-434",
   "title": "Failing test, then the forecast and the river drop the stopped queues by number, not the last ones",
   "goal": "Failing test, then the forecast and the river drop the stopped queues by number, not the last ones",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "The river and the forecast drop the stopped queues themselves: with A and C stopped, Queue B shows with its running batch, and the forecast still counts one running queue; a test across the controls and the river lanes"
   ],
@@ -24,10 +24,10 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "2 h agent",
-    "basis": "Estimated 2026-12-16 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-16",
-    "agentHours": 2
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-16 at agent speed. Not a measurement. Closed 2026-12-18 (closing sweep #1920): #1852 and #1862 merged on green CI; the test across the controls and the river lanes runs in CI; in the live install. No actual: a records sweep cannot tell when the step started.",
+    "reviewed": "2026-12-18",
+    "agentHours": 0
   },
   "category": "code",
   "prs": [
@@ -38,6 +38,10 @@
     {
       "pr": 1862,
       "note": "queue job PR"
+    },
+    {
+      "pr": 1920,
+      "note": "closing sweep"
     }
   ],
   "areas": [

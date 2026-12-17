@@ -1,9 +1,0 @@
-{
-  "version": 1,
-  "id": "B-427",
-  "kind": "bug",
-  "title": "Dashboard stream: a sortie event that changes no page reaches the Comms trace only at the next sorties read",
-  "priority": "P2",
-  "opened": "2026-12-16",
-  "reviewed": "2026-12-16"
-}

@@ -4,7 +4,7 @@
   "parent": "F-211",
   "title": "Log tokens in and out per model call, so a trace's steps carry them",
   "goal": "Log tokens in and out per model call, so a trace's steps carry them",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Found 2026-12-12 by Queue A batch 36 (F-211-T01, #1532): the spans' tokens are null because nothing logs them per step; record tokens in and out for each model call (Misato's planner, pilots, coding jobs where the runner reports them) with the call's span id; a test committed failing first; the trace sample and docs/design/F-211-trace.md updated",
     "2026-12-16 (Queue QA7, branch queue/qa7-1216): implemented. Each model call of a Misato turn logs the tokens its route reported (the brain's accounting, through callModelWithUsage's onUsage) in the event that ends it: misato.consult (pilots), misato.step, misato.reply and misato.asked carry tokensIn and tokensOut; traceSpans reads them onto the consult and model spans (the span id is the event's). sorties.finish and misato.ask accept them as whole non-negative numbers. Not covered: a coding job's runner reports only a total token count, so job spans stay null; Casper and extra-seat votes log none (both written in docs/design/F-211-trace.md). test/f211-trace-tokens.test.ts committed failing first (a join test across the model route, the planner, the ledger and GET sortie trace); the trace sample and the design page updated"
@@ -25,10 +25,10 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "1.5 h agent",
-    "basis": "Estimated 2026-12-12 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-12",
-    "agentHours": 1.5
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-12 at agent speed. Not a measurement. Closed 2026-12-18 (closing sweep #1920): #1826 (train #1833) merged on green CI; test/f211-trace-tokens.test.ts runs in CI; in the live install. No actual: a records sweep cannot tell when the step started.",
+    "reviewed": "2026-12-18",
+    "agentHours": 0
   },
   "category": "code",
   "prs": [
@@ -39,6 +39,10 @@
     {
       "pr": 1826,
       "note": "Queue QA7 2026-12-16"
+    },
+    {
+      "pr": 1920,
+      "note": "closing sweep"
     }
   ],
   "areas": [

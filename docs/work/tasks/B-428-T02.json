@@ -4,7 +4,7 @@
   "parent": "B-428",
   "title": "Skipped twice keeps only steps stuck on the owner: a skip waiting on other work (a dependency, a release, an open PR) stays with the agents",
   "goal": "Skipped twice keeps only steps stuck on the owner: a skip waiting on other work (a dependency, a release, an open PR) stays with the agents",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Each skip reason is classified as waiting on work or needing a person; only the second kind shows in Your turn, and its card says what the owner must decide",
     "Tests committed first, failing: a reason naming a dependency, a release or an open PR is left out; a reason needing a decision stays",
@@ -26,16 +26,20 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "3 h agent",
-    "basis": "Estimated 2026-12-16 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-16",
-    "agentHours": 3
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-16 at agent speed. Not a measurement. Closed 2026-12-18 (closing sweep #1920): #1835 merged on green CI; test/workshop-turn.test.ts runs in CI; in the live install. No actual: a records sweep cannot tell when the step started.",
+    "reviewed": "2026-12-18",
+    "agentHours": 0
   },
   "category": "code",
   "prs": [
     {
       "pr": 1835,
       "note": "Queue QA8 2026-12-16"
+    },
+    {
+      "pr": 1920,
+      "note": "closing sweep"
     }
   ],
   "areas": [
