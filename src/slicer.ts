@@ -1,6 +1,6 @@
 import { execFile, execFileSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
-import { delimiter, extname, join, resolve } from 'node:path';
+import { extname, join, posix, resolve, win32 } from 'node:path';
 
 export interface SlicerProfile {
   name: string;
@@ -57,8 +57,10 @@ export function resolveSlicerBin(
   exists: (file: string) => boolean = existsSync,
 ): string {
   if (configured?.trim()) return configured.trim();
+  // The tested platform's path rules, whatever machine runs this; Bambu Studio installs bambu-studio.exe on Windows.
+  const paths = platform === 'win32' ? win32 : posix;
   const file = platform === 'win32' ? `${DEFAULT_SLICER_BIN}.exe` : DEFAULT_SLICER_BIN;
-  const onPath = pathEnv.split(platform === 'win32' ? ';' : delimiter).some((dir) => dir && exists(join(dir, file)));
+  const onPath = pathEnv.split(paths.delimiter).some((dir) => dir && exists(paths.join(dir, file)));
   return onPath ? DEFAULT_SLICER_BIN : (INSTALLED_SLICER_BIN[platform] ?? DEFAULT_SLICER_BIN);
 }
 const DEFAULT_TIMEOUT_MS = 120_000;

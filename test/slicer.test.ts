@@ -247,7 +247,9 @@ describe('F-121-T07: Bambu Studio slices with a process preset and is found with
       '/Applications/BambuStudio.app/Contents/MacOS/BambuStudio',
     );
     assert.equal(resolveSlicerBin(undefined, 'linux', '/usr/bin', none), 'bambu-studio');
-    const onPath = (file: string) => file === join('/opt/bambu', 'bambu-studio');
+    const onPath = (file: string) => file === '/opt/bambu/bambu-studio' || file === 'D:\\Bambu\\bambu-studio.exe';
     assert.equal(resolveSlicerBin(undefined, 'darwin', '/usr/bin:/opt/bambu', onPath), 'bambu-studio');
+    assert.equal(resolveSlicerBin(undefined, 'linux', '/usr/bin:/opt/bambu', onPath), 'bambu-studio');
+    assert.equal(resolveSlicerBin(undefined, 'win32', 'C:\\Windows;D:\\Bambu', onPath), 'bambu-studio');
   });
 });
