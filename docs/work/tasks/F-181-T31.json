@@ -10,7 +10,8 @@
     "The past draws each finished batch under the train that carried it (RiverBatch train, Bricks 0.28), from the batch reports F-185-T05 writes; a batch whose PR is in no train shows under its day",
     "Italian and English; axe; one line each, the full text as the title; unit and browser tests committed failing first",
     "2026-12-14 (River line 2, #1626): implemented, tests first (test/queue-store.test.ts QueueStore.past and the served past; test/batch-river.test.ts riverPast; test/workshop-river-past.browser.mjs, en and it, axe with the train open). The store's batches before each queue's latest that ended in the last day go under the landed train that carried most of their PRs (RiverBatch train); one in no train stays in the past after the trains, with no day line: 🧱 Bricks:F-033-T28 (bricks#341). The Landing arrow was built in F-181-T33 (Bricks 0.31.0). Picture beside mock2-1440.png: line2-compare-1440-past.png (local). Not verified on the owner's live River.",
-    "2026-12-16, kept implemented (closing sweep, lane SWEEP-NERV): needs a visual check (against the mock or screenshots on a running build), not done in this sweep"
+    "2026-12-16, kept implemented (closing sweep, lane SWEEP-NERV): needs a visual check (against the mock or screenshots on a running build), not done in this sweep",
+    "2026-12-18 (closing sweep #1920), kept implemented: #1626 (train #1755) merged on green CI; left: a look at the owner's live River beside mock2-1440."
   ],
   "dependsOn": [
     "F-181-T18",
@@ -45,6 +46,10 @@
     {
       "pr": 1626,
       "note": "built: past batches under their train"
+    },
+    {
+      "pr": 1920,
+      "note": "closing sweep"
     }
   ],
   "areas": [

@@ -4,7 +4,7 @@
   "parent": "F-215",
   "title": "Read host usage in src/: CPU, GPU, memory, disk, with tests",
   "goal": "One validated usage sample for this host, cheap enough to read every few seconds",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "src/host-usage.ts (plain TypeScript, no framework): readHostUsage() returns one sample {cpu, gpu, memory, disks, at}; a value it cannot read is null with a reason, never 0",
     "CPU: os.loadavg() (1, 5, 15 min) and per-core % from the difference of two os.cpus() times readings (user+nice+sys+irq over the total), kept from the previous call so no extra wait",
@@ -31,10 +31,10 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "2 h agent",
-    "basis": "Estimated 2026-12-13 at agent speed: four parsers with fixtures and one route; the commands were probed on the owner's Mac. Not a measurement.",
-    "reviewed": "2026-12-13",
-    "agentHours": 2
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-13 at agent speed: four parsers with fixtures and one route; the commands were probed on the owner's Mac. Not a measurement. Closed 2026-12-18 (closing sweep #1920): #1826 (train #1833) merged on green CI; test/host-usage.test.ts runs in CI; checked once by hand on the Mac. No actual: a records sweep cannot tell when the step started.",
+    "reviewed": "2026-12-18",
+    "agentHours": 0
   },
   "category": "code",
   "prs": [
@@ -45,6 +45,10 @@
     {
       "pr": 1826,
       "note": "Queue QA7 2026-12-16"
+    },
+    {
+      "pr": 1920,
+      "note": "closing sweep"
     }
   ],
   "areas": [

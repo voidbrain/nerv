@@ -4,7 +4,7 @@
   "parent": "F-173",
   "title": "PR threads: checks and reviews arrive as events with state labels",
   "goal": "Waits on a PR need no polling by agents",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Each PR NERV opens or watches has a thread: checks, reviews and comments arrive as events; its root carries state labels (state=open, checks=passing, review=approved, merged)",
     "A wait on a PR state (agent or merge-when-green through NERV) wakes on the event; one poller inside NERV at most, never one per agent",
@@ -37,10 +37,10 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "2 h agent",
-    "basis": "Estimated 2026-12-03 at agent speed. Not a measurement. Re-estimated 2026-12-10 from 2.5 h to 2 h by the calibration (node tools/work-items.mjs calibrate: 30 steps closed since 2026-11-26, median actual/baseline 0.75): feature build steps of 1.5–2.5 h such as F-166-T21 (0.5x), F-156-T01 (0.57x), F-170-T07 (0.67x) and F-089-T04 (0.75x) took less.",
-    "reviewed": "2026-12-10",
-    "agentHours": 2,
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-03 at agent speed. Not a measurement. Re-estimated 2026-12-10 from 2.5 h to 2 h by the calibration (node tools/work-items.mjs calibrate: 30 steps closed since 2026-11-26, median actual/baseline 0.75): feature build steps of 1.5–2.5 h such as F-166-T21 (0.5x), F-156-T01 (0.57x), F-170-T07 (0.67x) and F-089-T04 (0.75x) took less. Closed 2026-12-18 (closing sweep #1920): #1770 merged on green CI; test/pr-threads.test.ts runs in CI; the merge-when-green part moved to F-173-T07 by its own note; in the live install. No actual: a records sweep cannot tell when the step started.",
+    "reviewed": "2026-12-18",
+    "agentHours": 0,
     "baselineAgentHours": 2.5,
     "estimateAgentHours": 2
   },
@@ -60,6 +60,10 @@
     {
       "pr": 1770,
       "note": "recorded"
+    },
+    {
+      "pr": 1920,
+      "note": "closing sweep"
     }
   ]
 }
