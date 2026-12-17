@@ -201,11 +201,13 @@ async function preparePart(
     const prints = count ?? part.qty;
     const material = part.material ?? 'material not set';
     const colour = drone.colour ? `, ${drone.colour}` : '';
+    // F-121-T07: only PLA goes through the AMS; TPU and the rest print from the external spool.
+    const externalSpool = !/^\s*pla\b/i.test(material);
     return {
       prepared: {
         plan:
           `${part.name} for ${who}: file ${file.name}, ${prints} print${prints === 1 ? '' : 's'}` +
-          `, profile ${part.printProfile} (${material}${colour}, AMS, temperatures from the profile)`,
+          `, profile ${part.printProfile} (${material}${colour}, ${externalSpool ? 'external spool' : 'AMS'}, temperatures from the profile)`,
         request: {
           version: 1,
           part: { file: path, sha256, bytes: content.length },
@@ -213,7 +215,7 @@ async function preparePart(
           prints,
         },
         material: `${material}${colour}`,
-        externalSpool: false,
+        externalSpool,
       },
       content,
     };

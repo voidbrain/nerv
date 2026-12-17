@@ -12,8 +12,18 @@ import { asciiStl, boxTriangles, cubeStl, threeMf } from './fixtures/print-meshe
 
 // Invented models, parts, paths and profiles only: the owner's real list stays in private fleet data.
 const PROFILES = [
-  { name: 'Test TPU 0.4', machineProfile: 'test-machine.json', materialProfile: 'test-tpu.json', processProfile: 'p.json' },
-  { name: 'Test PLA 0.4', machineProfile: 'test-machine.json', materialProfile: 'test-pla.json', processProfile: 'p.json' },
+  {
+    name: 'Test TPU 0.4',
+    machineProfile: 'test-machine.json',
+    materialProfile: 'test-tpu.json',
+    processProfile: 'p.json',
+  },
+  {
+    name: 'Test PLA 0.4',
+    machineProfile: 'test-machine.json',
+    materialProfile: 'test-pla.json',
+    processProfile: 'p.json',
+  },
 ];
 const FOOT = cubeStl('foot');
 const BANDS = threeMf(boxTriangles([0, 0, 0], [30, 10, 2]));
@@ -133,7 +143,7 @@ describe('F-121-T02: print a part by chat, across the join', () => {
       assert.equal(slicer.calls[0]!.at(-1), join(home, 'prints-cache', `${sha(FOOT)}.stl`));
       assert.deepEqual(slicer.calls[0]!.slice(3, 7), [
         '--load-settings',
-        'test-machine.json',
+        'test-machine.json;p.json',
         '--load-filaments',
         'test-tpu.json',
       ]);

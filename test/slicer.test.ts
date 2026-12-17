@@ -49,7 +49,7 @@ describe('F-087-T02 slice with a material profile', () => {
 
     let capturedCommand: string[] = [];
     const result = sliceModelWithProfile(
-      { inputPath, outputPath, profileName: 'pla-basic' },
+      { inputPath, outputPath, profileName: 'pla-basic', slicerBin: 'bambu-studio' },
       ALLOWLIST,
       (bin, args) => {
         capturedCommand = [bin, ...args];

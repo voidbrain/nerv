@@ -1,11 +1,13 @@
 import { execFile, execFileSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
-import { extname, join, resolve } from 'node:path';
+import { delimiter, extname, join, resolve } from 'node:path';
 
 export interface SlicerProfile {
   name: string;
   machineProfile: string;
   materialProfile: string;
+  /** F-121-T07: the process preset; Bambu Studio's CLI refuses to slice (-17) with the machine preset alone. */
+  processProfile?: string;
 }
 
 export interface SliceEstimate {
@@ -39,6 +41,26 @@ export type SlicerExecAsyncFn = (bin: string, args: string[], timeoutMs: number)
 
 const ALLOWED_INPUT_EXTENSIONS = new Set(['.stl', '.3mf', '.obj', '.step']);
 const DEFAULT_SLICER_BIN = 'bambu-studio';
+const INSTALLED_SLICER_BIN: Partial<Record<NodeJS.Platform, string>> = {
+  win32: 'C:\\Program Files\\Bambu Studio\\bambu-studio.exe',
+  darwin: '/Applications/BambuStudio.app/Contents/MacOS/BambuStudio',
+};
+
+/**
+ * F-121-T07: the slicer to run: `prints.slicerBin`, else `bambu-studio` when PATH has it, else the platform's
+ * default install (a service's PATH often lacks Bambu Studio's folder).
+ */
+export function resolveSlicerBin(
+  configured: string | undefined,
+  platform: NodeJS.Platform = process.platform,
+  pathEnv: string = process.env.PATH ?? '',
+  exists: (file: string) => boolean = existsSync,
+): string {
+  if (configured?.trim()) return configured.trim();
+  const file = platform === 'win32' ? `${DEFAULT_SLICER_BIN}.exe` : DEFAULT_SLICER_BIN;
+  const onPath = pathEnv.split(platform === 'win32' ? ';' : delimiter).some((dir) => dir && exists(join(dir, file)));
+  return onPath ? DEFAULT_SLICER_BIN : (INSTALLED_SLICER_BIN[platform] ?? DEFAULT_SLICER_BIN);
+}
 const DEFAULT_TIMEOUT_MS = 120_000;
 
 /**
@@ -71,19 +93,20 @@ export function readSlicerProfiles(home: string): SlicerProfile[] {
   } catch (error) {
     throw new Error(`${path} is not readable JSON: ${(error as Error).message}`);
   }
+  const text = (entry: Record<string, unknown>, key: string) =>
+    typeof entry[key] === 'string' && Boolean(entry[key].trim());
   const valid =
     Array.isArray(raw) &&
     raw.every(
       (entry) =>
         typeof entry === 'object' &&
         entry !== null &&
-        ['name', 'machineProfile', 'materialProfile'].every(
-          (key) =>
-            typeof (entry as Record<string, unknown>)[key] === 'string' &&
-            (entry as Record<string, string>)[key]!.trim(),
-        ),
+        ['name', 'machineProfile', 'materialProfile'].every((key) => text(entry, key)) &&
+        // F-121-T07: an entry written before processProfile still loads; its slice names what is missing.
+        (!('processProfile' in entry) || text(entry, 'processProfile')),
     );
-  if (!valid) throw new Error(`${path} must be an array of { name, machineProfile, materialProfile } strings.`);
+  if (!valid)
+    throw new Error(`${path} must be an array of { name, machineProfile, materialProfile, processProfile } strings.`);
   return raw as SlicerProfile[];
 }
 
@@ -182,12 +205,17 @@ function planSlice(request: SliceRequest, allowlist: readonly SlicerProfile[]): 
   if (!request.outputPath.trim().endsWith('.gcode.3mf')) {
     throw new Error('Output path must end with .gcode.3mf.');
   }
-  const bin = request.slicerBin?.trim() || DEFAULT_SLICER_BIN;
+  if (!profile.processProfile) {
+    throw new Error(
+      `Slicer profile "${profile.name}" has no processProfile (a process preset such as "0.20mm Standard @BBL A1.json"); add it to its entry in slicer-profiles.json. Nothing was sliced.`,
+    );
+  }
+  const bin = resolveSlicerBin(request.slicerBin);
   const args = [
     '--slice',
     '0',
     '--load-settings',
-    profile.machineProfile,
+    `${profile.machineProfile};${profile.processProfile}`,
     '--load-filaments',
     profile.materialProfile,
     '--export-3mf',
