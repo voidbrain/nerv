@@ -55,6 +55,8 @@ describe('B-441-T04 nervHold', () => {
     const own = node('nerv:F-1-T03', { dependsOn: ['nerv:F-1-T00'] });
     assert.equal(nervHold(['nerv:F-1-T03'], [own, node('nerv:F-1-T00')]), null);
     assert.equal(nervHold([], [bricks]), null);
+    // A prerequisite in another queue's batch is NERV's own work.
+    assert.equal(nervHold(['nerv:F-1-T01'], [out, bricks], new Set(['bricks:F-9-T01'])), null);
   });
 
   it('resumes by itself once the cause clears', () => {

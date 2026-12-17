@@ -20,6 +20,7 @@ import {
   type QueueState,
   type RunFailure,
 } from './queue-health.ts';
+import { heldText, nervHold } from './queue-hold.ts';
 import { queueHealth, trackIdle, type QueueCause, type QueueHealth } from './queue-idle.ts';
 import {
   queueLetter,
@@ -102,6 +103,8 @@ export interface QueueStatus {
   state: QueueState;
   /** F-164-T93: the owner's Pause or Stop, or null while it runs. */
   control: QueueControl | null;
+  /** B-441-T04: NERV's own pause while every open step waits on other work (src/queue-hold.ts), or null. */
+  held: string | null;
   batch: number | null;
   grant: GrantState | null;
   job: { step: string; jobId: string; runner: string } | null;
@@ -361,6 +364,7 @@ export class QueueSupervisor {
         queue,
         state: 'idle',
         control: this.store.control(queue),
+        held: null,
         batch: null,
         grant: null,
         job: null,
@@ -409,7 +413,7 @@ export class QueueSupervisor {
     }
     for (const [st, h] of healths)
       st.state = queueState({
-        paused: st.control !== null,
+        paused: st.control !== null || st.held !== null,
         stuck: h.stuck,
         running: st.job !== null,
         waits: h.until ? { until: h.until } : st.waiting.length ? { on: st.waiting.map((w) => w.on) } : null,
@@ -891,6 +895,15 @@ export class QueueSupervisor {
         st.job = { step: next.step, jobId: reply.jobId, runner: entry.runner };
         st.wait = null;
       } else st.wait = this.words.failed(reply.reason);
+      return;
+    }
+    // B-441-T04: every open step waits on other work: NERV holds the queue, read again each pass until it clears.
+    const held =
+      waits.length || open.some((s) => tried.has(s.step))
+        ? null
+        : nervHold(candidates, nodes, new Set([...batches.values()].flat()));
+    if (held) {
+      st.held = st.wait = heldText(held, this.deps.language());
       return;
     }
     const w = this.words;

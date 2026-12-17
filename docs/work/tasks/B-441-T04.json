@@ -4,7 +4,7 @@
   "parent": "B-441",
   "title": "Pause the queues whose work waits on something else, and resume them when it clears",
   "goal": "Pause the queues whose work waits on something else, and resume them when it clears",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "A queue whose every open step waits on another repository's unreleased work, a failing check or an owner decision is paused by NERV with that reason (shown as 'paused by NERV: waits on 🧱 Bricks 0.36.0'), and resumed by itself when the cause clears; the owner's own Pause or Stop is never undone; failing test first."
   ],
