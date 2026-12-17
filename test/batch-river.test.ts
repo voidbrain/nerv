@@ -784,7 +784,8 @@ test("B-435-T02: a batch shows its queue's own number; a closed batch leaves its
           { step: id(11), state: 'skipped', note: 'later' },
           { step: id(12), state: 'skipped', note: 'again' },
         ],
-        before: [id(12)],
+        // Batch 17 skipped S12 (skipped again in 18) and S04 (not skipped in 18).
+        before: [id(12), id(4)],
       },
     ],
   ]);
@@ -813,11 +814,16 @@ test("B-435-T02: a batch shows its queue's own number; a closed batch leaves its
     ],
   );
   // Queue 2's next batch takes its skipped step first (not the one skipped twice), never its done step.
-  assert.deepEqual(steps(b!).slice(0, 2), ['S11', 'S03']);
+  // Re-review of #1878: as QueueStore.next, queue 2's own freeze takes S04, which its batch before skipped but its
+  // last batch did not.
+  assert.deepEqual(steps(b!).slice(0, 3), ['S11', 'S03', 'S04']);
   // Review of #1878: as QueueStore.next, the step skipped twice is held for the next freeze only; the done one for good.
   assert.ok(!plan.some((x) => steps(x).includes('S10')));
   assert.ok(!plan.filter((x) => x.round === 1).some((x) => steps(x).includes('S12')));
-  assert.ok(plan.filter((x) => x.round === 2).some((x) => steps(x).includes('S12')));
+  // Re-review of #1878: queue 2's batch 18 is the batch before its next one, so its skips stay held from queue 1's
+  // round 2 too; only queue 2's own freeze after that may take S12.
+  assert.ok(steps(plan.find((x) => x.id === 'q2-b2')!).includes('S12'));
+  assert.ok(!steps(plan.find((x) => x.id === 'q1-b2')!).includes('S12'));
   // B-435-T01: a skipped step whose prerequisite is not done is not carried; a stopped queue's skips are free.
   const waits = nodes.map((n, i) => (i === 11 ? { ...n, dependsOn: [id(29)] } : n));
   assert.deepEqual(steps(riverPlan(waits, { queues: 2, current, closed, numbers, rounds: 1 })[1]!).slice(0, 1), [
