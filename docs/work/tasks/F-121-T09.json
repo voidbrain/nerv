@@ -34,6 +34,10 @@
     {
       "pr": 1912,
       "note": "record"
+    },
+    {
+      "pr": 1917,
+      "note": "implementation; fresh security review before merge"
     }
   ],
   "areas": [
