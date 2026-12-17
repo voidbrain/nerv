@@ -6,7 +6,8 @@
   "goal": "A tick shows its step and PR on hover and opens the step on click",
   "status": "planned",
   "acceptance": [
-    "After F-238-T01 and 🧱 Bricks:B-075-T01. A failing browser test first: hovering a tick names the step, its state and its PR state; clicking it opens the step's panel; en and it"
+    "After F-238-T01 and 🧱 Bricks:B-075-T01. A failing browser test first: hovering a tick names the step, its state and its PR state; clicking it opens the step's panel; en and it",
+    "Adopting 🧱 Bricks with B-075-T01 (bricks#469, a breaking minor): web/src/river-view.ts binds (stepOpen) instead of the removed (itemSelect) — Angular gives no compile error for the old binding, so a browser test clicks a carried tick and sees the step open with the batch it moved to; the band words rvBandFrom/rvBandTo (web/src/i18n.ts) become 'carried from'/'carried to' and 'portato da'/'portato a'; compare the River with the approved mock, as Bricks widened --bx-river-column to 16.5rem"
   ],
   "dependsOn": [],
   "resources": [
