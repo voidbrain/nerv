@@ -157,6 +157,84 @@ describe('checkStalls through the ledger to the inbox (F-191-T01)', () => {
   });
 });
 
+// B-441-T02 (owner 2026-12-17: "stuck when supposed to work is inacceptable"): an idle queue is said within minutes,
+// once, and once more when it moves again; quiet hours hold it unless a night queue runs now; never beside a stuck card.
+describe('the idle spell said at once in the day, and when it moves again (B-441-T02)', () => {
+  const noLander: StallScan['stalls'][number] = { key: 'no-lander:alpha', kind: 'no-lander', repo: 'alpha', what: ['#7'] };
+  const check = (store: Store, ledger: StallLedger, scan: () => StallScan, now: Date, extra = {}) =>
+    checkStalls({
+      ledger,
+      scan: async () => scan(),
+      notify: async (m) => void store.addBrief(m, now),
+      language: 'en',
+      timeZone: 'UTC',
+      now,
+      ...extra,
+    });
+
+  it('raises after 10 minutes, not 2 hours, and says once when an agent runs again', async () => {
+    const store = new Store(':memory:');
+    try {
+      const ledger = new StallLedger(store.db);
+      let scan = idle;
+      assert.deepEqual(await check(store, ledger, () => scan, at(0)), []);
+      assert.deepEqual(await check(store, ledger, () => scan, at(9)), []);
+      assert.deepEqual(await check(store, ledger, () => scan, at(10)), ['idle']);
+      scan = { stalls: [], unread: [] };
+      await check(store, ledger, () => scan, at(15));
+      await check(store, ledger, () => scan, at(20));
+      assert.deepEqual(briefs(store), [
+        'Nothing is moving:\n• No agent running since today 09:00: 1 ready step waits (alpha:S01).',
+        'Moving again:\n• An agent runs again (none since today 09:00).',
+      ]);
+    } finally {
+      store.close();
+    }
+  });
+
+  it('a spell that clears before it was said sends no moving-again notice', async () => {
+    const store = new Store(':memory:');
+    try {
+      const ledger = new StallLedger(store.db);
+      let scan = idle;
+      await check(store, ledger, () => scan, at(0));
+      scan = { stalls: [], unread: [] };
+      await check(store, ledger, () => scan, at(5));
+      assert.deepEqual(briefs(store), []);
+    } finally {
+      store.close();
+    }
+  });
+
+  it('quiet hours hold it unless a night queue runs now; other stalls stay held', async () => {
+    const store = new Store(':memory:');
+    try {
+      const ledger = new StallLedger(store.db);
+      const scan = () => ({ stalls: [idle.stalls[0]!, noLander], unread: [] });
+      const quiet = () => true;
+      assert.deepEqual(await check(store, ledger, scan, at(0), { quiet, nightCovers: () => false }), []);
+      assert.deepEqual(await check(store, ledger, scan, at(40), { quiet, nightCovers: () => false }), []);
+      assert.deepEqual(await check(store, ledger, scan, at(41), { quiet, nightCovers: () => true }), ['idle']);
+      assert.equal(briefs(store).length, 1);
+    } finally {
+      store.close();
+    }
+  });
+
+  it("no idle notice beside a queue's stuck card (B-435-T04) for the same cause", async () => {
+    const store = new Store(':memory:');
+    try {
+      const ledger = new StallLedger(store.db);
+      assert.deepEqual(await check(store, ledger, () => idle, at(0), { stuckCard: () => true }), []);
+      assert.deepEqual(await check(store, ledger, () => idle, at(30), { stuckCard: () => true }), []);
+      assert.deepEqual(ledger.open(), []);
+      assert.deepEqual(briefs(store), []);
+    } finally {
+      store.close();
+    }
+  });
+});
+
 describe('StallLedger.sync (F-191-T01)', () => {
   it('an unread key keeps only that key; an unread prefix keeps the keys under it', () => {
     const store = new Store(':memory:');
