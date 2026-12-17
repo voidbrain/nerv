@@ -1434,7 +1434,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | 🟡 Medium | <a id="b-435-t01"></a>B-435-T01 — Freeze only steps that can run now | — | 0 h | 2 h | Implemented; verification pending | workshop-and-planning | [PR #1871](https://github.com/voidbrain/nerv/pull/1871) recorded; [PR #1872](https://github.com/voidbrain/nerv/pull/1872) fix |
 | 🟡 Medium | <a id="b-435-t02"></a>B-435-T02 — The river shows the queue's own batch number, Running only while a job runs, and each tick's own hover | — | 0 h | 2 h | Implemented; verification pending | workshop-and-planning | [PR #1871](https://github.com/voidbrain/nerv/pull/1871) recorded; [PR #1878](https://github.com/voidbrain/nerv/pull/1878) recorded |
 | 🟢 Small | <a id="b-435-t03"></a>B-435-T03 — Not in a batch yet: a collapsed day hides its rows, and the time column shows its whole label | — | 0 h | 1 h | Implemented; verification pending | workshop-and-planning | [PR #1871](https://github.com/voidbrain/nerv/pull/1871) recorded; [PR #1879](https://github.com/voidbrain/nerv/pull/1879) recorded |
-| 🟡 Medium | <a id="b-435-t04"></a>B-435-T04 — A stuck queue sends the owner an information card saying why | — | 0 h | 1.5 h | Planned | workshop-and-planning | [PR #1872](https://github.com/voidbrain/nerv/pull/1872) recorded |
+| 🟡 Medium | <a id="b-435-t04"></a>B-435-T04 — A stuck queue sends the owner an information card saying why | — | 0 h | 1.5 h | Implemented; verification pending | workshop-and-planning | [PR #1872](https://github.com/voidbrain/nerv/pull/1872) recorded; [PR #1884](https://github.com/voidbrain/nerv/pull/1884) the stuck card |
 | 🟢 Small | <a id="b-435-t05"></a>B-435-T05 — Drop the River's pool workarounds once Bricks B-076 is released | — | 0 h | 0.5 h | Planned | workshop-and-planning | — |
 | 🔴 Large | **Total** | — | 0 h (0 of 5 steps recorded) | 7 h | 0 of 5 completed | | |
 
@@ -1445,7 +1445,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | Steps: B-435-T01: [PR #1871](https://github.com/voidbrain/nerv/pull/1871) recorded; [PR #1872](https://github.com/voidbrain/nerv/pull/1872) fix · B-435-T02: [PR #1871](https://github.com/voidbrain/nerv/pull/1871) recorded; [PR #1878](https://github.com/voidbrain/nerv/pull/1878) recorded · B-435-T03: [PR #1871](https://github.com/voidbrain/nerv/pull/1871) recorded; [PR #1879](https://github.com/voidbrain/nerv/pull/1879) recorded · B-435-T04: [PR #1872](https://github.com/voidbrain/nerv/pull/1872) recorded. — |
+| PR / evidence | Steps: B-435-T01: [PR #1871](https://github.com/voidbrain/nerv/pull/1871) recorded; [PR #1872](https://github.com/voidbrain/nerv/pull/1872) fix · B-435-T02: [PR #1871](https://github.com/voidbrain/nerv/pull/1871) recorded; [PR #1878](https://github.com/voidbrain/nerv/pull/1878) recorded · B-435-T03: [PR #1871](https://github.com/voidbrain/nerv/pull/1871) recorded; [PR #1879](https://github.com/voidbrain/nerv/pull/1879) recorded · B-435-T04: [PR #1872](https://github.com/voidbrain/nerv/pull/1872) recorded; [PR #1884](https://github.com/voidbrain/nerv/pull/1884) the stuck card. — |
 | Components | — |
 | Decisions | — |
 | Opened | 2026-12-17 |
