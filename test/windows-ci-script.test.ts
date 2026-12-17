@@ -8,6 +8,13 @@ test('B-198: test:windows-ci is npm test with --test-concurrency=2 and nothing e
   const { scripts } = JSON.parse(readFileSync('package.json', 'utf8')) as { scripts: Record<string, string> };
   assert.ok(scripts['test:windows-ci'], 'the Windows CI script exists');
   assert.equal(scripts['test:windows-ci'], scripts.test!.replace('node --test ', 'node --test --test-concurrency=2 '));
+  // B-444-T01, requirement changed on purpose: CI runs this script in three shards, adding only the shard flag.
   const ci = readFileSync('.github/workflows/ci.yml', 'utf8');
-  assert.match(ci, /run: npm run test:windows-ci/);
+  assert.ok(
+    ci.includes(
+      `run: eval "$(node -p "require('./package.json').scripts['test:windows-ci'].replace('node --test ', 'node --test --test-shard=\${{ matrix.shard }}/3 ')")"`,
+    ),
+    'each Windows shard runs test:windows-ci with --test-shard=<shard>/3',
+  );
+  assert.match(ci, /shard: \$\{\{ fromJSON\(needs\.plan\.outputs\.full == 'true' && '\[1, 2, 3\]' \|\| '\[1\]'\) \}\}/);
 });
