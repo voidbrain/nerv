@@ -1197,7 +1197,12 @@ test(
       writeFileSync(
         join(home, 'slicer-profiles.json'),
         JSON.stringify([
-          { name: 'Test TPU 0.4', machineProfile: 'test-machine.json', materialProfile: 'test-tpu.json' },
+          {
+            name: 'Test TPU 0.4',
+            machineProfile: 'test-machine.json',
+            materialProfile: 'test-tpu.json',
+            processProfile: 'test-process.json',
+          },
         ]),
       );
       mkdirSync(join(home, 'prints', 'kite-5'), { recursive: true });
@@ -1282,7 +1287,14 @@ test('F-121-T04: "stampa i piedini di Wisp" with NERV-02 as the slicing base: th
   const dir = mkdtempSync(join(tmpdir(), 'nerv-tabgha-'));
   const tabgha = join(dir, 'home');
   mkdirSync(tabgha);
-  const profiles = [{ name: 'Test TPU 0.4', machineProfile: 'test-machine.json', materialProfile: 'test-tpu.json' }];
+  const profiles = [
+    {
+      name: 'Test TPU 0.4',
+      machineProfile: 'test-machine.json',
+      materialProfile: 'test-tpu.json',
+      processProfile: 'test-process.json',
+    },
+  ];
   writeFileSync(join(tabgha, 'slicer-profiles.json'), JSON.stringify(profiles));
   const rootKey = unlockRootKey(createRootKey('a long test passphrase').file, 'a long test passphrase');
   const pair = () => {
@@ -1602,7 +1614,12 @@ test(
       writeFileSync(
         join(home, 'slicer-profiles.json'),
         JSON.stringify([
-          { name: 'Test TPU 0.4', machineProfile: 'test-machine.json', materialProfile: 'test-tpu.json' },
+          {
+            name: 'Test TPU 0.4',
+            machineProfile: 'test-machine.json',
+            materialProfile: 'test-tpu.json',
+            processProfile: 'test-process.json',
+          },
         ]),
       );
       // As `nerv tools add` and `nerv tools grant` write them: the CLI, run synchronously, could not reach this process's servers.
