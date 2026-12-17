@@ -8,6 +8,7 @@ import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
+import { DatabaseSync } from 'node:sqlite';
 import { join } from 'node:path';
 import { afterEach, describe, it } from 'node:test';
 import { CodingJobs, type CodingPrProposal } from '../src/coding-job-runner.ts';
@@ -16,6 +17,7 @@ import type { WorkGraphNode } from '../src/live-index.ts';
 import { approveQueueAllow, type StartBatchCard } from '../src/queue-start.ts';
 import { QueueSupervisor } from '../src/queue-supervisor.ts';
 import type { RunnerChoice } from '../src/queue-runs.ts';
+import { QueueStore } from '../src/queue-store.ts';
 import { Store } from '../src/store.ts';
 
 const A1 = 'alpha:F-001-T01';
@@ -151,6 +153,7 @@ function setup(options: { nodes?: WorkGraphNode[]; language?: 'en' | 'it'; runne
       ?.id;
   return {
     store,
+    dbPath: join(root, 'nerv.db'),
     repo,
     origin,
     supervisor,
@@ -202,7 +205,7 @@ describe(
       assert.deepEqual(h.pending()[0]!.args, { queue: 1, runner: 'claude', model: 'default' });
       assert.equal(
         h.requests[0]!.request,
-        "Queue A runs on claude until you stop it: each next batch starts and each job's PR opens without a card. Pause or Stop ends this; the lander still merges.",
+        "Queue A runs on claude until you stop it: each next batch starts and each job's PR opens without a card. It holds across a service restart; Pause or Stop ends it; the lander still merges.",
       );
       assert.equal(h.agents.length, 0);
       approveAllow(h);
@@ -344,7 +347,7 @@ describe(
       await h.supervisor.tick();
       assert.equal(
         h.requests[0]!.request,
-        'La coda A gira su claude finché non la fermi: ogni lotto successivo parte e la PR di ogni job si apre senza carta. Pausa o Stop la chiudono; il merge resta al lander.',
+        'La coda A gira su claude finché non la fermi: ogni lotto successivo parte e la PR di ogni job si apre senza carta. Resta valido anche dopo un riavvio del servizio; Pausa o Stop lo chiudono; il merge resta al lander.',
       );
     });
 
@@ -406,6 +409,132 @@ describe(
       h.queues.setControl(1, 'paused');
       assert.throws(() => approveQueueAllow(stores, card.args, card.approvalId), /not the card|paused/);
       assert.equal(h.grantId(), undefined, 'nothing approved');
+    });
+
+    // Security review of #1888 (findings 1 to 8), each test committed failing before its fix.
+    it('review 1: the queue card is approved only by a tap in Telegram; the dashboard, CLI or API may only reject it', async () => {
+      const h = setup();
+      h.queues.freeze(1, [A1]);
+      await h.supervisor.tick();
+      const card = h.pending()[0]!;
+      for (const source of ['api', 'cli', 'dashboard'])
+        assert.throws(() => h.store.decide(card.approvalId, 'approve', source), /Telegram/);
+      assert.equal(h.grantId(), undefined, 'nothing approved');
+      approveAllow(h);
+      assert.ok(h.grantId());
+    });
+
+    it('review 2: a Stop from another connection cannot land between the push check and its approval', async () => {
+      const h = setup();
+      h.queues.freeze(1, [A1]);
+      await h.supervisor.tick();
+      approveAllow(h);
+      const other = new DatabaseSync(h.dbPath);
+      const otherQueues = new QueueStore(other);
+      let stopLanded = false;
+      const grants = h.queues.grants;
+      const check = grants.pushCover.bind(grants);
+      grants.pushCover = (...args: Parameters<typeof check>) => {
+        const out = check(...args);
+        try {
+          otherQueues.setControl(1, 'stopped');
+          stopLanded = true;
+        } catch {
+          // locked: the check and its use are one transaction
+        }
+        return out;
+      };
+      await h.supervisor.tick();
+      await h.settled();
+      grants.pushCover = check;
+      other.close();
+      const push = h.of('coding.push_pr')[0]!;
+      assert.ok(!(stopLanded && push.decision === 'approve'), 'a push approved by a grant the Stop had already ended');
+    });
+
+    it('review 3: a covered push whose executor never ran (a crash) runs on the next start, once', async () => {
+      const h = setup();
+      h.queues.freeze(1, [A1]);
+      await h.supervisor.tick();
+      approveAllow(h);
+      const decide = h.store.decide.bind(h.store);
+      h.store.decide = ((id: string, d: never, source?: string) => {
+        if (source?.startsWith('grant:') && h.of('coding.push_pr').some((r) => r.approvalId === id))
+          throw new Error('crash before the push');
+        return decide(id, d, source);
+      }) as typeof h.store.decide;
+      await h.supervisor.tick();
+      await h.settled();
+      h.store.decide = decide;
+      assert.equal(h.opened.length, 0, 'the crash left the approved push unexecuted');
+      assert.equal(h.of('coding.push_pr')[0]!.decision, 'approve');
+      stores.splice(stores.indexOf(h.store), 1);
+      h.store.close();
+      const restarted = new Store(h.dbPath);
+      stores.push(restarted);
+      const opened: string[] = [];
+      restarted.codingPrOpener = (o) => {
+        opened.push(o.branch);
+        return 'https://example.invalid/alpha/pull/9';
+      };
+      restarted.resumeGrantPushes();
+      restarted.resumeGrantPushes();
+      assert.equal(opened.length, 1, 'the PR opened once');
+    });
+
+    it('review 4: covered starts and pushes put nothing in the inbox; only the queue card does', async () => {
+      const h = setup();
+      h.queues.freeze(1, [A1]);
+      await h.supervisor.tick();
+      approveAllow(h);
+      await h.supervisor.tick();
+      await h.settled();
+      assert.equal(h.of('coding.push_pr')[0]!.decision, 'approve');
+      const delivered = h.store.db
+        .prepare(
+          'SELECT x.tool FROM approval_deliveries d JOIN approvals a ON a.id = d.approval_id JOIN actions x ON x.id = a.action_id',
+        )
+        .all() as { tool: string }[];
+      assert.deepEqual(
+        delivered.map((r) => r.tool),
+        ['queue.allow'],
+      );
+    });
+
+    it('review 6: a run of N steps gets a grant for N steps; it ends when they are done and asks no more', async () => {
+      const h = setup();
+      h.store.forecastSettings().save({
+        queues: 1,
+        runs: [{ runner: 'claude', model: 'default', start: 'now', until: { steps: 1 } }],
+      });
+      h.queues.freeze(1, [A1, A2]);
+      await h.supervisor.tick();
+      assert.deepEqual(h.pending()[0]!.args, { queue: 1, runner: 'claude', model: 'default', steps: 1 });
+      assert.match(h.requests[0]!.request, /^Queue A runs on claude for 1 step or until you stop it:/);
+      approveAllow(h);
+      await h.supervisor.tick();
+      await h.settled();
+      assert.equal(h.opened.length, 1, 'the one step’s PR opened under the grant');
+      await h.supervisor.tick();
+      await h.supervisor.tick();
+      assert.equal(h.agents.length, 1, 'no second step starts');
+      assert.equal(h.grantId(), undefined, 'the grant ended');
+      assert.deepEqual(h.pending(), [], 'no new queue card');
+    });
+
+    it('review 7: a queue above the count loses its grant, and its push asks', async () => {
+      const h = setup();
+      h.queues.freeze(1, [A1]);
+      await h.supervisor.tick();
+      approveAllow(h);
+      const release = h.hold();
+      await h.supervisor.tick();
+      h.store.forecastSettings().save({ queues: 0 });
+      release();
+      await h.settled();
+      assert.equal(h.of('coding.push_pr')[0]!.decision, null, 'the push asks');
+      await h.supervisor.tick();
+      assert.equal(h.grantId(), undefined, 'the grant ended');
     });
   },
 );

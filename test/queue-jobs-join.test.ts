@@ -163,9 +163,18 @@ describe(
           'one queue card, no batch card',
         );
         assert.deepEqual(cards[0]!.card.args, { queue: 1, runner: 'claude', model: 'default' });
-        const decided = (await call('POST', `/api/approvals/${cards[0]!.id}`, { decision: 'approve' })) as {
-          error?: string;
-        };
+        // Review of #1888: like a lane, the queue card turns on only by a tap in Telegram (F-223-T09); the API may
+        // only reject it.
+        const refused = await fetch(
+          `http://127.0.0.1:${(api.address() as AddressInfo).port}/api/approvals/${cards[0]!.id}`,
+          {
+            method: 'POST',
+            headers: { authorization: 'Bearer ' + token, 'content-type': 'application/json' },
+            body: JSON.stringify({ decision: 'approve' }),
+          },
+        );
+        assert.notEqual(refused.status, 200, 'the API cannot approve a queue card');
+        const decided = (await runtime.decide(cards[0]!.id, 'approve', 'telegram')) as { error?: string };
         assert.equal(decided.error, undefined);
         // The batch's start card, made and approved by the queue grant in the nervous process: never pending.
         const started = await until('the start card approved by the grant', () => {
