@@ -4,7 +4,7 @@
   "parent": "B-412",
   "title": "A push card from before commit binding says so in plain words",
   "goal": "A push card from before commit binding says so in plain words",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Approving a coding.push_pr card with no head (made before F-191-T19) pushes nothing and replies 'This card predates commit binding; open a new PR card from the job view.' instead of 'Argument head must be a string.'; test failing first",
     "2026-12-16 (Queue QA): implemented on branch queue/qa-1216: the coding.push_pr executor refuses a card with no head before any push with 'This card predates commit binding; open a new PR card from the job view.'; test/coding-job.test.ts 'B-412-T04' committed failing first (a later commit narrowed its remote check to the job branch, as the fixture's remote holds main; the reply assertion is unchanged); F-191-T19's no-head case accepts the new wording"
@@ -25,10 +25,10 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "0.5 h agent",
-    "basis": "Estimated 2026-12-15 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-15",
-    "agentHours": 0.5
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-15 at agent speed. Not a measurement. Closed 2026-12-18 (closing sweep #1920): #1824 (train #1833) merged on green CI; test/coding-job.test.ts B-412-T04 runs in CI; in the live install. No actual: a records sweep cannot tell when the step started.",
+    "reviewed": "2026-12-18",
+    "agentHours": 0
   },
   "category": "code",
   "prs": [
@@ -39,6 +39,10 @@
     {
       "pr": 1824,
       "note": "Queue QA 2026-12-16"
+    },
+    {
+      "pr": 1920,
+      "note": "closing sweep"
     }
   ],
   "areas": [

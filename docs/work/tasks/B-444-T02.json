@@ -4,9 +4,10 @@
   "parent": "B-444",
   "title": "B-165's slow-host test kills its child Gauntlet run at 280 s while that file alone takes 180-322 s on Windows",
   "goal": "B-165's slow-host test kills its child Gauntlet run at 280 s while that file alone takes 180-322 s on Windows",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
-    "test/gauntlet-ledger.test.mjs (B-165) passes on the Windows shard on 10 consecutive full runs: its spawnSync limit (280 s) and test limit (300 s) fit the measured Windows time of test/gauntlet.test.mjs, or the child run is made shorter, with the reason in the record; the slow-host behaviour B-165 checks stays checked. Evidence: failed 2 of 8 Windows runs before B-444-T01 (status null = killed) and on #1910 shard 3 (CI run 50120821387, 320 s)."
+    "test/gauntlet-ledger.test.mjs (B-165) passes on the Windows shard on 10 consecutive full runs: its spawnSync limit (280 s) and test limit (300 s) fit the measured Windows time of test/gauntlet.test.mjs, or the child run is made shorter, with the reason in the record; the slow-host behaviour B-165 checks stays checked. Evidence: failed 2 of 8 Windows runs before B-444-T01 (status null = killed) and on #1910 shard 3 (CI run 50120821387, 320 s).",
+    "2026-12-18 (closing sweep #1920): #1910 merged on green CI (stable shard deal, 600 s child bound on win32): marked implemented; left: B-165 passes on the next full Windows runs (10 consecutive)."
   ],
   "dependsOn": [
     "B-444-T01"
@@ -36,6 +37,10 @@
     {
       "pr": 1910,
       "note": "stable Windows shard split"
+    },
+    {
+      "pr": 1920,
+      "note": "closing sweep"
     }
   ],
   "areas": [
