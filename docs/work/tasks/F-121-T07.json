@@ -2,11 +2,12 @@
   "version": 1,
   "id": "F-121-T07",
   "parent": "F-121",
-  "title": "The slicing base finds Bambu Studio without PATH, and the reply names the spool it will use",
+  "title": "The slicing base passes a process preset and finds Bambu Studio without PATH; the reply names the spool",
   "goal": "The slicing base finds Bambu Studio without PATH, and the reply names the spool it will use",
   "status": "planned",
   "acceptance": [
-    "2026-12-17: Tabgha refused 'stampa il foot sx di Smoke' with 'Slicer failed: spawn bambu-studio ENOENT': src/slicer.ts runs 'bambu-studio' from PATH (DEFAULT_SLICER_BIN; slicerBin is never configured), and Bambu Studio's folder was not on the service's PATH (fixed by hand: user PATH on Tabgha). Fix: config prints.slicerBin, or the platform's default install path (C:\\\\Program Files\\\\Bambu Studio\\\\bambu-studio.exe, /Applications/BambuStudio.app/Contents/MacOS/BambuStudio) when PATH has none, and nerv doctor reports a missing slicer. Also the reply said 'TPU, AMS' for a TPU part, which prints from the external spool: name the external spool. Failing test first."
+    "2026-12-17: Tabgha refused 'stampa il foot sx di Smoke' with 'Slicer failed: spawn bambu-studio ENOENT': src/slicer.ts runs 'bambu-studio' from PATH (DEFAULT_SLICER_BIN; slicerBin is never configured), and Bambu Studio's folder was not on the service's PATH (fixed by hand: user PATH on Tabgha). Fix: config prints.slicerBin, or the platform's default install path (C:\\\\Program Files\\\\Bambu Studio\\\\bambu-studio.exe, /Applications/BambuStudio.app/Contents/MacOS/BambuStudio) when PATH has none, and nerv doctor reports a missing slicer. Also the reply said 'TPU, AMS' for a TPU part, which prints from the external spool: name the external spool. Failing test first.",
+    "2026-12-17, found on Tabgha: with Bambu Studio on PATH the slice still exits -17 (CLI_PROCESS_NOT_COMPATIBLE) because src/slicer.ts passes --load-settings with the machine preset only; adding the process preset ('<machine>;<process>', e.g. '0.20mm Standard @BBL A1.json') slices the AOS 5 left foot to a 468 KB .gcode.3mf. Fix: slicer-profiles.json entries take processProfile (required for Bambu Studio; checked like the others) and the slicer passes machine;process; Tabgha's entries get '0.20mm Standard @BBL A1'."
   ],
   "dependsOn": [],
   "resources": [
