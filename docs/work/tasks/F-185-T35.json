@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "id": "F-185-T35",
+  "parent": "F-185",
+  "title": "A global night allow card at the start of quiet hours lets the running queues work through the night",
+  "goal": "A night allow card: one approval runs a queue's batches and opens their PRs until the morning; cards respect quiet hours",
+  "status": "planned",
+  "acceptance": [
+    "Owner 2026-12-17: 'allow cards should respect silent hours. tonite i dont want to get a notif every 5 minutes. maybe a nite allow card for all the nite jobs'; 'if queues are running into nite or infinite queue is set, at silent start a global allow card will let the nite work continue without stops'. A failing test first: when the watch's quietHours start and a queue runs (or a run has no end), the supervisor sends one queue.allow_night card naming every running queue and the end of quiet hours; approved, it covers each of those queues' queue.start_batch until then: each batch's start is recorded as approved by that allowance (approvals.source 'allowance:<id>', no delivery), re-checked as today (count, frozen batch; a Pause or Stop ends the allowance for that queue at once); with F-185-T34 each job's PR opens without a push card; merging stays the lander's after CI and review; not approved, the queues finish their batch and wait for the morning; every other card proposed during quiet hours is held and delivered at their end, except failures and security alerts; en and it; design-reviewed (security) before merge"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "4 h agent",
+    "basis": "Estimated 2026-12-16 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-16",
+    "agentHours": 4
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 1875,
+      "note": "recorded"
+    }
+  ],
+  "areas": [
+    "coding-agents"
+  ]
+}
