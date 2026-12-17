@@ -1,0 +1,37 @@
+{
+  "version": 1,
+  "id": "B-441-T02",
+  "parent": "B-441",
+  "title": "The stall notice says when the queue moves again, and the owner hears it at once in the day",
+  "goal": "Tell the owner once when a queue that should work stops, and when it moves again",
+  "status": "planned",
+  "acceptance": [
+    "Extends F-191-T01/T16: a queue's idle spell raises after 10 minutes in the day (today 2 h), one push per queue and cause, and one when it moves again; quiet hours hold it unless a night allow covers the queue; no second card beside B-435-T04's for the same cause; failing test first."
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "1.5 h agent",
+    "basis": "Estimated 2026-12-17 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-17",
+    "agentHours": 1.5
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "updates-and-reliability"
+  ]
+}
