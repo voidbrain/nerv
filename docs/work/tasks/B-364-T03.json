@@ -38,6 +38,10 @@
     {
       "pr": 1900,
       "note": "receipt excerpt and lead"
+    },
+    {
+      "pr": 1901,
+      "note": "queue 1 batch 30 job"
     }
   ],
   "areas": [
