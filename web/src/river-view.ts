@@ -137,7 +137,7 @@ function storedFlag(key: string): boolean {
  * side panel each step says what runs on it (F-164-T05), the one an agent or a claim runs marked running now.
  * B-352: the Zoom and the Now button sit on the River's toolbar; bx-river's own tools row is hidden with ::ng-deep until
  * 🧱 Bricks:B-054 gives the host an input for it (B-352-T02). B-353: the Find field drops the page's base label margins.
- * B-435-T03: until 🧱 Bricks fixes its pool, the River passes no milestone of a collapsed group and wraps a time label
+ * B-435-T03: until 🧱 Bricks:B-076 fixes its pool (B-435-T05 drops this), the River passes no milestone of a collapsed group and wraps a time label
  * longer than the pool's time column.
  */
 @Component({
