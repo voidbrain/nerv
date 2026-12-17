@@ -19,7 +19,8 @@
   ],
   "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
   "validation": [
-    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI",
+    "2026-12-17: live run failed. The automatic update at 09:33-09:34 to f4bca2985 ended uncertain with 'Final service state did not match the operation' (not the warm-up timeout #1593 fixed); recovered by hand (bootout, lifecycle-release with evidence, start plan) at ~11:10. Cause and fix: B-364-T03."
   ],
   "escalation": [
     "Material scope growth or effort increase goes to the owner before adoption"
