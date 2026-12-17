@@ -5,7 +5,8 @@
 import type { PrLanding } from './step-landing.ts';
 /**
  * A batch's PRs counted by what each waits on, for its card's landing line (owner 2026-12-17: "put some
- * loaders or the hand emoji to show waiting"). `finished` when every PR merged or none was opened.
+ * loaders or the hand emoji to show waiting"). Only the PRs read count (review of #1885: the status comes from what was
+ * read): `finished` when every PR read merged.
  */
 export interface BatchLanding {
   finished: boolean;
@@ -20,17 +21,18 @@ export interface BatchLanding {
   conflict: number;
   behind: number;
   closed: number;
-  /** Not among its repository's recent PRs, or the landings are not read (yet). */
-  unknown: number;
   /** The newest open or landed train that carries one of its PRs. */
   train: { repo: string; number: number } | null;
 }
 
-/** A batch's steps with their PRs ("repo:ID"), against the PRs read (null: not read). */
+/**
+ * A batch's steps with their PRs ("repo:ID"), against the PRs read (null: not read); null when none of its PRs was read
+ * (no PR, the landings not read, or every PR outside its repository's recent list): it then says nothing.
+ */
 export function batchLanding(
   steps: readonly { step: string; state: string; pr?: number | null }[],
   prs: readonly PrLanding[] | null,
-): BatchLanding {
+): BatchLanding | null {
   const byKey = new Map((prs ?? []).map((p) => [`${p.repo}#${p.number}`, p]));
   const l: BatchLanding = {
     finished: true,
@@ -42,28 +44,33 @@ export function batchLanding(
     conflict: 0,
     behind: 0,
     closed: 0,
-    unknown: 0,
     train: null,
   };
+  let read = 0;
   for (const s of steps) {
     if (s.state !== 'done' || typeof s.pr !== 'number' || !s.step.includes(':')) continue;
     const p = byKey.get(`${s.step.slice(0, s.step.indexOf(':'))}#${s.pr}`);
-    if (p?.train && (!l.train || p.train > l.train.number)) l.train = { repo: p.repo, number: p.train };
-    const status = p?.status ?? 'unknown';
+    if (!p) continue;
+    read++;
+    if (p.train && (!l.train || p.train > l.train.number)) l.train = { repo: p.repo, number: p.train };
+    const status = p.status;
     if (status === 'merged') l.merged++;
     else if (status === 'green' || status === 'fork') l.review++;
     else if (status === 'pending') {
       l.checks.count++;
-      l.checks.passed += p!.checks.passed;
-      l.checks.total += p!.checks.total;
+      l.checks.passed += p.checks.passed;
+      l.checks.total += p.checks.total;
     } else if (status === 'draft') l.sentBack++;
     else l[status]++;
     if (status !== 'merged') l.finished = false;
   }
-  return l;
+  return read ? l : null;
 }
 
-/** The words of a landing line: each with {n}, the checks' with {passed} and {total} too. */
+/**
+ * The words of a landing line: each with {n}, the checks' with {passed} and {total} too; "one|many" when the word
+ * changes with the count ("{n} PR checks …|{n} PRs checks …").
+ */
 export interface LandingWords {
   review: string;
   checks: string;
@@ -72,11 +79,10 @@ export interface LandingWords {
   conflict: string;
   behind: string;
   closed: string;
-  unknown: string;
   merged: string;
 }
 
-/** A batch's landing line, part by part, what waits first ("1 checks 9/14 ⏳", "1 sent back ✋"); none with no count. */
+/** A batch's landing line, part by part, what waits first ("1 PR checks 9/14 ⏳", "1 sent back ✋"); none with no count. */
 export function landingParts(l: BatchLanding, words: LandingWords): string[] {
   const counts: [keyof LandingWords, number][] = [
     ['review', l.review],
@@ -86,13 +92,12 @@ export function landingParts(l: BatchLanding, words: LandingWords): string[] {
     ['conflict', l.conflict],
     ['behind', l.behind],
     ['closed', l.closed],
-    ['unknown', l.unknown],
     ['merged', l.merged],
   ];
   return counts
     .filter(([, n]) => n > 0)
     .map(([k, n]) =>
-      words[k]
+      (words[k].split('|')[n === 1 ? 0 : 1] ?? words[k])
         .replace('{n}', String(n))
         .replace('{passed}', String(l.checks.passed))
         .replace('{total}', String(l.checks.total)),
