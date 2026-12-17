@@ -2,6 +2,7 @@ import type { CommonSettingsView } from './common-settings.ts';
 import type { CodingJobView } from './coding-job-view.ts';
 import type { ScheduleSettings } from './config.ts';
 import type { SkillOverview } from './skills.ts';
+import type { QueueHealth } from './queue-idle.ts';
 import type { HealthSampleStore } from './health-samples.ts';
 import type { HistoryPage } from './history.ts';
 import type { HealthMetricsSnapshot, HealthThresholds } from './health-samples.ts';
@@ -418,6 +419,8 @@ export interface StoreApi {
     },
   ): Promise<ChatReply>;
   queueStatus?(): QueueSnapshot;
+  /** B-441-T01: each queue's health (GET /api/queues/health). */
+  queueHealth?(): QueueHealth[];
   listsShow?(name: string): Promise<ListView | null> | ListView | null;
   listsToggle?(
     itemId: string,

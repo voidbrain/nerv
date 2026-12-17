@@ -28,6 +28,7 @@ import {
   type StallsView,
 } from './stall-notices.ts';
 import type { LiveIndexHealthView } from './workshop-health.ts';
+import type { QueueHealth } from './queue-idle.ts';
 
 export interface StallRow {
   key: string;
@@ -232,6 +233,8 @@ export interface StallSources {
   jobs: () => Promise<CodingJobSummary[]>;
   health: () => Promise<LiveIndexHealthView>;
   queueAgents: () => readonly { since: string; ended: string | null }[];
+  /** B-441-T01: each queue's health from the supervisor's last pass. */
+  queueHealth?: () => readonly QueueHealth[];
   settings: () => Pick<ForecastSettings, 'nights' | 'runs'>;
   /** The repositories in the owner's coding allowlist. */
   allowlist: () => string[];
@@ -286,5 +289,6 @@ export async function readStallInput(s: StallSources, now: Date, timeZone: strin
     landCards: said,
     settings: s.settings(),
     health: health?.state === 'ready' ? health.projects : null,
+    queues: s.queueHealth?.() ?? [],
   };
 }
