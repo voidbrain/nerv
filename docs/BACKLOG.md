@@ -9,11 +9,11 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 | | Features | | Bugs | |
 |---|---:|---:|---:|---:|
 | | **Opened** | **Closed** | **Opened** | **Closed** |
-| **This week** | 22 | 15 | 67 | 65 |
+| **This week** | 22 | 15 | 68 | 65 |
 
 | Status | Features | Bugs |
 |---|---:|---:|
-| **Open** | 113 | 128 |
+| **Open** | 113 | 129 |
 | **Require Human 🧑** | 23 | 16 |
 
 ### Require Human 🧑
@@ -41,7 +41,7 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 <!-- recap:end -->
 
 <!-- totals:start -->
-**Remaining effort:** 820.75 h agent + 29.75 h owner across 565 open steps of 110 features and 100 other records. 178.5 h of actual effort recorded on 156 steps. Generated from the task files.
+**Remaining effort:** 824.75 h agent + 29.75 h owner across 567 open steps of 110 features and 101 other records. 178.5 h of actual effort recorded on 156 steps. Generated from the task files.
 <!-- totals:end -->
 
 ## Work items
@@ -1225,6 +1225,47 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Field | Value |
 |---|---|
 | PR / evidence | Steps: B-442-T01: [PR #1902](https://github.com/voidbrain/nerv/pull/1902) record. — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-17 |
+| Verification | Pending |
+| Reviewed | 2026-12-17 |
+
+</details>
+
+---
+
+### <a id="b-443"></a>[🐞 B-443](#top)
+
+**A recalled tainted memory blocks every external tool for any request that mentions it, and the reply wrongly says a new conversation fixes it**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🔴 Open | 🔺 P1 | 🟡 Medium | 3 h | — | — | 🤖 | — | — |
+
+💻 **→** Next: B-443-T01 — A recalled tainted memory blocks every external tool for any request that mentions it, and the reply wrongly says a new conversation fixes it (Planned).
+
+| | |
+|---|---|
+| **Issue** | 2026-12-17, sorties S-B381 and S-9CAE ('stampa il foot sx di Smoke', the second in a new dashboard conversation): context.intake recalled episodes 7cd5facf and e6937af4 (Smoke crash reports, 22-26 Nov, tainted because they summarise tool results), so the request was tainted and balthasar rejected fpvbuddy.get_drone ('EVA-03 outside code requires isolation'); Misato replied 'Apri una nuova conversazione', which cannot help because the same memories come back. Any print or fleet request naming Smoke is blocked this way. Also: Misato (gemma4:26b) chose fpvbuddy.get_drone instead of fleet.print. |
+| **Reproduce** | Ask 'stampa il foot sx di Smoke' in a new conversation: events show context.intake memory:… trust tainted, then the ballot rejects the read. |
+| **Check** | A tainted recalled memory does not block a read the owner asked for in a trusted request, or the reply names the real cause and a way that works (owner decision on which: this is a safeguard, not removed without the owner); the planner picks fleet.print for an Italian print request (with F-120-T21); failing test first with the 2026-12-17 shape. |
+
+**Steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
+|---|---|---|---|---|---|---|---|
+| 🟡 Medium | <a id="b-443-t01"></a>B-443-T01 — A recalled tainted memory blocks every external tool for any request that mentions it, and the reply wrongly says a new conversation fixes it | — | 0 h | 3 h | Planned | security | [PR #1908](https://github.com/voidbrain/nerv/pull/1908) record |
+| 🟡 Medium | **Total** | — | 0 h (0 of 1 steps recorded) | 3 h | 0 of 1 completed | | |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/B-443.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: B-443-T01: [PR #1908](https://github.com/voidbrain/nerv/pull/1908) record. — |
 | Components | — |
 | Decisions | — |
 | Opened | 2026-12-17 |
@@ -10344,7 +10385,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
 |---|---|---|---|---|---|:---:|:---:|:---:|
-| 🔴 Open | 🔹 P3 | 🟡 Medium | 3 h agent + 0.5 h owner | — | — | 🤖 | — | — |
+| 🔴 Open | 🔹 P3 | 🟡 Medium | 4 h agent + 0.5 h owner | — | — | 🤖 | — | — |
 
 💻 **→** Next: F-121-T03 — Owner: print one part and confirm the hand-off (Planned).
 
@@ -10360,7 +10401,8 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 |---|---|---|---|---|---|---|---|
 | 🟢 Small | <a id="f-121-t03"></a>F-121-T03 — Owner: print one part and confirm the hand-off | 0 h | 0 h | 0 h agent + 0.5 h owner | Planned | fpv | [PR #1458](https://github.com/voidbrain/nerv/pull/1458) reduced to print one |
 | 🟡 Medium | <a id="f-121-t06"></a>F-121-T06 — A print request names parts in Italian and may ask for several: "stampa un piedino sx e uno dx per Smoke" | — | 0 h | 3 h | Planned | fpv | [PR #1905](https://github.com/voidbrain/nerv/pull/1905) record |
-| 🟡 Medium | **Total** | 12 h (5 of 6 steps) | 10 h (3 of 6 steps recorded) | 3 h agent + 0.5 h owner | 4 of 6 completed | | |
+| 🟢 Small | <a id="f-121-t07"></a>F-121-T07 — The slicing base passes a process preset and finds Bambu Studio without PATH; the reply names the spool | — | 0 h | 1 h | Planned | fpv | [PR #1908](https://github.com/voidbrain/nerv/pull/1908) record |
+| 🟡 Medium | **Total** | 12 h (5 of 7 steps) | 10 h (3 of 7 steps recorded) | 4 h agent + 0.5 h owner | 4 of 7 completed | | |
 
 <details><summary>Done steps (4)</summary>
 
@@ -10380,7 +10422,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | Steps: F-121-T01: [PR #715](https://github.com/voidbrain/nerv/pull/715) implementation · F-121-T02: [PR #718](https://github.com/voidbrain/nerv/pull/718) implementation · F-121-T03: [PR #1458](https://github.com/voidbrain/nerv/pull/1458) reduced to print one · F-121-T04: [PR #722](https://github.com/voidbrain/nerv/pull/722) implementation · F-121-T05: [PR #1458](https://github.com/voidbrain/nerv/pull/1458) planned; [PR #1736](https://github.com/voidbrain/nerv/pull/1736) implemented (Queue NF) · F-121-T06: [PR #1905](https://github.com/voidbrain/nerv/pull/1905) record. — |
+| PR / evidence | Steps: F-121-T01: [PR #715](https://github.com/voidbrain/nerv/pull/715) implementation · F-121-T02: [PR #718](https://github.com/voidbrain/nerv/pull/718) implementation · F-121-T03: [PR #1458](https://github.com/voidbrain/nerv/pull/1458) reduced to print one · F-121-T04: [PR #722](https://github.com/voidbrain/nerv/pull/722) implementation · F-121-T05: [PR #1458](https://github.com/voidbrain/nerv/pull/1458) planned; [PR #1736](https://github.com/voidbrain/nerv/pull/1736) implemented (Queue NF) · F-121-T06: [PR #1905](https://github.com/voidbrain/nerv/pull/1905) record · F-121-T07: [PR #1908](https://github.com/voidbrain/nerv/pull/1908) record. — |
 | Components | — |
 | Decisions | — |
 | Opened | 2026-11-24 |
