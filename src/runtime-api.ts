@@ -59,6 +59,9 @@ export function remoteOutcomeText(
   if (o === 'approval') return `${base} asks for your approval to run ${tool}: its card is waiting for you.`;
   if (o === 'uncertain')
     return `${base} could not confirm whether ${tool} finished; inspect its trace before retrying or releasing its resource.`;
+  // F-121-T08: the owner approved the card and the action failed (store-sorties decide): its error, not a refusal.
+  if (o === 'reject' && result.decision === 'approve' && typeof result.error === 'string')
+    return `${base} could not run ${tool}: ${result.error.replace(/[.!?]\s*$/, '')}.`;
   if (o === 'reject')
     return `${base} refused ${tool}: ${String(result.reason ?? 'its gate said no').replace(/[.!?]\s*$/, '')}.`;
   return `${base} answered for ${tool}: ${JSON.stringify(result).slice(0, 400)}`;
