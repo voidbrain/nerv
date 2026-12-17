@@ -35,14 +35,14 @@ const WORDS = {
   en: {
     waiting: 'waiting',
     finished: 'Steps finished',
-    line: '1 waiting for review · 1 checks 9/14 ⏳ · 1 sent back ✋',
+    line: '1 waiting for review · 1 PR checks 9/14 ⏳ · 1 sent back ✋',
     train: 'Train #78',
     newTab: 'opens in a new tab',
   },
   it: {
     waiting: 'in attesa',
     finished: 'Passi finiti',
-    line: '1 in attesa di revisione · 1 con controlli 9/14 ⏳ · 1 da rifare ✋',
+    line: '1 in attesa di revisione · 1 PR con controlli 9/14 ⏳ · 1 da rifare ✋',
     train: 'Treno #78',
     newTab: 'si apre in una nuova scheda',
   },
@@ -125,3 +125,28 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
     }
   });
 }
+
+// Review of #1885: the status comes from what was read. With the step landings not served, the batch keeps its
+// Finished and says nothing about its PRs: an unread PR never makes it wait.
+test('a batch whose landings cannot be read keeps Finished', { timeout: 180000 }, async () => {
+  const fixture = await riverMock({ language: 'en', clock: CLOCK, setup, prs: PRS, implemented: [11, 12, 13] });
+  const b2 = `document.querySelector('[data-testid="wg-river"] [data-batch-id="q2-b1"]')`;
+  try {
+    await browser(async (b) => {
+      const { evaluate, until, page } = b;
+      await page('Network.enable', {});
+      await page('Network.setBlockedURLs', { urls: ['*step-landings*'] });
+      await fixture.open(b);
+      await until(`(${b2}?.querySelector('bx-badge')?.textContent ?? '').trim() === 'Finished'`, 15000);
+      // Past the next live read too: still Finished, with no landing line.
+      await new Promise((r) => setTimeout(r, 3000));
+      assert.equal(await evaluate(`${b2}.querySelector('bx-badge').textContent.trim()`), 'Finished');
+      assert.doesNotMatch(await evaluate(`${b2}.textContent`), /Steps finished|waiting for review|not read/);
+      await evaluate(`${b2}.querySelector('button.bx-bb').click()`);
+      await until(`!!document.querySelector('[data-testid="rv-panel"]')`, 5000);
+      assert.equal(await evaluate(`!!document.querySelector('[data-testid="rv-landing"]')`), false);
+    });
+  } finally {
+    fixture.close();
+  }
+});
