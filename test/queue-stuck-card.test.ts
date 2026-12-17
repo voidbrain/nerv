@@ -18,6 +18,7 @@ const T2 = 'a:F-001-T02';
 const T3 = 'a:F-001-T03';
 const T4 = 'a:F-001-T04';
 const LIB = 'lib:F-009-T05';
+const LIB2 = 'lib:F-009-T06';
 
 function node(id: string, placement: number, extra: Partial<WorkGraphNode> = {}): WorkGraphNode {
   const [repo, stepId] = id.split(':') as [string, string];
@@ -66,7 +67,7 @@ function node(id: string, placement: number, extra: Partial<WorkGraphNode> = {})
 }
 
 /** Queue 2 holds T1 (open in its batch) and T3 (done in its batch before, PR #7 still open); T2 waits on LIB. */
-function stuckWorld(language: 'en' | 'it') {
+function stuckWorld(language: 'en' | 'it', count = 2) {
   const db = new DatabaseSync(':memory:');
   const q = new QueueStore(db);
   let clock = new Date('2030-01-08T22:30:00Z'); // 23:30 in Rome: inside 23:00-08:00
@@ -86,7 +87,7 @@ function stuckWorld(language: 'en' | 'it') {
   const acts: unknown[] = [];
   const supervisor = new QueueSupervisor({
     db,
-    settings: () => ({ queues: 2 }),
+    settings: () => ({ queues: count }),
     nodes: async () => nodes,
     repos: () => ['a', 'lib'],
     queueRunner: () => DEFAULT_QUEUE_RUNNER,
@@ -147,19 +148,30 @@ describe('B-435-T04 a stuck queue sends the owner one information card saying wh
     assert.equal(w.notes.length, 1, 'once per stuck spell, not every pass');
   });
 
-  it('a changed reason is a new card; a frozen batch ends the spell, so the next one is said again', async () => {
+  // Review of #1884 (finding 1): only a cause not said yet makes a new card; a cleared cause updates the card silently
+  // (this test said a merged PR made a new card before; the owner's "never repeated" rule changed it).
+  it('a new cause is a new card, a cleared one is not; a frozen batch ends the spell, so the next one is said again', async () => {
     const w = stuckWorld('en');
     w.at('2030-01-09T09:00:00Z');
     w.next();
     await w.supervisor.tick();
     assert.equal(w.notes.length, 1);
-    // PR #7 merged: T3 awaits verification, no longer work; the reasons change.
+    // PR #7 merged: T3 awaits verification, no longer work; a cause cleared, nothing new to say.
     w.setNodes(w.nodes().map((n) => (n.id === T3 ? { ...n, status: 'implemented' as const } : n)));
+    w.next();
+    await w.supervisor.tick();
+    assert.equal(w.notes.length, 1, 'a cleared cause is not a new card');
+    // A new cause: T5 waits on another prerequisite.
+    w.setNodes([
+      ...w.nodes(),
+      node('a:F-001-T05', 5, { dependsOn: [LIB2] }),
+      node(LIB2, 51, { ownerKind: 'check', agentReady: false }),
+    ]);
     w.next();
     await w.supervisor.tick();
     assert.equal(w.notes.length, 2);
     assert.doesNotMatch(w.notes[1]!, /#7/);
-    assert.match(w.notes[1]!, /a:F-001-T02 waits on lib:F-009-T05/);
+    assert.match(w.notes[1]!, /a:F-001-T05 waits on lib:F-009-T06/);
     // A new ready step: the queue moves.
     w.setNodes([...w.nodes(), node(T4, 4)]);
     assert.equal(w.next().frozen, true);
@@ -173,6 +185,70 @@ describe('B-435-T04 a stuck queue sends the owner one information card saying wh
     await w.supervisor.tick();
     assert.equal(w.notes.length, 3, 'a new stuck spell after the queue moved: said again');
     assert.equal(w.notes[2], w.notes[1]);
+  });
+
+  it('a Workshop reorder, or one more step on a cause already said, is no new card (review of #1884)', async () => {
+    const w = stuckWorld('en');
+    w.at('2030-01-09T09:00:00Z');
+    w.next();
+    await w.supervisor.tick();
+    assert.equal(w.notes.length, 1);
+    w.setNodes([
+      ...w.nodes().map((n) => (n.id === T1 ? { ...n, placement: 2 } : n.id === T2 ? { ...n, placement: 1 } : n)),
+      node('a:F-001-T06', 6, { dependsOn: [LIB] }),
+    ]);
+    assert.equal(w.next().frozen, false);
+    await w.supervisor.tick();
+    assert.equal(w.notes.length, 1, 'same causes in another order, one more step on LIB: nothing new');
+  });
+
+  it('a card held overnight is dropped when the queue was stopped, and says only what still holds (review of #1884)', async () => {
+    const stopped = stuckWorld('en');
+    stopped.next(); // 23:30, quiet
+    stopped.at('2030-01-09T01:00:00Z');
+    stopped.q.setControl(1, 'stopped', new Date('2030-01-09T01:00:00Z'));
+    stopped.at('2030-01-09T07:05:00Z');
+    await stopped.supervisor.tick();
+    stopped.q.setControl(1, null);
+    await stopped.supervisor.tick();
+    assert.deepEqual(stopped.notes, [], 'stopped overnight: the stale card is never said');
+
+    const freed = stuckWorld('en');
+    freed.next();
+    // Overnight queue B finished T1 (no PR): queue A could freeze it now, so it is not stuck.
+    freed.q.progress(2, T1, { state: 'done' }, new Date('2030-01-09T02:00:00Z'));
+    freed.at('2030-01-09T07:05:00Z');
+    await freed.supervisor.tick();
+    assert.deepEqual(freed.notes, [], 'a cleared reason that frees a step: nothing said');
+
+    const merged = stuckWorld('en');
+    merged.next();
+    merged.setNodes(merged.nodes().map((n) => (n.id === T3 ? { ...n, status: 'implemented' as const } : n)));
+    merged.at('2030-01-09T07:05:00Z');
+    await merged.supervisor.tick();
+    assert.equal(merged.notes.length, 1);
+    assert.doesNotMatch(merged.notes[0]!, /#7/, 'PR #7 merged overnight: only what remains is said');
+    assert.match(merged.notes[0]!, /a:F-001-T02 waits on lib:F-009-T05/);
+
+    const above = stuckWorld('en', 0);
+    above.at('2030-01-09T09:00:00Z');
+    above.next();
+    await above.supervisor.tick();
+    assert.deepEqual(above.notes, [], 'a queue above the configured count says nothing');
+  });
+
+  it('with no step ready, names only the steps that wait on a prerequisite alone, never a blocked one (review of #1884)', async () => {
+    const w = stuckWorld('en');
+    w.at('2030-01-09T09:00:00Z');
+    w.setNodes([
+      node(LIB, 50, { ownerKind: 'check', agentReady: false }),
+      node('a:F-001-T07', 7, { dependsOn: [LIB], state: 'locked', agentReady: false }),
+      node('a:F-001-T08', 8, { dependsOn: [LIB], state: 'blocked', agentReady: false }),
+    ]);
+    w.next();
+    await w.supervisor.tick();
+    assert.match(w.notes[0]!, /- a:F-001-T07 waits on lib:F-009-T05: it can start/);
+    assert.doesNotMatch(w.notes[0]!, /T08/);
   });
 
   it('says it in Italian, and names an empty graph in plain words', async () => {
