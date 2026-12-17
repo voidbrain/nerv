@@ -111,6 +111,31 @@ export interface QueueNext {
 }
 
 /**
+ * B-435-T04: why a step that could be work is not frozen: it waits on a prerequisite still open (`on`), is held by
+ * another queue's batch, is done in a batch whose PR is still open, is drafted for a night, waits on a release of `on`,
+ * or was skipped twice; `none` when no step in the graph is ready for an agent at all.
+ */
+export type StuckReason =
+  | { kind: 'prerequisite'; step: string; on: string }
+  | { kind: 'queue'; step: string; queue: number }
+  | { kind: 'pr'; step: string; pr: number }
+  | { kind: 'night'; step: string }
+  | { kind: 'release'; step: string; on: string }
+  | { kind: 'skipped'; step: string; note: string }
+  | { kind: 'none' };
+
+/** B-435-T04: a stuck queue's reasons, kept until a batch is frozen; `said` is when its card went out. */
+export interface QueueStuck {
+  queue: number;
+  reasons: StuckReason[];
+  since: string;
+  said: string | null;
+}
+
+/** B-435-T04: the reasons kept for a stuck queue, the first in Workshop order. */
+const STUCK_REASONS = 10;
+
+/**
  * F-164-T93: the owner's control on a queue, one source for every page: Paused (its running step finishes, it takes
  * no more) or Stopped (its running job was stopped; the step goes back to Ready). No row: it runs.
  */
@@ -179,7 +204,10 @@ export class QueueStore {
         'PRIMARY KEY(queue, step));' +
         // F-164-T93: Pause, Stop and Resume, one row per controlled queue.
         'CREATE TABLE IF NOT EXISTS queue_controls(queue INTEGER PRIMARY KEY, ' +
-        "control TEXT NOT NULL CHECK(control IN ('paused','stopped')), since TEXT NOT NULL)",
+        "control TEXT NOT NULL CHECK(control IN ('paused','stopped')), since TEXT NOT NULL);" +
+        // B-435-T04: a queue whose last freeze found nothing to run, with why; `said` once its card went out.
+        'CREATE TABLE IF NOT EXISTS queue_stuck(queue INTEGER PRIMARY KEY, reasons TEXT NOT NULL, since TEXT NOT NULL, ' +
+        'said TEXT)',
     );
     this.grants = new QueueGrants(db);
   }
@@ -529,6 +557,8 @@ export class QueueStore {
       // F-170-T15: a frozen step is no longer a night draft (Confirm batch, or a queue that froze it by hand).
       const undraft = this.db.prepare('DELETE FROM queue_drafts WHERE step = ?');
       steps.forEach((step) => undraft.run(step));
+      // B-435-T04: a frozen batch ends the queue's stuck spell; a later one is said again.
+      this.db.prepare('DELETE FROM queue_stuck WHERE queue = ?').run(queue);
       this.ensureClosing(queue, batch);
       this.db.exec('COMMIT');
     } catch (e) {
@@ -572,6 +602,8 @@ export class QueueStore {
       return { frozen: false, batch: last, note: `batch ${last.batch} is open: nothing to freeze.` };
     this.refuseUnclosed(queue, last);
     const taken = new Set<string>();
+    // B-435-T04: why each held step is held, for the stuck card.
+    const held = new Map<string, StuckReason>();
     // B-435: another queue's current batch holds its open and skipped steps, and a step it skipped in the batch before
     // waits as its note said (its done steps follow the rule below).
     for (const other of this.batches().keys()) {
@@ -579,9 +611,13 @@ export class QueueStore {
       const cur = this.current(other)!;
       // A stopped queue holds only its open steps (a freeze refuses those elsewhere); its skips are free.
       const stopped = this.control(other) === 'stopped';
-      for (const s of cur.steps) if (s.state === 'open' || (s.state === 'skipped' && !stopped)) taken.add(s.step);
+      const hold = (step: string) => {
+        taken.add(step);
+        if (!held.has(step)) held.set(step, { kind: 'queue', step, queue: other });
+      };
+      for (const s of cur.steps) if (s.state === 'open' || (s.state === 'skipped' && !stopped)) hold(s.step);
       if (cur.batch > 1 && !stopped)
-        for (const s of this.current(other, cur.batch - 1)?.steps ?? []) if (s.state === 'skipped') taken.add(s.step);
+        for (const s of this.current(other, cur.batch - 1)?.steps ?? []) if (s.state === 'skipped') hold(s.step);
     }
     // B-435: a step done in a batch with a PR is in that PR: not work again for a week, unless the PR closed without
     // merging (a merged PR makes the step implemented, which awaitsVerification leaves out). The index may not list a
@@ -591,10 +627,15 @@ export class QueueStore {
     for (const { step, pr } of this.db
       .prepare("SELECT step, pr FROM queue_steps WHERE state = 'done' AND pr IS NOT NULL AND updated >= ?")
       .all(since) as { step: string; pr: number }[])
-      if (!prOf.get(step)?.some((p) => p.number === pr && p.state === 'closed')) taken.add(step);
+      if (!prOf.get(step)?.some((p) => p.number === pr && p.state === 'closed')) {
+        taken.add(step);
+        if (!held.has(step)) held.set(step, { kind: 'pr', step, pr });
+      }
     // F-170-T15: a step drafted for a night waits for the owner's Confirm, never a day queue's batch.
-    for (const { step } of this.db.prepare('SELECT step FROM queue_drafts').all() as { step: string }[])
+    for (const { step } of this.db.prepare('SELECT step FROM queue_drafts').all() as { step: string }[]) {
       taken.add(step);
+      if (!held.has(step)) held.set(step, { kind: 'night', step });
+    }
     const carry: string[] = [];
     const notes: string[] = [];
     const earlier = new Set(
@@ -629,6 +670,7 @@ export class QueueStore {
       if (before?.steps.some((b) => b.step === s.step && b.state === 'skipped')) {
         notes.push(`${s.step} skipped twice: ${s.note ?? 'no reason'}`);
         taken.add(s.step);
+        held.set(s.step, { kind: 'skipped', step: s.step, note: s.note ?? '' });
       } else if (!n || n.kind !== 'step' || !agentCanStart(n) || waitsOnPrerequisite(n, node))
         notes.push(`${s.step} not carried: blocked or parked now`);
       // B-331: merged, only its closing left: no more work for a queue (B-323 applies to carried steps too).
@@ -660,13 +702,47 @@ export class QueueStore {
         notes.push(`${n.id} not ready: ${unreleased.get(waitsRelease(n)!)}`);
     const steps = [...lead, ...fresh];
     const said = notes.length ? ` ${notes.join('; ')}.` : '';
-    if (!steps.length) return { frozen: false, batch: last, note: `no step can start now: nothing frozen.${said}` };
+    if (!steps.length) {
+      this.stuck(queue, stuckReasons(open, held, waitsRelease), now);
+      return { frozen: false, batch: last, note: `no step can start now: nothing frozen.${said}` };
+    }
     const batch = this.freeze(queue, steps, now);
     return {
       frozen: true,
       batch,
       note: `batch ${batch.batch} frozen: ${steps.length} steps${carry.length ? `, ${carry.length} carried from batch ${last!.batch}` : ''}.${said}`,
     };
+  }
+
+  /**
+   * B-435-T04: keeps why the queue's freeze found nothing to run. The same reasons again change nothing, so their card
+   * is said once per stuck spell; changed reasons replace them, to be said anew.
+   */
+  private stuck(queue: number, reasons: StuckReason[], now: Date): void {
+    const text = JSON.stringify(reasons);
+    const row = this.db.prepare('SELECT reasons FROM queue_stuck WHERE queue = ?').get(queue) as
+      { reasons: string } | undefined;
+    if (row?.reasons === text) return;
+    this.db
+      .prepare('INSERT OR REPLACE INTO queue_stuck(queue, reasons, since, said) VALUES(?, ?, ?, NULL)')
+      .run(queue, text, now.toISOString());
+  }
+
+  /** B-435-T04: the stuck queues whose card has not gone out yet, by number. */
+  unsaidStuck(): QueueStuck[] {
+    return (
+      this.db.prepare('SELECT * FROM queue_stuck WHERE said IS NULL ORDER BY queue').all() as {
+        queue: number;
+        reasons: string;
+        since: string;
+        said: string | null;
+      }[]
+    ).map((r) => ({ queue: r.queue, reasons: JSON.parse(r.reasons) as StuckReason[], since: r.since, said: r.said }));
+  }
+
+  /** B-435-T04: the queue's stuck card went out. */
+  markStuckSaid(queue: number, now: Date): void {
+    this.db.prepare('UPDATE queue_stuck SET said = ? WHERE queue = ? AND said IS NULL').run(now.toISOString(), queue);
   }
 
   /** B-368-T02: an agent outside NERV's runner starts (or moves on to) a step of the queue's batch. */
@@ -868,4 +944,42 @@ export function queueBatchText(
         ]
       : []),
   ].join('\n');
+}
+
+/**
+ * B-435-T04: why nothing was frozen, for each step an agent could start but for NERV's own rules (held, in a PR, a
+ * prerequisite still open, an unreleased one), in Workshop order; with none, the steps that wait on an open
+ * prerequisite; with none of those either, `none`. At most STUCK_REASONS.
+ */
+function stuckReasons(
+  nodes: readonly WorkGraphNode[],
+  held: ReadonlyMap<string, StuckReason>,
+  waitsRelease: (n: WorkGraphNode) => string | undefined,
+): StuckReason[] {
+  const byId = new Map(nodes.map((n) => [n.id, n]));
+  const openPrerequisite = (n: WorkGraphNode) =>
+    n.dependsOn.find((d) => {
+      const p = byId.get(d);
+      return !!p && p.state !== 'done' && p.status !== 'implemented';
+    });
+  const order = (a: WorkGraphNode, b: WorkGraphNode) =>
+    (a.placement ?? Infinity) - (b.placement ?? Infinity) || a.id.localeCompare(b.id);
+  const steps = nodes.filter((n) => n.kind === 'step' && n.state !== 'done').sort(order);
+  const why = (n: WorkGraphNode): StuckReason | undefined => {
+    const h = held.get(n.id);
+    if (h) return h;
+    const on = openPrerequisite(n);
+    if (on) return { kind: 'prerequisite', step: n.id, on };
+    const release = waitsRelease(n);
+    return release ? { kind: 'release', step: n.id, on: release } : undefined;
+  };
+  let reasons = steps.filter(agentCanStart).flatMap((n) => why(n) ?? []);
+  if (!reasons.length)
+    reasons = steps
+      .filter((n) => !isOwnersStep(n))
+      .flatMap((n) => {
+        const on = openPrerequisite(n);
+        return on ? [{ kind: 'prerequisite' as const, step: n.id, on }] : [];
+      });
+  return reasons.length ? reasons.slice(0, STUCK_REASONS) : [{ kind: 'none' }];
 }
