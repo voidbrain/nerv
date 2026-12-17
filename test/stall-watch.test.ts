@@ -45,9 +45,10 @@ describe('checkStalls through the ledger to the inbox (F-191-T01)', () => {
           now,
         });
       assert.deepEqual(await run(at(0)), []);
-      assert.deepEqual(await run(at(119)), []);
+      // B-441-T02: due after 10 minutes (it was 2 h).
+      assert.deepEqual(await run(at(9)), []);
       assert.deepEqual(briefs(store), []);
-      assert.deepEqual(await run(at(120)), ['idle']);
+      assert.deepEqual(await run(at(10)), ['idle']);
       assert.deepEqual(briefs(store), [
         'Nothing is moving:\n• No agent running since today 09:00: 1 ready step waits (alpha:S01).',
       ]);
@@ -55,7 +56,7 @@ describe('checkStalls through the ledger to the inbox (F-191-T01)', () => {
       assert.deepEqual(await run(at(180)), []);
       assert.deepEqual(
         ledger.open().map((r) => [r.key, r.since, r.raised]),
-        [['idle', '2026-12-14T09:00:00.000Z', '2026-12-14T11:00:00.000Z']],
+        [['idle', '2026-12-14T09:00:00.000Z', '2026-12-14T09:10:00.000Z']],
       );
       // An unreadable graph changes nothing; an agent running clears it.
       scan = { stalls: [], unread: ['idle'] };
@@ -64,12 +65,12 @@ describe('checkStalls through the ledger to the inbox (F-191-T01)', () => {
       scan = { stalls: [], unread: [] };
       await run(at(200));
       assert.deepEqual(ledger.open(), []);
-      // It recurs: a new since, and a new notice two hours later.
+      // It recurs: a new since, and a new notice ten minutes later (B-441-T02: after the moving-again one).
       scan = idle;
       await run(at(300));
-      assert.deepEqual(await run(at(419)), []);
-      assert.deepEqual(await run(at(420)), ['idle']);
-      assert.equal(briefs(store).length, 2);
+      assert.deepEqual(await run(at(309)), []);
+      assert.deepEqual(await run(at(310)), ['idle']);
+      assert.equal(briefs(store).length, 3);
     } finally {
       store.close();
     }
@@ -160,7 +161,12 @@ describe('checkStalls through the ledger to the inbox (F-191-T01)', () => {
 // B-441-T02 (owner 2026-12-17: "stuck when supposed to work is inacceptable"): an idle queue is said within minutes,
 // once, and once more when it moves again; quiet hours hold it unless a night queue runs now; never beside a stuck card.
 describe('the idle spell said at once in the day, and when it moves again (B-441-T02)', () => {
-  const noLander: StallScan['stalls'][number] = { key: 'no-lander:alpha', kind: 'no-lander', repo: 'alpha', what: ['#7'] };
+  const noLander: StallScan['stalls'][number] = {
+    key: 'no-lander:alpha',
+    kind: 'no-lander',
+    repo: 'alpha',
+    what: ['#7'],
+  };
   const check = (store: Store, ledger: StallLedger, scan: () => StallScan, now: Date, extra = {}) =>
     checkStalls({
       ledger,
@@ -183,9 +189,10 @@ describe('the idle spell said at once in the day, and when it moves again (B-441
       scan = { stalls: [], unread: [] };
       await check(store, ledger, () => scan, at(15));
       await check(store, ledger, () => scan, at(20));
+      // The inbox lists the newest first.
       assert.deepEqual(briefs(store), [
-        'Nothing is moving:\n• No agent running since today 09:00: 1 ready step waits (alpha:S01).',
         'Moving again:\n• An agent runs again (none since today 09:00).',
+        'Nothing is moving:\n• No agent running since today 09:00: 1 ready step waits (alpha:S01).',
       ]);
     } finally {
       store.close();
@@ -642,10 +649,10 @@ describe('Your turn reads the stalls said (F-191-T16)', () => {
           now,
         });
       await run(at(0));
-      // The lander notice is due after 30 min, the idle one after 2 h: only what was said is listed.
-      await run(at(30));
-      assert.deepEqual(stallsView(ledger, 'en', { now: at(30), timeZone: 'UTC' }), {
-        stalls: [{ key: 'no-lander:beta', line: 'Beta: 2 green PRs wait for a lander since today 09:00 (#7, #9).' }],
+      // The idle notice is due after 10 min (B-441-T02), the lander one after 30 min: only what was said is listed.
+      await run(at(10));
+      assert.deepEqual(stallsView(ledger, 'en', { now: at(10), timeZone: 'UTC' }), {
+        stalls: [{ key: 'idle', line: 'No agent running since today 09:00: 1 ready step waits (alpha:S01).' }],
       });
       await run(at(120));
       assert.deepEqual(stallsView(ledger, 'it', { now: at(120), timeZone: 'UTC' }), {
