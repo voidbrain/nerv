@@ -9,11 +9,11 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 | | Features | | Bugs | |
 |---|---:|---:|---:|---:|
 | | **Opened** | **Closed** | **Opened** | **Closed** |
-| **This week** | 22 | 15 | 66 | 65 |
+| **This week** | 22 | 15 | 67 | 65 |
 
 | Status | Features | Bugs |
 |---|---:|---:|
-| **Open** | 113 | 127 |
+| **Open** | 113 | 128 |
 | **Require Human 🧑** | 23 | 16 |
 
 ### Require Human 🧑
@@ -41,7 +41,7 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 <!-- recap:end -->
 
 <!-- totals:start -->
-**Remaining effort:** 814.75 h agent + 29.75 h owner across 563 open steps of 110 features and 99 other records. 178.5 h of actual effort recorded on 156 steps. Generated from the task files.
+**Remaining effort:** 817.75 h agent + 29.75 h owner across 564 open steps of 110 features and 100 other records. 178.5 h of actual effort recorded on 156 steps. Generated from the task files.
 <!-- totals:end -->
 
 ## Work items
@@ -1184,6 +1184,47 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Field | Value |
 |---|---|
 | PR / evidence | Steps: B-440-T01: [PR #1894](https://github.com/voidbrain/nerv/pull/1894) record. — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-17 |
+| Verification | Pending |
+| Reviewed | 2026-12-17 |
+
+</details>
+
+---
+
+### <a id="b-442"></a>[🐞 B-442](#top)
+
+**Tabgha (NERV-02) refused every update since 2026-11-26 and nobody was told: it runs a 3-week-old NERV**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🔴 Open | 🔺 P1 | 🟡 Medium | 3 h | — | — | 🤖 | — | — |
+
+💻 **→** Next: B-442-T01 — Tabgha (NERV-02) refused every update since 2026-11-26 and nobody was told: it runs a 3-week-old NERV (Planned).
+
+| | |
+|---|---|
+| **Issue** | 2026-12-17: ~/.nerv/updater-status.json on Tabgha: state refused since 2026-11-26T20:15Z, revision 40615c4af (6561 commits behind main), reasons 'Service or runtime ownership is unknown or belongs elsewhere.' and 'The definition must exactly match this profile, source and Node.' The service runs from C:\\Projects\\nerv through ~/.nerv/nerv-service.vbs (Node v24.22.2 under nvm), not a lifecycle-owned definition, so every automatic update refuses. No notice reached the owner in 3 weeks; F-087-T08's LAN print (#1839) and the F-121 slicing for the Mac are not live there, which blocks nerv:F-087-T10. |
+| **Reproduce** | ssh Tabgha, type %USERPROFILE%\\.nerv\\updater-status.json: state refused, at 2026-11-26. |
+| **Check** | Tabgha's service is lifecycle-owned (adopted or moved like the Mac's 2026-11-23 nerv service move) and updates to main on its own; a refused update on any base reaches the owner within a day with its reason (joins B-441's proactive notices); failing test first for the notice. |
+
+**Steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
+|---|---|---|---|---|---|---|---|
+| 🟡 Medium | <a id="b-442-t01"></a>B-442-T01 — Tabgha (NERV-02) refused every update since 2026-11-26 and nobody was told: it runs a 3-week-old NERV | — | 0 h | 3 h | Planned | updates-and-reliability | [PR #1902](https://github.com/voidbrain/nerv/pull/1902) record |
+| 🟡 Medium | **Total** | — | 0 h (0 of 1 steps recorded) | 3 h | 0 of 1 completed | | |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/B-442.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: B-442-T01: [PR #1902](https://github.com/voidbrain/nerv/pull/1902) record. — |
 | Components | — |
 | Decisions | — |
 | Opened | 2026-12-17 |
