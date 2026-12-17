@@ -25,7 +25,7 @@ export const TOOL_SUBJECT_SUMMARIES: Readonly<Record<string, string>> = {
   gmail: "the owner's mailbox: search, read, draft and send mail",
   pantry: 'pantry purchases, shelf life and expiry checks',
   batteries: 'drone batteries: state, cycles, storage checks due and resistance readings',
-  fleet: 'the drone fleet: aircraft, parts, flights and maintenance notes',
+  fleet: "the drone fleet: aircraft, parts, flights, maintenance notes and printing a drone's parts (stampa)",
   fpv: 'FPV builds: blackbox vibration reports, build import, build documents and wiring answers',
   pilots: 'specialist pilots: create, promote, split, merge and change their tools',
   weather: "one day's forecast for a spot: wind, gusts, rain and temperature (a third-party call)",

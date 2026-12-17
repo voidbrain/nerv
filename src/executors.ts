@@ -677,7 +677,7 @@ const rawToolDocs: ToolDoc[] = [
     name: 'fleet.print',
     effect: 'write-local',
     about:
-      'Prints a drone\'s or model\'s printed part ("stampa i piedini di Smoke", "print the AOS feet"): resolves part, file, count and profile, slices it (on the slicing base when set), replies with file, count, profile, time and grams; asks back (needsAnswer) when the drone, model or part is ambiguous or unknown; reports a missing file or an unreachable slicing base. Then propose, with exactly the result\'s arguments (through kaji.run on handoffBase when set), printer.start for lanPrint, else bambu.handoff for handoff: each waits for the owner\'s approval card.',
+      'Prints a drone\'s or model\'s printed part ("stampa il foot sx di Smoke", "print the AOS feet"); use it, not fpvbuddy.get_drone, for print requests. Resolves part, file, count and profile, slices it (on the slicing base when set), replies with file, count, profile, time and grams; asks back (needsAnswer) when drone, model or part is ambiguous or unknown; reports a missing file or unreachable slicing base. Then propose, with exactly the result\'s arguments (through kaji.run on handoffBase when set), printer.start for lanPrint, else bambu.handoff for handoff: each waits for the owner\'s approval card.',
     args: '{"phrase": the owner\'s Italian or English print request}',
   },
   {
