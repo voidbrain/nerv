@@ -1,0 +1,37 @@
+{
+  "version": 1,
+  "id": "F-121-T07",
+  "parent": "F-121",
+  "title": "The slicing base finds Bambu Studio without PATH, and the reply names the spool it will use",
+  "goal": "The slicing base finds Bambu Studio without PATH, and the reply names the spool it will use",
+  "status": "planned",
+  "acceptance": [
+    "2026-12-17: Tabgha refused 'stampa il foot sx di Smoke' with 'Slicer failed: spawn bambu-studio ENOENT': src/slicer.ts runs 'bambu-studio' from PATH (DEFAULT_SLICER_BIN; slicerBin is never configured), and Bambu Studio's folder was not on the service's PATH (fixed by hand: user PATH on Tabgha). Fix: config prints.slicerBin, or the platform's default install path (C:\\\\Program Files\\\\Bambu Studio\\\\bambu-studio.exe, /Applications/BambuStudio.app/Contents/MacOS/BambuStudio) when PATH has none, and nerv doctor reports a missing slicer. Also the reply said 'TPU, AMS' for a TPU part, which prints from the external spool: name the external spool. Failing test first."
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-17 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-17",
+    "agentHours": 1
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "fpv"
+  ]
+}
