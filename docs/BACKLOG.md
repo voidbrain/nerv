@@ -9,11 +9,11 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 | | Features | | Bugs | |
 |---|---:|---:|---:|---:|
 | | **Opened** | **Closed** | **Opened** | **Closed** |
-| **This week** | 22 | 15 | 60 | 65 |
+| **This week** | 22 | 15 | 62 | 65 |
 
 | Status | Features | Bugs |
 |---|---:|---:|
-| **Open** | 113 | 121 |
+| **Open** | 113 | 123 |
 | **Require Human 🧑** | 23 | 16 |
 
 ### Require Human 🧑
@@ -41,7 +41,7 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 <!-- recap:end -->
 
 <!-- totals:start -->
-**Remaining effort:** 778.75 h agent + 29.75 h owner across 544 open steps of 110 features and 93 other records. 178.5 h of actual effort recorded on 156 steps. Generated from the task files.
+**Remaining effort:** 782.75 h agent + 29.75 h owner across 546 open steps of 110 features and 95 other records. 178.5 h of actual effort recorded on 156 steps. Generated from the task files.
 <!-- totals:end -->
 
 ## Work items
@@ -1024,6 +1024,88 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Opened | 2026-12-16 |
 | Verification | Pending |
 | Reviewed | 2026-12-16 |
+
+</details>
+
+---
+
+### <a id="b-436"></a>[🐞 B-436](#top)
+
+**The nervous process queue fills up and Telegram delivery, card cleanup and Kaji calls fail with 'Process queue is full'**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🔴 Open | 🔺 P1 | 🟡 Medium | 2 h | — | — | 🤖 | — | — |
+
+💻 **→** Next: B-436-T01 — The nervous process queue fills up and Telegram delivery, card cleanup and Kaji calls fail with 'Process queue is full' (Planned).
+
+| | |
+|---|---|
+| **Issue** | 2026-12-17: ~/.nerv/service-error.log holds 141 'Process queue is full.' lines (Telegram delivery, Telegram card cleanup, Kaji), and 'nervous approvals.pending timed out after 5000 ms; outcome may be unknown'. src/process-client.ts:142 refuses a call once waiting + pending reach MAX_CHILD_REQUESTS, so owner cards can arrive late or not at all while queues run. |
+| **Reproduce** | Run two queues with jobs and Telegram delivery for an hour; count 'Process queue is full' in ~/.nerv/service-error.log. |
+| **Check** | A failing test first: under the load of two running queues, Telegram delivery and card cleanup are never refused (calls wait or are coalesced, polling does not pile up); a refused call is retried, not lost; the log shows at most a rate-limited warning |
+
+**Steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
+|---|---|---|---|---|---|---|---|
+| 🟡 Medium | <a id="b-436-t01"></a>B-436-T01 — The nervous process queue fills up and Telegram delivery, card cleanup and Kaji calls fail with 'Process queue is full' | — | 0 h | 2 h | Planned | updates-and-reliability | [PR #1889](https://github.com/voidbrain/nerv/pull/1889) recorded |
+| 🟡 Medium | **Total** | — | 0 h (0 of 1 steps recorded) | 2 h | 0 of 1 completed | | |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/B-436.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: B-436-T01: [PR #1889](https://github.com/voidbrain/nerv/pull/1889) recorded. — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-17 |
+| Verification | Pending |
+| Reviewed | 2026-12-17 |
+
+</details>
+
+---
+
+### <a id="b-437"></a>[🐞 B-437](#top)
+
+**A queue job on the claude-sdk runner cannot report its progress, so its finished step stays open**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🔴 Open | 🔺 P1 | 🟡 Medium | 2 h | — | — | 🤖 | — | — |
+
+💻 **→** Next: B-437-T01 — A queue job on the claude-sdk runner cannot report its progress, so its finished step stays open (Planned).
+
+| | |
+|---|---|
+| **Issue** | 2026-12-17: queue 2 (claude-sdk) ran nerv:B-429-T01; the job ended 08:52 'completed' but queue_steps still says open. Earlier jobs on that runner said the same: 'I can't run nerv queue or queue_progress here, so the queue state is unreported' (B-428-T01, 2026-12-16). Claude CLI jobs get the nerv-queue MCP server (src/coding-agents.ts:31, mcp__nerv-queue__queue_progress); claude-sdk jobs do not, so the queue cannot move on and its batch never closes. |
+| **Reproduce** | Start a queue on runner claude-sdk; let its job finish; read queue_steps: the step stays open. |
+| **Check** | A failing test first across the join: a claude-sdk queue job gets the nerv-queue tools (queue_progress, queue_report) with the same queue fixed at start and the same checks as the claude runner; its done step is marked done with its PR; a job that ends completed without reporting is marked from the job's own result by the supervisor, or flagged to the owner once |
+
+**Steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
+|---|---|---|---|---|---|---|---|
+| 🟡 Medium | <a id="b-437-t01"></a>B-437-T01 — A queue job on the claude-sdk runner cannot report its progress, so its finished step stays open | — | 0 h | 2 h | Planned | coding-agents | [PR #1889](https://github.com/voidbrain/nerv/pull/1889) recorded |
+| 🟡 Medium | **Total** | — | 0 h (0 of 1 steps recorded) | 2 h | 0 of 1 completed | | |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/B-437.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: B-437-T01: [PR #1889](https://github.com/voidbrain/nerv/pull/1889) recorded. — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-17 |
+| Verification | Pending |
+| Reviewed | 2026-12-17 |
 
 </details>
 
