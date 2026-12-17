@@ -46,6 +46,7 @@ const RUNNING = new Set(['PREPARE', 'RUNNING', 'SLICING']);
 const MAX_PLATE_BYTES = 256 * 1024 * 1024;
 /** The A1's model id in a sliced file's slice_info.config. */
 const A1_MODEL_ID = 'N2S';
+const A1_PRINTER_MODEL = 'Bambu Lab A1';
 /** The executor's bound is 180 s (LATE_EXECUTOR_MS): the start is never sent after 140 s, and the run ends by 170 s. */
 const SEND_BY_MS = 140_000;
 const END_BY_MS = 170_000;
@@ -132,12 +133,26 @@ export function tlsPrinterConnect(config: LanPrinterConfig): PrinterConnect {
   };
 }
 
+/**
+ * F-121-T08: Bambu Studio's CLI leaves printer_model_id empty (the id lives in the machine model file, not the
+ * preset); its Metadata/project_settings.config still names the preset's printer_model.
+ */
+function slicedPrinterModel(content: Buffer): unknown {
+  const settings = readZipText(content, /^Metadata\/project_settings\.config$/);
+  try {
+    return settings === undefined ? undefined : (JSON.parse(settings) as { printer_model?: unknown }).printer_model;
+  } catch {
+    return undefined;
+  }
+}
+
 /** What a sliced plate was sliced for: the A1, one plate, and its one filament type (Metadata/slice_info.config). */
 export function slicedPlateMaterial(content: Buffer): string {
   const info = readZipText(content, /^Metadata\/slice_info\.config$/);
   if (info === undefined) throw new Error('The file is not a sliced plate (no Metadata/slice_info.config).');
   const model = /<metadata\s+key="printer_model_id"\s+value="([^"]*)"/.exec(info)?.[1];
-  if (model !== A1_MODEL_ID) throw new Error('The file was not sliced for the A1: nothing was sent.');
+  if (model !== A1_MODEL_ID && !(model === '' && slicedPrinterModel(content) === A1_PRINTER_MODEL))
+    throw new Error('The file was not sliced for the A1: nothing was sent.');
   if ((info.match(/<plate[\s>]/g) ?? []).length !== 1 || !/<metadata\s+key="index"\s+value="1"\s*\/>/.test(info))
     throw new Error('The sliced file must hold exactly one plate, plate 1.');
   const types = [...info.matchAll(/<filament\b[^>]*\btype="([^"]*)"/g)].map((m) => m[1]!.trim().toUpperCase());

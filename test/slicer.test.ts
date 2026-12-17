@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, it } from 'node:test';
@@ -105,6 +105,127 @@ describe('F-087-T02 slice with a material profile', () => {
     assert.equal(estimate.printTimeText, '42m');
     assert.equal(estimate.filamentGrams, 12.2);
     assert.equal(estimate.filamentMeters, 4.1);
+  });
+});
+
+describe('F-121-T08 a profile with inherits is flattened before slicing', () => {
+  const profiles = (dir: string, files: Record<string, object>) => {
+    for (const [name, body] of Object.entries(files)) writeFileSync(join(dir, name), JSON.stringify(body));
+  };
+
+  it('merges the parent chain from the profile folder, drops inherits, and passes the flattened copy', () => {
+    const dir = makeDir();
+    profiles(dir, {
+      'fdm_filament_common.json': { filament_type: ['PLA'], nozzle_temperature: ['200'], filament_density: ['1.24'] },
+      'fdm_filament_tpu.json': { inherits: 'fdm_filament_common', filament_type: ['TPU'], nozzle_temperature: ['240'] },
+      'Generic TPU @BBL A1.json': { inherits: 'fdm_filament_tpu', name: 'Generic TPU @BBL A1' },
+      'machine.json': { name: 'Bambu Lab A1 0.4 nozzle', printer_model: 'Bambu Lab A1' },
+      'process.json': { name: '0.20mm Standard @BBL A1' },
+    });
+    const inputPath = join(dir, 'foot.stl');
+    const outputPath = join(dir, 'foot.gcode.3mf');
+    writeFileSync(inputPath, 'solid foot\nendsolid foot\n', 'utf8');
+    let material: Record<string, unknown> = {};
+    let settings = '';
+    let flattened = '';
+    sliceModelWithProfile(
+      { inputPath, outputPath, profileName: 'TPU' },
+      [
+        {
+          name: 'TPU',
+          machineProfile: join(dir, 'machine.json'),
+          processProfile: join(dir, 'process.json'),
+          materialProfile: join(dir, 'Generic TPU @BBL A1.json'),
+        },
+      ],
+      (_bin, args) => {
+        settings = args[args.indexOf('--load-settings') + 1]!;
+        flattened = args[args.indexOf('--load-filaments') + 1]!;
+        material = JSON.parse(readFileSync(flattened, 'utf8')) as Record<string, unknown>;
+        writeFileSync(outputPath, 'PK_MOCK_3MF', 'utf8');
+        return '';
+      },
+    );
+    assert.deepEqual(material, {
+      filament_type: ['TPU'],
+      nozzle_temperature: ['240'],
+      filament_density: ['1.24'],
+      name: 'Generic TPU @BBL A1',
+    });
+    // A profile without inherits is passed as it is; the flattened copy is gone after the slice.
+    assert.equal(settings, `${join(dir, 'machine.json')};${join(dir, 'process.json')}`);
+    assert.notEqual(flattened, join(dir, 'Generic TPU @BBL A1.json'));
+    assert.equal(existsSync(flattened), false);
+  });
+
+  const refusedBeforeSlicing = (dir: string, material: object, pattern: RegExp) => {
+    profiles(dir, { 'Generic TPU @BBL A1.json': material, 'machine.json': {}, 'process.json': {} });
+    let called = false;
+    assert.throws(
+      () =>
+        sliceModelWithProfile(
+          { inputPath: join(dir, 'foot.stl'), outputPath: join(dir, 'foot.gcode.3mf'), profileName: 'TPU' },
+          [
+            {
+              name: 'TPU',
+              machineProfile: join(dir, 'machine.json'),
+              processProfile: join(dir, 'process.json'),
+              materialProfile: join(dir, 'Generic TPU @BBL A1.json'),
+            },
+          ],
+          () => {
+            called = true;
+            return '';
+          },
+        ),
+      pattern,
+    );
+    assert.equal(called, false);
+  };
+
+  it('an inherits name that leaves the profile folder is refused, and nothing is sliced', () => {
+    const outer = makeDir();
+    const dir = join(outer, 'profiles');
+    mkdirSync(dir);
+    writeFileSync(join(outer, 'evil.json'), JSON.stringify({ nozzle_temperature: ['300'] }));
+    for (const inherits of ['../evil', 'sub/evil', 'sub\\evil', '..'])
+      refusedBeforeSlicing(dir, { inherits }, /inherits .* is not a profile name/);
+  });
+
+  it('an inherits cycle is an error, and nothing is sliced', () => {
+    const dir = makeDir();
+    profiles(dir, { 'a.json': { inherits: 'b' }, 'b.json': { inherits: 'a' } });
+    refusedBeforeSlicing(dir, { inherits: 'a' }, /inherits itself/);
+  });
+
+  it('a missing parent is an error naming it, and nothing is sliced', () => {
+    const dir = makeDir();
+    profiles(dir, {
+      'Generic TPU @BBL A1.json': { inherits: 'fdm_filament_tpu' },
+      'machine.json': {},
+      'process.json': {},
+    });
+    let called = false;
+    assert.throws(
+      () =>
+        sliceModelWithProfile(
+          { inputPath: join(dir, 'foot.stl'), outputPath: join(dir, 'foot.gcode.3mf'), profileName: 'TPU' },
+          [
+            {
+              name: 'TPU',
+              machineProfile: join(dir, 'machine.json'),
+              processProfile: join(dir, 'process.json'),
+              materialProfile: join(dir, 'Generic TPU @BBL A1.json'),
+            },
+          ],
+          () => {
+            called = true;
+            return '';
+          },
+        ),
+      /fdm_filament_tpu\.json/,
+    );
+    assert.equal(called, false);
   });
 });
 
