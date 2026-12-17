@@ -20,6 +20,7 @@ import {
   type QueueState,
   type RunFailure,
 } from './queue-health.ts';
+import { queueHealth, trackIdle, type QueueCause, type QueueHealth } from './queue-idle.ts';
 import {
   queueLetter,
   runnerAgent,
@@ -106,6 +107,8 @@ export interface QueueStatus {
   job: { step: string; jobId: string; runner: string } | null;
   /** Why it starts nothing now, in NERV's language; null while a job runs or nothing is pending. */
   wait: string | null;
+  /** B-441-T01: the kinds behind `wait`, for the queue health (src/queue-idle.ts). */
+  causes: QueueCause[];
   waiting: QueueWait[];
 }
 
@@ -243,6 +246,8 @@ export class QueueSupervisor {
   private readonly deps: QueueSupervisorDeps;
   private readonly store: QueueStore;
   private statuses: QueueStatus[] = [];
+  /** B-441-T01: since when each queue that should work has started nothing. */
+  private idleSince = new Map<number, string>();
   private ticking?: Promise<void>;
   private again = false;
   /** A settings save since the last pass: a refused card may be proposed again. */
@@ -360,6 +365,7 @@ export class QueueSupervisor {
         grant: null,
         job: null,
         wait: null,
+        causes: [],
         waiting: [],
       };
       out.push(st);
@@ -410,6 +416,12 @@ export class QueueSupervisor {
         openSteps: 0,
       }).state;
     this.statuses = out;
+    this.idleSince = trackIdle(this.idleSince, out, count, now);
+  }
+
+  /** B-441-T01: each queue's health after the last pass: idle after 10 minutes on with a batch and no job. */
+  health(now: Date = this.deps.now?.() ?? new Date()): QueueHealth[] {
+    return queueHealth(this.statuses, this.idleSince, now, this.deps.language());
   }
 
   private async queuePass(
@@ -437,7 +449,10 @@ export class QueueSupervisor {
     if (!g) return propose();
     if (g.state === 'proposed') {
       const decided = this.cardDecided(queue, b.batch, g, ctx.now);
-      if (decided === null) return void (st.wait = this.words.card);
+      if (decided === null) {
+        st.causes = ['card'];
+        return void (st.wait = this.words.card);
+      }
       st.wait = decided;
       if (!ctx.resaved) return;
       this.store.grants.refuse(queue, b.batch, decided, ctx.now);
@@ -453,7 +468,10 @@ export class QueueSupervisor {
       return void (st.wait = g.reason);
     }
     if (g.state === 'interrupted') {
-      if (this.uncertain(queue)) return void (st.wait = this.words.reconcile);
+      if (this.uncertain(queue)) {
+        st.causes = ['update-uncertain'];
+        return void (st.wait = this.words.reconcile);
+      }
       return propose();
     }
     if (g.state === 'ended') return void (st.wait = this.words.done(b.batch));
@@ -594,7 +612,10 @@ export class QueueSupervisor {
       return void (st.wait = this.words.runEnded);
     if (!this.store.grants.standingLive(s, ctx.now)) return this.proposeAllow(queue, ctx);
     const nodes = await ctx.graph();
-    if (!nodes) return void (st.wait = this.words.index);
+    if (!nodes) {
+      st.causes = ['index'];
+      return void (st.wait = this.words.index);
+    }
     const card = this.card(queue, b, nodes, ctx.settings, ctx.now);
     if (!onGrantRunner(s, card.steps)) return this.propose(queue, b, ctx);
     if (Buffer.byteLength(JSON.stringify(card)) > CARD_MAX_BYTES) return void (st.wait = this.words.tooLarge);
@@ -725,7 +746,10 @@ export class QueueSupervisor {
   ): Promise<void> {
     const { st } = ctx;
     const nodes = await ctx.graph();
-    if (!nodes) return void (st.wait = this.words.index);
+    if (!nodes) {
+      st.causes = ['index'];
+      return void (st.wait = this.words.index);
+    }
     const card = this.card(queue, b, nodes, ctx.settings, ctx.now);
     // The ledger refuses card arguments over 8 KB: say so before claiming, rather than refuse the same card each save.
     if (Buffer.byteLength(JSON.stringify(card)) > CARD_MAX_BYTES) return void (st.wait = this.words.tooLarge);
@@ -815,7 +839,10 @@ export class QueueSupervisor {
       return;
     }
     const nodes = await ctx.graph();
-    if (!nodes) return void (st.wait = this.words.index);
+    if (!nodes) {
+      st.causes = ['index'];
+      return void (st.wait = this.words.index);
+    }
     const repos = this.deps.repos();
     const waits: string[] = [];
     const candidates: string[] = [];
@@ -867,13 +894,26 @@ export class QueueSupervisor {
       return;
     }
     const w = this.words;
-    for (const q of next.waiting)
+    const causes = new Set<QueueCause>(waits.length ? ['other'] : []);
+    for (const q of next.waiting) {
       waits.push(w.waitsOn(q.step, q.on, q.queue === 'parked' ? w.parked : w.queue(queueLetter(q.queue))));
-    if (next.prWait) waits.push(w.prs(next.prWait));
+      causes.add('prerequisite');
+    }
+    if (next.prWait) {
+      waits.push(w.prs(next.prWait));
+      causes.add('pr-limit');
+    }
     const busy = new Set(candidates.map((c) => c.slice(0, c.indexOf(':'))).filter((r) => running.has(r)));
-    for (const r of busy) waits.push(w.busy(r));
-    if (open.some((s) => tried.has(s.step))) waits.push(w.tried);
+    for (const r of busy) {
+      waits.push(w.busy(r));
+      causes.add('repo-held');
+    }
+    if (open.some((s) => tried.has(s.step))) {
+      waits.push(w.tried);
+      causes.add('other');
+    }
     st.wait = waits.join('; ') || null;
+    st.causes = [...causes];
   }
 
   /**
