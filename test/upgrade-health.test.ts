@@ -253,9 +253,10 @@ test('B-362: an update passes its process check when the process list is over 1 
   }
 });
 
-// Calls 1 and 2 are the start's and the verify step's inspections; the post-start health check asks from call 3.
+// B-364-T03: call 1 is the start step's inspection; the post-start health check asks from call 2, and the verify step
+// inspects only after it.
 test('B-364: the post-start check waits for a doctor that answers after 3 slow tries', supported, async () => {
-  const f = await adapterFixture((revision, call) => (call >= 3 && call <= 5 ? 'hang' : healthy(revision)));
+  const f = await adapterFixture((revision, call) => (call >= 2 && call <= 4 ? 'hang' : healthy(revision)));
   try {
     const plan = await planService(f.host, 'update', NEXT);
     const receipt = await applyService(f.host, plan, plan.digest);
@@ -269,7 +270,7 @@ test('B-364: the post-start check waits for a doctor that answers after 3 slow t
 });
 
 test('B-364: a doctor that never answers leaves the update uncertain and names the wait', supported, async () => {
-  const f = await adapterFixture((revision, call) => (call >= 3 ? 'hang' : healthy(revision)));
+  const f = await adapterFixture((revision, call) => (call >= 2 ? 'hang' : healthy(revision)));
   try {
     const plan = await planService(f.host, 'update', NEXT);
     await assert.rejects(applyService(f.host, plan, plan.digest), /no healthy answer within 2\.0 s \(\d+ tries\)/);
@@ -283,7 +284,7 @@ test('B-364: a doctor that never answers leaves the update uncertain and names t
 });
 
 test('B-364: another build answering after the start ends the wait at once', supported, async () => {
-  const f = await adapterFixture((revision, call) => (call >= 3 ? healthy(PREV) : healthy(revision)));
+  const f = await adapterFixture((revision, call) => (call >= 2 ? healthy(PREV) : healthy(revision)));
   try {
     const plan = await planService(f.host, 'update', NEXT);
     await assert.rejects(applyService(f.host, plan, plan.digest), /build commit/);
@@ -413,7 +414,7 @@ test(
       {
         name: 'nervous unavailable during verify',
         doctor: (revision, callCount) =>
-          callCount <= 2
+          callCount <= 1
             ? {
                 status: 200,
                 body: {
@@ -436,7 +437,7 @@ test(
           status: 200,
           body: {
             base: { id: 'BASE-01' },
-            build: { commit: callCount <= 2 ? revision : PREV },
+            build: { commit: callCount <= 1 ? revision : PREV },
             database: { quick_check: 'ok' },
             processes: { nervous: 9999998, brain: 9999997, brainAlive: true },
             models: { misato: 'neutral-local' },
@@ -452,7 +453,7 @@ test(
         doctor: (revision, callCount) => ({
           status: 200,
           body: {
-            base: { id: callCount <= 2 ? 'BASE-01' : 'FOREIGN-BASE' },
+            base: { id: callCount <= 1 ? 'BASE-01' : 'FOREIGN-BASE' },
             build: { commit: revision },
             database: { quick_check: 'ok' },
             processes: { nervous: 9999998, brain: 9999997, brainAlive: true },
