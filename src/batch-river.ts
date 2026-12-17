@@ -4,7 +4,7 @@
  * next, each taking the steps the earlier batches finish. Plain TypeScript, no I/O.
  */
 import { agentCanStart, isOwnersStep, type StepCategory, type WorkGraphNode } from './live-index.ts';
-import { awaitsVerification, BATCH_SIZE, freezeBatch, nextInQueue } from './queues.ts';
+import { awaitsVerification, BATCH_SIZE, freezeBatch, nextInQueue, waitsOnPrerequisite } from './queues.ts';
 import { isoDay } from './forecast.ts';
 import type { QueueControlState } from './queue-runs.ts';
 import type { StepBlock } from './workshop-runway.ts';
@@ -73,7 +73,7 @@ export interface KeptStep {
 }
 
 /** B-435-T02: a step's tick on its band: done, skipped (its store batch skipped it), running (its job runs) or to do. */
-export function stepState(
+export function tickState(
   s: Pick<RiverPlanStep, 'id' | 'done' | 'skipped'>,
   active: string | undefined,
 ): 'done' | 'skipped' | 'running' | 'todo' {
@@ -152,13 +152,16 @@ export function riverPlan(
   for (const [queue, b] of closed) {
     const twice = new Set(b.before.filter((s) => s.state === 'skipped').map((s) => s.step));
     b.steps.filter((s) => s.state === 'done').forEach((s) => taken.add(s.step));
+    // B-435-T01: a stopped queue's skips are free.
+    if (stopped.has(queue)) continue;
     const skips = b.steps.filter((s) => s.state === 'skipped' && byId.has(s.step));
     skips.forEach((s) => taken.add(s.step));
     first.set(
       queue,
       skips
-        .filter((s) => !twice.has(s.step) && agentCanStart(byId.get(s.step)!) && !awaitsVerification(byId.get(s.step)!))
-        .map((s) => s.step),
+        .map((s) => byId.get(s.step)!)
+        .filter((n) => !twice.has(n.id) && agentCanStart(n) && !waitsOnPrerequisite(n, byId) && !awaitsVerification(n))
+        .map((n) => n.id),
     );
   }
   for (const queue of lanes) {

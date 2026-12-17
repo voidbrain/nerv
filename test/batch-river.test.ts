@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   laneStatus,
-  stepState,
+  tickState,
   MILESTONE_FEATURE_STEPS,
   riverBlocks,
   riverCarries,
@@ -812,6 +812,16 @@ test("B-435-T02: a batch shows its queue's own number; a closed batch leaves its
   // Queue 2's next batch takes its skipped step first (not the one skipped twice), never its done step.
   assert.deepEqual(steps(b!).slice(0, 2), ['S11', 'S03']);
   assert.ok(!plan.some((x) => steps(x).includes('S10') || steps(x).includes('S12')));
+  // B-435-T01: a skipped step whose prerequisite is not done is not carried; a stopped queue's skips are free.
+  const waits = nodes.map((n, i) => (i === 11 ? { ...n, dependsOn: [id(29)] } : n));
+  assert.deepEqual(steps(riverPlan(waits, { queues: 2, current, closed, numbers, rounds: 1 })[1]!).slice(0, 1), [
+    'S03',
+  ]);
+  const controls = [{ queue: 2, control: 'stopped' as const }];
+  const free = riverPlan(nodes, { queues: 2, current, closed, numbers, rounds: 2, controls });
+  assert.ok(!free.some((x) => x.queue === 2));
+  assert.ok(steps(free[1]!).includes('S11'), 'queue 1 may take the stopped queue 2 skip');
+  assert.ok(!steps(free[1]!).includes('S10'), 'a done step is never work again');
   // Times leave the skipped step out of its batch: the open one starts now (the skipped one waits in the next batch).
   const times = riverTimes(plan, new Map(), 0);
   assert.equal(times.steps.get(id(2))?.start, 0);
@@ -824,8 +834,8 @@ test('B-435-T02: a store batch is Running only while a job runs one of its steps
   assert.equal(laneStatus('waiting', true), 'waiting');
   // A tick: done, skipped, running (its job), else to do.
   const step = { id: 'a:S1', done: false, skipped: false };
-  assert.equal(stepState({ ...step, done: true }, 'a:S1'), 'done');
-  assert.equal(stepState({ ...step, skipped: true }, 'a:S1'), 'skipped');
-  assert.equal(stepState(step, 'a:S1'), 'running');
-  assert.equal(stepState(step, undefined), 'todo');
+  assert.equal(tickState({ ...step, done: true }, 'a:S1'), 'done');
+  assert.equal(tickState({ ...step, skipped: true }, 'a:S1'), 'skipped');
+  assert.equal(tickState(step, 'a:S1'), 'running');
+  assert.equal(tickState(step, undefined), 'todo');
 });

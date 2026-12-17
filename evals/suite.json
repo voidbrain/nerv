@@ -423,6 +423,7 @@
         "test/owner-kind-marks.browser.mjs",
         "test/queue-pr-wait.browser.mjs",
         "test/workshop-river-carried.browser.mjs",
+        "test/workshop-river-queue-lanes.browser.mjs",
         "test/workshop-turn-skipped.browser.mjs",
         "test/workshop-project-chip.browser.mjs"
       ],
