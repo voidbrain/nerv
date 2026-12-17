@@ -1138,7 +1138,8 @@ test(
         const written = JSON.parse(readFileSync(ledger, 'utf8'));
         const recorded = written.entries;
         // B-350-T01: four more browser groups (browser-workshop-c..f) are system cases; B-369-T01 adds browser-workshop-g; B-403-T01 browser-workshop-h.
-        assert.equal(recorded.length, win32 ? 121 : 125);
+        // B-369-T02 (deliberate): browser-workshop-i..k are three more system cases.
+        assert.equal(recorded.length, win32 ? 124 : 128);
         const scriptedEntries = recorded.filter((entry) => entry.pack === 'multi-step-agent');
         assert.equal(scriptedEntries.length, win32 ? 0 : 4);
         assert.ok(scriptedEntries.every((entry) => entry.status === 'passed' && entry.modelDigest === null));
@@ -1196,7 +1197,8 @@ test(
     // F-185-T27's runner-suggest planner pair makes 202; F-155-T08's eight printer-pilot cases make 210.
     // F-120-T11 consumes the project pack grover-v1-1.3.0 (37 cases): 247.
     // F-120-T12's pin 0.12.0 adds 77 release cases: 324.
-    assert.equal(listed.stdout.trim().split('\n').length, 324);
+    // B-369-T02 (deliberate): browser-workshop-i..k are three more system cases.
+    assert.equal(listed.stdout.trim().split('\n').length, 327);
     assert.match(listed.stdout, /^nerv-system-flows\/policy \(new\)$/m);
     assert.equal(cli(['pending', '--max-age-days=x']).status, 2);
     writeFileSync(join(dir, 'bad.json'), '{"schemaVersion":1,"entries":[{"x":1}]}');
@@ -1569,7 +1571,8 @@ test(
       const scenarioChanged = await main(['pending', '--profile=' + profilePath, '--scenario-hash=' + '7'.repeat(64)]);
       // B-350-T01: the four new browser system cases follow the scenario hash too (192); F-185-T03's pair (194); B-369-T01's group G (195); B-403-T01's group H (196);
       // F-185-T27's pair (198); F-155-T08's printer-pilot cases (206); F-120-T11's grover cases (243); F-120-T12's 0.12.0 pin (314).
-      assert.equal(scenarioChanged.pendingLines.length, 314);
+      // B-369-T02 (deliberate): browser-workshop-i..k are three more system cases.
+      assert.equal(scenarioChanged.pendingLines.length, 317);
       assert.ok(scenarioChanged.pendingLines.every((l) => l.endsWith('(scenario-changed)')));
       // Recording a system report via `ledger` binds NERV's systemSourceKey automatically.
       const reportPath = join(dir, 'sys-report.json');
