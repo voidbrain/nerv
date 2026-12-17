@@ -30,6 +30,7 @@ import { ComingUp } from '../coming-up-panel.ts';
 import { ModelUsage, UsagePanel } from '../usage-panel.ts';
 import { usageTile } from '../../../src/coming-up-view.ts';
 import { glanceTiles, type GlanceTile } from '../../../src/needs-view.ts';
+import { feedLabel } from '../../../src/feed-label.ts';
 import { SettingsPanel } from '../settings-panel.ts';
 import { PushPanel } from '../push-panel.ts';
 import { SkillsPanel } from '../skills-panel.ts';
@@ -606,16 +607,7 @@ export class DashboardShell {
   protected readonly feedLabel = computed(() => {
     const t = this.t();
     if (!this.session.token()) return t.notSignedIn;
-    const mode = this.feed.mode();
-    const how =
-      mode === 'stream'
-        ? t.feedLive
-        : mode === 'poll'
-          ? t.feedPolling
-          : mode === 'paused'
-            ? t.feedPaused
-            : t.feedConnecting;
-    return `${this.feed.problem() ? t.feedOffline : t.feedConnected} · ${how}`;
+    return feedLabel({ mode: this.feed.mode(), problem: !!this.feed.problem(), indexStale: !!this.status.stale() }, t);
   });
   /** 403 and 5xx show the server's own message; an unreachable service says so. */
   protected readonly problemText = computed(() => {
