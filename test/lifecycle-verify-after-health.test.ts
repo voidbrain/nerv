@@ -44,7 +44,7 @@ test(
 
       const plan = await planService(f.host, 'update', NEXT),
         receipt = await applyService(f.host, plan, plan.digest);
-      assert.equal(receipt.state, 'completed', receipt.error);
+      assert.equal(receipt.state, 'completed', JSON.stringify(receipt));
       assert.equal(receipt.health?.ok, true);
       assert.equal(receipt.steps.at(-1), 'verify:completed');
     } finally {
