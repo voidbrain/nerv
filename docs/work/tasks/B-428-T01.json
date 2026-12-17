@@ -4,7 +4,7 @@
   "parent": "B-428",
   "title": "Skipped twice leaves out implemented, closed and superseded steps",
   "goal": "Skipped twice leaves out implemented, closed and superseded steps",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "A test committed failing first: a skipped step whose status is implemented, closed or superseded is left out; an open skipped step stays. Decision on 'carried over by B-331' entries recorded.",
     "2026-12-17 (Queue 2 batch 18): implemented. The fix and its failing-first test were already on main from PR #1832 (commit 5b9d8c6bf: skippedTwice in src/workshop-turn.ts leaves out implemented, closed and superseded steps; test/workshop-turn.test.ts 'B-428 leaves out a step already implemented, closed or superseded'). The decision on 'carried over by B-331' entries is recorded in docs/work/records/B-428.md (the status filter removes them; an open carried-over step stays). Nothing left to code; this change only marks the step."
@@ -25,10 +25,10 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "1 h agent",
-    "basis": "Estimated 2026-12-16 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-16",
-    "agentHours": 1
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-16 at agent speed. Not a measurement. Closed 2026-12-18 (closing sweep #1920): the fix (5b9d8c6bf, from closed #1832) reached main with #1835, and #1869 merged, both on green CI; test/workshop-turn.test.ts runs in CI; in the live install. No actual: a records sweep cannot tell when the step started.",
+    "reviewed": "2026-12-18",
+    "agentHours": 0
   },
   "category": "code",
   "prs": [
@@ -39,6 +39,10 @@
     {
       "pr": 1869,
       "note": "records only: the fix landed with #1832 (5b9d8c6bf)"
+    },
+    {
+      "pr": 1920,
+      "note": "closing sweep"
     }
   ],
   "areas": [

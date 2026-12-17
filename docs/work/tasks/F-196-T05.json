@@ -4,7 +4,7 @@
   "parent": "F-196",
   "title": "Agent visual check: the Workshop with the Coordinator unreachable, and on a first load",
   "goal": "Agent visual check: the Workshop with the Coordinator unreachable, and on a first load",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "A development NERV (temporary data folder, never the live service) is pointed at an index that stops answering after one good read: screenshots at 1440 px and 390 px, English and Italian, show every view kept, the one line \"Showing the index as of … the Coordinator cannot be reached … Retrying.\" on top, PR-making actions waiting and local changes still on; a first load shows bx-skeleton, a later refresh bx-spinner beside the snapshot time; when the index answers again the line goes; screenshot paths and what each shows recorded in the record, a mismatch recorded as a B- record",
     "2026-12-16, done on branch queue/n1-1216 (Queue N1): a development NERV (src/server.ts on 127.0.0.1:4301, temporary home, the built web, never the live service) whose index stubs answer once, then report the Coordinator offline (reason 'MCP server 127.0.0.1:1 is unreachable'), then answer again; headless Chrome, en and it. Screenshots in docs/design/workshop-stale/built-2026-12-16-<en|it>-*.png: first-load-1440 and first-load-390 show bx-skeleton cards and no spinner; refresh-1440 shows the views kept and bx-spinner 'Refreshing' beside 'Snapshot: 12 min' (it: 'Istantanea: 12 min', 'Aggiorno'); stale-1440 and stale-390 show the one line 'Showing the index as of 12:52 (0 min ago): the Coordinator cannot be reached (MCP server 127.0.0.1:1 is unreachable). Retrying.' on top with every card kept (390 px: the line ends at 357 px); stale-note-1440 shows a step note saved locally while the notes PR button is disabled with 'Waits for a fresh index: the Coordinator cannot be reached.'; stale-order-1440 shows the order PR waiting with the same words; back-1440 shows the line gone once the index answers. No page errors. No mismatch, so no B- record; the line's time is when the last good copy was read (F-196-T01), not the index snapshot's age."
@@ -29,10 +29,10 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "1 h agent",
-    "basis": "Estimated 2026-12-15 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-15",
-    "agentHours": 1
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-15 at agent speed. Not a measurement. Closed 2026-12-18 (closing sweep #1920): #1845 (train #1849) merged on green CI; the screenshots at 1440 and 390 px, en and it, are recorded with no mismatch. No actual: a records sweep cannot tell when the step started.",
+    "reviewed": "2026-12-18",
+    "agentHours": 0
   },
   "category": "evaluation",
   "prs": [
@@ -43,6 +43,10 @@
     {
       "pr": 1845,
       "note": "recorded"
+    },
+    {
+      "pr": 1920,
+      "note": "closing sweep"
     }
   ],
   "areas": [

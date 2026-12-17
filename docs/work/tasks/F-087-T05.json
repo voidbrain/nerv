@@ -7,7 +7,8 @@
   "status": "implemented",
   "acceptance": [
     "Owner 2026-12-10 in chat: the printer is a Bambu Lab A1 (\"the printer F-087 was built for\"), and the print agent does \"both, dev mode later\". Before slicing, the part is measured against FDM rules for the A1 (overhangs past 45°, walls under two nozzle widths, bridges, the first layer's contact) and the best of a few orientations is chosen; the reply says what it found in plain words and stops on a part that will fail, with the reason; otherwise it slices and hands off as F-087-T03 does; tests with invented meshes (a cube, an overhang, a thin wall); Italian and English",
-    "2026-12-15, implemented on branch queue/as-1215 (PR to come, PR freeze): src/printability.ts reads STL (binary and ASCII), OBJ and 3MF and measures the part for the A1 (0.4 mm nozzle) in six orientations (each face down): overhang area past 45°, first-layer contact, flat bridges over 10 mm, walls under two nozzle widths (rays inward from up to 2000 facets). It picks the orientation with the least overhang among those touching the plate over 10 mm²; it stops before the slicer on a wall thinner than the nozzle or when no orientation has that contact, with the reason; otherwise preparePrintPart (src/print-job.ts) slices as F-121 and F-087-T03 do, turned by --rotate-x or --rotate-y (src/slicer.ts; the slicing base accepts only those rotations, src/print-transfer.ts), and the reply carries the findings, in Italian for a stampa phrase and English otherwise. STEP is sliced unchecked, as before. Tests: test/printability.test.ts, test/fleet-print-job.test.ts (turned, as modelled, stopped), test/print-transfer.test.ts (rotation over the Kaji line); invented meshes in test/fixtures/print-meshes.ts (the old empty solid-foot fixtures became a cube, since an empty mesh now stops). Not verified with a real Bambu Studio: the sign of the rotation (which face lands down) and the thresholds need a real print in F-087's owner check."
+    "2026-12-15, implemented on branch queue/as-1215 (PR to come, PR freeze): src/printability.ts reads STL (binary and ASCII), OBJ and 3MF and measures the part for the A1 (0.4 mm nozzle) in six orientations (each face down): overhang area past 45°, first-layer contact, flat bridges over 10 mm, walls under two nozzle widths (rays inward from up to 2000 facets). It picks the orientation with the least overhang among those touching the plate over 10 mm²; it stops before the slicer on a wall thinner than the nozzle or when no orientation has that contact, with the reason; otherwise preparePrintPart (src/print-job.ts) slices as F-121 and F-087-T03 do, turned by --rotate-x or --rotate-y (src/slicer.ts; the slicing base accepts only those rotations, src/print-transfer.ts), and the reply carries the findings, in Italian for a stampa phrase and English otherwise. STEP is sliced unchecked, as before. Tests: test/printability.test.ts, test/fleet-print-job.test.ts (turned, as modelled, stopped), test/print-transfer.test.ts (rotation over the Kaji line); invented meshes in test/fixtures/print-meshes.ts (the old empty solid-foot fixtures became a cube, since an empty mesh now stops). Not verified with a real Bambu Studio: the sign of the rotation (which face lands down) and the thresholds need a real print in F-087's owner check.",
+    "2026-12-18 (closing sweep #1920), kept implemented: #1782 merged on green CI; left: a real Bambu Studio slice and print (F-087's owner check) confirms the orientation sign and thresholds."
   ],
   "dependsOn": [
     "F-087-T03"
@@ -41,6 +42,10 @@
     {
       "pr": 1782,
       "note": "recorded"
+    },
+    {
+      "pr": 1920,
+      "note": "closing sweep"
     }
   ],
   "areas": [
