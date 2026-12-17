@@ -9,11 +9,11 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 | | Features | | Bugs | |
 |---|---:|---:|---:|---:|
 | | **Opened** | **Closed** | **Opened** | **Closed** |
-| **This week** | 22 | 15 | 65 | 65 |
+| **This week** | 22 | 15 | 66 | 65 |
 
 | Status | Features | Bugs |
 |---|---:|---:|
-| **Open** | 113 | 126 |
+| **Open** | 113 | 127 |
 | **Require Human 🧑** | 23 | 16 |
 
 ### Require Human 🧑
@@ -41,7 +41,7 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 <!-- recap:end -->
 
 <!-- totals:start -->
-**Remaining effort:** 797.25 h agent + 29.75 h owner across 555 open steps of 110 features and 98 other records. 178.5 h of actual effort recorded on 156 steps. Generated from the task files.
+**Remaining effort:** 809.25 h agent + 29.75 h owner across 561 open steps of 110 features and 99 other records. 178.5 h of actual effort recorded on 156 steps. Generated from the task files.
 <!-- totals:end -->
 
 ## Work items
@@ -409,55 +409,6 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Field | Value |
 |---|---|
 | PR / evidence | Steps: B-362-T01: [PR #1576](https://github.com/voidbrain/nerv/pull/1576) recorded; [PR #1593](https://github.com/voidbrain/nerv/pull/1593) fix; [PR #1679](https://github.com/voidbrain/nerv/pull/1679) closing sweep · B-362-T02: [PR #1734](https://github.com/voidbrain/nerv/pull/1734) recorded. — |
-| Components | — |
-| Decisions | — |
-| Opened | 2026-12-13 |
-| Verification | Pending |
-| Reviewed | 2026-12-13 |
-
-</details>
-
----
-
-### <a id="b-364"></a>[🐞 B-364](#top)
-
-**An update reports 'uncertain' when the started service is still warming up: the health check tries once for 5 s**
-
-| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
-|---|---|---|---|---|---|:---:|:---:|:---:|
-| 🔴 Open | 🔺 P1 | 🟢 Small | 0.25 h | — | — | 🤖 | — | — |
-
-💻 **→** Next: B-364-T02 — Live check: an update on a warming-up service ends healthy, not uncertain (Planned).
-
-| | |
-|---|---|
-| **Issue** | Owner 2026-12-13 ~17:45, nerv update to 64db7e9: 'Outcome: uncertain. Started service failed post-start health check (The operation was aborted due to timeout)', with a five-step manual recovery. The service was in fact up on 64db7e9 (launchctl running, /dashboard/ 200, /api/doctor 200 in 0.3 s a few minutes later); right after start it was warming the local model and timing out on NERV-02. src/node-lifecycle-mac.ts health() calls /api/doctor once with AbortSignal.timeout(5000) and no retry. Related: B-135-T02 (naming a slow check). |
-| **Reproduce** | Update while the service's start-up takes more than 5 s to answer /api/doctor (local model warm-up, an unreachable worker): the outcome is uncertain and the owner is told to stop the service and recover by hand, though it is healthy |
-| **Check** | health() retries /api/doctor until a start-up deadline (for example 90 s, each try bounded) and passes as soon as it answers with the expected commit; only a service that never answers, or answers with another commit, is uncertain; the outcome names how long it waited; a unit test with a doctor that answers after 3 slow tries passes, one that never answers fails with the wait named |
-
-**Steps**
-
-| Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
-|---|---|---|---|---|---|---|---|
-| 🟢 Small | <a id="b-364-t02"></a>B-364-T02 — Live check: an update on a warming-up service ends healthy, not uncertain | — | 0 h | 0.25 h | Planned | updates-and-reliability | [PR #1734](https://github.com/voidbrain/nerv/pull/1734) recorded |
-| 🟢 Small | **Total** | — | 0 h (0 of 2 steps recorded) | 0.25 h | 1 of 2 completed | | |
-
-<details><summary>Done steps (1)</summary>
-
-| Effort | Step | Estimate | Actual | Status | PRs |
-|---|---|---|---|---|---|
-| — | <a id="b-364-t01"></a>B-364-T01 — Failing test with a slow-starting doctor, then the post-start check retries until a start-up deadline | — | 0 h | Completed | [PR #1576](https://github.com/voidbrain/nerv/pull/1576) recorded; [PR #1593](https://github.com/voidbrain/nerv/pull/1593) fix; [PR #1679](https://github.com/voidbrain/nerv/pull/1679) closing sweep |
-
-</details>
-
-<details>
-<summary>Next action, estimates and evidence</summary>
-
-[Full notes & evidence](work/records/B-364.md)
-
-| Field | Value |
-|---|---|
-| PR / evidence | Steps: B-364-T01: [PR #1576](https://github.com/voidbrain/nerv/pull/1576) recorded; [PR #1593](https://github.com/voidbrain/nerv/pull/1593) fix; [PR #1679](https://github.com/voidbrain/nerv/pull/1679) closing sweep · B-364-T02: [PR #1734](https://github.com/voidbrain/nerv/pull/1734) recorded. — |
 | Components | — |
 | Decisions | — |
 | Opened | 2026-12-13 |
@@ -886,6 +837,56 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Field | Value |
 |---|---|
 | PR / evidence | Steps: B-361-T01: [PR #1574](https://github.com/voidbrain/nerv/pull/1574) recorded; [PR #1581](https://github.com/voidbrain/nerv/pull/1581) Queue A batch 57. — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-13 |
+| Verification | Pending |
+| Reviewed | 2026-12-13 |
+
+</details>
+
+---
+
+### <a id="b-364"></a>[🐞 B-364](#top)
+
+**An update reports 'uncertain' when the started service is still warming up: the health check tries once for 5 s**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🔴 Open | 🔺 P1 | 🟡 Medium | 2.25 h | — | — | 🤖 | — | — |
+
+💻 **→** Next: B-364-T02 — Live check: an update on a warming-up service ends healthy, not uncertain (Planned).
+
+| | |
+|---|---|
+| **Issue** | Owner 2026-12-13 ~17:45, nerv update to 64db7e9: 'Outcome: uncertain. Started service failed post-start health check (The operation was aborted due to timeout)', with a five-step manual recovery. The service was in fact up on 64db7e9 (launchctl running, /dashboard/ 200, /api/doctor 200 in 0.3 s a few minutes later); right after start it was warming the local model and timing out on NERV-02. src/node-lifecycle-mac.ts health() calls /api/doctor once with AbortSignal.timeout(5000) and no retry. Related: B-135-T02 (naming a slow check). |
+| **Reproduce** | Update while the service's start-up takes more than 5 s to answer /api/doctor (local model warm-up, an unreachable worker): the outcome is uncertain and the owner is told to stop the service and recover by hand, though it is healthy |
+| **Check** | health() retries /api/doctor until a start-up deadline (for example 90 s, each try bounded) and passes as soon as it answers with the expected commit; only a service that never answers, or answers with another commit, is uncertain; the outcome names how long it waited; a unit test with a doctor that answers after 3 slow tries passes, one that never answers fails with the wait named |
+
+**Steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
+|---|---|---|---|---|---|---|---|
+| 🟢 Small | <a id="b-364-t02"></a>B-364-T02 — Live check: an update on a warming-up service ends healthy, not uncertain | — | 0 h | 0.25 h | Planned | updates-and-reliability | [PR #1734](https://github.com/voidbrain/nerv/pull/1734) recorded |
+| 🟡 Medium | <a id="b-364-t03"></a>B-364-T03 — The 2026-12-17 self-update ended uncertain: 'Final service state did not match the operation' | — | 0 h | 2 h | Planned | updates-and-reliability | [PR #1897](https://github.com/voidbrain/nerv/pull/1897) record |
+| 🟡 Medium | **Total** | — | 0 h (0 of 3 steps recorded) | 2.25 h | 1 of 3 completed | | |
+
+<details><summary>Done steps (1)</summary>
+
+| Effort | Step | Estimate | Actual | Status | PRs |
+|---|---|---|---|---|---|
+| — | <a id="b-364-t01"></a>B-364-T01 — Failing test with a slow-starting doctor, then the post-start check retries until a start-up deadline | — | 0 h | Completed | [PR #1576](https://github.com/voidbrain/nerv/pull/1576) recorded; [PR #1593](https://github.com/voidbrain/nerv/pull/1593) fix; [PR #1679](https://github.com/voidbrain/nerv/pull/1679) closing sweep |
+
+</details>
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/B-364.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: B-364-T01: [PR #1576](https://github.com/voidbrain/nerv/pull/1576) recorded; [PR #1593](https://github.com/voidbrain/nerv/pull/1593) fix; [PR #1679](https://github.com/voidbrain/nerv/pull/1679) closing sweep · B-364-T02: [PR #1734](https://github.com/voidbrain/nerv/pull/1734) recorded · B-364-T03: [PR #1897](https://github.com/voidbrain/nerv/pull/1897) record. — |
 | Components | — |
 | Decisions | — |
 | Opened | 2026-12-13 |
@@ -1656,6 +1657,51 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Field | Value |
 |---|---|
 | PR / evidence | Steps: B-439-T01: [PR #1894](https://github.com/voidbrain/nerv/pull/1894) record. — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-17 |
+| Verification | Pending |
+| Reviewed | 2026-12-17 |
+
+</details>
+
+---
+
+### <a id="b-441"></a>[🐞 B-441](#top)
+
+**A queue that should work sits idle for hours and nobody is told: NERV must see it, say why, fix what it can and pause what holds others**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🔴 Open | 🔺 P1 | 🟣 Very large | 10 h | — | — | 🤖 | — | — |
+
+💻 **→** Next: B-441-T01 — The idle stall notice names each queue's cause, served by GET /api/queues/health (Planned).
+
+| | |
+|---|---|
+| **Issue** | Owner 2026-12-17: 'stuck when supposed to work is inacceptable'. That morning: queue 1 had an approved batch and ran nothing for ~2 h (a prerequisite not closed, then the one-job-per-repository lock); the 09:34 self-update ended uncertain and blocked every CLI action; queue 2 re-ran a finished step (B-437); queue 3 waited on 21 open Bricks PRs over the limit of 20; River steps skipped themselves for an unreleased Bricks; job PRs failed check:pr-record (B-438); the disk filled (B-440). Each was found only when the owner asked. Already there: F-191-T01 (src/stall-watch.ts: an 'idle' stall after 2 h with no agent, 'no-lander' after 30 min) and F-191-T16 (Your turn lists them), and B-435-T04 (stuck card when a freeze finds nothing). The idle stall fired at 08:02 with 30 waiting steps but no cause and no action. Missing: each queue's cause (the supervisor knows its wait reason, but nothing reads it: no API), a day-time delay of minutes not hours, fixes NERV can make by itself, and pausing what waits on other work. This record extends those three; it does not replace them. |
+| **Reproduce** | Approve a batch whose steps all wait (PR limit, unreleased dependency, held repository): the queue shows on, nothing runs, no message comes, GET /api/queues says only 'ready'. |
+| **Check** | Every queue that is on, within the count, with a batch to run and no job for 10 minutes gets a health state with its cause (the supervisor's own wait words), served by GET /api/queues/health and shown on the River; failing test first for each 2026-12-17 cause. |
+
+**Steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
+|---|---|---|---|---|---|---|---|
+| 🟡 Medium | <a id="b-441-t01"></a>B-441-T01 — The idle stall notice names each queue's cause, served by GET /api/queues/health | — | 0 h | 2.5 h | Planned | updates-and-reliability | [PR #1897](https://github.com/voidbrain/nerv/pull/1897) record |
+| 🟡 Medium | <a id="b-441-t02"></a>B-441-T02 — The stall notice says when the queue moves again, and the owner hears it at once in the day | — | 0 h | 1.5 h | Planned | updates-and-reliability | — |
+| 🟡 Medium | <a id="b-441-t03"></a>B-441-T03 — Fix by itself what NERV can fix, each fix logged | — | 0 h | 3 h | Planned | updates-and-reliability | — |
+| 🟡 Medium | <a id="b-441-t04"></a>B-441-T04 — Pause the queues whose work waits on something else, and resume them when it clears | — | 0 h | 2 h | Planned | updates-and-reliability | — |
+| 🟢 Small | <a id="b-441-t05"></a>B-441-T05 — Owner check: a day of queues with no idle spell left untold | — | 0 h | 1 h | Planned | updates-and-reliability | — |
+| 🟣 Very large | **Total** | — | 0 h (0 of 5 steps recorded) | 10 h | 0 of 5 completed | | |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/B-441.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: B-441-T01: [PR #1897](https://github.com/voidbrain/nerv/pull/1897) record. — |
 | Components | — |
 | Decisions | — |
 | Opened | 2026-12-17 |
