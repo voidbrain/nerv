@@ -27,7 +27,7 @@ const WORDS = {
     queueA: 'Queue A',
     queueB: 'Queue B',
     train: /^Train #78$/,
-    landingCount: 'Train #78 · 1 of 3 merged',
+    landingCount: 'train #78 · 1 of 3 merged',
     started: /^started \d\d:\d\d/,
     landed: /^Train #71 · landed \d\d:\d\d · 2 PRs · checks passed$/,
     pastBy: 'by train',
@@ -52,7 +52,7 @@ const WORDS = {
     queueA: 'Coda A',
     queueB: 'Coda B',
     train: /^Treno #78$/,
-    landingCount: 'Treno #78 · 1 di 3 unite',
+    landingCount: 'treno #78 · 1 di 3 unite',
     started: /^partito alle \d\d:\d\d/,
     landed: /^Treno #71 · atterrato alle \d\d:\d\d · 2 PR · controlli superati$/,
     pastBy: 'per treno',
@@ -218,11 +218,11 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           // The mock's ticks (🧱 Bricks 0.33.0): every step an equal box; done, the step now, the owner's and to do
           // each in its own frame.
           const boxes = await evaluate(
-            `[...${river}.querySelectorAll('[data-batch-id="q1-b1"] .bx-bb-steps li')].map((l) => { const t = l.querySelector('.bx-bb-tick'); if (!t) return null; const r = t.getBoundingClientRect(); return Math.round(r.width) + 'x' + Math.round(r.height); })`,
+            `[...${river}.querySelectorAll('[data-batch-id="q1-b1"] .bx-bb-steps li')].map((l) => { const t = l.querySelector('.bx-bb-box'); if (!t) return null; const r = t.getBoundingClientRect(); return Math.round(r.width) + 'x' + Math.round(r.height); })`,
           );
           assert.ok(!boxes.includes(null) && new Set(boxes).size === 1, `equal tick boxes: ${JSON.stringify(boxes)}`);
           const frames = await evaluate(
-            `(() => { const c = (s) => getComputedStyle(${river}.querySelector('[data-batch-id="q1-b1"] ' + s + ' .bx-bb-tick')).borderTopColor; return [c('li[data-state="done"]'), c('li[data-state="running"]'), c('li[data-owner]'), c('li[data-state="todo"]:not([data-owner])')]; })()`,
+            `(() => { const c = (s) => getComputedStyle(${river}.querySelector('[data-batch-id="q1-b1"] ' + s + ' .bx-bb-box')).borderTopColor; return [c('li[data-state="done"]'), c('li[data-state="running"]'), c('li[data-owner]'), c('li[data-state="todo"]:not([data-owner])')]; })()`,
           );
           assert.equal(
             new Set(frames).size,
