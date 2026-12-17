@@ -24,6 +24,7 @@ import { RUNNERS, type Runner } from './queue-runs.ts';
 import { nightAfter, packNights, parseNightQueue, type NightPlan, type NightQueue } from './night-queue.ts';
 import { measuredSpeed, stepHours } from './forecast.ts';
 import { QueueGrants } from './queue-grants.ts';
+import { transaction } from './sqlite-transaction.ts';
 
 export const QUEUE_STEP_STATES = ['open', 'done', 'skipped'] as const;
 export type QueueStepState = (typeof QUEUE_STEP_STATES)[number];
@@ -233,23 +234,31 @@ export class QueueStore {
   /** F-164-T93: Pause or Stop a queue (a Stop is never softened to a Pause), or null to Resume it. */
   setControl(queue: number, control: QueueControl | null, now = new Date()): void {
     checkQueue(queue);
-    if (control === null) this.db.prepare('DELETE FROM queue_controls WHERE queue = ?').run(queue);
-    else if (!QUEUE_CONTROLS.includes(control)) throw new Error('A queue control is paused or stopped.');
-    else
+    if (control === null) return void this.db.prepare('DELETE FROM queue_controls WHERE queue = ?').run(queue);
+    if (!QUEUE_CONTROLS.includes(control)) throw new Error('A queue control is paused or stopped.');
+    transaction(this.db, () => {
+      // F-185-T34: a Pause or Stop ends the queue's grant at once; Resume asks for a new one.
+      this.grants.endStanding(queue, control === 'stopped' ? 'the queue was stopped' : 'the queue was paused', now);
       this.db
         .prepare(
           'INSERT INTO queue_controls(queue, control, since) VALUES(?, ?, ?) ON CONFLICT(queue) DO UPDATE SET ' +
             "control = excluded.control, since = excluded.since WHERE control = 'paused'",
         )
         .run(queue, control, now.toISOString());
+    });
   }
 
   /** F-164-T93: Pause all: every queue that is not already controlled is paused, queues added later included. */
   pauseAll(now = new Date()): void {
-    for (let queue = 1; queue <= MAX_QUEUES; queue++)
-      this.db
-        .prepare("INSERT OR IGNORE INTO queue_controls(queue, control, since) VALUES(?, 'paused', ?)")
-        .run(queue, now.toISOString());
+    transaction(this.db, () => {
+      for (let queue = 1; queue <= MAX_QUEUES; queue++) {
+        this.db
+          .prepare("INSERT OR IGNORE INTO queue_controls(queue, control, since) VALUES(?, 'paused', ?)")
+          .run(queue, now.toISOString());
+        // F-185-T34: Pause all ends every queue's grant.
+        this.grants.endStanding(queue, 'the queue was paused', now);
+      }
+    });
   }
 
   /** F-164-T93: Resume all: no queue is controlled; returns the queues that were. */
