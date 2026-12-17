@@ -449,6 +449,112 @@
       ]
     },
     {
+      "id": "browser-workshop-i",
+      "layer": "system",
+      "split": "regression",
+      "capabilities": [
+        "dashboard-operator",
+        "accessibility"
+      ],
+      "critical": true,
+      "expensive": true,
+      "runner": "browser-workshop-i",
+      "area": "ui-visual",
+      "requirements": [
+        "posix-process-groups",
+        "built-browser-assets"
+      ],
+      "inputs": [
+        "evals/suite.json",
+        "evals/gauntlet/system-v1.json",
+        "src/",
+        "shared/",
+        "web/",
+        "test/workshop-river-queue-lanes.browser.mjs",
+        "test/workshop-river-live.browser.mjs",
+        "test/control-theme.browser.mjs",
+        "test/adoption-effect.browser.mjs",
+        "test/sorties-panel.browser.mjs",
+        "test/work-graph.browser.mjs",
+        "test/modules.browser.mjs",
+        "test/workshop-river-phone-height.browser.mjs",
+        "test/workshop-turn-skipped.browser.mjs",
+        "test/fixtures/browser.mjs"
+      ]
+    },
+    {
+      "id": "browser-workshop-j",
+      "layer": "system",
+      "split": "regression",
+      "capabilities": [
+        "dashboard-operator",
+        "accessibility"
+      ],
+      "critical": true,
+      "expensive": true,
+      "runner": "browser-workshop-j",
+      "area": "ui-visual",
+      "requirements": [
+        "posix-process-groups",
+        "built-browser-assets"
+      ],
+      "inputs": [
+        "evals/suite.json",
+        "evals/gauntlet/system-v1.json",
+        "src/",
+        "shared/",
+        "web/",
+        "test/workshop-done-head.browser.mjs",
+        "test/workshop-notes.browser.mjs",
+        "test/workshop-move.browser.mjs",
+        "test/workshop-search.browser.mjs",
+        "test/workshop-river-budget.browser.mjs",
+        "test/timeline-calendar-width.browser.mjs",
+        "test/sortable-order.browser.mjs",
+        "test/coding-page.browser.mjs",
+        "test/mobile-viewport.browser.mjs",
+        "test/updater-status.browser.mjs",
+        "test/workshop-river-folds.browser.mjs",
+        "test/queue-pr-wait.browser.mjs",
+        "test/fixtures/browser.mjs"
+      ]
+    },
+    {
+      "id": "browser-workshop-k",
+      "layer": "system",
+      "split": "regression",
+      "capabilities": [
+        "dashboard-operator",
+        "accessibility"
+      ],
+      "critical": true,
+      "expensive": true,
+      "runner": "browser-workshop-k",
+      "area": "ui-visual",
+      "requirements": [
+        "posix-process-groups",
+        "built-browser-assets"
+      ],
+      "inputs": [
+        "evals/suite.json",
+        "evals/gauntlet/system-v1.json",
+        "src/",
+        "shared/",
+        "web/",
+        "test/workshop-summary-areas.browser.mjs",
+        "test/workshop-river-fit.browser.mjs",
+        "test/workshop-fastest-order.browser.mjs",
+        "test/workshop-keep-time.browser.mjs",
+        "test/area-edit.browser.mjs",
+        "test/needs-panel.browser.mjs",
+        "test/workshop-runner.browser.mjs",
+        "test/dashboard-shell.browser.mjs",
+        "test/owner-kind-marks.browser.mjs",
+        "test/workshop-project-chip.browser.mjs",
+        "test/fixtures/browser.mjs"
+      ]
+    },
+    {
       "id": "script-plans",
       "layer": "system",
       "split": "regression",
