@@ -1438,6 +1438,14 @@ export class Runtime implements StoreApi {
     timeZone: 'Europe/Rome',
     channelFreshSeconds: DEFAULT_CHANNEL_FRESH_SECONDS,
   };
+  /** B-446-T01: NERV's quiet hours, as stall and stuck-queue notices use them (B-435-T04). */
+  quietHours(now = new Date()): boolean {
+    return watchQuiet(
+      now,
+      this.scheduleSettings().timeZone,
+      this.home ? readConfig(this.home).watch?.quietHours : undefined,
+    );
+  }
   scheduleSettings(): ScheduleSettings {
     if (!this.home) return { ...this.memorySchedule };
     const cfg = readConfig(this.home);

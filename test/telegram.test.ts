@@ -1074,10 +1074,10 @@ test('B-446-T01: in quiet hours coding-job notices wait for one digest when they
   });
   const coding = () => tg.sent().filter((m) => /Coding job/.test(m.text));
   try {
-    store.addCodingJobNotice(jobs[0]!);
     const sortie = store.ledger.openSortie('misato', 'Night card sortie', 'trusted');
     await store.ledger.propose(sortie, { tool: 'memory.remember', args: { text: 'Night fact' }, stage: 'production' });
     await channel.start(30);
+    store.addCodingJobNotice(jobs[0]!);
     clock = new Date('2026-12-17T23:21:00Z');
     store.addCodingJobNotice(jobs[1]!);
     clock = new Date('2026-12-17T23:22:00Z');
