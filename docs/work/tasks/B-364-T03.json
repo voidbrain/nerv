@@ -4,7 +4,7 @@
   "parent": "B-364",
   "title": "The 2026-12-17 self-update ended uncertain: 'Final service state did not match the operation'",
   "goal": "The 2026-12-17 self-update ended uncertain: 'Final service state did not match the operation'",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Failing test first from the 2026-12-17 09:33-09:34 receipt (automatic update to f4bca2985, fence 494, steps and health in the lifecycle journal): find why the final service state did not match while the service was in fact up and serving, fix it so the same update ends healthy; B-364-T02's live check then passes on the next update. Evidence: the service was running (launchctl, /api 200) and every CLI action was refused until a manual release at ~11:10."
   ],
@@ -38,6 +38,10 @@
     {
       "pr": 1900,
       "note": "receipt excerpt and lead"
+    },
+    {
+      "pr": 1901,
+      "note": "queue 1 batch 30 job"
     }
   ],
   "areas": [
