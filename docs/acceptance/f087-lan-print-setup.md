@@ -21,14 +21,15 @@ Expected: the printer shows LAN Only and Developer Mode on.
 Replace `192.168.1.50` and `0300AA000000000` with the IP address and serial from step 1 (invented examples here).
 
 ```powershell
-# 2a. Slicer profile allowlist: the A1 0.4 nozzle with Generic TPU (Bambu Studio's system presets).
+# 2a. Slicer profile allowlist: the A1 0.4 nozzle with Generic TPU and the 0.20mm Standard process (Bambu Studio's system presets).
 $bbl = "C:\Program Files\Bambu Studio\resources\profiles\BBL"
 Test-Path "$bbl\machine\Bambu Lab A1 0.4 nozzle.json"
 Test-Path "$bbl\filament\Generic TPU @BBL A1.json"
+Test-Path "$bbl\process\0.20mm Standard @BBL A1.json"
 Test-Path "C:\Program Files\Bambu Studio\resources\cert\printer.cer"
 ```
 
-Expected: `True` three times. If a line says `False`, run `Get-ChildItem "$bbl\filament" -Filter "Generic TPU*"` and use the file it lists for the A1 in the next command; for a `False` on the third, run `Get-ChildItem "C:\Program Files\Bambu Studio\resources\cert"` and use the printer certificate file it lists in 2c (the preset and certificate file names are assumed from Bambu Studio's resources, not checked in this repository).
+Expected: `True` four times. If a line says `False`, run `Get-ChildItem "$bbl\filament" -Filter "Generic TPU*"` (or `Get-ChildItem "$bbl\process" -Filter "0.20mm Standard*"`) and use the file it lists for the A1 in the next command; for a `False` on the fourth, run `Get-ChildItem "C:\Program Files\Bambu Studio\resources\cert"` and use the printer certificate file it lists in 2c (the preset and certificate file names are assumed from Bambu Studio's resources, not checked in this repository). NERV runs `bambu-studio` from PATH, else `C:\Program Files\Bambu Studio\bambu-studio.exe`; Bambu Studio installed elsewhere needs `slicerBin` (its absolute path) next to `accept` in 2c.
 
 ```powershell
 # 2b. Add the "Generic TPU" entry (keeps the entries already there).
@@ -38,6 +39,7 @@ $list = @($list | Where-Object { $_.name -ne 'Generic TPU' }) + [pscustomobject]
   name = 'Generic TPU'
   machineProfile = "$bbl\machine\Bambu Lab A1 0.4 nozzle.json"
   materialProfile = "$bbl\filament\Generic TPU @BBL A1.json"
+  processProfile = "$bbl\process\0.20mm Standard @BBL A1.json"
 }
 [IO.File]::WriteAllText($f, (ConvertTo-Json -InputObject $list -Depth 5))
 
@@ -70,7 +72,7 @@ Expected: `nerv printer code` says "Saved to NERV's private key store"; `nerv ka
 node -e 'const f=require("os").homedir()+"/.nerv/config.json",fs=require("fs"),c=JSON.parse(fs.readFileSync(f,"utf8"));c.prints={...(c.prints||{}),slicer:"NERV-02"};fs.writeFileSync(f,JSON.stringify(c,null,2)+"\n")'
 
 # 3b. The Mac's own allowlist names the profile parts may use (the paths are Tabgha's; the Mac only checks the name).
-node -e 'const f=require("os").homedir()+"/.nerv/slicer-profiles.json",fs=require("fs"),l=fs.existsSync(f)?JSON.parse(fs.readFileSync(f,"utf8")):[];fs.writeFileSync(f,JSON.stringify([...l.filter(p=>p.name!=="Generic TPU"),{name:"Generic TPU",machineProfile:"Bambu Lab A1 0.4 nozzle.json",materialProfile:"Generic TPU @BBL A1.json"}],null,2)+"\n")'
+node -e 'const f=require("os").homedir()+"/.nerv/slicer-profiles.json",fs=require("fs"),l=fs.existsSync(f)?JSON.parse(fs.readFileSync(f,"utf8")):[];fs.writeFileSync(f,JSON.stringify([...l.filter(p=>p.name!=="Generic TPU"),{name:"Generic TPU",machineProfile:"Bambu Lab A1 0.4 nozzle.json",materialProfile:"Generic TPU @BBL A1.json",processProfile:"0.20mm Standard @BBL A1.json"}],null,2)+"\n")'
 
 # 3c. The part library, with the test model.
 mkdir -p ~/.nerv/prints/gps

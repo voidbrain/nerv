@@ -137,6 +137,8 @@ const canonical = (v: unknown): string =>
           .join(',')}}`
       : JSON.stringify(v);
 export const argsHash = (args: Record<string, unknown>) => createHash('sha256').update(canonical(args)).digest('hex');
+/** B-443: sorties whose request the owner typed (direct owner actions, Misato's chat requests). */
+const OWNER_TYPED_SOURCES = new Set(['owner', 'misato']);
 const iso = (now: Date, plus = 0) => new Date(now.getTime() + plus).toISOString();
 export class Ledger {
   readonly db: DatabaseSync;
@@ -284,6 +286,39 @@ export class Ledger {
     if (!s) throw new Error('No sortie with that ID.');
     return s.trust;
   }
+  /**
+   * B-443 (owner decision 2026-12-17): the trust the gate's ballot uses. A request the owner typed (an owner or Misato
+   * sortie opened trusted) whose only tainted inputs are memories Lilith recalled into it (`memory:`), or earlier turns
+   * of its conversation tainted only that way, is judged as the owner's request: the memories add context, every action
+   * still passes the gate. Everything else answers the sortie's trust, which stays tainted for cloud privacy and the
+   * provenance of what the sortie produces.
+   */
+  gateTrust(sortieId: string, depth = 0): Trust {
+    const s = this.db.prepare('SELECT source,trust FROM sorties WHERE id=?').get(sortieId) as
+      { source: string; trust: Trust } | undefined;
+    if (!s) throw new Error('No sortie with that ID.');
+    if (s.trust === 'trusted') return 'trusted';
+    if (!OWNER_TYPED_SOURCES.has(s.source) || depth > 3) return 'tainted';
+    const payloads = (kind: string) =>
+      (
+        this.db
+          .prepare('SELECT payload FROM events WHERE sortie_id=? AND kind=? ORDER BY sequence')
+          .all(sortieId, kind) as { payload: string }[]
+      ).map((e) => JSON.parse(e.payload) as { source: string; trust: Trust });
+    if (payloads('sortie.opened')[0]?.trust !== 'trusted') return 'tainted';
+    const tainted = payloads('context.intake').filter((e) => e.trust === 'tainted');
+    const recalledOnly = (source: string) => {
+      if (source.startsWith('memory:')) return true;
+      const earlier = source.startsWith('conversation:') ? source.slice('conversation:'.length) : '';
+      if (!earlier || earlier === sortieId) return false;
+      try {
+        return this.gateTrust(earlier, depth + 1) === 'trusted';
+      } catch {
+        return false;
+      }
+    };
+    return tainted.length && tainted.every((e) => recalledOnly(e.source)) ? 'trusted' : 'tainted';
+  }
   /** Every agent action passes here. A reject goes back to the planner; after maxRejects it escalates to the owner. */
   propose(sortieId: string, p: Proposal, now = new Date(), approvalUntil?: number): Proposed {
     if (
@@ -310,7 +345,7 @@ export class Ledger {
         {
           tool: p.tool,
           args: p.args,
-          trust: sortie.trust,
+          trust: this.gateTrust(sortieId),
           stage,
           cost: p.cost ?? 0,
           ...(controls ? { proactive: true } : {}),
@@ -408,7 +443,7 @@ export class Ledger {
     if (!sortie || sortie.status !== 'open') throw new Error('Sortie is not open.');
     const t = this.tools.get(tool) ?? this.external.get(tool);
     const effect = t?.effect ?? 'irreversible';
-    const pattern = patternOf(effect, sortie.trust, tool, this.policy, t?.owner === true);
+    const pattern = patternOf(effect, this.gateTrust(sortieId), tool, this.policy, t?.owner === true);
     return {
       pattern,
       effect,
