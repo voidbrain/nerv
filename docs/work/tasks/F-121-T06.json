@@ -1,0 +1,37 @@
+{
+  "version": 1,
+  "id": "F-121-T06",
+  "parent": "F-121",
+  "title": "A print request names parts in Italian and may ask for several: \"stampa un piedino sx e uno dx per Smoke\"",
+  "goal": "A print request names parts in Italian and may ask for several: \"stampa un piedino sx e uno dx per Smoke\"",
+  "status": "planned",
+  "acceptance": [
+    "Owner 2026-12-17: \"stampa un piedino sx e uno dx per Smoke\". Today src/blueprint-print.ts matches the part words literally against Blueprints' English part ids and names (piede/piedino never matches 'AOS 5 foot'), and one request prints one part. Fix: Italian part words (piede, piedino, piedini, bumper/paraurti, antenne, pinna) resolve through a Blueprints part alias list or a small fixed dictionary; a request naming several parts (and, e, plus counts: 'un ... e uno ...', 'due piedini') prepares each part as its own slice on one plate where the profile matches (or one card per part), every part named on the card; failing tests first with Italian and English cases; Gauntlet cases in nerv-planner-v1 (with F-120-T21)."
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "3 h agent",
+    "basis": "Estimated 2026-12-17 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-17",
+    "agentHours": 3
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "fpv"
+  ]
+}
