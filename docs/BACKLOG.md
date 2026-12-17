@@ -41,7 +41,7 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 <!-- recap:end -->
 
 <!-- totals:start -->
-**Remaining effort:** 813.25 h agent + 29.75 h owner across 562 open steps of 110 features and 99 other records. 178.5 h of actual effort recorded on 156 steps. Generated from the task files.
+**Remaining effort:** 814.75 h agent + 29.75 h owner across 563 open steps of 110 features and 99 other records. 178.5 h of actual effort recorded on 156 steps. Generated from the task files.
 <!-- totals:end -->
 
 ## Work items
@@ -868,7 +868,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
 |---|---|---|---|---|---|---|---|
 | 🟢 Small | <a id="b-364-t02"></a>B-364-T02 — Live check: an update on a warming-up service ends healthy, not uncertain | — | 0 h | 0.25 h | Planned | updates-and-reliability | [PR #1734](https://github.com/voidbrain/nerv/pull/1734) recorded |
-| 🟡 Medium | <a id="b-364-t03"></a>B-364-T03 — The 2026-12-17 self-update ended uncertain: 'Final service state did not match the operation' | — | 0 h | 2 h | Planned | updates-and-reliability | [PR #1897](https://github.com/voidbrain/nerv/pull/1897) record |
+| 🟡 Medium | <a id="b-364-t03"></a>B-364-T03 — The 2026-12-17 self-update ended uncertain: 'Final service state did not match the operation' | — | 0 h | 2 h | Planned | updates-and-reliability | [PR #1897](https://github.com/voidbrain/nerv/pull/1897) record; [PR #1900](https://github.com/voidbrain/nerv/pull/1900) receipt excerpt and lead |
 | 🟡 Medium | **Total** | — | 0 h (0 of 3 steps recorded) | 2.25 h | 1 of 3 completed | | |
 
 <details><summary>Done steps (1)</summary>
@@ -886,7 +886,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | Steps: B-364-T01: [PR #1576](https://github.com/voidbrain/nerv/pull/1576) recorded; [PR #1593](https://github.com/voidbrain/nerv/pull/1593) fix; [PR #1679](https://github.com/voidbrain/nerv/pull/1679) closing sweep · B-364-T02: [PR #1734](https://github.com/voidbrain/nerv/pull/1734) recorded · B-364-T03: [PR #1897](https://github.com/voidbrain/nerv/pull/1897) record. — |
+| PR / evidence | Steps: B-364-T01: [PR #1576](https://github.com/voidbrain/nerv/pull/1576) recorded; [PR #1593](https://github.com/voidbrain/nerv/pull/1593) fix; [PR #1679](https://github.com/voidbrain/nerv/pull/1679) closing sweep · B-364-T02: [PR #1734](https://github.com/voidbrain/nerv/pull/1734) recorded · B-364-T03: [PR #1897](https://github.com/voidbrain/nerv/pull/1897) record; [PR #1900](https://github.com/voidbrain/nerv/pull/1900) receipt excerpt and lead. — |
 | Components | — |
 | Decisions | — |
 | Opened | 2026-12-13 |
@@ -1673,9 +1673,9 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
 |---|---|---|---|---|---|:---:|:---:|:---:|
-| 🔴 Open | 🔺 P1 | 🟣 Very large | 10 h | — | — | 🤖 | — | — |
+| 🔴 Open | 🔺 P1 | 🟣 Very large | 11.5 h | — | — | 🤖 | — | — |
 
-💻 **→** Next: B-441-T01 — The idle stall notice names each queue's cause, served by GET /api/queues/health (Planned).
+💻 **→** Next: B-441-T01 — The idle stall notice names each queue's cause, served by GET /api/queues/health (backend only) (Planned).
 
 | | |
 |---|---|
@@ -1685,14 +1685,15 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 **Steps**
 
-| Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
-|---|---|---|---|---|---|---|---|
-| 🟡 Medium | <a id="b-441-t01"></a>B-441-T01 — The idle stall notice names each queue's cause, served by GET /api/queues/health | — | 0 h | 2.5 h | Planned | updates-and-reliability | [PR #1897](https://github.com/voidbrain/nerv/pull/1897) record |
-| 🟡 Medium | <a id="b-441-t02"></a>B-441-T02 — The stall notice says when the queue moves again, and the owner hears it at once in the day | — | 0 h | 1.5 h | Planned | updates-and-reliability | — |
-| 🟡 Medium | <a id="b-441-t03"></a>B-441-T03 — Fix by itself what NERV can fix, each fix logged | — | 0 h | 3 h | Planned | updates-and-reliability | — |
-| 🟡 Medium | <a id="b-441-t04"></a>B-441-T04 — Pause the queues whose work waits on something else, and resume them when it clears | — | 0 h | 2 h | Planned | updates-and-reliability | — |
-| 🟢 Small | <a id="b-441-t05"></a>B-441-T05 — Owner check: a day of queues with no idle spell left untold | — | 0 h | 1 h | Planned | updates-and-reliability | — |
-| 🟣 Very large | **Total** | — | 0 h (0 of 5 steps recorded) | 10 h | 0 of 5 completed | | |
+| Effort | Step | Estimate | Actual | Remaining | Status | Depends on | Unlocks | Areas | PRs |
+|---|---|---|---|---|---|---|---|---|---|
+| 🟡 Medium | <a id="b-441-t01"></a>B-441-T01 — The idle stall notice names each queue's cause, served by GET /api/queues/health (backend only) | — | 0 h | 2.5 h | Planned | — | [B-441-T06](#b-441-t06) | updates-and-reliability | [PR #1897](https://github.com/voidbrain/nerv/pull/1897) record; [PR #1900](https://github.com/voidbrain/nerv/pull/1900) split; River view to T06 |
+| 🟡 Medium | <a id="b-441-t02"></a>B-441-T02 — The stall notice says when the queue moves again, and the owner hears it at once in the day | — | 0 h | 1.5 h | Planned | — | — | updates-and-reliability | — |
+| 🟡 Medium | <a id="b-441-t03"></a>B-441-T03 — Fix by itself what NERV can fix, each fix logged | — | 0 h | 3 h | Planned | — | — | updates-and-reliability | — |
+| 🟡 Medium | <a id="b-441-t04"></a>B-441-T04 — Pause the queues whose work waits on something else, and resume them when it clears | — | 0 h | 2 h | Planned | — | — | updates-and-reliability | — |
+| 🟢 Small | <a id="b-441-t05"></a>B-441-T05 — Owner check: a day of queues with no idle spell left untold | — | 0 h | 1 h | Planned | — | — | updates-and-reliability | — |
+| 🟡 Medium | <a id="b-441-t06"></a>B-441-T06 — The River shows each queue's health from GET /api/queues/health | — | 0 h | 1.5 h | Planned | [B-441-T01](#b-441-t01) | — | workshop-and-planning | [PR #1900](https://github.com/voidbrain/nerv/pull/1900) recorded |
+| 🟣 Very large | **Total** | — | 0 h (0 of 6 steps recorded) | 11.5 h | 0 of 6 completed | | | | |
 
 <details>
 <summary>Next action, estimates and evidence</summary>
@@ -1701,7 +1702,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | Steps: B-441-T01: [PR #1897](https://github.com/voidbrain/nerv/pull/1897) record. — |
+| PR / evidence | Steps: B-441-T01: [PR #1897](https://github.com/voidbrain/nerv/pull/1897) record; [PR #1900](https://github.com/voidbrain/nerv/pull/1900) split; River view to T06 · B-441-T06: [PR #1900](https://github.com/voidbrain/nerv/pull/1900) recorded. — |
 | Components | — |
 | Decisions | — |
 | Opened | 2026-12-17 |
