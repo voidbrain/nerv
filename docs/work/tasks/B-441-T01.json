@@ -42,8 +42,5 @@
   ],
   "areas": [
     "updates-and-reliability"
-  ],
-  "notes": [
-    "2026-12-17: split on the queue 1 batch 29 job's advice (too big for one job; the River part needs a screenshot beside the mock, no browser in a job): the River view moved to B-441-T06."
   ]
 }
