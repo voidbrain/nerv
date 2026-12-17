@@ -317,7 +317,7 @@ export class QueueSupervisor {
     this.resumed.clear();
     let nodes: readonly WorkGraphNode[] | null | undefined;
     const graph = async () => (nodes === undefined ? (nodes = await this.deps.nodes().catch(() => null)) : nodes);
-    this.sayStuck(now);
+    await this.sayStuck(now, settings, graph);
     const queues = new Set([...this.store.batches().keys(), ...Array.from({ length: count }, (_, i) => i + 1)]);
     const out: QueueStatus[] = [];
     const healths = new Map<QueueStatus, Health>();
@@ -423,13 +423,28 @@ export class QueueSupervisor {
 
   /**
    * B-435-T04: a queue whose freeze found nothing to run gets one information card (an inbox notice, no approval)
-   * saying why, once per stuck spell (the store keeps the same reasons as one); held while NERV is quiet.
+   * saying why, once per stuck spell (the store keeps the same causes as one); held while NERV is quiet. Review of
+   * #1884: when it is said, a queue paused, stopped, a night queue or above the count drops it unsaid, and its reasons
+   * are read again, so a card held overnight says only what still holds, or nothing when the queue could move.
    */
-  private sayStuck(now: Date): void {
+  private async sayStuck(
+    now: Date,
+    settings: { runs?: readonly QueueRun[]; queues?: number },
+    graph: () => Promise<readonly WorkGraphNode[] | null>,
+  ): Promise<void> {
     if (!this.deps.notify || this.deps.quiet?.(now)) return;
-    for (const s of this.store.unsaidStuck()) {
-      this.deps.notify(this.stuckCard(s.queue, s.reasons));
-      this.store.markStuckSaid(s.queue, now);
+    for (const { queue } of this.store.unsaidStuck()) {
+      if (this.store.control(queue) || this.store.night(queue) || queue > (settings.queues ?? 0)) {
+        this.store.dropStuck(queue);
+        continue;
+      }
+      const nodes = await graph();
+      if (!nodes) return;
+      const named = runRows(settings, now.getTime())[0]!.agents.find((a) => a.queue === queue)?.run?.steps ?? [];
+      const reasons = this.store.stuckNow(queue, nodes, now, named);
+      if (!reasons) continue;
+      this.deps.notify(this.stuckCard(queue, reasons));
+      this.store.markStuckSaid(queue, now);
     }
   }
 

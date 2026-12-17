@@ -11,6 +11,7 @@ import {
   type BatchBudget,
   awaitsVerification,
   waitsOnPrerequisite,
+  openPrerequisites,
   stepAgentHours,
   freezeBatch,
   namedSteps,
@@ -206,7 +207,8 @@ export class QueueStore {
         'CREATE TABLE IF NOT EXISTS queue_controls(queue INTEGER PRIMARY KEY, ' +
         "control TEXT NOT NULL CHECK(control IN ('paused','stopped')), since TEXT NOT NULL);" +
         // B-435-T04: a queue whose last freeze found nothing to run, with why; `said` once its card went out.
-        'CREATE TABLE IF NOT EXISTS queue_stuck(queue INTEGER PRIMARY KEY, reasons TEXT NOT NULL, since TEXT NOT NULL, ' +
+        'CREATE TABLE IF NOT EXISTS queue_stuck(queue INTEGER PRIMARY KEY, reasons TEXT NOT NULL, causes TEXT NOT NULL, ' +
+        'since TEXT NOT NULL, ' +
         'said TEXT)',
     );
     this.grants = new QueueGrants(db);
@@ -558,7 +560,7 @@ export class QueueStore {
       const undraft = this.db.prepare('DELETE FROM queue_drafts WHERE step = ?');
       steps.forEach((step) => undraft.run(step));
       // B-435-T04: a frozen batch ends the queue's stuck spell; a later one is said again.
-      this.db.prepare('DELETE FROM queue_stuck WHERE queue = ?').run(queue);
+      this.dropStuck(queue);
       this.ensureClosing(queue, batch);
       this.db.exec('COMMIT');
     } catch (e) {
@@ -601,6 +603,32 @@ export class QueueStore {
     if (last?.steps.some((s) => s.state === 'open'))
       return { frozen: false, batch: last, note: `batch ${last.batch} is open: nothing to freeze.` };
     this.refuseUnclosed(queue, last);
+    const { steps, carry, notes, reasons } = this.plan(queue, last, nodes, now, unreleased, named);
+    const said = notes.length ? ` ${notes.join('; ')}.` : '';
+    if (!steps.length) {
+      this.stuck(queue, reasons(), now);
+      return { frozen: false, batch: last, note: `no step can start now: nothing frozen.${said}` };
+    }
+    const batch = this.freeze(queue, steps, now);
+    return {
+      frozen: true,
+      batch,
+      note: `batch ${batch.batch} frozen: ${steps.length} steps${carry.length ? `, ${carry.length} carried from batch ${last!.batch}` : ''}.${said}`,
+    };
+  }
+
+  /**
+   * The steps the queue's next freeze takes (named, carried, then fresh), the notes on what it left out, and (B-435-T04)
+   * why, when it takes none. Reads only.
+   */
+  private plan(
+    queue: number,
+    last: QueueBatch | null,
+    nodes: readonly WorkGraphNode[],
+    now: Date,
+    unreleased: ReadonlyMap<string, string>,
+    named: readonly string[],
+  ): { steps: string[]; carry: string[]; notes: string[]; reasons: () => StuckReason[] } {
     const taken = new Set<string>();
     // B-435-T04: why each held step is held, for the stuck card.
     const held = new Map<string, StuckReason>();
@@ -700,38 +728,81 @@ export class QueueStore {
     for (const n of open)
       if (n.kind === 'step' && agentCanStart(n) && !taken.has(n.id) && waitsRelease(n))
         notes.push(`${n.id} not ready: ${unreleased.get(waitsRelease(n)!)}`);
-    const steps = [...lead, ...fresh];
-    const said = notes.length ? ` ${notes.join('; ')}.` : '';
-    if (!steps.length) {
-      this.stuck(queue, stuckReasons(open, held, waitsRelease), now);
-      return { frozen: false, batch: last, note: `no step can start now: nothing frozen.${said}` };
-    }
-    const batch = this.freeze(queue, steps, now);
-    return {
-      frozen: true,
-      batch,
-      note: `batch ${batch.batch} frozen: ${steps.length} steps${carry.length ? `, ${carry.length} carried from batch ${last!.batch}` : ''}.${said}`,
-    };
+    return { steps: [...lead, ...fresh], carry, notes, reasons: () => stuckReasons(open, held, waitsRelease) };
   }
 
   /**
-   * B-435-T04: keeps why the queue's freeze found nothing to run. The same reasons again change nothing, so their card
-   * is said once per stuck spell; changed reasons replace them, to be said anew.
+   * B-435-T04: keeps why the queue's freeze found nothing to run. Review of #1884: only the causes count, as a set
+   * (stuckCauses): reasons whose causes were all kept already update the row silently (a reorder, one more step on
+   * the same prerequisite, a cause that cleared), so a card is never repeated; a cause not kept yet replaces the row,
+   * to be said anew.
    */
   private stuck(queue: number, reasons: StuckReason[], now: Date): void {
-    const text = JSON.stringify(reasons);
+    const causes = stuckCauses(reasons);
+    const row = this.db.prepare('SELECT causes FROM queue_stuck WHERE queue = ?').get(queue) as
+      { causes: string } | undefined;
+    const kept = new Set(row ? (JSON.parse(row.causes) as string[]) : []);
+    if (row && causes.every((c) => kept.has(c)))
+      this.db
+        .prepare('UPDATE queue_stuck SET reasons = ?, causes = ? WHERE queue = ?')
+        .run(JSON.stringify(reasons), JSON.stringify(causes), queue);
+    else
+      this.db
+        .prepare('INSERT OR REPLACE INTO queue_stuck(queue, reasons, causes, since, said) VALUES(?, ?, ?, ?, NULL)')
+        .run(queue, JSON.stringify(reasons), JSON.stringify(causes), now.toISOString());
+  }
+
+  /**
+   * B-435-T04 (review of #1884): the queue's kept stuck reasons as they stand now, so a card held through quiet hours
+   * is true when said: null, and the row dropped, when the queue moved on, is a night queue, has an unclosed batch, or
+   * its next freeze would take a step now; else the reasons now, kept silently. An unreleased prerequisite cannot be
+   * read here: one kept still holds.
+   */
+  stuckNow(
+    queue: number,
+    nodes: readonly WorkGraphNode[],
+    now: Date,
+    named: readonly string[] = [],
+  ): StuckReason[] | null {
     const row = this.db.prepare('SELECT reasons FROM queue_stuck WHERE queue = ?').get(queue) as
       { reasons: string } | undefined;
-    if (row?.reasons === text) return;
+    if (!row) return null;
+    const drop = () => {
+      this.dropStuck(queue);
+      return null;
+    };
+    const last = this.current(queue);
+    if (this.night(queue) || last?.steps.some((s) => s.state === 'open')) return drop();
+    try {
+      this.refuseUnclosed(queue, last);
+    } catch {
+      return drop();
+    }
+    const unreleased = new Map(
+      (JSON.parse(row.reasons) as StuckReason[]).flatMap((r) =>
+        r.kind === 'release' ? [[r.on, `${r.on} unreleased`] as const] : [],
+      ),
+    );
+    const plan = this.plan(queue, last, nodes, now, unreleased, named);
+    if (plan.steps.length) return drop();
+    const reasons = plan.reasons();
     this.db
-      .prepare('INSERT OR REPLACE INTO queue_stuck(queue, reasons, since, said) VALUES(?, ?, ?, NULL)')
-      .run(queue, text, now.toISOString());
+      .prepare('UPDATE queue_stuck SET reasons = ?, causes = ? WHERE queue = ?')
+      .run(JSON.stringify(reasons), JSON.stringify(stuckCauses(reasons)), queue);
+    return reasons;
+  }
+
+  /** B-435-T04: forgets the queue's stuck spell, said or not. */
+  dropStuck(queue: number): void {
+    this.db.prepare('DELETE FROM queue_stuck WHERE queue = ?').run(queue);
   }
 
   /** B-435-T04: the stuck queues whose card has not gone out yet, by number. */
   unsaidStuck(): QueueStuck[] {
     return (
-      this.db.prepare('SELECT * FROM queue_stuck WHERE said IS NULL ORDER BY queue').all() as {
+      this.db
+        .prepare('SELECT queue, reasons, since, said FROM queue_stuck WHERE said IS NULL ORDER BY queue')
+        .all() as {
         queue: number;
         reasons: string;
         since: string;
@@ -948,8 +1019,9 @@ export function queueBatchText(
 
 /**
  * B-435-T04: why nothing was frozen, for each step an agent could start but for NERV's own rules (held, in a PR, a
- * prerequisite still open, an unreleased one), in Workshop order; with none, the steps that wait on an open
- * prerequisite; with none of those either, `none`. At most STUCK_REASONS.
+ * prerequisite still open, an unreleased one), in Workshop order; with none, the steps that only wait on one open
+ * prerequisite (locked, no block on their chain, not the owner's: review of #1884, so "it can start once that step is
+ * done" holds); with none of those either, `none`. At most STUCK_REASONS.
  */
 function stuckReasons(
   nodes: readonly WorkGraphNode[],
@@ -957,18 +1029,13 @@ function stuckReasons(
   waitsRelease: (n: WorkGraphNode) => string | undefined,
 ): StuckReason[] {
   const byId = new Map(nodes.map((n) => [n.id, n]));
-  const openPrerequisite = (n: WorkGraphNode) =>
-    n.dependsOn.find((d) => {
-      const p = byId.get(d);
-      return !!p && p.state !== 'done' && p.status !== 'implemented';
-    });
   const order = (a: WorkGraphNode, b: WorkGraphNode) =>
     (a.placement ?? Infinity) - (b.placement ?? Infinity) || a.id.localeCompare(b.id);
   const steps = nodes.filter((n) => n.kind === 'step' && n.state !== 'done').sort(order);
   const why = (n: WorkGraphNode): StuckReason | undefined => {
     const h = held.get(n.id);
     if (h) return h;
-    const on = openPrerequisite(n);
+    const on = waitsOnPrerequisite(n, byId);
     if (on) return { kind: 'prerequisite', step: n.id, on };
     const release = waitsRelease(n);
     return release ? { kind: 'release', step: n.id, on: release } : undefined;
@@ -976,10 +1043,27 @@ function stuckReasons(
   let reasons = steps.filter(agentCanStart).flatMap((n) => why(n) ?? []);
   if (!reasons.length)
     reasons = steps
-      .filter((n) => !isOwnersStep(n))
+      .filter((n) => n.state === 'locked' && n.block === null && !isOwnersStep(n))
       .flatMap((n) => {
-        const on = openPrerequisite(n);
-        return on ? [{ kind: 'prerequisite' as const, step: n.id, on }] : [];
+        const on = openPrerequisites(n, byId);
+        return on.length === 1 ? [{ kind: 'prerequisite' as const, step: n.id, on: on[0]! }] : [];
       });
   return reasons.length ? reasons.slice(0, STUCK_REASONS) : [{ kind: 'none' }];
+}
+
+/** B-435-T04 (review of #1884): the causes of stuck reasons, a sorted set: steps and their order do not count. */
+function stuckCauses(reasons: readonly StuckReason[]): string[] {
+  const key = (r: StuckReason) =>
+    r.kind === 'prerequisite'
+      ? `prerequisite:${r.on}`
+      : r.kind === 'queue'
+        ? `queue:${r.queue}`
+        : r.kind === 'pr'
+          ? `pr:${r.pr}`
+          : r.kind === 'release'
+            ? `release:${r.on}`
+            : r.kind === 'skipped'
+              ? `skipped:${r.step}`
+              : r.kind;
+  return [...new Set(reasons.map(key))].sort();
 }
