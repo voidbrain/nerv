@@ -4,7 +4,7 @@
   "parent": "F-181",
   "title": "NERV adopts Bricks 0.36.0",
   "goal": "NERV's web app runs on @voidbrain/bricks 0.36.0 and gets the 0.35.0 and 0.36.0 changes.",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "package.json asks for ^0.36.0 and package-lock.json resolves 0.36.0",
     "build, typecheck, web unit tests and check:fast pass; the PR lists the changelog items NERV gets and any visual change to look at"
@@ -31,7 +31,9 @@
     "agentHours": 1.5
   },
   "category": "code",
-  "prs": [],
+  "prs": [
+    1916
+  ],
   "areas": [
     "workshop-and-planning"
   ]
