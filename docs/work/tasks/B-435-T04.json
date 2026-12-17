@@ -4,7 +4,7 @@
   "parent": "B-435",
   "title": "A stuck queue sends the owner an information card saying why",
   "goal": "A stuck queue sends the owner an information card saying why",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "A failing test first: when a queue's freeze finds no step that can run, the supervisor delivers one information card (no approval, no start) naming the queue and each reason in plain words (waits on a prerequisite, held by another queue, in an open PR), once per stuck spell, not every pass; en and it"
   ],
@@ -34,6 +34,10 @@
     {
       "pr": 1872,
       "note": "recorded"
+    },
+    {
+      "pr": 1884,
+      "note": "the stuck card"
     }
   ],
   "areas": [

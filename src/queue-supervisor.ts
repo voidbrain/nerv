@@ -28,7 +28,7 @@ import {
   type StartStepParams,
   type StartStepReply,
 } from './queue-start.ts';
-import { QueueStore, type QueueBatch, type QueueControl } from './queue-store.ts';
+import { QueueStore, type QueueBatch, type QueueControl, type StuckReason } from './queue-store.ts';
 import { nextInQueue, type OpenPrCount, type PrWait, type QueueWait, type RunningJob } from './queues.ts';
 import type { AllowanceSnapshot } from './usage-allowance.ts';
 export type { StartStepReply } from './queue-start.ts';
@@ -66,6 +66,11 @@ export interface QueueSupervisorDeps {
   prLimit?: number;
   /** F-221-T01: one inbox message when a queue gets Stuck (absent: none is sent). */
   notify?(message: string): void;
+  /**
+   * B-435-T04: NERV's quiet hours (the watch's `quietHours`, as stall notices use them): a stuck queue's card is held,
+   * not dropped, and said at the first pass after they end if the queue is still stuck (absent: never quiet).
+   */
+  quiet?(now: Date): boolean;
   /** F-221-T01: the providers' allowance snapshots (F-170-T06), for when a usage limit resets (absent: unknown). */
   allowances?(): readonly AllowanceSnapshot[];
   now?(): Date;
@@ -129,6 +134,25 @@ const WORDS = {
     paused: 'paused: Resume takes its next ready step',
     pausing: 'pauses after this step',
     stopped: 'stopped: Resume starts its step again',
+    stuckHead: (letter: string) =>
+      `Queue ${letter} cannot start anything: no step can run now, so no batch was frozen. Why, and what would unstick it:`,
+    and: 'and',
+    waitsOnPrerequisite: (steps: string, on: string, many: boolean) =>
+      many
+        ? `${steps} wait on ${on}: they can start once that step is done or merged.`
+        : `${steps} waits on ${on}: it can start once that step is done or merged.`,
+    heldByQueue: (steps: string, letter: string, many: boolean) =>
+      many
+        ? `${steps} are in queue ${letter}'s batch: they are free once queue ${letter} is done with them or stops.`
+        : `${steps} is in queue ${letter}'s batch: it is free once queue ${letter} is done with it or stops.`,
+    inPr: (step: string, pr: number) => `${step} is already in PR #${pr}: merging or closing that PR moves it on.`,
+    night: (step: string) => `${step} is drafted for a night queue: confirm or clear the night's drafts.`,
+    release: (step: string, on: string) =>
+      `${step} waits for a release with ${on}: it can start once that release is published.`,
+    skippedTwice: (step: string, note: string) =>
+      `${step} was skipped twice${note ? ` (${note})` : ''}: fix that, then name it on the queue's run.`,
+    noneReady:
+      'No step in the work graph is ready for an agent: marking one ready, or finishing what the steps wait on, gives the queue work.',
   },
   it: {
     noBatch: 'nessun lotto congelato',
@@ -163,6 +187,25 @@ const WORDS = {
     paused: 'in pausa: Riprendi avvia il prossimo passo pronto',
     pausing: 'va in pausa dopo questo passo',
     stopped: 'fermata: Riprendi riavvia il suo passo',
+    stuckHead: (letter: string) =>
+      `La coda ${letter} non può avviare nulla: nessun passo può partire ora, quindi nessun lotto è stato congelato. Perché, e cosa la sbloccherebbe:`,
+    and: 'e',
+    waitsOnPrerequisite: (steps: string, on: string, many: boolean) =>
+      many
+        ? `${steps} aspettano ${on}: possono partire quando quel passo è finito o unito.`
+        : `${steps} aspetta ${on}: può partire quando quel passo è finito o unito.`,
+    heldByQueue: (steps: string, letter: string, many: boolean) =>
+      many
+        ? `${steps} sono nel lotto della coda ${letter}: si liberano quando la coda ${letter} li ha finiti o si ferma.`
+        : `${steps} è nel lotto della coda ${letter}: si libera quando la coda ${letter} lo ha finito o si ferma.`,
+    inPr: (step: string, pr: number) => `${step} è già nella PR #${pr}: unire o chiudere quella PR lo sblocca.`,
+    night: (step: string) => `${step} è in bozza per una coda notturna: conferma o svuota le bozze della notte.`,
+    release: (step: string, on: string) =>
+      `${step} aspetta un rilascio con ${on}: può partire quando quel rilascio è pubblicato.`,
+    skippedTwice: (step: string, note: string) =>
+      `${step} è stato saltato due volte${note ? ` (${note})` : ''}: risolvi il motivo, poi indicalo nella corsa della coda.`,
+    noneReady:
+      'Nessun passo del grafo di lavoro è pronto per un agente: segnarne uno pronto, o finire ciò che i passi aspettano, dà lavoro alla coda.',
   },
 } as const;
 
@@ -274,6 +317,7 @@ export class QueueSupervisor {
     this.resumed.clear();
     let nodes: readonly WorkGraphNode[] | null | undefined;
     const graph = async () => (nodes === undefined ? (nodes = await this.deps.nodes().catch(() => null)) : nodes);
+    await this.sayStuck(now, settings, graph);
     const queues = new Set([...this.store.batches().keys(), ...Array.from({ length: count }, (_, i) => i + 1)]);
     const out: QueueStatus[] = [];
     const healths = new Map<QueueStatus, Health>();
@@ -375,6 +419,60 @@ export class QueueSupervisor {
     }
     if (g.state === 'ended') return void (st.wait = this.words.done(b.batch));
     return this.advance(queue, b, g, ctx);
+  }
+
+  /**
+   * B-435-T04: a queue whose freeze found nothing to run gets one information card (an inbox notice, no approval)
+   * saying why, once per stuck spell (the store keeps the same causes as one); held while NERV is quiet. Review of
+   * #1884: when it is said, a queue paused, stopped, a night queue or above the count drops it unsaid, and its reasons
+   * are read again, so a card held overnight says only what still holds, or nothing when the queue could move.
+   */
+  private async sayStuck(
+    now: Date,
+    settings: { runs?: readonly QueueRun[]; queues?: number },
+    graph: () => Promise<readonly WorkGraphNode[] | null>,
+  ): Promise<void> {
+    if (!this.deps.notify || this.deps.quiet?.(now)) return;
+    for (const { queue } of this.store.unsaidStuck()) {
+      if (this.store.control(queue) || this.store.night(queue) || queue > (settings.queues ?? 0)) {
+        this.store.dropStuck(queue);
+        continue;
+      }
+      const nodes = await graph();
+      if (!nodes) return;
+      const named = runRows(settings, now.getTime())[0]!.agents.find((a) => a.queue === queue)?.run?.steps ?? [];
+      const reasons = this.store.stuckNow(queue, nodes, now, named);
+      if (!reasons) continue;
+      this.deps.notify(this.stuckCard(queue, reasons));
+      this.store.markStuckSaid(queue, now);
+    }
+  }
+
+  /** B-435-T04: the stuck card's words: the queue, then each reason with what would unstick it, grouped by cause. */
+  private stuckCard(queue: number, reasons: readonly StuckReason[]): string {
+    const w = this.words;
+    const list = (steps: string[]) =>
+      steps.length > 1 ? `${steps.slice(0, -1).join(', ')} ${w.and} ${steps.at(-1)}` : steps[0]!;
+    const groups = new Map<string, string[]>();
+    const lines: (() => string)[] = [];
+    const group = (key: string, step: string, line: (steps: string[]) => string) => {
+      const g = groups.get(key);
+      if (g) return void g.push(step);
+      const steps = [step];
+      groups.set(key, steps);
+      lines.push(() => line(steps));
+    };
+    for (const r of reasons)
+      if (r.kind === 'prerequisite')
+        group(`on:${r.on}`, r.step, (s) => w.waitsOnPrerequisite(list(s), r.on, s.length > 1));
+      else if (r.kind === 'queue')
+        group(`queue:${r.queue}`, r.step, (s) => w.heldByQueue(list(s), queueLetter(r.queue), s.length > 1));
+      else if (r.kind === 'pr') lines.push(() => w.inPr(r.step, r.pr));
+      else if (r.kind === 'night') lines.push(() => w.night(r.step));
+      else if (r.kind === 'release') lines.push(() => w.release(r.step, r.on));
+      else if (r.kind === 'skipped') lines.push(() => w.skippedTwice(r.step, r.note));
+      else lines.push(() => w.noneReady);
+    return [w.stuckHead(queueLetter(queue)), ...lines.map((l) => `- ${l()}`)].join('\n');
   }
 
   /**
