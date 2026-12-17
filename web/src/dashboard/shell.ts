@@ -12,6 +12,7 @@ import { Session } from '../session.ts';
 import { SignIn } from '../sign-in.ts';
 import { ThemeService } from '../theme.ts';
 import { WorkshopStatus } from '../workshop-status.ts';
+import { feedLabel } from '../../../src/feed-label.ts';
 import { UsageRings } from '../usage-rings.ts';
 import { RunningAgents } from '../running-agents.ts';
 import { BxSpinner, BxStat, BxToolbarOverflow } from '@voidbrain/bricks/components';
@@ -604,18 +605,12 @@ export class DashboardShell {
     ];
   });
   protected readonly feedLabel = computed(() => {
-    const t = this.t();
-    if (!this.session.token()) return t.notSignedIn;
-    const mode = this.feed.mode();
-    const how =
-      mode === 'stream'
-        ? t.feedLive
-        : mode === 'poll'
-          ? t.feedPolling
-          : mode === 'paused'
-            ? t.feedPaused
-            : t.feedConnecting;
-    return `${this.feed.problem() ? t.feedOffline : t.feedConnected} · ${how}`;
+    return feedLabel(this.t(), {
+      signedIn: !!this.session.token(),
+      mode: this.feed.mode(),
+      problem: !!this.feed.problem(),
+      stale: !!this.status.stale(),
+    });
   });
   /** 403 and 5xx show the server's own message; an unreachable service says so. */
   protected readonly problemText = computed(() => {

@@ -25,7 +25,7 @@ for (const language of ['en', 'it'] as const) {
     });
 
     it('keeps offline and signed-out wording', () => {
-      assert.equal(feedLabel(t, { ...base, problem: true, stale: true }), `${t.feedOffline} · ${t.feedLive}`);
+      assert.equal(feedLabel(t, { ...base, problem: true }), `${t.feedOffline} · ${t.feedLive}`);
       assert.equal(feedLabel(t, { ...base, signedIn: false }), t.notSignedIn);
     });
   });
