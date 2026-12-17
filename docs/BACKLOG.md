@@ -1463,7 +1463,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 |---|---|---|---|---|---|:---:|:---:|:---:|
 | 🔴 Open | 🔺 P1 | 🟣 Very large | 8.5 h | — | — | 🤖 | — | — |
 
-💻 **→** Next: F-238-T01 — Data: each queue step's PR state from GitHub (draft, open, checks done/total, review, conflict, in train #N, merged) (Planned).
+💻 **→** Next: F-238-T01 — Data: each queue step's PR state from GitHub (draft, open, checks done/total, review, conflict, in train #N, merged) (Implemented; verification pending).
 
 | | |
 |---|---|
@@ -1475,7 +1475,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
 |---|---|---|---|---|---|---|---|
-| 🟡 Medium | <a id="f-238-t01"></a>F-238-T01 — Data: each queue step's PR state from GitHub (draft, open, checks done/total, review, conflict, in train #N, merged) | — | 0 h | 2 h | Planned | workshop-and-planning | [PR #1871](https://github.com/voidbrain/nerv/pull/1871) recorded |
+| 🟡 Medium | <a id="f-238-t01"></a>F-238-T01 — Data: each queue step's PR state from GitHub (draft, open, checks done/total, review, conflict, in train #N, merged) | — | 0 h | 2 h | Implemented; verification pending | workshop-and-planning | [PR #1871](https://github.com/voidbrain/nerv/pull/1871) recorded; [PR #1877](https://github.com/voidbrain/nerv/pull/1877) implementation |
 | 🟡 Medium | <a id="f-238-t02"></a>F-238-T02 — Batch card: steps and landing on two lines, a waiting mark with its reason | — | 0 h | 2 h | Planned | workshop-and-planning | [PR #1871](https://github.com/voidbrain/nerv/pull/1871) recorded |
 | 🟡 Medium | <a id="f-238-t03"></a>F-238-T03 — A tick shows its step and PR on hover and opens the step on click | — | 0 h | 1.5 h | Planned | workshop-and-planning | [PR #1871](https://github.com/voidbrain/nerv/pull/1871) recorded |
 | 🟡 Medium | <a id="f-238-t04"></a>F-238-T04 — Landing panel: per repository, open PRs, checks, landers running, and what is stuck and why | — | 0 h | 3 h | Planned | workshop-and-planning | [PR #1871](https://github.com/voidbrain/nerv/pull/1871) recorded |
@@ -1488,7 +1488,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | Steps: F-238-T01: [PR #1871](https://github.com/voidbrain/nerv/pull/1871) recorded · F-238-T02: [PR #1871](https://github.com/voidbrain/nerv/pull/1871) recorded · F-238-T03: [PR #1871](https://github.com/voidbrain/nerv/pull/1871) recorded · F-238-T04: [PR #1871](https://github.com/voidbrain/nerv/pull/1871) recorded. — |
+| PR / evidence | Steps: F-238-T01: [PR #1871](https://github.com/voidbrain/nerv/pull/1871) recorded; [PR #1877](https://github.com/voidbrain/nerv/pull/1877) implementation · F-238-T02: [PR #1871](https://github.com/voidbrain/nerv/pull/1871) recorded · F-238-T03: [PR #1871](https://github.com/voidbrain/nerv/pull/1871) recorded · F-238-T04: [PR #1871](https://github.com/voidbrain/nerv/pull/1871) recorded. — |
 | Components | — |
 | Decisions | — |
 | Opened | 2026-12-16 |
