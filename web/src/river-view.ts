@@ -41,8 +41,12 @@ import {
   riverTimes,
   shownSteps,
   laneStatus,
+  laneRuns,
+  servedLanes,
+  waitReason,
   tickState,
   type CarryBatch,
+  type ClosedLane,
   type KeptStep,
   type PastBatchInput,
   type RiverStepTime,
@@ -660,6 +664,8 @@ export class RiverView {
   private readonly pastKept = signal<readonly PastBatchInput[]>([]);
   /** B-435-T02: each queue's latest store batch once its sweep closed it: drawn in the past, never on its lane. */
   private readonly closedKept = signal<readonly PastBatchInput[]>([]);
+  /** B-435-T02: each queue's closed latest store batch, as the river plans from it. */
+  private readonly closedLanes = signal<ReadonlyMap<number, ClosedLane>>(new Map());
   /** B-435-T02: each queue's latest store batch number, open or closed. */
   private readonly numbers = signal<ReadonlyMap<number, number>>(new Map());
   /** B-330: each store batch's frozen time (ms), by queue. */
@@ -812,17 +818,17 @@ export class RiverView {
                 steps: (KeptStep & { brief?: string; pr: number | null })[];
                 agent?: QueueAgent | null;
                 closing?: { sweep: string; updated: string | null } | null;
+                carried?: { step: string; from: number }[];
               }[];
             }
           ).batches ?? [];
+        const past = (r as { past?: PastBatchInput[] }).past ?? [];
         // B-435-T02: each queue's batch number; a batch its sweep closed leaves its lane for the past.
-        this.numbers.set(new Map(served.map((b) => [b.queue, b.batch])));
-        const batches = served.filter((b) => !b.closing || b.closing.sweep === 'open');
-        this.closedKept.set(
-          served
-            .filter((b) => !batches.includes(b))
-            .map((b) => ({ queue: b.queue, batch: b.batch, ended: b.closing!.updated ?? b.frozen, steps: b.steps })),
-        );
+        const lanes = servedLanes(served, past);
+        const batches = lanes.open;
+        this.numbers.set(lanes.numbers);
+        this.closedKept.set(lanes.past);
+        this.closedLanes.set(lanes.closed);
         this.prWaits.set(new Map(batches.flatMap((b) => (b.prWait ? [[b.queue, b.prWait] as const] : []))));
         this.batchNotes.set(new Map(batches.flatMap((b) => (b.note ? [[b.queue, b.note] as const] : []))));
         this.briefs.set(
@@ -839,7 +845,7 @@ export class RiverView {
         );
         this.frozenAt.set(new Map(batches.map((b) => [b.queue, Date.parse(b.frozen)])));
         this.agents.set(new Map(batches.flatMap((b) => (b.agent ? [[b.queue, b.agent] as const] : []))));
-        this.pastKept.set((r as { past?: PastBatchInput[] }).past ?? []);
+        this.pastKept.set(past);
       })
       .catch(() => {
         /* not read: every queue's batch is frozen from the order, as before */
@@ -1000,15 +1006,7 @@ export class RiverView {
       current: this.kept(),
       frozen: this.frozenAt(),
       numbers: this.numbers(),
-      closed: new Map(
-        this.closedKept().map((b) => [
-          b.queue,
-          {
-            steps: b.steps,
-            before: this.pastKept().find((p) => p.queue === b.queue && p.batch === b.batch - 1)?.steps ?? [],
-          },
-        ]),
-      ),
+      closed: this.closedLanes(),
     });
   }
   /** F-164-T05: what runs on each step, from evidence only. */
@@ -1037,6 +1035,22 @@ export class RiverView {
           const s = said ?? b.steps.find((x) => !x.done && (working.get(x.id)?.source ?? 'pr') !== 'pr');
           return s ? [[b.id, s.id] as const] : [];
         }),
+    );
+  });
+  /** Review of #1878: the store batches that run now (laneRuns): a step run, its agent not ended, or a NERV job. */
+  private readonly runs = computed(() => {
+    const active = this.activeStep();
+    return new Set(
+      this.plan()
+        .filter(
+          (b) =>
+            b.zone === 'running' &&
+            laneRuns(
+              b.steps.map((x) => x.id),
+              { active: active.get(b.id), agent: this.agents().get(b.queue), jobs: this.jobs() },
+            ),
+        )
+        .map((b) => b.id),
     );
   });
   private readonly areas = computed(() => areaOrder(this.nodes()));
@@ -1150,9 +1164,11 @@ export class RiverView {
       const now = this.activeStep().get(b.id);
       const open = b.steps.filter((s) => !s.done && !s.skipped && s.id !== now);
       // B-435-T02: a store batch with open work and no job on it says why it waits.
-      const paused = this.store.controls().some((c) => c.queue === b.queue && c.control === 'paused');
-      const why =
-        now || b.status === 'done' ? null : paused ? t.rvQueuePaused : this.prWaits().has(b.queue) ? null : t.rvNoJob;
+      const reason = waitReason(b, this.runs().has(b.id), {
+        paused: this.store.controls().some((c) => c.queue === b.queue && c.control === 'paused'),
+        prWait: this.prWaits().has(b.queue),
+      });
+      const why = reason === 'paused' ? t.rvQueuePaused : reason === 'no-job' ? t.rvNoJob : null;
       const next = open[0];
       const at = next ? (times.get(next.id)?.start ?? this.forecastById().get(next.id)?.start) : undefined;
       const parts = [
@@ -1312,7 +1328,7 @@ export class RiverView {
         done: b.done,
         total: b.steps.length,
         hoursLeft: b.hoursLeft,
-        status: laneStatus(b.status, active.has(b.id)),
+        status: laneStatus(b.status, this.runs().has(b.id)),
         steps: folded
           ? b.steps.map((s) => ({
               id: refName(repos, s.id),

@@ -89,6 +89,95 @@ export function laneStatus(status: RiverPlanBatch['status'], active: boolean): R
 }
 
 /**
+ * Review of #1878: a store batch runs while a step of it is run (`active`: a job or a claim), while the agent that said
+ * it runs the batch (`nerv queue N start`) has not ended, between its steps too, or while a NERV job runs one of its
+ * steps.
+ */
+export function laneRuns(
+  steps: readonly string[],
+  {
+    active,
+    agent,
+    jobs,
+  }: {
+    active: string | undefined;
+    agent: { ended: string | null } | null | undefined;
+    jobs: readonly { repoId: string; stepId: string | null; state: string }[];
+  },
+): boolean {
+  return (
+    active !== undefined ||
+    (!!agent && agent.ended === null) ||
+    jobs.some((j) => j.state === 'running' && j.stepId !== null && steps.includes(`${j.repoId}:${j.stepId}`))
+  );
+}
+
+/**
+ * Review of #1878: why a store batch with open work waits: its queue is paused, else no job runs; null while it runs,
+ * once it is done, for a planned batch, and during a PR wait (its own words say it).
+ */
+export function waitReason(
+  b: Pick<RiverPlanBatch, 'zone' | 'status'>,
+  runs: boolean,
+  { paused, prWait }: { paused: boolean; prWait: boolean },
+): 'paused' | 'no-job' | null {
+  if (b.zone !== 'running' || b.status === 'done' || runs) return null;
+  return paused ? 'paused' : prWait ? null : 'no-job';
+}
+
+/** B-435-T02: a closed store batch as the river plans from it: its steps, and the steps skipped in the batch before. */
+export interface ClosedLane {
+  steps: readonly KeptStep[];
+  before: readonly string[];
+}
+
+/** B-435-T02: a queue's latest batch as GET /api/live-index/queue-batches serves it, as far as the lanes need it. */
+export interface ServedLane {
+  queue: number;
+  batch: number;
+  frozen: string;
+  steps: readonly (KeptStep & { pr: number | null })[];
+  closing?: { sweep: string; updated: string | null } | null;
+  /** The steps skipped in the batch before and taken again in this one. */
+  carried?: readonly { step: string; from: number }[];
+}
+
+/**
+ * B-435-T02: the served batches split for the lanes: each queue's batch number; the open ones, which run on their
+ * lanes; the ones their sweep closed, drawn in the past and planned from (`closed`). A closed batch's batch before is
+ * read from what is served: the steps it skipped and this one took again (`carried`), and its other skips while it is
+ * in the last day's past; an older batch's other skips are not served, so the river cannot hold them as the freeze does.
+ */
+export function servedLanes<T extends ServedLane>(
+  served: readonly T[],
+  past: readonly PastBatchInput[],
+): { open: T[]; numbers: Map<number, number>; past: PastBatchInput[]; closed: Map<number, ClosedLane> } {
+  const isClosed = (b: T) => !!b.closing && b.closing.sweep !== 'open';
+  const shut = served.filter(isClosed);
+  return {
+    open: served.filter((b) => !isClosed(b)),
+    numbers: new Map(served.map((b) => [b.queue, b.batch])),
+    past: shut.map((b) => ({ queue: b.queue, batch: b.batch, ended: b.closing!.updated ?? b.frozen, steps: b.steps })),
+    closed: new Map(
+      shut.map((b) => [
+        b.queue,
+        {
+          steps: b.steps,
+          before: [
+            ...new Set([
+              ...(b.carried ?? []).filter((c) => c.from === b.batch - 1).map((c) => c.step),
+              ...(past.find((p) => p.queue === b.queue && p.batch === b.batch - 1)?.steps ?? [])
+                .filter((s) => s.state === 'skipped')
+                .map((s) => s.step),
+            ]),
+          ],
+        },
+      ]),
+    ),
+  };
+}
+
+/**
  * F-166-T37 (owner 2026-12-13): a batch's steps as the Workshop's Show done shows them on the River: off leaves its
  * done steps out (the band's count still counts them), on keeps every step in its order.
  */
@@ -125,11 +214,12 @@ export function riverPlan(
     /** B-435-T02: each queue's latest store batch number, open or closed. */
     numbers?: ReadonlyMap<number, number>;
     /**
-     * B-435-T02: each queue's latest store batch once closed (its sweep done or skipped), with the batch before it: its
-     * steps leave the lane; as QueueStore.next freezes, its done steps are not work again, its skipped ones go first into
-     * its queue's next batch unless skipped there twice, and no other queue takes them.
+     * B-435-T02: each queue's latest store batch once closed (its sweep done or skipped) (servedLanes): its steps leave
+     * the lane; as QueueStore.next freezes, its done steps are not work again, its skipped ones go first into its
+     * queue's next batch unless skipped twice, and they and the skips of the batch before wait out the next freeze
+     * (round 1) in every queue.
      */
-    closed?: ReadonlyMap<number, { steps: readonly KeptStep[]; before: readonly KeptStep[] }>;
+    closed?: ReadonlyMap<number, ClosedLane>;
   },
 ): RiverPlanBatch[] {
   const byId = new Map(nodes.map((n) => [n.id, n]));
@@ -149,13 +239,16 @@ export function riverPlan(
   const lanes = Array.from({ length: queues }, (_, i) => i + 1).filter((q) => !stopped.has(q));
   const reasons = new Map<string, string>();
   const first = new Map<number, string[]>();
+  // Review of #1878: held for the next freeze only, as QueueStore.next holds them; later rounds may take them.
+  const once = new Set<string>();
   for (const [queue, b] of closed) {
-    const twice = new Set(b.before.filter((s) => s.state === 'skipped').map((s) => s.step));
+    const twice = new Set(b.before);
     b.steps.filter((s) => s.state === 'done').forEach((s) => taken.add(s.step));
     // B-435-T01: a stopped queue's skips are free.
     if (stopped.has(queue)) continue;
     const skips = b.steps.filter((s) => s.state === 'skipped' && byId.has(s.step));
-    skips.forEach((s) => taken.add(s.step));
+    skips.forEach((s) => once.add(s.step));
+    b.before.forEach((id) => once.add(id));
     first.set(
       queue,
       skips
@@ -201,7 +294,7 @@ export function riverPlan(
           ? (kept.get(queue) ??
             [
               ...(first.get(queue) ?? []).filter((id) => !held.has(id)),
-              ...freezeBatch(nodes, { taken: new Set([...taken, ...verifying]) }),
+              ...freezeBatch(nodes, { taken: new Set([...taken, ...verifying, ...once]) }),
             ].slice(0, BATCH_SIZE))
           : [
               ...(round === 2 ? (carry.get(queue) ?? []) : []).filter((id) => {
