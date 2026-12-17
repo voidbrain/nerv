@@ -134,3 +134,28 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
     }
   });
 }
+
+// Review of #1878: an agent that said it runs queue A's batch (`nerv queue 1 start`) and has not ended keeps the batch
+// Running between its steps, after it marks one done and before it starts the next.
+test('an agent not ended keeps its batch Running between steps', { timeout: 180000 }, async () => {
+  const fixture = await riverMock({
+    language: 'en',
+    clock: CLOCK,
+    setup: (store) => {
+      setup(store);
+      store.queues().start(1, id(21), 'claude');
+    },
+  });
+  const a = `document.querySelector('[data-testid="wg-river"] [data-batch-id="q1-b1"]')`;
+  try {
+    await browser(async (b) => {
+      const { evaluate, until } = b;
+      await fixture.open(b);
+      await until(`/T22.*T05/.test(${a}?.textContent ?? '')`, 10000);
+      assert.equal(await evaluate(`${a}.querySelector('bx-badge').textContent.trim()`), 'Running');
+      assert.doesNotMatch(await evaluate(`${a}.querySelector('.bx-bb-note')?.textContent ?? ''`), /no job runs/);
+    });
+  } finally {
+    fixture.close();
+  }
+});
