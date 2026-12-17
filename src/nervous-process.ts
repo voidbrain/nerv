@@ -189,6 +189,9 @@ process.on('message', (value: unknown) => {
         return store.codingJobs?.output(params.jobId as string, params.after as number) ?? null;
       case 'queue.startStep':
         return store.queueStartStep(params as unknown as import('./queue-start.ts').StartStepParams);
+      case 'queue.coverBatch':
+        // F-185-T34: a batch of a queue whose grant holds starts with no card.
+        return store.queueCoverBatch(params as { grant: string; request: string; card: unknown });
       case 'queue.stopJob':
         return store.queueStopJob(params.queue as number);
       case 'coding.modelLeases':

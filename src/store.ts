@@ -57,7 +57,15 @@ import {
 import type { WorkerLease } from './worker-jobs.ts';
 import { credentialAges, DEFAULT_API_CREDIT_CAPS, readConfig } from './config.ts';
 import { createAgentRunner, type CodingJobAgent } from './coding-agents.ts';
-import { approveStartBatch, startQueueStep, type StartStepParams, type StartStepReply } from './queue-start.ts';
+import {
+  approveQueueAllow,
+  approveStartBatch,
+  onGrantRunner,
+  parseStartBatchCard,
+  startQueueStep,
+  type StartStepParams,
+  type StartStepReply,
+} from './queue-start.ts';
 import type { PrinterConnect } from './printer-lan.ts';
 import { ApiCreditSpend, createClaudeSdkRunner, readApiCreditKey, SDK_MODELS } from './claude-sdk-runner.ts';
 import { ApiCreditProxy } from './api-credit-proxy.ts';
@@ -468,20 +476,39 @@ export class Store {
     if (proposed) return undefined;
     // Before the sortie opens: on a standby base nothing is left behind.
     this.assertActiveCoordinator();
-    const sortieId = this.ledger.openSortie(
-      OWNER_SOURCE,
-      `NERV proposes: Open PR for coding job ${proposal.jobId}`,
-      'trusted',
-    );
-    const result = this.runAction(sortieId, {
-      tool: 'coding.push_pr',
-      stage: 'production',
-      args: { ...args },
-      approvalTtlMs: AUTO_PR_CARD_TTL_MS,
-    });
-    if (result.outcome !== 'approval' || !result.approvalId)
-      throw new Error(`the gate answered ${result.outcome}: ${result.reason}`);
-    return result.approvalId;
+    // F-185-T34: a queue job's own push under its queue's live grant: the same card, approved by that grant at once.
+    const cover = this.queues().grants.pushCover(proposal.jobId, args, (repo) => this.codingJobs?.repoPath(repo));
+    const card = () => {
+      const sortieId = this.ledger.openSortie(
+        OWNER_SOURCE,
+        cover
+          ? `NERV opens the PR of coding job ${proposal.jobId} under queue grant ${cover.id}`
+          : `NERV proposes: Open PR for coding job ${proposal.jobId}`,
+        'trusted',
+      );
+      const result = this.runAction(sortieId, {
+        tool: 'coding.push_pr',
+        stage: 'production',
+        args: { ...args },
+        approvalTtlMs: AUTO_PR_CARD_TTL_MS,
+      });
+      if (result.outcome !== 'approval' || !result.approvalId)
+        throw new Error(`the gate answered ${result.outcome}: ${result.reason}`);
+      // In the same transaction as the card: a covered card is never pending, so it is never delivered.
+      if (cover) this.ledger.decide(result.approvalId, 'approve', `grant:${cover.id}`);
+      return result.approvalId;
+    };
+    if (!cover) return card();
+    const approvalId = transaction(this.db, card);
+    // The decision is recorded; this runs its executor once (coding.push_pr: push the approved commit, open the PR).
+    const told = (error: string) =>
+      this.addCodingJobNotice(
+        `Coding job ${proposal.jobId}: its PR under queue ${cover.queue}'s grant did not open: ${error.slice(0, 300)}`,
+      );
+    const out = this.decide(approvalId, 'approve', `grant:${cover.id}`);
+    if (out.pending) void out.pending.then((o) => ('error' in o && o.error ? told(o.error) : undefined));
+    else if (out.error) told(out.error);
+    return approvalId;
   }
   /** F-090-T10: the newest coding jobs and their live output (the service reads these through the nervous process). */
   codingJobList() {
@@ -1503,6 +1530,49 @@ export class Store {
       args,
       approvalId,
     );
+  }
+  /** F-185-T34: the queue.allow executor: approves the queue's grant proposed with this card, re-checked. */
+  queueAllow(args: Record<string, unknown>, approvalId: string | undefined) {
+    return approveQueueAllow(
+      { grants: this.queues().grants, queues: this.queues(), count: this.queueCount() },
+      args,
+      approvalId,
+    );
+  }
+  /**
+   * F-185-T34: the nervous RPC queue.coverBatch: a batch of a queue whose grant holds starts with no card. Its
+   * queue.start_batch card is made through the gate and approved by the grant (approvals.source `grant:<id>`) in one
+   * transaction, so it is never pending and never delivered; its executor re-checks the batch as for the owner's card.
+   * Anything that does not hold throws and writes nothing.
+   */
+  queueCoverBatch(params: { grant: string; request: string; card: unknown }): { approvalId: string } {
+    const card = parseStartBatchCard(params.card);
+    const grants = this.queues().grants;
+    return transaction(this.db, () => {
+      const s = grants.standingById(params.grant);
+      if (!grants.standingLive(s) || s.queue !== card.queue)
+        throw new Error(`queue ${card.queue} has no queue grant that holds: its batch asks for a card.`);
+      if (this.queues().control(card.queue)) throw new Error(`queue ${card.queue} is paused or stopped.`);
+      if (card.queue > this.queueCount()) throw new Error(`queue ${card.queue} is above the queue count.`);
+      if (!onGrantRunner(s, card.steps))
+        throw new Error(`a step of queue ${card.queue}'s batch runs on another runner or model than its grant.`);
+      const batch = grants.get(card.queue, card.batch);
+      if (!batch || batch.state !== 'proposed' || batch.approval !== null)
+        throw new Error(`batch ${card.batch} of queue ${card.queue} is not waiting for its start.`);
+      this.assertActiveCoordinator();
+      const sortieId = this.ledger.openSortie(
+        OWNER_SOURCE,
+        `NERV starts queue ${card.queue}'s batch ${card.batch} under queue grant ${s.id}`,
+        'trusted',
+      );
+      const result = this.runAction(sortieId, { tool: 'queue.start_batch', stage: 'production', args: { ...card } });
+      if (result.outcome !== 'approval' || !result.approvalId)
+        throw new Error(`the gate answered ${result.outcome}: ${result.reason}`);
+      grants.setCover(card.queue, card.batch, batch.round, result.approvalId, s.id);
+      const out = this.decide(result.approvalId, 'approve', `grant:${s.id}`);
+      if (out.pending || out.error) throw new Error(out.error ?? 'queue.start_batch did not answer at once.');
+      return { approvalId: result.approvalId };
+    });
   }
   /** F-185-T04: the nervous RPC queue.startStep: one step of an approved batch, started through this store's jobs. */
   queueStartStep(params: StartStepParams): StartStepReply {

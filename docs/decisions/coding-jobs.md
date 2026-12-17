@@ -265,6 +265,16 @@ as above, through the nervous process (`queue.startStep`, re-checked before ever
 step finish and starts nothing more; after a restart a job whose runner is gone stays uncertain until `nerv eva
 reconcile`, and the batch asks for a new card. Design: [F-185-T04](../design/F-185-T04.md).
 
+F-185-T34 (owner 2026-12-17, "queue request, not per job"): the queue's first card is one Blue `queue.allow` card,
+"Queue A runs on claude until you stop it" (or until the + Queue run's end). Once approved, each next batch of that queue
+starts with no card: its `queue.start_batch` card is still made through the gate, then approved by the grant
+(`approvals.source` `grant:<id>`) in the same transaction, so it is never pending and never delivered, and its executor
+re-checks the batch as for the owner's card. Each of the queue's jobs' Open PR card (`coding.push_pr`) is approved the
+same way when the job is a queue job of a batch started under that grant, on the grant's runner and model, pushing its
+own `coding/<job>` branch from its own `<repo>.worktrees/job-<job>` worktree. Pause, Stop, the grant's end or a changed
+runner or model ends it at once and interrupts the batch it started; Resume asks for a new queue card. A job outside a
+queue and any push that does not match keep the owner's card. Nothing merges: the lander does, after CI and review.
+
 ## Stage 2: the job view
 
 - **Live output:** a bounded, read-only stream per job (server-sent events), with tokens and secrets redacted; ends
