@@ -1,0 +1,76 @@
+{
+  "schemaVersion": 1,
+  "kind": "full",
+  "reviewed": "2026-12-17T11:35:00.000Z",
+  "baseline": "86e130a81d3f9facdfd25647b541b99ff5b8a96a",
+  "report": "docs/audits/2026-12-17-full.md",
+  "areas": {
+    "code": {
+      "result": "checked",
+      "evidence": "docs/audits/2026-12-17-full.md: code row and findings",
+      "limits": "no line-by-line read of the week's changes; checks and an injection-shape read"
+    },
+    "logic": {
+      "result": "checked",
+      "evidence": "docs/audits/2026-12-17-full.md: logic row and findings",
+      "limits": "one end-to-end path sampled (API-credit proxy); cross-project contracts are the Coordinator's"
+    },
+    "tests": {
+      "result": "checked",
+      "evidence": "docs/audits/2026-12-17-full.md: tests row and findings",
+      "limits": "suites not run locally; CI full run 49997406322 used"
+    },
+    "documentation": {
+      "result": "checked",
+      "evidence": "docs/audits/2026-12-17-full.md: documentation row and findings",
+      "limits": "screenshots, clips and field procedures not re-recorded"
+    },
+    "harness": {
+      "result": "checked",
+      "evidence": "docs/audits/2026-12-17-full.md: harness row and findings",
+      "limits": "no harness file changed"
+    },
+    "security": {
+      "result": "checked",
+      "evidence": "docs/audits/2026-12-17-full.md: security row and findings",
+      "limits": "no penetration testing; CodeQL alerts 146, 148, 150, 151 not traced (B-305-T03)"
+    },
+    "delivery": {
+      "result": "checked",
+      "evidence": "docs/audits/2026-12-17-full.md: delivery row and findings",
+      "limits": "installed service revision not read; scheduling observed through run history"
+    },
+    "backlog": {
+      "result": "checked",
+      "evidence": "docs/audits/2026-12-17-full.md: backlog row and findings",
+      "limits": "steps judged by metadata"
+    }
+  },
+  "findings": [
+    {
+      "id": "2026-12-17-1",
+      "text": "Four CodeQL alerts in src/ (146, 148, 150, 151) open and untriaged; owned by B-305-T03",
+      "evidence": "docs/work/tasks/B-305-T03.json"
+    },
+    {
+      "id": "2026-12-17-4",
+      "text": "Monthly token and architecture reviews one day past their 30-day limit",
+      "evidence": "docs/reviews/token/2026-11-16.md"
+    },
+    {
+      "id": "2026-12-17-5",
+      "text": "56 source files over 600 lines; owner proposal C undecided",
+      "evidence": null
+    },
+    {
+      "id": "2026-12-17-6",
+      "text": "API-credit proxy per-job cap checked before each request: concurrent requests of one job can pass it by what is in flight",
+      "evidence": "src/api-credit-proxy.ts"
+    },
+    {
+      "id": "2026-12-17-7",
+      "text": "Backlog hygiene: ledger header 56 PRs behind main, 31 closed records not archived, 28 records over budget",
+      "evidence": "docs/BACKLOG.md"
+    }
+  ]
+}
