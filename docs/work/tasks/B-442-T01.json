@@ -1,0 +1,37 @@
+{
+  "version": 1,
+  "id": "B-442-T01",
+  "parent": "B-442",
+  "title": "Tabgha (NERV-02) refused every update since 2026-11-26 and nobody was told: it runs a 3-week-old NERV",
+  "goal": "Tabgha (NERV-02) refused every update since 2026-11-26 and nobody was told: it runs a 3-week-old NERV",
+  "status": "planned",
+  "acceptance": [
+    "Tabgha's service is lifecycle-owned (adopted or moved like the Mac's 2026-11-23 nerv service move) and updates to main on its own; a refused update on any base reaches the owner within a day with its reason (joins B-441's proactive notices); failing test first for the notice."
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "3 h agent",
+    "basis": "Estimated 2026-12-17 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-17",
+    "agentHours": 3
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "updates-and-reliability"
+  ]
+}
