@@ -12,8 +12,18 @@ import { asciiStl, boxTriangles, cubeStl, threeMf } from './fixtures/print-meshe
 
 // Invented models, parts, paths and profiles only: the owner's real list stays in private fleet data.
 const PROFILES = [
-  { name: 'Test TPU 0.4', machineProfile: 'test-machine.json', materialProfile: 'test-tpu.json' },
-  { name: 'Test PLA 0.4', machineProfile: 'test-machine.json', materialProfile: 'test-pla.json' },
+  {
+    name: 'Test TPU 0.4',
+    machineProfile: 'test-machine.json',
+    materialProfile: 'test-tpu.json',
+    processProfile: 'p.json',
+  },
+  {
+    name: 'Test PLA 0.4',
+    machineProfile: 'test-machine.json',
+    materialProfile: 'test-pla.json',
+    processProfile: 'p.json',
+  },
 ];
 const FOOT = cubeStl('foot');
 const BANDS = threeMf(boxTriangles([0, 0, 0], [30, 10, 2]));
@@ -133,7 +143,7 @@ describe('F-121-T02: print a part by chat, across the join', () => {
       assert.equal(slicer.calls[0]!.at(-1), join(home, 'prints-cache', `${sha(FOOT)}.stl`));
       assert.deepEqual(slicer.calls[0]!.slice(3, 7), [
         '--load-settings',
-        'test-machine.json',
+        'test-machine.json;p.json',
         '--load-filaments',
         'test-tpu.json',
       ]);
@@ -254,6 +264,21 @@ describe('F-121-T02: print a part by chat, across the join', () => {
       assert.equal(slicer.calls.length, 0);
       const result = sliceLibraryPart(home, request, Buffer.from(FOOT), slicer.exec);
       assert.equal(result.estimate.filamentGrams, 7.5);
+    });
+  });
+
+  it('F-121-T07: the slicing base runs the slicer named by prints.slicerBin', () => {
+    withPrintFleet((_store, home, slicer) => {
+      const bin = join(home, 'Bambu Studio', 'bambu-studio');
+      writeFileSync(join(home, 'config.json'), JSON.stringify({ prints: { slicerBin: bin } }));
+      const request = {
+        version: 1 as const,
+        part: { file: 'kite-5/foot.stl', sha256: sha(FOOT), bytes: FOOT.length },
+        profileName: 'Test TPU 0.4',
+        prints: 1,
+      };
+      sliceLibraryPart(home, request, Buffer.from(FOOT), slicer.exec);
+      assert.equal(slicer.calls[0]![0], bin);
     });
   });
 });

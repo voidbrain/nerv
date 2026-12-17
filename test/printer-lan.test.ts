@@ -329,7 +329,12 @@ describe('F-087-T08: printer.start through the gate', () => {
     const store = new Store(join(home, 'nerv.sqlite'), undefined, { home });
     try {
       const profiles = [
-        { name: 'Test TPU 0.4', machineProfile: 'test-machine.json', materialProfile: 'test-tpu.json' },
+        {
+          name: 'Test TPU 0.4',
+          machineProfile: 'test-machine.json',
+          materialProfile: 'test-tpu.json',
+          processProfile: 'test-process.json',
+        },
       ];
       writeFileSync(join(home, 'config.json'), JSON.stringify({ prints: { printer: PRINTER } }));
       writeFileSync(join(home, 'slicer-profiles.json'), JSON.stringify(profiles));

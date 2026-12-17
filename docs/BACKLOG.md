@@ -10401,7 +10401,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 |---|---|---|---|---|---|---|---|
 | 🟢 Small | <a id="f-121-t03"></a>F-121-T03 — Owner: print one part and confirm the hand-off | 0 h | 0 h | 0 h agent + 0.5 h owner | Planned | fpv | [PR #1458](https://github.com/voidbrain/nerv/pull/1458) reduced to print one |
 | 🟡 Medium | <a id="f-121-t06"></a>F-121-T06 — A print request names parts in Italian and may ask for several: "stampa un piedino sx e uno dx per Smoke" | — | 0 h | 3 h | Planned | fpv | [PR #1905](https://github.com/voidbrain/nerv/pull/1905) record |
-| 🟢 Small | <a id="f-121-t07"></a>F-121-T07 — The slicing base passes a process preset and finds Bambu Studio without PATH; the reply names the spool | — | 0 h | 1 h | Planned | fpv | [PR #1908](https://github.com/voidbrain/nerv/pull/1908) record |
+| 🟢 Small | <a id="f-121-t07"></a>F-121-T07 — The slicing base passes a process preset and finds Bambu Studio without PATH; the reply names the spool | — | 0 h | 1 h | Planned | fpv | [PR #1908](https://github.com/voidbrain/nerv/pull/1908) record; [PR #1909](https://github.com/voidbrain/nerv/pull/1909) code: processProfile, slicerBin, external spool wording |
 | 🟡 Medium | **Total** | 12 h (5 of 7 steps) | 10 h (3 of 7 steps recorded) | 4 h agent + 0.5 h owner | 4 of 7 completed | | |
 
 <details><summary>Done steps (4)</summary>
@@ -10422,7 +10422,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | Steps: F-121-T01: [PR #715](https://github.com/voidbrain/nerv/pull/715) implementation · F-121-T02: [PR #718](https://github.com/voidbrain/nerv/pull/718) implementation · F-121-T03: [PR #1458](https://github.com/voidbrain/nerv/pull/1458) reduced to print one · F-121-T04: [PR #722](https://github.com/voidbrain/nerv/pull/722) implementation · F-121-T05: [PR #1458](https://github.com/voidbrain/nerv/pull/1458) planned; [PR #1736](https://github.com/voidbrain/nerv/pull/1736) implemented (Queue NF) · F-121-T06: [PR #1905](https://github.com/voidbrain/nerv/pull/1905) record · F-121-T07: [PR #1908](https://github.com/voidbrain/nerv/pull/1908) record. — |
+| PR / evidence | Steps: F-121-T01: [PR #715](https://github.com/voidbrain/nerv/pull/715) implementation · F-121-T02: [PR #718](https://github.com/voidbrain/nerv/pull/718) implementation · F-121-T03: [PR #1458](https://github.com/voidbrain/nerv/pull/1458) reduced to print one · F-121-T04: [PR #722](https://github.com/voidbrain/nerv/pull/722) implementation · F-121-T05: [PR #1458](https://github.com/voidbrain/nerv/pull/1458) planned; [PR #1736](https://github.com/voidbrain/nerv/pull/1736) implemented (Queue NF) · F-121-T06: [PR #1905](https://github.com/voidbrain/nerv/pull/1905) record · F-121-T07: [PR #1908](https://github.com/voidbrain/nerv/pull/1908) record; [PR #1909](https://github.com/voidbrain/nerv/pull/1909) code: processProfile, slicerBin, external spool wording. — |
 | Components | — |
 | Decisions | — |
 | Opened | 2026-11-24 |
