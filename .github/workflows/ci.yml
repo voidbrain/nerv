@@ -334,16 +334,23 @@ jobs:
           done
 
   # F-037: Windows bases (Tabgha). The suite, the build, and the real Task Scheduler service install.
-  windows:
+  # B-444-T01: the full suite runs as three parallel shards (node --test-shard; one shard when the plan is not full);
+  # the windows job below only checks their result, so full-suite still sees one Windows result.
+  windows-shard:
     needs: plan
-    # B-139: skipped (which satisfies a required check) only on a docs-only PR for which the plan selected no Node work.
+    # B-139: skipped only on a docs-only PR for which the plan selected no Node work.
     if: needs.plan.outputs.docs_only != 'true' || needs.plan.outputs.unit == 'true'
+    name: windows-${{ matrix.shard }}
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: ${{ fromJSON(needs.plan.outputs.full == 'true' && '[1, 2, 3]' || '[1]') }}
     runs-on: windows-latest
-    timeout-minutes: 32
+    timeout-minutes: 23
     steps:
       - name: Windows scope
         shell: bash
-        run: echo "Full=${{ needs.plan.outputs.full }}; selected Node work=${{ needs.plan.outputs.unit }}; service=${{ needs.plan.outputs.service }}"
+        run: echo "Shard=${{ matrix.shard }}; full=${{ needs.plan.outputs.full }}; selected Node work=${{ needs.plan.outputs.unit }}; service=${{ needs.plan.outputs.service }}"
       - if: needs.plan.outputs.unit == 'true'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - if: needs.plan.outputs.unit == 'true'
@@ -353,7 +360,7 @@ jobs:
           cache: npm
       - if: needs.plan.outputs.unit == 'true'
         run: npm ci
-      - if: needs.plan.outputs.unit == 'true'
+      - if: needs.plan.outputs.unit == 'true' && matrix.shard == 1
         run: npm run typecheck
       - if: needs.plan.outputs.frontend == 'true' || needs.plan.outputs.service == 'true'
         run: npm run build
@@ -361,9 +368,14 @@ jobs:
       # test that hung is the one after the last line of the report.
       # B-198: two test files at a time on the Windows runner, not three: with three, process-spawning tests starved
       # each other and a different timing-sensitive test failed on most runs. Same files, same assertions.
-      - if: needs.plan.outputs.full == 'true'
-        run: npm run test:windows-ci
-        timeout-minutes: 24
+      # B-444-T01/T02: tools/test-shard.mjs runs the test:windows-ci script with a stable third of its files; the slowest
+      # files are dealt one per shard (with node --test-shard both Gauntlet files shared shard 3 and B-165's child run
+      # overran). It starts node directly: under Git Bash, GNU tar came first on PATH and could not open C:\ paths.
+      # Limit: about 1.5x the slowest shard's measured time.
+      - name: npm run test:windows-ci, shard ${{ matrix.shard }} of 3
+        if: needs.plan.outputs.full == 'true'
+        run: node tools/test-shard.mjs ${{ matrix.shard }} 3
+        timeout-minutes: 16
       # B-118: the slowest files, and any file that started but never finished (the one a stopped run hung in).
       - name: Test file timings
         if: always() && needs.plan.outputs.full == 'true'
@@ -371,7 +383,7 @@ jobs:
       - if: always() && needs.plan.outputs.full == 'true'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: windows-test-report
+          name: windows-test-report-${{ matrix.shard }}
           # Both names start with a dot: without include-hidden-files the upload finds nothing (B-118).
           path: |
             .test-report.txt
@@ -384,8 +396,24 @@ jobs:
         env:
           NERV_VERIFY_GROUPS: ${{ needs.plan.outputs.groups }}
           NERV_VERIFY_PATHS: ${{ needs.plan.outputs.paths }}
-      - if: needs.plan.outputs.service == 'true'
+      - if: needs.plan.outputs.service == 'true' && matrix.shard == 1
         run: node --test test/windows-service.integration.ts
+
+  windows:
+    needs: [plan, windows-shard]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Every Windows shard passed, or the plan selected no Windows work
+        env:
+          PLAN: ${{ needs.plan.result }}
+          SHARDS: ${{ needs.windows-shard.result }}
+          DOCS_ONLY: ${{ needs.plan.outputs.docs_only }}
+          UNIT: ${{ needs.plan.outputs.unit }}
+        run: |
+          test "$PLAN" = success
+          test "$SHARDS" = success || test "$SHARDS/$DOCS_ONLY/$UNIT" = skipped/true/false
 
   full-suite:
     needs: [plan, validate, browser-extended, windows]

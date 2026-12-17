@@ -17,22 +17,30 @@ const examples = join(root, 'node_modules/@voidbrain/gauntlet-protocol/examples'
 // (a) The Gauntlet tests on a host too slow for the per-test limit, as the 2026-11-26 audit's loaded Mac was: a short
 // --test-timeout leaves the long root-command test running after the runner moved on. The tracked ledger stays
 // byte-identical, and no other Gauntlet test fails because of it (B-153).
-test('B-165: the Gauntlet tests on a slow host leave the tracked ledger byte-identical', { timeout: 300_000 }, () => {
-  const before = readFileSync(trackedLedger);
-  const env = { ...process.env };
-  delete env.NODE_TEST_CONTEXT;
-  for (const name of Object.keys(env)) if (name.startsWith('NERV_GAUNTLET_')) delete env[name];
-  const run = spawnSync(
-    process.execPath,
-    ['--test', '--test-timeout=10000', '--test-reporter=dot', 'test/gauntlet.test.mjs'],
-    { cwd: root, env, encoding: 'utf8', timeout: 280_000 },
-  );
-  const after = readFileSync(trackedLedger);
-  // Put the committed bytes back before asserting, so a failure never leaves a rewritten ledger to commit.
-  if (!after.equals(before)) writeFileSync(trackedLedger, before);
-  assert.ok(after.equals(before), 'test/gauntlet.test.mjs rewrote evals/gauntlet/ledger.json');
-  assert.equal(run.status, 0, run.stdout + run.stderr);
-});
+// B-444-T02: the child limit only stops a hung run; it follows the host's measured time for test/gauntlet.test.mjs. On
+// the Windows CI runner that file alone takes 183-345 s (2026-12-17), over the 280 s that fits Linux and macOS (about
+// 115-212 s), so Windows gets about 1.75x its slowest measured run. The assertions are the same on every host.
+const childLimit = process.platform === 'win32' ? 600_000 : 280_000;
+test(
+  'B-165: the Gauntlet tests on a slow host leave the tracked ledger byte-identical',
+  { timeout: childLimit + 20_000 },
+  () => {
+    const before = readFileSync(trackedLedger);
+    const env = { ...process.env };
+    delete env.NODE_TEST_CONTEXT;
+    for (const name of Object.keys(env)) if (name.startsWith('NERV_GAUNTLET_')) delete env[name];
+    const run = spawnSync(
+      process.execPath,
+      ['--test', '--test-timeout=10000', '--test-reporter=dot', 'test/gauntlet.test.mjs'],
+      { cwd: root, env, encoding: 'utf8', timeout: childLimit },
+    );
+    const after = readFileSync(trackedLedger);
+    // Put the committed bytes back before asserting, so a failure never leaves a rewritten ledger to commit.
+    if (!after.equals(before)) writeFileSync(trackedLedger, before);
+    assert.ok(after.equals(before), 'test/gauntlet.test.mjs rewrote evals/gauntlet/ledger.json');
+    assert.equal(run.status, 0, run.stdout + run.stderr);
+  },
+);
 
 // The neutral smoke pack through `gauntlet all --execute` with a fixture runtime: every other common pack is excluded and
 // NERV's system cases are already covered in the starting ledger. `onExecute` runs as each pack starts executing.
