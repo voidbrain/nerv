@@ -21,6 +21,7 @@ import { toolName } from './mcp.ts';
 import { runSessionLimitTick } from './session-limit-resume.ts';
 import { PrPoller } from './pr-threads.ts';
 import { defaultGh } from './coding-job-view.ts';
+import type { PeerApproval } from './peer-approval.ts';
 // B-126-T02: each start-up step is reported before it runs, and one turn of the event loop lets the report go out, so
 // a coordinator still waiting for READY at its deadline can say whether this child was loading, opening the database
 // or ticking.
@@ -629,6 +630,7 @@ process.on('message', (value: unknown) => {
                 params.worker as unknown as WorkerLease | undefined,
                 params.agency as AgencySnapshot | undefined,
                 params.agenda,
+                params.worker ? (params.peerApproval as PeerApproval | undefined) : undefined,
               ),
             ),
           );

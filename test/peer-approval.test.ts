@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import { describe, it } from 'node:test';
 import { execute } from '../src/executors.ts';
 import { mintPeerApproval, peerApprovalHash, PEER_APPROVAL_MS, type PeerApproval } from '../src/peer-approval.ts';
+import { validateParams } from '../src/rpc.ts';
 import { OWNER_SOURCE, Store } from '../src/store.ts';
 
 // F-121-T09: the owner approves a kaji.run card on the main base once; the slicing base takes that approval in place of
@@ -151,6 +152,25 @@ describe('F-121-T09: one approval covers printer.start on the slicing base', () 
         expires: Date.now() + 60_000,
       };
       ownCard(await receive(slicer, 'NERV-01', 'gmail.send', args, forged));
+    });
+  });
+
+  it('the approval passes the worker line and the gate call schemas it crosses', () => {
+    const approval = mintPeerApproval('NERV-02', 'printer.start', PRINT)!;
+    const key = 'A'.repeat(44);
+    validateParams('worker.claim', {
+      owner: 'NERV-01',
+      ownerKey: key,
+      key,
+      item: { id: randomUUID(), sequence: 1, request: 'printer.start', tool: 'printer.start', args: PRINT, approval },
+      context: { session: randomUUID(), epoch: 1, expires: Date.now() + 60_000 },
+    });
+    validateParams('actions.act', {
+      sortieId: 'neutral-sortie',
+      tool: 'printer.start',
+      args: PRINT,
+      stage: 'production',
+      peerApproval: approval,
     });
   });
 });

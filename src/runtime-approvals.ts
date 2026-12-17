@@ -431,6 +431,7 @@ export class RuntimeApprovals {
           'actions.act',
           {
             ...(worker ? { worker } : {}),
+            ...(worker && action.peerApproval ? { peerApproval: action.peerApproval } : {}),
             sortieId,
             tool: action.tool,
             args: action.args,

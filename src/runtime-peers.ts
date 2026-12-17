@@ -1,5 +1,6 @@
 import { builtinTools } from './executors.ts';
 import { ONLINE_MS, type RunItem } from './kaji-link.ts';
+import type { PeerApproval } from './peer-approval.ts';
 import type { RemoteOffer } from './misato.ts';
 import { canRunRemotePilot, type Pilot, type PilotOffer, type PilotRegistry, type RegisteredPilot } from './pilots.ts';
 import type { ProcessClient } from './process-client.ts';
@@ -177,6 +178,7 @@ export class RuntimePeers {
           args: Record<string, unknown>;
           request: string;
           pilot?: string;
+          approval?: PeerApproval;
         }[]) {
           const r =
             q.deadline <= Date.now()
@@ -200,6 +202,7 @@ export class RuntimePeers {
                     tool: q.tool,
                     args: q.args,
                     ...(q.pilot ? { pilot: q.pilot } : {}),
+                    ...(q.approval ? { approval: q.approval } : {}),
                   },
                   async () => {
                     await this.host.nervous.call('kaji.outboxAttempt', { id: q.id });
@@ -332,6 +335,7 @@ export class RuntimePeers {
                     ),
                   tool: item.tool,
                   args: item.args,
+                  ...(item.approval ? { peerApproval: item.approval } : {}),
                 },
                 lease,
               )

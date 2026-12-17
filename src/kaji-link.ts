@@ -1,3 +1,4 @@
+import type { PeerApproval } from './peer-approval.ts';
 import { WorkerLink, type WorkerAdapter } from './worker-link.ts';
 import { LinkLoadTracker, type BaseLinkMetrics } from './link-load.ts';
 import { sanitizeChannel, type ChannelState, type HeardChannel } from './channel-state.ts';
@@ -132,6 +133,8 @@ export interface RunItem {
   tool: string;
   args: Record<string, unknown>;
   pilot?: string;
+  /** F-121-T09: the owner's approval of the kaji.run that sent it (src/peer-approval.ts). */
+  approval?: PeerApproval;
 }
 /** The main base's answer to a dispatched request: the reply Misato gave there (its sortie and cards live there). */
 export interface DispatchedReply {

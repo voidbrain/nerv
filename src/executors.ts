@@ -53,6 +53,7 @@ import {
   type BrowserAdapterDriver,
 } from './browser-control.ts';
 import { liveBrowserDriver } from './browser-cdp-driver.ts';
+import { mintPeerApproval, type PeerApproval } from './peer-approval.ts';
 export interface AgencyBaseSnapshot {
   baseId: string;
   name: string;
@@ -142,6 +143,8 @@ export interface ReminderBackend {
     tool: string,
     args: Record<string, unknown>,
     pilot?: string,
+    /** F-121-T09: the owner's approval of this kaji.run, for the base asked to take in place of its own card. */
+    approval?: PeerApproval,
   ): { id: string };
 }
 /** A sortie's trust, for a rule that judges a result by the sorties it names. */
@@ -1577,7 +1580,10 @@ function executeRaw(
         throw new Error("kaji.run needs a base id, one of its actions and that action's arguments.");
       if (!backend.queueRemote || !context.sortieId)
         throw new Error('Running actions on other bases is not available here.');
-      const q = backend.queueRemote(context.sortieId, base, tool, args.args as Record<string, unknown>, pilot);
+      const remoteArgs = args.args as Record<string, unknown>;
+      // F-121-T09: only the owner's approval of this card travels with it, bound to this base, tool and arguments.
+      const approval = context.ownerApproved === true ? mintPeerApproval(base, tool, remoteArgs) : undefined;
+      const q = backend.queueRemote(context.sortieId, base, tool, remoteArgs, pilot, approval);
       return {
         queued: true,
         to: base,
