@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "B-444",
+  "kind": "bug",
+  "title": "Windows PR runs hit the 24-minute limit again, six times on 2026-12-17, while main passes",
+  "priority": "P1",
+  "opened": "2026-12-17",
+  "reviewed": "2026-12-17"
+}

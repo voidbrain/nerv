@@ -75,7 +75,11 @@ test('B-139: a docs-only PR skips the Windows job at job level; any other path o
     );
   // A job-level if leaves a required check "skipped" (passing); workflow-level paths would leave it pending.
   assert.doesNotMatch(workflow.slice(0, workflow.indexOf('jobs:')), /paths(-ignore)?:/);
-  assert.match(job('windows'), /if: needs.plan.outputs.docs_only != 'true' \|\| needs.plan.outputs.unit == 'true'/);
+  // B-444-T01: the Windows shards carry the skip; the windows gate passes when they were skipped this way.
+  assert.match(
+    job('windows-shard'),
+    /if: needs.plan.outputs.docs_only != 'true' \|\| needs.plan.outputs.unit == 'true'/,
+  );
   // B-272-T03: the macOS job is no longer a PR job (test/ci-pins.test.mjs).
   assert.match(workflow, /docs_only: \$\{\{ steps.changes.outputs.docs_only \}\}/);
   const step = workflow.slice(workflow.indexOf('- id: changes'));
@@ -290,6 +294,37 @@ test('B-403-T03: browser groups A-D and E-H run in two parallel jobs and the req
     { HALF_1: 'cancelled' },
     { HALF_2: 'cancelled' },
     { HALF_2: 'skipped' },
+    { PLAN: 'failure' },
+  ])
+    assert.equal(passes({ ...ok, ...bad }), false, JSON.stringify(bad));
+});
+
+test('B-444-T01: the Windows suite runs in parallel shards and the windows job passes only when every shard did', () => {
+  const start = workflow.indexOf('\n  windows:\n');
+  assert.ok(start >= 0, 'windows gate job');
+  const next = workflow.slice(start + 1).search(/\n {2}[a-z0-9-]+:\n/);
+  const gate = workflow.slice(start, next < 0 ? undefined : start + 2 + next);
+  assert.match(gate, /needs: \[plan, windows-shard\]/);
+  assert.match(gate, /if: always\(\)/);
+  assert.doesNotMatch(gate, /npm |node /, 'the gate only checks results');
+  const script = /run: \|\n((?: {10}.*\n)+)/.exec(gate);
+  assert.ok(script, 'windows checks the result in a script');
+  const passes = (env) => {
+    try {
+      execFileSync('bash', ['-e', '-c', script[1]], { env: { ...process.env, ...env }, stdio: 'ignore' });
+      return true;
+    } catch {
+      return false;
+    }
+  };
+  const ok = { PLAN: 'success', SHARDS: 'success', DOCS_ONLY: 'false', UNIT: 'true' };
+  assert.equal(passes(ok), true);
+  assert.equal(passes({ ...ok, SHARDS: 'skipped', DOCS_ONLY: 'true', UNIT: 'false' }), true, 'docs-only PR');
+  for (const bad of [
+    { SHARDS: 'failure' },
+    { SHARDS: 'cancelled' },
+    { SHARDS: 'skipped' },
+    { SHARDS: 'skipped', DOCS_ONLY: 'true', UNIT: 'true' },
     { PLAN: 'failure' },
   ])
     assert.equal(passes({ ...ok, ...bad }), false, JSON.stringify(bad));
