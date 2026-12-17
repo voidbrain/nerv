@@ -31,7 +31,12 @@
     "agentHours": 1
   },
   "category": "owner-check",
-  "prs": [],
+  "prs": [
+    {
+      "pr": 1918,
+      "note": "record"
+    }
+  ],
   "areas": [
     "updates-and-reliability"
   ]
