@@ -374,7 +374,8 @@ jobs:
       # slowest shard's measured time.
       - name: npm run test:windows-ci, shard ${{ matrix.shard }} of 3
         if: needs.plan.outputs.full == 'true'
-        run: node -e "const s = require('./package.json').scripts['test:windows-ci'].replace('node --test ', 'node --test --test-shard=${{ matrix.shard }}/3 '); process.exit(require('node:child_process').spawnSync(s, { shell: true, stdio: 'inherit' }).status ?? 1)"
+        run: |
+          node -e "const s = require('./package.json').scripts['test:windows-ci'].replace('node --test ', 'node --test --test-shard=${{ matrix.shard }}/3 '); process.exit(require('node:child_process').spawnSync(s, { shell: true, stdio: 'inherit' }).status ?? 1)"
         timeout-minutes: 16
       # B-118: the slowest files, and any file that started but never finished (the one a stopped run hung in).
       - name: Test file timings

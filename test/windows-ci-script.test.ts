@@ -12,7 +12,7 @@ test('B-198: test:windows-ci is npm test with --test-concurrency=2 and nothing e
   const ci = readFileSync('.github/workflows/ci.yml', 'utf8');
   assert.ok(
     ci.includes(
-      `run: node -e "const s = require('./package.json').scripts['test:windows-ci'].replace('node --test ', 'node --test --test-shard=\${{ matrix.shard }}/3 '); process.exit(require('node:child_process').spawnSync(s, { shell: true, stdio: 'inherit' }).status ?? 1)"`,
+      `run: |\n          node -e "const s = require('./package.json').scripts['test:windows-ci'].replace('node --test ', 'node --test --test-shard=\${{ matrix.shard }}/3 '); process.exit(require('node:child_process').spawnSync(s, { shell: true, stdio: 'inherit' }).status ?? 1)"`,
     ),
     'each Windows shard runs test:windows-ci with --test-shard=<shard>/3, in cmd.exe as npm run does',
   );
