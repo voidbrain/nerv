@@ -83,6 +83,10 @@
       "title": "Voice and evaluated improvement",
       "scope": "Push-to-talk, STT/TTS, voice client; evaluated skills and rollback (roadmap milestone 6)",
       "acceptance": "Italian and English command evaluation; no silent physical activation; privilege changes rejected"
+    },
+    {
+      "id": "maintenance",
+      "title": "Maintenance: harness reconciles and periodic upkeep"
     }
   ]
 }

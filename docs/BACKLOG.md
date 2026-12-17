@@ -9665,7 +9665,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
 |---|---|---|---|---|---|---|---|
-| 🟢 Small | <a id="f-231-t01"></a>F-231-T01 — Copy the changed files from v14.2.2 and v14.3.0 and move the stamp | — | 0 h | 0.25 h | Implemented; verification pending | maintenance | [PR #1714](https://github.com/voidbrain/nerv/pull/1714) recorded |
+| 🟢 Small | <a id="f-231-t01"></a>F-231-T01 — Copy the changed files from v14.2.2 and v14.3.0 and move the stamp | — | 0 h | 0.25 h | Implemented; verification pending | maintenance | [PR #1714](https://github.com/voidbrain/nerv/pull/1714) recorded; [PR #1876](https://github.com/voidbrain/nerv/pull/1876) adds the maintenance area to docs/areas.json, which the index needs for this step (owner pasted index problem, 2026-12-17) |
 | 🟢 Small | **Total** | — | 0 h (0 of 1 steps recorded) | 0.25 h | 0 of 1 completed | | |
 
 <details>
@@ -9675,7 +9675,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | Steps: F-231-T01: [PR #1714](https://github.com/voidbrain/nerv/pull/1714) recorded. — |
+| PR / evidence | Steps: F-231-T01: [PR #1714](https://github.com/voidbrain/nerv/pull/1714) recorded; [PR #1876](https://github.com/voidbrain/nerv/pull/1876) adds the maintenance area to docs/areas.json, which the index needs for this step (owner pasted index problem, 2026-12-17). — |
 | Components | — |
 | Decisions | — |
 | Opened | 2026-12-14 |
