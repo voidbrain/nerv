@@ -506,7 +506,7 @@ function storedFlag(key: string): boolean {
     .rv-river ::ng-deep .bx-rv-tools {
       display: none;
     }
-    /* B-435-T03: the unbatched list's time column is 6rem in Bricks and cut "tomorrow ~02:05" at its start: a longer
+    /* The unbatched list's time column is 6rem in Bricks and cut "tomorrow ~02:05" at its start: a longer
        label wraps inside the column instead (see the class comment). */
     .rv-river ::ng-deep .bx-rv-flow-label {
       white-space: normal;
