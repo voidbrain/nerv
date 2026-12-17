@@ -368,14 +368,13 @@ jobs:
       # test that hung is the one after the last line of the report.
       # B-198: two test files at a time on the Windows runner, not three: with three, process-spawning tests starved
       # each other and a different timing-sensitive test failed on most runs. Same files, same assertions.
-      # B-444-T01: the test:windows-ci script with its shard flag before the file globs (after them node reads it as a
-      # file pattern; NODE_OPTIONS would shard the node --test runs that tests start themselves). It runs in cmd.exe,
-      # as npm run does: under Git Bash, GNU tar comes first on PATH and cannot open C:\ paths. Limit: about 1.5x the
-      # slowest shard's measured time.
+      # B-444-T01/T02: tools/test-shard.mjs runs the test:windows-ci script with a stable third of its files; the slowest
+      # files are dealt one per shard (with node --test-shard both Gauntlet files shared shard 3 and B-165's child run
+      # overran). It starts node directly: under Git Bash, GNU tar came first on PATH and could not open C:\ paths.
+      # Limit: about 1.5x the slowest shard's measured time.
       - name: npm run test:windows-ci, shard ${{ matrix.shard }} of 3
         if: needs.plan.outputs.full == 'true'
-        run: |
-          node -e "const s = require('./package.json').scripts['test:windows-ci'].replace('node --test ', 'node --test --test-shard=${{ matrix.shard }}/3 '); process.exit(require('node:child_process').spawnSync(s, { shell: true, stdio: 'inherit' }).status ?? 1)"
+        run: node tools/test-shard.mjs ${{ matrix.shard }} 3
         timeout-minutes: 16
       # B-118: the slowest files, and any file that started but never finished (the one a stopped run hung in).
       - name: Test file timings
