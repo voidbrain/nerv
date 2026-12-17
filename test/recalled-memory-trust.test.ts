@@ -135,3 +135,50 @@ test('B-443: the planner input points an Italian print request at fleet.print, n
     assert.ok(ask.system!.includes(formatSubjectLine(fleet)), request);
   }
 });
+
+test('B-443: an earlier turn that later gets an untrusted input, or is not the owner’s, still blocks the next turn', () => {
+  const store = new Store(':memory:');
+  try {
+    store.ledger.setExternal([READ]);
+    const late = ownerRequest(store);
+    store.ledger.intake(late, 'memory:7cd5facf', 'tainted');
+    store.ledger.close(late, 'done');
+    store.ledger.taintLate(late, 'kaji:fixture-base:fixture.read');
+    const afterLate = ownerRequest(store, 'e quello dx');
+    store.ledger.intake(afterLate, 'conversation:' + late, 'tainted');
+    assert.equal(store.ledger.gateTrust(afterLate), 'tainted');
+    assert.equal(store.runAction(afterLate, { tool: READ.name, args: {}, stage: 'production' }).blocked, 'isolation');
+
+    const foreign = store.ledger.openSortie('instrumentality', 'Fixture digest', 'trusted');
+    store.ledger.intake(foreign, 'memory:7cd5facf', 'tainted');
+    store.ledger.close(foreign, 'done');
+    const afterForeign = ownerRequest(store, 'e quello dx');
+    store.ledger.intake(afterForeign, 'conversation:' + foreign, 'tainted');
+    assert.equal(store.ledger.gateTrust(afterForeign), 'tainted');
+  } finally {
+    store.close();
+  }
+});
+
+test('B-443: a conversation cycle or a chain deeper than 3 earlier turns fails closed', () => {
+  const store = new Store(':memory:');
+  try {
+    const a = ownerRequest(store);
+    const b = ownerRequest(store);
+    store.ledger.intake(a, 'conversation:' + b, 'tainted');
+    store.ledger.intake(b, 'conversation:' + a, 'tainted');
+    assert.equal(store.ledger.gateTrust(a), 'tainted');
+    assert.equal(store.ledger.gateTrust(b), 'tainted');
+
+    const chain = [ownerRequest(store)];
+    store.ledger.intake(chain[0]!, 'memory:7cd5facf', 'tainted');
+    for (let i = 1; i <= 4; i++) {
+      chain.push(ownerRequest(store, 'e poi'));
+      store.ledger.intake(chain[i]!, 'conversation:' + chain[i - 1], 'tainted');
+    }
+    assert.equal(store.ledger.gateTrust(chain[3]!), 'trusted', 'three earlier turns are followed');
+    assert.equal(store.ledger.gateTrust(chain[4]!), 'tainted', 'a fourth earlier turn is too deep');
+  } finally {
+    store.close();
+  }
+});
