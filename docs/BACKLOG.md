@@ -4120,9 +4120,9 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
 |---|---|---|---|---|---|:---:|:---:|:---:|
-| 🔴 Open | 🔶 P2 | 🟢 Small | 1 h | — | — | 🤖 | — | — |
+| 🟡 Implemented | 🔶 P2 | 🟢 Small | 1 h | — | — | 🤖 | — | — |
 
-💻 **→** Next: B-429-T01 — The Workshop header does not say live while the index is stale (Planned).
+💻 **→** Next: B-429-T01 — The Workshop header does not say live while the index is stale (Implemented; verification pending).
 
 | | |
 |---|---|
@@ -4134,7 +4134,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
 |---|---|---|---|---|---|---|---|
-| 🟢 Small | <a id="b-429-t01"></a>B-429-T01 — The Workshop header does not say live while the index is stale | — | 0 h | 1 h | Planned | workshop-and-planning | [PR #1845](https://github.com/voidbrain/nerv/pull/1845) recorded |
+| 🟢 Small | <a id="b-429-t01"></a>B-429-T01 — The Workshop header does not say live while the index is stale | — | 0 h | 1 h | Implemented; verification pending | workshop-and-planning | [PR #1845](https://github.com/voidbrain/nerv/pull/1845) recorded; [PR #1886](https://github.com/voidbrain/nerv/pull/1886) coding job PR |
 | 🟢 Small | **Total** | — | 0 h (0 of 1 steps recorded) | 1 h | 0 of 1 completed | | |
 
 <details>
@@ -4144,7 +4144,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | Steps: B-429-T01: [PR #1845](https://github.com/voidbrain/nerv/pull/1845) recorded. — |
+| PR / evidence | Steps: B-429-T01: [PR #1845](https://github.com/voidbrain/nerv/pull/1845) recorded; [PR #1886](https://github.com/voidbrain/nerv/pull/1886) coding job PR. — |
 | Components | — |
 | Decisions | — |
 | Opened | 2026-12-16 |
