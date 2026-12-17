@@ -4,7 +4,7 @@
   "parent": "B-441",
   "title": "The stall notice says when the queue moves again, and the owner hears it at once in the day",
   "goal": "Tell the owner once when a queue that should work stops, and when it moves again",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Extends F-191-T01/T16: a queue's idle spell raises after 10 minutes in the day (today 2 h), one push per queue and cause, and one when it moves again; quiet hours hold it unless a night allow covers the queue; no second card beside B-435-T04's for the same cause; failing test first."
   ],
@@ -30,7 +30,12 @@
     "agentHours": 1.5
   },
   "category": "code",
-  "prs": [],
+  "prs": [
+    {
+      "pr": 1904,
+      "note": "queue 1 batch 30 job"
+    }
+  ],
   "areas": [
     "updates-and-reliability"
   ]
