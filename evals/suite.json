@@ -414,7 +414,8 @@
         "test/work-graph.browser.mjs",
         "test/modules.browser.mjs",
         "test/workshop-river-phone-height.browser.mjs",
-        "test/workshop-turn-skipped.browser.mjs"
+        "test/workshop-turn-skipped.browser.mjs",
+        "test/workshop-river-batch-landing.browser.mjs"
       ],
       "families": [
         "workshop-graph",

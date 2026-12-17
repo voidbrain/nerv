@@ -60,6 +60,8 @@ import { dayLabel, formatDate, monthLabel, nearWhen } from '../../src/dates.ts';
 import { forecast, isoDay, type Forecast } from '../../src/forecast.ts';
 import { whatIfMoves, type WhatIfMove, type WhatIfSide } from '../../src/river-what-if.ts';
 import type { LandingTrainView } from '../../src/landing-zone.ts';
+import { batchLanding, landingParts, type BatchLanding } from '../../src/batch-landing.ts';
+import type { PrLanding, StepLanding } from '../../src/step-landing.ts';
 import type { QueueAgent } from '../../src/queue-store.ts';
 import type { WorkGraphNode } from '../../src/live-index.ts';
 import { stepCategoryWords } from '../../src/live-index-charts.ts';
@@ -363,6 +365,21 @@ function storedFlag(key: string): boolean {
           >
             {{ runLine() }}
           </button>
+          <!-- A batch whose steps are done says so apart from where its PRs stand, and links their train. -->
+          @if (pickedLanding(); as l) {
+            <div class="rv-landing" data-testid="rv-landing">
+              <p>{{ t().rvStepsFinished }}</p>
+              <p>
+                {{ l.line }}
+                @if (l.train; as tr) {
+                  ·
+                  <a [href]="tr.href" target="_blank" rel="noopener"
+                    >{{ tr.label }} <span class="bx-sr-only">({{ t().rvNewTab }})</span></a
+                  >
+                }
+              </p>
+            </div>
+          }
           <nerv-group-panel
             data-testid="rv-panel"
             [group]="g"
@@ -644,6 +661,23 @@ function storedFlag(key: string): boolean {
       text-overflow: ellipsis;
       text-align: start;
     }
+    /* The finished steps over where their PRs stand, each line whole (it wraps), the train a link. */
+    .rv-landing {
+      flex: none;
+      padding: var(--bx-space-2) var(--bx-space-3);
+      border: 1px solid var(--border);
+      border-radius: var(--bx-radius);
+      background: var(--panel);
+    }
+    .rv-landing p {
+      margin: 0;
+    }
+    .rv-landing p + p {
+      color: var(--muted);
+    }
+    .rv-landing a {
+      color: var(--accent);
+    }
   `,
 })
 export class RiverView {
@@ -860,6 +894,18 @@ export class RiverView {
       .catch(() => {
         /* not read: every queue's batch is frozen from the order, as before */
       });
+    // F-238-T02: where each done step's PR stands, for the finished batches' landing lines.
+    void this.session
+      .request('live-index/step-landings')
+      .then((r) => {
+        const a = r as { state?: string; steps?: StepLanding[] };
+        this.prLandings.set(
+          a.state === 'ready'
+            ? (a.steps ?? []).flatMap((x) => (x.landing.status === 'unknown' ? [] : [x.landing as PrLanding]))
+            : null,
+        );
+      })
+      .catch(() => this.prLandings.set(null));
     void this.session
       .request('landing-zone')
       .then((r) => this.landing.set((r as { trains?: LandingTrainView[] }).trains ?? []))
@@ -870,6 +916,53 @@ export class RiverView {
 
   /** F-191-T03: the merge trains from gh, for the Landing zone (open) and the past (landed in the last day). */
   private readonly landing = signal<readonly LandingTrainView[]>([]);
+  /** F-238-T02: the PRs of the done queue steps as GitHub has them; null until read, or when they cannot be. */
+  private readonly prLandings = signal<readonly PrLanding[] | null>(null);
+  /**
+   * F-238-T02: each batch whose steps are all done or skipped (a running band Finished, a past one) with a PR read, by
+   * its River id: where its PRs stand. Finished only when every PR read merged; an unread PR never makes it wait.
+   */
+  private readonly landings = computed(() => {
+    const prs = this.prLandings();
+    const kept = this.kept();
+    const out = new Map<string, BatchLanding>();
+    const add = (id: string, steps: readonly { step: string; state: string; pr?: number | null }[]) => {
+      const l = batchLanding(steps, prs);
+      if (l) out.set(id, l);
+    };
+    for (const b of this.plan()) if (b.zone === 'running' && b.status === 'done') add(b.id, kept.get(b.queue) ?? []);
+    for (const b of [...this.pastKept(), ...this.closedKept()]) add(`q${b.queue}-p${b.batch}`, b.steps);
+    return out;
+  });
+  /** F-238-T02: a batch's landing line ("1 waiting for review · 1 PR checks 9/14 ⏳ · 1 sent back ✋") and its train. */
+  private landingLine(l: BatchLanding): { line: string; train: { label: string; href: string } | null } {
+    const t = this.t();
+    const line = landingParts(l, {
+      review: t.rvLandReview,
+      checks: t.rvLandChecks,
+      sentBack: t.rvLandSentBack,
+      failed: t.rvLandFailed,
+      conflict: t.rvLandConflict,
+      behind: t.rvLandBehind,
+      closed: t.rvLandClosed,
+      merged: t.rvLandMerged,
+    }).join(' · ');
+    const train = l.train && {
+      label: t.rvTrain.replace('{project}', '').replace('{n}', String(l.train.number)).trim(),
+      href: `https://github.com/voidbrain/${l.train.repo}/pull/${l.train.number}`,
+    };
+    return { line, train };
+  }
+  /** F-238-T02: the band's note: "Steps finished" while a PR waits, then the landing line and its train. */
+  private landingNote(l: BatchLanding): string {
+    const { line, train } = this.landingLine(l);
+    return [...(l.finished ? [] : [this.t().rvStepsFinished]), line, ...(train ? [train.label] : [])].join(' · ');
+  }
+  protected readonly pickedLanding = computed(() => {
+    const id = this.selected();
+    const l = id === null ? undefined : this.landings().get(id);
+    return l ? this.landingLine(l) : null;
+  });
   protected readonly trains = computed((): RiverTrain[] => {
     const t = this.t();
     const lang = this.language();
@@ -1170,6 +1263,8 @@ export class RiverView {
   ): { note?: string } {
     const t = this.t();
     const repos = this.repos();
+    const land = this.landings().get(b.id);
+    if (land) return { note: this.landingNote(land) };
     if (b.zone === 'running') {
       const now = this.activeStep().get(b.id);
       const open = b.steps.filter((s) => !s.done && !s.skipped && s.id !== now);
@@ -1269,6 +1364,7 @@ export class RiverView {
     const areas = this.areas();
     const byId = new Map(this.nodes().map((n) => [n.id, n]));
     const carries = this.carries();
+    const landings = this.landings();
     return this.pastList().map((b) => ({
       id: b.id,
       label: `${queueLetter(b.queue)}·${b.batch}`,
@@ -1277,7 +1373,9 @@ export class RiverView {
       done: b.done,
       total: b.total,
       hoursLeft: 0,
-      status: 'done' as const,
+      // F-238-T02: a past batch whose PRs wait says so, as a running one does.
+      status: landings.get(b.id)?.finished === false ? ('waiting' as const) : ('done' as const),
+      ...(landings.has(b.id) ? { note: this.landingNote(landings.get(b.id)!) } : {}),
       day: dayLabel(isoDay(b.ended), this.language()),
       ...(b.train ? { train: b.train } : {}),
       steps: b.steps.map((s) => {
@@ -1338,7 +1436,8 @@ export class RiverView {
         done: b.done,
         total: b.steps.length,
         hoursLeft: b.hoursLeft,
-        status: laneStatus(b.status, this.runs().has(b.id)),
+        // F-238-T02: Finished only when every PR merged; while one waits, Waiting and its landing line say why.
+        status: this.landings().get(b.id)?.finished === false ? 'waiting' : laneStatus(b.status, this.runs().has(b.id)),
         steps: folded
           ? b.steps.map((s) => ({
               id: refName(repos, s.id),
