@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "B-440",
+  "kind": "bug",
+  "title": "The disk filled during the day: no worktree sweep ran after the night's batches, and nothing stopped the queues before the disk was full",
+  "priority": "P1",
+  "opened": "2026-12-17",
+  "reviewed": "2026-12-17"
+}

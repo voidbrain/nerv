@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "id": "B-438-T01",
+  "parent": "B-438",
+  "title": "A coding job's PR does not name its own number, so check:pr-record fails every job PR",
+  "goal": "A coding job's PR does not name its own number, so check:pr-record fails every job PR",
+  "status": "planned",
+  "acceptance": [
+    "A job PR opened by NERV passes check:pr-record without a hand edit: NERV adds {pr, note} to the step's task file prs in a commit on the PR branch right after opening it; failing test first across the PR opener and the task file."
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "2 h agent",
+    "basis": "Estimated 2026-12-17 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-17",
+    "agentHours": 2
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 1893,
+      "note": "record"
+    }
+  ],
+  "areas": [
+    "coding-agents"
+  ]
+}

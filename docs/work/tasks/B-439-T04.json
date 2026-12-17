@@ -1,0 +1,37 @@
+{
+  "version": 1,
+  "id": "B-439-T04",
+  "parent": "B-439",
+  "title": "Antigravity and Qwen in the usage bar",
+  "goal": "Antigravity and Qwen in the usage bar",
+  "status": "planned",
+  "acceptance": [
+    "Antigravity and the local Qwen runner each show their limits from a real source, or say 'no limit known' (local Qwen: no quota); failing test first."
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "2 h agent",
+    "basis": "Estimated 2026-12-17 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-17",
+    "agentHours": 2
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "coding-agents"
+  ]
+}

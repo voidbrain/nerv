@@ -9,11 +9,11 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 | | Features | | Bugs | |
 |---|---:|---:|---:|---:|
 | | **Opened** | **Closed** | **Opened** | **Closed** |
-| **This week** | 22 | 15 | 62 | 65 |
+| **This week** | 22 | 15 | 65 | 65 |
 
 | Status | Features | Bugs |
 |---|---:|---:|
-| **Open** | 113 | 123 |
+| **Open** | 113 | 126 |
 | **Require Human 🧑** | 23 | 16 |
 
 ### Require Human 🧑
@@ -41,7 +41,7 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 <!-- recap:end -->
 
 <!-- totals:start -->
-**Remaining effort:** 782.75 h agent + 29.75 h owner across 546 open steps of 110 features and 95 other records. 178.5 h of actual effort recorded on 156 steps. Generated from the task files.
+**Remaining effort:** 795.75 h agent + 29.75 h owner across 554 open steps of 110 features and 98 other records. 178.5 h of actual effort recorded on 156 steps. Generated from the task files.
 <!-- totals:end -->
 
 ## Work items
@@ -1111,6 +1111,88 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 ---
 
+### <a id="b-438"></a>[🐞 B-438](#top)
+
+**A coding job's PR does not name its own number, so check:pr-record fails every job PR**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🔴 Open | 🔺 P1 | 🟡 Medium | 2 h | — | — | 🤖 | — | — |
+
+💻 **→** Next: B-438-T01 — A coding job's PR does not name its own number, so check:pr-record fails every job PR (Planned).
+
+| | |
+|---|---|
+| **Issue** | NERV opens a coding job's PR after the job ends; the job edited the task file before the PR existed, so no record names the PR. check:pr-record fails on every job PR (#1886, #1891, #1892 on 2026-12-17) until someone adds the number by hand, and the lander will not land it. |
+| **Reproduce** | Run any queue job that opens a PR; read its checks: 'PR #N is named in no record'. |
+| **Check** | A job PR opened by NERV passes check:pr-record without a hand edit: NERV adds {pr, note} to the step's task file prs in a commit on the PR branch right after opening it; failing test first across the PR opener and the task file. |
+
+**Steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
+|---|---|---|---|---|---|---|---|
+| 🟡 Medium | <a id="b-438-t01"></a>B-438-T01 — A coding job's PR does not name its own number, so check:pr-record fails every job PR | — | 0 h | 2 h | Planned | coding-agents | [PR #1893](https://github.com/voidbrain/nerv/pull/1893) record |
+| 🟡 Medium | **Total** | — | 0 h (0 of 1 steps recorded) | 2 h | 0 of 1 completed | | |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/B-438.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: B-438-T01: [PR #1893](https://github.com/voidbrain/nerv/pull/1893) record. — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-17 |
+| Verification | Pending |
+| Reviewed | 2026-12-17 |
+
+</details>
+
+---
+
+### <a id="b-440"></a>[🐞 B-440](#top)
+
+**The disk filled during the day: no worktree sweep ran after the night's batches, and nothing stopped the queues before the disk was full**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🔴 Open | 🔺 P1 | 🟡 Medium | 2 h | — | — | 🤖 | — | — |
+
+💻 **→** Next: B-440-T01 — The disk filled during the day: no worktree sweep ran after the night's batches, and nothing stopped the queues before the disk was full (Planned).
+
+| | |
+|---|---|
+| **Issue** | 2026-12-17 ~11:40 the data volume reached 1.2 GB free and every command failed (ENOSPC): agents stopped mid-push, landers stopped. The Harness rule (project-harness:F-151-T01) says to sweep at batch end and nightly, and its free-disk guard (F-147-T03) exists, but nothing runs either automatically: the last sweep was by hand on 12-16. One manual sweep freed ~12 GB; 146 worktrees still hold 19.5 GB of installs. Bricks has no tools/worktree-sweep.mjs (its harness reconcile, bricks#452, is open). |
+| **Reproduce** | Run queues and landers for a day without a hand sweep; df -h shows the data volume filling; nothing warns or pauses. |
+| **Check** | NERV runs the worktree sweep (--apply) for every coding repo after each batch ends and once a night, and pauses starting new jobs with one inbox notice when free space drops under 20 GB, resuming when it is back; failing test first across the supervisor and the sweep call. |
+
+**Steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
+|---|---|---|---|---|---|---|---|
+| 🟡 Medium | <a id="b-440-t01"></a>B-440-T01 — The disk filled during the day: no worktree sweep ran after the night's batches, and nothing stopped the queues before the disk was full | — | 0 h | 2 h | Planned | updates-and-reliability | [PR #1894](https://github.com/voidbrain/nerv/pull/1894) record |
+| 🟡 Medium | **Total** | — | 0 h (0 of 1 steps recorded) | 2 h | 0 of 1 completed | | |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/B-440.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: B-440-T01: [PR #1894](https://github.com/voidbrain/nerv/pull/1894) record. — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-17 |
+| Verification | Pending |
+| Reviewed | 2026-12-17 |
+
+</details>
+
+---
+
 ### <a id="f-005"></a>[✨ F-005](#top)
 
 **Discover, install and operate enrolled remote workers**
@@ -1528,6 +1610,52 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Field | Value |
 |---|---|
 | PR / evidence | Steps: B-435-T01: [PR #1871](https://github.com/voidbrain/nerv/pull/1871) recorded; [PR #1872](https://github.com/voidbrain/nerv/pull/1872) fix · B-435-T02: [PR #1871](https://github.com/voidbrain/nerv/pull/1871) recorded; [PR #1878](https://github.com/voidbrain/nerv/pull/1878) recorded · B-435-T03: [PR #1871](https://github.com/voidbrain/nerv/pull/1871) recorded; [PR #1879](https://github.com/voidbrain/nerv/pull/1879) recorded · B-435-T04: [PR #1872](https://github.com/voidbrain/nerv/pull/1872) recorded; [PR #1884](https://github.com/voidbrain/nerv/pull/1884) the stuck card. — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-17 |
+| Verification | Pending |
+| Reviewed | 2026-12-17 |
+
+</details>
+
+---
+
+### <a id="b-439"></a>[🐞 B-439](#top)
+
+**The header usage bar shows weeks-old readings as current, no reset times, Codex twice, and no Antigravity, Qwen or API credit**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🔴 Open | 🔺 P1 | 🟣 Very large | 9 h | — | — | 🤖 | — | — |
+
+💻 **→** Next: B-439-T01 — The header usage bar shows weeks-old readings as current, no reset times, Codex twice, and no Antigravity, Qwen or API credit (Planned).
+
+| | |
+|---|---|
+| **Issue** | Owner 2026-12-17 (screenshot vs herdr): the bar showed Claude S and W with '27338 min' and Codex with four rings and '52450 min'; herdr showed Claude weekly 18%, resets in 5d 14h. /api/usage: Claude observedAt 2026-11-28 (ageMinutes 27342), Codex 2026-11-10, Codex buckets default:* and codex:* both shown. Cause of the stop: Claude Code's statusLine still ran ~/Projects/project-harness/tools/work-usage.mjs, gone since the 2026-11-28 move to ~/Projects/NERV (fixed by hand in ~/.claude/settings.json on 2026-12-17). The bar never says a reading is stale, never shows when a window resets or how long is left, and has no Antigravity, Qwen or Claude API credit. |
+| **Reproduce** | Stop the readings (or wait past a window): GET /api/usage still returns the old usedPercent with tone ok; the header shows it with an age in minutes. |
+| **Check** | A reading older than its window shows as unknown with its age in words ('no reading since 28 Nov'), never as a current percentage; failing test first across usageView and the header. |
+
+**Steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
+|---|---|---|---|---|---|---|---|
+| 🟡 Medium | <a id="b-439-t01"></a>B-439-T01 — The header usage bar shows weeks-old readings as current, no reset times, Codex twice, and no Antigravity, Qwen or API credit | — | 0 h | 1.5 h | Planned | coding-agents | [PR #1894](https://github.com/voidbrain/nerv/pull/1894) record |
+| 🟡 Medium | <a id="b-439-t02"></a>B-439-T02 — Each ring shows its reset time and the time left, as herdr does | — | 0 h | 1.5 h | Planned | coding-agents | — |
+| 🟢 Small | <a id="b-439-t03"></a>B-439-T03 — Codex's limits shown once | — | 0 h | 1 h | Planned | coding-agents | — |
+| 🟡 Medium | <a id="b-439-t04"></a>B-439-T04 — Antigravity and Qwen in the usage bar | — | 0 h | 2 h | Planned | coding-agents | — |
+| 🟡 Medium | <a id="b-439-t05"></a>B-439-T05 — Claude API credit: spent and left per credit grant | — | 0 h | 2 h | Planned | coding-agents | — |
+| 🟢 Small | <a id="b-439-t06"></a>B-439-T06 — A usage source that stops is flagged within a day | — | 0 h | 1 h | Planned | coding-agents | — |
+| 🟣 Very large | **Total** | — | 0 h (0 of 6 steps recorded) | 9 h | 0 of 6 completed | | |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/B-439.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: B-439-T01: [PR #1894](https://github.com/voidbrain/nerv/pull/1894) record. — |
 | Components | — |
 | Decisions | — |
 | Opened | 2026-12-17 |
