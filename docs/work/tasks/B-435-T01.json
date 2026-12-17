@@ -4,9 +4,10 @@
   "parent": "B-435",
   "title": "Freeze only steps that can run now",
   "goal": "Freeze only steps that can run now",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
-    "A failing test first: a freeze leaves out steps whose dependsOn are not closed, steps with an open PR, and steps skipped in the last batch whose task is unchanged; when nothing is left the queue says so in plain words and proposes no card"
+    "A failing test first: a freeze leaves out steps whose dependsOn are not closed, steps with an open PR, and steps skipped in the last batch whose task is unchanged; when nothing is left the queue says so in plain words and proposes no card",
+    "Owner 2026-12-17 ('maybe both'): besides the queue head's reason, a stuck queue also sends the owner an information card (no approval) saying why; that card is B-435-T04"
   ],
   "dependsOn": [],
   "resources": [
@@ -34,6 +35,10 @@
     {
       "pr": 1871,
       "note": "recorded"
+    },
+    {
+      "pr": 1872,
+      "note": "fix"
     }
   ],
   "areas": [
