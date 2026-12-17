@@ -4768,9 +4768,9 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
 |---|---|---|---|---|---|:---:|:---:|:---:|
-| 🔴 Open | 🔶 P2 | 🟡 Medium | 1.5 h | — | — | 🤖 | — | — |
+| 🟡 Implemented | 🔶 P2 | 🟡 Medium | 1.5 h | — | — | 🤖 | — | — |
 
-💻 **→** Next: B-369-T02 — Workshop browser groups run past half their budget again: rebalance so each stays under 120 s on CI (Planned).
+💻 **→** Next: B-369-T02 — Workshop browser groups run past half their budget again: rebalance so each stays under 120 s on CI (Implemented; verification pending).
 
 | | |
 |---|---|
@@ -4782,7 +4782,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
 |---|---|---|---|---|---|---|---|
-| 🟡 Medium | <a id="b-369-t02"></a>B-369-T02 — Workshop browser groups run past half their budget again: rebalance so each stays under 120 s on CI | — | 0 h | 1.5 h | Planned | ci-and-tests | [PR #1882](https://github.com/voidbrain/nerv/pull/1882) recorded |
+| 🟡 Medium | <a id="b-369-t02"></a>B-369-T02 — Workshop browser groups run past half their budget again: rebalance so each stays under 120 s on CI | — | 0 h | 1.5 h | Implemented; verification pending | ci-and-tests | [PR #1882](https://github.com/voidbrain/nerv/pull/1882) recorded; [PR #1883](https://github.com/voidbrain/nerv/pull/1883) three more browser groups |
 | 🟡 Medium | **Total** | — | 0 h (0 of 2 steps recorded) | 1.5 h | 1 of 2 completed | | |
 
 <details><summary>Done steps (1)</summary>
@@ -4800,7 +4800,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | Steps: B-369-T01: [PR #1613](https://github.com/voidbrain/nerv/pull/1613) recorded; [PR #1616](https://github.com/voidbrain/nerv/pull/1616) browser group split: 12 dashboard files into browser-workshop-g (browser-extended); CI times pending · B-369-T02: [PR #1882](https://github.com/voidbrain/nerv/pull/1882) recorded. — |
+| PR / evidence | Steps: B-369-T01: [PR #1613](https://github.com/voidbrain/nerv/pull/1613) recorded; [PR #1616](https://github.com/voidbrain/nerv/pull/1616) browser group split: 12 dashboard files into browser-workshop-g (browser-extended); CI times pending · B-369-T02: [PR #1882](https://github.com/voidbrain/nerv/pull/1882) recorded; [PR #1883](https://github.com/voidbrain/nerv/pull/1883) three more browser groups. — |
 | Components | — |
 | Decisions | — |
 | Opened | 2026-12-14 |
