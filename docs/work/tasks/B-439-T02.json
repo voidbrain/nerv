@@ -1,0 +1,37 @@
+{
+  "version": 1,
+  "id": "B-439-T02",
+  "parent": "B-439",
+  "title": "Each ring shows its reset time and the time left, as herdr does",
+  "goal": "Each ring shows its reset time and the time left, as herdr does",
+  "status": "planned",
+  "acceptance": [
+    "Each S and W ring shows used %, when it resets and the time left (a short label like '↻ 5d 14h' and the full date on hover); the age-in-minutes label is gone; failing test first; screenshot beside herdr's."
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "1.5 h agent",
+    "basis": "Estimated 2026-12-17 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-17",
+    "agentHours": 1.5
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "coding-agents"
+  ]
+}
