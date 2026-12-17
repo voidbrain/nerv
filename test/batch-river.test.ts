@@ -7,6 +7,7 @@ import {
   riverBlocks,
   riverCarries,
   riverFind,
+  openMilestones,
   riverPast,
   riverPlan,
   riverPool,
@@ -573,6 +574,22 @@ test('B-351: the pool groups by the zoom level, from days to one group', () => {
     month.milestones.map((m) => [m.id, m.group]),
     [['feature alpha:F-001', 'month-2027-07']],
   );
+});
+
+// B-435-T03 (seen 2026-12-16 on NERV-01): a collapsed day of the unbatched list still drew its milestone rows.
+test("B-435-T03: the pool draws only an open group's milestones at Day and Week; wider zooms keep them all", () => {
+  const groups = [
+    { id: 'today', folded: false },
+    { id: 'next-week', folded: true },
+  ];
+  const ms = [
+    { id: 'a', group: 'today' },
+    { id: 'b', group: 'next-week' },
+  ];
+  const ids = (list: { id: string }[]) => list.map((m) => m.id);
+  assert.deepEqual(ids(openMilestones(ms, groups, null, 'day')), ['a']);
+  assert.deepEqual(ids(openMilestones(ms, groups, ['next-week'], 'week')), ['b']);
+  assert.deepEqual(ids(openMilestones(ms, groups, [], 'month')), ['a', 'b']);
 });
 
 // B-368-T01 (owner 2026-12-13, "i think i still dont see situation real time"): a store batch whose steps are all

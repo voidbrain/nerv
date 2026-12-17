@@ -32,6 +32,7 @@ import {
   type RiverWhatIfView,
 } from '@voidbrain/bricks/components';
 import {
+  openMilestones,
   riverBlocks,
   riverCarries,
   riverFind,
@@ -136,6 +137,8 @@ function storedFlag(key: string): boolean {
  * side panel each step says what runs on it (F-164-T05), the one an agent or a claim runs marked running now.
  * B-352: the Zoom and the Now button sit on the River's toolbar; bx-river's own tools row is hidden with ::ng-deep until
  * 🧱 Bricks:B-054 gives the host an input for it (B-352-T02). B-353: the Find field drops the page's base label margins.
+ * B-435-T03: until 🧱 Bricks:B-076 fixes its pool (B-435-T05 drops this), the River passes no milestone of a collapsed group and wraps a time label
+ * longer than the pool's time column.
  */
 @Component({
   selector: 'nerv-river',
@@ -278,7 +281,7 @@ function storedFlag(key: string): boolean {
         [poolRowLimit]="5"
         [blockers]="blockers()"
         [pool]="pool().groups"
-        [milestones]="pool().milestones"
+        [milestones]="milestones()"
         [parked]="pool().parked"
         [labels]="labels()"
         [stacked]="shownNames()"
@@ -502,6 +505,13 @@ function storedFlag(key: string): boolean {
        the River's toolbar holds them instead. Bricks has no input for it yet (see the class comment). */
     .rv-river ::ng-deep .bx-rv-tools {
       display: none;
+    }
+    /* The unbatched list's time column is 6rem in Bricks and cut "tomorrow ~02:05" at its start: a longer
+       label wraps inside the column instead (see the class comment). */
+    .rv-river ::ng-deep .bx-rv-flow-label {
+      white-space: normal;
+      text-wrap: balance;
+      text-align: end;
     }
     /* The arrow is drawn, not read: the button's name stays its word. */
     .rv-now::before {
@@ -1489,6 +1499,12 @@ export class RiverView {
     this.stepOpen.emit(this.stepIds().get(id) ?? id);
   }
   protected readonly pool = computed(() => this.toPool(this.whatIfPlan()?.pool ?? this.poolPlan()));
+  /** B-435-T03: a collapsed group hides its milestones (🧱 Bricks draws them under it; see the class comment). */
+  protected readonly milestones = computed(() => {
+    const p = this.whatIfPlan()?.pool ?? this.poolPlan();
+    const shown = new Set(openMilestones(p.milestones, p.groups, this.openGroups(), this.zoom()).map((m) => m.id));
+    return this.pool().milestones.filter((m) => shown.has(m.id));
+  });
   private toPool(p: ReturnType<typeof riverPool>) {
     const t = this.t();
     const repos = this.repos();
