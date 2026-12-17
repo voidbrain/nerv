@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, it } from 'node:test';
@@ -156,6 +156,46 @@ describe('F-121-T08 a profile with inherits is flattened before slicing', () => 
     assert.equal(settings, `${join(dir, 'machine.json')};${join(dir, 'process.json')}`);
     assert.notEqual(flattened, join(dir, 'Generic TPU @BBL A1.json'));
     assert.equal(existsSync(flattened), false);
+  });
+
+  const refusedBeforeSlicing = (dir: string, material: object, pattern: RegExp) => {
+    profiles(dir, { 'Generic TPU @BBL A1.json': material, 'machine.json': {}, 'process.json': {} });
+    let called = false;
+    assert.throws(
+      () =>
+        sliceModelWithProfile(
+          { inputPath: join(dir, 'foot.stl'), outputPath: join(dir, 'foot.gcode.3mf'), profileName: 'TPU' },
+          [
+            {
+              name: 'TPU',
+              machineProfile: join(dir, 'machine.json'),
+              processProfile: join(dir, 'process.json'),
+              materialProfile: join(dir, 'Generic TPU @BBL A1.json'),
+            },
+          ],
+          () => {
+            called = true;
+            return '';
+          },
+        ),
+      pattern,
+    );
+    assert.equal(called, false);
+  };
+
+  it('an inherits name that leaves the profile folder is refused, and nothing is sliced', () => {
+    const outer = makeDir();
+    const dir = join(outer, 'profiles');
+    mkdirSync(dir);
+    writeFileSync(join(outer, 'evil.json'), JSON.stringify({ nozzle_temperature: ['300'] }));
+    for (const inherits of ['../evil', 'sub/evil', 'sub\\evil', '..'])
+      refusedBeforeSlicing(dir, { inherits }, /inherits .* is not a profile name/);
+  });
+
+  it('an inherits cycle is an error, and nothing is sliced', () => {
+    const dir = makeDir();
+    profiles(dir, { 'a.json': { inherits: 'b' }, 'b.json': { inherits: 'a' } });
+    refusedBeforeSlicing(dir, { inherits: 'a' }, /inherits itself/);
   });
 
   it('a missing parent is an error naming it, and nothing is sliced', () => {
