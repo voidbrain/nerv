@@ -470,9 +470,10 @@ export class Store {
     const { args } = proposal;
     const proposed = this.db
       .prepare(
-        "SELECT 1 FROM actions x JOIN approvals a ON a.action_id=x.id WHERE x.tool='coding.push_pr' AND (a.decision IS NULL OR a.decision='approve') AND json_extract(x.args,'$.branch')=? AND json_extract(x.args,'$.worktreePath')=? LIMIT 1",
+        "SELECT 1 FROM actions x JOIN approvals a ON a.action_id=x.id WHERE x.tool='coding.push_pr' AND (a.decision IS NULL OR a.decision='approve') AND json_extract(x.args,'$.branch')=? AND json_extract(x.args,'$.worktreePath')=? AND NOT EXISTS (SELECT 1 FROM grants g WHERE g.action_id=x.id AND g.revoked IS NOT NULL AND g.used IS NULL) LIMIT 1",
       )
       .get(args.branch, args.worktreePath);
+    // Re-review of #1888: an approved card whose grant was revoked unused never pushed, so it holds no branch.
     if (proposed) return undefined;
     // Before the sortie opens: on a standby base nothing is left behind.
     this.assertActiveCoordinator();
@@ -541,7 +542,10 @@ export class Store {
   }
   /**
    * F-185-T34, review of #1888: at start, a push a queue grant approved whose executor never ran (the service stopped
-   * in between) runs now, once, if its grant still holds; otherwise the owner is told to open it from the job view.
+   * in between) runs now, once, if its queue grant still holds; otherwise the owner is told once to open it from the
+   * job view. Re-review: its single-use ledger grant lives 60 s, so a later start finds it expired: the old action is
+   * revoked (the Spear) either way, freeing the branch for a new card, and a push that still holds runs on a fresh
+   * grant-approved action with the same arguments.
    */
   resumeGrantPushes(): void {
     const rows = this.db
@@ -562,7 +566,12 @@ export class Store {
         this.ledger.spear(r.sortieId, 'its queue grant ended before the push ran');
         continue;
       }
-      this.runGrantPush(r.id, grant, jobId);
+      const args = JSON.parse(r.args) as Record<string, unknown>;
+      const fresh = transaction(this.db, () => {
+        this.ledger.spear(r.sortieId, 'replaced after a restart by a fresh grant-approved push');
+        return this.grantApproved(grant, 'coding.push_pr', args, jobId);
+      });
+      this.runGrantPush(fresh, grant, jobId);
     }
   }
   /** F-090-T10: the newest coding jobs and their live output (the service reads these through the nervous process). */
