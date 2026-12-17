@@ -222,6 +222,10 @@ function flattenProfile(path: string, workDir: string, kind: string): string {
   if (typeof profile.inherits !== 'string') return path;
   const seen = new Set([resolve(path)]);
   while (typeof profile.inherits === 'string') {
+    if (/[/\\]|\.\./.test(profile.inherits))
+      throw new Error(
+        `Slicer profile ${basename(path)} inherits "${profile.inherits}", which is not a profile name in its folder. Nothing was sliced.`,
+      );
     const parent = join(dirname(path), `${profile.inherits}.json`);
     if (!existsSync(parent))
       throw new Error(
