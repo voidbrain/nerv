@@ -216,8 +216,8 @@ export function riverPlan(
     /**
      * B-435-T02: each queue's latest store batch once closed (its sweep done or skipped) (servedLanes): its steps leave
      * the lane; as QueueStore.next freezes, its done steps are not work again, its skipped ones go first into its
-     * queue's next batch unless skipped twice, and they and the skips of the batch before wait out the next freeze
-     * (round 1) in every queue.
+     * queue's next batch unless skipped twice; other queues' freezes hold them for two rounds and the skips of the batch
+     * before for one, as QueueStore.next holds them.
      */
     closed?: ReadonlyMap<number, ClosedLane>;
   },
@@ -239,16 +239,31 @@ export function riverPlan(
   const lanes = Array.from({ length: queues }, (_, i) => i + 1).filter((q) => !stopped.has(q));
   const reasons = new Map<string, string>();
   const first = new Map<number, string[]>();
-  // Review of #1878: held for the next freeze only, as QueueStore.next holds them; later rounds may take them.
-  const once = new Set<string>();
+  // Re-review of #1878, as QueueStore.next holds a closed batch's skips (`skips`) and those of its batch before
+  // (`before`): another queue's freeze holds both while that batch is its queue's current one (round 1), and its skips
+  // still while it is the batch before (round 2); its own queue's next freeze holds only the ones skipped twice
+  // (the rest it carries first, or cannot start), and its later freezes hold none.
+  const closedSkips = new Map<number, { skips: Set<string>; before: Set<string> }>();
+  /** The steps a freeze of `queue` in `round` may not take because a closed batch's queue holds them. */
+  const heldFrom = (queue: number, round: number) => {
+    const out = new Set<string>();
+    for (const [q, c] of closedSkips) {
+      if (q === queue) {
+        if (round === 1) c.skips.forEach((id) => out.add(id));
+      } else if (round <= 2) {
+        c.skips.forEach((id) => out.add(id));
+        if (round === 1) c.before.forEach((id) => out.add(id));
+      }
+    }
+    return out;
+  };
   for (const [queue, b] of closed) {
     const twice = new Set(b.before);
     b.steps.filter((s) => s.state === 'done').forEach((s) => taken.add(s.step));
     // B-435-T01: a stopped queue's skips are free.
     if (stopped.has(queue)) continue;
     const skips = b.steps.filter((s) => s.state === 'skipped' && byId.has(s.step));
-    skips.forEach((s) => once.add(s.step));
-    b.before.forEach((id) => once.add(id));
+    closedSkips.set(queue, { skips: new Set(skips.map((s) => s.step)), before: twice });
     first.set(
       queue,
       skips
@@ -294,7 +309,7 @@ export function riverPlan(
           ? (kept.get(queue) ??
             [
               ...(first.get(queue) ?? []).filter((id) => !held.has(id)),
-              ...freezeBatch(nodes, { taken: new Set([...taken, ...verifying, ...once]) }),
+              ...freezeBatch(nodes, { taken: new Set([...taken, ...verifying, ...heldFrom(queue, 1)]) }),
             ].slice(0, BATCH_SIZE))
           : [
               ...(round === 2 ? (carry.get(queue) ?? []) : []).filter((id) => {
@@ -302,7 +317,13 @@ export function riverPlan(
                 return !isDone(n) && n.block === null;
               }),
               ...nodes
-                .filter((n) => !taken.has(n.id) && !awaitsVerification(n) && (agentCanStart(n) || ready(n)))
+                .filter(
+                  (n) =>
+                    !taken.has(n.id) &&
+                    !heldFrom(queue, round).has(n.id) &&
+                    !awaitsVerification(n) &&
+                    (agentCanStart(n) || ready(n)),
+                )
                 .sort(byOrder)
                 .map((n) => n.id),
             ].slice(0, BATCH_SIZE);
