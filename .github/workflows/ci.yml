@@ -166,7 +166,7 @@ jobs:
       - run: npm run format:check
       - run: npm run lint
       - run: npm run check:tooling
-      - if: needs.plan.outputs.unit == 'true' && matrix.shard == 1
+      - if: needs.plan.outputs.unit == 'true'
         run: npm run typecheck
       - if: needs.plan.outputs.frontend == 'true' || needs.plan.outputs.service == 'true'
         run: npm run build
