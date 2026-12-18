@@ -49,7 +49,7 @@ describe('B-450 coding-job notices on Telegram', () => {
       title: 'Fix <b> & co',
       summary: 'Ran <script>alert(1)</script> & "quoted" > done',
     });
-    assert.doesNotMatch(html, /<script>/);
+    assert.equal(html.includes('<script'), false);
     assert.match(html, /Fix &lt;b&gt; &amp; co<\/b>/);
     assert.match(html, /Ran &lt;script&gt;alert\(1\)&lt;\/script&gt; &amp; &quot;quoted&quot; &gt; done/);
   });
