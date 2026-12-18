@@ -38,7 +38,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
               mobile: width < 600,
             });
             // On the phone the River shows one queue at a time: Queue A's tab.
-            const tab = `[...document.querySelectorAll('[role="tab"]')].find((t) => t.textContent.trim() === '${w.queue} A')`;
+            const tab = `[...document.querySelectorAll('[role="tab"]')].find((t) => /^${w.queue}\\sA$/.test(t.textContent.trim()))`;
             if (width < 600) {
               await until(`!!${tab}`, 10000);
               await evaluate(`${tab}.click()`);
