@@ -1,0 +1,37 @@
+{
+  "version": 1,
+  "id": "B-441-T08",
+  "parent": "B-441",
+  "title": "Failing test first: queue health says 'working' only while a job runs, and names a step waiting on a merged-but-unverified dependency",
+  "goal": "Failing test first: queue health says 'working' only while a job runs, and names a step waiting on a merged-but-unverified dependency",
+  "status": "planned",
+  "acceptance": [
+    "Evidence 2026-12-18 ~19:20 CET: Queue 3 showed 'working' with no job since 12:46 UTC (src/queue-idle.ts:98 returns working whenever no idle-since is recorded); Queue 2 showed 'idle, other'. Both waited because their next step depends on an implemented (merged, not verified) step: Q2 F-185-T35 on F-185-T34; Q3 F-181-T41 on F-181-T40 and bricks:F-033-T26. Health reports 'working' only when the queue has a running job; otherwise idle or waiting with the cause 'waits for <step> to be verified (merged in #N)', naming each blocking step and its repo. Tests: a batch with no running job and no idle-since is not working; a next step blocked by an implemented dependency names it; F-240's verify job is the fix the action names when built"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "2 h agent",
+    "basis": "Estimated 2026-12-18 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-18",
+    "agentHours": 2
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "workshop-and-planning"
+  ]
+}
