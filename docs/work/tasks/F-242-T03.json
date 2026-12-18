@@ -34,7 +34,12 @@
     "ownerHours": 0.25
   },
   "category": "code",
-  "prs": [],
+  "prs": [
+    {
+      "pr": 1964,
+      "note": "recorded"
+    }
+  ],
   "areas": [
     "backlog-integration"
   ]
