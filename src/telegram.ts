@@ -216,6 +216,8 @@ export interface State {
   offset?: number;
   inbox?: { sequence: number; id?: string };
   cards: string[];
+  /** B-446-T01: coding-job notices held in quiet hours, sent as one digest when they end. */
+  heldJobs?: { id: string; message: string }[];
   /** Before F-028 the brief was sent from here: kept only to read the last one once. */ brief?: {
     date: string;
     at: string;
@@ -1050,7 +1052,10 @@ export class TelegramChannel {
             (item.kind === 'reminder' || item.kind === 'brief' || item.kind === 'alert') &&
             !!this.store.pushFallback &&
             !!(await this.store.deliveryState?.(item.id))?.push;
-          if (item.kind !== 'approval' && item.kind !== 'alert_inbox' && !pushFirst) {
+          // B-446-T01 (owner 2026-12-18): in quiet hours a coding-job notice waits for one digest; cards are never held.
+          if (item.kind === 'coding_job' && this.store.quietHours?.()) {
+            this.state.heldJobs = [...(this.state.heldJobs ?? []), { id: item.id, message: item.message }];
+          } else if (item.kind !== 'approval' && item.kind !== 'alert_inbox' && !pushFirst) {
             try {
               await this.out(plainKind(item.kind) ? item.message : `⏰ ${item.message}`);
             } catch (e) {
@@ -1072,10 +1077,23 @@ export class TelegramChannel {
         this.state.inbox = page.next;
         this.save();
       }
+      await this.sendHeldJobs();
       await this.pushFallback();
     } catch (e) {
       this.log(`Telegram delivery: ${e instanceof Error ? e.message : 'failed'}.`);
     }
+  }
+  /** B-446-T01: once quiet hours end, the held coding-job notices go out as one message, each job on its own line. */
+  private async sendHeldJobs(): Promise<void> {
+    const held = this.state.heldJobs ?? [];
+    if (!held.length || this.store.quietHours?.()) return;
+    const cut = (m: string) => (m.length > 240 ? m.slice(0, 239) + '…' : m);
+    await this.out(
+      `⏰ Coding jobs during quiet hours (${held.length}):\n${held.map((h) => `• ${cut(h.message)}`).join('\n')}`,
+    );
+    for (const h of held) await this.recordDelivery(h.id, 'sent');
+    this.state.heldJobs = [];
+    this.save();
   }
   /**
    * F-004-T09 (owner decision 2026-11-25): push first, Telegram as fallback. The store hands out each reminder whose
