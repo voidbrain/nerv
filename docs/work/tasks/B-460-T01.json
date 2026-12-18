@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "id": "B-460-T01",
+  "parent": "B-460",
+  "title": "Add the moved-duty check to the architecture review procedure (harness file: ask the owner project or template first)",
+  "goal": "Add the moved-duty check to the architecture review procedure (harness file: ask the owner project or template first)",
+  "status": "planned",
+  "acceptance": [
+    "The architecture review procedure (docs/agents/architecture-review.md, a harness file: project or template decided with the owner first) gains a check: a change that moves a duty between actors lists the closed steps and design notes naming the old actor, and each is re-verified or gets a step; F-185-T04's case as the worked example."
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-18 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-18",
+    "agentHours": 1
+  },
+  "category": "docs",
+  "prs": [
+    {
+      "pr": 1997,
+      "note": "recorded"
+    }
+  ],
+  "areas": [
+    "maintenance"
+  ]
+}
