@@ -32,7 +32,12 @@
     "agentHours": 2
   },
   "category": "code",
-  "prs": [],
+  "prs": [
+    {
+      "pr": 1968,
+      "note": "owner answer recorded"
+    }
+  ],
   "areas": [
     "security"
   ]
