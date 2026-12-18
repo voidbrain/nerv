@@ -1137,3 +1137,7 @@ Closing sweep 2026-12-18 (branch sweep/2026-12-18, records-only PR #1920). Each 
 ## 2026-12-18 — merge train #1931
 
 Merge train #1931: #1929, #1930, merged together from main and tested by one CI run; each PR keeps its own merge commit and its own record names.
+
+## 2026-12-18 — merge train #1938
+
+Merge train #1938: #1937, #1935, #1934, #1932, #1925, merged together from main and tested by one CI run; each PR keeps its own merge commit and its own record names.

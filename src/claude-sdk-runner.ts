@@ -2,7 +2,7 @@ import type { DatabaseSync } from 'node:sqlite';
 import { existsSync, realpathSync } from 'node:fs';
 import { dirname, isAbsolute, relative, resolve } from 'node:path';
 import { query as sdkQuery, type Options, type SDKMessage } from '@anthropic-ai/claude-agent-sdk';
-import { scrubAgentEnv } from './coding-agents.ts';
+import { QUEUE_MCP, scrubAgentEnv, type QueueMcpServer } from './coding-agents.ts';
 import { CodingAgentError, gitCommandEnv, toolDirs, type CodingJobAgentRunner } from './coding-job.ts';
 import { redactOutput } from './coding-job-output.ts';
 import {
@@ -172,6 +172,8 @@ export interface ClaudeSdkRunnerOptions {
   /** F-223-T03: a lane job: its reservation names the lane and its budget stays inside the lane's cap. */
   lane?: { id: string; capUsd: number };
   env?: NodeJS.ProcessEnv;
+  /** B-437-T01: a queue job's MCP server (`nerv mcp-queue --queue N`), as the claude runner gets it: only it, only its tools. */
+  queueMcp?: QueueMcpServer;
   /** Tests pass a fake SDK. */
   query?: SdkQuery;
 }
@@ -327,12 +329,20 @@ export function createClaudeSdkRunner(options: ClaudeSdkRunnerOptions): CodingJo
             CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1',
           },
           tools: SDK_TOOLS,
+          ...(options.queueMcp
+            ? {
+                mcpServers: { [QUEUE_MCP]: { type: 'stdio' as const, ...options.queueMcp } },
+                strictMcpConfig: true,
+              }
+            : {}),
           permissionMode: 'default',
           // As `claude -p --permission-mode acceptEdits`: edits inside the worktree run; a call the owner's allow rules
           // do not already allow is denied. B-375: a Bash call is decided by the job command list alone, in the hook
           // below, before any allow rule; here it gets the same answer.
           canUseTool: async (toolName, input) => {
             if (EDIT_TOOLS.has(toolName) && insideWorktree(worktree, input))
+              return { behavior: 'allow', updatedInput: input };
+            if (options.queueMcp && toolName.startsWith(`mcp__${QUEUE_MCP}__`))
               return { behavior: 'allow', updatedInput: input };
             if (toolName === 'Bash') {
               const v = jobCommandVerdict(String(input.command ?? ''), worktree);

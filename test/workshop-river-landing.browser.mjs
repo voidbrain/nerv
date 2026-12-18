@@ -23,6 +23,8 @@ const WORDS = {
     failed: 'check failed',
     landed: 'Train #99 · landed ',
     newTab: 'opens in a new tab',
+    panelPrs: 'Pull requests',
+    panelChecks: 'Checks',
   },
   it: {
     landing: 'Atterraggio',
@@ -30,6 +32,8 @@ const WORDS = {
     failed: 'controllo fallito',
     landed: 'Treno #99 · atterrato alle ',
     newTab: 'si apre in una nuova scheda',
+    panelPrs: 'Pull request',
+    panelChecks: 'Controlli',
   },
 };
 
@@ -164,6 +168,47 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
               `axe at ${width} px`,
             );
           }
+          // B-356-T01: a train's head is a button that opens its panel (🧱 Bricks bx-train-panel): its PRs as links in a
+          // new tab, its checks, and focus back on the head when it closes.
+          const head = `${zone} [data-train-id="alpha#101"] button.bx-rv-train-open`;
+          const panel = '[data-testid="wg-river"] bx-train-panel';
+          assert.equal(await evaluate(`!!${q(panel)}`), false, 'the panel is closed until a head is pressed');
+          await evaluate(`${q(head)}.click()`);
+          await until(`!!${q(panel)}`, 10000);
+          const detail = await evaluate(text(panel));
+          assert.ok(detail.includes(w.train) && detail.includes(w.panelPrs) && detail.includes(w.panelChecks), detail);
+          assert.deepEqual(
+            await evaluate(
+              `[...document.querySelectorAll(${JSON.stringify(panel + ' a')})].map((a) => [a.textContent.includes('#1'), a.target])`,
+            ),
+            [
+              [true, '_blank'],
+              [true, '_blank'],
+            ],
+            'each PR is a link that opens a new tab',
+          );
+          // Review of #1925: the panel takes focus on its heading, not its close button, whose tooltip covered the facts
+          // below it; axe measures the panel as it opens, with no blur.
+          assert.equal(
+            await evaluate(`document.activeElement === ${q(panel + ' .bx-tp-title')}`),
+            true,
+            'the panel heading takes the focus on open',
+          );
+          assert.deepEqual(await evaluate(axeRun(panel)), { violations: [], undecided: [] }, 'axe on the train panel');
+          await evaluate(`${q(panel + ' button')}.click()`);
+          await until(`!${q(panel)}`, 10000);
+          assert.equal(
+            await evaluate(`document.activeElement === ${q(head)}`),
+            true,
+            'focus goes back to the train head on close',
+          );
+          await evaluate(`${q(head)}.click()`);
+          await until(`!!${q(panel)}`, 10000);
+          await evaluate(
+            `document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, composed: true }))`,
+          );
+          await until(`!${q(panel)}`, 10000);
+          assert.equal(await evaluate(`document.activeElement === ${q(head)}`), true, 'Escape also returns focus');
           assert.deepEqual(errors, [], 'no page errors');
         });
       } finally {

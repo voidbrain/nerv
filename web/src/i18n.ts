@@ -1023,6 +1023,14 @@ export const messages = {
     rvReruns: 'rilanci',
     rvRerun: 'rilancio',
     rvNewTab: 'si apre in una nuova scheda',
+    // B-356-T01: a train's panel, opened from its head (🧱 Bricks bx-train-panel).
+    rvTpClose: 'Chiudi',
+    rvTpChecks: 'Controlli',
+    rvTpStarted: 'Partito alle',
+    rvTpMerge: 'Merge',
+    rvTpPrs: 'Pull request',
+    rvTpBatches: 'Batch',
+    rvChecksOf: 'controlli {done} di {total}',
     // F-238-T02: a batch whose steps are done, apart from where its PRs stand.
     rvStepsFinished: 'Passi finiti',
     rvLandReview: '{n} in attesa di revisione',
@@ -2565,6 +2573,14 @@ export const messages = {
     rvReruns: 'reruns',
     rvRerun: 'rerun',
     rvNewTab: 'opens in a new tab',
+    // B-356-T01: a train's panel, opened from its head (🧱 Bricks bx-train-panel).
+    rvTpClose: 'Close',
+    rvTpChecks: 'Checks',
+    rvTpStarted: 'Started',
+    rvTpMerge: 'Merge',
+    rvTpPrs: 'Pull requests',
+    rvTpBatches: 'Batches',
+    rvChecksOf: 'checks {done} of {total}',
     // F-238-T02: a batch whose steps are done, apart from where its PRs stand.
     rvStepsFinished: 'Steps finished',
     rvLandReview: '{n} waiting for review',
