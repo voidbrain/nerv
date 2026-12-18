@@ -78,6 +78,9 @@ describe('F-090-T07 coding job from NERV', () => {
     const decided = store.decide(proposed.approvalId!, 'approve', 'owner');
     const job = (await decided.result) as { jobId: string; state: string };
     assert.equal(job.state, 'running');
+    // B-436-T02: the job reaches its agent after its git calls, asynchronous child processes.
+    for (const end = Date.now() + 10_000; !seen.length && Date.now() < end;)
+      await new Promise((r) => setTimeout(r, 20));
     assert.deepEqual(seen, ['opencode:qwen3-coder:30b:Bump a.txt:true']);
 
     // A second job on the same repository waits for the first: the EVA lock refuses it.

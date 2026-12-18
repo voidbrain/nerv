@@ -407,7 +407,7 @@ export class Store {
    * F-223-T05: `nerv lane propose`: a pending lane, frozen with its steps' blob hashes on each repository's default
    * branch. Nothing runs until the owner approves its card in Telegram (F-223-T09).
    */
-  createLane(
+  async createLane(
     input: { refs: string[]; runner?: string; model: string; capUsd?: number; jobs?: number; until?: string },
     now = new Date(),
   ) {
@@ -428,7 +428,7 @@ export class Store {
       const entry = repos.find((r) => r.id === repo);
       if (!entry) continue; // propose() names the repository that is not allowlisted
       const steps = parsed.filter((r) => r.repo === repo).map((r) => r.step);
-      const snap = stepSnapshot(entry.localPath, entry.defaultBranch, steps);
+      const snap = await stepSnapshot(entry.localPath, entry.defaultBranch, steps);
       for (const step of steps) blobs.set(`${repo}:${step}`, snap.blobs[step]!);
     }
     const sdk = (input.runner ?? 'claude-sdk') === 'claude-sdk';
@@ -1276,7 +1276,7 @@ export class Store {
       const stepId = String(proposal.args.stepId ?? '');
       // A lane job's prompt is the step's own, as the owner approved it: the owner's note on the step is not added.
       if (repo && /^[A-Z]-\d{3}-T\d{2}$/.test(stepId)) {
-        const snap = stepSnapshot(repo.localPath, repo.defaultBranch, [stepId]);
+        const snap = await stepSnapshot(repo.localPath, repo.defaultBranch, [stepId]);
         return {
           ...proposal,
           args: { ...proposal.args, laneId: proposal.lane, startRef: snap.commit },

@@ -1,0 +1,46 @@
+{
+  "version": 1,
+  "id": "F-241-T04",
+  "parent": "F-241",
+  "title": "🧑 Owner decision: should the lander refuse a PR whose class requires review without an APPROVE on its current head?",
+  "goal": "The owner decides whether review is enforced at landing; nothing is built here",
+  "status": "planned",
+  "acceptance": [
+    "The owner decides yes or no and the record says so; not built in this step"
+  ],
+  "dependsOn": [
+    "F-241-T03"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.25 h owner",
+    "basis": "Estimated 2026-12-18. Not a measurement.",
+    "reviewed": "2026-12-18",
+    "agentHours": 0,
+    "ownerHours": 0.25,
+    "ownerKind": "decision"
+  },
+  "category": "owner-check",
+  "prs": [
+    {
+      "pr": 1958,
+      "note": "records PR"
+    }
+  ],
+  "areas": [
+    "coding-agents"
+  ]
+}
