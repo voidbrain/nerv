@@ -24,6 +24,11 @@ const EVERY_MS = 60_000;
           @for (p of v.providers; track p.provider) {
             <li data-testid="usage-provider" [attr.data-provider]="p.provider">
               <span class="name">{{ providerName(p.provider) }}</span>
+              @if (p.silent) {
+                <span class="age" data-testid="usage-silent" [title]="t().usSilentLong.replace('{c}', p.silent)">{{
+                  t().usSilent
+                }}</span>
+              }
               @if (p.stale) {
                 <span class="age" data-testid="usage-stale" [title]="formatDate(p.observedAt, lang()).full">{{
                   t().usNoReading.replace('{d}', formatDate(p.observedAt, lang()).short)

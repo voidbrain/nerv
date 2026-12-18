@@ -118,6 +118,19 @@ const JOB_COLUMNS =
 /** F-221-T01, additive: a job's end cause, a limit's reset and the Stuck message's mark; F-164-T93: a queue Stop. */
 const JOB_END_COLUMNS = ['cause', 'reset_at', 'notified', 'stopped', 'grant_id'];
 
+/** B-439-T06: each runner's newest job start; empty where the queue tables do not exist yet. */
+export function runnerLastStarts(db: DatabaseSync): Map<string, string> {
+  try {
+    const rows = db.prepare('SELECT runner, max(started) AS started FROM queue_jobs GROUP BY runner').all() as {
+      runner: string;
+      started: string;
+    }[];
+    return new Map(rows.map((r) => [r.runner, r.started]));
+  } catch {
+    return new Map();
+  }
+}
+
 export class QueueGrants {
   private readonly db: DatabaseSync;
   constructor(db: DatabaseSync) {

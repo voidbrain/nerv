@@ -4,7 +4,7 @@
   "parent": "B-439",
   "title": "A usage source that stops is flagged within a day",
   "goal": "A usage source that stops is flagged within a day",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "nerv doctor and the bar flag a provider whose newest reading is older than a day while it ran jobs, naming the command that should write it (the statusLine path that broke on 2026-11-28); failing test first."
   ],

@@ -59,10 +59,13 @@ describe('B-439-T06 a silent usage source', () => {
     add.run('a', 'claude', '2026-12-17T10:00:00.000Z');
     add.run('b', 'claude', '2026-12-18T10:00:00.000Z');
     add.run('c', 'codex', '2026-12-16T10:00:00.000Z');
-    assert.deepEqual([...runnerLastStarts(db)], [
-      ['claude', '2026-12-18T10:00:00.000Z'],
-      ['codex', '2026-12-16T10:00:00.000Z'],
-    ]);
+    assert.deepEqual(
+      [...runnerLastStarts(db)],
+      [
+        ['claude', '2026-12-18T10:00:00.000Z'],
+        ['codex', '2026-12-16T10:00:00.000Z'],
+      ],
+    );
     assert.deepEqual([...runnerLastStarts(new DatabaseSync(':memory:'))], []);
   });
 });
