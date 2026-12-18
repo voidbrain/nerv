@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "id": "F-241-T01",
+  "parent": "F-241",
+  "title": "Review class from changed files at PR open (none, quick, design, security/design), stored with the PR's data",
+  "goal": "Review class from changed files at PR open (none, quick, design, security/design), stored with the PR's data",
+  "status": "planned",
+  "acceptance": [
+    "A failing test first: from a PR's changed files, one class: records, docs or notes only → none; mechanical (version bumps, byte copies, generated views) → quick review; behaviour code (src/, web/src/) → design review; risk-sensitive (git and jobs, approvals and grants, Telegram and outside messages, auth and tokens, sandbox, lifecycle and updates, harness files) → security/design review on the strongest model, required to land",
+    "Reuses the risk-sensitive globs tools/plan-verification.mjs reads (.harness.json verification risk), extended there for the areas above, not a second list",
+    "The class is set when the PR opens and stored with the PR's data NERV keeps"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "tools/plan-verification.mjs",
+    "tools/verification.mjs",
+    ".harness.json",
+    "src/pr-state.ts"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "4 h agent",
+    "basis": "Estimated 2026-12-18 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-18",
+    "agentHours": 4
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "coding-agents"
+  ]
+}

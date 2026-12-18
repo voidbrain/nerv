@@ -1,0 +1,40 @@
+{
+  "version": 1,
+  "id": "F-241-T02",
+  "parent": "F-241",
+  "title": "Verdicts posted on the PR: a marked comment with APPROVE or CHANGES, findings, reviewed head and reviewer kind",
+  "goal": "Verdicts posted on the PR: a marked comment with APPROVE or CHANGES, findings, reviewed head and reviewer kind",
+  "status": "planned",
+  "acceptance": [
+    "A tool or helper in tools/ posts each review as a PR comment with a fixed marker: the verdict APPROVE or CHANGES, the findings, the reviewed head commit and the reviewer kind (quick, design, security/design); a test covers the comment it writes and rejects a missing verdict or head",
+    "The coordinator's reviewer agents and NERV's own reviews both post through it"
+  ],
+  "dependsOn": [
+    "F-241-T01"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "3 h agent",
+    "basis": "Estimated 2026-12-18 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-18",
+    "agentHours": 3
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "coding-agents"
+  ]
+}
