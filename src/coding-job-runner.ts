@@ -23,7 +23,7 @@ import { classifyRunFailure } from './queue-health.ts';
 import type { JobEnd } from './queue-grants.ts';
 import { gatePackage, parsePackageRequest, readKnownPackages, type PackageRequest } from './package-request.ts';
 import { installApprovedPackage, type InstallInput, type InstallOutcome } from './package-install.ts';
-import type { CodingJobNotice, CodingJobOutcome } from './coding-job-notice.ts';
+import { settledLine, type CodingJobLine, type CodingJobNotice, type CodingJobOutcome } from './coding-job-notice.ts';
 
 /**
  * F-090-T07: a coding job started from NERV (docs/decisions/coding-jobs.md). The tool `coding.start_job` only reaches
@@ -70,10 +70,10 @@ export interface CodingPrProposal {
     head: string;
   };
   /**
-   * B-450: tells the job's notice once its PR is known: its card waits, a queue grant opened it (or it did not: `error`
-   * is the sentence added to the job's line), or the branch already had one.
+   * B-450: the job's inbox line, written once its PR is known: its card waits, a queue grant opened it (or did not),
+   * or the branch already had one.
    */
-  told?: (outcome: 'done' | 'waiting' | 'failed', detail?: { prUrl?: string; error?: string }) => void;
+  line?: CodingJobLine;
 }
 
 export interface CodingJobDeps {
@@ -558,14 +558,9 @@ export class CodingJobs {
               `${res.testResult.passed ? 'agent reports success' : 'agent reports a problem'}; branch ${res.branch}; ` +
               `${res.spend.tokens} tokens${res.spend.costUsd ? `, $${res.spend.costUsd.toFixed(2)}` : ''}. ${res.testResult.summary.slice(0, 300)}`;
             const done = res.status === 'completed' && res.testResult.passed;
-            // A finished job's notice waits for its PR: the card that waits, or the PR a queue grant opened.
-            const told: CodingPrProposal['told'] = (outcome, detail) =>
-              this.deps.notify(
-                detail?.error ? `${line} ${detail.error}` : line,
-                actor,
-                notice(outcome, detail?.error ?? res.testResult.summary, detail?.prUrl),
-              );
-            if (!done || !this.proposePr(repo, jobId, input.stepId, res, actedBy, told))
+            // A finished job's line waits for its PR: the card that waits, or the PR a queue grant opened.
+            const jobLine: CodingJobLine = { message: line, actor, notice: notice('done', res.testResult.summary) };
+            if (!done || !this.proposePr(repo, jobId, input.stepId, res, actedBy, jobLine))
               this.deps.notify(
                 line,
                 actor,
@@ -651,7 +646,7 @@ export class CodingJobs {
     stepId: string | undefined,
     res: CodingJobResult,
     actedBy: string,
-    told: NonNullable<CodingPrProposal['told']>,
+    line: CodingJobLine,
   ): boolean {
     if (!this.deps.proposePr || res.status !== 'completed' || res.limit || !res.testResult.passed) return false;
     try {
@@ -668,13 +663,15 @@ export class CodingJobs {
           diffSummary: branch.stat.slice(0, 4000) || `${branch.count} commit(s)`,
           head: branch.head,
         },
-        told,
+        line,
       });
       return true;
     } catch (e) {
-      told('failed', {
-        error: `Its Open PR card could not be proposed (${e instanceof Error ? e.message.slice(0, 200) : String(e)}); open it from the job view.`,
-      });
+      this.deps.notify(
+        ...settledLine(line, 'failed', {
+          error: `Its Open PR card could not be proposed (${e instanceof Error ? e.message.slice(0, 200) : String(e)}); open it from the job view.`,
+        }),
+      );
       return true;
     }
   }

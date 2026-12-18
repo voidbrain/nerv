@@ -5,6 +5,8 @@
 export const CODING_OUTCOMES = ['done', 'failed', 'waiting', 'skipped', 'stopped', 'started'] as const;
 export type CodingJobOutcome = (typeof CODING_OUTCOMES)[number];
 
+import type { Actor } from './actor.ts';
+
 export interface CodingJobNotice {
   outcome: CodingJobOutcome;
   jobId: string;
@@ -58,30 +60,35 @@ function shortSummary(text: string): string {
   return out;
 }
 
+/** Cuts raw text before it is escaped, so the HTML stays well-formed and the whole message under Telegram's 4000. */
+const cut = (s: string, max: number) => (s.length > max ? `${s.slice(0, max - 1)}…` : s);
+
 function parts(n: CodingJobNotice) {
+  const ids = n.stepId ? [n.stepId] : [n.repoId, n.jobId];
   const head = [
     EMOJI[n.outcome],
-    [...(n.queue !== undefined ? [queueName(n.queue)] : []), ...(n.stepId ? [n.stepId] : [n.repoId, n.jobId])]
-      .concat(n.title ? [n.title] : [])
+    [...(n.queue !== undefined ? [queueName(n.queue)] : []), ...ids.map((id) => cut(id, 40))]
+      .concat(n.title ? [cut(n.title, 120)] : [])
       .join(' · '),
   ].join(' ');
-  const pr = n.prUrl ? prNumber(n.prUrl) : undefined;
-  return { head, pr, summary: n.summary ? shortSummary(n.summary) : '' };
+  // A PR URL longer than any GitHub one is not shown.
+  const url = n.prUrl && n.prUrl.length <= 300 ? n.prUrl : undefined;
+  const pr = url ? prNumber(url) : undefined;
+  return { head, pr, url, summary: n.summary ? shortSummary(n.summary) : '' };
 }
 
 /** The notice in Telegram HTML: every piece of job text escaped. */
 export function codingNoticeHtml(n: CodingJobNotice): string {
-  const { head, pr, summary } = parts(n);
-  const link =
-    pr && n.prUrl && /^https:\/\//.test(n.prUrl) ? `<a href="${escape(n.prUrl)}">PR #${pr}</a>` : pr ? `PR #${pr}` : '';
+  const { head, pr, url, summary } = parts(n);
+  const link = pr && url && /^https:\/\//.test(url) ? `<a href="${escape(url)}">PR #${pr}</a>` : pr ? `PR #${pr}` : '';
   const second = [link, n.durationMs !== undefined ? duration(n.durationMs) : ''].filter(Boolean).join(' · ');
   return [`<b>${escape(head)}</b>`, second, escape(summary)].filter(Boolean).join('\n');
 }
 
 /** The same notice as plain text, for a relay through the main base (plain text only). */
 export function codingNoticeText(n: CodingJobNotice): string {
-  const { head, pr, summary } = parts(n);
-  const second = [pr ? `PR #${pr} ${n.prUrl}` : '', n.durationMs !== undefined ? duration(n.durationMs) : '']
+  const { head, pr, url, summary } = parts(n);
+  const second = [pr ? `PR #${pr} ${url}` : '', n.durationMs !== undefined ? duration(n.durationMs) : '']
     .filter(Boolean)
     .join(' · ');
   return [head, second, summary].filter(Boolean).join('\n');
@@ -117,4 +124,29 @@ export function readCodingJobNotice(raw: string | null | undefined): CodingJobNo
   } catch {
     return undefined;
   }
+}
+
+/** A finished job's inbox line, held until its PR is known (B-450 review: kept in the database under a queue grant). */
+export interface CodingJobLine {
+  message: string;
+  actor?: Actor;
+  notice: CodingJobNotice;
+}
+
+/** The line as it ends: its outcome, the PR it opened, or the sentence that says why not (added to the line). */
+export function settledLine(
+  line: CodingJobLine,
+  outcome: CodingJobOutcome,
+  detail?: { prUrl?: string; error?: string },
+): [string, Actor | undefined, CodingJobNotice] {
+  return [
+    detail?.error ? `${line.message} ${detail.error}` : line.message,
+    line.actor,
+    {
+      ...line.notice,
+      outcome,
+      ...(detail?.error ? { summary: detail.error } : {}),
+      ...(detail?.prUrl ? { prUrl: detail.prUrl } : {}),
+    },
+  ];
 }

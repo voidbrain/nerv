@@ -1071,9 +1071,11 @@ export class TelegramChannel {
           } else if (item.kind !== 'approval' && item.kind !== 'alert_inbox' && !pushFirst) {
             try {
               // B-450: a coding job's notice by its outcome, in HTML; ⏰ is for reminders only.
-              if (item.kind === 'coding_job' && item.notice)
-                await this.out(codingNoticeText(item.notice), undefined, codingNoticeHtml(item.notice));
-              else await this.out(plainKind(item.kind) ? item.message : `⏰ ${item.message}`);
+              if (item.kind === 'coding_job' && item.notice) {
+                const text = codingNoticeText(item.notice);
+                // B-450 review: HTML Telegram refuses (a 400) goes again as plain text; a second failure is the send's.
+                await this.out(text, undefined, codingNoticeHtml(item.notice)).catch(() => this.out(text));
+              } else await this.out(plainKind(item.kind) ? item.message : `⏰ ${item.message}`);
             } catch (e) {
               await this.recordDelivery(item.id, 'failed', e instanceof Error ? e.message : 'send failed');
               throw e;
