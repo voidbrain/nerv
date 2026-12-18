@@ -4,9 +4,10 @@
   "parent": "B-439",
   "title": "Each ring shows its reset time and the time left, as herdr does",
   "goal": "Each ring shows its reset time and the time left, as herdr does",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
-    "Each S and W ring shows used %, when it resets and the time left (a short label like '↻ 5d 14h' and the full date on hover); the age-in-minutes label is gone; failing test first; screenshot beside herdr's."
+    "Each S and W ring shows used %, when it resets and the time left (a short label like '↻ 5d 14h' and the full date on hover); the age-in-minutes label is gone; failing test first; screenshot beside herdr's.",
+    "2026-12-18: implemented on the job branch (queue/q2-b27, no PR yet; the number goes here when NERV opens it): timeLeft() in src/usage-allowance.ts (unit test committed failing first), each ring followed by '↻ 2h 30m' with the full reset date as its title, the age-in-minutes label and its two strings removed; the header's browser test is updated (run in CI only). Not done: the screenshot beside herdr's, which needs a browser run."
   ],
   "dependsOn": [],
   "resources": [
