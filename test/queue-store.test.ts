@@ -46,8 +46,8 @@ describe('F-185-T01 queue state', () => {
   it('refuses a second batch while one is open, a step in two queues, and bad progress', () => {
     const q = new QueueStore(new DatabaseSync(':memory:'));
     q.freeze(1, steps, at);
-    assert.throws(() => q.freeze(1, ['alpha:F-001-T09'], at), /queue 1 still has open steps/);
-    assert.throws(() => q.freeze(2, ['alpha:F-001-T01'], at), /alpha:F-001-T01 is already in queue 1/);
+    assert.throws(() => q.freeze(1, ['alpha:F-001-T09'], at), /Q-01 still has open steps/);
+    assert.throws(() => q.freeze(2, ['alpha:F-001-T01'], at), /alpha:F-001-T01 is already in Q-01/);
     for (const [queue, list] of [
       [0, steps],
       [9, steps],
@@ -57,7 +57,7 @@ describe('F-185-T01 queue state', () => {
       [2, ['no colon']],
     ] as const)
       assert.throws(() => q.freeze(queue, [...list], at), Error, JSON.stringify([queue, list]));
-    assert.throws(() => q.progress(1, 'alpha:F-009-T01', { state: 'done' }, at), /not in queue 1's batch/);
+    assert.throws(() => q.progress(1, 'alpha:F-009-T01', { state: 'done' }, at), /not in Q-01's batch/);
     assert.throws(() => q.progress(1, steps[0]!, { state: 'later' as never }, at), /state is open, done or skipped/);
     assert.throws(() => q.progress(1, steps[0]!, { state: 'done', pr: 0 }, at), /pr is a positive whole number/);
     assert.throws(() => q.progress(1, steps[0]!, { state: 'skipped' }, at), /a skipped step says why/);
@@ -66,7 +66,7 @@ describe('F-185-T01 queue state', () => {
     assert.throws(() => q.progress(1, steps[0]!, { state: 'done', pr: 1e300 }, at), /pr is a positive whole number/);
     assert.throws(() => q.progress(1, steps[0]!, { state: 'done', note: 'a\n2. [x] forged' }, at), /one line/);
     assert.throws(() => q.progress(1, steps[0]!, { state: 'done', note: 'tab\there' }, at), /one line/);
-    assert.throws(() => q.progress(3, steps[0]!, { state: 'done' }, at), /queue 3 has no batch/);
+    assert.throws(() => q.progress(3, steps[0]!, { state: 'done' }, at), /Q-03 has no batch/);
   });
 });
 
@@ -89,7 +89,7 @@ describe('F-185-T05 closing sweep and report', () => {
 
   it('the sweep comes after the steps, done names its PRs and skipped says why', () => {
     const q = new QueueStore(new DatabaseSync(':memory:'));
-    assert.throws(() => q.sweep(1, 'done', 'x', at), /queue 1 has no batch/);
+    assert.throws(() => q.sweep(1, 'done', 'x', at), /Q-01 has no batch/);
     q.freeze(1, steps, at);
     assert.throws(
       () => q.sweep(1, 'done', 'sweep PRs alpha#3', at),
@@ -133,7 +133,7 @@ describe('F-185-T05 closing sweep and report', () => {
       b.steps.map((x) => x.brief ?? null),
       [null, 'after item 1; may roll to the next batch'],
     );
-    assert.match(queueBatchText(b, 1), /^Queue 1, batch 1: 2 steps, frozen .*\nNote: harness code: PR, no landing\n/);
+    assert.match(queueBatchText(b, 1), /^Q-01, batch 1: 2 steps, frozen .*\nNote: harness code: PR, no landing\n/);
     assert.match(queueBatchText(b, 1), /2\. \[ \] beta:F-002-T01 · brief: after item 1; may roll to the next batch/);
     // A batch frozen with neither has no note and no brief fields, as before.
     q.progress(1, steps[0]!, { state: 'done', pr: 1 }, at);
@@ -228,7 +228,7 @@ it('F-185-T01 across the join: nerv queue freezes, shows and takes progress; the
       `${steps[1]}=after item 1`,
     );
     assert.equal(frozen.status, 0, frozen.stderr);
-    assert.match(frozen.stdout, /Queue 2, batch 1: 2 steps/);
+    assert.match(frozen.stdout, /Q-02, batch 1: 2 steps/);
     assert.match(frozen.stdout, /Note: harness code: PR, no landing/);
     assert.match(frozen.stdout, /beta:F-002-T01 · brief: after item 1/);
     const briefed = JSON.parse((await cli('queue', '2', '--json')).stdout) as {
@@ -252,7 +252,7 @@ it('F-185-T01 across the join: nerv queue freezes, shows and takes progress; the
       steps: { state: string }[];
     };
     assert.deepEqual([json.batch, json.steps.map((s) => s.state)], [1, ['done', 'skipped']]);
-    assert.match((await cli('queue', 'two')).stderr, /Usage: queue N/);
+    assert.match((await cli('queue', 'two')).stderr, /is not a queue: use 1 to 8/);
     // F-185-T05: the closing sweep and the report through the CLI; the batch shows them.
     assert.match(
       (await cli('queue', '2', 'report', '--template')).stdout,
@@ -357,9 +357,9 @@ describe('B-283-T02 queues that ran', () => {
 describe("B-368-T02 a queue's agent outside NERV's runner", () => {
   it('starts on a step of the batch, advances to the next, ends; a new batch has none; bad input is refused', () => {
     const q = new QueueStore(new DatabaseSync(':memory:'));
-    assert.throws(() => q.start(1, steps[0]!, 'claude', at), /queue 1 has no batch/);
+    assert.throws(() => q.start(1, steps[0]!, 'claude', at), /Q-01 has no batch/);
     q.freeze(1, steps, at);
-    assert.throws(() => q.start(1, 'alpha:F-009-T01', 'claude', at), /is not in queue 1's batch/);
+    assert.throws(() => q.start(1, 'alpha:F-009-T01', 'claude', at), /is not in Q-01's batch/);
     assert.throws(() => q.start(1, steps[0]!, 'someone', at), /runner is one of claude, claude-sdk, antigravity/);
     assert.equal(q.served()[0]!.agent, null);
     q.start(1, steps[0]!, 'claude', at);
@@ -375,7 +375,7 @@ describe("B-368-T02 a queue's agent outside NERV's runner", () => {
     });
     q.end(1, later);
     assert.deepEqual(q.served()[0]!.agent?.ended, later.toISOString());
-    assert.throws(() => new QueueStore(new DatabaseSync(':memory:')).end(1, at), /queue 1 has no batch/);
+    assert.throws(() => new QueueStore(new DatabaseSync(':memory:')).end(1, at), /Q-01 has no batch/);
     q.progress(1, steps[1]!, { state: 'done', pr: 13 }, later);
     q.sweep(1, 'done', 'sweep PRs alpha#3', later);
     q.report(1, REPORT, later);

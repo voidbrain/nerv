@@ -93,7 +93,7 @@ test("F-181-T03, B-334: a queue's store batch runs; a queue with none plans its 
 
 // B-434-T01 (owner 2026-12-16, "i stopped queue c and queue b disappeared?"): the river drops the stopped queues by
 // number, not the last ones: with A and C stopped of three, Queue B keeps its running batch; the forecast counts one.
-test('B-434: with queues A and C stopped, Queue B shows its running batch and the forecast counts one queue', () => {
+test('B-434: with queues A and C stopped, Q-02 shows its running batch and the forecast counts one queue', () => {
   const nodes = Array.from({ length: 25 }, (_, i) => node('S' + String(i).padStart(2, '0'), { placement: i }));
   const current = new Map([[2, nodes.slice(0, 10).map((n) => ({ step: n.id, state: 'open' }))]]);
   const controls: QueueControlState[] = [
@@ -695,7 +695,7 @@ test("F-181-T43: a kept batch's steps follow from now in its order: the running 
   assert.deepEqual(at('S03'), [2.5, 3]);
   assert.equal(at('S00'), undefined, 'a done step has no time');
   const next = plan.find((b) => b.queue === 1 && b.round === 2);
-  assert.ok(next, 'queue 1 has a next batch');
+  assert.ok(next, 'Q-01 has a next batch');
   assert.equal(times.starts.get(next.id), now + 3 * H);
   assert.deepEqual(at(next.steps[0]!.id.split(':')[1]!), [3, 3 + next.steps[0]!.hours!]);
   // A queue with no kept batch is not timed here: the forecast's times stay.
@@ -849,7 +849,7 @@ test("B-435-T02: a batch shows its queue's own number; a closed batch leaves its
   const controls = [{ queue: 2, control: 'stopped' as const }];
   const free = riverPlan(nodes, { queues: 2, current, closed, numbers, rounds: 2, controls });
   assert.ok(!free.some((x) => x.queue === 2));
-  assert.ok(steps(free[1]!).includes('S11'), 'queue 1 may take the stopped queue 2 skip');
+  assert.ok(steps(free[1]!).includes('S11'), 'Q-01 may take the stopped Q-02 skip');
   assert.ok(!steps(free[1]!).includes('S10'), 'a done step is never work again');
   // Times leave the skipped step out of its batch: the open one starts now (the skipped one waits in the next batch).
   const times = riverTimes(plan, new Map(), 0);

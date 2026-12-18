@@ -23,7 +23,7 @@ for (const [language, words] of /** @type {const} */ ([
     'en',
     {
       section: 'Queues',
-      rows: ['Queue 1 1', 'Queue 2 1', 'Parked 1', 'Not ranked 3'],
+      rows: ['Q-01 1', 'Q-02 1', 'Parked 1', 'Not ranked 3'],
       generate: 'Generate queue 3',
       taken: 'different repository',
       skipped: "same repository as queue 1's alpha:F-001-T01",
@@ -34,7 +34,7 @@ for (const [language, words] of /** @type {const} */ ([
     'it',
     {
       section: 'Code',
-      rows: ['Coda 1 1', 'Coda 2 1', 'Parcheggiati 1', 'Non in ordine 3'],
+      rows: ['Q-01 1', 'Q-02 1', 'Parcheggiati 1', 'Non in ordine 3'],
       generate: 'Genera la coda 3',
       taken: 'altro repository',
       skipped: 'stesso repository della coda 1 (alpha:F-001-T01)',

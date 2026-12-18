@@ -22,7 +22,7 @@ import {
 } from './queue-health.ts';
 import { queueHealth, trackIdle, type QueueCause, type QueueHealth } from './queue-idle.ts';
 import {
-  queueLetter,
+  queueName,
   runnerAgent,
   runRows,
   stepRunner,
@@ -139,7 +139,7 @@ const WORDS = {
     noAdapter: (step: string, runner: string) => `${step}: ${runner} has no headless job adapter`,
     notRepo: (step: string, repo: string) => `${step}: ${repo} is not in codingRepos`,
     waitsOn: (step: string, on: string, queue: string) => `${step} waits on ${on} (${queue})`,
-    queue: (letter: string) => `queue ${letter}`,
+    queue: (letter: string) => letter,
     parked: 'parked',
     prs: (w: PrWait) =>
       w.open === null
@@ -150,7 +150,7 @@ const WORDS = {
     tooLarge: "the card would be over 8 KB: shorten the owner's notes on its steps",
     resets: (at: string) => `waits for the provider's reset at ${at}`,
     selfResume: (at: string) => `the job's own session resumes on its own at ${at}`,
-    stuck: (letter: string, step: string, why: string) => `Queue ${letter} is stuck on ${step}: ${why}`,
+    stuck: (letter: string, step: string, why: string) => `${letter} is stuck on ${step}: ${why}`,
     log: 'Last lines of the log:',
     paused: 'paused: Resume takes its next ready step',
     pausing: 'pauses after this step',
@@ -162,7 +162,7 @@ const WORDS = {
     stepsDone: "the queue grant's steps are done",
     aboveCount: 'the queue is above the queue count',
     stuckHead: (letter: string) =>
-      `Queue ${letter} cannot start anything: no step can run now, so no batch was frozen. Why, and what would unstick it:`,
+      `${letter} cannot start anything: no step can run now, so no batch was frozen. Why, and what would unstick it:`,
     and: 'and',
     waitsOnPrerequisite: (steps: string, on: string, many: boolean) =>
       many
@@ -170,8 +170,8 @@ const WORDS = {
         : `${steps} waits on ${on}: it can start once that step is done or merged.`,
     heldByQueue: (steps: string, letter: string, many: boolean) =>
       many
-        ? `${steps} are in queue ${letter}'s batch: they are free once queue ${letter} is done with them or stops.`
-        : `${steps} is in queue ${letter}'s batch: it is free once queue ${letter} is done with it or stops.`,
+        ? `${steps} are in ${letter}'s batch: they are free once ${letter} is done with them or stops.`
+        : `${steps} is in ${letter}'s batch: it is free once ${letter} is done with it or stops.`,
     inPr: (step: string, pr: number) => `${step} is already in PR #${pr}: merging or closing that PR moves it on.`,
     night: (step: string) => `${step} is drafted for a night queue: confirm or clear the night's drafts.`,
     release: (step: string, on: string) =>
@@ -198,7 +198,7 @@ const WORDS = {
     noAdapter: (step: string, runner: string) => `${step}: ${runner} non ha un adattatore per job headless`,
     notRepo: (step: string, repo: string) => `${step}: ${repo} non è in codingRepos`,
     waitsOn: (step: string, on: string, queue: string) => `${step} aspetta ${on} (${queue})`,
-    queue: (letter: string) => `coda ${letter}`,
+    queue: (letter: string) => letter,
     parked: 'parcheggiato',
     prs: (w: PrWait) =>
       w.open === null
@@ -209,7 +209,7 @@ const WORDS = {
     tooLarge: 'la carta supererebbe 8 KB: accorcia le note del proprietario sui suoi passi',
     resets: (at: string) => `aspetta il ripristino del fornitore alle ${at}`,
     selfResume: (at: string) => `la sessione del job riparte da sola alle ${at}`,
-    stuck: (letter: string, step: string, why: string) => `La coda ${letter} è bloccata su ${step}: ${why}`,
+    stuck: (letter: string, step: string, why: string) => `${letter} è bloccata su ${step}: ${why}`,
     log: 'Ultime righe del log:',
     paused: 'in pausa: Riprendi avvia il prossimo passo pronto',
     pausing: 'va in pausa dopo questo passo',
@@ -221,7 +221,7 @@ const WORDS = {
     stepsDone: 'i passi del permesso della coda sono finiti',
     aboveCount: 'la coda è oltre il numero di code',
     stuckHead: (letter: string) =>
-      `La coda ${letter} non può avviare nulla: nessun passo può partire ora, quindi nessun lotto è stato congelato. Perché, e cosa la sbloccherebbe:`,
+      `${letter} non può avviare nulla: nessun passo può partire ora, quindi nessun lotto è stato congelato. Perché, e cosa la sbloccherebbe:`,
     and: 'e',
     waitsOnPrerequisite: (steps: string, on: string, many: boolean) =>
       many
@@ -229,8 +229,8 @@ const WORDS = {
         : `${steps} aspetta ${on}: può partire quando quel passo è finito o unito.`,
     heldByQueue: (steps: string, letter: string, many: boolean) =>
       many
-        ? `${steps} sono nel lotto della coda ${letter}: si liberano quando la coda ${letter} li ha finiti o si ferma.`
-        : `${steps} è nel lotto della coda ${letter}: si libera quando la coda ${letter} lo ha finito o si ferma.`,
+        ? `${steps} sono nel lotto di ${letter}: si liberano quando ${letter} li ha finiti o si ferma.`
+        : `${steps} è nel lotto di ${letter}: si libera quando ${letter} lo ha finito o si ferma.`,
     inPr: (step: string, pr: number) => `${step} è già nella PR #${pr}: unire o chiudere quella PR lo sblocca.`,
     night: (step: string) => `${step} è in bozza per una coda notturna: conferma o svuota le bozze della notte.`,
     release: (step: string, on: string) =>
@@ -377,7 +377,7 @@ export class QueueSupervisor {
       if (st.control === 'stopped' && running && !running.stopped)
         await this.deps
           .stopJob?.(queue)
-          .catch(() => console.error(`Queue ${queue} stop failed; the next pass retries.`));
+          .catch(() => console.error(`${queueName(queue)} stop failed; the next pass retries.`));
       const b = this.store.current(queue);
       if (!b) {
         st.wait = this.words.noBatch;
@@ -523,13 +523,13 @@ export class QueueSupervisor {
       if (r.kind === 'prerequisite')
         group(`on:${r.on}`, r.step, (s) => w.waitsOnPrerequisite(list(s), r.on, s.length > 1));
       else if (r.kind === 'queue')
-        group(`queue:${r.queue}`, r.step, (s) => w.heldByQueue(list(s), queueLetter(r.queue), s.length > 1));
+        group(`queue:${r.queue}`, r.step, (s) => w.heldByQueue(list(s), queueName(r.queue), s.length > 1));
       else if (r.kind === 'pr') lines.push(() => w.inPr(r.step, r.pr));
       else if (r.kind === 'night') lines.push(() => w.night(r.step));
       else if (r.kind === 'release') lines.push(() => w.release(r.step, r.on));
       else if (r.kind === 'skipped') lines.push(() => w.skippedTwice(r.step, r.note));
       else lines.push(() => w.noneReady);
-    return [w.stuckHead(queueLetter(queue)), ...lines.map((l) => `- ${l()}`)].join('\n');
+    return [w.stuckHead(queueName(queue)), ...lines.map((l) => `- ${l()}`)].join('\n');
   }
 
   /**
@@ -831,7 +831,7 @@ export class QueueSupervisor {
       if (this.store.grants.markNotified(last.jobId, ctx.now)) {
         const w = this.words;
         this.deps.notify?.(
-          w.stuck(queueLetter(queue), s.step, st.wait) + (action.logTail ? `\n${w.log}\n${action.logTail}` : ''),
+          w.stuck(queueName(queue), s.step, st.wait) + (action.logTail ? `\n${w.log}\n${action.logTail}` : ''),
         );
       }
       this.store.grants.stuck(queue, b.batch, st.wait, ctx.now);
@@ -896,7 +896,7 @@ export class QueueSupervisor {
     const w = this.words;
     const causes = new Set<QueueCause>(waits.length ? ['other'] : []);
     for (const q of next.waiting) {
-      waits.push(w.waitsOn(q.step, q.on, q.queue === 'parked' ? w.parked : w.queue(queueLetter(q.queue))));
+      waits.push(w.waitsOn(q.step, q.on, q.queue === 'parked' ? w.parked : w.queue(queueName(q.queue))));
       causes.add('prerequisite');
     }
     if (next.prWait) {

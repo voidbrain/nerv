@@ -6,6 +6,7 @@
  * it when it no longer holds. Jobs a queue or a lane starts are NERV coding jobs: one running is an agent running.
  * Plain TypeScript.
  */
+import { queueName } from './queue-runs.ts';
 import { localClock } from './brief.ts';
 import type { CodingJobSummary } from './coding-job-output.ts';
 import { formatDate, nearWhen, type DateLanguage } from './dates.ts';
@@ -219,8 +220,8 @@ export function stallLine(
         const [wait, action] = stall.what;
         const q = stall.key.slice('idle:queue:'.length);
         return it
-          ? `La coda ${q} non avvia nulla da ${when}: ${wait || 'motivo sconosciuto'}. NERV ${action}.`
-          : `Queue ${q} starts nothing since ${when}: ${wait || 'no reason known'}. NERV ${action}.`;
+          ? `${queueName(Number(q))} non avvia nulla da ${when}: ${wait || 'motivo sconosciuto'}. NERV ${action}.`
+          : `${queueName(Number(q))} starts nothing since ${when}: ${wait || 'no reason known'}. NERV ${action}.`;
       }
       return it
         ? `Nessun agente al lavoro da ${when}: ${n} ${n === 1 ? 'passo pronto aspetta' : 'passi pronti aspettano'} (${what}).`

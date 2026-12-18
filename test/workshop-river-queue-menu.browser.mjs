@@ -20,7 +20,7 @@ const CLOCK = pinClock();
 
 const WORDS = {
   en: {
-    more: 'Actions for Queue A',
+    more: 'Actions for Q-01',
     running: ['Unstack', 'Change model…', 'Pause', 'Ask Misato'],
     folded: ['Stack', 'Change model…', 'Pause', 'Ask Misato'],
     last: ['Unstack', 'Change model…', 'Pause', 'Stop', 'Ask Misato'],
@@ -32,7 +32,7 @@ const WORDS = {
     save: 'Save',
   },
   it: {
-    more: 'Azioni per Coda A',
+    more: 'Azioni per Q-01',
     running: ['Non impilare', 'Cambia modello…', 'Metti in pausa', 'Chiedi a Misato'],
     folded: ['Impila', 'Cambia modello…', 'Metti in pausa', 'Chiedi a Misato'],
     last: ['Non impilare', 'Cambia modello…', 'Metti in pausa', 'Ferma', 'Chiedi a Misato'],

@@ -59,7 +59,7 @@ describe('F-185-T09 the batch brief', () => {
     const q = new QueueStore(new DatabaseSync(':memory:'));
     const b = q.freeze(2, ['alpha:F-001-T01', 'beta:F-002-T01', 'alpha:F-001-T02'], at);
     const text = batchBrief(b);
-    assert.match(text, /^Queue 2, batch 1: read this brief before step 1\./);
+    assert.match(text, /^Q-02, batch 1: read this brief before step 1\./);
     assert.match(text, /1\. alpha:F-001-T01\n2\. beta:F-002-T01\n3\. alpha:F-001-T02\n/);
     assert.match(text, /Repositories: alpha, beta\./);
     for (const rule of [

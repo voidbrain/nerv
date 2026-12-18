@@ -1,3 +1,4 @@
+import { queueName } from '../../src/queue-runs.ts';
 import { Component, computed, inject, input, output, signal } from '@angular/core';
 import { BxButton, BxDisclosure } from '@voidbrain/bricks/components';
 import type { WorkGraphNode } from '../../src/live-index.ts';
@@ -41,7 +42,7 @@ import { sectionOpen, setSectionOpen } from './side-sections.ts';
           data-testid="wg-queue-generate"
           [disabled]="busy()"
           (pressed)="generate()"
-          >{{ t().wgQueueGenerate.replace('{n}', '' + nextQueue()) }}</bx-button
+          >{{ t().wgQueueGenerate.replace('{n}', queueName(nextQueue())) }}</bx-button
         >
         @if (generated(); as g) {
           <div class="generated" role="status">
@@ -170,7 +171,7 @@ export class QueuesPanel {
     const t = this.t();
     if (r.queue === 'parked') return t.rvParked;
     if (r.queue === 'unranked') return t.wgQueueUnranked;
-    return t.rvQueue.replace('{n}', String(r.queue));
+    return t.rvQueue.replace('{n}', queueName(r.queue));
   }
 
   protected async generate(): Promise<void> {
@@ -196,7 +197,7 @@ export class QueuesPanel {
           : t.wgQueueWhyNext;
     if (n.queue === 'parked') return t.wgQueueWhyWaitsParked.replace('{on}', n.on);
     return (n.why === 'sameRepo' ? t.wgQueueWhySameRepo : t.wgQueueWhyWaits)
-      .replace('{n}', String(n.queue))
+      .replace('{n}', queueName(n.queue))
       .replace('{on}', n.on);
   }
 }

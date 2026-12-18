@@ -121,9 +121,18 @@ const STEP_ID = /^(?:[a-z][a-z0-9-]*:)?[BF]-\d{3}-T\d{2}$/;
 /** At most this many queues run in parallel (the forecast settings' range). */
 export const MAX_QUEUES = 8;
 
-/** F-181-T33 (the river v2 mock): a queue's letter, "A" for queue 1 up to "H" for the eighth. */
-export function queueLetter(queue: number): string {
-  return String.fromCharCode(64 + queue);
+/** B-448: the one name a person reads for a queue: "Q-01" for queue 1 up to "Q-08". CLI arguments and API fields keep the number. */
+export function queueName(queue: number): string {
+  return `Q-${String(queue).padStart(2, '0')}`;
+}
+
+/** B-448: a queue named on the command line: `1`, `Q-01` or `q-1` (case-insensitive); anything else is refused. */
+export function parseQueueArg(text: string | undefined): number {
+  const m = /^(?:q-)?(\d{1,2})$/i.exec(text ?? '');
+  const n = m ? Number(m[1]) : 0;
+  if (n < 1 || n > MAX_QUEUES)
+    throw new Error(`"${text ?? ''}" is not a queue: use 1 to ${MAX_QUEUES}, or Q-01 to ${queueName(MAX_QUEUES)}.`);
+  return n;
 }
 
 /**
@@ -358,17 +367,17 @@ export interface RunRowWords {
 
 /**
  * F-181-T38 (the approved mock's Run panel): a Run row in one line: "Run 2 agents", or a later run with its time and
- * queue, "Start 1 agent at tomorrow 01:00 · Queue C".
+ * queue, "Start 1 agent at tomorrow 01:00 · Q-03".
  */
 export function runRowSummary(row: RunRow, w: RunRowWords, when: (at: number) => string): string {
   if (row.start === 'now') return row.agents.length === 1 ? w.nowOne : w.now.replace('{n}', String(row.agents.length));
-  const queues = row.agents.map((a) => w.queue.replace('{n}', queueLetter(a.queue))).join(', ');
+  const queues = row.agents.map((a) => w.queue.replace('{n}', queueName(a.queue))).join(', ');
   return `${w.later.replace('{when}', when(row.start))} · ${queues}`;
 }
 
 /**
  * F-181-T32 (owner 2026-12-13): the Run summary that stays over a batch panel: the queues in parallel, then each
- * later run, in one line ("Run · 2 queues in parallel · Start 1 agent at tomorrow 01:00 · Queue C"). B-435-T02: a
+ * later run, in one line ("Run · 2 queues in parallel · Start 1 agent at tomorrow 01:00 · Q-03"). B-435-T02: a
  * stopped queue (by number) is not counted.
  */
 export function runLine(

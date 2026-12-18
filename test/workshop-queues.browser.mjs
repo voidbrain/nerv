@@ -89,13 +89,13 @@ test(
 
         // The mark: the runner icon beside the queue's name, on the card and in its name.
         const mark = `document.querySelector('.wg-node[data-node-id="alpha:F-001-T02"] [data-testid="wg-queue"]')`;
-        assert.equal(await evaluate(`${mark}.textContent.trim()`), 'Queue 2');
+        assert.equal(await evaluate(`${mark}.textContent.trim()`), 'Q-02');
         assert.equal(await evaluate(`!!${mark}.querySelector('bx-icon')`), true, 'the runner icon');
         assert.match(
           await evaluate(
             `document.querySelector('.wg-node[data-node-id="alpha:F-001-T02"] .wg-sr:last-child').textContent`,
           ),
-          /Queue 2/,
+          /Q-02/,
         );
         assert.equal(
           await evaluate(
@@ -111,7 +111,7 @@ test(
           await evaluate(
             `[...document.querySelectorAll('[data-testid="wg-head-row"] .wg-head-text')].map((h) => h.textContent.trim()).sort()`,
           ),
-          ['In no queue', 'Queue 1', 'Queue 2'],
+          ['In no queue', 'Q-01', 'Q-02'],
         );
         await evaluate(AXE_SOURCE);
         assert.deepEqual(await evaluate(AXE), NO_FINDINGS, 'axe on the rows by queue');
@@ -132,12 +132,12 @@ test(
           await until(`!!${option(v)}`, 5000);
           await evaluate(`${option(v)}.click()`);
         };
-        await queuePick('Queue 1');
+        await queuePick('Q-01');
         await until(`${cards} === 'alpha:F-001-T01'`, 10000);
         await queuePick('In no queue');
         await until(`${cards} === 'beta:F-010-T01'`, 10000);
         // Every view: the Timeline draws only what the filter leaves, its rows by queue.
-        await queuePick('Queue 2');
+        await queuePick('Q-02');
         await evaluate(click('[data-testid="wg-view-timeline"] button'));
         await until(`!!document.querySelector('[data-testid="tl-rows"]')`, 10000);
         await evaluate(pick('[data-testid="tl-rows"]', 'queue'));
@@ -166,7 +166,7 @@ test(
           await until(`!!document.querySelector('[data-testid="li-tab-graph"]')`, 30000);
           await evaluate(click('[data-testid="li-tab-graph"]'));
           await until(`document.querySelectorAll('[data-testid="wg-queue"]').length === 2`, 30000);
-          assert.equal(await evaluate(`${mark}.textContent.trim()`), 'Coda 2');
+          assert.equal(await evaluate(`${mark}.textContent.trim()`), 'Q-02');
           assert.match(
             await evaluate(`document.querySelector('[data-testid="wg-filter-queue"]').parentElement.textContent`),
             /Coda/,

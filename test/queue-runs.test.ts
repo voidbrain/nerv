@@ -2,6 +2,8 @@
 // Invented data only.
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
+import { messages } from '../web/src/i18n.ts';
+import { batchBrief } from '../src/batch-brief.ts';
 import { parseForecastSettings } from '../src/forecast-settings-store.ts';
 import {
   addRun,
@@ -12,7 +14,8 @@ import {
   runnerModels,
   laterRuns,
   MAX_QUEUES,
-  queueLetter,
+  parseQueueArg,
+  queueName,
   runRows,
   batchRunner,
   removeLaterRun,
@@ -32,7 +35,6 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { readConfig } from '../src/config.ts';
-import { messages } from '../web/src/i18n.ts';
 
 const AT = Date.UTC(2030, 0, 8, 0, 0);
 
@@ -185,9 +187,24 @@ describe('F-181-T17 the Run block rows', () => {
   });
 });
 
-describe('queueLetter', () => {
-  it('names queues by letter, as the river v2 mock does: A for the first, H for the eighth', () => {
-    assert.deepEqual([1, 2, 3, MAX_QUEUES].map(queueLetter), ['A', 'B', 'C', 'H']);
+describe('queueName', () => {
+  it('B-448: names queues Q-01 to Q-08, the one name a person reads', () => {
+    assert.deepEqual([1, 2, 3, MAX_QUEUES].map(queueName), ['Q-01', 'Q-02', 'Q-03', 'Q-08']);
+  });
+
+  it('B-448: the River head and the batch notice both show Q-01, in English and Italian', () => {
+    for (const language of ['en', 'it'] as const) {
+      assert.equal(messages[language].rvQueue.replace('{n}', queueName(1)), 'Q-01');
+    }
+    assert.match(batchBrief({ queue: 1, batch: 1, steps: [] }), /^Q-01, batch 1: read this brief/);
+  });
+
+  it('B-448: the CLI takes 1, Q-01 and q-1 as the same queue and refuses anything else', () => {
+    assert.deepEqual(['1', 'Q-01', 'q-1', 'Q-1', '01'].map(parseQueueArg), [1, 1, 1, 1, 1]);
+    for (const bad of ['0', '9', 'Q-09', 'A', 'queue 1', '', 'Q-', '-1', '1.5']) {
+      assert.throws(() => parseQueueArg(bad), /is not a queue: use 1 to 8, or Q-01 to Q-08/, bad);
+    }
+    assert.throws(() => parseQueueArg(undefined), /is not a queue/);
   });
 });
 
@@ -277,7 +294,7 @@ describe('F-181-T38 run row summary', () => {
     const when = (at: number) => (at === AT + 3_600_000 ? 'tomorrow 01:00' : 'never');
     assert.deepEqual(
       rows.map((r) => runRowSummary(r, words, when)),
-      ['Run 2 agents', 'Start 1 agent at tomorrow 01:00 · Queue C'],
+      ['Run 2 agents', 'Start 1 agent at tomorrow 01:00 · Q-03'],
     );
     assert.equal(runRowSummary(runRows({ queues: 1 }, AT)[0]!, words, when), 'Run 1 agent');
   });
@@ -303,7 +320,7 @@ describe('F-181-T32 run line', () => {
     const rows = runRows({ queues: 2, runs: [{ runner: 'claude', model: 'default', start: AT + 3_600_000 }] }, AT);
     assert.equal(
       runLine(rows, words('en'), when),
-      'Run · 2 queues in parallel · Start 1 agent at tomorrow 01:00 · Queue C',
+      'Run · 2 queues in parallel · Start 1 agent at tomorrow 01:00 · Q-03',
     );
     assert.equal(runLine(runRows({ queues: 1 }, AT), words('en'), when), 'Run · 1 queue');
     assert.equal(runLine(runRows({ queues: 3 }, AT), words('it'), when), 'Esecuzione · 3 code in parallelo');
@@ -317,8 +334,8 @@ describe('F-181-T32 run line', () => {
 describe('F-181-T30 run about', () => {
   it('names the row and each of its agents', () => {
     assert.equal(
-      runAbout('Run 2 agents', ['Queue A · claude · A·1, F-001-T04 now', 'Queue B · antigravity']),
-      'Run 2 agents: Queue A · claude · A·1, F-001-T04 now; Queue B · antigravity',
+      runAbout('Run 2 agents', ['Q-01 · claude · A·1, F-001-T04 now', 'Q-02 · antigravity']),
+      'Run 2 agents: Q-01 · claude · A·1, F-001-T04 now; Q-02 · antigravity',
     );
   });
 });

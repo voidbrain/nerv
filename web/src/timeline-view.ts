@@ -35,7 +35,7 @@ import { calendarMarks } from '../../src/availability.ts';
 import { FastestOrderPanel } from './fastest-order-panel.ts';
 import { GroupPanel } from './group-panel.ts';
 import { QueueForm } from './queue-form.ts';
-import { MAX_QUEUES, queueLetter, RUNNERS, runnerModels, type Runner } from '../../src/queue-runs.ts';
+import { MAX_QUEUES, queueName, RUNNERS, runnerModels, type Runner } from '../../src/queue-runs.ts';
 import { NIGHT_FROM, NIGHT_TO } from '../../src/night-queue.ts';
 import { groupItems, nightGroup, sessionGroup, type StepGroup } from '../../src/step-groups.ts';
 import type { CodingJobSummary } from '../../src/coding-job-output.ts';
@@ -652,7 +652,7 @@ export class TimelineView {
       .map((queue) => ({
         queue,
         runner: runners[queue]!,
-        label: (night.has(queue) ? this.t().tlAgentNight : this.t().tlNightQueue).replace('{q}', queueLetter(queue)),
+        label: (night.has(queue) ? this.t().tlAgentNight : this.t().tlNightQueue).replace('{q}', queueName(queue)),
       }));
   });
   protected readonly upgradeWeeks = computed(() =>
@@ -774,9 +774,7 @@ export class TimelineView {
         ? `${t.tlRatio} ×${s.medianRatio.toFixed(2)}–×${s.highRatio.toFixed(2)} (${s.samples})`
         : `${t.tlRatio} ×1–×1.5 (${t.tlFewSamples})`;
     // F-185-T17: each queue's batch budget and its basis.
-    const budgets = [...this.budgets()].map(([q, b]) =>
-      batchBudgetText(b, t.rvQueue.replace('{n}', queueLetter(q)), t),
-    );
+    const budgets = [...this.budgets()].map(([q, b]) => batchBudgetText(b, t.rvQueue.replace('{n}', queueName(q)), t));
     return [...basisLines(s, this.draft(), t), ratios, ...budgets];
   });
   /** F-170-T18: what one more queue does to the last landing shown, and what sets it. */
@@ -979,7 +977,7 @@ export class TimelineView {
     Array.from({ length: MAX_QUEUES }, (_, i) => i + 1).filter((q) => q > this.draft().queues),
   );
   protected readonly runners = RUNNERS;
-  protected readonly letter = queueLetter;
+  protected readonly letter = queueName;
   protected readonly nightQueue = signal(MAX_QUEUES);
   protected readonly nightRunner = signal<Runner>('claude');
   protected readonly nightModels = computed(() => runnerModels(this.nightRunner()));
@@ -1080,7 +1078,7 @@ export class TimelineView {
   /** F-185-T12: a queue's row heading, with its open PR wait when it takes no new step. */
   private queueRow(queue: number): string {
     const t = this.t();
-    const name = t.rvQueue.replace('{n}', String(queue));
+    const name = t.rvQueue.replace('{n}', queueName(queue));
     const w = this.prWaits().get(queue);
     return w ? `${name} · ${prWaitText(w, repoMark(this.repos(), w.repo).name, t)}` : name;
   }
