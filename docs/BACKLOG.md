@@ -9,11 +9,11 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 | | Features | | Bugs | |
 |---|---:|---:|---:|---:|
 | | **Opened** | **Closed** | **Opened** | **Closed** |
-| **This week** | 25 | 17 | 73 | 72 |
+| **This week** | 25 | 17 | 74 | 72 |
 
 | Status | Features | Bugs |
 |---|---:|---:|
-| **Open** | 114 | 127 |
+| **Open** | 114 | 128 |
 | **Require Human 🧑** | 24 | 17 |
 
 ### Require Human 🧑
@@ -42,7 +42,7 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 <!-- recap:end -->
 
 <!-- totals:start -->
-**Remaining effort:** 851 h agent + 30.25 h owner across 569 open steps of 111 features and 99 other records. 178.5 h of actual effort recorded on 156 steps. Generated from the task files.
+**Remaining effort:** 855 h agent + 30.25 h owner across 570 open steps of 111 features and 100 other records. 178.5 h of actual effort recorded on 156 steps. Generated from the task files.
 <!-- totals:end -->
 
 ## Work items
@@ -1823,7 +1823,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 |---|---|---|---|---|---|---|---|
 | 🟡 Medium | <a id="f-238-t02"></a>F-238-T02 — Batch card: steps and landing on two lines, a waiting mark with its reason | — | 0 h | 2 h | Implemented; verification pending | workshop-and-planning | [PR #1871](https://github.com/voidbrain/nerv/pull/1871) recorded; [PR #1891](https://github.com/voidbrain/nerv/pull/1891) coding job PR; [PR #1885](https://github.com/voidbrain/nerv/pull/1885) implementation; [PR #1920](https://github.com/voidbrain/nerv/pull/1920) closing sweep |
 | 🟡 Medium | <a id="f-238-t03"></a>F-238-T03 — A tick's hover names the step's PR and its state | — | 0 h | 1.5 h | Planned | workshop-and-planning | [PR #1871](https://github.com/voidbrain/nerv/pull/1871) recorded; [PR #1880](https://github.com/voidbrain/nerv/pull/1880) recorded: adoption of bricks#469; [PR #1924](https://github.com/voidbrain/nerv/pull/1924) records |
-| 🟡 Medium | <a id="f-238-t04"></a>F-238-T04 — Landing panel: per repository, open PRs, checks, landers running, and what is stuck and why | — | 0 h | 3 h | Planned | workshop-and-planning | [PR #1871](https://github.com/voidbrain/nerv/pull/1871) recorded |
+| 🟡 Medium | <a id="f-238-t04"></a>F-238-T04 — Landing panel: per repository, open PRs, checks, landers running, and what is stuck and why | — | 0 h | 3 h | Planned | workshop-and-planning | [PR #1871](https://github.com/voidbrain/nerv/pull/1871) recorded; [PR #1946](https://github.com/voidbrain/nerv/pull/1946) records: skipped, Bricks first |
 | 🟢 Small | <a id="f-238-t05"></a>F-238-T05 — The landing read covers every PR a shown batch names | — | 0 h | 1 h | Planned | workshop-and-planning | — |
 | 🔴 Large | **Total** | — | 0 h (0 of 5 steps recorded) | 7.5 h | 1 of 5 completed | | |
 
@@ -1842,7 +1842,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | Steps: F-238-T01: [PR #1871](https://github.com/voidbrain/nerv/pull/1871) recorded; [PR #1877](https://github.com/voidbrain/nerv/pull/1877) implementation; [PR #1920](https://github.com/voidbrain/nerv/pull/1920) closing sweep · F-238-T02: [PR #1871](https://github.com/voidbrain/nerv/pull/1871) recorded; [PR #1891](https://github.com/voidbrain/nerv/pull/1891) coding job PR; [PR #1885](https://github.com/voidbrain/nerv/pull/1885) implementation; [PR #1920](https://github.com/voidbrain/nerv/pull/1920) closing sweep · F-238-T03: [PR #1871](https://github.com/voidbrain/nerv/pull/1871) recorded; [PR #1880](https://github.com/voidbrain/nerv/pull/1880) recorded: adoption of bricks#469; [PR #1924](https://github.com/voidbrain/nerv/pull/1924) records · F-238-T04: [PR #1871](https://github.com/voidbrain/nerv/pull/1871) recorded. — |
+| PR / evidence | Steps: F-238-T01: [PR #1871](https://github.com/voidbrain/nerv/pull/1871) recorded; [PR #1877](https://github.com/voidbrain/nerv/pull/1877) implementation; [PR #1920](https://github.com/voidbrain/nerv/pull/1920) closing sweep · F-238-T02: [PR #1871](https://github.com/voidbrain/nerv/pull/1871) recorded; [PR #1891](https://github.com/voidbrain/nerv/pull/1891) coding job PR; [PR #1885](https://github.com/voidbrain/nerv/pull/1885) implementation; [PR #1920](https://github.com/voidbrain/nerv/pull/1920) closing sweep · F-238-T03: [PR #1871](https://github.com/voidbrain/nerv/pull/1871) recorded; [PR #1880](https://github.com/voidbrain/nerv/pull/1880) recorded: adoption of bricks#469; [PR #1924](https://github.com/voidbrain/nerv/pull/1924) records · F-238-T04: [PR #1871](https://github.com/voidbrain/nerv/pull/1871) recorded; [PR #1946](https://github.com/voidbrain/nerv/pull/1946) records: skipped, Bricks first. — |
 | Components | — |
 | Decisions | — |
 | Opened | 2026-12-16 |
@@ -5476,6 +5476,47 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Opened | 2026-12-15 |
 | Verification | Pending |
 | Reviewed | 2026-12-15 |
+
+</details>
+
+---
+
+### <a id="b-450"></a>[🐞 B-450](#top)
+
+**Coding-job Telegram notices all show ⏰ and raw job text, whatever the outcome**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🟡 Implemented | 🔶 P2 | 🟡 Medium | 4 h | — | — | 🤖 | — | — |
+
+💻 **→** Next: B-450-T01 — Failing test first, then coding-job notices by outcome (emoji, Q-0N, step, PR, duration, summary) in Telegram HTML, and the digest (Implemented; verification pending).
+
+| | |
+|---|---|
+| **Issue** | Owner 2026-12-18 in chat: every inbox item that is not a brief or alert reaches Telegram prefixed with ⏰ (src/telegram.ts plainKind, the inbox loop and the push fallback), so a coding_job notice reads as a reminder whatever the job came to, as raw job text; the quiet-hours digest (B-446-T01) does the same. Related: B-446 (quiet-hours digest), B-448 (queue names Q-0N, #1941). |
+| **Reproduce** | A queue job ends with its PR opened, or fails: Telegram gets '⏰ Coding job <id> (repo, agent) completed: ...' in both cases. |
+| **Check** | A coding-job notice carries its outcome as data on the inbox item and reaches Telegram in HTML parse mode: a bold first line with the outcome emoji (✅ done/PR opened, ❌ failed, ⏸️ waiting on the owner, ⏭️ skipped, 🛑 stopped, ▶️ started), the queue (Q-0N), step ID and title; then PR #N linked and the duration; then at most 3 lines of summary; job text escaped; the quiet-hours digest lists one line per job with the emoji, step and PR; English and Italian; ⏰ only for reminders; a test per outcome, for escaping <script> and &, and for the digest. |
+
+**Steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
+|---|---|---|---|---|---|---|---|
+| 🟡 Medium | <a id="b-450-t01"></a>B-450-T01 — Failing test first, then coding-job notices by outcome (emoji, Q-0N, step, PR, duration, summary) in Telegram HTML, and the digest | — | 0 h | 4 h | Implemented; verification pending | coding-agents | [PR #1950](https://github.com/voidbrain/nerv/pull/1950) coding-job notices by outcome in Telegram HTML, and the digest |
+| 🟡 Medium | **Total** | — | 0 h (0 of 1 steps recorded) | 4 h | 0 of 1 completed | | |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/B-450.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: B-450-T01: [PR #1950](https://github.com/voidbrain/nerv/pull/1950) coding-job notices by outcome in Telegram HTML, and the digest. — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-18 |
+| Verification | Pending |
+| Reviewed | 2026-12-18 |
 
 </details>
 
