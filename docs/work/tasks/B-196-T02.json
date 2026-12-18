@@ -39,5 +39,12 @@
   "ownerLink": "docs/work/records/B-196.md",
   "areas": [
     "backlog-integration"
+  ],
+  "relates": [
+    {
+      "step": "B-192-T02",
+      "kind": "overlaps",
+      "why": "One Order-tab reorder with one approved Orange card proves both; B-192-T02 keeps the check that the card ends with a coordinator PR link and no node: not found, B-196-T02 keeps the check that gh is found (no spawnSync gh ENOENT). The owner does the action once and replies for both."
+    }
   ]
 }

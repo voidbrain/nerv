@@ -4,7 +4,7 @@
   "parent": "F-228",
   "title": "Package requests in a repository with npm workspaces",
   "goal": "Package requests in a repository with npm workspaces",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "A job in a workspaces repository (Grover) can ask for a package: the install copies the workspace package.json files it needs, the checks still allow only the named package and its gated new entries, and a test covers it; today such a request stops with 'not supported yet'",
     "2026-12-16, implemented on job branch (queue q2-b16, not pushed): src/package-install.ts reads each workspace package.json from the job branch (folders taken from the lockfile, each must match a `workspaces` pattern of plain folders and `*`), refuses a member naming a package by URL/git/path, copies the members to the install folder, and refuses a changed workspace lockfile entry; test/package-install.test.ts 'workspaces' covers the install and both refusals. check:fast passes; the test file could not run in the job sandbox (npm pack fails there), so CI is its first run"
@@ -27,16 +27,20 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "2 h agent",
-    "basis": "Estimated 2026-12-14 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-14",
-    "agentHours": 2
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-14 at agent speed. Not a measurement. Closed 2026-12-18 (closing sweep #1920): #1856 (train #1865) merged on green CI, which ran test/package-install.test.ts workspaces for the first time; in the live install. No actual: a records sweep cannot tell when the step started.",
+    "reviewed": "2026-12-18",
+    "agentHours": 0
   },
   "category": "code",
   "prs": [
     {
       "pr": 1856,
       "note": "queue B job PR"
+    },
+    {
+      "pr": 1920,
+      "note": "closing sweep"
     }
   ],
   "areas": [

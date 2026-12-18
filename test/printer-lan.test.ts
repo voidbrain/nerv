@@ -20,7 +20,7 @@ import {
 } from '../src/printer-lan.ts';
 import type { PrintPartReply } from '../src/print-job.ts';
 import { MISATO_SOURCE, settledOutcome, Store } from '../src/store.ts';
-import { cubeStl, slicedPlate } from './fixtures/print-meshes.ts';
+import { cubeStl, slicedPlate, storedZip } from './fixtures/print-meshes.ts';
 
 // Invented printer identity and code: documentation addresses only.
 const PRINTER = { host: '192.168.0.50', serial: '00M00A000000000', ca: 'C:\\invented\\printer.cer' };
@@ -320,6 +320,35 @@ describe('F-087-T08: printer.start over the LAN', () => {
 
   it('reads the material a plate was sliced for', () => {
     assert.equal(slicedPlateMaterial(slicedPlate(['tpu'])), 'TPU');
+  });
+
+  it("F-121-T08: a CLI slice with no printer_model_id is the A1's when its printer_model is Bambu Lab A1, nothing weaker", () => {
+    assert.equal(slicedPlateMaterial(slicedPlate(['TPU'], { model: '', printerModel: 'Bambu Lab A1' })), 'TPU');
+    for (const printerModel of ['Bambu Lab A1 mini', 'Bambu Lab P1S', ''])
+      assert.throws(
+        () => slicedPlateMaterial(slicedPlate(['TPU'], { model: '', printerModel })),
+        /not sliced for the A1/,
+        printerModel,
+      );
+    assert.throws(() => slicedPlateMaterial(slicedPlate(['TPU'], { model: '' })), /not sliced for the A1/);
+    // Unreadable project settings are refused, never taken as the A1.
+    assert.throws(
+      () =>
+        slicedPlateMaterial(
+          storedZip({
+            'Metadata/project_settings.config': '{"printer_model": "Bambu Lab A1"',
+            'Metadata/slice_info.config':
+              '<config><plate><metadata key="index" value="1"/><metadata key="printer_model_id" value=""/>' +
+              '<filament id="1" type="TPU"/></plate></config>',
+          }),
+        ),
+      /not sliced for the A1/,
+    );
+    // A non-empty id still decides alone.
+    assert.throws(
+      () => slicedPlateMaterial(slicedPlate(['TPU'], { model: 'C12', printerModel: 'Bambu Lab A1' })),
+      /not sliced for the A1/,
+    );
   });
 });
 

@@ -1,6 +1,7 @@
 import { execFile, execFileSync } from 'node:child_process';
-import { existsSync, readFileSync } from 'node:fs';
-import { extname, join, posix, resolve, win32 } from 'node:path';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { basename, dirname, extname, join, posix, resolve, win32 } from 'node:path';
 
 export interface SlicerProfile {
   name: string;
@@ -178,7 +179,11 @@ export function sliceModelWithProfile(
   execFn: SlicerExecFn = defaultExecSlicer,
 ): SliceResult {
   const plan = planSlice(request, allowlist);
-  return finishSlice(plan, request, execFn(plan.bin, plan.args, plan.timeoutMs));
+  try {
+    return finishSlice(plan, request, execFn(plan.bin, plan.args, plan.timeoutMs));
+  } finally {
+    rmSync(plan.workDir, { recursive: true, force: true });
+  }
 }
 
 /** F-121-T04: the same slice, with the slicer run asynchronously (a slicing base keeps answering meanwhile). */
@@ -188,7 +193,11 @@ export async function sliceModelWithProfileAsync(
   execFn: SlicerExecAsyncFn = execSlicerAsync,
 ): Promise<SliceResult> {
   const plan = planSlice(request, allowlist);
-  return finishSlice(plan, request, await execFn(plan.bin, plan.args, plan.timeoutMs));
+  try {
+    return finishSlice(plan, request, await execFn(plan.bin, plan.args, plan.timeoutMs));
+  } finally {
+    rmSync(plan.workDir, { recursive: true, force: true });
+  }
 }
 
 interface SlicePlan {
@@ -196,6 +205,43 @@ interface SlicePlan {
   bin: string;
   args: string[];
   timeoutMs: number;
+  /** F-121-T08: the flattened profile copies, removed after the slice. */
+  workDir: string;
+}
+
+/**
+ * F-121-T08: Bambu Studio's CLI does not resolve a profile's `inherits` chain (a system TPU preset sliced as PLA), so a
+ * profile that inherits is merged with its parents (`<inherits>.json` in the same folder, parent first) and passed as a
+ * copy in `workDir`. A profile that does not inherit, or a file that does not exist here, is passed as it is.
+ */
+function flattenProfile(path: string, workDir: string, kind: string): string {
+  if (!existsSync(path)) return path;
+  const read = (file: string): Record<string, unknown> =>
+    JSON.parse(readFileSync(file, 'utf8')) as Record<string, unknown>;
+  let profile = read(path);
+  if (typeof profile.inherits !== 'string') return path;
+  const seen = new Set([resolve(path)]);
+  while (typeof profile.inherits === 'string') {
+    if (/[/\\]|\.\./.test(profile.inherits))
+      throw new Error(
+        `Slicer profile ${basename(path)} inherits "${profile.inherits}", which is not a profile name in its folder. Nothing was sliced.`,
+      );
+    const parent = join(dirname(path), `${profile.inherits}.json`);
+    if (!existsSync(parent))
+      throw new Error(
+        `Slicer profile ${basename(path)} inherits ${basename(parent)}, which is not in ${dirname(path)}. Nothing was sliced.`,
+      );
+    if (seen.has(resolve(parent)))
+      throw new Error(`Slicer profile ${basename(path)} inherits itself through ${basename(parent)}.`);
+    seen.add(resolve(parent));
+    const { inherits: _child, ...child } = profile;
+    profile = { ...read(parent), ...child };
+  }
+  const { inherits: _done, ...flat } = profile;
+  mkdirSync(join(workDir, kind));
+  const copy = join(workDir, kind, basename(path));
+  writeFileSync(copy, JSON.stringify(flat, null, 2));
+  return copy;
 }
 
 function planSlice(request: SliceRequest, allowlist: readonly SlicerProfile[]): SlicePlan {
@@ -213,20 +259,32 @@ function planSlice(request: SliceRequest, allowlist: readonly SlicerProfile[]): 
     );
   }
   const bin = resolveSlicerBin(request.slicerBin);
+  const workDir = mkdtempSync(join(tmpdir(), 'nerv-slice-profiles-'));
+  let flat: string[];
+  try {
+    flat = [
+      flattenProfile(profile.machineProfile, workDir, 'machine'),
+      flattenProfile(profile.processProfile, workDir, 'process'),
+      flattenProfile(profile.materialProfile, workDir, 'filament'),
+    ];
+  } catch (error) {
+    rmSync(workDir, { recursive: true, force: true });
+    throw error;
+  }
   const args = [
     '--slice',
     '0',
     '--load-settings',
-    `${profile.machineProfile};${profile.processProfile}`,
+    `${flat[0]};${flat[1]}`,
     '--load-filaments',
-    profile.materialProfile,
+    flat[2]!,
     '--export-3mf',
     request.outputPath,
     ...(request.rotation && 'rotateX' in request.rotation ? ['--rotate-x', String(request.rotation.rotateX)] : []),
     ...(request.rotation && 'rotateY' in request.rotation ? ['--rotate-y', String(request.rotation.rotateY)] : []),
     request.inputPath,
   ];
-  return { profile, bin, args, timeoutMs: request.timeoutMs ?? DEFAULT_TIMEOUT_MS };
+  return { profile, bin, args, timeoutMs: request.timeoutMs ?? DEFAULT_TIMEOUT_MS, workDir };
 }
 
 function finishSlice(plan: SlicePlan, request: SliceRequest, stdout: string): SliceResult {
