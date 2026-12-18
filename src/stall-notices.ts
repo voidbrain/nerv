@@ -246,23 +246,31 @@ export interface StallsView {
 /** B-441-T02: the stalls a moving-again notice is sent for, once said and then cleared. */
 export const MOVES_AGAIN: ReadonlySet<StallKind> = new Set(['idle', 'queue']);
 
-/** B-441-T02: a said idle or queue stall that cleared, in a line. */
+/** B-441-T02: a said idle or queue stall that cleared, in a line; B-454-T01: a queue's names the queue. */
 export function movedLine(
-  stall: Pick<Stall, 'kind' | 'night'> & { since: string },
+  stall: Pick<Stall, 'key' | 'kind' | 'night'> & { since: string },
   language: DateLanguage,
   { now, timeZone }: { now: Date; timeZone: string },
 ): string {
   const it = language === 'it';
   const when = nearWhen(Date.parse(stall.since), now.getTime(), language, { timeZone });
+  if (stall.key.startsWith('idle:queue:')) {
+    const q = stall.key.slice('idle:queue:'.length);
+    return it
+      ? `La coda ${q} è di nuovo al lavoro (nessun job da ${when}).`
+      : `Queue ${q} runs again (none since ${when}).`;
+  }
   if (stall.kind === 'idle')
     return it ? `Un agente è di nuovo al lavoro (nessuno da ${when}).` : `An agent runs again (none since ${when}).`;
   if (stall.night) return it ? `La coda notturna di ${when} è partita.` : `The night queue of ${when} started.`;
   return it ? `La coda prevista per ${when} è partita.` : `The queue set for ${when} started.`;
 }
 
-/** B-441-T02: the stalls that cleared in one check, in one message. */
+/** B-441-T02: the stalls that cleared in one check, in one message; B-454-T01: never the same line twice. */
 export function movedMessage(lines: readonly string[], language: DateLanguage): string {
-  return [language === 'it' ? 'Di nuovo in moto:' : 'Moving again:', ...lines.map((l) => `• ${l}`)].join('\n');
+  return [language === 'it' ? 'Di nuovo in moto:' : 'Moving again:', ...[...new Set(lines)].map((l) => `• ${l}`)].join(
+    '\n',
+  );
 }
 
 /** Every stall said in one check, in one message: one push. */
