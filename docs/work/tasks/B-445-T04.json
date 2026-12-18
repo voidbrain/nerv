@@ -1,0 +1,39 @@
+{
+  "version": 1,
+  "id": "B-445-T04",
+  "parent": "B-445",
+  "title": "The River's forecast leaves out a skip that still holds, as the queue's freeze does since B-445-T01",
+  "goal": "The River's forecast leaves out a skip that still holds, as the queue's freeze does since B-445-T01",
+  "status": "planned",
+  "acceptance": [
+    "src/batch-river.ts no longer forecasts a skipped step into a queue's next batch while its skip holds (QueueStore.unchangedSkips: its skipMark unchanged); a failing test first."
+  ],
+  "dependsOn": [
+    "B-445-T01"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-18 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-18",
+    "agentHours": 1
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "workshop-and-planning"
+  ]
+}

@@ -4,7 +4,7 @@
   "parent": "B-445",
   "title": "A queue refreezes the steps its last batch skipped or finished with an open PR, so it idles in a loop",
   "goal": "A queue refreezes the steps its last batch skipped or finished with an open PR, so it idles in a loop",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "A freeze leaves out a step skipped in the queue's last batch while its skip reason holds (until its record changes, a dependency lands, or the owner reopens it), and a step marked done whose PR is still open.",
     "Failing test first with the 2026-12-17 shape (queue 1 batches 31-35)."
