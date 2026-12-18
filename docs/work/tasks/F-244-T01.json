@@ -1,0 +1,48 @@
+{
+  "version": 1,
+  "id": "F-244-T01",
+  "parent": "F-244",
+  "title": "Move remove/ into docs/archive/design-inputs/retired-prototypes and repoint live links",
+  "goal": "Move remove/ into docs/archive/design-inputs/retired-prototypes and repoint live links",
+  "status": "planned",
+  "acceptance": [
+    "git mv remove/docs/NERV/*, remove/README.md and remove/manifest.json to docs/archive/design-inputs/retired-prototypes/; every file's sha256 still matches the manifest and the manifest's to paths name the new place; remove/ no longer exists",
+    "Live links point to the new place: docs/README.md, docs/ARCHITECTURE.md, docs/verification.md, docs/archive/design-inputs/README.md, docs/agents/impact-map.md and the .harness.json documentation and impact paths (a project-only setting); the two dated audits and the frozen docs/archive/backlog-2026.md keep their old links unchanged and the design-inputs README says the manifest maps old paths to new",
+    "The .DS_Store is deleted only after the owner's OK in chat, asked in plain words (deleting what an agent did not create asks first); without it, it moves with the rest; check:fast passes",
+    "Owner 2026-12-18 in chat: \"delete that .DS_Store\": the macOS .DS_Store in remove/ is deleted, not moved."
+  ],
+  "dependsOn": [],
+  "resources": [
+    "remove/README.md",
+    "remove/manifest.json",
+    "docs/audits/2026-11-08-retirement-recheck.md",
+    "docs/archive/design-inputs/README.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-18 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-18",
+    "agentHours": 1
+  },
+  "category": "docs",
+  "prs": [
+    {
+      "pr": 1965,
+      "note": "recorded"
+    }
+  ],
+  "areas": [
+    "maintenance"
+  ]
+}

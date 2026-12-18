@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "F-243",
+  "kind": "feature",
+  "title": "Adopt Harness F-155: evidence, PR history and check results on the step's JSON; evidence and reconciliation logs frozen",
+  "priority": "P2",
+  "opened": "2026-12-18",
+  "reviewed": "2026-12-18"
+}
