@@ -7,7 +7,8 @@
   "status": "planned",
   "acceptance": [
     "After F-238-T01 and B-368-T02 (landers write NERV's landings). A failing browser test first: one panel lists per repository the open PRs with draft, checks done of total, review, conflict and train, the landers running, and each stuck PR's reason in plain words; en and it, axe, 390 and 1440 px",
-    "2026-12-18, queue 3 batch 4 skipped it, Bricks need: the panel is a per-repository PR table (draft, checks done of total, review, conflict, train, running landers, stuck reason) and no 🧱 Bricks component for it was confirmed (the River's bx-river and bx-train-panel draw trains, not a PR table); a Bricks component comes first, then NERV wires it. NERV's data also lacks the review verdict: PR_VIEW_FIELDS in src/pr-state.ts has no reviewDecision. Dependencies F-238-T01 and B-368-T02 are closed, so only the Bricks part and that field wait"
+    "2026-12-18, queue 3 batch 4 skipped it, Bricks need: the panel is a per-repository PR table (draft, checks done of total, review, conflict, train, running landers, stuck reason) and no 🧱 Bricks component for it was confirmed (the River's bx-river and bx-train-panel draw trains, not a PR table); a Bricks component comes first, then NERV wires it. NERV's data also lacks the review verdict: PR_VIEW_FIELDS in src/pr-state.ts has no reviewDecision. Dependencies F-238-T01 and B-368-T02 are closed, so only the Bricks part and that field wait",
+    "Owner layout 2026-12-18 in chat, replacing the per-repository PR table: under the queues, a row of lander cards (one per repository with a lander running: the PRs it waits on and why) and directly below each a train card in the same column (0 to n trains in flight with their member PRs and checks; with none it says why); arrows from each queue to the landers its PRs went to (many to many) and from each lander straight down to its trains. The component is 🧱 Bricks:F-033-T43 (bricks#512); NERV wires it with its landing data. A lander can run with no train (waiting on checks) or with several; a train always has its lander"
   ],
   "dependsOn": [],
   "resources": [
@@ -39,6 +40,10 @@
     {
       "pr": 1946,
       "note": "records: skipped, Bricks first"
+    },
+    {
+      "pr": 1972,
+      "note": "owner layout recorded"
     }
   ],
   "areas": [

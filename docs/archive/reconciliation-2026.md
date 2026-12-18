@@ -1165,3 +1165,7 @@ Merge train #1970: #1907, #1944, #1948, #1949, merged together from main and tes
 ## 2026-12-18 — merge train #1973
 
 Merge train #1973: #1964, #1965, #1966, #1967, #1968, merged together from main and tested by one CI run; each PR keeps its own merge commit and its own record names.
+
+## 2026-12-18 — merge train #1974
+
+Merge train #1974: #1972, #1971, merged together from main and tested by one CI run; each PR keeps its own merge commit and its own record names.
