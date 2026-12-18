@@ -4,7 +4,7 @@
   "parent": "B-441",
   "title": "Queue health names the standing approval's step limit when it has been used up, not 'other'",
   "goal": "Queue health names the standing approval's step limit when it has been used up, not 'other'",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Failing test first: a queue whose standing approval has used its step limit (10 of 10) reports a cause naming the approval limit and what the owner does (approve a new queue card or raise the limit), not 'other'. Evidence: queue 3 sat idle all night on 2026-12-17/18 with 10 of 10 steps used and health said 'other'."
   ],
