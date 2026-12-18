@@ -312,7 +312,7 @@ export function nightRequest(
   language: 'en' | 'it',
   options: { now: Date; timeZone?: string },
 ): string {
-  const letters = card.queues.map((q) => queueLetter(q.queue)).join(', ');
+  const letters = card.queues.map((q) => queueName(q.queue)).join(', ');
   const end = Math.max(...card.queues.map((q) => Date.parse(q.until)));
   const when = nearWhen(end, options.now.getTime(), language, {
     ...(options.timeZone ? { timeZone: options.timeZone } : {}),
