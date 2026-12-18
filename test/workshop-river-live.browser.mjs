@@ -21,10 +21,10 @@ import { AXE_SOURCE, axeRun } from './fixtures/axe.mjs';
 
 // F-181-T33 (the mock, 🧱 Bricks 0.32.0): a queue head is its name with the runner muted beside it, no middle dot.
 const WORDS = {
-  en: { finished: 'Steps finished', head: 'Queue B claude', now: 'running now', lander: 'Lander', started: 'started ' },
+  en: { finished: 'Steps finished', head: 'Q-02 claude', now: 'running now', lander: 'Lander', started: 'started ' },
   it: {
     finished: 'Passi finiti',
-    head: 'Coda B claude',
+    head: 'Q-02 claude',
     now: 'in corso ora',
     lander: 'Lander',
     started: 'partito alle ',

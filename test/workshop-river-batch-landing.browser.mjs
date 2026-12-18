@@ -77,8 +77,8 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
             deviceScaleFactor: 1,
             mobile: width < 600,
           });
-          // On the phone the River shows one queue at a time: Queue B's tab.
-          const tab = `[...document.querySelectorAll('[role="tab"]')].find((t) => /^(Queue|Coda)\\sB$/.test(t.textContent.trim()))`;
+          // On the phone the River shows one queue at a time: Q-02's tab.
+          const tab = `[...document.querySelectorAll('[role="tab"]')].find((t) => t.textContent.trim() === 'Q-02')`;
           if (width < 600) {
             await until(`!!${tab}`, 10000);
             await evaluate(`${tab}.click()`);

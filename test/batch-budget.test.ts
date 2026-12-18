@@ -55,7 +55,7 @@ function node(id: string, placement: number, agentHours = 1): WorkGraphNode {
   };
 }
 
-/** Freezes, settles and reports one batch of queue 1 with its hours done and whether the context ran out. */
+/** Freezes, settles and reports one batch of Q-01 with its hours done and whether the context ran out. */
 function ran(q: QueueStore, steps: string[], effort: { hours: number; contextOut: boolean }, skip = false): void {
   q.freeze(1, steps, at);
   steps.forEach((s, i) =>
@@ -105,20 +105,20 @@ describe('F-185-T17 the batch budget', () => {
 
   it('says the budget and its basis in Italian and English', () => {
     assert.equal(
-      batchBudgetText({ hours: 4, batches: [4, 5, 3] }, 'Queue A', messages.en),
-      'Queue A batch: up to 4 agent hours, the median of the hours done in its last measured batches (4; 5; 3)',
+      batchBudgetText({ hours: 4, batches: [4, 5, 3] }, 'Q-01', messages.en),
+      'Q-01 batch: up to 4 agent hours, the median of the hours done in its last measured batches (4; 5; 3)',
     );
     assert.equal(
-      batchBudgetText({ hours: 4.5, batches: [4.5] }, 'Coda A', messages.it),
-      'Lotto di Coda A: fino a 4,5 ore agente, la mediana delle ore fatte nei suoi ultimi lotti misurati (4,5)',
+      batchBudgetText({ hours: 4.5, batches: [4.5] }, 'Q-01', messages.it),
+      'Lotto di Q-01: fino a 4,5 ore agente, la mediana delle ore fatte nei suoi ultimi lotti misurati (4,5)',
     );
     assert.equal(
-      batchBudgetText({ hours: BATCH_HOURS, batches: [] }, 'Queue B', messages.en),
-      'Queue B batch: up to 6 agent hours, the default until a batch report records its hours done',
+      batchBudgetText({ hours: BATCH_HOURS, batches: [] }, 'Q-02', messages.en),
+      'Q-02 batch: up to 6 agent hours, the default until a batch report records its hours done',
     );
     assert.equal(
-      batchBudgetText({ hours: BATCH_HOURS, batches: [] }, 'Coda B', messages.it),
-      'Lotto di Coda B: fino a 6 ore agente, il valore predefinito finché un resoconto non registra le ore fatte',
+      batchBudgetText({ hours: BATCH_HOURS, batches: [] }, 'Q-02', messages.it),
+      'Lotto di Q-02: fino a 6 ore agente, il valore predefinito finché un resoconto non registra le ore fatte',
     );
   });
 });

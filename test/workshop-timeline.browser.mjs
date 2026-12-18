@@ -43,8 +43,8 @@ const PLANNED = {
 };
 
 const BUDGET = {
-  en: 'Queue A batch: up to 6 agent hours, the default until a batch report records its hours done',
-  it: 'Lotto di Coda A: fino a 6 ore agente, il valore predefinito finché un resoconto non registra le ore fatte',
+  en: 'Q-01 batch: up to 6 agent hours, the default until a batch report records its hours done',
+  it: 'Lotto di Q-01: fino a 6 ore agente, il valore predefinito finché un resoconto non registra le ore fatte',
 };
 
 for (const language of /** @type {const} */ (['en', 'it'])) {
@@ -237,7 +237,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         await evaluate(
           `(() => { const s = document.querySelector('[data-testid="tl-rows"]'); s.value = 'queue'; s.dispatchEvent(new Event('change')); })()`,
         );
-        await until(`${text}.includes(${JSON.stringify(language === 'it' ? 'Coda 2' : 'Queue 2')})`, 5000);
+        await until(`${text}.includes(${JSON.stringify(language === 'it' ? 'Q-02' : 'Q-02')})`, 5000);
         await evaluate(`document.querySelector('[data-testid="tl-save"]').click()`);
         await until(`!document.querySelector('[data-testid="tl-whatif"]')`, 5000);
         // F-170-T10: saved in NERV's SQLite, not on this device.
@@ -343,9 +343,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         await until(`document.querySelector('nerv-timeline bx-calendar').innerText.includes('gpt-6-luna')`, 5000);
         assert.match(
           await evaluate(`document.querySelector('[data-testid="tl-night-queue"]').innerText`),
-          language === 'it'
-            ? /Coda H · codex · gpt-6-luna · 22:00–05:00/
-            : /Queue H · codex · gpt-6-luna · 22:00–05:00/,
+          language === 'it' ? /Q-08 · codex · gpt-6-luna · 22:00–05:00/ : /Q-08 · codex · gpt-6-luna · 22:00–05:00/,
         );
 
         await evaluate(AXE_SOURCE);

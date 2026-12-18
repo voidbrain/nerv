@@ -25,7 +25,7 @@ describe('B-441-T01 queue health', () => {
   const CASES: [QueueCause, string, RegExp][] = [
     ['pr-limit', 'Bricks has 21 open PRs (limit 20)', /open PRs fall under the limit/],
     ['repo-held', 'repository nerv busy', /job or lander ends/],
-    ['prerequisite', 'nerv:B-1-T02 waits on nerv:B-1-T01 (queue A)', /prerequisite is done or merged/],
+    ['prerequisite', 'nerv:B-1-T02 waits on nerv:B-1-T01 (Q-01)', /prerequisite is done or merged/],
     ['release', 'waits for a release with bricks:F-9-T01', /release is published/],
     ['card', 'waits for your start card', /your card in the inbox/],
     ['update-uncertain', 'waits for you to reconcile (nerv eva reconcile)', /reconcile/],
@@ -85,7 +85,7 @@ describe('B-441-T01 queue health', () => {
     const idle = scan.stalls.find((s) => s.key === 'idle:queue:1');
     assert.ok(idle);
     const line = stallLine({ ...idle, since: idle.since! }, 'en', { now: at(130), timeZone: 'Europe/Rome' });
-    assert.match(line, /^Queue 1 starts nothing since .*: Bricks has 21 open PRs \(limit 20\)\. NERV starts the next/);
+    assert.match(line, /^Q-01 starts nothing since .*: Bricks has 21 open PRs \(limit 20\)\. NERV starts the next/);
     assert.equal(
       scan.stalls.some((s) => s.key === 'idle'),
       false,

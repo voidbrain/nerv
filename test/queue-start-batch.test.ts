@@ -79,7 +79,7 @@ describe('F-185-T04: queue.start_batch is re-checked at approval', () => {
     const { store, q, b, propose } = setup(2, 2);
     const id = propose();
     store.forecastSettings().save({ queues: 1 });
-    assert.match(String(store.decide(id, 'approve', 'owner').error), /queue 2 is above the 1 queue/);
+    assert.match(String(store.decide(id, 'approve', 'owner').error), /Q-02 is above the 1 queue/);
     assert.equal(q.grants.get(2, b.batch)!.state, 'proposed');
   });
 
@@ -90,7 +90,7 @@ describe('F-185-T04: queue.start_batch is re-checked at approval', () => {
     q.sweep(1, 'skipped', 'invented: nothing to sweep');
     q.report(1, 'Landed\nFailed\nWaiting on the owner\nNext batch');
     q.freeze(1, ['alpha:F-001-T03']);
-    assert.match(String(store.decide(id, 'approve', 'owner').error), /batch 1 is no longer queue 1's current batch/);
+    assert.match(String(store.decide(id, 'approve', 'owner').error), /batch 1 is no longer Q-01's current batch/);
   });
 
   it('refuses a card for a refrozen batch (frozen differs)', () => {
@@ -114,7 +114,7 @@ describe('F-185-T04: queue.start_batch is re-checked at approval', () => {
     q.grants.refuse(1, b.batch, 'invented: declined');
     const fresh = propose();
     assert.equal(q.grants.get(1, b.batch)!.round, 2);
-    assert.match(String(store.decide(old, 'approve', 'owner').error), /not the card queue 1 waits for/);
+    assert.match(String(store.decide(old, 'approve', 'owner').error), /not the card Q-01 waits for/);
     assert.equal(q.grants.get(1, b.batch)!.state, 'proposed');
     assert.equal(store.decide(fresh, 'approve', 'owner').error, undefined);
     assert.equal(q.grants.get(1, b.batch)!.state, 'approved');
@@ -123,7 +123,7 @@ describe('F-185-T04: queue.start_batch is re-checked at approval', () => {
   it('refuses a card whose steps differ from the grant’s', () => {
     const { store, q, b, card } = setup();
     const grant = q.grants.propose(1, b.batch, b.frozen, card.steps)!;
-    const sortieId = store.ledger.openSortie('owner', 'Queue 1', 'trusted');
+    const sortieId = store.ledger.openSortie('owner', 'Q-01', 'trusted');
     const changed = { ...card, steps: [{ ...card.steps[0]!, runner: 'codex', model: 'default' }] };
     const res = store.runAction(sortieId, { tool: 'queue.start_batch', args: changed, stage: 'production' });
     q.grants.setApproval(1, b.batch, grant.round, res.approvalId!);
