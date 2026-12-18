@@ -22,6 +22,7 @@ import {
   BxToolbar,
   BxToolbarOverflow,
   BxToolbarGroup,
+  BxTrainPanel,
   workGraphAreaStyle,
   type RiverBatch,
   type RiverChange,
@@ -159,6 +160,7 @@ function storedFlag(key: string): boolean {
     BxToolbar,
     BxToolbarOverflow,
     BxToolbarGroup,
+    BxTrainPanel,
     GroupPanel,
     PlanColumn,
     QueueForm,
@@ -307,8 +309,9 @@ function storedFlag(key: string): boolean {
         (queueMenu)="openQueueMenu($event.id, $event.x, $event.y)"
         (stepOpen)="openPoolStep($event)"
         (stepMenu)="assign()?.openAt($event.id, $event.x, $event.y)"
+        (trainOpen)="openTrain($event)"
       />
-      @if (planOpen() || (wide() && !picked())) {
+      @if (planOpen() || (wide() && !picked() && !trainPanel())) {
         <div
           class="rv-plan"
           [class.rv-plan-full]="planOpen()"
@@ -350,6 +353,17 @@ function storedFlag(key: string): boolean {
             (stepOpen)="stepOpen.emit($event)"
             (assignMenu)="assign()?.openAt($event.id, $event.x, $event.y)"
             (assignDrop)="assign()?.drop($event)"
+          />
+        </div>
+      } @else if (trainPanel(); as tp) {
+        <div class="rv-panel" [style.max-block-size.px]="wide() ? null : columnRoom()">
+          <bx-train-panel
+            data-testid="rv-train-panel"
+            [train]="tp.train"
+            [project]="tp.project"
+            [batches]="tp.batches"
+            [labels]="trainLabels()"
+            (closed)="closeTrain()"
           />
         </div>
       } @else if (picked(); as g) {
@@ -753,6 +767,10 @@ export class RiverView {
 
   constructor() {
     effect(() => this.riverTools.template.set(this.toolsTemplate()));
+    // B-356-T01: a batch picked takes the column from a train's panel.
+    effect(() => {
+      if (this.selected() !== null) this.openedTrain.set(null);
+    });
     void this.viewsStore.read();
     // F-191-T13: the agenda's train line: once a train in flight is drawn, its Landing zone scrolls into view.
     let landed = false;
@@ -1011,6 +1029,55 @@ export class RiverView {
       };
     });
   });
+  /** B-356-T01: the train whose panel is open (a head's press), by its River id; null when none. */
+  private readonly openedTrain = signal<string | null>(null);
+  private readonly river = viewChild(BxRiver);
+  /** B-356-T01: the open train with its project and the batches it carried. */
+  protected readonly trainPanel = computed(() => {
+    const id = this.openedTrain();
+    const train = this.trains().find((x) => x.id === id);
+    if (!train) return null;
+    const { mark, name } = repoMark(this.repos(), train.id.split('#')[0]);
+    return {
+      train,
+      project: mark === name ? name : `${mark} ${name}`,
+      batches: this.batches().filter((b) => b.train === train.id),
+    };
+  });
+  protected readonly trainLabels = computed(() => {
+    const t = this.t();
+    return {
+      close: t.rvTpClose,
+      checks: t.rvTpChecks,
+      started: t.rvTpStarted,
+      merge: t.rvTpMerge,
+      prs: t.rvTpPrs,
+      batches: t.rvTpBatches,
+      newTab: t.rvNewTab,
+      checksOf: t.rvChecksOf,
+      states: {
+        passed: t.rvCheckPassed,
+        running: t.rvCheckRunning,
+        failed: t.rvCheckFailed,
+        waiting: t.rvCheckWaiting,
+      },
+    };
+  });
+  /** B-356-T01: a train's head opens its panel in the column (the batch panel makes way) and takes the focus. */
+  protected openTrain(train: RiverTrain): void {
+    this.selected.set(null);
+    this.openedTrain.set(train.id);
+    afterNextRender(() => this.host.nativeElement.querySelector<HTMLElement>('bx-train-panel button')?.focus(), {
+      injector: this.injector,
+    });
+  }
+  /** B-356-T01: Close and Escape hide the panel and give the focus back to the train's head. */
+  protected closeTrain(): void {
+    const id = this.openedTrain();
+    if (id === null) return;
+    this.openedTrain.set(null);
+    this.river()?.focusTrain(id);
+  }
   protected readonly selected = signal<string | null>(null);
   /**
    * F-181-T25: the batch panel closes on Escape and on a click outside it (not on a batch, which switches it, nor at
