@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "B-447",
+  "kind": "bug",
+  "title": "A standing queue approval runs unreviewed job PRs that can change CI workflows, and its card never names the repositories",
+  "priority": "P1",
+  "opened": "2026-12-18",
+  "reviewed": "2026-12-18"
+}
