@@ -7,6 +7,7 @@ import {
   mkdirSync,
   mkdtempSync,
   readFileSync,
+  readdirSync,
   rmSync,
   statSync,
   symlinkSync,
@@ -1172,6 +1173,66 @@ describe("B-392 design review: NERV refuses a job's object folder or HEAD it can
     assert.match(result.testResult.summary, /agent broke/);
     assert.match(result.testResult.summary, /object folder/);
   });
+});
+
+describe('B-452: a refused job leaves no worktree HEAD at an object the repository lacks', () => {
+  it('a job whose object folder holds a pack ends failed, its work uncommitted, and git fetch in the repository works', async () => {
+    const { repoPath } = makeRepoWithBareRemote();
+    const git = (...args: string[]) => execFileSync('git', ['-C', repoPath, ...args], { encoding: 'utf8' }).trim();
+    const start = git('rev-parse', 'main');
+    let worktree = '';
+    const result = await runCodingJobInWorktree(
+      { repoId: 'sample', jobId: 'b452', prompt: 'Change' },
+      [{ id: 'sample', localPath: repoPath, defaultBranch: 'main' }],
+      async (worktreePath) => {
+        worktree = worktreePath;
+        const env = { ...process.env, ...jobGitEnv(worktreePath) };
+        writeFileSync(join(worktreePath, 'index.ts'), 'export const value = 2;\n');
+        execFileSync('git', ['add', 'index.ts'], { cwd: worktreePath, env });
+        execFileSync('git', ['commit', '-q', '-m', 'Change'], { cwd: worktreePath, env });
+        // As auto-gc did on 2026-12-18: the job's own objects go into a pack in its object folder.
+        execFileSync('git', ['repack', '-q', '-d', '-l', '-n'], { cwd: worktreePath, env });
+        return { testPassed: true, testSummary: 'ok', tokens: 0, costUsd: 0 };
+      },
+    );
+    assert.equal(result.status, 'failed', result.testResult.summary);
+    assert.match(result.testResult.summary, /holds "pack" with files in it/);
+    assert.match(result.testResult.summary, /HEAD back at its start commit/);
+    git('fetch', '-q', 'origin');
+    git('fsck', '--no-dangling');
+    assert.equal(git('log', '-1', '--format=%s', 'coding/b452'), 'init', 'the branch did not move');
+    assert.equal(
+      execFileSync('git', ['rev-parse', 'HEAD'], { cwd: worktree, encoding: 'utf8' }).trim(),
+      start,
+      "the job's HEAD is back at its start commit",
+    );
+    assert.equal(readFileSync(join(worktree, 'index.ts'), 'utf8'), 'export const value = 2;\n', 'the work stays');
+    assert.match(execFileSync('git', ['status', '--short'], { cwd: worktree, encoding: 'utf8' }), /M index\.ts/);
+  });
+
+  it(
+    "a job's commit past git's automatic-maintenance threshold writes no pack in its object folder",
+    { timeout: 120_000 },
+    () => {
+      const repoPath = makeRepo();
+      const worktreePath = join(repoPath, '..', 'sample-repo.worktrees', 'job-b452g');
+      execFileSync('git', ['-C', repoPath, 'worktree', 'add', '-q', '-b', 'coding/b452g', worktreePath], {
+        stdio: 'pipe',
+      });
+      const own = jobGitEnv(worktreePath).GIT_OBJECT_DIRECTORY!;
+      mkdirSync(own, { recursive: true });
+      const env = { ...process.env, ...jobGitEnv(worktreePath) };
+      // Past gc.auto's default 6700 loose objects: on git 2.54 the commit's `git maintenance run --auto` repacked them.
+      mkdirSync(join(worktreePath, 'many'));
+      for (let i = 0; i < 7000; i++) writeFileSync(join(worktreePath, 'many', `${i}.txt`), `${i}\n`);
+      execFileSync('git', ['add', 'many'], { cwd: worktreePath, env });
+      // The commit's own maintenance runs in the foreground here, so the check waits for it.
+      const foreground = { ...env, GIT_CONFIG_PARAMETERS: "'maintenance.autodetach'='false'" };
+      execFileSync('git', ['commit', '-q', '-m', 'Many'], { cwd: worktreePath, env: foreground, stdio: 'pipe' });
+      const packs = existsSync(join(own, 'pack')) ? readdirSync(join(own, 'pack')) : [];
+      assert.deepEqual(packs, [], "no pack in the job's object folder");
+    },
+  );
 });
 
 // The joins of #1661 (B-376, B-392) with main's B-389 and B-312: each across both sides, in a real repository.

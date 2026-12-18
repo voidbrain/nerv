@@ -132,7 +132,11 @@ that fails blocks the command.
    that every object the job's `HEAD` needs is there, and moves the branch to it (`adoptJobCommits`). The folder may
    hold only loose objects as regular files: a FIFO (which would block git), a link, a pack or an `info/alternates`
    the job put there by renaming folders refuses the run's commits, and so does a `HEAD` that names a branch; the
-   import runs as child processes with a ten-minute limit, never blocking NERV. Claude Code by
+   import runs as child processes with a ten-minute limit, never blocking NERV. A refusal puts the job's `HEAD` and
+   index back at its start commit and drops its `HEAD` log, so the work stays as uncommitted files and no worktree
+   `HEAD` names an object the repository lacks, which failed every `git fetch` in it on 2026-12-18 (B-452); the job's
+   git runs with `maintenance.auto=false` and `gc.auto=0`, so it does not pack its own objects (`gc.auto=0` alone
+   still let a commit's automatic maintenance repack on git 2.54). Claude Code by
    itself lets a linked worktree write the whole common Git folder (checked 2026-12-14), so NERV denies every entry
    of each folder on the way (the shared `objects/`, `refs/`, `logs/`, `packed-refs` and `reftable/` among them), as
    it stands when the job starts, and the names git follows even before they exist (`commondir`, `config`,

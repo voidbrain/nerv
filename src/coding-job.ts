@@ -327,8 +327,42 @@ const ADOPT_TIMEOUT_MS = 10 * 60_000;
  * folder may hold only loose objects as regular files, and git's own empty pack and info folders (B-433); no FIFO, link,
  * pack or `info/alternates` the job put there;
  * anything else refuses the run's commits. The import runs as child processes with a time limit, never blocking NERV.
+ * B-452: a refusal puts the job's HEAD and index back at its start commit (`restoreJobHead`), so no worktree HEAD names
+ * an object the repository lacks, which fails every `git fetch` in it.
  */
 export async function adoptJobCommits(worktreePath: string): Promise<void> {
+  try {
+    await takeJobCommits(worktreePath);
+  } catch (e) {
+    throw new Error(`${e instanceof Error ? e.message : String(e)} ${restoreJobHead(worktreePath)}`);
+  }
+}
+
+/**
+ * B-452: detaches the job's HEAD at its branch, which did not move, resets its index there and drops its HEAD log, so
+ * the job's commit is left only as the files in its worktree and nothing in the repository names its objects (a log
+ * entry for one fails `fsck` and `gc`). The index is rewritten through git's lock file and the log removed without
+ * following a link, never written through.
+ */
+function restoreJobHead(worktreePath: string): string {
+  try {
+    const { repoPath, admin, branch } = jobGitDirs(worktreePath);
+    const tip = execFileSync('git', ['rev-parse', '--verify', '--end-of-options', `refs/heads/${branch}^{commit}`], {
+      cwd: repoPath,
+      encoding: 'utf8',
+      stdio: 'pipe',
+      env: repositoryGitEnv(repoPath),
+    }).trim();
+    pointJobHead(worktreePath, tip);
+    rmSync(join(admin, 'logs'), { recursive: true, force: true });
+    execFileSync('git', ['read-tree', tip], { cwd: worktreePath, stdio: 'pipe', env: jobWorktreeGitEnv(worktreePath) });
+    return `NERV put the job's HEAD back at its start commit ${tip}; its work stays uncommitted in ${worktreePath}`;
+  } catch (e) {
+    return `NERV could not put the job's HEAD back at its start commit (${e instanceof Error ? e.message.split('\n')[0] : String(e)})`;
+  }
+}
+
+async function takeJobCommits(worktreePath: string): Promise<void> {
   const { repoPath, admin, branch } = jobGitDirs(worktreePath);
   const own = join(admin, 'objects');
   const { GIT_OBJECT_DIRECTORY: _o, GIT_ALTERNATE_OBJECT_DIRECTORIES: _a, ...repoEnv } = repositoryGitEnv(repoPath);
@@ -712,12 +746,19 @@ export async function runCodingJobInWorktree(
   };
   const CONFIG_CHANGED = "The job changed the repository's shared Git config; NERV put it back and failed the job.";
 
+  // B-452: refused commits leave the job's work uncommitted, at its start commit; no WIP commit is made of it.
+  let commitsRefused = false;
   try {
     detachJobHead(worktreePath);
     // B-392: the job's commits are taken after every run, also a failed or cancelled one; the agent's own error stays
     // first when NERV refuses them too. B-389: the shared config is put back before NERV runs git on the job's objects.
+    const adopt = () =>
+      adoptJobCommits(worktreePath).catch((e: unknown) => {
+        commitsRefused = true;
+        throw e;
+      });
     const adopted = () =>
-      adoptJobCommits(worktreePath).then(
+      adopt().then(
         () => '',
         (e: unknown) => `; ${e instanceof Error ? e.message : String(e)}`,
       );
@@ -741,7 +782,7 @@ export async function runCodingJobInWorktree(
         testResult: { passed: false, summary: `${CONFIG_CHANGED}${await adopted()}` },
         spend: { tokens: out.tokens, costUsd: out.costUsd },
       };
-    await adoptJobCommits(worktreePath);
+    await adopt();
     if (controller.signal.aborted) {
       return {
         status: 'cancelled',
@@ -789,7 +830,9 @@ export async function runCodingJobInWorktree(
       diffSummary,
       testResult: {
         passed: false,
-        summary: `${why}. ${keepWork(worktreePath, branch, /timed out after \d+ ms/.test(why))}`,
+        summary: commitsRefused
+          ? `${why}.`
+          : `${why}. ${keepWork(worktreePath, branch, /timed out after \d+ ms/.test(why))}`,
       },
       spend: err instanceof CodingAgentError ? err.spend : { tokens: 0, costUsd: 0 },
       error: why,
