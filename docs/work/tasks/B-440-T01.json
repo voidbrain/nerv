@@ -4,9 +4,10 @@
   "parent": "B-440",
   "title": "The disk filled during the day: no worktree sweep ran after the night's batches, and nothing stopped the queues before the disk was full",
   "goal": "The disk filled during the day: no worktree sweep ran after the night's batches, and nothing stopped the queues before the disk was full",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
-    "NERV runs the worktree sweep (--apply) for every coding repo after each batch ends and once a night, and pauses starting new jobs with one inbox notice when free space drops under 20 GB, resuming when it is back; failing test first across the supervisor and the sweep call."
+    "NERV runs the worktree sweep (--apply) for every coding repo after each batch ends and once a night, and pauses starting new jobs with one inbox notice when free space drops under 20 GB, resuming when it is back; failing test first across the supervisor and the sweep call.",
+    "2026-12-18 (queue 2, batch 21): implemented on the job branch, test first (4524509cc), then the code (34af6a62f): src/disk-guard.ts, the supervisor's batch-end, 03:00 nightly and under-20-GB guard (test/queue-disk-sweep.test.ts). Repositories without tools/worktree-sweep.mjs (Bricks) are skipped until their harness reconcile (bricks#452) lands. Not pushed: NERV pushes the branch and opens the PR."
   ],
   "dependsOn": [],
   "resources": [
