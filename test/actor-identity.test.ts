@@ -56,7 +56,7 @@ describe('F-173-T04 agent identity everywhere', () => {
       sortie,
     );
     await store.codingJobs!.settled(jobId);
-    const line = `claude claude-opus-5-5 for queue 2, job ${jobId}`;
+    const line = `claude claude-opus-5-5 for Q-02, job ${jobId}`;
 
     assert.match(new EvaJobs(store.db).receipt(`coding-${jobId}`)!.detail!, new RegExp(`Acted by: ${line}`));
 
@@ -81,7 +81,7 @@ describe('F-173-T04 agent identity everywhere', () => {
   it('an owner-started job acts for the owner; the line reads in Italian and English', () => {
     const actor = codingJobActor({ agent: 'codex', model: null, jobId: 'job-1' });
     assert.equal(actorLine(actor, 'en'), 'codex for owner, job job-1');
-    assert.equal(actorLine({ ...actor, onBehalfOf: 'queue 2' }, 'it'), 'codex per coda 2, job job-1');
+    assert.equal(actorLine({ ...actor, onBehalfOf: 'queue 2' }, 'it'), 'codex per Q-02, job job-1');
     assert.equal(actorLine({ kind: 'owner', onBehalfOf: 'owner' }, 'it'), 'owner');
   });
 

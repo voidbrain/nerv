@@ -165,7 +165,7 @@ describe('F-185-T04 QueueSupervisor: cards', () => {
         [A2, 'alpha', 'claude', 'default'],
       ],
     );
-    assert.match(one!.request, /^Queue A, batch 1: 2 steps — alpha:F-001-T01 claude, alpha:F-001-T02 claude\./);
+    assert.match(one!.request, /^Q-01, batch 1: 2 steps — alpha:F-001-T01 claude, alpha:F-001-T02 claude\./);
     assert.match(one!.request, /30 min, \$2 limit; every push is your Orange card/);
     assert.equal(h.queues.grants.get(1, 1)!.state, 'proposed');
     assert.equal(h.queues.grants.get(1, 1)!.approval, 'ap-1');
@@ -175,7 +175,7 @@ describe('F-185-T04 QueueSupervisor: cards', () => {
     const h = harness({ language: 'it' });
     h.queues.freeze(1, [A1]);
     await h.supervisor.tick();
-    assert.match(h.cards[0]!.request, /^Coda A, lotto 1: 1 passo — alpha:F-001-T01 claude\./);
+    assert.match(h.cards[0]!.request, /^Q-01, lotto 1: 1 passo — alpha:F-001-T01 claude\./);
     assert.match(h.cards[0]!.request, /ogni push è la tua carta arancione/);
   });
 
@@ -405,7 +405,7 @@ describe('F-185-T04 QueueSupervisor: starting steps', () => {
     await h.supervisor.tick();
     assert.equal(h.starts.length, 0);
     assert.deepEqual(h.status(1).waiting, [{ step: A1, on: B1, queue: 2 }]);
-    assert.match(h.status(1).wait!, /alpha:F-001-T01 waits on beta:F-002-T01 \(queue B\)/);
+    assert.match(h.status(1).wait!, /alpha:F-001-T01 waits on beta:F-002-T01 \(Q-02\)/);
   });
 
   it('the batch ends when no open step is left: its grant ends', async () => {
@@ -466,7 +466,7 @@ describe('F-221-T01 QueueSupervisor: run failures (F-164-T92)', () => {
     assert.match(h.status(1).wait!, /claude is not installed/);
     assert.equal(h.queues.current(1)!.steps.find((s) => s.step === A1)!.state, 'open');
     assert.equal(h.notes.length, 1);
-    assert.match(h.notes[0]!, /^Queue A is stuck on alpha:F-001-T01: claude is not installed/);
+    assert.match(h.notes[0]!, /^Q-01 is stuck on alpha:F-001-T01: claude is not installed/);
     assert.match(h.notes[0]!, /claude --version/);
   });
 
@@ -481,7 +481,7 @@ describe('F-221-T01 QueueSupervisor: run failures (F-164-T92)', () => {
     assert.equal(h.starts.length, 1);
     assert.equal(h.status(1).state, 'stuck');
     assert.equal(h.notes.length, 1);
-    assert.match(h.notes[0]!, /^La coda A è bloccata su alpha:F-001-T01: claude non ha un accesso attivo/);
+    assert.match(h.notes[0]!, /^Q-01 è bloccata su alpha:F-001-T01: claude non ha un accesso attivo/);
     assert.match(h.notes[0]!, /claude \/login/);
   });
 

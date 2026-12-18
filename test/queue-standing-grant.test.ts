@@ -214,7 +214,7 @@ describe(
       assert.deepEqual(h.pending()[0]!.args, { queue: 1, runner: 'claude', model: 'default' });
       assert.equal(
         h.requests[0]!.request,
-        "Queue A runs on claude until you stop it: each next batch starts and each job's PR opens without a card. It holds across a service restart; Pause or Stop ends it; the lander still merges.",
+        "Q-01 runs on claude until you stop it: each next batch starts and each job's PR opens without a card. It holds across a service restart; Pause or Stop ends it; the lander still merges.",
       );
       assert.equal(h.agents.length, 0);
       approveAllow(h);
@@ -397,7 +397,7 @@ describe(
       await h.supervisor.tick();
       const until = new Date(at).toISOString();
       assert.deepEqual(h.pending()[0]!.args, { queue: 1, runner: 'claude', model: 'default', until });
-      assert.match(h.requests[0]!.request, /^Queue A runs on claude until \S+ \d\d:\d\d or until you stop it:/);
+      assert.match(h.requests[0]!.request, /^Q-01 runs on claude until \S+ \d\d:\d\d or until you stop it:/);
       approveAllow(h);
       h.hold();
       await h.supervisor.tick();
@@ -419,7 +419,7 @@ describe(
       await h.supervisor.tick();
       assert.equal(
         h.requests[0]!.request,
-        'La coda A gira su claude finché non la fermi: ogni lotto successivo parte e la PR di ogni job si apre senza carta. Resta valido anche dopo un riavvio del servizio; Pausa o Stop lo chiudono; il merge resta al lander.',
+        'Q-01 gira su claude finché non la fermi: ogni lotto successivo parte e la PR di ogni job si apre senza carta. Resta valido anche dopo un riavvio del servizio; Pausa o Stop lo chiudono; il merge resta al lander.',
       );
     });
 
@@ -726,7 +726,7 @@ describe(
       h.queues.freeze(1, [A1, A2]);
       await h.supervisor.tick();
       assert.deepEqual(h.pending()[0]!.args, { queue: 1, runner: 'claude', model: 'default', steps: 1 });
-      assert.match(h.requests[0]!.request, /^Queue A runs on claude for 1 step or until you stop it:/);
+      assert.match(h.requests[0]!.request, /^Q-01 runs on claude for 1 step or until you stop it:/);
       approveAllow(h);
       await h.supervisor.tick();
       await h.settled();
@@ -748,7 +748,7 @@ describe(
       const release = h.hold();
       await h.supervisor.tick();
       await h.started(1);
-      assert.equal(h.agents.length, 1, 'queue 2 started under its grant');
+      assert.equal(h.agents.length, 1, 'Q-02 started under its grant');
       h.store.forecastSettings().save({ queues: 1 });
       release();
       await h.settled();

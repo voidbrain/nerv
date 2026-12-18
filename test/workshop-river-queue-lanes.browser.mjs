@@ -20,8 +20,8 @@ const WORDS = {
     waiting: 'waiting',
     noJob: 'no job runs',
     count: '1 done, 3 skipped of 5',
-    carried: 'skipped in A·1',
-    card: 'skipped in A·1: waits on a design',
+    carried: 'skipped in Q-01·1',
+    card: 'skipped in Q-01·1: waits on a design',
     next: 'next',
     queues: '2 queues in parallel',
   },
@@ -29,8 +29,8 @@ const WORDS = {
     waiting: 'in attesa',
     noJob: 'nessun job in corso',
     count: '1 fatti, 3 saltati di 5',
-    carried: 'saltato in A·1',
-    card: 'saltato in A·1: waits on a design',
+    carried: 'saltato in Q-01·1',
+    card: 'saltato in Q-01·1: waits on a design',
     next: 'il prossimo',
     queues: '2 code in parallelo',
   },
@@ -80,7 +80,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         await until(`/T22.*T05/.test(${a}?.textContent ?? '')`, 10000);
         const text = (/** @type {string} */ el) => evaluate(`${el}.textContent.replace(/\\s+/g, ' ').trim()`);
         // The queue's own batch number, Waiting with its reason while no job runs.
-        assert.equal(await text(`${a}.querySelector('.bx-bb-label')`), 'A·2');
+        assert.equal(await text(`${a}.querySelector('.bx-bb-label')`), 'Q-01·2');
         assert.equal(await text(`${a}.querySelector('bx-badge')`), w.waiting);
         const note = await text(`${a}.querySelector('.bx-bb-note')`);
         assert.match(note, new RegExp(w.noJob));
@@ -93,8 +93,8 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         assert.match(await text(a), new RegExp(w.card));
         // Queue B's closed batch left its lane for the past; its next batch is its batch 2.
         await until(`!!${river}.querySelector('[data-zone="past"] [data-batch-id="q2-p1"]')`, 10000);
-        assert.equal(await text(`${band('q2-p1')}.querySelector('.bx-bb-label')`), 'B·1');
-        assert.equal(await text(`${band('q2-b1')}.querySelector('.bx-bb-label')`), 'B·2');
+        assert.equal(await text(`${band('q2-p1')}.querySelector('.bx-bb-label')`), 'Q-02·1');
+        assert.equal(await text(`${band('q2-b1')}.querySelector('.bx-bb-label')`), 'Q-02·2');
         assert.doesNotMatch(await text(`${band('q2-b1')}.querySelector('bx-badge')`), /Running|In corso/);
         // Folded, each tick draws its state; a skipped one is drawn skipped and the carried one says why.
         await evaluate(`${river}.querySelectorAll('.bx-rv-head .bx-rv-stack')[0].click()`);
@@ -120,7 +120,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         );
         assert.ok(done, 'T21 in the panel');
         assert.doesNotMatch(done, new RegExp(`\\b${w.next}\\b`));
-        assert.match(await text(`document.querySelector('[data-testid="rv-panel"]')`), /A·2/);
+        assert.match(await text(`document.querySelector('[data-testid="rv-panel"]')`), /Q-01·2/);
         assert.match(await text(`document.querySelector('[data-testid="rv-run-line"]')`), new RegExp(w.queues));
 
         await evaluate(AXE_SOURCE);

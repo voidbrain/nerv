@@ -216,7 +216,7 @@ describe('the idle spell said at once in the day, and when it moves again (B-441
       await check(store, ledger, () => scan, at(65));
       assert.equal(
         briefs(store)[0],
-        'Moving again:\n• Queue 1 runs again (none since today 09:00).\n• Queue 2 runs again (none since today 09:00).',
+        'Moving again:\n• Q-01 runs again (none since today 09:00).\n• Q-02 runs again (none since today 09:00).',
       );
     } finally {
       store.close();
