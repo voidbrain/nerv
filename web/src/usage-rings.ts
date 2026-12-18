@@ -1,7 +1,7 @@
 import { Component, DestroyRef, inject, signal } from '@angular/core';
 import { BxRingMeter } from '@voidbrain/bricks/components';
-import { timeLeft, type UsageView, type UsageWindow } from '../../src/usage-allowance.ts';
-import { formatDate } from '../../src/dates.ts';
+import type { UsageView, UsageWindow } from '../../src/usage-allowance.ts';
+import { formatDate, timeLeft } from '../../src/dates.ts';
 import { Language } from './language.ts';
 import { Session } from './session.ts';
 

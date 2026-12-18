@@ -6,7 +6,8 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, it } from 'node:test';
-import { readAllowances, readSnapshot, timeLeft, usageView } from '../src/usage-allowance.ts';
+import { timeLeft } from '../src/dates.ts';
+import { readAllowances, readSnapshot, usageView } from '../src/usage-allowance.ts';
 import { makeServer } from '../src/server.ts';
 import { Store } from '../src/store.ts';
 

@@ -109,15 +109,6 @@ const letterOf = (b: AllowanceBucket): string => {
   return (/[a-z]/i.exec(b.bucket)?.[0] ?? '?').toUpperCase();
 };
 
-/** B-439-T02: the time left to a reset as herdr shows it, two units at most: "5d 14h", "2h 30m", "12m". */
-export function timeLeft(resetsAt: string, now: number): string {
-  const minutes = Math.max(0, Math.floor((Date.parse(resetsAt) - now) / 60000));
-  const d = Math.floor(minutes / 1440);
-  const h = Math.floor((minutes % 1440) / 60);
-  if (d) return `${d}d ${h}h`;
-  return h ? `${h}h ${minutes % 60}m` : `${minutes}m`;
-}
-
 /** What each ring shows at `now` (ms). */
 export function usageView(snapshots: AllowanceSnapshot[], now: number): UsageView {
   return {
