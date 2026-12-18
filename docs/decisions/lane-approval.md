@@ -95,7 +95,7 @@ nerv lane propose <repo:STEP>... --agent opencode --model <local-model> --jobs N
 
 ## Per-repository job limit (F-239-T01; design, not built)
 
-Status: **proposed 2026-12-18, for the owner's review (F-239-T05) before any code (F-239-T02).** The owner decided in
+Status: **reviewed by the owner 2026-12-18 (F-239-T05); not built.** The owner decided in
 chat 2026-12-18 ~08:00 CET: three coding jobs at once per repository, one lander per repository unchanged. Today
 `src/queue-supervisor.ts` `locks()` holds a repository while any `eva_jobs` row with `lock_key coding:<repo>` is
 `running` or `uncertain`, so with three queues on NERV steps one job runs and the others show the `repo-held` cause.
@@ -150,9 +150,10 @@ send-back returns it.
 each block an overlapping start, and an add-only file does not; two concurrent starts never pass the limit; lane
 reservations of three jobs together never pass the lane cap.
 
-**Open for the owner (F-239-T05).** (a) The default add-only list. (b) Whether `same-area` is too strict (`coding-agents`
-is wide). (c) Whether the quick CI is wanted before the limit is raised or only after the day with three jobs is
-measured (F-239-T04). Spend for three jobs at once is B-447-T04's open decision, not this note's.
+**Owner decisions (F-239-T05, 2026-12-18, "ok 1 2 3").** (a) The default add-only list is `web/src/i18n.ts` and the
+generated backlog views. (b) `same-area` stays; it is loosened only if the measured day (F-239-T04) shows jobs waiting
+on it. (c) The quick CI for job PRs (F-239-T03) is built before the limit is raised (F-239-T02). Spend for three jobs at
+once is B-447-T04's open decision, not this note's.
 
 ## Threat model
 

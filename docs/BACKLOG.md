@@ -42,7 +42,7 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 <!-- recap:end -->
 
 <!-- totals:start -->
-**Remaining effort:** 805 h agent + 30 h owner across 554 open steps of 109 features and 98 other records. 178.5 h of actual effort recorded on 156 steps. Generated from the task files.
+**Remaining effort:** 805 h agent + 30 h owner across 553 open steps of 109 features and 98 other records. 178.5 h of actual effort recorded on 156 steps. Generated from the task files.
 <!-- totals:end -->
 
 ## Work items
@@ -6696,7 +6696,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
 |---|---|---|---|---|---|:---:|:---:|:---:|
-| 🔴 Open | 🔶 P2 | 🔴 Large | 8 h | — | — | 🤖 | — | ⏳ 🤔 |
+| 🔴 Open | 🔶 P2 | 🔴 Large | 8 h | — | — | 🤖 | — | — |
 
 💻 **→** Next: F-239-T01 — Design note: per-repository job limit (default 3) and same-record/same-area exclusion (Implemented; verification pending).
 
@@ -6710,12 +6710,19 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Effort | Step | Estimate | Actual | Remaining | Status | Depends on | Unlocks | Areas | Who | PRs |
 |---|---|---|---|---|---|---|---|---|:---:|---|
-| 🟢 Small | <a id="f-239-t01"></a>F-239-T01 — Design note: per-repository job limit (default 3) and same-record/same-area exclusion | — | 0 h | 1 h | Implemented; verification pending | — | [F-239-T05](#f-239-t05) | coding-agents | 🤖 | [PR #1929](https://github.com/voidbrain/nerv/pull/1929) recorded; [PR #1934](https://github.com/voidbrain/nerv/pull/1934) this change |
-| 🟢 Small | <a id="f-239-t05"></a>F-239-T05 — Owner: review the concurrency design note before code | — | 0 h | 0 h | Planned | [F-239-T01](#f-239-t01) | [F-239-T02](#f-239-t02), [F-239-T03](#f-239-t03) | coding-agents | ⏳ 🤔 | [PR #1929](https://github.com/voidbrain/nerv/pull/1929) recorded |
-| 🟡 Medium | <a id="f-239-t02"></a>F-239-T02 — Supervisor allows up to N jobs per repository and refuses a second from the same record or area or with overlapping files, with a named wait cause | — | 0 h | 4 h | Planned | [F-239-T05](#f-239-t05) | [F-239-T04](#f-239-t04) | coding-agents | ⏳ 🤖 | [PR #1929](https://github.com/voidbrain/nerv/pull/1929) recorded |
-| 🟡 Medium | <a id="f-239-t03"></a>F-239-T03 — Job PRs run only quick CI (format, lint, typecheck, affected tests); the full suite runs in the lander's train | — | 0 h | 2 h | Planned | [F-239-T05](#f-239-t05) | — | coding-agents | ⏳ 🤖 | [PR #1929](https://github.com/voidbrain/nerv/pull/1929) recorded |
+| 🟢 Small | <a id="f-239-t01"></a>F-239-T01 — Design note: per-repository job limit (default 3) and same-record/same-area exclusion | — | 0 h | 1 h | Implemented; verification pending | — | — | coding-agents | 🤖 | [PR #1929](https://github.com/voidbrain/nerv/pull/1929) recorded; [PR #1934](https://github.com/voidbrain/nerv/pull/1934) this change |
+| 🟡 Medium | <a id="f-239-t03"></a>F-239-T03 — Job PRs run only quick CI (format, lint, typecheck, affected tests); the full suite runs in the lander's train | — | 0 h | 2 h | Planned | — | [F-239-T02](#f-239-t02) | coding-agents | 🤖 | [PR #1929](https://github.com/voidbrain/nerv/pull/1929) recorded |
+| 🟡 Medium | <a id="f-239-t02"></a>F-239-T02 — Supervisor allows up to N jobs per repository and refuses a second from the same record or area or with overlapping files, with a named wait cause | — | 0 h | 4 h | Planned | [F-239-T03](#f-239-t03) | [F-239-T04](#f-239-t04) | coding-agents | ⏳ 🤖 | [PR #1929](https://github.com/voidbrain/nerv/pull/1929) recorded |
 | 🟢 Small | <a id="f-239-t04"></a>F-239-T04 — Agent check: a day with 3 NERV jobs at once, then propose keeping 3 or going back to 2 | — | 0 h | 1 h | Planned | [F-239-T02](#f-239-t02) | — | coding-agents | ⏳ 🤖 | [PR #1929](https://github.com/voidbrain/nerv/pull/1929) recorded |
-| 🔴 Large | **Total** | — | 0 h (0 of 5 steps recorded) | 8 h | 0 of 5 completed | | | | | |
+| 🔴 Large | **Total** | — | 0 h (0 of 5 steps recorded) | 8 h | 1 of 5 completed | | | | | |
+
+<details><summary>Done steps (1)</summary>
+
+| Effort | Step | Estimate | Actual | Status | PRs |
+|---|---|---|---|---|---|
+| — | <a id="f-239-t05"></a>F-239-T05 — Owner: review the concurrency design note before code | — | 0 h | Completed | [PR #1929](https://github.com/voidbrain/nerv/pull/1929) recorded; [PR #1940](https://github.com/voidbrain/nerv/pull/1940) |
+
+</details>
 
 <details>
 <summary>Next action, estimates and evidence</summary>
@@ -6724,7 +6731,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | Steps: F-239-T01: [PR #1929](https://github.com/voidbrain/nerv/pull/1929) recorded; [PR #1934](https://github.com/voidbrain/nerv/pull/1934) this change · F-239-T02: [PR #1929](https://github.com/voidbrain/nerv/pull/1929) recorded · F-239-T03: [PR #1929](https://github.com/voidbrain/nerv/pull/1929) recorded · F-239-T04: [PR #1929](https://github.com/voidbrain/nerv/pull/1929) recorded · F-239-T05: [PR #1929](https://github.com/voidbrain/nerv/pull/1929) recorded. — |
+| PR / evidence | Steps: F-239-T01: [PR #1929](https://github.com/voidbrain/nerv/pull/1929) recorded; [PR #1934](https://github.com/voidbrain/nerv/pull/1934) this change · F-239-T02: [PR #1929](https://github.com/voidbrain/nerv/pull/1929) recorded · F-239-T03: [PR #1929](https://github.com/voidbrain/nerv/pull/1929) recorded · F-239-T04: [PR #1929](https://github.com/voidbrain/nerv/pull/1929) recorded · F-239-T05: [PR #1929](https://github.com/voidbrain/nerv/pull/1929) recorded; [PR #1940](https://github.com/voidbrain/nerv/pull/1940). — |
 | Components | — |
 | Decisions | — |
 | Opened | 2026-12-18 |
