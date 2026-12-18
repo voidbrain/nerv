@@ -9,11 +9,11 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 | | Features | | Bugs | |
 |---|---:|---:|---:|---:|
 | | **Opened** | **Closed** | **Opened** | **Closed** |
-| **This week** | 29 | 17 | 75 | 72 |
+| **This week** | 29 | 17 | 76 | 72 |
 
 | Status | Features | Bugs |
 |---|---:|---:|
-| **Open** | 118 | 129 |
+| **Open** | 118 | 130 |
 | **Require Human 🧑** | 24 | 16 |
 
 ### Require Human 🧑
@@ -42,7 +42,7 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 <!-- recap:end -->
 
 <!-- totals:start -->
-**Remaining effort:** 890 h agent + 29.75 h owner across 583 open steps of 115 features and 101 other records. 178.5 h of actual effort recorded on 156 steps. Generated from the task files.
+**Remaining effort:** 897 h agent + 29.75 h owner across 585 open steps of 115 features and 102 other records. 178.5 h of actual effort recorded on 156 steps. Generated from the task files.
 <!-- totals:end -->
 
 ## Work items
@@ -1800,6 +1800,48 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Field | Value |
 |---|---|
 | PR / evidence | — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-18 |
+| Verification | Pending |
+| Reviewed | 2026-12-18 |
+
+</details>
+
+---
+
+### <a id="b-452"></a>[🐞 B-452](#top)
+
+**A refused job commit leaves the job's HEAD at an object the repository lacks, and every git fetch fails**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🔴 Open | 🔺 P1 | 🔴 Large | 7 h | — | — | 🤖 | — | — |
+
+💻 **→** Next: B-452-T01 — Reset the job HEAD on refusal and run the job's git with maintenance.auto=false and gc.auto=0 (Implemented; verification pending).
+
+| | |
+|---|---|
+| **Issue** | When NERV refuses a job's object folder (B-392, B-409: a pack, a link, a FIFO), the job worktree's HEAD stays at the job's commit, which exists only in the job's private object folder; every git fetch in the primary repository then fails with 'bad object worktrees/job-…/HEAD', blocking landers and new worktrees. |
+| **Reproduce** | A job commits, then git packs its private object folder (auto-gc or a big commit); NERV refuses the pack; git fetch in the primary repository fails. |
+| **Check** | A job whose object folder holds a pack ends failed, its HEAD back at its start commit with the work left as uncommitted files, and git fetch in the primary repository works; the job's git runs with gc.auto=0. |
+
+**Steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Depends on | Unlocks | Areas | PRs |
+|---|---|---|---|---|---|---|---|---|---|
+| 🟡 Medium | <a id="b-452-t01"></a>B-452-T01 — Reset the job HEAD on refusal and run the job's git with maintenance.auto=false and gc.auto=0 | — | 0 h | 3 h | Implemented; verification pending | — | [B-452-T02](#b-452-t02) | coding-agents | [PR #1962](https://github.com/voidbrain/nerv/pull/1962) reset HEAD on refusal, gc.auto=0; needs security review |
+| 🟡 Medium | <a id="b-452-t02"></a>B-452-T02 — Take a job's objects out of a pack in its object folder safely, instead of refusing it | — | 0 h | 4 h | Planned | [B-452-T01](#b-452-t01) | — | coding-agents | — |
+| 🔴 Large | **Total** | — | 0 h (0 of 2 steps recorded) | 7 h | 0 of 2 completed | | | | |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/B-452.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: B-452-T01: [PR #1962](https://github.com/voidbrain/nerv/pull/1962) reset HEAD on refusal, gc.auto=0; needs security review. — |
 | Components | — |
 | Decisions | — |
 | Opened | 2026-12-18 |
