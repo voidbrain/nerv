@@ -258,14 +258,15 @@ test(
     try {
       f.main.start();
       const raw = await rawReady(f);
-      // Hold the first ping in its handler (the coordinator records presence) until the second one has arrived.
-      const seen = f.ra.kaji.seen.bind(f.ra.kaji);
+      // Hold the first ping in its handler (the coordinator observes the offers) until the second one has arrived.
+      // B-444-T03: held at observe, which the handler awaits; the presence write inside it is no longer awaited.
+      const observe = f.main.observe.bind(f.main);
       let release = () => {};
       const gate = new Promise<void>((done) => (release = done));
       let calls = 0;
-      (f.ra.kaji as unknown as { seen: (u: Record<string, string>) => unknown }).seen = async (updates) => {
+      f.main.observe = async (remote, offers) => {
         if (++calls === 1) await gate;
-        return seen(updates);
+        return observe(remote, offers);
       };
       const answers: unknown[] = [];
       raw.socket.on('message', (data) => answers.push(JSON.parse(JSON.parse(data.toString()).body).rpc));
@@ -368,6 +369,75 @@ test(
       assert.equal(hellos - negotiated, 0, 'a reply that arrived during the stall must not end the session');
     } finally {
       WebSocket.prototype.send = send;
+      await f.close();
+    }
+  },
+);
+// B-444-T03 (Windows CI, 2026-12-18: jobs 155141344345, 155197855275, 155251749807, 155252859659): F-014 tests lost a
+// healthy session ("Worker connection lost; result may be unknown.", no cause, so the worker side ended it). The
+// coordinator answered a worker ping and the hello only after its store recorded presence (kaji.seen), measured at
+// 0.6-2.6 s on those runners, while the worker's ping budget is 500 ms in the fixture and the hello has 5 s.
+const holdPresence = (f: Awaited<ReturnType<typeof fixture>>) => {
+  const seen = f.ra.kaji.seen.bind(f.ra.kaji);
+  let release = () => {};
+  const gate = new Promise<void>((done) => (release = done));
+  let held = 0;
+  (f.ra.kaji as unknown as { seen: (u: Record<string, string>) => unknown }).seen = async (updates) => {
+    held++;
+    await gate;
+    return seen(updates);
+  };
+  return { release, held: () => held };
+};
+const countHellos = () => {
+  const send = WebSocket.prototype.send;
+  let hellos = 0;
+  WebSocket.prototype.send = function (this: WebSocket, data: unknown, ...rest: unknown[]) {
+    if (String(data).includes('worker.hello')) hellos++;
+    return (send as (...args: unknown[]) => void).call(this, data, ...rest);
+  } as typeof send;
+  return { hellos: () => hellos, restore: () => (WebSocket.prototype.send = send) };
+};
+test(
+  'B-444: a presence write held past the ping budget does not end a healthy session',
+  { timeout: 30000 },
+  async () => {
+    // Only the worker pings (400 ms budget); the coordinator's presence write is held well past budget plus grace.
+    const f = await fixture(60000, 400);
+    const hellos = countHellos();
+    let presence: ReturnType<typeof holdPresence> | undefined;
+    try {
+      await f.start();
+      const negotiated = hellos.hellos();
+      presence = holdPresence(f);
+      await until(() => presence!.held() >= 1);
+      await wait(2500);
+      assert.equal(hellos.hellos() - negotiated, 0, 'a slow presence write must not end the session');
+      assert.ok(f.main.connected('NERV-02') && f.link.connected('NERV-01'));
+      assert.equal(((await f.main.run('NERV-02', item(108), 5000)) as { outcome: string }).outcome, 'grant');
+    } finally {
+      presence?.release();
+      hellos.restore();
+      await f.close();
+    }
+  },
+);
+test(
+  'B-444: a presence write held past the 5 s hello budget does not stop the link connecting',
+  { timeout: 30000 },
+  async () => {
+    const f = await fixture(60000, 60000);
+    const hellos = countHellos();
+    const presence = holdPresence(f);
+    try {
+      // Held for the whole test: before the fix every hello timed out at 5 s and the link never came up.
+      await f.start();
+      assert.equal(hellos.hellos(), 1, 'one hello, no reconnect');
+      assert.ok(presence.held() >= 1);
+      assert.equal(((await f.main.run('NERV-02', item(109), 5000)) as { outcome: string }).outcome, 'grant');
+    } finally {
+      presence.release();
+      hellos.restore();
       await f.close();
     }
   },
