@@ -149,6 +149,12 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           `[...document.querySelectorAll('[data-testid="rv-run-agent"]')].some((r) => r.textContent.includes('gemini-4-neon-medium'))`,
           5000,
         );
+        // The dialog closes before its save lands: wait for it, so its reply cannot overwrite the next change (B-453).
+        for (
+          const end = Date.now() + 5000;
+          fixture.settings().runs?.[1]?.model !== 'gemini-4-neon-medium' && Date.now() < end;
+        )
+          await new Promise((r) => setTimeout(r, 50));
 
         // F-185-T33: Change agent… opens a dialog with the runner and its models; saved to Codex, the Run block names
         // the new runner and the queue keeps its place (the agent change joins the river menu and the saved settings).
@@ -184,7 +190,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         assert.equal(saved.length, 3);
         assert.deepEqual(saved[0], { runner: 'claude', model: 'default', start: 'now' });
         assert.deepEqual(saved[1], { ...B_RUN, runner: 'codex', model: saved[1].model });
-        assert.ok(saved[1].model !== 'gemini-4-neon-medium', 'the model is one of codex’s');
+        assert.equal(saved[1].model, 'default', 'the model is one of codex’s');
 
         // The queue set for later: Remove takes its run out; its dashed head and its Run block row go.
         assert.equal(await evaluate(`${river}.querySelectorAll('.bx-rv-head[data-later]').length`), 1);
