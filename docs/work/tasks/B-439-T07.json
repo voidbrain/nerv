@@ -1,0 +1,37 @@
+{
+  "version": 1,
+  "id": "B-439-T07",
+  "parent": "B-439",
+  "title": "The forecast and the allowance consumers still read stale usage windows as current",
+  "goal": "The forecast and the allowance consumers still read stale usage windows as current",
+  "status": "planned",
+  "acceptance": [
+    "src/forecast-plan.ts and the other allowance consumers (provider-allowance and what reads its windows) ignore a window the usage view marks stale (older than its window or past its reset) and say the reading is unknown, never planning or gating on its old percentage; failing test first across usageView and each consumer."
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-18 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-18",
+    "agentHours": 1
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "coding-agents"
+  ]
+}

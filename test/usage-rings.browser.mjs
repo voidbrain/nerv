@@ -99,3 +99,80 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
     }
   });
 }
+
+// B-439-T01: a reading older than its window is shown as "no reading since <date>", never as rings with a percentage.
+for (const language of /** @type {const} */ (['en', 'it'])) {
+  test(
+    `the header says no reading since a date for a weeks-old snapshot, with no ring (${language})`,
+    { timeout: 180000 },
+    async () => {
+      const root = mkdtempSync(join(tmpdir(), 'nerv-usage-web-'));
+      const home = mkdtempSync(join(tmpdir(), 'nerv-usage-home-'));
+      const usage = mkdtempSync(join(tmpdir(), 'nerv-usage-store-'));
+      cpSync(resolve('dist/web/browser'), root, { recursive: true });
+      mkdirSync(join(usage, 'allowances'));
+      const day = 86400000;
+      const old = Date.now() - 30 * day;
+      writeFileSync(
+        join(usage, 'allowances', 'b'.repeat(64) + '.json'),
+        JSON.stringify({
+          version: 1,
+          source: 'test',
+          eventId: 'e2',
+          provider: 'claude',
+          observedAt: new Date(old).toISOString(),
+          buckets: [
+            {
+              bucket: 'five_hour',
+              usedPercent: 90,
+              windowMinutes: 300,
+              resetsAt: new Date(old + 3 * 3600000).toISOString(),
+            },
+            {
+              bucket: 'seven_day',
+              usedPercent: 27,
+              windowMinutes: 10080,
+              resetsAt: new Date(old + 3 * day).toISOString(),
+            },
+          ],
+        }),
+      );
+      const store = new Store(':memory:', undefined, { home });
+      const token = 'r'.repeat(32);
+      const server = makeServer(store, token, { webRoot: root, language, timeZone: 'Europe/Rome', usageStore: usage });
+      await new Promise((done) => server.listen(0, '127.0.0.1', () => done(undefined)));
+      const origin = `http://127.0.0.1:${/** @type {import('node:net').AddressInfo} */ (server.address()).port}`;
+      try {
+        await browser(async ({ page, evaluate, until, errors }) => {
+          const login = await (
+            await fetch(origin + '/api/session/codes', {
+              method: 'POST',
+              headers: { authorization: 'Bearer ' + token },
+            })
+          ).json();
+          await page('Page.navigate', { url: origin + '/workshop#code=' + login.code });
+          const word = language === 'en' ? 'no reading since ' : 'nessuna lettura dal ';
+          await until(
+            `document.querySelector('[data-testid="usage-stale"]')?.textContent.startsWith(${JSON.stringify(word)})`,
+            30000,
+          );
+          const text = await evaluate(`document.querySelector('[data-testid="usage-stale"]').textContent`);
+          assert.match(text, language === 'en' ? /^no reading since / : /^nessuna lettura dal /);
+          assert.equal(
+            await evaluate(`document.querySelectorAll('[data-testid="usage-rings"] bx-ring-meter').length`),
+            0,
+            'no ring for a stale reading',
+          );
+          assert.deepEqual(errors, [], 'no page errors');
+        });
+      } finally {
+        await new Promise((done) => {
+          server.close(() => done(undefined));
+          server.closeAllConnections();
+        });
+        store.close();
+        for (const d of [root, home, usage]) rmSync(d, { recursive: true, force: true });
+      }
+    },
+  );
+}
