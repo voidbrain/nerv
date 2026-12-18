@@ -30,6 +30,30 @@ export function dateTimeFormat(locale: string, options: Intl.DateTimeFormatOptio
   return formatter;
 }
 
+/**
+ * F-185-T35, review of #1991: the instant of a local wall-clock time, `minutes` after midnight on the local day `day`
+ * (YYYY-MM-DD) in `timeZone`, so a DST change between now and then moves no hour.
+ */
+export function localInstant(day: string, minutes: number, timeZone: string): Date {
+  const [y, m, d] = day.split('-').map(Number) as [number, number, number];
+  const wanted = Date.UTC(y, m - 1, d) + minutes * 60_000;
+  const format = dateTimeFormat('en-CA', {
+    timeZone,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+  });
+  let guess = wanted;
+  for (let i = 0; i < 2; i++) {
+    const p = Object.fromEntries(format.formatToParts(new Date(guess)).map((x) => [x.type, Number(x.value)]));
+    guess += wanted - Date.UTC(p.year!, p.month! - 1, p.day!, p.hour!, p.minute!);
+  }
+  return new Date(guess);
+}
+
 const LOCALE: Record<DateLanguage, string> = { en: 'en-GB', it: 'it-IT' };
 const DAY_ONLY = /^(\d{4})-(\d{2})-(\d{2})$/;
 

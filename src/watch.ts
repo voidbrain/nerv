@@ -2,6 +2,7 @@ import type { DatabaseSync } from 'node:sqlite';
 import { createHash } from 'node:crypto';
 import { transaction } from './sqlite-transaction.ts';
 import { localClock } from './brief.ts';
+import { localInstant } from './dates.ts';
 import type { Ledger } from './ledger.ts';
 import type { Trust } from './policy.ts';
 import type { Pilot, Stage } from './pilots.ts';
@@ -112,11 +113,19 @@ export function watchQuiet(now: Date, timeZone: string, quiet?: QuietHours): boo
     until = minute(quiet.until);
   return from < until ? minutes >= from && minutes < until : minutes >= from || minutes < until;
 }
-/** F-185-T35: when the quiet hours running now end (to the minute); null when it is not quiet. */
+/**
+ * F-185-T35: when the quiet hours running now end, at their local wall time (review of #1991: also across a DST
+ * change); null when it is not quiet.
+ */
 export function watchQuietEnd(now: Date, timeZone: string, quiet?: QuietHours): Date | null {
   if (!quiet || !watchQuiet(now, timeZone, quiet)) return null;
-  const left = (minute(quiet.until) - localClock(now, timeZone).minutes + 1440) % 1440;
-  return new Date(Math.floor(now.getTime() / 60_000) * 60_000 + left * 60_000);
+  const local = localClock(now, timeZone);
+  const until = minute(quiet.until);
+  const day =
+    local.minutes < until
+      ? local.date
+      : new Date(Date.parse(`${local.date}T00:00:00Z`) + 86_400_000).toISOString().slice(0, 10);
+  return localInstant(day, until, timeZone);
 }
 /** Missed heartbeat buckets/days are not backfilled after downtime. Repeated DST hours share one daily identity. */
 export function watchSlot(schedule: WatchSchedule, now: Date, timeZone: string): string | undefined {

@@ -822,6 +822,8 @@ export class QueueSupervisor {
     const end = this.deps.coverBatch && this.deps.quietEnd?.(now);
     if (!end) return;
     const claimed: { id: string; queue: number; runner: Runner; model: string; until: string }[] = [];
+    // Review of #1991, owner B-447 "2 B": an opencode-local queue (unsandboxed) gets no night grant; the card names it.
+    const own: number[] = [];
     for (let queue = 1; queue <= count; queue++) {
       const b = this.store.current(queue);
       if (!b || this.store.control(queue)) continue;
@@ -831,6 +833,10 @@ export class QueueSupervisor {
       if (have && have.steps !== null) continue;
       const c = this.queueChoice(queue, settings, now);
       if (c.steps !== null) continue;
+      if (c.runner === 'opencode-local') {
+        own.push(queue);
+        continue;
+      }
       const until = c.until !== null && c.until < end.toISOString() ? c.until : end.toISOString();
       if (until <= now.toISOString()) continue;
       const s = this.store.grants.proposeStanding(queue, { ...c, until, steps: null }, now);
@@ -841,7 +847,7 @@ export class QueueSupervisor {
     const timeZone = this.deps.timeZone?.();
     try {
       const res = await this.deps.act({
-        request: nightRequest({ queues }, this.deps.language(), { now, ...(timeZone ? { timeZone } : {}) }),
+        request: nightRequest({ queues }, this.deps.language(), { now, own, ...(timeZone ? { timeZone } : {}) }),
         tool: 'queue.allow_night',
         args: { queues },
       });

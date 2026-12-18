@@ -299,6 +299,9 @@ export function parseNightCard(value: unknown): NightCard {
       throw new Error('A night queue takes queue, runner, model and until.');
     if (typeof one.until !== 'string' || Number.isNaN(Date.parse(one.until))) throw new Error('until is an ISO time.');
     const a = parseAllowCard(one);
+    // Review of #1991, owner B-447 "2 B": opencode-local runs unsandboxed and is refused under a standing approval.
+    if (a.runner === 'opencode-local')
+      throw new Error('opencode-local runs unsandboxed: its queue asks with its own cards, never under a night card.');
     if (seen.has(a.queue)) throw new Error(`queue ${a.queue} is on the card twice.`);
     seen.add(a.queue);
     return { queue: a.queue, runner: a.runner, model: a.model, until: one.until };
@@ -306,20 +309,32 @@ export function parseNightCard(value: unknown): NightCard {
   return { queues };
 }
 
-/** F-185-T35: the night card's title: every queue it covers and when it ends, in NERV's language. */
+/**
+ * F-185-T35: the night card's title: each queue it covers with its runner and model, and when it ends, in NERV's
+ * language. Review of #1991: `own` names the opencode-local queues left off it, which keep asking with their own cards.
+ */
 export function nightRequest(
   card: NightCard,
   language: 'en' | 'it',
-  options: { now: Date; timeZone?: string },
+  options: { now: Date; timeZone?: string; own?: readonly number[] },
 ): string {
-  const letters = card.queues.map((q) => queueName(q.queue)).join(', ');
+  const on = (q: NightQueue) =>
+    `${queueName(q.queue)} ${language === 'it' ? 'su' : 'on'} ${q.runner}${q.model === 'default' ? '' : ` ${q.model}`}`;
+  const list = card.queues.map(on).join(', ');
   const end = Math.max(...card.queues.map((q) => Date.parse(q.until)));
   const when = nearWhen(end, options.now.getTime(), language, {
     ...(options.timeZone ? { timeZone: options.timeZone } : {}),
   });
+  const own = (options.own ?? []).map(queueName);
+  const many = own.length > 1;
+  const ownText = !own.length
+    ? ''
+    : language === 'it'
+      ? ` ${own.join(', ')} ${many ? 'girano' : 'gira'} su opencode-local, senza sandbox: ${many ? 'chiedono' : 'chiede'} con le sue carte.`
+      : ` ${own.join(', ')} ${many ? 'run' : 'runs'} on opencode-local, unsandboxed: ${many ? 'they ask' : 'it asks'} with ${many ? 'their' : 'its'} own cards.`;
   return language === 'it'
-    ? `Notte: le code ${letters} lavorano fino a ${when} senza altre carte: ogni lotto parte e la PR di ogni job si apre senza carta. Pausa o Stop chiudono una coda; il merge resta al lander.`
-    : `Night: queues ${letters} work until ${when} with no more cards: each batch starts and each job's PR opens without a card. Pause or Stop ends a queue's; the lander still merges.`;
+    ? `Notte, fino a ${when}, senza altre carte: ${list}. Ogni lotto parte e la PR di ogni job si apre senza carta. Resta valido anche dopo un riavvio del servizio; Pausa o Stop chiudono una coda; il merge resta al lander.${ownText}`
+    : `Night, until ${when}, with no more cards: ${list}. Each batch starts and each job's PR opens without a card. It holds across a service restart; Pause or Stop ends a queue's; the lander still merges.${ownText}`;
 }
 
 /**
