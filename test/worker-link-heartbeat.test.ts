@@ -258,14 +258,15 @@ test(
     try {
       f.main.start();
       const raw = await rawReady(f);
-      // Hold the first ping in its handler (the coordinator records presence) until the second one has arrived.
-      const seen = f.ra.kaji.seen.bind(f.ra.kaji);
+      // Hold the first ping in its handler (the coordinator observes the offers) until the second one has arrived.
+      // B-444-T03: held at observe, which the handler awaits; the presence write inside it is no longer awaited.
+      const observe = f.main.observe.bind(f.main);
       let release = () => {};
       const gate = new Promise<void>((done) => (release = done));
       let calls = 0;
-      (f.ra.kaji as unknown as { seen: (u: Record<string, string>) => unknown }).seen = async (updates) => {
+      f.main.observe = async (remote, offers) => {
         if (++calls === 1) await gate;
-        return seen(updates);
+        return observe(remote, offers);
       };
       const answers: unknown[] = [];
       raw.socket.on('message', (data) => answers.push(JSON.parse(JSON.parse(data.toString()).body).rpc));
