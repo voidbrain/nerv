@@ -4,9 +4,10 @@
   "parent": "B-439",
   "title": "The header usage bar shows weeks-old readings as current, no reset times, Codex twice, and no Antigravity, Qwen or API credit",
   "goal": "The header usage bar shows weeks-old readings as current, no reset times, Codex twice, and no Antigravity, Qwen or API credit",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
-    "A reading older than its window shows as unknown with its age in words ('no reading since 28 Nov'), never as a current percentage; failing test first across usageView and the header."
+    "A reading older than its window shows as unknown with its age in words ('no reading since 28 Nov'), never as a current percentage; failing test first across usageView and the header.",
+    "2026-12-18: implemented on the job branch: usageView marks a window or provider stale (older than its window or past its reset); the header shows 'no reading since {date}' instead of rings. Test in test/usage-allowance.test.ts; the header's browser test is CI's."
   ],
   "dependsOn": [],
   "resources": [
