@@ -4,7 +4,7 @@
   "parent": "F-213",
   "title": "claude-sdk in the Workshop's Runner list and in queue runs",
   "goal": "claude-sdk in the Workshop's Runner list and in queue runs",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Owner 2026-12-14: \"but no claude api runner?\". claude-sdk is in RUNNERS (src/queue-runs.ts): Runner ▸ offers it, Suggest runner can name it, and a queue (F-185-T04) starts a claude-sdk job through the F-213 proxy with its cost caps; a test across Runner ▸ → runner PR → queue start.",
     "2026-12-16 (Queue QA7, branch queue/qa7-1216): implemented. claude-sdk is in RUNNERS (src/queue-runs.ts) with the models default (Sonnet, the job's own default) and Haiku (SDK_MODELS, moved to the plain src/cloud-models.ts so the web app can read it), and runnerAgent starts a claude-sdk coding job, which runs through the F-213 proxy with its cost caps (Store.codingJobs). Runner ▸ and the + Queue form list RUNNERS, so both offer it; the runner PR and Misato's solution.runner_pr accept it. Suggest runner names claude-sdk for a Sonnet or Haiku winner only while the API-credit key is set, else claude as before: an assumption (cheap to undo), so a suggestion never names a runner that cannot start once the credit is gone. Join test test/f213-claude-sdk-queue-runner.test.ts (Runner ▸ request → runner PR edit → the queue card's runner → queue.startStep → a claude-sdk job billed to the API credit, fake agent); the runner lists in test/queue-runs.test.ts, test/queue-store.test.ts and the two Workshop browser tests updated for the fifth runner"
@@ -25,16 +25,20 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "1 h agent",
-    "basis": "Estimated 2026-12-13 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-13",
-    "agentHours": 1
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-13 at agent speed. Not a measurement. Closed 2026-12-18 (closing sweep #1920): #1826 (train #1833) merged on green CI; test/claude-sdk-queue-runner.test.ts runs in CI; live: queue 2 ran claude-sdk jobs that opened #1855, #1869 and #1886. No actual: a records sweep cannot tell when the step started.",
+    "reviewed": "2026-12-18",
+    "agentHours": 0
   },
   "category": "code",
   "prs": [
     {
       "pr": 1826,
       "note": "Queue QA7 2026-12-16"
+    },
+    {
+      "pr": 1920,
+      "note": "closing sweep"
     }
   ],
   "areas": [

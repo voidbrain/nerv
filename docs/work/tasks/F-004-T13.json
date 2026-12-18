@@ -4,7 +4,7 @@
   "parent": "F-004",
   "title": "Replicate inbox questions' surfaces and answers to a standby",
   "goal": "A standby coordinator holds an inbox question's surface and the owner's answer, not only its text",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Found 2026-12-15 by F-004-T11 (queue R4): deliveries is a replicated coordinator table (src/coordinator-snapshot.ts) but the new additive inbox_surfaces table is base-local, so a standby shows a question as plain text and loses its answer",
     "inbox_surfaces joins REPLICATED_COORDINATOR_TABLES after deliveries, with the snapshot, shipping and replication tests updated; an older standby that lacks the table is handled as the replication contract requires (docs/decisions/coordinator-relocation.md)",
@@ -29,10 +29,10 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "1 h agent",
-    "basis": "Estimated 2026-12-15 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-15",
-    "agentHours": 1
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-15 at agent speed. Not a measurement. Closed 2026-12-18 (closing sweep #1920): #1826 (train #1833) merged on green CI; the seed-and-restore standby test runs in CI; in the live install. No actual: a records sweep cannot tell when the step started.",
+    "reviewed": "2026-12-18",
+    "agentHours": 0
   },
   "category": "code",
   "prs": [
@@ -43,6 +43,10 @@
     {
       "pr": 1826,
       "note": "Queue QA7 2026-12-16"
+    },
+    {
+      "pr": 1920,
+      "note": "closing sweep"
     }
   ],
   "areas": [

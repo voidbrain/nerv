@@ -4,7 +4,7 @@
   "parent": "F-217",
   "title": "Panel-head chip shows the project filter and opens its toggles",
   "goal": "The project filter shows where it acts: a chip in the panel head that opens the same toggles",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Owner 2026-12-14 in chat: \"in graph page (and other) i cannot filter by project?\", then \"ok filter\": the active filter shows in the panel head as a chip, for example \"3 of 11 projects\", that opens the same toggles",
     "Still the one filter: F-169-T15 (owner 2026-12-09, \"replace\": \"the project toggles inside the search popover are the only project filter\") holds, now visible; the chip and the search popover's toggles read and write the same reposOff (web/src/live-index-search.ts, web/src/live-index-card.ts), no second state",
@@ -44,10 +44,10 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "2 h agent",
-    "basis": "Estimated 2026-12-14 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-14",
-    "agentHours": 2,
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-14 at agent speed. Not a measurement. Closed 2026-12-18 (closing sweep #1920): #1825 merged on green CI; test/workshop-project-chip.browser.mjs is now in evals/suite.json, so CI runs it (the 2026-12-16 reason to keep it open no longer holds); in the live install. No actual: a records sweep cannot tell when the step started.",
+    "reviewed": "2026-12-18",
+    "agentHours": 0,
     "estimateAgentHours": 2,
     "baselineAgentHours": 2,
     "ownerHours": 0
@@ -61,6 +61,10 @@
     {
       "pr": 1825,
       "note": "Queue QA6 2026-12-16"
+    },
+    {
+      "pr": 1920,
+      "note": "closing sweep"
     }
   ],
   "areas": [

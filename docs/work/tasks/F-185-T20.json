@@ -4,7 +4,7 @@
   "parent": "F-185",
   "title": "Queue jobs: the queue's MCP server in the claude and codex job configuration (part b of docs/design/F-185-T04.md)",
   "goal": "Queue jobs: the queue's MCP server in the claude and codex job configuration (part b of docs/design/F-185-T04.md)",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Owner 2026-12-12: F-185-T04 split in three; part b as the design says, tests committed failing first"
   ],
@@ -26,10 +26,10 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "2 h agent",
-    "basis": "Estimated 2026-12-12 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-12",
-    "agentHours": 2
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-12 at agent speed. Not a measurement. Closed 2026-12-18 (closing sweep #1920): #1770 merged on green CI; test/queue-mcp-door.test.ts runs in CI; live: queue jobs on claude and claude-sdk ran and opened PRs after it (#1855, #1862). No actual: a records sweep cannot tell when the step started.",
+    "reviewed": "2026-12-18",
+    "agentHours": 0
   },
   "category": "code",
   "prs": [
@@ -40,6 +40,10 @@
     {
       "pr": 1770,
       "note": "recorded"
+    },
+    {
+      "pr": 1920,
+      "note": "closing sweep"
     }
   ],
   "areas": [
