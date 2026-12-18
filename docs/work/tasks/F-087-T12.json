@@ -1,0 +1,51 @@
+{
+  "version": 1,
+  "id": "F-087-T12",
+  "parent": "F-087",
+  "title": "Printer camera live view on the printer card, local only",
+  "goal": "The printer card shows the A1's LAN camera stream while a print runs",
+  "status": "planned",
+  "acceptance": [
+    "Owner 2026-12-18 in chat: \"ai cam stream\". First check what the A1 exposes on the local network in Developer Mode (camera port, protocol, access code) on the real printer and record the finding in this step. The printer card shows the live view while a print runs and hides it otherwise. Local only: the stream is proxied from the configured printer address, never stored and nothing leaves the LAN. Uses F-087-T09's camera access. Tests against a fake camera"
+  ],
+  "dependsOn": [
+    "F-087-T09"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "3 h agent",
+    "basis": "Estimated 2026-12-18 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-18",
+    "agentHours": 3
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 1930,
+      "note": "recorded"
+    }
+  ],
+  "areas": [
+    "assistant-skills"
+  ],
+  "relates": [
+    {
+      "step": "F-087-T09",
+      "kind": "distinct",
+      "why": "T09 is one still on the inbox item; T12 is a continuous view on the card"
+    }
+  ]
+}
