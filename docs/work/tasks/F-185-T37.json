@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "id": "F-185-T37",
+  "parent": "F-185",
+  "title": "NERV closes a finished batch by itself: writes the report from its own data and runs the sweep, so the next batch freezes without a session",
+  "goal": "NERV closes a finished batch by itself: writes the report from its own data and runs the sweep, so the next batch freezes without a session",
+  "status": "planned",
+  "acceptance": [
+    "Evidence 2026-12-18: every batch end waited for an agent session to write 'queue N sweep' and 'queue N report' before the freeze gate let the next batch start (F-185-T05 asked NERV to add the closing itself; T13 built the proposal, T14 the freeze, nothing writes the closing). Queue 1 sat about 1 h after batches 45 and 47, Queues 2 and 3 about 20 min at 22:00 CET; at night with no session a queue stops after one batch. When every step of a batch is done or skipped, the supervisor writes the report itself from queue state (Landed: merged PRs; Failed: failed jobs with cause; Waiting on the owner: skip notes naming an owner action and open owner questions; Next batch: the freeze plan), applies sweepProposal for steps whose evidence is complete and opens the records-only sweep PR through the existing record-PR path (or records 'sweep: nothing to close'), then the freeze runs. A step needing judgement is listed under Waiting on the owner and does not hold the next batch. The agent-written report stays possible and replaces the automatic one if written first. Tests: a batch of done steps with merged PRs closes and the next freezes with no CLI call; a skipped owner step appears under Waiting on the owner; an open PR appears as in review; idempotent when an agent closed it first"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "4 h agent",
+    "basis": "Estimated 2026-12-18 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-18",
+    "agentHours": 4
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 1997,
+      "note": "recorded"
+    }
+  ],
+  "areas": [
+    "coding-agents"
+  ]
+}
