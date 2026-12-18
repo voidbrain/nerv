@@ -1174,7 +1174,7 @@ describe("B-392 design review: NERV refuses a job's object folder or HEAD it can
   });
 });
 
-describe("B-452: a refused job leaves no worktree HEAD at an object the repository lacks", () => {
+describe('B-452: a refused job leaves no worktree HEAD at an object the repository lacks', () => {
   it('a job whose object folder holds a pack ends failed, its work uncommitted, and git fetch in the repository works', async () => {
     const { repoPath } = makeRepoWithBareRemote();
     const git = (...args: string[]) => execFileSync('git', ['-C', repoPath, ...args], { encoding: 'utf8' }).trim();
@@ -1212,7 +1212,9 @@ describe("B-452: a refused job leaves no worktree HEAD at an object the reposito
   it("the job's git runs with gc.auto=0, so it does not pack its own objects", () => {
     const repoPath = makeRepo();
     const worktreePath = join(repoPath, '..', 'sample-repo.worktrees', 'job-b452g');
-    execFileSync('git', ['-C', repoPath, 'worktree', 'add', '-q', '-b', 'coding/b452g', worktreePath], { stdio: 'pipe' });
+    execFileSync('git', ['-C', repoPath, 'worktree', 'add', '-q', '-b', 'coding/b452g', worktreePath], {
+      stdio: 'pipe',
+    });
     mkdirSync(jobGitEnv(worktreePath).GIT_OBJECT_DIRECTORY!, { recursive: true });
     const env = { ...process.env, GIT_CONFIG_COUNT: '1', GIT_CONFIG_KEY_0: 'gc.auto', GIT_CONFIG_VALUE_0: '6700' };
     const read = (e: NodeJS.ProcessEnv) =>

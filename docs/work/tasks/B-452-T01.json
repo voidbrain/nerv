@@ -4,7 +4,7 @@
   "parent": "B-452",
   "title": "Reset the job HEAD on refusal and run the job's git with gc.auto=0",
   "goal": "Reset the job HEAD on refusal and run the job's git with gc.auto=0",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "A job whose object folder holds a pack ends failed, its HEAD back at its start commit with the work left as uncommitted files, and git fetch in the primary repository works; the job's git runs with gc.auto=0."
   ],
