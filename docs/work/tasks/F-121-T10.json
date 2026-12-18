@@ -1,0 +1,37 @@
+{
+  "version": 1,
+  "id": "F-121-T10",
+  "parent": "F-121",
+  "title": "Print on the fly: a misc folder of loose files Misato can print by name",
+  "goal": "Print on the fly: a misc folder of loose files Misato can print by name",
+  "status": "planned",
+  "acceptance": [
+    "Owner 2026-12-18 in chat ('i need a place where i can print on-the-fly, maybe a misc folder?'): files dropped in the print library's misc folder (<NERV home>/prints/misc, STL, 3MF or sliced .gcode.3mf) print by chat without being a drone's part: 'stampa <name> da misc' / 'print <name> from misc' resolves the file by name (closest match, asks when several match, lists the folder when none), with a count ('2 copie') and a material the owner names or the file's own; same slicing, profile allowlist, Kaji transfer and Bambu hand-off card as a part; the reply names the file it picked. Tests across the phrase, the folder and the slice request; en and it"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "4 h agent",
+    "basis": "Estimated 2026-12-18 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-18",
+    "agentHours": 4
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "fpv"
+  ]
+}
