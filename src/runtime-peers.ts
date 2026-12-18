@@ -1,5 +1,6 @@
 import { builtinTools } from './executors.ts';
 import { ONLINE_MS, type RunItem } from './kaji-link.ts';
+import { PEER_APPROVAL_FEATURE, type PeerApproval } from './peer-approval.ts';
 import type { RemoteOffer } from './misato.ts';
 import { canRunRemotePilot, type Pilot, type PilotOffer, type PilotRegistry, type RegisteredPilot } from './pilots.ts';
 import type { ProcessClient } from './process-client.ts';
@@ -16,6 +17,8 @@ import { WORKER_RESULT_BYTES, type WorkerClaim, type WorkerContext, type WorkerL
 export interface RuntimePeersHost {
   readonly nervous: ProcessClient;
   readonly offersHeard: Map<string, { tools: string[]; at: number }>;
+  /** F-121-T09: what each other base said it understands on the Kaji line, from its own heartbeat. */
+  readonly featuresHeard: Map<string, { features: string[]; at: number }>;
   readonly resumeListeners: ((reply: ChatReply) => void)[];
   getSelfKey(): string | undefined;
   bases(): Promise<
@@ -177,6 +180,7 @@ export class RuntimePeers {
           args: Record<string, unknown>;
           request: string;
           pilot?: string;
+          approval?: PeerApproval;
         }[]) {
           const r =
             q.deadline <= Date.now()
@@ -200,6 +204,8 @@ export class RuntimePeers {
                     tool: q.tool,
                     args: q.args,
                     ...(q.pilot ? { pilot: q.pilot } : {}),
+                    // F-121-T09: only to a base that said lately it takes one; an older base gets the plain request.
+                    ...(q.approval && this.takesPeerApproval(q.base) ? { approval: q.approval } : {}),
                   },
                   async () => {
                     await this.host.nervous.call('kaji.outboxAttempt', { id: q.id });
@@ -235,6 +241,11 @@ export class RuntimePeers {
       }, everyMs);
     void cancelTick();
     void tick();
+  }
+
+  private takesPeerApproval(base: string): boolean {
+    const heard = this.host.featuresHeard.get(base);
+    return !!heard && Date.now() - heard.at < ONLINE_MS && heard.features.includes(PEER_APPROVAL_FEATURE);
   }
 
   /**
@@ -332,6 +343,7 @@ export class RuntimePeers {
                     ),
                   tool: item.tool,
                   args: item.args,
+                  ...(item.approval ? { peerApproval: item.approval } : {}),
                 },
                 lease,
               )

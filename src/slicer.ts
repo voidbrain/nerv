@@ -25,6 +25,8 @@ export interface SliceRequest {
   outputPath: string;
   profileName: string;
   rotation?: SliceRotation;
+  /** F-121-T06: every model on one plate, one path per copy; with more than one the slicer orients and arranges them. */
+  plate?: string[];
   slicerBin?: string;
   timeoutMs?: number;
 }
@@ -246,9 +248,12 @@ function flattenProfile(path: string, workDir: string, kind: string): string {
 
 function planSlice(request: SliceRequest, allowlist: readonly SlicerProfile[]): SlicePlan {
   const profile = resolveAllowedSlicerProfile(request.profileName, allowlist);
-  const ext = extname(request.inputPath).toLowerCase();
-  if (!ALLOWED_INPUT_EXTENSIONS.has(ext)) {
-    throw new Error(`Unsupported model extension "${ext || '(none)'}". Expected .stl, .3mf, .obj, or .step.`);
+  const plate = request.plate && request.plate.length > 1 ? request.plate : undefined;
+  for (const input of plate ?? [request.inputPath]) {
+    const ext = extname(input).toLowerCase();
+    if (!ALLOWED_INPUT_EXTENSIONS.has(ext)) {
+      throw new Error(`Unsupported model extension "${ext || '(none)'}". Expected .stl, .3mf, .obj, or .step.`);
+    }
   }
   if (!request.outputPath.trim().endsWith('.gcode.3mf')) {
     throw new Error('Output path must end with .gcode.3mf.');
@@ -280,9 +285,18 @@ function planSlice(request: SliceRequest, allowlist: readonly SlicerProfile[]): 
     flat[2]!,
     '--export-3mf',
     request.outputPath,
-    ...(request.rotation && 'rotateX' in request.rotation ? ['--rotate-x', String(request.rotation.rotateX)] : []),
-    ...(request.rotation && 'rotateY' in request.rotation ? ['--rotate-y', String(request.rotation.rotateY)] : []),
-    request.inputPath,
+    // F-121-T06: several models are oriented and arranged on the plate by Bambu Studio itself.
+    ...(plate
+      ? ['--orient', '1', '--arrange', '1', ...plate]
+      : [
+          ...(request.rotation && 'rotateX' in request.rotation
+            ? ['--rotate-x', String(request.rotation.rotateX)]
+            : []),
+          ...(request.rotation && 'rotateY' in request.rotation
+            ? ['--rotate-y', String(request.rotation.rotateY)]
+            : []),
+          request.inputPath,
+        ]),
   ];
   return { profile, bin, args, timeoutMs: request.timeoutMs ?? DEFAULT_TIMEOUT_MS, workDir };
 }
