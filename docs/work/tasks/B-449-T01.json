@@ -32,7 +32,10 @@
   },
   "category": "code",
   "prs": [
-    1951
+    {
+      "pr": 1951,
+      "note": "fix"
+    }
   ],
   "areas": [
     "coding-agents"
