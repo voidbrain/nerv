@@ -2,10 +2,15 @@
 // is paused by NERV with that reason, and resumes by itself when the cause clears; the owner's Pause or Stop stays.
 // Invented data.
 import assert from 'node:assert/strict';
+import { DatabaseSync } from 'node:sqlite';
 import { describe, it } from 'node:test';
 import type { WorkGraphNode } from '../src/live-index.ts';
 import { heldText, nervHold } from '../src/queue-hold.ts';
 import { queueHealth, shouldWork, trackIdle, type QueueIdleStatus } from '../src/queue-idle.ts';
+import { DEFAULT_QUEUE_RUNNER } from '../src/queue-runs.ts';
+import { approveStartBatch, type StartBatchCard } from '../src/queue-start.ts';
+import { QueueStore } from '../src/queue-store.ts';
+import { QueueSupervisor } from '../src/queue-supervisor.ts';
 
 const node = (id: string, over: Partial<WorkGraphNode> = {}): WorkGraphNode =>
   ({
@@ -80,5 +85,74 @@ describe('B-441-T04 nervHold', () => {
     assert.equal(queueHealth([held], since, new Date('2030-01-01T01:00:00Z'), 'en')[0]!.state, 'working');
     assert.equal(shouldWork({ ...held, held: null }, 1), true);
     assert.equal(shouldWork({ ...held, held: null, control: 'paused' }, 1), false);
+  });
+});
+
+// Review of #1907: a held queue was never reported idle or stuck, and its hold had no notice and no time limit. Across
+// the join: queue store → supervisor pass → hold → notice, status and health, with quiet hours 23:00-08:00 (UTC here).
+describe('B-441-T04 a held queue tells the owner and turns stuck when the hold lasts', () => {
+  it('says the hold once after quiet hours, is stuck after 2 hours, and resumes when the cause clears', async () => {
+    const A1 = 'alpha:F-001-T01';
+    const B9 = 'beta:F-009-T01';
+    const db = new DatabaseSync(':memory:');
+    const queues = new QueueStore(db);
+    let clock = new Date('2030-01-08T23:30:00Z');
+    let prereq = node(B9);
+    const cards: { id: string; args: StartBatchCard }[] = [];
+    const notes: string[] = [];
+    const starts: string[] = [];
+    const supervisor = new QueueSupervisor({
+      db,
+      settings: () => ({ queues: 1 }),
+      nodes: async () => [node(A1, { dependsOn: [B9] }), prereq],
+      repos: () => ['alpha'],
+      queueRunner: () => DEFAULT_QUEUE_RUNNER,
+      localModel: () => undefined,
+      language: () => 'en',
+      note: () => undefined,
+      approval: () => null,
+      act: async (action) => {
+        cards.push({ id: `ap-${cards.length + 1}`, args: action.args as unknown as StartBatchCard });
+        return { approvalId: `ap-${cards.length}`, outcome: 'approval', reason: 'invented' };
+      },
+      startStep: async (p) => {
+        starts.push(p.step);
+        return { state: 'running', jobId: 'job-1' };
+      },
+      notify: (message) => notes.push(message),
+      quiet: (at) => at.getUTCHours() >= 23 || at.getUTCHours() < 8,
+      now: () => clock,
+    });
+    queues.freeze(1, [A1], clock);
+    await supervisor.tick();
+    approveStartBatch(
+      { grants: queues.grants, queues, count: 1 },
+      cards[0]!.args as unknown as Record<string, unknown>,
+      'ap-1',
+    );
+    await supervisor.tick();
+    const status = () => supervisor.status()[0]!;
+    assert.match(status().held!, /beta:F-009-T01/);
+    assert.equal(status().state, 'paused');
+    assert.deepEqual(notes, [], 'quiet hours hold the notice');
+    clock = new Date('2030-01-09T01:00:00Z');
+    await supervisor.tick();
+    assert.equal(supervisor.health()[0]!.state, 'working', 'a hold under 2 hours is not stuck');
+    clock = new Date('2030-01-09T08:05:00Z');
+    await supervisor.tick();
+    assert.equal(notes.length, 1, 'said at the first pass after quiet hours');
+    assert.match(notes[0]!, /Queue A .*beta:F-009-T01/);
+    assert.equal(status().state, 'stuck', 'a hold past 2 hours is stuck');
+    const h = supervisor.health()[0]!;
+    assert.equal(h.state, 'idle');
+    assert.deepEqual(h.causes, ['prerequisite']);
+    assert.match(h.wait!, /beta:F-009-T01/);
+    assert.equal(h.since, '2030-01-08T23:30:00.000Z', 'since the hold began');
+    await supervisor.tick();
+    assert.equal(notes.length, 1, 'once per hold spell');
+    prereq = node(B9, { state: 'done' });
+    await supervisor.tick();
+    assert.deepEqual(starts, [A1], 'the cause cleared: the queue starts its step');
+    assert.equal(status().held, null);
   });
 });
