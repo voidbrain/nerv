@@ -28,12 +28,17 @@
   "effort": {
     "size": "small",
     "estimate": "0 remaining",
-    "basis": "Estimated 2026-12-10 in the closing sweep F-195-T04. Not a measurement. Closed 2026-12-19 (verification sweep #PENDING): no PR of its own; tests: test/workshop-top.browser.mjs runs in CI group browser-workshop-a (evals/suite.json) and passed in PR run 50274253719 (#1936, merged on main); the live install runs main at 1802ff0f5. No actual: a records sweep cannot tell when the step started.",
+    "basis": "Estimated 2026-12-10 in the closing sweep F-195-T04. Not a measurement. Closed 2026-12-19 (verification sweep #2002): no PR of its own; tests: test/workshop-top.browser.mjs runs in CI group browser-workshop-a (evals/suite.json) and passed in PR run 50274253719 (#1936, merged on main); the live install runs main at 1802ff0f5. No actual: a records sweep cannot tell when the step started.",
     "reviewed": "2026-12-19",
     "agentHours": 0
   },
   "category": "research",
-  "prs": [],
+  "prs": [
+    {
+      "pr": 2002,
+      "note": "verification sweep 2026-12-19"
+    }
+  ],
   "areas": [
     "workshop-and-planning"
   ]

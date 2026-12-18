@@ -32,7 +32,7 @@
   "effort": {
     "size": "small",
     "estimate": "0 remaining",
-    "basis": "Estimated 2026-12-06 at agent speed: four picker labels and a browser test. Not a measurement. Closed 2026-12-19 (verification sweep #PENDING): #1163 (f18030bde, CI 47622199161 green) merged; tests: test/workshop-top.browser.mjs (each filter shows its name, en and it, axe, 390 px) now in CI group browser-workshop-a, green in PR run 50274253719; the CI check B-241-T02 is done by the same run; the live install runs main at 1802ff0f5. No actual: a records sweep cannot tell when the step started.",
+    "basis": "Estimated 2026-12-06 at agent speed: four picker labels and a browser test. Not a measurement. Closed 2026-12-19 (verification sweep #2002): #1163 (f18030bde, CI 47622199161 green) merged; tests: test/workshop-top.browser.mjs (each filter shows its name, en and it, axe, 390 px) now in CI group browser-workshop-a, green in PR run 50274253719; the CI check B-241-T02 is done by the same run; the live install runs main at 1802ff0f5. No actual: a records sweep cannot tell when the step started.",
     "reviewed": "2026-12-19",
     "agentHours": 0,
     "baselineAgentHours": 0.5,
@@ -49,6 +49,10 @@
     {
       "pr": 1163,
       "note": "found by the closing sweep"
+    },
+    {
+      "pr": 2002,
+      "note": "verification sweep 2026-12-19"
     }
   ],
   "areas": [

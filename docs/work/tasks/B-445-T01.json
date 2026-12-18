@@ -26,7 +26,7 @@
   "effort": {
     "size": "medium",
     "estimate": "0 remaining",
-    "basis": "Estimated 2026-12-17 at agent speed. Not a measurement. Closed 2026-12-19 (verification sweep #PENDING): #1924 (ae456144c, CI 50223859813 green), #1951 (6bb0cd690, CI 50392233113 green) merged; tests: test/queue-skip-hold.test.ts, test/queue-supervisor.test.ts (#1951 PR run 50388532217 green, Windows shards too); live: src/queue-store.ts freeze leaves out held skips; the live install runs main at 1802ff0f5. No actual: a records sweep cannot tell when the step started.",
+    "basis": "Estimated 2026-12-17 at agent speed. Not a measurement. Closed 2026-12-19 (verification sweep #2002): #1924 (ae456144c, CI 50223859813 green), #1951 (6bb0cd690, CI 50392233113 green) merged; tests: test/queue-skip-hold.test.ts, test/queue-supervisor.test.ts (#1951 PR run 50388532217 green, Windows shards too); live: src/queue-store.ts freeze leaves out held skips; the live install runs main at 1802ff0f5. No actual: a records sweep cannot tell when the step started.",
     "reviewed": "2026-12-19",
     "agentHours": 0
   },
@@ -39,6 +39,10 @@
     {
       "pr": 1951,
       "note": "fix"
+    },
+    {
+      "pr": 2002,
+      "note": "verification sweep 2026-12-19"
     }
   ],
   "areas": [

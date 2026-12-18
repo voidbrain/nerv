@@ -27,7 +27,7 @@
   "effort": {
     "size": "medium",
     "estimate": "0 remaining",
-    "basis": "Estimated 2026-12-17 at agent speed. Not a measurement. Closed 2026-12-19 (verification sweep #PENDING): #1889 (33673978a, CI 50014032700 green), #1935 (f2d2912ff, CI 50273194684 green) merged; tests: test/claude-sdk-queue-join.test.ts (join through the real nerv-queue server), test/claude-sdk-runner.test.ts, test/mcp-queue-server.test.ts, test/queue-supervisor.test.ts (#1935 PR run 50266018160 green); live: the claude-sdk runner passes the queue's nerv-queue server (src/claude-sdk-runner.ts); the live install runs main at 1802ff0f5. No actual: a records sweep cannot tell when the step started.",
+    "basis": "Estimated 2026-12-17 at agent speed. Not a measurement. Closed 2026-12-19 (verification sweep #2002): #1889 (33673978a, CI 50014032700 green), #1935 (f2d2912ff, CI 50273194684 green) merged; tests: test/claude-sdk-queue-join.test.ts (join through the real nerv-queue server), test/claude-sdk-runner.test.ts, test/mcp-queue-server.test.ts, test/queue-supervisor.test.ts (#1935 PR run 50266018160 green); live: the claude-sdk runner passes the queue's nerv-queue server (src/claude-sdk-runner.ts); the live install runs main at 1802ff0f5. No actual: a records sweep cannot tell when the step started.",
     "reviewed": "2026-12-19",
     "agentHours": 0
   },
@@ -40,6 +40,10 @@
     {
       "pr": 1935,
       "note": "this change"
+    },
+    {
+      "pr": 2002,
+      "note": "verification sweep 2026-12-19"
     }
   ],
   "areas": [

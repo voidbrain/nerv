@@ -30,7 +30,7 @@
   "effort": {
     "size": "small",
     "estimate": "0 remaining",
-    "basis": "Estimated 2026-12-10 in the closing sweep F-195-T02. Not a measurement. Closed 2026-12-19 (verification sweep #PENDING): #1665 (1a90570ed, CI 49451689872 green|49439185627 green) merged; tests: test/sortable-order.browser.mjs with its B-206 case in CI group browser-workshop-j, green in PR run 50274253719 (#1936's merge ref with main); the live install runs main at 1802ff0f5. No actual: a records sweep cannot tell when the step started.",
+    "basis": "Estimated 2026-12-10 in the closing sweep F-195-T02. Not a measurement. Closed 2026-12-19 (verification sweep #2002): #1665 (1a90570ed, CI 49451689872 green|49439185627 green) merged; tests: test/sortable-order.browser.mjs with its B-206 case in CI group browser-workshop-j, green in PR run 50274253719 (#1936's merge ref with main); the live install runs main at 1802ff0f5. No actual: a records sweep cannot tell when the step started.",
     "reviewed": "2026-12-19",
     "agentHours": 0
   },
@@ -39,6 +39,10 @@
     {
       "pr": 1665,
       "note": "recorded"
+    },
+    {
+      "pr": 2002,
+      "note": "verification sweep 2026-12-19"
     }
   ],
   "areas": [

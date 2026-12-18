@@ -25,7 +25,7 @@
   "effort": {
     "size": "medium",
     "estimate": "0 remaining",
-    "basis": "Estimated 2026-12-14 at agent speed. Not a measurement. Closed 2026-12-19 (verification sweep #PENDING): #1680 (into fix/b376-git-config-hardening), #1661 (c15f983ff, CI 49767280794 green) merged (#1680 merged into #1661's branch, #1661 (train #1838) merged); tests: real-CLI 'B-392: a real claude-sdk job changes no object or ref it did not create' (test/api-credit-proxy.test.ts, run with 0 skipped on Native macOS run 50401465168 at 1802ff0f5) and B-392 cases in test/coding-job.test.ts, test/job-commands.test.ts; #1661's PR run 49757719680 (tests, full suite) green; live: wired in runCodingJobInWorktree/adoptJobCommits (src/coding-job.ts); the live install runs main at 1802ff0f5. No actual: a records sweep cannot tell when the step started.",
+    "basis": "Estimated 2026-12-14 at agent speed. Not a measurement. Closed 2026-12-19 (verification sweep #2002): #1680 (into fix/b376-git-config-hardening), #1661 (c15f983ff, CI 49767280794 green) merged (#1680 merged into #1661's branch, #1661 (train #1838) merged); tests: real-CLI 'B-392: a real claude-sdk job changes no object or ref it did not create' (test/api-credit-proxy.test.ts, run with 0 skipped on Native macOS run 50401465168 at 1802ff0f5) and B-392 cases in test/coding-job.test.ts, test/job-commands.test.ts; #1661's PR run 49757719680 (tests, full suite) green; live: wired in runCodingJobInWorktree/adoptJobCommits (src/coding-job.ts); the live install runs main at 1802ff0f5. No actual: a records sweep cannot tell when the step started.",
     "reviewed": "2026-12-19",
     "agentHours": 0
   },
@@ -34,6 +34,10 @@
     {
       "pr": 1680,
       "note": "fix: the job writes its own objects and a detached HEAD; NERV checks and adopts them; nothing shared is writable; reftable jobs commit"
+    },
+    {
+      "pr": 2002,
+      "note": "verification sweep 2026-12-19"
     }
   ],
   "areas": [

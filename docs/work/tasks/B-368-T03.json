@@ -28,7 +28,7 @@
   "effort": {
     "size": "small",
     "estimate": "0 remaining",
-    "basis": "Estimated 2026-12-13 at agent speed. Not a measurement. Closed 2026-12-19 (verification sweep #PENDING): #1944 (5105215c2, CI 50321844025 green) merged; tests: test/external-agents.test.ts (PR run 50297608432 green); live: server.ts appends externalAgentJobs to GET /api/coding/jobs; read-only probe of the live service 2026-12-19 answered 200; the live install runs main at 1802ff0f5. No actual: a records sweep cannot tell when the step started.",
+    "basis": "Estimated 2026-12-13 at agent speed. Not a measurement. Closed 2026-12-19 (verification sweep #2002): #1944 (5105215c2, CI 50321844025 green) merged; tests: test/external-agents.test.ts (PR run 50297608432 green); live: server.ts appends externalAgentJobs to GET /api/coding/jobs; read-only probe of the live service 2026-12-19 answered 200; the live install runs main at 1802ff0f5. No actual: a records sweep cannot tell when the step started.",
     "reviewed": "2026-12-19",
     "agentHours": 0
   },
@@ -37,6 +37,10 @@
     {
       "pr": 1944,
       "note": "implemented"
+    },
+    {
+      "pr": 2002,
+      "note": "verification sweep 2026-12-19"
     }
   ],
   "areas": [

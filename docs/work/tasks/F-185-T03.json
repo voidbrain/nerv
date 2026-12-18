@@ -35,7 +35,7 @@
   "effort": {
     "size": "medium",
     "estimate": "0 remaining",
-    "basis": "Estimated 2026-12-08 at agent speed. Not a measurement. Re-estimated 2026-12-10 from 3 h to 2 h by the calibration (node tools/work-items.mjs calibrate: 30 steps closed since 2026-11-26, median actual/baseline 0.75): feature build steps of 3 h or more such as F-005-T15 (0.17x), F-164-T82 (0.5x) and F-164-T41 (0.83x) took less. Re-estimated 2026-12-13 from 2 h to 3 h after the reviewed design (docs/design/F-185-T03.md, #1588): the runner change always asks on a card (solution.runner_pr with card: true) and is saved through one PR per repository; owner \"ok estimates\" 2026-12-13. Closed 2026-12-19 (verification sweep #PENDING): #1258 (846efae80, CI 48089091102 green), #1282 (274c3e7d5, CI 48164446138 green), #1451 (df089b790, CI 48626343361 failed), #1577 (f57295758, CI 49141690883 green), #1588 (1c2b4ba07, CI 49161124114 green), #1595 (8682a921f, CI 49169972025 green), #1584 (a6564a6d7, CI 49155043736 green), #1600 (769bccdd5, CI 49178304944 green) merged; tests: test/step-runner.test.ts, test/runner-suggest.test.ts, test/queue-runs.test.ts, test/workshop-runner.browser.mjs and test/workshop-card-menu.browser.mjs; solution.runner_pr is an Orange card (src/executors.ts); the 2026-12-14 flag on #1451 was its merge run 48626343361 failing only because the Native macOS job was cancelled, not a test; the live install runs main at 1802ff0f5. No actual: a records sweep cannot tell when the step started.",
+    "basis": "Estimated 2026-12-08 at agent speed. Not a measurement. Re-estimated 2026-12-10 from 3 h to 2 h by the calibration (node tools/work-items.mjs calibrate: 30 steps closed since 2026-11-26, median actual/baseline 0.75): feature build steps of 3 h or more such as F-005-T15 (0.17x), F-164-T82 (0.5x) and F-164-T41 (0.83x) took less. Re-estimated 2026-12-13 from 2 h to 3 h after the reviewed design (docs/design/F-185-T03.md, #1588): the runner change always asks on a card (solution.runner_pr with card: true) and is saved through one PR per repository; owner \"ok estimates\" 2026-12-13. Closed 2026-12-19 (verification sweep #2002): #1258 (846efae80, CI 48089091102 green), #1282 (274c3e7d5, CI 48164446138 green), #1451 (df089b790, CI 48626343361 failed), #1577 (f57295758, CI 49141690883 green), #1588 (1c2b4ba07, CI 49161124114 green), #1595 (8682a921f, CI 49169972025 green), #1584 (a6564a6d7, CI 49155043736 green), #1600 (769bccdd5, CI 49178304944 green) merged; tests: test/step-runner.test.ts, test/runner-suggest.test.ts, test/queue-runs.test.ts, test/workshop-runner.browser.mjs and test/workshop-card-menu.browser.mjs; solution.runner_pr is an Orange card (src/executors.ts); the 2026-12-14 flag on #1451 was its merge run 48626343361 failing only because the Native macOS job was cancelled, not a test; the live install runs main at 1802ff0f5. No actual: a records sweep cannot tell when the step started.",
     "reviewed": "2026-12-19",
     "agentHours": 0,
     "baselineAgentHours": 3,
@@ -73,6 +73,10 @@
     {
       "pr": 1600,
       "note": "build, Queue 2"
+    },
+    {
+      "pr": 2002,
+      "note": "verification sweep 2026-12-19"
     }
   ],
   "areas": [

@@ -40,7 +40,7 @@
   "effort": {
     "size": "small",
     "estimate": "0 remaining",
-    "basis": "Estimated 2026-12-07 at agent speed. Not a measurement. Closed 2026-12-19 (verification sweep #PENDING): #1234 (20f50b7af, CI 47935544022 green), #1412 (b37999774, CI 48520842948 failed), #1440 (30c2123e5, CI 48622285010 failed) merged; tests: test/workshop-card-menu.browser.mjs (button, right click, Menu key, Shift+F10, long press; en, it, axe, 390 px) in CI group browser-workshop-f, green in PR run 50274253719; the 2026-12-14 failures on #1412 and #1440's merges were the Native macOS job cancelled (runs 48520842948, 48622285010), not a test; the live install runs main at 1802ff0f5. No actual: a records sweep cannot tell when the step started.",
+    "basis": "Estimated 2026-12-07 at agent speed. Not a measurement. Closed 2026-12-19 (verification sweep #2002): #1234 (20f50b7af, CI 47935544022 green), #1412 (b37999774, CI 48520842948 failed), #1440 (30c2123e5, CI 48622285010 failed) merged; tests: test/workshop-card-menu.browser.mjs (button, right click, Menu key, Shift+F10, long press; en, it, axe, 390 px) in CI group browser-workshop-f, green in PR run 50274253719; the 2026-12-14 failures on #1412 and #1440's merges were the Native macOS job cancelled (runs 48520842948, 48622285010), not a test; the live install runs main at 1802ff0f5. No actual: a records sweep cannot tell when the step started.",
     "reviewed": "2026-12-19",
     "agentHours": 0
   },
@@ -56,6 +56,10 @@
     {
       "pr": 1440,
       "note": "implemented (Queue B, 2026-12-10)"
+    },
+    {
+      "pr": 2002,
+      "note": "verification sweep 2026-12-19"
     }
   ],
   "areas": [

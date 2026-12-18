@@ -27,7 +27,7 @@
   "effort": {
     "size": "medium",
     "estimate": "0 remaining",
-    "basis": "Estimated 2026-12-17 at agent speed. Not a measurement. Closed 2026-12-19 (verification sweep #PENDING): #1894 (86e130a81, CI 50033687723 green), #1936 (f611990cb, CI 50287673734 green) merged; tests: test/usage-allowance.test.ts; test/usage-rings.browser.mjs in CI group browser-workshop-e (PR run 50274253719: groups A to K green); live: usageView feeds the header; the live install runs main at 1802ff0f5. No actual: a records sweep cannot tell when the step started.",
+    "basis": "Estimated 2026-12-17 at agent speed. Not a measurement. Closed 2026-12-19 (verification sweep #2002): #1894 (86e130a81, CI 50033687723 green), #1936 (f611990cb, CI 50287673734 green) merged; tests: test/usage-allowance.test.ts; test/usage-rings.browser.mjs in CI group browser-workshop-e (PR run 50274253719: groups A to K green); live: usageView feeds the header; the live install runs main at 1802ff0f5. No actual: a records sweep cannot tell when the step started.",
     "reviewed": "2026-12-19",
     "agentHours": 0
   },
@@ -40,6 +40,10 @@
     {
       "pr": 1936,
       "note": "this change"
+    },
+    {
+      "pr": 2002,
+      "note": "verification sweep 2026-12-19"
     }
   ],
   "areas": [
