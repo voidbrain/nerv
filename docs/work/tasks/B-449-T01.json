@@ -4,7 +4,7 @@
   "parent": "B-449",
   "title": "A step waiting on an unverified prerequisite names it as cause 'prerequisite', and a batch fully blocked that way ends",
   "goal": "A step waiting on an unverified prerequisite names it as cause 'prerequisite', and a batch fully blocked that way ends",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Failing test first (the 2026-12-18 shapes: F-017-T22 on bricks:B-021-T01, B-441-T06 on B-441-T01, F-185-T35 on F-185-T34): nextInQueue adds a waiting entry for a step whose dependency is implemented but not done and in no current batch, and src/queue-idle.ts shows the cause prerequisite naming that step, not other.",
     "A batch whose every open step is blocked this way ends, so the next batch can freeze, instead of the queue sitting still. Related: B-445, B-441-T07."
@@ -31,7 +31,12 @@
     "agentHours": 2
   },
   "category": "code",
-  "prs": [],
+  "prs": [
+    {
+      "pr": 1951,
+      "note": "fix"
+    }
+  ],
   "areas": [
     "coding-agents"
   ]

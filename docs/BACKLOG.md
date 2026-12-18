@@ -42,7 +42,7 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 <!-- recap:end -->
 
 <!-- totals:start -->
-**Remaining effort:** 926 h agent + 29.75 h owner across 603 open steps of 116 features and 109 other records. 178.5 h of actual effort recorded on 156 steps. Generated from the task files.
+**Remaining effort:** 927 h agent + 29.75 h owner across 604 open steps of 116 features and 109 other records. 178.5 h of actual effort recorded on 156 steps. Generated from the task files.
 <!-- totals:end -->
 
 ## Work items
@@ -1676,9 +1676,9 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
 |---|---|---|---|---|---|:---:|:---:|:---:|
-| 🔴 Open | 🔺 P1 | 🔴 Large | 6.5 h | — | — | 🤖 | — | — |
+| 🔴 Open | 🔺 P1 | 🔴 Large | 7.5 h | — | — | 🤖 | — | — |
 
-💻 **→** Next: B-445-T01 — A queue refreezes the steps its last batch skipped or finished with an open PR, so it idles in a loop (Planned).
+💻 **→** Next: B-445-T01 — A queue refreezes the steps its last batch skipped or finished with an open PR, so it idles in a loop (Implemented; verification pending).
 
 | | |
 |---|---|
@@ -1688,13 +1688,14 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 **Steps**
 
-| Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
-|---|---|---|---|---|---|---|---|
-| 🟡 Medium | <a id="b-445-t01"></a>B-445-T01 — A queue refreezes the steps its last batch skipped or finished with an open PR, so it idles in a loop | — | 0 h | 2 h | Planned | workshop-and-planning | [PR #1924](https://github.com/voidbrain/nerv/pull/1924) record |
-| 🟡 Medium | <a id="b-445-t02"></a>B-445-T02 — Before freezing, a queue checks whether a step's work already exists and freezes it as a short verify-and-close check | — | 0 h | 2 h | Planned | workshop-and-planning | [PR #1924](https://github.com/voidbrain/nerv/pull/1924) records |
-| 🟢 Small | <a id="b-445-t03"></a>B-445-T03 — Harness: closing sweep procedure also runs node --test test/threat-map.test.mjs (docs/agents/parallel-work-queues.md, Closing sweep) | — | 0 h | 0.5 h | Planned | updates-and-reliability | [PR #1927](https://github.com/voidbrain/nerv/pull/1927) record |
-| 🟡 Medium | <a id="b-445-t05"></a>B-445-T05 — Failing test first: a freeze skips a step another queue has done or is doing, or an open PR names | — | 0 h | 2 h | Planned | updates-and-reliability | [PR #1984](https://github.com/voidbrain/nerv/pull/1984) recorded |
-| 🔴 Large | **Total** | — | 0 h (0 of 4 steps recorded) | 6.5 h | 0 of 4 completed | | |
+| Effort | Step | Estimate | Actual | Remaining | Status | Depends on | Unlocks | Areas | PRs |
+|---|---|---|---|---|---|---|---|---|---|
+| 🟡 Medium | <a id="b-445-t01"></a>B-445-T01 — A queue refreezes the steps its last batch skipped or finished with an open PR, so it idles in a loop | — | 0 h | 2 h | Implemented; verification pending | — | [B-445-T04](#b-445-t04) | workshop-and-planning | [PR #1924](https://github.com/voidbrain/nerv/pull/1924) record; [PR #1951](https://github.com/voidbrain/nerv/pull/1951) fix |
+| 🟡 Medium | <a id="b-445-t02"></a>B-445-T02 — Before freezing, a queue checks whether a step's work already exists and freezes it as a short verify-and-close check | — | 0 h | 2 h | Planned | — | — | workshop-and-planning | [PR #1924](https://github.com/voidbrain/nerv/pull/1924) records |
+| 🟢 Small | <a id="b-445-t03"></a>B-445-T03 — Harness: closing sweep procedure also runs node --test test/threat-map.test.mjs (docs/agents/parallel-work-queues.md, Closing sweep) | — | 0 h | 0.5 h | Planned | — | — | updates-and-reliability | [PR #1927](https://github.com/voidbrain/nerv/pull/1927) record |
+| 🟡 Medium | <a id="b-445-t05"></a>B-445-T05 — Failing test first: a freeze skips a step another queue has done or is doing, or an open PR names | — | 0 h | 2 h | Planned | — | — | updates-and-reliability | [PR #1984](https://github.com/voidbrain/nerv/pull/1984) recorded |
+| 🟢 Small | <a id="b-445-t04"></a>B-445-T04 — The River's forecast leaves out a skip that still holds, as the queue's freeze does since B-445-T01 | — | 0 h | 1 h | Planned | [B-445-T01](#b-445-t01) | — | workshop-and-planning | — |
+| 🔴 Large | **Total** | — | 0 h (0 of 5 steps recorded) | 7.5 h | 0 of 5 completed | | | | |
 
 <details>
 <summary>Next action, estimates and evidence</summary>
@@ -1703,7 +1704,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | Steps: B-445-T01: [PR #1924](https://github.com/voidbrain/nerv/pull/1924) record · B-445-T02: [PR #1924](https://github.com/voidbrain/nerv/pull/1924) records · B-445-T03: [PR #1927](https://github.com/voidbrain/nerv/pull/1927) record · B-445-T05: [PR #1984](https://github.com/voidbrain/nerv/pull/1984) recorded. — |
+| PR / evidence | Steps: B-445-T01: [PR #1924](https://github.com/voidbrain/nerv/pull/1924) record; [PR #1951](https://github.com/voidbrain/nerv/pull/1951) fix · B-445-T02: [PR #1924](https://github.com/voidbrain/nerv/pull/1924) records · B-445-T03: [PR #1927](https://github.com/voidbrain/nerv/pull/1927) record · B-445-T05: [PR #1984](https://github.com/voidbrain/nerv/pull/1984) recorded. — |
 | Components | — |
 | Decisions | — |
 | Opened | 2026-12-17 |
@@ -1775,7 +1776,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 |---|---|---|---|---|---|:---:|:---:|:---:|
 | 🔴 Open | 🔺 P1 | 🔴 Large | 7.5 h | — | — | 🤖 | — | — |
 
-💻 **→** Next: B-449-T01 — A step waiting on an unverified prerequisite names it as cause 'prerequisite', and a batch fully blocked that way ends (Planned).
+💻 **→** Next: B-449-T01 — A step waiting on an unverified prerequisite names it as cause 'prerequisite', and a batch fully blocked that way ends (Implemented; verification pending).
 
 | | |
 |---|---|
@@ -1787,7 +1788,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
 |---|---|---|---|---|---|---|---|
-| 🟡 Medium | <a id="b-449-t01"></a>B-449-T01 — A step waiting on an unverified prerequisite names it as cause 'prerequisite', and a batch fully blocked that way ends | — | 0 h | 2 h | Planned | coding-agents | — |
+| 🟡 Medium | <a id="b-449-t01"></a>B-449-T01 — A step waiting on an unverified prerequisite names it as cause 'prerequisite', and a batch fully blocked that way ends | — | 0 h | 2 h | Implemented; verification pending | coding-agents | [PR #1951](https://github.com/voidbrain/nerv/pull/1951) fix |
 | 🟡 Medium | <a id="b-449-t02"></a>B-449-T02 — POST /api/queues/N/next answers within the server's 15 s timeout | — | 0 h | 2 h | Planned | coding-agents | — |
 | 🟡 Medium | <a id="b-449-t03"></a>B-449-T03 — An outside-agent claim with no live process ends after a timeout | — | 0 h | 2 h | Planned | coding-agents | — |
 | 🟡 Medium | <a id="b-449-t04"></a>B-449-T04 — Failing test first: a batch mixing a planned cross-repo wait and an awaiting-verification wait, and queue&#95;seen&#95;marks pruned | — | 0 h | 1.5 h | Planned | coding-agents | [PR #1992](https://github.com/voidbrain/nerv/pull/1992) recorded |
@@ -1800,7 +1801,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | Steps: B-449-T04: [PR #1992](https://github.com/voidbrain/nerv/pull/1992) recorded. — |
+| PR / evidence | Steps: B-449-T01: [PR #1951](https://github.com/voidbrain/nerv/pull/1951) fix · B-449-T04: [PR #1992](https://github.com/voidbrain/nerv/pull/1992) recorded. — |
 | Components | — |
 | Decisions | — |
 | Opened | 2026-12-18 |

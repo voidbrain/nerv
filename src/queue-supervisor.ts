@@ -155,6 +155,8 @@ const WORDS = {
     waitsOn: (step: string, on: string, queue: string) => `${step} waits on ${on} (${queue})`,
     queue: (letter: string) => letter,
     parked: 'parked',
+    verification: 'awaiting verification',
+    verificationSkip: (on: string) => `waits on ${on}, awaiting verification`,
     prs: (w: PrWait) =>
       w.open === null
         ? `the open PRs of ${w.repo} cannot be counted`
@@ -196,6 +198,8 @@ const WORDS = {
       `${step} waits for a release with ${on}: it can start once that release is published.`,
     skippedTwice: (step: string, note: string) =>
       `${step} was skipped twice${note ? ` (${note})` : ''}: fix that, then name it on the queue's run.`,
+    skippedOnce: (step: string, note: string) =>
+      `${step} was skipped${note ? ` (${note})` : ''} and nothing changed for it since: it can start again once its status, readiness, block or hours, a prerequisite or its PR changes, when you name it on the queue's run (once), or when you freeze it by hand.`,
     noneReady:
       'No step in the work graph is ready for an agent: marking one ready, or finishing what the steps wait on, gives the queue work.',
     disk: (gb: string) => `waits for disk space: ${gb} GB free, under ${DISK_MIN_FREE_GB} GB`,
@@ -221,6 +225,8 @@ const WORDS = {
     waitsOn: (step: string, on: string, queue: string) => `${step} aspetta ${on} (${queue})`,
     queue: (letter: string) => letter,
     parked: 'parcheggiato',
+    verification: 'in attesa di verifica',
+    verificationSkip: (on: string) => `aspetta ${on}, in attesa di verifica`,
     prs: (w: PrWait) =>
       w.open === null
         ? `le PR aperte di ${w.repo} non si contano`
@@ -262,6 +268,8 @@ const WORDS = {
       `${step} aspetta un rilascio con ${on}: può partire quando quel rilascio è pubblicato.`,
     skippedTwice: (step: string, note: string) =>
       `${step} è stato saltato due volte${note ? ` (${note})` : ''}: risolvi il motivo, poi indicalo nella corsa della coda.`,
+    skippedOnce: (step: string, note: string) =>
+      `${step} è stato saltato${note ? ` (${note})` : ''} e da allora non è cambiato nulla: può ripartire quando cambiano il suo stato, la prontezza, il blocco o le ore, un prerequisito o la sua PR, quando lo indichi nella corsa della coda (una volta), o quando lo congeli a mano.`,
     noneReady:
       'Nessun passo del grafo di lavoro è pronto per un agente: segnarne uno pronto, o finire ciò che i passi aspettano, dà lavoro alla coda.',
     disk: (gb: string) => `aspetta spazio su disco: ${gb} GB liberi, sotto i ${DISK_MIN_FREE_GB} GB`,
@@ -668,7 +676,8 @@ export class QueueSupervisor {
       else if (r.kind === 'pr') lines.push(() => w.inPr(r.step, r.pr));
       else if (r.kind === 'night') lines.push(() => w.night(r.step));
       else if (r.kind === 'release') lines.push(() => w.release(r.step, r.on));
-      else if (r.kind === 'skipped') lines.push(() => w.skippedTwice(r.step, r.note));
+      else if (r.kind === 'skipped')
+        lines.push(() => (r.once ? w.skippedOnce(r.step, r.note) : w.skippedTwice(r.step, r.note)));
       else lines.push(() => w.noneReady);
     return [w.stuckHead(queueName(queue)), ...lines.map((l) => `- ${l()}`)].join('\n');
   }
@@ -987,6 +996,8 @@ export class QueueSupervisor {
       st.causes = ['index'];
       return void (st.wait = this.words.index);
     }
+    // B-445-T01: each open batch step's mark as the graph is now (each pass that reads it), for its skip to be marked from.
+    this.store.seeOpen(nodes);
     const repos = this.deps.repos();
     const waits: string[] = [];
     const candidates: string[] = [];
@@ -1037,9 +1048,13 @@ export class QueueSupervisor {
       } else st.wait = this.words.failed(reply.reason);
       return;
     }
-    // B-441-T04: every open step waits on other work: NERV holds the queue, read again each pass until it clears.
+    // B-449-T01: the open steps that wait on a prerequisite awaiting verification, in no batch.
+    const unverified = new Map(next.waiting.filter((q) => q.queue === 'verification').map((q) => [q.step, q.on]));
+    const allUnverified = open.every((s) => unverified.has(s.step));
+    // B-441-T04: every open step waits on other work: NERV holds the queue, read again each pass until it clears; not
+    // when every one awaits verification (B-449-T01 below ends the batch instead, for the next to freeze).
     const held =
-      waits.length || open.some((s) => tried.has(s.step))
+      waits.length || allUnverified || open.some((s) => tried.has(s.step))
         ? null
         : nervHold(candidates, nodes, new Set([...batches.values()].flat()));
     if (held) {
@@ -1050,8 +1065,24 @@ export class QueueSupervisor {
     const w = this.words;
     const causes = new Set<QueueCause>(waits.length ? ['other'] : []);
     for (const q of next.waiting) {
-      waits.push(w.waitsOn(q.step, q.on, q.queue === 'parked' ? w.parked : w.queue(queueName(q.queue))));
+      const label =
+        q.queue === 'parked' ? w.parked : q.queue === 'verification' ? w.verification : w.queue(queueName(q.queue));
+      waits.push(w.waitsOn(q.step, q.on, label));
       causes.add('prerequisite');
+    }
+    // B-449-T01: every open step waits on a prerequisite awaiting verification: nothing in the batch can run until it is
+    // verified, so its steps are skipped with that reason and the batch ends, for the next one to freeze.
+    if (allUnverified) {
+      for (const s of open)
+        this.store.progress(
+          queue,
+          s.step,
+          { state: 'skipped', note: w.verificationSkip(unverified.get(s.step)!) },
+          ctx.now,
+          nodes,
+        );
+      this.store.grants.end(queue, b.batch, w.done(b.batch));
+      st.grant = 'ended';
     }
     if (next.prWait) {
       waits.push(w.prs(next.prWait));
