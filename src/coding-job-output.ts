@@ -22,6 +22,8 @@ export interface CodingJobSummary {
   state: 'running' | 'completed' | 'failed' | 'cancelled' | 'not_started';
   /** F-173-T04: who acted, from the job record. */
   actor?: Actor;
+  /** B-368-T03: an agent outside NERV's runner (`nerv queue N start`): listed read-only, with no output, stop or follow-up. */
+  external?: true;
 }
 
 /**
