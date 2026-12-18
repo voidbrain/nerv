@@ -208,7 +208,7 @@ import {
   type HealthThresholds,
 } from './health-samples.ts';
 import type { BaseLinkMetrics } from './link-load.ts';
-import type { PendingRemotePrint, PrintPartReply } from './print-job.ts';
+import type { PartContent, PendingRemotePrint, PrintPartReply } from './print-job.ts';
 import { LaneStarter } from './lane-starter.ts';
 import type { LaneStart } from './lanes.ts';
 import { warmWhenFree, type WarmOutcome } from './model-warmup.ts';
@@ -618,7 +618,9 @@ export class Runtime implements StoreApi {
     return this.approvalsController.useExtraSeat(spec);
   }
   /** F-121-T04: how this base sends a part to its slicing base (`prints.slicer`); serve wires the Kaji line. */
-  useRemotePrint(send: ((pending: PendingRemotePrint, content?: Buffer) => Promise<PrintPartReply>) | undefined): void {
+  useRemotePrint(
+    send: ((pending: PendingRemotePrint, content?: PartContent) => Promise<PrintPartReply>) | undefined,
+  ): void {
     this.approvalsController.useRemotePrint(send);
   }
   /** External/remote consultant without a vote (F-025-T03): receives only Scrolls-allowed data. */
