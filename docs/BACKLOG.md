@@ -9,11 +9,11 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 | | Features | | Bugs | |
 |---|---:|---:|---:|---:|
 | | **Opened** | **Closed** | **Opened** | **Closed** |
-| **This week** | 23 | 17 | 72 | 72 |
+| **This week** | 23 | 17 | 73 | 72 |
 
 | Status | Features | Bugs |
 |---|---:|---:|
-| **Open** | 112 | 126 |
+| **Open** | 112 | 127 |
 | **Require Human 🧑** | 24 | 17 |
 
 ### Require Human 🧑
@@ -42,7 +42,7 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 <!-- recap:end -->
 
 <!-- totals:start -->
-**Remaining effort:** 805 h agent + 30 h owner across 553 open steps of 109 features and 98 other records. 178.5 h of actual effort recorded on 156 steps. Generated from the task files.
+**Remaining effort:** 811 h agent + 30 h owner across 556 open steps of 109 features and 99 other records. 178.5 h of actual effort recorded on 156 steps. Generated from the task files.
 <!-- totals:end -->
 
 ## Work items
@@ -1751,6 +1751,49 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Opened | 2026-12-17 |
 | Verification | Pending |
 | Reviewed | 2026-12-17 |
+
+</details>
+
+---
+
+### <a id="b-449"></a>[🐞 B-449](#top)
+
+**A queue whose open step waits on an implemented-but-not-done prerequisite sits idle with no visible reason (cause 'other')**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🔴 Open | 🔺 P1 | 🔴 Large | 6 h | — | — | 🤖 | — | — |
+
+💻 **→** Next: B-449-T01 — A step waiting on an unverified prerequisite names it as cause 'prerequisite', and a batch fully blocked that way ends (Planned).
+
+| | |
+|---|---|
+| **Issue** | 2026-12-18, 10:24 to 11:43 CET: all three queues idle with no visible reason. nextInQueue (src/queues.ts ~l.270) skips an open step whose dependency is implemented but not done (remainingHours 0, awaiting verification) and not in any current batch with a silent continue, and adds no waiting entry. advance() then sets wait=null and causes=[], and src/queue-idle.ts ~l.95 shows the cause 'other', 'checks again every minute'. Cases: F-017-T22 on bricks:B-021-T01, B-441-T06 on B-441-T01, F-185-T35 on F-185-T34. The batch also never ends, so the next batch cannot freeze. Related: B-445 (refreezes skipped steps), B-441-T07 (idle queue with a used-up grant), B-441-T01 (queue health). Also: POST /api/queues/N/next drops at the 15 s server timeout (src/server.ts requestTimeout) because readQueueNext (live index plus releases.unreleased) runs past it. Also: a queue job outside NERV (queue_agents row, Q1 batch 39, ended NULL, no process alive) kept Q1 skipping queuePass until 'nerv queue 1 end'. |
+| **Reproduce** | Freeze a batch whose open step depends on a step that is implemented (remainingHours 0) and in no current batch. Run the supervisor: the queue runs nothing, GET /api/queues/health says cause 'other'. Separately: POST /api/queues/N/next with a slow index; insert a queue_agents row with ended NULL and no live process. |
+| **Check** | A queue waiting on an unverified prerequisite shows cause 'prerequisite' naming the step; a batch whose every open step is blocked that way ends so the next freezes; POST /api/queues/N/next answers within the timeout; an outside-agent claim with no live process ends after a timeout; failing test first for each. |
+
+**Steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Areas |
+|---|---|---|---|---|---|---|
+| 🟡 Medium | <a id="b-449-t01"></a>B-449-T01 — A step waiting on an unverified prerequisite names it as cause 'prerequisite', and a batch fully blocked that way ends | — | 0 h | 2 h | Planned | coding-agents |
+| 🟡 Medium | <a id="b-449-t02"></a>B-449-T02 — POST /api/queues/N/next answers within the server's 15 s timeout | — | 0 h | 2 h | Planned | coding-agents |
+| 🟡 Medium | <a id="b-449-t03"></a>B-449-T03 — An outside-agent claim with no live process ends after a timeout | — | 0 h | 2 h | Planned | coding-agents |
+| 🔴 Large | **Total** | — | 0 h (0 of 3 steps recorded) | 6 h | 0 of 3 completed | |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/B-449.md) · [Notes](work/notes/B-449/)
+
+| Field | Value |
+|---|---|
+| PR / evidence | — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-18 |
+| Verification | Pending |
+| Reviewed | 2026-12-18 |
 
 </details>
 
