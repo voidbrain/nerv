@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "id": "B-454-T04",
+  "parent": "B-454",
+  "title": "Stall notices wait 1 hour, not 10-15 minutes, before saying a queue is not moving",
+  "goal": "Stall notices wait 1 hour, not 10-15 minutes, before saying a queue is not moving",
+  "status": "planned",
+  "acceptance": [
+    "Owner 2026-12-18 in chat ('15 minutes is too strict ... i would go 1h'): STALL_AFTER_MS in src/stall-notices.ts sets idle 10 min -> 60 min and queue (a set or night queue that did not start) 15 min -> 60 min; no-lander (30 min) and overdue (at once) unchanged; queue health may still show idle after 10 min on the page, only the notice waits; tests updated for the changed requirement, naming it"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.5 h agent",
+    "basis": "Estimated 2026-12-18 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-18",
+    "agentHours": 0.5
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 1977,
+      "note": "recorded"
+    }
+  ],
+  "areas": [
+    "updates-and-reliability"
+  ]
+}
