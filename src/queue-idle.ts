@@ -8,7 +8,16 @@ import type { DateLanguage } from './dates.ts';
 
 /** Why a queue starts nothing, as the supervisor knows it. */
 export type QueueCause =
-  'pr-limit' | 'repo-held' | 'prerequisite' | 'release' | 'card' | 'update-uncertain' | 'disk' | 'index' | 'other';
+  | 'pr-limit'
+  | 'repo-held'
+  | 'prerequisite'
+  | 'release'
+  | 'card'
+  | 'approval-limit'
+  | 'update-uncertain'
+  | 'disk'
+  | 'index'
+  | 'other';
 
 /** How long a queue that should work may start nothing before it is idle. */
 export const QUEUE_IDLE_AFTER_MS = 10 * 60_000;
@@ -48,6 +57,8 @@ const ACTIONS: Record<DateLanguage, Record<QueueCause, string>> = {
     prerequisite: 'starts once the prerequisite is done or merged',
     release: 'starts once the release is published',
     card: 'waits for your card in the inbox',
+    'approval-limit':
+      "the approval's step limit is used up: approve a new queue card (save the queue count) or raise the limit",
     'update-uncertain': 'waits for you to reconcile (nerv eva reconcile)',
     disk: 'starts once the disk has room again',
     index: 'reads the live index again every minute',
@@ -59,6 +70,8 @@ const ACTIONS: Record<DateLanguage, Record<QueueCause, string>> = {
     prerequisite: 'avvia quando il prerequisito è fatto o unito',
     release: 'avvia quando la release è pubblicata',
     card: 'aspetta la tua carta nella posta',
+    'approval-limit':
+      "il limite di passi dell'approvazione è esaurito: approva una nuova carta della coda (salva il numero di code) o alza il limite",
     'update-uncertain': 'aspetta che tu riconcili (nerv eva reconcile)',
     disk: 'avvia quando il disco ha di nuovo spazio',
     index: "rilegge l'indice live ogni minuto",

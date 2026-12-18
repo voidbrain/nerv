@@ -758,8 +758,11 @@ export class QueueSupervisor {
     // A declined or expired queue card is asked again only by a save; an ended grant (Pause, Stop, its end) at once.
     if (s?.state === 'refused' && !ctx.resaved) return void (st.wait = s.reason);
     // Review of #1888: a run of N steps whose grant started them all is over; only a save asks again.
-    if (s?.state === 'ended' && s.steps !== null && this.stepsDone(s) && !ctx.resaved)
+    if (s?.state === 'ended' && s.steps !== null && this.stepsDone(s) && !ctx.resaved) {
+      // B-441-T07: the queue health names the used-up step limit, not 'other'.
+      st.causes = ['approval-limit'];
       return void (st.wait = this.words.runEnded);
+    }
     if (!this.store.grants.standingLive(s, ctx.now)) return this.proposeAllow(queue, ctx);
     const nodes = await ctx.graph();
     if (!nodes) {
