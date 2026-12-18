@@ -54,5 +54,12 @@
   ],
   "areas": [
     "updates-and-reliability"
+  ],
+  "relates": [
+    {
+      "step": "B-169-T05",
+      "kind": "distinct",
+      "why": "Only the 'Agent check' wording is shared: F-165-T03 checks the services card question to Misato, B-169-T05 checks nerv resolving to the launcher and ~/.nerv-app revision."
+    }
   ]
 }

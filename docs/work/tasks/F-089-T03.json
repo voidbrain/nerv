@@ -46,5 +46,27 @@
       "pr": 1002,
       "note": "owner check became agent work"
     }
+  ],
+  "relates": [
+    {
+      "step": "F-094-T04",
+      "kind": "distinct",
+      "why": "Only the 'Agent check' wording is shared: F-089-T03 checks a click on an open tab through NERV, F-094-T04 checks open then save as in a Mac app."
+    },
+    {
+      "step": "F-165-T03",
+      "kind": "distinct",
+      "why": "Only the 'Agent check' wording is shared: F-089-T03 checks a click on an open tab through NERV, F-165-T03 checks the services card question to Misato."
+    },
+    {
+      "step": "B-169-T05",
+      "kind": "distinct",
+      "why": "Only the 'Agent check' wording is shared: F-089-T03 checks a click on an open tab through NERV, B-169-T05 checks nerv resolving to the launcher and ~/.nerv-app revision."
+    },
+    {
+      "step": "B-199-T02",
+      "kind": "distinct",
+      "why": "Only the 'Agent check' wording is shared: F-089-T03 checks a click on an open tab through NERV, B-199-T02 checks a codex coding job started from the service."
+    }
   ]
 }
