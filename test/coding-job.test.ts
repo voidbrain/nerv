@@ -7,6 +7,7 @@ import {
   mkdirSync,
   mkdtempSync,
   readFileSync,
+  readdirSync,
   rmSync,
   statSync,
   symlinkSync,
@@ -1209,18 +1210,29 @@ describe('B-452: a refused job leaves no worktree HEAD at an object the reposito
     assert.match(execFileSync('git', ['status', '--short'], { cwd: worktree, encoding: 'utf8' }), /M index\.ts/);
   });
 
-  it("the job's git runs with gc.auto=0, so it does not pack its own objects", () => {
-    const repoPath = makeRepo();
-    const worktreePath = join(repoPath, '..', 'sample-repo.worktrees', 'job-b452g');
-    execFileSync('git', ['-C', repoPath, 'worktree', 'add', '-q', '-b', 'coding/b452g', worktreePath], {
-      stdio: 'pipe',
-    });
-    mkdirSync(jobGitEnv(worktreePath).GIT_OBJECT_DIRECTORY!, { recursive: true });
-    const env = { ...process.env, GIT_CONFIG_COUNT: '1', GIT_CONFIG_KEY_0: 'gc.auto', GIT_CONFIG_VALUE_0: '6700' };
-    const read = (e: NodeJS.ProcessEnv) =>
-      execFileSync('git', ['config', 'gc.auto'], { cwd: worktreePath, env: e, encoding: 'utf8' }).trim();
-    assert.equal(read({ ...env, ...jobGitEnv(worktreePath) }), '0');
-  });
+  it(
+    "a job's commit past git's automatic-maintenance threshold writes no pack in its object folder",
+    { timeout: 120_000 },
+    () => {
+      const repoPath = makeRepo();
+      const worktreePath = join(repoPath, '..', 'sample-repo.worktrees', 'job-b452g');
+      execFileSync('git', ['-C', repoPath, 'worktree', 'add', '-q', '-b', 'coding/b452g', worktreePath], {
+        stdio: 'pipe',
+      });
+      const own = jobGitEnv(worktreePath).GIT_OBJECT_DIRECTORY!;
+      mkdirSync(own, { recursive: true });
+      const env = { ...process.env, ...jobGitEnv(worktreePath) };
+      // Past gc.auto's default 6700 loose objects: on git 2.54 the commit's `git maintenance run --auto` repacked them.
+      mkdirSync(join(worktreePath, 'many'));
+      for (let i = 0; i < 7000; i++) writeFileSync(join(worktreePath, 'many', `${i}.txt`), `${i}\n`);
+      execFileSync('git', ['add', 'many'], { cwd: worktreePath, env });
+      // The commit's own maintenance runs in the foreground here, so the check waits for it.
+      const foreground = { ...env, GIT_CONFIG_PARAMETERS: "'maintenance.autodetach'='false'" };
+      execFileSync('git', ['commit', '-q', '-m', 'Many'], { cwd: worktreePath, env: foreground, stdio: 'pipe' });
+      const packs = existsSync(join(own, 'pack')) ? readdirSync(join(own, 'pack')) : [];
+      assert.deepEqual(packs, [], "no pack in the job's object folder");
+    },
+  );
 });
 
 // The joins of #1661 (B-376, B-392) with main's B-389 and B-312: each across both sides, in a real repository.
