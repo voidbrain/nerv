@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
+import { defaultGh } from './coding-job-view.ts';
 import { transaction } from './sqlite-transaction.ts';
 
 /**
@@ -186,7 +187,7 @@ export class PrPoller {
   private readonly threads: PrThreads;
   private readonly gh: (args: string[]) => string;
   private timer?: ReturnType<typeof setTimeout>;
-  constructor(threads: PrThreads, gh: (args: string[]) => string) {
+  constructor(threads: PrThreads, gh: (args: string[]) => string = (args) => defaultGh(args, process.cwd())) {
     this.threads = threads;
     this.gh = gh;
   }
