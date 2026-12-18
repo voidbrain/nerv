@@ -187,6 +187,10 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
             ],
             'each PR is a link that opens a new tab',
           );
+          // The panel takes focus on its close button, whose tooltip then covers the facts below it, so axe cannot decide
+          // their colour: measure the panel with the tooltip gone, as it is once focus moves on.
+          await evaluate(`document.activeElement?.blur()`);
+          await new Promise((done) => setTimeout(done, 300));
           assert.deepEqual(await evaluate(axeRun(panel)), { violations: [], undecided: [] }, 'axe on the train panel');
           await evaluate(`${q(panel + ' button')}.click()`);
           await until(`!${q(panel)}`, 10000);
