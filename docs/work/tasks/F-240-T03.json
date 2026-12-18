@@ -34,7 +34,10 @@
   },
   "category": "code",
   "prs": [
-    1947
+    {
+      "pr": 1947,
+      "note": "opens the record F-240"
+    }
   ],
   "areas": [
     "coding-agents"
