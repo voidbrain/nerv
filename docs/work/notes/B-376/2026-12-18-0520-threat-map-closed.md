@@ -1,0 +1,1 @@
+2026-12-18: the threat map's ASI05 row still named B-376 as an open gap after the 2026-12-18 sweep (#1920) archived it, so `test/threat-map.test.mjs` failed on main. [#1926](https://github.com/voidbrain/nerv/pull/1926) names B-376 as closed, tested in `test/coding-job.test.ts`.
