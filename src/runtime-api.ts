@@ -1,3 +1,4 @@
+import type { PeerApproval } from './peer-approval.ts';
 import type { CommonSettingsView } from './common-settings.ts';
 import type { CodingJobView } from './coding-job-view.ts';
 import type { ScheduleSettings } from './config.ts';
@@ -59,6 +60,9 @@ export function remoteOutcomeText(
   if (o === 'approval') return `${base} asks for your approval to run ${tool}: its card is waiting for you.`;
   if (o === 'uncertain')
     return `${base} could not confirm whether ${tool} finished; inspect its trace before retrying or releasing its resource.`;
+  // F-121-T08: the owner approved the card and the action failed (store-sorties decide): its error, not a refusal.
+  if (o === 'reject' && result.decision === 'approve' && typeof result.error === 'string')
+    return `${base} could not run ${tool}: ${result.error.replace(/[.!?]\s*$/, '')}.`;
   if (o === 'reject')
     return `${base} refused ${tool}: ${String(result.reason ?? 'its gate said no').replace(/[.!?]\s*$/, '')}.`;
   return `${base} answered for ${tool}: ${JSON.stringify(result).slice(0, 400)}`;
@@ -162,11 +166,15 @@ export interface OwnerAction {
   earlier?: { request: string; reply?: string }[];
   /** F-223-T06: set only by the lane starter, never from a request body: the gate may cover this start by the lane. */
   lane?: string;
+  /** F-121-T09: set only by runFromPeer, from the worker item: the gate uses it only with that worker lease. */
+  peerApproval?: PeerApproval;
 }
 
 export type ActReply = ActResult & { casperError?: string };
 
 export interface StoreApi {
+  /** B-446-T01: NERV's quiet hours (the watch's `quietHours`) now; Telegram holds coding-job notices for one digest. */
+  quietHours?(now?: Date): boolean;
   /** F-159: every module (MCP servers and built-in packs) with on/off, reachable and tools. */
   modules?(): Promise<import('./modules.ts').ModuleRow[]>;
   /** F-159: turn one module on or off, keeping its grants and data; the modules as they are now. */

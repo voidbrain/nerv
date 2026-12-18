@@ -503,7 +503,6 @@ export async function applyService(
         });
       });
     await step('verify', async () => {
-      const current = await host.inspect();
       if (['install', 'start', 'update'].includes(p.action) && (host.health || p.action === 'update')) {
         if (!host.health) throw Error('Post-start health check is required for updates.');
         const health = await host.health(p);
@@ -519,6 +518,9 @@ export async function applyService(
               '); effects remain uncertain — follow ordered manual recovery.',
           );
       }
+      // B-364-T03: the final state is read after the health wait; a snapshot from before it can still show a service
+      // that is starting, although health then passed (2026-12-17 update ended uncertain).
+      const current = await host.inspect();
       if (
         p.action === 'uninstall'
           ? current.definition !== 'absent' || current.registration !== 'absent' || current.runtime !== 'stopped'

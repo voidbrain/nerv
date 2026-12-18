@@ -5,6 +5,7 @@
   "title": "Owner stops the main base and sees the notice on the phone",
   "goal": "The owner sees the silence notice and the recovery notice on the phone, live",
   "status": "planned",
+  "ownerLink": "docs/work/records/F-135.md",
   "acceptance": [
     "Pasted back: the notice arrived within N+1 minutes of stopping the service, and the recovery notice after restarting it"
   ],

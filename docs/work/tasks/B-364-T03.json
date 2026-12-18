@@ -4,9 +4,11 @@
   "parent": "B-364",
   "title": "The 2026-12-17 self-update ended uncertain: 'Final service state did not match the operation'",
   "goal": "The 2026-12-17 self-update ended uncertain: 'Final service state did not match the operation'",
-  "status": "planned",
+  "status": "closed",
   "acceptance": [
-    "Failing test first from the 2026-12-17 09:33-09:34 receipt (automatic update to f4bca2985, fence 494, steps and health in the lifecycle journal): find why the final service state did not match while the service was in fact up and serving, fix it so the same update ends healthy; B-364-T02's live check then passes on the next update. Evidence: the service was running (launchctl, /api 200) and every CLI action was refused until a manual release at ~11:10."
+    "Failing test first from the 2026-12-17 09:33-09:34 receipt (automatic update to f4bca2985, fence 494, steps and health in the lifecycle journal): find why the final service state did not match while the service was in fact up and serving, fix it so the same update ends healthy; B-364-T02's live check then passes on the next update. Evidence: the service was running (launchctl, /api 200) and every CLI action was refused until a manual release at ~11:10.",
+    "2026-12-18 (closing sweep #1920), kept implemented: #1897, #1900, #1901 merged on green CI and are in the live install; left: the next live self-update ends healthy (B-364-T02's live check).",
+    "2026-12-18 live check passed, closed: the Mac updated 84d0c79 to 409d129 on 2026-12-18 at 05:14 UTC and the receipt reads 'Update 409d129 applied: after-start health check OK' (healthy, not uncertain). Nothing else remains in this step's acceptance; B-364-T02 keeps its own live-check wording."
   ],
   "dependsOn": [],
   "resources": [
@@ -24,10 +26,10 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "2 h agent",
-    "basis": "Estimated 2026-12-17 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-17",
-    "agentHours": 2
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-17 at agent speed. Not a measurement. Closed 2026-12-18 on the live update receipt (records PR). No actual.",
+    "reviewed": "2026-12-18",
+    "agentHours": 0
   },
   "category": "code",
   "prs": [
@@ -38,6 +40,18 @@
     {
       "pr": 1900,
       "note": "receipt excerpt and lead"
+    },
+    {
+      "pr": 1901,
+      "note": "queue 1 batch 30 job"
+    },
+    {
+      "pr": 1920,
+      "note": "closing sweep"
+    },
+    {
+      "pr": 1927,
+      "note": "closed on live evidence"
     }
   ],
   "areas": [

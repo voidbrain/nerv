@@ -1,0 +1,46 @@
+{
+  "version": 1,
+  "id": "F-087-T13",
+  "parent": "F-087",
+  "title": "AI watch of the print: a local vision model checks camera frames and alerts on failure",
+  "goal": "A local vision model watches the print for failure signs and sends one alert with the frame; it never stops the print",
+  "status": "planned",
+  "acceptance": [
+    "Owner 2026-12-18 in chat: \"ai cam stream\"; earlier \"there is a cam too, later can use to monitor\". Every few minutes during a print, a local vision model looks at one camera frame for failure signs (spaghetti, detachment, blobs). Uses F-142's local vision route (F-142-T02; F-142 is parked and its steps are planned, so this step waits for it or records a smaller local route first). One Telegram and inbox alert with the frame, that respects quiet hours except for a failure. It never pauses or stops the print itself; pausing is a separate approval card, a later step. Privacy: frames stay local, no cloud route, and are deleted after the print per a stated retention. Tests with a fake camera and a fake vision model, including a false-alarm frame and a model that is down"
+  ],
+  "dependsOn": [
+    "F-087-T11",
+    "F-087-T09",
+    "F-142-T02"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "4 h agent",
+    "basis": "Estimated 2026-12-18 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-18",
+    "agentHours": 4
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 1930,
+      "note": "recorded"
+    }
+  ],
+  "areas": [
+    "assistant-skills"
+  ]
+}

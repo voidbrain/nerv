@@ -190,6 +190,7 @@ import type { OpenPrCount } from './queues.ts';
 import type { PrWait } from './queues.ts';
 import { scanStalls, type StallsView } from './stall-notices.ts';
 import { checkStalls, readStallInput, StallLedger, stallsView } from './stall-watch.ts';
+import { nightAt } from './night-queue.ts';
 import type { QueueHealth } from './queue-idle.ts';
 import { ReviewMarkStore } from './review-marks.ts';
 import { parseNewRecordRequest } from './new-record.ts';
@@ -207,7 +208,7 @@ import {
   type HealthThresholds,
 } from './health-samples.ts';
 import type { BaseLinkMetrics } from './link-load.ts';
-import type { PendingRemotePrint, PrintPartReply } from './print-job.ts';
+import type { PartContent, PendingRemotePrint, PrintPartReply } from './print-job.ts';
 import { LaneStarter } from './lane-starter.ts';
 import type { LaneStart } from './lanes.ts';
 import { warmWhenFree, type WarmOutcome } from './model-warmup.ts';
@@ -617,7 +618,9 @@ export class Runtime implements StoreApi {
     return this.approvalsController.useExtraSeat(spec);
   }
   /** F-121-T04: how this base sends a part to its slicing base (`prints.slicer`); serve wires the Kaji line. */
-  useRemotePrint(send: ((pending: PendingRemotePrint, content?: Buffer) => Promise<PrintPartReply>) | undefined): void {
+  useRemotePrint(
+    send: ((pending: PendingRemotePrint, content?: PartContent) => Promise<PrintPartReply>) | undefined,
+  ): void {
     this.approvalsController.useRemotePrint(send);
   }
   /** External/remote consultant without a vote (F-025-T03): receives only Scrolls-allowed data. */
@@ -799,6 +802,11 @@ export class Runtime implements StoreApi {
   private readonly offersHeard = new Map<string, { tools: string[]; at: number }>();
   notePeerOffers(baseId: string, tools: string[]) {
     this.offersHeard.set(baseId, { tools, at: Date.now() });
+  }
+  /** F-121-T09: what each other base said it understands on the Kaji line, from its own heartbeat. */
+  private readonly featuresHeard = new Map<string, { features: string[]; at: number }>();
+  notePeerFeatures(baseId: string, features: string[]) {
+    this.featuresHeard.set(baseId, { features, at: Date.now() });
   }
   private _pilotsController?: RuntimePilots;
   private get pilotsController(): RuntimePilots {
@@ -1163,6 +1171,7 @@ export class Runtime implements StoreApi {
       this._peersController = new RuntimePeers({
         nervous: this.nervous,
         offersHeard: this.offersHeard,
+        featuresHeard: this.featuresHeard,
         resumeListeners: this.resumeListeners,
         getSelfKey: () => this.selfKey,
         bases: () => this.bases(),
@@ -1437,6 +1446,14 @@ export class Runtime implements StoreApi {
     timeZone: 'Europe/Rome',
     channelFreshSeconds: DEFAULT_CHANNEL_FRESH_SECONDS,
   };
+  /** B-446-T01: NERV's quiet hours, as stall and stuck-queue notices use them (B-435-T04). */
+  quietHours(now = new Date()): boolean {
+    return watchQuiet(
+      now,
+      this.scheduleSettings().timeZone,
+      this.home ? readConfig(this.home).watch?.quietHours : undefined,
+    );
+  }
   scheduleSettings(): ScheduleSettings {
     if (!this.home) return { ...this.memorySchedule };
     const cfg = readConfig(this.home);
@@ -2000,6 +2017,12 @@ export class Runtime implements StoreApi {
       notify: (message) => this.notice(message),
       // Owner 2026-12-14 ("nerv already have silent hours"): NERV's quiet hours hold the notice, as watch notices.
       quiet: (at) => watchQuiet(at, timeZone, this.home ? readConfig(this.home).watch?.quietHours : undefined),
+      // B-441-T02: a night queue with a confirmed batch, in its night now, is the owner's allow to hear it at night.
+      nightCovers: (at) =>
+        this.queues()
+          .nightPlans()
+          .some((n) => !!n.batch?.steps.length && nightAt(n, at.getTime()) <= at.getTime()),
+      stuckCard: () => this.queues().anyStuck(),
       language: ownerLanguage(this.home),
       timeZone,
       now,

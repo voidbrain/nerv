@@ -4,7 +4,7 @@
   "parent": "B-435",
   "title": "Freeze only steps that can run now",
   "goal": "Freeze only steps that can run now",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "A failing test first: a freeze leaves out steps whose dependsOn are not closed, steps with an open PR, and steps skipped in the last batch whose task is unchanged; when nothing is left the queue says so in plain words and proposes no card",
     "Owner 2026-12-17 ('maybe both'): besides the queue head's reason, a stuck queue also sends the owner an information card (no approval) saying why; that card is B-435-T04"
@@ -25,10 +25,10 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "2 h agent",
-    "basis": "Estimated 2026-12-16 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-16",
-    "agentHours": 2
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-16 at agent speed. Not a measurement. Closed 2026-12-18 (closing sweep #1920): #1872 merged on green CI; failing-first freeze tests run in CI; in the live install. No actual: a records sweep cannot tell when the step started.",
+    "reviewed": "2026-12-18",
+    "agentHours": 0
   },
   "category": "code",
   "prs": [
@@ -39,6 +39,10 @@
     {
       "pr": 1872,
       "note": "fix"
+    },
+    {
+      "pr": 1920,
+      "note": "closing sweep"
     }
   ],
   "areas": [

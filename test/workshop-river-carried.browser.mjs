@@ -1,7 +1,7 @@
 // @ts-check
-// F-185-T19: the River draws where a skipped step went. In the past band a skipped step shows ↷ with its reason (for
-// screen readers too) and a "to" link to the batch that took it; in that batch the step says "from" the past batch, and
-// its card says why it was skipped there. Each link selects the other batch. On the mock suite's live-shaped fixture
+// F-185-T19: the River draws where a skipped step went. In the past band a skipped step's tick shows ↷ and names its
+// reason and the batch that took it; in that batch the step's tick names the past batch, and its card says why it was
+// skipped there. Since 🧱 Bricks 0.36.0 (B-074-T01) the tick is the link: it opens the step. On the mock suite's live-shaped fixture
 // (test/fixtures/river-mock.mjs: queue A's store batch 1 holds F-001-T01 to T10). Italian and English; axe clean. In
 // Chrome (run `npm run build` first). Neutral invented data.
 import { test } from 'node:test';
@@ -16,13 +16,13 @@ const CLOCK = pinClock();
 const WORDS = {
   en: {
     skipped: /F-001-T05: skipped, waits on a design/,
-    to: 'to A·1',
+    to: 'carried to A·1',
     from: 'skipped in A·0',
     why: /waits on a design/,
   },
   it: {
     skipped: /F-001-T05: saltato, waits on a design/,
-    to: 'in A·1',
+    to: 'portato in A·1',
     from: 'saltato in A·0',
     why: /waits on a design/,
   },
@@ -62,21 +62,24 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         await until(`/3\\/10/.test(${now}.textContent)`, 10000);
         // B-435-T02 (owner 2026-12-17, "from b-17 what?"): the card and the link say where it was skipped.
         assert.match(await text(now), new RegExp(`${w.from}: ${w.why.source}`));
-        // Folded, each step is an icon: the skipped one ↷ with its reason, both linked to the other batch.
+        // Folded, each step is a tick (🧱 Bricks 0.36.0, B-074-T01): the skipped one ↷, its name and title saying
+        // why and where it went; the carried one says where it was skipped. A tick opens its step.
         await evaluate(`${river}.querySelectorAll('.bx-rv-head .bx-rv-stack')[0].click()`);
         const old = `${river}.querySelector('[data-zone="past"] [data-batch-id="q1-p0"]')`;
         await until(`!!${old}?.querySelector('li[data-state="skipped"]')`, 10000);
-        const skipped = `${old}.querySelector('li[data-state="skipped"]')`;
+        const skipped = `${old}.querySelector('li[data-state="skipped"] .bx-bb-tick')`;
         assert.match(await text(skipped), /↷/);
-        assert.match(await evaluate(`${skipped}.querySelector('.bx-bb-sr').textContent`), w.skipped);
-        assert.equal(await evaluate(`${skipped}.querySelector('button').textContent.trim()`), w.to);
-        const carried = `[...${now}.querySelectorAll('li')].find((li) => li.querySelector('button'))`;
-        assert.equal(await evaluate(`${carried}.querySelector('button').textContent.trim()`), w.from);
-        // Each link selects the other batch.
-        await evaluate(`${skipped}.querySelector('button').click()`);
-        await until(`${now}.getAttribute('data-link') === 'selected'`, 5000);
-        await evaluate(`${carried}.querySelector('button').click()`);
-        await until(`${old}.getAttribute('data-link') === 'selected'`, 5000);
+        const skippedName = await evaluate(`${skipped}.getAttribute('aria-label')`);
+        assert.match(skippedName, w.skipped);
+        assert.ok(skippedName.endsWith(`, ${w.to}`), skippedName);
+        assert.equal(await evaluate(`${skipped}.getAttribute('title')`), skippedName);
+        const carried = `[...${now}.querySelectorAll('.bx-bb-tick')].find((t) => /F-001-T05/.test(t.getAttribute('aria-label')))`;
+        const carriedName = await evaluate(`${carried}.getAttribute('aria-label')`);
+        assert.ok(carriedName.endsWith(`, ${w.from}`), carriedName);
+        await evaluate(`${carried}.click()`);
+        await until(`document.querySelector('#wg-panel-title')?.textContent.trim() === 'Invented step 5'`, 5000);
+        await evaluate(`document.querySelector('[data-testid="wg-panel-close"]').click()`);
+        await until(`!document.querySelector('#wg-panel-title')`, 5000);
 
         await evaluate(AXE_SOURCE);
         assert.deepEqual(
