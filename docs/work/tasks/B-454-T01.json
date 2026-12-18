@@ -1,0 +1,37 @@
+{
+  "version": 1,
+  "id": "B-454-T01",
+  "parent": "B-454",
+  "title": "Failing test first: the moving-again notice names each queue and never repeats a line",
+  "goal": "Failing test first: the moving-again notice names each queue and never repeats a line",
+  "status": "planned",
+  "acceptance": [
+    "Failing tests first: a moving-again line names its queue (or source) and the message never repeats a line; stalls falling due within a window (for example 30 minutes in the day) are said together in one message; a queue that goes idle again within that window is not re-announced; overdue procedures in other repositories go to Your turn only, not to Telegram."
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-18 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-18",
+    "agentHours": 1
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "updates-and-reliability"
+  ]
+}
