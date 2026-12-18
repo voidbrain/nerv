@@ -34,6 +34,10 @@
     {
       "pr": 1985,
       "note": "recorded"
+    },
+    {
+      "pr": 2000,
+      "note": "queue job PR"
     }
   ],
   "areas": [
