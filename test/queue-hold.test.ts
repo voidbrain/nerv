@@ -64,6 +64,19 @@ describe('B-441-T04 nervHold', () => {
     assert.equal(nervHold(['nerv:F-1-T01'], [out, bricks], new Set(['bricks:F-9-T01'])), null);
   });
 
+  // B-441-T08: merged is not verified; the step waiting on an implemented prerequisite names it and its PR.
+  it('names a prerequisite that is merged but not verified, in its own or another repository', () => {
+    const merged = { prs: [{ number: 7, state: 'merged', ci: null }], status: 'implemented' };
+    const nodes = [
+      node('nerv:F-1-T01', { dependsOn: ['nerv:F-1-T00'] }),
+      node('nerv:F-1-T00', merged),
+      node('nerv:F-1-T02', { dependsOn: ['bricks:F-9-T01'] }),
+      node('bricks:F-9-T01', { ...merged, prs: [{ number: 12, state: 'merged', ci: null }] }),
+    ];
+    const hold = nervHold(['nerv:F-1-T01', 'nerv:F-1-T02'], nodes);
+    assert.deepEqual(hold, ['nerv:F-1-T00 to be verified (merged in #7)', 'bricks:F-9-T01 to be verified (merged in #12)']);
+  });
+
   it('resumes by itself once the cause clears', () => {
     const out = node('nerv:F-1-T01', { dependsOn: ['bricks:F-9-T01'] });
     assert.ok(nervHold(['nerv:F-1-T01'], [out, node('bricks:F-9-T01')]));
@@ -82,7 +95,11 @@ describe('B-441-T04 nervHold', () => {
     };
     assert.equal(shouldWork(held, 1), false);
     const since = trackIdle(new Map([[1, '2030-01-01T00:00:00.000Z']]), [held], 1, new Date('2030-01-01T01:00:00Z'));
-    assert.equal(queueHealth([held], since, new Date('2030-01-01T01:00:00Z'), 'en')[0]!.state, 'working');
+    // B-441-T08 (requirement changed): a held queue starts nothing, so health never says "working" for it.
+    const [h] = queueHealth([held], since, new Date('2030-01-01T01:00:00Z'), 'en');
+    assert.equal(h!.state, 'waiting');
+    assert.equal(h!.wait, held.wait);
+    assert.deepEqual(h!.causes, ['prerequisite']);
     assert.equal(shouldWork({ ...held, held: null }, 1), true);
     assert.equal(shouldWork({ ...held, held: null, control: 'paused' }, 1), false);
   });
@@ -137,7 +154,7 @@ describe('B-441-T04 a held queue tells the owner and turns stuck when the hold l
     assert.deepEqual(notes, [], 'quiet hours hold the notice');
     clock = new Date('2030-01-09T01:00:00Z');
     await supervisor.tick();
-    assert.equal(supervisor.health()[0]!.state, 'working', 'a hold under 2 hours is not stuck');
+    assert.equal(supervisor.health()[0]!.state, 'waiting', 'a hold under 2 hours is waiting, not stuck, not working');
     clock = new Date('2030-01-09T08:05:00Z');
     await supervisor.tick();
     assert.equal(notes.length, 1, 'said at the first pass after quiet hours');
