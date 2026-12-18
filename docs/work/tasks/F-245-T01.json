@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "id": "F-245-T01",
+  "parent": "F-245",
+  "title": "Registry check: entities.json against shared imports (test first)",
+  "goal": "docs/entities.json cannot silently miss a shared type or module: check:conventions fails on one two or more pages import that the registry does not list or allow-list",
+  "status": "planned",
+  "acceptance": [
+    "Owner 2026-12-18 in chat (\"ok\") approved recording this",
+    "A failing test is committed first: a fixture where a type exported from one file is imported by two pages and is in neither entities nor the allow-list makes check:conventions fail; listing it, or allow-listing it with a reason, makes it pass; an allow-list entry without a reason fails",
+    "A page, as F-184 uses it (\"every page using it\", \"a page defines its own version\"), is an app source file that check:conventions already reads: a view under web/src/ or a module under src/, tests excluded; a shared thing is an exported type, interface, class or function, or a module, imported by two or more pages",
+    "docs/entities.json gains an allow-list (each entry: name or module, file, reason); every shared thing the first run finds is either added to entities (file, names) or allow-listed with a reason, and the read note is dated again",
+    "tools/check-conventions.mjs is a 🧰 Harness copied file (angular/tools/check-conventions.mjs; the registry is Harness F-130-T02): before editing, decide this project only or every project as AGENTS.md \"Changing a harness file\" says, and ask the owner when unsure; never decide silently",
+    "Related: F-184 (the registry, closed 2026-12-08), F-184-T02 (the check that refuses redefinitions)"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "large",
+    "estimate": "5 h agent",
+    "basis": "Estimated 2026-12-18 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-18",
+    "agentHours": 5
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "one-version"
+  ]
+}
