@@ -1,0 +1,46 @@
+{
+  "version": 1,
+  "id": "F-087-T11",
+  "parent": "F-087",
+  "title": "Printer status in NERV: live state on a dashboard card and in chat",
+  "goal": "NERV shows the A1's live state on a printer card and answers 'stato stampante' / 'printer status'",
+  "status": "planned",
+  "acceptance": [
+    "Owner 2026-12-18 in chat: \"printer feedbacks, printer status, ai cam stream\". From the same LAN MQTT reports as F-087-T07 NERV reads the A1's state (idle or printing, progress %, layer, time left, nozzle and bed temperature, errors) and shows it on a printer card in the dashboard and as a chat answer to \"stato stampante\" / \"printer status\", in Italian and English. Read only: nothing here controls, pauses or stops the printer. Tests against a fake printer, including an error report and an offline printer"
+  ],
+  "dependsOn": [
+    "F-087-T07"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "3 h agent",
+    "basis": "Estimated 2026-12-18 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-18",
+    "agentHours": 3
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "assistant-skills"
+  ],
+  "relates": [
+    {
+      "step": "F-087-T09",
+      "kind": "distinct",
+      "why": "T09 is one still on the inbox item; T11 is live state on a card"
+    }
+  ]
+}

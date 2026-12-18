@@ -1,0 +1,52 @@
+{
+  "version": 1,
+  "id": "F-087-T14",
+  "parent": "F-087",
+  "title": "Owner check: ask 'stato stampante' during a real print and see the card with the live view",
+  "goal": "The owner confirms printer status and the camera live view on a real print",
+  "status": "planned",
+  "acceptance": [
+    "During a real print on the A1, paste in NERV chat: stato stampante. Expect an answer in Italian with progress %, layer, time left and nozzle and bed temperature, and the dashboard printer card shows the same with the camera live view. Then paste: printer status. Expect the same in English. Pass if the numbers match the printer's screen and the view moves; note any difference"
+  ],
+  "dependsOn": [
+    "F-087-T11",
+    "F-087-T12"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.5 h agent",
+    "basis": "Estimated 2026-12-18 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-18",
+    "agentHours": 0.5
+  },
+  "category": "owner-check",
+  "prs": [],
+  "areas": [
+    "assistant-skills"
+  ],
+  "relates": [
+    {
+      "step": "F-087-T11",
+      "kind": "distinct",
+      "why": "the owner runs the check on a real print; T11 builds the card"
+    },
+    {
+      "step": "F-087-T12",
+      "kind": "distinct",
+      "why": "the owner runs the check on a real print; T12 builds the live view"
+    }
+  ]
+}
