@@ -32,7 +32,12 @@
     "agentHours": 3
   },
   "category": "code",
-  "prs": [],
+  "prs": [
+    {
+      "pr": 1937,
+      "note": "recorded"
+    }
+  ],
   "areas": [
     "updates-and-reliability"
   ]
