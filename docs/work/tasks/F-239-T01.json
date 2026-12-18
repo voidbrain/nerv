@@ -4,9 +4,10 @@
   "parent": "F-239",
   "title": "Design note: per-repository job limit (default 3) and same-record/same-area exclusion",
   "goal": "Design note: per-repository job limit (default 3) and same-record/same-area exclusion",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
-    "A design note in docs/decisions/lane-approval.md (Concurrency row ~21, lines ~86 and ~102 changed): the per-repository job limit as a setting (default 3); a second job from the same record or area is refused; two file-overlap checks on top, because record and area are known before a job starts but its files are not: (1) forecast, the step's files predicted from the PRs of the step and its record, and a job whose forecast overlaps a running job's files waits; (2) live check, a running job's worktree diff (files changed so far) also blocks a new job forecast to touch them; the note says a conflict can still slip through and the lander's existing send-back is the safety net, and names files that are only added to (such as web/src/i18n.ts) that usually merge on their own and do not block; what a job PR runs in CI today and what it should run; the Concurrency row changed; the owner reviews it before any code (F-239-T05)"
+    "A design note in docs/decisions/lane-approval.md (Concurrency row ~21, lines ~86 and ~102 changed): the per-repository job limit as a setting (default 3); a second job from the same record or area is refused; two file-overlap checks on top, because record and area are known before a job starts but its files are not: (1) forecast, the step's files predicted from the PRs of the step and its record, and a job whose forecast overlaps a running job's files waits; (2) live check, a running job's worktree diff (files changed so far) also blocks a new job forecast to touch them; the note says a conflict can still slip through and the lander's existing send-back is the safety net, and names files that are only added to (such as web/src/i18n.ts) that usually merge on their own and do not block; what a job PR runs in CI today and what it should run; the Concurrency row changed; the owner reviews it before any code (F-239-T05)",
+    "2026-12-18, implemented on branch queue/q2-b22 (job commit, not pushed): docs/decisions/lane-approval.md has the Concurrency row changed, the local-lanes and cost-runaway lines changed, and a new section \"Per-repository job limit\" (limit default 3; same-record and same-area refusal; forecast and live file-overlap checks; add-only files such as web/src/i18n.ts do not block; send-back as the safety net; CI today and wanted). Left: the owner's review (F-239-T05) before F-239-T02."
   ],
   "dependsOn": [],
   "resources": [
@@ -34,6 +35,10 @@
     {
       "pr": 1929,
       "note": "recorded"
+    },
+    {
+      "pr": 1934,
+      "note": "this change"
     }
   ],
   "areas": [

@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "B-449",
+  "kind": "bug",
+  "title": "A queue whose open step waits on an implemented-but-not-done prerequisite sits idle with no visible reason (cause 'other')",
+  "priority": "P1",
+  "opened": "2026-12-18",
+  "reviewed": "2026-12-18"
+}

@@ -1,0 +1,47 @@
+{
+  "version": 1,
+  "id": "B-368-T04",
+  "parent": "B-368",
+  "title": "Any agent working outside NERV registers itself and shows in the coding jobs list, not only queue agents.",
+  "goal": "The owner asked on 2026-12-18 whether the coordinator's Claude Code subagents show in the River. They don't: B-368-T03 shows only agents that ran nerv queue N start. The owner works dashboard-first, so every working agent must show there.",
+  "status": "planned",
+  "acceptance": [
+    "One CLI command (e.g. nerv agent start --step <repo:ID> --what \"<words>\" [--pr N], then nerv agent end) registers an outside agent: a coordinator subagent, or a session on another machine.",
+    "It shows read-only in the coding jobs list and the header strip, with its step, what it is doing and its PR, until it ends. Like B-368-T03: no output, no stop.",
+    "A claim with no heartbeat for 30 min ends on its own (see B-449-T03).",
+    "A test across the command, the store and the job view."
+  ],
+  "dependsOn": [
+    "B-368-T03"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "4 h agent",
+    "basis": "Estimated 2026-12-18 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-18",
+    "agentHours": 4
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 1954,
+      "note": "recorded"
+    }
+  ],
+  "areas": [
+    "coding-agents"
+  ]
+}

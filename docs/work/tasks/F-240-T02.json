@@ -1,0 +1,45 @@
+{
+  "version": 1,
+  "id": "F-240-T02",
+  "parent": "F-240",
+  "title": "After each landed train the supervisor starts a verify job for that train's steps",
+  "goal": "A failing test first, then the trigger.",
+  "status": "planned",
+  "acceptance": [
+    "A test that fails without the trigger: a landed train starts one verify job for its steps.",
+    "The job follows the T01 design note."
+  ],
+  "dependsOn": [
+    "F-240-T01"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "large",
+    "estimate": "6 h agent",
+    "basis": "Estimated 2026-12-18 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-18",
+    "agentHours": 6
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 1947,
+      "note": "opens the record F-240"
+    }
+  ],
+  "areas": [
+    "coding-agents"
+  ]
+}
