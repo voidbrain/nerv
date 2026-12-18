@@ -21,24 +21,24 @@ const CLOCK = pinClock();
 const WORDS = {
   en: {
     more: 'Actions for Queue A',
-    running: ['Unstack', 'Change model…', 'Pause', 'Ask Misato'],
-    folded: ['Stack', 'Change model…', 'Pause', 'Ask Misato'],
-    last: ['Unstack', 'Change model…', 'Pause', 'Stop', 'Ask Misato'],
-    lastPaused: ['Unstack', 'Change model…', 'Resume', 'Stop', 'Ask Misato'],
-    stopped: ['Unstack', 'Change model…', 'Resume', 'Ask Misato'],
-    later: ['Change model…', 'Remove'],
+    running: ['Unstack', 'Change agent…', 'Change model…', 'Pause', 'Ask Misato'],
+    folded: ['Stack', 'Change agent…', 'Change model…', 'Pause', 'Ask Misato'],
+    last: ['Unstack', 'Change agent…', 'Change model…', 'Pause', 'Stop', 'Ask Misato'],
+    lastPaused: ['Unstack', 'Change agent…', 'Change model…', 'Resume', 'Stop', 'Ask Misato'],
+    stopped: ['Unstack', 'Change agent…', 'Change model…', 'Resume', 'Ask Misato'],
+    later: ['Change agent…', 'Change model…', 'Remove'],
     laterRow: /^Start 1 agent at /,
     model: 'Model',
     save: 'Save',
   },
   it: {
     more: 'Azioni per Coda A',
-    running: ['Non impilare', 'Cambia modello…', 'Metti in pausa', 'Chiedi a Misato'],
-    folded: ['Impila', 'Cambia modello…', 'Metti in pausa', 'Chiedi a Misato'],
-    last: ['Non impilare', 'Cambia modello…', 'Metti in pausa', 'Ferma', 'Chiedi a Misato'],
-    lastPaused: ['Non impilare', 'Cambia modello…', 'Riprendi', 'Ferma', 'Chiedi a Misato'],
-    stopped: ['Non impilare', 'Cambia modello…', 'Riprendi', 'Chiedi a Misato'],
-    later: ['Cambia modello…', 'Rimuovi'],
+    running: ['Non impilare', 'Cambia agente…', 'Cambia modello…', 'Metti in pausa', 'Chiedi a Misato'],
+    folded: ['Impila', 'Cambia agente…', 'Cambia modello…', 'Metti in pausa', 'Chiedi a Misato'],
+    last: ['Non impilare', 'Cambia agente…', 'Cambia modello…', 'Metti in pausa', 'Ferma', 'Chiedi a Misato'],
+    lastPaused: ['Non impilare', 'Cambia agente…', 'Cambia modello…', 'Riprendi', 'Ferma', 'Chiedi a Misato'],
+    stopped: ['Non impilare', 'Cambia agente…', 'Cambia modello…', 'Riprendi', 'Chiedi a Misato'],
+    later: ['Cambia agente…', 'Cambia modello…', 'Rimuovi'],
     laterRow: /^Avvia 1 agente alle /,
     model: 'Modello',
     save: 'Salva',
@@ -82,7 +82,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         await until(`document.querySelectorAll('[data-testid="rv-queue-menu"] [role="menuitem"]').length > 0`, 5000);
         assert.deepEqual(await evaluate(items), w.folded);
         // Ask Misato opens the Workshop's chat, as the Run block's link does.
-        await evaluate(choose(w.folded[3]));
+        await evaluate(choose(w.folded[4]));
         await until(`!!document.querySelector('nerv-workshop-chat .bx-chat-panel')`, 5000);
         await evaluate(`document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))`);
 
@@ -107,15 +107,15 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           }
         };
         assert.deepEqual(await menuOf(1), w.last);
-        await evaluate(choose(w.last[2]));
+        await evaluate(choose(w.last[3]));
         await until(`!document.querySelector('[data-testid="rv-queue-menu"] [role="menuitem"]')`, 5000);
         assert.deepEqual(await menuOnceSaved(1, w.lastPaused), w.lastPaused);
         assert.deepEqual(await fixture.controls(), [{ queue: 2, control: 'paused' }]);
-        await evaluate(choose(w.lastPaused[2]));
+        await evaluate(choose(w.lastPaused[3]));
         await until(`!document.querySelector('[data-testid="rv-queue-menu"] [role="menuitem"]')`, 5000);
         assert.deepEqual(await menuOnceSaved(1, w.last), w.last);
         // Change model… opens a dialog with the runner's models; saved, the Run block names the new model.
-        await evaluate(choose(w.last[1]));
+        await evaluate(choose(w.last[2]));
         await until(`!!document.querySelector('[data-testid="rv-model-select"] select')`, 5000);
         assert.deepEqual(
           await evaluate(
@@ -135,10 +135,37 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           5000,
         );
 
+        // F-185-T33: Change agent… opens a dialog with the runner and its models; saved to Codex, the Run block names
+        // the new runner and the queue keeps its place (the agent change joins the river menu and the saved settings).
+        assert.deepEqual(await menuOf(1), w.last);
+        await evaluate(choose(w.last[1]));
+        await until(`!!document.querySelector('[data-testid="rv-agent-select"] select')`, 5000);
+        assert.deepEqual(
+          await evaluate(
+            `[...document.querySelector('[data-testid="rv-agent-select"] select').options].map((o) => o.value)`,
+          ),
+          ['claude', 'claude-sdk', 'antigravity', 'codex', 'opencode-local'],
+        );
+        await evaluate(AXE_SOURCE);
+        assert.deepEqual(await evaluate(axeRun('[data-testid="rv-agent-dialog"]')), { violations: [], undecided: [] });
+        await evaluate(
+          `(() => { const s = document.querySelector('[data-testid="rv-agent-select"] select'); s.value = 'codex'; s.dispatchEvent(new Event('change', { bubbles: true })); })()`,
+        );
+        await until(
+          `[...document.querySelector('[data-testid="rv-agent-model-select"] select').options].some((o) => o.value === 'gpt-6-luna')`,
+          5000,
+        );
+        await evaluate(`document.querySelector('[data-testid="rv-agent-save"] button').click()`);
+        await until(`!document.querySelector('[data-testid="rv-agent-select"]')`, 5000);
+        await until(
+          `[...document.querySelectorAll('[data-testid="rv-run-agent"]')].some((r) => r.textContent.includes('codex'))`,
+          5000,
+        );
+
         // The queue set for later: Remove takes its run out; its dashed head and its Run block row go.
         assert.equal(await evaluate(`${river}.querySelectorAll('.bx-rv-head[data-later]').length`), 1);
         assert.deepEqual(await menuOf(2), w.later);
-        await evaluate(choose(w.later[1]));
+        await evaluate(choose(w.later[2]));
         await until(`${river}.querySelectorAll('.bx-rv-head[data-later]').length === 0`, 5000);
         const rows = await evaluate(
           `[...document.querySelectorAll('[data-testid="rv-run-row"] summary')].map((s) => s.textContent.trim())`,
@@ -157,7 +184,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         // Stop on the last queue still running: its stored control is stopped, its head stays and offers Resume.
         assert.deepEqual(await fixture.controls(), []);
         await menuOf(1);
-        await evaluate(choose(w.last[3]));
+        await evaluate(choose(w.last[4]));
         await until(`!document.querySelector('[data-testid="rv-queue-menu"] [role="menuitem"]')`, 5000);
         assert.deepEqual(await settled([{ queue: 2, control: 'stopped' }]), [{ queue: 2, control: 'stopped' }]);
         assert.equal(await evaluate(`${river}.querySelectorAll('.bx-rv-head .bx-rv-more').length`), 2);

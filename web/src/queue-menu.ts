@@ -9,17 +9,19 @@ import {
   type MenuPoint,
   type SelectOption,
 } from '@voidbrain/bricks/components';
-import type { QueueControls } from '../../src/queue-runs.ts';
+import { RUNNERS, runnerModels, type QueueControls, type Runner } from '../../src/queue-runs.ts';
 import { Language } from './language.ts';
 
 /** What a queue head's ⋯ menu can do. */
-export type QueueAction = 'stack' | 'ask' | 'remove' | 'model' | 'pause' | 'resume' | 'stop';
+export type QueueAction = 'stack' | 'ask' | 'remove' | 'model' | 'agent' | 'pause' | 'resume' | 'stop';
 
 /** A choice from the menu; `model` names the model picked in Change model…'s dialog. */
 export interface QueueChoice {
   queue: string;
   action: QueueAction;
   model?: string;
+  /** Change agent…'s runner, with its `model`. */
+  runner?: Runner;
 }
 
 /**
@@ -57,6 +59,24 @@ export interface QueueChoice {
         </form>
       </bx-dialog>
     }
+    @if (pickingAgent()) {
+      <bx-dialog
+        data-testid="rv-agent-dialog"
+        [open]="pickingAgent()"
+        [heading]="t().rvAgentHeading.replace('{queue}', queue())"
+        (closed)="pickingAgent.set(false)"
+      >
+        <form class="qm-form" (submit)="$event.preventDefault(); saveAgent()">
+          <bx-form-field [label]="t().qfRunner">
+            <bx-select data-testid="rv-agent-select" [options]="runners" [value]="runner()" (valueChange)="setRunner($event)" />
+          </bx-form-field>
+          <bx-form-field [label]="t().qfModel">
+            <bx-select data-testid="rv-agent-model-select" [options]="agentModelOptions()" [(value)]="model" />
+          </bx-form-field>
+          <bx-button type="submit" size="sm" data-testid="rv-agent-save">{{ t().rvModelSave }}</bx-button>
+        </form>
+      </bx-dialog>
+    }
   `,
   styles: `
     :host,
@@ -80,18 +100,31 @@ export class QueueMenu {
   /** Null for a what-if's preview queue: only Stack or Unstack and Ask Misato. */
   private readonly controls = signal<QueueControls | null>(null);
   protected readonly picking = signal(false);
+  protected readonly pickingAgent = signal(false);
+  protected readonly runner = signal<Runner>('claude');
+  protected readonly runners: SelectOption[] = RUNNERS.map((r) => ({ value: r, label: r }));
   protected readonly model = signal('default');
   private current = 'default';
+  private currentRunner: Runner = 'claude';
 
   protected readonly modelOptions = computed<SelectOption[]>(() =>
     (this.controls()?.models ?? []).map((m) => ({ value: m, label: m === 'default' ? this.t().qfDefault : m })),
+  );
+
+  protected readonly agentModelOptions = computed<SelectOption[]>(() =>
+    runnerModels(this.runner()).map((m) => ({ value: m, label: m === 'default' ? this.t().qfDefault : m })),
   );
 
   protected readonly items = computed<MenuItem[]>(() => {
     const t = this.t();
     const kind = this.kind();
     const c = this.controls();
-    const model: MenuItem[] = c?.models.length ? [{ value: 'model', label: t.rvChangeModel }] : [];
+    const model: MenuItem[] = c?.models.length
+      ? [
+          { value: 'agent', label: t.rvChangeAgent },
+          { value: 'model', label: t.rvChangeModel },
+        ]
+      : [];
     if (kind === 'later') return [...model, { value: 'remove', label: t.rvRemoveQueue }];
     const controls: MenuItem[] = c
       ? [
@@ -111,7 +144,22 @@ export class QueueMenu {
     if (value === 'model') {
       this.model.set(this.current);
       this.picking.set(true);
+    } else if (value === 'agent') {
+      this.runner.set(this.currentRunner);
+      this.model.set(this.current);
+      this.pickingAgent.set(true);
     } else this.chosen.emit({ queue: this.queue(), action: value as QueueAction });
+  }
+
+  protected setRunner(runner: string): void {
+    this.runner.set(runner as Runner);
+    this.model.set('default');
+  }
+
+  protected saveAgent(): void {
+    this.pickingAgent.set(false);
+    if (this.runner() !== this.currentRunner || this.model() !== this.current)
+      this.chosen.emit({ queue: this.queue(), action: 'agent', runner: this.runner(), model: this.model() });
   }
 
   protected saveModel(): void {
@@ -119,7 +167,7 @@ export class QueueMenu {
     if (this.model() !== this.current) this.chosen.emit({ queue: this.queue(), action: 'model', model: this.model() });
   }
 
-  /** Opens the menu of `queue` at a point in the viewport; `model` is the queue's model now. */
+  /** Opens the menu of `queue` at a point in the viewport; `model` and `runner` are the queue's now. */
   openAt(
     queue: string,
     kind: 'later' | 'stacked' | 'folded',
@@ -127,11 +175,13 @@ export class QueueMenu {
     y: number,
     controls: QueueControls | null,
     model: string,
+    runner: Runner,
   ): void {
     this.queue.set(queue);
     this.kind.set(kind);
     this.controls.set(controls);
     this.current = model;
+    this.currentRunner = runner;
     this.point.set({ x, y });
     this.open.set(true);
   }
