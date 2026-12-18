@@ -192,7 +192,7 @@ const WORDS = {
     skippedTwice: (step: string, note: string) =>
       `${step} was skipped twice${note ? ` (${note})` : ''}: fix that, then name it on the queue's run.`,
     skippedOnce: (step: string, note: string) =>
-      `${step} was skipped${note ? ` (${note})` : ''} and nothing changed for it since: it can start again once its record, a prerequisite or its PR changes, when you name it on the queue's run (once), or when you freeze it by hand.`,
+      `${step} was skipped${note ? ` (${note})` : ''} and nothing changed for it since: it can start again once its status, readiness, block or hours, a prerequisite or its PR changes, when you name it on the queue's run (once), or when you freeze it by hand.`,
     noneReady:
       'No step in the work graph is ready for an agent: marking one ready, or finishing what the steps wait on, gives the queue work.',
     disk: (gb: string) => `waits for disk space: ${gb} GB free, under ${DISK_MIN_FREE_GB} GB`,
@@ -260,7 +260,7 @@ const WORDS = {
     skippedTwice: (step: string, note: string) =>
       `${step} è stato saltato due volte${note ? ` (${note})` : ''}: risolvi il motivo, poi indicalo nella corsa della coda.`,
     skippedOnce: (step: string, note: string) =>
-      `${step} è stato saltato${note ? ` (${note})` : ''} e da allora non è cambiato nulla: può ripartire quando cambiano il suo record, un prerequisito o la sua PR, quando lo indichi nella corsa della coda (una volta), o quando lo congeli a mano.`,
+      `${step} è stato saltato${note ? ` (${note})` : ''} e da allora non è cambiato nulla: può ripartire quando cambiano il suo stato, la prontezza, il blocco o le ore, un prerequisito o la sua PR, quando lo indichi nella corsa della coda (una volta), o quando lo congeli a mano.`,
     noneReady:
       'Nessun passo del grafo di lavoro è pronto per un agente: segnarne uno pronto, o finire ciò che i passi aspettano, dà lavoro alla coda.',
     disk: (gb: string) => `aspetta spazio su disco: ${gb} GB liberi, sotto i ${DISK_MIN_FREE_GB} GB`,
@@ -953,7 +953,7 @@ export class QueueSupervisor {
       st.causes = ['index'];
       return void (st.wait = this.words.index);
     }
-    // B-445-T01: each open batch step's mark as the graph is before a job starts, for its skip to be marked from.
+    // B-445-T01: each open batch step's mark as the graph is now (each pass that reads it), for its skip to be marked from.
     this.store.seeOpen(nodes);
     const repos = this.deps.repos();
     const waits: string[] = [];

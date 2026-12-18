@@ -765,8 +765,8 @@ export class QueueStore {
   }
 
   /**
-   * B-445-T01: each open batch step's mark as the supervisor read the graph before starting a job, so a skip made where
-   * no graph is at hand (the queue job, the CLI) is marked from the graph as it was when the step's work began.
+   * B-445-T01: each open batch step's mark as the supervisor last read the graph (refreshed on each pass that reads it),
+   * so a skip made where no graph is at hand (the queue job, the CLI) is marked from that latest read.
    */
   seeOpen(nodes: readonly WorkGraphNode[]): void {
     const byId = new Map(nodes.map((n) => [n.id, n]));
