@@ -1,0 +1,45 @@
+{
+  "version": 1,
+  "id": "F-241-T06",
+  "parent": "F-241",
+  "title": "The lander refuses a PR whose review class needs a review without a current APPROVE",
+  "goal": "The lander refuses a PR whose review class needs a review without a current APPROVE",
+  "status": "planned",
+  "acceptance": [
+    "Owner decision F-241-T04 (yes): tools/merge-when-green.mjs leaves out of a train a PR whose review class (F-241-T01) needs a review and has no current APPROVE (F-241-T05), and names it with the reason; classes none and quick land as today; tests for refused and landed PRs"
+  ],
+  "dependsOn": [
+    "F-241-T01",
+    "F-241-T05"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "3 h agent",
+    "basis": "Estimated 2026-12-18 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-18",
+    "agentHours": 3
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 1968,
+      "note": "owner answer recorded"
+    }
+  ],
+  "areas": [
+    "coding-agents"
+  ]
+}
