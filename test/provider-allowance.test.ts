@@ -86,11 +86,13 @@ const week = (usedPercent: number, resetsAt: number | null) => ({
   expectedPercent: null,
   tone: 'ok' as const,
   resetsAt: resetsAt === null ? null : new Date(resetsAt).toISOString(),
+  stale: false,
 });
 const usage = (provider: string, windows: UsageProvider['windows']): UsageProvider => ({
   provider,
   observedAt: new Date(now).toISOString(),
   ageMinutes: 0,
+  stale: false,
   windows,
 });
 

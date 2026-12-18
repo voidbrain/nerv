@@ -101,6 +101,40 @@ describe('F-170-T06 allowance snapshots', () => {
     assert.equal(over.state === 'ready' && over.providers[0].windows[0].tone, 'danger');
   });
 
+  // B-439-T01: a reading older than its window (or past its reset) is unknown, never a current percentage.
+  it('marks a reading older than its window as stale, not as a current percentage', () => {
+    const old = { ...session, resetsAt: '2026-11-28T14:30:00.000Z' };
+    const oldWeek = { ...week, resetsAt: '2026-12-02T00:00:00.000Z' };
+    const view = usageView(
+      [
+        { provider: 'claude', observedAt: '2026-11-28T11:00:00.000Z', buckets: [old, oldWeek] },
+        { provider: 'codex', observedAt: '2026-12-06T11:00:00.000Z', buckets: [session, week] },
+        // observed 3 h ago: older than nothing yet, but its reset has passed: the percentage is last window's.
+        {
+          provider: 'qwen',
+          observedAt: '2026-12-06T09:00:00.000Z',
+          buckets: [{ ...session, resetsAt: '2026-12-06T10:00:00.000Z' }],
+        },
+      ],
+      NOW,
+    );
+    assert.equal(view.state, 'ready');
+    if (view.state !== 'ready') return;
+    const [claude, codex, qwen] = view.providers;
+    assert.deepEqual([claude.stale, codex.stale, qwen.stale], [true, false, true]);
+    assert.deepEqual(
+      claude.windows.map((w) => [w.letter, w.stale]),
+      [
+        ['S', true],
+        ['W', true],
+      ],
+    );
+    assert.deepEqual(
+      codex.windows.map((w) => w.stale),
+      [false, false],
+    );
+  });
+
   // B-404-T01: the harness work-usage store wraps each snapshot as {job, snapshot} (project-harness tools/work-usage.mjs
   // recordAllowance); the reader takes the wrapped form and still the bare one, and GET /api/usage then lists the provider.
   it('reads a snapshot wrapped as {job, snapshot}, as the store writes it, and still a bare one', async () => {
