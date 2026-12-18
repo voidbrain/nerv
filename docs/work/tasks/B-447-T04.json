@@ -1,0 +1,39 @@
+{
+  "version": 1,
+  "id": "B-447-T04",
+  "parent": "B-447",
+  "title": "Owner decision: should a standing approval default to an end time or a step limit, and may opencode-local stay allowed under one",
+  "goal": "Owner decision: should a standing approval default to an end time or a step limit, and may opencode-local stay allowed under one",
+  "status": "planned",
+  "acceptance": [
+    "Owner answers in chat: (1) default end time or step limit for a standing approval (none, a number of steps, or hours); (2) opencode-local allowed or refused under a standing approval, since it runs unsandboxed (src/coding-agents.ts:93). The answer becomes steps of this record."
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.25 h owner",
+    "basis": "Estimated 2026-12-18 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-18",
+    "agentHours": 0,
+    "ownerHours": 0.25,
+    "ownerKind": "decision"
+  },
+  "category": "owner-check",
+  "prs": [],
+  "areas": [
+    "security"
+  ]
+}
