@@ -276,6 +276,8 @@ export class QueueSupervisor {
   private nightlyDay?: string;
   /** B-440-T01: whether the disk was low in the last pass (one notice per spell). */
   private diskLow = false;
+  /** B-440-T01, review of #1932: the low spell's notice was said (it waits for quiet hours to end). */
+  private diskSaid = false;
   /** B-440-T01: the repositories a sweep is running in now. */
   private readonly sweeping = new Set<string>();
   constructor(deps: QueueSupervisorDeps) {
@@ -377,7 +379,7 @@ export class QueueSupervisor {
     const graph = async () => (nodes === undefined ? (nodes = await this.deps.nodes().catch(() => null)) : nodes);
     await this.sayStuck(now, settings, graph);
     this.nightlySweep(now);
-    const lowGB = this.checkDisk();
+    const lowGB = this.checkDisk(now);
     const queues = new Set([...this.store.batches().keys(), ...Array.from({ length: count }, (_, i) => i + 1)]);
     const out: QueueStatus[] = [];
     const healths = new Map<QueueStatus, Health>();
@@ -457,18 +459,23 @@ export class QueueSupervisor {
 
   /**
    * B-440-T01: the free space when it is under the minimum, else null. The first pass of a low spell sweeps every
-   * repository and says it once in the inbox; a pass with space back ends the spell.
+   * repository and says it once in the inbox; a pass with space back ends the spell. Review of #1932: the notice is
+   * held while NERV is quiet, as the stuck card, and said at the first pass after if the disk is still low.
    */
-  private checkDisk(): number | null {
+  private checkDisk(now: Date): number | null {
     const free = this.deps.freeGB?.();
     if (free === undefined || free >= DISK_MIN_FREE_GB) {
       this.diskLow = false;
+      this.diskSaid = false;
       return null;
     }
     if (!this.diskLow) {
       this.diskLow = true;
-      this.deps.notify?.(this.words.diskCard(free.toFixed(1)));
       this.sweepAll();
+    }
+    if (!this.diskSaid && this.deps.notify && !this.deps.quiet?.(now)) {
+      this.diskSaid = true;
+      this.deps.notify(this.words.diskCard(free.toFixed(1)));
     }
     return free;
   }
