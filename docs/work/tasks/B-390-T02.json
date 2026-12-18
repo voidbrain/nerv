@@ -35,6 +35,10 @@
     {
       "pr": 1661,
       "note": "recorded from the merge review"
+    },
+    {
+      "pr": 1998,
+      "note": "queue job PR"
     }
   ],
   "areas": [
