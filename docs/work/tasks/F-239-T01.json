@@ -1,0 +1,54 @@
+{
+  "version": 1,
+  "id": "F-239-T01",
+  "parent": "F-239",
+  "title": "Design note: per-repository job limit (default 3) and same-record/same-area exclusion",
+  "goal": "Design note: per-repository job limit (default 3) and same-record/same-area exclusion",
+  "status": "planned",
+  "acceptance": [
+    "A design note in docs/decisions/lane-approval.md (Concurrency row ~21, lines ~86 and ~102 changed): the per-repository job limit as a setting (default 3); a second job from the same record or area is refused; two file-overlap checks on top, because record and area are known before a job starts but its files are not: (1) forecast, the step's files predicted from the PRs of the step and its record, and a job whose forecast overlaps a running job's files waits; (2) live check, a running job's worktree diff (files changed so far) also blocks a new job forecast to touch them; the note says a conflict can still slip through and the lander's existing send-back is the safety net, and names files that are only added to (such as web/src/i18n.ts) that usually merge on their own and do not block; what a job PR runs in CI today and what it should run; the Concurrency row changed; the owner reviews it before any code (F-239-T05)"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-18 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-18",
+    "agentHours": 1
+  },
+  "category": "docs",
+  "prs": [
+    {
+      "pr": 1929,
+      "note": "recorded"
+    }
+  ],
+  "areas": [
+    "coding-agents"
+  ],
+  "relates": [
+    {
+      "step": "B-447-T04",
+      "kind": "distinct",
+      "why": "B-447-T04 sets the spend limits that cover three jobs at once; this step designs the per-repository job limit and file-overlap checks, not spend."
+    },
+    {
+      "step": "F-218-T01",
+      "kind": "distinct",
+      "why": "F-218-T01 reads coding repositories from the solution manifest; this step limits how many jobs run in one repository."
+    }
+  ]
+}
