@@ -14,7 +14,7 @@ import { afterEach, describe, it } from 'node:test';
 import { CodingJobs, type CodingPrProposal } from '../src/coding-job-runner.ts';
 import type { CodingJobAgentOutput } from '../src/coding-job.ts';
 import type { WorkGraphNode } from '../src/live-index.ts';
-import { approveQueueAllow, type StartBatchCard } from '../src/queue-start.ts';
+import { approveQueueAllow, nightRequest, parseNightCard, type StartBatchCard } from '../src/queue-start.ts';
 import { QueueSupervisor } from '../src/queue-supervisor.ts';
 import { changeQueueAgent, type RunnerChoice } from '../src/queue-runs.ts';
 import { QueueStore } from '../src/queue-store.ts';
@@ -789,7 +789,9 @@ describe(
           { queue: 2, runner: 'claude', model: 'default', until },
         ],
       });
-      assert.match(h.requests[0]!.request, /^Night: queues Q-01, Q-02 work until /);
+      // Review of #1991 (requirement made explicit): the card names each queue's runner and model, as queue.allow's does.
+      assert.match(h.requests[0]!.request, /^Night, until .*, with no more cards: Q-01 on claude, Q-02 on claude\. /);
+      assert.match(h.requests[0]!.request, /holds across a service restart/);
       assert.equal(h.agents.length, 0, 'nothing starts before the owner approves');
       // Like a queue card, it turns on only by a tap in Telegram.
       assert.throws(
@@ -813,6 +815,47 @@ describe(
       assert.match(starts[0]!.source ?? '', /^grant:/);
       assert.equal(h.of('coding.push_pr')[0]!.decision, 'approve', 'the PR opened with no push card');
       assert.deepEqual(h.pending(), [], 'no card at all');
+    });
+
+    // Review of #1991, owner B-447 "2 B" (docs/decisions/standing-approval-limits.md): opencode-local runs unsandboxed
+    // and is refused under a standing approval, so the night card leaves it out and names it as asking with its own card.
+    it('an opencode-local queue is left off the night card, which names it as needing its own card', async () => {
+      const h = setup();
+      h.store
+        .forecastSettings()
+        .save({ queues: 2, runs: [{ runner: 'opencode-local', model: 'default', start: 'now' }] });
+      h.queues.freeze(1, [A1]);
+      h.queues.freeze(2, [A2]);
+      h.setQuietEnd(new Date(until));
+      await h.supervisor.tick();
+      const card = nightCard(h);
+      assert.ok(card);
+      assert.deepEqual(card.args, { queues: [{ queue: 1, runner: 'claude', model: 'default', until }] });
+      const request = h.requests.find((r) => r.tool === 'queue.allow_night')!.request;
+      assert.match(request, /^Night, until .*, with no more cards: Q-01 on claude\. /);
+      assert.match(request, /Q-02 runs on opencode-local, unsandboxed: it asks with its own cards\./);
+      h.store.decide(card.approvalId, 'approve', 'telegram');
+      const rows = h.store.db.prepare("SELECT queue FROM queue_standing WHERE state = 'approved'").all();
+      assert.deepEqual(
+        rows.map((r) => r.queue),
+        [1],
+        'no standing grant for the opencode-local queue',
+      );
+    });
+
+    it('a night card for an opencode-local queue is refused; the Italian text names runner, model and own cards', () => {
+      assert.throws(
+        () => parseNightCard({ queues: [{ queue: 1, runner: 'opencode-local', model: 'gemma4:26b', until }] }),
+        /opencode-local/,
+      );
+      const it = nightRequest({ queues: [{ queue: 1, runner: 'codex', model: 'gpt-5', until }] }, 'it', {
+        now: new Date(),
+        timeZone: 'Europe/Rome',
+        own: [3],
+      });
+      assert.match(it, /^Notte, fino a .*, senza altre carte: Q-01 su codex gpt-5\. /);
+      assert.match(it, /Resta valido anche dopo un riavvio del servizio/);
+      assert.match(it, /Q-03 gira su opencode-local, senza sandbox: chiede con le sue carte\./);
     });
 
     it('declined: the queue starts nothing and no second card is made', async () => {
