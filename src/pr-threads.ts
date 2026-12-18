@@ -189,6 +189,8 @@ export class PrPoller {
   private timer?: ReturnType<typeof setTimeout>;
   /** B-436-T02: a tick still running; the next one is skipped. */
   private running = false;
+  /** B-436-T02 review: stopped for good; a running tick schedules nothing after it. */
+  private stopped = false;
   constructor(
     threads: PrThreads,
     gh: (args: string[]) => string | Promise<string> = (args) => defaultGhAsync(args, process.cwd()),
@@ -235,6 +237,8 @@ export class PrPoller {
 
   start(): void {
     const next = () => {
+      // B-436-T02 review: a tick that ends after stop() sets no new timer, so nothing polls a closed store.
+      if (this.stopped) return;
       this.timer = setTimeout(() => void this.tick().finally(next), this.nextDelayMs());
       this.timer.unref?.();
     };
@@ -242,6 +246,7 @@ export class PrPoller {
   }
 
   stop(): void {
+    this.stopped = true;
     if (this.timer) clearTimeout(this.timer);
     this.timer = undefined;
   }

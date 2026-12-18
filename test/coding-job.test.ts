@@ -565,6 +565,41 @@ describe('B-196 gh is found from a service PATH without Homebrew, and a missing 
       (e: Error) => /GitHub CLI/.test(e.message) && !/ENOENT/.test(e.message),
     );
   });
+
+  // B-436-T02 review: a push or a PR open that never ends holds the nervous loop; each has a time limit.
+  it(
+    'a git push that hangs ends at its time limit with a clear error',
+    { skip: process.platform === 'win32' },
+    async () => {
+      const { job, bin, tools } = await setup('b436push');
+      const realGit = execFileSync('sh', ['-c', 'command -v git'], { encoding: 'utf8' }).trim();
+      rmSync(join(bin, 'git'));
+      writeFileSync(join(bin, 'git'), `#!/bin/sh\n[ "$1" = push ] && exec /bin/sleep 30\nexec '${realGit}' "$@"\n`);
+      chmodSync(join(bin, 'git'), 0o755);
+      const t0 = Date.now();
+      assert.throws(
+        () => withPath(bin, () => pushBranchAndOpenPr(request(job), (o) => defaultPrOpener(o, [tools]), 500)),
+        /git push did not finish within 0\.5 s/,
+      );
+      assert.ok(Date.now() - t0 < 10_000, 'the push stopped at its limit');
+    },
+  );
+
+  it(
+    'a gh pr create that hangs ends at its time limit with a clear error',
+    { skip: process.platform === 'win32' },
+    async () => {
+      const { job, bin, tools } = await setup('b436gh');
+      writeFileSync(join(tools, 'gh'), '#!/bin/sh\nexec /bin/sleep 30\n');
+      chmodSync(join(tools, 'gh'), 0o755);
+      const t0 = Date.now();
+      assert.throws(
+        () => withPath(bin, () => pushBranchAndOpenPr(request(job), (o) => defaultPrOpener(o, [tools], 500))),
+        /gh pr create did not finish within 0\.5 s/,
+      );
+      assert.ok(Date.now() - t0 < 10_000, 'gh stopped at its limit');
+    },
+  );
 });
 
 // B-312-T01: three reorder branches stayed on the coordinator with no PR: the job pushed, the opener failed, and only

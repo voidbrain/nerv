@@ -126,6 +126,33 @@ describe('B-436-T02 gh and git never block the nervous event loop', { skip: proc
     }
   });
 
+  it('a stop while a tick runs sets no new timer: no poll after the store closes', async (t) => {
+    t.mock.timers.enable({ apis: ['setTimeout'] });
+    const store = new Store(join(tempDir('nerv-b436-stop-'), 'nerv.db'));
+    try {
+      const threads = new PrThreads(store.db);
+      threads.watch('https://github.com/example/sample/pull/9');
+      let calls = 0;
+      let release: () => void = () => {};
+      const gate = new Promise<void>((done) => (release = done));
+      const poller = new PrPoller(threads, async () => {
+        calls++;
+        await gate;
+        return JSON.stringify({ state: 'OPEN', mergeable: 'MERGEABLE', reviewDecision: '', statusCheckRollup: [] });
+      });
+      poller.start();
+      t.mock.timers.tick(600_000);
+      assert.equal(calls, 1, 'the first tick polls');
+      poller.stop();
+      release();
+      for (let i = 0; i < 10; i++) await Promise.resolve();
+      t.mock.timers.tick(600_000);
+      assert.equal(calls, 1, 'no tick after stop');
+    } finally {
+      store.close();
+    }
+  });
+
   it(
     'the join: a queue start whose git fetch waits on the network while approvals.pending answers',
     { timeout: 60_000 },

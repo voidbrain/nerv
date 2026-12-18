@@ -1,0 +1,40 @@
+{
+  "version": 1,
+  "id": "B-436-T03",
+  "parent": "B-436",
+  "title": "Failing test, then fix: coding.push_pr's git push and gh pr create still run synchronously on the nervous event loop (bounded at 120 s and 60 s since B-436-T02)",
+  "goal": "pushBranchAndOpenPr and the solution PR openers run git push and gh pr create as asynchronous child processes, so an RPC answers while a push runs",
+  "status": "planned",
+  "acceptance": [
+    "A failing test first: while a slow fake git push runs for coding.push_pr, a concurrent nervous approvals.pending call answers in under 1 s; a hung push still ends at its limit with a clear job error",
+    "Same env, args and hook rules as the synchronous calls (B-376, B-390, B-392, B-409 unchanged, compared line by line); pushBranchAndOpenPr and the solution-order-job openers (openReorderPr, openPositionsPr, openAreaEditPrs, openNotesPrs, openRunnerPrs, openNewRecordPr) become async and their callers await",
+    "Design point: an executor that returns a Promise takes the late-executor path (src/store-sorties.ts, 60 s default bound, 'outcome unknown' after it), so coding.push_pr and the solution.*_pr tools need LATE_EXECUTOR_MS entries that cover push + gh + branch delete, and gateCallTimeoutMs changes for them; review that change on the approval path before adopting it"
+  ],
+  "dependsOn": [
+    "B-436-T02"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "3 h agent",
+    "basis": "Estimated 2026-12-18 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-18",
+    "agentHours": 3
+  },
+  "category": "code",
+  "areas": [
+    "updates-and-reliability"
+  ]
+}

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, it } from 'node:test';
@@ -57,7 +57,7 @@ function setup() {
     for (const end = Date.now() + 10_000; runs.length < n && Date.now() < end;)
       await new Promise((r) => setTimeout(r, 20));
   };
-  return { store, sortie, runs, gates, gh, card, started };
+  return { root, repo, store, sortie, runs, gates, gh, card, started };
 }
 
 describe('F-090-T12 job actions are approval cards', () => {
@@ -71,6 +71,41 @@ describe('F-090-T12 job actions are approval cards', () => {
     assert.equal(done?.status, 'cancelled');
     assert.equal(store.codingJobs!.list()[0]!.state, 'cancelled');
   });
+
+  it(
+    'B-436-T02: a stop while git fetch runs starts no agent, and the job ends cancelled',
+    { skip: process.platform === 'win32' },
+    async () => {
+      const { root, repo, store, sortie, runs, card } = setup();
+      execFileSync('git', ['clone', '-q', '--bare', repo, join(root, 'origin.git')]);
+      execFileSync('git', ['-C', repo, 'remote', 'add', 'origin', join(root, 'origin.git')]);
+      // A git that marks a fetch's start and then waits, so the stop comes while the fetch runs.
+      const bin = join(root, 'bin');
+      mkdirSync(bin);
+      const realGit = execFileSync('sh', ['-c', 'command -v git'], { encoding: 'utf8' }).trim();
+      const fetching = join(root, 'fetching');
+      writeFileSync(
+        join(bin, 'git'),
+        `#!/bin/sh\ncase " $* " in *" fetch "*) : > '${fetching}'; sleep 1;; esac\nexec '${realGit}' "$@"\n`,
+      );
+      chmodSync(join(bin, 'git'), 0o755);
+      const saved = process.env.PATH;
+      process.env.PATH = `${bin}:${saved ?? ''}`;
+      try {
+        const { jobId } = store.codingJobs!.start({ repoId: 'sample', agent: 'claude', prompt: 'first' }, sortie);
+        for (const end = Date.now() + 10_000; !existsSync(fetching) && Date.now() < end;)
+          await new Promise((r) => setTimeout(r, 20));
+        assert.ok(existsSync(fetching), 'the fetch started');
+        await card('coding.stop_job', { jobId }).result;
+        const done = await store.codingJobs!.settled(jobId);
+        assert.equal(runs.length, 0, 'no agent started');
+        assert.equal(done?.status, 'cancelled');
+        assert.equal(store.codingJobs!.list()[0]!.state, 'cancelled');
+      } finally {
+        process.env.PATH = saved;
+      }
+    },
+  );
 
   it('ask for changes runs again in the same worktree and branch with the owner prompt', async () => {
     const { store, sortie, runs, gates, card, started } = setup();
