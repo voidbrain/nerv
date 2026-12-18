@@ -9,11 +9,11 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 | | Features | | Bugs | |
 |---|---:|---:|---:|---:|
 | | **Opened** | **Closed** | **Opened** | **Closed** |
-| **This week** | 29 | 17 | 78 | 72 |
+| **This week** | 30 | 17 | 78 | 72 |
 
 | Status | Features | Bugs |
 |---|---:|---:|
-| **Open** | 118 | 132 |
+| **Open** | 119 | 132 |
 | **Require Human 🧑** | 24 | 16 |
 
 ### Require Human 🧑
@@ -42,7 +42,7 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 <!-- recap:end -->
 
 <!-- totals:start -->
-**Remaining effort:** 907.5 h agent + 29.75 h owner across 590 open steps of 115 features and 104 other records. 178.5 h of actual effort recorded on 156 steps. Generated from the task files.
+**Remaining effort:** 913.5 h agent + 29.75 h owner across 592 open steps of 116 features and 104 other records. 178.5 h of actual effort recorded on 156 steps. Generated from the task files.
 <!-- totals:end -->
 
 ## Work items
@@ -1676,7 +1676,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
 |---|---|---|---|---|---|:---:|:---:|:---:|
-| 🔴 Open | 🔺 P1 | 🔴 Large | 4.5 h | — | — | 🤖 | — | — |
+| 🔴 Open | 🔺 P1 | 🔴 Large | 6.5 h | — | — | 🤖 | — | — |
 
 💻 **→** Next: B-444-T01 — Windows PR runs hit the 24-minute limit again, six times on 2026-12-17, while main passes (Implemented; verification pending).
 
@@ -1692,8 +1692,9 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 |---|---|---|---|---|---|---|---|---|---|
 | 🟡 Medium | <a id="b-444-t01"></a>B-444-T01 — Windows PR runs hit the 24-minute limit again, six times on 2026-12-17, while main passes | — | 0 h | 2 h | Implemented; verification pending | — | [B-444-T02](#b-444-t02) | ci-and-tests | [PR #1910](https://github.com/voidbrain/nerv/pull/1910) record; [PR #1920](https://github.com/voidbrain/nerv/pull/1920) closing sweep |
 | 🟢 Small | <a id="b-444-t02"></a>B-444-T02 — B-165's slow-host test kills its child Gauntlet run at 280 s while that file alone takes 180-322 s on Windows | — | 0 h | 1 h | Implemented; verification pending | [B-444-T01](#b-444-t01) | — | ci-and-tests | [PR #1910](https://github.com/voidbrain/nerv/pull/1910) stable Windows shard split; [PR #1920](https://github.com/voidbrain/nerv/pull/1920) closing sweep |
-| 🟡 Medium | <a id="b-444-t03"></a>B-444-T03 — Windows flakes: 5 s RPC timeouts on a loaded runner | — | 0 h | 1.5 h | Planned | — | — | ci-and-tests | — |
-| 🔴 Large | **Total** | — | 0 h (0 of 3 steps recorded) | 4.5 h | 0 of 3 completed | | | | |
+| 🟡 Medium | <a id="b-444-t03"></a>B-444-T03 — Windows flakes: 5 s RPC timeouts on a loaded runner | — | 0 h | 1.5 h | Implemented; verification pending | — | — | ci-and-tests | [PR #1980](https://github.com/voidbrain/nerv/pull/1980) |
+| 🟡 Medium | <a id="b-444-t04"></a>B-444-T04 — Failing test first: queue-jobs-join (F-185-T04) refuses an approval with 'This card is not the card queue 1 waits for' on a loaded runner | — | 0 h | 2 h | Planned | — | — | ci-and-tests | [PR #1980](https://github.com/voidbrain/nerv/pull/1980) recorded |
+| 🔴 Large | **Total** | — | 0 h (0 of 4 steps recorded) | 6.5 h | 0 of 4 completed | | | | |
 
 <details>
 <summary>Next action, estimates and evidence</summary>
@@ -1702,7 +1703,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | Steps: B-444-T01: [PR #1910](https://github.com/voidbrain/nerv/pull/1910) record; [PR #1920](https://github.com/voidbrain/nerv/pull/1920) closing sweep · B-444-T02: [PR #1910](https://github.com/voidbrain/nerv/pull/1910) stable Windows shard split; [PR #1920](https://github.com/voidbrain/nerv/pull/1920) closing sweep. — |
+| PR / evidence | Steps: B-444-T01: [PR #1910](https://github.com/voidbrain/nerv/pull/1910) record; [PR #1920](https://github.com/voidbrain/nerv/pull/1920) closing sweep · B-444-T02: [PR #1910](https://github.com/voidbrain/nerv/pull/1910) stable Windows shard split; [PR #1920](https://github.com/voidbrain/nerv/pull/1920) closing sweep · B-444-T03: [PR #1980](https://github.com/voidbrain/nerv/pull/1980) · B-444-T04: [PR #1980](https://github.com/voidbrain/nerv/pull/1980) recorded. — |
 | Components | — |
 | Decisions | — |
 | Opened | 2026-12-17 |
@@ -2048,7 +2049,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 |---|---|---|---|---|---|:---:|:---:|:---:|
 | 🔴 Open | 🔺 P1 | 🟣 Very large | 16 h | — | — | 🤖 | — | — |
 
-💻 **→** Next: F-240-T01 — Design note: a verify job kind run by the queue supervisor (Planned).
+💻 **→** Next: F-240-T01 — Design note: a verify job kind run by the queue supervisor (Implemented; verification pending).
 
 | | |
 |---|---|
@@ -2060,7 +2061,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Effort | Step | Estimate | Actual | Remaining | Status | Depends on | Unlocks | Areas | PRs |
 |---|---|---|---|---|---|---|---|---|---|
-| 🟡 Medium | <a id="f-240-t01"></a>F-240-T01 — Design note: a verify job kind run by the queue supervisor | — | 0 h | 3 h | Planned | — | [F-240-T02](#f-240-t02) | coding-agents | [PR #1947](https://github.com/voidbrain/nerv/pull/1947) opens the record F-240 |
+| 🟡 Medium | <a id="f-240-t01"></a>F-240-T01 — Design note: a verify job kind run by the queue supervisor | — | 0 h | 3 h | Implemented; verification pending | — | [F-240-T02](#f-240-t02) | coding-agents | [PR #1947](https://github.com/voidbrain/nerv/pull/1947) opens the record F-240; [PR #1975](https://github.com/voidbrain/nerv/pull/1975) design note |
 | 🔴 Large | <a id="f-240-t02"></a>F-240-T02 — After each landed train the supervisor starts a verify job for that train's steps | — | 0 h | 6 h | Planned | [F-240-T01](#f-240-t01) | [F-240-T03](#f-240-t03) | coding-agents | [PR #1947](https://github.com/voidbrain/nerv/pull/1947) opens the record F-240 |
 | 🔴 Large | <a id="f-240-t03"></a>F-240-T03 — Nightly verify run over the backlog, up to about 30 steps a night | — | 0 h | 6 h | Planned | [F-240-T02](#f-240-t02) | [F-240-T04](#f-240-t04) | coding-agents | [PR #1947](https://github.com/voidbrain/nerv/pull/1947) opens the record F-240 |
 | 🟢 Small | <a id="f-240-t04"></a>F-240-T04 — Measure: awaiting-verification count falls, under 50 within 10 days | — | 0 h | 1 h | Planned | [F-240-T03](#f-240-t03) | — | coding-agents | [PR #1947](https://github.com/voidbrain/nerv/pull/1947) opens the record F-240 |
@@ -2073,7 +2074,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | Steps: F-240-T01: [PR #1947](https://github.com/voidbrain/nerv/pull/1947) opens the record F-240 · F-240-T02: [PR #1947](https://github.com/voidbrain/nerv/pull/1947) opens the record F-240 · F-240-T03: [PR #1947](https://github.com/voidbrain/nerv/pull/1947) opens the record F-240 · F-240-T04: [PR #1947](https://github.com/voidbrain/nerv/pull/1947) opens the record F-240. — |
+| PR / evidence | Steps: F-240-T01: [PR #1947](https://github.com/voidbrain/nerv/pull/1947) opens the record F-240; [PR #1975](https://github.com/voidbrain/nerv/pull/1975) design note · F-240-T02: [PR #1947](https://github.com/voidbrain/nerv/pull/1947) opens the record F-240 · F-240-T03: [PR #1947](https://github.com/voidbrain/nerv/pull/1947) opens the record F-240 · F-240-T04: [PR #1947](https://github.com/voidbrain/nerv/pull/1947) opens the record F-240. — |
 | Components | — |
 | Decisions | — |
 | Opened | 2026-12-18 |
@@ -11336,6 +11337,47 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Opened | 2026-12-15 |
 | Verification | Pending |
 | Reviewed | 2026-12-15 |
+
+</details>
+
+---
+
+### <a id="f-246"></a>[✨ F-246](#top)
+
+**Evaluate Magnitude (local inference with GPU, RAM and SSD offload) against Ollama**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🔴 Open | 🔹 P3 | 🟡 Medium | 4 h | — | — | 🤖 | — | — |
+
+💻 **→** Next: F-246-T01 — Measure Magnitude against Ollama on the owner's Mac: speed, time to first token, memory, a model only SSD offload fits, Gauntlet quality, and fit with NERV's local route (Planned).
+
+| | |
+|---|---|
+| **Issue** | Owner 2026-12-18 in chat ('I record this Magnitude vs Ollama evaluation'): NERV's local models run through Ollama's OpenAI-compatible route (keep-model-warm F-144-T01 relies on Ollama's keep_alive). magnitudedev/magnitude (Apache-2.0, pre-1.0) runs GGUF models across GPU memory, RAM and NVMe SSD with prefetched MoE experts, per-chip kernels and speculative drafters, and links to Claude Code, Codex and OpenCode; it may run larger models on the owner's Mac than Ollama can. Not evaluated before (searched NERV, Gauntlet, coordinator, Harness and Blueprints docs, 2026-12-18). |
+| **Reproduce** | No measurement compares Magnitude with Ollama on the owner's Mac; NERV cannot say whether a larger MoE model is usable locally. |
+| **Check** | An evaluation note in docs/evaluations compares both on the owner's Mac and ends with a recommendation (stay on Ollama, switch, or run both); nothing in NERV changes in this record's evaluation step. |
+
+**Feature steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
+|---|---|---|---|---|---|---|---|
+| 🟡 Medium | <a id="f-246-t01"></a>F-246-T01 — Measure Magnitude against Ollama on the owner's Mac: speed, time to first token, memory, a model only SSD offload fits, Gauntlet quality, and fit with NERV's local route | — | 0 h | 4 h | Planned | models-and-pilots | [PR #1981](https://github.com/voidbrain/nerv/pull/1981) recorded |
+| 🟡 Medium | **Total** | — | 0 h (0 of 1 steps recorded) | 4 h | 0 of 1 completed | | |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/F-246.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: F-246-T01: [PR #1981](https://github.com/voidbrain/nerv/pull/1981) recorded. — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-18 |
+| Verification | Pending |
+| Reviewed | 2026-12-18 |
 
 </details>
 
