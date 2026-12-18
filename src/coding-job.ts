@@ -515,15 +515,15 @@ export function admitCodingRoute(repoPath: string, prompt: string, route: Coding
 /**
  * B-374: the configured checkout's local default branch is never pulled, so a job starts from the remote's: fetch
  * `origin`, then `origin/<default>`. A repository with no `origin` has nothing newer to start from.
+ * B-436-T02: asynchronous child processes, so a fetch that waits on the network never holds the nervous event loop.
  */
-export function freshDefaultRef(repoPath: string, defaultBranch: string, timeoutMs?: number): string {
+export async function freshDefaultRef(repoPath: string, defaultBranch: string, timeoutMs?: number): Promise<string> {
   const bound = timeoutMs ? { timeout: timeoutMs } : {};
-  const remotes = execFileSync('git', ['-C', repoPath, 'remote'], { encoding: 'utf8', stdio: 'pipe', ...bound }).split(
+  const remotes = (await execFileAsync('git', ['-C', repoPath, 'remote'], { encoding: 'utf8', ...bound })).stdout.split(
     '\n',
   );
   if (!remotes.includes('origin')) return defaultBranch;
-  execFileSync('git', ['-C', repoPath, 'fetch', '--quiet', 'origin', defaultBranch], {
-    stdio: 'pipe',
+  await execFileAsync('git', ['-C', repoPath, 'fetch', '--quiet', 'origin', defaultBranch], {
     env: gitCommandEnv(),
     ...bound,
   });
@@ -654,9 +654,9 @@ export async function runCodingJobInWorktree(
   mkdirSync(worktreesDir, { recursive: true });
 
   if (!existsSync(worktreePath)) {
-    const startRef = options.startRef ?? freshDefaultRef(repoPath, repo.defaultBranch);
-    execFileSync('git', ['-C', repoPath, 'worktree', 'add', '-b', branch, worktreePath, startRef], {
-      stdio: 'pipe',
+    // B-436-T02: the fetch and the checkout run off the nervous event loop.
+    const startRef = options.startRef ?? (await freshDefaultRef(repoPath, repo.defaultBranch));
+    await execFileAsync('git', ['-C', repoPath, 'worktree', 'add', '-b', branch, worktreePath, startRef], {
       env: gitCommandEnv(),
     });
   }
@@ -700,6 +700,8 @@ export async function runCodingJobInWorktree(
         () => '',
         (e: unknown) => `; ${e instanceof Error ? e.message : String(e)}`,
       );
+    // B-436-T02: a Stop that came while the fetch and the worktree ran (asynchronous now) starts no agent.
+    if (controller.signal.aborted) throw new Error('Stopped before the agent started.');
     let out: CodingJobAgentOutput;
     try {
       out = await runner(worktreePath, request.prompt, controller.signal, options.onOutput);

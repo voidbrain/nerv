@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
-import { defaultGh } from './coding-job-view.ts';
+import { defaultGhAsync } from './coding-job-view.ts';
 import { transaction } from './sqlite-transaction.ts';
 
 /**
@@ -185,9 +185,14 @@ export class PrThreads {
 /** The one poller inside NERV: reads only open PRs that have a thread, with the owner's `gh` login. */
 export class PrPoller {
   private readonly threads: PrThreads;
-  private readonly gh: (args: string[]) => string;
+  private readonly gh: (args: string[]) => string | Promise<string>;
   private timer?: ReturnType<typeof setTimeout>;
-  constructor(threads: PrThreads, gh: (args: string[]) => string = (args) => defaultGh(args, process.cwd())) {
+  /** B-436-T02: a tick still running; the next one is skipped. */
+  private running = false;
+  constructor(
+    threads: PrThreads,
+    gh: (args: string[]) => string | Promise<string> = (args) => defaultGhAsync(args, process.cwd()),
+  ) {
     this.threads = threads;
     this.gh = gh;
   }
@@ -197,11 +202,22 @@ export class PrPoller {
     return this.threads.waiting() ? 60_000 : 600_000;
   }
 
+  /** B-436-T02: `gh` runs as an asynchronous child process, so a poll never holds the nervous event loop. */
   async tick(): Promise<void> {
+    if (this.running) return;
+    this.running = true;
+    try {
+      await this.poll();
+    } finally {
+      this.running = false;
+    }
+  }
+
+  private async poll(): Promise<void> {
     for (const subject of this.threads.open()) {
       const [repo, number] = subject.split('#') as [string, string];
       try {
-        const out = this.gh([
+        const out = await this.gh([
           'pr',
           'view',
           number,

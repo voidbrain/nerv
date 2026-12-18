@@ -94,6 +94,29 @@ describe('F-084-T02 run coding change in a fresh worktree', () => {
     assert.equal(existsSync(join(result.worktreePath, 'wip.txt')), true);
   });
 
+  it('B-436-T02: a Stop while the worktree is made starts no agent and keeps the worktree', async () => {
+    const repoPath = makeRepo();
+    const allowlist: AllowedCodingRepo[] = [{ id: 'sample', localPath: repoPath, defaultBranch: 'main' }];
+    const abort = new AbortController();
+    let ran = false;
+
+    const job = runCodingJobInWorktree(
+      { repoId: 'sample', jobId: 'j2b', prompt: 'Long task' },
+      allowlist,
+      async () => {
+        ran = true;
+        return { testPassed: true, testSummary: 'ran', tokens: 0, costUsd: 0 };
+      },
+      { signal: abort.signal },
+    );
+    abort.abort();
+    const result = await job;
+
+    assert.equal(ran, false, 'no agent started');
+    assert.equal(result.status, 'cancelled');
+    assert.equal(existsSync(result.worktreePath), true);
+  });
+
   it('rejects repositories outside the allowlist', async () => {
     await assert.rejects(
       () =>

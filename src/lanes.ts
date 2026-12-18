@@ -1,6 +1,7 @@
 import type { DatabaseSync } from 'node:sqlite';
-import { execFileSync } from 'node:child_process';
+import { execFile } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
+import { promisify } from 'node:util';
 import { codingJobArgs } from './coding-job-start.ts';
 import { freshDefaultRef, gitCommandEnv } from './coding-job.ts';
 import { laneFloor, SDK_MODELS } from './claude-sdk-runner.ts';
@@ -79,28 +80,30 @@ export function stepPaths(step: string): string[] {
 /** The service's process waits on these git calls: a stalled fetch must not hold it. */
 const GIT_TIMEOUT_MS = 30_000;
 
-/** Fetches `origin/<default>` once and reads the step files' blob hashes at that one commit. */
-export function stepSnapshot(
+/**
+ * Fetches `origin/<default>` once and reads the step files' blob hashes at that one commit. B-436-T02: asynchronous
+ * child processes, so a lane start's fetch never holds the nervous event loop.
+ */
+export async function stepSnapshot(
   repoPath: string,
   defaultBranch: string,
   steps: readonly string[],
-): { commit: string; blobs: Record<string, Record<string, string | null>> } {
-  const ref = freshDefaultRef(repoPath, defaultBranch, GIT_TIMEOUT_MS);
-  const git = (...a: string[]) =>
-    execFileSync('git', ['-C', repoPath, ...a], {
-      encoding: 'utf8',
-      stdio: 'pipe',
-      env: gitCommandEnv(),
-      timeout: GIT_TIMEOUT_MS,
-    }).trim();
-  const commit = git('rev-parse', '--verify', `${ref}^{commit}`);
+): Promise<{ commit: string; blobs: Record<string, Record<string, string | null>> }> {
+  const ref = await freshDefaultRef(repoPath, defaultBranch, GIT_TIMEOUT_MS);
+  const git = async (...a: string[]) =>
+    (
+      await promisify(execFile)('git', ['-C', repoPath, ...a], {
+        encoding: 'utf8',
+        env: gitCommandEnv(),
+        timeout: GIT_TIMEOUT_MS,
+      })
+    ).stdout.trim();
+  const commit = await git('rev-parse', '--verify', `${ref}^{commit}`);
   const blobs: Record<string, Record<string, string | null>> = {};
   for (const step of steps) {
     const paths = stepPaths(step);
     const found = new Map<string, string>();
-    for (const line of git('ls-tree', commit, '--', ...paths)
-      .split('\n')
-      .filter(Boolean)) {
+    for (const line of (await git('ls-tree', commit, '--', ...paths)).split('\n').filter(Boolean)) {
       const m = /^\d+ blob ([0-9a-f]+)\t(.+)$/.exec(line);
       if (m) found.set(m[2]!, m[1]!);
     }
