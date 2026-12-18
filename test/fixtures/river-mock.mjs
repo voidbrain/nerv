@@ -155,6 +155,10 @@ export async function riverMock({ language, clock, past, setup, prs = [], implem
         .controls()
         .map(({ queue, control }) => ({ queue, control }));
     },
+    /** F-185-T33: the saved forecast settings. */
+    settings() {
+      return store.forecastSettings().get();
+    },
     close() {
       server.close();
       rmSync(root, { recursive: true, force: true });

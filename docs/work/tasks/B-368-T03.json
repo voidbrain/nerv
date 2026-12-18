@@ -4,9 +4,10 @@
   "parent": "B-368",
   "title": "The job view lists the agents outside NERV's runner while they run",
   "goal": "The job view lists the agents outside NERV's runner while they run",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
-    "The coding jobs list (job view and header strip) shows each agent that said it runs with nerv queue N start, read-only (no output, stop or follow-up of a job NERV did not start), until nerv queue N end; a test across the command, the store and the job view"
+    "The coding jobs list (job view and header strip) shows each agent that said it runs with nerv queue N start, read-only (no output, stop or follow-up of a job NERV did not start), until nerv queue N end; a test across the command, the store and the job view",
+    "2026-12-18, implemented on the job branch (failing test 414dafd0d first): GET /api/coding/jobs appends each queue agent that has not ended as a running job `queue-N` with `external: true` (externalAgentJobs in src/running-agents.ts), so the header strip counts it; the job view lists it with no Show/Stop/follow-up and its output route answers 404. test/external-agents.test.ts (nerv queue N start|end through the CLI, the store, GET /api/coding/jobs, the output route) passes; no browser test run (CI only)."
   ],
   "dependsOn": [
     "B-368-T02"
@@ -32,7 +33,12 @@
     "agentHours": 1
   },
   "category": "code",
-  "prs": [],
+  "prs": [
+    {
+      "pr": 1944,
+      "note": "implemented"
+    }
+  ],
   "areas": [
     "workshop-and-planning"
   ]
