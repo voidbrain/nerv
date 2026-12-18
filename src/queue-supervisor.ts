@@ -620,11 +620,11 @@ export class QueueSupervisor {
       if (ctx.resaved || (ctx.resumed && stuck)) return propose();
       if (stuck) ctx.health.stuck = this.failure(last);
       // F-221-T02: a switch card the owner declined (or let expire) while a limit held the queue: back to waiting for
-      // the reset, then a card for the queue's own runner again, once. Review of #1993: only the switch round re-asks
-      // (its card put the held step on another runner); a declined or expired own-runner card waits for a save.
+      // the reset, then a card for the queue's own runner again, once. Review of #1993: only the round marked as the
+      // switch offer re-asks, never one read from a runner difference; a declined or expired own-runner card waits for
+      // a save.
       const held = this.store.grants.jobs(queue, b.batch).at(-1);
-      const switchRound = !!held && g.steps.some((s) => s.step === held.step && s.runner !== held.runner);
-      if (switchRound && held.state === 'failed' && held.notified === null) {
+      if (g.switchTo && held?.state === 'failed' && held.notified === null) {
         const limit = this.failure(held);
         if ((limit.cause === 'quota' || limit.cause === 'rate-limit') && limit.resetAt) {
           if (Date.parse(limit.resetAt) <= ctx.now.getTime()) return propose();
@@ -925,7 +925,7 @@ export class QueueSupervisor {
     const card = this.card(queue, b, nodes, ctx.settings, ctx.now, ctx.switchTo?.runner);
     // The ledger refuses card arguments over 8 KB: say so before claiming, rather than refuse the same card each save.
     if (Buffer.byteLength(JSON.stringify(card)) > CARD_MAX_BYTES) return void (st.wait = this.words.tooLarge);
-    const grant = this.store.grants.propose(queue, b.batch, b.frozen, card.steps, ctx.now);
+    const grant = this.store.grants.propose(queue, b.batch, b.frozen, card.steps, ctx.now, ctx.switchTo?.runner);
     if (!grant) return void (st.wait = this.words.card);
     st.grant = 'proposed';
     try {
