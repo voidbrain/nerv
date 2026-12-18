@@ -94,6 +94,29 @@ describe('F-084-T02 run coding change in a fresh worktree', () => {
     assert.equal(existsSync(join(result.worktreePath, 'wip.txt')), true);
   });
 
+  it('B-436-T02: a Stop while the worktree is made starts no agent and keeps the worktree', async () => {
+    const repoPath = makeRepo();
+    const allowlist: AllowedCodingRepo[] = [{ id: 'sample', localPath: repoPath, defaultBranch: 'main' }];
+    const abort = new AbortController();
+    let ran = false;
+
+    const job = runCodingJobInWorktree(
+      { repoId: 'sample', jobId: 'j2b', prompt: 'Long task' },
+      allowlist,
+      async () => {
+        ran = true;
+        return { testPassed: true, testSummary: 'ran', tokens: 0, costUsd: 0 };
+      },
+      { signal: abort.signal },
+    );
+    abort.abort();
+    const result = await job;
+
+    assert.equal(ran, false, 'no agent started');
+    assert.equal(result.status, 'cancelled');
+    assert.equal(existsSync(result.worktreePath), true);
+  });
+
   it('rejects repositories outside the allowlist', async () => {
     await assert.rejects(
       () =>
@@ -542,6 +565,41 @@ describe('B-196 gh is found from a service PATH without Homebrew, and a missing 
       (e: Error) => /GitHub CLI/.test(e.message) && !/ENOENT/.test(e.message),
     );
   });
+
+  // B-436-T02 review: a push or a PR open that never ends holds the nervous loop; each has a time limit.
+  it(
+    'a git push that hangs ends at its time limit with a clear error',
+    { skip: process.platform === 'win32' },
+    async () => {
+      const { job, bin, tools } = await setup('b436push');
+      const realGit = execFileSync('sh', ['-c', 'command -v git'], { encoding: 'utf8' }).trim();
+      rmSync(join(bin, 'git'));
+      writeFileSync(join(bin, 'git'), `#!/bin/sh\n[ "$1" = push ] && exec /bin/sleep 30\nexec '${realGit}' "$@"\n`);
+      chmodSync(join(bin, 'git'), 0o755);
+      const t0 = Date.now();
+      assert.throws(
+        () => withPath(bin, () => pushBranchAndOpenPr(request(job), (o) => defaultPrOpener(o, [tools]), 500)),
+        /git push did not finish within 0\.5 s/,
+      );
+      assert.ok(Date.now() - t0 < 10_000, 'the push stopped at its limit');
+    },
+  );
+
+  it(
+    'a gh pr create that hangs ends at its time limit with a clear error',
+    { skip: process.platform === 'win32' },
+    async () => {
+      const { job, bin, tools } = await setup('b436gh');
+      writeFileSync(join(tools, 'gh'), '#!/bin/sh\nexec /bin/sleep 30\n');
+      chmodSync(join(tools, 'gh'), 0o755);
+      const t0 = Date.now();
+      assert.throws(
+        () => withPath(bin, () => pushBranchAndOpenPr(request(job), (o) => defaultPrOpener(o, [tools], 500))),
+        /gh pr create did not finish within 0\.5 s/,
+      );
+      assert.ok(Date.now() - t0 < 10_000, 'gh stopped at its limit');
+    },
+  );
 });
 
 // B-312-T01: three reorder branches stayed on the coordinator with no PR: the job pushed, the opener failed, and only

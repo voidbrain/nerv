@@ -114,7 +114,9 @@ describe('F-090-T10 the join: a running job streams redacted output through the 
     try {
       const sortie = store.ledger.openSortie('owner', 'x', 'trusted');
       const { jobId } = store.codingJobs.start({ repoId: 'sample', agent: 'claude', prompt: 'p' }, sortie);
-      await new Promise((r) => setTimeout(r, 50));
+      // B-436-T02: the job reaches its agent after its git calls, asynchronous child processes.
+      for (const end = Date.now() + 10_000; say === undefined && Date.now() < end;)
+        await new Promise((r) => setTimeout(r, 20));
       const list = (await (await fetch(`${origin}/api/coding/jobs`, { headers: auth })).json()) as {
         jobs: { jobId: string; state: string }[];
       };

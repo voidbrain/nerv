@@ -142,10 +142,22 @@ export function gitCommandEnv(
 export const GH_MISSING =
   'The GitHub CLI (gh) is not installed or not found on this Mac, so the pull request could not be opened.';
 
+/** B-436-T02 review: how long a `git push` and a `gh pr create` may take before NERV stops them. */
+const PUSH_TIMEOUT_MS = 120_000;
+const GH_TIMEOUT_MS = 60_000;
+
+/** B-436-T02 review: a child process stopped at its time limit says so, naming the command and the limit. */
+function timedOut(what: string, ms: number, e: unknown): unknown {
+  return (e as { code?: string }).code === 'ETIMEDOUT'
+    ? new Error(`${what} did not finish within ${ms / 1000} s; NERV stopped it.`)
+    : e;
+}
+
 /** Opens the PR with the GitHub CLI; a missing `gh` is a plain setup message, never ENOENT (B-196). */
 export function defaultPrOpener(
   opts: { repoPath: string; branch: string; baseBranch: string; title: string; body: string },
   dirs: readonly string[] = toolDirs(),
+  timeoutMs = GH_TIMEOUT_MS,
 ): string {
   try {
     return execFileSync(
@@ -156,11 +168,12 @@ export function defaultPrOpener(
         stdio: ['ignore', 'pipe', 'pipe'],
         encoding: 'utf8',
         env: repositoryGitEnv(opts.repoPath, gitCommandEnv(process.env, dirs)),
+        timeout: timeoutMs,
       },
     ).trim();
   } catch (e) {
     if ((e as { code?: string }).code === 'ENOENT') throw new Error(GH_MISSING);
-    throw e;
+    throw timedOut('gh pr create', timeoutMs, e);
   }
 }
 
@@ -388,6 +401,7 @@ export async function adoptJobCommits(worktreePath: string): Promise<void> {
 export function pushBranchAndOpenPr(
   request: CodingJobPushRequest,
   opener: CodingJobPrOpener = defaultPrOpener,
+  pushTimeoutMs = PUSH_TIMEOUT_MS,
 ): CodingJobPushResult {
   const worktreePath = resolve(request.worktreePath);
   const remote = request.remote?.trim() || 'origin';
@@ -417,12 +431,18 @@ export function pushBranchAndOpenPr(
     );
   // B-376: pushed from the repository's own checkout, never from the job's worktree. F-191-T19: the approved SHA itself,
   // not the branch name; with a SHA source `-u` would set no upstream, so none is asked.
-  execFileSync('git', ['push', remote, `${head}:refs/heads/${branch}`], {
-    cwd: repoPath,
-    stdio: ['ignore', 'pipe', 'pipe'],
-    encoding: 'utf8',
-    env: repositoryGitEnv(repoPath),
-  });
+  // B-436-T02 review: a push that never ends is stopped at its limit (B-436-T03 moves it off the event loop).
+  try {
+    execFileSync('git', ['push', remote, `${head}:refs/heads/${branch}`], {
+      cwd: repoPath,
+      stdio: ['ignore', 'pipe', 'pipe'],
+      encoding: 'utf8',
+      env: repositoryGitEnv(repoPath),
+      timeout: pushTimeoutMs,
+    });
+  } catch (e) {
+    throw timedOut('git push', pushTimeoutMs, e);
+  }
   try {
     const prUrl = opener({ worktreePath, repoPath, branch, baseBranch, remote, title, body }).trim();
     if (!prUrl) {
@@ -438,6 +458,7 @@ export function pushBranchAndOpenPr(
         stdio: ['ignore', 'pipe', 'pipe'],
         encoding: 'utf8',
         env: repositoryGitEnv(repoPath),
+        timeout: pushTimeoutMs,
       });
     } catch {
       // The opener's error is the one to report; a branch left behind is what happened before.
@@ -515,15 +536,15 @@ export function admitCodingRoute(repoPath: string, prompt: string, route: Coding
 /**
  * B-374: the configured checkout's local default branch is never pulled, so a job starts from the remote's: fetch
  * `origin`, then `origin/<default>`. A repository with no `origin` has nothing newer to start from.
+ * B-436-T02: asynchronous child processes, so a fetch that waits on the network never holds the nervous event loop.
  */
-export function freshDefaultRef(repoPath: string, defaultBranch: string, timeoutMs?: number): string {
+export async function freshDefaultRef(repoPath: string, defaultBranch: string, timeoutMs?: number): Promise<string> {
   const bound = timeoutMs ? { timeout: timeoutMs } : {};
-  const remotes = execFileSync('git', ['-C', repoPath, 'remote'], { encoding: 'utf8', stdio: 'pipe', ...bound }).split(
+  const remotes = (await execFileAsync('git', ['-C', repoPath, 'remote'], { encoding: 'utf8', ...bound })).stdout.split(
     '\n',
   );
   if (!remotes.includes('origin')) return defaultBranch;
-  execFileSync('git', ['-C', repoPath, 'fetch', '--quiet', 'origin', defaultBranch], {
-    stdio: 'pipe',
+  await execFileAsync('git', ['-C', repoPath, 'fetch', '--quiet', 'origin', defaultBranch], {
     env: gitCommandEnv(),
     ...bound,
   });
@@ -654,9 +675,9 @@ export async function runCodingJobInWorktree(
   mkdirSync(worktreesDir, { recursive: true });
 
   if (!existsSync(worktreePath)) {
-    const startRef = options.startRef ?? freshDefaultRef(repoPath, repo.defaultBranch);
-    execFileSync('git', ['-C', repoPath, 'worktree', 'add', '-b', branch, worktreePath, startRef], {
-      stdio: 'pipe',
+    // B-436-T02: the fetch and the checkout run off the nervous event loop.
+    const startRef = options.startRef ?? (await freshDefaultRef(repoPath, repo.defaultBranch));
+    await execFileAsync('git', ['-C', repoPath, 'worktree', 'add', '-b', branch, worktreePath, startRef], {
       env: gitCommandEnv(),
     });
   }
@@ -700,6 +721,8 @@ export async function runCodingJobInWorktree(
         () => '',
         (e: unknown) => `; ${e instanceof Error ? e.message : String(e)}`,
       );
+    // B-436-T02: a Stop that came while the fetch and the worktree ran (asynchronous now) starts no agent.
+    if (controller.signal.aborted) throw new Error('Stopped before the agent started.');
     let out: CodingJobAgentOutput;
     try {
       out = await runner(worktreePath, request.prompt, controller.signal, options.onOutput);
