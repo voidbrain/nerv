@@ -4,7 +4,7 @@
   "parent": "B-450",
   "title": "Failing test first, then coding-job notices by outcome (emoji, Q-0N, step, PR, duration, summary) in Telegram HTML, and the digest",
   "goal": "Failing test first, then coding-job notices by outcome (emoji, Q-0N, step, PR, duration, summary) in Telegram HTML, and the digest",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "A coding-job notice carries its outcome as data on the inbox item and reaches Telegram in HTML parse mode: a bold first line with the outcome emoji (✅ done/PR opened, ❌ failed, ⏸️ waiting on the owner, ⏭️ skipped, 🛑 stopped, ▶️ started), the queue (Q-0N), step ID and title; then PR #N linked and the duration; then at most 3 lines of summary; job text escaped; the quiet-hours digest lists one line per job with the emoji, step and PR; English and Italian; ⏰ only for reminders; a test per outcome, for escaping <script> and &, and for the digest."
   ],
@@ -30,7 +30,12 @@
     "agentHours": 4
   },
   "category": "code",
-  "prs": [],
+  "prs": [
+    {
+      "pr": 1950,
+      "note": "coding-job notices by outcome in Telegram HTML, and the digest"
+    }
+  ],
   "areas": [
     "coding-agents"
   ]
