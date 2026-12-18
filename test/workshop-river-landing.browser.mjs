@@ -20,7 +20,7 @@ const WORDS = {
   en: {
     landing: 'Landing',
     train: 'Train #101',
-    failed: 'check failed',
+    failed: 'checks failed',
     checksOf: 'checks 4 of 6',
     chipWaiting: 'waiting',
     chipFailed: 'failed',
@@ -32,10 +32,10 @@ const WORDS = {
   it: {
     landing: 'Atterraggio',
     train: 'Treno #101',
-    failed: 'controllo fallito',
+    failed: 'controlli falliti',
     checksOf: 'controlli 4 di 6',
     chipWaiting: 'in attesa',
-    chipFailed: 'fallito',
+    chipFailed: 'falliti',
     landed: 'Treno #99 · atterrato alle ',
     newTab: 'si apre in una nuova scheda',
     panelPrs: 'Pull request',

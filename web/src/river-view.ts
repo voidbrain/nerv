@@ -1017,6 +1017,10 @@ export class RiverView {
           merged: p.merged,
           ...(mark === name ? {} : { projectMark: mark }),
           ...(p.title ? { title: p.title } : {}),
+          // F-181-T46: a running PR says its checks done of total (the train's jobs, when the store has them).
+          ...(x.jobs?.length && (p.checks ?? x.checks) === 'running'
+            ? { checksDone: x.jobs.filter((j) => j.state === 'passed').length, checksTotal: x.jobs.length }
+            : {}),
         })),
         ...(x.landed && x.mergedAt ? { landed: true, day: dayLabel(isoDay(Date.parse(x.mergedAt)), lang) } : {}),
         // F-191-T13: each CI job with its state in words (a failed one opens its run), the reruns, the expected merge.
@@ -1930,7 +1934,7 @@ export class RiverView {
       pastBy: t.rvPastBy,
       pr: t.rvPr,
       prs: t.rvPrs,
-      trainChecks: '{state}',
+      trainChecks: t.rvTrainChecks,
       poolView: t.rvPoolView,
       flow: t.rvFlow,
       list: t.rvList,
@@ -1989,12 +1993,15 @@ export class RiverView {
       split: t.rvWhatIfSplit,
       plan: t.rpPlan,
       merged: t.rvMergedOf,
+      // F-181-T46: bx-river says these after ' · ' in each PR chip (the mock's "passed"); the train head says its
+      // own words (trainChecks above, "checks passed").
       checks: {
-        passed: t.rvCheckPassed,
-        running: t.rvCheckRunning,
-        failed: t.rvCheckFailed,
-        waiting: t.rvCheckWaiting,
+        passed: t.rvPrPassed,
+        running: t.rvPrRunning,
+        failed: t.rvPrFailed,
+        waiting: t.rvPrWaiting,
       },
+      checksOf: t.rvChecksOf,
       // F-191-T13: a train's CI jobs and reruns in words (🧱 Bricks 0.31.0, F-033-T17).
       jobs: {
         queued: t.rvJobQueued,
