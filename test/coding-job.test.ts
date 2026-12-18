@@ -1174,6 +1174,53 @@ describe("B-392 design review: NERV refuses a job's object folder or HEAD it can
   });
 });
 
+describe("B-452: a refused job leaves no worktree HEAD at an object the repository lacks", () => {
+  it('a job whose object folder holds a pack ends failed, its work uncommitted, and git fetch in the repository works', async () => {
+    const { repoPath } = makeRepoWithBareRemote();
+    const git = (...args: string[]) => execFileSync('git', ['-C', repoPath, ...args], { encoding: 'utf8' }).trim();
+    const start = git('rev-parse', 'main');
+    let worktree = '';
+    const result = await runCodingJobInWorktree(
+      { repoId: 'sample', jobId: 'b452', prompt: 'Change' },
+      [{ id: 'sample', localPath: repoPath, defaultBranch: 'main' }],
+      async (worktreePath) => {
+        worktree = worktreePath;
+        const env = { ...process.env, ...jobGitEnv(worktreePath) };
+        writeFileSync(join(worktreePath, 'index.ts'), 'export const value = 2;\n');
+        execFileSync('git', ['add', 'index.ts'], { cwd: worktreePath, env });
+        execFileSync('git', ['commit', '-q', '-m', 'Change'], { cwd: worktreePath, env });
+        // As auto-gc did on 2026-12-18: the job's own objects go into a pack in its object folder.
+        execFileSync('git', ['repack', '-q', '-d', '-l', '-n'], { cwd: worktreePath, env });
+        return { testPassed: true, testSummary: 'ok', tokens: 0, costUsd: 0 };
+      },
+    );
+    assert.equal(result.status, 'failed', result.testResult.summary);
+    assert.match(result.testResult.summary, /holds "pack" with files in it/);
+    assert.match(result.testResult.summary, /HEAD back at its start commit/);
+    git('fetch', '-q', 'origin');
+    git('fsck', '--no-dangling');
+    assert.equal(git('log', '-1', '--format=%s', 'coding/b452'), 'init', 'the branch did not move');
+    assert.equal(
+      execFileSync('git', ['rev-parse', 'HEAD'], { cwd: worktree, encoding: 'utf8' }).trim(),
+      start,
+      "the job's HEAD is back at its start commit",
+    );
+    assert.equal(readFileSync(join(worktree, 'index.ts'), 'utf8'), 'export const value = 2;\n', 'the work stays');
+    assert.match(execFileSync('git', ['status', '--short'], { cwd: worktree, encoding: 'utf8' }), /M index\.ts/);
+  });
+
+  it("the job's git runs with gc.auto=0, so it does not pack its own objects", () => {
+    const repoPath = makeRepo();
+    const worktreePath = join(repoPath, '..', 'sample-repo.worktrees', 'job-b452g');
+    execFileSync('git', ['-C', repoPath, 'worktree', 'add', '-q', '-b', 'coding/b452g', worktreePath], { stdio: 'pipe' });
+    mkdirSync(jobGitEnv(worktreePath).GIT_OBJECT_DIRECTORY!, { recursive: true });
+    const env = { ...process.env, GIT_CONFIG_COUNT: '1', GIT_CONFIG_KEY_0: 'gc.auto', GIT_CONFIG_VALUE_0: '6700' };
+    const read = (e: NodeJS.ProcessEnv) =>
+      execFileSync('git', ['config', 'gc.auto'], { cwd: worktreePath, env: e, encoding: 'utf8' }).trim();
+    assert.equal(read({ ...env, ...jobGitEnv(worktreePath) }), '0');
+  });
+});
+
 // The joins of #1661 (B-376, B-392) with main's B-389 and B-312: each across both sides, in a real repository.
 describe("B-376 joins: the shared-config check, the job's commits and the PR cleanup together", () => {
   const commitInJob = (worktreePath: string) => {

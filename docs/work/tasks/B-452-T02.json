@@ -1,0 +1,39 @@
+{
+  "version": 1,
+  "id": "B-452-T02",
+  "parent": "B-452",
+  "title": "Take a job's objects out of a pack in its object folder safely, instead of refusing it",
+  "goal": "A job whose git still packs its private objects keeps its commits: NERV reads the objects out of the pack through a checked path, each named by its content, and the refusal of B-392 stays for every other planted file",
+  "status": "planned",
+  "acceptance": [
+    "A test where a job's commit sits in a pack in its object folder ends with the branch at that commit and the repository fsck-clean; a pack holding an object named after other content, a link or a FIFO is still refused"
+  ],
+  "dependsOn": [
+    "B-452-T01"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "4 h agent",
+    "basis": "Estimated 2026-12-18 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-18",
+    "agentHours": 4
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "coding-agents"
+  ]
+}
