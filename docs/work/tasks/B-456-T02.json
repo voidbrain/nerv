@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "id": "B-456-T02",
+  "parent": "B-456",
+  "title": "Failing test first: Misato never says a job is queued or sent when the tool result says it failed",
+  "goal": "Failing test first: Misato never says a job is queued or sent when the tool result says it failed",
+  "status": "planned",
+  "acceptance": [
+    "When a kaji.result or tool result carries a failure (failed, nothing was sent, refused), Misato's reply leads with the failure in the request's language and does not claim the job was sent, queued or printing; a test with the S-CF2B result text"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "1.5 h agent",
+    "basis": "Estimated 2026-12-18 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-18",
+    "agentHours": 1.5
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 1979,
+      "note": "recorded"
+    }
+  ],
+  "areas": [
+    "assistant-skills"
+  ]
+}
