@@ -199,6 +199,30 @@ describe('the idle spell said at once in the day, and when it moves again (B-441
     }
   });
 
+  it('two queues that run again give one line each, naming the queue (B-454-T01)', async () => {
+    const store = new Store(':memory:');
+    try {
+      const ledger = new StallLedger(store.db);
+      const queue = (q: string) => ({
+        key: `idle:queue:${q}`,
+        kind: 'idle' as const,
+        since: T0.toISOString(),
+        what: ['no batch', 'waits'],
+      });
+      let scan: StallScan = { stalls: [queue('1'), queue('2')], unread: [] };
+      await check(store, ledger, () => scan, at(0));
+      await check(store, ledger, () => scan, at(60));
+      scan = { stalls: [], unread: [] };
+      await check(store, ledger, () => scan, at(65));
+      assert.equal(
+        briefs(store)[0],
+        'Moving again:\n• Queue 1 runs again (none since today 09:00).\n• Queue 2 runs again (none since today 09:00).',
+      );
+    } finally {
+      store.close();
+    }
+  });
+
   it('a spell that clears before it was said sends no moving-again notice', async () => {
     const store = new Store(':memory:');
     try {

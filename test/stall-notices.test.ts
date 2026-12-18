@@ -3,7 +3,15 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import type { WorkGraphNode } from '../src/live-index.ts';
-import { isDue, scanStalls, stallLine, stallMessage, type StallInput } from '../src/stall-notices.ts';
+import {
+  isDue,
+  movedLine,
+  movedMessage,
+  scanStalls,
+  stallLine,
+  stallMessage,
+  type StallInput,
+} from '../src/stall-notices.ts';
 
 const node = (id: string, over: Partial<WorkGraphNode> = {}): WorkGraphNode => ({
   id: (over.repo ?? 'alpha') + ':' + id,
@@ -285,5 +293,25 @@ describe('stallLine and stallMessage (F-191-T01)', () => {
   it('one message for every notice raised together', () => {
     assert.equal(stallMessage(['A.', 'B.'], 'en'), 'Nothing is moving:\n• A.\n• B.');
     assert.equal(stallMessage(['A.'], 'it'), 'Niente si muove:\n• A.');
+  });
+});
+
+describe('movedLine and movedMessage (B-454-T01)', () => {
+  const o = { now: NOW, timeZone: 'UTC' };
+  const since = '2026-12-14T12:30:00Z';
+  it("a queue's moving-again line names its queue, in en and it", () => {
+    const q1 = { key: 'idle:queue:1', kind: 'idle' as const, since };
+    const q2 = { key: 'idle:queue:2', kind: 'idle' as const, since };
+    assert.equal(movedLine(q1, 'en', o), 'Queue 1 runs again (none since today 12:30).');
+    assert.equal(movedLine(q2, 'en', o), 'Queue 2 runs again (none since today 12:30).');
+    assert.equal(movedLine(q1, 'it', o), 'La coda 1 è di nuovo al lavoro (nessun job da oggi 12:30).');
+    assert.equal(
+      movedLine({ key: 'idle', kind: 'idle', since }, 'en', o),
+      'An agent runs again (none since today 12:30).',
+    );
+  });
+  it('the message never repeats a line', () => {
+    assert.equal(movedMessage(['A.', 'A.', 'B.'], 'en'), 'Moving again:\n• A.\n• B.');
+    assert.equal(movedMessage(['A.', 'A.'], 'it'), 'Di nuovo in moto:\n• A.');
   });
 });
