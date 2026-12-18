@@ -85,6 +85,7 @@ import { RiverTools } from './river-tools.ts';
 import { WorkshopViewsStore } from './workshop-views.ts';
 import {
   batchRunner,
+  changeQueueAgent,
   changeQueueModel,
   laterRuns,
   queueControls,
@@ -1017,6 +1018,10 @@ export class RiverView {
           merged: p.merged,
           ...(mark === name ? {} : { projectMark: mark }),
           ...(p.title ? { title: p.title } : {}),
+          // F-181-T46: a running PR says its checks done of total (the train's jobs, when the store has them).
+          ...(x.jobs?.length && (p.checks ?? x.checks) === 'running'
+            ? { checksDone: x.jobs.filter((j) => j.state === 'passed').length, checksTotal: x.jobs.length }
+            : {}),
         })),
         ...(x.landed && x.mergedAt ? { landed: true, day: dayLabel(isoDay(Date.parse(x.mergedAt)), lang) } : {}),
         // F-191-T13: each CI job with its state in words (a failed one opens its run), the reruns, the expected merge.
@@ -1629,17 +1634,18 @@ export class RiverView {
     const queue = this.queueNumber(name);
     const settings = this.runSettings();
     const preview = !later && queue > settings.queues;
-    const model =
+    const run =
       runRows(settings, this.now)
         .flatMap((r) => r.agents)
-        .find((a) => a.queue === queue)?.run?.model ?? 'default';
+        .find((a) => a.queue === queue)?.run ?? null;
     this.queueMenu()?.openAt(
       name,
       later ? 'later' : this.shownNames().includes(name) ? 'stacked' : 'folded',
       x,
       y,
       preview ? null : queueControls(settings, queue, this.now, this.store.controls()),
-      model,
+      run?.model ?? 'default',
+      run?.runner ?? 'claude',
     );
   }
   /**
@@ -1654,11 +1660,12 @@ export class RiverView {
   private runSettings() {
     return { ...this.store.saved(), queues: this.lanes() };
   }
-  protected queueAction({ queue, action, model }: QueueChoice): void {
+  protected queueAction({ queue, action, model, runner }: QueueChoice): void {
     const n = this.queueNumber(queue);
     if (action === 'stack') this.stackToggle(queue);
     else if (action === 'ask') this.chat.open.set(true);
     else if (action === 'model') this.store.keep(changeQueueModel(this.runSettings(), n, model!, this.now));
+    else if (action === 'agent') this.store.keep(changeQueueAgent(this.runSettings(), n, runner!, model!, this.now));
     else if (action === 'remove') this.store.keep(removeLaterRun(this.store.saved(), this.now, n - this.lanes() - 1));
     else void this.store.control(n, action);
   }
@@ -1930,7 +1937,7 @@ export class RiverView {
       pastBy: t.rvPastBy,
       pr: t.rvPr,
       prs: t.rvPrs,
-      trainChecks: '{state}',
+      trainChecks: t.rvTrainChecks,
       poolView: t.rvPoolView,
       flow: t.rvFlow,
       list: t.rvList,
@@ -1989,12 +1996,15 @@ export class RiverView {
       split: t.rvWhatIfSplit,
       plan: t.rpPlan,
       merged: t.rvMergedOf,
+      // F-181-T46: bx-river says these after ' · ' in each PR chip (the mock's "passed"); the train head says its
+      // own words (trainChecks above, "checks passed").
       checks: {
-        passed: t.rvCheckPassed,
-        running: t.rvCheckRunning,
-        failed: t.rvCheckFailed,
-        waiting: t.rvCheckWaiting,
+        passed: t.rvPrPassed,
+        running: t.rvPrRunning,
+        failed: t.rvPrFailed,
+        waiting: t.rvPrWaiting,
       },
+      checksOf: t.rvChecksOf,
       // F-191-T13: a train's CI jobs and reruns in words (🧱 Bricks 0.31.0, F-033-T17).
       jobs: {
         queued: t.rvJobQueued,

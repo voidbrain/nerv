@@ -45,7 +45,8 @@ import {
   type ReplicationBatch,
 } from './coordinator-replication.ts';
 import { transaction } from './sqlite-transaction.ts';
-import type { Actor } from './actor.ts';
+import { parseActor, type Actor } from './actor.ts';
+import { readCodingJobNotice, settledLine, type CodingJobNotice } from './coding-job-notice.ts';
 import { PrThreads } from './pr-threads.ts';
 import { StoreAlerts } from './store-alerts.ts';
 import {
@@ -166,6 +167,8 @@ export interface InboxEntry {
   approval?: { id: string; expires: string; pending: boolean };
   /** F-173-T04: who acted, for a line a coding job wrote. */
   actor?: Actor;
+  /** B-450: what a coding job came to, for its Telegram notice. */
+  notice?: CodingJobNotice;
   /** F-004-T11: the input surface of a question for the owner, and the owner's validated answer (null until then). */
   surface?: Surface;
   answer?: SurfaceAnswer | null;
@@ -322,7 +325,7 @@ export class Store {
             });
       },
       onEnded: (end) => this.laneJobEnded(end),
-      notify: (message, actor) => this.addCodingJobNotice(message, actor),
+      notify: (message, actor, notice) => this.addCodingJobNotice(message, actor, notice),
       sessionLimits: this.sessionLimits,
       // F-128-T04: every job is admitted against its route's window: config first, then the reported length.
       contextWindow: (agent, model, signal) => {
@@ -349,7 +352,7 @@ export class Store {
     this.prThreads.watch(url);
   }
   /** A coding job's inbox line; F-173-T04: with who acted, kept beside it (the inbox shows it in the page's language). */
-  addCodingJobNotice(message: string, actor?: Actor): void {
+  addCodingJobNotice(message: string, actor?: Actor, notice?: CodingJobNotice): void {
     transaction(this.db, () => {
       const id = randomUUID();
       this.db
@@ -359,6 +362,10 @@ export class Store {
         .run(id, message, new Date().toISOString());
       if (actor)
         this.db.prepare('INSERT INTO delivery_actors(delivery_id, actor) VALUES(?, ?)').run(id, JSON.stringify(actor));
+      if (notice)
+        this.db
+          .prepare('INSERT INTO delivery_coding_jobs(delivery_id, notice) VALUES(?, ?)')
+          .run(id, JSON.stringify(notice));
     });
   }
   private lanesValue?: Lanes;
@@ -479,7 +486,10 @@ export class Store {
       )
       .get(args.branch, args.worktreePath);
     // Re-review of #1888: an approved card whose grant was revoked unused never pushed, so it holds no branch.
-    if (proposed) return undefined;
+    if (proposed) {
+      if (proposal.line) this.addCodingJobNotice(...settledLine(proposal.line, 'done'));
+      return undefined;
+    }
     // Before the sortie opens: on a standby base nothing is left behind.
     this.assertActiveCoordinator();
     // F-185-T34: a queue job's own push under its queue's live grant: the same card, approved by that grant at once.
@@ -493,6 +503,16 @@ export class Store {
         this.queueCount(),
       );
       if (!cover) return undefined;
+      // B-450 review: the job's line is kept until its push answers, so a restart or a rejection still writes it.
+      if (proposal.line)
+        this.db
+          .prepare('INSERT OR REPLACE INTO grant_push_lines(job_id, message, actor, notice) VALUES(?, ?, ?, ?)')
+          .run(
+            proposal.jobId,
+            proposal.line.message,
+            proposal.line.actor ? JSON.stringify(proposal.line.actor) : null,
+            JSON.stringify(proposal.line.notice),
+          );
       return { cover, approvalId: this.grantApproved(cover.id, 'coding.push_pr', { ...args }, proposal.jobId) };
     });
     if (!covered) {
@@ -509,6 +529,7 @@ export class Store {
       });
       if (result.outcome !== 'approval' || !result.approvalId)
         throw new Error(`the gate answered ${result.outcome}: ${result.reason}`);
+      if (proposal.line) this.addCodingJobNotice(...settledLine(proposal.line, 'waiting'));
       return result.approvalId;
     }
     this.runGrantPush(covered.approvalId, covered.cover.id, proposal.jobId);
@@ -534,16 +555,48 @@ export class Store {
   /** F-185-T34: runs a grant-approved push's executor once (push the approved commit, open the PR); a failure is told. */
   private runGrantPush(approvalId: string, grant: string, jobId: string): void {
     const told = (error: string) =>
-      this.addCodingJobNotice(
-        `Coding job ${jobId}: its PR under a queue grant did not open: ${error.slice(0, 300)} Open it from the job view.`,
-      );
+      this.settleGrantPush(jobId, 'failed', {
+        error: `Its PR under a queue grant did not open: ${error.slice(0, 300)} Open it from the job view.`,
+      });
+    const opened = (result: unknown) => {
+      const prUrl = (result as { prUrl?: unknown } | undefined)?.prUrl;
+      this.settleGrantPush(jobId, 'done', typeof prUrl === 'string' ? { prUrl } : undefined);
+    };
     try {
       const out = this.decide(approvalId, 'approve', `grant:${grant}`);
-      if (out.pending) void out.pending.then((o) => ('error' in o && o.error ? told(o.error) : undefined));
+      if (out.pending)
+        void out.pending.then(
+          (o) => ('error' in o && o.error ? told(o.error) : opened('result' in o ? o.result : undefined)),
+          (e: unknown) => told(e instanceof Error ? e.message : String(e)),
+        );
       else if (out.error) told(out.error);
+      else opened(out.result);
     } catch (e) {
       told(e instanceof Error ? e.message : String(e));
     }
+  }
+  /**
+   * B-450 review: a covered push answered: the job's kept line is written once, with the PR it opened or why not. A
+   * push with no kept line (proposed before B-450) is told only when it failed, as before.
+   */
+  private settleGrantPush(
+    jobId: string,
+    outcome: 'done' | 'failed',
+    detail?: { prUrl?: string; error?: string },
+  ): void {
+    transaction(this.db, () => {
+      const row = this.db.prepare('SELECT message, actor, notice FROM grant_push_lines WHERE job_id = ?').get(jobId) as
+        { message: string; actor: string | null; notice: string } | undefined;
+      const notice = readCodingJobNotice(row?.notice);
+      if (row) this.db.prepare('DELETE FROM grant_push_lines WHERE job_id = ?').run(jobId);
+      if (row && notice) {
+        const actor = parseActor(row.actor);
+        this.addCodingJobNotice(
+          ...settledLine({ message: row.message, notice, ...(actor ? { actor } : {}) }, outcome, detail),
+        );
+      } else if (detail?.error)
+        this.addCodingJobNotice(`Coding job ${jobId}: ${detail.error[0]!.toLowerCase()}${detail.error.slice(1)}`);
+    });
   }
   /**
    * F-185-T34, review of #1888: at start, a push a queue grant approved whose executor never ran (the service stopped
@@ -568,9 +621,10 @@ export class Store {
       const fresh = transaction(this.db, () => {
         const s = this.queues().grants.standingById(grant);
         if (!this.queues().grants.standingLive(s) || s.queue > this.queueCount()) {
-          this.addCodingJobNotice(
-            `Coding job ${jobId}: its PR under a queue grant was approved but not opened before the service stopped, and that grant has ended. Open it from the job view.`,
-          );
+          this.settleGrantPush(jobId, 'failed', {
+            error:
+              'Its PR under a queue grant was approved but not opened before the service stopped, and that grant has ended. Open it from the job view.',
+          });
           // Its single-use grant is revoked, so it is told once and never runs later.
           this.ledger.spear(r.sortieId, 'its queue grant ended before the push ran');
           return null;
@@ -743,6 +797,14 @@ export class Store {
     // F-173-T04: who acted for an inbox line, additive beside it so rowids and channel cursors stay as they are.
     this.db.exec(
       'CREATE TABLE IF NOT EXISTS delivery_actors(delivery_id TEXT PRIMARY KEY REFERENCES deliveries(id), actor TEXT NOT NULL)',
+    );
+    // B-450 review: a finished job's line, kept while its push under a queue grant runs (a restart still writes it).
+    this.db.exec(
+      'CREATE TABLE IF NOT EXISTS grant_push_lines(job_id TEXT PRIMARY KEY, message TEXT NOT NULL, actor TEXT, notice TEXT NOT NULL)',
+    );
+    // B-450: what a coding job came to, additive beside its inbox line.
+    this.db.exec(
+      'CREATE TABLE IF NOT EXISTS delivery_coding_jobs(delivery_id TEXT PRIMARY KEY REFERENCES deliveries(id), notice TEXT NOT NULL)',
     );
     // Approval delivery identities are additive: existing reminder/brief rowids remain channel cursors.
     this.db.exec(

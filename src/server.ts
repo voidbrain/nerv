@@ -33,6 +33,7 @@ import type { ManualUpdateDeps, ManualUpdateResult } from './manual-update.ts';
 import type { AutoUpdatePolicy, AutoUpdateSchemaCheck } from './update-policy.ts';
 import { createUpdateHandlers, type UpdateControl } from './server-update.ts';
 import { validCodingJobId } from './coding-job-view.ts';
+import { externalAgentJobs } from './running-agents.ts';
 import type { ServiceHost } from './node-lifecycle-execution.ts';
 import { HealthSampleStore, startLocalHealthSampler } from './health-samples.ts';
 import { RpcFault } from './rpc.ts';
@@ -1484,7 +1485,13 @@ export function makeServer(
         reply(200, { skills: store.skills ? store.skills() : [] });
       } else if (req.method === 'GET' && path === '/api/coding/jobs') {
         // F-090-T10: the newest coding jobs this service ran, for the live output on the dashboard.
-        reply(200, { jobs: store.codingJobList ? await store.codingJobList() : [] });
+        // B-368-T03: and the agents outside NERV's runner that said they run, read-only, until `nerv queue N end`.
+        reply(200, {
+          jobs: [
+            ...(store.codingJobList ? await store.codingJobList() : []),
+            ...externalAgentJobs(store.queueBatches?.() ?? []),
+          ],
+        });
       } else if (req.method === 'GET' && /^\/api\/coding\/jobs\/[^/]+\/output$/.test(path)) {
         // F-090-T10: a job's live output as server-sent events, redacted and bounded, from `after` (a reload resumes).
         const jobId = decodeURIComponent(path.split('/')[4]!);

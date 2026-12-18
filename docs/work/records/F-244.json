@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "F-244",
+  "kind": "feature",
+  "title": "Retire the remove/ holding area: its prototypes and artwork move into docs/archive/design-inputs",
+  "priority": "P3",
+  "opened": "2026-12-18",
+  "reviewed": "2026-12-18"
+}

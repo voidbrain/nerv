@@ -311,6 +311,25 @@ export function changeQueueModel<S extends RunSettings>(settings: S, queue: numb
   return { ...settings, runs: (settings.runs ?? []).map((r) => (r === run ? { ...r, model } : r)) };
 }
 
+/**
+ * F-185-T33: a queue's runner changed from its ⋯ menu, with a model that runner offers (refused with the list). The
+ * queue keeps its start and length; a step already running finishes on the old runner, the next start uses the new one.
+ */
+export function changeQueueAgent<S extends RunSettings>(
+  settings: S,
+  queue: number,
+  runner: Runner,
+  model: string,
+  now: number,
+): S {
+  const run = queueRun(settings, queue, now);
+  if (!run) throw new Error(`queue ${queue} has no runner of its own: its runner is config queueRunner.`);
+  if (!RUNNERS.includes(runner))
+    throw new QueueRunError('runner', `runner is one of ${RUNNERS.join(', ')}.`, { list: RUNNERS.join(', ') });
+  modelChoice(runner, [], model);
+  return { ...settings, runs: (settings.runs ?? []).map((r) => (r === run ? { ...r, runner, model } : r)) };
+}
+
 /** F-181-T17: one queue of a Run block row, with the run + Queue added for it, if any. */
 export interface RunAgent {
   queue: number;
