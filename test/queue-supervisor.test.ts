@@ -748,6 +748,31 @@ describe('F-221-T02: a queue held by a limit offers another runner, never switch
     assert.equal(h.cards.length, 4, 'an expired own-runner card is not asked again either');
   });
 
+  // Review of #1993 (second): the switch offer is marked on its round, never read from a runner that differs from the
+  // held job's: the queue's own runner, changed to codex and saved, is no switch offer when declined.
+  it('a declined own-runner card on a runner changed by a save is asked again only by a save', async () => {
+    const h = harness({ queues: 1, local: false, allowances: [snap('claude', 100), snap('codex', 20)] });
+    await limited(h);
+    h.decisions.set('ap-2', { decision: 'reject', expires: '2030-01-08T10:00:00.000Z' });
+    await h.supervisor.tick();
+    h.advance(4 * 3_600_000);
+    await h.supervisor.tick();
+    assert.equal(h.cards.length, 3);
+    h.decisions.set('ap-3', { decision: 'reject', expires: '2030-01-08T14:00:00.000Z' });
+    await h.supervisor.tick();
+    h.settings.runs = [{ runner: 'codex', model: 'default', start: 'now' }];
+    await h.supervisor.saved();
+    assert.equal(h.cards.length, 4);
+    assert.equal(h.cards[3]!.args.steps[0]!.runner, 'codex');
+    h.decisions.set('ap-4', { decision: 'reject', expires: '2030-01-08T14:00:00.000Z' });
+    await h.supervisor.tick();
+    await h.supervisor.tick();
+    h.advance(3_600_000);
+    await h.supervisor.tick();
+    await h.supervisor.tick();
+    assert.equal(h.cards.length, 4, 'a declined own-runner card on the saved runner is not asked again');
+  });
+
   it('runnersWithRoom leaves out the held provider’s own runners, full providers and ones with no reading', () => {
     const now = Date.parse('2030-01-08T10:00:00.000Z');
     assert.deepEqual(runnersWithRoom('claude', [snap('claude', 100), snap('codex', 99)], now, false), ['codex']);
