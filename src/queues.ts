@@ -1,6 +1,7 @@
 // F-164-T12: the one queue model (docs/decisions/workshop-v2.md, 5c). Plain TypeScript: which steps a queue's closed
 // batch holds, and which of them it starts next. Where the state lives (F-185-T01), who runs a step (F-185-T03) and
 // starting agents (F-185-T04) build on this module.
+import { queueName } from './queue-runs.ts';
 import { agentCanStart, isOwnersStep, type WorkGraphNode } from './live-index.ts';
 import { toVerify } from './step-state.ts';
 
@@ -330,7 +331,7 @@ export function generatedQueueNote(g: GeneratedQueue, t: GeneratedQueueWords): s
   if (!g.steps.length) return t.wgQueueGeneratedNone;
   const steps = g.steps.length === 1 ? t.wgQueueStepsOne : t.wgQueueSteps.replace('{n}', String(g.steps.length));
   return (g.target === null ? t.wgQueueGeneratedFirst : t.wgQueueGenerated)
-    .replace('{n}', String(g.queue))
+    .replace('{n}', queueName(g.queue))
     .replace('{steps}', steps)
     .replace('{hours}', String(Math.round(g.hours * 10) / 10))
     .replace('{target}', String(Math.round((g.target ?? 0) * 10) / 10));

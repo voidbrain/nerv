@@ -41,7 +41,7 @@ it('F-185-T08: an MCP client reads its batch and writes progress, and the CLI sh
       ['queue_batch', 'queue_progress', 'queue_report'],
     );
     const batch = await client.callTool('queue_batch', {});
-    assert.match(batch.text, /Queue 1, batch 1: 2 steps/);
+    assert.match(batch.text, /Q-01, batch 1: 2 steps/);
     const done = await client.callTool('queue_progress', { step: steps[0], state: 'done', pr: 12, note: 'in a train' });
     assert.equal(done.isError, false, done.text);
     const refused = await client.callTool('queue_progress', { step: steps[1], state: 'skipped' });

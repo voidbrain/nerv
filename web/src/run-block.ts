@@ -1,7 +1,7 @@
 import { Component, computed, inject, input, output, signal } from '@angular/core';
 import { BxButton, BxCard, BxDisclosure, BxIconButton, BxMenu, type MenuItem } from '@voidbrain/bricks/components';
 import { formatDate, nearWhen } from '../../src/dates.ts';
-import { queueLetter, runAbout, runRows, runRowSummary, type RunAgent } from '../../src/queue-runs.ts';
+import { queueName, runAbout, runRows, runRowSummary, type RunAgent } from '../../src/queue-runs.ts';
 import { ChatOpen } from './chat-open.ts';
 import { ForecastStore } from './forecast-store.ts';
 import { Language } from './language.ts';
@@ -177,7 +177,7 @@ export class RunBlock {
         : t.rvRunUntil.replace('{when}', this.when(r.until.at))
       : null;
     return [
-      t.rvQueue.replace('{n}', queueLetter(a.queue)),
+      t.rvQueue.replace('{n}', queueName(a.queue)),
       ...(r ? [r.runner, ...(r.model === 'default' ? [] : [r.model])] : []),
       ...(until ? [until] : []),
       ...(this.work().has(a.queue) ? [this.work().get(a.queue)!] : []),

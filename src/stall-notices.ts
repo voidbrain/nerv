@@ -6,6 +6,7 @@
  * it when it no longer holds. Jobs a queue or a lane starts are NERV coding jobs: one running is an agent running.
  * Plain TypeScript.
  */
+import { queueName } from './queue-runs.ts';
 import { localClock } from './brief.ts';
 import type { CodingJobSummary } from './coding-job-output.ts';
 import { formatDate, nearWhen, type DateLanguage } from './dates.ts';
@@ -221,8 +222,8 @@ export function stallLine(
         const [wait, action] = stall.what;
         const q = stall.key.slice('idle:queue:'.length);
         return it
-          ? `La coda ${q} non avvia nulla da ${when}: ${wait || 'motivo sconosciuto'}. NERV ${action}.`
-          : `Queue ${q} starts nothing since ${when}: ${wait || 'no reason known'}. NERV ${action}.`;
+          ? `${queueName(Number(q))} non avvia nulla da ${when}: ${wait || 'motivo sconosciuto'}. NERV ${action}.`
+          : `${queueName(Number(q))} starts nothing since ${when}: ${wait || 'no reason known'}. NERV ${action}.`;
       }
       return it
         ? `Nessun agente al lavoro da ${when}: ${n} ${n === 1 ? 'passo pronto aspetta' : 'passi pronti aspettano'} (${what}).`
@@ -248,7 +249,7 @@ export interface StallsView {
 /** B-441-T02: the stalls a moving-again notice is sent for, once said and then cleared. */
 export const MOVES_AGAIN: ReadonlySet<StallKind> = new Set(['idle', 'queue']);
 
-/** B-441-T02: a said idle or queue stall that cleared, in a line; B-454-T01: a queue's names the queue. */
+/** B-441-T02: a said idle or queue stall that cleared, in a line; B-454-T01: a queue's names the queue (B-448: as Q-NN, like stallLine). */
 export function movedLine(
   stall: Pick<Stall, 'key' | 'kind' | 'night'> & { since: string },
   language: DateLanguage,
@@ -259,8 +260,8 @@ export function movedLine(
   if (stall.key.startsWith('idle:queue:')) {
     const q = stall.key.slice('idle:queue:'.length);
     return it
-      ? `La coda ${q} è di nuovo al lavoro (nessun job da ${when}).`
-      : `Queue ${q} runs again (none since ${when}).`;
+      ? `${queueName(Number(q))} è di nuovo al lavoro (nessun job da ${when}).`
+      : `${queueName(Number(q))} runs again (none since ${when}).`;
   }
   if (stall.kind === 'idle')
     return it ? `Un agente è di nuovo al lavoro (nessuno da ${when}).` : `An agent runs again (none since ${when}).`;

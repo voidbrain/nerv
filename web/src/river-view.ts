@@ -89,7 +89,7 @@ import {
   changeQueueModel,
   laterRuns,
   queueControls,
-  queueLetter,
+  queueName,
   removeLaterRun,
   runLine,
   runRows,
@@ -1252,9 +1252,9 @@ export class RiverView {
   private namesFor(queues: number): string[] {
     return Array.from({ length: queues }, (_, i) => this.queueName(i + 1));
   }
-  /** F-181-T33 (the mock): "Queue A", its letter; its runner is muted beside it (🧱 Bricks 0.32.0, F-033-T21). */
+  /** F-181-T33 (the mock): "Q-01" (B-448); its runner is muted beside it (🧱 Bricks 0.32.0, F-033-T21). */
   private queueName(queue: number): string {
-    return this.t().rvQueue.replace('{n}', queueLetter(queue)).replace(/ /g, '\u00a0');
+    return this.t().rvQueue.replace('{n}', queueName(queue)).replace(/ /g, '\u00a0');
   }
   /**
    * Each queue's runner, from the Run block's rows (src/queue-runs.ts), the later queues numbered after the rest;
@@ -1314,7 +1314,7 @@ export class RiverView {
     return out;
   });
   protected label(b: RiverPlanBatch): string {
-    return `${queueLetter(b.queue)}·${b.number}`;
+    return `${queueName(b.queue)}·${b.number}`;
   }
   private clock(at: number): string {
     return formatDate(new Date(at).toISOString(), this.language()).time;
@@ -1429,7 +1429,7 @@ export class RiverView {
     const b = this.plan().find((x) => x.id === id);
     if (b) return this.label(b);
     const m = /^q(\d+)-p(\d+)$/.exec(id);
-    return m ? `${queueLetter(Number(m[1]))}·${m[2]}` : id;
+    return m ? `${queueName(Number(m[1]))}·${m[2]}` : id;
   }
   private readonly pastBands = computed((): RiverBatch[] => {
     const repos = this.repos();
@@ -1439,7 +1439,7 @@ export class RiverView {
     const landings = this.landings();
     return this.pastList().map((b) => ({
       id: b.id,
-      label: `${queueLetter(b.queue)}·${b.batch}`,
+      label: `${queueName(b.queue)}·${b.batch}`,
       queue: this.queueNames()[b.queue - 1]!,
       zone: 'past' as const,
       done: b.done,
@@ -1954,7 +1954,7 @@ export class RiverView {
       zoom: t.rvZoom,
       zoomLevels: { day: t.rvDay, week: t.rvWeek, month: t.rvMonth, '3m': t.rv3m, '6m': t.rv6m, all: t.rvAll },
       stack: t.rvStack,
-      // F-181-T39: each queue head's ⋯ is named for its queue ("Actions for Queue A").
+      // F-181-T39: each queue head's ⋯ is named for its queue ("Actions for Q-01").
       more: t.rvQueueMore,
       now: t.rvToNow,
       // F-181-T08: each dependency line's name (🧱 Bricks 0.25.0, B-040).

@@ -302,9 +302,9 @@ describe('movedLine and movedMessage (B-454-T01)', () => {
   it("a queue's moving-again line names its queue, in en and it", () => {
     const q1 = { key: 'idle:queue:1', kind: 'idle' as const, since };
     const q2 = { key: 'idle:queue:2', kind: 'idle' as const, since };
-    assert.equal(movedLine(q1, 'en', o), 'Queue 1 runs again (none since today 12:30).');
-    assert.equal(movedLine(q2, 'en', o), 'Queue 2 runs again (none since today 12:30).');
-    assert.equal(movedLine(q1, 'it', o), 'La coda 1 è di nuovo al lavoro (nessun job da oggi 12:30).');
+    assert.equal(movedLine(q1, 'en', o), 'Q-01 runs again (none since today 12:30).');
+    assert.equal(movedLine(q2, 'en', o), 'Q-02 runs again (none since today 12:30).');
+    assert.equal(movedLine(q1, 'it', o), 'Q-01 è di nuovo al lavoro (nessun job da oggi 12:30).');
     assert.equal(
       movedLine({ key: 'idle', kind: 'idle', since }, 'en', o),
       'An agent runs again (none since today 12:30).',
