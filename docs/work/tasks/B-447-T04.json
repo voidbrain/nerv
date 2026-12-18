@@ -32,8 +32,14 @@
     "ownerKind": "decision"
   },
   "category": "owner-check",
-  "prs": [],
+  "prs": [
+    {
+      "pr": 1927,
+      "note": "record"
+    }
+  ],
   "areas": [
     "security"
-  ]
+  ],
+  "ownerLink": "docs/decisions/standing-approval-limits.md"
 }
