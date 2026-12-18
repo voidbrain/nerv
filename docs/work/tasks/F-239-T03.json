@@ -1,0 +1,39 @@
+{
+  "version": 1,
+  "id": "F-239-T03",
+  "parent": "F-239",
+  "title": "Job PRs run only quick CI (format, lint, typecheck, affected tests); the full suite runs in the lander's train",
+  "goal": "Job PRs run only quick CI (format, lint, typecheck, affected tests); the full suite runs in the lander's train",
+  "status": "planned",
+  "acceptance": [
+    "Find how .github/workflows/ci.yml and tools/plan-verification.mjs tell a job PR (coding/* branch) from a train (merge_group) today: the plan job already selects affected checks on a pull request and runs the full suite on merge_group, so record what remains. ci.yml is not in .harness.json, so it is a project file; if a harness file must change, record it for the template instead of editing it here. A test or run shows a job PR runs the quick set and the train the full suite."
+  ],
+  "dependsOn": [
+    "F-239-T05"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "2 h agent",
+    "basis": "Estimated 2026-12-18 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-18",
+    "agentHours": 2
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "coding-agents"
+  ]
+}

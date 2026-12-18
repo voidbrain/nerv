@@ -1,0 +1,39 @@
+{
+  "version": 1,
+  "id": "F-239-T04",
+  "parent": "F-239",
+  "title": "Agent check: a day with 3 NERV jobs at once, then propose keeping 3 or going back to 2",
+  "goal": "Agent check: a day with 3 NERV jobs at once, then propose keeping 3 or going back to 2",
+  "status": "planned",
+  "acceptance": [
+    "After F-239-T02 and F-239-T03 are live, run a day with 3 NERV jobs at once and record the count of merge conflicts, PRs sent back and CI queue time (minutes from push to first check start) against the day before; propose keeping 3 or going back to 2 with the numbers."
+  ],
+  "dependsOn": [
+    "F-239-T02"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-18 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-18",
+    "agentHours": 1
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "coding-agents"
+  ]
+}
