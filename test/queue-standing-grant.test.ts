@@ -792,7 +792,10 @@ describe(
       assert.match(h.requests[0]!.request, /^Night: queues Q-01, Q-02 work until /);
       assert.equal(h.agents.length, 0, 'nothing starts before the owner approves');
       // Like a queue card, it turns on only by a tap in Telegram.
-      assert.throws(() => h.store.decide(nightCard(h)!.approvalId, 'approve', 'dashboard'), /only by a tap in Telegram/);
+      assert.throws(
+        () => h.store.decide(nightCard(h)!.approvalId, 'approve', 'dashboard'),
+        /only by a tap in Telegram/,
+      );
       const out = h.store.decide(nightCard(h)!.approvalId, 'approve', 'telegram') as { error?: string };
       assert.equal(out.error, undefined);
       const grants = h.store.db.prepare('SELECT queue, until, state FROM queue_standing ORDER BY queue').all();
