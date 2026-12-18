@@ -4,9 +4,10 @@
   "parent": "B-390",
   "title": "Narrow a job's Git reads: objects, refs, packed-refs, config and its own admin folder",
   "goal": "A job's code cannot read other jobs' admin folders or unadopted objects",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
-    "Review of the #1661 merge (2026-12-16): jobSandbox allowRead names the whole common .git folder (as main's parent did); a job can read other jobs' worktrees/job-*/ objects and index. Narrow it to objects, refs, packed-refs, config and the job's own admin folder, with a test that another job's admin folder is unreadable; check git.common against protectedPaths"
+    "Review of the #1661 merge (2026-12-16): jobSandbox allowRead names the whole common .git folder (as main's parent did); a job can read other jobs' worktrees/job-*/ objects and index. Narrow it to objects, refs, packed-refs, config and the job's own admin folder, with a test that another job's admin folder is unreadable; check git.common against protectedPaths",
+    "2026-12-18, implemented on branch queue/q2-b28 (Q-02 batch 28; PR to come): jobSandbox allowRead now names, of the common Git folder, only objects, refs, packed-refs, config and info (exclude rules, which git status reads; added to the list, not in the original wording) plus the job's own admin folder (jobGitReads in src/job-commands.ts); entries that are, hold or lie inside a protected path are dropped. Tests in test/job-commands.test.ts (B-390-T02): another job's admin folder, hooks and the common index are unreadable. The git-based tests could not run in the job's own sandbox (git init refused on the job's admin folder), so CI is their first run."
   ],
   "dependsOn": [],
   "resources": [
