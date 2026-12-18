@@ -803,6 +803,11 @@ export class Runtime implements StoreApi {
   notePeerOffers(baseId: string, tools: string[]) {
     this.offersHeard.set(baseId, { tools, at: Date.now() });
   }
+  /** F-121-T09: what each other base said it understands on the Kaji line, from its own heartbeat. */
+  private readonly featuresHeard = new Map<string, { features: string[]; at: number }>();
+  notePeerFeatures(baseId: string, features: string[]) {
+    this.featuresHeard.set(baseId, { features, at: Date.now() });
+  }
   private _pilotsController?: RuntimePilots;
   private get pilotsController(): RuntimePilots {
     if (!this._pilotsController) {
@@ -1166,6 +1171,7 @@ export class Runtime implements StoreApi {
       this._peersController = new RuntimePeers({
         nervous: this.nervous,
         offersHeard: this.offersHeard,
+        featuresHeard: this.featuresHeard,
         resumeListeners: this.resumeListeners,
         getSelfKey: () => this.selfKey,
         bases: () => this.bases(),

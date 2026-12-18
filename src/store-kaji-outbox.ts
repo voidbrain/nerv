@@ -1,6 +1,7 @@
 import { createHash, randomUUID } from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
 import type { Decision, Ledger } from './ledger.ts';
+import type { PeerApproval } from './peer-approval.ts';
 import { transaction } from './sqlite-transaction.ts';
 import type { Watch } from './watch.ts';
 import { WORKER_LEASE_MS, WORKER_RESULT_BYTES, type WorkerJobs } from './worker-jobs.ts';
@@ -78,6 +79,7 @@ export class StoreKajiOutbox {
     tool: string,
     args: Record<string, unknown>,
     pilot?: string,
+    approval?: PeerApproval,
   ): { id: string } {
     const id = randomUUID();
     const title =
@@ -87,6 +89,9 @@ export class StoreKajiOutbox {
       .prepare('INSERT INTO kaji_outbox VALUES(?,?,?,?,?,?,?,NULL,NULL)')
       .run(id, sortieId, base, tool, JSON.stringify(args), title.slice(0, 500), new Date().toISOString());
     if (pilot) this.host.db.prepare('INSERT INTO kaji_outbox_pilots VALUES(?,?)').run(id, pilot);
+    // F-121-T09: the owner's approval of this kaji.run, sent with it; base-local, never replicated to a standby.
+    if (approval)
+      this.host.db.prepare('INSERT INTO kaji_outbox_approvals VALUES(?,?)').run(id, JSON.stringify(approval));
     return { id };
   }
 
@@ -102,11 +107,12 @@ export class StoreKajiOutbox {
     args: Record<string, unknown>;
     request: string;
     pilot?: string;
+    approval?: PeerApproval;
   }[] {
     return (
       this.host.db
         .prepare(
-          `SELECT q.rowid AS sequence,q.id,q.sortie_id,q.base,q.tool,q.args,q.request,q.created,p.pilot,EXISTS(SELECT 1 FROM worker_outbox_attempts a WHERE a.id=q.id) AS attempted FROM kaji_outbox q LEFT JOIN kaji_outbox_pilots p ON p.id=q.id WHERE q.done IS NULL AND NOT EXISTS (SELECT 1 FROM worker_legacy_outbox h WHERE h.id=q.id AND h.state='pending') AND NOT EXISTS (SELECT 1 FROM worker_outbox_cancels c WHERE c.id=q.id) ORDER BY q.created LIMIT 10`,
+          `SELECT q.rowid AS sequence,q.id,q.sortie_id,q.base,q.tool,q.args,q.request,q.created,p.pilot,o.approval,EXISTS(SELECT 1 FROM worker_outbox_attempts a WHERE a.id=q.id) AS attempted FROM kaji_outbox q LEFT JOIN kaji_outbox_pilots p ON p.id=q.id LEFT JOIN kaji_outbox_approvals o ON o.id=q.id WHERE q.done IS NULL AND NOT EXISTS (SELECT 1 FROM worker_legacy_outbox h WHERE h.id=q.id AND h.state='pending') AND NOT EXISTS (SELECT 1 FROM worker_outbox_cancels c WHERE c.id=q.id) ORDER BY q.created LIMIT 10`,
         )
         .all() as {
         sequence: number;
@@ -118,6 +124,7 @@ export class StoreKajiOutbox {
         request: string;
         created: string;
         pilot: string | null;
+        approval: string | null;
         attempted: number;
       }[]
     ).map((r) => ({
@@ -131,6 +138,7 @@ export class StoreKajiOutbox {
       args: JSON.parse(r.args) as Record<string, unknown>,
       request: r.request,
       ...(r.pilot ? { pilot: r.pilot } : {}),
+      ...(r.approval ? { approval: JSON.parse(r.approval) as PeerApproval } : {}),
     }));
   }
 

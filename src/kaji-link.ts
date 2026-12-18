@@ -1,3 +1,4 @@
+import { PEER_APPROVAL_FEATURE, type PeerApproval } from './peer-approval.ts';
 import { WorkerLink, type WorkerAdapter } from './worker-link.ts';
 import { LinkLoadTracker, type BaseLinkMetrics } from './link-load.ts';
 import { sanitizeChannel, type ChannelState, type HeardChannel } from './channel-state.ts';
@@ -95,6 +96,18 @@ export function sanitizeOffers(value: unknown): string[] | undefined {
     return undefined;
   return [...new Set(value as string[])].filter((t) => t !== 'kaji.run');
 }
+/** F-121-T09: what this base understands on the line beyond the base protocol, said in every heartbeat. */
+export const KAJI_FEATURES: readonly string[] = [PEER_APPROVAL_FEATURE];
+/** A base's features as heard: short names only, at most 10; anything else is dropped. */
+export function sanitizeFeatures(value: unknown): string[] | undefined {
+  if (
+    !Array.isArray(value) ||
+    value.length > 10 ||
+    value.some((v) => typeof v !== 'string' || !/^[a-z0-9-]{1,40}$/.test(v))
+  )
+    return undefined;
+  return [...new Set(value as string[])];
+}
 /** What the main base asks another base's Casper about (F-036 phase 2): the action and its request, never a grant. */
 export interface VerdictAsk {
   request: string;
@@ -132,6 +145,8 @@ export interface RunItem {
   tool: string;
   args: Record<string, unknown>;
   pilot?: string;
+  /** F-121-T09: the owner's approval of the kaji.run that sent it (src/peer-approval.ts). */
+  approval?: PeerApproval;
 }
 /** The main base's answer to a dispatched request: the reply Misato gave there (its sortie and cards live there). */
 export interface DispatchedReply {
@@ -260,6 +275,8 @@ export class KajiLink {
     onChat?: (from: string, message: string, conversation?: string) => Promise<DispatchedReply>;
     offers?: () => string[];
     onOffers?: (baseId: string, offers: string[]) => void;
+    /** F-121-T09: what a base said it understands on the line (KAJI_FEATURES), first-hand from its heartbeat. */
+    onFeatures?: (baseId: string, features: string[]) => void;
     pilots?: () => PilotOffer[];
     onPilots?: (baseId: string, pilots: PilotOffer[]) => void;
     operator?: () => SignedOperatorEntry | undefined;
@@ -336,6 +353,7 @@ export class KajiLink {
     this.onChat = options.onChat;
     this.offers = options.offers;
     this.onOffers = options.onOffers;
+    this.onFeatures = options.onFeatures;
     this.pilotOffers = options.pilots;
     this.onPilots = options.onPilots;
     this.ownOperator = options.operator;
@@ -375,6 +393,7 @@ export class KajiLink {
   private readonly onVerdict: ((from: string, ask: VerdictAsk) => Promise<PeerVerdict | null>) | undefined;
   private readonly offers: (() => string[]) | undefined;
   private readonly onOffers: ((baseId: string, offers: string[]) => void) | undefined;
+  private readonly onFeatures: ((baseId: string, features: string[]) => void) | undefined;
   private readonly pilotOffers: (() => PilotOffer[]) | undefined;
   private readonly onPilots: ((baseId: string, pilots: PilotOffer[]) => void) | undefined;
   private readonly ownOperator: (() => SignedOperatorEntry | undefined) | undefined;
@@ -473,6 +492,11 @@ export class KajiLink {
     if (value === undefined) return;
     const o = sanitizeOffers(value);
     if (o) this.onOffers?.(from, o);
+  }
+  /** F-121-T09: features are first-hand too; an older base sends none. */
+  private heardFeatures(from: string, value: unknown) {
+    const f = sanitizeFeatures(value);
+    if (f) this.onFeatures?.(from, f);
   }
   /** Pilots offered by a base in its heartbeat (F-045-T01): first-hand only, validated against PilotOffer schema. */
   private heardPilots(from: string, value: unknown) {
@@ -657,6 +681,7 @@ export class KajiLink {
           seen?: Record<string, string>;
           health?: unknown;
           offers?: unknown;
+          features?: unknown;
           pilots?: unknown;
           channel?: unknown;
           operator?: unknown;
@@ -666,6 +691,7 @@ export class KajiLink {
         await this.port.seen({ ...sanitizeSeen(hb.seen, bases), [from]: now, [this.baseId]: now });
         this.heard(from, hb.health);
         this.heardOffers(from, hb.offers);
+        this.heardFeatures(from, hb.features);
         this.heardPilots(from, hb.pilots);
         this.heardChannel(from, hb.channel);
         this.heardOperator(from, hb.operator, bases);
@@ -682,6 +708,7 @@ export class KajiLink {
           head: head(await this.port.records()),
           seen: await this.port.lastSeen(),
           reachable,
+          features: KAJI_FEATURES,
           ...(settings ? { settings } : {}),
           ...(health ? { health } : {}),
           ...(offers ? { offers } : {}),
@@ -1465,6 +1492,7 @@ export class KajiLink {
         const r = (await this.call(peer, 'POST', '/kaji/heartbeat', {
           seen: await this.port.lastSeen(),
           reachable: ownReach,
+          features: KAJI_FEATURES,
           ...(settingsHead ? { settings: settingsHead } : {}),
           ...(health ? { health } : {}),
           ...(offers ? { offers } : {}),
@@ -1476,6 +1504,7 @@ export class KajiLink {
           seen?: Record<string, string>;
           health?: unknown;
           offers?: unknown;
+          features?: unknown;
           pilots?: unknown;
           channel?: unknown;
           operator?: unknown;
@@ -1487,6 +1516,7 @@ export class KajiLink {
         heardMain ||= peer.baseId === main;
         this.heard(peer.baseId, r.health);
         this.heardOffers(peer.baseId, r.offers);
+        this.heardFeatures(peer.baseId, r.features);
         this.heardPilots(peer.baseId, r.pilots);
         this.heardChannel(peer.baseId, r.channel);
         this.heardOperator(peer.baseId, r.operator, bases);
