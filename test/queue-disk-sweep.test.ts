@@ -11,7 +11,7 @@ import { QueueSupervisor } from '../src/queue-supervisor.ts';
 
 const T1 = 'alpha:F-001-T01';
 
-function world(language: 'en' | 'it' = 'en') {
+function world(language: 'en' | 'it' = 'en', quiet?: (now: Date) => boolean) {
   const db = new DatabaseSync(':memory:');
   const q = new QueueStore(db);
   let clock = new Date('2030-01-08T10:00:00Z');
@@ -39,6 +39,7 @@ function world(language: 'en' | 'it' = 'en') {
     freeGB: () => freeGB,
     sweep: async (repo) => void swept.push(repo),
     now: () => clock,
+    ...(quiet ? { quiet } : {}),
   });
   return {
     q,
@@ -96,6 +97,37 @@ describe('B-440-T01 the sweep after a batch and the free-disk guard', () => {
     w.setFree(5);
     await w.supervisor.tick();
     assert.equal(w.notes.length, 2, 'a new spell says it again');
+  });
+
+  it('holds the low-disk notice during quiet hours and says it after them if the disk is still low', async () => {
+    // Review of #1932: the notice was sent at night, unlike the stuck card; the pause itself still happens at once.
+    const quietHours = (now: Date) => now.getUTCHours() >= 23 || now.getUTCHours() < 8;
+    const w = world('en', quietHours);
+    w.q.freeze(1, [T1], new Date('2030-01-08T09:00:00Z'));
+    w.at('2030-01-09T02:00:00Z');
+    w.setFree(12);
+    await w.supervisor.tick();
+    assert.deepEqual(w.supervisor.status()[0]!.causes, ['disk'], 'the queue pauses at once');
+    assert.deepEqual(w.acts, []);
+    assert.deepEqual(w.swept, ['alpha', 'beta'], 'and sweeps at once');
+    assert.deepEqual(w.notes, [], 'no notice in quiet hours');
+    w.at('2030-01-09T08:05:00Z');
+    w.setFree(11);
+    await w.supervisor.tick();
+    assert.equal(w.notes.length, 1, 'said at the first pass after quiet hours');
+    assert.match(w.notes[0]!, /11\.0 GB free/);
+    await w.supervisor.tick();
+    assert.equal(w.notes.length, 1, 'once per spell');
+
+    const v = world('en', quietHours);
+    v.at('2030-01-09T02:00:00Z');
+    v.setFree(12);
+    await v.supervisor.tick();
+    v.setFree(30);
+    await v.supervisor.tick();
+    v.at('2030-01-09T08:05:00Z');
+    await v.supervisor.tick();
+    assert.deepEqual(v.notes, [], 'a spell that ended during quiet hours is not said');
   });
 
   it('says the pause in Italian when NERV speaks Italian', async () => {
