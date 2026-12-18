@@ -29,7 +29,7 @@ export interface QueueIdleStatus {
 
 export interface QueueHealth {
   queue: number;
-  /** working: a job runs or the queue need not work; waiting: starts nothing, under 10 minutes; idle: 10 or more. */
+  /** working: a job runs or the queue need not work; waiting: starts nothing (or NERV holds it), under 10 minutes; idle: 10 or more. */
   state: 'working' | 'waiting' | 'idle';
   batch: number | null;
   /** The supervisor's wait reason, in NERV's language; null while it works. */
@@ -94,8 +94,20 @@ export function queueHealth(
 ): QueueHealth[] {
   return statuses.map((s) => {
     const from = since.get(s.queue);
-    if (from === undefined)
+    if (from === undefined) {
+      // B-441-T08: "working" only while a job runs or the queue need not work; NERV's own hold starts nothing, so it waits.
+      if (!s.job && s.control === null && s.batch !== null && s.held && !s.heldStuck)
+        return {
+          queue: s.queue,
+          state: 'waiting',
+          batch: s.batch,
+          wait: s.wait ?? s.held,
+          causes: ['prerequisite'],
+          since: null,
+          action: ACTIONS[language].prerequisite,
+        };
       return { queue: s.queue, state: 'working', batch: s.batch, wait: null, causes: [], since: null, action: null };
+    }
     const causes: QueueCause[] = s.causes.length ? [...s.causes] : ['other'];
     return {
       queue: s.queue,

@@ -74,7 +74,10 @@ describe('B-441-T04 nervHold', () => {
       node('bricks:F-9-T01', { ...merged, prs: [{ number: 12, state: 'merged', ci: null }] }),
     ];
     const hold = nervHold(['nerv:F-1-T01', 'nerv:F-1-T02'], nodes);
-    assert.deepEqual(hold, ['nerv:F-1-T00 to be verified (merged in #7)', 'bricks:F-9-T01 to be verified (merged in #12)']);
+    assert.deepEqual(hold, [
+      'nerv:F-1-T00 to be verified (merged in #7)',
+      'bricks:F-9-T01 to be verified (merged in #12)',
+    ]);
   });
 
   it('resumes by itself once the cause clears', () => {

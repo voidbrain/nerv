@@ -21,6 +21,9 @@ function heldOn(id: string, byId: ReadonlyMap<string, WorkGraphNode>, queued: Re
   const d = n?.dependsOn.find((p) => byId.get(p)?.state !== 'done');
   if (!n || !d || queued.has(d)) return null;
   const p = byId.get(d);
+  // B-441-T08: merged is not verified; an implemented prerequisite is waiting for its verification, which no step run does.
+  const merged = p?.status === 'implemented' ? p.prs.find((pr) => pr.state === 'merged') : undefined;
+  if (merged) return `${d} to be verified (merged in #${merged.number})`;
   if (!p || p.repo !== n.repo) return d;
   const failing = p.prs.find((pr) => pr.state === 'open' && /fail/i.test(pr.ci ?? ''));
   if (failing) return `${d} #${failing.number}`;
