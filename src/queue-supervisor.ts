@@ -20,7 +20,7 @@ import {
   type QueueState,
   type RunFailure,
 } from './queue-health.ts';
-import { heldText, nervHold } from './queue-hold.ts';
+import { heldText, nervHold, QUEUE_HOLD_STUCK_MS } from './queue-hold.ts';
 import { queueHealth, trackIdle, type QueueCause, type QueueHealth } from './queue-idle.ts';
 import {
   queueLetter,
@@ -105,6 +105,8 @@ export interface QueueStatus {
   control: QueueControl | null;
   /** B-441-T04: NERV's own pause while every open step waits on other work (src/queue-hold.ts), or null. */
   held: string | null;
+  /** B-441-T04, review of #1907: NERV's hold has lasted past QUEUE_HOLD_STUCK_MS: the queue is stuck. */
+  heldStuck?: boolean;
   batch: number | null;
   grant: GrantState | null;
   job: { step: string; jobId: string; runner: string } | null;
@@ -154,6 +156,8 @@ const WORDS = {
     resets: (at: string) => `waits for the provider's reset at ${at}`,
     selfResume: (at: string) => `the job's own session resumes on its own at ${at}`,
     stuck: (letter: string, step: string, why: string) => `Queue ${letter} is stuck on ${step}: ${why}`,
+    held: (letter: string, on: string) =>
+      `Queue ${letter} is paused by NERV: every open step waits on ${on}. It resumes by itself once that clears.`,
     log: 'Last lines of the log:',
     paused: 'paused: Resume takes its next ready step',
     pausing: 'pauses after this step',
@@ -213,6 +217,8 @@ const WORDS = {
     resets: (at: string) => `aspetta il ripristino del fornitore alle ${at}`,
     selfResume: (at: string) => `la sessione del job riparte da sola alle ${at}`,
     stuck: (letter: string, step: string, why: string) => `La coda ${letter} è bloccata su ${step}: ${why}`,
+    held: (letter: string, on: string) =>
+      `La coda ${letter} è in pausa da NERV: ogni passo aperto aspetta ${on}. Riprende da sola quando si sblocca.`,
     log: 'Ultime righe del log:',
     paused: 'in pausa: Riprendi avvia il prossimo passo pronto',
     pausing: 'va in pausa dopo questo passo',
@@ -251,6 +257,10 @@ export class QueueSupervisor {
   private statuses: QueueStatus[] = [];
   /** B-441-T01: since when each queue that should work has started nothing. */
   private idleSince = new Map<number, string>();
+  /** B-441-T04, review of #1907: each held queue's spell: since when, and whether its notice went out. */
+  private holds = new Map<number, { since: string; said: boolean }>();
+  /** What each queue held in this pass waits on. */
+  private heldOn = new Map<number, string[]>();
   private ticking?: Promise<void>;
   private again = false;
   /** A settings save since the last pass: a refused card may be proposed again. */
@@ -356,6 +366,7 @@ export class QueueSupervisor {
     let nodes: readonly WorkGraphNode[] | null | undefined;
     const graph = async () => (nodes === undefined ? (nodes = await this.deps.nodes().catch(() => null)) : nodes);
     await this.sayStuck(now, settings, graph);
+    this.heldOn.clear();
     const queues = new Set([...this.store.batches().keys(), ...Array.from({ length: count }, (_, i) => i + 1)]);
     const out: QueueStatus[] = [];
     const healths = new Map<QueueStatus, Health>();
@@ -411,16 +422,44 @@ export class QueueSupervisor {
       }
       await this.queuePass(queue, b, g, { now, settings, resaved, resumed: resumed.has(queue), graph, st, health });
     }
-    for (const [st, h] of healths)
+    this.trackHolds(out, now);
+    for (const [st, h] of healths) {
       st.state = queueState({
-        paused: st.control !== null || st.held !== null,
+        paused: st.control !== null || (st.held !== null && !st.heldStuck),
         stuck: h.stuck,
         running: st.job !== null,
         waits: h.until ? { until: h.until } : st.waiting.length ? { on: st.waiting.map((w) => w.on) } : null,
         openSteps: 0,
       }).state;
+      if (st.heldStuck && st.control === null) st.state = 'stuck';
+    }
     this.statuses = out;
     this.idleSince = trackIdle(this.idleSince, out, count, now);
+    // A hold past its limit is idle since the hold began, so health names it at once.
+    for (const st of out) if (st.heldStuck) this.idleSince.set(st.queue, this.holds.get(st.queue)!.since);
+  }
+
+  /**
+   * B-441-T04, review of #1907: a held queue's notice goes out once per hold spell, held while NERV is quiet and said
+   * at the first pass after if the queue is still held; a hold that lasts past QUEUE_HOLD_STUCK_MS is stuck, so the
+   * queue's health reports it idle with its cause. A queue no longer held ends its spell.
+   */
+  private trackHolds(out: QueueStatus[], now: Date): void {
+    for (const st of out) {
+      const on = this.heldOn.get(st.queue);
+      if (!st.held || !on) {
+        this.holds.delete(st.queue);
+        continue;
+      }
+      const hold = this.holds.get(st.queue) ?? { since: now.toISOString(), said: false };
+      this.holds.set(st.queue, hold);
+      st.causes = ['prerequisite'];
+      st.heldStuck = now.getTime() - Date.parse(hold.since) >= QUEUE_HOLD_STUCK_MS;
+      if (!hold.said && this.deps.notify && !this.deps.quiet?.(now)) {
+        hold.said = true;
+        this.deps.notify(this.words.held(queueLetter(st.queue), on.join(', ')));
+      }
+    }
   }
 
   /** B-441-T01: each queue's health after the last pass: idle after 10 minutes on with a batch and no job. */
@@ -904,6 +943,7 @@ export class QueueSupervisor {
         : nervHold(candidates, nodes, new Set([...batches.values()].flat()));
     if (held) {
       st.held = st.wait = heldText(held, this.deps.language());
+      this.heldOn.set(queue, held);
       return;
     }
     const w = this.words;

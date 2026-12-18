@@ -19,6 +19,8 @@ export interface QueueIdleStatus {
   control: string | null;
   /** B-441-T04: NERV's own pause (src/queue-hold.ts), or null. */
   held?: string | null;
+  /** B-441-T04, review of #1907: the hold lasted past QUEUE_HOLD_STUCK_MS (src/queue-hold.ts): it counts as idle again. */
+  heldStuck?: boolean;
   batch: number | null;
   job: unknown;
   wait: string | null;
@@ -64,9 +66,9 @@ const ACTIONS: Record<DateLanguage, Record<QueueCause, string>> = {
   },
 };
 
-/** Whether the queue should be working: on, not held by NERV, within the count, a batch to run, no job. */
+/** Whether the queue should be working: on, not held by NERV (or held past its limit), within the count, a batch to run, no job. */
 export const shouldWork = (s: QueueIdleStatus, count: number): boolean =>
-  s.control === null && !s.held && s.queue <= count && s.batch !== null && !s.job;
+  s.control === null && (!s.held || !!s.heldStuck) && s.queue <= count && s.batch !== null && !s.job;
 
 /**
  * Keeps, per queue, since when it should work and starts nothing: a queue that works again, or need not, drops out.

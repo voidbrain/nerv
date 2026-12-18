@@ -8,6 +8,12 @@
 import { isOwnersStep, type WorkGraphNode } from './live-index.ts';
 import type { DateLanguage } from './dates.ts';
 
+/**
+ * Review of #1907: how long NERV's hold lasts before the queue is stuck. Queues have no time-based stuck threshold of
+ * their own (stuck is a failed job or a freeze with nothing to run; idle is 10 minutes, QUEUE_IDLE_AFTER_MS), so 2 h.
+ */
+export const QUEUE_HOLD_STUCK_MS = 2 * 60 * 60_000;
+
 /** What one step waits on, when it is outside this repository's agent work; null otherwise. */
 function heldOn(id: string, byId: ReadonlyMap<string, WorkGraphNode>, queued: ReadonlySet<string>): string | null {
   const n = byId.get(id);
