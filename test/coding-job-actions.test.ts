@@ -52,14 +52,19 @@ function setup() {
     assert.equal(proposed.outcome, 'approval', `${tool} waits for the owner's card`);
     return store.decide(proposed.approvalId!, 'approve', 'owner');
   };
-  return { store, sortie, runs, gates, gh, card };
+  // B-436-T02: a job reaches its agent after its git calls, asynchronous child processes.
+  const started = async (n: number) => {
+    for (const end = Date.now() + 10_000; runs.length < n && Date.now() < end;)
+      await new Promise((r) => setTimeout(r, 20));
+  };
+  return { store, sortie, runs, gates, gh, card, started };
 }
 
 describe('F-090-T12 job actions are approval cards', () => {
   it('stop cancels a running job, behind the owner card', async () => {
-    const { store, sortie, runs, card } = setup();
+    const { store, sortie, runs, card, started } = setup();
     const { jobId } = store.codingJobs!.start({ repoId: 'sample', agent: 'claude', prompt: 'first' }, sortie);
-    await new Promise((r) => setTimeout(r, 30));
+    await started(1);
     assert.equal(runs.length, 1);
     await card('coding.stop_job', { jobId }).result;
     const done = await store.codingJobs!.settled(jobId);
@@ -68,9 +73,9 @@ describe('F-090-T12 job actions are approval cards', () => {
   });
 
   it('ask for changes runs again in the same worktree and branch with the owner prompt', async () => {
-    const { store, sortie, runs, gates, card } = setup();
+    const { store, sortie, runs, gates, card, started } = setup();
     const { jobId } = store.codingJobs!.start({ repoId: 'sample', agent: 'claude', prompt: 'first' }, sortie);
-    await new Promise((r) => setTimeout(r, 30));
+    await started(1);
     gates.shift()!();
     await store.codingJobs!.settled(jobId);
     const follow = (await card('coding.followup_job', { jobId, prompt: 'rename the helper' }).result) as {
@@ -78,7 +83,7 @@ describe('F-090-T12 job actions are approval cards', () => {
       jobId: string;
     };
     assert.equal(follow.jobId, jobId);
-    await new Promise((r) => setTimeout(r, 30));
+    await started(2);
     assert.equal(runs.length, 2);
     assert.equal(runs[1]!.worktree, runs[0]!.worktree, 'the same worktree, so the same branch');
     assert.equal(runs[1]!.prompt, 'rename the helper');
@@ -88,9 +93,9 @@ describe('F-090-T12 job actions are approval cards', () => {
   });
 
   it('approve approves the job PR with gh and never merges', async () => {
-    const { store, sortie, gates, gh, card } = setup();
+    const { store, sortie, gates, gh, card, started } = setup();
     const { jobId } = store.codingJobs!.start({ repoId: 'sample', agent: 'claude', prompt: 'first' }, sortie);
-    await new Promise((r) => setTimeout(r, 30));
+    await started(1);
     gates.shift()!();
     await store.codingJobs!.settled(jobId);
     await card('coding.approve_pr', { jobId }).result;
