@@ -104,9 +104,9 @@ export class TelegramApi {
     else if (response.ok && value.ok) this.auth?.succeeded('telegram');
     // Never echo the URL: it contains the token.
     if (!response.ok || !value.ok)
-      throw withoutToken(
-        new Error(`Telegram ${method} failed: ${value.description ?? 'HTTP ' + response.status}`),
-        token,
+      throw Object.assign(
+        withoutToken(new Error(`Telegram ${method} failed: ${value.description ?? 'HTTP ' + response.status}`), token),
+        { status: response.status },
       );
     return value.result as T;
   }
@@ -1073,8 +1073,13 @@ export class TelegramChannel {
               // B-450: a coding job's notice by its outcome, in HTML; ⏰ is for reminders only.
               if (item.kind === 'coding_job' && item.notice) {
                 const text = codingNoticeText(item.notice);
-                // B-450 review: HTML Telegram refuses (a 400) goes again as plain text; a second failure is the send's.
-                await this.out(text, undefined, codingNoticeHtml(item.notice)).catch(() => this.out(text));
+                // B-450 review: HTML Telegram refuses to parse (a 400) goes again as plain text. Any other failure (a
+                // timeout, the network, a 5xx) may have been delivered: it is the send's, retried as before.
+                await this.out(text, undefined, codingNoticeHtml(item.notice)).catch((e: unknown) => {
+                  if ((e as { status?: number }).status === 400 && /parse|entit/i.test(String((e as Error).message)))
+                    return this.out(text);
+                  throw e;
+                });
               } else await this.out(plainKind(item.kind) ? item.message : `⏰ ${item.message}`);
             } catch (e) {
               await this.recordDelivery(item.id, 'failed', e instanceof Error ? e.message : 'send failed');
