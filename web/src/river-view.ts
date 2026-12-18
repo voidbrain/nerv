@@ -192,7 +192,7 @@ function storedFlag(key: string): boolean {
               />
             </form>
           </bx-toolbar-group>
-          <!-- The mock's one row: Find a step, Zoom, Stack all, Now (bx-river's own row is hidden), + Queue. -->
+          <!-- The mock's one row: Find a step, Zoom, Stack all, Now (bx-river's own row is left out), + Queue. -->
           <bx-toolbar-group>
             <span class="rv-field rv-zoom"
               ><span aria-hidden="true">{{ t().rvZoom }}:</span>

@@ -291,26 +291,29 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           );
           // Bricks 0.23.0 (F-033-T08, F-033-T11): the future zone's days, nights and owner marks left the river (they
           // move to the calendar beside it, F-181-T13); the zoom is a select named in the page's words, Day first.
+          // B-352-T02: bx-river's own Zoom and Now row is left out (its `tools` input); the River's toolbar holds them.
           assert.equal(await evaluate(`${river}.querySelectorAll('.bx-rv-day, .bx-rv-night, .bx-rv-mark').length`), 0);
+          assert.equal(await evaluate(`${river}.querySelectorAll('.bx-rv-tools, .bx-rv-nowbtn').length`), 0);
+          const zoom = `document.querySelector('[data-testid="rv-zoom"] select')`;
+          const nowButton = `document.querySelector('[data-testid="rv-now"]')`;
           assert.deepEqual(
             await evaluate(
-              `(() => { const s = ${river}.querySelector('.bx-rv-zoom select'); return [s.getAttribute('aria-label'), s.selectedOptions[0].textContent.trim()]; })()`,
+              `(() => { const s = ${zoom}; return [s.getAttribute('aria-label'), s.selectedOptions[0].textContent.trim()]; })()`,
             ),
             [words.zoom, words.day],
           );
           // F-181-T18 (owner 2026-12-11): one time zoom list, Day to All.
           assert.deepEqual(
             await evaluate(
-              `[...${river}.querySelector('.bx-rv-zoom select').options].map((o) => o.textContent.trim())`,
+              `[...${zoom}.options].map((o) => o.textContent.trim())`,
             ),
             words.zooms,
           );
           // F-181-T18: after a scroll away from the now line, the Now button brings it back into view.
           const area = `${river}.querySelector('bx-river .bx-rv-scroll')`;
           await evaluate(`${area}.scrollTop = ${area}.scrollHeight`);
-          await until(`!!${river}.querySelector('.bx-rv-nowbtn')`, 5000);
-          assert.match(await evaluate(`${river}.querySelector('.bx-rv-nowbtn').textContent.trim()`), words.toNow);
-          await evaluate(`${river}.querySelector('.bx-rv-nowbtn').click()`);
+          assert.match(await evaluate(`${nowButton}.textContent.trim()`), words.toNow);
+          await evaluate(`${nowButton}.click()`);
           await until(
             `(() => { const a = ${area}.getBoundingClientRect(), n = ${river}.querySelector('.bx-rv-now').getBoundingClientRect(); return n.top >= a.top && n.bottom <= a.bottom; })()`,
             5000,
