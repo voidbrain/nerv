@@ -84,13 +84,17 @@ export function waitsOnPrerequisite(n: WorkGraphNode, byId: ReadonlyMap<string, 
 }
 
 /**
- * B-445-T01: what a skipped step's skip depends on, as one string: its record's fields in the graph, its linked PRs and
- * the state of each prerequisite. A queue keeps it when it first sees the skip; a different one later means something
- * changed for the step (its task file, a PR merged, a prerequisite landed), so the skip no longer holds.
+ * B-445-T01: what a skipped step's skip depends on, as one string: its record's fields in the graph (an owner's answer
+ * shows as its status, readiness or block changing), its linked PRs and the state of each prerequisite. Kept when the
+ * skip is made; a different one later means something changed for the step (its task file, a PR merged, a prerequisite
+ * landed), so the skip no longer holds. Never its claim: the skipping job's own claim ending is no change.
  */
 export function skipMark(n: WorkGraphNode, byId: ReadonlyMap<string, WorkGraphNode>): string {
   return JSON.stringify([
     n.status,
+    n.agentReady,
+    n.block,
+    n.remainingHours,
     n.title,
     n.category,
     n.ownerKind,

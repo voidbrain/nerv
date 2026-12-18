@@ -1,7 +1,6 @@
 // F-185-T14 the join: a queue's batch closed through the CLI (steps, sweep, report), then the CLI asks the running
 // service for the next batch, planned from work_graph against the other queues' open steps; F-185-T16: a skipped step
-// goes first into the next batch, with where it came from, once something changed for it since its skip (B-445-T01).
-// Invented steps only.
+// goes first into the next batch, with where it came from. Invented steps only.
 import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
@@ -139,14 +138,12 @@ describe('F-185-T14 the join: the next batch is frozen by the service once the b
         '## Landed\nInvented PR 11.\n## Failed\nNone.\n## Waiting on the owner\nNone.\n## Next batch\nFrozen.\n',
       );
       const out = await ok('queue', '1', 'report', '--file', report);
-      // B-445-T01 (changed from F-185-T16's carry once): nothing changed for the skipped T08 since its skip, so it stays
-      // out; the queue's skip of it holds.
-      assert.match(out, /Queue 1, batch 2: 3 steps/);
+      assert.match(out, /Queue 1, batch 2: 4 steps/);
       const shown = JSON.parse(await ok('queue', '1', '--json')) as { batch: number; steps: { step: string }[] };
       assert.equal(shown.batch, 2);
       assert.deepEqual(
         shown.steps.map((s) => s.step),
-        [T(5), T(6), T(7)],
+        [T(8), T(5), T(6), T(7)],
       );
       // Idempotent: the batch is open, so next freezes nothing more.
       assert.match(await ok('queue', '1', 'next'), /batch 2 is open: nothing to freeze/);
@@ -168,7 +165,7 @@ describe('F-185-T14 the join: the next batch is frozen by the service once the b
       assert.equal(one.closing?.sweep, 'open');
       assert.match(one.previous?.report ?? '', /Invented PR 11/);
       assert.equal(served.batches.find((b) => b.queue === 2)!.previous, null);
-      assert.deepEqual(one.carried, []);
+      assert.deepEqual(one.carried, [{ step: T(8), from: 1, reason: 'invented reason' }]);
     } finally {
       await new Promise<void>((done) => {
         api.close(() => done());
@@ -254,17 +251,10 @@ describe('F-185-T14 the join: the next batch is frozen by the service once the b
       const q = store.queues();
       q.freeze(1, ['alpha:IMPL', 'alpha:OPEN']);
       q.progress(1, 'alpha:IMPL', { state: 'skipped', note: 'invented' });
-      // B-445-T01: OPEN's skip is marked when it is made; its record changed before the next freeze.
-      q.progress(1, 'alpha:OPEN', { state: 'skipped', note: 'invented' }, undefined, [
-        step('IMPL', 0),
-        step('OPEN', 1),
-      ] as never);
+      q.progress(1, 'alpha:OPEN', { state: 'skipped', note: 'invented' });
       q.sweep(1, 'skipped', 'invented');
       q.report(1, 'Landed, Failed, Waiting on the owner, Next batch: invented.');
-      const nodes = [
-        step('IMPL', 0, { status: 'implemented', remainingHours: 0 }),
-        step('OPEN', 1, { title: 'changed' }),
-      ];
+      const nodes = [step('IMPL', 0, { status: 'implemented', remainingHours: 0 }), step('OPEN', 1)];
       const r = q.next(1, nodes as never);
       assert.deepEqual(
         r.batch!.steps.map((s) => s.step),
@@ -276,11 +266,9 @@ describe('F-185-T14 the join: the next batch is frozen by the service once the b
     }
   });
 
-  // B-445-T01: carried only once something changed for it since the skip (here its title, before the batch closed).
   it('carries a skipped step once: skipped twice, it stays out and the note says why', () => {
     const store = new Store(':memory:');
-    const before = GRAPH.nodes.map((n) => ({ ...n, kind: 'step' })) as never;
-    const nodes = GRAPH.nodes.map((n) => ({ ...n, kind: 'step', title: `${n.title}, changed` })) as never;
+    const nodes = GRAPH.nodes.map((n) => ({ ...n, kind: 'step' })) as never;
     const close = (q: ReturnType<Store['queues']>) => {
       q.sweep(1, 'skipped', 'invented');
       q.report(1, 'Landed, Failed, Waiting on the owner, Next batch: invented.');
@@ -288,7 +276,7 @@ describe('F-185-T14 the join: the next batch is frozen by the service once the b
     try {
       const q = store.queues();
       q.freeze(1, [T(6)]);
-      q.progress(1, T(6), { state: 'skipped', note: 'first reason' }, undefined, before);
+      q.progress(1, T(6), { state: 'skipped', note: 'first reason' });
       close(q);
       assert.equal(q.next(1, nodes).batch!.steps[0]!.step, T(6));
       for (const s of q.current(1)!.steps)

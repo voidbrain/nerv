@@ -65,11 +65,11 @@ function node(id: string, placement: number, extra: Partial<WorkGraphNode> = {})
 }
 
 /** Queue 1's batch 31 (the 2026-12-17 shape): three steps skipped for reasons in their records, one done in PR #7. */
-function batch31(opts: { db?: DatabaseSync; noMark?: boolean } = {}) {
+function batch31(opts: { db?: DatabaseSync; noMark?: boolean; edit?: (n: WorkGraphNode[]) => WorkGraphNode[] } = {}) {
   const q = new QueueStore(opts.db ?? new DatabaseSync(':memory:'));
   let clock = new Date('2030-01-08T10:00:00Z');
   const tick = () => (clock = new Date(clock.getTime() + 60_000));
-  const nodes = [
+  const base = [
     node(PRE, 1, { status: 'implemented', remainingHours: 0, agentReady: false }),
     node(T3, 2),
     node(T4, 3),
@@ -77,6 +77,7 @@ function batch31(opts: { db?: DatabaseSync; noMark?: boolean } = {}) {
     node(T6, 5),
     node(T7, 6),
   ];
+  const nodes = opts.edit ? opts.edit(base) : base;
   q.freeze(1, [T3, T4, T5, T6], clock);
   // Review of #1951: the skip is marked when it is made, from the graph as it is then.
   const seen = opts.noMark ? undefined : nodes;
@@ -141,8 +142,9 @@ describe('B-445-T01 a skipped step stays out until something changes for it', ()
   });
 
   it('a linked PR that merges frees the step', () => {
-    const { nodes, next } = batch31();
-    const open = swap(nodes, T4, { prs: [{ number: 9, state: 'open', ci: null }] });
+    const { nodes: open, next } = batch31({
+      edit: (n) => swap(n, T4, { prs: [{ number: 9, state: 'open', ci: null }] }),
+    });
     next(open);
     assert.equal(next(open).frozen, false);
     assert.deepEqual(frozen(next(swap(open, T4, { prs: [{ number: 9, state: 'merged', ci: null }] }))), [T4]);
