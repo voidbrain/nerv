@@ -20,7 +20,9 @@ const WORDS = {
   en: {
     landing: 'Landing',
     train: 'Train #101',
-    failed: 'checks failed',
+    // The train head says its failed check, then the chip's word: 🧱 Bricks 0.36.0 words the landing head and the
+    // chips from one `checks` map; trainChecks ('checks {state}') words the past rows only.
+    failed: 'browser (it) failed',
     checksOf: 'checks 4 of 6',
     chipWaiting: 'waiting',
     chipFailed: 'failed',
@@ -32,7 +34,7 @@ const WORDS = {
   it: {
     landing: 'Atterraggio',
     train: 'Treno #101',
-    failed: 'controlli falliti',
+    failed: 'browser (it) falliti',
     checksOf: 'controlli 4 di 6',
     chipWaiting: 'in attesa',
     chipFailed: 'falliti',
@@ -176,13 +178,13 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           assert.ok(landing.includes(` · ${w.checksOf}`), landing);
           assert.ok(landing.includes(` · ${w.chipWaiting}`), landing);
           assert.ok(landing.includes(` · ${w.chipFailed}`), landing);
-          assert.deepEqual(
-            await evaluate(
-              `[...document.querySelectorAll(${JSON.stringify(zone + ' .bx-rv-pr-state')})].map((i) => i.getAttribute('name') + (i.querySelector('svg') ? '' : ' (no icon)')).sort()`,
-            ),
-            ['circle', 'clock', 'error', 'error'],
-            'each PR chip starts with its state icon',
+          // bx-icon's name is an input, not an attribute: each chip's first child is its icon, one shape per state.
+          const chips = await evaluate(
+            `[...document.querySelectorAll(${JSON.stringify(zone + ' li.bx-rv-pr')})].map((li) => [li.dataset.state, li.firstElementChild?.matches('.bx-rv-pr-state') ? (li.firstElementChild.querySelector('svg')?.innerHTML ?? 'no icon') : 'no icon first'])`,
           );
+          assert.deepEqual(chips.map(([state]) => state).sort(), ['failed', 'failed', 'running', 'waiting']);
+          assert.ok(!chips.some(([, icon]) => icon.startsWith('no icon')), 'each PR chip starts with its state icon');
+          assert.equal(new Set(chips.map(([, icon]) => icon)).size, 3, 'each state its own icon');
           assert.ok((await evaluate(text('[data-testid="wg-river"] [data-zone="past"]'))).includes(w.landed));
           // F-181-T18: the past is grouped by train, each day line starting with a calendar icon before its day in words.
           assert.deepEqual(
