@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "B-456",
+  "kind": "bug",
+  "title": "printer.start on Tabgha says 'the device is not printer <serial>' for the right printer, and Misato says the job is queued",
+  "priority": "P1",
+  "opened": "2026-12-18",
+  "reviewed": "2026-12-18"
+}
