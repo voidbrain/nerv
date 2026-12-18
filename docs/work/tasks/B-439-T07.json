@@ -33,5 +33,12 @@
   "prs": [],
   "areas": [
     "coding-agents"
+  ],
+  "relates": [
+    {
+      "step": "B-439-T01",
+      "kind": "distinct",
+      "why": "B-439-T01 fixes the header's reading of a stale window; this step fixes the other consumers (forecast, allowance) that still read the same windows as current."
+    }
   ]
 }

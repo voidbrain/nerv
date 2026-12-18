@@ -44,5 +44,12 @@
   ],
   "areas": [
     "coding-agents"
+  ],
+  "relates": [
+    {
+      "step": "B-439-T07",
+      "kind": "distinct",
+      "why": "B-439-T07 covers the forecast and allowance consumers; this step is the header and usageView only."
+    }
   ]
 }
