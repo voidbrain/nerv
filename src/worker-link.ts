@@ -646,7 +646,11 @@ export class WorkerLink {
     const unique = [...new Set(offers as string[])];
     this.peerOffers.set(remote, unique);
     this.settings.onOffers?.(remote, unique);
-    await this.settings.registry.seen({ [remote]: new Date().toISOString() });
+    // B-444-T03: the hello and the ping are answered without waiting for the store to record presence. That write
+    // (a nervous-process call) took 0.6-2.6 s on loaded Windows runners, past the ping budget and near the 5 s hello
+    // budget, so a slow store ended or blocked healthy sessions. The arriving frame is the liveness event; the budgets
+    // still end a session whose peer stops answering. A failed write is retried by the next ping (`seen` keeps the newest).
+    void this.settings.registry.seen({ [remote]: new Date().toISOString() }).catch(() => {});
   }
   accept(peer: Peer) {
     const old = this.peers.get(peer.remote);

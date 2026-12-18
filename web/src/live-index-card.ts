@@ -1,3 +1,4 @@
+import { queueName } from '../../src/queue-runs.ts';
 import { NgTemplateOutlet } from '@angular/common';
 import {
   BxCombobox,
@@ -1162,7 +1163,7 @@ export class LiveIndexCard implements OnInit {
     const queues = [...new Set(this.stepQueue().values())].sort((a, b) => a - b);
     return [
       { value: '', label: t.wgAll },
-      ...queues.map((q) => ({ value: String(q), label: t.rvQueue.replace('{n}', String(q)) })),
+      ...queues.map((q) => ({ value: String(q), label: t.rvQueue.replace('{n}', queueName(q)) })),
       { value: 'none', label: t.wgQueueNone },
       { value: 'parked', label: t.rvParked },
       { value: 'unranked', label: t.wgQueueUnranked },

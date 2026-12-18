@@ -20,9 +20,10 @@ import {
   type QueueState,
   type RunFailure,
 } from './queue-health.ts';
+import { heldText, nervHold, QUEUE_HOLD_STUCK_MS } from './queue-hold.ts';
 import { queueHealth, trackIdle, type QueueCause, type QueueHealth } from './queue-idle.ts';
 import {
-  queueLetter,
+  queueName,
   runnerAgent,
   runRows,
   stepRunner,
@@ -111,6 +112,10 @@ export interface QueueStatus {
   state: QueueState;
   /** F-164-T93: the owner's Pause or Stop, or null while it runs. */
   control: QueueControl | null;
+  /** B-441-T04: NERV's own pause while every open step waits on other work (src/queue-hold.ts), or null. */
+  held: string | null;
+  /** B-441-T04, review of #1907: NERV's hold has lasted past QUEUE_HOLD_STUCK_MS: the queue is stuck. */
+  heldStuck?: boolean;
   batch: number | null;
   grant: GrantState | null;
   job: { step: string; jobId: string; runner: string } | null;
@@ -148,20 +153,24 @@ const WORDS = {
     noAdapter: (step: string, runner: string) => `${step}: ${runner} has no headless job adapter`,
     notRepo: (step: string, repo: string) => `${step}: ${repo} is not in codingRepos`,
     waitsOn: (step: string, on: string, queue: string) => `${step} waits on ${on} (${queue})`,
-    queue: (letter: string) => `queue ${letter}`,
+    queue: (letter: string) => letter,
     parked: 'parked',
+    verification: 'awaiting verification',
+    verificationSkip: (on: string) => `waits on ${on}, awaiting verification`,
     prs: (w: PrWait) =>
       w.open === null
         ? `the open PRs of ${w.repo} cannot be counted`
         : `${w.repo} has ${w.open} open PRs (limit ${w.limit})`,
     tried: 'job ended, step still open: waits for you',
     unreported: (letter: string, step: string) =>
-      `Queue ${letter}: the job on ${step} ended without reporting its step: it is still open. Mark it done or skipped, or start it again.`,
+      `${letter}: the job on ${step} ended without reporting its step: it is still open. Mark it done or skipped, or start it again.`,
     failed: (why: string) => `start failed: ${why}`,
     tooLarge: "the card would be over 8 KB: shorten the owner's notes on its steps",
     resets: (at: string) => `waits for the provider's reset at ${at}`,
     selfResume: (at: string) => `the job's own session resumes on its own at ${at}`,
-    stuck: (letter: string, step: string, why: string) => `Queue ${letter} is stuck on ${step}: ${why}`,
+    stuck: (letter: string, step: string, why: string) => `${letter} is stuck on ${step}: ${why}`,
+    held: (letter: string, on: string) =>
+      `${letter} is paused by NERV: every open step waits on ${on}. It resumes by itself once that clears.`,
     log: 'Last lines of the log:',
     paused: 'paused: Resume takes its next ready step',
     pausing: 'pauses after this step',
@@ -173,7 +182,7 @@ const WORDS = {
     stepsDone: "the queue grant's steps are done",
     aboveCount: 'the queue is above the queue count',
     stuckHead: (letter: string) =>
-      `Queue ${letter} cannot start anything: no step can run now, so no batch was frozen. Why, and what would unstick it:`,
+      `${letter} cannot start anything: no step can run now, so no batch was frozen. Why, and what would unstick it:`,
     and: 'and',
     waitsOnPrerequisite: (steps: string, on: string, many: boolean) =>
       many
@@ -181,14 +190,16 @@ const WORDS = {
         : `${steps} waits on ${on}: it can start once that step is done or merged.`,
     heldByQueue: (steps: string, letter: string, many: boolean) =>
       many
-        ? `${steps} are in queue ${letter}'s batch: they are free once queue ${letter} is done with them or stops.`
-        : `${steps} is in queue ${letter}'s batch: it is free once queue ${letter} is done with it or stops.`,
+        ? `${steps} are in ${letter}'s batch: they are free once ${letter} is done with them or stops.`
+        : `${steps} is in ${letter}'s batch: it is free once ${letter} is done with it or stops.`,
     inPr: (step: string, pr: number) => `${step} is already in PR #${pr}: merging or closing that PR moves it on.`,
     night: (step: string) => `${step} is drafted for a night queue: confirm or clear the night's drafts.`,
     release: (step: string, on: string) =>
       `${step} waits for a release with ${on}: it can start once that release is published.`,
     skippedTwice: (step: string, note: string) =>
       `${step} was skipped twice${note ? ` (${note})` : ''}: fix that, then name it on the queue's run.`,
+    skippedOnce: (step: string, note: string) =>
+      `${step} was skipped${note ? ` (${note})` : ''} and nothing changed for it since: it can start again once its status, readiness, block or hours, a prerequisite or its PR changes, when you name it on the queue's run (once), or when you freeze it by hand.`,
     noneReady:
       'No step in the work graph is ready for an agent: marking one ready, or finishing what the steps wait on, gives the queue work.',
     disk: (gb: string) => `waits for disk space: ${gb} GB free, under ${DISK_MIN_FREE_GB} GB`,
@@ -212,20 +223,24 @@ const WORDS = {
     noAdapter: (step: string, runner: string) => `${step}: ${runner} non ha un adattatore per job headless`,
     notRepo: (step: string, repo: string) => `${step}: ${repo} non è in codingRepos`,
     waitsOn: (step: string, on: string, queue: string) => `${step} aspetta ${on} (${queue})`,
-    queue: (letter: string) => `coda ${letter}`,
+    queue: (letter: string) => letter,
     parked: 'parcheggiato',
+    verification: 'in attesa di verifica',
+    verificationSkip: (on: string) => `aspetta ${on}, in attesa di verifica`,
     prs: (w: PrWait) =>
       w.open === null
         ? `le PR aperte di ${w.repo} non si contano`
         : `${w.repo} ha ${w.open} PR aperte (limite ${w.limit})`,
     tried: 'job finito, passo ancora aperto: aspetta te',
     unreported: (letter: string, step: string) =>
-      `Coda ${letter}: il job su ${step} è finito senza riportare il suo passo: è ancora aperto. Segnalo fatto o saltato, oppure riavvialo.`,
+      `${letter}: il job su ${step} è finito senza riportare il suo passo: è ancora aperto. Segnalo fatto o saltato, oppure riavvialo.`,
     failed: (why: string) => `avvio fallito: ${why}`,
     tooLarge: 'la carta supererebbe 8 KB: accorcia le note del proprietario sui suoi passi',
     resets: (at: string) => `aspetta il ripristino del fornitore alle ${at}`,
     selfResume: (at: string) => `la sessione del job riparte da sola alle ${at}`,
-    stuck: (letter: string, step: string, why: string) => `La coda ${letter} è bloccata su ${step}: ${why}`,
+    stuck: (letter: string, step: string, why: string) => `${letter} è bloccata su ${step}: ${why}`,
+    held: (letter: string, on: string) =>
+      `${letter} è in pausa da NERV: ogni passo aperto aspetta ${on}. Riprende da sola quando si sblocca.`,
     log: 'Ultime righe del log:',
     paused: 'in pausa: Riprendi avvia il prossimo passo pronto',
     pausing: 'va in pausa dopo questo passo',
@@ -237,7 +252,7 @@ const WORDS = {
     stepsDone: 'i passi del permesso della coda sono finiti',
     aboveCount: 'la coda è oltre il numero di code',
     stuckHead: (letter: string) =>
-      `La coda ${letter} non può avviare nulla: nessun passo può partire ora, quindi nessun lotto è stato congelato. Perché, e cosa la sbloccherebbe:`,
+      `${letter} non può avviare nulla: nessun passo può partire ora, quindi nessun lotto è stato congelato. Perché, e cosa la sbloccherebbe:`,
     and: 'e',
     waitsOnPrerequisite: (steps: string, on: string, many: boolean) =>
       many
@@ -245,14 +260,16 @@ const WORDS = {
         : `${steps} aspetta ${on}: può partire quando quel passo è finito o unito.`,
     heldByQueue: (steps: string, letter: string, many: boolean) =>
       many
-        ? `${steps} sono nel lotto della coda ${letter}: si liberano quando la coda ${letter} li ha finiti o si ferma.`
-        : `${steps} è nel lotto della coda ${letter}: si libera quando la coda ${letter} lo ha finito o si ferma.`,
+        ? `${steps} sono nel lotto di ${letter}: si liberano quando ${letter} li ha finiti o si ferma.`
+        : `${steps} è nel lotto di ${letter}: si libera quando ${letter} lo ha finito o si ferma.`,
     inPr: (step: string, pr: number) => `${step} è già nella PR #${pr}: unire o chiudere quella PR lo sblocca.`,
     night: (step: string) => `${step} è in bozza per una coda notturna: conferma o svuota le bozze della notte.`,
     release: (step: string, on: string) =>
       `${step} aspetta un rilascio con ${on}: può partire quando quel rilascio è pubblicato.`,
     skippedTwice: (step: string, note: string) =>
       `${step} è stato saltato due volte${note ? ` (${note})` : ''}: risolvi il motivo, poi indicalo nella corsa della coda.`,
+    skippedOnce: (step: string, note: string) =>
+      `${step} è stato saltato${note ? ` (${note})` : ''} e da allora non è cambiato nulla: può ripartire quando cambiano il suo stato, la prontezza, il blocco o le ore, un prerequisito o la sua PR, quando lo indichi nella corsa della coda (una volta), o quando lo congeli a mano.`,
     noneReady:
       'Nessun passo del grafo di lavoro è pronto per un agente: segnarne uno pronto, o finire ciò che i passi aspettano, dà lavoro alla coda.',
     disk: (gb: string) => `aspetta spazio su disco: ${gb} GB liberi, sotto i ${DISK_MIN_FREE_GB} GB`,
@@ -267,6 +284,10 @@ export class QueueSupervisor {
   private statuses: QueueStatus[] = [];
   /** B-441-T01: since when each queue that should work has started nothing. */
   private idleSince = new Map<number, string>();
+  /** B-441-T04, review of #1907: each held queue's spell: since when, and whether its notice went out. */
+  private holds = new Map<number, { since: string; said: boolean }>();
+  /** What each queue held in this pass waits on. */
+  private heldOn = new Map<number, string[]>();
   private ticking?: Promise<void>;
   private again = false;
   /** A settings save since the last pass: a refused card may be proposed again. */
@@ -382,6 +403,7 @@ export class QueueSupervisor {
     let nodes: readonly WorkGraphNode[] | null | undefined;
     const graph = async () => (nodes === undefined ? (nodes = await this.deps.nodes().catch(() => null)) : nodes);
     await this.sayStuck(now, settings, graph);
+    this.heldOn.clear();
     this.nightlySweep(now);
     const lowGB = this.checkDisk(now);
     const queues = new Set([...this.store.batches().keys(), ...Array.from({ length: count }, (_, i) => i + 1)]);
@@ -392,6 +414,7 @@ export class QueueSupervisor {
         queue,
         state: 'idle',
         control: this.store.control(queue),
+        held: null,
         batch: null,
         grant: null,
         job: null,
@@ -408,7 +431,7 @@ export class QueueSupervisor {
       if (st.control === 'stopped' && running && !running.stopped)
         await this.deps
           .stopJob?.(queue)
-          .catch(() => console.error(`Queue ${queue} stop failed; the next pass retries.`));
+          .catch(() => console.error(`${queueName(queue)} stop failed; the next pass retries.`));
       const b = this.store.current(queue);
       if (!b) {
         st.wait = this.words.noBatch;
@@ -449,16 +472,44 @@ export class QueueSupervisor {
       }
       await this.queuePass(queue, b, g, { now, settings, resaved, resumed: resumed.has(queue), graph, st, health });
     }
-    for (const [st, h] of healths)
+    this.trackHolds(out, now);
+    for (const [st, h] of healths) {
       st.state = queueState({
-        paused: st.control !== null,
+        paused: st.control !== null || (st.held !== null && !st.heldStuck),
         stuck: h.stuck,
         running: st.job !== null,
         waits: h.until ? { until: h.until } : st.waiting.length ? { on: st.waiting.map((w) => w.on) } : null,
         openSteps: 0,
       }).state;
+      if (st.heldStuck && st.control === null) st.state = 'stuck';
+    }
     this.statuses = out;
     this.idleSince = trackIdle(this.idleSince, out, count, now);
+    // A hold past its limit is idle since the hold began, so health names it at once.
+    for (const st of out) if (st.heldStuck) this.idleSince.set(st.queue, this.holds.get(st.queue)!.since);
+  }
+
+  /**
+   * B-441-T04, review of #1907: a held queue's notice goes out once per hold spell, held while NERV is quiet and said
+   * at the first pass after if the queue is still held; a hold that lasts past QUEUE_HOLD_STUCK_MS is stuck, so the
+   * queue's health reports it idle with its cause. A queue no longer held ends its spell.
+   */
+  private trackHolds(out: QueueStatus[], now: Date): void {
+    for (const st of out) {
+      const on = this.heldOn.get(st.queue);
+      if (!st.held || !on) {
+        this.holds.delete(st.queue);
+        continue;
+      }
+      const hold = this.holds.get(st.queue) ?? { since: now.toISOString(), said: false };
+      this.holds.set(st.queue, hold);
+      st.causes = ['prerequisite'];
+      st.heldStuck = now.getTime() - Date.parse(hold.since) >= QUEUE_HOLD_STUCK_MS;
+      if (!hold.said && this.deps.notify && !this.deps.quiet?.(now)) {
+        hold.said = true;
+        this.deps.notify(this.words.held(queueName(st.queue), on.join(', ')));
+      }
+    }
   }
 
   /**
@@ -621,13 +672,14 @@ export class QueueSupervisor {
       if (r.kind === 'prerequisite')
         group(`on:${r.on}`, r.step, (s) => w.waitsOnPrerequisite(list(s), r.on, s.length > 1));
       else if (r.kind === 'queue')
-        group(`queue:${r.queue}`, r.step, (s) => w.heldByQueue(list(s), queueLetter(r.queue), s.length > 1));
+        group(`queue:${r.queue}`, r.step, (s) => w.heldByQueue(list(s), queueName(r.queue), s.length > 1));
       else if (r.kind === 'pr') lines.push(() => w.inPr(r.step, r.pr));
       else if (r.kind === 'night') lines.push(() => w.night(r.step));
       else if (r.kind === 'release') lines.push(() => w.release(r.step, r.on));
-      else if (r.kind === 'skipped') lines.push(() => w.skippedTwice(r.step, r.note));
+      else if (r.kind === 'skipped')
+        lines.push(() => (r.once ? w.skippedOnce(r.step, r.note) : w.skippedTwice(r.step, r.note)));
       else lines.push(() => w.noneReady);
-    return [w.stuckHead(queueLetter(queue)), ...lines.map((l) => `- ${l()}`)].join('\n');
+    return [w.stuckHead(queueName(queue)), ...lines.map((l) => `- ${l()}`)].join('\n');
   }
 
   /**
@@ -904,7 +956,7 @@ export class QueueSupervisor {
       // the queue waits for that reset, then leaves the step to the resumed session.
       // B-437-T01: a job that ended with its step still open reported nothing: one message, marked on the job row.
       if (last?.state === 'ended' && this.store.grants.markNotified(last.jobId, ctx.now))
-        this.deps.notify?.(this.words.unreported(queueLetter(queue), s.step));
+        this.deps.notify?.(this.words.unreported(queueName(queue), s.step));
       // A row from before the cause column says a stop only in its reason (`cancelled: …`).
       if (last?.state !== 'failed' || (last.cause ?? last.reason?.split(':')[0]) === 'cancelled') continue;
       if (last.cause === 'session-resume') {
@@ -932,7 +984,7 @@ export class QueueSupervisor {
       if (this.store.grants.markNotified(last.jobId, ctx.now)) {
         const w = this.words;
         this.deps.notify?.(
-          w.stuck(queueLetter(queue), s.step, st.wait) + (action.logTail ? `\n${w.log}\n${action.logTail}` : ''),
+          w.stuck(queueName(queue), s.step, st.wait) + (action.logTail ? `\n${w.log}\n${action.logTail}` : ''),
         );
       }
       this.store.grants.stuck(queue, b.batch, st.wait, ctx.now);
@@ -944,6 +996,8 @@ export class QueueSupervisor {
       st.causes = ['index'];
       return void (st.wait = this.words.index);
     }
+    // B-445-T01: each open batch step's mark as the graph is now (each pass that reads it), for its skip to be marked from.
+    this.store.seeOpen(nodes);
     const repos = this.deps.repos();
     const waits: string[] = [];
     const candidates: string[] = [];
@@ -994,11 +1048,41 @@ export class QueueSupervisor {
       } else st.wait = this.words.failed(reply.reason);
       return;
     }
+    // B-449-T01: the open steps that wait on a prerequisite awaiting verification, in no batch.
+    const unverified = new Map(next.waiting.filter((q) => q.queue === 'verification').map((q) => [q.step, q.on]));
+    const allUnverified = open.every((s) => unverified.has(s.step));
+    // B-441-T04: every open step waits on other work: NERV holds the queue, read again each pass until it clears; not
+    // when every one awaits verification (B-449-T01 below ends the batch instead, for the next to freeze).
+    const held =
+      waits.length || allUnverified || open.some((s) => tried.has(s.step))
+        ? null
+        : nervHold(candidates, nodes, new Set([...batches.values()].flat()));
+    if (held) {
+      st.held = st.wait = heldText(held, this.deps.language());
+      this.heldOn.set(queue, held);
+      return;
+    }
     const w = this.words;
     const causes = new Set<QueueCause>(waits.length ? ['other'] : []);
     for (const q of next.waiting) {
-      waits.push(w.waitsOn(q.step, q.on, q.queue === 'parked' ? w.parked : w.queue(queueLetter(q.queue))));
+      const label =
+        q.queue === 'parked' ? w.parked : q.queue === 'verification' ? w.verification : w.queue(queueName(q.queue));
+      waits.push(w.waitsOn(q.step, q.on, label));
       causes.add('prerequisite');
+    }
+    // B-449-T01: every open step waits on a prerequisite awaiting verification: nothing in the batch can run until it is
+    // verified, so its steps are skipped with that reason and the batch ends, for the next one to freeze.
+    if (allUnverified) {
+      for (const s of open)
+        this.store.progress(
+          queue,
+          s.step,
+          { state: 'skipped', note: w.verificationSkip(unverified.get(s.step)!) },
+          ctx.now,
+          nodes,
+        );
+      this.store.grants.end(queue, b.batch, w.done(b.batch));
+      st.grant = 'ended';
     }
     if (next.prWait) {
       waits.push(w.prs(next.prWait));

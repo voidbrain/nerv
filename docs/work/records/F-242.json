@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "F-242",
+  "kind": "feature",
+  "title": "Closed records stay in place: adopt the Harness change, closed filter in the live index",
+  "priority": "P2",
+  "opened": "2026-12-18",
+  "reviewed": "2026-12-18"
+}

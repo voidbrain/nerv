@@ -1,11 +1,12 @@
 /**
  * F-191-T01 (owner 2026-12-09: "an alert 'no agent running / available, ... xx not executed / since'"): what stalls
- * unseen, the pure parts. Four stalls: ready agent steps with no agent running (said after 10 min, B-441-T02), green PRs
- * with no lander (30 min), a queue set for a time, or the night queue, that did not start (15 min), and an overdue
+ * unseen, the pure parts. Four stalls: ready agent steps with no agent running (said after 1 h, B-454-T04), green PRs
+ * with no lander (30 min), a queue set for a time, or the night queue, that did not start (1 h), and an overdue
  * procedure (at once). Each names what waits and since when; the ledger (src/stall-watch.ts) says each once and drops
  * it when it no longer holds. Jobs a queue or a lane starts are NERV coding jobs: one running is an agent running.
  * Plain TypeScript.
  */
+import { queueName } from './queue-runs.ts';
 import { localClock } from './brief.ts';
 import type { CodingJobSummary } from './coding-job-output.ts';
 import { formatDate, nearWhen, type DateLanguage } from './dates.ts';
@@ -73,10 +74,12 @@ const MIN = 60_000;
 const HOUR = 60 * MIN;
 /** How long each stall lasts before it is said. */
 export const STALL_AFTER_MS: Record<StallKind, number> = {
-  // B-441-T02 (owner 2026-12-17: "stuck when supposed to work is inacceptable"): minutes, not 2 h; quiet hours hold it.
-  idle: 10 * MIN,
+  // B-441-T02 (owner 2026-12-17: "stuck when supposed to work is inacceptable"): not 2 h; quiet hours hold it.
+  // B-454-T04 (owner 2026-12-18: "15 minutes is too strict ... i would go 1h"): 1 h, not 10 or 15 min. Queue health
+  // (src/queue-idle.ts) still shows idle after 10 min: only the notice waits.
+  idle: 60 * MIN,
   'no-lander': 30 * MIN,
-  queue: 15 * MIN,
+  queue: 60 * MIN,
   overdue: 0,
 };
 /** A queue agent that said it started this long ago and never ended is not taken as running. */
@@ -219,8 +222,8 @@ export function stallLine(
         const [wait, action] = stall.what;
         const q = stall.key.slice('idle:queue:'.length);
         return it
-          ? `La coda ${q} non avvia nulla da ${when}: ${wait || 'motivo sconosciuto'}. NERV ${action}.`
-          : `Queue ${q} starts nothing since ${when}: ${wait || 'no reason known'}. NERV ${action}.`;
+          ? `${queueName(Number(q))} non avvia nulla da ${when}: ${wait || 'motivo sconosciuto'}. NERV ${action}.`
+          : `${queueName(Number(q))} starts nothing since ${when}: ${wait || 'no reason known'}. NERV ${action}.`;
       }
       return it
         ? `Nessun agente al lavoro da ${when}: ${n} ${n === 1 ? 'passo pronto aspetta' : 'passi pronti aspettano'} (${what}).`
@@ -246,23 +249,31 @@ export interface StallsView {
 /** B-441-T02: the stalls a moving-again notice is sent for, once said and then cleared. */
 export const MOVES_AGAIN: ReadonlySet<StallKind> = new Set(['idle', 'queue']);
 
-/** B-441-T02: a said idle or queue stall that cleared, in a line. */
+/** B-441-T02: a said idle or queue stall that cleared, in a line; B-454-T01: a queue's names the queue (B-448: as Q-NN, like stallLine). */
 export function movedLine(
-  stall: Pick<Stall, 'kind' | 'night'> & { since: string },
+  stall: Pick<Stall, 'key' | 'kind' | 'night'> & { since: string },
   language: DateLanguage,
   { now, timeZone }: { now: Date; timeZone: string },
 ): string {
   const it = language === 'it';
   const when = nearWhen(Date.parse(stall.since), now.getTime(), language, { timeZone });
+  if (stall.key.startsWith('idle:queue:')) {
+    const q = stall.key.slice('idle:queue:'.length);
+    return it
+      ? `${queueName(Number(q))} è di nuovo al lavoro (nessun job da ${when}).`
+      : `${queueName(Number(q))} runs again (none since ${when}).`;
+  }
   if (stall.kind === 'idle')
     return it ? `Un agente è di nuovo al lavoro (nessuno da ${when}).` : `An agent runs again (none since ${when}).`;
   if (stall.night) return it ? `La coda notturna di ${when} è partita.` : `The night queue of ${when} started.`;
   return it ? `La coda prevista per ${when} è partita.` : `The queue set for ${when} started.`;
 }
 
-/** B-441-T02: the stalls that cleared in one check, in one message. */
+/** B-441-T02: the stalls that cleared in one check, in one message; B-454-T01: never the same line twice. */
 export function movedMessage(lines: readonly string[], language: DateLanguage): string {
-  return [language === 'it' ? 'Di nuovo in moto:' : 'Moving again:', ...lines.map((l) => `• ${l}`)].join('\n');
+  return [language === 'it' ? 'Di nuovo in moto:' : 'Moving again:', ...[...new Set(lines)].map((l) => `• ${l}`)].join(
+    '\n',
+  );
 }
 
 /** Every stall said in one check, in one message: one push. */

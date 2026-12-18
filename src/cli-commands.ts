@@ -1,3 +1,4 @@
+import { parseQueueArg, queueName } from './queue-runs.ts';
 import { batchPrWait, queueBatchText, REPORT_HEADINGS } from './queue-store.ts';
 import { batchBrief } from './batch-brief.ts';
 import { readSweepEvidence, sweepProposal, sweepProposalText } from './queue-sweep.ts';
@@ -310,8 +311,8 @@ export async function tryRunCliCommand(
     const template = rest.includes('--template');
     if (template) rest.splice(rest.indexOf('--template'), 1);
     const [n, sub, ...steps] = rest;
-    if (!n || !/^\d+$/.test(n)) throw new Error(usage);
-    const queue = Number(n);
+    if (!n) throw new Error(usage);
+    const queue = parseQueueArg(n);
     // F-185-T05: the report's headings, to fill in and pass back with --file.
     if (sub === 'report' && template && !steps.length && file === null) {
       console.log(REPORT_HEADINGS.map((h) => `## ${h}\n`).join('\n'));
@@ -336,7 +337,7 @@ export async function tryRunCliCommand(
       // F-185-T13: the sweep's proposal from evidence (gh); the agent turns it into the records-only PR.
       if (sub === 'sweep' && !steps.length && pr === null && note === null && file === null) {
         const b = q.current(queue);
-        if (!b) throw new Error(`queue ${queue} has no batch.`);
+        if (!b) throw new Error(`${queueName(queue)} has no batch.`);
         const items = sweepProposal(b, readSweepEvidence(b));
         console.log(json ? JSON.stringify(items, null, 2) : sweepProposalText(queue, b.batch, items));
         return true;
@@ -344,7 +345,7 @@ export async function tryRunCliCommand(
       // F-185-T09: the batch's opening instructions step, read before its first step.
       if (sub === 'brief' && !steps.length && pr === null && note === null && file === null && runner === null) {
         const b = q.current(queue);
-        if (!b) throw new Error(`queue ${queue} has no batch.`);
+        if (!b) throw new Error(`${queueName(queue)} has no batch.`);
         console.log(json ? JSON.stringify({ brief: batchBrief(b) }, null, 2) : batchBrief(b));
         return true;
       }
@@ -399,11 +400,11 @@ export async function tryRunCliCommand(
     const n = flag('queue');
     const step = flag('step');
     const known = new Set(['--queue', '--step', '--home', n, step, flag('home')]);
-    if (!n || !/^[1-8]$/.test(n) || args.some((a) => !known.has(a))) throw new Error(usage);
+    if (!n || args.some((a) => !known.has(a))) throw new Error(usage);
     const at = flag('home') === null ? home : resolve(flag('home')!);
     if (!at) throw new Error(usage);
     await serveQueueMcp(process.stdin, process.stdout, {
-      queue: Number(n),
+      queue: parseQueueArg(n),
       ...(step ? { step } : {}),
       check: async () => {
         assertNoPromotionInProgress(at);

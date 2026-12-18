@@ -233,3 +233,19 @@ test('F-164-T63: with no queue yet, the generated one takes the next ten ready s
   assert.equal(g.steps.length, BATCH_SIZE);
   assert.deepEqual(g.notes[0], { step: 'alpha:S00', kind: 'taken', why: 'next' });
 });
+
+// B-449-T01: on 2026-12-18 all three queues sat idle with the cause 'other': F-017-T22 waited on bricks:B-021-T01,
+// B-441-T06 on B-441-T01 and F-185-T35 on F-185-T34, each prerequisite implemented but not verified and in no batch,
+// and nextInQueue passed over the step without a word.
+test('B-449-T01: a step waiting on a prerequisite implemented but not verified, in no batch, is listed as waiting', () => {
+  const nodes = [
+    node('T34', { placement: 1, status: 'implemented', remainingHours: 0 }),
+    node('T35', { placement: 2, dependsOn: ['alpha:T34'] }),
+  ];
+  const next = nextInQueue(1, nodes, { batches: new Map([[1, ['alpha:T35']]]), running: new Map() });
+  assert.deepEqual(next, {
+    step: null,
+    waiting: [{ step: 'alpha:T35', on: 'alpha:T34', queue: 'verification' }],
+    done: false,
+  });
+});

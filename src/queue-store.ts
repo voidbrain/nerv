@@ -15,12 +15,13 @@ import {
   stepAgentHours,
   freezeBatch,
   namedSteps,
+  skipMark,
   OPEN_PR_LIMIT,
   prWait,
   type OpenPrCount,
   type PrWait,
 } from './queues.ts';
-import { RUNNERS, type Runner } from './queue-runs.ts';
+import { RUNNERS, type Runner, queueName } from './queue-runs.ts';
 import { nightAfter, packNights, parseNightQueue, type NightPlan, type NightQueue } from './night-queue.ts';
 import { measuredSpeed, stepHours } from './forecast.ts';
 import { QueueGrants } from './queue-grants.ts';
@@ -115,7 +116,8 @@ export interface QueueNext {
 /**
  * B-435-T04: why a step that could be work is not frozen: it waits on a prerequisite still open (`on`), is held by
  * another queue's batch, is done in a batch whose PR is still open, is drafted for a night, waits on a release of `on`,
- * or was skipped twice; `none` when no step in the graph is ready for an agent at all.
+ * or was skipped twice, or (B-445-T01, `once`) skipped with nothing changed for it since; `none` when no step in the
+ * graph is ready for an agent at all.
  */
 export type StuckReason =
   | { kind: 'prerequisite'; step: string; on: string }
@@ -123,7 +125,7 @@ export type StuckReason =
   | { kind: 'pr'; step: string; pr: number }
   | { kind: 'night'; step: string }
   | { kind: 'release'; step: string; on: string }
-  | { kind: 'skipped'; step: string; note: string }
+  | { kind: 'skipped'; step: string; note: string; once?: true }
   | { kind: 'none' };
 
 /** B-435-T04: a stuck queue's reasons, kept until a batch is frozen; `said` is when its card went out. */
@@ -210,7 +212,11 @@ export class QueueStore {
         // B-435-T04: a queue whose last freeze found nothing to run, with why; `said` once its card went out.
         'CREATE TABLE IF NOT EXISTS queue_stuck(queue INTEGER PRIMARY KEY, reasons TEXT NOT NULL, causes TEXT NOT NULL, ' +
         'since TEXT NOT NULL, ' +
-        'said TEXT)',
+        'said TEXT);' +
+        // B-445-T01: what a step's latest skip depended on when it was made (skipMark), and how many skips in a row had
+        // that same mark; and the mark of each open batch step as the supervisor last read the graph.
+        'CREATE TABLE IF NOT EXISTS queue_skip_marks(step TEXT PRIMARY KEY, mark TEXT NOT NULL, skips INTEGER NOT NULL);' +
+        'CREATE TABLE IF NOT EXISTS queue_seen_marks(step TEXT PRIMARY KEY, mark TEXT NOT NULL)',
     );
     this.grants = new QueueGrants(db);
   }
@@ -322,13 +328,14 @@ export class QueueStore {
    * already drafted for a night.
    */
   addDraft(queue: number, step: string): string[] {
-    if (!this.night(queue)) throw new Error(`queue ${queue} is not a night queue.`);
+    if (!this.night(queue)) throw new Error(`${queueName(queue)} is not a night queue.`);
     if (typeof step !== 'string' || !STEP.test(step))
       throw new Error(`${step} is not a step reference (repository:ID).`);
-    for (const [q, open] of this.openSteps()) if (open.has(step)) throw new Error(`${step} is already in queue ${q}.`);
+    for (const [q, open] of this.openSteps())
+      if (open.has(step)) throw new Error(`${step} is already in ${queueName(q)}.`);
     const other = this.db.prepare('SELECT queue FROM queue_drafts WHERE step = ?').get(step) as
       { queue: number } | undefined;
-    if (other) throw new Error(`${step} is already drafted for night queue ${other.queue}.`);
+    if (other) throw new Error(`${step} is already drafted for night ${queueName(other.queue)}.`);
     this.db
       .prepare(
         'INSERT INTO queue_drafts(queue, step, position) ' +
@@ -340,7 +347,7 @@ export class QueueStore {
 
   /** F-170-T15: Remove: the step leaves the night queue's drafts. */
   removeDraft(queue: number, step: string): string[] {
-    if (!this.night(queue)) throw new Error(`queue ${queue} is not a night queue.`);
+    if (!this.night(queue)) throw new Error(`${queueName(queue)} is not a night queue.`);
     this.db.prepare('DELETE FROM queue_drafts WHERE queue = ? AND step = ?').run(queue, step);
     return this.drafts(queue);
   }
@@ -365,16 +372,16 @@ export class QueueStore {
    */
   confirmNight(queue: number, nodes: readonly WorkGraphNode[], now = new Date()): QueueBatch {
     const n = this.night(queue);
-    if (!n) throw new Error(`queue ${queue} is not a night queue.`);
+    if (!n) throw new Error(`${queueName(queue)} is not a night queue.`);
     const drafts = this.drafts(queue);
-    if (!drafts.length) throw new Error(`night queue ${queue} has no drafts to confirm.`);
+    if (!drafts.length) throw new Error(`night ${queueName(queue)} has no drafts to confirm.`);
     const node = new Map(nodes.map((x) => [x.id, x]));
     // An open agent step only: one the live index no longer has open, or the owner's, stays a draft and never runs.
     const runnable = drafts.filter((id) => {
       const x = node.get(id);
       return !!x && x.state !== 'done' && !isOwnersStep(x);
     });
-    if (!runnable.length) throw new Error(`night queue ${queue} has no open agent step among its drafts.`);
+    if (!runnable.length) throw new Error(`night ${queueName(queue)} has no open agent step among its drafts.`);
     const first = nightAfter(n, now.getTime());
     const placed = packNights(
       runnable.map((id) => ({ id, hours: stepHours(node.get(id)!) })),
@@ -403,7 +410,7 @@ export class QueueStore {
   /** The latest batch, once every step is done or skipped; `what` names the sweep or the report in the refusal. */
   private settled(queue: number, what: string): QueueBatch {
     const b = this.current(queue);
-    if (!b) throw new Error(`queue ${queue} has no batch.`);
+    if (!b) throw new Error(`${queueName(queue)} has no batch.`);
     const open = b.steps.filter((s) => s.state === 'open').length;
     if (open) throw new Error(`the ${what} comes after the batch's steps: ${open} are open.`);
     return b;
@@ -539,7 +546,7 @@ export class QueueStore {
       if (/[\u0000-\u001f\u007f]/.test(brief)) throw new Error('A brief is one line, with no control characters.');
     }
     const last = this.current(queue);
-    if (last?.steps.some((s) => s.state === 'open')) throw new Error(`queue ${queue} still has open steps.`);
+    if (last?.steps.some((s) => s.state === 'open')) throw new Error(`${queueName(queue)} still has open steps.`);
     this.refuseUnclosed(queue, last);
     for (const [other, list] of this.batches()) {
       if (other === queue) continue;
@@ -549,7 +556,7 @@ export class QueueStore {
           .map((s) => s.step),
       );
       const taken = steps.find((s) => list.includes(s) && open.has(s));
-      if (taken) throw new Error(`${taken} is already in queue ${other}.`);
+      if (taken) throw new Error(`${taken} is already in ${queueName(other)}.`);
     }
     const batch = (last?.batch ?? 0) + 1;
     this.db.exec('BEGIN');
@@ -593,6 +600,9 @@ export class QueueStore {
    * steps of every other queue's stored batch. Nothing to do while its latest batch is open; an empty plan freezes
    * nothing and says so. F-185-T16: the closed batch's skipped steps go first, in their order, unless the graph no
    * longer lets an agent start them (blocked or parked); a step skipped twice stays out, and the note says why.
+   * B-445-T01: a step whose latest skip, in any queue, was marked when it was made stays out (neither carried nor frozen)
+   * until something changed for it since (skipMark: its record, a linked PR, a prerequisite), or the owner names it on
+   * the run (a first skip) or freezes it by hand.
    * F-185-T22: a step waiting on a prerequisite in `unreleased` (merged, in no published release; its reason by id) is
    * neither carried nor frozen, and the note says why. F-185-T26: the steps the owner named for the queue (its + Queue
    * run's `steps`) go first, in their order.
@@ -607,7 +617,7 @@ export class QueueStore {
     checkQueue(queue);
     // F-170-T15: a night queue runs only what the owner confirmed (Confirm batch), never a batch planned for it.
     if (this.night(queue))
-      throw new Error(`queue ${queue} is a night queue: its batch is the drafts the owner confirms.`);
+      throw new Error(`${queueName(queue)} is a night queue: its batch is the drafts the owner confirms.`);
     const last = this.current(queue);
     if (last?.steps.some((s) => s.state === 'open'))
       return { frozen: false, batch: last, note: `batch ${last.batch} is open: nothing to freeze.` };
@@ -680,11 +690,24 @@ export class QueueStore {
         (r) => r.step,
       ),
     );
+    // B-445-T01: a step whose latest skip, in any queue, still holds stays out; the owner naming it on the run frees a
+    // first such skip (a second one in a row with nothing changed waits for a change or a hand freeze).
+    const node = new Map(nodes.map((n) => [n.id, n]));
+    const isNamed = (id: string) => named.some((m) => id === m || id.endsWith(`:${m}`));
+    const unchanged = new Map<string, string>();
+    for (const h of this.heldSkips(node)) {
+      if (h.skips === 1 && isNamed(h.step)) {
+        earlier.delete(h.step);
+        continue;
+      }
+      unchanged.set(h.step, h.note);
+      taken.add(h.step);
+      if (!held.has(h.step)) held.set(h.step, { kind: 'skipped', step: h.step, note: h.note, once: true });
+    }
     const first = namedSteps(named, nodes, { taken, earlier });
     notes.push(...first.skipped);
     // Review of #1800: the named steps fill at most the batch's size and hours (the first always goes); the rest stay
     // named and wait for the next batch, out of this one's Workshop-order picks.
-    const node = new Map(nodes.map((n) => [n.id, n]));
     const ratio = measuredSpeed(nodes, now.getTime()).medianRatio;
     const hoursOf = (id: string) => (node.get(id) ? stepAgentHours(node.get(id)!) : 1) * ratio;
     // F-185-T17: up to the queue's budget, measured from its past batches' reports.
@@ -702,6 +725,8 @@ export class QueueStore {
     const waitsRelease = (n: WorkGraphNode) =>
       unreleased.size ? n.dependsOn.find((d) => unreleased.has(d)) : undefined;
     for (const s of last?.steps ?? []) {
+      if (s.state === 'skipped' && unchanged.has(s.step))
+        notes.push(`${s.step} not carried: skipped (${s.note ?? 'no reason'}), unchanged since`);
       if (s.state !== 'skipped' || taken.has(s.step)) continue;
       const n = node.get(s.step);
       if (before?.steps.some((b) => b.step === s.step && b.state === 'skipped')) {
@@ -738,6 +763,61 @@ export class QueueStore {
       if (n.kind === 'step' && agentCanStart(n) && !taken.has(n.id) && waitsRelease(n))
         notes.push(`${n.id} not ready: ${unreleased.get(waitsRelease(n)!)}`);
     return { steps: [...lead, ...fresh], carry, notes, reasons: () => stuckReasons(open, held, waitsRelease) };
+  }
+
+  /**
+   * B-445-T01: each open batch step's mark as the supervisor last read the graph (refreshed on each pass that reads it),
+   * so a skip made where no graph is at hand (the queue job, the CLI) is marked from that latest read.
+   */
+  seeOpen(nodes: readonly WorkGraphNode[]): void {
+    const byId = new Map(nodes.map((n) => [n.id, n]));
+    const keep = this.db.prepare('INSERT OR REPLACE INTO queue_seen_marks(step, mark) VALUES(?, ?)');
+    for (const queue of this.batches().keys())
+      for (const s of this.current(queue)!.steps) {
+        const n = s.state === 'open' && byId.get(s.step);
+        if (n) keep.run(s.step, skipMark(n, byId));
+      }
+  }
+
+  /**
+   * B-445-T01: marks a skip as it is made: from `nodes` when given, else from the supervisor's last view of the step;
+   * with neither, the skip is not marked and holds nothing. A skip with the same mark as the step's last one counts as
+   * one more in a row.
+   */
+  private markSkip(step: string, nodes: readonly WorkGraphNode[] | undefined): void {
+    const byId = nodes && new Map(nodes.map((n) => [n.id, n]));
+    const n = byId?.get(step);
+    const mark = n
+      ? skipMark(n, byId!)
+      : (this.db.prepare('SELECT mark FROM queue_seen_marks WHERE step = ?').get(step) as { mark: string } | undefined)
+          ?.mark;
+    if (mark === undefined) return void this.db.prepare('DELETE FROM queue_skip_marks WHERE step = ?').run(step);
+    const last = this.db.prepare('SELECT mark, skips FROM queue_skip_marks WHERE step = ?').get(step) as
+      { mark: string; skips: number } | undefined;
+    this.db
+      .prepare('INSERT OR REPLACE INTO queue_skip_marks(step, mark, skips) VALUES(?, ?, ?)')
+      .run(step, mark, last?.mark === mark ? last.skips + 1 : 1);
+  }
+
+  /**
+   * B-445-T01: the skips that still hold, in any queue: the step's latest batch row is a skip, marked when it was made,
+   * and the step's mark now is the same. The owner frees one by freezing it by hand, or (a first one) by naming it.
+   */
+  private heldSkips(byId: ReadonlyMap<string, WorkGraphNode>): { step: string; note: string; skips: number }[] {
+    const rows = this.db
+      .prepare(
+        'SELECT s.step, s.state, s.note, m.mark, m.skips FROM queue_steps s ' +
+          'JOIN queue_batches b ON b.queue = s.queue AND b.batch = s.batch ' +
+          'JOIN queue_skip_marks m ON m.step = s.step ORDER BY b.frozen, s.queue, s.batch',
+      )
+      .all() as { step: string; state: string; note: string | null; mark: string; skips: number }[];
+    const latest = new Map(rows.map((r) => [r.step, r]));
+    return [...latest.values()].flatMap((r) => {
+      const n = byId.get(r.step);
+      return r.state === 'skipped' && n && r.mark === skipMark(n, byId)
+        ? [{ step: r.step, note: r.note ?? '', skips: r.skips }]
+        : [];
+    });
   }
 
   /**
@@ -833,8 +913,8 @@ export class QueueStore {
   /** B-368-T02: an agent outside NERV's runner starts (or moves on to) a step of the queue's batch. */
   start(queue: number, step: string, runner: string, now = new Date()): QueueAgent {
     const b = this.current(queue);
-    if (!b) throw new Error(`queue ${queue} has no batch.`);
-    if (!b.steps.some((s) => s.step === step)) throw new Error(`${step} is not in queue ${queue}'s batch.`);
+    if (!b) throw new Error(`${queueName(queue)} has no batch.`);
+    if (!b.steps.some((s) => s.step === step)) throw new Error(`${step} is not in ${queueName(queue)}'s batch.`);
     if (!RUNNERS.includes(runner as Runner)) throw new Error(`runner is one of ${RUNNERS.join(', ')}.`);
     this.db
       .prepare(
@@ -847,7 +927,7 @@ export class QueueStore {
   /** B-368-T02: the agent ends; the batch keeps its runner, so the queue head still names who ran it. */
   end(queue: number, now = new Date()): QueueAgent | null {
     const b = this.current(queue);
-    if (!b) throw new Error(`queue ${queue} has no batch.`);
+    if (!b) throw new Error(`${queueName(queue)} has no batch.`);
     this.db
       .prepare('UPDATE queue_agents SET ended = ? WHERE queue = ? AND batch = ? AND ended IS NULL')
       .run(now.toISOString(), queue, b.batch);
@@ -949,10 +1029,12 @@ export class QueueStore {
     step: string,
     { state, pr = null, note = null }: { state: QueueStepState; pr?: number | null; note?: string | null },
     now = new Date(),
+    /** B-445-T01: the work graph, when the caller has it, to mark a skip from. */
+    nodes?: readonly WorkGraphNode[],
   ): QueueBatch {
     const b = this.current(queue);
-    if (!b) throw new Error(`queue ${queue} has no batch.`);
-    if (!b.steps.some((s) => s.step === step)) throw new Error(`${step} is not in queue ${queue}'s batch.`);
+    if (!b) throw new Error(`${queueName(queue)} has no batch.`);
+    if (!b.steps.some((s) => s.step === step)) throw new Error(`${step} is not in ${queueName(queue)}'s batch.`);
     if (!QUEUE_STEP_STATES.includes(state)) throw new Error('state is open, done or skipped.');
     if (pr !== null && (!Number.isSafeInteger(pr) || pr < 1)) throw new Error('pr is a positive whole number.');
     if (note !== null && (typeof note !== 'string' || note.length > 500))
@@ -966,6 +1048,7 @@ export class QueueStore {
         'UPDATE queue_steps SET state = ?, pr = ?, note = ?, updated = ? WHERE queue = ? AND batch = ? AND step = ?',
       )
       .run(state, pr, note?.trim() || null, now.toISOString(), queue, b.batch, step);
+    if (state === 'skipped') this.markSkip(step, nodes);
     return this.current(queue)!;
   }
 }
@@ -993,7 +1076,7 @@ export function queueBatchText(
   closing: QueueClosing | null = null,
   agent: QueueAgent | null = null,
 ): string {
-  if (!b) return `Queue ${queue} has no batch.`;
+  if (!b) return `${queueName(queue)} has no batch.`;
   const mark = { open: '[ ]', done: '[x]', skipped: '[skipped]' } as const;
   const waiting = !wait
     ? []
@@ -1005,7 +1088,7 @@ export function queueBatchText(
           `Waiting: merging catches up. ${wait.repo} has ${wait.open} open PRs (limit ${wait.limit}): the queue takes no new step and resumes at ${wait.limit} or fewer.`,
         ];
   return [
-    `Queue ${queue}, batch ${b.batch}: ${b.steps.length} steps, frozen ${b.frozen}`,
+    `${queueName(queue)}, batch ${b.batch}: ${b.steps.length} steps, frozen ${b.frozen}`,
     // F-185-T07: the freeze's batch note and each step's brief.
     ...(b.note ? [`Note: ${b.note}`] : []),
     ...waiting,
