@@ -84,7 +84,20 @@ export function silentSources(
   }
   return out;
 }
-export type UsageView = { state: 'ready'; providers: UsageProvider[] } | { state: 'unavailable'; reason: string };
+
+/** B-439-T04: a runner with no allowance reading: 'local' has no quota at all, 'unknown' has a limit nobody reports. */
+export interface NoLimit {
+  provider: string;
+  reason: 'local' | 'unknown';
+}
+export type UsageView =
+  { state: 'ready'; providers: UsageProvider[]; noLimit: NoLimit[] } | { state: 'unavailable'; reason: string };
+
+/** Runners the bar always names: Antigravity has no limit source yet; the local Qwen runner has no quota. */
+const NO_LIMIT_RUNNERS: readonly NoLimit[] = [
+  { provider: 'antigravity', reason: 'unknown' },
+  { provider: 'qwen', reason: 'local' },
+];
 
 const STAMP = /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(\.\d+)?Z$/;
 const isStamp = (v: unknown): v is string => typeof v === 'string' && STAMP.test(v) && Number.isFinite(Date.parse(v));
@@ -156,6 +169,7 @@ export function usageView(
   const silent = new Map(silentSources(snapshots, lastJobStart, now).map((s) => [s.provider, s.command]));
   return {
     state: 'ready',
+    noLimit: NO_LIMIT_RUNNERS.filter((n) => !snapshots.some((s) => s.provider === n.provider)).map((n) => ({ ...n })),
     providers: snapshots.map((s) => {
       const ageMinutes = Math.max(0, Math.floor((now - Date.parse(s.observedAt)) / 60000));
       const windows = s.buckets.map((b): UsageWindow => {

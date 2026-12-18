@@ -4,7 +4,7 @@
   "parent": "B-439",
   "title": "Antigravity and Qwen in the usage bar",
   "goal": "Antigravity and Qwen in the usage bar",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Antigravity and the local Qwen runner each show their limits from a real source, or say 'no limit known' (local Qwen: no quota); failing test first."
   ],
@@ -30,7 +30,12 @@
     "agentHours": 2
   },
   "category": "code",
-  "prs": [],
+  "prs": [
+    {
+      "pr": 1995,
+      "note": "implementation"
+    }
+  ],
   "areas": [
     "coding-agents"
   ]
