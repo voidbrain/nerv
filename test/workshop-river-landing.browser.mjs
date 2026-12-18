@@ -21,6 +21,9 @@ const WORDS = {
     landing: 'Landing',
     train: 'Train #101',
     failed: 'check failed',
+    checksOf: 'checks 4 of 6',
+    chipWaiting: 'waiting',
+    chipFailed: 'failed',
     landed: 'Train #99 · landed ',
     newTab: 'opens in a new tab',
     panelPrs: 'Pull requests',
@@ -30,6 +33,9 @@ const WORDS = {
     landing: 'Atterraggio',
     train: 'Treno #101',
     failed: 'controllo fallito',
+    checksOf: 'controlli 4 di 6',
+    chipWaiting: 'in attesa',
+    chipFailed: 'fallito',
     landed: 'Treno #99 · atterrato alle ',
     newTab: 'si apre in una nuova scheda',
     panelPrs: 'Pull request',
@@ -98,6 +104,26 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
               startedAt: null,
               prs: [11, 12].map((number) => ({ number, title: null, checks: 'failed', merged: false })),
             },
+            {
+              // F-181-T46: a train with CI jobs: its running PR says its checks done of total, a waiting one 'waiting'.
+              repo: 'alpha',
+              number: 102,
+              members: [13, 14],
+              checks: 'running',
+              failed: [],
+              landed: false,
+              mergedAt: null,
+              startedAt: null,
+              prs: [
+                { number: 13, title: 'Invented records', checks: 'running', merged: false },
+                { number: 14, title: 'Invented batch', checks: 'waiting', merged: false },
+              ],
+              jobs: ['a', 'b', 'c', 'd', 'e', 'f'].map((name, i) => ({
+                name,
+                state: i < 4 ? 'passed' : 'running',
+                url: '',
+              })),
+            },
           ],
         }),
       });
@@ -144,6 +170,18 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
               `[...document.querySelectorAll(${JSON.stringify(zone + ' a[target="_blank"] .bx-sr-only')})][0]?.textContent.trim() ?? null`,
             ),
             w.newTab,
+          );
+          // F-181-T46: the mock's chips: a state icon first, then the PR, then ' · ' and the state word; a running PR
+          // counts its checks from the train's jobs, a waiting one says so, a failed one is not told by colour alone.
+          assert.ok(landing.includes(` · ${w.checksOf}`), landing);
+          assert.ok(landing.includes(` · ${w.chipWaiting}`), landing);
+          assert.ok(landing.includes(` · ${w.chipFailed}`), landing);
+          assert.deepEqual(
+            await evaluate(
+              `[...document.querySelectorAll(${JSON.stringify(zone + ' .bx-rv-pr-state')})].map((i) => i.getAttribute('name') + (i.querySelector('svg') ? '' : ' (no icon)')).sort()`,
+            ),
+            ['circle', 'clock', 'error', 'error'],
+            'each PR chip starts with its state icon',
           );
           assert.ok((await evaluate(text('[data-testid="wg-river"] [data-zone="past"]'))).includes(w.landed));
           // F-181-T18: the past is grouped by train, each day line starting with a calendar icon before its day in words.
