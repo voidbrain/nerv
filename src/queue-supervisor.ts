@@ -146,6 +146,8 @@ const WORDS = {
         ? `the open PRs of ${w.repo} cannot be counted`
         : `${w.repo} has ${w.open} open PRs (limit ${w.limit})`,
     tried: 'job ended, step still open: waits for you',
+    unreported: (letter: string, step: string) =>
+      `Queue ${letter}: the job on ${step} ended without reporting its step: it is still open. Mark it done or skipped, or start it again.`,
     failed: (why: string) => `start failed: ${why}`,
     tooLarge: "the card would be over 8 KB: shorten the owner's notes on its steps",
     resets: (at: string) => `waits for the provider's reset at ${at}`,
@@ -205,6 +207,8 @@ const WORDS = {
         ? `le PR aperte di ${w.repo} non si contano`
         : `${w.repo} ha ${w.open} PR aperte (limite ${w.limit})`,
     tried: 'job finito, passo ancora aperto: aspetta te',
+    unreported: (letter: string, step: string) =>
+      `Coda ${letter}: il job su ${step} è finito senza riportare il suo passo: è ancora aperto. Segnalo fatto o saltato, oppure riavvialo.`,
     failed: (why: string) => `avvio fallito: ${why}`,
     tooLarge: 'la carta supererebbe 8 KB: accorcia le note del proprietario sui suoi passi',
     resets: (at: string) => `aspetta il ripristino del fornitore alle ${at}`,
@@ -804,6 +808,9 @@ export class QueueSupervisor {
       }
       // A stop by the owner is never retried; neither is a job whose own session resumes after its limit (F-090-T04):
       // the queue waits for that reset, then leaves the step to the resumed session.
+      // B-437-T01: a job that ended with its step still open reported nothing: one message, marked on the job row.
+      if (last?.state === 'ended' && this.store.grants.markNotified(last.jobId, ctx.now))
+        this.deps.notify?.(this.words.unreported(queueLetter(queue), s.step));
       // A row from before the cause column says a stop only in its reason (`cancelled: …`).
       if (last?.state !== 'failed' || (last.cause ?? last.reason?.split(':')[0]) === 'cancelled') continue;
       if (last.cause === 'session-resume') {

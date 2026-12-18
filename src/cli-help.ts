@@ -160,7 +160,7 @@ export const HELP_GROUPS: HelpGroup[] = [
       },
       {
         name: 'mcp-queue',
-        args: '--queue N [--home PATH]',
+        args: '--queue N [--step REPO:ID] [--home PATH]',
         about: "A queue's batch and progress over MCP on stdio, for an agent's own MCP client to start",
       },
       { name: 'seats', args: '[check | key SEAT-ID]', about: 'MAGI seats and their keys' },

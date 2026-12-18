@@ -310,6 +310,21 @@ describe('F-185-T04 QueueSupervisor: starting steps', () => {
     assert.match(h.status(1).wait!, /job ended, step still open: waits for you/);
   });
 
+  it('B-437-T01: a job that ended without reporting its step is flagged to the owner once, across ticks and a restart', async () => {
+    const h = harness({ queues: 1 });
+    h.queues.freeze(1, [A1]);
+    await h.supervisor.tick();
+    h.approve(0);
+    await h.supervisor.tick();
+    h.endJob('job-1');
+    await h.supervisor.tick();
+    await h.supervisor.tick();
+    const flagged = () => h.notes.filter((n) => n.includes(A1) && /ended without reporting/.test(n));
+    assert.equal(flagged().length, 1);
+    await new QueueSupervisor(h.deps).tick();
+    assert.equal(flagged().length, 1, 'the mark is on the job row: a restart does not say it again');
+  });
+
   it('a failed start is not retried and is said', async () => {
     const h = harness({ queues: 1 });
     h.queues.freeze(1, [A1]);
