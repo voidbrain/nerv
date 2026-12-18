@@ -4,12 +4,13 @@
   "parent": "F-185",
   "title": "One queue approval runs the queue: each next batch starts and each job's PR opens without a card",
   "goal": "The owner approves a queue once ('Queue N runs on <runner> until <end or you stop it>'); that one approval covers freezing-and-starting each next batch of that queue and each of its jobs' push and PR, with no card per batch and none per job",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Owner 2026-12-16 in chat: 'make queue B run without a card each batch', 'approved queues instead of approved single tasks already exist'; widened 2026-12-17 08:40: 'queue request, not per job'. The supervisor proposes one queue.allow card per queue ('Queue N runs on <runner> <model> until <end or you stop it>', en and it); once approved, each next batch of that queue starts with no card (its queue.start_batch is recorded approved by the grant: approvals.source 'grant:<id>', never delivered, re-checked as today) and each job of that queue pushes its branch and opens its PR through coding.push_pr bound to the grant (same executor, same Ledger receipt with approvals.source 'grant:<id>', no card).",
     "Safety rules, each with a test: the grant is bound to one queue and its runner and model (a changed runner or model ends it and asks again; a batch step on another runner asks with that batch's card); Pause or Stop ends it at once and interrupts the batch it covers (Resume asks for a new queue card); a declined, expired or ended grant starts no batch and covers no push; its end time ends it; a job outside a queue, a step not in the covered batch, or a push of a branch or worktree that is not the job's own still asks with the card (F-224); merging stays the lander's after CI and review (no tool merges); failing tests first across the join (grant, supervisor starts batch 2 with no card, the job's push goes through coding.push_pr bound to the grant with no card, Stop, the next batch asks again); design-reviewed (security) before merge",
     "2026-12-18 (closing sweep #1920): #1888 merged on green CI after its security review rework: marked implemented; left: the live check, one queue approval from Telegram runs the next batch and opens its PRs with no card.",
-    "2026-12-18: #1888 merged 2026-12-17 14:01 UTC, but its prs note read \"draft: waits for its security review\" until now; that stale note made queue jobs skip F-185-T35 about six times overnight. The security review ran after the merge, on 2026-12-18; its findings are B-447. History: until 2026-12-18 the note said draft and waiting for the review."
+    "2026-12-18: #1888 merged 2026-12-17 14:01 UTC, but its prs note read \"draft: waits for its security review\" until now; that stale note made queue jobs skip F-185-T35 about six times overnight. The security review ran after the merge, on 2026-12-18; its findings are B-447. History: until 2026-12-18 the note said draft and waiting for the review.",
+    "2026-12-18 (Closed 2026-12-18), live check on the owner's service (~/.nerv/nerv.sqlite, read-only, since the #1888 merge 2026-12-17 14:01 UTC): 5 queue.allow cards, each approved from Telegram, opened 5 standing grants (queue_standing, queues 1–3); after them 77 queue.start_batch approvals carry approvals.source 'grant:<id>' and 27 coding.push_pr approvals carry 'grant:<id>', with 0 approval_deliveries between them (no card), and all 60 queue jobs started since carry a grant_id; no start_batch or push_pr asked by card. Safety rules seen live: Queue 1's grant ended with 'the queue's runner or model changed' (2026-12-18 06:32) and a new queue card was asked and approved; Queue 3's ended with 'the queue was paused' (09:59) and Resume asked a new card. The closing sweep and report that held Queue 1 before each next batch on 2026-12-18 are F-185-T05's gate (queue_closings), not an approval card, so they do not contradict this acceptance. The security review ran after the merge; its findings are B-447 (T01–T03, T05, T06 open)."
   ],
   "dependsOn": [],
   "resources": [
@@ -27,10 +28,10 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "6 h agent",
-    "basis": "Re-estimated 2026-12-17 at agent speed after the owner widened the scope to a queue-level approval. Not a measurement.",
-    "reviewed": "2026-12-17",
-    "agentHours": 6
+    "estimate": "0 remaining",
+    "basis": "Re-estimated 2026-12-17 at agent speed after the owner widened the scope to a queue-level approval. Not a measurement. Closed 2026-12-18 on the live check (was 6 h agent). No actual: a verification pass cannot tell when the step started.",
+    "reviewed": "2026-12-18",
+    "agentHours": 0
   },
   "category": "code",
   "prs": [

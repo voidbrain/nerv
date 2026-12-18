@@ -4,11 +4,12 @@
   "parent": "F-181",
   "title": "River: a stacked queue's step cards say the step's kind, state, hours and expected finish, edged in its area's colour",
   "goal": "Each step card in a stacked batch reads as the mock's: kind and state, hours and ETA, its area's colour",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Found 2026-12-14 by F-181-T33 (Queue A batch 58) comparing built-2026-12-13-1440.png with the approved docs/design/river-v2/mock2-1440.png: the mock's B·7 cards read \"F-185-T06 Queue heads read t… / code · runs now  1.5 h · ~00:00\", \"docs · to do 1 h · ~01:00\", \"owner check · to do 0.5 h · ~01:30\", each edged in its area's colour; the built cards say only \"1 h\" (or \"running now\"), no kind and no time, and their edge ignores the area (bx-batch-band takes the edge from a step's category style)",
     "Each card: the kind's icon and its words (code, docs, research, evaluation, owner check, night run, purchase, hardware; an owner step without a category says owner check), its state (runs now, to do, waits on you), then its hours and the forecast's expected finish (~HH:MM); the band step's area style passed as its category so the edge takes the area's colour; src/batch-river.ts carries the category (unit test first); browser test committed failing first, en and it; axe clean",
-    "2026-12-14 (Queue A batch 58, branch queue-a/batch-58): implemented, tests first (test/batch-river.test.ts: a plan step carries its category; test/workshop-river-mock.browser.mjs zone 10, failing before the fix in en and it). src/batch-river.ts carries the step's category; web/src/river-view.ts writes each stacked card's meta as kind (the Summary's category words, lower case; an owner step with none is an owner check), state (running now, to do, waits on you), hours and the forecast's expected finish (~11:00 today, ~Tue 8 Dec 11:00 on a later day), and passes the area style as the band step's category so the card's edge takes the area's colour. The finish comes from the Workshop forecast, not NERV's batches: F-181-T43. Pictures: docs/design/river-v2/built-2026-12-14-1440.png and -390.png. Not verified on the owner's live River."
+    "2026-12-14 (Queue A batch 58, branch queue-a/batch-58): implemented, tests first (test/batch-river.test.ts: a plan step carries its category; test/workshop-river-mock.browser.mjs zone 10, failing before the fix in en and it). src/batch-river.ts carries the step's category; web/src/river-view.ts writes each stacked card's meta as kind (the Summary's category words, lower case; an owner step with none is an owner check), state (running now, to do, waits on you), hours and the forecast's expected finish (~11:00 today, ~Tue 8 Dec 11:00 on a later day), and passes the area style as the band step's category so the card's edge takes the area's colour. The finish comes from the Workshop forecast, not NERV's batches: F-181-T43. Pictures: docs/design/river-v2/built-2026-12-14-1440.png and -390.png. Not verified on the owner's live River.",
+    "2026-12-18 (Closed 2026-12-18), live check on the owner's River (v1.1592, 1440 px, headless, docs/design/river-v2/live-2026-12-18-1440.png and -band-c5.png beside mock2-1440.png): every stacked card's second line reads kind, state, hours and ~ETA as the mock (\"code · to do · 1.5 h · ~21:50\", \"code · to do · 2 h · ~Sat 19 Dec 03:21\"), and the 4 px edge takes the area's colour (--bx-sc-tone per area: green, blue, accent, info across 60 cards). Gap found, recorded as B-458: a carried step's skip reason (B-435-T02) cuts the hours and ETA off its card. No owner-check card was in a stacked batch live; that kind is covered by test/workshop-river-mock.browser.mjs zone 10."
   ],
   "dependsOn": [
     "F-181-T33"
@@ -28,10 +29,10 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "2 h agent",
-    "basis": "Estimated 2026-12-14 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-14",
-    "agentHours": 2
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-14 at agent speed. Not a measurement. Closed 2026-12-18 on the live check (was 2 h agent). No actual: a verification pass cannot tell when the step started.",
+    "reviewed": "2026-12-18",
+    "agentHours": 0
   },
   "category": "code",
   "prs": [
