@@ -1063,13 +1063,23 @@ export class RiverView {
       },
     };
   });
-  /** B-356-T01: a train's head opens its panel in the column (the batch panel makes way) and takes the focus. */
+  /**
+   * B-356-T01: a train's head opens its panel in the column (the batch panel makes way) and takes the focus. Review of
+   * #1925: on its heading (tabindex -1), not its close button, whose tooltip then covered the facts below it, until
+   * 🧱 Bricks shows that tooltip only on hover or :focus-visible.
+   */
   protected openTrain(train: RiverTrain): void {
     this.selected.set(null);
     this.openedTrain.set(train.id);
-    afterNextRender(() => this.host.nativeElement.querySelector<HTMLElement>('bx-train-panel button')?.focus(), {
-      injector: this.injector,
-    });
+    afterNextRender(
+      () => {
+        const heading = this.host.nativeElement.querySelector<HTMLElement>('bx-train-panel .bx-tp-title');
+        if (!heading) return;
+        heading.tabIndex = -1;
+        heading.focus();
+      },
+      { injector: this.injector },
+    );
   }
   /** B-356-T01: Close and Escape hide the panel and give the focus back to the train's head. */
   protected closeTrain(): void {
