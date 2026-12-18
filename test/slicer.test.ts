@@ -374,3 +374,30 @@ describe('F-121-T07: Bambu Studio slices with a process preset and is found with
     assert.equal(resolveSlicerBin(undefined, 'win32', 'C:\\Windows;D:\\Bambu', onPath), 'bambu-studio');
   });
 });
+
+describe('F-121-T06 several models on one plate', () => {
+  it('loads every copy and lets Bambu Studio orient and arrange them', () => {
+    const dir = makeDir();
+    const a = join(dir, 'foot-left.stl');
+    const b = join(dir, 'foot-right.stl');
+    const outputPath = join(dir, 'plate.gcode.3mf');
+    let args: string[] = [];
+    sliceModelWithProfile(
+      { inputPath: a, plate: [a, a, b, b], outputPath, profileName: 'PLA-Basic', slicerBin: 'bambu-studio' },
+      ALLOWLIST,
+      (_bin, given) => {
+        args = given;
+        writeFileSync(outputPath, 'PK_MOCK_3MF', 'utf8');
+        return '';
+      },
+    );
+    assert.deepEqual(args.slice(args.indexOf('--orient'), args.indexOf('--orient') + 4), [
+      '--orient',
+      '1',
+      '--arrange',
+      '1',
+    ]);
+    assert.deepEqual(args.slice(-4), [a, a, b, b]);
+    assert.equal(args.includes('--rotate-x'), false);
+  });
+});

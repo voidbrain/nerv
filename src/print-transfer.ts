@@ -5,10 +5,15 @@ import { validatePrintPath } from './fleet.ts';
 import {
   finishPrintPart,
   MAX_PART_FILE_BYTES,
+  MAX_PLATE_COPIES,
+  MAX_PLATE_PARTS,
+  plateParts,
   readLibraryPart,
   sliceLibraryPartAsync,
+  type PartContent,
   type PartSliceRequest,
   type PendingRemotePrint,
+  type PlatePart,
   type PrintPartReply,
   type SlicedPlate,
 } from './print-job.ts';
@@ -78,6 +83,8 @@ export interface PartTransfer {
   version: 1;
   request: PartSliceRequest;
   content?: string;
+  /** F-121-T06: the bytes of the plate's other parts as base64, in the request's order; sent with `content`. */
+  others?: string[];
 }
 
 /** Sends one part message to a base; resolves with its signed answer or rejects with code EREFUSED or EUNREACHABLE. */
@@ -91,20 +98,46 @@ export interface PartTransferAnswer {
 const SHA256 = /^[0-9a-f]{64}$/;
 const BASE64 = /^[A-Za-z0-9+/]*={0,2}$/;
 
+const copiesOk = (n: unknown) => Number.isInteger(n) && (n as number) >= 1 && (n as number) <= MAX_PLATE_COPIES;
+
+function parsePart(part: unknown): { file: string; sha256: string; bytes: number } | undefined {
+  const p = part as Record<string, unknown> | undefined;
+  if (
+    !p ||
+    typeof p !== 'object' ||
+    typeof p.file !== 'string' ||
+    p.file.length > 500 ||
+    typeof p.sha256 !== 'string' ||
+    !SHA256.test(p.sha256) ||
+    !Number.isSafeInteger(p.bytes) ||
+    (p.bytes as number) < 0
+  )
+    return undefined;
+  return { file: p.file, sha256: p.sha256, bytes: p.bytes as number };
+}
+
+/** F-121-T06: the plate's other parts, each with 1 to 50 copies, at most 50 models on the plate in all. */
+function parseOthers(value: unknown, copies: number): PlatePart[] | undefined | null {
+  if (value === undefined) return undefined;
+  if (!Array.isArray(value) || !value.length || value.length >= MAX_PLATE_PARTS) return null;
+  const others: PlatePart[] = [];
+  for (const other of value) {
+    const part = parsePart(other);
+    const n = (other as { copies?: unknown }).copies;
+    if (!part || !copiesOk(n)) return null;
+    others.push({ ...part, copies: n as number });
+  }
+  return others.reduce((sum, o) => sum + o.copies, copies) > MAX_PLATE_COPIES ? null : others;
+}
+
 function parseRequest(value: unknown): PartSliceRequest | undefined {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return undefined;
   const r = value as Record<string, unknown>;
-  const part = r.part as Record<string, unknown> | undefined;
+  const part = parsePart(r.part);
   if (
     r.version !== 1 ||
     !part ||
-    typeof part !== 'object' ||
-    typeof part.file !== 'string' ||
-    part.file.length > 500 ||
-    typeof part.sha256 !== 'string' ||
-    !SHA256.test(part.sha256) ||
-    !Number.isSafeInteger(part.bytes) ||
-    (part.bytes as number) < 0 ||
+    (r.copies !== undefined && !copiesOk(r.copies)) ||
     typeof r.profileName !== 'string' ||
     !r.profileName.trim() ||
     r.profileName.length > 200 ||
@@ -124,12 +157,17 @@ function parseRequest(value: unknown): PartSliceRequest | undefined {
           ? { rotateY: o.rotateY as 90 | -90 }
           : null;
   if (orientation === null) return undefined;
+  const copies = (r.copies as number | undefined) ?? 1;
+  const others = parseOthers(r.others, copies);
+  if (others === null) return undefined;
   return {
     version: 1,
-    part: { file: part.file, sha256: part.sha256, bytes: part.bytes as number },
+    part,
     profileName: r.profileName,
     prints: r.prints as number,
     ...(orientation ? { orientation } : {}),
+    ...(r.copies !== undefined ? { copies } : {}),
+    ...(others ? { others } : {}),
   };
 }
 
@@ -179,51 +217,65 @@ export async function receivePartTransfer(
   const message = body as Partial<PartTransfer> | null;
   const request =
     message && typeof message === 'object' && message.version === 1 ? parseRequest(message.request) : undefined;
+  const others = message?.others;
+  const base64 = (text: unknown) => typeof text === 'string' && BASE64.test(text);
   if (
     !request ||
-    (message!.content !== undefined && (typeof message!.content !== 'string' || !BASE64.test(message!.content)))
+    (message!.content !== undefined && !base64(message!.content)) ||
+    // F-121-T06: the other parts' bytes come with the first part's, one per other part, or not at all.
+    (others !== undefined &&
+      (message!.content === undefined ||
+        !Array.isArray(others) ||
+        others.length !== (request.others?.length ?? 0) ||
+        !others.every(base64))) ||
+    (message!.content !== undefined && request.others?.length && others === undefined)
   ) {
     return { status: 400, value: { error: 'invalid part transfer' } };
   }
-  let file: string;
+  const parts = [request.part, ...(request.others ?? [])];
+  const files: string[] = [];
   try {
-    file = validatePrintPath(request.part.file);
+    for (const part of parts) files.push(validatePrintPath(part.file));
   } catch (error) {
     return { status: 400, value: { error: (error as Error).message.slice(0, 300) } };
   }
   const maxBytes = options.maxBytes ?? MAX_PART_FILE_BYTES;
-  if (request.part.bytes > maxBytes) {
+  if (parts.reduce((sum, part) => sum + part.bytes, 0) > maxBytes) {
     return { status: 413, value: { error: `Part file is larger than ${formatBytes(maxBytes)}; nothing was written.` } };
   }
-  let content: Buffer;
+  let contents: Buffer[];
   if (message!.content === undefined) {
-    // Only a cached copy is sliced without the file; asking is answered at once, never queued behind a slicer.
-    const cached = join(
-      home,
-      'prints-cache',
-      `${request.part.sha256}${file.slice(file.lastIndexOf('.')).toLowerCase()}`,
-    );
-    const copy = existsSync(cached) ? readFileSync(cached) : undefined;
-    if (!copy || sha256(copy) !== request.part.sha256) return { status: 200, value: { need: 'content' } };
-    content = copy;
+    // Only cached copies are sliced without the files; asking is answered at once, never queued behind a slicer.
+    contents = [];
+    for (const [i, part] of parts.entries()) {
+      const file = files[i]!;
+      const cached = join(home, 'prints-cache', `${part.sha256}${file.slice(file.lastIndexOf('.')).toLowerCase()}`);
+      const copy = existsSync(cached) ? readFileSync(cached) : undefined;
+      if (!copy || sha256(copy) !== part.sha256) return { status: 200, value: { need: 'content' } };
+      contents.push(copy);
+    }
   } else {
     // A full lane refuses before the content is decoded or hashed.
     if (laneFull(home)) return BUSY;
-    content = Buffer.from(message!.content, 'base64');
-    if (content.length > maxBytes) {
+    contents = [message!.content, ...((others as string[] | undefined) ?? [])].map((text) =>
+      Buffer.from(text, 'base64'),
+    );
+    if (contents.reduce((sum, content) => sum + content.length, 0) > maxBytes) {
       return {
         status: 413,
         value: { error: `Part file is larger than ${formatBytes(maxBytes)}; nothing was written.` },
       };
     }
-    if (content.length !== request.part.bytes || sha256(content) !== request.part.sha256) {
-      return {
-        status: 422,
-        value: { error: `Part file prints/${file} does not match its SHA-256; nothing was written.` },
-      };
+    for (const [i, part] of parts.entries()) {
+      if (contents[i]!.length !== part.bytes || sha256(contents[i]!) !== part.sha256) {
+        return {
+          status: 422,
+          value: { error: `Part file prints/${files[i]} does not match its SHA-256; nothing was written.` },
+        };
+      }
     }
   }
-  const sliceIt = content;
+  const sliceIt = request.others ? contents : contents[0]!;
   const queued = inLane(home, async (): Promise<PartTransferAnswer> => {
     try {
       const result = await sliceLibraryPartAsync(home, request, sliceIt, options.exec);
@@ -326,13 +378,22 @@ export async function completeRemotePrint(
   home: string,
   pending: PendingRemotePrint,
   send: PartTransferSend | undefined,
-  /** F-121-T05: a part read from Blueprints, already checked against its SHA-256; not in the print library. */
-  content?: Buffer,
+  /**
+   * F-121-T05: a part read from Blueprints, already checked against its SHA-256; not in the print library.
+   * F-121-T06: for a plate, every part's bytes in the request's order.
+   */
+  content?: PartContent,
 ): Promise<PrintPartReply> {
   const { base, prepared } = pending;
   const { request } = prepared;
+  let parts: Buffer[];
+  try {
+    parts = content ? plateParts(request, content).map((p) => p.content) : [];
+  } catch (error) {
+    return notSliced(pending, (error as Error).message);
+  }
   const read = content
-    ? { status: 'ok' as const, content, sha256: request.part.sha256 }
+    ? { status: 'ok' as const, content: parts[0]!, sha256: request.part.sha256 }
     : readLibraryPart(home, request.part.file);
   if (read.status !== 'ok') return notSliced(pending, read.reason);
   if (read.sha256 !== request.part.sha256 || read.content.length !== request.part.bytes) {
@@ -345,7 +406,14 @@ export async function completeRemotePrint(
   try {
     let answer = parseAnswer(await send(base, { version: 1, request }));
     if (answer && 'need' in answer) {
-      answer = parseAnswer(await send(base, { version: 1, request, content: read.content.toString('base64') }));
+      answer = parseAnswer(
+        await send(base, {
+          version: 1,
+          request,
+          content: read.content.toString('base64'),
+          ...(request.others?.length ? { others: parts.slice(1).map((b) => b.toString('base64')) } : {}),
+        }),
+      );
     }
     if (!answer || !('sliced' in answer)) return notSliced(pending, `${base} gave an answer NERV does not understand.`);
     return finishPrintPart(prepared, answer.sliced, base);
