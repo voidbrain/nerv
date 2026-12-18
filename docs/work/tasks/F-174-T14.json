@@ -4,7 +4,7 @@
   "parent": "F-174",
   "title": "Design: terminals and file browsing on other machines over SSH and SFTP (no plain FTP)",
   "goal": "Design: terminals and file browsing on other machines over SSH and SFTP (no plain FTP)",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Owner 2026-12-15 in chat: \"in code page, i will run terminal inside windows. i think i will have a button to open new window. will be able to explore my mac folders? open a project? see folders and files tree? open in ssh? ftp? a shortcut button to open claude (code, api or both?), qwen, agy, codex..\"",
     "Saved hosts (for example NERV-02) using the owner's own ~/.ssh keys and config, never stored by NERV; a terminal window over ssh and the folder tree over SFTP; plain FTP refused (sends passwords in clear); the owner approves the design before code"
