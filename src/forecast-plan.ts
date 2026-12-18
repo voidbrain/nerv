@@ -15,7 +15,7 @@ import {
   type PlanUpgrade,
   type ProviderAllowance,
 } from './provider-allowance.ts';
-import { forecastQueues, type QueueControlState } from './queue-runs.ts';
+import { forecastQueues, runningQueues, type QueueControlState } from './queue-runs.ts';
 import type { UsageProvider } from './usage-allowance.ts';
 
 /** What the forecast is read from: the saved settings, the service's measures, the usage snapshots and the jobs. */
@@ -38,7 +38,9 @@ export function withAllowance(
   agents: Readonly<Record<number, string>> = {},
   upgrade: PlanUpgrade | null = null,
 ): ForecastSettings {
-  const runners = queueRunners(settings, settings.nights ?? [], now, agents);
+  // B-434-T02: the queues are named by number, so up to the highest one that runs, a stopped earlier queue or not.
+  const all = { ...settings, queues: Math.max(settings.queues, ...(settings.queueNumbers ?? [])) };
+  const runners = queueRunners(all, settings.nights ?? [], now, agents);
   return { ...settings, allowance: allowancePlan(runners, allowances, upgrade) };
 }
 
@@ -52,6 +54,10 @@ export function forecastPlan(
   const allowances = providerAllowances(src.usage, landedByProvider(nodes, src.jobs, now), now);
   const settings = forecastSettings(speed, src.saved);
   // F-185-T24 (owner 2026-12-16, "1800 lowers"): a stopped queue lowers the count, a paused one stays counted.
-  const queues = forecastQueues(settings.queues, src.controls ?? []);
-  return { speed, allowances, settings: withAllowance({ ...settings, queues }, allowances, now) };
+  // B-434-T02: the running queues keep their own numbers: their providers are named by number from all the queues set,
+  // and the forecast books and labels by queueNumbers.
+  const controls = src.controls ?? [];
+  const queues = forecastQueues(settings.queues, controls);
+  const queueNumbers = runningQueues(settings.queues, controls);
+  return { speed, allowances, settings: withAllowance({ ...settings, queues, queueNumbers }, allowances, now) };
 }

@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "id": "B-449-T04",
+  "parent": "B-449",
+  "title": "Failing test first: a batch mixing a planned cross-repo wait and an awaiting-verification wait, and queue_seen_marks pruned",
+  "goal": "Failing test first: a batch mixing a planned cross-repo wait and an awaiting-verification wait, and queue_seen_marks pruned",
+  "status": "planned",
+  "acceptance": [
+    "From the review of #1951 (2026-12-18): a batch whose open steps mix a prerequisite awaiting verification and a planned prerequisite in another repository is held whole (src/queue-supervisor.ts:1051-1059), and no test covers it; decide and test which wins. The reviewer's refreeze-loop probe (after the batch ends, next() on the same graph freezes nothing) becomes a regression test. queue_seen_marks (src/queue-store.ts:219) is never pruned: prune marks of closed batches, with a test"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "1.5 h agent",
+    "basis": "Estimated 2026-12-18 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-18",
+    "agentHours": 1.5
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 1992,
+      "note": "recorded"
+    }
+  ],
+  "areas": [
+    "coding-agents"
+  ]
+}

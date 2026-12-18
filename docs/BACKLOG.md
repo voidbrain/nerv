@@ -9,11 +9,11 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 | | Features | | Bugs | |
 |---|---:|---:|---:|---:|
 | | **Opened** | **Closed** | **Opened** | **Closed** |
-| **This week** | 30 | 17 | 80 | 72 |
+| **This week** | 30 | 17 | 82 | 72 |
 
 | Status | Features | Bugs |
 |---|---:|---:|
-| **Open** | 119 | 134 |
+| **Open** | 119 | 136 |
 | **Require Human 🧑** | 24 | 16 |
 
 ### Require Human 🧑
@@ -42,7 +42,7 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 <!-- recap:end -->
 
 <!-- totals:start -->
-**Remaining effort:** 913.5 h agent + 29.75 h owner across 595 open steps of 116 features and 106 other records. 178.5 h of actual effort recorded on 156 steps. Generated from the task files.
+**Remaining effort:** 924 h agent + 29.75 h owner across 602 open steps of 116 features and 108 other records. 178.5 h of actual effort recorded on 156 steps. Generated from the task files.
 <!-- totals:end -->
 
 ## Work items
@@ -945,9 +945,9 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
 |---|---|---|---|---|---|:---:|:---:|:---:|
-| 🔴 Open | 🔺 P1 | 🟡 Medium | 1.5 h | — | — | 🤖 | — | — |
+| 🟡 Implemented | 🔺 P1 | 🟡 Medium | 1.5 h | — | — | 🤖 | — | — |
 
-💻 **→** Next: B-434-T02 — The forecast books each running queue's work under its own number (Planned).
+💻 **→** Next: B-434-T02 — The forecast books each running queue's work under its own number (Implemented; verification pending).
 
 | | |
 |---|---|
@@ -959,7 +959,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
 |---|---|---|---|---|---|---|---|
-| 🟡 Medium | <a id="b-434-t02"></a>B-434-T02 — The forecast books each running queue's work under its own number | — | 0 h | 1.5 h | Planned | workshop-and-planning | [PR #1862](https://github.com/voidbrain/nerv/pull/1862) recorded in review |
+| 🟡 Medium | <a id="b-434-t02"></a>B-434-T02 — The forecast books each running queue's work under its own number | — | 0 h | 1.5 h | Implemented; verification pending | workshop-and-planning | [PR #1862](https://github.com/voidbrain/nerv/pull/1862) recorded in review; [PR #1961](https://github.com/voidbrain/nerv/pull/1961) fix |
 | 🟡 Medium | **Total** | — | 0 h (0 of 2 steps recorded) | 1.5 h | 1 of 2 completed | | |
 
 <details><summary>Done steps (1)</summary>
@@ -977,7 +977,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | Steps: B-434-T01: [PR #1852](https://github.com/voidbrain/nerv/pull/1852) recorded; [PR #1862](https://github.com/voidbrain/nerv/pull/1862) queue job PR; [PR #1920](https://github.com/voidbrain/nerv/pull/1920) closing sweep · B-434-T02: [PR #1862](https://github.com/voidbrain/nerv/pull/1862) recorded in review. — |
+| PR / evidence | Steps: B-434-T01: [PR #1852](https://github.com/voidbrain/nerv/pull/1852) recorded; [PR #1862](https://github.com/voidbrain/nerv/pull/1862) queue job PR; [PR #1920](https://github.com/voidbrain/nerv/pull/1920) closing sweep · B-434-T02: [PR #1862](https://github.com/voidbrain/nerv/pull/1862) recorded in review; [PR #1961](https://github.com/voidbrain/nerv/pull/1961) fix. — |
 | Components | — |
 | Decisions | — |
 | Opened | 2026-12-16 |
@@ -1670,50 +1670,6 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 ---
 
-### <a id="b-444"></a>[🐞 B-444](#top)
-
-**Windows PR runs hit the 24-minute limit again, six times on 2026-12-17, while main passes**
-
-| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
-|---|---|---|---|---|---|:---:|:---:|:---:|
-| 🔴 Open | 🔺 P1 | 🔴 Large | 6.5 h | — | — | 🤖 | — | — |
-
-💻 **→** Next: B-444-T01 — Windows PR runs hit the 24-minute limit again, six times on 2026-12-17, while main passes (Implemented; verification pending).
-
-| | |
-|---|---|
-| **Issue** | 2026-12-17: 'Run npm run test:windows-ci has timed out after 24 minutes' on #1885, #1886 (three times), #1888, #1901, #1904; each green on a re-run or after one; main's runs passed all day. B-198 (closed 2026-12) set --test-concurrency=2 and longer limits; the suite has grown since. Each timeout cost a re-run and about 30 min per PR, and broke trains. |
-| **Reproduce** | gh run list --workflow ci.yml --branch <PR branch>: windows job cancelled at 24 min; tests 3496, cancelled 3, fail 0. |
-| **Check** | Measure the Windows job's duration on main and PRs (last 20 runs); find which tests run longest on Windows (the cancelled ones: dashboard-accounting, dashboard-poll, core B-003 scheduler); fix the slow tests or split the Windows job; the limit stays a real guard; failing evidence is the 2026-12-17 runs. |
-
-**Steps**
-
-| Effort | Step | Estimate | Actual | Remaining | Status | Depends on | Unlocks | Areas | PRs |
-|---|---|---|---|---|---|---|---|---|---|
-| 🟡 Medium | <a id="b-444-t01"></a>B-444-T01 — Windows PR runs hit the 24-minute limit again, six times on 2026-12-17, while main passes | — | 0 h | 2 h | Implemented; verification pending | — | [B-444-T02](#b-444-t02) | ci-and-tests | [PR #1910](https://github.com/voidbrain/nerv/pull/1910) record; [PR #1920](https://github.com/voidbrain/nerv/pull/1920) closing sweep |
-| 🟢 Small | <a id="b-444-t02"></a>B-444-T02 — B-165's slow-host test kills its child Gauntlet run at 280 s while that file alone takes 180-322 s on Windows | — | 0 h | 1 h | Implemented; verification pending | [B-444-T01](#b-444-t01) | — | ci-and-tests | [PR #1910](https://github.com/voidbrain/nerv/pull/1910) stable Windows shard split; [PR #1920](https://github.com/voidbrain/nerv/pull/1920) closing sweep |
-| 🟡 Medium | <a id="b-444-t03"></a>B-444-T03 — Windows flakes: 5 s RPC timeouts on a loaded runner | — | 0 h | 1.5 h | Implemented; verification pending | — | — | ci-and-tests | [PR #1980](https://github.com/voidbrain/nerv/pull/1980) |
-| 🟡 Medium | <a id="b-444-t04"></a>B-444-T04 — Failing test first: queue-jobs-join (F-185-T04) refuses an approval with 'This card is not the card queue 1 waits for' on a loaded runner | — | 0 h | 2 h | Planned | — | — | ci-and-tests | [PR #1980](https://github.com/voidbrain/nerv/pull/1980) recorded |
-| 🔴 Large | **Total** | — | 0 h (0 of 4 steps recorded) | 6.5 h | 0 of 4 completed | | | | |
-
-<details>
-<summary>Next action, estimates and evidence</summary>
-
-[Full notes & evidence](work/records/B-444.md) · [Notes](work/notes/B-444/)
-
-| Field | Value |
-|---|---|
-| PR / evidence | Steps: B-444-T01: [PR #1910](https://github.com/voidbrain/nerv/pull/1910) record; [PR #1920](https://github.com/voidbrain/nerv/pull/1920) closing sweep · B-444-T02: [PR #1910](https://github.com/voidbrain/nerv/pull/1910) stable Windows shard split; [PR #1920](https://github.com/voidbrain/nerv/pull/1920) closing sweep · B-444-T03: [PR #1980](https://github.com/voidbrain/nerv/pull/1980) · B-444-T04: [PR #1980](https://github.com/voidbrain/nerv/pull/1980) recorded. — |
-| Components | — |
-| Decisions | — |
-| Opened | 2026-12-17 |
-| Verification | Pending |
-| Reviewed | 2026-12-17 |
-
-</details>
-
----
-
 ### <a id="b-445"></a>[🐞 B-445](#top)
 
 **x**
@@ -1817,7 +1773,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
 |---|---|---|---|---|---|:---:|:---:|:---:|
-| 🔴 Open | 🔺 P1 | 🔴 Large | 6 h | — | — | 🤖 | — | — |
+| 🔴 Open | 🔺 P1 | 🔴 Large | 7.5 h | — | — | 🤖 | — | — |
 
 💻 **→** Next: B-449-T01 — A step waiting on an unverified prerequisite names it as cause 'prerequisite', and a batch fully blocked that way ends (Planned).
 
@@ -1829,12 +1785,13 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 **Steps**
 
-| Effort | Step | Estimate | Actual | Remaining | Status | Areas |
-|---|---|---|---|---|---|---|
-| 🟡 Medium | <a id="b-449-t01"></a>B-449-T01 — A step waiting on an unverified prerequisite names it as cause 'prerequisite', and a batch fully blocked that way ends | — | 0 h | 2 h | Planned | coding-agents |
-| 🟡 Medium | <a id="b-449-t02"></a>B-449-T02 — POST /api/queues/N/next answers within the server's 15 s timeout | — | 0 h | 2 h | Planned | coding-agents |
-| 🟡 Medium | <a id="b-449-t03"></a>B-449-T03 — An outside-agent claim with no live process ends after a timeout | — | 0 h | 2 h | Planned | coding-agents |
-| 🔴 Large | **Total** | — | 0 h (0 of 3 steps recorded) | 6 h | 0 of 3 completed | |
+| Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
+|---|---|---|---|---|---|---|---|
+| 🟡 Medium | <a id="b-449-t01"></a>B-449-T01 — A step waiting on an unverified prerequisite names it as cause 'prerequisite', and a batch fully blocked that way ends | — | 0 h | 2 h | Planned | coding-agents | — |
+| 🟡 Medium | <a id="b-449-t02"></a>B-449-T02 — POST /api/queues/N/next answers within the server's 15 s timeout | — | 0 h | 2 h | Planned | coding-agents | — |
+| 🟡 Medium | <a id="b-449-t03"></a>B-449-T03 — An outside-agent claim with no live process ends after a timeout | — | 0 h | 2 h | Planned | coding-agents | — |
+| 🟡 Medium | <a id="b-449-t04"></a>B-449-T04 — Failing test first: a batch mixing a planned cross-repo wait and an awaiting-verification wait, and queue&#95;seen&#95;marks pruned | — | 0 h | 1.5 h | Planned | coding-agents | [PR #1992](https://github.com/voidbrain/nerv/pull/1992) recorded |
+| 🔴 Large | **Total** | — | 0 h (0 of 4 steps recorded) | 7.5 h | 0 of 4 completed | | |
 
 <details>
 <summary>Next action, estimates and evidence</summary>
@@ -1843,7 +1800,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | — |
+| PR / evidence | Steps: B-449-T04: [PR #1992](https://github.com/voidbrain/nerv/pull/1992) recorded. — |
 | Components | — |
 | Decisions | — |
 | Opened | 2026-12-18 |
@@ -1886,6 +1843,50 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Field | Value |
 |---|---|
 | PR / evidence | Steps: B-452-T01: [PR #1962](https://github.com/voidbrain/nerv/pull/1962) reset HEAD on refusal, gc.auto=0; needs security review. — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-18 |
+| Verification | Pending |
+| Reviewed | 2026-12-18 |
+
+</details>
+
+---
+
+### <a id="b-454"></a>[🐞 B-454](#top)
+
+**Aoba spams stall notices: one message per new stall every 5 minutes, moving-again lines repeat, idle queues flap**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🔴 Open | 🔺 P1 | 🔴 Large | 5.5 h | — | — | 🤖 | — | — |
+
+💻 **→** Next: B-454-T01 — Failing test first: the moving-again notice names each queue and never repeats a line (Implemented; verification pending).
+
+| | |
+|---|---|
+| **Issue** | Owner 2026-12-18 ('aoba is spamming'): between 16:40 and 17:26 CET Aoba sent 'Nothing is moving' every 5 minutes, each about one newly due stall (other repos' overdue scheduled workflows and audits, CI overdue while trains ran), and 'Moving again' listed 'An agent runs again (none since today 16:34)' twice: movedLine (src/stall-notices.ts) does not name the queue, so two queues give two identical lines (B-441-T02, live since update d74c1d0). Queues 1 and 2 went idle, moved, and went idle again within the hour, each change a message. |
+| **Reproduce** | Two queues idle past the threshold, then both start a job in the same check: the moving-again message has two identical lines. Stalls that fall due in different checks five minutes apart: one message each. |
+| **Check** | Failing tests first: a moving-again line names its queue (or source) and the message never repeats a line; stalls falling due within a window (for example 30 minutes in the day) are said together in one message; a queue that goes idle again within that window is not re-announced; overdue procedures in other repositories go to Your turn only, not to Telegram. |
+
+**Steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Depends on | Unlocks | Areas | PRs |
+|---|---|---|---|---|---|---|---|---|---|
+| 🟢 Small | <a id="b-454-t01"></a>B-454-T01 — Failing test first: the moving-again notice names each queue and never repeats a line | — | 0 h | 1 h | Implemented; verification pending | — | [B-454-T02](#b-454-t02), [B-454-T03](#b-454-t03) | updates-and-reliability | [PR #1977](https://github.com/voidbrain/nerv/pull/1977) implemented |
+| 🟢 Small | <a id="b-454-t04"></a>B-454-T04 — Stall notices wait 1 hour, not 10-15 minutes, before saying a queue is not moving | — | 0 h | 0.5 h | Implemented; verification pending | — | — | updates-and-reliability | [PR #1977](https://github.com/voidbrain/nerv/pull/1977) implemented |
+| 🟡 Medium | <a id="b-454-t02"></a>B-454-T02 — Failing test first: stalls falling due within a window are said in one message, and a queue idle again inside it is not re-announced | — | 0 h | 2 h | Planned | [B-454-T01](#b-454-t01) | — | updates-and-reliability | [PR #1977](https://github.com/voidbrain/nerv/pull/1977) recorded |
+| 🟡 Medium | <a id="b-454-t03"></a>B-454-T03 — Failing test first: overdue procedures of other repositories go to Your turn only, not to Telegram | — | 0 h | 2 h | Planned | [B-454-T01](#b-454-t01) | — | updates-and-reliability | [PR #1977](https://github.com/voidbrain/nerv/pull/1977) recorded |
+| 🔴 Large | **Total** | — | 0 h (0 of 4 steps recorded) | 5.5 h | 0 of 4 completed | | | | |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/B-454.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: B-454-T01: [PR #1977](https://github.com/voidbrain/nerv/pull/1977) implemented · B-454-T02: [PR #1977](https://github.com/voidbrain/nerv/pull/1977) recorded · B-454-T03: [PR #1977](https://github.com/voidbrain/nerv/pull/1977) recorded · B-454-T04: [PR #1977](https://github.com/voidbrain/nerv/pull/1977) implemented. — |
 | Components | — |
 | Decisions | — |
 | Opened | 2026-12-18 |
@@ -2034,6 +2035,51 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Field | Value |
 |---|---|
 | PR / evidence | Steps: B-441-T01: [PR #1897](https://github.com/voidbrain/nerv/pull/1897) record; [PR #1900](https://github.com/voidbrain/nerv/pull/1900) split; River view to T06; [PR #1903](https://github.com/voidbrain/nerv/pull/1903) queue 1 batch 30 job; [PR #1920](https://github.com/voidbrain/nerv/pull/1920) closing sweep · B-441-T02: [PR #1904](https://github.com/voidbrain/nerv/pull/1904) queue 1 batch 30 job; [PR #1920](https://github.com/voidbrain/nerv/pull/1920) closing sweep · B-441-T03: [PR #1924](https://github.com/voidbrain/nerv/pull/1924) record · B-441-T04: [PR #1907](https://github.com/voidbrain/nerv/pull/1907) · B-441-T05: [PR #1924](https://github.com/voidbrain/nerv/pull/1924) record · B-441-T06: [PR #1900](https://github.com/voidbrain/nerv/pull/1900) recorded · B-441-T07: [PR #1927](https://github.com/voidbrain/nerv/pull/1927) record · B-441-T08: [PR #1985](https://github.com/voidbrain/nerv/pull/1985) recorded · B-441-T09: [PR #1985](https://github.com/voidbrain/nerv/pull/1985) recorded. — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-17 |
+| Verification | Pending |
+| Reviewed | 2026-12-17 |
+
+</details>
+
+---
+
+### <a id="b-444"></a>[🐞 B-444](#top)
+
+**Windows PR runs hit the 24-minute limit again, six times on 2026-12-17, while main passes**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🔴 Open | 🔺 P1 | 🟣 Very large | 8.5 h | — | — | 🤖 | — | — |
+
+💻 **→** Next: B-444-T01 — Windows PR runs hit the 24-minute limit again, six times on 2026-12-17, while main passes (Implemented; verification pending).
+
+| | |
+|---|---|
+| **Issue** | 2026-12-17: 'Run npm run test:windows-ci has timed out after 24 minutes' on #1885, #1886 (three times), #1888, #1901, #1904; each green on a re-run or after one; main's runs passed all day. B-198 (closed 2026-12) set --test-concurrency=2 and longer limits; the suite has grown since. Each timeout cost a re-run and about 30 min per PR, and broke trains. |
+| **Reproduce** | gh run list --workflow ci.yml --branch <PR branch>: windows job cancelled at 24 min; tests 3496, cancelled 3, fail 0. |
+| **Check** | Measure the Windows job's duration on main and PRs (last 20 runs); find which tests run longest on Windows (the cancelled ones: dashboard-accounting, dashboard-poll, core B-003 scheduler); fix the slow tests or split the Windows job; the limit stays a real guard; failing evidence is the 2026-12-17 runs. |
+
+**Steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Depends on | Unlocks | Areas | PRs |
+|---|---|---|---|---|---|---|---|---|---|
+| 🟡 Medium | <a id="b-444-t01"></a>B-444-T01 — Windows PR runs hit the 24-minute limit again, six times on 2026-12-17, while main passes | — | 0 h | 2 h | Implemented; verification pending | — | [B-444-T02](#b-444-t02) | ci-and-tests | [PR #1910](https://github.com/voidbrain/nerv/pull/1910) record; [PR #1920](https://github.com/voidbrain/nerv/pull/1920) closing sweep |
+| 🟢 Small | <a id="b-444-t02"></a>B-444-T02 — B-165's slow-host test kills its child Gauntlet run at 280 s while that file alone takes 180-322 s on Windows | — | 0 h | 1 h | Implemented; verification pending | [B-444-T01](#b-444-t01) | — | ci-and-tests | [PR #1910](https://github.com/voidbrain/nerv/pull/1910) stable Windows shard split; [PR #1920](https://github.com/voidbrain/nerv/pull/1920) closing sweep |
+| 🟡 Medium | <a id="b-444-t03"></a>B-444-T03 — Windows flakes: 5 s RPC timeouts on a loaded runner | — | 0 h | 1.5 h | Implemented; verification pending | — | — | ci-and-tests | [PR #1980](https://github.com/voidbrain/nerv/pull/1980) |
+| 🟡 Medium | <a id="b-444-t04"></a>B-444-T04 — Failing test first: queue-jobs-join (F-185-T04) refuses an approval with 'This card is not the card queue 1 waits for' on a loaded runner | — | 0 h | 2 h | Planned | — | — | ci-and-tests | [PR #1980](https://github.com/voidbrain/nerv/pull/1980) recorded |
+| 🟡 Medium | <a id="b-444-t05"></a>B-444-T05 — Failing test first: worker.run result survives a slow Windows runner in the B-066-T02 heartbeat test | — | 0 h | 2 h | Planned | — | — | ci-and-tests | [PR #1992](https://github.com/voidbrain/nerv/pull/1992) recorded |
+| 🟣 Very large | **Total** | — | 0 h (0 of 5 steps recorded) | 8.5 h | 0 of 5 completed | | | | |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/B-444.md) · [Notes](work/notes/B-444/)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: B-444-T01: [PR #1910](https://github.com/voidbrain/nerv/pull/1910) record; [PR #1920](https://github.com/voidbrain/nerv/pull/1920) closing sweep · B-444-T02: [PR #1910](https://github.com/voidbrain/nerv/pull/1910) stable Windows shard split; [PR #1920](https://github.com/voidbrain/nerv/pull/1920) closing sweep · B-444-T03: [PR #1980](https://github.com/voidbrain/nerv/pull/1980) · B-444-T04: [PR #1980](https://github.com/voidbrain/nerv/pull/1980) recorded · B-444-T05: [PR #1992](https://github.com/voidbrain/nerv/pull/1992) recorded. — |
 | Components | — |
 | Decisions | — |
 | Opened | 2026-12-17 |
@@ -10788,6 +10834,47 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Opened | 2026-12-15 |
 | Verification | Pending |
 | Reviewed | 2026-12-15 |
+
+</details>
+
+---
+
+### <a id="b-459"></a>[🐞 B-459](#top)
+
+**Workshop River browser test: axe colour contrast comes back undecided on overlapped River elements in CI**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🔴 Open | 🔹 P3 | 🟡 Medium | 1.5 h | — | — | 🤖 | — | — |
+
+💻 **→** Next: B-459-T01 — Failing test first: find what overlaps the River elements during axe in CI and settle it (Planned).
+
+| | |
+|---|---|
+| **Issue** | 2026-12-18, #1951's browser-extended-2 job: test/workshop-river-unbatched.browser.mjs failed because axe reported color-contrast as incomplete (undecided) on River elements another element overlaps. The PR changes no web code and the test passes locally after a build (2/2). Different from B-419 (Mac usage store) and B-435. |
+| **Reproduce** | Run browser-extended-2 in CI on a branch with no web changes: workshop-river-unbatched sometimes fails on undecided color-contrast. |
+| **Check** | The overlapping element is named (a sticky header, a tooltip, a band) and the test waits for a settled layout or scrolls the element clear before axe, or the River stops overlapping it; ten CI runs of browser-extended without the failure; no axe rule disabled |
+
+**Steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
+|---|---|---|---|---|---|---|---|
+| 🟡 Medium | <a id="b-459-t01"></a>B-459-T01 — Failing test first: find what overlaps the River elements during axe in CI and settle it | — | 0 h | 1.5 h | Planned | ci-and-tests | [PR #1992](https://github.com/voidbrain/nerv/pull/1992) recorded |
+| 🟡 Medium | **Total** | — | 0 h (0 of 1 steps recorded) | 1.5 h | 0 of 1 completed | | |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/B-459.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: B-459-T01: [PR #1992](https://github.com/voidbrain/nerv/pull/1992) recorded. — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-18 |
+| Verification | Pending |
+| Reviewed | 2026-12-18 |
 
 </details>
 
