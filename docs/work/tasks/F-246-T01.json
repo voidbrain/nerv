@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "id": "F-246-T01",
+  "parent": "F-246",
+  "title": "Measure Magnitude against Ollama on the owner's Mac: speed, time to first token, memory, a model only SSD offload fits, Gauntlet quality, and fit with NERV's local route",
+  "goal": "Measure Magnitude against Ollama on the owner's Mac: speed, time to first token, memory, a model only SSD offload fits, Gauntlet quality, and fit with NERV's local route",
+  "status": "planned",
+  "acceptance": [
+    "On the owner's Mac, with the same GGUF model in both: tokens per second and time to first token cold and warm (as F-144-T05 measures them), and RAM and GPU memory used; one MoE model that fits only with SSD offload, its speed and whether replies are usable; the same 🤖 Gauntlet cases (nerv-printer and others, Italian included) on both, pass rates side by side; whether Magnitude's OpenAI-compatible route takes NERV's local-route requests unchanged, and what replaces Ollama's keep_alive (F-144-T01) for keeping a model warm. An evaluation note in docs/evaluations with the numbers, versions and commands, ending with a recommendation: stay on Ollama, switch, or run both. Nothing in NERV changes in this step; the install is the owner's Mac, removable afterwards"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "4 h agent",
+    "basis": "Estimated 2026-12-18 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-18",
+    "agentHours": 4
+  },
+  "category": "evaluation",
+  "prs": [
+    {
+      "pr": 1981,
+      "note": "recorded"
+    }
+  ],
+  "areas": [
+    "models-and-pilots"
+  ]
+}

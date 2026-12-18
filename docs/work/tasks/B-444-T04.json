@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "id": "B-444-T04",
+  "parent": "B-444",
+  "title": "Failing test first: queue-jobs-join (F-185-T04) refuses an approval with 'This card is not the card queue 1 waits for' on a loaded runner",
+  "goal": "Failing test first: queue-jobs-join (F-185-T04) refuses an approval with 'This card is not the card queue 1 waits for' on a loaded runner",
+  "status": "planned",
+  "acceptance": [
+    "Split from B-444-T03 (review of #1980): test/queue-jobs-join.test.ts:178 failed on the Linux tests job of #1962, #1951 and coding/b-440-t01 on 2026-12-18 with the approval refused as 'This card is not the card queue 1 waits for', while passing 7 of 7 locally. Find the race (which card the queue waits for when the approval lands), hold it open in a test that fails first, then fix the order or wait on the event; no timeout raised blindly; ten consecutive Linux test runs without it"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "2 h agent",
+    "basis": "Estimated 2026-12-18 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-18",
+    "agentHours": 2
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 1980,
+      "note": "recorded"
+    }
+  ],
+  "areas": [
+    "ci-and-tests"
+  ]
+}
