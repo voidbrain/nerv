@@ -1048,9 +1048,13 @@ export class QueueSupervisor {
       } else st.wait = this.words.failed(reply.reason);
       return;
     }
-    // B-441-T04: every open step waits on other work: NERV holds the queue, read again each pass until it clears.
+    // B-449-T01: the open steps that wait on a prerequisite awaiting verification, in no batch.
+    const unverified = new Map(next.waiting.filter((q) => q.queue === 'verification').map((q) => [q.step, q.on]));
+    const allUnverified = open.every((s) => unverified.has(s.step));
+    // B-441-T04: every open step waits on other work: NERV holds the queue, read again each pass until it clears; not
+    // when every one awaits verification (B-449-T01 below ends the batch instead, for the next to freeze).
     const held =
-      waits.length || open.some((s) => tried.has(s.step))
+      waits.length || allUnverified || open.some((s) => tried.has(s.step))
         ? null
         : nervHold(candidates, nodes, new Set([...batches.values()].flat()));
     if (held) {
@@ -1068,8 +1072,7 @@ export class QueueSupervisor {
     }
     // B-449-T01: every open step waits on a prerequisite awaiting verification: nothing in the batch can run until it is
     // verified, so its steps are skipped with that reason and the batch ends, for the next one to freeze.
-    const unverified = new Map(next.waiting.filter((q) => q.queue === 'verification').map((q) => [q.step, q.on]));
-    if (open.every((s) => unverified.has(s.step))) {
+    if (allUnverified) {
       for (const s of open)
         this.store.progress(
           queue,
