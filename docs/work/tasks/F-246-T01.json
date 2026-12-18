@@ -30,7 +30,12 @@
     "agentHours": 4
   },
   "category": "evaluation",
-  "prs": [],
+  "prs": [
+    {
+      "pr": 1981,
+      "note": "recorded"
+    }
+  ],
   "areas": [
     "models-and-pilots"
   ]
