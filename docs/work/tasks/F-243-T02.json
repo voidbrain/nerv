@@ -1,0 +1,40 @@
+{
+  "version": 1,
+  "id": "F-243-T02",
+  "parent": "F-243",
+  "title": "Port NERV's forked check-pr-record and pin PRs to the step's prs and history; record new check results on the step",
+  "goal": "Port NERV's forked check-pr-record and pin PRs to the step's prs and history; record new check results on the step",
+  "status": "planned",
+  "acceptance": [
+    "A test that fails first (test/ for check-pr-record): NERV's forked tools/check-pr-record.mjs (the PR-naming check, F-105) accepts a PR named in its step's prs or the no-record place Harness:F-155-T01 names, and no longer the reconciliation log; NERV's pin PRs record themselves the same way; check:fast and npm test pass",
+    "The next owner or live check result is written onto the step it checks as the JSON field Harness:F-155-T02 adds, not as a new docs/acceptance result file; docs/acceptance/README.md says the folder keeps procedures and dated results up to the change"
+  ],
+  "dependsOn": [
+    "F-243-T01"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "2 h agent",
+    "basis": "Estimated 2026-12-18 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-18",
+    "agentHours": 2
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "backlog-integration"
+  ]
+}

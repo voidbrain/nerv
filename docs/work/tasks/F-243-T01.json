@@ -1,0 +1,40 @@
+{
+  "version": 1,
+  "id": "F-243-T01",
+  "parent": "F-243",
+  "title": "Reconcile the 🧰 Harness release carrying F-155: evidence and check-result fields, rules",
+  "goal": "Reconcile the 🧰 Harness release carrying F-155: evidence and check-result fields, rules",
+  "status": "planned",
+  "acceptance": [
+    "NERV reconciles the 🧰 Harness release carrying F-155 (Harness:F-155-T04): the copied rules (BACKLOG-RULES, docs/backlog/records.md, ledger-header.md, docs/archive/README.md, session-start.md, parallel-work-landing.md) and tools (check-backlog, check-freshness, merge-when-green, reconcile-draft, work-items, guard) match the release; check:freshness lists no harness drift; check:fast and npm test pass",
+    "After the reconcile no NERV tool appends to docs/archive/evidence-2026.md or docs/archive/reconciliation-2026.md (a landing by merge-when-green writes the step's prs and history fields instead), and both files are byte-identical to their state before the reconcile; the 72 files in docs/acceptance stay unchanged as dated evidence"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "docs/archive/evidence-2026.md",
+    "docs/archive/reconciliation-2026.md",
+    "docs/acceptance/README.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-18 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-18",
+    "agentHours": 1
+  },
+  "category": "docs",
+  "prs": [],
+  "areas": [
+    "backlog-integration"
+  ]
+}
