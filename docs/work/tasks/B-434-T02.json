@@ -4,7 +4,7 @@
   "parent": "B-434",
   "title": "The forecast books each running queue's work under its own number",
   "goal": "The forecast books each running queue's work under its own number",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "With queue 1 stopped of 3, src/forecast.ts books provider allowances and labels forecast items by the running queues' own numbers (2 and 3), not 1..count (review of #1862, 2026-12-16: forecast.ts book.start(i + 1) and queue: q + 1); a test across the controls and the forecast"
   ],
@@ -24,10 +24,10 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "1.5 h agent",
-    "basis": "Estimated 2026-12-16 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-16",
-    "agentHours": 1.5
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-16 at agent speed. Not a measurement. Closed 2026-12-19 (verification sweep #PENDING): #1862 (8bcdf867e, CI 49926533613 green), #1961 (cf2298db1, CI 50377570196 failed) merged; the merge commit's run 50377570196 failed in plan on GitHub fetch errors (TLS reset), unrelated; tests: test/forecast-plan.test.ts (#1961 PR run 50356772926 and train run 50374572560 green); the live install runs main at 1802ff0f5. No actual: a records sweep cannot tell when the step started.",
+    "reviewed": "2026-12-19",
+    "agentHours": 0
   },
   "category": "code",
   "prs": [

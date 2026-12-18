@@ -4,7 +4,7 @@
   "parent": "B-440",
   "title": "The disk filled during the day: no worktree sweep ran after the night's batches, and nothing stopped the queues before the disk was full",
   "goal": "The disk filled during the day: no worktree sweep ran after the night's batches, and nothing stopped the queues before the disk was full",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "NERV runs the worktree sweep (--apply) for every coding repo after each batch ends and once a night, and pauses starting new jobs with one inbox notice when free space drops under 20 GB, resuming when it is back; failing test first across the supervisor and the sweep call.",
     "2026-12-18 (queue 2, batch 21): implemented on the job branch, test first (4524509cc), then the code (34af6a62f): src/disk-guard.ts, the supervisor's batch-end, 03:00 nightly and under-20-GB guard (test/queue-disk-sweep.test.ts). Repositories without tools/worktree-sweep.mjs (Bricks) are skipped until their harness reconcile (bricks#452) lands. Not pushed: NERV pushes the branch and opens the PR.",
@@ -26,10 +26,10 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "2 h agent",
-    "basis": "Estimated 2026-12-17 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-17",
-    "agentHours": 2
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-17 at agent speed. Not a measurement. Closed 2026-12-19 (verification sweep #PENDING): #1894 (86e130a81, CI 50033687723 green), #1932 (f2d2912ff, CI 50273194684 green) merged; tests: test/queue-disk-sweep.test.ts (#1932 PR run 50263087036 green); live: src/runtime.ts imports freeGB and sweepRepo from src/disk-guard.ts; the live install runs main at 1802ff0f5. No actual: a records sweep cannot tell when the step started.",
+    "reviewed": "2026-12-19",
+    "agentHours": 0
   },
   "category": "code",
   "prs": [

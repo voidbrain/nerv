@@ -4,7 +4,7 @@
   "parent": "F-228",
   "title": "Package request and gate: a job stops with name, exact version and why; the gate decides",
   "goal": "Package request and gate: a job stops with name, exact version and why; the gate decides",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "A job that needs a package ends with a structured request (name, exact version, why), not a free-text stop; a failing test first for each case; a package already used at that exact version in another of the owner's repositories, or on the allowlist, is pre-approved; any other package, a changed version or an unreadable lockfile is unknown and needs the owner; a lane (F-223) never covers an unknown package",
     "Owner 2026-12-14 in chat, asked whether a stale checkout may send a known package to him: \"fetch first\". The gate fetches each other repository's origin default branch (30 s timeout) before reading its lockfile; a failed fetch counts nothing, so the owner decides; a failing test first"
@@ -27,10 +27,10 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "3 h agent",
-    "basis": "Estimated 2026-12-14 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-14",
-    "agentHours": 3
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-14 at agent speed. Not a measurement. Closed 2026-12-19 (verification sweep #PENDING): #1685 (into records/f228-package-requests), #1678 (d939d3a7c, CI 49520187797 green) merged (#1685 merged into #1678's branch, #1678 merged); tests: test/package-request.test.ts (#1678 PR run 49491409967, full suite green; the F-228 join failures in CI history are on the branches before merge); live: src/coding-job-runner.ts calls parsePackageRequest and gatePackage; the live install runs main at 1802ff0f5. No actual: a records sweep cannot tell when the step started.",
+    "reviewed": "2026-12-19",
+    "agentHours": 0
   },
   "category": "code",
   "prs": [

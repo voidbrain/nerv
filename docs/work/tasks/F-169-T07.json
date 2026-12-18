@@ -4,7 +4,7 @@
   "parent": "F-169",
   "title": "New record when a search finds nothing",
   "goal": "An idea typed in the search box becomes a record without leaving the Workshop",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Split from F-169-T05 (2026-12-05; owner in chat: \"add new if none found?\"): when a search finds nothing, the box offers New record with the query as its title; the owner picks the project, and a draft record goes to that project as one PR behind an approval card; nothing is written without it",
     "Tests committed failing first (the draft built from the query, the approval card, a refusal); Italian and English; phone width; axe",
@@ -37,10 +37,10 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "3 h agent",
-    "basis": "Estimated 2026-12-05 at agent speed: the approval-card PR flow of the order drafts, into another repository. Not a measurement.",
-    "reviewed": "2026-12-05",
-    "agentHours": 3,
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-05 at agent speed: the approval-card PR flow of the order drafts, into another repository. Not a measurement. Closed 2026-12-19 (verification sweep #PENDING): #1079 (6dedeff75, CI 47524198652 green) merged; tests: test/new-record.test.ts; test/workshop-new-record.browser.mjs (en, it, axe, 390 px) in CI group browser-workshop-b, green in PR run 50274253719; live: POST /api/live-index/records/propose is routed in src/server.ts; the live install runs main at 1802ff0f5. No actual: a records sweep cannot tell when the step started.",
+    "reviewed": "2026-12-19",
+    "agentHours": 0,
     "baselineAgentHours": 3,
     "estimateAgentHours": 3
   },

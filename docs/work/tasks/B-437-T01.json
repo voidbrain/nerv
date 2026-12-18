@@ -4,7 +4,7 @@
   "parent": "B-437",
   "title": "A queue job on the claude-sdk runner cannot report its progress, so its finished step stays open",
   "goal": "A queue job on the claude-sdk runner cannot report its progress, so its finished step stays open",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "A failing test first across the join: a claude-sdk queue job gets the nerv-queue tools (queue_progress, queue_report) with the same queue fixed at start and the same checks as the claude runner; its done step is marked done with its PR; a job that ends completed without reporting is marked from the job's own result by the supervisor, or flagged to the owner once",
     "2026-12-18, implemented on the job branch (failing tests committed first): the claude-sdk runner passes the queue's nerv-queue MCP server (strict, only its tools allowed) from the same store code as the claude runner (src/store.ts, src/claude-sdk-runner.ts); the supervisor flags a job that ended with its step open to the owner once, marked on the job row (src/queue-supervisor.ts). Tests: claude-sdk-runner.test.ts, queue-supervisor.test.ts; check:fast green. Not run here: a real claude-sdk job reaching the server through the live Agent SDK (needs the API credit and the service); the supervisor flags the open step and does not mark it from the job's result.",
@@ -26,10 +26,10 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "2 h agent",
-    "basis": "Estimated 2026-12-17 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-17",
-    "agentHours": 2
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-17 at agent speed. Not a measurement. Closed 2026-12-19 (verification sweep #PENDING): #1889 (33673978a, CI 50014032700 green), #1935 (f2d2912ff, CI 50273194684 green) merged; tests: test/claude-sdk-queue-join.test.ts (join through the real nerv-queue server), test/claude-sdk-runner.test.ts, test/mcp-queue-server.test.ts, test/queue-supervisor.test.ts (#1935 PR run 50266018160 green); live: the claude-sdk runner passes the queue's nerv-queue server (src/claude-sdk-runner.ts); the live install runs main at 1802ff0f5. No actual: a records sweep cannot tell when the step started.",
+    "reviewed": "2026-12-19",
+    "agentHours": 0
   },
   "category": "code",
   "prs": [

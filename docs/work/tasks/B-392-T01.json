@@ -4,7 +4,7 @@
   "parent": "B-392",
   "title": "Failing test, then a per-job object directory (GIT_OBJECT_DIRECTORY with the common objects as alternates) and refs kept apart from the shared ones",
   "goal": "Failing test, then a per-job object directory (GIT_OBJECT_DIRECTORY with the common objects as alternates) and refs kept apart from the shared ones",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "A job cannot change an object or ref it did not create; a real-CLI test proves it"
   ],
@@ -24,10 +24,10 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "4 h agent",
-    "basis": "Estimated 2026-12-14 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-14",
-    "agentHours": 4
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-14 at agent speed. Not a measurement. Closed 2026-12-19 (verification sweep #PENDING): #1680 (into fix/b376-git-config-hardening), #1661 (c15f983ff, CI 49767280794 green) merged (#1680 merged into #1661's branch, #1661 (train #1838) merged); tests: real-CLI 'B-392: a real claude-sdk job changes no object or ref it did not create' (test/api-credit-proxy.test.ts, run with 0 skipped on Native macOS run 50401465168 at 1802ff0f5) and B-392 cases in test/coding-job.test.ts, test/job-commands.test.ts; #1661's PR run 49757719680 (tests, full suite) green; live: wired in runCodingJobInWorktree/adoptJobCommits (src/coding-job.ts); the live install runs main at 1802ff0f5. No actual: a records sweep cannot tell when the step started.",
+    "reviewed": "2026-12-19",
+    "agentHours": 0
   },
   "category": "code",
   "prs": [

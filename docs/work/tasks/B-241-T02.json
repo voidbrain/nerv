@@ -4,7 +4,7 @@
   "parent": "B-241",
   "title": "Verify in CI: each compact Workshop filter shows its name with its value",
   "goal": "Verify in CI: each compact Workshop filter shows its name with its value",
-  "status": "planned",
+  "status": "closed",
   "acceptance": [
     "Once B-256-T03 puts test/workshop-top.browser.mjs in the CI browser suite, its B-241 case passes on main CI; then B-241-T01 closes with that run as evidence"
   ],
@@ -27,10 +27,10 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "0.25 h agent",
-    "basis": "Estimated 2026-12-10 in the closing sweep F-195-T04. Not a measurement.",
-    "reviewed": "2026-12-10",
-    "agentHours": 0.25
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-10 in the closing sweep F-195-T04. Not a measurement. Closed 2026-12-19 (verification sweep #PENDING): no PR of its own; tests: test/workshop-top.browser.mjs runs in CI group browser-workshop-a (evals/suite.json) and passed in PR run 50274253719 (#1936, merged on main); the live install runs main at 1802ff0f5. No actual: a records sweep cannot tell when the step started.",
+    "reviewed": "2026-12-19",
+    "agentHours": 0
   },
   "category": "research",
   "prs": [],

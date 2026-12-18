@@ -4,7 +4,7 @@
   "parent": "B-446",
   "title": "In quiet hours, coding-job notices wait for one morning digest instead of reaching Telegram at once",
   "goal": "In quiet hours, coding-job notices wait for one morning digest instead of reaching Telegram at once",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "In quiet hours (watch.quietHours) a coding_job delivery is held and sent as one digest when they end, listing each job's step, outcome and PR; a notice that carries an owner card is not held; the inbox and River show each at once.",
     "Failing test first with the 2026-12-17 shape (jobs ending 23:21-00:22 CET)."
@@ -25,10 +25,10 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "1.5 h agent",
-    "basis": "Estimated 2026-12-17 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-17",
-    "agentHours": 1.5
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-17 at agent speed. Not a measurement. Closed 2026-12-19 (verification sweep #PENDING): #1924 (ae456144c, CI 50223859813 green), #1921 (c83539648, CI 50239370304 green) merged; tests: test/telegram.test.ts, test/watch-runtime.test.ts (#1921 PR run 50235260224 green); live: src/telegram.ts holds coding-job notices in quiet hours (runtime quietHours); the live install runs main at 1802ff0f5. No actual: a records sweep cannot tell when the step started.",
+    "reviewed": "2026-12-19",
+    "agentHours": 0
   },
   "category": "code",
   "prs": [

@@ -4,7 +4,7 @@
   "parent": "B-445",
   "title": "A queue refreezes the steps its last batch skipped or finished with an open PR, so it idles in a loop",
   "goal": "A queue refreezes the steps its last batch skipped or finished with an open PR, so it idles in a loop",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "A freeze leaves out a step skipped in the queue's last batch while its skip reason holds (until its record changes, a dependency lands, or the owner reopens it), and a step marked done whose PR is still open.",
     "Failing test first with the 2026-12-17 shape (queue 1 batches 31-35)."
@@ -25,10 +25,10 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "2 h agent",
-    "basis": "Estimated 2026-12-17 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-17",
-    "agentHours": 2
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-17 at agent speed. Not a measurement. Closed 2026-12-19 (verification sweep #PENDING): #1924 (ae456144c, CI 50223859813 green), #1951 (6bb0cd690, CI 50392233113 green) merged; tests: test/queue-skip-hold.test.ts, test/queue-supervisor.test.ts (#1951 PR run 50388532217 green, Windows shards too); live: src/queue-store.ts freeze leaves out held skips; the live install runs main at 1802ff0f5. No actual: a records sweep cannot tell when the step started.",
+    "reviewed": "2026-12-19",
+    "agentHours": 0
   },
   "category": "code",
   "prs": [

@@ -4,7 +4,7 @@
   "parent": "B-454",
   "title": "Stall notices wait 1 hour, not 10-15 minutes, before saying a queue is not moving",
   "goal": "Stall notices wait 1 hour, not 10-15 minutes, before saying a queue is not moving",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Owner 2026-12-18 in chat ('15 minutes is too strict ... i would go 1h'): STALL_AFTER_MS in src/stall-notices.ts sets idle 10 min -> 60 min and queue (a set or night queue that did not start) 15 min -> 60 min; no-lander (30 min) and overdue (at once) unchanged; queue health may still show idle after 10 min on the page, only the notice waits; tests updated for the changed requirement, naming it",
     "2026-12-18, implemented in PR #1977 (a7578f075): STALL_AFTER_MS idle 60 min, queue 60 min; no-lander 30 min and overdue 0 unchanged; QUEUE_IDLE_AFTER_MS (src/queue-idle.ts) stays 10 min. Tests pinning 10 and 15 min updated for the changed requirement: test/stall-notices.test.ts (isDue), test/stall-watch.test.ts (ledger, moving-again, quiet hours, stallsView); test/stall-notices, stall-watch, queue-idle and coordinator-shipping pass."
@@ -25,10 +25,10 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "0.5 h agent",
-    "basis": "Estimated 2026-12-18 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-18",
-    "agentHours": 0.5
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-18 at agent speed. Not a measurement. Closed 2026-12-19 (verification sweep #PENDING): #1977 (cf2298db1, CI 50377570196 failed) merged; the merge commit's run 50377570196 failed in plan on GitHub fetch errors, unrelated; tests: test/stall-notices.test.ts, test/stall-watch.test.ts updated for the changed requirement (PR run 50356476918 green); the live install runs main at 1802ff0f5. No actual: a records sweep cannot tell when the step started.",
+    "reviewed": "2026-12-19",
+    "agentHours": 0
   },
   "category": "code",
   "prs": [
