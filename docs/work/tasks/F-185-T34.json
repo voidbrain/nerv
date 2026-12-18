@@ -50,6 +50,10 @@
     {
       "pr": 1927,
       "note": "note fix"
+    },
+    {
+      "pr": 1987,
+      "note": "closed on the live check"
     }
   ],
   "areas": [
