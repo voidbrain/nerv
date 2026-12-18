@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "id": "B-441-T07",
+  "parent": "B-441",
+  "title": "Queue health names the standing approval's step limit when it has been used up, not 'other'",
+  "goal": "Queue health names the standing approval's step limit when it has been used up, not 'other'",
+  "status": "planned",
+  "acceptance": [
+    "Failing test first: a queue whose standing approval has used its step limit (10 of 10) reports a cause naming the approval limit and what the owner does (approve a new queue card or raise the limit), not 'other'. Evidence: queue 3 sat idle all night on 2026-12-17/18 with 10 of 10 steps used and health said 'other'."
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.75 h agent",
+    "basis": "Estimated 2026-12-18 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-18",
+    "agentHours": 0.75
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 1927,
+      "note": "record"
+    }
+  ],
+  "areas": [
+    "workshop-and-planning"
+  ]
+}

@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "id": "B-447-T02",
+  "parent": "B-447",
+  "title": "The standing card text (src/queue-start.ts ~457) lists the repositories it covers",
+  "goal": "The standing card text (src/queue-start.ts ~457) lists the repositories it covers",
+  "status": "planned",
+  "acceptance": [
+    "Failing test first: the standing queue.allow card text, en and it, names every repository in codingRepos the approval covers; a card for a queue limited to fewer repositories names only those."
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.75 h agent",
+    "basis": "Estimated 2026-12-18 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-18",
+    "agentHours": 0.75
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 1927,
+      "note": "record"
+    }
+  ],
+  "areas": [
+    "security"
+  ]
+}
