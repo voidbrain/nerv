@@ -60,6 +60,7 @@ const claude = (usedPercent: number, resetsAt: number): UsageProvider => ({
   provider: 'claude',
   observedAt: new Date(now).toISOString(),
   ageMinutes: 0,
+  stale: false,
   windows: [
     {
       bucket: 'week',
@@ -69,6 +70,7 @@ const claude = (usedPercent: number, resetsAt: number): UsageProvider => ({
       expectedPercent: null,
       tone: 'ok',
       resetsAt: new Date(resetsAt).toISOString(),
+      stale: false,
     },
   ],
 });

@@ -35,11 +35,15 @@ export interface UsageWindow {
   /** ok at or under the pace, warn up to 10 points over it, danger beyond (assumption, cheap to change). */
   tone: UsageTone;
   resetsAt: string | null;
+  /** B-439-T01: the reading is older than its window or past its reset: unknown, not a current percentage. */
+  stale: boolean;
 }
 export interface UsageProvider {
   provider: string;
   observedAt: string;
   ageMinutes: number;
+  /** Every window is stale: the header says "no reading since …" instead of rings. */
+  stale: boolean;
   windows: UsageWindow[];
 }
 export type UsageView = { state: 'ready'; providers: UsageProvider[] } | { state: 'unavailable'; reason: string };
@@ -109,11 +113,13 @@ const letterOf = (b: AllowanceBucket): string => {
 export function usageView(snapshots: AllowanceSnapshot[], now: number): UsageView {
   return {
     state: 'ready',
-    providers: snapshots.map((s) => ({
-      provider: s.provider,
-      observedAt: s.observedAt,
-      ageMinutes: Math.max(0, Math.floor((now - Date.parse(s.observedAt)) / 60000)),
-      windows: s.buckets.map((b) => {
+    providers: snapshots.map((s) => {
+      const ageMinutes = Math.max(0, Math.floor((now - Date.parse(s.observedAt)) / 60000));
+      const windows = s.buckets.map((b): UsageWindow => {
+        // B-439-T01: older than its window, or past its reset, the percentage belongs to a window that is over.
+        const stale =
+          (b.windowMinutes !== null && ageMinutes > b.windowMinutes) ||
+          (b.resetsAt !== null && Date.parse(b.resetsAt) <= now);
         let expected: number | null = null;
         if (b.windowMinutes !== null && b.resetsAt !== null) {
           const left = (Date.parse(b.resetsAt) - now) / 60000;
@@ -128,8 +134,16 @@ export function usageView(snapshots: AllowanceSnapshot[], now: number): UsageVie
           expectedPercent: expected,
           tone: over <= 0 ? 'ok' : over <= 10 ? 'warn' : 'danger',
           resetsAt: b.resetsAt,
+          stale,
         };
-      }),
-    })),
+      });
+      return {
+        provider: s.provider,
+        observedAt: s.observedAt,
+        ageMinutes,
+        stale: windows.every((w) => w.stale),
+        windows,
+      };
+    }),
   };
 }

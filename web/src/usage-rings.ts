@@ -24,20 +24,28 @@ const EVERY_MS = 60_000;
           @for (p of v.providers; track p.provider) {
             <li data-testid="usage-provider" [attr.data-provider]="p.provider">
               <span class="name">{{ providerName(p.provider) }}</span>
-              @for (w of p.windows; track w.bucket) {
-                <bx-ring-meter
-                  size="sm"
-                  [value]="w.usedPercent"
-                  [max]="100"
-                  [threshold]="w.expectedPercent"
-                  [text]="w.letter"
-                  [tone]="w.tone"
-                  [label]="ringLabel(p.provider, w)"
-                />
+              @if (p.stale) {
+                <span class="age" data-testid="usage-stale" [title]="formatDate(p.observedAt, lang()).full">{{
+                  t().usNoReading.replace('{d}', formatDate(p.observedAt, lang()).short)
+                }}</span>
+              } @else {
+                @for (w of p.windows; track w.bucket) {
+                  @if (!w.stale) {
+                    <bx-ring-meter
+                      size="sm"
+                      [value]="w.usedPercent"
+                      [max]="100"
+                      [threshold]="w.expectedPercent"
+                      [text]="w.letter"
+                      [tone]="w.tone"
+                      [label]="ringLabel(p.provider, w)"
+                    />
+                  }
+                }
+                <span class="age" [title]="t().usAgeLong.replace('{n}', '' + p.ageMinutes)">{{
+                  t().usAge.replace('{n}', '' + p.ageMinutes)
+                }}</span>
               }
-              <span class="age" [title]="t().usAgeLong.replace('{n}', '' + p.ageMinutes)">{{
-                t().usAge.replace('{n}', '' + p.ageMinutes)
-              }}</span>
             </li>
           }
         </ul>
@@ -76,6 +84,8 @@ export class UsageRings {
   private readonly session = inject(Session);
   private readonly language = inject(Language);
   protected readonly t = this.language.t;
+  protected readonly lang = this.language.lang;
+  protected readonly formatDate = formatDate;
   protected readonly view = signal<UsageView | null>(null);
 
   constructor() {
