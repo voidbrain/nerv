@@ -1,0 +1,155 @@
+// B-445-T01: a queue froze again the steps its last batch skipped. Seen 2026-12-17/18: queue 1 froze B-441-T03/T04/T05
+// in batches 31, 32 and 33 (skipped each time: too big, an owner check, a draft PR) and F-185-T35 in 34 and 35; on
+// 2026-12-18 queue 1 froze F-238-T03 again right after skipping it ("Bricks first"), and each freeze paid for an API job.
+// A skipped step now stays out of the queue's freezes until something changes for it: its record, a prerequisite, a
+// linked PR, or the owner names it on the queue's run. A step done with its PR still open stays out as before (B-435).
+// Invented steps only.
+import assert from 'node:assert/strict';
+import { DatabaseSync } from 'node:sqlite';
+import { describe, it } from 'node:test';
+import type { WorkGraphNode } from '../src/live-index.ts';
+import { QueueStore } from '../src/queue-store.ts';
+
+const REPORT = 'Landed: none\nFailed: none\nWaiting on the owner: none\nNext batch: next';
+const T3 = 'a:B-001-T03';
+const T4 = 'a:B-001-T04';
+const T5 = 'a:B-001-T05';
+const T6 = 'a:B-001-T06';
+const T7 = 'a:B-001-T07';
+const PRE = 'a:B-001-T01';
+
+function node(id: string, placement: number, extra: Partial<WorkGraphNode> = {}): WorkGraphNode {
+  const [repo, stepId] = id.split(':') as [string, string];
+  return {
+    id,
+    repo,
+    stepId,
+    parent: `${repo}:${stepId.slice(0, 5)}`,
+    kind: 'step',
+    title: id,
+    lane: 'agent',
+    runner: null,
+    areas: [],
+    area: 'misc',
+    areaRank: null,
+    pinned: false,
+    block: null,
+    placement,
+    ownerKind: null,
+    remainingHours: 0.5,
+    agentHours: 0.5,
+    ownerHours: null,
+    estimate: 0.5,
+    estimateMissing: false,
+    actualHours: null,
+    status: 'planned',
+    state: 'available',
+    source: { repo, file: null, commit: null, url: null },
+    slack: null,
+    earliestStart: null,
+    earliestStartAtLeast: false,
+    implementedOn: null,
+    closedOn: null,
+    notBefore: null,
+    prs: [],
+    category: 'code',
+    agentReady: true,
+    claim: null,
+    onCriticalPath: false,
+    dependsOn: [],
+    unlocks: [],
+    mustFollow: [],
+    mustPrecede: [],
+    ...extra,
+  };
+}
+
+/** Queue 1's batch 31 (the 2026-12-17 shape): three steps skipped for reasons in their records, one done in PR #7. */
+function batch31() {
+  const q = new QueueStore(new DatabaseSync(':memory:'));
+  let clock = new Date('2030-01-08T10:00:00Z');
+  const tick = () => (clock = new Date(clock.getTime() + 60_000));
+  const nodes = [
+    node(PRE, 1, { status: 'implemented', remainingHours: 0 }),
+    node(T3, 2),
+    node(T4, 3),
+    node(T5, 4, { dependsOn: [PRE] }),
+    node(T6, 5),
+    node(T7, 6),
+  ];
+  q.freeze(1, [T3, T4, T5, T6], clock);
+  q.progress(1, T3, { state: 'skipped', note: 'too big for one job' }, tick());
+  q.progress(1, T4, { state: 'skipped', note: 'needs an owner check' }, tick());
+  q.progress(1, T5, { state: 'skipped', note: 'Bricks first' }, tick());
+  q.progress(1, T6, { state: 'done', pr: 7 }, tick());
+  const close = () => {
+    q.sweep(1, 'skipped', 'invented', tick());
+    q.report(1, REPORT, tick());
+  };
+  close();
+  /** Asks for the next batch; a frozen one is closed at once, its steps done in open PRs (held, B-435). */
+  let pr = 100;
+  const next = (graph: WorkGraphNode[], named: string[] = []) => {
+    const r = q.next(1, graph, tick(), new Map(), named);
+    if (r.frozen) {
+      for (const s of q.current(1)!.steps) q.progress(1, s.step, { state: 'done', pr: pr++ }, tick());
+      close();
+    }
+    return r;
+  };
+  return { q, nodes, next };
+}
+
+const frozen = (r: { frozen: boolean; batch: { steps: { step: string }[] } | null }) =>
+  r.frozen ? r.batch!.steps.map((s) => s.step) : [];
+const swap = (nodes: WorkGraphNode[], id: string, extra: Partial<WorkGraphNode>) =>
+  nodes.map((n) => (n.id === id ? { ...n, ...extra } : n));
+
+describe('B-445-T01 a skipped step stays out until something changes for it', () => {
+  it('the next freeze takes neither the skipped steps nor the one done in an open PR, and says why', () => {
+    const { nodes, next } = batch31();
+    const r = next(nodes);
+    assert.deepEqual(frozen(r), [T7]);
+    assert.match(r.note, /a:B-001-T03 not carried: skipped \(too big for one job\), unchanged since/);
+    // Nor the batch after: an unchanged skip does not come back once its batch is no longer the latest.
+    assert.equal(next(nodes).frozen, false);
+  });
+
+  it('a change in the step’s record frees it', () => {
+    const { nodes, next } = batch31();
+    next(nodes);
+    assert.deepEqual(frozen(next(swap(nodes, T3, { title: 'a:B-001-T03, split', agentHours: 0.25 }))), [T3]);
+  });
+
+  it('a prerequisite that lands (verified, done) frees the step that waited on it', () => {
+    const { nodes, next } = batch31();
+    next(nodes);
+    assert.deepEqual(frozen(next(swap(nodes, PRE, { state: 'done', status: 'done' }))), [T5]);
+  });
+
+  it('a linked PR that merges frees the step', () => {
+    const { nodes, next } = batch31();
+    const open = swap(nodes, T4, { prs: [{ number: 9, state: 'open', ci: null }] });
+    next(open);
+    assert.equal(next(open).frozen, false);
+    assert.deepEqual(frozen(next(swap(open, T4, { prs: [{ number: 9, state: 'merged', ci: null }] }))), [T4]);
+  });
+
+  it('the owner naming the step on the queue’s run frees it', () => {
+    const { nodes, next } = batch31();
+    next(nodes);
+    assert.deepEqual(frozen(next(nodes, [T4])), [T4]);
+  });
+
+  it('frozen again after a change and skipped again, the new skip holds from the record as it is now', () => {
+    const { q, nodes, next } = batch31();
+    next(nodes);
+    const changed = swap(nodes, T3, { title: 'a:B-001-T03, split' });
+    const at = (m: number) => new Date(Date.parse('2030-01-08T12:00:00Z') + m * 60_000);
+    assert.deepEqual(frozen(q.next(1, changed, at(0))), [T3]);
+    q.progress(1, T3, { state: 'skipped', note: 'still too big' }, at(1));
+    q.sweep(1, 'skipped', 'invented', at(2));
+    q.report(1, REPORT, at(3));
+    assert.equal(q.next(1, changed, at(4)).frozen, false);
+  });
+});

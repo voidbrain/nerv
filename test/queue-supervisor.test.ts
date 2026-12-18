@@ -848,3 +848,56 @@ describe('F-164-T93 QueueSupervisor: Pause, Stop and Resume', () => {
     assert.equal(h.status(1).wait, 'fermata: Riprendi riavvia il suo passo');
   });
 });
+
+// B-449-T01: on 2026-12-18 the three queues sat idle from 10:24 to 11:43 CET, the cause 'other' and the batch never
+// ending: each open step waited on a prerequisite implemented but not verified, in no batch.
+describe('B-449-T01 a batch blocked on unverified prerequisites', () => {
+  it('names the cause prerequisite and the step waited on, and ends the batch so the next can freeze', async () => {
+    const h = harness({
+      queues: 1,
+      nodes: [
+        node(A1, { dependsOn: [B1] }),
+        node(A2, { dependsOn: [B1] }),
+        node(B1, { status: 'implemented', remainingHours: 0 }),
+      ],
+    });
+    h.queues.freeze(1, [A1, A2]);
+    await h.supervisor.tick();
+    h.approve(0);
+    await h.supervisor.tick();
+    assert.equal(h.starts.length, 0);
+    const st = h.status(1);
+    assert.deepEqual(st.causes, ['prerequisite']);
+    assert.deepEqual(st.waiting, [
+      { step: A1, on: B1, queue: 'verification' },
+      { step: A2, on: B1, queue: 'verification' },
+    ]);
+    assert.match(st.wait!, /alpha:F-001-T01 waits on beta:F-002-T01 \(awaiting verification\)/);
+    // The batch ends: its steps are skipped with the reason, so it can close and the next batch freeze.
+    assert.equal(h.queues.grants.get(1, 1)!.state, 'ended');
+    assert.deepEqual(
+      h.queues.current(1)!.steps.map((s) => [s.step, s.state, s.note]),
+      [
+        [A1, 'skipped', 'waits on beta:F-002-T01, awaiting verification'],
+        [A2, 'skipped', 'waits on beta:F-002-T01, awaiting verification'],
+      ],
+    );
+  });
+
+  it('a batch with one step that can still run does not end', async () => {
+    const h = harness({
+      queues: 1,
+      nodes: [node(A1, { dependsOn: [B1] }), node(A2), node(B1, { status: 'implemented', remainingHours: 0 })],
+    });
+    h.queues.freeze(1, [A1, A2]);
+    await h.supervisor.tick();
+    h.approve(0);
+    await h.supervisor.tick();
+    assert.deepEqual(
+      h.starts.map((s) => s.step),
+      [A2],
+    );
+    assert.equal(h.queues.grants.get(1, 1)!.state, 'approved');
+    assert.equal(h.queues.current(1)!.steps.find((s) => s.step === A1)!.state, 'open');
+  });
+});
