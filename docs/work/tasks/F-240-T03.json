@@ -1,0 +1,40 @@
+{
+  "version": 1,
+  "id": "F-240-T03",
+  "parent": "F-240",
+  "title": "Nightly verify run over the backlog, up to about 30 steps a night",
+  "goal": "Steps other steps depend on first, then oldest; quiet hours; counted against the queue budget. A failing test first.",
+  "status": "planned",
+  "acceptance": [
+    "A test that fails without the nightly run: ordering (depended-on first, then oldest), the cap (a setting, default about 30) and quiet hours.",
+    "The run counts against the queue budget."
+  ],
+  "dependsOn": [
+    "F-240-T02"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "large",
+    "estimate": "6 h agent",
+    "basis": "Estimated 2026-12-18 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-18",
+    "agentHours": 6
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "coding-agents"
+  ]
+}

@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "F-240",
+  "kind": "feature",
+  "title": "Steps awaiting verification are verified automatically: after each landed train and nightly.",
+  "priority": "P1",
+  "opened": "2026-12-18",
+  "reviewed": "2026-12-18"
+}

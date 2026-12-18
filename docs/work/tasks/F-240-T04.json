@@ -1,0 +1,40 @@
+{
+  "version": 1,
+  "id": "F-240-T04",
+  "parent": "F-240",
+  "title": "Measure: awaiting-verification count falls, under 50 within 10 days",
+  "goal": "After 3 nights check the count is falling.",
+  "status": "planned",
+  "acceptance": [
+    "After 3 nights the count of implemented steps is lower than before, noted with the dates.",
+    "Under 50 within 10 days of T03 landing, or the reason recorded."
+  ],
+  "dependsOn": [
+    "F-240-T03"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-18 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-18",
+    "agentHours": 1
+  },
+  "category": "evaluation",
+  "prs": [],
+  "areas": [
+    "coding-agents"
+  ]
+}
