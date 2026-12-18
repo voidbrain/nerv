@@ -8,7 +8,8 @@
   "acceptance": [
     "Test on the image reference",
     "Owner confirms on the live dashboard",
-    "2026-12-14 (Queue N5), implemented on branch feat/f-170-t25-provider-whatif: the Angular Pilots panel (/full, where the cards moved in F-130-T29) shows one neutral 16 x 16 pixel silhouette (web/public/pilots/silhouette.svg) through 🧱 Bricks bx-avatar (md, pixelated, decorative since the call name is beside it) before the call name on every card, the generic pilot's too. Test on the image reference: test/pilots-panel.browser.mjs F-109-T04 (every shown card loads /pilots/silhouette.svg at the same 30 x 30 px, alt empty; axe clean), passed in Chrome 2026-12-14. Left: the owner confirms on the live dashboard"
+    "2026-12-14 (Queue N5), implemented on branch feat/f-170-t25-provider-whatif: the Angular Pilots panel (/full, where the cards moved in F-130-T29) shows one neutral 16 x 16 pixel silhouette (web/public/pilots/silhouette.svg) through 🧱 Bricks bx-avatar (md, pixelated, decorative since the call name is beside it) before the call name on every card, the generic pilot's too. Test on the image reference: test/pilots-panel.browser.mjs F-109-T04 (every shown card loads /pilots/silhouette.svg at the same 30 x 30 px, alt empty; axe clean), passed in Chrome 2026-12-14. Left: the owner confirms on the live dashboard",
+    "2026-12-18 (closing sweep #1920), kept implemented: #1726 (train #1737) merged on green CI; left: the owner confirms the silhouette on the live dashboard."
   ],
   "dependsOn": [
     "F-109-T03"
@@ -51,6 +52,10 @@
     {
       "pr": 1726,
       "note": "recorded"
+    },
+    {
+      "pr": 1920,
+      "note": "closing sweep"
     }
   ]
 }

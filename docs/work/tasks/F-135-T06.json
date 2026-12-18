@@ -4,7 +4,7 @@
   "parent": "F-135",
   "title": "At night the silent-main notice waits for the 07:00 summary",
   "goal": "At night the silent-main notice waits for the 07:00 summary",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Owner 2026-12-09 in chat: the 15-minute limit stays (\"15min is ok\"); at night the notice waits for a 07:00 summary instead of arriving at once (\"wait for a 07:00 summary\"); a main that answers again before 07:00 is still named in the summary, with how long it was silent",
     "Night hours as the brief's quiet hours; tests committed failing first; Italian and English",
@@ -28,10 +28,10 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "1.25 h agent",
-    "basis": "Estimated 2026-12-09 at agent speed. Not a measurement. Re-estimated 2026-12-10 from 1.5 h to 1.25 h by the calibration (node tools/work-items.mjs calibrate: 30 steps closed since 2026-11-26, median actual/baseline 0.75): feature build steps of 1.5–2.5 h such as F-166-T21 (0.5x), F-156-T01 (0.57x), F-170-T07 (0.67x) and F-089-T04 (0.75x) took less.",
-    "reviewed": "2026-12-10",
-    "agentHours": 1.25,
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-09 at agent speed. Not a measurement. Re-estimated 2026-12-10 from 1.5 h to 1.25 h by the calibration (node tools/work-items.mjs calibrate: 30 steps closed since 2026-11-26, median actual/baseline 0.75): feature build steps of 1.5–2.5 h such as F-166-T21 (0.5x), F-156-T01 (0.57x), F-170-T07 (0.67x) and F-089-T04 (0.75x) took less. Closed 2026-12-18 (closing sweep #1920): #1764 (train #1822) merged on green CI; test/main-watcher.test.ts (en, it) runs in CI; the real night on two bases is the owner check F-135-T04, its own step. No actual: a records sweep cannot tell when the step started.",
+    "reviewed": "2026-12-18",
+    "agentHours": 0,
     "baselineAgentHours": 1.5,
     "estimateAgentHours": 1.25
   },
@@ -48,6 +48,10 @@
     {
       "pr": 1764,
       "note": "recorded"
+    },
+    {
+      "pr": 1920,
+      "note": "closing sweep"
     }
   ],
   "areas": [

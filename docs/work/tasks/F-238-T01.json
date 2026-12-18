@@ -4,7 +4,7 @@
   "parent": "F-238",
   "title": "Data: each queue step's PR state from GitHub (draft, open, checks done/total, review, conflict, in train #N, merged)",
   "goal": "The River shows where each batch's work stands on GitHub, and why anything waits",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "A failing test first: the live index gives each done queue step its PR and that PR's state (draft, open, checks done of total and failing names, review verdict, conflicting, in train #N, merged at), refreshed with the existing GitHub reads, no new polling loop; a test across the queue store and the river data"
   ],
@@ -24,10 +24,10 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "2 h agent",
-    "basis": "Estimated 2026-12-16 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-16",
-    "agentHours": 2
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-16 at agent speed. Not a measurement. Closed 2026-12-18 (closing sweep #1920): #1877 merged on green CI; test/step-landing.test.ts covers the join; in the live install. No actual: a records sweep cannot tell when the step started.",
+    "reviewed": "2026-12-18",
+    "agentHours": 0
   },
   "category": "code",
   "prs": [
@@ -38,6 +38,10 @@
     {
       "pr": 1877,
       "note": "implementation"
+    },
+    {
+      "pr": 1920,
+      "note": "closing sweep"
     }
   ],
   "areas": [

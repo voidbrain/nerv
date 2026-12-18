@@ -4,7 +4,7 @@
   "parent": "B-376",
   "title": "Failing test, then push with a scrubbed environment or the default branch's guard",
   "goal": "Failing test, then push with a scrubbed environment or the default branch's guard",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "The push after an approved coding.push_pr runs no code from the job's worktree with NERV's environment (a scrubbed environment, or the guard taken from the default branch); a test proves it"
   ],
@@ -24,16 +24,20 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "2 h agent",
-    "basis": "Estimated 2026-12-14 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-14",
-    "agentHours": 2
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-14 at agent speed. Not a measurement. Closed 2026-12-18 (closing sweep #1920): #1661 (train #1838) merged on green CI; its test proves the push runs with a scrubbed environment; in the live install. No actual: a records sweep cannot tell when the step started.",
+    "reviewed": "2026-12-18",
+    "agentHours": 0
   },
   "category": "code",
   "prs": [
     {
       "pr": 1661,
       "note": "fix: push and gh pr create run in the repository's checkout, never the job's worktree"
+    },
+    {
+      "pr": 1920,
+      "note": "closing sweep"
     }
   ],
   "areas": [
