@@ -64,7 +64,7 @@ function setup(runners: Partial<Record<string, string>> = {}, brief?: string) {
     ],
   };
   const grant = q.grants.propose(1, b.batch, b.frozen, card.steps)!;
-  const sortieId = store.ledger.openSortie('owner', 'Queue A, batch 1', 'trusted');
+  const sortieId = store.ledger.openSortie('owner', 'Q-01, batch 1', 'trusted');
   const res = store.runAction(sortieId, { tool: 'queue.start_batch', args: { ...card }, stage: 'production' });
   q.grants.setApproval(1, b.batch, grant.round, res.approvalId!);
   const approval = res.approvalId!;
@@ -83,7 +83,7 @@ describe('F-185-T04 queue.startStep in the nervous process', { skip: process.pla
 
   it('refuses without an approved grant', () => {
     const { start, q } = setup();
-    assert.throws(() => start(A1), /queue 1 has no approved card for batch 1/);
+    assert.throws(() => start(A1), /Q-01 has no approved card for batch 1/);
     assert.equal(q.grants.jobs(1, 1).length, 0);
   });
 
@@ -98,12 +98,12 @@ describe('F-185-T04 queue.startStep in the nervous process', { skip: process.pla
       q.grants.jobs(1, 1).map((j) => [j.step, j.jobId, j.runner, j.state, j.round]),
       [[A1, jobId, 'claude', 'running', 1]],
     );
-    assert.throws(() => start(A2), /queue 1 already runs alpha:F-001-T01/);
+    assert.throws(() => start(A2), /Q-01 already runs alpha:F-001-T01/);
     await store.codingJobs!.settled(jobId);
     assert.equal(ran[0]!.agent, 'claude');
     assert.equal(ran[0]!.model, undefined, '"default" passes no model');
     assert.equal(ran[0]!.prompt, stepPrompt(card, card.steps[0]!));
-    assert.match(ran[0]!.prompt, /^Work on backlog step F-001-T01 in alpha \(queue 1, batch 1\): follow/);
+    assert.match(ran[0]!.prompt, /^Work on backlog step F-001-T01 in alpha \(Q-01, batch 1\): follow/);
     // F-185-T30: the batch's brief, shown once on the card, follows each step's prompt.
     assert.ok(ran[0]!.prompt.endsWith('\n\n' + batchBrief(q.current(1)!)), ran[0]!.prompt);
     assert.equal(q.grants.jobs(1, 1)[0]!.state, 'ended');
@@ -168,9 +168,9 @@ describe('F-185-T04 queue.startStep in the nervous process', { skip: process.pla
     const { q, approve, start } = setup();
     approve();
     q.setControl(1, 'paused');
-    assert.throws(() => start(A1), /queue 1 is paused or stopped: nothing starts/);
+    assert.throws(() => start(A1), /Q-01 is paused or stopped: nothing starts/);
     q.setControl(1, 'stopped');
-    assert.throws(() => start(A1), /queue 1 is paused or stopped: nothing starts/);
+    assert.throws(() => start(A1), /Q-01 is paused or stopped: nothing starts/);
     assert.equal(q.grants.jobs(1, 1).length, 0);
   });
 
@@ -179,6 +179,6 @@ describe('F-185-T04 queue.startStep in the nervous process', { skip: process.pla
     approve();
     store.forecastSettings().save({ queues: 1 });
     store.db.prepare('UPDATE forecast_settings SET settings = ?').run(JSON.stringify({}));
-    assert.throws(() => start(A1), /queue 1 is above the 0 queues/);
+    assert.throws(() => start(A1), /Q-01 is above the 0 queues/);
   });
 });

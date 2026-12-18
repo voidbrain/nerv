@@ -64,7 +64,7 @@ describe('F-185-T14 the join: the next batch is frozen by the service once the b
   const roots: string[] = [];
   after(() => roots.forEach((r) => rmSync(r, { recursive: true, force: true })));
 
-  it('report through the CLI, next through the running server: none of queue 2 open steps; queue-batches serves the report', async () => {
+  it('report through the CLI, next through the running server: none of Q-02 open steps; queue-batches serves the report', async () => {
     const home = mkdtempSync(join(tmpdir(), 'nerv-queue-closing-'));
     roots.push(home);
     const index = await fakeIndex();
@@ -138,7 +138,7 @@ describe('F-185-T14 the join: the next batch is frozen by the service once the b
         '## Landed\nInvented PR 11.\n## Failed\nNone.\n## Waiting on the owner\nNone.\n## Next batch\nFrozen.\n',
       );
       const out = await ok('queue', '1', 'report', '--file', report);
-      assert.match(out, /Queue 1, batch 2: 4 steps/);
+      assert.match(out, /Q-01, batch 2: 4 steps/);
       const shown = JSON.parse(await ok('queue', '1', '--json')) as { batch: number; steps: { step: string }[] };
       assert.equal(shown.batch, 2);
       assert.deepEqual(

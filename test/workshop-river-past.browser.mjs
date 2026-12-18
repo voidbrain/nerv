@@ -50,7 +50,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         await evaluate(`${train}.querySelector('.bx-rv-past-row').click()`);
         await until(`!!${train}.querySelector('[data-batch-id="q1-p12"]')`, 5000);
         const band = `${train}.querySelector('[data-batch-id="q1-p12"]')`;
-        assert.match(await evaluate(`${band}.textContent.replace(/\\s+/g, ' ')`), /A·12/);
+        assert.match(await evaluate(`${band}.textContent.replace(/\\s+/g, ' ')`), /Q-01·12/);
         assert.match(await evaluate(`${band}.textContent.replace(/\\s+/g, ' ')`), w.done);
         assert.equal(
           await evaluate(`[...${band}.closest('.bx-rv-cols').children].indexOf(${band}.closest('.bx-rv-col'))`),
@@ -61,7 +61,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         const alone = `${river}.querySelector('[data-zone="past"] [data-batch-id="q2-p6"]')`;
         assert.equal(await evaluate(`!!${alone}`), true);
         assert.equal(await evaluate(`!!${alone}.closest('[data-train-id]')`), false);
-        assert.match(await evaluate(`${alone}.textContent.replace(/\\s+/g, ' ')`), /B·6/);
+        assert.match(await evaluate(`${alone}.textContent.replace(/\\s+/g, ' ')`), /Q-02·6/);
 
         await evaluate(AXE_SOURCE);
         assert.deepEqual(

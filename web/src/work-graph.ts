@@ -1,3 +1,4 @@
+import { queueName } from '../../src/queue-runs.ts';
 import { TimelineView } from './timeline-view.ts';
 import { RiverView } from './river-view.ts';
 import { BacklogView } from './backlog-view.ts';
@@ -3348,7 +3349,7 @@ export class WorkGraphView {
       { value: 'prioritise', label: t.wgMenuPrioritise },
       { value: 'pin', label: this.pinned(id) ? t.wgUnpin : t.wgPinNow },
       ...queues.flatMap((q, i) =>
-        q.includes(id) ? [] : [{ value: `queue:${i}`, label: t.wgMenuQueueMove.replace('{n}', String(i + 1)) }],
+        q.includes(id) ? [] : [{ value: `queue:${i}`, label: t.wgMenuQueueMove.replace('{n}', queueName(i + 1)) }],
       ),
       { value: `queue:${queues.length}`, label: t.wgMenuQueueNew },
       { value: 'park', label: t.wgMenuPark },
@@ -3509,7 +3510,7 @@ export class WorkGraphView {
     const t = this.t();
     const queues = this.positionsDraft.positions().queues ?? [];
     return [
-      ...queues.map((_, i) => ({ value: `queue:${i}`, label: t.wgMenuQueueMove.replace('{n}', String(i + 1)) })),
+      ...queues.map((_, i) => ({ value: `queue:${i}`, label: t.wgMenuQueueMove.replace('{n}', queueName(i + 1)) })),
       { value: `queue:${queues.length}`, label: t.wgMenuQueueNew },
       { value: 'park', label: t.wgMenuPark },
       { value: 'unpark', label: t.wgMenuUnpark },
@@ -5250,9 +5251,9 @@ export class WorkGraphView {
     this.setLayout({ group: value });
   }
 
-  /** F-185-T06: a queue's name, "Queue 1". */
+  /** F-185-T06: a queue's name, "Q-01". */
   protected queueWord(q: number): string {
-    return this.t().rvQueue.replace('{n}', String(q));
+    return this.t().rvQueue.replace('{n}', queueName(q));
   }
 
   /** F-164-T61: where a step named in the panel stands, in words; its icon comes from the stylesheet. */

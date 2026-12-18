@@ -9,11 +9,11 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 | | Features | | Bugs | |
 |---|---:|---:|---:|---:|
 | | **Opened** | **Closed** | **Opened** | **Closed** |
-| **This week** | 30 | 17 | 82 | 72 |
+| **This week** | 30 | 17 | 83 | 72 |
 
 | Status | Features | Bugs |
 |---|---:|---:|
-| **Open** | 119 | 136 |
+| **Open** | 119 | 137 |
 | **Require Human 🧑** | 24 | 16 |
 
 ### Require Human 🧑
@@ -42,7 +42,7 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 <!-- recap:end -->
 
 <!-- totals:start -->
-**Remaining effort:** 924 h agent + 29.75 h owner across 602 open steps of 116 features and 108 other records. 178.5 h of actual effort recorded on 156 steps. Generated from the task files.
+**Remaining effort:** 926 h agent + 29.75 h owner across 603 open steps of 116 features and 109 other records. 178.5 h of actual effort recorded on 156 steps. Generated from the task files.
 <!-- totals:end -->
 
 ## Work items
@@ -5629,6 +5629,47 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Opened | 2026-12-15 |
 | Verification | Pending |
 | Reviewed | 2026-12-15 |
+
+</details>
+
+---
+
+### <a id="b-448"></a>[🐞 B-448](#top)
+
+**A queue is named A/B/C in the Workshop and River but Queue 1/2/3 in notices, inbox, CLI and health: one name, Q-01**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🟡 Implemented | 🔶 P2 | 🟡 Medium | 2 h | — | — | 🤖 | — | — |
+
+💻 **→** Next: B-448-T01 — Failing test first, then every user-facing queue name reads Q-0N (one formatter, CLI accepts 1 or Q-01) (Implemented; verification pending).
+
+| | |
+|---|---|
+| **Issue** | Owner decision 2026-12-18: one standard queue name, Q-01, Q-02, Q-03 (two digits, up to the 8 queues allowed), wherever a person reads a queue's name, Italian too. Today the Workshop, River and Timeline show A, B, C (`queueLetter`, F-181-T33), while Telegram notices, the inbox, the CLI and health say "Queue 1, 2, 3" (Italian "coda 1"). Related: B-317 (queue 1 naming in lifecycle text), F-181-T03 and F-181-T06 (the River's queue heads). CLI arguments and API fields keep the plain number; the CLI also accepts `Q-01` / `q-1` and refuses anything else. |
+| **Reproduce** | Open the River (head reads "Queue A"), then read a stuck-queue notice ("Queue 1 is stuck on ..."). |
+| **Check** | `queueName(n)` in src/queue-runs.ts is the one formatter; the notice text and the River head both show "Q-01"; `nerv queue Q-01 next` equals `nerv queue 1 next`; an invalid queue is refused with a message. |
+
+**Steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
+|---|---|---|---|---|---|---|---|
+| 🟡 Medium | <a id="b-448-t01"></a>B-448-T01 — Failing test first, then every user-facing queue name reads Q-0N (one formatter, CLI accepts 1 or Q-01) | — | 0 h | 2 h | Implemented; verification pending | workshop-and-planning | [PR #1941](https://github.com/voidbrain/nerv/pull/1941) record and fix |
+| 🟡 Medium | **Total** | — | 0 h (0 of 1 steps recorded) | 2 h | 0 of 1 completed | | |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/B-448.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: B-448-T01: [PR #1941](https://github.com/voidbrain/nerv/pull/1941) record and fix. — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-18 |
+| Verification | Pending |
+| Reviewed | 2026-12-18 |
 
 </details>
 
