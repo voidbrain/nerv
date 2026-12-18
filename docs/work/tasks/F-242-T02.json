@@ -1,0 +1,39 @@
+{
+  "version": 1,
+  "id": "F-242-T02",
+  "parent": "F-242",
+  "title": "Live index: closed filter and the closure recap as a query",
+  "goal": "Live index: closed filter and the closure recap as a query",
+  "status": "planned",
+  "acceptance": [
+    "The live index lists active records by default and closed records (status closed, with closing date) through a filter, served by the backend through a validated interface and shown in the Workshop UI; the weekly closure recap is a query over closed records grouped Monday to Sunday, not a committed file; tests across the index and the API (closed hidden by default, shown with the filter, recap grouping), plus a browser check of the filter"
+  ],
+  "dependsOn": [
+    "F-242-T01"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "3 h agent",
+    "basis": "Estimated 2026-12-18 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-18",
+    "agentHours": 3
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "backlog-integration"
+  ]
+}
