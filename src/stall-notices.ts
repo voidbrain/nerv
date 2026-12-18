@@ -1,7 +1,7 @@
 /**
  * F-191-T01 (owner 2026-12-09: "an alert 'no agent running / available, ... xx not executed / since'"): what stalls
- * unseen, the pure parts. Four stalls: ready agent steps with no agent running (said after 10 min, B-441-T02), green PRs
- * with no lander (30 min), a queue set for a time, or the night queue, that did not start (15 min), and an overdue
+ * unseen, the pure parts. Four stalls: ready agent steps with no agent running (said after 1 h, B-454-T04), green PRs
+ * with no lander (30 min), a queue set for a time, or the night queue, that did not start (1 h), and an overdue
  * procedure (at once). Each names what waits and since when; the ledger (src/stall-watch.ts) says each once and drops
  * it when it no longer holds. Jobs a queue or a lane starts are NERV coding jobs: one running is an agent running.
  * Plain TypeScript.
@@ -73,10 +73,12 @@ const MIN = 60_000;
 const HOUR = 60 * MIN;
 /** How long each stall lasts before it is said. */
 export const STALL_AFTER_MS: Record<StallKind, number> = {
-  // B-441-T02 (owner 2026-12-17: "stuck when supposed to work is inacceptable"): minutes, not 2 h; quiet hours hold it.
-  idle: 10 * MIN,
+  // B-441-T02 (owner 2026-12-17: "stuck when supposed to work is inacceptable"): not 2 h; quiet hours hold it.
+  // B-454-T04 (owner 2026-12-18: "15 minutes is too strict ... i would go 1h"): 1 h, not 10 or 15 min. Queue health
+  // (src/queue-idle.ts) still shows idle after 10 min: only the notice waits.
+  idle: 60 * MIN,
   'no-lander': 30 * MIN,
-  queue: 15 * MIN,
+  queue: 60 * MIN,
   overdue: 0,
 };
 /** A queue agent that said it started this long ago and never ended is not taken as running. */
