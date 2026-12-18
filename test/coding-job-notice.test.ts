@@ -54,6 +54,19 @@ describe('B-450 coding-job notices on Telegram', () => {
     assert.match(html, /Ran &lt;script&gt;alert\(1\)&lt;\/script&gt; &amp; &quot;quoted&quot; &gt; done/);
   });
 
+  it("a very long title or summary is cut before escaping: the HTML stays well-formed and under Telegram's limit", () => {
+    const html = codingNoticeHtml({
+      ...base,
+      title: '&'.repeat(3990),
+      summary: '<'.repeat(3990),
+      prUrl: `https://github.com/example/alpha/pull/1950?${'a'.repeat(3990)}`,
+    });
+    assert.ok(html.length <= 4000, `${html.length} characters`);
+    const first = html.split('\n')[0]!;
+    assert.match(first, /^<b>✅ Q-01 · F-001-T01 · (&amp;)+…<\/b>$/);
+    assert.doesNotMatch(html.replace(/&(amp|lt|gt|quot);/g, ''), /&/, 'no entity cut in half');
+  });
+
   it('a PR URL that is not https is not linked', () => {
     const html = codingNoticeHtml({ ...base, prUrl: 'javascript:alert(1)//pull/3' });
     assert.doesNotMatch(html, /href/);

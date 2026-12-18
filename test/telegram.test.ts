@@ -12,6 +12,7 @@ import { Store } from '../src/store.ts';
 import type { StoreApi } from '../src/runtime.ts';
 import { formatBatteryStateLines } from '../src/batteries.ts';
 import { watchQuiet } from '../src/watch.ts';
+import { codingNoticeText } from '../src/coding-job-notice.ts';
 const OWNER = 1111,
   STRANGER = 2222;
 const wait = (ms: number) => new Promise((done) => setTimeout(done, ms));
@@ -25,6 +26,7 @@ async function until(check: () => boolean, ms = process.platform === 'win32' ? 1
 /** A loopback Bot API: queued updates, recorded calls. */
 async function fakeTelegram(token: string) {
   let failing = false,
+    rejectHtml = false,
     failedSends = 0;
   const updates: object[] = [];
   const calls: { method: string; body: Record<string, unknown> }[] = [];
@@ -42,6 +44,13 @@ async function fakeTelegram(token: string) {
           return;
         }
         const body = JSON.parse(raw || '{}') as Record<string, unknown>;
+        // B-450 review: Telegram refuses HTML it cannot parse with a 400.
+        if (m[2] === 'sendMessage' && rejectHtml && body.parse_mode === 'HTML') {
+          failedSends++;
+          res.statusCode = 400;
+          res.end(JSON.stringify({ ok: false, description: "Bad Request: can't parse entities" }));
+          return;
+        }
         if (m[2] === 'sendMessage' && failing) {
           failedSends++;
           res.statusCode = 503;
@@ -72,6 +81,9 @@ async function fakeTelegram(token: string) {
     updates,
     failSends: (on: boolean) => {
       failing = on;
+    },
+    rejectHtml: (on: boolean) => {
+      rejectHtml = on;
     },
     failedSends: () => failedSends,
     base: `http://127.0.0.1:${(server.address() as { port: number }).port}`,
@@ -1192,6 +1204,53 @@ test('B-450: a coding-job notice reaches Telegram by outcome in HTML, never with
         .join('\n'),
       /⏰/,
     );
+  } finally {
+    await channel.stop();
+    store.close();
+    await tg.close();
+    rmSync(home, { recursive: true, force: true });
+  }
+});
+
+test('B-450 review: HTML Telegram refuses goes again as plain text, and the inbox moves on', async () => {
+  const token = 'tg-b450-r1-token';
+  const tg = await fakeTelegram(token);
+  const home = mkdtempSync(join(tmpdir(), 'nerv-tg-b450r-'));
+  const store = new Store(join(home, 'nerv.sqlite'));
+  const apiStore = {
+    inboxPage: store.inboxPage.bind(store),
+    approvals: store.approvals.bind(store),
+    pendingApprovalIds: store.pendingApprovalIds.bind(store),
+    decide: store.decide.bind(store),
+    language: () => 'en',
+  } as unknown as StoreApi;
+  const channel = new TelegramChannel({
+    api: new TelegramApi(token, tg.base),
+    store: apiStore,
+    chatId: OWNER,
+    statePath: join(home, 'telegram-state.json'),
+    log: () => {},
+  });
+  const notice = {
+    outcome: 'failed' as const,
+    jobId: 'b-002-t01-9f8e7d6c',
+    repoId: 'alpha',
+    stepId: 'B-002-T01',
+    summary: 'tests fail',
+  };
+  try {
+    tg.rejectHtml(true);
+    await channel.start(30);
+    store.addCodingJobNotice('Coding job b-002-t01 failed.', undefined, notice);
+    store.addCodingJobNotice('Lane L1 is done: every step has started and ended.');
+    await until(() => tg.sent().length === 2);
+    await wait(300);
+    const sent = tg.sent() as { text: string; parse_mode?: string }[];
+    assert.equal(sent.length, 2, 'each item once: no resend loop');
+    assert.equal(sent[0]!.text, codingNoticeText(notice));
+    assert.equal(sent[0]!.parse_mode, undefined);
+    assert.equal(sent[1]!.text, 'Lane L1 is done: every step has started and ended.');
+    assert.equal(tg.failedSends(), 1, 'one refused HTML send');
   } finally {
     await channel.stop();
     store.close();

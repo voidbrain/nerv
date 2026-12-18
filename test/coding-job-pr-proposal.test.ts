@@ -42,16 +42,15 @@ function setup(steps: Step[], dbPath?: string) {
   git(repo, 'add', '.');
   git(repo, 'commit', '-qm', 'a');
   const notes: string[] = [];
-  const notices: CodingJobNotice[] = [];
   const store = new Store(dbPath ?? join(root, 'nerv.db'));
   stores.push(store);
   store.codingJobs = new CodingJobs({
     db: store.db,
     allowlist: () => [{ id: 'sample', localPath: repo, defaultBranch: 'main' }],
     runnerFor: () => async (worktree) => steps.shift()!(worktree),
-    notify: (line, _actor, notice) => {
+    notify: (line, actor, notice) => {
       notes.push(line);
-      if (notice) notices.push(notice);
+      store.addCodingJobNotice(line, actor, notice);
     },
     proposePr: (proposal) => store.proposeCodingPr(proposal),
   });
@@ -71,6 +70,8 @@ function setup(steps: Step[], dbPath?: string) {
     await store.codingJobs!.settled(jobId);
     return jobId;
   };
+  // B-450: the job's notices as the inbox keeps them (the runner's and the store's both land there).
+  const notices = (): CodingJobNotice[] => store.inboxPage(0, 20).items.flatMap((i) => (i.notice ? [i.notice] : []));
   return { store, sortie, cards, run, repo, notes, notices };
 }
 
@@ -249,8 +250,8 @@ describe('B-450 a job notice carries its outcome as data', () => {
       JSON.stringify({ id: 'F-001-T01', title: 'Sample step' }),
     );
     const jobId = await run('F-001-T01');
-    assert.equal(notices.length, 1);
-    const n = notices[0]!;
+    assert.equal(notices().length, 1);
+    const n = notices()[0]!;
     assert.equal(n.outcome, 'waiting');
     assert.equal(n.jobId, jobId);
     assert.equal(n.stepId, 'F-001-T01');
@@ -264,7 +265,7 @@ describe('B-450 a job notice carries its outcome as data', () => {
     const { run, notices } = setup([() => ok]);
     await run();
     assert.deepEqual(
-      notices.map((n) => [n.outcome, n.prUrl]),
+      notices().map((n) => [n.outcome, n.prUrl]),
       [['done', undefined]],
     );
   });
@@ -279,10 +280,10 @@ describe('B-450 a job notice carries its outcome as data', () => {
     await run();
     await run();
     assert.deepEqual(
-      notices.map((n) => n.outcome),
+      notices().map((n) => n.outcome),
       ['failed', 'failed'],
     );
-    assert.match(notices[0]!.summary!, /^timed out after 1800000 ms/);
-    assert.equal(notices[1]!.summary, 'tests fail');
+    assert.match(notices()[0]!.summary!, /^timed out after 1800000 ms/);
+    assert.equal(notices()[1]!.summary, 'tests fail');
   });
 });
