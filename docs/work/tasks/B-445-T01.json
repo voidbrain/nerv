@@ -36,7 +36,10 @@
       "pr": 1924,
       "note": "record"
     },
-    1951
+    {
+      "pr": 1951,
+      "note": "fix"
+    }
   ],
   "areas": [
     "workshop-and-planning"
