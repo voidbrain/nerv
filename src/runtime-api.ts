@@ -173,6 +173,8 @@ export interface OwnerAction {
 export type ActReply = ActResult & { casperError?: string };
 
 export interface StoreApi {
+  /** B-446-T01: NERV's quiet hours (the watch's `quietHours`) now; Telegram holds coding-job notices for one digest. */
+  quietHours?(now?: Date): boolean;
   /** F-159: every module (MCP servers and built-in packs) with on/off, reachable and tools. */
   modules?(): Promise<import('./modules.ts').ModuleRow[]>;
   /** F-159: turn one module on or off, keeping its grants and data; the modules as they are now. */

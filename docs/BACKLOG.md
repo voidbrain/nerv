@@ -1220,9 +1220,9 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
 |---|---|---|---|---|---|:---:|:---:|:---:|
-| 🔴 Open | 🔺 P1 | 🟡 Medium | 1.5 h | — | — | 🤖 | — | — |
+| 🟡 Implemented | 🔺 P1 | 🟡 Medium | 1.5 h | — | — | 🤖 | — | — |
 
-💻 **→** Next: B-446-T01 — In quiet hours, coding-job notices wait for one morning digest instead of reaching Telegram at once (Planned).
+💻 **→** Next: B-446-T01 — In quiet hours, coding-job notices wait for one morning digest instead of reaching Telegram at once (Implemented; verification pending).
 
 | | |
 |---|---|
@@ -1234,7 +1234,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
 |---|---|---|---|---|---|---|---|
-| 🟡 Medium | <a id="b-446-t01"></a>B-446-T01 — In quiet hours, coding-job notices wait for one morning digest instead of reaching Telegram at once | — | 0 h | 1.5 h | Planned | coding-agents | [PR #1924](https://github.com/voidbrain/nerv/pull/1924) record |
+| 🟡 Medium | <a id="b-446-t01"></a>B-446-T01 — In quiet hours, coding-job notices wait for one morning digest instead of reaching Telegram at once | — | 0 h | 1.5 h | Implemented; verification pending | coding-agents | [PR #1924](https://github.com/voidbrain/nerv/pull/1924) record; [PR #1921](https://github.com/voidbrain/nerv/pull/1921) quiet-hours hold and one digest in the Telegram channel |
 | 🟡 Medium | **Total** | — | 0 h (0 of 1 steps recorded) | 1.5 h | 0 of 1 completed | | |
 
 <details>
@@ -1244,7 +1244,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | Steps: B-446-T01: [PR #1924](https://github.com/voidbrain/nerv/pull/1924) record. — |
+| PR / evidence | Steps: B-446-T01: [PR #1924](https://github.com/voidbrain/nerv/pull/1924) record; [PR #1921](https://github.com/voidbrain/nerv/pull/1921) quiet-hours hold and one digest in the Telegram channel. — |
 | Components | — |
 | Decisions | — |
 | Opened | 2026-12-17 |
