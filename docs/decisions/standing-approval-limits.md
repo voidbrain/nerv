@@ -1,6 +1,6 @@
 # Default limits and opencode-local under a standing queue approval (B-447-T04)
 
-Status: **proposed, the owner decides** (2026-12-18). Source: the post-merge security review of #1888 (F-185-T34), recorded as B-447.
+Status: **decided** 2026-12-18, owner in chat "1 B 2 B": a default 12-hour end time (B-447-T05); opencode-local refused under a standing approval (B-447-T06). Source: the post-merge security review of #1888 (F-185-T34), recorded as B-447.
 
 ## Problem
 
