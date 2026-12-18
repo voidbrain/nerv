@@ -1,0 +1,37 @@
+{
+  "version": 1,
+  "id": "B-445-T05",
+  "parent": "B-445",
+  "title": "Failing test first: a freeze skips a step another queue has done or is doing, or an open PR names",
+  "goal": "Failing test first: a freeze skips a step another queue has done or is doing, or an open PR names",
+  "status": "planned",
+  "acceptance": [
+    "Evidence 2026-12-18: nerv:F-240-T01 was done by Queue 2 batch 26 (PR #1975, open), then frozen by Queue 1 in batch 45 (duplicate job, PR #1978 closed) and again in batch 46 (marked done by hand before a job started). Before freezing, the queue leaves out a step that any queue's batch holds as done or open with a job running, or that an open PR names (title, branch, or its task file's prs), and says so in the freeze note ('taken by Queue 2 batch 26, PR #1975'), like the existing 'taken' notes (src/queues.ts:368). Uses NERV's own queue tables first, gh only for open PRs. Tests: a step done in another queue, a step with a running job, a step named by an open PR, each left out with its note; a step with none of these frozen as before"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "2 h agent",
+    "basis": "Estimated 2026-12-18 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-18",
+    "agentHours": 2
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "updates-and-reliability"
+  ]
+}
