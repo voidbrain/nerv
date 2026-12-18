@@ -16,7 +16,7 @@ import type { CodingJobAgentOutput } from '../src/coding-job.ts';
 import type { WorkGraphNode } from '../src/live-index.ts';
 import { approveQueueAllow, type StartBatchCard } from '../src/queue-start.ts';
 import { QueueSupervisor } from '../src/queue-supervisor.ts';
-import type { RunnerChoice } from '../src/queue-runs.ts';
+import { changeQueueAgent, type RunnerChoice } from '../src/queue-runs.ts';
 import { QueueStore } from '../src/queue-store.ts';
 import { Store } from '../src/store.ts';
 import type { CodingJobNotice } from '../src/coding-job-notice.ts';
@@ -310,6 +310,67 @@ describe(
       };
       assert.equal(ended.state, 'ended');
       assert.deepEqual(h.pending()[0]!.args, { queue: 1, runner: 'codex', model: 'default' });
+    });
+
+    it('F-185-T33: Change agent… on the queue’s run ends its grant; the running job goes on; the next start card names the new runner', async () => {
+      const h = setup();
+      h.store.forecastSettings().save({ queues: 1, runs: [{ runner: 'claude', model: 'default', start: 'now' }] });
+      h.queues.freeze(1, [A1]);
+      await h.supervisor.tick();
+      assert.deepEqual(h.pending()[0]!.args, { queue: 1, runner: 'claude', model: 'default' });
+      approveAllow(h);
+      const first = h.grantId();
+      const release = h.hold();
+      await h.supervisor.tick();
+      await h.started(1);
+      assert.equal(h.agents.length, 1, 'batch 1 runs under the claude grant');
+
+      // The ⋯ menu's save, as the service takes it: the same function, then a settings save.
+      const s = h.store.forecastSettings();
+      s.save(changeQueueAgent(s.get(), 1, 'codex', 'default', Date.now()));
+      await h.supervisor.settingsSaved(false);
+      assert.equal(h.grantId(), undefined, 'no approved grant is left');
+      const ended = h.store.db.prepare('SELECT state FROM queue_standing WHERE id = ?').get(first!) as {
+        state: string;
+      };
+      assert.equal(ended.state, 'ended', 'the claude grant ended');
+      const running = h.store.codingJobs!.list();
+      assert.deepEqual(
+        running.map((j) => j.state),
+        ['running'],
+        'the running job was not stopped',
+      );
+      assert.deepEqual(
+        h.pending()[0]!.args,
+        { queue: 1, runner: 'codex', model: 'default' },
+        'the queue asks for codex',
+      );
+
+      // The running job goes on to its end; its push, no longer covered, asks.
+      release();
+      await h.settled();
+      assert.equal(h.store.codingJobs!.list()[0]!.jobId, running[0]!.jobId);
+      assert.notEqual(h.store.codingJobs!.list()[0]!.state, 'stopped');
+      assert.equal(h.of('coding.push_pr').length, 1, 'the job reached its push');
+      assert.equal(h.of('coding.push_pr')[0]!.decision, null, 'its push asks the owner');
+
+      // The codex grant approved, the next batch's start card names codex.
+      approveAllow(h);
+      const second = h.grantId();
+      h.queues.progress(1, A1, { state: 'done', pr: 1 });
+      await h.supervisor.tick();
+      h.queues.sweep(1, 'done', '#1');
+      h.queues.report(1, 'Landed: #1. Failed: none. Waiting on the owner: none. Next batch: A2.');
+      h.queues.freeze(1, [A2]);
+      h.hold();
+      await h.supervisor.tick();
+      const starts = h.of('queue.start_batch');
+      assert.equal(starts.length, 2);
+      assert.equal(starts[1]!.source, `grant:${second}`);
+      assert.deepEqual(
+        (starts[1]!.args as unknown as StartBatchCard).steps.map((x) => x.runner),
+        ['codex'],
+      );
     });
 
     it('a step on another runner than the grant’s asks with its batch card', async () => {
