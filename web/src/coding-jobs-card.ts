@@ -49,17 +49,20 @@ const LIST_EVERY_MS = 10_000;
             <div class="row">
               <span class="title">{{ j.stepId ?? j.jobId }} · {{ j.repoId }} · {{ j.agent }}{{ j.model ? ' ' + j.model : '' }}{{ j.billing === 'api-credit' ? ' · ' + t().cjApiCredit : '' }}</span>
               <span class="state" [attr.data-state]="j.state">{{ stateWord(j.state) }}</span>
-              <button
-                type="button"
-                class="toggle"
-                [attr.aria-expanded]="open() === j.jobId"
-                [attr.aria-controls]="'cj-out-' + j.jobId"
-                (click)="toggle(j.jobId)"
-              >
-                {{ open() === j.jobId ? t().cjHide : t().cjShow }}<span class="sr-only"> · {{ j.stepId ?? j.jobId }}</span>
-              </button>
+              <!-- B-368-T03: an agent outside NERV's runner is listed only: no output, stop or follow-up of its own. -->
+              @if (!j.external) {
+                <button
+                  type="button"
+                  class="toggle"
+                  [attr.aria-expanded]="open() === j.jobId"
+                  [attr.aria-controls]="'cj-out-' + j.jobId"
+                  (click)="toggle(j.jobId)"
+                >
+                  {{ open() === j.jobId ? t().cjHide : t().cjShow }}<span class="sr-only"> · {{ j.stepId ?? j.jobId }}</span>
+                </button>
+              }
             </div>
-            @if (open() === j.jobId) {
+            @if (open() === j.jobId && !j.external) {
               <pre
                 class="out"
                 role="log"

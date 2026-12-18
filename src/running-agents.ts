@@ -25,6 +25,35 @@ export function projectName(repoId: string): string {
   return NAMES[repoId] ?? repoId.charAt(0).toUpperCase() + repoId.slice(1);
 }
 
+/**
+ * B-368-T03: each queue's agent that said it runs (`nerv queue N start STEP --runner R`) and has not ended, as a
+ * read-only running job of the list: NERV did not start it, so it has no output of its own to follow.
+ */
+export function externalAgentJobs(
+  batches: readonly {
+    queue: number;
+    agent: { runner: string; step: string; since: string; ended: string | null } | null;
+  }[],
+): CodingJobSummary[] {
+  return batches.flatMap(({ queue, agent }) => {
+    if (!agent || agent.ended) return [];
+    const [repoId = '', ...id] = agent.step.split(':');
+    return [
+      {
+        jobId: `queue-${queue}`,
+        worktreeJob: `queue-${queue}`,
+        repoId,
+        agent: agent.runner,
+        model: null,
+        stepId: id.join(':') || null,
+        started: agent.since,
+        state: 'running' as const,
+        external: true as const,
+      },
+    ];
+  });
+}
+
 export function runningAgents(jobs: readonly CodingJobSummary[]): RunningAgent[] {
   return jobs
     .filter((j) => j.state === 'running')

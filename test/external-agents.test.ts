@@ -16,16 +16,18 @@ import type { CodingJobSummary } from '../src/coding-job-output.ts';
 
 const steps = ['alpha:F-001-T01', 'beta:F-002-T01'];
 
-const cliIn = (home: string) => (...args: string[]) =>
-  new Promise<{ status: number; stdout: string; stderr: string }>((done) =>
-    execFile(
-      process.execPath,
-      ['src/cli.ts', ...args],
-      { env: { ...process.env, NERV_HOME: home, NERV_PORT: '9' } },
-      (error, stdout, stderr) =>
-        done({ status: error ? ((error as { code?: number }).code ?? 1) : 0, stdout, stderr }),
-    ),
-  );
+const cliIn =
+  (home: string) =>
+  (...args: string[]) =>
+    new Promise<{ status: number; stdout: string; stderr: string }>((done) =>
+      execFile(
+        process.execPath,
+        ['src/cli.ts', ...args],
+        { env: { ...process.env, NERV_HOME: home, NERV_PORT: '9' } },
+        (error, stdout, stderr) =>
+          done({ status: error ? ((error as { code?: number }).code ?? 1) : 0, stdout, stderr }),
+      ),
+    );
 
 describe('B-368-T03 an agent outside NERV in the coding jobs list', () => {
   it('across the join: queue start lists it running and read-only, queue end removes it; no output, no stop', async () => {
