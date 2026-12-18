@@ -41,5 +41,12 @@
   "category": "code",
   "areas": [
     "coding-agents"
+  ],
+  "relates": [
+    {
+      "step": "F-090-T09",
+      "kind": "distinct",
+      "why": "F-090-T09 is the owner starting real opencode and claude jobs and approving them; F-128-T03 is an agent run of the route threshold refusal and a two-step handoff job. Same scratch repository, different outcomes and actors."
+    }
   ]
 }

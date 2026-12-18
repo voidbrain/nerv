@@ -44,5 +44,12 @@
       "pr": 1002,
       "note": "owner check became agent work"
     }
+  ],
+  "relates": [
+    {
+      "step": "B-199-T02",
+      "kind": "distinct",
+      "why": "Only the 'Agent check' wording is shared: B-169-T05 checks nerv resolving to the launcher and ~/.nerv-app revision, B-199-T02 checks a codex coding job started from the service."
+    }
   ]
 }
