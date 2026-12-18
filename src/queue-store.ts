@@ -15,6 +15,7 @@ import {
   stepAgentHours,
   freezeBatch,
   namedSteps,
+  skipMark,
   OPEN_PR_LIMIT,
   prWait,
   type OpenPrCount,
@@ -115,7 +116,8 @@ export interface QueueNext {
 /**
  * B-435-T04: why a step that could be work is not frozen: it waits on a prerequisite still open (`on`), is held by
  * another queue's batch, is done in a batch whose PR is still open, is drafted for a night, waits on a release of `on`,
- * or was skipped twice; `none` when no step in the graph is ready for an agent at all.
+ * or was skipped twice, or (B-445-T01, `once`) skipped with nothing changed for it since; `none` when no step in the
+ * graph is ready for an agent at all.
  */
 export type StuckReason =
   | { kind: 'prerequisite'; step: string; on: string }
@@ -123,7 +125,7 @@ export type StuckReason =
   | { kind: 'pr'; step: string; pr: number }
   | { kind: 'night'; step: string }
   | { kind: 'release'; step: string; on: string }
-  | { kind: 'skipped'; step: string; note: string }
+  | { kind: 'skipped'; step: string; note: string; once?: true }
   | { kind: 'none' };
 
 /** B-435-T04: a stuck queue's reasons, kept until a batch is frozen; `said` is when its card went out. */
@@ -210,7 +212,10 @@ export class QueueStore {
         // B-435-T04: a queue whose last freeze found nothing to run, with why; `said` once its card went out.
         'CREATE TABLE IF NOT EXISTS queue_stuck(queue INTEGER PRIMARY KEY, reasons TEXT NOT NULL, causes TEXT NOT NULL, ' +
         'since TEXT NOT NULL, ' +
-        'said TEXT)',
+        'said TEXT);' +
+        // B-445-T01: what a queue's latest skip of a step depended on when the queue first saw it (skipMark).
+        'CREATE TABLE IF NOT EXISTS queue_skip_marks(queue INTEGER NOT NULL, step TEXT NOT NULL, mark TEXT NOT NULL, ' +
+        'PRIMARY KEY(queue, step))',
     );
     this.grants = new QueueGrants(db);
   }
@@ -568,6 +573,9 @@ export class QueueStore {
       // F-170-T15: a frozen step is no longer a night draft (Confirm batch, or a queue that froze it by hand).
       const undraft = this.db.prepare('DELETE FROM queue_drafts WHERE step = ?');
       steps.forEach((step) => undraft.run(step));
+      // B-445-T01: frozen again, a step's next skip is marked anew.
+      const unmark = this.db.prepare('DELETE FROM queue_skip_marks WHERE queue = ? AND step = ?');
+      steps.forEach((step) => unmark.run(queue, step));
       // B-435-T04: a frozen batch ends the queue's stuck spell; a later one is said again.
       this.dropStuck(queue);
       this.ensureClosing(queue, batch);
@@ -593,6 +601,8 @@ export class QueueStore {
    * steps of every other queue's stored batch. Nothing to do while its latest batch is open; an empty plan freezes
    * nothing and says so. F-185-T16: the closed batch's skipped steps go first, in their order, unless the graph no
    * longer lets an agent start them (blocked or parked); a step skipped twice stays out, and the note says why.
+   * B-445-T01: a step the queue skipped, in any batch, stays out (neither carried nor frozen) until something changed for
+   * it since the queue first saw the skip (skipMark: its record, a linked PR, a prerequisite), or the owner freezes it.
    * F-185-T22: a step waiting on a prerequisite in `unreleased` (merged, in no published release; its reason by id) is
    * neither carried nor frozen, and the note says why. F-185-T26: the steps the owner named for the queue (its + Queue
    * run's `steps`) go first, in their order.
@@ -612,6 +622,7 @@ export class QueueStore {
     if (last?.steps.some((s) => s.state === 'open'))
       return { frozen: false, batch: last, note: `batch ${last.batch} is open: nothing to freeze.` };
     this.refuseUnclosed(queue, last);
+    this.markSkips(queue, nodes);
     const { steps, carry, notes, reasons } = this.plan(queue, last, nodes, now, unreleased, named);
     const said = notes.length ? ` ${notes.join('; ')}.` : '';
     if (!steps.length) {
@@ -701,6 +712,7 @@ export class QueueStore {
     const before = last && last.batch > 1 ? this.current(queue, last.batch - 1) : null;
     const waitsRelease = (n: WorkGraphNode) =>
       unreleased.size ? n.dependsOn.find((d) => unreleased.has(d)) : undefined;
+    const unchanged = this.unchangedSkips(queue, node);
     for (const s of last?.steps ?? []) {
       if (s.state !== 'skipped' || taken.has(s.step)) continue;
       const n = node.get(s.step);
@@ -715,9 +727,15 @@ export class QueueStore {
       else if (waitsRelease(n)) {
         notes.push(`${s.step} not carried: ${unreleased.get(waitsRelease(n)!)}`);
         taken.add(s.step);
-      } else carry.push(s.step);
+      } else if (unchanged.has(s.step))
+        notes.push(`${s.step} not carried: skipped (${s.note ?? 'no reason'}), unchanged since`);
+      else carry.push(s.step);
     }
     carry.forEach((s) => taken.add(s));
+    for (const [step, note] of unchanged) {
+      taken.add(step);
+      if (!held.has(step)) held.set(step, { kind: 'skipped', step, note, once: true });
+    }
     const lead = [...first.steps, ...carry];
     // B-323: a step awaiting verification (merged, only its closing left) is not work to freeze; the river still shows it.
     const open = nodes.filter((n) => !awaitsVerification(n));
@@ -738,6 +756,51 @@ export class QueueStore {
       if (n.kind === 'step' && agentCanStart(n) && !taken.has(n.id) && waitsRelease(n))
         notes.push(`${n.id} not ready: ${unreleased.get(waitsRelease(n)!)}`);
     return { steps: [...lead, ...fresh], carry, notes, reasons: () => stuckReasons(open, held, waitsRelease) };
+  }
+
+  /** B-445-T01: the queue's latest row of each step it skipped there, with the skip's note. */
+  private skips(queue: number): { step: string; note: string | null }[] {
+    return this.db
+      .prepare(
+        "SELECT s.step, s.note FROM queue_steps s WHERE s.queue = ? AND s.state = 'skipped' AND NOT EXISTS " +
+          '(SELECT 1 FROM queue_steps l WHERE l.queue = s.queue AND l.step = s.step AND l.batch > s.batch)',
+      )
+      .all(queue) as { step: string; note: string | null }[];
+  }
+
+  /**
+   * B-445-T01: keeps, for each skip the queue has not marked yet, what it depends on now (skipMark). The supervisor marks
+   * a skip on its next pass, so a change before the batch closes frees the step (it is carried); next marks any left.
+   */
+  markSkips(queue: number, nodes: readonly WorkGraphNode[]): void {
+    const byId = new Map(nodes.map((n) => [n.id, n]));
+    const mark = this.db.prepare('INSERT OR IGNORE INTO queue_skip_marks(queue, step, mark) VALUES(?, ?, ?)');
+    for (const { step } of this.skips(queue)) {
+      const n = byId.get(step);
+      if (n) mark.run(queue, step, skipMark(n, byId));
+    }
+  }
+
+  /**
+   * B-445-T01: the steps the queue skipped whose skip still holds, with its note: nothing changed for them since (their
+   * mark is the same, or not kept yet). The owner frees one by freezing it by hand.
+   */
+  private unchangedSkips(queue: number, byId: ReadonlyMap<string, WorkGraphNode>): Map<string, string> {
+    const marks = new Map(
+      (
+        this.db.prepare('SELECT step, mark FROM queue_skip_marks WHERE queue = ?').all(queue) as {
+          step: string;
+          mark: string;
+        }[]
+      ).map((r) => [r.step, r.mark]),
+    );
+    const out = new Map<string, string>();
+    for (const { step, note } of this.skips(queue)) {
+      const n = byId.get(step);
+      const kept = marks.get(step);
+      if (n && (kept === undefined || kept === skipMark(n, byId))) out.set(step, note ?? '');
+    }
+    return out;
   }
 
   /**
@@ -792,6 +855,7 @@ export class QueueStore {
         r.kind === 'release' ? [[r.on, `${r.on} unreleased`] as const] : [],
       ),
     );
+    this.markSkips(queue, nodes);
     const plan = this.plan(queue, last, nodes, now, unreleased, named);
     if (plan.steps.length) return drop();
     const reasons = plan.reasons();

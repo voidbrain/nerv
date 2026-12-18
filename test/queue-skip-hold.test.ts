@@ -70,7 +70,7 @@ function batch31() {
   let clock = new Date('2030-01-08T10:00:00Z');
   const tick = () => (clock = new Date(clock.getTime() + 60_000));
   const nodes = [
-    node(PRE, 1, { status: 'implemented', remainingHours: 0 }),
+    node(PRE, 1, { status: 'implemented', remainingHours: 0, agentReady: false }),
     node(T3, 2),
     node(T4, 3),
     node(T5, 4, { dependsOn: [PRE] }),
@@ -107,12 +107,23 @@ const swap = (nodes: WorkGraphNode[], id: string, extra: Partial<WorkGraphNode>)
 
 describe('B-445-T01 a skipped step stays out until something changes for it', () => {
   it('the next freeze takes neither the skipped steps nor the one done in an open PR, and says why', () => {
-    const { nodes, next } = batch31();
+    const world = batch31();
+    const { nodes, next } = world;
     const r = next(nodes);
     assert.deepEqual(frozen(r), [T7]);
     assert.match(r.note, /a:B-001-T03 not carried: skipped \(too big for one job\), unchanged since/);
     // Nor the batch after: an unchanged skip does not come back once its batch is no longer the latest.
     assert.equal(next(nodes).frozen, false);
+    // The stuck card names each held skip with its reason.
+    const { q } = world;
+    assert.deepEqual(
+      q.stuckNow(1, nodes, new Date('2030-01-08T13:00:00Z'))!.filter((r) => r.kind === 'skipped'),
+      [
+        { kind: 'skipped', step: T3, note: 'too big for one job', once: true },
+        { kind: 'skipped', step: T4, note: 'needs an owner check', once: true },
+        { kind: 'skipped', step: T5, note: 'Bricks first', once: true },
+      ],
+    );
   });
 
   it('a change in the step’s record frees it', () => {
@@ -124,7 +135,7 @@ describe('B-445-T01 a skipped step stays out until something changes for it', ()
   it('a prerequisite that lands (verified, done) frees the step that waited on it', () => {
     const { nodes, next } = batch31();
     next(nodes);
-    assert.deepEqual(frozen(next(swap(nodes, PRE, { state: 'done', status: 'done' }))), [T5]);
+    assert.deepEqual(frozen(next(swap(nodes, PRE, { state: 'done', status: 'done', agentReady: false }))), [T5]);
   });
 
   it('a linked PR that merges frees the step', () => {
@@ -135,10 +146,15 @@ describe('B-445-T01 a skipped step stays out until something changes for it', ()
     assert.deepEqual(frozen(next(swap(open, T4, { prs: [{ number: 9, state: 'merged', ci: null }] }))), [T4]);
   });
 
-  it('the owner naming the step on the queue’s run frees it', () => {
-    const { nodes, next } = batch31();
+  it('the owner freezing the step by hand frees it', () => {
+    const { q, nodes, next } = batch31();
     next(nodes);
-    assert.deepEqual(frozen(next(nodes, [T4])), [T4]);
+    q.freeze(1, [T4], new Date('2030-01-08T12:00:00Z'));
+    q.progress(1, T4, { state: 'skipped', note: 'still needs the check' }, new Date('2030-01-08T12:01:00Z'));
+    q.sweep(1, 'skipped', 'invented', new Date('2030-01-08T12:02:00Z'));
+    q.report(1, REPORT, new Date('2030-01-08T12:03:00Z'));
+    // Its new skip holds as the old one did.
+    assert.equal(q.next(1, nodes, new Date('2030-01-08T12:04:00Z')).frozen, false);
   });
 
   it('frozen again after a change and skipped again, the new skip holds from the record as it is now', () => {

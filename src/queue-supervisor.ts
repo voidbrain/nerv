@@ -150,6 +150,8 @@ const WORDS = {
     waitsOn: (step: string, on: string, queue: string) => `${step} waits on ${on} (${queue})`,
     queue: (letter: string) => `queue ${letter}`,
     parked: 'parked',
+    verification: 'awaiting verification',
+    verificationSkip: (on: string) => `waits on ${on}, awaiting verification`,
     prs: (w: PrWait) =>
       w.open === null
         ? `the open PRs of ${w.repo} cannot be counted`
@@ -189,6 +191,8 @@ const WORDS = {
       `${step} waits for a release with ${on}: it can start once that release is published.`,
     skippedTwice: (step: string, note: string) =>
       `${step} was skipped twice${note ? ` (${note})` : ''}: fix that, then name it on the queue's run.`,
+    skippedOnce: (step: string, note: string) =>
+      `${step} was skipped${note ? ` (${note})` : ''} and nothing changed for it since: it can start again once its record, a prerequisite or its PR changes, or when you freeze it by hand.`,
     noneReady:
       'No step in the work graph is ready for an agent: marking one ready, or finishing what the steps wait on, gives the queue work.',
     disk: (gb: string) => `waits for disk space: ${gb} GB free, under ${DISK_MIN_FREE_GB} GB`,
@@ -214,6 +218,8 @@ const WORDS = {
     waitsOn: (step: string, on: string, queue: string) => `${step} aspetta ${on} (${queue})`,
     queue: (letter: string) => `coda ${letter}`,
     parked: 'parcheggiato',
+    verification: 'in attesa di verifica',
+    verificationSkip: (on: string) => `aspetta ${on}, in attesa di verifica`,
     prs: (w: PrWait) =>
       w.open === null
         ? `le PR aperte di ${w.repo} non si contano`
@@ -253,6 +259,8 @@ const WORDS = {
       `${step} aspetta un rilascio con ${on}: può partire quando quel rilascio è pubblicato.`,
     skippedTwice: (step: string, note: string) =>
       `${step} è stato saltato due volte${note ? ` (${note})` : ''}: risolvi il motivo, poi indicalo nella corsa della coda.`,
+    skippedOnce: (step: string, note: string) =>
+      `${step} è stato saltato${note ? ` (${note})` : ''} e da allora non è cambiato nulla: può ripartire quando cambiano il suo record, un prerequisito o la sua PR, o quando lo congeli a mano.`,
     noneReady:
       'Nessun passo del grafo di lavoro è pronto per un agente: segnarne uno pronto, o finire ciò che i passi aspettano, dà lavoro alla coda.',
     disk: (gb: string) => `aspetta spazio su disco: ${gb} GB liberi, sotto i ${DISK_MIN_FREE_GB} GB`,
@@ -625,7 +633,8 @@ export class QueueSupervisor {
       else if (r.kind === 'pr') lines.push(() => w.inPr(r.step, r.pr));
       else if (r.kind === 'night') lines.push(() => w.night(r.step));
       else if (r.kind === 'release') lines.push(() => w.release(r.step, r.on));
-      else if (r.kind === 'skipped') lines.push(() => w.skippedTwice(r.step, r.note));
+      else if (r.kind === 'skipped')
+        lines.push(() => (r.once ? w.skippedOnce(r.step, r.note) : w.skippedTwice(r.step, r.note)));
       else lines.push(() => w.noneReady);
     return [w.stuckHead(queueLetter(queue)), ...lines.map((l) => `- ${l()}`)].join('\n');
   }
@@ -944,6 +953,8 @@ export class QueueSupervisor {
       st.causes = ['index'];
       return void (st.wait = this.words.index);
     }
+    // B-445-T01: what each new skip depends on, kept close to the skip.
+    this.store.markSkips(queue, nodes);
     const repos = this.deps.repos();
     const waits: string[] = [];
     const candidates: string[] = [];
@@ -997,8 +1008,24 @@ export class QueueSupervisor {
     const w = this.words;
     const causes = new Set<QueueCause>(waits.length ? ['other'] : []);
     for (const q of next.waiting) {
-      waits.push(w.waitsOn(q.step, q.on, q.queue === 'parked' ? w.parked : w.queue(queueLetter(q.queue))));
+      const label =
+        q.queue === 'parked' ? w.parked : q.queue === 'verification' ? w.verification : w.queue(queueLetter(q.queue));
+      waits.push(w.waitsOn(q.step, q.on, label));
       causes.add('prerequisite');
+    }
+    // B-449-T01: every open step waits on a prerequisite awaiting verification: nothing in the batch can run until it is
+    // verified, so its steps are skipped with that reason and the batch ends, for the next one to freeze.
+    const unverified = new Map(next.waiting.filter((q) => q.queue === 'verification').map((q) => [q.step, q.on]));
+    if (open.every((s) => unverified.has(s.step))) {
+      for (const s of open)
+        this.store.progress(
+          queue,
+          s.step,
+          { state: 'skipped', note: w.verificationSkip(unverified.get(s.step)!) },
+          ctx.now,
+        );
+      this.store.grants.end(queue, b.batch, w.done(b.batch));
+      st.grant = 'ended';
     }
     if (next.prWait) {
       waits.push(w.prs(next.prWait));
