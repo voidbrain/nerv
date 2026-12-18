@@ -4,9 +4,10 @@
   "parent": "B-439",
   "title": "Codex's limits shown once",
   "goal": "Codex's limits shown once",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
-    "The default:* and codex:* buckets of one Codex reading show as one S and one W ring; failing test first."
+    "The default:* and codex:* buckets of one Codex reading show as one S and one W ring; failing test first.",
+    "2026-12-18, implemented on the job branch: usageView keeps one window per length for a Codex reading, default:* first (src/usage-allowance.ts); test/usage-allowance.test.ts was committed failing first (efb5bfe79); the PR number is added when NERV opens it"
   ],
   "dependsOn": [],
   "resources": [
