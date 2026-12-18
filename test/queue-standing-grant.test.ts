@@ -165,6 +165,11 @@ function setup(options: { nodes?: WorkGraphNode[]; language?: 'en' | 'it'; runne
     of,
     settled,
     grantId,
+    /** B-436-T02: a job reaches its agent after its git fetch and worktree, both asynchronous child processes. */
+    started: async (n: number) => {
+      for (const end = Date.now() + 10_000; agents.length < n && Date.now() < end;)
+        await new Promise((r) => setTimeout(r, 20));
+    },
     /** Holds every fake agent until the returned function lets them go. */
     hold: () => {
       let release!: () => void;
@@ -237,6 +242,7 @@ describe(
       h.queues.freeze(1, [A2, A3]);
       const release = h.hold();
       await h.supervisor.tick();
+      await h.started(2);
       assert.equal(h.agents.length, 2, 'batch 2 started');
       assert.equal(h.of('queue.start_batch').length, 2);
       assert.equal(h.of('queue.start_batch')[1]!.source, `grant:${grant}`);
@@ -330,6 +336,7 @@ describe(
       approveAllow(h);
       h.hold();
       await h.supervisor.tick();
+      await h.started(1);
       assert.equal(h.agents.length, 1);
       h.setClock(new Date(at + 1000));
       await h.supervisor.tick();
@@ -604,6 +611,7 @@ describe(
       approveAllow(h);
       const release = h.hold();
       await h.supervisor.tick();
+      await h.started(1);
       assert.equal(h.agents.length, 1, 'queue 2 started under its grant');
       h.store.forecastSettings().save({ queues: 1 });
       release();

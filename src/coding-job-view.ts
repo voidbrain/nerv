@@ -1,5 +1,6 @@
 import { gitCommandEnv, jobWorktreeGitEnv, repositoryGitEnv } from './coding-job.ts';
-import { execFileSync } from 'node:child_process';
+import { execFile, execFileSync } from 'node:child_process';
+import { promisify } from 'node:util';
 import { existsSync, readFileSync, realpathSync } from 'node:fs';
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 
@@ -90,6 +91,14 @@ export const defaultGh: GhRunner = (args, cwd) =>
     // B-390: gh's own git calls name the checkout's Git folder outright, so a `commondir` a job planted is not followed.
     env: repositoryGitEnv(cwd, gitCommandEnv()),
   });
+
+/** B-436-T02: `defaultGh` as an asynchronous child process (same limit and environment), for a caller on a timer. */
+export async function defaultGhAsync(args: string[], cwd: string): Promise<string> {
+  const env = repositoryGitEnv(cwd, gitCommandEnv());
+  const run = promisify(execFile)('gh', args, { cwd, encoding: 'utf8', timeout: 30_000, env });
+  run.child.stdin?.end();
+  return (await run).stdout;
+}
 
 /** B-390: git about the job never follows the Git folders the job could rewrite (`jobWorktreeGitEnv`). */
 const gitOut = (worktreePath: string, args: string[]) =>
