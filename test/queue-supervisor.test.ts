@@ -165,7 +165,7 @@ describe('F-185-T04 QueueSupervisor: cards', () => {
         [A2, 'alpha', 'claude', 'default'],
       ],
     );
-    assert.match(one!.request, /^Queue A, batch 1: 2 steps — alpha:F-001-T01 claude, alpha:F-001-T02 claude\./);
+    assert.match(one!.request, /^Q-01, batch 1: 2 steps — alpha:F-001-T01 claude, alpha:F-001-T02 claude\./);
     assert.match(one!.request, /30 min, \$2 limit; every push is your Orange card/);
     assert.equal(h.queues.grants.get(1, 1)!.state, 'proposed');
     assert.equal(h.queues.grants.get(1, 1)!.approval, 'ap-1');
@@ -175,7 +175,7 @@ describe('F-185-T04 QueueSupervisor: cards', () => {
     const h = harness({ language: 'it' });
     h.queues.freeze(1, [A1]);
     await h.supervisor.tick();
-    assert.match(h.cards[0]!.request, /^Coda A, lotto 1: 1 passo — alpha:F-001-T01 claude\./);
+    assert.match(h.cards[0]!.request, /^Q-01, lotto 1: 1 passo — alpha:F-001-T01 claude\./);
     assert.match(h.cards[0]!.request, /ogni push è la tua carta arancione/);
   });
 
@@ -405,7 +405,7 @@ describe('F-185-T04 QueueSupervisor: starting steps', () => {
     await h.supervisor.tick();
     assert.equal(h.starts.length, 0);
     assert.deepEqual(h.status(1).waiting, [{ step: A1, on: B1, queue: 2 }]);
-    assert.match(h.status(1).wait!, /alpha:F-001-T01 waits on beta:F-002-T01 \(queue B\)/);
+    assert.match(h.status(1).wait!, /alpha:F-001-T01 waits on beta:F-002-T01 \(Q-02\)/);
   });
 
   it('the batch ends when no open step is left: its grant ends', async () => {
@@ -466,7 +466,7 @@ describe('F-221-T01 QueueSupervisor: run failures (F-164-T92)', () => {
     assert.match(h.status(1).wait!, /claude is not installed/);
     assert.equal(h.queues.current(1)!.steps.find((s) => s.step === A1)!.state, 'open');
     assert.equal(h.notes.length, 1);
-    assert.match(h.notes[0]!, /^Queue A is stuck on alpha:F-001-T01: claude is not installed/);
+    assert.match(h.notes[0]!, /^Q-01 is stuck on alpha:F-001-T01: claude is not installed/);
     assert.match(h.notes[0]!, /claude --version/);
   });
 
@@ -481,7 +481,7 @@ describe('F-221-T01 QueueSupervisor: run failures (F-164-T92)', () => {
     assert.equal(h.starts.length, 1);
     assert.equal(h.status(1).state, 'stuck');
     assert.equal(h.notes.length, 1);
-    assert.match(h.notes[0]!, /^La coda A è bloccata su alpha:F-001-T01: claude non ha un accesso attivo/);
+    assert.match(h.notes[0]!, /^Q-01 è bloccata su alpha:F-001-T01: claude non ha un accesso attivo/);
     assert.match(h.notes[0]!, /claude \/login/);
   });
 
@@ -846,5 +846,103 @@ describe('F-164-T93 QueueSupervisor: Pause, Stop and Resume', () => {
     assert.equal(h.status(1).wait, 'in pausa: Riprendi avvia il prossimo passo pronto');
     await h.supervisor.control(1, 'stop');
     assert.equal(h.status(1).wait, 'fermata: Riprendi riavvia il suo passo');
+  });
+});
+
+// B-449-T01: on 2026-12-18 the three queues sat idle from 10:24 to 11:43 CET, the cause 'other' and the batch never
+// ending: each open step waited on a prerequisite implemented but not verified, in no batch.
+describe('B-449-T01 a batch blocked on unverified prerequisites', () => {
+  it('names the cause prerequisite and the step waited on, and ends the batch so the next can freeze', async () => {
+    const h = harness({
+      queues: 1,
+      nodes: [
+        node(A1, { dependsOn: [B1] }),
+        node(A2, { dependsOn: [B1] }),
+        node(B1, { status: 'implemented', remainingHours: 0 }),
+      ],
+    });
+    h.queues.freeze(1, [A1, A2]);
+    await h.supervisor.tick();
+    h.approve(0);
+    await h.supervisor.tick();
+    assert.equal(h.starts.length, 0);
+    const st = h.status(1);
+    assert.deepEqual(st.causes, ['prerequisite']);
+    assert.deepEqual(st.waiting, [
+      { step: A1, on: B1, queue: 'verification' },
+      { step: A2, on: B1, queue: 'verification' },
+    ]);
+    assert.match(st.wait!, /alpha:F-001-T01 waits on beta:F-002-T01 \(awaiting verification\)/);
+    // The batch ends: its steps are skipped with the reason, so it can close and the next batch freeze.
+    assert.equal(h.queues.grants.get(1, 1)!.state, 'ended');
+    assert.deepEqual(
+      h.queues.current(1)!.steps.map((s) => [s.step, s.state, s.note]),
+      [
+        [A1, 'skipped', 'waits on beta:F-002-T01, awaiting verification'],
+        [A2, 'skipped', 'waits on beta:F-002-T01, awaiting verification'],
+      ],
+    );
+  });
+
+  it('a batch with one step that can still run does not end', async () => {
+    const h = harness({
+      queues: 1,
+      nodes: [node(A1, { dependsOn: [B1] }), node(A2), node(B1, { status: 'implemented', remainingHours: 0 })],
+    });
+    h.queues.freeze(1, [A1, A2]);
+    await h.supervisor.tick();
+    h.approve(0);
+    await h.supervisor.tick();
+    assert.deepEqual(
+      h.starts.map((s) => s.step),
+      [A2],
+    );
+    assert.equal(h.queues.grants.get(1, 1)!.state, 'approved');
+    assert.equal(h.queues.current(1)!.steps.find((s) => s.step === A1)!.state, 'open');
+  });
+});
+
+// Review of #1951: a skip is marked when it is made, from the graph the supervisor last read, so a prerequisite
+// verified before the next freeze frees the step; and a skip made outside the supervisor (the CLI, a queue job) holds.
+describe('B-445-T01 the skip mark is taken at skip time', () => {
+  const REPORT = 'Landed: none\nFailed: none\nWaiting on the owner: none\nNext batch: next';
+  it('a batch ended on an unverified prerequisite: once the prerequisite is verified, the next freeze takes the step', async () => {
+    const pre = node(B1, { status: 'implemented', remainingHours: 0, agentReady: false } as Partial<WorkGraphNode>);
+    const h = harness({
+      queues: 1,
+      nodes: [node(A1, { dependsOn: [B1], agentReady: true } as Partial<WorkGraphNode>), pre],
+    });
+    h.queues.freeze(1, [A1]);
+    await h.supervisor.tick();
+    h.approve(0);
+    await h.supervisor.tick();
+    assert.equal(h.queues.current(1)!.steps[0]!.state, 'skipped');
+    h.queues.sweep(1, 'skipped', 'invented');
+    h.queues.report(1, REPORT);
+    const verified = [
+      node(A1, { dependsOn: [B1], agentReady: true } as Partial<WorkGraphNode>),
+      node(B1, { status: 'done', state: 'done', agentReady: false } as Partial<WorkGraphNode>),
+    ];
+    const r = h.queues.next(1, verified);
+    assert.ok(r.frozen && r.batch!.steps.some((s) => s.step === A1), r.note);
+  });
+
+  it('a skip made through the CLI holds, marked from the graph the supervisor read', async () => {
+    const graph = [
+      node(A1, { agentReady: true } as Partial<WorkGraphNode>),
+      node(A2, { agentReady: true } as Partial<WorkGraphNode>),
+    ];
+    const h = harness({ queues: 1, nodes: graph });
+    h.queues.freeze(1, [A1, A2]);
+    await h.supervisor.tick();
+    h.approve(0);
+    await h.supervisor.tick();
+    h.queues.progress(1, A2, { state: 'skipped', note: 'too big' });
+    h.queues.progress(1, A1, { state: 'done', pr: 7 });
+    h.queues.sweep(1, 'skipped', 'invented');
+    h.queues.report(1, REPORT);
+    const r = h.queues.next(1, graph);
+    assert.equal(r.frozen, false, r.note);
+    assert.match(r.note, /alpha:F-001-T02 not carried: skipped \(too big\), unchanged since/);
   });
 });

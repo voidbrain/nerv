@@ -16,19 +16,19 @@ const CLOCK = pinClock();
 const WORDS = {
   en: {
     skipped: /F-001-T05: skipped, waits on a design/,
-    to: 'carried to A·1',
-    from: 'skipped in A·0',
+    to: 'carried to Q-01·1',
+    from: 'skipped in Q-01·0',
     why: /waits on a design/,
   },
   it: {
     skipped: /F-001-T05: saltato, waits on a design/,
-    to: 'portato in A·1',
-    from: 'saltato in A·0',
+    to: 'portato in Q-01·1',
+    from: 'saltato in Q-01·0',
     why: /waits on a design/,
   },
 };
 
-/** Queue A's batch before its store batch: T05 skipped there, then taken by batch 1; T90 done. */
+/** Q-01's batch before its store batch: T05 skipped there, then taken by batch 1; T90 done. */
 const past = (/** @type {number} */ now) => {
   const at = (/** @type {number} */ min) => new Date(now - min * 60_000).toISOString();
   return [

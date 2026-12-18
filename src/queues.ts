@@ -1,6 +1,7 @@
 // F-164-T12: the one queue model (docs/decisions/workshop-v2.md, 5c). Plain TypeScript: which steps a queue's closed
 // batch holds, and which of them it starts next. Where the state lives (F-185-T01), who runs a step (F-185-T03) and
 // starting agents (F-185-T04) build on this module.
+import { queueName } from './queue-runs.ts';
 import { agentCanStart, isOwnersStep, type WorkGraphNode } from './live-index.ts';
 import { toVerify } from './step-state.ts';
 
@@ -14,11 +15,14 @@ export interface RunningJob {
   docsOnly: boolean;
 }
 
-/** Why a batch step does not start now: it waits on an open step in another queue, or on a parked one. */
+/**
+ * Why a batch step does not start now: it waits on an open step in another queue, on a parked one, or (B-449-T01) on
+ * one implemented but not verified and in no batch.
+ */
 export interface QueueWait {
   step: string;
   on: string;
-  queue: number | 'parked';
+  queue: number | 'parked' | 'verification';
 }
 
 /** F-185-T11: a queue takes no new step while the step's repository has more than this many open PRs (a setting). */
@@ -78,6 +82,29 @@ export function openPrerequisites(n: WorkGraphNode, byId: ReadonlyMap<string, Wo
 /** B-435: the first prerequisite the step still waits on (openPrerequisites), or undefined when none. */
 export function waitsOnPrerequisite(n: WorkGraphNode, byId: ReadonlyMap<string, WorkGraphNode>): string | undefined {
   return openPrerequisites(n, byId)[0];
+}
+
+/**
+ * B-445-T01: what a skipped step's skip depends on, as one string: its record's fields in the graph (an owner's answer
+ * shows as its status, readiness or block changing), its linked PRs and the state of each prerequisite. Kept when the
+ * skip is made; a different one later means something changed for the step (its task file, a PR merged, a prerequisite
+ * landed), so the skip no longer holds. Never its claim: the skipping job's own claim ending is no change.
+ */
+export function skipMark(n: WorkGraphNode, byId: ReadonlyMap<string, WorkGraphNode>): string {
+  return JSON.stringify([
+    n.status,
+    n.agentReady,
+    n.block,
+    n.remainingHours,
+    n.title,
+    n.category,
+    n.ownerKind,
+    n.agentHours,
+    n.estimate,
+    n.notBefore,
+    (n.dependsOn ?? []).map((d) => [d, byId.get(d)?.state ?? null, byId.get(d)?.status ?? null]),
+    (n.prs ?? []).map((p) => [p.number, p.state]),
+  ]);
 }
 
 const byOrder = (a: WorkGraphNode, b: WorkGraphNode) =>
@@ -227,7 +254,8 @@ export const stepAgentHours = (n: WorkGraphNode) => n.remainingHours ?? n.agentH
  * The step queue `queue` starts next: the first of its batch that is not done, not waiting for verification (B-294),
  * not parked, has every prerequisite
  * done, and whose repository runs no other job (two docs-only steps may share one). A step whose prerequisite is open
- * in another queue's batch, or parked, is listed in `waiting` and the queue moves on.
+ * in another queue's batch, or parked, or (B-449-T01) awaiting verification in no batch, is listed in `waiting` and the
+ * queue moves on.
  */
 export function nextInQueue(
   queue: number,
@@ -258,7 +286,10 @@ export function nextInQueue(
     if (!n || awaitsVerification(n)) continue;
     const blocker = n.dependsOn.find((d) => !isDone(d));
     if (blocker) {
-      const other = parked.has(blocker) ? 'parked' : queueOf(blocker);
+      const b = byId.get(blocker);
+      const other = parked.has(blocker)
+        ? 'parked'
+        : (queueOf(blocker) ?? (b && awaitsVerification(b) ? 'verification' : undefined));
       if (other !== undefined && other !== queue) waiting.push({ step: id, on: blocker, queue: other });
       continue;
     }
@@ -300,7 +331,7 @@ export function generatedQueueNote(g: GeneratedQueue, t: GeneratedQueueWords): s
   if (!g.steps.length) return t.wgQueueGeneratedNone;
   const steps = g.steps.length === 1 ? t.wgQueueStepsOne : t.wgQueueSteps.replace('{n}', String(g.steps.length));
   return (g.target === null ? t.wgQueueGeneratedFirst : t.wgQueueGenerated)
-    .replace('{n}', String(g.queue))
+    .replace('{n}', queueName(g.queue))
     .replace('{steps}', steps)
     .replace('{hours}', String(Math.round(g.hours * 10) / 10))
     .replace('{target}', String(Math.round((g.target ?? 0) * 10) / 10));

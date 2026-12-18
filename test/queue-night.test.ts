@@ -18,7 +18,7 @@ const now = new Date(2030, 0, 7, 21);
 describe('F-170-T15 night queues in the queue state', () => {
   it('marks a queue night, drafts steps, refuses what is taken, and confirms what fits the next night', () => {
     const q = new QueueStore(new DatabaseSync(':memory:'));
-    assert.throws(() => q.addDraft(2, T(1)), /queue 2 is not a night queue/);
+    assert.throws(() => q.addDraft(2, T(1)), /Q-02 is not a night queue/);
     assert.deepEqual(q.setNight(2, { runner: 'claude', model: 'default', from: '23:00', to: '03:00' }), {
       queue: 2,
       runner: 'claude',
@@ -29,10 +29,10 @@ describe('F-170-T15 night queues in the queue state', () => {
     assert.throws(() => q.setNight(9, { runner: 'claude' }), /from 1 to 8/);
     assert.throws(() => q.setNight(2, { runner: 'claude', model: 'typed by hand' }), /model is one of/);
     q.freeze(1, [T(9)], now);
-    assert.throws(() => q.addDraft(2, T(9)), /already in queue 1/);
+    assert.throws(() => q.addDraft(2, T(9)), /already in Q-01/);
     assert.throws(() => q.addDraft(2, 'not a step'), /not a step reference/);
     for (const n of [1, 2, 3, 4]) q.addDraft(2, T(n));
-    assert.throws(() => q.addDraft(2, T(1)), /already drafted for night queue 2/);
+    assert.throws(() => q.addDraft(2, T(1)), /already drafted for night Q-02/);
     assert.deepEqual(q.removeDraft(2, T(4)), [T(1), T(2), T(3)]);
     // A night queue's batch is only what the owner confirms.
     assert.throws(() => q.next(2, []), /night queue/);

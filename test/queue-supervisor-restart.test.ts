@@ -35,7 +35,7 @@ const node = (id: string) =>
     runner: null,
   }) as unknown as WorkGraphNode;
 
-/** A store as a crash left it: queue 1's batch approved, its job running on a runner that is gone, plus an owner job. */
+/** A store as a crash left it: Q-01's batch approved, its job running on a runner that is gone, plus an owner job. */
 function crashed(path: string) {
   const store = new Store(path);
   store.forecastSettings().save({ queues: 1 });
@@ -50,7 +50,7 @@ function crashed(path: string) {
   const eva = new EvaJobs(store.db);
   eva.begin({
     id: 'coding-f-001-t01-aaaa1111',
-    sortieId: store.ledger.openSortie('owner', 'Queue A, batch 1', 'trusted'),
+    sortieId: store.ledger.openSortie('owner', 'Q-01, batch 1', 'trusted'),
     key: 'coding:alpha',
     hash: 'claude:',
   });

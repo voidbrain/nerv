@@ -4,6 +4,7 @@
  * prompts told each agent, so nothing told today is lost. The closing sweep it ends with is F-185-T05's. Plain
  * TypeScript.
  */
+import { queueName } from './queue-runs.ts';
 import type { QueueBatch } from './queue-store.ts';
 
 /** The batch's brief: its steps in order, its repositories, and the rules every agent of a batch follows. */
@@ -11,7 +12,7 @@ export function batchBrief(b: Pick<QueueBatch, 'queue' | 'batch' | 'steps'>): st
   const q = b.queue;
   const repos = [...new Set(b.steps.map((s) => s.step.slice(0, s.step.indexOf(':'))))];
   return [
-    `Queue ${q}, batch ${b.batch}: read this brief before step 1.`,
+    `${queueName(q)}, batch ${b.batch}: read this brief before step 1.`,
     '',
     'Steps, in this order, one after another; then the closing sweep and the report:',
     ...b.steps.map((s, i) => `${i + 1}. ${s.step}${s.brief ? ` (${s.brief})` : ''}`),

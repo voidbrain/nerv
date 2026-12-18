@@ -3,6 +3,7 @@
  * a batch close and which stay implemented, with the reason; never guessed. The evidence is read through gh by the
  * caller (`readSweepEvidence`); `sweepProposal` is pure. Plain TypeScript.
  */
+import { queueName } from './queue-runs.ts';
 import { execFileSync } from 'node:child_process';
 import { gitCommandEnv } from './coding-job.ts';
 import type { QueueBatch } from './queue-store.ts';
@@ -235,9 +236,9 @@ export function readSweepEvidence(batch: QueueBatch, run: (args: string[]) => st
 
 /** The proposal as `nerv queue N sweep` prints it. */
 export function sweepProposalText(queue: number, batch: number, items: readonly SweepItem[]): string {
-  if (!items.length) return `Queue ${queue}, batch ${batch}: no done step to sweep.`;
+  if (!items.length) return `${queueName(queue)}, batch ${batch}: no done step to sweep.`;
   return [
-    `Queue ${queue}, batch ${batch}: closing sweep proposal`,
+    `${queueName(queue)}, batch ${batch}: closing sweep proposal`,
     ...items.map(
       (i) =>
         `${i.verdict === 'close' ? 'close' : 'keep implemented'} ${i.step}${i.pr ? ` · #${i.pr}` : ''} · ${i.reason}${i.runs.length ? ` · runs ${i.runs.join(', ')}` : ''}`,

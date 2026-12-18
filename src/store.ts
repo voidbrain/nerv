@@ -1,3 +1,4 @@
+import { queueName } from './queue-runs.ts';
 import { execFileSync } from 'node:child_process';
 import { QueueStore, type PastQueueBatch, type ServedQueueBatch } from './queue-store.ts';
 import { WeatherForecast } from './weather.ts';
@@ -1697,20 +1698,20 @@ export class Store {
     return transaction(this.db, () => {
       const s = grants.standingById(params.grant);
       if (!grants.standingLive(s) || s.queue !== card.queue)
-        throw new Error(`queue ${card.queue} has no queue grant that holds: its batch asks for a card.`);
-      if (this.queues().control(card.queue)) throw new Error(`queue ${card.queue} is paused or stopped.`);
-      if (card.queue > this.queueCount()) throw new Error(`queue ${card.queue} is above the queue count.`);
+        throw new Error(`${queueName(card.queue)} has no queue grant that holds: its batch asks for a card.`);
+      if (this.queues().control(card.queue)) throw new Error(`${queueName(card.queue)} is paused or stopped.`);
+      if (card.queue > this.queueCount()) throw new Error(`${queueName(card.queue)} is above the queue count.`);
       if (!onGrantRunner(s, card.steps))
-        throw new Error(`a step of queue ${card.queue}'s batch runs on another runner or model than its grant.`);
+        throw new Error(`a step of ${queueName(card.queue)}'s batch runs on another runner or model than its grant.`);
       const batch = grants.get(card.queue, card.batch);
       if (!batch || batch.state !== 'proposed' || batch.approval !== null)
-        throw new Error(`batch ${card.batch} of queue ${card.queue} is not waiting for its start.`);
+        throw new Error(`batch ${card.batch} of ${queueName(card.queue)} is not waiting for its start.`);
       this.assertActiveCoordinator();
       const approvalId = this.grantApproved(
         s.id,
         'queue.start_batch',
         { ...card },
-        `queue ${card.queue}'s batch ${card.batch}`,
+        `${queueName(card.queue)}'s batch ${card.batch}`,
       );
       grants.setCover(card.queue, card.batch, batch.round, approvalId, s.id);
       const out = this.decide(approvalId, 'approve', `grant:${s.id}`);

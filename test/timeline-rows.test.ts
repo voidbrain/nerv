@@ -55,7 +55,7 @@ const words = {
   now: 'Now',
   you: 'You',
   night: 'Night',
-  queue: 'Queue {n}',
+  queue: '{n}',
   youShort: 'you',
   nightShort: 'night',
   atLeast: 'at least',
@@ -85,7 +85,7 @@ test('a bar carries the project icon, the step ID, the title and its details (F-
   assert.equal(b!.icon, '🅰');
   assert.equal(b!.short, 'F-001-T01');
   assert.equal(b!.label, 'Step F-001-T01');
-  assert.match(b!.detail, /^F-001-T01 · Step F-001-T01 · Q1 · 2030-01-07T09:00 → 2030-01-07T11:00 · 2 h$/);
+  assert.match(b!.detail, /^F-001-T01 · Step F-001-T01 · Q-01 · 2030-01-07T09:00 → 2030-01-07T11:00 · 2 h$/);
   assert.equal(b!.colorKey, 'core');
   const [c] = bars([node('F-001-T01', { onCriticalPath: true })], 'step');
   assert.match(c!.detail, / · critical path$/, 'the critical path in words');
@@ -100,7 +100,7 @@ test('rows by step, by batch and by area (F-170-T11)', () => {
   ];
   assert.deepEqual(new Set(bars(nodes, 'step').map((b) => b.groupLabel)), new Set(['Steps']));
   const queue = bars(nodes, 'queue');
-  assert.deepEqual([...new Set(queue.map((b) => b.groupLabel))], ['You', 'Queue 1', 'Queue 2']);
+  assert.deepEqual([...new Set(queue.map((b) => b.groupLabel))], ['You', 'Q-01', 'Q-02']);
   const area = bars(nodes, 'area');
   // The Now pins first, then the areas in the solution order, by their display name, never the slug.
   assert.deepEqual([...new Set(area.map((b) => b.groupLabel))], ['Now', 'Core work', 'Documents']);
@@ -153,7 +153,7 @@ test('bars start at their instant: a queue when it frees, your session at 19:00,
   ];
   const at = new Map(bars(nodes, 'step', { queues: 1, hoursPerDay: 24 }).map((b) => [b.short, [b.start, b.end]]));
   assert.deepEqual(at.get('F-001-T01'), ['2030-01-07T09:00', '2030-01-07T13:00']);
-  assert.deepEqual(at.get('F-001-T02'), ['2030-01-07T13:00', '2030-01-07T15:00'], 'when Q1 frees');
+  assert.deepEqual(at.get('F-001-T02'), ['2030-01-07T13:00', '2030-01-07T15:00'], 'when Q-01 frees');
   assert.deepEqual(at.get('F-001-T03'), ['2030-01-07T19:00', '2030-01-07T19:30'], 'the owner session');
   // F-170-T15: a night runs only its night queue's steps (here a draft), from that queue's From hour.
   const night = bars([node('F-001-T01', { agentHours: 4 })], 'step', {

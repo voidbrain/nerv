@@ -9,14 +9,14 @@ import { batchBrief } from './batch-brief.ts';
 import type { CodingJobStart } from './coding-job-runner.ts';
 import { nearWhen } from './dates.ts';
 import type { CardStep, QueueGrants, StandingGrant } from './queue-grants.ts';
-import { RUNNERS, queueLetter, runnerAgent, runnerModels, type Runner } from './queue-runs.ts';
+import { RUNNERS, queueName, runnerAgent, runnerModels, type Runner } from './queue-runs.ts';
 import { BATCH_SIZE } from './queues.ts';
 import type { QueueStore } from './queue-store.ts';
 import { transaction } from './sqlite-transaction.ts';
 
 /** The prompt every queue job gets, its placeholders filled per step; the owner's note on the step follows it. */
 export const QUEUE_PROMPT =
-  "Work on backlog step <step> in <repo> (queue <queue>, batch <batch>): follow the repository's AGENTS.md, commit on the job branch, never push, and report the step's state with queue_progress.";
+  "Work on backlog step <step> in <repo> (<queue>, batch <batch>): follow the repository's AGENTS.md, commit on the job branch, never push, and report the step's state with queue_progress.";
 
 /** The arguments of a queue.start_batch card. */
 export interface StartBatchCard {
@@ -102,7 +102,7 @@ export function stepPrompt(
   const text = card.template
     .replace('<step>', step.step.slice(step.step.indexOf(':') + 1))
     .replace('<repo>', step.repo)
-    .replace('<queue>', String(card.queue))
+    .replace('<queue>', queueName(card.queue))
     .replace('<batch>', String(card.batch));
   return [text, step.note, card.brief].filter(Boolean).join('\n\n');
 }
@@ -111,10 +111,10 @@ export function stepPrompt(
 export function cardRequest(card: StartBatchCard, language: 'en' | 'it'): string {
   const steps = card.steps.map((s) => `${s.step} ${s.runner}${s.model === 'default' ? '' : ` ${s.model}`}`).join(', ');
   const n = card.steps.length;
-  const letter = queueLetter(card.queue);
+  const letter = queueName(card.queue);
   return language === 'it'
-    ? `Coda ${letter}, lotto ${card.batch}: ${n} ${n === 1 ? 'passo' : 'passi'} — ${steps}. Ogni passo: 30 min, limite $2; ogni push è la tua carta arancione.`
-    : `Queue ${letter}, batch ${card.batch}: ${n} ${n === 1 ? 'step' : 'steps'} — ${steps}. Each step: 30 min, $2 limit; every push is your Orange card.`;
+    ? `${letter}, lotto ${card.batch}: ${n} ${n === 1 ? 'passo' : 'passi'} — ${steps}. Ogni passo: 30 min, limite $2; ogni push è la tua carta arancione.`
+    : `${letter}, batch ${card.batch}: ${n} ${n === 1 ? 'step' : 'steps'} — ${steps}. Each step: 30 min, $2 limit; every push is your Orange card.`;
 }
 
 interface Stores {
@@ -128,13 +128,13 @@ interface Stores {
 function checkBatch(stores: Stores, queue: number, batch: number, frozen: string) {
   if (queue > stores.count)
     throw new Error(
-      `queue ${queue} is above the ${stores.count} ${stores.count === 1 ? 'queue' : 'queues'} that run: nothing starts.`,
+      `${queueName(queue)} is above the ${stores.count} ${stores.count === 1 ? 'queue' : 'queues'} that run: nothing starts.`,
     );
   const current = stores.queues.current(queue);
   if (!current || current.batch !== batch)
-    throw new Error(`batch ${batch} is no longer queue ${queue}'s current batch: nothing starts.`);
+    throw new Error(`batch ${batch} is no longer ${queueName(queue)}'s current batch: nothing starts.`);
   if (current.frozen !== frozen)
-    throw new Error(`batch ${batch} of queue ${queue} was refrozen since its card: nothing starts.`);
+    throw new Error(`batch ${batch} of ${queueName(queue)} was refrozen since its card: nothing starts.`);
   if (!current.steps.some((s) => s.state === 'open'))
     throw new Error(`every step of batch ${batch} is done: nothing starts.`);
   return current;
@@ -151,7 +151,7 @@ export function approveStartBatch(
 ): { queue: number; batch: number; approved: true; steps: number } {
   const card = parseStartBatchCard(args);
   const stale = new Error(
-    `This card is not the card queue ${card.queue} waits for (a newer card replaced it, or it was decided): nothing starts.`,
+    `This card is not the card ${queueName(card.queue)} waits for (a newer card replaced it, or it was decided): nothing starts.`,
   );
   const grant = stores.grants.get(card.queue, card.batch);
   if (!grant || grant.state !== 'proposed' || !approvalId || grant.approval !== approvalId) throw stale;
@@ -213,7 +213,7 @@ export function allowRequest(
   options: { now: Date; timeZone?: string },
 ): string {
   const on = `${card.runner}${card.model === 'default' ? '' : ` ${card.model}`}`;
-  const letter = queueLetter(card.queue);
+  const letter = queueName(card.queue);
   const when = card.until
     ? nearWhen(Date.parse(card.until), options.now.getTime(), language, {
         ...(options.timeZone ? { timeZone: options.timeZone } : {}),
@@ -232,8 +232,8 @@ export function allowRequest(
       : 'until you stop it';
   // Review of #1888: the card says the grant outlives a service restart.
   return language === 'it'
-    ? `La coda ${letter} gira su ${on} ${it}: ogni lotto successivo parte e la PR di ogni job si apre senza carta. Resta valido anche dopo un riavvio del servizio; Pausa o Stop lo chiudono; il merge resta al lander.`
-    : `Queue ${letter} runs on ${on} ${en}: each next batch starts and each job's PR opens without a card. It holds across a service restart; Pause or Stop ends it; the lander still merges.`;
+    ? `${letter} gira su ${on} ${it}: ogni lotto successivo parte e la PR di ogni job si apre senza carta. Resta valido anche dopo un riavvio del servizio; Pausa o Stop lo chiudono; il merge resta al lander.`
+    : `${letter} runs on ${on} ${en}: each next batch starts and each job's PR opens without a card. It holds across a service restart; Pause or Stop ends it; the lander still merges.`;
 }
 
 /**
@@ -250,11 +250,12 @@ export function approveQueueAllow(
   const s = stores.grants.standing(card.queue);
   if (!s || s.state !== 'proposed' || !approvalId || s.approval !== approvalId)
     throw new Error(
-      `This card is not the card queue ${card.queue} waits for (a newer card replaced it, it was decided, or the queue was paused or stopped): nothing runs.`,
+      `This card is not the card ${queueName(card.queue)} waits for (a newer card replaced it, it was decided, or the queue was paused or stopped): nothing runs.`,
     );
   if (card.queue > stores.count)
-    throw new Error(`queue ${card.queue} is above the ${stores.count} that run: nothing runs.`);
-  if (stores.queues.control(card.queue)) throw new Error(`queue ${card.queue} is paused or stopped: nothing runs.`);
+    throw new Error(`${queueName(card.queue)} is above the ${stores.count} that run: nothing runs.`);
+  if (stores.queues.control(card.queue))
+    throw new Error(`${queueName(card.queue)} is paused or stopped: nothing runs.`);
   if (
     s.runner !== card.runner ||
     s.model !== card.model ||
@@ -378,13 +379,13 @@ export function startQueueStep(
   const { queue, batch, step, approval } = params;
   const claimed = transaction(deps.db, () => {
     // F-164-T93: the owner's Pause or Stop wins over whatever the supervisor read before calling.
-    if (deps.queues.control(queue)) throw new Error(`queue ${queue} is paused or stopped: nothing starts.`);
+    if (deps.queues.control(queue)) throw new Error(`${queueName(queue)} is paused or stopped: nothing starts.`);
     const grant = deps.grants.get(queue, batch);
     if (!grant || grant.state !== 'approved' || grant.approval !== approval)
-      throw new Error(`queue ${queue} has no approved card for batch ${batch}: nothing starts.`);
+      throw new Error(`${queueName(queue)} has no approved card for batch ${batch}: nothing starts.`);
     const current = checkBatch(deps, queue, batch, grant.frozen);
     if (current.steps.find((s) => s.step === step)?.state !== 'open')
-      throw new Error(`${step} is not open in queue ${queue}'s batch ${batch}.`);
+      throw new Error(`${step} is not open in ${queueName(queue)}'s batch ${batch}.`);
     const row = deps.db
       .prepare(
         "SELECT x.args, x.sortie_id AS sortieId FROM approvals a JOIN actions x ON x.id = a.action_id WHERE a.id = ? AND a.decision = 'approve' AND x.tool = 'queue.start_batch'",
@@ -398,14 +399,14 @@ export function startQueueStep(
     if (grant.cover) {
       const s = deps.grants.standingById(grant.cover);
       if (!deps.grants.standingLive(s) || s.queue !== queue || !onGrantRunner(s, [entry]))
-        throw new Error(`queue ${queue}'s queue grant no longer holds: nothing starts.`);
+        throw new Error(`${queueName(queue)}'s queue grant no longer holds: nothing starts.`);
       if (!deps.grants.stepAllowed(s, step))
-        throw new Error(`queue ${queue}'s queue grant has started its ${s.steps} steps: nothing starts.`);
+        throw new Error(`${queueName(queue)}'s queue grant has started its ${s.steps} steps: nothing starts.`);
     }
     const agent = runnerAgent(entry.runner);
     if (!agent) throw new Error(`${step}: ${entry.runner} has no headless job adapter.`);
     const running = deps.grants.running(queue);
-    if (running) throw new Error(`queue ${queue} already runs ${running.step}.`);
+    if (running) throw new Error(`${queueName(queue)} already runs ${running.step}.`);
     // F-221-T01: a retry may start a step whose every earlier job under this card failed; nothing else starts twice.
     const earlier = deps.grants.jobs(queue, batch, grant.round).filter((j) => j.step === step);
     if (earlier.length && !(params.retry && earlier.every((j) => j.state === 'failed')))

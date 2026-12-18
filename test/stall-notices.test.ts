@@ -3,7 +3,15 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import type { WorkGraphNode } from '../src/live-index.ts';
-import { isDue, scanStalls, stallLine, stallMessage, type StallInput } from '../src/stall-notices.ts';
+import {
+  isDue,
+  movedLine,
+  movedMessage,
+  scanStalls,
+  stallLine,
+  stallMessage,
+  type StallInput,
+} from '../src/stall-notices.ts';
 
 const node = (id: string, over: Partial<WorkGraphNode> = {}): WorkGraphNode => ({
   id: (over.repo ?? 'alpha') + ':' + id,
@@ -218,18 +226,18 @@ describe('scanStalls (F-191-T01)', () => {
 
 describe('isDue (F-191-T01)', () => {
   const ago = (min: number) => new Date(NOW.getTime() - min * 60_000).toISOString();
-  it('idle after 2 h, at any hour: quiet hours, not a fixed day, hold notices (owner 2026-12-14)', () => {
-    // B-441-T02: after 10 minutes (it was 2 h).
-    assert.equal(isDue('idle', ago(9), NOW), false);
-    assert.equal(isDue('idle', ago(10), NOW), true);
+  it('idle after 1 h, at any hour: quiet hours, not a fixed day, hold notices (owner 2026-12-14)', () => {
+    // B-454-T04 (owner 2026-12-18): after 1 hour (B-441-T02 made it 10 minutes; it was 2 h).
+    assert.equal(isDue('idle', ago(59), NOW), false);
+    assert.equal(isDue('idle', ago(60), NOW), true);
     assert.equal(isDue('idle', '2026-12-13T20:00:00Z', new Date('2026-12-14T06:00:00Z')), true);
     assert.equal(isDue('idle', '2026-12-13T20:00:00Z', new Date('2026-12-14T23:30:00Z')), true);
   });
-  it('green PRs after 30 min, a queue after 15 min, an overdue procedure at once', () => {
+  it('green PRs after 30 min, a queue after 1 h (B-454-T04), an overdue procedure at once', () => {
     assert.equal(isDue('no-lander', ago(29), NOW), false);
     assert.equal(isDue('no-lander', ago(30), NOW), true);
-    assert.equal(isDue('queue', ago(14), NOW), false);
-    assert.equal(isDue('queue', ago(15), NOW), true);
+    assert.equal(isDue('queue', ago(59), NOW), false);
+    assert.equal(isDue('queue', ago(60), NOW), true);
     assert.equal(isDue('overdue', '2026-12-14', NOW), true);
   });
 });
@@ -285,5 +293,25 @@ describe('stallLine and stallMessage (F-191-T01)', () => {
   it('one message for every notice raised together', () => {
     assert.equal(stallMessage(['A.', 'B.'], 'en'), 'Nothing is moving:\n• A.\n• B.');
     assert.equal(stallMessage(['A.'], 'it'), 'Niente si muove:\n• A.');
+  });
+});
+
+describe('movedLine and movedMessage (B-454-T01)', () => {
+  const o = { now: NOW, timeZone: 'UTC' };
+  const since = '2026-12-14T12:30:00Z';
+  it("a queue's moving-again line names its queue, in en and it", () => {
+    const q1 = { key: 'idle:queue:1', kind: 'idle' as const, since };
+    const q2 = { key: 'idle:queue:2', kind: 'idle' as const, since };
+    assert.equal(movedLine(q1, 'en', o), 'Q-01 runs again (none since today 12:30).');
+    assert.equal(movedLine(q2, 'en', o), 'Q-02 runs again (none since today 12:30).');
+    assert.equal(movedLine(q1, 'it', o), 'Q-01 è di nuovo al lavoro (nessun job da oggi 12:30).');
+    assert.equal(
+      movedLine({ key: 'idle', kind: 'idle', since }, 'en', o),
+      'An agent runs again (none since today 12:30).',
+    );
+  });
+  it('the message never repeats a line', () => {
+    assert.equal(movedMessage(['A.', 'A.', 'B.'], 'en'), 'Moving again:\n• A.\n• B.');
+    assert.equal(movedMessage(['A.', 'A.'], 'it'), 'Di nuovo in moto:\n• A.');
   });
 });

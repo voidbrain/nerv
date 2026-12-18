@@ -5,6 +5,7 @@
  * they closed). Starts and ends are local instants ("2030-01-07T19:00"), so a step starts when its queue frees, an owner
  * session at 19:00 and a night run at 23:00. Plain TypeScript, no I/O.
  */
+import { queueName } from './queue-runs.ts';
 import { stepHours, type Forecast } from './forecast.ts';
 import type { WorkGraphNode } from './live-index.ts';
 import { toVerify } from './step-state.ts';
@@ -126,7 +127,7 @@ export function timelineBars(input: TimelineInput): TimelineBar[] {
     .map((i): TimelineBar => {
       const n = byId.get(i.id)!;
       const who =
-        i.lane === 'owner' ? (input.you?.(i.id) ?? w.youShort) : i.queue === -1 ? w.nightShort : `Q${i.queue}`;
+        i.lane === 'owner' ? (input.you?.(i.id) ?? w.youShort) : i.queue === -1 ? w.nightShort : queueName(i.queue);
       const lo = input.when(i.end);
       const hi = input.when(i.endHigh);
       const lands = (i.atLeast ? w.atLeast + ' ' : '') + (lo === hi ? lo : `${lo}–${hi}`);
@@ -140,7 +141,7 @@ export function timelineBars(input: TimelineInput): TimelineBar[] {
                 ? { group: 'night', groupLabel: w.night }
                 : {
                     group: `q${i.queue}`,
-                    groupLabel: input.queueLabel?.(i.queue) ?? w.queue.replace('{n}', String(i.queue)),
+                    groupLabel: input.queueLabel?.(i.queue) ?? w.queue.replace('{n}', queueName(i.queue)),
                   }
             : i.pinned
               ? { group: 'now', groupLabel: w.now }

@@ -88,7 +88,7 @@ describe('B-435-T01 a freeze takes only steps that can run now', () => {
     q.progress(2, 'a:F-001-T02', { state: 'skipped', note: 'needs a library part' }, at);
     settle(q, 2);
     q.freeze(2, ['a:F-001-T04'], at);
-    assert.deepEqual(frozen(q, 1, nodes), ['a:F-001-T03'], "queue 2's skipped and done steps and its open step");
+    assert.deepEqual(frozen(q, 1, nodes), ['a:F-001-T03'], "Q-02's skipped and done steps and its open step");
     // The PR of a done step closed without merging: the step is work again.
     const reopened = nodes.map((n) =>
       n.id === 'a:F-001-T01' ? { ...n, prs: [{ number: 7, state: 'closed', ci: null }] } : n,
