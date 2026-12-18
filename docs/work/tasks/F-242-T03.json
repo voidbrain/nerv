@@ -2,11 +2,11 @@
   "version": 1,
   "id": "F-242-T03",
   "parent": "F-242",
-  "title": "Optional: convert backlog-2026.md's records to JSON once",
-  "goal": "Optional: convert backlog-2026.md's records to JSON once",
+  "title": "Convert backlog-2026.md's records to JSON once",
+  "goal": "Convert backlog-2026.md's records to JSON once",
   "status": "planned",
   "acceptance": [
-    "🧑 Owner decision first: convert the frozen docs/archive/backlog-2026.md records to JSON once, or leave them as text. If yes: each archived record becomes docs/work/records/<ID>.json/.md and its steps docs/work/tasks/<ID>-T*.json with status closed and the recorded closing date, read by the live index; the frozen file stays unchanged as the historical copy; a test checks every archived ID appears once"
+    "Owner decided yes (2026-12-18 in chat): each record in the frozen docs/archive/backlog-2026.md becomes docs/work/records/<ID>.json/.md and its steps docs/work/tasks/<ID>-T*.json with status closed and the recorded closing date, read by the live index; the frozen file stays unchanged as the historical copy; a test checks every archived ID appears once"
   ],
   "dependsOn": [
     "F-242-T02"
@@ -26,12 +26,11 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "4 h agent, 0.25 h owner",
+    "estimate": "4 h agent",
     "basis": "Estimated 2026-12-18 at agent speed. Not a measurement.",
     "reviewed": "2026-12-18",
     "agentHours": 4,
-    "ownerKind": "decision",
-    "ownerHours": 0.25
+    "ownerHours": 0
   },
   "category": "code",
   "prs": [
