@@ -501,6 +501,8 @@ export const BASE_LOCAL_SQLITE_TABLES = [
   'model_usage',
   'registry_seen',
   'kaji_seen',
+  // F-121-T09: approvals another base sent and this base used once; a promotion keeps them, so none is used twice.
+  'peer_approvals_used',
 ] as const;
 
 export const ROOT_MIGRATION_TABLES = [
