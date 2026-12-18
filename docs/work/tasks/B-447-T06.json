@@ -1,0 +1,39 @@
+{
+  "version": 1,
+  "id": "B-447-T06",
+  "parent": "B-447",
+  "title": "Failing test first: a job on opencode-local under a standing approval asks with its own card",
+  "goal": "Failing test first: a job on opencode-local under a standing approval asks with its own card",
+  "status": "planned",
+  "acceptance": [
+    "Owner decision B-447-T04 (2 B): under a standing queue approval a job whose runner is opencode-local (unsandboxed, src/coding-agents.ts) is not covered; it waits on its own card that names the reason; other runners keep running with no card; a test fails before the change"
+  ],
+  "dependsOn": [
+    "B-447-T04"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "2 h agent",
+    "basis": "Estimated 2026-12-18 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-18",
+    "agentHours": 2
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "security"
+  ]
+}

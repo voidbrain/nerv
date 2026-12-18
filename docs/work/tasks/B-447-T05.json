@@ -1,0 +1,39 @@
+{
+  "version": 1,
+  "id": "B-447-T05",
+  "parent": "B-447",
+  "title": "Failing test first: a standing approval with no end time gets a default 12-hour end time",
+  "goal": "Failing test first: a standing approval with no end time gets a default 12-hour end time",
+  "status": "planned",
+  "acceptance": [
+    "Owner decision B-447-T04 (1 B): a standing queue approval proposed without an end time gets one 12 hours after approval; the card shows the end time and the owner can raise it; the step limit stays optional with no default; a test fails before the change"
+  ],
+  "dependsOn": [
+    "B-447-T04"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "2 h agent",
+    "basis": "Estimated 2026-12-18 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-18",
+    "agentHours": 2
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "security"
+  ]
+}

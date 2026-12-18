@@ -4,9 +4,9 @@
   "parent": "B-447",
   "title": "Owner decision: should a standing approval default to an end time or a step limit, and may opencode-local stay allowed under one",
   "goal": "Owner decision: should a standing approval default to an end time or a step limit, and may opencode-local stay allowed under one",
-  "status": "planned",
+  "status": "closed",
   "acceptance": [
-    "Owner answers in chat: (1) default end time or step limit for a standing approval (none, a number of steps, or hours); (2) opencode-local allowed or refused under a standing approval, since it runs unsandboxed (src/coding-agents.ts:93). The answer becomes steps of this record."
+    "Owner answered 2026-12-18 in chat \"1 B 2 B\": (1) a standing approval gets a default 12-hour end time, no default step limit (B-447-T05); (2) opencode-local is refused under a standing approval and asks with its own card (B-447-T06)"
   ],
   "dependsOn": [],
   "resources": [
@@ -28,7 +28,7 @@
     "basis": "Estimated 2026-12-18 at agent speed. Not a measurement.",
     "reviewed": "2026-12-18",
     "agentHours": 0,
-    "ownerHours": 0.25,
+    "ownerHours": 0,
     "ownerKind": "decision"
   },
   "category": "owner-check",

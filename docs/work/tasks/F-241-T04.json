@@ -4,9 +4,9 @@
   "parent": "F-241",
   "title": "🧑 Owner decision: should the lander refuse a PR whose class requires review without an APPROVE on its current head?",
   "goal": "The owner decides whether review is enforced at landing; nothing is built here",
-  "status": "planned",
+  "status": "closed",
   "acceptance": [
-    "The owner decides yes or no and the record says so; not built in this step"
+    "Owner answered 2026-12-18 in chat \"yes with the merge exception\": the lander refuses a PR whose review class needs a review without a current APPROVE (F-241-T06), and an APPROVE stays current across merges from main (F-241-T05)"
   ],
   "dependsOn": [
     "F-241-T03"
@@ -30,7 +30,7 @@
     "basis": "Estimated 2026-12-18. Not a measurement.",
     "reviewed": "2026-12-18",
     "agentHours": 0,
-    "ownerHours": 0.25,
+    "ownerHours": 0,
     "ownerKind": "decision"
   },
   "category": "owner-check",
