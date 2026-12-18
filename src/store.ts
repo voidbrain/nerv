@@ -1764,10 +1764,11 @@ export class Store {
       this.queues().grants.recover(now);
     });
   }
-  /** B-283-T02: the queues that ran, for the forecast's speed per queue. */
+  /** B-439-T06: when each runner last started a queue job, for the silent-source check. */
   runnerLastStarts(): Map<string, string> {
     return runnerLastStarts(this.db);
   }
+  /** B-283-T02: the queues that ran, for the forecast's speed per queue. */
   queuesRan(): number {
     return this.queues().queuesRan();
   }
