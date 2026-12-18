@@ -33,7 +33,12 @@
     "agentHours": 4
   },
   "category": "code",
-  "prs": [],
+  "prs": [
+    {
+      "pr": 1966,
+      "note": "recorded"
+    }
+  ],
   "areas": [
     "one-version"
   ]
