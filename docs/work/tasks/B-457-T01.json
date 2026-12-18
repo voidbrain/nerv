@@ -1,0 +1,38 @@
+{
+  "version": 1,
+  "id": "B-457-T01",
+  "parent": "B-457",
+  "title": "Read part aliases from Blueprints and remove NERV's hard-coded ALIASES",
+  "goal": "Read part aliases from Blueprints and remove NERV's hard-coded ALIASES",
+  "status": "planned",
+  "acceptance": [
+    "NERV matches a part by the aliases blueprint_lookup returns; the ALIASES table and its arm-guard special case are removed; the existing piedino/braccetto/feet tests pass unchanged against a fixture whose foot carries those aliases.",
+    "Starts after blueprints:F-025-T01 (Blueprints#73) has landed and is deployed: lookup results carry aliases"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "1.5 h agent",
+    "basis": "Estimated 2026-12-18 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-18",
+    "agentHours": 1.5
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "fpv"
+  ]
+}
