@@ -30,7 +30,12 @@
     "agentHours": 3
   },
   "category": "code",
-  "prs": [],
+  "prs": [
+    {
+      "pr": 1962,
+      "note": "reset HEAD on refusal, gc.auto=0; needs security review"
+    }
+  ],
   "areas": [
     "coding-agents"
   ]
