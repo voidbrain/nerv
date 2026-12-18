@@ -303,12 +303,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
             [words.zoom, words.day],
           );
           // F-181-T18 (owner 2026-12-11): one time zoom list, Day to All.
-          assert.deepEqual(
-            await evaluate(
-              `[...${zoom}.options].map((o) => o.textContent.trim())`,
-            ),
-            words.zooms,
-          );
+          assert.deepEqual(await evaluate(`[...${zoom}.options].map((o) => o.textContent.trim())`), words.zooms);
           // F-181-T18: after a scroll away from the now line, the Now button brings it back into view.
           const area = `${river}.querySelector('bx-river .bx-rv-scroll')`;
           await evaluate(`${area}.scrollTop = ${area}.scrollHeight`);
