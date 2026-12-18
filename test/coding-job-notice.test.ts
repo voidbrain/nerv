@@ -26,51 +26,51 @@ describe('B-450 coding-job notices on Telegram', () => {
   const emoji = { done: '✅', failed: '❌', waiting: '⏸️', skipped: '⏭️', stopped: '🛑', started: '▶️' } as const;
   for (const outcome of CODING_OUTCOMES)
     it(`${outcome}: the bold first line starts with ${emoji[outcome]}, then the queue, step and title`, () => {
-      const html = codingNoticeHtml({ ...base, outcome }, 'en');
+      const html = codingNoticeHtml({ ...base, outcome });
       assert.equal(html.split('\n')[0], `<b>${emoji[outcome]} Q-01 · F-001-T01 · Sample step title</b>`);
       assert.doesNotMatch(html, /⏰/);
     });
 
   it('the second line links the PR and gives the duration; then the summary', () => {
-    const lines = codingNoticeHtml(base, 'en').split('\n');
+    const lines = codingNoticeHtml(base).split('\n');
     assert.equal(lines[1], '<a href="https://github.com/example/alpha/pull/1950">PR #1950</a> · 12 min');
     assert.equal(lines[2], 'All checks pass.');
     assert.equal(lines.length, 3);
   });
 
   it('a job with no queue, step, PR or duration still names itself', () => {
-    const html = codingNoticeHtml(
-      { outcome: 'failed', jobId: 'job-9', repoId: 'alpha', summary: 'could not run' },
-      'en',
-    );
+    const html = codingNoticeHtml({ outcome: 'failed', jobId: 'job-9', repoId: 'alpha', summary: 'could not run' });
     assert.equal(html, '<b>❌ alpha · job-9</b>\ncould not run');
   });
 
   it('escapes the job text: <script> and & never reach Telegram as markup', () => {
-    const html = codingNoticeHtml(
-      { ...base, title: 'Fix <b> & co', summary: 'Ran <script>alert(1)</script> & "quoted" > done' },
-      'en',
-    );
+    const html = codingNoticeHtml({
+      ...base,
+      title: 'Fix <b> & co',
+      summary: 'Ran <script>alert(1)</script> & "quoted" > done',
+    });
     assert.doesNotMatch(html, /<script>/);
     assert.match(html, /Fix &lt;b&gt; &amp; co<\/b>/);
     assert.match(html, /Ran &lt;script&gt;alert\(1\)&lt;\/script&gt; &amp; &quot;quoted&quot; &gt; done/);
   });
 
   it('a PR URL that is not https is not linked', () => {
-    const html = codingNoticeHtml({ ...base, prUrl: 'javascript:alert(1)//pull/3' }, 'en');
+    const html = codingNoticeHtml({ ...base, prUrl: 'javascript:alert(1)//pull/3' });
     assert.doesNotMatch(html, /href/);
   });
 
   it('the summary keeps at most three lines, cut cleanly at a word', () => {
     const long = `${'word '.repeat(120)}\nsecond\nthird\nfourth`;
-    const summary = codingNoticeHtml({ ...base, summary: long }, 'en').split('\n').slice(2);
+    const summary = codingNoticeHtml({ ...base, summary: long })
+      .split('\n')
+      .slice(2);
     assert.ok(summary.length <= 3);
     assert.ok(summary.join('\n').length <= 281);
     assert.match(summary.at(-1)!, /word…$/);
   });
 
   it('the plain text (relayed through the main base) has the same lines, no markup', () => {
-    const text = codingNoticeText({ ...base, title: 'a <b> & c' }, 'en');
+    const text = codingNoticeText({ ...base, title: 'a <b> & c' });
     assert.equal(
       text,
       '✅ Q-01 · F-001-T01 · a <b> & c\nPR #1950 https://github.com/example/alpha/pull/1950 · 12 min\nAll checks pass.',
@@ -78,7 +78,7 @@ describe('B-450 coding-job notices on Telegram', () => {
   });
 
   it('durations over an hour read as hours and minutes', () => {
-    assert.match(codingNoticeHtml({ ...base, durationMs: 75 * 60_000 }, 'en'), /· 1 h 15 min/);
+    assert.match(codingNoticeHtml({ ...base, durationMs: 75 * 60_000 }), /· 1 h 15 min/);
   });
 
   it('the quiet-hours digest: one line per job with its emoji, step and PR, in English and Italian', () => {
@@ -91,7 +91,10 @@ describe('B-450 coding-job notices on Telegram', () => {
       codingDigest(jobs, 'en'),
       'Coding jobs during quiet hours (3):\n• ✅ F-001-T01 · PR #1950\n• ❌ B-002-T01\n• Lane L1 is done: every step has started and ended.',
     );
-    assert.match(codingDigest(jobs, 'it'), /^Job di coding durante le ore di silenzio \(3\):\n• ✅ F-001-T01 · PR #1950/);
+    assert.match(
+      codingDigest(jobs, 'it'),
+      /^Job di coding durante le ore di silenzio \(3\):\n• ✅ F-001-T01 · PR #1950/,
+    );
   });
 
   it('reads a stored notice back, and refuses one that is not', () => {

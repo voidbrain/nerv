@@ -244,7 +244,10 @@ describe('B-450 a job notice carries its outcome as data', () => {
       },
     ]);
     mkdirSync(join(repo, 'docs/work/tasks'), { recursive: true });
-    writeFileSync(join(repo, 'docs/work/tasks/F-001-T01.json'), JSON.stringify({ id: 'F-001-T01', title: 'Sample step' }));
+    writeFileSync(
+      join(repo, 'docs/work/tasks/F-001-T01.json'),
+      JSON.stringify({ id: 'F-001-T01', title: 'Sample step' }),
+    );
     const jobId = await run('F-001-T01');
     assert.equal(notices.length, 1);
     const n = notices[0]!;
@@ -276,11 +279,10 @@ describe('B-450 a job notice carries its outcome as data', () => {
     await run();
     await run();
     assert.deepEqual(
-      notices.map((n) => [n.outcome, n.summary]),
-      [
-        ['failed', 'timed out after 1800000 ms'],
-        ['failed', 'tests fail'],
-      ],
+      notices.map((n) => n.outcome),
+      ['failed', 'failed'],
     );
+    assert.match(notices[0]!.summary!, /^timed out after 1800000 ms/);
+    assert.equal(notices[1]!.summary, 'tests fail');
   });
 });

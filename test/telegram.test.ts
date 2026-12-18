@@ -1146,7 +1146,11 @@ test('B-450: a coding-job notice reaches Telegram by outcome in HTML, never with
   };
   try {
     await channel.start(30);
-    store.addCodingJobNotice('Coding job f-001-t01-1a2b3c4d (alpha, claude) completed: agent reports success.', undefined, done);
+    store.addCodingJobNotice(
+      'Coding job f-001-t01-1a2b3c4d (alpha, claude) completed: agent reports success.',
+      undefined,
+      done,
+    );
     await until(() => tg.sent().length === 1);
     const sent = tg.sent()[0] as { text: string; parse_mode?: string };
     assert.equal(sent.parse_mode, 'HTML');
@@ -1180,11 +1184,14 @@ test('B-450: a coding-job notice reaches Telegram by outcome in HTML, never with
     assert.equal(tg.sent().length, 2, 'held in quiet hours');
     quietNow = false;
     await until(() => tg.sent().length === 3);
-    assert.equal(
-      tg.sent()[2]!.text,
-      'Coding jobs during quiet hours (2):\n• ❌ B-002-T01\n• ✅ F-001-T01 · PR #7',
+    assert.equal(tg.sent()[2]!.text, 'Coding jobs during quiet hours (2):\n• ❌ B-002-T01\n• ✅ F-001-T01 · PR #7');
+    assert.doesNotMatch(
+      tg
+        .sent()
+        .map((m) => m.text)
+        .join('\n'),
+      /⏰/,
     );
-    assert.doesNotMatch(tg.sent().map((m) => m.text).join('\n'), /⏰/);
   } finally {
     await channel.stop();
     store.close();
