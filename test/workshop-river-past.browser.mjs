@@ -63,6 +63,10 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         assert.equal(await evaluate(`!!${alone}.closest('[data-train-id]')`), false);
         assert.match(await evaluate(`${alone}.textContent.replace(/\\s+/g, ' ')`), /B·6/);
 
+        // The train's panel took focus on its close button, whose tooltip covers the facts below it and leaves their
+        // colour undecided: measure with the tooltip gone, as it is once focus moves on.
+        await evaluate(`document.activeElement?.blur()`);
+        await new Promise((done) => setTimeout(done, 300));
         await evaluate(AXE_SOURCE);
         assert.deepEqual(
           await evaluate(axeRun('[data-testid="wg-river"]', { 'bx-river': 'textContrast(nerv-river)' })),
