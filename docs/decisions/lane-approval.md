@@ -18,7 +18,7 @@ stays as it is.
 | Model | A claude-sdk lane: one of `SDK_MODELS` (Sonnet or Haiku), the same for every job of the lane, stored as the full model ID. Every name is turned into that ID before comparing: `sonnet`/`haiku` from the CLI, a queue's `default` and a start with no model (the runner's `SDK_MODELS[0]`). |
 | Dollar cap | Required for a claude-sdk lane (a local lane has a job count instead, below), at most the day cap. The per-job cap (`jobUsd`) and the day cap still apply under it. |
 | Expiry | Required; default the end of the owner's local day, at most 24 h after approval. |
-| Concurrency | One job per repository of the lane at a time, in parallel across its repositories; a repository's next job starts only after its previous one has ended and settled. Owner 2026-12-14, asked "should one lane cover several projects at once, or just one? I suggest several, each project still running one job at a time": "several". |
+| Concurrency | Up to the **per-repository job limit** (a setting, default 3, F-239) of jobs per repository at a time, in parallel across its repositories; a repository's next job starts when it has fewer running jobs than the limit and passes the exclusion checks ("Per-repository job limit", below). Owner 2026-12-14: "several" projects, each running one job at a time; changed 2026-12-18 ~08:00 CET (F-239) to three jobs per repository, one lander per repository unchanged. |
 
 A lane is stored in SQLite (`lanes`: id, refs with blob hashes, runner, model, cap, expiry, state, stop reason,
 created and decided by). Approving it is itself a ledger entry.
@@ -83,7 +83,7 @@ local model instead of `claude-sdk`. A local model has no dollar meter, so a loc
 (`--jobs N`, required, a whole number from 1 to its number of steps) and its **expiry** (the same 24 h rule); it takes
 no dollar cap, and a `claude-sdk` lane takes no job count. Once it has started that many jobs it stops ("its job count
 (N) is reached"); its other steps stay unstarted. Every other rule holds unchanged: one runner and one model per lane,
-frozen refs and blob hashes, one job per repository at a time, the canonical prompt, two failed jobs in a row, revoke,
+frozen refs and blob hashes, the per-repository job limit, the canonical prompt, two failed jobs in a row, revoke,
 only a Telegram tap turns it on, and `coding.push_pr` is never covered. Its card shows `runner`, `model` and `jobs`
 instead of `capUsd`. A model with a `cloud` tag runs remotely, where nothing meters it, and is refused. A covered
 start that never launched counts toward the job count (the safe side: fewer jobs, never more). A lane over several
@@ -93,13 +93,74 @@ repositories runs that many local jobs at once on the one machine.
 nerv lane propose <repo:STEP>... --agent opencode --model <local-model> --jobs N [--until HH:MM]
 ```
 
+## Per-repository job limit (F-239-T01; design, not built)
+
+Status: **proposed 2026-12-18, for the owner's review (F-239-T05) before any code (F-239-T02).** The owner decided in
+chat 2026-12-18 ~08:00 CET: three coding jobs at once per repository, one lander per repository unchanged. Today
+`src/queue-supervisor.ts` `locks()` holds a repository while any `eva_jobs` row with `lock_key coding:<repo>` is
+`running` or `uncertain`, so with three queues on NERV steps one job runs and the others show the `repo-held` cause.
+
+**The limit.** A setting, default 3, for how many coding jobs may run in one repository (lane starts, queue starts and
+the owner's own jobs all count, as `locks()` counts them today). A start is refused while the repository's running
+count is at the limit; the wait cause stays `repo-held`, and its text names the limit ("NERV holds 3 of 3 jobs"). Each
+job keeps its own worktree, branch, reservation and lane accounting; the lane rules above hold per job. The lock key
+moves from one per repository to a count per repository; two jobs never share a worktree.
+
+**Exclusions (known before a job starts).** A start is refused, with its own cause, while a running job in the same
+repository belongs to:
+
+- the same **record** (the step's parent: B-445-T03 and B-445-T04 do not run together); cause `same-record`, naming the
+  running step;
+- the same **area** (the `areas` of the task file, for example `coding-agents`); cause `same-area`, naming the area
+  and the running step. A step with no area is excluded only by its record.
+
+The refused step waits; the queue supervisor may start another open step of the queue instead, as it skips a held
+repository today.
+
+**Two file-overlap checks on top.** Record and area are known before a job starts; its files are not.
+
+1. **Forecast.** The step's files are predicted from the PRs of the step and of its record (`prs` in the task file and
+   the record, read as the files each merged PR changed; a step with no PR history gets no forecast). A job whose
+   forecast overlaps the forecast or the live files of a running job in that repository waits; cause `file-overlap`,
+   naming the first shared file.
+2. **Live check.** A running job's worktree diff against its start commit (the files changed so far, committed or not)
+   is read when another start is considered. A new job forecast to touch one of those files waits for the same cause.
+
+**What does not block.** Files that are only added to (for example `web/src/i18n.ts`, generated backlog views,
+record lists) usually merge on their own, so they are listed in the setting (default list: `web/src/i18n.ts`) and
+count in neither check. The note does not promise more than that: a forecast can miss a file and two jobs can still
+change the same lines. **A conflict can slip through; the lander's existing send-back (a PR that no longer merges
+cleanly is returned to its branch's job) is the safety net**, and the one lander per repository still serialises merges.
+
+**What a job PR runs in CI today.** `ci.yml` runs on every pull request. `tools/plan-verification.mjs` makes it
+*scoped* (affected tests and groups only) while the last successful full run is under 7 days old and fewer than 10 PRs
+have merged since (`verification` in `.harness.json`); it makes it *full* when a risk-sensitive or unmapped file
+changes, or the evidence is old. Every run still pays for `plan`, `checks` (about 30 steps, `npm ci`, lint, format,
+`check:*`), `validate`, and, unless the PR is docs-only, the Windows shard. Merge groups and pushes to main run
+`ci.yml` too.
+
+**What it should run.** A job PR runs the quick set only: `plan`, `checks`, the affected tests, and no Windows shards
+and no extended browser groups unless the PR touches them; the full suite runs once in the lander's train (merge
+group), where the three PRs of a train are tested together. F-239-T03 builds this; with three jobs at once, three PRs
+paying for full runs is the CI load this avoids. Cost: a break shows in the train, not on the job PR, and the lander's
+send-back returns it.
+
+**Tests F-239-T02 will need** (changes to lane tests 5 and the race row): three starts run, a fourth waits with
+`repo-held`; a second job of the same record or area is refused with its named cause; the forecast and the live check
+each block an overlapping start, and an add-only file does not; two concurrent starts never pass the limit; lane
+reservations of three jobs together never pass the lane cap.
+
+**Open for the owner (F-239-T05).** (a) The default add-only list. (b) Whether `same-area` is too strict (`coding-agents`
+is wide). (c) Whether the quick CI is wanted before the limit is raised or only after the day with three jobs is
+measured (F-239-T04). Spend for three jobs at once is B-447-T04's open decision, not this note's.
+
 ## Threat model
 
 | Threat | What could happen | Defence |
 |---|---|---|
 | Prompt injection in step text | A task file or record (written by an agent's PR) tells the job to push, spend, or edit other repos. | The job runs under the existing job sandbox: worktree only, the job command list (no `git push`, no `gh`), no web, no subagents (`docs/decisions/coding-jobs.md`, B-375). A lane adds no capability a single approved job lacks. The frozen refs and the task-file and record hashes, checked at the commit the job starts from, keep a step's own text as it was when the owner approved. Other files the job reads (AGENTS.md, code) can change between jobs through merged PRs; that is the same exposure as a per-job approval, where the card does not show them either. |
 | Injection reaching the lane itself | A model or tainted input asks for a lane, or a start with a different prompt. | No tool creates lanes; tainted starts and non-canonical prompts fall back to cards (conditions 1 and 3). |
-| Cost runaway | Jobs keep starting and spend the credit. | Cap and expiry required; one job per repository at a time, each holding its reservation against the lane cap; per-job cap and day cap still apply; two failures in a row stop it; the lane cannot raise its cap. |
+| Cost runaway | Jobs keep starting and spend the credit. | Cap and expiry required; at most the per-repository job limit of jobs per repository at a time (default 3), each holding its reservation against the lane cap (three at once reserve three times a per-job cap, B-447-T04 sets the limits that cover that); per-job cap and day cap still apply; two failures in a row stop it; the lane cannot raise its cap. |
 | Spend counted wrong (B-387) | Today a job reserves `min(jobUsd, cap − spent)` and a job that ends without a result keeps its whole reservation; a cap-refused job is stored as `completed`. | The lane counts its jobs' rows in `api_credit_spend` (settled cost plus held reservations): a held reservation counts against the lane, so the error is on the safe side (the lane stops early, never late). A cap refusal counts as a failed job, read from the job's own state. **F-223-T03 depends on B-387-T01**, so a refused job is not read as a success. |
 | Stale or lost approval | A lane outlives the owner's intent. | Expiry at most 24 h; revoke from any channel stops new starts at once. A Telegram tap on a lane that is no longer pending does nothing and says so. |
 | An agent approving its own lane | An agent with a shell on the base runs `nerv lane approve` and answers `y`. | The CLI only **proposes** a lane (a pending lane and its card); the owner approves it by a tap in Telegram (F-223-T09; the dashboard may only reject or revoke). `nerv approve <id>` already lets a shell approve a single card; a lane would turn that into N jobs, so lanes do not use it (F-223-T05 refuses a lane id there). **Limit (build review, 2026-12-14):** this stops `nerv approve` and the admin API only. A shell that can read the admin token can still mint a dashboard session (`/api/session/codes`, `/api/device/codes`) and approve as the dashboard, or write the `lanes` table in SQLite directly. Owner 2026-12-14 (F-223-T09), "a for now, Telegram": only a Telegram tap turns a lane on; the dashboard, the CLI and the admin API may only reject or revoke it. "For now": the owner may revisit this. |

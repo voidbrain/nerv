@@ -391,18 +391,20 @@ export async function tryRunCliCommand(
     }
   } else if (command === 'mcp-queue') {
     // F-185-T08: the same batch and progress as `queue N`, over MCP on stdio, for an agent with no shell.
-    const usage = 'Usage: mcp-queue --queue N [--home PATH]';
+    const usage = 'Usage: mcp-queue --queue N [--step REPO:ID] [--home PATH]';
     const flag = (name: string) => {
       const i = args.indexOf('--' + name);
       return i < 0 ? null : (args[i + 1] ?? '');
     };
     const n = flag('queue');
-    const known = new Set(['--queue', '--home', n, flag('home')]);
+    const step = flag('step');
+    const known = new Set(['--queue', '--step', '--home', n, step, flag('home')]);
     if (!n || !/^[1-8]$/.test(n) || args.some((a) => !known.has(a))) throw new Error(usage);
     const at = flag('home') === null ? home : resolve(flag('home')!);
     if (!at) throw new Error(usage);
     await serveQueueMcp(process.stdin, process.stdout, {
       queue: Number(n),
+      ...(step ? { step } : {}),
       check: async () => {
         assertNoPromotionInProgress(at);
         assertRootMigrationReady(at);
