@@ -9,11 +9,11 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 | | Features | | Bugs | |
 |---|---:|---:|---:|---:|
 | | **Opened** | **Closed** | **Opened** | **Closed** |
-| **This week** | 22 | 17 | 72 | 72 |
+| **This week** | 23 | 17 | 72 | 72 |
 
 | Status | Features | Bugs |
 |---|---:|---:|
-| **Open** | 111 | 126 |
+| **Open** | 112 | 126 |
 | **Require Human 🧑** | 24 | 17 |
 
 ### Require Human 🧑
@@ -42,7 +42,7 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 <!-- recap:end -->
 
 <!-- totals:start -->
-**Remaining effort:** 783.5 h agent + 30 h owner across 544 open steps of 108 features and 98 other records. 178.5 h of actual effort recorded on 156 steps. Generated from the task files.
+**Remaining effort:** 802 h agent + 30 h owner across 553 open steps of 109 features and 98 other records. 178.5 h of actual effort recorded on 156 steps. Generated from the task files.
 <!-- totals:end -->
 
 ## Work items
@@ -6689,6 +6689,51 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 ---
 
+### <a id="f-239"></a>[✨ F-239](#top)
+
+**Three coding jobs at once per repository, never two from the same record or area; one lander unchanged**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🔴 Open | 🔶 P2 | 🔴 Large | 8 h | — | — | 🤖 | — | ⏳ 🤔 |
+
+💻 **→** Next: F-239-T01 — Design note: per-repository job limit (default 3) and same-record/same-area exclusion (Planned).
+
+| | |
+|---|---|
+| **Issue** | Owner 2026-12-18 ~08:00 CET decided in chat (first 'ok' to 2, then changed to 3): three coding jobs at once per repository, one lander per repository unchanged. Today src/queue-supervisor.ts locks() and the repo-held cause allow one job per repository, so with three queues all on NERV steps one job runs and the others wait (docs/decisions/lane-approval.md, Concurrency row ~21, lines ~86 and ~102). Reasons: throughput (queues wait on each other); conflicts are the main risk, mitigated by never running two steps of the same record or area together; CI load (job PRs run quick checks, the full suite runs in the lander's train); spend is covered by B-447-T04's limits; disk (each job has its own worktree). |
+| **Reproduce** | Approve three queues whose next steps are all NERV steps: one job runs, the other two show repo-held. |
+| **Check** | Up to the set limit (default 3) of jobs run per repository, a second job from the same record or area is refused with a named wait cause, job PRs run only quick CI and the train runs the full suite, and a day with 3 NERV jobs is measured. |
+
+**Feature steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Depends on | Unlocks | Areas | Who | PRs |
+|---|---|---|---|---|---|---|---|---|:---:|---|
+| 🟢 Small | <a id="f-239-t01"></a>F-239-T01 — Design note: per-repository job limit (default 3) and same-record/same-area exclusion | — | 0 h | 1 h | Planned | — | [F-239-T05](#f-239-t05) | coding-agents | 🤖 | [PR #1929](https://github.com/voidbrain/nerv/pull/1929) recorded |
+| 🟢 Small | <a id="f-239-t05"></a>F-239-T05 — Owner: review the concurrency design note before code | — | 0 h | 0 h | Planned | [F-239-T01](#f-239-t01) | [F-239-T02](#f-239-t02), [F-239-T03](#f-239-t03) | coding-agents | ⏳ 🤔 | [PR #1929](https://github.com/voidbrain/nerv/pull/1929) recorded |
+| 🟡 Medium | <a id="f-239-t02"></a>F-239-T02 — Supervisor allows up to N jobs per repository and refuses a second from the same record or area or with overlapping files, with a named wait cause | — | 0 h | 4 h | Planned | [F-239-T05](#f-239-t05) | [F-239-T04](#f-239-t04) | coding-agents | ⏳ 🤖 | [PR #1929](https://github.com/voidbrain/nerv/pull/1929) recorded |
+| 🟡 Medium | <a id="f-239-t03"></a>F-239-T03 — Job PRs run only quick CI (format, lint, typecheck, affected tests); the full suite runs in the lander's train | — | 0 h | 2 h | Planned | [F-239-T05](#f-239-t05) | — | coding-agents | ⏳ 🤖 | [PR #1929](https://github.com/voidbrain/nerv/pull/1929) recorded |
+| 🟢 Small | <a id="f-239-t04"></a>F-239-T04 — Agent check: a day with 3 NERV jobs at once, then propose keeping 3 or going back to 2 | — | 0 h | 1 h | Planned | [F-239-T02](#f-239-t02) | — | coding-agents | ⏳ 🤖 | [PR #1929](https://github.com/voidbrain/nerv/pull/1929) recorded |
+| 🔴 Large | **Total** | — | 0 h (0 of 5 steps recorded) | 8 h | 0 of 5 completed | | | | | |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/F-239.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: F-239-T01: [PR #1929](https://github.com/voidbrain/nerv/pull/1929) recorded · F-239-T02: [PR #1929](https://github.com/voidbrain/nerv/pull/1929) recorded · F-239-T03: [PR #1929](https://github.com/voidbrain/nerv/pull/1929) recorded · F-239-T04: [PR #1929](https://github.com/voidbrain/nerv/pull/1929) recorded · F-239-T05: [PR #1929](https://github.com/voidbrain/nerv/pull/1929) recorded. — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-18 |
+| Verification | Pending |
+| Reviewed | 2026-12-18 |
+
+</details>
+
+---
+
 ### <a id="f-049"></a>[✨ F-049](#top)
 
 **EVA instances: an EVA is a class, each job gets a fresh sandbox**
@@ -6754,13 +6799,62 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 ---
 
+### <a id="f-142"></a>[✨ F-142](#top)
+
+**Vision in chat: the owner sends an image and a local model understands it**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🟣 Blocked | ◻️ P3 | 🔴 Large | 7 h agent + 0.5 h owner | — | [F-087-T13](#f-087-t13) | 🤖 | ⏳ 🧑‍🔧 | 🤔 |
+
+💻 **→** Next: F-142-T01 — Design: image intake, local vision route, privacy and taint (Planned).
+
+| | |
+|---|---|
+| **Issue** | Owner decision 2026-11-26 in chat on fpvbuddy:F-023: "A" (retire the on-device assistant and the vision demo), with "vision capabilities ideally on nerv too". Today a photo sent to NERV is only attached to a recipe, crash, part or battery by caption (`src/telegram.ts`); NERV cannot say what an image shows. `gemma4:12b` (local, Ollama) accepts images. The owner uses NERV in Italian. **Parked:** Owner decision in chat 2026-11-26: "park F-142 with its possible uses". Candidate uses, the owner picks one (or none) before any step starts: (a) a photo of a handwritten or printed recipe becomes a NERV recipe; (b) a photo of a battery label fills battery details (FPVBuddy over MCP); (c) a plant photo gets a health check (Grover); (d) check that a web image really shows the requested place or item before offering it ([F-143](work/records/F-142.md#f-143)). Attaching an image to a recipe or place ("usa questa") needs no vision and no longer depends on this record. |
+| **Reproduce** | Send a photo without an attach caption on Telegram: NERV replies with the caption help. The PWA chat has no way to send an image; `POST /api/chat` takes text only. |
+| **Check** | A photo sent on Telegram, the PWA or `/api/chat` is answered in the owner's language (Italian by default) by a local vision model only (F-142-T02, T03, T05); images stay local, EXIF/GPS stripped, size and type limits, a retention sweep (T03); text read from an image is tainted, never an instruction, and cannot alone propose or approve a tool (T04); NERV Gauntlet cases in Italian and English (T06) and the model qualified on a Gauntlet vision pack (T07, needs gauntlet-protocol work); the owner checks it on Telegram and the PWA (T08). |
+
+**Feature steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Depends on | Unlocks | Areas | Who | PRs |
+|---|---|---|---|---|---|---|---|---|:---:|---|
+| 🟢 Small | <a id="f-142-t01"></a>F-142-T01 — Design: image intake, local vision route, privacy and taint | 0.75 h | 0 h | 0.75 h | Planned | — | [F-142-T02](#f-142-t02) | assistant-skills | 🤖 | [PR #822](https://github.com/voidbrain/nerv/pull/822) plan |
+| 🟢 Small | <a id="f-142-t09"></a>F-142-T09 — Owner decision: pick one candidate use for vision in chat, or none | — | 0 h | 0 h agent + 0.25 h owner | Planned | — | — | assistant-skills | [🤔](work/records/F-142.md) | — |
+| 🟡 Medium | <a id="f-142-t02"></a>F-142-T02 — Local vision route: send images to the local model only | 1.25 h | 0 h | 1.25 h | Planned | [F-142-T01](#f-142-t01) | [F-087-T13](#f-087-t13), [F-142-T03](#f-142-t03) | assistant-skills | ⏳ 🤖 | [PR #822](https://github.com/voidbrain/nerv/pull/822) plan; [PR #1451](https://github.com/voidbrain/nerv/pull/1451) re-estimate 2026-12-10 |
+| 🟡 Medium | <a id="f-142-t03"></a>F-142-T03 — Image intake in chat: API, Telegram, storage and retention | 1.25 h | 0 h | 1.25 h | Planned | [F-142-T02](#f-142-t02) | [F-142-T04](#f-142-t04), [F-142-T05](#f-142-t05) | assistant-skills | ⏳ 🤖 | [PR #822](https://github.com/voidbrain/nerv/pull/822) plan; [PR #1451](https://github.com/voidbrain/nerv/pull/1451) re-estimate 2026-12-10 |
+| 🟢 Small | <a id="f-142-t04"></a>F-142-T04 — Taint rules for text read from an image | 1 h | 0 h | 1 h | Planned | [F-142-T03](#f-142-t03) | [F-142-T06](#f-142-t06) | assistant-skills | ⏳ 🤖 | [PR #822](https://github.com/voidbrain/nerv/pull/822) plan |
+| 🟡 Medium | <a id="f-142-t05"></a>F-142-T05 — PWA chat: attach or take a photo | 1.25 h | 0 h | 1.25 h | Planned | [F-142-T03](#f-142-t03) | [F-142-T08](#f-142-t08) | assistant-skills | ⏳ 🤖 | [PR #822](https://github.com/voidbrain/nerv/pull/822) plan; [PR #1451](https://github.com/voidbrain/nerv/pull/1451) re-estimate 2026-12-10 |
+| 🟢 Small | <a id="f-142-t06"></a>F-142-T06 — NERV Gauntlet cases for image turns, Italian and English | 1 h | 0 h | 1 h | Planned | [F-142-T04](#f-142-t04) | [F-142-T07](#f-142-t07) | assistant-skills | ⏳ 🤖 | [PR #822](https://github.com/voidbrain/nerv/pull/822) plan |
+| 🟢 Small | <a id="f-142-t07"></a>F-142-T07 — Qualify the local vision model on the Gauntlet vision pack | 0.5 h | 0 h | 0.5 h | Planned | [F-142-T06](#f-142-t06) | [F-142-T08](#f-142-t08) | assistant-skills | ⏳ 🤖 | [PR #822](https://github.com/voidbrain/nerv/pull/822) plan |
+| 🟢 Small | <a id="f-142-t08"></a>F-142-T08 — Owner: send a photo in Italian on Telegram and the PWA | 0 h | 0 h | 0 h agent + 0.25 h owner | Planned | [F-142-T05](#f-142-t05), [F-142-T07](#f-142-t07) | — | assistant-skills | ⏳ 🧑‍🔧 | [PR #822](https://github.com/voidbrain/nerv/pull/822) plan |
+| 🔴 Large | **Total** | 7 h (8 of 9 steps) | 0 h (0 of 9 steps recorded) | 7 h agent + 0.5 h owner | 0 of 9 completed | | | | | |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/F-142.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: F-142-T01: [PR #822](https://github.com/voidbrain/nerv/pull/822) plan · F-142-T02: [PR #822](https://github.com/voidbrain/nerv/pull/822) plan; [PR #1451](https://github.com/voidbrain/nerv/pull/1451) re-estimate 2026-12-10 · F-142-T03: [PR #822](https://github.com/voidbrain/nerv/pull/822) plan; [PR #1451](https://github.com/voidbrain/nerv/pull/1451) re-estimate 2026-12-10 · F-142-T04: [PR #822](https://github.com/voidbrain/nerv/pull/822) plan · F-142-T05: [PR #822](https://github.com/voidbrain/nerv/pull/822) plan; [PR #1451](https://github.com/voidbrain/nerv/pull/1451) re-estimate 2026-12-10 · F-142-T06: [PR #822](https://github.com/voidbrain/nerv/pull/822) plan · F-142-T07: [PR #822](https://github.com/voidbrain/nerv/pull/822) plan · F-142-T08: [PR #822](https://github.com/voidbrain/nerv/pull/822) plan. — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-11-26 |
+| Verification | Pending |
+| Reviewed | 2026-11-26 |
+
+</details>
+
+---
+
 ### <a id="f-087"></a>[✨ F-087](#top)
 
 **3D printing: slice a model with a material profile and send it to the printer**
 
 | Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
 |---|---|---|---|---|---|:---:|:---:|:---:|
-| 🔴 Open | 🔶 P2 | 🟣 Very large | 10.5 h agent + 1.25 h owner | — | — | 🤖 | 🧑‍🔧 | — |
+| 🔴 Open | 🔶 P2 | 🟣 Very large | 21 h agent + 1.25 h owner | [F-142-T02](#f-142-t02) | — | 🤖 | 🧑‍🔧 | — |
 
 💻 **→** Next: F-087-T05 — Print agent: check a part is printable before slicing (overhangs, walls, orientation), then slice and hand off (Implemented; verification pending).
 
@@ -6777,10 +6871,14 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | 🟢 Small | <a id="f-087-t04"></a>F-087-T04 — Owner check on the real printer | — | 0 h | 0 h agent + 0.5 h owner | Planned | — | — | assistant-skills | [🧑‍🔧](decisions/bambu-print-handoff.md) | — |
 | 🟡 Medium | <a id="f-087-t05"></a>F-087-T05 — Print agent: check a part is printable before slicing (overhangs, walls, orientation), then slice and hand off | — | 0 h | 2.5 h | Implemented; verification pending | — | — | assistant-skills | 🤖 | [PR #1465](https://github.com/voidbrain/nerv/pull/1465) recorded; [PR #1782](https://github.com/voidbrain/nerv/pull/1782) recorded; [PR #1920](https://github.com/voidbrain/nerv/pull/1920) closing sweep |
 | 🟡 Medium | <a id="f-087-t08"></a>F-087-T08 — Print agent: start a print over the LAN on the owner's command, on Tabgha | — | 0 h | 3 h | Implemented; verification pending | — | [F-087-T07](#f-087-t07), [F-087-T10](#f-087-t10) | assistant-skills | 🤖 | [PR #1839](https://github.com/voidbrain/nerv/pull/1839) recorded; [PR #1920](https://github.com/voidbrain/nerv/pull/1920) closing sweep |
-| 🟡 Medium | <a id="f-087-t07"></a>F-087-T07 — Print agent: watch the A1's print over the local network and report when it ends or fails | — | 0 h | 3 h | Planned | [F-087-T08](#f-087-t08) | [F-087-T09](#f-087-t09) | assistant-skills | ⏳ 🤖 | [PR #1465](https://github.com/voidbrain/nerv/pull/1465) recorded; [PR #1839](https://github.com/voidbrain/nerv/pull/1839) recorded |
-| 🟡 Medium | <a id="f-087-t09"></a>F-087-T09 — Print agent: a camera snapshot from the A1's LAN camera on the print's inbox item | — | 0 h | 2 h | Planned | [F-087-T07](#f-087-t07) | — | assistant-skills | ⏳ 🤖 | [PR #1839](https://github.com/voidbrain/nerv/pull/1839) recorded |
+| 🟡 Medium | <a id="f-087-t07"></a>F-087-T07 — Print agent: watch the A1's print over the local network and report when it ends or fails | — | 0 h | 3 h | Planned | [F-087-T08](#f-087-t08) | [F-087-T09](#f-087-t09), [F-087-T11](#f-087-t11) | assistant-skills | ⏳ 🤖 | [PR #1465](https://github.com/voidbrain/nerv/pull/1465) recorded; [PR #1839](https://github.com/voidbrain/nerv/pull/1839) recorded; [PR #1930](https://github.com/voidbrain/nerv/pull/1930) recorded |
+| 🟡 Medium | <a id="f-087-t09"></a>F-087-T09 — Print agent: a camera snapshot from the A1's LAN camera on the print's inbox item | — | 0 h | 2 h | Planned | [F-087-T07](#f-087-t07) | [F-087-T12](#f-087-t12), [F-087-T13](#f-087-t13) | assistant-skills | ⏳ 🤖 | [PR #1839](https://github.com/voidbrain/nerv/pull/1839) recorded |
 | 🟢 Small | <a id="f-087-t10"></a>F-087-T10 — Owner: turn on Developer Mode on the A1, set Tabgha and the Mac, and run one test print in TPU | — | 0 h | 0 h agent + 0.75 h owner | Planned | [F-087-T08](#f-087-t08) | — | assistant-skills | ⏳ 🧑‍🔧 | [PR #1839](https://github.com/voidbrain/nerv/pull/1839) recorded |
-| 🟣 Very large | **Total** | 2.5 h (3 of 10 steps) | 0.25 h (1 of 10 steps recorded) | 10.5 h agent + 1.25 h owner | 4 of 10 completed | | | | | |
+| 🟡 Medium | <a id="f-087-t11"></a>F-087-T11 — Printer status in NERV: live state on a dashboard card and in chat | — | 0 h | 3 h | Planned | [F-087-T07](#f-087-t07) | [F-087-T13](#f-087-t13), [F-087-T14](#f-087-t14) | assistant-skills | ⏳ 🤖 | [PR #1930](https://github.com/voidbrain/nerv/pull/1930) recorded |
+| 🟡 Medium | <a id="f-087-t12"></a>F-087-T12 — Printer camera live view on the printer card, local only | — | 0 h | 3 h | Planned | [F-087-T09](#f-087-t09) | [F-087-T14](#f-087-t14) | assistant-skills | ⏳ 🤖 | [PR #1930](https://github.com/voidbrain/nerv/pull/1930) recorded |
+| 🟡 Medium | <a id="f-087-t13"></a>F-087-T13 — AI watch of the print: a local vision model checks camera frames and alerts on failure | — | 0 h | 4 h | Planned | [F-087-T11](#f-087-t11), [F-087-T09](#f-087-t09), [F-142-T02](#f-142-t02) | — | assistant-skills | ⏳ 🤖 | [PR #1930](https://github.com/voidbrain/nerv/pull/1930) recorded |
+| 🟢 Small | <a id="f-087-t14"></a>F-087-T14 — Owner check: ask 'stato stampante' during a real print and see the card with the live view | — | 0 h | 0.5 h | Planned | [F-087-T11](#f-087-t11), [F-087-T12](#f-087-t12) | — | assistant-skills | ⏳ 🤖 | [PR #1930](https://github.com/voidbrain/nerv/pull/1930) recorded |
+| 🟣 Very large | **Total** | 2.5 h (3 of 14 steps) | 0.25 h (1 of 14 steps recorded) | 21 h agent + 1.25 h owner | 4 of 14 completed | | | | | |
 
 <details><summary>Done steps (4)</summary>
 
@@ -6800,7 +6898,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | Steps: F-087-T02: [PR #491](https://github.com/voidbrain/nerv/pull/491) implementation · F-087-T03: [PR #633](https://github.com/voidbrain/nerv/pull/633) Hand off to Bambu Connect with owner checklist behind Orange approval (F-087-T03) · F-087-T05: [PR #1465](https://github.com/voidbrain/nerv/pull/1465) recorded; [PR #1782](https://github.com/voidbrain/nerv/pull/1782) recorded; [PR #1920](https://github.com/voidbrain/nerv/pull/1920) closing sweep · F-087-T06: [PR #1465](https://github.com/voidbrain/nerv/pull/1465) recorded · F-087-T07: [PR #1465](https://github.com/voidbrain/nerv/pull/1465) recorded; [PR #1839](https://github.com/voidbrain/nerv/pull/1839) recorded · F-087-T08: [PR #1839](https://github.com/voidbrain/nerv/pull/1839) recorded; [PR #1920](https://github.com/voidbrain/nerv/pull/1920) closing sweep · F-087-T09: [PR #1839](https://github.com/voidbrain/nerv/pull/1839) recorded · F-087-T10: [PR #1839](https://github.com/voidbrain/nerv/pull/1839) recorded. — |
+| PR / evidence | Steps: F-087-T02: [PR #491](https://github.com/voidbrain/nerv/pull/491) implementation · F-087-T03: [PR #633](https://github.com/voidbrain/nerv/pull/633) Hand off to Bambu Connect with owner checklist behind Orange approval (F-087-T03) · F-087-T05: [PR #1465](https://github.com/voidbrain/nerv/pull/1465) recorded; [PR #1782](https://github.com/voidbrain/nerv/pull/1782) recorded; [PR #1920](https://github.com/voidbrain/nerv/pull/1920) closing sweep · F-087-T06: [PR #1465](https://github.com/voidbrain/nerv/pull/1465) recorded · F-087-T07: [PR #1465](https://github.com/voidbrain/nerv/pull/1465) recorded; [PR #1839](https://github.com/voidbrain/nerv/pull/1839) recorded; [PR #1930](https://github.com/voidbrain/nerv/pull/1930) recorded · F-087-T08: [PR #1839](https://github.com/voidbrain/nerv/pull/1839) recorded; [PR #1920](https://github.com/voidbrain/nerv/pull/1920) closing sweep · F-087-T09: [PR #1839](https://github.com/voidbrain/nerv/pull/1839) recorded · F-087-T10: [PR #1839](https://github.com/voidbrain/nerv/pull/1839) recorded · F-087-T11: [PR #1930](https://github.com/voidbrain/nerv/pull/1930) recorded · F-087-T12: [PR #1930](https://github.com/voidbrain/nerv/pull/1930) recorded · F-087-T13: [PR #1930](https://github.com/voidbrain/nerv/pull/1930) recorded · F-087-T14: [PR #1930](https://github.com/voidbrain/nerv/pull/1930) recorded. — |
 | Components | — |
 | Decisions | — |
 | Opened | 2026-11-14 |
@@ -11942,55 +12040,6 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Opened | 2026-12-14 |
 | Verification | Pending |
 | Reviewed | 2026-12-14 |
-
-</details>
-
----
-
-### <a id="f-142"></a>[✨ F-142](#top)
-
-**Vision in chat: the owner sends an image and a local model understands it**
-
-| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
-|---|---|---|---|---|---|:---:|:---:|:---:|
-| 🟣 Blocked | ◻️ P3 | 🔴 Large | 7 h agent + 0.5 h owner | — | — | 🤖 | ⏳ 🧑‍🔧 | 🤔 |
-
-💻 **→** Next: F-142-T01 — Design: image intake, local vision route, privacy and taint (Planned).
-
-| | |
-|---|---|
-| **Issue** | Owner decision 2026-11-26 in chat on fpvbuddy:F-023: "A" (retire the on-device assistant and the vision demo), with "vision capabilities ideally on nerv too". Today a photo sent to NERV is only attached to a recipe, crash, part or battery by caption (`src/telegram.ts`); NERV cannot say what an image shows. `gemma4:12b` (local, Ollama) accepts images. The owner uses NERV in Italian. **Parked:** Owner decision in chat 2026-11-26: "park F-142 with its possible uses". Candidate uses, the owner picks one (or none) before any step starts: (a) a photo of a handwritten or printed recipe becomes a NERV recipe; (b) a photo of a battery label fills battery details (FPVBuddy over MCP); (c) a plant photo gets a health check (Grover); (d) check that a web image really shows the requested place or item before offering it ([F-143](work/records/F-142.md#f-143)). Attaching an image to a recipe or place ("usa questa") needs no vision and no longer depends on this record. |
-| **Reproduce** | Send a photo without an attach caption on Telegram: NERV replies with the caption help. The PWA chat has no way to send an image; `POST /api/chat` takes text only. |
-| **Check** | A photo sent on Telegram, the PWA or `/api/chat` is answered in the owner's language (Italian by default) by a local vision model only (F-142-T02, T03, T05); images stay local, EXIF/GPS stripped, size and type limits, a retention sweep (T03); text read from an image is tainted, never an instruction, and cannot alone propose or approve a tool (T04); NERV Gauntlet cases in Italian and English (T06) and the model qualified on a Gauntlet vision pack (T07, needs gauntlet-protocol work); the owner checks it on Telegram and the PWA (T08). |
-
-**Feature steps**
-
-| Effort | Step | Estimate | Actual | Remaining | Status | Depends on | Unlocks | Areas | Who | PRs |
-|---|---|---|---|---|---|---|---|---|:---:|---|
-| 🟢 Small | <a id="f-142-t01"></a>F-142-T01 — Design: image intake, local vision route, privacy and taint | 0.75 h | 0 h | 0.75 h | Planned | — | [F-142-T02](#f-142-t02) | assistant-skills | 🤖 | [PR #822](https://github.com/voidbrain/nerv/pull/822) plan |
-| 🟢 Small | <a id="f-142-t09"></a>F-142-T09 — Owner decision: pick one candidate use for vision in chat, or none | — | 0 h | 0 h agent + 0.25 h owner | Planned | — | — | assistant-skills | [🤔](work/records/F-142.md) | — |
-| 🟡 Medium | <a id="f-142-t02"></a>F-142-T02 — Local vision route: send images to the local model only | 1.25 h | 0 h | 1.25 h | Planned | [F-142-T01](#f-142-t01) | [F-142-T03](#f-142-t03) | assistant-skills | ⏳ 🤖 | [PR #822](https://github.com/voidbrain/nerv/pull/822) plan; [PR #1451](https://github.com/voidbrain/nerv/pull/1451) re-estimate 2026-12-10 |
-| 🟡 Medium | <a id="f-142-t03"></a>F-142-T03 — Image intake in chat: API, Telegram, storage and retention | 1.25 h | 0 h | 1.25 h | Planned | [F-142-T02](#f-142-t02) | [F-142-T04](#f-142-t04), [F-142-T05](#f-142-t05) | assistant-skills | ⏳ 🤖 | [PR #822](https://github.com/voidbrain/nerv/pull/822) plan; [PR #1451](https://github.com/voidbrain/nerv/pull/1451) re-estimate 2026-12-10 |
-| 🟢 Small | <a id="f-142-t04"></a>F-142-T04 — Taint rules for text read from an image | 1 h | 0 h | 1 h | Planned | [F-142-T03](#f-142-t03) | [F-142-T06](#f-142-t06) | assistant-skills | ⏳ 🤖 | [PR #822](https://github.com/voidbrain/nerv/pull/822) plan |
-| 🟡 Medium | <a id="f-142-t05"></a>F-142-T05 — PWA chat: attach or take a photo | 1.25 h | 0 h | 1.25 h | Planned | [F-142-T03](#f-142-t03) | [F-142-T08](#f-142-t08) | assistant-skills | ⏳ 🤖 | [PR #822](https://github.com/voidbrain/nerv/pull/822) plan; [PR #1451](https://github.com/voidbrain/nerv/pull/1451) re-estimate 2026-12-10 |
-| 🟢 Small | <a id="f-142-t06"></a>F-142-T06 — NERV Gauntlet cases for image turns, Italian and English | 1 h | 0 h | 1 h | Planned | [F-142-T04](#f-142-t04) | [F-142-T07](#f-142-t07) | assistant-skills | ⏳ 🤖 | [PR #822](https://github.com/voidbrain/nerv/pull/822) plan |
-| 🟢 Small | <a id="f-142-t07"></a>F-142-T07 — Qualify the local vision model on the Gauntlet vision pack | 0.5 h | 0 h | 0.5 h | Planned | [F-142-T06](#f-142-t06) | [F-142-T08](#f-142-t08) | assistant-skills | ⏳ 🤖 | [PR #822](https://github.com/voidbrain/nerv/pull/822) plan |
-| 🟢 Small | <a id="f-142-t08"></a>F-142-T08 — Owner: send a photo in Italian on Telegram and the PWA | 0 h | 0 h | 0 h agent + 0.25 h owner | Planned | [F-142-T05](#f-142-t05), [F-142-T07](#f-142-t07) | — | assistant-skills | ⏳ 🧑‍🔧 | [PR #822](https://github.com/voidbrain/nerv/pull/822) plan |
-| 🔴 Large | **Total** | 7 h (8 of 9 steps) | 0 h (0 of 9 steps recorded) | 7 h agent + 0.5 h owner | 0 of 9 completed | | | | | |
-
-<details>
-<summary>Next action, estimates and evidence</summary>
-
-[Full notes & evidence](work/records/F-142.md)
-
-| Field | Value |
-|---|---|
-| PR / evidence | Steps: F-142-T01: [PR #822](https://github.com/voidbrain/nerv/pull/822) plan · F-142-T02: [PR #822](https://github.com/voidbrain/nerv/pull/822) plan; [PR #1451](https://github.com/voidbrain/nerv/pull/1451) re-estimate 2026-12-10 · F-142-T03: [PR #822](https://github.com/voidbrain/nerv/pull/822) plan; [PR #1451](https://github.com/voidbrain/nerv/pull/1451) re-estimate 2026-12-10 · F-142-T04: [PR #822](https://github.com/voidbrain/nerv/pull/822) plan · F-142-T05: [PR #822](https://github.com/voidbrain/nerv/pull/822) plan; [PR #1451](https://github.com/voidbrain/nerv/pull/1451) re-estimate 2026-12-10 · F-142-T06: [PR #822](https://github.com/voidbrain/nerv/pull/822) plan · F-142-T07: [PR #822](https://github.com/voidbrain/nerv/pull/822) plan · F-142-T08: [PR #822](https://github.com/voidbrain/nerv/pull/822) plan. — |
-| Components | — |
-| Decisions | — |
-| Opened | 2026-11-26 |
-| Verification | Pending |
-| Reviewed | 2026-11-26 |
 
 </details>
 
