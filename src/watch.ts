@@ -112,6 +112,12 @@ export function watchQuiet(now: Date, timeZone: string, quiet?: QuietHours): boo
     until = minute(quiet.until);
   return from < until ? minutes >= from && minutes < until : minutes >= from || minutes < until;
 }
+/** F-185-T35: when the quiet hours running now end (to the minute); null when it is not quiet. */
+export function watchQuietEnd(now: Date, timeZone: string, quiet?: QuietHours): Date | null {
+  if (!quiet || !watchQuiet(now, timeZone, quiet)) return null;
+  const left = (minute(quiet.until) - localClock(now, timeZone).minutes + 1440) % 1440;
+  return new Date(Math.floor(now.getTime() / 60_000) * 60_000 + left * 60_000);
+}
 /** Missed heartbeat buckets/days are not backfilled after downtime. Repeated DST hours share one daily identity. */
 export function watchSlot(schedule: WatchSchedule, now: Date, timeZone: string): string | undefined {
   if (!Number.isFinite(now.getTime())) throw Error('Invalid watch clock.');

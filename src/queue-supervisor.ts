@@ -34,6 +34,7 @@ import {
 import {
   allowRequest,
   cardRequest,
+  nightRequest,
   onGrantRunner,
   QUEUE_PROMPT,
   type AllowCard,
@@ -91,6 +92,8 @@ export interface QueueSupervisorDeps {
    * not dropped, and said at the first pass after they end if the queue is still stuck (absent: never quiet).
    */
   quiet?(now: Date): boolean;
+  /** F-185-T35: when the quiet hours running now end; null outside them (absent: no night card). */
+  quietEnd?(now: Date): Date | null;
   /** F-221-T01: the providers' allowance snapshots (F-170-T06), for when a usage limit resets (absent: unknown). */
   allowances?(): readonly AllowanceSnapshot[];
   /** B-440-T01: GB free on the data volume; below DISK_MIN_FREE_GB no new job starts (absent: not checked). */
@@ -398,6 +401,7 @@ export class QueueSupervisor {
     this.heldOn.clear();
     this.nightlySweep(now);
     const lowGB = this.checkDisk(now);
+    if (lowGB === null) await this.proposeNight(now, settings, count);
     const queues = new Set([...this.store.batches().keys(), ...Array.from({ length: count }, (_, i) => i + 1)]);
     const out: QueueStatus[] = [];
     const healths = new Map<QueueStatus, Health>();
@@ -793,6 +797,51 @@ export class QueueSupervisor {
           : this.words.expired;
     this.store.grants.refuseStanding(s.id, reason, now);
     return reason;
+  }
+
+  /**
+   * F-185-T35 (owner 2026-12-17, "a global allow card will let the nite work continue without stops"): in quiet hours,
+   * every queue that works (a running job or an open step) with no queue grant of any kind yet gets one grant ending
+   * with quiet hours, all proposed with one queue.allow_night card; each batch under it then starts as under any queue
+   * grant. A queue with a grant, a card waiting, a declined card, a Pause or Stop, or a run of N steps is left to its own.
+   */
+  private async proposeNight(
+    now: Date,
+    settings: { runs?: readonly QueueRun[]; queues?: number },
+    count: number,
+  ): Promise<void> {
+    const end = this.deps.coverBatch && this.deps.quietEnd?.(now);
+    if (!end) return;
+    const claimed: { id: string; queue: number; runner: Runner; model: string; until: string }[] = [];
+    for (let queue = 1; queue <= count; queue++) {
+      const b = this.store.current(queue);
+      if (!b || this.store.control(queue)) continue;
+      if (!this.store.grants.running(queue) && !b.steps.some((s) => s.state === 'open')) continue;
+      const have = this.store.grants.standing(queue);
+      if (have && have.state !== 'ended') continue;
+      if (have && have.steps !== null) continue;
+      const c = this.queueChoice(queue, settings, now);
+      if (c.steps !== null) continue;
+      const until = c.until !== null && c.until < end.toISOString() ? c.until : end.toISOString();
+      if (until <= now.toISOString()) continue;
+      const s = this.store.grants.proposeStanding(queue, { ...c, until, steps: null }, now);
+      if (s) claimed.push({ id: s.id, queue, runner: c.runner, model: c.model, until });
+    }
+    if (!claimed.length) return;
+    const queues = claimed.map(({ queue, runner, model, until }) => ({ queue, runner, model, until }));
+    const timeZone = this.deps.timeZone?.();
+    try {
+      const res = await this.deps.act({
+        request: nightRequest({ queues }, this.deps.language(), { now, ...(timeZone ? { timeZone } : {}) }),
+        tool: 'queue.allow_night',
+        args: { queues },
+      });
+      if (!res.approvalId) throw new Error(res.reason);
+      for (const c of claimed) this.store.grants.setStandingApproval(c.id, res.approvalId);
+    } catch (e) {
+      const reason = this.words.noCard(e instanceof Error ? e.message : String(e));
+      for (const c of claimed) this.store.grants.refuseStanding(c.id, reason, now);
+    }
   }
 
   /** F-185-T34: claims the queue's grant, then makes its queue.allow card; a card that cannot be made refuses it. */

@@ -267,6 +267,84 @@ export function approveQueueAllow(
   return { queue: card.queue, approved: true, until: s.until };
 }
 
+/** F-185-T35: one queue of the night card: its runner and model, and when its grant ends (the end of quiet hours). */
+export interface NightQueue {
+  queue: number;
+  runner: Runner;
+  model: string;
+  until: string;
+}
+
+/** F-185-T35: the queue.allow_night card's arguments: every running queue's grant, each ending with quiet hours. */
+export interface NightCard {
+  queues: NightQueue[];
+}
+
+/** F-185-T35: a queue.allow_night card's arguments, checked: each queue once, each with an end. */
+export function parseNightCard(value: unknown): NightCard {
+  const v = value as Record<string, unknown> | null;
+  if (!v || typeof v !== 'object' || Array.isArray(v) || Object.keys(v).some((k) => k !== 'queues'))
+    throw new Error('A night card takes queues.');
+  if (!Array.isArray(v.queues) || v.queues.length < 1 || v.queues.length > 8)
+    throw new Error('queues is a list of 1 to 8 queues.');
+  const seen = new Set<number>();
+  const queues = (v.queues as unknown[]).map((q): NightQueue => {
+    const one = q as Record<string, unknown> | null;
+    if (
+      !one ||
+      typeof one !== 'object' ||
+      Object.keys(one).some((k) => !['queue', 'runner', 'model', 'until'].includes(k))
+    )
+      throw new Error('A night queue takes queue, runner, model and until.');
+    if (typeof one.until !== 'string' || Number.isNaN(Date.parse(one.until))) throw new Error('until is an ISO time.');
+    const a = parseAllowCard(one);
+    if (seen.has(a.queue)) throw new Error(`queue ${a.queue} is on the card twice.`);
+    seen.add(a.queue);
+    return { queue: a.queue, runner: a.runner, model: a.model, until: one.until };
+  });
+  return { queues };
+}
+
+/** F-185-T35: the night card's title: every queue it covers and when it ends, in NERV's language. */
+export function nightRequest(
+  card: NightCard,
+  language: 'en' | 'it',
+  options: { now: Date; timeZone?: string },
+): string {
+  const letters = card.queues.map((q) => queueLetter(q.queue)).join(', ');
+  const end = Math.max(...card.queues.map((q) => Date.parse(q.until)));
+  const when = nearWhen(end, options.now.getTime(), language, {
+    ...(options.timeZone ? { timeZone: options.timeZone } : {}),
+  });
+  return language === 'it'
+    ? `Notte: le code ${letters} lavorano fino a ${when} senza altre carte: ogni lotto parte e la PR di ogni job si apre senza carta. Pausa o Stop chiudono una coda; il merge resta al lander.`
+    : `Night: queues ${letters} work until ${when} with no more cards: each batch starts and each job's PR opens without a card. Pause or Stop ends a queue's; the lander still merges.`;
+}
+
+/**
+ * F-185-T35: the queue.allow_night executor: approves, in one step, the queue grants proposed with this very card, each
+ * re-checked as queue.allow checks its own; a queue that no longer qualifies is left unapproved. Throws when none is.
+ */
+export function approveQueueNight(
+  stores: Stores,
+  args: Record<string, unknown>,
+  approvalId: string | undefined,
+  now = new Date(),
+): { queues: number[]; approved: true } {
+  const card = parseNightCard(args);
+  const approved: number[] = [];
+  for (const q of card.queues) {
+    const s = stores.grants.standing(q.queue);
+    if (!s || s.state !== 'proposed' || !approvalId || s.approval !== approvalId) continue;
+    if (q.queue > stores.count || stores.queues.control(q.queue)) continue;
+    if (s.runner !== q.runner || s.model !== q.model || s.until !== q.until || s.steps !== null) continue;
+    if (s.until! <= now.toISOString()) continue;
+    if (stores.grants.approveStanding(s.id, approvalId, now)) approved.push(q.queue);
+  }
+  if (!approved.length) throw new Error('This card is not the card any queue waits for: nothing runs.');
+  return { queues: approved, approved: true };
+}
+
 /** F-185-T34: every step of the card runs on the queue grant's runner and model. */
 export function onGrantRunner(s: Pick<StandingGrant, 'runner' | 'model'>, steps: readonly CardStep[]): boolean {
   return steps.every((x) => x.runner === s.runner && x.model === s.model);
