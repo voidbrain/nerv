@@ -23,6 +23,7 @@ import {
   runRowSummary,
   runLine,
   runAbout,
+  changeQueueAgent,
   changeQueueModel,
   forecastQueues,
   queueControls,
@@ -342,6 +343,18 @@ describe('F-185-T24 the queue menu: change the model, pause, resume, stop', () =
       (e: unknown) => e instanceof QueueRunError && e.problem === 'model' && e.values.runner === 'claude',
     );
     assert.throws(() => changeQueueModel({ queues: 2 }, 1, 'default', now), /no runner of its own/);
+  });
+
+  it('F-185-T33 changes the runner and model of a queue, keeping its start and every other run', () => {
+    const out = changeQueueAgent(settings, 1, 'codex', 'gpt-6-luna', now);
+    assert.deepEqual(out.runs, [{ ...a, runner: 'codex', model: 'gpt-6-luna' }, b, c]);
+    assert.deepEqual(changeQueueAgent(settings, 3, 'claude', 'default', now).runs, [a, b, { ...c, runner: 'claude' }]);
+    assert.throws(
+      () => changeQueueAgent(settings, 1, 'codex', 'opus', now),
+      (e: unknown) => e instanceof QueueRunError && e.problem === 'model' && e.values.runner === 'codex',
+    );
+    assert.throws(() => changeQueueAgent(settings, 1, 'gpt' as never, 'default', now), QueueRunError);
+    assert.throws(() => changeQueueAgent({ queues: 2 }, 1, 'codex', 'default', now), /no runner of its own/);
   });
 
   // F-185-T24 reworked onto F-164-T93 (owner 2026-12-16, "1800 lowers"): Pause, Resume and Stop are the queue's one

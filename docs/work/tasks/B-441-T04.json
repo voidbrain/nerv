@@ -4,9 +4,10 @@
   "parent": "B-441",
   "title": "Pause the queues whose work waits on something else, and resume them when it clears",
   "goal": "Pause the queues whose work waits on something else, and resume them when it clears",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
-    "A queue whose every open step waits on another repository's unreleased work, a failing check or an owner decision is paused by NERV with that reason (shown as 'paused by NERV: waits on 🧱 Bricks 0.36.0'), and resumed by itself when the cause clears; the owner's own Pause or Stop is never undone; failing test first."
+    "A queue whose every open step waits on another repository's unreleased work, a failing check or an owner decision is paused by NERV with that reason (shown as 'paused by NERV: waits on 🧱 Bricks 0.36.0'), and resumed by itself when the cause clears; the owner's own Pause or Stop is never undone; failing test first.",
+    "2026-12-18 review of #1907: a held queue's notice goes out once per hold spell, held during quiet hours and said at the first pass after, naming what it waits on; a hold past 2 hours (QUEUE_HOLD_STUCK_MS: queues have no time-based stuck threshold of their own) is stuck: status Stuck, health idle since the hold began with cause prerequisite. Failing test first across store, supervisor pass, notice, status and health (test/queue-hold.test.ts)."
   ],
   "dependsOn": [],
   "resources": [
@@ -30,7 +31,11 @@
     "agentHours": 2
   },
   "category": "code",
-  "prs": [],
+  "prs": [
+    {
+      "pr": 1907
+    }
+  ],
   "areas": [
     "updates-and-reliability"
   ]

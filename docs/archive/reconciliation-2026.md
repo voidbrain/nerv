@@ -1141,3 +1141,35 @@ Merge train #1931: #1929, #1930, merged together from main and tested by one CI 
 ## 2026-12-18 — merge train #1938
 
 Merge train #1938: #1937, #1935, #1934, #1932, #1925, merged together from main and tested by one CI run; each PR keeps its own merge commit and its own record names.
+
+## 2026-12-18 — merge train #1952
+
+Merge train #1952: #1947, #1936, merged together from main and tested by one CI run; each PR keeps its own merge commit and its own record names.
+
+## 2026-12-18 — merge train #1956
+
+Merge train #1956: #1939, #1954, #1953, merged together from main and tested by one CI run; each PR keeps its own merge commit and its own record names.
+
+## 2026-12-18 — merge train #1959
+
+Merge train #1959: #1955, #1958, merged together from main and tested by one CI run; each PR keeps its own merge commit and its own record names.
+
+## 2026-12-18 — merge train #1963
+
+Merge train #1963: #1950, #1946, merged together from main and tested by one CI run; each PR keeps its own merge commit and its own record names.
+
+## 2026-12-18 — merge train #1970
+
+Merge train #1970: #1907, #1944, #1948, #1949, merged together from main and tested by one CI run; each PR keeps its own merge commit and its own record names.
+
+## 2026-12-18 — merge train #1973
+
+Merge train #1973: #1964, #1965, #1966, #1967, #1968, merged together from main and tested by one CI run; each PR keeps its own merge commit and its own record names.
+
+## 2026-12-18 — merge train #1974
+
+Merge train #1974: #1972, #1971, merged together from main and tested by one CI run; each PR keeps its own merge commit and its own record names.
+
+## 2026-12-18 — merge train #1983
+
+Merge train #1983: #1980, #1975, #1981, merged together from main and tested by one CI run; each PR keeps its own merge commit and its own record names.

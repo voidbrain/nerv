@@ -180,6 +180,8 @@ describe('F-164-T93 Stop and Resume across the join', { skip: process.platform =
       await supervisor.tick();
       const first = q.grants.running(1)!;
       assert.equal(first.step, step);
+      // B-436-T02: the job reaches its agent after its git calls, asynchronous child processes; Stop comes once it runs.
+      for (const end = Date.now() + 10_000; runs < 1 && Date.now() < end;) await new Promise((r) => setTimeout(r, 20));
 
       await supervisor.control(1, 'stop');
       await store.codingJobs!.settled(first.jobId);

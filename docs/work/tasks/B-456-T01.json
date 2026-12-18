@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "id": "B-456-T01",
+  "parent": "B-456",
+  "title": "Failing test first: a resumed FTPS data session with no peer certificate is accepted when its control session's certificate named the serial; the error names the port and the CN seen",
+  "goal": "Failing test first: a resumed FTPS data session with no peer certificate is accepted when its control session's certificate named the serial; the error names the port and the CN seen",
+  "status": "planned",
+  "acceptance": [
+    "printer.start names the connection (port) that failed and what CN it saw (or 'no certificate on a resumed session'); a resumed session is accepted when it resumes a session whose certificate was already checked; a test with a fake printer that resumes the data session without a certificate; Misato never says a job is queued or sent when the tool result says it failed."
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "2 h agent",
+    "basis": "Estimated 2026-12-18 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-18",
+    "agentHours": 2
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 1979,
+      "note": "recorded"
+    }
+  ],
+  "areas": [
+    "fpv"
+  ]
+}

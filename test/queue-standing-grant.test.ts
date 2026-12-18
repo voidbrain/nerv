@@ -16,9 +16,10 @@ import type { CodingJobAgentOutput } from '../src/coding-job.ts';
 import type { WorkGraphNode } from '../src/live-index.ts';
 import { approveQueueAllow, type StartBatchCard } from '../src/queue-start.ts';
 import { QueueSupervisor } from '../src/queue-supervisor.ts';
-import type { RunnerChoice } from '../src/queue-runs.ts';
+import { changeQueueAgent, type RunnerChoice } from '../src/queue-runs.ts';
 import { QueueStore } from '../src/queue-store.ts';
 import { Store } from '../src/store.ts';
+import type { CodingJobNotice } from '../src/coding-job-notice.ts';
 
 const A1 = 'alpha:F-001-T01';
 const A2 = 'alpha:F-001-T02';
@@ -97,7 +98,7 @@ function setup(options: { nodes?: WorkGraphNode[]; language?: 'en' | 'it'; runne
       git(worktree, 'commit', '-qm', `step ${agents.length}`);
       return ok;
     },
-    notify: () => {},
+    notify: (line, actor, notice) => store.addCodingJobNotice(line, actor, notice),
     onJobEnd: (runId, state, reason, end) => store.queues().grants.endJob(runId, state, reason, new Date(), end),
     proposePr: (proposal) => store.proposeCodingPr(proposal),
   });
@@ -160,11 +161,19 @@ function setup(options: { nodes?: WorkGraphNode[]; language?: 'en' | 'it'; runne
     requests,
     opened,
     agents,
+    // B-450: the job notices the inbox keeps.
+    notices: (on: Store = store): CodingJobNotice[] =>
+      on.inboxPage(0, 20).items.flatMap((i) => (i.notice ? [i.notice] : [])),
     rows,
     pending,
     of,
     settled,
     grantId,
+    /** B-436-T02: a job reaches its agent after its git fetch and worktree, both asynchronous child processes. */
+    started: async (n: number) => {
+      for (const end = Date.now() + 10_000; agents.length < n && Date.now() < end;)
+        await new Promise((r) => setTimeout(r, 20));
+    },
     /** Holds every fake agent until the returned function lets them go. */
     hold: () => {
       let release!: () => void;
@@ -237,6 +246,7 @@ describe(
       h.queues.freeze(1, [A2, A3]);
       const release = h.hold();
       await h.supervisor.tick();
+      await h.started(2);
       assert.equal(h.agents.length, 2, 'batch 2 started');
       assert.equal(h.of('queue.start_batch').length, 2);
       assert.equal(h.of('queue.start_batch')[1]!.source, `grant:${grant}`);
@@ -302,6 +312,67 @@ describe(
       assert.deepEqual(h.pending()[0]!.args, { queue: 1, runner: 'codex', model: 'default' });
     });
 
+    it('F-185-T33: Change agent… on the queue’s run ends its grant; the running job goes on; the next start card names the new runner', async () => {
+      const h = setup();
+      h.store.forecastSettings().save({ queues: 1, runs: [{ runner: 'claude', model: 'default', start: 'now' }] });
+      h.queues.freeze(1, [A1]);
+      await h.supervisor.tick();
+      assert.deepEqual(h.pending()[0]!.args, { queue: 1, runner: 'claude', model: 'default' });
+      approveAllow(h);
+      const first = h.grantId();
+      const release = h.hold();
+      await h.supervisor.tick();
+      await h.started(1);
+      assert.equal(h.agents.length, 1, 'batch 1 runs under the claude grant');
+
+      // The ⋯ menu's save, as the service takes it: the same function, then a settings save.
+      const s = h.store.forecastSettings();
+      s.save(changeQueueAgent(s.get(), 1, 'codex', 'default', Date.now()));
+      await h.supervisor.settingsSaved(false);
+      assert.equal(h.grantId(), undefined, 'no approved grant is left');
+      const ended = h.store.db.prepare('SELECT state FROM queue_standing WHERE id = ?').get(first!) as {
+        state: string;
+      };
+      assert.equal(ended.state, 'ended', 'the claude grant ended');
+      const running = h.store.codingJobs!.list();
+      assert.deepEqual(
+        running.map((j) => j.state),
+        ['running'],
+        'the running job was not stopped',
+      );
+      assert.deepEqual(
+        h.pending()[0]!.args,
+        { queue: 1, runner: 'codex', model: 'default' },
+        'the queue asks for codex',
+      );
+
+      // The running job goes on to its end; its push, no longer covered, asks.
+      release();
+      await h.settled();
+      assert.equal(h.store.codingJobs!.list()[0]!.jobId, running[0]!.jobId);
+      assert.notEqual(h.store.codingJobs!.list()[0]!.state, 'stopped');
+      assert.equal(h.of('coding.push_pr').length, 1, 'the job reached its push');
+      assert.equal(h.of('coding.push_pr')[0]!.decision, null, 'its push asks the owner');
+
+      // The codex grant approved, the next batch's start card names codex.
+      approveAllow(h);
+      const second = h.grantId();
+      h.queues.progress(1, A1, { state: 'done', pr: 1 });
+      await h.supervisor.tick();
+      h.queues.sweep(1, 'done', '#1');
+      h.queues.report(1, 'Landed: #1. Failed: none. Waiting on the owner: none. Next batch: A2.');
+      h.queues.freeze(1, [A2]);
+      h.hold();
+      await h.supervisor.tick();
+      const starts = h.of('queue.start_batch');
+      assert.equal(starts.length, 2);
+      assert.equal(starts[1]!.source, `grant:${second}`);
+      assert.deepEqual(
+        (starts[1]!.args as unknown as StartBatchCard).steps.map((x) => x.runner),
+        ['codex'],
+      );
+    });
+
     it('a step on another runner than the grant’s asks with its batch card', async () => {
       const h = setup({ nodes: [node(A1, { runner: 'codex' } as Partial<WorkGraphNode>), node(A2)] });
       h.queues.freeze(1, [A1]);
@@ -330,6 +401,7 @@ describe(
       approveAllow(h);
       h.hold();
       await h.supervisor.tick();
+      await h.started(1);
       assert.equal(h.agents.length, 1);
       h.setClock(new Date(at + 1000));
       await h.supervisor.tick();
@@ -555,6 +627,77 @@ describe(
       assert.equal(card.decision, null, 'the new card waits for the owner');
     });
 
+    it('B-450: a covered push tells the job as done, with its queue and the PR it opened', async () => {
+      const h = setup();
+      h.queues.freeze(1, [A1]);
+      await h.supervisor.tick();
+      approveAllow(h);
+      await h.supervisor.tick();
+      await h.settled();
+      assert.equal(h.opened.length, 1, 'the PR opened');
+      assert.deepEqual(
+        h.notices().map((n) => [n.outcome, n.queue, n.prUrl]),
+        [['done', 1, 'https://example.invalid/alpha/pull/1']],
+      );
+    });
+
+    it('B-450 review: a push whose answer rejects still writes the job line, as failed', async () => {
+      const h = setup();
+      h.queues.freeze(1, [A1]);
+      await h.supervisor.tick();
+      approveAllow(h);
+      const decide = h.store.decide.bind(h.store);
+      h.store.decide = ((id: string, d: never, source?: string) =>
+        source?.startsWith('grant:') && h.of('coding.push_pr').some((r) => r.approvalId === id)
+          ? { decision: 'approve', pending: Promise.reject(new Error('gh went away')) }
+          : decide(id, d, source)) as typeof h.store.decide;
+      await h.supervisor.tick();
+      await h.settled();
+      await new Promise((r) => setTimeout(r, 50));
+      h.store.decide = decide;
+      const notices = h.notices();
+      assert.deepEqual(
+        notices.map((n) => n.outcome),
+        ['failed'],
+      );
+      assert.match(notices[0]!.summary!, /gh went away/);
+      const line = h.store.inboxPage(0, 20).items.find((i) => i.notice)!.message;
+      assert.match(
+        line,
+        /^Coding job f-001-t01-.* completed: agent reports success.*Its PR under a queue grant did not open/,
+      );
+    });
+
+    it('B-450 review: a restart during the push still writes the job line, with the PR it opens on resume', async () => {
+      const h = setup();
+      h.queues.freeze(1, [A1]);
+      await h.supervisor.tick();
+      approveAllow(h);
+      // The service stops while the push runs: its executor never answers here.
+      const decide = h.store.decide.bind(h.store);
+      h.store.decide = ((id: string, d: never, source?: string) =>
+        source?.startsWith('grant:') && h.of('coding.push_pr').some((r) => r.approvalId === id)
+          ? { decision: 'approve', pending: new Promise(() => {}) }
+          : decide(id, d, source)) as typeof h.store.decide;
+      await h.supervisor.tick();
+      await h.settled();
+      assert.equal(h.opened.length, 0);
+      assert.deepEqual(h.notices(), [], 'no line before the push answers');
+      stores.splice(stores.indexOf(h.store), 1);
+      h.store.close();
+      const restarted = new Store(h.dbPath);
+      stores.push(restarted);
+      restarted.codingPrOpener = () => 'https://example.invalid/alpha/pull/9';
+      restarted.resumeGrantPushes();
+      await new Promise((r) => setTimeout(r, 50));
+      assert.deepEqual(
+        h.notices(restarted).map((n) => [n.outcome, n.queue, n.prUrl]),
+        [['done', 1, 'https://example.invalid/alpha/pull/9']],
+      );
+      restarted.resumeGrantPushes();
+      assert.equal(h.notices(restarted).length, 1, 'told once');
+    });
+
     it('review 4: covered starts and pushes put nothing in the inbox; only the queue card does', async () => {
       const h = setup();
       h.queues.freeze(1, [A1]);
@@ -604,6 +747,7 @@ describe(
       approveAllow(h);
       const release = h.hold();
       await h.supervisor.tick();
+      await h.started(1);
       assert.equal(h.agents.length, 1, 'queue 2 started under its grant');
       h.store.forecastSettings().save({ queues: 1 });
       release();

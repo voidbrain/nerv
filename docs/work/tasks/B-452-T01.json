@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "id": "B-452-T01",
+  "parent": "B-452",
+  "title": "Reset the job HEAD on refusal and run the job's git with maintenance.auto=false and gc.auto=0",
+  "goal": "Reset the job HEAD on refusal and run the job's git with maintenance.auto=false and gc.auto=0",
+  "status": "implemented",
+  "acceptance": [
+    "A job whose object folder holds a pack ends failed, its HEAD back at its start commit with the work left as uncommitted files, and git fetch in the primary repository works; the job's git runs with maintenance.auto=false and gc.auto=0, and a commit past the automatic-maintenance threshold writes no pack."
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "3 h agent",
+    "basis": "Estimated 2026-12-18 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-18",
+    "agentHours": 3
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 1962,
+      "note": "reset HEAD on refusal, gc.auto=0; needs security review"
+    }
+  ],
+  "areas": [
+    "coding-agents"
+  ]
+}

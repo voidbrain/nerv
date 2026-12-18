@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "B-450",
+  "kind": "bug",
+  "title": "Coding-job Telegram notices all show ⏰ and raw job text, whatever the outcome",
+  "priority": "P2",
+  "opened": "2026-12-18",
+  "reviewed": "2026-12-18"
+}

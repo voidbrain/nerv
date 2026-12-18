@@ -1,0 +1,48 @@
+{
+  "version": 1,
+  "id": "F-245-T01",
+  "parent": "F-245",
+  "title": "Registry check: adopt 🦺 Harness:F-157-T01 (entities.json completeness in check:conventions) and complete NERV's registry",
+  "goal": "docs/entities.json cannot silently miss a shared type or module: the 🦺 Harness check:conventions (F-157-T01) fails on one two or more pages import that the registry does not list or allow-list, and NERV's registry passes it",
+  "status": "planned",
+  "acceptance": [
+    "Owner 2026-12-18 in chat (\"ok\") approved recording this; 2026-12-18 (\"ok both\") the owner chose every project over a NERV-only override, because tools/check-conventions.mjs is a 🦺 Harness copied file (angular/tools/check-conventions.mjs; the registry is Harness F-130-T02)",
+    "NERV does not edit the copied tools/check-conventions.mjs: the check is built, test first, and released in 🦺 Harness:F-157-T01 (project-harness#612); NERV adopts it by the harness reconcile of that release, and check-harness reports nothing to reconcile",
+    "A page, as F-184 uses it (\"every page using it\", \"a page defines its own version\"), is an app source file that check:conventions already reads: a view under web/src/ or a module under src/, tests excluded; a shared thing is an exported type, interface, class or function, or a module, imported by two or more pages",
+    "docs/entities.json gains the allow-list (each entry: name or module, file, reason); every shared thing the first run finds is either added to entities (file, names) or allow-listed with a reason, and the read note is dated again; npm run check:conventions passes",
+    "Related: F-184 (the registry, closed 2026-12-08), F-184-T02 (the check that refuses redefinitions), 🦺 Harness:F-156 (project-harness#611, adopted in F-245-T03)"
+  ],
+  "dependsOn": [
+    "project-harness:F-157-T01"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "2 h agent",
+    "basis": "Estimated 2026-12-18 at agent speed (the check itself moved to 🦺 Harness:F-157-T01). Not a measurement.",
+    "reviewed": "2026-12-18",
+    "agentHours": 2
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 1966,
+      "note": "recorded"
+    }
+  ],
+  "areas": [
+    "one-version"
+  ]
+}
