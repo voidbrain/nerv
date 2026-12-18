@@ -4,9 +4,10 @@
   "parent": "B-440",
   "title": "The disk filled during the day: no worktree sweep ran after the night's batches, and nothing stopped the queues before the disk was full",
   "goal": "The disk filled during the day: no worktree sweep ran after the night's batches, and nothing stopped the queues before the disk was full",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
-    "NERV runs the worktree sweep (--apply) for every coding repo after each batch ends and once a night, and pauses starting new jobs with one inbox notice when free space drops under 20 GB, resuming when it is back; failing test first across the supervisor and the sweep call."
+    "NERV runs the worktree sweep (--apply) for every coding repo after each batch ends and once a night, and pauses starting new jobs with one inbox notice when free space drops under 20 GB, resuming when it is back; failing test first across the supervisor and the sweep call.",
+    "2026-12-18, implemented (queue 2 batch 21, branch queue/q2-b21): QueueSupervisor guards the disk (src/queue-supervisor.ts: sweep on a drop, one inbox notice, no new start under 20 GB, resumes when back; sweep after a batch ends and every 24 h) and the runtime wires diskFreeGB and sweepWorktrees (src/worktree-sweep-runner.ts runs node tools/worktree-sweep.mjs --apply in each coding repo that has it). Tests: test/queue-disk-guard.test.ts, test/worktree-sweep-runner.test.ts (the test file was committed before the code). The PR number is named when the batch PR opens."
   ],
   "dependsOn": [],
   "resources": [

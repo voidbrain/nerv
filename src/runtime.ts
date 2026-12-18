@@ -8,6 +8,7 @@ import type { WorkerContext, WorkerLease } from './worker-jobs.ts';
 import type { InstrumentalityRun } from './instrumentality-runs.ts';
 import type { KeyObject } from 'node:crypto';
 import { join } from 'node:path';
+import { minFreeGB, sweepRepos } from './worktree-sweep-runner.ts';
 import { AUTH_FAILURES_FILE, authFailures } from './auth-failures.ts';
 import { type UsageObservation, type UsageRecord } from './model-usage.ts';
 import type { StepTokens } from './run-trace.ts';
@@ -1951,6 +1952,9 @@ export class Runtime implements StoreApi {
       notify: (message) => void this.notice(message).catch(() => console.error('Queue stuck notice failed.')),
       // B-435-T04 (owner 2026-12-17: no notice every few minutes at night): NERV's quiet hours hold a stuck queue's card.
       quiet: (at) => watchQuiet(at, this.scheduleSettings().timeZone, config()?.watch?.quietHours),
+      // B-440-T01: the sweep after each batch and nightly; no new job under 20 GB free.
+      diskFreeGB: () => minFreeGB((config()?.codingRepos ?? []).map((r) => r.localPath)),
+      sweepWorktrees: () => sweepRepos(config()?.codingRepos ?? []),
       allowances: () => {
         try {
           return readAllowances(workUsageStore());

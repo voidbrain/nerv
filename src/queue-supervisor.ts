@@ -92,8 +92,16 @@ export interface QueueSupervisorDeps {
   quiet?(now: Date): boolean;
   /** F-221-T01: the providers' allowance snapshots (F-170-T06), for when a usage limit resets (absent: unknown). */
   allowances?(): readonly AllowanceSnapshot[];
+  /** B-440-T01: free space, in GB, of the disk the coding repos' worktrees live on; null when it cannot be read (absent: not checked). */
+  diskFreeGB?(): number | null;
+  /** B-440-T01: runs the worktree sweep (--apply) for every coding repo (absent: no sweep). */
+  sweepWorktrees?(): Promise<void>;
   now?(): Date;
 }
+
+/** B-440-T01: no new job starts under this much free space (GB), and the sweep runs once in this many hours. */
+export const DISK_MIN_FREE_GB = 20;
+export const SWEEP_EVERY_MS = 24 * 3_600_000;
 
 /** What a queue is doing, for the views (F-185-T21). */
 export interface QueueStatus {
@@ -180,6 +188,9 @@ const WORDS = {
       `${step} was skipped twice${note ? ` (${note})` : ''}: fix that, then name it on the queue's run.`,
     noneReady:
       'No step in the work graph is ready for an agent: marking one ready, or finishing what the steps wait on, gives the queue work.',
+    diskLow: (gb: string) => `only ${gb} GB free space: nothing new starts until ${DISK_MIN_FREE_GB} GB are free`,
+    diskNotice: (gb: string) =>
+      `The disk has ${gb} GB free, under ${DISK_MIN_FREE_GB} GB: the queues start nothing new until space is back. Running jobs finish; the worktree sweep has run.`,
   },
   it: {
     noBatch: 'nessun lotto congelato',
@@ -239,6 +250,9 @@ const WORDS = {
       `${step} è stato saltato due volte${note ? ` (${note})` : ''}: risolvi il motivo, poi indicalo nella corsa della coda.`,
     noneReady:
       'Nessun passo del grafo di lavoro è pronto per un agente: segnarne uno pronto, o finire ciò che i passi aspettano, dà lavoro alla coda.',
+    diskLow: (gb: string) => `solo ${gb} GB liberi: non parte nulla finché non ce ne sono ${DISK_MIN_FREE_GB} GB`,
+    diskNotice: (gb: string) =>
+      `Il disco ha ${gb} GB liberi, meno di ${DISK_MIN_FREE_GB} GB: le code non avviano nulla di nuovo finché lo spazio non torna. I job in corso finiscono; la pulizia dei worktree è stata eseguita.`,
   },
 } as const;
 
@@ -255,6 +269,12 @@ export class QueueSupervisor {
   /** F-164-T93: queues resumed since the last pass: a Stuck queue's refused card is proposed again. */
   private readonly resumed = new Set<number>();
   private timer?: NodeJS.Timeout;
+  /** B-440-T01: the disk is under the minimum: nothing new starts. */
+  private diskLow = false;
+  private diskFree = '?';
+  private lastSweep: number | null = null;
+  /** B-440-T01: batches whose end already had its sweep ("queue:batch"). */
+  private readonly sweptBatches = new Set<string>();
   constructor(deps: QueueSupervisorDeps) {
     this.deps = deps;
     this.store = new QueueStore(deps.db);
@@ -353,6 +373,15 @@ export class QueueSupervisor {
     let nodes: readonly WorkGraphNode[] | null | undefined;
     const graph = async () => (nodes === undefined ? (nodes = await this.deps.nodes().catch(() => null)) : nodes);
     await this.sayStuck(now, settings, graph);
+    let swept = false;
+    const sweep = async () => {
+      if (swept || !this.deps.sweepWorktrees) return;
+      swept = true;
+      this.lastSweep = now.getTime();
+      await this.deps.sweepWorktrees().catch(() => console.error('Worktree sweep failed.'));
+    };
+    await this.guardDisk(sweep);
+    if (this.lastSweep === null || now.getTime() - this.lastSweep >= SWEEP_EVERY_MS) await sweep();
     const queues = new Set([...this.store.batches().keys(), ...Array.from({ length: count }, (_, i) => i + 1)]);
     const out: QueueStatus[] = [];
     const healths = new Map<QueueStatus, Health>();
@@ -384,6 +413,16 @@ export class QueueSupervisor {
         continue;
       }
       st.batch = b.batch;
+      // B-440-T01: a batch with nothing left to start and no job running has ended: its worktrees are swept once.
+      if (!running && !b.steps.some((s) => s.state === 'open') && !this.sweptBatches.has(`${queue}:${b.batch}`)) {
+        this.sweptBatches.add(`${queue}:${b.batch}`);
+        await sweep();
+      }
+      if (this.diskLow && !st.control && queue <= count && !running) {
+        st.wait = this.words.diskLow(this.diskFree);
+        st.causes = ['disk'];
+        continue;
+      }
       // F-185-T34: a queue grant past its end, or for another runner or model than the queue's now, ends first.
       if (this.deps.coverBatch && !st.control && queue <= count) this.holdStanding(queue, settings, now);
       const g = this.store.grants.get(queue, b.batch);
@@ -417,6 +456,23 @@ export class QueueSupervisor {
       }).state;
     this.statuses = out;
     this.idleSince = trackIdle(this.idleSince, out, count, now);
+  }
+
+  /**
+   * B-440-T01: under DISK_MIN_FREE_GB free, nothing new starts. The sweep runs first when the space drops, and the
+   * inbox hears it once per drop; when the space is back, the queues start again. A disk it cannot read pauses nothing.
+   */
+  private async guardDisk(sweep: () => Promise<void>): Promise<void> {
+    const read = () => this.deps.diskFreeGB?.() ?? null;
+    let free = read();
+    if (free !== null && free < DISK_MIN_FREE_GB && !this.diskLow) {
+      await sweep();
+      free = read();
+    }
+    this.diskFree = free === null ? '?' : free.toFixed(1);
+    const low = free !== null && free < DISK_MIN_FREE_GB;
+    if (low && !this.diskLow) this.deps.notify?.(this.words.diskNotice(this.diskFree));
+    this.diskLow = low;
   }
 
   /** B-441-T01: each queue's health after the last pass: idle after 10 minutes on with a batch and no job. */
