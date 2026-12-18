@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "B-455",
+  "kind": "bug",
+  "title": "'stampa i piedini di Smoke' asks which foot, in English, instead of printing the pair",
+  "priority": "P2",
+  "opened": "2026-12-18",
+  "reviewed": "2026-12-18"
+}

@@ -4,10 +4,11 @@
   "parent": "F-240",
   "title": "Design note: a verify job kind run by the queue supervisor",
   "goal": "Write a short design note for a \"verify\" job kind run by the queue supervisor, with the closing sweep's evidence rules and the verify-before-closing memory rule.",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "A short note (docs/decisions or the record) states the three outcomes: merged PR, green CI, acceptance met, flake history and live wiring checked -> closed with evidence; needs the owner (phone, visual, hardware, taste) -> an owner step with copy-paste instructions; unprovable -> stays open with a dated reason, never closed on a guess.",
-    "The note names the closing sweep code in src/ it reuses, and relates B-202, B-445-T02 and B-449."
+    "The note names the closing sweep code in src/ it reuses, and relates B-202, B-445-T02 and B-449.",
+    "2026-12-18, written (job on queue 2, batch 26): docs/decisions/verify-job.md, listed in docs/decisions/README.md. Docs only; the owner reads it"
   ],
   "dependsOn": [],
   "resources": [
@@ -35,6 +36,10 @@
     {
       "pr": 1947,
       "note": "opens the record F-240"
+    },
+    {
+      "pr": 1975,
+      "note": "design note"
     }
   ],
   "areas": [

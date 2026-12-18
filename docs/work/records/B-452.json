@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "B-452",
+  "kind": "bug",
+  "title": "A refused job commit leaves the job's HEAD at an object the repository lacks, and every git fetch fails",
+  "priority": "P1",
+  "opened": "2026-12-18",
+  "reviewed": "2026-12-18"
+}
