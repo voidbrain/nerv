@@ -48,7 +48,22 @@ const WORDS = {
 for (const language of /** @type {const} */ (['en', 'it'])) {
   test(`the River's queue heads open their ⋯ menu (${language})`, { timeout: 180000 }, async () => {
     const w = WORDS[language];
-    const fixture = await riverMock({ language, clock: CLOCK });
+    // F-185-T33: Queue B's run has a length and named steps, so the agent change can show it keeps them.
+    const B_RUN = {
+      runner: 'antigravity',
+      model: 'default',
+      start: 'now',
+      until: { steps: 6 },
+      steps: ['alpha:F-001-T12'],
+    };
+    const fixture = await riverMock({
+      language,
+      clock: CLOCK,
+      setup: (store) => {
+        const s = store.forecastSettings().get();
+        store.forecastSettings().save({ ...s, runs: (s.runs ?? []).map((r, i) => (i === 1 ? B_RUN : r)) });
+      },
+    });
     const river = `document.querySelector('[data-testid="wg-river"]')`;
     const items = `[...document.querySelectorAll('[data-testid="rv-queue-menu"] [role="menuitem"]')].map((i) => i.textContent.trim())`;
     const more = (/** @type {number} */ i) => `${river}.querySelectorAll('.bx-rv-head .bx-rv-more')[${i}]`;
@@ -161,6 +176,15 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           `[...document.querySelectorAll('[data-testid="rv-run-agent"]')].some((r) => r.textContent.includes('codex'))`,
           5000,
         );
+        // The saved run changed its runner and model only: its start, length and named steps are kept, the others untouched.
+        // The dialog closes before its save lands: wait for the saved settings, up to 5 s.
+        for (const end = Date.now() + 5000; fixture.settings().runs?.[1]?.runner !== 'codex' && Date.now() < end;)
+          await new Promise((r) => setTimeout(r, 50));
+        const saved = fixture.settings().runs ?? [];
+        assert.equal(saved.length, 3);
+        assert.deepEqual(saved[0], { runner: 'claude', model: 'default', start: 'now' });
+        assert.deepEqual(saved[1], { ...B_RUN, runner: 'codex', model: saved[1].model });
+        assert.ok(saved[1].model !== 'gemini-4-neon-medium', 'the model is one of codex’s');
 
         // The queue set for later: Remove takes its run out; its dashed head and its Run block row go.
         assert.equal(await evaluate(`${river}.querySelectorAll('.bx-rv-head[data-later]').length`), 1);
@@ -189,7 +213,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         assert.deepEqual(await settled([{ queue: 2, control: 'stopped' }]), [{ queue: 2, control: 'stopped' }]);
         assert.equal(await evaluate(`${river}.querySelectorAll('.bx-rv-head .bx-rv-more').length`), 2);
         assert.deepEqual(await menuOf(1), w.stopped);
-        await evaluate(choose(w.stopped[2]));
+        await evaluate(choose(w.stopped[3]));
         await until(`!document.querySelector('[data-testid="rv-queue-menu"] [role="menuitem"]')`, 5000);
         assert.deepEqual(await settled([]), []);
       });
