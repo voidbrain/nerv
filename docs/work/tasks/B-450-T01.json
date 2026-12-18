@@ -1,0 +1,37 @@
+{
+  "version": 1,
+  "id": "B-450-T01",
+  "parent": "B-450",
+  "title": "Failing test first, then coding-job notices by outcome (emoji, Q-0N, step, PR, duration, summary) in Telegram HTML, and the digest",
+  "goal": "Failing test first, then coding-job notices by outcome (emoji, Q-0N, step, PR, duration, summary) in Telegram HTML, and the digest",
+  "status": "planned",
+  "acceptance": [
+    "A coding-job notice carries its outcome as data on the inbox item and reaches Telegram in HTML parse mode: a bold first line with the outcome emoji (✅ done/PR opened, ❌ failed, ⏸️ waiting on the owner, ⏭️ skipped, 🛑 stopped, ▶️ started), the queue (Q-0N), step ID and title; then PR #N linked and the duration; then at most 3 lines of summary; job text escaped; the quiet-hours digest lists one line per job with the emoji, step and PR; English and Italian; ⏰ only for reminders; a test per outcome, for escaping <script> and &, and for the digest."
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "4 h agent",
+    "basis": "Estimated 2026-12-18 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-18",
+    "agentHours": 4
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "coding-agents"
+  ]
+}

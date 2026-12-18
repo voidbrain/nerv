@@ -1111,3 +1111,84 @@ test('B-446-T01: in quiet hours coding-job notices wait for one digest when they
     rmSync(home, { recursive: true, force: true });
   }
 });
+
+test('B-450: a coding-job notice reaches Telegram by outcome in HTML, never with ⏰; the digest lists one line per job', async () => {
+  const token = 'tg-b450-token';
+  const tg = await fakeTelegram(token);
+  const home = mkdtempSync(join(tmpdir(), 'nerv-tg-b450-'));
+  const store = new Store(join(home, 'nerv.sqlite'));
+  let quietNow = false;
+  const apiStore = {
+    inboxPage: store.inboxPage.bind(store),
+    approvals: store.approvals.bind(store),
+    pendingApprovalIds: store.pendingApprovalIds.bind(store),
+    decide: store.decide.bind(store),
+    quietHours: () => quietNow,
+    language: () => 'en',
+  } as unknown as StoreApi;
+  const channel = new TelegramChannel({
+    api: new TelegramApi(token, tg.base),
+    store: apiStore,
+    chatId: OWNER,
+    statePath: join(home, 'telegram-state.json'),
+    log: () => {},
+  });
+  const done = {
+    outcome: 'done' as const,
+    jobId: 'f-001-t01-1a2b3c4d',
+    repoId: 'alpha',
+    stepId: 'F-001-T01',
+    title: 'Sample <step> & title',
+    queue: 2,
+    durationMs: 5 * 60_000,
+    summary: 'Ran <script>alert(1)</script> & passed.',
+    prUrl: 'https://github.com/example/alpha/pull/7',
+  };
+  try {
+    await channel.start(30);
+    store.addCodingJobNotice('Coding job f-001-t01-1a2b3c4d (alpha, claude) completed: agent reports success.', undefined, done);
+    await until(() => tg.sent().length === 1);
+    const sent = tg.sent()[0] as { text: string; parse_mode?: string };
+    assert.equal(sent.parse_mode, 'HTML');
+    assert.equal(
+      sent.text,
+      '<b>✅ Q-02 · F-001-T01 · Sample &lt;step&gt; &amp; title</b>\n' +
+        '<a href="https://github.com/example/alpha/pull/7">PR #7</a> · 5 min\n' +
+        'Ran &lt;script&gt;alert(1)&lt;/script&gt; &amp; passed.',
+    );
+    // The inbox keeps the job's own line and its outcome as data.
+    const item = (await store.inboxPage(0, 5)).items[0]!;
+    assert.match(item.message, /^Coding job f-001-t01/);
+    assert.deepEqual(item.notice, done);
+    // A coding_job line with no outcome (a lane notice) goes plain: no ⏰, no HTML.
+    store.addCodingJobNotice('Lane L1 is done: every step has started and ended.');
+    await until(() => tg.sent().length === 2);
+    const lane = tg.sent()[1] as { text: string; parse_mode?: string };
+    assert.equal(lane.text, 'Lane L1 is done: every step has started and ended.');
+    assert.equal(lane.parse_mode, undefined);
+    // Quiet hours: held, then one digest line per job with its emoji, step and PR.
+    quietNow = true;
+    store.addCodingJobNotice('Coding job b-002-t01 failed.', undefined, {
+      outcome: 'failed',
+      jobId: 'b-002-t01-9f8e7d6c',
+      repoId: 'alpha',
+      stepId: 'B-002-T01',
+      summary: 'tests fail',
+    });
+    store.addCodingJobNotice('Coding job f-001-t01 done.', undefined, done);
+    await wait(300);
+    assert.equal(tg.sent().length, 2, 'held in quiet hours');
+    quietNow = false;
+    await until(() => tg.sent().length === 3);
+    assert.equal(
+      tg.sent()[2]!.text,
+      'Coding jobs during quiet hours (2):\n• ❌ B-002-T01\n• ✅ F-001-T01 · PR #7',
+    );
+    assert.doesNotMatch(tg.sent().map((m) => m.text).join('\n'), /⏰/);
+  } finally {
+    await channel.stop();
+    store.close();
+    await tg.close();
+    rmSync(home, { recursive: true, force: true });
+  }
+});

@@ -1,12 +1,13 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, it } from 'node:test';
 import { CodingJobs, type CodingPrProposal } from '../src/coding-job-runner.ts';
 import type { CodingJobAgentOutput } from '../src/coding-job.ts';
 import { Store } from '../src/store.ts';
+import type { CodingJobNotice } from '../src/coding-job-notice.ts';
 
 // F-224: a finished job with commits proposes its own coding.push_pr card (still the owner's approval to push).
 // Across the join: a fake agent commits in the real job worktree, CodingJobs ends the run, the Store makes the card.
@@ -41,13 +42,17 @@ function setup(steps: Step[], dbPath?: string) {
   git(repo, 'add', '.');
   git(repo, 'commit', '-qm', 'a');
   const notes: string[] = [];
+  const notices: CodingJobNotice[] = [];
   const store = new Store(dbPath ?? join(root, 'nerv.db'));
   stores.push(store);
   store.codingJobs = new CodingJobs({
     db: store.db,
     allowlist: () => [{ id: 'sample', localPath: repo, defaultBranch: 'main' }],
     runnerFor: () => async (worktree) => steps.shift()!(worktree),
-    notify: (line) => notes.push(line),
+    notify: (line, _actor, notice) => {
+      notes.push(line);
+      if (notice) notices.push(notice);
+    },
     proposePr: (proposal) => store.proposeCodingPr(proposal),
   });
   const sortie = store.ledger.openSortie('owner', 'job', 'trusted');
@@ -66,7 +71,7 @@ function setup(steps: Step[], dbPath?: string) {
     await store.codingJobs!.settled(jobId);
     return jobId;
   };
-  return { store, sortie, cards, run, repo, notes };
+  return { store, sortie, cards, run, repo, notes, notices };
 }
 
 describe('F-224 a finished job proposes its own Open PR card', () => {
@@ -227,5 +232,55 @@ describe('F-224 a finished job proposes its own Open PR card', () => {
       expires: string;
     };
     assert.ok(Date.parse(row.expires) - before <= 3_600_000 + 60_000, 'the button card keeps 1 h');
+  });
+});
+
+describe('B-450 a job notice carries its outcome as data', () => {
+  it('a completed job whose PR card waits for the owner is waiting, with its step title from the repository', async () => {
+    const { run, repo, notices } = setup([
+      (w) => {
+        commit()(w);
+        return { ...ok, testSummary: 'checks pass\nall of them' };
+      },
+    ]);
+    mkdirSync(join(repo, 'docs/work/tasks'), { recursive: true });
+    writeFileSync(join(repo, 'docs/work/tasks/F-001-T01.json'), JSON.stringify({ id: 'F-001-T01', title: 'Sample step' }));
+    const jobId = await run('F-001-T01');
+    assert.equal(notices.length, 1);
+    const n = notices[0]!;
+    assert.equal(n.outcome, 'waiting');
+    assert.equal(n.jobId, jobId);
+    assert.equal(n.stepId, 'F-001-T01');
+    assert.equal(n.title, 'Sample step');
+    assert.equal(n.summary, 'checks pass\nall of them');
+    assert.equal(typeof n.durationMs, 'number');
+    assert.equal(n.prUrl, undefined);
+  });
+
+  it('a completed job with nothing to open is done, with no PR', async () => {
+    const { run, notices } = setup([() => ok]);
+    await run();
+    assert.deepEqual(
+      notices.map((n) => [n.outcome, n.prUrl]),
+      [['done', undefined]],
+    );
+  });
+
+  it('a job that could not run, or whose agent reports a problem, failed', async () => {
+    const { run, notices } = setup([
+      () => {
+        throw new Error('timed out after 1800000 ms');
+      },
+      () => ({ ...ok, testPassed: false, testSummary: 'tests fail' }),
+    ]);
+    await run();
+    await run();
+    assert.deepEqual(
+      notices.map((n) => [n.outcome, n.summary]),
+      [
+        ['failed', 'timed out after 1800000 ms'],
+        ['failed', 'tests fail'],
+      ],
+    );
   });
 });
