@@ -8,7 +8,18 @@ import type { DateLanguage } from './dates.ts';
 
 /** Why a queue starts nothing, as the supervisor knows it. */
 export type QueueCause =
-  'pr-limit' | 'repo-held' | 'prerequisite' | 'release' | 'card' | 'update-uncertain' | 'disk' | 'index' | 'other';
+  | 'pr-limit'
+  | 'repo-held'
+  | 'prerequisite'
+  | 'verification'
+  | 'pr-check'
+  | 'owner'
+  | 'release'
+  | 'card'
+  | 'update-uncertain'
+  | 'disk'
+  | 'index'
+  | 'other';
 
 /** How long a queue that should work may start nothing before it is idle. */
 export const QUEUE_IDLE_AFTER_MS = 10 * 60_000;
@@ -29,7 +40,10 @@ export interface QueueIdleStatus {
 
 export interface QueueHealth {
   queue: number;
-  /** working: a job runs or the queue need not work; waiting: starts nothing (or NERV holds it), under 10 minutes; idle: 10 or more. */
+  /**
+   * working: a job runs (B-441-T08: only then); waiting: no job, and either it should work for under 10 minutes, NERV
+   * holds it, or it need not work (paused, stopped, above the count, no batch); idle: should work, 10 minutes or more.
+   */
   state: 'working' | 'waiting' | 'idle';
   batch: number | null;
   /** The supervisor's wait reason, in NERV's language; null while it works. */
@@ -46,6 +60,10 @@ const ACTIONS: Record<DateLanguage, Record<QueueCause, string>> = {
     'pr-limit': 'starts the next step once the open PRs fall under the limit',
     'repo-held': "starts once the repository's job or lander ends",
     prerequisite: 'starts once the prerequisite is done or merged',
+    // B-441-T08: F-240's verify job, once built, is what verifies it; until then the owner or an agent closes the step.
+    verification: 'starts once the prerequisite is verified',
+    'pr-check': "starts once the prerequisite's PR passes its checks",
+    owner: 'waits for your decision or step',
     release: 'starts once the release is published',
     card: 'waits for your card in the inbox',
     'update-uncertain': 'waits for you to reconcile (nerv eva reconcile)',
@@ -57,6 +75,9 @@ const ACTIONS: Record<DateLanguage, Record<QueueCause, string>> = {
     'pr-limit': 'avvia il passo successivo quando le PR aperte scendono sotto il limite',
     'repo-held': 'avvia quando il job o il lander del repository finisce',
     prerequisite: 'avvia quando il prerequisito è fatto o unito',
+    verification: 'avvia quando il prerequisito è verificato',
+    'pr-check': 'avvia quando la PR del prerequisito passa i controlli',
+    owner: 'aspetta la tua decisione o il tuo passo',
     release: 'avvia quando la release è pubblicata',
     card: 'aspetta la tua carta nella posta',
     'update-uncertain': 'aspetta che tu riconcili (nerv eva reconcile)',
@@ -94,20 +115,19 @@ export function queueHealth(
 ): QueueHealth[] {
   return statuses.map((s) => {
     const from = since.get(s.queue);
-    if (from === undefined) {
-      // B-441-T08: "working" only while a job runs or the queue need not work; NERV's own hold starts nothing, so it waits.
-      if (!s.job && s.control === null && s.batch !== null && s.held && !s.heldStuck)
-        return {
-          queue: s.queue,
-          state: 'waiting',
-          batch: s.batch,
-          wait: s.wait ?? s.held,
-          causes: ['prerequisite'],
-          since: null,
-          action: ACTIONS[language].prerequisite,
-        };
+    if (s.job)
       return { queue: s.queue, state: 'working', batch: s.batch, wait: null, causes: [], since: null, action: null };
-    }
+    if (from === undefined)
+      // B-441-T08: no job is not working; NERV's hold, the owner's control or no batch waits, with its own causes.
+      return {
+        queue: s.queue,
+        state: 'waiting',
+        batch: s.batch,
+        wait: s.wait ?? s.held ?? null,
+        causes: [...s.causes],
+        since: null,
+        action: s.causes.length ? s.causes.map((c) => ACTIONS[language][c]).join('; ') : null,
+      };
     const causes: QueueCause[] = s.causes.length ? [...s.causes] : ['other'];
     return {
       queue: s.queue,
