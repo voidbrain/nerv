@@ -280,14 +280,14 @@ export class Store {
     this.codingJobsValue = new CodingJobs({
       db: this.db,
       allowlist: () => readConfig(home).codingRepos ?? [],
-      runnerFor: (agent, model, { queue, laneId } = {}) => {
+      runnerFor: (agent, model, { queue, step, laneId } = {}) => {
         const lane = laneId ? this.lanes.get(laneId) : undefined;
         if (laneId && !lane) throw new Error(`No lane ${laneId}.`);
         const own = this.codingAgentRunner?.(agent, model);
         if (own) return own;
         // F-185-T20, B-437-T01: a queue job's agent reports through `nerv mcp-queue`, this checkout's CLI on this node.
         const queueMcp =
-          queue === undefined
+          queue === undefined || step === undefined
             ? undefined
             : {
                 command: process.execPath,
@@ -296,6 +296,8 @@ export class Store {
                   'mcp-queue',
                   '--queue',
                   String(queue),
+                  '--step',
+                  step,
                   '--home',
                   home,
                 ],

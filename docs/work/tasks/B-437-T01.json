@@ -7,7 +7,8 @@
   "status": "implemented",
   "acceptance": [
     "A failing test first across the join: a claude-sdk queue job gets the nerv-queue tools (queue_progress, queue_report) with the same queue fixed at start and the same checks as the claude runner; its done step is marked done with its PR; a job that ends completed without reporting is marked from the job's own result by the supervisor, or flagged to the owner once",
-    "2026-12-18, implemented on the job branch (failing tests committed first): the claude-sdk runner passes the queue's nerv-queue MCP server (strict, only its tools allowed) from the same store code as the claude runner (src/store.ts, src/claude-sdk-runner.ts); the supervisor flags a job that ended with its step open to the owner once, marked on the job row (src/queue-supervisor.ts). Tests: claude-sdk-runner.test.ts, queue-supervisor.test.ts; check:fast green. Not run here: a real claude-sdk job reaching the server through the live Agent SDK (needs the API credit and the service); the supervisor flags the open step and does not mark it from the job's result."
+    "2026-12-18, implemented on the job branch (failing tests committed first): the claude-sdk runner passes the queue's nerv-queue MCP server (strict, only its tools allowed) from the same store code as the claude runner (src/store.ts, src/claude-sdk-runner.ts); the supervisor flags a job that ended with its step open to the owner once, marked on the job row (src/queue-supervisor.ts). Tests: claude-sdk-runner.test.ts, queue-supervisor.test.ts; check:fast green. Not run here: a real claude-sdk job reaching the server through the live Agent SDK (needs the API credit and the service); the supervisor flags the open step and does not mark it from the job's result.",
+    "2026-12-18, review fixes: the queue server takes the job's own step at start (`nerv mcp-queue --queue N --step REPO:ID`, passed by the job launcher) and queue_progress refuses any other step and the sweep (failing test first in test/mcp-queue-server.test.ts); a join test runs the claude-sdk runner with a fake SDK that calls the tool through the real server into the queue store (test/claude-sdk-queue-join.test.ts). The claude runner shares the same launch code, so both runners are restricted."
   ],
   "dependsOn": [],
   "resources": [
@@ -35,6 +36,10 @@
     {
       "pr": 1889,
       "note": "recorded"
+    },
+    {
+      "pr": 1935,
+      "note": "this change"
     }
   ],
   "areas": [
