@@ -1,8 +1,8 @@
 # Workshop card marks and controls mapped to Bricks (F-235-T01)
 
-Read 2026-12-16 against `@voidbrain/bricks` 0.34.0 (the installed types and `fesm2022/voidbrain-bricks-components.mjs`) and `web/src/work-graph.ts` at `origin/main`. It is a reading of the inputs, not a browser run: what a slot draws is confirmed by the step that wires it (F-235-T02 for the first use). Nothing in the Workshop changes in this step.
+Read 2026-12-16 against `@voidbrain/bricks` 0.34.0 and reread 2026-12-19 against 0.36.0, the version NERV pins (`^0.36.0`, F-181-T48), and Bricks `origin/main` (Bricks source `projects/bricks/components/step-card.ts` and `work-graph.ts`), with `web/src/work-graph.ts` at `origin/main`. It is a reading of the inputs, not a browser run: what a slot draws is confirmed by the step that wires it (F-235-T02 for the first use). Nothing in the Workshop changes in this step.
 
-How Bricks draws a card: `bx-work-graph` builds each `bx-step-card size="full"` from a `WorkGraphNode` (id, label, rank, hours, slack, state, critical, area, project, projectIcon, queue, lane, kanban, week, categoryIcon, categoryLabel, waiting). The host's `nodeTemplate` is the card's `bodyTemplate` (context: the node, `selected`), `handleTemplate` is a slot at the card's start, and the card has a `bxStepCardActions` slot that the graph fills with the Move earlier and Move later buttons. Tree and list rows use the same card at size `row`.
+How Bricks draws a card: `bx-work-graph` builds each `bx-step-card size="full"` from a `WorkGraphNode` (id, label, rank, hours, slack, state, critical, area, project, projectIcon, queue, lane, kanban, week, categoryIcon, categoryLabel, waiting). The host's `nodeTemplate` is the card's `bodyTemplate` (context: the node, `selected`), `handleTemplate` is a slot at the card's start, and the card has a `bxStepCardActions` slot that the graph fills with the Move earlier and Move later buttons. In 0.36.0 the Tree and List rows are not cards: they are plain `li` rows with a `button.bx-wg-row-btn` (id, state pill, queue, title). Bricks B-021-T01 (implemented on Bricks `main`, not in a release yet) draws them as `bx-step-card size="row"`; they take no host template, move or menu until 🧱 Bricks:F-017-T22.
 
 ## Mapped, no gap
 
@@ -38,23 +38,24 @@ These have no input of their own, but the card's `nodeTemplate` (body) and `hand
 | Start forecast and prerequisites line | `wg-starts`, `wg-prereq`, `startsShort`, `prereqShort` | body slot |
 | Owner face and kind (Your turn, List) | `owner-face`, `kindWord` | body slot |
 | Note mark ✎ and the area place (n/of) | `wg-note-mark`, `wg-area-pos` | body slot |
-| List row recap after the title (what it waits on, when it fits) | `wg-row-recap`, `rowRecap` | `row` size: the second line (`twoLines`, `meta`) takes the recap; the "when it fits" rule goes (Bricks cuts with an ellipsis) |
-| Screen-reader line (title, state, macro, queue, start, slack, working) | `wg-sr` | `ariaLabel` input on the card |
+| Search marks in card titles (F-169-T05) | `titleParts`, `<mark>` | body slot: on the `full` card the host's `nodeTemplate` replaces the id and title, so NERV's marked title goes there |
 
-## Gaps: each is a 🧱 Bricks step to open before the step that needs it
+## Gaps: each is a 🧱 Bricks step before the NERV step that needs it
 
-These are recorded here and in F-235's notes. They are Bricks work, not worked around in NERV (the Bricks records live in the Bricks repository, which this job does not edit).
+Each gap names the Bricks step that covers it. The Bricks records live in the Bricks repository; F-017-T31 to F-017-T35 were opened for this mapping in Bricks#521.
 
-1. **Search marks in titles** (F-169-T05): `StepCardItem` has no way to mark the words of a query inside the title (`<mark>` today, `titleParts`). Needs an input such as `titleMarks` (parts with a mark flag) or a `markQuery`. Needed by F-235-T02 (Graph cards) and F-235-T05 (list and tree rows).
-2. **Card tooltip**: the hover title is the recap line plus the forecast start (`recapText`, `startTip`; the treemap adds ID and title). The card has no tooltip input. Needs `StepCardItem.tooltip`.
-3. **Eva skill-tree skin** (`skin="eva-skill-tree"`): Bricks has the `eva` theme (`data-bx-theme`), but the card draws no state glyph (diamond, frame with a tick, lock, triangle) and no Eva state words beyond `stateWord`. Needs a theme-driven state glyph on the card, or an `item.glyph` slot. NERV keeps the words and the choice of skin.
-4. **Tree rows: group move and drag**: the Tree's group rows (`wg-tree-group`, `moveGroup`, `canMoveGroup`, `treeDragStart`, `treeDrop`) move a whole queue or area; Bricks' `movable` and `move` act on one card only, and tree rows have no group row or drag target. Needs a group-row slot with move controls, and drag and drop on rows. Needed by F-235-T05.
-5. **Pick order number and per-card selectable**: `wg-pick-n` shows the order the owner picked cards in, and a done card shows no checkbox or ⋯ button. `selectedIds` is a set with no order, and `selectable` and `menu` are for all cards. Needs a `selectionOrder` number on the checkbox and a per-node way to turn `selectable`, `menu` and the move buttons off (for done steps).
-6. **Outside the filters** (`outside(node)`, class `.outside`): a card drawn faint because the filters leave it out has no input; `highlight` has `lineage` and `dim` only. Needs a third value (or the host dims through `dim`; the owner may prefer that).
+1. **Rows: search marks, recap, move and menu** (F-169-T05, `wg-row-recap`, `rowRecap`): the rows take no host markup, so the search marks in a row's title and the recap after it have nowhere to go, and a row has no move buttons or ⋯ menu. Covered by 🧱 Bricks:F-017-T22 (tree and list rows take the host's row body, move and menu), after 🧱 Bricks:B-021-T01 (rows as `bx-step-card` rows; implemented, waits for a Bricks release). Needed by F-235-T05.
+2. **Card tooltip**: the hover title is the recap line plus the forecast start (`recapText`, `startTip`). `StepCardItem` and `WorkGraphNode` have no tooltip, and the body slot covers only the title button, not the card's meta. 🧱 Bricks:F-017-T31.
+3. **Tree group rows: move and drag**: the Tree's group rows (`wg-tree-group`, `moveGroup`, `canMoveGroup`, `treeDragStart`, `treeDrop`) move a whole queue or area, and a row drags onto another group. F-017-T22 gives one row its move and menu, not a group row or drag. 🧱 Bricks:F-017-T35 (after F-017-T22). Needed by F-235-T05.
+4. **Pick order number and per-card select, menu and move**: `wg-pick-n` shows the order the owner picked cards in, and a done card shows no checkbox, ⋯ button or move buttons. `selectedIds` is a set with no order, and `selectable`, `menu` and `movable` apply to every card. 🧱 Bricks:F-017-T32.
+5. **Outside the filters** (`outside(node)`, class `.outside`): a card drawn faint because the filters leave it out has no input; `WorkGraphHighlight` is `lineage` or `dim` only. 🧱 Bricks:F-017-T33 (a third value, or a recorded decision that the host uses `dim`; the owner may prefer that).
+6. **Screen-reader line** (`wg-sr`: title, state, macro, queue, start, slack, working): `bx-step-card` has an `ariaLabel` input, but `bx-work-graph` never sets it on any card or row (0.36.0 and Bricks `main`). 🧱 Bricks:F-017-T34.
+
+Dropped on the 2026-12-19 reread: the Eva state glyph. `bx-step-card` has drawn the state glyph since Bricks 0.15.0 (`#glyph` in `step-card.ts`: done = frame with a tick, available = diamond, locked = lock, any other state = triangle) in the `full` card's meta and the one-line row, and NERV supplies the state words through `stateWord`. Whether the `eva` theme shows it as NERV's skin does is the visual check of F-235-T02, not a Bricks gap.
 
 Two things stay NERV's and need no Bricks step: the toolbar's filters and the task panel (`bx-dialog`, already Bricks), and the planning data that feeds the nodes.
 
 ## For the next steps
 
-- F-235-T02 starts with gaps 1 to 3 and 5, the ones the Graph cards show; if Bricks has not shipped them it skips with the Bricks need named, as the brief says.
-- F-235-T05 needs gap 4 (tree group move) before it can remove the NERV rows.
+- F-235-T02 needs gaps 2, 4, 5 and 6 (🧱 Bricks:F-017-T31 to F-017-T34), the ones the Graph cards show; if Bricks has not released them it skips with the Bricks step named, as the brief says.
+- F-235-T05 needs gaps 1 and 3 (🧱 Bricks:B-021-T01 released, F-017-T22, F-017-T35) before it can remove the NERV rows.
