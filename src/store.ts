@@ -1507,7 +1507,7 @@ export class Store {
   }
   private silentUsageSources() {
     try {
-      return silentSources(readAllowances(workUsageStore()), runnerLastStarts(this.db), Date.now());
+      return silentSources(readAllowances(workUsageStore()), this.runnerLastStarts(), Date.now());
     } catch {
       return [];
     }
@@ -1765,6 +1765,9 @@ export class Store {
     });
   }
   /** B-283-T02: the queues that ran, for the forecast's speed per queue. */
+  runnerLastStarts(): Map<string, string> {
+    return runnerLastStarts(this.db);
+  }
   queuesRan(): number {
     return this.queues().queuesRan();
   }

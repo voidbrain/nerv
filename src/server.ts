@@ -51,7 +51,6 @@ import { builtinPackRegistry, fpvFleetSnapshot } from './packs.ts';
 import { PLACEMENT_PROBE_BODY_BYTES, placementProbe } from './placement-campaign.ts';
 import { applyGapDecisions } from './gap-decisions.ts';
 import { applyFindingDecisions } from './finding-decisions.ts';
-import { runnerLastStarts } from './queue-grants.ts';
 import { readAllowances, usageView, workUsageStore } from './usage-allowance.ts';
 import { readReviewTokens } from './review-tokens.ts';
 import { LastGoodReads } from './live-index-cache.ts';
@@ -911,8 +910,7 @@ export function makeServer(
           reply(200, { state: 'unavailable', reason: 'No allowance snapshots in the work-usage store.' });
           return;
         }
-        const db = (store as StoreApi & { db?: import('node:sqlite').DatabaseSync }).db;
-        reply(200, usageView(snapshots, Date.now(), db ? runnerLastStarts(db) : undefined));
+        reply(200, usageView(snapshots, Date.now(), store.runnerLastStarts?.()));
       } else if (path === '/api/queues/controls') {
         // F-164-T93: Pause, Stop and Resume per queue, Pause all and Resume all (a change: admin token or owner session).
         if (url.search) throw new Error('Unknown queue controls query.');
