@@ -276,8 +276,9 @@ function jobGitWrites(root: string): { common: string; admin: string; allow: str
 
 /**
  * B-392: the job's own objects, kept apart from the repository's, which it reads as alternates. NERV copies them into
- * the repository after the run, each object checked against its name (`adoptJobCommits`). B-452: with `gc.auto=0`, so
- * the job's git never packs them, which NERV refuses.
+ * the repository after the run, each object checked against its name (`adoptJobCommits`). B-452: with
+ * `maintenance.auto=false` and `gc.auto=0`, so the job's git never packs them, which NERV refuses: a commit's
+ * `git maintenance run --auto` repacks past the loose-object threshold even with `gc.auto=0` (git 2.54).
  */
 export function jobGitEnv(worktree: string): Record<string, string> {
   const root = existsSync(worktree) ? realpathSync.native(worktree) : resolve(worktree);
@@ -286,9 +287,11 @@ export function jobGitEnv(worktree: string): Record<string, string> {
   return {
     GIT_OBJECT_DIRECTORY: join(admin, 'objects'),
     GIT_ALTERNATE_OBJECT_DIRECTORIES: join(common, 'objects'),
-    GIT_CONFIG_COUNT: '1',
-    GIT_CONFIG_KEY_0: 'gc.auto',
-    GIT_CONFIG_VALUE_0: '0',
+    GIT_CONFIG_COUNT: '2',
+    GIT_CONFIG_KEY_0: 'maintenance.auto',
+    GIT_CONFIG_VALUE_0: 'false',
+    GIT_CONFIG_KEY_1: 'gc.auto',
+    GIT_CONFIG_VALUE_1: '0',
   };
 }
 
