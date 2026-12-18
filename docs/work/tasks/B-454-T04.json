@@ -4,9 +4,10 @@
   "parent": "B-454",
   "title": "Stall notices wait 1 hour, not 10-15 minutes, before saying a queue is not moving",
   "goal": "Stall notices wait 1 hour, not 10-15 minutes, before saying a queue is not moving",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
-    "Owner 2026-12-18 in chat ('15 minutes is too strict ... i would go 1h'): STALL_AFTER_MS in src/stall-notices.ts sets idle 10 min -> 60 min and queue (a set or night queue that did not start) 15 min -> 60 min; no-lander (30 min) and overdue (at once) unchanged; queue health may still show idle after 10 min on the page, only the notice waits; tests updated for the changed requirement, naming it"
+    "Owner 2026-12-18 in chat ('15 minutes is too strict ... i would go 1h'): STALL_AFTER_MS in src/stall-notices.ts sets idle 10 min -> 60 min and queue (a set or night queue that did not start) 15 min -> 60 min; no-lander (30 min) and overdue (at once) unchanged; queue health may still show idle after 10 min on the page, only the notice waits; tests updated for the changed requirement, naming it",
+    "2026-12-18, implemented in PR #1977 (a7578f075): STALL_AFTER_MS idle 60 min, queue 60 min; no-lander 30 min and overdue 0 unchanged; QUEUE_IDLE_AFTER_MS (src/queue-idle.ts) stays 10 min. Tests pinning 10 and 15 min updated for the changed requirement: test/stall-notices.test.ts (isDue), test/stall-watch.test.ts (ledger, moving-again, quiet hours, stallsView); test/stall-notices, stall-watch, queue-idle and coordinator-shipping pass."
   ],
   "dependsOn": [],
   "resources": [
@@ -33,7 +34,7 @@
   "prs": [
     {
       "pr": 1977,
-      "note": "recorded"
+      "note": "implemented"
     }
   ],
   "areas": [
