@@ -4,7 +4,7 @@
   "parent": "B-445",
   "title": "Harness: closing sweep procedure also runs node --test test/threat-map.test.mjs (docs/agents/parallel-work-queues.md, Closing sweep)",
   "goal": "Harness: closing sweep procedure also runs node --test test/threat-map.test.mjs (docs/agents/parallel-work-queues.md, Closing sweep)",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "A sweep that closes or archives records also runs node --test test/threat-map.test.mjs before its PR, because #1920 archived B-376 while the threat map still cited it and main was red for about 5 hours (fixed by #1926). docs/agents/parallel-work-queues.md is a harness file (.harness.json, copied from core), so it changes in the template first, then reconciles here; this project's tools/ or a project line may carry it meanwhile."
   ],
