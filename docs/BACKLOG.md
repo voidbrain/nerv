@@ -9,11 +9,11 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 | | Features | | Bugs | |
 |---|---:|---:|---:|---:|
 | | **Opened** | **Closed** | **Opened** | **Closed** |
-| **This week** | 23 | 17 | 73 | 72 |
+| **This week** | 24 | 17 | 73 | 72 |
 
 | Status | Features | Bugs |
 |---|---:|---:|
-| **Open** | 112 | 127 |
+| **Open** | 113 | 127 |
 | **Require Human 🧑** | 24 | 17 |
 
 ### Require Human 🧑
@@ -42,7 +42,7 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 <!-- recap:end -->
 
 <!-- totals:start -->
-**Remaining effort:** 811 h agent + 30 h owner across 556 open steps of 109 features and 99 other records. 178.5 h of actual effort recorded on 156 steps. Generated from the task files.
+**Remaining effort:** 828 h agent + 30 h owner across 561 open steps of 110 features and 99 other records. 178.5 h of actual effort recorded on 156 steps. Generated from the task files.
 <!-- totals:end -->
 
 ## Work items
@@ -1857,9 +1857,9 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
 |---|---|---|---|---|---|:---:|:---:|:---:|
-| 🔴 Open | 🔺 P1 | 🟣 Very large | 9 h | — | — | 🤖 | — | — |
+| 🔴 Open | 🔺 P1 | 🟣 Very large | 10 h | — | — | 🤖 | — | — |
 
-💻 **→** Next: B-439-T01 — The header usage bar shows weeks-old readings as current, no reset times, Codex twice, and no Antigravity, Qwen or API credit (Planned).
+💻 **→** Next: B-439-T01 — The header usage bar shows weeks-old readings as current, no reset times, Codex twice, and no Antigravity, Qwen or API credit (Implemented; verification pending).
 
 | | |
 |---|---|
@@ -1871,13 +1871,14 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
 |---|---|---|---|---|---|---|---|
-| 🟡 Medium | <a id="b-439-t01"></a>B-439-T01 — The header usage bar shows weeks-old readings as current, no reset times, Codex twice, and no Antigravity, Qwen or API credit | — | 0 h | 1.5 h | Planned | coding-agents | [PR #1894](https://github.com/voidbrain/nerv/pull/1894) record |
+| 🟡 Medium | <a id="b-439-t01"></a>B-439-T01 — The header usage bar shows weeks-old readings as current, no reset times, Codex twice, and no Antigravity, Qwen or API credit | — | 0 h | 1.5 h | Implemented; verification pending | coding-agents | [PR #1894](https://github.com/voidbrain/nerv/pull/1894) record; [PR #1936](https://github.com/voidbrain/nerv/pull/1936) this change |
 | 🟡 Medium | <a id="b-439-t02"></a>B-439-T02 — Each ring shows its reset time and the time left, as herdr does | — | 0 h | 1.5 h | Planned | coding-agents | — |
 | 🟢 Small | <a id="b-439-t03"></a>B-439-T03 — Codex's limits shown once | — | 0 h | 1 h | Planned | coding-agents | — |
 | 🟡 Medium | <a id="b-439-t04"></a>B-439-T04 — Antigravity and Qwen in the usage bar | — | 0 h | 2 h | Planned | coding-agents | — |
 | 🟡 Medium | <a id="b-439-t05"></a>B-439-T05 — Claude API credit: spent and left per credit grant | — | 0 h | 2 h | Planned | coding-agents | — |
 | 🟢 Small | <a id="b-439-t06"></a>B-439-T06 — A usage source that stops is flagged within a day | — | 0 h | 1 h | Planned | coding-agents | — |
-| 🟣 Very large | **Total** | — | 0 h (0 of 6 steps recorded) | 9 h | 0 of 6 completed | | |
+| 🟢 Small | <a id="b-439-t07"></a>B-439-T07 — The forecast and the allowance consumers still read stale usage windows as current | — | 0 h | 1 h | Planned | coding-agents | — |
+| 🟣 Very large | **Total** | — | 0 h (0 of 7 steps recorded) | 10 h | 0 of 7 completed | | |
 
 <details>
 <summary>Next action, estimates and evidence</summary>
@@ -1886,7 +1887,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | Steps: B-439-T01: [PR #1894](https://github.com/voidbrain/nerv/pull/1894) record. — |
+| PR / evidence | Steps: B-439-T01: [PR #1894](https://github.com/voidbrain/nerv/pull/1894) record; [PR #1936](https://github.com/voidbrain/nerv/pull/1936) this change. — |
 | Components | — |
 | Decisions | — |
 | Opened | 2026-12-17 |
@@ -1939,6 +1940,50 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 | Opened | 2026-12-17 |
 | Verification | Pending |
 | Reviewed | 2026-12-17 |
+
+</details>
+
+---
+
+### <a id="f-240"></a>[✨ F-240](#top)
+
+**Steps awaiting verification are verified automatically: after each landed train and nightly.**
+
+| Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
+|---|---|---|---|---|---|:---:|:---:|:---:|
+| 🔴 Open | 🔺 P1 | 🟣 Very large | 16 h | — | — | 🤖 | — | — |
+
+💻 **→** Next: F-240-T01 — Design note: a verify job kind run by the queue supervisor (Planned).
+
+| | |
+|---|---|
+| **Issue** | 284 steps sit implemented awaiting verification and nothing verifies them automatically. The closing sweep covers only its own batch, B-202-T01 was a one-off of 48 steps, and B-445-T02 only stops redoing existing work. Unverified prerequisites now block queue steps (B-449: F-185-T35, B-441-T06 and F-017-T22 waited all morning). Related: B-202, B-445-T02, B-449, the closing sweep code in src/. |
+| **Reproduce** | Count steps with status implemented in docs/work/records; none is verified without a person starting a sweep. |
+| **Check** | Awaiting-verification count under 50 within 10 days of T03 landing, and falling after 3 nights. |
+
+**Feature steps**
+
+| Effort | Step | Estimate | Actual | Remaining | Status | Depends on | Unlocks | Areas | PRs |
+|---|---|---|---|---|---|---|---|---|---|
+| 🟡 Medium | <a id="f-240-t01"></a>F-240-T01 — Design note: a verify job kind run by the queue supervisor | — | 0 h | 3 h | Planned | — | [F-240-T02](#f-240-t02) | coding-agents | [PR #1947](https://github.com/voidbrain/nerv/pull/1947) opens the record F-240 |
+| 🔴 Large | <a id="f-240-t02"></a>F-240-T02 — After each landed train the supervisor starts a verify job for that train's steps | — | 0 h | 6 h | Planned | [F-240-T01](#f-240-t01) | [F-240-T03](#f-240-t03) | coding-agents | [PR #1947](https://github.com/voidbrain/nerv/pull/1947) opens the record F-240 |
+| 🔴 Large | <a id="f-240-t03"></a>F-240-T03 — Nightly verify run over the backlog, up to about 30 steps a night | — | 0 h | 6 h | Planned | [F-240-T02](#f-240-t02) | [F-240-T04](#f-240-t04) | coding-agents | [PR #1947](https://github.com/voidbrain/nerv/pull/1947) opens the record F-240 |
+| 🟢 Small | <a id="f-240-t04"></a>F-240-T04 — Measure: awaiting-verification count falls, under 50 within 10 days | — | 0 h | 1 h | Planned | [F-240-T03](#f-240-t03) | — | coding-agents | [PR #1947](https://github.com/voidbrain/nerv/pull/1947) opens the record F-240 |
+| 🟣 Very large | **Total** | — | 0 h (0 of 4 steps recorded) | 16 h | 0 of 4 completed | | | | |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+[Full notes & evidence](work/records/F-240.md)
+
+| Field | Value |
+|---|---|
+| PR / evidence | Steps: F-240-T01: [PR #1947](https://github.com/voidbrain/nerv/pull/1947) opens the record F-240 · F-240-T02: [PR #1947](https://github.com/voidbrain/nerv/pull/1947) opens the record F-240 · F-240-T03: [PR #1947](https://github.com/voidbrain/nerv/pull/1947) opens the record F-240 · F-240-T04: [PR #1947](https://github.com/voidbrain/nerv/pull/1947) opens the record F-240. — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-18 |
+| Verification | Pending |
+| Reviewed | 2026-12-18 |
 
 </details>
 
