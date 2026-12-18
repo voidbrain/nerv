@@ -2,12 +2,12 @@
   "version": 1,
   "id": "F-181-T50",
   "parent": "F-181",
-  "title": "River train head shows the train's CI jobs as a progress bar (N/M done, running or failed job)",
-  "goal": "NERV passes each train's CI jobs to Bricks' train progress bar, with en/it words",
+  "title": "River train head passes the train's CI jobs as segments to the existing bx-meter (N/M done, running or failed job)",
+  "goal": "NERV passes segments to Bricks' existing bx-meter in the train head, with en/it words",
   "status": "planned",
   "acceptance": [
     "Owner asked 2026-12-18 in chat: should the train say 7/8 done, running this, or a progress bar like GitHub's (green done, red failed, running)? Bricks first: bricks:F-033-T40. Related, not duplicated: F-191-T03/T13 (closed: the train band with each job's state in words; NERV already reads the jobs), F-181-T46 (#1949, chip 'checks 4 of 6'), F-238",
-    "NERV passes each train's CI jobs (state per job, from the F-191-T13 read) to the Bricks bar, with the words 'N/M done · running: <job>' / '· failed: <job>' in English and Italian; browser test failing first at 1440 and 390 px; picture compared to the mock where one exists (docs/design/river-v2/mock2-1440.png); axe clean"
+    "NERV passes each train's CI jobs (state per job, from the F-191-T13 read) as segments to the existing bx-meter (no new component), beside the merged-PRs meter, with the words 'N/M done · running: <job>' / '· failed: <job>' in English and Italian; browser test failing first at 1440 and 390 px; picture compared to the mock where one exists (docs/design/river-v2/mock2-1440.png); axe clean"
   ],
   "dependsOn": [
     "bricks:F-033-T40"
