@@ -4,7 +4,7 @@
   "parent": "B-434",
   "title": "The forecast books each running queue's work under its own number",
   "goal": "The forecast books each running queue's work under its own number",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "With queue 1 stopped of 3, src/forecast.ts books provider allowances and labels forecast items by the running queues' own numbers (2 and 3), not 1..count (review of #1862, 2026-12-16: forecast.ts book.start(i + 1) and queue: q + 1); a test across the controls and the forecast"
   ],

@@ -23,6 +23,11 @@ export const ASSUMED_HOURS_PER_DAY = 4;
 
 export interface ForecastSettings {
   queues: number;
+  /**
+   * B-434-T02: the numbers of the queues that run, in order (queue 1 stopped of 3: [2, 3]); the forecast books their
+   * allowances and labels their items by these numbers. Absent: 1..queues.
+   */
+  queueNumbers?: readonly number[];
   /** Agent hours one queue delivers per calendar day. */
   hoursPerDay: number;
   /**
@@ -229,6 +234,9 @@ function schedule(
     batch.delete(q);
     return landingMs(repos);
   };
+  // B-434-T02: slot i runs as the queue numbered numberOf(i); past the named numbers, the ones after the last.
+  const named = settings.queueNumbers ?? [];
+  const numberOf = (i: number) => named[i] ?? Math.max(0, ...named) + (i - named.length) + 1;
   const sessionUsed = new Map<number, number>();
   const msPerHour = DAY / Math.max(0.1, settings.hoursPerDay);
   const book = new AllowanceBook(settings.allowance);
@@ -320,17 +328,17 @@ function schedule(
     const kept = queueOf.get(n.id);
     // F-170-T25: a queue's start waits for a week with room in its provider's allowance.
     const work = (hours ?? 0) * ratio;
-    const startOn = (i: number) => book.start(i + 1, Math.max(free[i]!.at, ready), work);
+    const startOn = (i: number) => book.start(numberOf(i), Math.max(free[i]!.at, ready), work);
     let q = kept ?? 0;
     if (kept === undefined) for (let i = 1; i < set; i++) if (startOn(i) < startOn(q)) q = i;
     const start = startOn(q);
-    book.book(q + 1, start, work);
+    book.book(numberOf(q), start, work);
     const end = start + work * msPerHour;
     const less = atLeast || unknown || free[q]!.atLeast;
     // B-311: a step held only by its calendar wait leaves the queue free for the steps after it.
     const waiting = waitUntil > Math.max(free[q]!.at, depsReady);
     free[q] = { at: waiting ? free[q]!.at : end + landed(q, n.repo), atLeast: waiting ? free[q]!.atLeast : less };
-    out.set(n.id, { start, end, queue: q + 1, atLeast: less });
+    out.set(n.id, { start, end, queue: numberOf(q), atLeast: less });
   }
   return out;
 }

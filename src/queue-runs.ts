@@ -248,6 +248,12 @@ export function forecastQueues(queues: number, controls: readonly QueueControlSt
   return queues - controls.filter((c) => c.control === 'stopped' && c.queue <= queues).length;
 }
 
+/** B-434-T02: the numbers of the queues that run (1..queues without the stopped ones): queue 1 stopped of 3 is [2, 3]. */
+export function runningQueues(queues: number, controls: readonly QueueControlState[]): number[] {
+  const stopped = new Set(controls.filter((c) => c.control === 'stopped').map((c) => c.queue));
+  return Array.from({ length: queues }, (_, i) => i + 1).filter((q) => !stopped.has(q));
+}
+
 /** F-185-T24: the run a queue was added with (running now or set for later), null for a queue with none. */
 function queueRun(settings: RunSettings, queue: number, now: number): QueueRun | null {
   return (
