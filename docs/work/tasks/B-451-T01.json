@@ -1,0 +1,39 @@
+{
+  "version": 1,
+  "id": "B-451-T01",
+  "parent": "B-451",
+  "title": "Pass bx-river's Next words so the forecast batches sit under a Next band (adopt 🧱 Bricks:F-033-T41)",
+  "goal": "Pass bx-river's Next words so the forecast batches sit under a Next band (adopt 🧱 Bricks:F-033-T41)",
+  "status": "planned",
+  "acceptance": [
+    "Under the now line only each queue's current batch (running, waiting or stuck); every forecast batch below, under a Next heading, with the same cards, rail times and day lines; nothing else changes; browser test en and it at 1440 and 390 px with axe; a screenshot beside docs/design/river-v2/mock2-1440.png"
+  ],
+  "dependsOn": [
+    "bricks:F-033-T41"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-18 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-18",
+    "agentHours": 1
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "workshop-and-planning"
+  ]
+}
