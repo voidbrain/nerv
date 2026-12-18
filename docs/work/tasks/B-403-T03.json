@@ -4,7 +4,7 @@
   "parent": "B-403",
   "title": "Split the browser-extended CI job: groups A-E run near half their budget and the job near its 20 min limit",
   "goal": "Every browser group ends well within half its budget on a busy runner, and the job well within its time limit",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "2026-12-16 (lane DA): on busy CI, groups ran past 150 s: A 153-158 s (#1826, #1830, #1832), C 150.4 s (#1830), B 152.4 s (train #1840), H 178 s with seven more suites (#1834 first try). Eight groups take about 19 min of the job's 20 min, so a ninth group cannot fit. Split the job in two (for example groups A-D and E-H) on separate runners. That changes the required checks, a repository setting: owner decision first",
     "2026-12-16 (#1847): owner OK in chat 2026-12-16 (\"OK: browser-extended\"). .github/workflows/ci.yml runs browser groups A-D in browser-extended-1 and E-H in browser-extended-2, two parallel jobs on separate runners, each with the old 20 min limit, steps, env and action pins; each uploads its evidence under its own name (evaluation-evidence-browser-extended-1 and -2, since two jobs cannot upload one artifact name). The job named browser-extended only needs plan and both halves and passes when both passed, or both were skipped because the plan selected no frontend work, so the required check keeps its name and no repository setting changed. Test committed: test/verification-policy.test.mjs (B-403-T03 case runs the gate script for passing, failed, cancelled and skipped halves)"
@@ -25,10 +25,10 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "1 h agent",
-    "basis": "Estimated 2026-12-16 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-16",
-    "agentHours": 1
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-16 at agent speed. Not a measurement. Closed 2026-12-18 (closing sweep #1920): #1842 and #1847 (train #1849) merged on green CI; every later PR ran the two browser-extended halves behind the one required check; owner OK recorded. No actual: a records sweep cannot tell when the step started.",
+    "reviewed": "2026-12-18",
+    "agentHours": 0
   },
   "category": "code",
   "prs": [
@@ -39,6 +39,10 @@
     {
       "pr": 1847,
       "note": "implemented"
+    },
+    {
+      "pr": 1920,
+      "note": "closing sweep"
     }
   ],
   "areas": [

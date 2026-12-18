@@ -4,7 +4,7 @@
   "parent": "B-431",
   "title": "Failing test, then the nervous, brain and tools processes get HOME",
   "goal": "Failing test, then the nervous, brain and tools processes get HOME",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "A ProcessClient child gets the parent's HOME (and still no provider token); on NERV-01 after the lifecycle update a claude queue job starts its agent"
   ],
@@ -24,16 +24,20 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "1 h agent",
-    "basis": "Estimated 2026-12-16 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-16",
-    "agentHours": 1
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-16 at agent speed. Not a measurement. Closed 2026-12-18 (closing sweep #1920): #1851 merged on green CI; live: queue 1 job b-434-t01 on the claude runner started its agent and opened #1862 on 2026-12-16 after the merge. No actual: a records sweep cannot tell when the step started.",
+    "reviewed": "2026-12-18",
+    "agentHours": 0
   },
   "category": "code",
   "prs": [
     {
       "pr": 1851,
       "note": "implemented"
+    },
+    {
+      "pr": 1920,
+      "note": "closing sweep"
     }
   ],
   "areas": [

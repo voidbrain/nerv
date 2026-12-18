@@ -4,7 +4,7 @@
   "parent": "F-185",
   "title": "A queue takes the steps the owner names: do this, then the Workshop order",
   "goal": "The owner can tell a queue what to do, now or set for later, in the form, its menu and the chat",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Owner 2026-12-13 in chat, about a queue planned for 2 am: 'or can i even tell him \"do this\"?'. A queue, started now or set for later, can carry the steps the owner names (one or more step IDs, in their order): it runs those first, then, if its length leaves room, the next ready steps of the Workshop order at its start; a named step that is not ready at the start (dependency open, done, taken by another queue) is skipped with its reason in words, never run out of order",
     "The + Queue form, the queue column's menu (F-185-T24) and Misato in chat take the steps: 'start a gemini queue tonight at 2 with F-191-T15 and B-350-T01', 'add F-170-T16 to queue 2'; the River and the calendar lane show the named steps on that queue before it starts",
@@ -30,10 +30,10 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "3 h agent",
-    "basis": "Estimated 2026-12-13 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-13",
-    "agentHours": 3
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-13 at agent speed. Not a measurement. Closed 2026-12-18 (closing sweep #1920): #1800 (train #1844) merged on green CI; test/queue-runs.test.ts, test/queue-closing-join.test.ts and the queue form browser test run in CI; the rest is F-185-T32. No actual: a records sweep cannot tell when the step started.",
+    "reviewed": "2026-12-18",
+    "agentHours": 0
   },
   "category": "code",
   "prs": [
@@ -48,6 +48,10 @@
     {
       "pr": 1800,
       "note": "queue R1, named steps"
+    },
+    {
+      "pr": 1920,
+      "note": "closing sweep"
     }
   ],
   "areas": [

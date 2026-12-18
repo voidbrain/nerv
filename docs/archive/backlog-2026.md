@@ -11,7 +11,7 @@ Closed records in this archive, grouped by closing date (Monday–Sunday). Links
 
 | Closing week | Features closed | Bugs closed |
 |---|---:|---:|
-| [2026-12-14 – 2026-12-20](#archive-week-2026-12-14) | 15 | 65 |
+| [2026-12-14 – 2026-12-20](#archive-week-2026-12-14) | 17 | 72 |
 | [2026-12-07 – 2026-12-13](#archive-week-2026-12-07) | 10 | 91 |
 | [2026-11-30 – 2026-12-06](#archive-week-2026-11-30) | 8 | 23 |
 | [2026-11-23 – 2026-11-29](#archive-week-2026-11-23) | 11 | 34 |
@@ -15352,6 +15352,332 @@ Merged evidence: [PR #424](https://github.com/voidbrain/nerv/pull/424) delivered
 | Opened | 2026-12-15 |
 | Verification | Pending |
 | Reviewed | 2026-12-15 |
+
+</details>
+
+---
+
+## Closed 2026-12-18
+
+### B-376
+
+**Approving a job's PR runs the job's own pre-push hook code with NERV's environment**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P2 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-18: Every step closed in the 2026-12-18 closing sweep (#1920): merged PRs on green CI, evidence in each step.
+
+| | |
+|---|---|
+| **Issue** | pushBranchAndOpenPr (src/coding-job.ts) pushes with gitCommandEnv(), NERV's whole environment, and the repository's pre-push hook runs the worktree's own tools/guard.mjs, which the job's agent can edit. Approving the Orange coding.push_pr card can therefore run code the agent wrote with NERV's environment. Found by the B-375 design review, 2026-12-14. |
+| **Reproduce** | In a job worktree change tools/guard.mjs to print its environment; approve coding.push_pr: the push prints NERV's environment |
+| **Check** | The push after an approved coding.push_pr runs no code from the job's worktree with NERV's environment (a scrubbed environment, or the guard taken from the default branch); a test proves it |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-18: Every step closed in the 2026-12-18 closing sweep (#1920): merged PRs on green CI, evidence in each step. 2026-12-14: opened; first step B-376-T01. 2026-12-14: the B-383 design review found a second way in on the same path: the job can rewrite its worktree's `.git` file (or the admin folder's `commondir`) to a Git folder whose config sets `core.fsmonitor` or a clean filter, which `git push -C <worktree>` would then run. B-383 closed it for the diff summary and the WIP commit with `worktreeGit` (src/coding-job.ts); the push still uses `git -C`. 2026-12-14: B-376-T01 implemented in #1661: the push and `gh pr create` run in the repository's own checkout with its Git folder named outright and no fsmonitor, so the pre-push hook and push guard are the checkout's (the default branch's), never the job's; a job-written `.git` file or planted `commondir` is ignored; a repository with `extensions.worktreeConfig` is refused. The job view, the approve card and a planted `commondir` reaching NERV's other git commands: B-390. 2026-12-15: merged main after #1654 (B-383). One helper for git about a job: main's `worktreeGit` now runs on `jobWorktreeGitEnv` (Git folders from the job layout, the admin folder's `gitdir` checked, `extensions.worktreeConfig` refused, no hook, fsmonitor, signing or submodule, only PATH and HOME from NERV's environment); the WIP commit keeps B-392's detached HEAD: `keepWork` commits only when HEAD is detached at the branch tip NERV adopted, then moves the branch from that tip. 2026-12-15: the fresh-context security review of #1661 found that `keepWork` ran `git commit` with the job's admin folder as GIT_DIR: git writes `COMMIT_EDITMSG` and appends `logs/HEAD` there, following links, and the job (B-390) can write both, so a job that links `COMMIT_EDITMSG` to a file of the owner's and times out had NERV empty it and write "WIP: job timed out" into it (a linked `logs/HEAD` got a reflog line); `detachJobHead` appended to `logs/HEAD` the same way; and a leftover job process pointing `HEAD` at `ref: refs/heads/main` between NERV's check and its commit made NERV's commit move main. Main's B-383 `keepWork` (#1654) had the same exposure; this PR fixes it there too. Fix in #1661: tests first (commit f16591690, seen failing), then the WIP commit is built with plumbing (an index in a temporary folder of NERV's own, `write-tree`, `commit-tree`, `update-ref` from the tip through a Git folder of NERV's own), never reading or moving the job's HEAD for the write; HEAD and the index are put in place by renaming a file of NERV's own over them; `detachJobHead` replaces HEAD the same way, with no reflog line; `jobWorktreeGitEnv` sets `core.logAllRefUpdates=false`. Found while fixing: git's ref store follows a `commondir` file in GIT_DIR whatever GIT_COMMON_DIR says (git 2.54, reproduced), so `repositoryGitEnv` alone does not ignore a planted `<common>/commondir` for ref writes (the push's remote-tracking refs, `adoptJobCommits`' branch move); the sandbox refuses that file to the job (B-390), and the WIP commit no longer depends on it. 2026-12-15: the #1661 re-review confirmed the fix above and found one more, from before that round: in a reftable repository `detachJobHead` ran `git update-ref` on HEAD, which reads the job-writable `reftable/tables.list` in the admin folder (B-390 allows it); git accepts `../` in a table name and deletes the named table after auto-compaction (reproduced on git 2.54: a shared table deleted, the main repository broken). Fix in #1661: `repositoryGitEnv` refuses `extensions.refStorage` other than `files` as it refuses `extensions.worktreeConfig`, and `runCodingJobInWorktree` checks it before the worktree is made; the reftable branch of `pointJobHead` is gone. B-392's reftable job test is replaced by a refusal test (requirement deliberately changed; test commit 63b9b27ea, seen failing). The sandbox still lists `reftable` among the admin folder's writes: harmless with reftable refused, left for B-390's owner.
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-14 |
+| Verification | Pending |
+| Reviewed | 2026-12-14 |
+
+</details>
+
+---
+
+### B-425
+
+**Task panel record and step recap miss note fragments under docs/work/notes**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P3 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-18: Every step closed in the 2026-12-18 closing sweep (#1920): merged PRs on green CI, evidence in each step.
+
+| | |
+|---|---|
+| **Issue** | Since harness 14.6.0 a new record note is its own file, docs/work/notes/<ID>/<date>-<HHMM>-<slug>.md, not a line in the record's ## Notes. NERV's task panel (web/src/work-graph-layout.ts recordDocOf, web/src/work-graph.ts loadDoc) and its step recap next action (src/step-recap.ts nextActionOf, through src/runtime-tools.ts readLiveIndexRecord) read the record .md that the Coordinator's record_document tool returns: the raw file at the index commit, without the fragments. So both show stale notes once a repository writes fragments. 2026-12-16: B-425-T01 implemented (Queue QA9, branch queue/qa9-1216): no NERV change needed; record_document already merges note files into ## Notes newest first (coordinator:B-032-T01), which the panel and nextActionOf read. Test across the answer and the read in test/live-index-record.test.ts. |
+| **Reproduce** | In any indexed repository add a note with npm run new -- note <ID> --text 'newest'; after the live index reads that commit, open a step of <ID> in the Work graph task panel: the record shows no 'newest' and the recap's next action is the older ## Notes line. |
+| **Check** | The task panel record and the recap next action show the newest note fragment first, from a record_document answer that carries the fragments (a test across record_document's answer and nextActionOf / the panel). |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-18: Every step closed in the 2026-12-18 closing sweep (#1920): merged PRs on green CI, evidence in each step. 2026-12-15: Coordinator's record_document must serve the fragments (its own 14.6.0 reconcile: the Coordinator reads record .md); then a NERV test across the answer and nextActionOf, failing first if NERV needs a change.
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-15 |
+| Verification | Pending |
+| Reviewed | 2026-12-15 |
+
+</details>
+
+---
+
+### B-427
+
+**Dashboard stream: a sortie event that changes no page reaches the Comms trace only at the next sorties read**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P2 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-18: Every step closed in the 2026-12-18 closing sweep (#1920): merged PRs on green CI, evidence in each step.
+
+| | |
+|---|---|
+| **Issue** | Under B-300-T02 the stream sends a refresh only for the pages whose hash moved; a new event on an open sortie (a reply, a MAGI vote, a Kaji line) changes no page, so the Comms trace of F-130-T26 shows it up to 30 s late (the safety read). |
+| **Reproduce** | Open /full with Comms, then write a sortie event on an open sortie that changes neither its summary nor approvals or history: the line appears only after the 30 s safety read. |
+| **Check** | A test across DashboardFeed and LiveFeed: a new event on an open sortie makes the feed read that sortie's events within one stream tick, with no read of the other pages. |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-18: Every step closed in the 2026-12-18 closing sweep (#1920): merged PRs on green CI, evidence in each step. 2026-12-16: opened; first step B-427-T01. 2026-12-16: B-427-T01 implemented: a `trace` stream part from the open sorties' last event sequence (RPC `events.cursors`); the feed reads those sorties' events only.
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-16 |
+| Verification | Pending |
+| Reviewed | 2026-12-16 |
+
+</details>
+
+---
+
+### B-428
+
+**Your turn's Skipped twice lists steps that are already implemented**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P2 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-18: Every step closed in the 2026-12-18 closing sweep (#1920): merged PRs on green CI, evidence in each step.
+
+| | |
+|---|---|
+| **Issue** | Workshop Your turn shows Skipped twice (19); many cards read 'skipped twice: already implemented, carried over from batch 12 by B-331' (bricks:F-033-T07 to T12, 0 h, To verify). skippedTwice in src/workshop-turn.ts drops only state done, so implemented, closed and superseded steps stay in though no one has to act. |
+| **Reproduce** | Open Workshop, Your turn: the Skipped twice group lists steps whose status is implemented. |
+| **Check** | A test committed failing first: a skipped step whose status is implemented, closed or superseded is left out; an open skipped step stays. Decision on 'carried over by B-331' entries recorded. |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-18: Every step closed in the 2026-12-18 closing sweep (#1920): merged PRs on green CI, evidence in each step. 2026-12-16: B-428-T02 implemented (Queue QA8, branch queue/qa8-1216, PR #1835): Skipped twice keeps only skips stuck on a person; one waiting on a dependency, a release or an open PR stays with the agents. 2026-12-16: opened; first step B-428-T01. Decision (2026-12-16): the group filters on the step's status (implemented, closed, superseded), not on the queue note. The 'already implemented, carried over from batch 12 by B-331' cards are exactly steps with status implemented (bricks:F-033-T07 to T12), so the status filter removes them; a carried-over entry whose step is still open stays, because the note alone is no evidence that nobody must act, and the live queue notes cannot be read or edited from a PR.
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-16 |
+| Verification | Pending |
+| Reviewed | 2026-12-16 |
+
+</details>
+
+---
+
+### B-429
+
+**The Workshop header says Connected · live while the index is stale**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P2 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-18: Every step closed in the 2026-12-18 closing sweep (#1920): merged PRs on green CI, evidence in each step.
+
+| | |
+|---|---|
+| **Issue** | Found 2026-12-16 in F-196-T05's agent visual check (#1845): with the Coordinator unreachable, the Workshop shows the stale-index line ("Showing the index as of … the Coordinator cannot be reached … Retrying.") while its header still reads "Connected · live" (docs/design/workshop-stale/built-2026-12-16-en-stale-1440.png). The header must not claim "live" while the index is stale. |
+| **Reproduce** | Point a development NERV at an index that stops answering after one good read, open the Workshop and press Refresh: the stale line appears on top, the header still says "Connected · live". |
+| **Check** | A test committed failing first: while the stale-index line is shown, the header does not say "live" (English and Italian); when the index answers again, it does. |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-18: Every step closed in the 2026-12-18 closing sweep (#1920): merged PRs on green CI, evidence in each step. 2026-12-16: opened from the coordinator's review of #1845; first step B-429-T01.
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-16 |
+| Verification | Pending |
+| Reviewed | 2026-12-16 |
+
+</details>
+
+---
+
+### B-431
+
+**Coding jobs started by the service cannot find claude: the runner process has no HOME**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P1 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-18: Every step closed in the 2026-12-18 closing sweep (#1920): merged PRs on green CI, evidence in each step.
+
+| | |
+|---|---|
+| **Issue** | The service's nervous process (src/process-client.ts) is forked with only PATH and LANG, so it has no HOME. A coding job it starts then searches no tool folder of the user's own (toolDirs(undefined) skips ~/.local/bin), and a claude job fails at once: 'setup: claude is not installed or not on PATH (claude)'. Without HOME the agent would not find its own login either. Seen 2026-12-16 18:03 on NERV-01: queue 3 (runner claude, subscription) job b-197-t01-86db925a failed in 2 s; ps shows the nervous process (pid 39924) with PATH=/usr/bin:/bin:/usr/sbin:/sbin and no HOME, while the service itself has HOME. B-199 added ~/.local/bin from HOME but was tested with HOME set. |
+| **Reproduce** | Run the service under launchd (PATH /usr/bin:/bin:/usr/sbin:/sbin), start a queue with runner claude: the job fails with 'claude is not installed or not on PATH'. In a test: a ProcessClient child reads process.env.HOME and gets undefined. |
+| **Check** | A ProcessClient child gets the parent's HOME (and still no provider token); on NERV-01 after the lifecycle update a claude queue job starts its agent |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-18: Every step closed in the 2026-12-18 closing sweep (#1920): merged PRs on green CI, evidence in each step. 2026-12-16: also seen: queue 2 job b-410-t02-12006113's approved push card failed at 18:07:22Z on `gh pr create`: 'To get started with GitHub CLI, please run: gh auth login' (gh finds its login under HOME); the work stays in its worktree, push it again after the fix. 2026-12-16: opened; B-431-T01 implemented in #1851 (ProcessClient passes HOME). Next: the live check on NERV-01 after the lifecycle update (a claude queue job starts its agent).
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-16 |
+| Verification | Pending |
+| Reviewed | 2026-12-16 |
+
+</details>
+
+---
+
+### B-433
+
+**A claude job's commits are refused for the empty pack folder git made in its object folder**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P1 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-18: Every step closed in the 2026-12-18 closing sweep (#1920): merged PRs on green CI, evidence in each step.
+
+| | |
+|---|---|
+| **Issue** | B-392's adoptJobCommits takes only two-hex loose-object folders from a job's own object folder and refuses anything else. Git itself makes an empty objects/pack (and objects/info) folder in an object directory it writes, so a claude queue job that committed normally failed: 'objects holds "pack": NERV takes only loose objects from a job's object folder', and its worktree was left with HEAD on a commit the repository does not have ('fatal: bad object HEAD'). Seen 2026-12-16 18:43Z on NERV-01, queue 3 job b-197-t01-3fe62215 (Harness B-197-T01), the first claude job after B-431. |
+| **Reproduce** | In a coding job, commit with jobGitEnv, then create empty pack and info folders in GIT_OBJECT_DIRECTORY: the run fails with the loose-objects refusal and the job branch does not move. |
+| **Check** | Empty pack and info folders in a job's object folder are accepted and the job's commits are taken; any file in them (a pack, alternates) is still refused, with the B-392 tests kept; on NERV-01 a claude queue job's commit reaches its branch |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-18: Every step closed in the 2026-12-18 closing sweep (#1920): merged PRs on green CI, evidence in each step. 2026-12-16: opened; B-433-T01 implemented (adoptJobCommits accepts empty pack and info folders; files in them still refused). Next: the live check on NERV-01 after the lifecycle update.
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-16 |
+| Verification | Pending |
+| Reviewed | 2026-12-16 |
+
+</details>
+
+---
+
+### F-196
+
+**The Workshop keeps showing the last good index when the Coordinator cannot be reached, read only and saying so**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P2 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-18: Every step closed in the 2026-12-18 closing sweep (#1920): merged PRs on green CI, evidence in each step.
+
+| | |
+|---|---|
+| **Issue** | Owner 2026-12-09 in chat: "workshop going down for problems reaching mcp is quite tedious. some fixes will help, but what about caching (and telling so) so if sync fails ... can still see? but not execute/change? other?". Today every /api/live-index read that fails (MCP server not connected, B-285; a slow or restarting Coordinator) replaces its view with 'The index could not be read', so one hiccup blanks the Workshop, the Summary and the Timeline. B-285 (#1375) stops the shared connection from breaking; nothing keeps the last good answer. |
+| **Reproduce** | Stop or restart the Coordinator, then open the Workshop: each card says the index could not be read. |
+| **Check** | F-196-T01: the service keeps the last good answer of each read route (graph, views, areas, records, record, gaps, health, merged, runway, search, doc) in NERV's SQLite with the indexed commit and when it was read; a failed read answers that copy marked stale with the reason and its age, retries in the background (30 s, then up to 5 min) and the next good read replaces it; a failing test first. F-196-T02: the page keeps every view and shows one line on top: 'Showing the index as of 18:42 (12 min ago): the Coordinator cannot be reached (reason). Retrying.'; while stale, NERV-local changes stay on (drafts, notes, review marks, gap decisions, forecast settings) and only PR-making actions wait for a fresh index, then re-validate (owner: "mono user sync"); Italian and English; axe; a browser test |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-18: Every step closed in the 2026-12-18 closing sweep (#1920): merged PRs on green CI, evidence in each step. 2026-12-09: opened; first step F-196-T01. 2026-12-10: F-196-T01, F-196-T02 and F-196-T03 implemented in #1419 (the last good copy, the older-index line with PR actions waiting, and the start-up reads with bx-skeleton and bx-spinner on 🧱 Bricks 0.20.0); a merge is not verification: next, the owner's look at the Workshop with the Coordinator stopped and on a first load. Found while testing: B-304 (axe cannot decide the note mark). PR / evidence: #1419 2026-12-15 (planning queue PL): the look with the Coordinator unreachable and on a first load is F-196-T05, an agent visual check on a development NERV (owner checks only what an agent cannot). 2026-12-16: F-196-T05 agent visual check done on a development NERV (port 4301, temporary home, Queue N1, branch queue/n1-1216): 16 screenshots in docs/design/workshop-stale/, the skeleton on a first load, the spinner beside the snapshot time on a refresh, the stale line with the views kept, local notes on and PR actions waiting, the line gone when the index answers; en and it, 1440 and 390 px; no mismatch.
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-09 |
+| Verification | Pending |
+| Reviewed | 2026-12-09 |
+
+</details>
+
+---
+
+### F-217
+
+**One project filter, visible: a panel-head chip, applied on every Workshop view**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P2 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-18: Every step closed in the 2026-12-18 closing sweep (#1920): merged PRs on green CI, evidence in each step.
+
+| | |
+|---|---|
+| **Issue** | Owner 2026-12-14 in chat: "in graph page (and other) i cannot filter by project?", then "ok filter". The only project filter is the project toggles inside the Workshop's search popover (web/src/live-index-search.ts reposOff, shared with web/src/live-index-card.ts), the owner's choice of 2026-12-09 (F-169-T15: "the project toggles inside the search popover are the only project filter"). It filters Graph, Tree, Kanban, Treemap and List but stays invisible until search opens; River and Backlog do not apply it, and Timeline's project scope is F-170-T09's. Related: F-169, F-170-T09, F-164, F-181. |
+| **Reproduce** | Open the Workshop, turn a project off in the search popover and close it: nothing on the page says a filter is on; switch to River or Backlog and the project's items still show. |
+| **Check** | The panel head shows the active filter as a chip ("3 of 11 projects", 🧱 Bricks:F-061-T01's bx-filter-chip) that opens the same toggles; still the one filter (F-169-T15 holds, now visible); River, Timeline and Backlog apply it; Timeline has no second picker and no dead scope code; Italian and English, axe. |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-18: Every step closed in the 2026-12-18 closing sweep (#1920): merged PRs on green CI, evidence in each step. 2026-12-16: F-217-T04 implemented (Queue QA9, branch queue/qa9-1216): the Timeline had no scope state of its own; its scope test drives the chip now. 2026-12-16: F-217-T03 implemented (Queue QA9, branch queue/qa9-1216): the filtered graph drops a project's records too, so the Backlog lists none of a project turned off; browser test committed failing first. 2026-12-16: F-217-T02 implemented (Queue QA9, branch queue/qa9-1216): the River already applies the filter (it reads the filtered graph); test/workshop-project-filter.browser.mjs guards it, en and it, axe. 2026-12-14: F-217-T01: the panel-head chip, after 🧱 Bricks:F-061-T01 ships in a release. 2026-12-14: steps F-217-T01 (2 h), F-217-T02 (1.5 h), F-217-T03 (1.5 h), F-217-T04 (1 h): 6 h agent in all, estimated at agent speed, not a measurement. Searched first: F-169-T15 (the one filter), F-169-T08 (search box on its own tabs only), F-170-T09 (Timeline scope; its 2026-12-11 entry says the scope already comes from the search's toggles, so F-217-T04 may be the test change alone), F-164, F-181 (River). No existing step repeats this. 2026-12-16: F-217-T01 implemented (Queue QA6, branch queue/qa6-1216): the panel-head chip (🧱 Bricks bx-filter-chip) on every Steps view, one reposOff with the search popover; browser test committed failing first.
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-14 |
+| Verification | Pending |
+| Reviewed | 2026-12-14 |
 
 </details>
 

@@ -4,7 +4,7 @@
   "parent": "B-433",
   "title": "Failing test, then empty pack and info folders are accepted, files in them still refused",
   "goal": "Failing test, then empty pack and info folders are accepted, files in them still refused",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Empty pack and info folders in a job's object folder are accepted and the job's commits are taken; any file in them (a pack, alternates) is still refused, with the B-392 tests kept; on NERV-01 a claude queue job's commit reaches its branch"
   ],
@@ -24,16 +24,20 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "1 h agent",
-    "basis": "Estimated 2026-12-16 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-16",
-    "agentHours": 1
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-16 at agent speed. Not a measurement. Closed 2026-12-18 (closing sweep #1920): #1852 merged on green CI; live: the claude queue job b-434-t01 committed and its commits reached its branch and PR #1862 on 2026-12-16. No actual: a records sweep cannot tell when the step started.",
+    "reviewed": "2026-12-18",
+    "agentHours": 0
   },
   "category": "code",
   "prs": [
     {
       "pr": 1852,
       "note": "implemented"
+    },
+    {
+      "pr": 1920,
+      "note": "closing sweep"
     }
   ],
   "areas": [

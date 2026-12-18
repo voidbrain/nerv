@@ -12,7 +12,8 @@
     "2026-12-15 (Queue RED, #1626): merged main; conflicts in src/runtime.ts imports and test/queue-runs.test.ts imports resolved keeping both sides.",
     "2026-12-15 (Queue RED, #1626): merged main again; web/src/river-view.ts and test/batch-river.test.ts conflicts resolved keeping both sides. check:work fails only on draft #1692, which adds the same step IDs.",
     "2026-12-15 (Queue RED, #1626): browser-extended failed on group C's time budget (151 s > 150 s); the queue-menu and past River suites moved to group H with the other River suites (group H passes locally, 17 tests).",
-    "2026-12-16, kept implemented (closing sweep, lane SWEEP-NERV): needs a visual check (against the mock or screenshots on a running build), not done in this sweep"
+    "2026-12-16, kept implemented (closing sweep, lane SWEEP-NERV): needs a visual check (against the mock or screenshots on a running build), not done in this sweep",
+    "2026-12-18 (closing sweep #1920), kept implemented: #1626 (train #1755) merged on green CI; left: a look at the owner's live River beside mock2-1440."
   ],
   "dependsOn": [
     "F-181-T33"
@@ -46,6 +47,10 @@
     {
       "pr": 1626,
       "note": "built: queue head ⋯ menu"
+    },
+    {
+      "pr": 1920,
+      "note": "closing sweep"
     }
   ],
   "areas": [

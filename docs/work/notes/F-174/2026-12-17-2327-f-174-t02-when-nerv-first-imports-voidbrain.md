@@ -1,0 +1,1 @@
+F-174-T02: when NERV first imports @voidbrain/bricks/terminal, it adds @xterm/xterm and @xterm/addon-fit to its own package.json. From Bricks 0.37 they are optional peers (owner-approved design in 🧱 Bricks#416), so NERV installs them itself.
