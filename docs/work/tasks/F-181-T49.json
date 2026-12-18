@@ -34,7 +34,12 @@
     "agentHours": 2
   },
   "category": "code",
-  "prs": [],
+  "prs": [
+    {
+      "pr": 1953,
+      "note": "plans the step (records only)"
+    }
+  ],
   "areas": [
     "workshop-and-planning"
   ]
