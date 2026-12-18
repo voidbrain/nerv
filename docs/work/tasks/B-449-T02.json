@@ -1,0 +1,37 @@
+{
+  "version": 1,
+  "id": "B-449-T02",
+  "parent": "B-449",
+  "title": "POST /api/queues/N/next answers within the server's 15 s timeout",
+  "goal": "readQueueNext (live index plus releases.unreleased) runs past server.requestTimeout (src/server.ts ~l.2161), so the request drops. Make it answer within the timeout.",
+  "status": "planned",
+  "acceptance": [
+    "Failing test first: with a slow index the route still answers before the 15 s request timeout (cache or bounded wait), and the result is the same when the index is fast."
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "2 h agent",
+    "basis": "Estimated 2026-12-18 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-18",
+    "agentHours": 2
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "coding-agents"
+  ]
+}

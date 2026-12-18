@@ -29,7 +29,7 @@ export interface QueueMcpServer {
 }
 
 /** The queue's MCP server name, so its tools read `mcp__nerv-queue__queue_progress`. */
-const QUEUE_MCP = 'nerv-queue';
+export const QUEUE_MCP = 'nerv-queue';
 
 export interface AgentResult {
   ok: boolean;

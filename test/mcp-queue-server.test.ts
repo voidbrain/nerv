@@ -119,6 +119,31 @@ describe('F-185-T08 queue MCP server', () => {
     await s.done;
   });
 
+  it("B-437-T01: a job's queue_progress reaches only its own step, not another step or the sweep", async () => {
+    const s = start({ step: steps[0]! });
+    await s.send(init);
+    await s.send(call(2, 'queue_progress', { step: steps[1], state: 'done', pr: 5 }));
+    assert.equal(s.reply(2).result.isError, true);
+    assert.match(s.reply(2).result.content[0].text, /only your own step alpha:F-001-T01/);
+    await s.send(call(3, 'queue_progress', { step: 'sweep', state: 'done', note: '#5' }));
+    assert.equal(s.reply(3).result.isError, true);
+    assert.deepEqual(
+      new QueueStore(s.db).current(1)!.steps.map((x) => x.state),
+      ['open', 'open'],
+    );
+    await s.send(call(4, 'queue_progress', { step: steps[0], state: 'done', pr: 7 }));
+    assert.equal(s.reply(4).result.isError, undefined);
+    assert.deepEqual(
+      new QueueStore(s.db).current(1)!.steps.map((x) => [x.state, x.pr]),
+      [
+        ['done', 7],
+        ['open', null],
+      ],
+    );
+    s.input.end();
+    await s.done;
+  });
+
   it('names the open-PR wait, and a count that fails as why', async () => {
     const s = start({ openPrs: () => ({ open: null, why: 'gh failed: offline' }) });
     await s.send(init);

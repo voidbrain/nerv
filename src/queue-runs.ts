@@ -306,7 +306,7 @@ export function queueControls(
 /** F-185-T24: a queue's model changed from its ⋯ menu; a model its runner does not offer is refused with the list. */
 export function changeQueueModel<S extends RunSettings>(settings: S, queue: number, model: string, now: number): S {
   const run = queueRun(settings, queue, now);
-  if (!run) throw new Error(`queue ${queue} has no runner of its own: its runner is config queueRunner.`);
+  if (!run) throw new Error(`${queueName(queue)} has no runner of its own: its runner is config queueRunner.`);
   modelChoice(run.runner, [], model);
   return { ...settings, runs: (settings.runs ?? []).map((r) => (r === run ? { ...r, model } : r)) };
 }

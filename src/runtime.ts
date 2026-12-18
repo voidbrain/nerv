@@ -1,3 +1,4 @@
+import { freeGB, sweepRepo } from './disk-guard.ts';
 import { findCodingJob, readCodingJobView, type CodingJobView } from './coding-job-view.ts';
 import { skillsOverview, type SkillOverview } from './skills.ts';
 import { watchQuiet, type WatchWork } from './watch.ts';
@@ -1958,6 +1959,16 @@ export class Runtime implements StoreApi {
           return [];
         }
       },
+      // B-440-T01: the worktree sweep after each batch and nightly, and no new job under 20 GB free.
+      ...(home
+        ? {
+            freeGB: () => freeGB(home),
+            sweep: async (repo: string) => {
+              const found = config()?.codingRepos?.find((r) => r.id === repo);
+              if (found) await sweepRepo(found.localPath);
+            },
+          }
+        : {}),
     });
     return this.queueSupervisorValue;
   }

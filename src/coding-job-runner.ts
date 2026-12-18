@@ -78,7 +78,7 @@ export interface CodingJobDeps {
   runnerFor: (
     agent: CodingJobAgent,
     model?: string,
-    context?: { queue?: number; laneId?: string },
+    context?: { queue?: number; step?: string; laneId?: string },
   ) => CodingJobAgentRunner;
   /** F-223-T03: every end of a job, after its receipt is closed (the lane counts it). */
   onEnded?: (end: CodingJobEnd) => void;
@@ -395,6 +395,7 @@ export class CodingJobs {
     try {
       runner = this.deps.runnerFor(input.agent, input.model, {
         ...(queue === undefined ? {} : { queue: Number(queue) }),
+        ...(queue !== undefined && input.stepId ? { step: `${repo.id}:${input.stepId}` } : {}),
         ...(input.laneId ? { laneId: input.laneId } : {}),
       });
     } catch (e) {

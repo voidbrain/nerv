@@ -281,11 +281,28 @@ export class Store {
     this.codingJobsValue = new CodingJobs({
       db: this.db,
       allowlist: () => readConfig(home).codingRepos ?? [],
-      runnerFor: (agent, model, { queue, laneId } = {}) => {
+      runnerFor: (agent, model, { queue, step, laneId } = {}) => {
         const lane = laneId ? this.lanes.get(laneId) : undefined;
         if (laneId && !lane) throw new Error(`No lane ${laneId}.`);
         const own = this.codingAgentRunner?.(agent, model);
         if (own) return own;
+        // F-185-T20, B-437-T01: a queue job's agent reports through `nerv mcp-queue`, this checkout's CLI on this node.
+        const queueMcp =
+          queue === undefined || step === undefined
+            ? undefined
+            : {
+                command: process.execPath,
+                args: [
+                  fileURLToPath(new URL('./cli.ts', import.meta.url)),
+                  'mcp-queue',
+                  '--queue',
+                  String(queue),
+                  '--step',
+                  step,
+                  '--home',
+                  home,
+                ],
+              };
         return agent === 'claude-sdk'
           ? createClaudeSdkRunner({
               credit: (this.apiCredit ??= new ApiCreditProxy({ key: () => readApiCreditKey(home) })),
@@ -295,27 +312,13 @@ export class Store {
               timeoutMs: CODING_JOB_TIMEOUT_MS,
               ...(model ? { model } : {}),
               ...(lane ? { lane: { id: lane.id, capUsd: lane.capUsd } } : {}),
+              ...(queueMcp ? { queueMcp } : {}),
             })
           : createAgentRunner(agent, {
               timeoutMs: CODING_JOB_TIMEOUT_MS,
               maxBudgetUsd: 2,
               ...(model ? { model } : {}),
-              // F-185-T20: a queue job's agent reports through `nerv mcp-queue`, this checkout's CLI on this node.
-              ...(queue === undefined
-                ? {}
-                : {
-                    queueMcp: {
-                      command: process.execPath,
-                      args: [
-                        fileURLToPath(new URL('./cli.ts', import.meta.url)),
-                        'mcp-queue',
-                        '--queue',
-                        String(queue),
-                        '--home',
-                        home,
-                      ],
-                    },
-                  }),
+              ...(queueMcp ? { queueMcp } : {}),
             });
       },
       onEnded: (end) => this.laneJobEnded(end),

@@ -92,8 +92,17 @@ export interface QueueSupervisorDeps {
   quiet?(now: Date): boolean;
   /** F-221-T01: the providers' allowance snapshots (F-170-T06), for when a usage limit resets (absent: unknown). */
   allowances?(): readonly AllowanceSnapshot[];
+  /** B-440-T01: GB free on the data volume; below DISK_MIN_FREE_GB no new job starts (absent: not checked). */
+  freeGB?(): number;
+  /** B-440-T01: sweeps one coding repository's idle worktrees (absent: no sweep runs). */
+  sweep?(repo: string): Promise<void>;
   now?(): Date;
 }
+
+/** B-440-T01: below this much free space (GB) the queues start nothing new. */
+export const DISK_MIN_FREE_GB = 20;
+/** B-440-T01: the nightly sweep runs from this hour, in the owner's time zone. */
+const NIGHT_SWEEP_HOUR = 3;
 
 /** What a queue is doing, for the views (F-185-T21). */
 export interface QueueStatus {
@@ -146,6 +155,8 @@ const WORDS = {
         ? `the open PRs of ${w.repo} cannot be counted`
         : `${w.repo} has ${w.open} open PRs (limit ${w.limit})`,
     tried: 'job ended, step still open: waits for you',
+    unreported: (letter: string, step: string) =>
+      `${letter}: the job on ${step} ended without reporting its step: it is still open. Mark it done or skipped, or start it again.`,
     failed: (why: string) => `start failed: ${why}`,
     tooLarge: "the card would be over 8 KB: shorten the owner's notes on its steps",
     resets: (at: string) => `waits for the provider's reset at ${at}`,
@@ -180,6 +191,9 @@ const WORDS = {
       `${step} was skipped twice${note ? ` (${note})` : ''}: fix that, then name it on the queue's run.`,
     noneReady:
       'No step in the work graph is ready for an agent: marking one ready, or finishing what the steps wait on, gives the queue work.',
+    disk: (gb: string) => `waits for disk space: ${gb} GB free, under ${DISK_MIN_FREE_GB} GB`,
+    diskCard: (gb: string) =>
+      `The disk is nearly full: ${gb} GB free, under ${DISK_MIN_FREE_GB} GB. The queues start no new job until space is back; the worktree sweep runs now.`,
   },
   it: {
     noBatch: 'nessun lotto congelato',
@@ -205,6 +219,8 @@ const WORDS = {
         ? `le PR aperte di ${w.repo} non si contano`
         : `${w.repo} ha ${w.open} PR aperte (limite ${w.limit})`,
     tried: 'job finito, passo ancora aperto: aspetta te',
+    unreported: (letter: string, step: string) =>
+      `${letter}: il job su ${step} è finito senza riportare il suo passo: è ancora aperto. Segnalo fatto o saltato, oppure riavvialo.`,
     failed: (why: string) => `avvio fallito: ${why}`,
     tooLarge: 'la carta supererebbe 8 KB: accorcia le note del proprietario sui suoi passi',
     resets: (at: string) => `aspetta il ripristino del fornitore alle ${at}`,
@@ -239,6 +255,9 @@ const WORDS = {
       `${step} è stato saltato due volte${note ? ` (${note})` : ''}: risolvi il motivo, poi indicalo nella corsa della coda.`,
     noneReady:
       'Nessun passo del grafo di lavoro è pronto per un agente: segnarne uno pronto, o finire ciò che i passi aspettano, dà lavoro alla coda.',
+    disk: (gb: string) => `aspetta spazio su disco: ${gb} GB liberi, sotto i ${DISK_MIN_FREE_GB} GB`,
+    diskCard: (gb: string) =>
+      `Il disco è quasi pieno: ${gb} GB liberi, sotto i ${DISK_MIN_FREE_GB} GB. Le code non avviano nuovi job finché lo spazio non torna; la pulizia dei worktree parte ora.`,
   },
 } as const;
 
@@ -255,6 +274,16 @@ export class QueueSupervisor {
   /** F-164-T93: queues resumed since the last pass: a Stuck queue's refused card is proposed again. */
   private readonly resumed = new Set<number>();
   private timer?: NodeJS.Timeout;
+  /** B-440-T01: the last batch of each queue whose end has swept the repositories. */
+  private readonly sweptBatch = new Map<number, number>();
+  /** B-440-T01: the local day of the last nightly sweep ('' before the first); undefined until the first pass. */
+  private nightlyDay?: string;
+  /** B-440-T01: whether the disk was low in the last pass (one notice per spell). */
+  private diskLow = false;
+  /** B-440-T01, review of #1932: the low spell's notice was said (it waits for quiet hours to end). */
+  private diskSaid = false;
+  /** B-440-T01: the repositories a sweep is running in now. */
+  private readonly sweeping = new Set<string>();
   constructor(deps: QueueSupervisorDeps) {
     this.deps = deps;
     this.store = new QueueStore(deps.db);
@@ -353,6 +382,8 @@ export class QueueSupervisor {
     let nodes: readonly WorkGraphNode[] | null | undefined;
     const graph = async () => (nodes === undefined ? (nodes = await this.deps.nodes().catch(() => null)) : nodes);
     await this.sayStuck(now, settings, graph);
+    this.nightlySweep(now);
+    const lowGB = this.checkDisk(now);
     const queues = new Set([...this.store.batches().keys(), ...Array.from({ length: count }, (_, i) => i + 1)]);
     const out: QueueStatus[] = [];
     const healths = new Map<QueueStatus, Health>();
@@ -384,6 +415,11 @@ export class QueueSupervisor {
         continue;
       }
       st.batch = b.batch;
+      // B-440-T01: a batch whose steps are all done frees its worktrees' installs, once.
+      if (!running && !b.steps.some((s) => s.state === 'open') && this.sweptBatch.get(queue) !== b.batch) {
+        this.sweptBatch.set(queue, b.batch);
+        this.sweepAll();
+      }
       // F-185-T34: a queue grant past its end, or for another runner or model than the queue's now, ends first.
       if (this.deps.coverBatch && !st.control && queue <= count) this.holdStanding(queue, settings, now);
       const g = this.store.grants.get(queue, b.batch);
@@ -405,6 +441,12 @@ export class QueueSupervisor {
         st.wait = this.words.outside(outside.runner);
         continue;
       }
+      // B-440-T01: a low disk starts nothing new (a running job finishes).
+      if (lowGB !== null) {
+        st.wait = this.words.disk(lowGB.toFixed(1));
+        st.causes = ['disk'];
+        continue;
+      }
       await this.queuePass(queue, b, g, { now, settings, resaved, resumed: resumed.has(queue), graph, st, health });
     }
     for (const [st, h] of healths)
@@ -417,6 +459,62 @@ export class QueueSupervisor {
       }).state;
     this.statuses = out;
     this.idleSince = trackIdle(this.idleSince, out, count, now);
+  }
+
+  /**
+   * B-440-T01: the free space when it is under the minimum, else null. The first pass of a low spell sweeps every
+   * repository and says it once in the inbox; a pass with space back ends the spell. Review of #1932: the notice is
+   * held while NERV is quiet, as the stuck card, and said at the first pass after if the disk is still low.
+   */
+  private checkDisk(now: Date): number | null {
+    const free = this.deps.freeGB?.();
+    if (free === undefined || free >= DISK_MIN_FREE_GB) {
+      this.diskLow = false;
+      this.diskSaid = false;
+      return null;
+    }
+    if (!this.diskLow) {
+      this.diskLow = true;
+      this.sweepAll();
+    }
+    if (!this.diskSaid && this.deps.notify && !this.deps.quiet?.(now)) {
+      this.diskSaid = true;
+      this.deps.notify(this.words.diskCard(free.toFixed(1)));
+    }
+    return free;
+  }
+
+  /** B-440-T01: once a night, from NIGHT_SWEEP_HOUR in the owner's time zone; a service started later that day waits. */
+  private nightlySweep(now: Date): void {
+    const parts = new Intl.DateTimeFormat('en-CA', {
+      ...(this.deps.timeZone?.() ? { timeZone: this.deps.timeZone() } : {}),
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit',
+      hourCycle: 'h23',
+    }).formatToParts(now);
+    const part = (type: string) => parts.find((p) => p.type === type)!.value;
+    const day = `${part('year')}-${part('month')}-${part('day')}`;
+    const due = Number(part('hour')) >= NIGHT_SWEEP_HOUR;
+    if (this.nightlyDay === undefined) this.nightlyDay = due ? day : '';
+    else if (due && this.nightlyDay !== day) {
+      this.nightlyDay = day;
+      this.sweepAll();
+    }
+  }
+
+  /** B-440-T01: sweeps every coding repository in the background (one sweep per repository at a time). */
+  private sweepAll(): void {
+    const sweep = this.deps.sweep;
+    if (!sweep) return;
+    for (const repo of this.deps.repos()) {
+      if (this.sweeping.has(repo)) continue;
+      this.sweeping.add(repo);
+      void sweep(repo)
+        .catch(() => console.error(`Worktree sweep of ${repo} failed.`))
+        .finally(() => this.sweeping.delete(repo));
+    }
   }
 
   /** B-441-T01: each queue's health after the last pass: idle after 10 minutes on with a batch and no job. */
@@ -804,6 +902,9 @@ export class QueueSupervisor {
       }
       // A stop by the owner is never retried; neither is a job whose own session resumes after its limit (F-090-T04):
       // the queue waits for that reset, then leaves the step to the resumed session.
+      // B-437-T01: a job that ended with its step still open reported nothing: one message, marked on the job row.
+      if (last?.state === 'ended' && this.store.grants.markNotified(last.jobId, ctx.now))
+        this.deps.notify?.(this.words.unreported(queueName(queue), s.step));
       // A row from before the cause column says a stop only in its reason (`cancelled: …`).
       if (last?.state !== 'failed' || (last.cause ?? last.reason?.split(':')[0]) === 'cancelled') continue;
       if (last.cause === 'session-resume') {
