@@ -294,7 +294,7 @@ describe(
         const git = (...args: string[]) => execFileSync('git', ['-C', repo, ...args], { stdio: 'pipe' });
         execFileSync('git', ['init', '-q', '-b', 'main', repo]);
         git('-c', 'user.email=t@example.invalid', '-c', 'user.name=t', 'commit', '-q', '--allow-empty', '-m', 'init');
-        const job = join(base, 'repo.worktrees', 'job-b390');
+        const job = join(home, '.nerv-app', 'repo.worktrees', 'job-b390');
         git('worktree', 'add', '-q', '-b', 'coding/b390', job);
         const { allowRead } = jobSandbox(job, { HOME: home, PATH: '/usr/bin' }).filesystem;
         assert.ok(!allowRead.some((a) => !relative(join(repo, '.git'), a).startsWith('..')));
