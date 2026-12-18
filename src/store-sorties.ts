@@ -15,6 +15,7 @@ import {
 import type { InstrumentalityRuns } from './instrumentality-runs.ts';
 import { Registry } from './kaji.ts';
 import type { Decision, Ledger, Proposal } from './ledger.ts';
+import { peerApprovalRefusal, type PeerApproval } from './peer-approval.ts';
 import { suggestSpellingFix } from './memory.ts';
 import { finishPrintPart, isPendingRemotePrint } from './print-job.ts';
 import { isPendingBlueprintPrint } from './blueprint-print.ts';
@@ -300,6 +301,13 @@ export class StoreSorties {
       .get(id) as { args: string } | undefined;
     if (laneCard && decision !== 'reject' && source !== 'telegram')
       throw new Error('A lane turns on only by a tap in Telegram; here it can only be rejected.');
+    // Review of #1888 (F-185-T34), following F-223-T09: a queue card covers every batch and push of the queue, so it too
+    // turns on only by a tap in Telegram.
+    const queueCard = this.host.db
+      .prepare("SELECT 1 FROM approvals a JOIN actions x ON x.id=a.action_id WHERE a.id=? AND x.tool='queue.allow'")
+      .get(id);
+    if (queueCard && decision !== 'reject' && source !== 'telegram')
+      throw new Error('A queue card is approved only by a tap in Telegram; here it can only be rejected.');
     const applied = this.host.ledger.decide(id, decision, source);
     if (laneCard && applied.decision === 'reject')
       this.host.store.lanes.reject(String((JSON.parse(laneCard.args) as { laneId?: unknown }).laneId ?? ''));
@@ -335,15 +343,48 @@ export class StoreSorties {
     worker?: WorkerLease,
     agency?: AgencySnapshot,
     agenda?: unknown,
+    peerApproval?: PeerApproval,
   ): ActResult {
     if (this.host.watch.get(sortieId)) this.host.syncWatch();
     if (!worker) return this.runActionCore(sortieId, proposal, undefined, agency, agenda);
     return transaction(this.host.db, () => {
       this.assertWorker(worker);
-      const result = this.runActionCore(sortieId, proposal, worker.expires, agency, agenda);
+      const covered = peerApproval !== undefined && this.peerApprovalCovers(worker.owner, proposal, peerApproval);
+      const result = this.runActionCore(sortieId, proposal, worker.expires, agency, agenda, covered);
       if (result.approvalId) this.host.workerJobs.bindApproval(worker, result.approvalId, result);
-      return result;
+      if (!covered || !result.approvalId || result.approvalIds) {
+        // Covered only a single card: any card it does not approve reaches the owner as usual.
+        if (covered) for (const id of result.approvalIds ?? [result.approvalId]) if (id) this.deliverApproval(id);
+        return result;
+      }
+      // F-121-T09: the owner approved this exact action on the sending base: used once, logged as that base's approval.
+      this.host.db
+        .prepare('INSERT INTO peer_approvals_used VALUES(?,?,?,?)')
+        .run(peerApproval.token, worker.owner, result.approvalId, new Date().toISOString());
+      const decided = this.decide(result.approvalId, 'approve', `kaji:${worker.owner}`);
+      return { ...result, outcome: 'grant', ...decided };
     });
+  }
+
+  /**
+   * F-121-T09: whether the approval the main base sent covers this action here, in place of this base's own card: see
+   * src/peer-approval.ts, and not used here before. Otherwise the card is raised and delivered as before.
+   */
+  private peerApprovalCovers(sender: string, proposal: Proposal, approval: PeerApproval): boolean {
+    const home = this.host.home;
+    if (!home) return false;
+    const config = readConfig(home);
+    const refused = peerApprovalRefusal(approval, {
+      self: config.base.id,
+      sender,
+      accept: config.prints?.accept ?? [],
+      tool: proposal.tool,
+      args: proposal.args,
+    });
+    return (
+      refused === undefined &&
+      !this.host.db.prepare('SELECT 1 FROM peer_approvals_used WHERE token=?').get(approval.token)
+    );
   }
 
   private runActionCore(
@@ -352,6 +393,8 @@ export class StoreSorties {
     approvalUntil?: number,
     agency?: AgencySnapshot,
     agenda?: unknown,
+    /** F-121-T09: the card is approved at once by the sending base's approval, so it is not delivered to the owner. */
+    covered = false,
   ): ActResult {
     if (proposal.tool === 'memory.remember' && Array.isArray(proposal.args.texts)) {
       const texts = proposal.args.texts;
@@ -413,7 +456,7 @@ export class StoreSorties {
         : proposal;
     const p = transaction(this.host.db, () => {
       const proposed = this.host.ledger.propose(sortieId, normalizedProposal, new Date(), approvalUntil);
-      if (proposed.approvalId) this.deliverApproval(proposed.approvalId);
+      if (proposed.approvalId && !covered) this.deliverApproval(proposed.approvalId);
       return proposed;
     });
     const base: ActResult = {
@@ -643,6 +686,10 @@ export class StoreSorties {
 
   events(sortieId: string, after = 0, limit = 50) {
     return this.host.ledger.events(sortieId, after, limit);
+  }
+
+  openEventCursors() {
+    return this.host.ledger.openEventCursors();
   }
 
   sorties(limit = 20, before?: string, q?: string) {

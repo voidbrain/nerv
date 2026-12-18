@@ -1,11 +1,14 @@
 import { execFile, execFileSync } from 'node:child_process';
-import { existsSync, readFileSync } from 'node:fs';
-import { extname, join, resolve } from 'node:path';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { basename, dirname, extname, join, posix, resolve, win32 } from 'node:path';
 
 export interface SlicerProfile {
   name: string;
   machineProfile: string;
   materialProfile: string;
+  /** F-121-T07: the process preset; Bambu Studio's CLI refuses to slice (-17) with the machine preset alone. */
+  processProfile?: string;
 }
 
 export interface SliceEstimate {
@@ -22,6 +25,8 @@ export interface SliceRequest {
   outputPath: string;
   profileName: string;
   rotation?: SliceRotation;
+  /** F-121-T06: every model on one plate, one path per copy; with more than one the slicer orients and arranges them. */
+  plate?: string[];
   slicerBin?: string;
   timeoutMs?: number;
 }
@@ -39,6 +44,28 @@ export type SlicerExecAsyncFn = (bin: string, args: string[], timeoutMs: number)
 
 const ALLOWED_INPUT_EXTENSIONS = new Set(['.stl', '.3mf', '.obj', '.step']);
 const DEFAULT_SLICER_BIN = 'bambu-studio';
+const INSTALLED_SLICER_BIN: Partial<Record<NodeJS.Platform, string>> = {
+  win32: 'C:\\Program Files\\Bambu Studio\\bambu-studio.exe',
+  darwin: '/Applications/BambuStudio.app/Contents/MacOS/BambuStudio',
+};
+
+/**
+ * F-121-T07: the slicer to run: `prints.slicerBin`, else `bambu-studio` when PATH has it, else the platform's
+ * default install (a service's PATH often lacks Bambu Studio's folder).
+ */
+export function resolveSlicerBin(
+  configured: string | undefined,
+  platform: NodeJS.Platform = process.platform,
+  pathEnv: string = process.env.PATH ?? '',
+  exists: (file: string) => boolean = existsSync,
+): string {
+  if (configured?.trim()) return configured.trim();
+  // The tested platform's path rules, whatever machine runs this; Bambu Studio installs bambu-studio.exe on Windows.
+  const paths = platform === 'win32' ? win32 : posix;
+  const file = platform === 'win32' ? `${DEFAULT_SLICER_BIN}.exe` : DEFAULT_SLICER_BIN;
+  const onPath = pathEnv.split(paths.delimiter).some((dir) => dir && exists(paths.join(dir, file)));
+  return onPath ? DEFAULT_SLICER_BIN : (INSTALLED_SLICER_BIN[platform] ?? DEFAULT_SLICER_BIN);
+}
 const DEFAULT_TIMEOUT_MS = 120_000;
 
 /**
@@ -71,19 +98,20 @@ export function readSlicerProfiles(home: string): SlicerProfile[] {
   } catch (error) {
     throw new Error(`${path} is not readable JSON: ${(error as Error).message}`);
   }
+  const text = (entry: Record<string, unknown>, key: string) =>
+    typeof entry[key] === 'string' && Boolean(entry[key].trim());
   const valid =
     Array.isArray(raw) &&
     raw.every(
       (entry) =>
         typeof entry === 'object' &&
         entry !== null &&
-        ['name', 'machineProfile', 'materialProfile'].every(
-          (key) =>
-            typeof (entry as Record<string, unknown>)[key] === 'string' &&
-            (entry as Record<string, string>)[key]!.trim(),
-        ),
+        ['name', 'machineProfile', 'materialProfile'].every((key) => text(entry, key)) &&
+        // F-121-T07: an entry written before processProfile still loads; its slice names what is missing.
+        (!('processProfile' in entry) || text(entry, 'processProfile')),
     );
-  if (!valid) throw new Error(`${path} must be an array of { name, machineProfile, materialProfile } strings.`);
+  if (!valid)
+    throw new Error(`${path} must be an array of { name, machineProfile, materialProfile, processProfile } strings.`);
   return raw as SlicerProfile[];
 }
 
@@ -153,7 +181,11 @@ export function sliceModelWithProfile(
   execFn: SlicerExecFn = defaultExecSlicer,
 ): SliceResult {
   const plan = planSlice(request, allowlist);
-  return finishSlice(plan, request, execFn(plan.bin, plan.args, plan.timeoutMs));
+  try {
+    return finishSlice(plan, request, execFn(plan.bin, plan.args, plan.timeoutMs));
+  } finally {
+    rmSync(plan.workDir, { recursive: true, force: true });
+  }
 }
 
 /** F-121-T04: the same slice, with the slicer run asynchronously (a slicing base keeps answering meanwhile). */
@@ -163,7 +195,11 @@ export async function sliceModelWithProfileAsync(
   execFn: SlicerExecAsyncFn = execSlicerAsync,
 ): Promise<SliceResult> {
   const plan = planSlice(request, allowlist);
-  return finishSlice(plan, request, await execFn(plan.bin, plan.args, plan.timeoutMs));
+  try {
+    return finishSlice(plan, request, await execFn(plan.bin, plan.args, plan.timeoutMs));
+  } finally {
+    rmSync(plan.workDir, { recursive: true, force: true });
+  }
 }
 
 interface SlicePlan {
@@ -171,32 +207,98 @@ interface SlicePlan {
   bin: string;
   args: string[];
   timeoutMs: number;
+  /** F-121-T08: the flattened profile copies, removed after the slice. */
+  workDir: string;
+}
+
+/**
+ * F-121-T08: Bambu Studio's CLI does not resolve a profile's `inherits` chain (a system TPU preset sliced as PLA), so a
+ * profile that inherits is merged with its parents (`<inherits>.json` in the same folder, parent first) and passed as a
+ * copy in `workDir`. A profile that does not inherit, or a file that does not exist here, is passed as it is.
+ */
+function flattenProfile(path: string, workDir: string, kind: string): string {
+  if (!existsSync(path)) return path;
+  const read = (file: string): Record<string, unknown> =>
+    JSON.parse(readFileSync(file, 'utf8')) as Record<string, unknown>;
+  let profile = read(path);
+  if (typeof profile.inherits !== 'string') return path;
+  const seen = new Set([resolve(path)]);
+  while (typeof profile.inherits === 'string') {
+    if (/[/\\]|\.\./.test(profile.inherits))
+      throw new Error(
+        `Slicer profile ${basename(path)} inherits "${profile.inherits}", which is not a profile name in its folder. Nothing was sliced.`,
+      );
+    const parent = join(dirname(path), `${profile.inherits}.json`);
+    if (!existsSync(parent))
+      throw new Error(
+        `Slicer profile ${basename(path)} inherits ${basename(parent)}, which is not in ${dirname(path)}. Nothing was sliced.`,
+      );
+    if (seen.has(resolve(parent)))
+      throw new Error(`Slicer profile ${basename(path)} inherits itself through ${basename(parent)}.`);
+    seen.add(resolve(parent));
+    const { inherits: _child, ...child } = profile;
+    profile = { ...read(parent), ...child };
+  }
+  const { inherits: _done, ...flat } = profile;
+  mkdirSync(join(workDir, kind));
+  const copy = join(workDir, kind, basename(path));
+  writeFileSync(copy, JSON.stringify(flat, null, 2));
+  return copy;
 }
 
 function planSlice(request: SliceRequest, allowlist: readonly SlicerProfile[]): SlicePlan {
   const profile = resolveAllowedSlicerProfile(request.profileName, allowlist);
-  const ext = extname(request.inputPath).toLowerCase();
-  if (!ALLOWED_INPUT_EXTENSIONS.has(ext)) {
-    throw new Error(`Unsupported model extension "${ext || '(none)'}". Expected .stl, .3mf, .obj, or .step.`);
+  const plate = request.plate && request.plate.length > 1 ? request.plate : undefined;
+  for (const input of plate ?? [request.inputPath]) {
+    const ext = extname(input).toLowerCase();
+    if (!ALLOWED_INPUT_EXTENSIONS.has(ext)) {
+      throw new Error(`Unsupported model extension "${ext || '(none)'}". Expected .stl, .3mf, .obj, or .step.`);
+    }
   }
   if (!request.outputPath.trim().endsWith('.gcode.3mf')) {
     throw new Error('Output path must end with .gcode.3mf.');
   }
-  const bin = request.slicerBin?.trim() || DEFAULT_SLICER_BIN;
+  if (!profile.processProfile) {
+    throw new Error(
+      `Slicer profile "${profile.name}" has no processProfile (a process preset such as "0.20mm Standard @BBL A1.json"); add it to its entry in slicer-profiles.json. Nothing was sliced.`,
+    );
+  }
+  const bin = resolveSlicerBin(request.slicerBin);
+  const workDir = mkdtempSync(join(tmpdir(), 'nerv-slice-profiles-'));
+  let flat: string[];
+  try {
+    flat = [
+      flattenProfile(profile.machineProfile, workDir, 'machine'),
+      flattenProfile(profile.processProfile, workDir, 'process'),
+      flattenProfile(profile.materialProfile, workDir, 'filament'),
+    ];
+  } catch (error) {
+    rmSync(workDir, { recursive: true, force: true });
+    throw error;
+  }
   const args = [
     '--slice',
     '0',
     '--load-settings',
-    profile.machineProfile,
+    `${flat[0]};${flat[1]}`,
     '--load-filaments',
-    profile.materialProfile,
+    flat[2]!,
     '--export-3mf',
     request.outputPath,
-    ...(request.rotation && 'rotateX' in request.rotation ? ['--rotate-x', String(request.rotation.rotateX)] : []),
-    ...(request.rotation && 'rotateY' in request.rotation ? ['--rotate-y', String(request.rotation.rotateY)] : []),
-    request.inputPath,
+    // F-121-T06: several models are oriented and arranged on the plate by Bambu Studio itself.
+    ...(plate
+      ? ['--orient', '1', '--arrange', '1', ...plate]
+      : [
+          ...(request.rotation && 'rotateX' in request.rotation
+            ? ['--rotate-x', String(request.rotation.rotateX)]
+            : []),
+          ...(request.rotation && 'rotateY' in request.rotation
+            ? ['--rotate-y', String(request.rotation.rotateY)]
+            : []),
+          request.inputPath,
+        ]),
   ];
-  return { profile, bin, args, timeoutMs: request.timeoutMs ?? DEFAULT_TIMEOUT_MS };
+  return { profile, bin, args, timeoutMs: request.timeoutMs ?? DEFAULT_TIMEOUT_MS, workDir };
 }
 
 function finishSlice(plan: SlicePlan, request: SliceRequest, stdout: string): SliceResult {

@@ -4,9 +4,10 @@
   "parent": "B-427",
   "title": "Name sortie events in the stream's refresh (a trace part or an events cursor), failing test first",
   "goal": "Name sortie events in the stream's refresh (a trace part or an events cursor), failing test first",
-  "status": "planned",
+  "status": "closed",
   "acceptance": [
-    "A test across DashboardFeed and LiveFeed: a new event on an open sortie makes the feed read that sortie's events within one stream tick, with no read of the other pages."
+    "A test across DashboardFeed and LiveFeed: a new event on an open sortie makes the feed read that sortie's events within one stream tick, with no read of the other pages.",
+    "2026-12-16, implemented on branch job b-427-t01 (PR number follows when NERV opens it): the stream names a `trace` part when an open sortie's last event moved (a cursor per open sortie, one cheap query); LiveFeed reads only those sorties' events. Failing test committed first (test/live-feed.test.ts), then the fix; test/dashboard-feed.test.ts covers the server side."
   ],
   "dependsOn": [],
   "resources": [
@@ -24,13 +25,22 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "3 h agent",
-    "basis": "Estimated 2026-12-16 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-16",
-    "agentHours": 3
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-16 at agent speed. Not a measurement. Closed 2026-12-18 (closing sweep #1920): #1857 (train #1865) merged on green CI; test/live-feed.test.ts and test/dashboard-feed.test.ts run in CI; in the live install. No actual: a records sweep cannot tell when the step started.",
+    "reviewed": "2026-12-18",
+    "agentHours": 0
   },
   "category": "code",
-  "prs": [],
+  "prs": [
+    {
+      "pr": 1857,
+      "note": "queue B job PR"
+    },
+    {
+      "pr": 1920,
+      "note": "closing sweep"
+    }
+  ],
   "areas": [
     "old-dashboard-migration"
   ]

@@ -9,10 +9,13 @@
     "Bricks icon buttons with names; Stop asks once to confirm in a bx-dialog; the header's Pause all agents (with Resume all) pauses every queue",
     "Browser test: pause from the Timeline and see Paused; en and it, axe, 390 px",
     "2026-12-14: split from F-164-T92 / F-164-T93 (Owner 2026-12-14 in chat: \"ok split T92 T93\"), part b of F-164-T93",
-    "2026-12-15 (from F-164-T93, queue NU): the buttons read GET /api/queues/controls and act through POST /api/queues/controls {queue or \"all\", action: pause, stop or resume}. With the Resume button, change the Stuck fix texts in src/queue-health.ts (\"then save the queue count to ask for a new start card\", en and it) to name Resume, which already asks for a new start card."
+    "2026-12-15 (from F-164-T93, queue NU): the buttons read GET /api/queues/controls and act through POST /api/queues/controls {queue or \"all\", action: pause, stop or resume}. With the Resume button, change the Stuck fix texts in src/queue-health.ts (\"then save the queue count to ask for a new start card\", en and it) to name Resume, which already asks for a new start card.",
+    "2026-12-16 (queue 1, batch 22): skipped, waits on Bricks. BxCalendar (@voidbrain/bricks as installed) gives a night slot only nightSelect: a CalendarNightSlot has no actions and the calendar no slot for buttons on a night, so Pause, Stop and Resume on the night lane need a Bricks part first (named icon-button actions on a night slot, emitted with the slot and the action). Not worked around locally. The Timeline queue rows and the header's Pause all can ship once that Bricks part is released, in the same step.",
+    "2026-12-18: queue 1 froze this step twice (batches 36 and 37) and both runs were skipped for the same reason: the night-lane buttons wait on Bricks. Recorded as bricks:F-033-T38 (a night slot carries named icon-button actions and emits the chosen action with the slot); this step is frozen until that part is released."
   ],
   "dependsOn": [
-    "F-164-T93"
+    "F-164-T93",
+    "bricks:F-033-T38"
   ],
   "resources": [
     "AGENTS.md"
@@ -43,6 +46,14 @@
     {
       "pr": 1792,
       "note": "API and Resume wording recorded from F-164-T93"
+    },
+    {
+      "pr": 1861,
+      "note": "queue job PR"
+    },
+    {
+      "pr": 1924,
+      "note": "records"
     }
   ],
   "areas": [

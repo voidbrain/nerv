@@ -1,7 +1,7 @@
 // @ts-check
 // F-164-T81 and F-164-T63, in Chrome (run `npm run build` first): the side column's Queues section lists each queue,
 // Parked and Not ranked with their step counts, and a click filters the steps view to one of them through the one
-// Queue filter; Generate queue N fills a new queue from the order as a draft "not yet committed", each choice saying
+// Queue filter; Generate Q-0N fills a new queue from the order as a draft "not yet committed", each choice saying
 // why. Italian and English; axe clean; no sideways scroll at phone width. Neutral invented data. With NERV_SHOTS set
 // to a folder, it saves a screenshot per language, width and colour mode there (for the PR).
 import { test } from 'node:test';
@@ -23,10 +23,10 @@ for (const [language, words] of /** @type {const} */ ([
     'en',
     {
       section: 'Queues',
-      rows: ['Queue 1 1', 'Queue 2 1', 'Parked 1', 'Not ranked 3'],
-      generate: 'Generate queue 3',
+      rows: ['Q-01 1', 'Q-02 1', 'Parked 1', 'Not ranked 3'],
+      generate: 'Generate Q-03',
       taken: 'different repository',
-      skipped: "same repository as queue 1's alpha:F-001-T01",
+      skipped: "same repository as Q-01's alpha:F-001-T01",
       draft: 'not yet committed',
     },
   ],
@@ -34,10 +34,10 @@ for (const [language, words] of /** @type {const} */ ([
     'it',
     {
       section: 'Code',
-      rows: ['Coda 1 1', 'Coda 2 1', 'Parcheggiati 1', 'Non in ordine 3'],
-      generate: 'Genera la coda 3',
+      rows: ['Q-01 1', 'Q-02 1', 'Parcheggiati 1', 'Non in ordine 3'],
+      generate: 'Genera Q-03',
       taken: 'altro repository',
-      skipped: 'stesso repository della coda 1 (alpha:F-001-T01)',
+      skipped: 'stesso repository di Q-01 (alpha:F-001-T01)',
       draft: 'non ancora confermata',
     },
   ],
@@ -148,7 +148,7 @@ for (const [language, words] of /** @type {const} */ ([
         await evaluate(`${rows}[3].click()`);
         await until(`${cards}.split(' ').length === 6`, 10000);
 
-        // Generate queue 3: a draft, not yet committed, each choice in words.
+        // Generate Q-03: a draft, not yet committed, each choice in words.
         const gen = `document.querySelector('[data-testid="wg-queue-generate"]')`;
         assert.equal(await evaluate(`${gen}.textContent.trim()`), words.generate);
         await evaluate(`${gen}.querySelector("button").click()`);

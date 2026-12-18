@@ -132,7 +132,11 @@ that fails blocks the command.
    that every object the job's `HEAD` needs is there, and moves the branch to it (`adoptJobCommits`). The folder may
    hold only loose objects as regular files: a FIFO (which would block git), a link, a pack or an `info/alternates`
    the job put there by renaming folders refuses the run's commits, and so does a `HEAD` that names a branch; the
-   import runs as child processes with a ten-minute limit, never blocking NERV. Claude Code by
+   import runs as child processes with a ten-minute limit, never blocking NERV. A refusal puts the job's `HEAD` and
+   index back at its start commit and drops its `HEAD` log, so the work stays as uncommitted files and no worktree
+   `HEAD` names an object the repository lacks, which failed every `git fetch` in it on 2026-12-18 (B-452); the job's
+   git runs with `maintenance.auto=false` and `gc.auto=0`, so it does not pack its own objects (`gc.auto=0` alone
+   still let a commit's automatic maintenance repack on git 2.54). Claude Code by
    itself lets a linked worktree write the whole common Git folder (checked 2026-12-14), so NERV denies every entry
    of each folder on the way (the shared `objects/`, `refs/`, `logs/`, `packed-refs` and `reftable/` among them), as
    it stands when the job starts, and the names git follows even before they exist (`commondir`, `config`,
@@ -264,6 +268,20 @@ default model) and the fixed prompt every agent is told. Approving it starts tho
 as above, through the nervous process (`queue.startStep`, re-checked before every step). A lower count lets the running
 step finish and starts nothing more; after a restart a job whose runner is gone stays uncertain until `nerv eva
 reconcile`, and the batch asks for a new card. Design: [F-185-T04](../design/F-185-T04.md).
+
+F-185-T34 (owner 2026-12-17, "queue request, not per job"): the queue's first card is one Blue `queue.allow` card,
+"Queue A runs on claude until you stop it" (or until the + Queue run's end time, or for its number of steps), approved
+only by a tap in Telegram, like a lane (F-223-T09). Once approved, each next batch of that queue starts with no card: its
+`queue.start_batch` action is still proposed through the gate, then approved by the grant (`approvals.source`
+`grant:<id>`) in the same transaction, so it is never pending, makes no inbox entry and reaches no Telegram card; the
+Ledger keeps it, and its executor re-checks the batch as for the owner's card. Each of the queue's jobs' `coding.push_pr`
+is approved the same way, in one write transaction with its check, when the job is a queue job of a batch started under
+that grant, of a queue within the count, on the grant's runner and model, pushing its own `coding/<job>` branch from its
+own `<repo>.worktrees/job-<job>` worktree; a covered push a stop left unexecuted runs on the next start if its grant
+still holds, else its grant is revoked and the owner is told. Pause, Stop, the grant's end time or step count, a changed
+runner or model, or a queue above the count ends it and interrupts the batch it started; Resume asks for a new queue
+card. A grant holds across a service restart, and the card says so. A job outside a queue and any push that does not
+match keep the owner's card. Nothing merges: the lander does, after CI and review.
 
 ## Stage 2: the job view
 

@@ -1,0 +1,52 @@
+{
+  "version": 1,
+  "id": "B-369-T02",
+  "parent": "B-369",
+  "title": "Workshop browser groups run past half their budget again: rebalance so each stays under 120 s on CI",
+  "goal": "Workshop browser groups run past half their budget again: rebalance so each stays under 120 s on CI",
+  "status": "implemented",
+  "acceptance": [
+    "2026-12-17 night: groups A (157 s, after #1878 moved queue-lanes there), B (150.2 s), C (151 s), E (154 s) and H (166 s) failed 'exceeded 50% of time budget' on #1873, #1878 and #1879; each passed on rerun. From the last 20 CI runs' group times, move or split suites so every browser-workshop group runs under 120 s on CI (headroom), evals/suite.json updated, the browser-suite-coverage test passes; the budget itself is not raised",
+    "2026-12-18 (closing sweep #1920), kept implemented: #1882 and #1883 merged on green CI; left: CI group times after #1883 show every browser-workshop group under 120 s over the next runs (projected ~112 s; not yet measured on CI)."
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI",
+    "2026-12-17: from #1879's CI evidence every browser-workshop group ran 133-158 s (tests 110-139 s, ~20 s start-up); about 967 s of tests over 8 groups cannot fit under 120 s, so three groups were added (I in browser-extended-1, J and K in browser-extended-2): 27 files moved largest-first from groups over 85 s of tests; each group now has at most ~94 s of tests (~112 s on CI). Budget unchanged; both jobs stay near 14 min, under their 20 min limit; the required check names are unchanged. Pinned counts in test/gauntlet.test.mjs and test/evaluation-runner.test.mjs rise by 3 (deliberate); docs/test-capability-index.md regenerated."
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "1.5 h agent",
+    "basis": "Estimated 2026-12-17 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-17",
+    "agentHours": 1.5
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 1882,
+      "note": "recorded"
+    },
+    {
+      "pr": 1883,
+      "note": "three more browser groups"
+    },
+    {
+      "pr": 1920,
+      "note": "closing sweep"
+    }
+  ],
+  "areas": [
+    "ci-and-tests"
+  ]
+}

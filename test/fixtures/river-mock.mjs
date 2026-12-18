@@ -13,10 +13,12 @@ import { readWorkGraphAnswer } from '../../src/live-index.ts';
 
 /**
  * Serves the built Workshop on the fixture; `open` logs a page in and shows the River.
- * @param {{ language: 'en' | 'it', clock: string, past?: (now: number) => object[] }} o `past` (F-181-T31): the store's
- *   past batches, from the page's time.
+ * @param {{ language: 'en' | 'it', clock: string, past?: (now: number) => object[], setup?: (store: Store) => void, prs?: object[], implemented?: number[] }} o
+ *   `past` (F-181-T31): the store's past batches, from the page's time; `setup` (B-435-T02): more queue state, after
+ *   the fixture's own; `prs` (F-238-T02): the Landing zone's PRs, as src/step-landing.ts reads them; `implemented`
+ *   (F-238-T02): the steps (by number) whose PR is open, so their batch is drawn Finished on its lane.
  */
-export async function riverMock({ language, clock, past }) {
+export async function riverMock({ language, clock, past, setup, prs = [], implemented = [] }) {
   const root = mkdtempSync(join(tmpdir(), 'nerv-river-mock-web-'));
   const home = mkdtempSync(join(tmpdir(), 'nerv-river-mock-home-'));
   cpSync(resolve('dist/web/browser'), root, { recursive: true });
@@ -45,7 +47,7 @@ export async function riverMock({ language, clock, past }) {
       ? node(i + 1, { claim })
       : i === 5
         ? node(i + 1, { title: 'Invented owner check', ownerKind: 'check', ownerHours: 0.5, agentHours: 0 })
-        : node(i + 1),
+        : node(i + 1, implemented.includes(i + 1) ? { status: 'implemented' } : {}),
   );
   const { snapshot, unknown, ...graph } = readWorkGraphAnswer({
     version: 1,
@@ -78,6 +80,7 @@ export async function riverMock({ language, clock, past }) {
   store.queues().setNight(8, { runner: 'claude', from: '23:00', to: '00:00' });
   store.queues().addDraft(8, `alpha:${id(60)}`);
   store.queues().addDraft(8, `alpha:${id(61)}`);
+  setup?.(store);
   const at = (/** @type {number} */ min) => new Date(Date.now() - min * 60_000).toISOString();
   Object.assign(store, {
     ...(past ? { queuePast: () => past(Date.now()) } : {}),
@@ -90,6 +93,7 @@ export async function riverMock({ language, clock, past }) {
     liveIndexGraph: () => ({ state: 'ready', screen: 'http://127.0.0.1/', snapshot, unknown, graph }),
     landingZone: async () => ({
       state: 'ready',
+      prs,
       trains: [
         {
           repo: 'alpha',
@@ -150,6 +154,10 @@ export async function riverMock({ language, clock, past }) {
         .queues()
         .controls()
         .map(({ queue, control }) => ({ queue, control }));
+    },
+    /** F-185-T33: the saved forecast settings. */
+    settings() {
+      return store.forecastSettings().get();
     },
     close() {
       server.close();

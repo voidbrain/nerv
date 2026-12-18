@@ -121,9 +121,18 @@ const STEP_ID = /^(?:[a-z][a-z0-9-]*:)?[BF]-\d{3}-T\d{2}$/;
 /** At most this many queues run in parallel (the forecast settings' range). */
 export const MAX_QUEUES = 8;
 
-/** F-181-T33 (the river v2 mock): a queue's letter, "A" for queue 1 up to "H" for the eighth. */
-export function queueLetter(queue: number): string {
-  return String.fromCharCode(64 + queue);
+/** B-448: the one name a person reads for a queue: "Q-01" for queue 1 up to "Q-08". CLI arguments and API fields keep the number. */
+export function queueName(queue: number): string {
+  return `Q-${String(queue).padStart(2, '0')}`;
+}
+
+/** B-448: a queue named on the command line: `1`, `Q-01` or `q-1` (case-insensitive); anything else is refused. */
+export function parseQueueArg(text: string | undefined): number {
+  const m = /^(?:q-)?(\d{1,2})$/i.exec(text ?? '');
+  const n = m ? Number(m[1]) : 0;
+  if (n < 1 || n > MAX_QUEUES)
+    throw new Error(`"${text ?? ''}" is not a queue: use 1 to ${MAX_QUEUES}, or Q-01 to ${queueName(MAX_QUEUES)}.`);
+  return n;
 }
 
 /**
@@ -248,6 +257,12 @@ export function forecastQueues(queues: number, controls: readonly QueueControlSt
   return queues - controls.filter((c) => c.control === 'stopped' && c.queue <= queues).length;
 }
 
+/** B-434-T02: the numbers of the queues that run (1..queues without the stopped ones): queue 1 stopped of 3 is [2, 3]. */
+export function runningQueues(queues: number, controls: readonly QueueControlState[]): number[] {
+  const stopped = new Set(controls.filter((c) => c.control === 'stopped').map((c) => c.queue));
+  return Array.from({ length: queues }, (_, i) => i + 1).filter((q) => !stopped.has(q));
+}
+
 /** F-185-T24: the run a queue was added with (running now or set for later), null for a queue with none. */
 function queueRun(settings: RunSettings, queue: number, now: number): QueueRun | null {
   return (
@@ -265,8 +280,8 @@ export interface QueueControls {
   /** Its stored control (F-164-T93): paused or stopped offers Resume; null offers Pause. */
   control: QueueControlState['control'] | null;
   /**
-   * The last queue still running while another runs: stopping lowers the forecast's queue count, so the stopped queues
-   * stay the last ones and no batch is drawn on another queue's lane.
+   * The last queue still running (by number) while another runs (F-185-T24); the river drops the stopped queues by
+   * number (B-434), so a queue stopped from the API before it keeps its lane apart.
    */
   stop: boolean;
 }
@@ -282,20 +297,43 @@ export function queueControls(
   const later = queue > queues;
   const control = controls.find((c) => c.queue === queue)?.control ?? null;
   const left = forecastQueues(queues, controls);
+  // B-434: the last queue not stopped, by number (an earlier queue may be the stopped one).
+  const stoppedQueues = new Set(controls.filter((c) => c.control === 'stopped').map((c) => c.queue));
+  let last = queues;
+  while (last > 0 && stoppedQueues.has(last)) last--;
   return {
     later,
     models: run ? runnerModels(run.runner) : [],
     control,
-    stop: !later && control !== 'stopped' && queue === left && left > 1,
+    stop: !later && control !== 'stopped' && queue === last && left > 1,
   };
 }
 
 /** F-185-T24: a queue's model changed from its ⋯ menu; a model its runner does not offer is refused with the list. */
 export function changeQueueModel<S extends RunSettings>(settings: S, queue: number, model: string, now: number): S {
   const run = queueRun(settings, queue, now);
-  if (!run) throw new Error(`queue ${queue} has no runner of its own: its runner is config queueRunner.`);
+  if (!run) throw new Error(`${queueName(queue)} has no runner of its own: its runner is config queueRunner.`);
   modelChoice(run.runner, [], model);
   return { ...settings, runs: (settings.runs ?? []).map((r) => (r === run ? { ...r, model } : r)) };
+}
+
+/**
+ * F-185-T33: a queue's runner changed from its ⋯ menu, with a model that runner offers (refused with the list). The
+ * queue keeps its start and length; a step already running finishes on the old runner, the next start uses the new one.
+ */
+export function changeQueueAgent<S extends RunSettings>(
+  settings: S,
+  queue: number,
+  runner: Runner,
+  model: string,
+  now: number,
+): S {
+  const run = queueRun(settings, queue, now);
+  if (!run) throw new Error(`queue ${queue} has no runner of its own: its runner is config queueRunner.`);
+  if (!RUNNERS.includes(runner))
+    throw new QueueRunError('runner', `runner is one of ${RUNNERS.join(', ')}.`, { list: RUNNERS.join(', ') });
+  modelChoice(runner, [], model);
+  return { ...settings, runs: (settings.runs ?? []).map((r) => (r === run ? { ...r, runner, model } : r)) };
 }
 
 /** F-181-T17: one queue of a Run block row, with the run + Queue added for it, if any. */
@@ -354,24 +392,26 @@ export interface RunRowWords {
 
 /**
  * F-181-T38 (the approved mock's Run panel): a Run row in one line: "Run 2 agents", or a later run with its time and
- * queue, "Start 1 agent at tomorrow 01:00 · Queue C".
+ * queue, "Start 1 agent at tomorrow 01:00 · Q-03".
  */
 export function runRowSummary(row: RunRow, w: RunRowWords, when: (at: number) => string): string {
   if (row.start === 'now') return row.agents.length === 1 ? w.nowOne : w.now.replace('{n}', String(row.agents.length));
-  const queues = row.agents.map((a) => w.queue.replace('{n}', queueLetter(a.queue))).join(', ');
+  const queues = row.agents.map((a) => w.queue.replace('{n}', queueName(a.queue))).join(', ');
   return `${w.later.replace('{when}', when(row.start))} · ${queues}`;
 }
 
 /**
  * F-181-T32 (owner 2026-12-13): the Run summary that stays over a batch panel: the queues in parallel, then each
- * later run, in one line ("Run · 2 queues in parallel · Start 1 agent at tomorrow 01:00 · Queue C").
+ * later run, in one line ("Run · 2 queues in parallel · Start 1 agent at tomorrow 01:00 · Q-03"). B-435-T02: a
+ * stopped queue (by number) is not counted.
  */
 export function runLine(
   rows: readonly RunRow[],
   w: RunRowWords & { title: string; queues: string; queuesOne: string },
   when: (at: number) => string,
+  stopped: ReadonlySet<number> = new Set(),
 ): string {
-  const n = rows[0]?.agents.length ?? 0;
+  const n = rows[0]?.agents.filter((a) => !stopped.has(a.queue)).length ?? 0;
   return [
     w.title,
     n === 1 ? w.queuesOne : w.queues.replace('{n}', String(n)),

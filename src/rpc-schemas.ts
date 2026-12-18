@@ -62,6 +62,17 @@ const workerLease = {
     fence: { type: 'integer', minimum: 1, maximum: Number.MAX_SAFE_INTEGER },
   },
 };
+/** F-121-T09: the owner's approval of a kaji.run, sent with its action (src/peer-approval.ts). */
+const peerApproval = {
+  type: 'object',
+  required: ['token', 'hash', 'expires'],
+  properties: {
+    token: { type: 'string', pattern: '^[a-f0-9]{32}$' },
+    hash: { type: 'string', pattern: '^[a-f0-9]{64}$' },
+    expires: { type: 'integer', minimum: 0, maximum: Number.MAX_SAFE_INTEGER },
+  },
+  additionalProperties: false,
+};
 const workerItem = {
   type: 'object',
   required: ['id', 'request', 'tool', 'args'],
@@ -73,6 +84,7 @@ const workerItem = {
     tool: { type: 'string', pattern: OFFER_NAME.source },
     args: { type: 'object', maxProperties: 50 },
     pilot: { type: 'string', pattern: '^[a-z0-9-]{1,40}$' },
+    approval: peerApproval,
   },
   additionalProperties: false,
 };
@@ -151,6 +163,17 @@ export const methodSchemas = {
     },
     additionalProperties: false,
   },
+  // F-185-T34: a batch started under the queue's grant; the card is checked again by parseStartBatchCard.
+  'queue.coverBatch': {
+    type: 'object',
+    required: ['grant', 'request', 'card'],
+    properties: {
+      grant: { type: 'string', pattern: '^[a-zA-Z0-9-]{1,80}$' },
+      request: { type: 'string', maxLength: 4000 },
+      card: { type: 'object' },
+    },
+    additionalProperties: false,
+  },
   'queue.stopJob': {
     type: 'object',
     required: ['queue'],
@@ -222,6 +245,7 @@ export const methodSchemas = {
     additionalProperties: false,
   },
   'dashboard.revision': empty,
+  'events.cursors': empty,
   'instrumentality.claim': {
     type: 'object',
     required: ['slot', 'now'],
@@ -1100,6 +1124,7 @@ export const methodSchemas = {
     required: ['sortieId', 'tool', 'args', 'stage'],
     properties: {
       worker: workerLease,
+      peerApproval,
       sortieId: { type: 'string', minLength: 1, maxLength: 100 },
       tool: { type: 'string', minLength: 1, maxLength: 100 },
       args: { type: 'object', maxProperties: 50 },

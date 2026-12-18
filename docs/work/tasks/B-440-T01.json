@@ -1,0 +1,47 @@
+{
+  "version": 1,
+  "id": "B-440-T01",
+  "parent": "B-440",
+  "title": "The disk filled during the day: no worktree sweep ran after the night's batches, and nothing stopped the queues before the disk was full",
+  "goal": "The disk filled during the day: no worktree sweep ran after the night's batches, and nothing stopped the queues before the disk was full",
+  "status": "implemented",
+  "acceptance": [
+    "NERV runs the worktree sweep (--apply) for every coding repo after each batch ends and once a night, and pauses starting new jobs with one inbox notice when free space drops under 20 GB, resuming when it is back; failing test first across the supervisor and the sweep call.",
+    "2026-12-18 (queue 2, batch 21): implemented on the job branch, test first (4524509cc), then the code (34af6a62f): src/disk-guard.ts, the supervisor's batch-end, 03:00 nightly and under-20-GB guard (test/queue-disk-sweep.test.ts). Repositories without tools/worktree-sweep.mjs (Bricks) are skipped until their harness reconcile (bricks#452) lands. Not pushed: NERV pushes the branch and opens the PR.",
+    "2026-12-18 review of #1932: the low-disk notice is held during NERV's quiet hours, as the stuck card, and said once at the first pass after them if the disk is still low; the pause and the sweep still happen at once (failing test first, test/queue-disk-sweep.test.ts)."
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "2 h agent",
+    "basis": "Estimated 2026-12-17 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-17",
+    "agentHours": 2
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 1894,
+      "note": "record"
+    },
+    {
+      "pr": 1932
+    }
+  ],
+  "areas": [
+    "updates-and-reliability"
+  ]
+}

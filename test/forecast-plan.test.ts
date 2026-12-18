@@ -60,6 +60,7 @@ const claude = (usedPercent: number, resetsAt: number): UsageProvider => ({
   provider: 'claude',
   observedAt: new Date(now).toISOString(),
   ageMinutes: 0,
+  stale: false,
   windows: [
     {
       bucket: 'week',
@@ -69,6 +70,7 @@ const claude = (usedPercent: number, resetsAt: number): UsageProvider => ({
       expectedPercent: null,
       tone: 'ok',
       resetsAt: new Date(resetsAt).toISOString(),
+      stale: false,
     },
   ],
 });
@@ -122,4 +124,28 @@ test('F-185-T24: a stopped queue lowers the forecast queue count, a paused one d
   assert.equal(plan([]), 3);
   assert.equal(plan([{ queue: 3, control: 'stopped' }]), 2);
   assert.equal(plan([{ queue: 3, control: 'paused' }]), 3);
+});
+
+// B-434-T02 (review of #1862): queue 1 stopped of 3 leaves queues 2 and 3 running; the forecast labels its items and
+// books their provider allowances by those numbers, not 1 and 2.
+test('B-434-T02: with queue 1 stopped of 3 the forecast runs on queues 2 and 3', () => {
+  const saved = { ...sources.saved, queues: 3 };
+  const { speed, settings } = forecastPlan(
+    nodes,
+    { ...sources, saved, controls: [{ queue: 1, control: 'stopped' }] },
+    now,
+  );
+  assert.equal(settings.queues, 2);
+  assert.deepEqual(settings.queueNumbers, [2, 3]);
+  assert.deepEqual(settings.allowance?.queues, { 1: 'claude', 2: 'claude', 3: 'claude' });
+  const queues = new Set(forecast(nodes, { ...settings, allowance: undefined }, speed, now).items.map((i) => i.queue));
+  assert.deepEqual([...queues].sort(), [2, 3]);
+  // The allowance is booked under the running queue's own number: queue 2 on a local model is not capped.
+  const local = withAllowance(settings, [{ provider: 'claude', hours: 10, used: 0.8, resetsAt: now + 2 * DAY }], now, {
+    2: 'opencode-local',
+    3: 'opencode-local',
+  });
+  assert.deepEqual(local.allowance?.queues, { 1: 'claude', 2: null, 3: null });
+  const free = forecast(nodes, { ...local, allowance: undefined }, speed, now);
+  assert.equal(forecast(nodes, local, speed, now).last, free.last);
 });

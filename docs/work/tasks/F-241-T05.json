@@ -1,0 +1,45 @@
+{
+  "version": 1,
+  "id": "F-241-T05",
+  "parent": "F-241",
+  "title": "An APPROVE stays valid when the only later commits are merges from main",
+  "goal": "An APPROVE stays valid when the only later commits are merges from main",
+  "status": "planned",
+  "acceptance": [
+    "Owner decision F-241-T04: the review state of a PR counts an APPROVE on an earlier head as current when every later commit is a merge of main with no other change; any other commit makes it outdated; tests for both cases"
+  ],
+  "dependsOn": [
+    "F-241-T02",
+    "F-241-T03"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "3 h agent",
+    "basis": "Estimated 2026-12-18 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-18",
+    "agentHours": 3
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 1968,
+      "note": "owner answer recorded"
+    }
+  ],
+  "areas": [
+    "coding-agents"
+  ]
+}

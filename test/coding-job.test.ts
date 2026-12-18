@@ -7,6 +7,7 @@ import {
   mkdirSync,
   mkdtempSync,
   readFileSync,
+  readdirSync,
   rmSync,
   statSync,
   symlinkSync,
@@ -92,6 +93,29 @@ describe('F-084-T02 run coding change in a fresh worktree', () => {
     assert.equal(result.status, 'cancelled');
     assert.equal(existsSync(result.worktreePath), true);
     assert.equal(existsSync(join(result.worktreePath, 'wip.txt')), true);
+  });
+
+  it('B-436-T02: a Stop while the worktree is made starts no agent and keeps the worktree', async () => {
+    const repoPath = makeRepo();
+    const allowlist: AllowedCodingRepo[] = [{ id: 'sample', localPath: repoPath, defaultBranch: 'main' }];
+    const abort = new AbortController();
+    let ran = false;
+
+    const job = runCodingJobInWorktree(
+      { repoId: 'sample', jobId: 'j2b', prompt: 'Long task' },
+      allowlist,
+      async () => {
+        ran = true;
+        return { testPassed: true, testSummary: 'ran', tokens: 0, costUsd: 0 };
+      },
+      { signal: abort.signal },
+    );
+    abort.abort();
+    const result = await job;
+
+    assert.equal(ran, false, 'no agent started');
+    assert.equal(result.status, 'cancelled');
+    assert.equal(existsSync(result.worktreePath), true);
   });
 
   it('rejects repositories outside the allowlist', async () => {
@@ -542,6 +566,41 @@ describe('B-196 gh is found from a service PATH without Homebrew, and a missing 
       (e: Error) => /GitHub CLI/.test(e.message) && !/ENOENT/.test(e.message),
     );
   });
+
+  // B-436-T02 review: a push or a PR open that never ends holds the nervous loop; each has a time limit.
+  it(
+    'a git push that hangs ends at its time limit with a clear error',
+    { skip: process.platform === 'win32' },
+    async () => {
+      const { job, bin, tools } = await setup('b436push');
+      const realGit = execFileSync('sh', ['-c', 'command -v git'], { encoding: 'utf8' }).trim();
+      rmSync(join(bin, 'git'));
+      writeFileSync(join(bin, 'git'), `#!/bin/sh\n[ "$1" = push ] && exec /bin/sleep 30\nexec '${realGit}' "$@"\n`);
+      chmodSync(join(bin, 'git'), 0o755);
+      const t0 = Date.now();
+      assert.throws(
+        () => withPath(bin, () => pushBranchAndOpenPr(request(job), (o) => defaultPrOpener(o, [tools]), 500)),
+        /git push did not finish within 0\.5 s/,
+      );
+      assert.ok(Date.now() - t0 < 10_000, 'the push stopped at its limit');
+    },
+  );
+
+  it(
+    'a gh pr create that hangs ends at its time limit with a clear error',
+    { skip: process.platform === 'win32' },
+    async () => {
+      const { job, bin, tools } = await setup('b436gh');
+      writeFileSync(join(tools, 'gh'), '#!/bin/sh\nexec /bin/sleep 30\n');
+      chmodSync(join(tools, 'gh'), 0o755);
+      const t0 = Date.now();
+      assert.throws(
+        () => withPath(bin, () => pushBranchAndOpenPr(request(job), (o) => defaultPrOpener(o, [tools], 500))),
+        /gh pr create did not finish within 0\.5 s/,
+      );
+      assert.ok(Date.now() - t0 < 10_000, 'gh stopped at its limit');
+    },
+  );
 });
 
 // B-312-T01: three reorder branches stayed on the coordinator with no PR: the job pushed, the opener failed, and only
@@ -1114,6 +1173,66 @@ describe("B-392 design review: NERV refuses a job's object folder or HEAD it can
     assert.match(result.testResult.summary, /agent broke/);
     assert.match(result.testResult.summary, /object folder/);
   });
+});
+
+describe('B-452: a refused job leaves no worktree HEAD at an object the repository lacks', () => {
+  it('a job whose object folder holds a pack ends failed, its work uncommitted, and git fetch in the repository works', async () => {
+    const { repoPath } = makeRepoWithBareRemote();
+    const git = (...args: string[]) => execFileSync('git', ['-C', repoPath, ...args], { encoding: 'utf8' }).trim();
+    const start = git('rev-parse', 'main');
+    let worktree = '';
+    const result = await runCodingJobInWorktree(
+      { repoId: 'sample', jobId: 'b452', prompt: 'Change' },
+      [{ id: 'sample', localPath: repoPath, defaultBranch: 'main' }],
+      async (worktreePath) => {
+        worktree = worktreePath;
+        const env = { ...process.env, ...jobGitEnv(worktreePath) };
+        writeFileSync(join(worktreePath, 'index.ts'), 'export const value = 2;\n');
+        execFileSync('git', ['add', 'index.ts'], { cwd: worktreePath, env });
+        execFileSync('git', ['commit', '-q', '-m', 'Change'], { cwd: worktreePath, env });
+        // As auto-gc did on 2026-12-18: the job's own objects go into a pack in its object folder.
+        execFileSync('git', ['repack', '-q', '-d', '-l', '-n'], { cwd: worktreePath, env });
+        return { testPassed: true, testSummary: 'ok', tokens: 0, costUsd: 0 };
+      },
+    );
+    assert.equal(result.status, 'failed', result.testResult.summary);
+    assert.match(result.testResult.summary, /holds "pack" with files in it/);
+    assert.match(result.testResult.summary, /HEAD back at its start commit/);
+    git('fetch', '-q', 'origin');
+    git('fsck', '--no-dangling');
+    assert.equal(git('log', '-1', '--format=%s', 'coding/b452'), 'init', 'the branch did not move');
+    assert.equal(
+      execFileSync('git', ['rev-parse', 'HEAD'], { cwd: worktree, encoding: 'utf8' }).trim(),
+      start,
+      "the job's HEAD is back at its start commit",
+    );
+    assert.equal(readFileSync(join(worktree, 'index.ts'), 'utf8'), 'export const value = 2;\n', 'the work stays');
+    assert.match(execFileSync('git', ['status', '--short'], { cwd: worktree, encoding: 'utf8' }), /M index\.ts/);
+  });
+
+  it(
+    "a job's commit past git's automatic-maintenance threshold writes no pack in its object folder",
+    { timeout: 120_000 },
+    () => {
+      const repoPath = makeRepo();
+      const worktreePath = join(repoPath, '..', 'sample-repo.worktrees', 'job-b452g');
+      execFileSync('git', ['-C', repoPath, 'worktree', 'add', '-q', '-b', 'coding/b452g', worktreePath], {
+        stdio: 'pipe',
+      });
+      const own = jobGitEnv(worktreePath).GIT_OBJECT_DIRECTORY!;
+      mkdirSync(own, { recursive: true });
+      const env = { ...process.env, ...jobGitEnv(worktreePath) };
+      // Past gc.auto's default 6700 loose objects: on git 2.54 the commit's `git maintenance run --auto` repacked them.
+      mkdirSync(join(worktreePath, 'many'));
+      for (let i = 0; i < 7000; i++) writeFileSync(join(worktreePath, 'many', `${i}.txt`), `${i}\n`);
+      execFileSync('git', ['add', 'many'], { cwd: worktreePath, env });
+      // The commit's own maintenance runs in the foreground here, so the check waits for it.
+      const foreground = { ...env, GIT_CONFIG_PARAMETERS: "'maintenance.autodetach'='false'" };
+      execFileSync('git', ['commit', '-q', '-m', 'Many'], { cwd: worktreePath, env: foreground, stdio: 'pipe' });
+      const packs = existsSync(join(own, 'pack')) ? readdirSync(join(own, 'pack')) : [];
+      assert.deepEqual(packs, [], "no pack in the job's object folder");
+    },
+  );
 });
 
 // The joins of #1661 (B-376, B-392) with main's B-389 and B-312: each across both sides, in a real repository.

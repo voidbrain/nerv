@@ -359,3 +359,17 @@ test('F-026: a long clarification closes the watch with bounded actionable copy 
     await t.close();
   }
 });
+
+test('B-446-T01: the runtime reads the watch quiet hours for Telegram coding-job notices', async () => {
+  const t = await setup([], { triggers: [trigger], quietHours: { from: '23:00', until: '08:00' } });
+  try {
+    assert.equal(t.runtime.quietHours(new Date('2026-12-17T23:21:00Z')), true);
+    assert.equal(t.runtime.quietHours(new Date('2026-12-18T07:59:00Z')), true);
+    assert.equal(t.runtime.quietHours(new Date('2026-12-18T08:05:00Z')), false);
+    delete t.config.watch!.quietHours;
+    t.save();
+    assert.equal(t.runtime.quietHours(new Date('2026-12-17T23:21:00Z')), false);
+  } finally {
+    await t.close();
+  }
+});

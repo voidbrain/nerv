@@ -65,7 +65,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
       const chip = q('[data-testid="li-project-chip"]');
       const chipButton = `${chip}?.querySelector('.bx-fc-chip button')`;
       const chipText = `${chipButton}?.textContent.trim()`;
-      const beta = `${chip}?.querySelector('bx-toggle[title="Beta"] button')`;
+      const beta = `${chip}?.querySelector('bx-button[title="Beta"] button')`;
       const toggleBeta = async (evaluate, until, to) => {
         await evaluate(`${chipButton}.click()`);
         await until(`${chipButton}.getAttribute('aria-expanded') === 'true'`, 5000);

@@ -1,0 +1,45 @@
+{
+  "version": 1,
+  "id": "F-239-T02",
+  "parent": "F-239",
+  "title": "Supervisor allows up to N jobs per repository and refuses a second from the same record or area or with overlapping files, with a named wait cause",
+  "goal": "Supervisor allows up to N jobs per repository and refuses a second from the same record or area or with overlapping files, with a named wait cause",
+  "status": "planned",
+  "acceptance": [
+    "A failing test first (test across the queue supervisor and the lane starter): with limit 3 and three queues on NERV steps three jobs run; a fourth waits as repo-limit; a step whose record or area matches a running job in the repository waits with a named cause (same-record or same-area); a step whose forecast files (from the PRs of the step and its record) overlap a running job's files waits (files-forecast); a step forecast to touch files already changed in a running job's worktree diff waits (files-live); add-only files named in the design note (such as web/src/i18n.ts) never block; a limit of 1 keeps today's behaviour; the supervisor locks() and the repo-held cause are replaced, not duplicated; B-441's health state says the new causes."
+  ],
+  "dependsOn": [
+    "F-239-T05",
+    "F-239-T03"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "4 h agent",
+    "basis": "Estimated 2026-12-18 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-18",
+    "agentHours": 4
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 1929,
+      "note": "recorded"
+    }
+  ],
+  "areas": [
+    "coding-agents"
+  ]
+}

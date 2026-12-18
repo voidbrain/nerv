@@ -1109,3 +1109,75 @@ Merge train #1844: #1834, #1837, #1831, #1830, #1800, merged together from main 
 ## 2026-12-16 — merge train #1849
 
 Merge train #1849: #1845, #1847, merged together from main and tested by one CI run; each PR keeps its own merge commit and its own record names.
+
+## 2026-12-16 — merge train #1865
+
+Merge train #1865: #1857, #1856, merged together from main and tested by one CI run; each PR keeps its own merge commit and its own record names.
+
+## 2026-12-16 — merge train #1866
+
+Merge train #1866: #1861, #1863, merged together from main and tested by one CI run; each PR keeps its own merge commit and its own record names.
+
+## 2026-12-17 — merge train #1895
+
+Merge train #1895: #1892, #1891, merged together from main and tested by one CI run; each PR keeps its own merge commit and its own record names.
+
+## 2026-12-17 — merge train #1896
+
+Merge train #1896: #1893, #1894, merged together from main and tested by one CI run; each PR keeps its own merge commit and its own record names.
+
+## 2026-12-18 — main `84d0c79`
+
+73 PRs #1730–#1916 merged on green CI (ci:status read for each); the unnamed ones are merge trains, named by their entries. Closed B-376, B-425, B-427, B-428, B-429, B-431, B-433, F-196, F-217; 41 steps closed; B-444-T03 opened.
+
+Closing sweep 2026-12-18 (branch sweep/2026-12-18, records-only PR #1920). Each closed step names its merged PRs (train members read through their trains), the tests CI runs for its acceptance, and that its merge is in the live install (~/.nerv-app at 9039ac9, #1904; #1916 is not yet). Live evidence used: queue 1's claude job b-434-t01 started and its commits reached #1862 after #1851 and #1852 (B-431-T01, B-433-T01); queue 2's claude-sdk jobs opened #1855, #1869, #1886 (F-213-T04, F-185-T20); job PRs name their runner and queue (F-173-T04). B-403-T02's check is superseded by B-369-T02 (B-403 was archived 2026-12-16). Marked implemented, open: F-121-T07 (#1909) and B-443-T01 (#1915), the first LAN print and a chat print from the owner; F-185-T34 (#1888), the live queue approval; B-444-T01 and B-444-T02 (#1910), the next full Windows runs. Kept implemented with what is left in each step: live update B-364-T03; CI evidence B-369-T02; open work B-441-T01, B-441-T02, F-238-T02 (Bricks band line); owner or device checks F-087-T05, F-087-T08, F-083-T08, F-109-T04, F-110-T05, F-120-T12, F-155-T10, F-174-T10, F-178-T04, F-185-T24, F-191-T10, F-230-T01, F-231-T01; visual F-170-T15, F-181-T31, F-181-T39, F-181-T43, F-181-T48. Steps the 2026-12-16 sweep kept for a visual, live or owner check were not changed. Planned steps the PRs only recorded stay planned; F-121-T08 and F-121-T09 are named by open PRs #1913 and #1917 and were not touched. New: B-444-T03 (5 s RPC timeouts on a loaded runner, evidence from #1913), and notes on B-444 and F-174 (F-174-T02 adds @xterm/xterm and @xterm/addon-fit itself from Bricks 0.37).
+
+2026-12-18 05:30: the threat map ASI05 row still named B-376 as an open gap after #1920 archived it, so test/threat-map.test.mjs failed on main; [#1926](https://github.com/voidbrain/nerv/pull/1926) names it closed, tested in test/coding-job.test.ts. Lesson: a sweep that archives records runs the threat-map test too.
+
+## 2026-12-18 — merge train #1931
+
+Merge train #1931: #1929, #1930, merged together from main and tested by one CI run; each PR keeps its own merge commit and its own record names.
+
+## 2026-12-18 — merge train #1938
+
+Merge train #1938: #1937, #1935, #1934, #1932, #1925, merged together from main and tested by one CI run; each PR keeps its own merge commit and its own record names.
+
+## 2026-12-18 — merge train #1952
+
+Merge train #1952: #1947, #1936, merged together from main and tested by one CI run; each PR keeps its own merge commit and its own record names.
+
+## 2026-12-18 — merge train #1956
+
+Merge train #1956: #1939, #1954, #1953, merged together from main and tested by one CI run; each PR keeps its own merge commit and its own record names.
+
+## 2026-12-18 — merge train #1959
+
+Merge train #1959: #1955, #1958, merged together from main and tested by one CI run; each PR keeps its own merge commit and its own record names.
+
+## 2026-12-18 — merge train #1963
+
+Merge train #1963: #1950, #1946, merged together from main and tested by one CI run; each PR keeps its own merge commit and its own record names.
+
+## 2026-12-18 — merge train #1970
+
+Merge train #1970: #1907, #1944, #1948, #1949, merged together from main and tested by one CI run; each PR keeps its own merge commit and its own record names.
+
+## 2026-12-18 — merge train #1973
+
+Merge train #1973: #1964, #1965, #1966, #1967, #1968, merged together from main and tested by one CI run; each PR keeps its own merge commit and its own record names.
+
+## 2026-12-18 — merge train #1974
+
+Merge train #1974: #1972, #1971, merged together from main and tested by one CI run; each PR keeps its own merge commit and its own record names.
+
+## 2026-12-18 — merge train #1983
+
+Merge train #1983: #1980, #1975, #1981, merged together from main and tested by one CI run; each PR keeps its own merge commit and its own record names.
+
+## 2026-12-18 — merge train #1989
+
+Merge train #1989: #1987, #1984, #1985, merged together from main and tested by one CI run; each PR keeps its own merge commit and its own record names.
+
+## 2026-12-18 — merge train #1990
+
+Merge train #1990: #1977, #1961, merged together from main and tested by one CI run; each PR keeps its own merge commit and its own record names.

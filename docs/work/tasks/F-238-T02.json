@@ -1,0 +1,55 @@
+{
+  "version": 1,
+  "id": "F-238-T02",
+  "parent": "F-238",
+  "title": "Batch card: steps and landing on two lines, a waiting mark with its reason",
+  "goal": "Batch card: steps and landing on two lines, a waiting mark with its reason",
+  "status": "implemented",
+  "acceptance": [
+    "After F-238-T01. A failing browser test first: a batch card says 'Steps finished' apart from its landing line ('1 waiting for review · 1 checks 9/14 ⏳ · 1 sent back ✋'), and that line links the train it landed in (B-356-T01's train panel lists the batches); Finished only when every PR merged or none was opened; en and it, axe, 390 and 1440 px",
+    "2026-12-18 (closing sweep #1920), kept implemented: #1885 merged on green CI; left: the two-line band and train link wait on a 🧱 Bricks band line; the link goes to the train PR until B-356-T01's train panel exists."
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "2 h agent",
+    "basis": "Estimated 2026-12-16 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-16",
+    "agentHours": 2
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 1871,
+      "note": "recorded"
+    },
+    {
+      "pr": 1891,
+      "note": "coding job PR"
+    },
+    {
+      "pr": 1885,
+      "note": "implementation"
+    },
+    {
+      "pr": 1920,
+      "note": "closing sweep"
+    }
+  ],
+  "areas": [
+    "workshop-and-planning"
+  ]
+}

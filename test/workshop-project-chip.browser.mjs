@@ -79,7 +79,7 @@ for (const [language, words] of /** @type {const} */ ([
       const chip = `document.querySelector('[data-testid="li-project-chip"]')`;
       const chipButton = `${chip}?.querySelector('.bx-fc-chip button')`;
       const chipText = `${chipButton}?.textContent.trim()`;
-      const chipBeta = `${chip}?.querySelector('bx-toggle[title="Beta"] button')`;
+      const chipBeta = `${chip}?.querySelector('bx-button[title="Beta"] button')`;
       const type = (text) =>
         `(() => { const i = document.querySelector('[data-testid="li-search"] input[role="combobox"]'); i.value = ${JSON.stringify(text)}; i.dispatchEvent(new Event('input')); })()`;
       const popBeta = `[...document.querySelectorAll('[data-testid="li-search"] [role="group"][aria-label="${words.projects}"] button')].find((b) => b.title === 'Beta')`;

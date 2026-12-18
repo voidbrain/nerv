@@ -1,0 +1,43 @@
+{
+  "version": 1,
+  "id": "B-441-T05",
+  "parent": "B-441",
+  "title": "Owner check: a day of queues with no idle spell left untold",
+  "goal": "Owner check: a day of queues with no idle spell left untold",
+  "status": "planned",
+  "acceptance": [
+    "Owner: after one day of queues, the River and Telegram showed every idle spell with its cause and what NERV did; none found by asking.",
+    "2026-12-18: category owner-check: a job cannot do it (a day of live queues read by the owner); queues refroze it in batches 32, 33 and queue 3 batch 3."
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-17 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-17",
+    "agentHours": 1
+  },
+  "category": "owner-check",
+  "prs": [
+    {
+      "pr": 1924,
+      "note": "record"
+    }
+  ],
+  "areas": [
+    "updates-and-reliability"
+  ]
+}

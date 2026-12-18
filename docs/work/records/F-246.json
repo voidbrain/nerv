@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "F-246",
+  "kind": "feature",
+  "title": "Evaluate Magnitude and TensorFold (local inference engines) against Ollama",
+  "priority": "P3",
+  "opened": "2026-12-18",
+  "reviewed": "2026-12-18"
+}

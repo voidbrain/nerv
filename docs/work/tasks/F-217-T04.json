@@ -4,7 +4,7 @@
   "parent": "F-217",
   "title": "Timeline's project scope becomes the project filter",
   "goal": "One filter on the Timeline: no second picker, no dead scope code",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Owner 2026-12-14 in chat (\"ok filter\"): Timeline's project scope (F-170-T09) becomes this filter, with no second picker",
     "Any Timeline-only scope state, helpers and tests are removed (no dead code); test/workshop-timeline-scope.browser.mjs drives the chip instead of the search popover and still shows a project turned off leaving the Timeline. 2026-12-14 note: F-170-T09's 2026-12-11 entry says the scope already comes from the search's toggles with no new code; if no separate state exists, the step is the test change and that finding",
@@ -42,10 +42,10 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "1 h agent",
-    "basis": "Estimated 2026-12-14 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-14",
-    "agentHours": 1,
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-14 at agent speed. Not a measurement. Closed 2026-12-18 (closing sweep #1920): #1836 merged on green CI; test/workshop-timeline-scope.browser.mjs (en, it, axe) is in evals/suite.json; in the live install. No actual: a records sweep cannot tell when the step started.",
+    "reviewed": "2026-12-18",
+    "agentHours": 0,
     "estimateAgentHours": 1,
     "baselineAgentHours": 1,
     "ownerHours": 0
@@ -59,6 +59,10 @@
     {
       "pr": 1836,
       "note": "Queue QA9 2026-12-16"
+    },
+    {
+      "pr": 1920,
+      "note": "closing sweep"
     }
   ],
   "areas": [

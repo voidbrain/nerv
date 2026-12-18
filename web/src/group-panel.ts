@@ -1,4 +1,4 @@
-import { queueLetter } from '../../src/queue-runs.ts';
+import { queueName } from '../../src/queue-runs.ts';
 import { Component, computed, inject, input, output } from '@angular/core';
 import { BxGroupPanel, type StepCardItem } from '@voidbrain/bricks/components';
 import { formatDate } from '../../src/dates.ts';
@@ -92,7 +92,7 @@ export class GroupPanel {
   });
   protected readonly heading = computed(() => {
     const g = this.group();
-    return g.kind === 'batch' ? `${queueLetter(g.queue)}·${g.round}` : this.when(g.start);
+    return g.kind === 'batch' ? `${queueName(g.queue)}·${g.number}` : this.when(g.start);
   });
   protected readonly meta = computed(() => {
     const t = this.t();
@@ -100,7 +100,7 @@ export class GroupPanel {
     const n = g.steps.length;
     if (g.kind === 'batch') {
       const parts = [
-        t.rvQueue.replace('{n}', queueLetter(g.queue)),
+        t.rvQueue.replace('{n}', queueName(g.queue)),
         t.rvSteps.replace('{n}', String(n)),
         t.rvDoneOf.replace('{n}', String(g.done)).replace('{total}', String(n)),
         `${g.hoursLeft} ${t.rvHoursLeft}`,

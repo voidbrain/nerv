@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "B-441",
+  "kind": "bug",
+  "title": "A queue that should work sits idle for hours and nobody is told: NERV must see it, say why, fix what it can and pause what holds others",
+  "priority": "P1",
+  "opened": "2026-12-17",
+  "reviewed": "2026-12-17"
+}

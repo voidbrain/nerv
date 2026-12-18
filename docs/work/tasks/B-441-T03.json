@@ -1,0 +1,46 @@
+{
+  "version": 1,
+  "id": "B-441-T03",
+  "parent": "B-441",
+  "title": "Fix by itself what NERV can fix, each fix logged",
+  "goal": "Fix by itself what NERV can fix, each fix logged",
+  "status": "planned",
+  "acceptance": [
+    "On idle: an interrupted or finished batch gets its next batch frozen and its card sent; a self-update left uncertain is never released by NERV (F-005: the release is the owner's confirmed step, a safeguard) but is said within minutes with the copy-paste recovery and its cause (B-364); a job that ended without progress gets its step marked from its PR (B-437); a repository over its open-PR limit gets a lander for its green PRs and the failing ones named; a known flaky check is re-run once; low disk runs the sweep (B-440). Each action is one line in the queue's log and the message; failing test first per fix.",
+    "2026-12-18: depends on B-437-T01 (job without progress) and B-440-T01 (disk sweep): two of its six self-fixes need them; queues refroze it and skipped it as too big. Split into one step per fix when those land."
+  ],
+  "dependsOn": [
+    "B-437-T01",
+    "B-440-T01"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "3 h agent",
+    "basis": "Estimated 2026-12-17 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-17",
+    "agentHours": 3
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 1924,
+      "note": "record"
+    }
+  ],
+  "areas": [
+    "updates-and-reliability"
+  ]
+}

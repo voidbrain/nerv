@@ -1,0 +1,51 @@
+{
+  "version": 1,
+  "id": "F-239-T05",
+  "parent": "F-239",
+  "title": "Owner: review the concurrency design note before code",
+  "goal": "Owner: review the concurrency design note before code",
+  "status": "closed",
+  "acceptance": [
+    "The owner reads docs/decisions/lane-approval.md as changed by F-239-T01 and answers ok, changes or no in chat; the answer and its date go in F-239's Notes; F-239-T02 and F-239-T03 start only after an ok.",
+    "Owner 2026-12-18 in chat: \"ok 1 2 3\". (a) The add-only list is web/src/i18n.ts plus the generated backlog views. (b) same-area stays as designed; loosen it only after a measured day shows jobs waiting on it (F-239-T04). (c) The quick CI for job PRs (F-239-T03) is built before the limit is raised (F-239-T02)."
+  ],
+  "dependsOn": [
+    "F-239-T01"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.25 h owner",
+    "basis": "Estimated 2026-12-18. Not a measurement.",
+    "reviewed": "2026-12-18",
+    "agentHours": 0,
+    "ownerHours": 0,
+    "ownerKind": "decision"
+  },
+  "category": "owner-check",
+  "prs": [
+    {
+      "pr": 1929,
+      "note": "recorded"
+    },
+    {
+      "pr": 1940
+    }
+  ],
+  "areas": [
+    "coding-agents"
+  ],
+  "ownerLink": "docs/decisions/lane-approval.md"
+}

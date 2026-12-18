@@ -33,6 +33,7 @@ import type { ManualUpdateDeps, ManualUpdateResult } from './manual-update.ts';
 import type { AutoUpdatePolicy, AutoUpdateSchemaCheck } from './update-policy.ts';
 import { createUpdateHandlers, type UpdateControl } from './server-update.ts';
 import { validCodingJobId } from './coding-job-view.ts';
+import { externalAgentJobs } from './running-agents.ts';
 import type { ServiceHost } from './node-lifecycle-execution.ts';
 import { HealthSampleStore, startLocalHealthSampler } from './health-samples.ts';
 import { RpcFault } from './rpc.ts';
@@ -54,6 +55,7 @@ import { readAllowances, usageView, workUsageStore } from './usage-allowance.ts'
 import { readReviewTokens } from './review-tokens.ts';
 import { LastGoodReads } from './live-index-cache.ts';
 import { readHostUsage } from './host-usage.ts';
+import { stepLandings } from './step-landing.ts';
 
 type PhotoStoreHost = StoreApi & {
   photos?: PhotoStore;
@@ -168,6 +170,7 @@ export function makeServer(
         sorties: () => store.sorties(20),
         approvals: () => store.approvals(20),
         history: (since) => store.dashboardHistory(since),
+        events: () => store.openEventCursors?.() ?? [],
       })
     : undefined;
   // F-196-T01: each index read goes through its last good copy, so a failed read answers it marked stale.
@@ -867,6 +870,20 @@ export function makeServer(
           // F-185-T19: the steps a queue skipped twice in a row, for Your turn.
           skippedTwice: store.queues?.().skippedTwice() ?? [],
         });
+      } else if (req.method === 'GET' && path === '/api/live-index/step-landings') {
+        // F-238-T01: each done queue step of the river's batches with its PR's state on GitHub, from the Landing zone.
+        if (url.search) throw new Error('Unknown step landings query.');
+        if (!store.queueBatches || !store.landingZone) {
+          reply(404, { error: 'Step landings unavailable.' });
+          return;
+        }
+        const steps = [...store.queueBatches(), ...(store.queuePast?.() ?? [])].flatMap((b) => b.steps);
+        const zone = await store.landingZone();
+        if (zone.state !== 'ready') {
+          reply(200, { state: 'failed', reason: zone.reason });
+          return;
+        }
+        reply(200, { state: 'ready', steps: stepLandings(steps, zone.prs) });
       } else if (path === '/api/live-index/baselines') {
         // F-170-T04: the forecast's baselines, saved by hand or on a committed reorder; one read with ?id=.
         if (!store.baselines) {
@@ -949,6 +966,14 @@ export function makeServer(
         else if (req.method === 'POST' && what === 'confirm' && store.queueConfirm)
           reply(200, { batch: await store.queueConfirm(queue) });
         else reply(405, { error: 'Method not allowed.' });
+      } else if (req.method === 'GET' && path === '/api/queues/health') {
+        // B-441-T01: each queue's health: idle after 10 minutes on with a batch and no job, with its cause and action.
+        if (url.search) throw new Error('Unknown queue health query.');
+        if (!store.queueHealth) {
+          reply(404, { error: 'Queue health unavailable.' });
+          return;
+        }
+        reply(200, { queues: store.queueHealth() });
       } else if (req.method === 'GET' && path === '/api/queues') {
         // F-164-T12: each queue's closed batch and its next step, a preview.
         if ([...url.searchParams.keys()].some((k) => k !== 'count')) throw new Error('Unknown queues query.');
@@ -1460,7 +1485,13 @@ export function makeServer(
         reply(200, { skills: store.skills ? store.skills() : [] });
       } else if (req.method === 'GET' && path === '/api/coding/jobs') {
         // F-090-T10: the newest coding jobs this service ran, for the live output on the dashboard.
-        reply(200, { jobs: store.codingJobList ? await store.codingJobList() : [] });
+        // B-368-T03: and the agents outside NERV's runner that said they run, read-only, until `nerv queue N end`.
+        reply(200, {
+          jobs: [
+            ...(store.codingJobList ? await store.codingJobList() : []),
+            ...externalAgentJobs(store.queueBatches?.() ?? []),
+          ],
+        });
       } else if (req.method === 'GET' && /^\/api\/coding\/jobs\/[^/]+\/output$/.test(path)) {
         // F-090-T10: a job's live output as server-sent events, redacted and bounded, from `after` (a reload resumes).
         const jobId = decodeURIComponent(path.split('/')[4]!);

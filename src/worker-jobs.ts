@@ -2,6 +2,7 @@ import { OFFER_NAME } from './mcp.ts';
 import { transaction } from './sqlite-transaction.ts';
 import type { DatabaseSync } from 'node:sqlite';
 import { argsHash } from './ledger.ts';
+import type { PeerApproval } from './peer-approval.ts';
 export const WORKER_LEASE_MS = 300_000;
 export const WORKER_RESULT_BYTES = 24 * 1024;
 export interface WorkerItem {
@@ -11,6 +12,8 @@ export interface WorkerItem {
   tool: string;
   args: Record<string, unknown>;
   deadline?: number;
+  /** F-121-T09: the owner's approval of the kaji.run that sent it; not part of the request's identity. */
+  approval?: PeerApproval;
 }
 export interface WorkerContext {
   session: string;

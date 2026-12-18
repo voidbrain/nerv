@@ -19,6 +19,9 @@ import { gitCommandEnv } from './coding-job.ts';
 import { parsePrState, PR_VIEW_FIELDS } from './pr-state.ts';
 import {
   isDue,
+  movedLine,
+  movedMessage,
+  MOVES_AGAIN,
   stallLine,
   stallMessage,
   STALL_NOTICES_SCHEMA,
@@ -28,6 +31,7 @@ import {
   type StallsView,
 } from './stall-notices.ts';
 import type { LiveIndexHealthView } from './workshop-health.ts';
+import type { QueueHealth } from './queue-idle.ts';
 
 export interface StallRow {
   key: string;
@@ -48,12 +52,16 @@ export class StallLedger {
     db.exec(STALL_NOTICES_SCHEMA);
   }
 
-  /** Keeps the stalls found, drops those gone (unless their source was unread); a known since replaces first sight. */
-  sync(scan: StallScan, now: Date): void {
+  /**
+   * Keeps the stalls found, drops those gone (unless their source was unread); a known since replaces first sight.
+   * B-441-T02: the dropped stalls that had been said, for the moving-again notice.
+   */
+  sync(scan: StallScan, now: Date): StallRow[] {
     const found = new Set(scan.stalls.map((s) => s.key));
-    for (const { key } of this.db.prepare('SELECT key FROM stall_notices').all() as { key: string }[])
-      if (!found.has(key) && !scan.unread.some((p) => key === p || (p.endsWith(':') && key.startsWith(p))))
-        this.db.prepare('DELETE FROM stall_notices WHERE key=?').run(key);
+    const gone = this.open().filter(
+      ({ key }) => !found.has(key) && !scan.unread.some((p) => key === p || (p.endsWith(':') && key.startsWith(p))),
+    );
+    for (const { key } of gone) this.db.prepare('DELETE FROM stall_notices WHERE key=?').run(key);
     for (const s of scan.stalls)
       this.db
         .prepare(
@@ -69,6 +77,7 @@ export class StallLedger {
           s.since ?? now.toISOString(),
           s.since ?? null,
         );
+    return gone.filter((r) => r.raised !== null);
   }
 
   /** Every stall kept, oldest first: Your turn lists those said. */
@@ -97,17 +106,42 @@ export interface StallCheck {
    * said at the first check after they end if it still holds.
    */
   quiet?: (now: Date) => boolean;
+  /**
+   * B-441-T02: a night queue with a confirmed batch runs now (the owner let it work tonight): quiet hours do not hold its
+   * idle or queue stall, nor the moving-again notice.
+   */
+  nightCovers?: (now: Date) => boolean;
+  /** B-441-T02: a queue's stuck card (B-435-T04) names why nothing runs: no idle stall beside it. */
+  stuckCard?: () => boolean;
   language: DateLanguage;
   timeZone: string;
   now?: Date;
 }
 
-/** One check: scan, keep, and say every stall now due in one notice; the keys said. A failed notice is tried again. */
+/**
+ * One check: scan, keep, and say every stall now due in one notice; the keys said. A failed notice is tried again.
+ * B-441-T02: a said idle or queue stall that clears is told once in its own notice (not while held by quiet hours).
+ */
 export async function checkStalls(c: StallCheck): Promise<string[]> {
   const now = c.now ?? new Date();
-  c.ledger.sync(await c.scan(), now);
-  if (c.quiet?.(now)) return [];
-  const due = c.ledger.open().filter((r) => r.raised === null && isDue(r.kind, r.since, now));
+  const scan = await c.scan();
+  const stuck = c.stuckCard?.() ?? false;
+  const gone = c.ledger.sync(stuck ? { ...scan, stalls: scan.stalls.filter((s) => s.kind !== 'idle') } : scan, now);
+  const quiet = c.quiet?.(now) ?? false;
+  const covered = quiet && (c.nightCovers?.(now) ?? false);
+  const speaks = (kind: StallKind) => !quiet || (covered && MOVES_AGAIN.has(kind));
+  // A stall cleared by the stuck card is not moving: the card says why.
+  const moved = gone.filter((r) => MOVES_AGAIN.has(r.kind) && speaks(r.kind) && !(stuck && r.kind === 'idle'));
+  if (moved.length)
+    await c
+      .notify(
+        movedMessage(
+          moved.map((r) => movedLine(r, c.language, { now, timeZone: c.timeZone })),
+          c.language,
+        ),
+      )
+      .catch(() => console.error('Stall moving-again notice failed.'));
+  const due = c.ledger.open().filter((r) => r.raised === null && speaks(r.kind) && isDue(r.kind, r.since, now));
   if (!due.length) return [];
   const lines = due.map((r) =>
     stallLine(
@@ -232,6 +266,8 @@ export interface StallSources {
   jobs: () => Promise<CodingJobSummary[]>;
   health: () => Promise<LiveIndexHealthView>;
   queueAgents: () => readonly { since: string; ended: string | null }[];
+  /** B-441-T01: each queue's health from the supervisor's last pass. */
+  queueHealth?: () => readonly QueueHealth[];
   settings: () => Pick<ForecastSettings, 'nights' | 'runs'>;
   /** The repositories in the owner's coding allowlist. */
   allowlist: () => string[];
@@ -286,5 +322,6 @@ export async function readStallInput(s: StallSources, now: Date, timeZone: strin
     landCards: said,
     settings: s.settings(),
     health: health?.state === 'ready' ? health.projects : null,
+    queues: s.queueHealth?.() ?? [],
   };
 }

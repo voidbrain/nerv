@@ -24,10 +24,10 @@ const WORDS = {
     find: 'Find a step…',
     stackAll: 'Stack all',
     steps: 'Steps',
-    queueA: 'Queue A',
-    queueB: 'Queue B',
+    queueA: 'Q-01',
+    queueB: 'Q-02',
     train: /^Train #78$/,
-    landingCount: 'Train #78 · 1 of 3 merged',
+    landingCount: 'train #78 · 1 of 3 merged',
     started: /^started \d\d:\d\d/,
     landed: /^Train #71 · landed \d\d:\d\d · 2 PRs · checks passed$/,
     pastBy: 'by train',
@@ -39,7 +39,7 @@ const WORDS = {
     cardNow: /^code · running now · 1 h · ~(\w{3} \d\d? \w{3} )?\d\d:\d\d$/,
     flow: 'Flow',
     run: 'Run 2 agents',
-    agent: /^Queue A · claude · A·1, 🅰 Alpha:F-001-T04 now$/,
+    agent: /^Q-01 · claude · Q-01·1, 🅰 Alpha:F-001-T04 now$/,
     ask: 'Ask Misato',
     addRun: '+ Add a run',
     plan: 'A plan, set here or in the Timeline: the running agents do not read it yet.',
@@ -49,10 +49,10 @@ const WORDS = {
     find: 'Trova un passo…',
     stackAll: 'Impila tutto',
     steps: 'Passi',
-    queueA: 'Coda A',
-    queueB: 'Coda B',
+    queueA: 'Q-01',
+    queueB: 'Q-02',
     train: /^Treno #78$/,
-    landingCount: 'Treno #78 · 1 di 3 unite',
+    landingCount: 'treno #78 · 1 di 3 unite',
     started: /^partito alle \d\d:\d\d/,
     landed: /^Treno #71 · atterrato alle \d\d:\d\d · 2 PR · controlli superati$/,
     pastBy: 'per treno',
@@ -64,7 +64,7 @@ const WORDS = {
     cardNow: /^codice · in corso ora · 1 h · ~(\w{3} \d\d? \w{3} )?\d\d:\d\d$/,
     flow: 'Flusso',
     run: 'Esegui 2 agenti',
-    agent: /^Coda A · claude · A·1, 🅰 Alpha:F-001-T04 ora$/,
+    agent: /^Q-01 · claude · Q-01·1, 🅰 Alpha:F-001-T04 ora$/,
     ask: 'Chiedi a Misato',
     addRun: "+ Aggiungi un'esecuzione",
     plan: 'Un piano, impostato qui o nella Timeline: gli agenti in esecuzione non lo leggono ancora.',
@@ -202,7 +202,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           const band = `${river}.querySelector('[data-batch-id="q1-b1"]')`;
           assert.match(
             await evaluate(`${band}.querySelector('.bx-bb-head').textContent.replace(/\\s+/g, ' ')`),
-            /^ ?A·1\b.*\d\d:\d\d · 3\/10/,
+            /^ ?Q-01·1\b.*\d\d:\d\d · 3\/10/,
           );
           assert.match(await evaluate(`${band}.querySelector('.bx-bb-note').textContent.trim()`), w.note);
           await evaluate(`${river}.querySelectorAll('.bx-rv-head .bx-rv-stack')[0].click()`);
@@ -218,11 +218,11 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           // The mock's ticks (🧱 Bricks 0.33.0): every step an equal box; done, the step now, the owner's and to do
           // each in its own frame.
           const boxes = await evaluate(
-            `[...${river}.querySelectorAll('[data-batch-id="q1-b1"] .bx-bb-steps li')].map((l) => { const t = l.querySelector('.bx-bb-tick'); if (!t) return null; const r = t.getBoundingClientRect(); return Math.round(r.width) + 'x' + Math.round(r.height); })`,
+            `[...${river}.querySelectorAll('[data-batch-id="q1-b1"] .bx-bb-steps li')].map((l) => { const t = l.querySelector('.bx-bb-box'); if (!t) return null; const r = t.getBoundingClientRect(); return Math.round(r.width) + 'x' + Math.round(r.height); })`,
           );
           assert.ok(!boxes.includes(null) && new Set(boxes).size === 1, `equal tick boxes: ${JSON.stringify(boxes)}`);
           const frames = await evaluate(
-            `(() => { const c = (s) => getComputedStyle(${river}.querySelector('[data-batch-id="q1-b1"] ' + s + ' .bx-bb-tick')).borderTopColor; return [c('li[data-state="done"]'), c('li[data-state="running"]'), c('li[data-owner]'), c('li[data-state="todo"]:not([data-owner])')]; })()`,
+            `(() => { const c = (s) => getComputedStyle(${river}.querySelector('[data-batch-id="q1-b1"] ' + s + ' .bx-bb-box')).borderTopColor; return [c('li[data-state="done"]'), c('li[data-state="running"]'), c('li[data-owner]'), c('li[data-state="todo"]:not([data-owner])')]; })()`,
           );
           assert.equal(
             new Set(frames).size,

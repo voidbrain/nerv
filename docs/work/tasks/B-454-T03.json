@@ -1,0 +1,44 @@
+{
+  "version": 1,
+  "id": "B-454-T03",
+  "parent": "B-454",
+  "title": "Failing test first: overdue procedures of other repositories go to Your turn only, not to Telegram",
+  "goal": "Failing test first: overdue procedures of other repositories go to Your turn only, not to Telegram",
+  "status": "planned",
+  "acceptance": [
+    "Overdue scheduled workflows, audits and backlog freshness of repositories other than the one a queue works on are listed in Your turn and the inbox but never pushed to Telegram or the phone; CI overdue while a train of that repository runs is not a stall; tests"
+  ],
+  "dependsOn": [
+    "B-454-T01"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "2 h agent",
+    "basis": "Estimated 2026-12-18 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-18",
+    "agentHours": 2
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 1977,
+      "note": "recorded"
+    }
+  ],
+  "areas": [
+    "updates-and-reliability"
+  ]
+}

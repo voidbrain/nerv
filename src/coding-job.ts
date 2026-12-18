@@ -142,10 +142,22 @@ export function gitCommandEnv(
 export const GH_MISSING =
   'The GitHub CLI (gh) is not installed or not found on this Mac, so the pull request could not be opened.';
 
+/** B-436-T02 review: how long a `git push` and a `gh pr create` may take before NERV stops them. */
+const PUSH_TIMEOUT_MS = 120_000;
+const GH_TIMEOUT_MS = 60_000;
+
+/** B-436-T02 review: a child process stopped at its time limit says so, naming the command and the limit. */
+function timedOut(what: string, ms: number, e: unknown): unknown {
+  return (e as { code?: string }).code === 'ETIMEDOUT'
+    ? new Error(`${what} did not finish within ${ms / 1000} s; NERV stopped it.`)
+    : e;
+}
+
 /** Opens the PR with the GitHub CLI; a missing `gh` is a plain setup message, never ENOENT (B-196). */
 export function defaultPrOpener(
   opts: { repoPath: string; branch: string; baseBranch: string; title: string; body: string },
   dirs: readonly string[] = toolDirs(),
+  timeoutMs = GH_TIMEOUT_MS,
 ): string {
   try {
     return execFileSync(
@@ -156,11 +168,12 @@ export function defaultPrOpener(
         stdio: ['ignore', 'pipe', 'pipe'],
         encoding: 'utf8',
         env: repositoryGitEnv(opts.repoPath, gitCommandEnv(process.env, dirs)),
+        timeout: timeoutMs,
       },
     ).trim();
   } catch (e) {
     if ((e as { code?: string }).code === 'ENOENT') throw new Error(GH_MISSING);
-    throw e;
+    throw timedOut('gh pr create', timeoutMs, e);
   }
 }
 
@@ -314,8 +327,42 @@ const ADOPT_TIMEOUT_MS = 10 * 60_000;
  * folder may hold only loose objects as regular files, and git's own empty pack and info folders (B-433); no FIFO, link,
  * pack or `info/alternates` the job put there;
  * anything else refuses the run's commits. The import runs as child processes with a time limit, never blocking NERV.
+ * B-452: a refusal puts the job's HEAD and index back at its start commit (`restoreJobHead`), so no worktree HEAD names
+ * an object the repository lacks, which fails every `git fetch` in it.
  */
 export async function adoptJobCommits(worktreePath: string): Promise<void> {
+  try {
+    await takeJobCommits(worktreePath);
+  } catch (e) {
+    throw new Error(`${e instanceof Error ? e.message : String(e)} ${restoreJobHead(worktreePath)}`);
+  }
+}
+
+/**
+ * B-452: detaches the job's HEAD at its branch, which did not move, resets its index there and drops its HEAD log, so
+ * the job's commit is left only as the files in its worktree and nothing in the repository names its objects (a log
+ * entry for one fails `fsck` and `gc`). The index is rewritten through git's lock file and the log removed without
+ * following a link, never written through.
+ */
+function restoreJobHead(worktreePath: string): string {
+  try {
+    const { repoPath, admin, branch } = jobGitDirs(worktreePath);
+    const tip = execFileSync('git', ['rev-parse', '--verify', '--end-of-options', `refs/heads/${branch}^{commit}`], {
+      cwd: repoPath,
+      encoding: 'utf8',
+      stdio: 'pipe',
+      env: repositoryGitEnv(repoPath),
+    }).trim();
+    pointJobHead(worktreePath, tip);
+    rmSync(join(admin, 'logs'), { recursive: true, force: true });
+    execFileSync('git', ['read-tree', tip], { cwd: worktreePath, stdio: 'pipe', env: jobWorktreeGitEnv(worktreePath) });
+    return `NERV put the job's HEAD back at its start commit ${tip}; its work stays uncommitted in ${worktreePath}`;
+  } catch (e) {
+    return `NERV could not put the job's HEAD back at its start commit (${e instanceof Error ? e.message.split('\n')[0] : String(e)})`;
+  }
+}
+
+async function takeJobCommits(worktreePath: string): Promise<void> {
   const { repoPath, admin, branch } = jobGitDirs(worktreePath);
   const own = join(admin, 'objects');
   const { GIT_OBJECT_DIRECTORY: _o, GIT_ALTERNATE_OBJECT_DIRECTORIES: _a, ...repoEnv } = repositoryGitEnv(repoPath);
@@ -388,6 +435,7 @@ export async function adoptJobCommits(worktreePath: string): Promise<void> {
 export function pushBranchAndOpenPr(
   request: CodingJobPushRequest,
   opener: CodingJobPrOpener = defaultPrOpener,
+  pushTimeoutMs = PUSH_TIMEOUT_MS,
 ): CodingJobPushResult {
   const worktreePath = resolve(request.worktreePath);
   const remote = request.remote?.trim() || 'origin';
@@ -417,12 +465,18 @@ export function pushBranchAndOpenPr(
     );
   // B-376: pushed from the repository's own checkout, never from the job's worktree. F-191-T19: the approved SHA itself,
   // not the branch name; with a SHA source `-u` would set no upstream, so none is asked.
-  execFileSync('git', ['push', remote, `${head}:refs/heads/${branch}`], {
-    cwd: repoPath,
-    stdio: ['ignore', 'pipe', 'pipe'],
-    encoding: 'utf8',
-    env: repositoryGitEnv(repoPath),
-  });
+  // B-436-T02 review: a push that never ends is stopped at its limit (B-436-T03 moves it off the event loop).
+  try {
+    execFileSync('git', ['push', remote, `${head}:refs/heads/${branch}`], {
+      cwd: repoPath,
+      stdio: ['ignore', 'pipe', 'pipe'],
+      encoding: 'utf8',
+      env: repositoryGitEnv(repoPath),
+      timeout: pushTimeoutMs,
+    });
+  } catch (e) {
+    throw timedOut('git push', pushTimeoutMs, e);
+  }
   try {
     const prUrl = opener({ worktreePath, repoPath, branch, baseBranch, remote, title, body }).trim();
     if (!prUrl) {
@@ -438,6 +492,7 @@ export function pushBranchAndOpenPr(
         stdio: ['ignore', 'pipe', 'pipe'],
         encoding: 'utf8',
         env: repositoryGitEnv(repoPath),
+        timeout: pushTimeoutMs,
       });
     } catch {
       // The opener's error is the one to report; a branch left behind is what happened before.
@@ -515,15 +570,15 @@ export function admitCodingRoute(repoPath: string, prompt: string, route: Coding
 /**
  * B-374: the configured checkout's local default branch is never pulled, so a job starts from the remote's: fetch
  * `origin`, then `origin/<default>`. A repository with no `origin` has nothing newer to start from.
+ * B-436-T02: asynchronous child processes, so a fetch that waits on the network never holds the nervous event loop.
  */
-export function freshDefaultRef(repoPath: string, defaultBranch: string, timeoutMs?: number): string {
+export async function freshDefaultRef(repoPath: string, defaultBranch: string, timeoutMs?: number): Promise<string> {
   const bound = timeoutMs ? { timeout: timeoutMs } : {};
-  const remotes = execFileSync('git', ['-C', repoPath, 'remote'], { encoding: 'utf8', stdio: 'pipe', ...bound }).split(
+  const remotes = (await execFileAsync('git', ['-C', repoPath, 'remote'], { encoding: 'utf8', ...bound })).stdout.split(
     '\n',
   );
   if (!remotes.includes('origin')) return defaultBranch;
-  execFileSync('git', ['-C', repoPath, 'fetch', '--quiet', 'origin', defaultBranch], {
-    stdio: 'pipe',
+  await execFileAsync('git', ['-C', repoPath, 'fetch', '--quiet', 'origin', defaultBranch], {
     env: gitCommandEnv(),
     ...bound,
   });
@@ -654,9 +709,9 @@ export async function runCodingJobInWorktree(
   mkdirSync(worktreesDir, { recursive: true });
 
   if (!existsSync(worktreePath)) {
-    const startRef = options.startRef ?? freshDefaultRef(repoPath, repo.defaultBranch);
-    execFileSync('git', ['-C', repoPath, 'worktree', 'add', '-b', branch, worktreePath, startRef], {
-      stdio: 'pipe',
+    // B-436-T02: the fetch and the checkout run off the nervous event loop.
+    const startRef = options.startRef ?? (await freshDefaultRef(repoPath, repo.defaultBranch));
+    await execFileAsync('git', ['-C', repoPath, 'worktree', 'add', '-b', branch, worktreePath, startRef], {
       env: gitCommandEnv(),
     });
   }
@@ -691,15 +746,24 @@ export async function runCodingJobInWorktree(
   };
   const CONFIG_CHANGED = "The job changed the repository's shared Git config; NERV put it back and failed the job.";
 
+  // B-452: refused commits leave the job's work uncommitted, at its start commit; no WIP commit is made of it.
+  let commitsRefused = false;
   try {
     detachJobHead(worktreePath);
     // B-392: the job's commits are taken after every run, also a failed or cancelled one; the agent's own error stays
     // first when NERV refuses them too. B-389: the shared config is put back before NERV runs git on the job's objects.
+    const adopt = () =>
+      adoptJobCommits(worktreePath).catch((e: unknown) => {
+        commitsRefused = true;
+        throw e;
+      });
     const adopted = () =>
-      adoptJobCommits(worktreePath).then(
+      adopt().then(
         () => '',
         (e: unknown) => `; ${e instanceof Error ? e.message : String(e)}`,
       );
+    // B-436-T02: a Stop that came while the fetch and the worktree ran (asynchronous now) starts no agent.
+    if (controller.signal.aborted) throw new Error('Stopped before the agent started.');
     let out: CodingJobAgentOutput;
     try {
       out = await runner(worktreePath, request.prompt, controller.signal, options.onOutput);
@@ -718,7 +782,7 @@ export async function runCodingJobInWorktree(
         testResult: { passed: false, summary: `${CONFIG_CHANGED}${await adopted()}` },
         spend: { tokens: out.tokens, costUsd: out.costUsd },
       };
-    await adoptJobCommits(worktreePath);
+    await adopt();
     if (controller.signal.aborted) {
       return {
         status: 'cancelled',
@@ -766,7 +830,9 @@ export async function runCodingJobInWorktree(
       diffSummary,
       testResult: {
         passed: false,
-        summary: `${why}. ${keepWork(worktreePath, branch, /timed out after \d+ ms/.test(why))}`,
+        summary: commitsRefused
+          ? `${why}.`
+          : `${why}. ${keepWork(worktreePath, branch, /timed out after \d+ ms/.test(why))}`,
       },
       spend: err instanceof CodingAgentError ? err.spend : { tokens: 0, costUsd: 0 },
       error: why,

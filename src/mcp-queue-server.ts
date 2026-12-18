@@ -20,6 +20,8 @@ import { batchBrief } from './batch-brief.ts';
 
 export interface QueueServerDeps {
   queue: number;
+  /** B-437-T01: a job's own step (repository:ID), fixed at start like the queue: queue_progress reaches only it. */
+  step?: string;
   /** A store for one call; closed after it. */
   open(): { queues(): QueueStore; close(): void };
   /** The CLI's start-up checks (promotion, root migration, lifecycle), run on initialize and before every call. */
@@ -130,6 +132,8 @@ export function serveQueueMcp(input: Readable, output: Writable, deps: QueueServ
       // F-185-T15: step "sweep" is the closing sweep, with the store's sweep rules; it takes no PR.
       if (progress?.step === 'sweep' && progress.pr !== null)
         throw new Error('a sweep takes no pr: name its PRs in the note.');
+      if (progress && deps.step !== undefined && progress.step !== deps.step)
+        throw new Error(`queue_progress reaches only your own step ${deps.step}, not ${progress.step}.`);
       await deps.check();
       const store = deps.open();
       try {

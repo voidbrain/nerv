@@ -100,7 +100,10 @@ test('the Coding jobs card streams a running job’s redacted output until it en
       { repoId: 'sample', agent: 'opencode', model: 'qwen3-coder:30b', prompt: 'p', stepId: 'F-153-T06' },
       sortie,
     );
-    await new Promise((r) => setTimeout(r, 50));
+    // B-436-T02: the job reaches its agent after its git calls, asynchronous child processes.
+    const before = say;
+    for (const end = Date.now() + 10_000; say === before && Date.now() < end;)
+      await new Promise((r) => setTimeout(r, 20));
     say('installing\nusing ghp_ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 to read\n');
     await browser(async ({ page, evaluate, until, errors }) => {
       const open = async () => {

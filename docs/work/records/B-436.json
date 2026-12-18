@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "B-436",
+  "kind": "bug",
+  "title": "The nervous process queue fills up and Telegram delivery, card cleanup and Kaji calls fail with 'Process queue is full'",
+  "priority": "P1",
+  "opened": "2026-12-17",
+  "reviewed": "2026-12-17"
+}

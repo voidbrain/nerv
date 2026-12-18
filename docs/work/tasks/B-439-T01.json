@@ -1,0 +1,55 @@
+{
+  "version": 1,
+  "id": "B-439-T01",
+  "parent": "B-439",
+  "title": "The header usage bar shows weeks-old readings as current, no reset times, Codex twice, and no Antigravity, Qwen or API credit",
+  "goal": "The header usage bar shows weeks-old readings as current, no reset times, Codex twice, and no Antigravity, Qwen or API credit",
+  "status": "implemented",
+  "acceptance": [
+    "A reading older than its window shows as unknown with its age in words ('no reading since 28 Nov'), never as a current percentage; failing test first across usageView and the header.",
+    "2026-12-18: implemented on the job branch: usageView marks a window or provider stale (older than its window or past its reset); the header shows 'no reading since {date}' instead of rings. Test in test/usage-allowance.test.ts; the header's browser test is in test/usage-rings.browser.mjs (en and it: a weeks-old snapshot shows 'no reading since' and no ring), run in Chrome.",
+    "2026-12-18, review of #1936: the failing test was written first but never run failing before the fix; a review confirmed by reading that it would fail without the fix (usageView had no stale field). The forecast (src/forecast-plan.ts) and allowance consumers still read stale windows: B-439-T07."
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "1.5 h agent",
+    "basis": "Estimated 2026-12-17 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-17",
+    "agentHours": 1.5
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 1894,
+      "note": "record"
+    },
+    {
+      "pr": 1936,
+      "note": "this change"
+    }
+  ],
+  "areas": [
+    "coding-agents"
+  ],
+  "relates": [
+    {
+      "step": "B-439-T07",
+      "kind": "distinct",
+      "why": "B-439-T07 covers the forecast and allowance consumers; this step is the header and usageView only."
+    }
+  ]
+}

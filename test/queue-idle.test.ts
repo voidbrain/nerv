@@ -1,0 +1,121 @@
+// B-441-T01: a queue on with a batch and no job for 10 minutes is idle, with the supervisor's wait reason, its cause,
+// since when and NERV's action; served by GET /api/queues/health and named in the idle stall. Invented data.
+import assert from 'node:assert/strict';
+import type { AddressInfo } from 'node:net';
+import { describe, it } from 'node:test';
+import { queueHealth, trackIdle, type QueueCause, type QueueIdleStatus } from '../src/queue-idle.ts';
+import { scanStalls, stallLine } from '../src/stall-notices.ts';
+import { makeServer } from '../src/server.ts';
+import { Store } from '../src/store.ts';
+
+const T0 = new Date('2030-01-08T07:52:00.000Z');
+const at = (min: number) => new Date(T0.getTime() + min * 60_000);
+const status = (causes: QueueCause[], wait: string, over: Partial<QueueIdleStatus> = {}): QueueIdleStatus => ({
+  queue: 1,
+  control: null,
+  batch: 29,
+  job: null,
+  wait,
+  causes,
+  ...over,
+});
+
+describe('B-441-T01 queue health', () => {
+  // Each 2026-12-17 cause, as the supervisor words it.
+  const CASES: [QueueCause, string, RegExp][] = [
+    ['pr-limit', 'Bricks has 21 open PRs (limit 20)', /open PRs fall under the limit/],
+    ['repo-held', 'repository nerv busy', /job or lander ends/],
+    ['prerequisite', 'nerv:B-1-T02 waits on nerv:B-1-T01 (Q-01)', /prerequisite is done or merged/],
+    ['release', 'waits for a release with bricks:F-9-T01', /release is published/],
+    ['card', 'waits for your start card', /your card in the inbox/],
+    ['update-uncertain', 'waits for you to reconcile (nerv eva reconcile)', /reconcile/],
+    ['disk', 'the disk is full', /disk has room/],
+  ];
+  for (const [cause, wait, action] of CASES)
+    it(`names the ${cause} cause after 10 minutes, with since and action`, () => {
+      const s = [status([cause], wait)];
+      let since = trackIdle(new Map(), s, 1, T0);
+      since = trackIdle(since, s, 1, at(9));
+      assert.equal(queueHealth(s, since, at(9), 'en')[0]!.state, 'waiting');
+      const [h] = queueHealth(s, since, at(10), 'en');
+      assert.equal(h!.state, 'idle');
+      assert.deepEqual(h!.causes, [cause]);
+      assert.equal(h!.wait, wait);
+      assert.equal(h!.since, T0.toISOString());
+      assert.match(h!.action!, action);
+    });
+
+  it('a queue paused, above the count, without a batch or with a job is working; working again resets since', () => {
+    for (const [over, count] of [
+      [{ control: 'paused' }, 1],
+      [{ queue: 2 }, 1],
+      [{ batch: null }, 1],
+      [{ job: { step: 'nerv:B-1-T01' } }, 1],
+    ] as const) {
+      const s = [status(['card'], 'waits for your start card', over as Partial<QueueIdleStatus>)];
+      const since = trackIdle(new Map([[s[0]!.queue, T0.toISOString()]]), s, count, at(30));
+      assert.equal(queueHealth(s, since, at(30), 'en')[0]!.state, 'working');
+    }
+    const s = [status([], '')];
+    const since = trackIdle(new Map(), s, 1, at(30));
+    assert.equal(since.get(1), at(30).toISOString());
+    assert.deepEqual(queueHealth(s, since, at(40), 'it')[0]!.causes, ['other']);
+  });
+
+  it('the idle stall names each idle queue with its cause instead of the bare list of ready steps', () => {
+    const [h] = queueHealth(
+      [status(['pr-limit'], 'Bricks has 21 open PRs (limit 20)')],
+      new Map([[1, T0.toISOString()]]),
+      at(130),
+      'en',
+    );
+    const scan = scanStalls({
+      now: at(130),
+      timeZone: 'Europe/Rome',
+      nodes: [],
+      jobs: [],
+      queueAgents: [],
+      green: new Map(),
+      landers: new Set(),
+      landCards: new Set(),
+      settings: {},
+      health: [],
+      queues: [h!],
+    });
+    const idle = scan.stalls.find((s) => s.key === 'idle:queue:1');
+    assert.ok(idle);
+    const line = stallLine({ ...idle, since: idle.since! }, 'en', { now: at(130), timeZone: 'Europe/Rome' });
+    assert.match(line, /^Q-01 starts nothing since .*: Bricks has 21 open PRs \(limit 20\)\. NERV starts the next/);
+    assert.equal(
+      scan.stalls.some((s) => s.key === 'idle'),
+      false,
+    );
+  });
+});
+
+describe('B-441-T01 GET /api/queues/health', () => {
+  it('serves each queue health; refuses a query', async () => {
+    const store = new Store(':memory:');
+    const queues = queueHealth(
+      [status(['repo-held'], 'repository nerv busy')],
+      new Map([[1, T0.toISOString()]]),
+      at(15),
+      'en',
+    );
+    Object.assign(store, { queueHealth: () => queues });
+    const token = 'h'.repeat(32);
+    const server = makeServer(store, token, { language: 'en', timeZone: 'Europe/Rome' });
+    await new Promise((done) => server.listen(0, '127.0.0.1', () => done(undefined)));
+    const origin = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+    const get = async (path: string) => {
+      const r = await fetch(origin + path, { headers: { authorization: 'Bearer ' + token } });
+      return { status: r.status, json: (await r.json()) as unknown };
+    };
+    try {
+      assert.deepEqual(await get('/api/queues/health'), { status: 200, json: { queues } });
+      assert.equal((await get('/api/queues/health?x=1')).status, 400);
+    } finally {
+      server.close();
+    }
+  });
+});

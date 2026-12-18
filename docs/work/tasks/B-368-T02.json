@@ -4,9 +4,10 @@
   "parent": "B-368",
   "title": "The main session's agents and merge-when-green trains show in the River as they run",
   "goal": "The main session's agents and merge-when-green trains show in the River as they run",
-  "status": "planned",
+  "status": "closed",
   "acceptance": [
-    "A command the main session (or any agent outside NERV's runner) calls when it starts, advances and ends a step's agent, and merge-when-green writing NERV's landings table for each train, so the River's queue heads, runners and Landing zone show them live; failing tests first across the command, the store and the River"
+    "A command the main session (or any agent outside NERV's runner) calls when it starts, advances and ends a step's agent, and merge-when-green writing NERV's landings table for each train, so the River's queue heads, runners and Landing zone show them live; failing tests first across the command, the store and the River",
+    "2026-12-17, found already implemented: merged as #1590 (fix 96eaabd3f after failing tests c41b98424). `nerv queue N start STEP --runner R` and `nerv queue N end` record the agent on a store batch (src/queue-store.ts, src/cli-commands.ts); the River names its runner and step; the Landing zone reads merge-when-green's own lock per repository instead of the lander writing NERV's landings table (decision in B-368 Notes, 2026-12-13). Tests rerun 2026-12-17: test/queue-store.test.ts (\"B-368-T02 a queue's agent outside NERV's runner\", incl. the CLI-to-API join), test/landing-zone.test.ts (\"B-368-T02 a running lander in the Landing zone\", incl. the real merge-when-green join), test/queue-runs.test.ts: 45 and 41 pass; test/workshop-river-live.browser.mjs runs in CI. Record branch queue/q2-b20"
   ],
   "dependsOn": [
     "B-368-T01"
@@ -26,10 +27,10 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "3 h agent",
-    "basis": "Estimated 2026-12-13 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-13",
-    "agentHours": 3
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-13 at agent speed. Not a measurement. Closed 2026-12-18 (closing sweep #1920): implemented by #1590 (found 2026-12-17, recorded in #1892, train #1895), both on green CI; the tests across the command, the store and the River run in CI; in the live install. No actual: a records sweep cannot tell when the step started.",
+    "reviewed": "2026-12-18",
+    "agentHours": 0
   },
   "category": "code",
   "prs": [
@@ -44,6 +45,14 @@
     {
       "pr": 1590,
       "note": "reopened #1589 against main"
+    },
+    {
+      "pr": 1892,
+      "note": "coding job PR"
+    },
+    {
+      "pr": 1920,
+      "note": "closing sweep"
     }
   ],
   "areas": [

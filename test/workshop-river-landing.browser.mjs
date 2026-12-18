@@ -20,16 +20,28 @@ const WORDS = {
   en: {
     landing: 'Landing',
     train: 'Train #101',
-    failed: 'check failed',
+    // The train head says its failed check, then the chip's word: 🧱 Bricks 0.36.0 words the landing head and the
+    // chips from one `checks` map; trainChecks ('checks {state}') words the past rows only.
+    failed: 'browser (it) failed',
+    checksOf: 'checks 4 of 6',
+    chipWaiting: 'waiting',
+    chipFailed: 'failed',
     landed: 'Train #99 · landed ',
     newTab: 'opens in a new tab',
+    panelPrs: 'Pull requests',
+    panelChecks: 'Checks',
   },
   it: {
     landing: 'Atterraggio',
     train: 'Treno #101',
-    failed: 'controllo fallito',
+    failed: 'browser (it) falliti',
+    checksOf: 'controlli 4 di 6',
+    chipWaiting: 'in attesa',
+    chipFailed: 'falliti',
     landed: 'Treno #99 · atterrato alle ',
     newTab: 'si apre in una nuova scheda',
+    panelPrs: 'Pull request',
+    panelChecks: 'Controlli',
   },
 };
 
@@ -94,6 +106,26 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
               startedAt: null,
               prs: [11, 12].map((number) => ({ number, title: null, checks: 'failed', merged: false })),
             },
+            {
+              // F-181-T46: a train with CI jobs: its running PR says its checks done of total, a waiting one 'waiting'.
+              repo: 'alpha',
+              number: 102,
+              members: [13, 14],
+              checks: 'running',
+              failed: [],
+              landed: false,
+              mergedAt: null,
+              startedAt: null,
+              prs: [
+                { number: 13, title: 'Invented records', checks: 'running', merged: false },
+                { number: 14, title: 'Invented batch', checks: 'waiting', merged: false },
+              ],
+              jobs: ['a', 'b', 'c', 'd', 'e', 'f'].map((name, i) => ({
+                name,
+                state: i < 4 ? 'passed' : 'running',
+                url: '',
+              })),
+            },
           ],
         }),
       });
@@ -141,6 +173,18 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
             ),
             w.newTab,
           );
+          // F-181-T46: the mock's chips: a state icon first, then the PR, then ' · ' and the state word; a running PR
+          // counts its checks from the train's jobs, a waiting one says so, a failed one is not told by colour alone.
+          assert.ok(landing.includes(` · ${w.checksOf}`), landing);
+          assert.ok(landing.includes(` · ${w.chipWaiting}`), landing);
+          assert.ok(landing.includes(` · ${w.chipFailed}`), landing);
+          // bx-icon's name is an input, not an attribute: each chip's first child is its icon, one shape per state.
+          const chips = await evaluate(
+            `[...document.querySelectorAll(${JSON.stringify(zone + ' li.bx-rv-pr')})].map((li) => [li.dataset.state, li.firstElementChild?.matches('.bx-rv-pr-state') ? (li.firstElementChild.querySelector('svg')?.innerHTML ?? 'no icon') : 'no icon first'])`,
+          );
+          assert.deepEqual(chips.map(([state]) => state).sort(), ['failed', 'failed', 'running', 'waiting']);
+          assert.ok(!chips.some(([, icon]) => icon.startsWith('no icon')), 'each PR chip starts with its state icon');
+          assert.equal(new Set(chips.map(([, icon]) => icon)).size, 3, 'each state its own icon');
           assert.ok((await evaluate(text('[data-testid="wg-river"] [data-zone="past"]'))).includes(w.landed));
           // F-181-T18: the past is grouped by train, each day line starting with a calendar icon before its day in words.
           assert.deepEqual(
@@ -164,6 +208,47 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
               `axe at ${width} px`,
             );
           }
+          // B-356-T01: a train's head is a button that opens its panel (🧱 Bricks bx-train-panel): its PRs as links in a
+          // new tab, its checks, and focus back on the head when it closes.
+          const head = `${zone} [data-train-id="alpha#101"] button.bx-rv-train-open`;
+          const panel = '[data-testid="wg-river"] bx-train-panel';
+          assert.equal(await evaluate(`!!${q(panel)}`), false, 'the panel is closed until a head is pressed');
+          await evaluate(`${q(head)}.click()`);
+          await until(`!!${q(panel)}`, 10000);
+          const detail = await evaluate(text(panel));
+          assert.ok(detail.includes(w.train) && detail.includes(w.panelPrs) && detail.includes(w.panelChecks), detail);
+          assert.deepEqual(
+            await evaluate(
+              `[...document.querySelectorAll(${JSON.stringify(panel + ' a')})].map((a) => [a.textContent.includes('#1'), a.target])`,
+            ),
+            [
+              [true, '_blank'],
+              [true, '_blank'],
+            ],
+            'each PR is a link that opens a new tab',
+          );
+          // Review of #1925: the panel takes focus on its heading, not its close button, whose tooltip covered the facts
+          // below it; axe measures the panel as it opens, with no blur.
+          assert.equal(
+            await evaluate(`document.activeElement === ${q(panel + ' .bx-tp-title')}`),
+            true,
+            'the panel heading takes the focus on open',
+          );
+          assert.deepEqual(await evaluate(axeRun(panel)), { violations: [], undecided: [] }, 'axe on the train panel');
+          await evaluate(`${q(panel + ' button')}.click()`);
+          await until(`!${q(panel)}`, 10000);
+          assert.equal(
+            await evaluate(`document.activeElement === ${q(head)}`),
+            true,
+            'focus goes back to the train head on close',
+          );
+          await evaluate(`${q(head)}.click()`);
+          await until(`!!${q(panel)}`, 10000);
+          await evaluate(
+            `document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, composed: true }))`,
+          );
+          await until(`!${q(panel)}`, 10000);
+          assert.equal(await evaluate(`document.activeElement === ${q(head)}`), true, 'Escape also returns focus');
           assert.deepEqual(errors, [], 'no page errors');
         });
       } finally {

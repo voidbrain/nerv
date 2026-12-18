@@ -1,0 +1,51 @@
+{
+  "version": 1,
+  "id": "F-241-T03",
+  "parent": "F-241",
+  "title": "NERV reads review state and shows it on the River PR chip and batch landing line",
+  "goal": "NERV reads review state and shows it on the River PR chip and batch landing line",
+  "status": "planned",
+  "acceptance": [
+    "A failing test first: NERV reads each PR's review class, the marker verdicts and GitHub's reviewDecision (added to PR_VIEW_FIELDS in src/pr-state.ts), across the PR reader and the River data",
+    "The River PR chip and the batch landing line say needs review, review running, approved ✓, changes ✋, or outdated when the head moved after the review; browser tests en and it, axe, 390 and 1440 px",
+    "Bricks first: bx-river's RiverPrCell (Bricks 0.36.0) has label, state, checks and merged but no review field, so the chip waits on 🧱 Bricks:F-033-T42"
+  ],
+  "dependsOn": [
+    "F-241-T01",
+    "F-241-T02",
+    "bricks:F-033-T42"
+  ],
+  "resources": [
+    "src/pr-state.ts",
+    "src/step-landing.ts",
+    "src/batch-landing.ts",
+    "web/src/river-view.ts"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "large",
+    "estimate": "5 h agent",
+    "basis": "Estimated 2026-12-18 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-18",
+    "agentHours": 5
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 1958,
+      "note": "records PR"
+    }
+  ],
+  "areas": [
+    "coding-agents"
+  ]
+}

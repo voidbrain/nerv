@@ -198,7 +198,9 @@ describe('B-383 review: what the agent leaves cannot steer NERV, and a run with 
         yield* [] as never[];
       })();
     const { repo, res, detail } = await runJob(query);
-    assert.match(detail, /could not be committed \(HEAD is not coding\//);
+    // B-452: a refused HEAD goes back to the start commit and no WIP commit is made; the work stays uncommitted.
+    assert.match(detail, /HEAD names a branch, not its own commit; NERV does not move coding\//);
+    assert.match(detail, /NERV put the job's HEAD back at its start commit [0-9a-f]+; its work stays uncommitted in /);
     assert.equal(git(repo, 'log', '-1', '--format=%s', 'elsewhere'), 'a');
     assert.equal(git(repo, 'log', '-1', '--format=%s', res.branch), 'a');
   });

@@ -1,3 +1,4 @@
+import { queueName } from './queue-runs.ts';
 import { execFileSync } from 'node:child_process';
 import { QueueStore, type PastQueueBatch, type ServedQueueBatch } from './queue-store.ts';
 import { WeatherForecast } from './weather.ts';
@@ -44,7 +45,8 @@ import {
   type ReplicationBatch,
 } from './coordinator-replication.ts';
 import { transaction } from './sqlite-transaction.ts';
-import type { Actor } from './actor.ts';
+import { parseActor, type Actor } from './actor.ts';
+import { readCodingJobNotice, settledLine, type CodingJobNotice } from './coding-job-notice.ts';
 import { PrThreads } from './pr-threads.ts';
 import { StoreAlerts } from './store-alerts.ts';
 import {
@@ -57,7 +59,15 @@ import {
 import type { WorkerLease } from './worker-jobs.ts';
 import { credentialAges, DEFAULT_API_CREDIT_CAPS, readConfig } from './config.ts';
 import { createAgentRunner, type CodingJobAgent } from './coding-agents.ts';
-import { approveStartBatch, startQueueStep, type StartStepParams, type StartStepReply } from './queue-start.ts';
+import {
+  approveQueueAllow,
+  approveStartBatch,
+  onGrantRunner,
+  parseStartBatchCard,
+  startQueueStep,
+  type StartStepParams,
+  type StartStepReply,
+} from './queue-start.ts';
 import type { PrinterConnect } from './printer-lan.ts';
 import { ApiCreditSpend, createClaudeSdkRunner, readApiCreditKey, SDK_MODELS } from './claude-sdk-runner.ts';
 import { ApiCreditProxy } from './api-credit-proxy.ts';
@@ -81,6 +91,7 @@ import { dirname, join } from 'node:path';
 import { LEDGER_SCHEMA, Ledger, type Decision, type Proposal } from './ledger.ts';
 import { ORCHESTRATION_SCHEMA, OrchestrationStore } from './orchestration-store.ts';
 import { bindBrowserClick, bindDesktopReplay, builtinTools, type AgencySnapshot } from './executors.ts';
+import type { PeerApproval } from './peer-approval.ts';
 import { DESKTOP_SERVICE_ONLY, refusingDesktopControl, type DesktopControl } from './desktop-service.ts';
 import { MEMORY_SCHEMA, Memory, type Episode } from './memory.ts';
 import { INCIDENT_CIRCUITS_SCHEMA, IncidentCircuitStore } from './incident-circuits.ts';
@@ -152,10 +163,12 @@ export interface InboxEntry {
   created: string;
   /** B-149: when the owner first saw it in the app; null until then. */
   read_at?: string | null;
-  kind: 'reminder' | 'brief' | 'approval' | 'alert' | 'alert_inbox';
+  kind: 'reminder' | 'brief' | 'approval' | 'alert' | 'alert_inbox' | 'coding_job';
   approval?: { id: string; expires: string; pending: boolean };
   /** F-173-T04: who acted, for a line a coding job wrote. */
   actor?: Actor;
+  /** B-450: what a coding job came to, for its Telegram notice. */
+  notice?: CodingJobNotice;
   /** F-004-T11: the input surface of a question for the owner, and the owner's validated answer (null until then). */
   surface?: Surface;
   answer?: SurfaceAnswer | null;
@@ -271,11 +284,28 @@ export class Store {
     this.codingJobsValue = new CodingJobs({
       db: this.db,
       allowlist: () => readConfig(home).codingRepos ?? [],
-      runnerFor: (agent, model, { queue, laneId } = {}) => {
+      runnerFor: (agent, model, { queue, step, laneId } = {}) => {
         const lane = laneId ? this.lanes.get(laneId) : undefined;
         if (laneId && !lane) throw new Error(`No lane ${laneId}.`);
         const own = this.codingAgentRunner?.(agent, model);
         if (own) return own;
+        // F-185-T20, B-437-T01: a queue job's agent reports through `nerv mcp-queue`, this checkout's CLI on this node.
+        const queueMcp =
+          queue === undefined || step === undefined
+            ? undefined
+            : {
+                command: process.execPath,
+                args: [
+                  fileURLToPath(new URL('./cli.ts', import.meta.url)),
+                  'mcp-queue',
+                  '--queue',
+                  String(queue),
+                  '--step',
+                  step,
+                  '--home',
+                  home,
+                ],
+              };
         return agent === 'claude-sdk'
           ? createClaudeSdkRunner({
               credit: (this.apiCredit ??= new ApiCreditProxy({ key: () => readApiCreditKey(home) })),
@@ -285,31 +315,17 @@ export class Store {
               timeoutMs: CODING_JOB_TIMEOUT_MS,
               ...(model ? { model } : {}),
               ...(lane ? { lane: { id: lane.id, capUsd: lane.capUsd } } : {}),
+              ...(queueMcp ? { queueMcp } : {}),
             })
           : createAgentRunner(agent, {
               timeoutMs: CODING_JOB_TIMEOUT_MS,
               maxBudgetUsd: 2,
               ...(model ? { model } : {}),
-              // F-185-T20: a queue job's agent reports through `nerv mcp-queue`, this checkout's CLI on this node.
-              ...(queue === undefined
-                ? {}
-                : {
-                    queueMcp: {
-                      command: process.execPath,
-                      args: [
-                        fileURLToPath(new URL('./cli.ts', import.meta.url)),
-                        'mcp-queue',
-                        '--queue',
-                        String(queue),
-                        '--home',
-                        home,
-                      ],
-                    },
-                  }),
+              ...(queueMcp ? { queueMcp } : {}),
             });
       },
       onEnded: (end) => this.laneJobEnded(end),
-      notify: (message, actor) => this.addCodingJobNotice(message, actor),
+      notify: (message, actor, notice) => this.addCodingJobNotice(message, actor, notice),
       sessionLimits: this.sessionLimits,
       // F-128-T04: every job is admitted against its route's window: config first, then the reported length.
       contextWindow: (agent, model, signal) => {
@@ -336,7 +352,7 @@ export class Store {
     this.prThreads.watch(url);
   }
   /** A coding job's inbox line; F-173-T04: with who acted, kept beside it (the inbox shows it in the page's language). */
-  addCodingJobNotice(message: string, actor?: Actor): void {
+  addCodingJobNotice(message: string, actor?: Actor, notice?: CodingJobNotice): void {
     transaction(this.db, () => {
       const id = randomUUID();
       this.db
@@ -346,6 +362,10 @@ export class Store {
         .run(id, message, new Date().toISOString());
       if (actor)
         this.db.prepare('INSERT INTO delivery_actors(delivery_id, actor) VALUES(?, ?)').run(id, JSON.stringify(actor));
+      if (notice)
+        this.db
+          .prepare('INSERT INTO delivery_coding_jobs(delivery_id, notice) VALUES(?, ?)')
+          .run(id, JSON.stringify(notice));
     });
   }
   private lanesValue?: Lanes;
@@ -394,7 +414,7 @@ export class Store {
    * F-223-T05: `nerv lane propose`: a pending lane, frozen with its steps' blob hashes on each repository's default
    * branch. Nothing runs until the owner approves its card in Telegram (F-223-T09).
    */
-  createLane(
+  async createLane(
     input: { refs: string[]; runner?: string; model: string; capUsd?: number; jobs?: number; until?: string },
     now = new Date(),
   ) {
@@ -415,7 +435,7 @@ export class Store {
       const entry = repos.find((r) => r.id === repo);
       if (!entry) continue; // propose() names the repository that is not allowlisted
       const steps = parsed.filter((r) => r.repo === repo).map((r) => r.step);
-      const snap = stepSnapshot(entry.localPath, entry.defaultBranch, steps);
+      const snap = await stepSnapshot(entry.localPath, entry.defaultBranch, steps);
       for (const step of steps) blobs.set(`${repo}:${step}`, snap.blobs[step]!);
     }
     const sdk = (input.runner ?? 'claude-sdk') === 'claude-sdk';
@@ -462,26 +482,158 @@ export class Store {
     const { args } = proposal;
     const proposed = this.db
       .prepare(
-        "SELECT 1 FROM actions x JOIN approvals a ON a.action_id=x.id WHERE x.tool='coding.push_pr' AND (a.decision IS NULL OR a.decision='approve') AND json_extract(x.args,'$.branch')=? AND json_extract(x.args,'$.worktreePath')=? LIMIT 1",
+        "SELECT 1 FROM actions x JOIN approvals a ON a.action_id=x.id WHERE x.tool='coding.push_pr' AND (a.decision IS NULL OR a.decision='approve') AND json_extract(x.args,'$.branch')=? AND json_extract(x.args,'$.worktreePath')=? AND NOT EXISTS (SELECT 1 FROM grants g WHERE g.action_id=x.id AND g.revoked IS NOT NULL AND g.used IS NULL) LIMIT 1",
       )
       .get(args.branch, args.worktreePath);
-    if (proposed) return undefined;
+    // Re-review of #1888: an approved card whose grant was revoked unused never pushed, so it holds no branch.
+    if (proposed) {
+      if (proposal.line) this.addCodingJobNotice(...settledLine(proposal.line, 'done'));
+      return undefined;
+    }
     // Before the sortie opens: on a standby base nothing is left behind.
     this.assertActiveCoordinator();
+    // F-185-T34: a queue job's own push under its queue's live grant: the same card, approved by that grant at once.
+    // Review of #1888: the check and the approval are one write transaction, so a Stop or Pause committed by the service
+    // either lands before the check (no cover) or waits until the approval is written.
+    const covered = transaction(this.db, () => {
+      const cover = this.queues().grants.pushCover(
+        proposal.jobId,
+        args,
+        (repo) => this.codingJobs?.repoPath(repo),
+        this.queueCount(),
+      );
+      if (!cover) return undefined;
+      // B-450 review: the job's line is kept until its push answers, so a restart or a rejection still writes it.
+      if (proposal.line)
+        this.db
+          .prepare('INSERT OR REPLACE INTO grant_push_lines(job_id, message, actor, notice) VALUES(?, ?, ?, ?)')
+          .run(
+            proposal.jobId,
+            proposal.line.message,
+            proposal.line.actor ? JSON.stringify(proposal.line.actor) : null,
+            JSON.stringify(proposal.line.notice),
+          );
+      return { cover, approvalId: this.grantApproved(cover.id, 'coding.push_pr', { ...args }, proposal.jobId) };
+    });
+    if (!covered) {
+      const sortieId = this.ledger.openSortie(
+        OWNER_SOURCE,
+        `NERV proposes: Open PR for coding job ${proposal.jobId}`,
+        'trusted',
+      );
+      const result = this.runAction(sortieId, {
+        tool: 'coding.push_pr',
+        stage: 'production',
+        args: { ...args },
+        approvalTtlMs: AUTO_PR_CARD_TTL_MS,
+      });
+      if (result.outcome !== 'approval' || !result.approvalId)
+        throw new Error(`the gate answered ${result.outcome}: ${result.reason}`);
+      if (proposal.line) this.addCodingJobNotice(...settledLine(proposal.line, 'waiting'));
+      return result.approvalId;
+    }
+    this.runGrantPush(covered.approvalId, covered.cover.id, proposal.jobId);
+    return covered.approvalId;
+  }
+  /**
+   * F-185-T34: an action approved by a queue grant: its card is made through the gate (ballot, ledger action, approval)
+   * and decided at once with source `grant:<id>`, in the caller's transaction. Review of #1888: never delivered (no inbox
+   * entry, never pending for Telegram); the Ledger keeps it. Returns the approval id; its executor has not run yet.
+   */
+  private grantApproved(grant: string, tool: string, args: Record<string, unknown>, what: string): string {
     const sortieId = this.ledger.openSortie(
       OWNER_SOURCE,
-      `NERV proposes: Open PR for coding job ${proposal.jobId}`,
+      `NERV ${tool} for ${what} under queue grant ${grant}`,
       'trusted',
     );
-    const result = this.runAction(sortieId, {
-      tool: 'coding.push_pr',
-      stage: 'production',
-      args: { ...args },
-      approvalTtlMs: AUTO_PR_CARD_TTL_MS,
+    const p = this.ledger.propose(sortieId, { tool, stage: 'production', args, approvalTtlMs: AUTO_PR_CARD_TTL_MS });
+    if (p.ballot.outcome !== 'approval' || !p.approvalId)
+      throw new Error(`the gate answered ${p.ballot.outcome}: ${p.ballot.reason}`);
+    this.ledger.decide(p.approvalId, 'approve', `grant:${grant}`);
+    return p.approvalId;
+  }
+  /** F-185-T34: runs a grant-approved push's executor once (push the approved commit, open the PR); a failure is told. */
+  private runGrantPush(approvalId: string, grant: string, jobId: string): void {
+    const told = (error: string) =>
+      this.settleGrantPush(jobId, 'failed', {
+        error: `Its PR under a queue grant did not open: ${error.slice(0, 300)} Open it from the job view.`,
+      });
+    const opened = (result: unknown) => {
+      const prUrl = (result as { prUrl?: unknown } | undefined)?.prUrl;
+      this.settleGrantPush(jobId, 'done', typeof prUrl === 'string' ? { prUrl } : undefined);
+    };
+    try {
+      const out = this.decide(approvalId, 'approve', `grant:${grant}`);
+      if (out.pending)
+        void out.pending.then(
+          (o) => ('error' in o && o.error ? told(o.error) : opened('result' in o ? o.result : undefined)),
+          (e: unknown) => told(e instanceof Error ? e.message : String(e)),
+        );
+      else if (out.error) told(out.error);
+      else opened(out.result);
+    } catch (e) {
+      told(e instanceof Error ? e.message : String(e));
+    }
+  }
+  /**
+   * B-450 review: a covered push answered: the job's kept line is written once, with the PR it opened or why not. A
+   * push with no kept line (proposed before B-450) is told only when it failed, as before.
+   */
+  private settleGrantPush(
+    jobId: string,
+    outcome: 'done' | 'failed',
+    detail?: { prUrl?: string; error?: string },
+  ): void {
+    transaction(this.db, () => {
+      const row = this.db.prepare('SELECT message, actor, notice FROM grant_push_lines WHERE job_id = ?').get(jobId) as
+        { message: string; actor: string | null; notice: string } | undefined;
+      const notice = readCodingJobNotice(row?.notice);
+      if (row) this.db.prepare('DELETE FROM grant_push_lines WHERE job_id = ?').run(jobId);
+      if (row && notice) {
+        const actor = parseActor(row.actor);
+        this.addCodingJobNotice(
+          ...settledLine({ message: row.message, notice, ...(actor ? { actor } : {}) }, outcome, detail),
+        );
+      } else if (detail?.error)
+        this.addCodingJobNotice(`Coding job ${jobId}: ${detail.error[0]!.toLowerCase()}${detail.error.slice(1)}`);
     });
-    if (result.outcome !== 'approval' || !result.approvalId)
-      throw new Error(`the gate answered ${result.outcome}: ${result.reason}`);
-    return result.approvalId;
+  }
+  /**
+   * F-185-T34, review of #1888: at start, a push a queue grant approved whose executor never ran (the service stopped
+   * in between) runs now, once, if its queue grant still holds; otherwise the owner is told once to open it from the
+   * job view. Re-review: its single-use ledger grant lives 60 s, so a later start finds it expired: the old action is
+   * revoked (the Spear) either way, freeing the branch for a new card, and a push that still holds runs on a fresh
+   * grant-approved action with the same arguments.
+   */
+  resumeGrantPushes(): void {
+    const rows = this.db
+      .prepare(
+        "SELECT a.id, a.source, x.args, x.sortie_id AS sortieId FROM approvals a JOIN actions x ON x.id = a.action_id JOIN grants g ON g.action_id = x.id WHERE x.tool = 'coding.push_pr' AND a.decision = 'approve' AND a.source LIKE 'grant:%' AND g.used IS NULL AND g.revoked IS NULL",
+      )
+      .all() as { id: string; source: string; args: string; sortieId: string }[];
+    for (const r of rows) {
+      const grant = r.source.slice('grant:'.length);
+      const branch = String((JSON.parse(r.args) as { branch?: unknown }).branch ?? '');
+      const jobId = branch.startsWith('coding/') ? branch.slice('coding/'.length) : branch;
+      const args = JSON.parse(r.args) as Record<string, unknown>;
+      // Re-review of #1888: the queue grant's check and the new approval are one write transaction, so a Stop or Pause
+      // committed by the service either lands before the check (no push) or waits until the approval is written.
+      const fresh = transaction(this.db, () => {
+        const s = this.queues().grants.standingById(grant);
+        if (!this.queues().grants.standingLive(s) || s.queue > this.queueCount()) {
+          this.settleGrantPush(jobId, 'failed', {
+            error:
+              'Its PR under a queue grant was approved but not opened before the service stopped, and that grant has ended. Open it from the job view.',
+          });
+          // Its single-use grant is revoked, so it is told once and never runs later.
+          this.ledger.spear(r.sortieId, 'its queue grant ended before the push ran');
+          return null;
+        }
+        this.ledger.spear(r.sortieId, 'replaced after a restart by a fresh grant-approved push');
+        return this.grantApproved(grant, 'coding.push_pr', args, jobId);
+      });
+      if (fresh) this.runGrantPush(fresh, grant, jobId);
+    }
   }
   /** F-090-T10: the newest coding jobs and their live output (the service reads these through the nervous process). */
   codingJobList() {
@@ -613,7 +765,9 @@ export class Store {
     // resend after a crash returns the first result instead of running twice).
     this.db.exec(
       `CREATE TABLE IF NOT EXISTS kaji_outbox(id TEXT PRIMARY KEY, sortie_id TEXT NOT NULL, base TEXT NOT NULL, tool TEXT NOT NULL, args TEXT NOT NULL, request TEXT NOT NULL, created TEXT NOT NULL, done TEXT, result TEXT);
-      CREATE TABLE IF NOT EXISTS kaji_outbox_pilots(id TEXT PRIMARY KEY, pilot TEXT NOT NULL);`,
+      CREATE TABLE IF NOT EXISTS kaji_outbox_pilots(id TEXT PRIMARY KEY, pilot TEXT NOT NULL);
+      CREATE TABLE IF NOT EXISTS kaji_outbox_approvals(id TEXT PRIMARY KEY, approval TEXT NOT NULL);
+      CREATE TABLE IF NOT EXISTS peer_approvals_used(token TEXT PRIMARY KEY, sender TEXT NOT NULL, approval_id TEXT NOT NULL, used TEXT NOT NULL);`,
     );
     // Schema 5: the inbox holds Hyuga's briefs as well as reminders (F-028). The table is rebuilt once, keeping every
     // row's rowid: inbox cursors (Telegram, the menu-bar app) are rowids, so none of them jumps or repeats.
@@ -643,6 +797,14 @@ export class Store {
     // F-173-T04: who acted for an inbox line, additive beside it so rowids and channel cursors stay as they are.
     this.db.exec(
       'CREATE TABLE IF NOT EXISTS delivery_actors(delivery_id TEXT PRIMARY KEY REFERENCES deliveries(id), actor TEXT NOT NULL)',
+    );
+    // B-450 review: a finished job's line, kept while its push under a queue grant runs (a restart still writes it).
+    this.db.exec(
+      'CREATE TABLE IF NOT EXISTS grant_push_lines(job_id TEXT PRIMARY KEY, message TEXT NOT NULL, actor TEXT, notice TEXT NOT NULL)',
+    );
+    // B-450: what a coding job came to, additive beside its inbox line.
+    this.db.exec(
+      'CREATE TABLE IF NOT EXISTS delivery_coding_jobs(delivery_id TEXT PRIMARY KEY REFERENCES deliveries(id), notice TEXT NOT NULL)',
     );
     // Approval delivery identities are additive: existing reminder/brief rowids remain channel cursors.
     this.db.exec(
@@ -983,8 +1145,9 @@ export class Store {
     tool: string,
     args: Record<string, unknown>,
     pilot?: string,
+    approval?: PeerApproval,
   ): { id: string } {
-    return this.kajiOutboxController.queueRemote(sortieId, base, tool, args, pilot);
+    return this.kajiOutboxController.queueRemote(sortieId, base, tool, args, pilot, approval);
   }
   /** Queued actions not settled yet, oldest first: the coordinator sends them (the same id each time). */
   outbox() {
@@ -1175,7 +1338,7 @@ export class Store {
       const stepId = String(proposal.args.stepId ?? '');
       // A lane job's prompt is the step's own, as the owner approved it: the owner's note on the step is not added.
       if (repo && /^[A-Z]-\d{3}-T\d{2}$/.test(stepId)) {
-        const snap = stepSnapshot(repo.localPath, repo.defaultBranch, [stepId]);
+        const snap = await stepSnapshot(repo.localPath, repo.defaultBranch, [stepId]);
         return {
           ...proposal,
           args: { ...proposal.args, laneId: proposal.lane, startRef: snap.commit },
@@ -1231,9 +1394,11 @@ export class Store {
     worker?: WorkerLease,
     agency?: AgencySnapshot,
     agenda?: unknown,
+    /** F-121-T09: the main base's approval sent with a worker item (src/peer-approval.ts). */
+    peerApproval?: PeerApproval,
   ): ActResult {
     if (!worker) this.assertActiveCoordinator();
-    return this.sortiesController.runAction(sortieId, proposal, worker, agency, agenda);
+    return this.sortiesController.runAction(sortieId, proposal, worker, agency, agenda, peerApproval);
   }
   /**
    * Scheduler tick: stands down approvals past their TTL, then closes the sorties nothing will finish any more (B-026):
@@ -1245,6 +1410,9 @@ export class Store {
   }
   events(sortieId: string, after = 0, limit = 50) {
     return this.sortiesController.events(sortieId, after, limit);
+  }
+  openEventCursors() {
+    return this.sortiesController.openEventCursors();
   }
   sorties(limit = 20, before?: string, q?: string) {
     return this.sortiesController.sorties(limit, before, q);
@@ -1500,6 +1668,47 @@ export class Store {
       args,
       approvalId,
     );
+  }
+  /** F-185-T34: the queue.allow executor: approves the queue's grant proposed with this card, re-checked. */
+  queueAllow(args: Record<string, unknown>, approvalId: string | undefined) {
+    return approveQueueAllow(
+      { grants: this.queues().grants, queues: this.queues(), count: this.queueCount() },
+      args,
+      approvalId,
+    );
+  }
+  /**
+   * F-185-T34: the nervous RPC queue.coverBatch: a batch of a queue whose grant holds starts with no card. Its
+   * queue.start_batch card is made through the gate and approved by the grant (approvals.source `grant:<id>`) in one
+   * transaction, so it is never pending and never delivered; its executor re-checks the batch as for the owner's card.
+   * Anything that does not hold throws and writes nothing.
+   */
+  queueCoverBatch(params: { grant: string; request: string; card: unknown }): { approvalId: string } {
+    const card = parseStartBatchCard(params.card);
+    const grants = this.queues().grants;
+    return transaction(this.db, () => {
+      const s = grants.standingById(params.grant);
+      if (!grants.standingLive(s) || s.queue !== card.queue)
+        throw new Error(`${queueName(card.queue)} has no queue grant that holds: its batch asks for a card.`);
+      if (this.queues().control(card.queue)) throw new Error(`${queueName(card.queue)} is paused or stopped.`);
+      if (card.queue > this.queueCount()) throw new Error(`${queueName(card.queue)} is above the queue count.`);
+      if (!onGrantRunner(s, card.steps))
+        throw new Error(`a step of ${queueName(card.queue)}'s batch runs on another runner or model than its grant.`);
+      const batch = grants.get(card.queue, card.batch);
+      if (!batch || batch.state !== 'proposed' || batch.approval !== null)
+        throw new Error(`batch ${card.batch} of ${queueName(card.queue)} is not waiting for its start.`);
+      this.assertActiveCoordinator();
+      const approvalId = this.grantApproved(
+        s.id,
+        'queue.start_batch',
+        { ...card },
+        `${queueName(card.queue)}'s batch ${card.batch}`,
+      );
+      grants.setCover(card.queue, card.batch, batch.round, approvalId, s.id);
+      const out = this.decide(approvalId, 'approve', `grant:${s.id}`);
+      if (out.pending || out.error) throw new Error(out.error ?? 'queue.start_batch did not answer at once.');
+      return { approvalId };
+    });
   }
   /** F-185-T04: the nervous RPC queue.startStep: one step of an approved batch, started through this store's jobs. */
   queueStartStep(params: StartStepParams): StartStepReply {

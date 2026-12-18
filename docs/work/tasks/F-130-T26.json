@@ -4,7 +4,7 @@
   "parent": "F-130",
   "title": "Comms trace log with its filter, and the away debrief",
   "goal": "Chat with Misato and Maya's trace, the slash menu and the 'while you were away' debrief work in the workspace",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Split from F-130-T08 on 2026-12-09 (Queue A, batch 1)",
     "The Misato and Maya trace (dashboard events: plan steps, forwarded requests and their Kaji line, the queue position with Cancel, the checklist surface) shows in the Comms panel with the All, This sortie and Chat filter, as live.js; the chat lines of F-130-T08 join it",
@@ -43,10 +43,10 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "2 h agent",
-    "basis": "Estimated 2026-12-09 at agent speed. Not a measurement. Re-estimated 2026-12-10 from 3 h to 2 h by the calibration (node tools/work-items.mjs calibrate: 30 steps closed since 2026-11-26, median actual/baseline 0.75): feature build steps of 3 h or more such as F-005-T15 (0.17x), F-164-T82 (0.5x) and F-164-T41 (0.83x) took less.",
-    "reviewed": "2026-12-10",
-    "agentHours": 2,
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-09 at agent speed. Not a measurement. Re-estimated 2026-12-10 from 3 h to 2 h by the calibration (node tools/work-items.mjs calibrate: 30 steps closed since 2026-11-26, median actual/baseline 0.75): feature build steps of 3 h or more such as F-005-T15 (0.17x), F-164-T82 (0.5x) and F-164-T41 (0.83x) took less. Closed 2026-12-18 (closing sweep #1920): #1773 merged on green CI, owner visual OK 2026-12-15 (\"ok comms\"); its refresh follow-up B-427-T01 closed in this sweep. No actual: a records sweep cannot tell when the step started.",
+    "reviewed": "2026-12-18",
+    "agentHours": 0,
     "baselineAgentHours": 3,
     "estimateAgentHours": 2
   },
@@ -69,6 +69,10 @@
     {
       "pr": 1802,
       "note": "owner visual approval 2026-12-15"
+    },
+    {
+      "pr": 1920,
+      "note": "closing sweep"
     }
   ]
 }

@@ -20,7 +20,7 @@ import { factKey } from './memory.ts';
 import { toolName } from './mcp.ts';
 import { runSessionLimitTick } from './session-limit-resume.ts';
 import { PrPoller } from './pr-threads.ts';
-import { defaultGh } from './coding-job-view.ts';
+import type { PeerApproval } from './peer-approval.ts';
 // B-126-T02: each start-up step is reported before it runs, and one turn of the event loop lets the report go out, so
 // a coordinator still waiting for READY at its deadline can say whether this child was loading, opening the database
 // or ticking.
@@ -69,8 +69,14 @@ if (codingAgentLog && underTestRunner()) {
 }
 // F-191-T07: landings a stopped service left running wait again and run (only the service lands, never a CLI process).
 store.lander?.resume();
+// F-185-T34, review of #1888: a push a queue grant approved whose executor never ran (a stop in between) runs now, once.
+try {
+  store.resumeGrantPushes();
+} catch (e) {
+  console.error(`Queue grant pushes not resumed: ${e instanceof Error ? e.message : String(e)}`);
+}
 // F-173-T03: the one PR poller inside NERV, never one per agent: it follows the PRs that have a thread.
-const prPoller = new PrPoller(store.prThreads, (args) => defaultGh(args, process.cwd()));
+const prPoller = new PrPoller(store.prThreads);
 prPoller.start();
 // F-016-T16: a standby, fenced or lease-expired base runs no coordinator tick (the authority check refuses it),
 // quietly; worker-scoped expiry still runs.
@@ -163,6 +169,8 @@ process.on('message', (value: unknown) => {
         return store.instrumentality.latest();
       case 'dashboard.revision':
         return store.dashboardRevision();
+      case 'events.cursors':
+        return store.openEventCursors();
       case 'usage.begin':
         return store.usage.begin(params.operation as string);
       case 'usage.finish':
@@ -177,9 +185,18 @@ process.on('message', (value: unknown) => {
         return store.laneStarts();
       case 'lanes.propose':
         // F-223-T05: a pending lane; its card is proposed by the coordinator through the gate.
-        return store.createLane(
-          params as { refs: string[]; runner?: string; model: string; capUsd?: number; jobs?: number; until?: string },
-        ).card;
+        return store
+          .createLane(
+            params as {
+              refs: string[];
+              runner?: string;
+              model: string;
+              capUsd?: number;
+              jobs?: number;
+              until?: string;
+            },
+          )
+          .then((lane) => lane.card);
       case 'coding.list':
         // F-090-T10: the newest coding jobs and their live output, read-only.
         return store.codingJobs?.list() ?? [];
@@ -187,6 +204,9 @@ process.on('message', (value: unknown) => {
         return store.codingJobs?.output(params.jobId as string, params.after as number) ?? null;
       case 'queue.startStep':
         return store.queueStartStep(params as unknown as import('./queue-start.ts').StartStepParams);
+      case 'queue.coverBatch':
+        // F-185-T34: a batch of a queue whose grant holds starts with no card.
+        return store.queueCoverBatch(params as { grant: string; request: string; card: unknown });
       case 'queue.stopJob':
         return store.queueStopJob(params.queue as number);
       case 'coding.modelLeases':
@@ -618,6 +638,7 @@ process.on('message', (value: unknown) => {
                 params.worker as unknown as WorkerLease | undefined,
                 params.agency as AgencySnapshot | undefined,
                 params.agenda,
+                params.worker ? (params.peerApproval as PeerApproval | undefined) : undefined,
               ),
             ),
           );

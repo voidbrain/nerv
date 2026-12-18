@@ -1,7 +1,9 @@
 // F-185-T04 the join (docs/design/F-185-T04.md, part a): a settings save on /api/live-index/forecast-settings gives one
-// queue.start_batch card on /api/approvals; approving it starts a fake agent in the nervous process, through the store's
-// runner hook (never a real agent), on the step's worktree with the card's prompt; its end is written by the nervous
-// process and the next step follows. Real Runtime, server, tools process and a fake live index. Invented steps only.
+// card on /api/approvals; approving it starts a fake agent in the nervous process, through the store's runner hook
+// (never a real agent), on the step's worktree with the card's prompt; its end is written by the nervous process and the
+// next step follows. F-185-T34 (owner 2026-12-17, "queue request, not per job"): that card is now the queue's
+// queue.allow card; the batch's queue.start_batch card is made and approved by its grant over the nervous RPC
+// queue.coverBatch, never pending. Real Runtime, server, tools process and a fake live index. Invented steps only.
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -143,23 +145,56 @@ describe(
         assert.equal(r.status, 200, `${method} ${path}: ${JSON.stringify(json)}`);
         return json;
       };
-      type Card = { id: string; card: { tool: string; args: StartBatchCard } };
-      const startCards = async () =>
-        ((await call('GET', '/api/approvals?limit=5')) as Card[]).filter((a) => a.card.tool === 'queue.start_batch');
+      type Card = { id: string; card: { tool: string; args: Record<string, unknown> } };
+      const pendingCards = async () => (await call('GET', '/api/approvals?limit=5')) as Card[];
       try {
         await runtime.ready();
         await new Promise<void>((done) => api.listen(0, '127.0.0.1', () => done()));
         runtime.startQueueSupervisor(300);
         await call('PUT', '/api/live-index/forecast-settings', { queues: 1 });
-        const cards = await until('the start card', async () => {
-          const list = await startCards();
+        const cards = await until('the queue card', async () => {
+          const list = await pendingCards();
           return list.length ? list : undefined;
         });
         await new Promise((r) => setTimeout(r, 1000));
-        assert.equal((await startCards()).length, 1, 'one card per queue per batch');
-        const card = cards[0]!.card.args;
+        assert.deepEqual(
+          (await pendingCards()).map((c) => c.card.tool),
+          ['queue.allow'],
+          'one queue card, no batch card',
+        );
+        assert.deepEqual(cards[0]!.card.args, { queue: 1, runner: 'claude', model: 'default' });
+        // Review of #1888: like a lane, the queue card turns on only by a tap in Telegram (F-223-T09); the API may
+        // only reject it.
+        const refused = await fetch(
+          `http://127.0.0.1:${(api.address() as AddressInfo).port}/api/approvals/${cards[0]!.id}`,
+          {
+            method: 'POST',
+            headers: { authorization: 'Bearer ' + token, 'content-type': 'application/json' },
+            body: JSON.stringify({ decision: 'approve' }),
+          },
+        );
+        assert.notEqual(refused.status, 200, 'the API cannot approve a queue card');
+        const decided = (await runtime.decide(cards[0]!.id, 'approve', 'telegram')) as { error?: string };
+        assert.equal(decided.error, undefined);
+        // The batch's start card, made and approved by the queue grant in the nervous process: never pending.
+        const started = await until('the start card approved by the grant', () => {
+          const db = new DatabaseSync(databasePath(home));
+          try {
+            return db
+              .prepare(
+                "SELECT x.args, a.decision, a.source FROM actions x JOIN approvals a ON a.action_id = x.id WHERE x.tool = 'queue.start_batch'",
+              )
+              .get() as { args: string; decision: string; source: string } | undefined;
+          } finally {
+            db.close();
+          }
+        });
+        assert.equal(started.decision, 'approve');
+        assert.match(started.source, /^grant:[0-9a-f-]{36}$/);
+        assert.deepEqual(await pendingCards(), [], 'no batch card reached the owner');
+        const card = JSON.parse(started.args) as StartBatchCard;
         // F-185-T30: the card shows the batch's brief once (src/batch-brief.ts); every agent is told it.
-        assert.match(String(card.brief), /^Queue 1, batch 1: read this brief before step 1\.\n/);
+        assert.match(String(card.brief), /^Q-01, batch 1: read this brief before step 1\.\n/);
         assert.match(String(card.brief), /1\. alpha:F-001-T01\n2\. alpha:F-001-T02\n/);
         assert.deepEqual(
           card.steps.map((s) => [s.step, s.runner]),
@@ -168,10 +203,6 @@ describe(
             [A2, 'claude'],
           ],
         );
-        const decided = (await call('POST', `/api/approvals/${cards[0]!.id}`, { decision: 'approve' })) as {
-          error?: string;
-        };
-        assert.equal(decided.error, undefined);
         const lines = () =>
           existsSync(log)
             ? readFileSync(log, 'utf8')
@@ -198,6 +229,16 @@ describe(
           [A1, A2],
         );
         assert.equal(jobs[0]!.state, 'ended');
+        // The second job's end is written before the runtime closes, so no end lands on a closed database.
+        await until('the second job ends', () => {
+          const d = new DatabaseSync(databasePath(home));
+          try {
+            const r = d.prepare('SELECT state FROM queue_jobs WHERE step = ?').get(A2) as { state: string };
+            return r.state === 'running' ? undefined : r.state;
+          } finally {
+            d.close();
+          }
+        });
       } finally {
         await new Promise<void>((done) => api.close(() => done()));
         await runtime.close();

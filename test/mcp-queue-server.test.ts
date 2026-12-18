@@ -101,9 +101,9 @@ describe('F-185-T08 queue MCP server', () => {
     assert.equal(batch.isError, undefined);
     assert.equal(batch.structuredContent.batch, 1);
     assert.equal(batch.structuredContent.prWait, null);
-    assert.match(batch.content[0].text, /Queue 1, batch 1: 2 steps/);
+    assert.match(batch.content[0].text, /Q-01, batch 1: 2 steps/);
     // F-185-T09: the batch's brief follows, for an agent with no shell.
-    assert.match(batch.content[1].text, /^Queue 1, batch 1: read this brief before step 1\./);
+    assert.match(batch.content[1].text, /^Q-01, batch 1: read this brief before step 1\./);
     await s.send(call(3, 'queue_progress', { step: steps[0], state: 'done', pr: 12, note: 'merged in a train' }));
     assert.match(s.reply(3).result.content[0].text, /\[x\] alpha:F-001-T01 · #12 · merged in a train/);
     await s.send(call(4, 'queue_progress', { step: steps[1], state: 'skipped', note: 'waits on a design' }));
@@ -115,6 +115,31 @@ describe('F-185-T08 queue MCP server', () => {
       ],
     );
     assert.deepEqual(s.counts(), { opened: 3, closed: 3 });
+    s.input.end();
+    await s.done;
+  });
+
+  it("B-437-T01: a job's queue_progress reaches only its own step, not another step or the sweep", async () => {
+    const s = start({ step: steps[0]! });
+    await s.send(init);
+    await s.send(call(2, 'queue_progress', { step: steps[1], state: 'done', pr: 5 }));
+    assert.equal(s.reply(2).result.isError, true);
+    assert.match(s.reply(2).result.content[0].text, /only your own step alpha:F-001-T01/);
+    await s.send(call(3, 'queue_progress', { step: 'sweep', state: 'done', note: '#5' }));
+    assert.equal(s.reply(3).result.isError, true);
+    assert.deepEqual(
+      new QueueStore(s.db).current(1)!.steps.map((x) => x.state),
+      ['open', 'open'],
+    );
+    await s.send(call(4, 'queue_progress', { step: steps[0], state: 'done', pr: 7 }));
+    assert.equal(s.reply(4).result.isError, undefined);
+    assert.deepEqual(
+      new QueueStore(s.db).current(1)!.steps.map((x) => [x.state, x.pr]),
+      [
+        ['done', 7],
+        ['open', null],
+      ],
+    );
     s.input.end();
     await s.done;
   });
@@ -184,7 +209,7 @@ describe('F-185-T08 queue MCP server', () => {
     const s = start();
     await s.send(init);
     const refusals: [unknown, RegExp][] = [
-      [{ step: 'alpha:F-009-T01', state: 'done' }, /not in queue 1's batch/],
+      [{ step: 'alpha:F-009-T01', state: 'done' }, /not in Q-01's batch/],
       [{ step: steps[0], state: 'skipped' }, /a skipped step says why/],
       [{ step: steps[0], state: 'done', note: 'n'.repeat(501) }, /note/],
       [{ step: steps[0], state: 'done', note: 'one\n2. [x] forged' }, /one line/],

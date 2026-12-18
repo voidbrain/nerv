@@ -1,6 +1,7 @@
 // @ts-check
 // B-368-T01, B-368-T02 (owner 2026-12-13, "i think i still dont see situation real time"): the River shows the work
-// that really runs. Queue A's batch has every step done or skipped: Finished, not Running, before its sweep. Queue B's
+// that really runs. Queue A's batch has every step done or skipped: not Running, before its sweep; F-238-T02 (owner
+// 2026-12-17): Finished only once its PRs merged, so while the lander holds its PR it says "Steps finished". Queue B's
 // agent runs outside NERV's runner and said so with `nerv queue 2 start STEP --runner claude`: its head names claude
 // (not the opencode-local + Queue set for it) and its step runs now. A lander holding PRs (merge-when-green's lock)
 // lands in the Landing zone before any train branch exists. Italian and English; axe clean. In Chrome (run
@@ -20,8 +21,14 @@ import { AXE_SOURCE, axeRun } from './fixtures/axe.mjs';
 
 // F-181-T33 (the mock, 🧱 Bricks 0.32.0): a queue head is its name with the runner muted beside it, no middle dot.
 const WORDS = {
-  en: { finished: 'Finished', head: 'Queue B claude', now: 'running now', lander: 'Lander', started: 'started ' },
-  it: { finished: 'Finito', head: 'Coda B claude', now: 'in corso ora', lander: 'Lander', started: 'partito alle ' },
+  en: { finished: 'Steps finished', head: 'Q-02 claude', now: 'running now', lander: 'Lander', started: 'started ' },
+  it: {
+    finished: 'Passi finiti',
+    head: 'Q-02 claude',
+    now: 'in corso ora',
+    lander: 'Lander',
+    started: 'partito alle ',
+  },
 };
 const id = (n) => `F-001-T0${n}`;
 
@@ -81,6 +88,18 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         liveIndexGraph: () => ({ state: 'ready', screen: 'http://127.0.0.1/', snapshot, unknown, graph }),
         landingZone: async () => ({
           state: 'ready',
+          // F-238-T02: the PR of queue A's done step, its checks running in the lander.
+          prs: [
+            {
+              repo: 'alpha',
+              number: 7,
+              status: 'pending',
+              checks: { passed: 1, total: 2 },
+              failed: [],
+              mergedAt: null,
+              train: null,
+            },
+          ],
           trains: [
             {
               repo: 'alpha',

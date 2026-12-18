@@ -53,6 +53,7 @@ import {
   type BrowserAdapterDriver,
 } from './browser-control.ts';
 import { liveBrowserDriver } from './browser-cdp-driver.ts';
+import { mintPeerApproval, type PeerApproval } from './peer-approval.ts';
 export interface AgencyBaseSnapshot {
   baseId: string;
   name: string;
@@ -117,6 +118,8 @@ export interface ReminderBackend {
   lanes?: import('./lanes.ts').Lanes;
   /** F-185-T04: approves a queue's batch grant from its start card (the store's queue tables). */
   queueStartBatch?(args: Record<string, unknown>, approvalId: string | undefined): unknown;
+  /** F-185-T34: the queue.allow executor (the queue's one approval). */
+  queueAllow?(args: Record<string, unknown>, approvalId: string | undefined): unknown;
   /** F-191-T07: NERV's lander (Store builds it from config codingRepos; tests inject one). */
   lander?: import('./lander.ts').Lander;
   bambuLauncher?: BambuConnectLauncher;
@@ -140,6 +143,8 @@ export interface ReminderBackend {
     tool: string,
     args: Record<string, unknown>,
     pilot?: string,
+    /** F-121-T09: the owner's approval of this kaji.run, for the base asked to take in place of its own card. */
+    approval?: PeerApproval,
   ): { id: string };
 }
 /** A sortie's trust, for a rule that judges a result by the sorties it names. */
@@ -270,6 +275,9 @@ export const builtinTools: Tool[] = [
   // F-185-T04: a queue's batch of coding jobs starts only from the owner's card (Blue), one card per queue per batch;
   // only the service's queue supervisor proposes it.
   { name: 'queue.start_batch', effect: 'write-local', owner: true },
+  // F-185-T34: the owner's one approval of a queue (Blue): each next batch starts and each of its jobs' PRs opens with no
+  // card, each still its own ledger action approved by the grant; only the service's queue supervisor proposes it.
+  { name: 'queue.allow', effect: 'write-local', owner: true },
   // F-090-T07: starting a headless coding job is always the owner's card (Blue): it writes code and runs commands.
   { name: 'coding.start_job', effect: 'write-local', owner: true },
   // F-090-T12: the job view's actions, each the owner's card: stop a running job, ask for changes (a follow-up run on the
@@ -391,6 +399,7 @@ export const BUILTIN_TOOL_SUBJECTS: Readonly<Record<string, ToolSubject>> = {
   'coding.start_job': 'agency',
   'lane.approve': 'agency',
   'queue.start_batch': 'agency',
+  'queue.allow': 'agency',
   'coding.stop_job': 'agency',
   'coding.followup_job': 'agency',
   'coding.approve_pr': 'agency',
@@ -671,7 +680,7 @@ const rawToolDocs: ToolDoc[] = [
     name: 'fleet.print',
     effect: 'write-local',
     about:
-      'Prints a drone\'s or model\'s printed part ("stampa i piedini di Smoke", "print the AOS feet"): resolves part, file, count and profile, slices it (on the slicing base when set), replies with file, count, profile, time and grams; asks back (needsAnswer) when the drone, model or part is ambiguous or unknown; reports a missing file or an unreachable slicing base. Then propose, with exactly the result\'s arguments (through kaji.run on handoffBase when set), printer.start for lanPrint, else bambu.handoff for handoff: each waits for the owner\'s approval card.',
+      'Prints a drone\'s or model\'s printed part ("stampa il foot sx di Smoke", "print the AOS feet"); use it, not fpvbuddy.get_drone, for print requests. Resolves part, file, count and profile, slices it (on the slicing base when set), replies with file, count, profile, time and grams; asks back (needsAnswer) when drone, model or part is ambiguous or unknown; reports a missing file or unreachable slicing base. Then propose, with exactly the result\'s arguments (through kaji.run on handoffBase when set), printer.start for lanPrint, else bambu.handoff for handoff: each waits for the owner\'s approval card.',
     args: '{"phrase": the owner\'s Italian or English print request}',
   },
   {
@@ -933,7 +942,7 @@ export const toolDocs: ToolDoc[] = rawToolDocs.map((doc) => {
 });
 /**
  * The tools Misato is not told of, with their descriptors: kaji.run (live offers supply its tools) and
- * queue.start_batch (F-185-T04: only the service's queue supervisor proposes it).
+ * queue.start_batch (F-185-T04: only the service's queue supervisor proposes it) and queue.allow (F-185-T34, likewise).
  */
 const UNLISTED_DESCRIPTORS: Record<string, { about: string; args: string }> = {
   'lane.approve': {
@@ -945,6 +954,11 @@ const UNLISTED_DESCRIPTORS: Record<string, { about: string; args: string }> = {
     about:
       "Starts a queue's batch of coding jobs, one step at a time, with the runners and the prompt the card lists, after the owner's card; proposed only by the service.",
     args: '{"queue": 1-8, "batch": number, "frozen": string, "template": string, "brief"?: string, "steps": [{"step", "repo", "runner", "model", "note"?}]}',
+  },
+  'queue.allow': {
+    about:
+      "Lets a queue run until a time or until the owner pauses or stops it: each next batch starts and each of its jobs' PRs opens without a card, on the runner and model the card names; proposed only by the service.",
+    args: '{"queue": 1-8, "runner": string, "model": string, "until"?: ISO time}',
   },
   'kaji.run': {
     about: "Runs one gated action on another of the owner's enrolled bases; live offers supply the available tools.",
@@ -1566,7 +1580,10 @@ function executeRaw(
         throw new Error("kaji.run needs a base id, one of its actions and that action's arguments.");
       if (!backend.queueRemote || !context.sortieId)
         throw new Error('Running actions on other bases is not available here.');
-      const q = backend.queueRemote(context.sortieId, base, tool, args.args as Record<string, unknown>, pilot);
+      const remoteArgs = args.args as Record<string, unknown>;
+      // F-121-T09: only the owner's approval of this card travels with it, bound to this base, tool and arguments.
+      const approval = context.ownerApproved === true ? mintPeerApproval(base, tool, remoteArgs) : undefined;
+      const q = backend.queueRemote(context.sortieId, base, tool, remoteArgs, pilot, approval);
       return {
         queued: true,
         to: base,
@@ -1828,6 +1845,11 @@ function executeRaw(
       if (!backend.queueStartBatch) throw new Error('Queues are not available on this base.');
       if (!context.ownerApproved) throw new Error('queue.start_batch runs only from the owner’s approved card.');
       return backend.queueStartBatch(args, context.approvalId);
+    }
+    case 'queue.allow': {
+      if (!backend.queueAllow) throw new Error('Queues are not available on this base.');
+      if (!context.ownerApproved) throw new Error('queue.allow runs only from the owner’s approved card.');
+      return backend.queueAllow(args, context.approvalId);
     }
     case 'coding.start_job': {
       only(args, ['repoId', 'agent', 'prompt', 'model', 'stepId', 'steps', 'laneId', 'startRef']);

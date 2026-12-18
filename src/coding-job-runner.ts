@@ -1,5 +1,7 @@
 import type { DatabaseSync } from 'node:sqlite';
 import { randomUUID } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { CODING_AGENTS, isCodingAgent, type CodingJobAgent } from './coding-agents.ts';
 import {
   jobBranchCommits,
@@ -21,6 +23,7 @@ import { classifyRunFailure } from './queue-health.ts';
 import type { JobEnd } from './queue-grants.ts';
 import { gatePackage, parsePackageRequest, readKnownPackages, type PackageRequest } from './package-request.ts';
 import { installApprovedPackage, type InstallInput, type InstallOutcome } from './package-install.ts';
+import { settledLine, type CodingJobLine, type CodingJobNotice, type CodingJobOutcome } from './coding-job-notice.ts';
 
 /**
  * F-090-T07: a coding job started from NERV (docs/decisions/coding-jobs.md). The tool `coding.start_job` only reaches
@@ -66,6 +69,11 @@ export interface CodingPrProposal {
     diffSummary: string;
     head: string;
   };
+  /**
+   * B-450: the job's inbox line, written once its PR is known: its card waits, a queue grant opened it (or did not),
+   * or the branch already had one.
+   */
+  line?: CodingJobLine;
 }
 
 export interface CodingJobDeps {
@@ -78,12 +86,12 @@ export interface CodingJobDeps {
   runnerFor: (
     agent: CodingJobAgent,
     model?: string,
-    context?: { queue?: number; laneId?: string },
+    context?: { queue?: number; step?: string; laneId?: string },
   ) => CodingJobAgentRunner;
   /** F-223-T03: every end of a job, after its receipt is closed (the lane counts it). */
   onEnded?: (end: CodingJobEnd) => void;
   /** Writes one line to the owner's inbox; F-173-T04: with the job's actor when a job wrote it. */
-  notify: (message: string, actor?: Actor) => void;
+  notify: (message: string, actor?: Actor, notice?: CodingJobNotice) => void;
   /** F-090-T12: runs `gh` for the job's PR (tests pass a fake); the owner's login, read and review only. */
   gh?: GhRunner;
   /** F-090-T14: the F-090-T04 resume path a job stopped at its usage limit is handed to, once. */
@@ -122,6 +130,21 @@ const LEASES_SCHEMA = `CREATE TABLE IF NOT EXISTS coding_model_leases(
 
 /** F-226: a coding job's time limit; the update's drain waits at most this long after the newest job started. */
 export const CODING_JOB_TIMEOUT_MS = 30 * 60_000;
+
+/** B-450: a backlog step's title, from the repository's own checkout; undefined when it cannot be read. */
+function stepTitle(repoPath: string, stepId: string): string | undefined {
+  if (!/^[A-Z]-\d{3}-T\d{2}$/.test(stepId)) return undefined;
+  try {
+    const title = (
+      JSON.parse(readFileSync(join(repoPath, 'docs/work/tasks', `${stepId}.json`), 'utf8')) as {
+        title?: unknown;
+      }
+    ).title;
+    return typeof title === 'string' ? title : undefined;
+  } catch {
+    return undefined;
+  }
+}
 
 /** The newest jobs whose output the service keeps for the dashboard. */
 const KEEP_RECENT = 20;
@@ -391,10 +414,35 @@ export class CodingJobs {
         ...outcome,
       });
     const queue = /^queue (\d+)$/.exec(input.onBehalfOf ?? '')?.[1];
-    const runner = this.deps.runnerFor(input.agent, input.model, {
-      ...(queue === undefined ? {} : { queue: Number(queue) }),
-      ...(input.laneId ? { laneId: input.laneId } : {}),
-    });
+    // B-450: what the job came to, as data beside its inbox line (Telegram shows it by outcome).
+    const notice = (outcome: CodingJobOutcome, text: string, prUrl?: string): CodingJobNotice => {
+      const title = input.stepId ? stepTitle(repo.localPath, input.stepId) : undefined;
+      return {
+        outcome,
+        jobId: runId,
+        repoId: repo.id,
+        ...(input.stepId ? { stepId: input.stepId } : {}),
+        ...(title ? { title } : {}),
+        ...(queue !== undefined ? { queue: Number(queue) } : {}),
+        durationMs: Date.now() - Date.parse(summary.started),
+        summary: text,
+        ...(prUrl ? { prUrl } : {}),
+      };
+    };
+    let runner: CodingJobAgentRunner;
+    try {
+      runner = this.deps.runnerFor(input.agent, input.model, {
+        ...(queue === undefined ? {} : { queue: Number(queue) }),
+        ...(queue !== undefined && input.stepId ? { step: `${repo.id}:${input.stepId}` } : {}),
+        ...(input.laneId ? { laneId: input.laneId } : {}),
+      });
+    } catch (e) {
+      // B-410: a launch that throws after jobs.begin ends its EVA row, its lease and its summary; the caller sees the throw.
+      freeLease();
+      ended('failed');
+      this.jobs.finish(`coding-${runId}`, 'failed', `${e instanceof Error ? e.message : String(e)} ${actedBy}`);
+      throw e;
+    }
     const options = {
       onOutput: (chunk: string) => output.append(chunk),
       signal: controller.signal,
@@ -439,7 +487,11 @@ export class CodingJobs {
           );
           if (limited) {
             this.jobs.finish(`coding-${runId}`, 'failed', `usage limit. ${actedBy}`);
-            this.deps.notify(limited, actor);
+            this.deps.notify(
+              limited,
+              actor,
+              notice(limited.startsWith(NEEDS_ATTENTION) ? 'waiting' : 'stopped', limited),
+            );
             end({ result: res });
             return res;
           }
@@ -451,20 +503,18 @@ export class CodingJobs {
             `${detail} ${actedBy}`,
           );
           if (asked && 'error' in asked) {
-            this.deps.notify(
-              `Coding job ${runId} (${repo.id}) made a package request NERV cannot read: ${asked.error}.`,
-            );
+            const line = `Coding job ${runId} (${repo.id}) made a package request NERV cannot read: ${asked.error}.`;
+            this.deps.notify(line, undefined, notice('failed', line));
             end({ result: res });
             return res;
           }
           if (pkg && installed) {
             const id = `${pkg.name}@${pkg.version}`;
             if (!installed.ok) {
-              this.deps.notify(
-                installed.owner
-                  ? `Coding job ${runId} (${repo.id}) asks for ${id} (${pkg.why}): it needs your approval: ${installed.why}.`
-                  : `Coding job ${runId} (${repo.id}) asked for ${id} (${pkg.why}); the install stopped: ${installed.why}.`,
-              );
+              const line = installed.owner
+                ? `Coding job ${runId} (${repo.id}) asks for ${id} (${pkg.why}): it needs your approval: ${installed.why}.`
+                : `Coding job ${runId} (${repo.id}) asked for ${id} (${pkg.why}); the install stopped: ${installed.why}.`;
+              this.deps.notify(line, undefined, notice(installed.owner ? 'waiting' : 'failed', line));
               end({ result: res });
               return res;
             }
@@ -485,15 +535,13 @@ export class CodingJobs {
                 sortieId,
               );
             } catch (e) {
-              this.deps.notify(
-                `Coding job ${runId} (${repo.id}): ${id} is installed on ${res.branch}, but the job could not restart: ${e instanceof Error ? e.message : String(e)}`,
-              );
+              const line = `Coding job ${runId} (${repo.id}): ${id} is installed on ${res.branch}, but the job could not restart: ${e instanceof Error ? e.message : String(e)}`;
+              this.deps.notify(line, undefined, notice('failed', line));
               end({ result: res });
               return res;
             }
-            this.deps.notify(
-              `Coding job ${runId} (${repo.id}) asked for ${id} (${pkg.why}): pre-approved, installed on ${res.branch} and restarted as ${restartId}.`,
-            );
+            const line = `Coding job ${runId} (${repo.id}) asked for ${id} (${pkg.why}): pre-approved, installed on ${res.branch} and restarted as ${restartId}.`;
+            this.deps.notify(line, undefined, notice('started', line));
             // F-223-T03 with F-228: the restarted job carries the lane on; its own end is the one the lane counts.
             return res;
           }
@@ -502,15 +550,23 @@ export class CodingJobs {
             this.deps.notify(
               `Coding job ${runId} (${repo.id}, ${input.agent}) did not start. ${res.testResult.summary}`,
               actor,
+              notice('skipped', res.testResult.summary),
             );
-          else
-            this.deps.notify(
+          else {
+            const line =
               `Coding job ${runId} (${repo.id}, ${input.agent}${input.model ? ' ' + input.model : ''}${input.agent === 'claude-sdk' ? ', API credit' : ''}${input.laneId ? `, lane ${input.laneId}` : ''}) ${res.status}: ` +
-                `${res.testResult.passed ? 'agent reports success' : 'agent reports a problem'}; branch ${res.branch}; ` +
-                `${res.spend.tokens} tokens${res.spend.costUsd ? `, $${res.spend.costUsd.toFixed(2)}` : ''}. ${res.testResult.summary.slice(0, 300)}`,
-              actor,
-            );
-          this.proposePr(repo, jobId, input.stepId, res, actedBy);
+              `${res.testResult.passed ? 'agent reports success' : 'agent reports a problem'}; branch ${res.branch}; ` +
+              `${res.spend.tokens} tokens${res.spend.costUsd ? `, $${res.spend.costUsd.toFixed(2)}` : ''}. ${res.testResult.summary.slice(0, 300)}`;
+            const done = res.status === 'completed' && res.testResult.passed;
+            // A finished job's line waits for its PR: the card that waits, or the PR a queue grant opened.
+            const jobLine: CodingJobLine = { message: line, actor, notice: notice('done', res.testResult.summary) };
+            if (!done || !this.proposePr(repo, jobId, input.stepId, res, actedBy, jobLine))
+              this.deps.notify(
+                line,
+                actor,
+                notice(done ? 'done' : res.status === 'cancelled' ? 'stopped' : 'failed', res.testResult.summary),
+              );
+          }
           end({ result: res });
           return res;
         },
@@ -523,6 +579,7 @@ export class CodingJobs {
           this.deps.notify(
             `Coding job ${runId} (${repo.id}, ${input.agent}) could not run: ${why.slice(0, 300)}`,
             actor,
+            notice('failed', why),
           );
           end({ error: why });
           return undefined;
@@ -589,11 +646,12 @@ export class CodingJobs {
     stepId: string | undefined,
     res: CodingJobResult,
     actedBy: string,
-  ): void {
-    if (!this.deps.proposePr || res.status !== 'completed' || res.limit || !res.testResult.passed) return;
+    line: CodingJobLine,
+  ): boolean {
+    if (!this.deps.proposePr || res.status !== 'completed' || res.limit || !res.testResult.passed) return false;
     try {
       const branch = jobBranchCommits(repo, res.branch);
-      if (branch.count < 1 || branch.tip.startsWith('WIP:')) return;
+      if (branch.count < 1 || branch.tip.startsWith('WIP:')) return false;
       this.deps.proposePr({
         jobId,
         args: {
@@ -605,12 +663,22 @@ export class CodingJobs {
           diffSummary: branch.stat.slice(0, 4000) || `${branch.count} commit(s)`,
           head: branch.head,
         },
+        line,
       });
+      return true;
     } catch (e) {
       this.deps.notify(
-        `Coding job ${jobId}: its Open PR card could not be proposed (${e instanceof Error ? e.message.slice(0, 200) : String(e)}); open it from the job view.`,
+        ...settledLine(line, 'failed', {
+          error: `Its Open PR card could not be proposed (${e instanceof Error ? e.message.slice(0, 200) : String(e)}); open it from the job view.`,
+        }),
       );
+      return true;
     }
+  }
+
+  /** F-185-T34: an allowlisted repository's checkout path (a queue grant's push is bound to its job's worktree there). */
+  repoPath(repoId: string): string | undefined {
+    return this.deps.allowlist().find((r) => r.id === repoId)?.localPath;
   }
 
   /** F-090-T10: the newest jobs, newest first. */

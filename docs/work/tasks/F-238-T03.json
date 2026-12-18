@@ -1,0 +1,56 @@
+{
+  "version": 1,
+  "id": "F-238-T03",
+  "parent": "F-238",
+  "title": "A tick's hover names the step's PR and its state",
+  "goal": "A tick's hover names the step's PR and its state",
+  "status": "planned",
+  "acceptance": [
+    "After F-238-T01. A failing browser test first: hovering a tick shows the step's PR and its state, from F-238-T01's data; en and it",
+    "Adopting 🧱 Bricks with B-075-T01 (bricks#469, a breaking minor): web/src/river-view.ts binds (stepOpen) instead of the removed (itemSelect) — Angular gives no compile error for the old binding, so a browser test clicks a carried tick and sees the step open with the batch it moved to; the band words rvBandFrom/rvBandTo (web/src/i18n.ts) become 'carried from'/'carried to' and 'portato da'/'portato a'; compare the River with the approved mock, as Bricks widened --bx-river-column to 16.5rem",
+    "2026-12-18: #1916 (F-181-T48, Bricks 0.36.0) already made a tick click open the step panel and gave each tick a hover title with the step name. What remains is the hover naming the step's PR and its state; title and acceptance narrowed to that part."
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "1.5 h agent",
+    "basis": "Estimated 2026-12-16 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-16",
+    "agentHours": 1.5
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 1871,
+      "note": "recorded"
+    },
+    {
+      "pr": 1880,
+      "note": "recorded: adoption of bricks#469"
+    },
+    {
+      "pr": 1924,
+      "note": "records"
+    },
+    {
+      "pr": 1948,
+      "note": "records: skipped, Bricks first"
+    }
+  ],
+  "areas": [
+    "workshop-and-planning"
+  ]
+}

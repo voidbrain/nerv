@@ -1,0 +1,53 @@
+{
+  "version": 1,
+  "id": "F-121-T06",
+  "parent": "F-121",
+  "title": "A print request names parts in Italian and may ask for several: \"stampa un piedino sx e uno dx per Smoke\"",
+  "goal": "A print request names parts in Italian and may ask for several: \"stampa un piedino sx e uno dx per Smoke\"",
+  "status": "planned",
+  "acceptance": [
+    "Owner 2026-12-17: \"stampa un piedino sx e uno dx per Smoke\". Today src/blueprint-print.ts matches the part words literally against Blueprints' English part ids and names (piede/piedino never matches 'AOS 5 foot'), and one request prints one part. Fix: Italian part words (piede, piedino, piedini, bumper/paraurti, antenne, pinna) resolve through a Blueprints part alias list or a small fixed dictionary; a request naming several parts (and, e, plus counts: 'un ... e uno ...', 'due piedini') prepares each part as its own slice on one plate where the profile matches (or one card per part), every part named on the card; failing tests first with Italian and English cases; Gauntlet cases in nerv-planner-v1 (with F-120-T21).",
+    "Owner 2026-12-17: \"Several parts in one request will auto arrange and position\": the parts of one request go on one plate, arranged and oriented automatically (each part in the orientation F-087-T05's printability check chose, then the slicer's own arrange for spacing on the A1's 256 x 256 bed); when they do not fit on one plate, the reply says so and offers one plate per part; the card shows the plate's part list; a test across the join with the slicing base.",
+    "Owner 2026-12-17: \"feet / arm / piedino / braccetto, all the same\": foot, feet, arm, arm guard, piede, piedi, piedino, piedini, braccetto, braccetti all name the AOS 5 foot part (aos5-foot-left/right); sx/dx/sinistro/destro pick the side, and a count ('due', 'quattro') sets how many.",
+    "Owner 2026-12-18 in chat: \"stampa una coppia di piedini per Smoke\" (also \"un paio di …\") asks for the pair, left and right, as \"stampa i piedini di Smoke\" does; today the phrase parses as one piece of a part named \"coppia di piedini\" (parsePrintPartPhrase in src/print-job.ts: ONE matches \"una\", the part keeps \"coppia di\"). A test for both words, en and it"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "3 h agent",
+    "basis": "Estimated 2026-12-17 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-17",
+    "agentHours": 3
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 1905,
+      "note": "record"
+    },
+    {
+      "pr": 1919,
+      "note": "code: part words, sides, counts, one plate with --orient/--arrange, plate over Kaji, overflow reply; open: real Bambu Studio plate run on the slicing base, Gauntlet cases in nerv-planner-v1"
+    },
+    {
+      "pr": 1979,
+      "note": "recorded"
+    }
+  ],
+  "areas": [
+    "fpv"
+  ]
+}

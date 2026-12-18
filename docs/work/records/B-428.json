@@ -1,9 +1,0 @@
-{
-  "version": 1,
-  "id": "B-428",
-  "kind": "bug",
-  "title": "Your turn's Skipped twice lists steps that are already implemented",
-  "priority": "P2",
-  "opened": "2026-12-16",
-  "reviewed": "2026-12-16"
-}

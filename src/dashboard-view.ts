@@ -169,8 +169,9 @@ export function keyed<T>(prev: readonly T[], next: readonly T[], key: (row: T) =
 /** The longest notification the stream may leave unfinished, as in live.js. */
 export const STREAM_BOUND = 8192;
 
-/** B-300-T02: the pages a stream refresh can name; the doctor is named only when every page is. */
-export const DASHBOARD_PARTS = ['sorties', 'approvals', 'history', 'doctor'] as const;
+/** B-300-T02: the pages a stream refresh can name; the doctor is named only when every page is. B-427: `trace` is the
+ * open sorties' new events (no page of its own: the feed reads their events). */
+export const DASHBOARD_PARTS = ['sorties', 'approvals', 'history', 'doctor', 'trace'] as const;
 export type DashboardPart = (typeof DASHBOARD_PARTS)[number];
 
 /** The parts one refresh's `data` names; an older server's `{}`, an unknown part or malformed data mean every part. */

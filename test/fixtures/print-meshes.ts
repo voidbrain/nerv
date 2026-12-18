@@ -85,8 +85,15 @@ export function storedZip(entries: Record<string, string>): Buffer {
 }
 
 /** F-087-T08: an invented sliced plate (.gcode.3mf): plate 1, its G-code and the filaments it was sliced for. */
-export function slicedPlate(materials: string[] = ['TPU'], options: { model?: string; plates?: number } = {}): Buffer {
+export function slicedPlate(
+  materials: string[] = ['TPU'],
+  options: { model?: string; plates?: number; printerModel?: string } = {},
+): Buffer {
   return storedZip({
+    // F-121-T08: the printer preset's printer_model, as Bambu Studio's CLI writes it.
+    ...(options.printerModel !== undefined
+      ? { 'Metadata/project_settings.config': JSON.stringify({ printer_model: options.printerModel }) }
+      : {}),
     'Metadata/slice_info.config':
       '<?xml version="1.0" encoding="UTF-8"?><config>' +
       '<plate><metadata key="index" value="2"/></plate>'.repeat((options.plates ?? 1) - 1) +
