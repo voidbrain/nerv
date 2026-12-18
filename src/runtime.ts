@@ -208,7 +208,7 @@ import {
   type HealthThresholds,
 } from './health-samples.ts';
 import type { BaseLinkMetrics } from './link-load.ts';
-import type { PendingRemotePrint, PrintPartReply } from './print-job.ts';
+import type { PartContent, PendingRemotePrint, PrintPartReply } from './print-job.ts';
 import { LaneStarter } from './lane-starter.ts';
 import type { LaneStart } from './lanes.ts';
 import { warmWhenFree, type WarmOutcome } from './model-warmup.ts';
@@ -618,7 +618,9 @@ export class Runtime implements StoreApi {
     return this.approvalsController.useExtraSeat(spec);
   }
   /** F-121-T04: how this base sends a part to its slicing base (`prints.slicer`); serve wires the Kaji line. */
-  useRemotePrint(send: ((pending: PendingRemotePrint, content?: Buffer) => Promise<PrintPartReply>) | undefined): void {
+  useRemotePrint(
+    send: ((pending: PendingRemotePrint, content?: PartContent) => Promise<PrintPartReply>) | undefined,
+  ): void {
     this.approvalsController.useRemotePrint(send);
   }
   /** External/remote consultant without a vote (F-025-T03): receives only Scrolls-allowed data. */
@@ -800,6 +802,11 @@ export class Runtime implements StoreApi {
   private readonly offersHeard = new Map<string, { tools: string[]; at: number }>();
   notePeerOffers(baseId: string, tools: string[]) {
     this.offersHeard.set(baseId, { tools, at: Date.now() });
+  }
+  /** F-121-T09: what each other base said it understands on the Kaji line, from its own heartbeat. */
+  private readonly featuresHeard = new Map<string, { features: string[]; at: number }>();
+  notePeerFeatures(baseId: string, features: string[]) {
+    this.featuresHeard.set(baseId, { features, at: Date.now() });
   }
   private _pilotsController?: RuntimePilots;
   private get pilotsController(): RuntimePilots {
@@ -1164,6 +1171,7 @@ export class Runtime implements StoreApi {
       this._peersController = new RuntimePeers({
         nervous: this.nervous,
         offersHeard: this.offersHeard,
+        featuresHeard: this.featuresHeard,
         resumeListeners: this.resumeListeners,
         getSelfKey: () => this.selfKey,
         bases: () => this.bases(),

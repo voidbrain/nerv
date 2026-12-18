@@ -670,3 +670,133 @@ test('F-087-T05: the slicing base turns the part as the sender’s check chose, 
     rmSync(home, { recursive: true, force: true });
   }
 });
+
+// F-121-T06: "stampa un piedino sx e uno dx per Smoke, anche 2 copie": two part files cross the Kaji line in one
+// message and are sliced on one plate, every copy loaded, arranged and oriented by the slicer.
+test('F-121-T06: a plate of two parts, two copies each, goes to the slicing base and back as one reply', async () => {
+  const home = mkdtempSync(join(tmpdir(), 'nerv-print-plate-'));
+  try {
+    writeFileSync(join(home, 'slicer-profiles.json'), JSON.stringify(PROFILES));
+    const L = Buffer.from(cubeStl('foot-left')),
+      R = Buffer.from(cubeStl('foot-right'));
+    const calls: string[][] = [];
+    let output = 'estimated printing time: 1h 10m\ntotal filament used [g] = 18.4\n';
+    const exec: SlicerExecAsyncFn = (_bin, args) => {
+      calls.push(args);
+      writeFileSync(args[args.indexOf('--export-3mf') + 1]!, 'PK-sliced');
+      return output;
+    };
+    const sent: PartTransfer[] = [];
+    const send: PartTransferSend = async (_base, message) => {
+      sent.push(message);
+      const answer = await receivePartTransfer(home, ['NERV-01'], 'NERV-01', message, { exec });
+      if (answer.status !== 200)
+        throw Object.assign(new Error((answer.value as { error: string }).error), { code: 'EREFUSED' });
+      return answer.value;
+    };
+    const prepared = {
+      plan: 'AOS 5 foot (left) x2 and AOS 5 foot (right) x2 for Smoke (aos5 1.0): one plate',
+      request: {
+        version: 1 as const,
+        part: { file: 'blueprints/aos5/foot-left.stl', sha256: sha(L), bytes: L.length },
+        copies: 2,
+        others: [{ file: 'blueprints/aos5/foot-right.stl', sha256: sha(R), bytes: R.length, copies: 2 }],
+        profileName: 'Test TPU 0.4',
+        prints: 1,
+      },
+      material: 'TPU, black',
+      externalSpool: true,
+    };
+    const reply = await completeRemotePrint(home, { base: 'NERV-02', prepared }, send, [L, R]);
+    assert.equal(reply.sliced, true, reply.reply);
+    assert.deepEqual(
+      sent.map((m) => [m.content !== undefined, m.others?.length ?? 0]),
+      [
+        [false, 0],
+        [true, 1],
+      ],
+    );
+    const args = calls[0]!;
+    const cached = (b: Buffer) => join(home, 'prints-cache', `${sha(b)}.stl`);
+    assert.deepEqual(args.slice(-4), [cached(L), cached(L), cached(R), cached(R)]);
+    assert.ok(args.includes('--arrange') && args.includes('--orient'), args.join(' '));
+    for (const text of ['AOS 5 foot (left) x2', 'AOS 5 foot (right) x2', '1h 10m', '18.4 g', 'for the plate']) {
+      assert.ok(reply.reply.includes(text), `${text} in: ${reply.reply}`);
+    }
+    assert.match(String(reply.handoff!.sourceFile), /foot-left\.stl.*foot-right\.stl/);
+    // Asked again, both files are in the cache: nothing is sent but the request.
+    sent.length = 0;
+    await completeRemotePrint(home, { base: 'NERV-02', prepared }, send, [L, R]);
+    assert.deepEqual(
+      sent.map((m) => m.content !== undefined),
+      [false],
+    );
+    // A plate that overflows: the slicer cannot arrange it, and the reply says so and suggests fewer copies.
+    const overflow: SlicerExecAsyncFn = () => {
+      throw new Error('Slicer failed: Command failed: bambu-studio\nrun found error, return -21, exit...');
+    };
+    const full = await completeRemotePrint(
+      home,
+      { base: 'NERV-02', prepared },
+      async (_base, message) => {
+        const answer = await receivePartTransfer(home, ['NERV-01'], 'NERV-01', message, { exec: overflow });
+        if (answer.status !== 200)
+          throw Object.assign(new Error((answer.value as { error: string }).error), { code: 'EREFUSED' });
+        return answer.value;
+      },
+      [L, R],
+    );
+    assert.equal(full.sliced, false);
+    assert.match(full.reply, /do not fit on one plate/);
+    assert.match(full.reply, /fewer copies/);
+    output = '';
+  } finally {
+    rmSync(home, { recursive: true, force: true });
+  }
+});
+
+test('F-121-T06: a plate message with a mismatched or malformed second part is refused before anything is written', async () => {
+  const home = mkdtempSync(join(tmpdir(), 'nerv-print-plate-bad-'));
+  try {
+    writeFileSync(join(home, 'slicer-profiles.json'), JSON.stringify(PROFILES));
+    const L = Buffer.from(cubeStl('foot-left')),
+      R = Buffer.from(cubeStl('foot-right'));
+    const request = {
+      version: 1,
+      part: { file: 'blueprints/aos5/foot-left.stl', sha256: sha(L), bytes: L.length },
+      others: [{ file: 'blueprints/aos5/foot-right.stl', sha256: sha(R), bytes: R.length, copies: 1 }],
+      profileName: 'Test TPU 0.4',
+      prints: 1,
+    };
+    const exec: SlicerExecAsyncFn = () => {
+      throw new Error('must not slice');
+    };
+    const content = L.toString('base64');
+    const tampered = await receivePartTransfer(
+      home,
+      ['NERV-01'],
+      'NERV-01',
+      { version: 1, request, content, others: [L.toString('base64')] },
+      { exec },
+    );
+    assert.equal(tampered.status, 422);
+    for (const bad of [
+      { ...request, copies: 0 },
+      { ...request, copies: 51 },
+      { ...request, others: [{ ...request.others[0], copies: 0 }] },
+      { ...request, others: 'foot' },
+    ]) {
+      const refused = await receivePartTransfer(
+        home,
+        ['NERV-01'],
+        'NERV-01',
+        { version: 1, request: bad, content, others: [R.toString('base64')] },
+        { exec },
+      );
+      assert.equal(refused.status, 400, JSON.stringify(bad));
+    }
+    assert.equal(existsSync(join(home, 'prints-cache')), false);
+  } finally {
+    rmSync(home, { recursive: true, force: true });
+  }
+});

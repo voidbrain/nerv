@@ -1076,6 +1076,7 @@ try {
                 : base;
             },
             onOffers: (id, tools) => runtime.notePeerOffers(id, tools),
+            onFeatures: (id, features) => runtime.notePeerFeatures(id, features),
             pilots: () => runtime.offeredPilots(),
             onPilots: (id, pilots) => runtime.notePeerPilots(id, pilots),
             operator: () => runtime.ownOperatorEntry(),

@@ -27,6 +27,7 @@ import {
   type HeardHealth,
   type RegistryPort,
 } from '../src/kaji-link.ts';
+import { PEER_APPROVAL_FEATURE } from '../src/peer-approval.ts';
 import { KAJI_REPLY_MISMATCH, KAJI_REPLY_UNBOUND } from '../src/kaji-auth.ts';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -799,6 +800,67 @@ test('F-045-T01: Kaji heartbeat exchanges offered pilots between enrolled bases'
     await until(() => heardOnA.has('NERV-02') && heardOnB.has('NERV-01'));
     assert.deepEqual(heardOnA.get('NERV-02'), offerB);
     assert.deepEqual(heardOnB.get('NERV-01'), offerA);
+  } finally {
+    await linkA.stop();
+    await linkB.stop();
+    storeA.close();
+    storeB.close();
+    rmSync(dirA, { recursive: true, force: true });
+    rmSync(dirB, { recursive: true, force: true });
+  }
+});
+
+test('F-121-T09: Kaji heartbeat says which bases take an owner approval sent with an action', async () => {
+  const a = keys(),
+    b = keys();
+  const portA = await freePort(),
+    portB = await freePort();
+  const dirA = mkdtempSync(join(tmpdir(), 'nerv-kaji-features-a-')),
+    dirB = mkdtempSync(join(tmpdir(), 'nerv-kaji-features-b-'));
+  const storeA = new Store(join(dirA, 'a.db')),
+    storeB = new Store(join(dirB, 'b.db'));
+  const regA = new Registry(storeA.db, root.publicKey),
+    regB = new Registry(storeB.db, root.publicKey);
+  const r1 = rec({
+    kind: 'enrol',
+    baseId: 'NERV-01',
+    name: 'Tokyo',
+    publicKey: a.publicKey,
+    address: `127.0.0.1:${portA}`,
+  });
+  const r2 = rec({
+    kind: 'enrol',
+    baseId: 'NERV-02',
+    name: 'Tabgha',
+    publicKey: b.publicKey,
+    address: `127.0.0.1:${portB}`,
+  });
+  for (const r of [r1, r2]) {
+    regA.add(r);
+    regB.add(r);
+  }
+  const heardOnA = new Map<string, string[]>();
+  const heardOnB = new Map<string, string[]>();
+  const linkA = new KajiLink({
+    baseId: 'NERV-01',
+    key: a.privateKey,
+    publicKey: a.publicKey,
+    registry: port(regA),
+    onFeatures: (id, f) => heardOnA.set(id, f),
+  });
+  const linkB = new KajiLink({
+    baseId: 'NERV-02',
+    key: b.privateKey,
+    publicKey: b.publicKey,
+    registry: port(regB),
+    onFeatures: (id, f) => heardOnB.set(id, f),
+  });
+  try {
+    await linkA.start(60_000);
+    await linkB.start(60_000);
+    await until(() => heardOnA.has('NERV-02') && heardOnB.has('NERV-01'));
+    assert.deepEqual(heardOnA.get('NERV-02'), [PEER_APPROVAL_FEATURE]);
+    assert.deepEqual(heardOnB.get('NERV-01'), [PEER_APPROVAL_FEATURE]);
   } finally {
     await linkA.stop();
     await linkB.stop();

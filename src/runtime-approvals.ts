@@ -27,6 +27,7 @@ import {
   finishPrintPart,
   isPendingRemotePrint,
   sliceLibraryPartAsync,
+  type PartContent,
   type PendingRemotePrint,
   type PrintPartReply,
 } from './print-job.ts';
@@ -112,7 +113,7 @@ export class RuntimeApprovals {
   private resumer?: NodeJS.Timeout;
   private poll?: Promise<string[]>;
   private nextPoll?: Promise<string[]>;
-  private remotePrint?: (pending: PendingRemotePrint, content?: Buffer) => Promise<PrintPartReply>;
+  private remotePrint?: (pending: PendingRemotePrint, content?: PartContent) => Promise<PrintPartReply>;
 
   constructor(host: RuntimeApprovalsHost) {
     this.host = host;
@@ -139,7 +140,9 @@ export class RuntimeApprovals {
   }
 
   /** F-121-T04: sends a part to the slicing base over the Kaji line (serve wires it once the line is up). */
-  useRemotePrint(send: ((pending: PendingRemotePrint, content?: Buffer) => Promise<PrintPartReply>) | undefined): void {
+  useRemotePrint(
+    send: ((pending: PendingRemotePrint, content?: PartContent) => Promise<PrintPartReply>) | undefined,
+  ): void {
     this.remotePrint = send;
   }
 
@@ -173,7 +176,7 @@ export class RuntimeApprovals {
     pending: { remote: PendingRemotePrint } | { blueprint: PendingBlueprintPrint },
   ): Promise<PrintPartReply> {
     let remote: PendingRemotePrint;
-    let content: Buffer | undefined;
+    let content: PartContent | undefined;
     if ('blueprint' in pending) {
       const home = this.host.home;
       const tools = home ? readConfig(home).tools : undefined;
@@ -431,6 +434,7 @@ export class RuntimeApprovals {
           'actions.act',
           {
             ...(worker ? { worker } : {}),
+            ...(worker && action.peerApproval ? { peerApproval: action.peerApproval } : {}),
             sortieId,
             tool: action.tool,
             args: action.args,
