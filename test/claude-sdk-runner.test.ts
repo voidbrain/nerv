@@ -149,6 +149,28 @@ describe('F-213-T02: a queue step on the Claude Agent SDK, billed to the API cre
     assert.equal(decision?.behavior, 'deny');
   });
 
+  it('B-437-T01: a queue job gets only the nerv-queue server, its tools allowed and no other MCP tool', async () => {
+    const sdk = fakeSdk(() => success());
+    const { deps } = setup();
+    const queueMcp = { command: '/usr/bin/node', args: ['cli.ts', 'mcp-queue', '--queue', '2', '--home', '/h'] };
+    await createClaudeSdkRunner({ ...deps, query: sdk.query, queueMcp })('/tmp/wt', 'p', new AbortController().signal);
+    const { options } = sdk.calls[0]!;
+    assert.deepEqual(options.mcpServers, { 'nerv-queue': { type: 'stdio', ...queueMcp } });
+    assert.equal(options.strictMcpConfig, true);
+    const ask = (tool: string) =>
+      options.canUseTool!(tool, {}, { signal: new AbortController().signal, toolUseID: 't', requestId: 'r' } as never);
+    assert.equal((await ask('mcp__nerv-queue__queue_progress'))?.behavior, 'allow');
+    assert.equal((await ask('mcp__nerv-queue__queue_report'))?.behavior, 'allow');
+    assert.equal((await ask('mcp__other__anything'))?.behavior, 'deny');
+  });
+
+  it('B-437-T01: a job outside a queue gets no MCP server', async () => {
+    const sdk = fakeSdk(() => success());
+    const { deps } = setup();
+    await createClaudeSdkRunner({ ...deps, query: sdk.query })('/tmp/wt', 'p', new AbortController().signal);
+    assert.equal(sdk.calls[0]!.options.mcpServers, undefined);
+  });
+
   it('allows edits inside the worktree only; reads, commands and the rest go to the permission rules, else denied', async () => {
     const sdk = fakeSdk(() => success());
     const { deps } = setup();
