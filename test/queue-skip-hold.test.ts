@@ -65,8 +65,8 @@ function node(id: string, placement: number, extra: Partial<WorkGraphNode> = {})
 }
 
 /** Queue 1's batch 31 (the 2026-12-17 shape): three steps skipped for reasons in their records, one done in PR #7. */
-function batch31() {
-  const q = new QueueStore(new DatabaseSync(':memory:'));
+function batch31(opts: { db?: DatabaseSync; noMark?: boolean } = {}) {
+  const q = new QueueStore(opts.db ?? new DatabaseSync(':memory:'));
   let clock = new Date('2030-01-08T10:00:00Z');
   const tick = () => (clock = new Date(clock.getTime() + 60_000));
   const nodes = [
@@ -78,9 +78,11 @@ function batch31() {
     node(T7, 6),
   ];
   q.freeze(1, [T3, T4, T5, T6], clock);
-  q.progress(1, T3, { state: 'skipped', note: 'too big for one job' }, tick());
-  q.progress(1, T4, { state: 'skipped', note: 'needs an owner check' }, tick());
-  q.progress(1, T5, { state: 'skipped', note: 'Bricks first' }, tick());
+  // Review of #1951: the skip is marked when it is made, from the graph as it is then.
+  const seen = opts.noMark ? undefined : nodes;
+  q.progress(1, T3, { state: 'skipped', note: 'too big for one job' }, tick(), seen);
+  q.progress(1, T4, { state: 'skipped', note: 'needs an owner check' }, tick(), seen);
+  q.progress(1, T5, { state: 'skipped', note: 'Bricks first' }, tick(), seen);
   q.progress(1, T6, { state: 'done', pr: 7 }, tick());
   const close = () => {
     q.sweep(1, 'skipped', 'invented', tick());
@@ -97,7 +99,7 @@ function batch31() {
     }
     return r;
   };
-  return { q, nodes, next };
+  return { q, nodes, next, close, tick };
 }
 
 const frozen = (r: { frozen: boolean; batch: { steps: { step: string }[] } | null }) =>
@@ -150,7 +152,7 @@ describe('B-445-T01 a skipped step stays out until something changes for it', ()
     const { q, nodes, next } = batch31();
     next(nodes);
     q.freeze(1, [T4], new Date('2030-01-08T12:00:00Z'));
-    q.progress(1, T4, { state: 'skipped', note: 'still needs the check' }, new Date('2030-01-08T12:01:00Z'));
+    q.progress(1, T4, { state: 'skipped', note: 'still needs the check' }, new Date('2030-01-08T12:01:00Z'), nodes);
     q.sweep(1, 'skipped', 'invented', new Date('2030-01-08T12:02:00Z'));
     q.report(1, REPORT, new Date('2030-01-08T12:03:00Z'));
     // Its new skip holds as the old one did.
@@ -163,9 +165,61 @@ describe('B-445-T01 a skipped step stays out until something changes for it', ()
     const changed = swap(nodes, T3, { title: 'a:B-001-T03, split' });
     const at = (m: number) => new Date(Date.parse('2030-01-08T12:00:00Z') + m * 60_000);
     assert.deepEqual(frozen(q.next(1, changed, at(0))), [T3]);
-    q.progress(1, T3, { state: 'skipped', note: 'still too big' }, at(1));
+    q.progress(1, T3, { state: 'skipped', note: 'still too big' }, at(1), changed);
     q.sweep(1, 'skipped', 'invented', at(2));
     q.report(1, REPORT, at(3));
     assert.equal(q.next(1, changed, at(4)).frozen, false);
+  });
+
+  // Review of #1951, blocker: the mark was taken at the first freeze after the skip, so a prerequisite verified in
+  // between left the step held for good.
+  it('a prerequisite verified between the skip and the next freeze frees the step', () => {
+    const { nodes, next } = batch31();
+    assert.ok(frozen(next(swap(nodes, PRE, { state: 'done', status: 'done', agentReady: false }))).includes(T5));
+  });
+
+  it('an answer in the task file (the step no longer blocked, or ready again) frees it', () => {
+    const blocked = { kind: 'decision', id: 'a:B-001-T03' } as unknown as WorkGraphNode['block'];
+    const db = new DatabaseSync(':memory:');
+    const q = new QueueStore(db);
+    const graph = [node(T3, 1, { block: blocked })];
+    q.freeze(1, [T3], new Date('2030-01-08T10:00:00Z'));
+    q.progress(1, T3, { state: 'skipped', note: 'waits for an answer' }, new Date('2030-01-08T10:01:00Z'), graph);
+    q.sweep(1, 'skipped', 'invented', new Date('2030-01-08T10:02:00Z'));
+    q.report(1, REPORT, new Date('2030-01-08T10:03:00Z'));
+    assert.equal(q.next(1, graph, new Date('2030-01-08T10:04:00Z')).frozen, false);
+    assert.deepEqual(frozen(q.next(1, [node(T3, 1)], new Date('2030-01-08T10:05:00Z'))), [T3]);
+  });
+
+  it('naming the step on the queue’s run frees it once; skipped again unchanged, it waits for a change or a hand freeze', () => {
+    const { q, nodes, next, tick, close } = batch31();
+    assert.deepEqual(frozen(q.next(1, nodes, tick(), new Map(), [T4])).slice(0, 1), [T4]);
+    for (const s of q.current(1)!.steps)
+      q.progress(
+        1,
+        s.step,
+        s.step === T4 ? { state: 'skipped', note: 'still needs the check' } : { state: 'done', pr: 50 },
+        tick(),
+        nodes,
+      );
+    close();
+    assert.ok(!frozen(next(nodes, [T4])).includes(T4));
+  });
+
+  it('a hold is the solution’s: another queue does not freeze a step queue 1 holds', () => {
+    const { q, nodes, tick, close } = batch31();
+    // Queue 1 moves on two batches, so its own batch no longer holds the skips for the other queues (B-435).
+    for (const step of ['a:B-002-T01', 'a:B-002-T02']) {
+      q.freeze(1, [step], tick());
+      q.progress(1, step, { state: 'done', pr: 60 }, tick());
+      close();
+    }
+    const two = frozen(q.next(2, nodes, tick()));
+    assert.ok(![T3, T4, T5].some((s) => two.includes(s)), two.join(', '));
+  });
+
+  it('a skip made with no mark (before this change, or never seen with a graph) does not hold', () => {
+    const { nodes, next } = batch31({ noMark: true });
+    assert.deepEqual(frozen(next(nodes)).slice(0, 3), [T3, T4, T5]);
   });
 });

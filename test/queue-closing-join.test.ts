@@ -254,11 +254,13 @@ describe('F-185-T14 the join: the next batch is frozen by the service once the b
       const q = store.queues();
       q.freeze(1, ['alpha:IMPL', 'alpha:OPEN']);
       q.progress(1, 'alpha:IMPL', { state: 'skipped', note: 'invented' });
-      q.progress(1, 'alpha:OPEN', { state: 'skipped', note: 'invented' });
+      // B-445-T01: OPEN's skip is marked when it is made; its record changed before the next freeze.
+      q.progress(1, 'alpha:OPEN', { state: 'skipped', note: 'invented' }, undefined, [
+        step('IMPL', 0),
+        step('OPEN', 1),
+      ] as never);
       q.sweep(1, 'skipped', 'invented');
       q.report(1, 'Landed, Failed, Waiting on the owner, Next batch: invented.');
-      // B-445-T01: OPEN's skip is marked as the queue first saw it; its record changed before the next freeze.
-      q.markSkips(1, [step('IMPL', 0), step('OPEN', 1)] as never);
       const nodes = [
         step('IMPL', 0, { status: 'implemented', remainingHours: 0 }),
         step('OPEN', 1, { title: 'changed' }),
@@ -286,8 +288,7 @@ describe('F-185-T14 the join: the next batch is frozen by the service once the b
     try {
       const q = store.queues();
       q.freeze(1, [T(6)]);
-      q.progress(1, T(6), { state: 'skipped', note: 'first reason' });
-      q.markSkips(1, before);
+      q.progress(1, T(6), { state: 'skipped', note: 'first reason' }, undefined, before);
       close(q);
       assert.equal(q.next(1, nodes).batch!.steps[0]!.step, T(6));
       for (const s of q.current(1)!.steps)

@@ -901,3 +901,48 @@ describe('B-449-T01 a batch blocked on unverified prerequisites', () => {
     assert.equal(h.queues.current(1)!.steps.find((s) => s.step === A1)!.state, 'open');
   });
 });
+
+// Review of #1951: a skip is marked when it is made, from the graph the supervisor last read, so a prerequisite
+// verified before the next freeze frees the step; and a skip made outside the supervisor (the CLI, a queue job) holds.
+describe('B-445-T01 the skip mark is taken at skip time', () => {
+  const REPORT = 'Landed: none\nFailed: none\nWaiting on the owner: none\nNext batch: next';
+  it('a batch ended on an unverified prerequisite: once the prerequisite is verified, the next freeze takes the step', async () => {
+    const pre = node(B1, { status: 'implemented', remainingHours: 0, agentReady: false } as Partial<WorkGraphNode>);
+    const h = harness({
+      queues: 1,
+      nodes: [node(A1, { dependsOn: [B1], agentReady: true } as Partial<WorkGraphNode>), pre],
+    });
+    h.queues.freeze(1, [A1]);
+    await h.supervisor.tick();
+    h.approve(0);
+    await h.supervisor.tick();
+    assert.equal(h.queues.current(1)!.steps[0]!.state, 'skipped');
+    h.queues.sweep(1, 'skipped', 'invented');
+    h.queues.report(1, REPORT);
+    const verified = [
+      node(A1, { dependsOn: [B1], agentReady: true } as Partial<WorkGraphNode>),
+      node(B1, { status: 'done', state: 'done', agentReady: false } as Partial<WorkGraphNode>),
+    ];
+    const r = h.queues.next(1, verified);
+    assert.ok(r.frozen && r.batch!.steps.some((s) => s.step === A1), r.note);
+  });
+
+  it('a skip made through the CLI holds, marked from the graph the supervisor read', async () => {
+    const graph = [
+      node(A1, { agentReady: true } as Partial<WorkGraphNode>),
+      node(A2, { agentReady: true } as Partial<WorkGraphNode>),
+    ];
+    const h = harness({ queues: 1, nodes: graph });
+    h.queues.freeze(1, [A1, A2]);
+    await h.supervisor.tick();
+    h.approve(0);
+    await h.supervisor.tick();
+    h.queues.progress(1, A2, { state: 'skipped', note: 'too big' });
+    h.queues.progress(1, A1, { state: 'done', pr: 7 });
+    h.queues.sweep(1, 'skipped', 'invented');
+    h.queues.report(1, REPORT);
+    const r = h.queues.next(1, graph);
+    assert.equal(r.frozen, false, r.note);
+    assert.match(r.note, /alpha:F-001-T02 not carried: skipped \(too big\), unchanged since/);
+  });
+});
