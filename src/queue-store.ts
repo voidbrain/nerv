@@ -20,7 +20,7 @@ import {
   type OpenPrCount,
   type PrWait,
 } from './queues.ts';
-import { RUNNERS, type Runner } from './queue-runs.ts';
+import { RUNNERS, type Runner, queueName } from './queue-runs.ts';
 import { nightAfter, packNights, parseNightQueue, type NightPlan, type NightQueue } from './night-queue.ts';
 import { measuredSpeed, stepHours } from './forecast.ts';
 import { QueueGrants } from './queue-grants.ts';
@@ -322,13 +322,14 @@ export class QueueStore {
    * already drafted for a night.
    */
   addDraft(queue: number, step: string): string[] {
-    if (!this.night(queue)) throw new Error(`queue ${queue} is not a night queue.`);
+    if (!this.night(queue)) throw new Error(`${queueName(queue)} is not a night queue.`);
     if (typeof step !== 'string' || !STEP.test(step))
       throw new Error(`${step} is not a step reference (repository:ID).`);
-    for (const [q, open] of this.openSteps()) if (open.has(step)) throw new Error(`${step} is already in queue ${q}.`);
+    for (const [q, open] of this.openSteps())
+      if (open.has(step)) throw new Error(`${step} is already in ${queueName(q)}.`);
     const other = this.db.prepare('SELECT queue FROM queue_drafts WHERE step = ?').get(step) as
       { queue: number } | undefined;
-    if (other) throw new Error(`${step} is already drafted for night queue ${other.queue}.`);
+    if (other) throw new Error(`${step} is already drafted for night ${queueName(other.queue)}.`);
     this.db
       .prepare(
         'INSERT INTO queue_drafts(queue, step, position) ' +
@@ -340,7 +341,7 @@ export class QueueStore {
 
   /** F-170-T15: Remove: the step leaves the night queue's drafts. */
   removeDraft(queue: number, step: string): string[] {
-    if (!this.night(queue)) throw new Error(`queue ${queue} is not a night queue.`);
+    if (!this.night(queue)) throw new Error(`${queueName(queue)} is not a night queue.`);
     this.db.prepare('DELETE FROM queue_drafts WHERE queue = ? AND step = ?').run(queue, step);
     return this.drafts(queue);
   }
@@ -365,16 +366,16 @@ export class QueueStore {
    */
   confirmNight(queue: number, nodes: readonly WorkGraphNode[], now = new Date()): QueueBatch {
     const n = this.night(queue);
-    if (!n) throw new Error(`queue ${queue} is not a night queue.`);
+    if (!n) throw new Error(`${queueName(queue)} is not a night queue.`);
     const drafts = this.drafts(queue);
-    if (!drafts.length) throw new Error(`night queue ${queue} has no drafts to confirm.`);
+    if (!drafts.length) throw new Error(`night ${queueName(queue)} has no drafts to confirm.`);
     const node = new Map(nodes.map((x) => [x.id, x]));
     // An open agent step only: one the live index no longer has open, or the owner's, stays a draft and never runs.
     const runnable = drafts.filter((id) => {
       const x = node.get(id);
       return !!x && x.state !== 'done' && !isOwnersStep(x);
     });
-    if (!runnable.length) throw new Error(`night queue ${queue} has no open agent step among its drafts.`);
+    if (!runnable.length) throw new Error(`night ${queueName(queue)} has no open agent step among its drafts.`);
     const first = nightAfter(n, now.getTime());
     const placed = packNights(
       runnable.map((id) => ({ id, hours: stepHours(node.get(id)!) })),
@@ -403,7 +404,7 @@ export class QueueStore {
   /** The latest batch, once every step is done or skipped; `what` names the sweep or the report in the refusal. */
   private settled(queue: number, what: string): QueueBatch {
     const b = this.current(queue);
-    if (!b) throw new Error(`queue ${queue} has no batch.`);
+    if (!b) throw new Error(`${queueName(queue)} has no batch.`);
     const open = b.steps.filter((s) => s.state === 'open').length;
     if (open) throw new Error(`the ${what} comes after the batch's steps: ${open} are open.`);
     return b;
@@ -539,7 +540,7 @@ export class QueueStore {
       if (/[\u0000-\u001f\u007f]/.test(brief)) throw new Error('A brief is one line, with no control characters.');
     }
     const last = this.current(queue);
-    if (last?.steps.some((s) => s.state === 'open')) throw new Error(`queue ${queue} still has open steps.`);
+    if (last?.steps.some((s) => s.state === 'open')) throw new Error(`${queueName(queue)} still has open steps.`);
     this.refuseUnclosed(queue, last);
     for (const [other, list] of this.batches()) {
       if (other === queue) continue;
@@ -549,7 +550,7 @@ export class QueueStore {
           .map((s) => s.step),
       );
       const taken = steps.find((s) => list.includes(s) && open.has(s));
-      if (taken) throw new Error(`${taken} is already in queue ${other}.`);
+      if (taken) throw new Error(`${taken} is already in ${queueName(other)}.`);
     }
     const batch = (last?.batch ?? 0) + 1;
     this.db.exec('BEGIN');
@@ -607,7 +608,7 @@ export class QueueStore {
     checkQueue(queue);
     // F-170-T15: a night queue runs only what the owner confirmed (Confirm batch), never a batch planned for it.
     if (this.night(queue))
-      throw new Error(`queue ${queue} is a night queue: its batch is the drafts the owner confirms.`);
+      throw new Error(`${queueName(queue)} is a night queue: its batch is the drafts the owner confirms.`);
     const last = this.current(queue);
     if (last?.steps.some((s) => s.state === 'open'))
       return { frozen: false, batch: last, note: `batch ${last.batch} is open: nothing to freeze.` };
@@ -833,8 +834,8 @@ export class QueueStore {
   /** B-368-T02: an agent outside NERV's runner starts (or moves on to) a step of the queue's batch. */
   start(queue: number, step: string, runner: string, now = new Date()): QueueAgent {
     const b = this.current(queue);
-    if (!b) throw new Error(`queue ${queue} has no batch.`);
-    if (!b.steps.some((s) => s.step === step)) throw new Error(`${step} is not in queue ${queue}'s batch.`);
+    if (!b) throw new Error(`${queueName(queue)} has no batch.`);
+    if (!b.steps.some((s) => s.step === step)) throw new Error(`${step} is not in ${queueName(queue)}'s batch.`);
     if (!RUNNERS.includes(runner as Runner)) throw new Error(`runner is one of ${RUNNERS.join(', ')}.`);
     this.db
       .prepare(
@@ -847,7 +848,7 @@ export class QueueStore {
   /** B-368-T02: the agent ends; the batch keeps its runner, so the queue head still names who ran it. */
   end(queue: number, now = new Date()): QueueAgent | null {
     const b = this.current(queue);
-    if (!b) throw new Error(`queue ${queue} has no batch.`);
+    if (!b) throw new Error(`${queueName(queue)} has no batch.`);
     this.db
       .prepare('UPDATE queue_agents SET ended = ? WHERE queue = ? AND batch = ? AND ended IS NULL')
       .run(now.toISOString(), queue, b.batch);
@@ -951,8 +952,8 @@ export class QueueStore {
     now = new Date(),
   ): QueueBatch {
     const b = this.current(queue);
-    if (!b) throw new Error(`queue ${queue} has no batch.`);
-    if (!b.steps.some((s) => s.step === step)) throw new Error(`${step} is not in queue ${queue}'s batch.`);
+    if (!b) throw new Error(`${queueName(queue)} has no batch.`);
+    if (!b.steps.some((s) => s.step === step)) throw new Error(`${step} is not in ${queueName(queue)}'s batch.`);
     if (!QUEUE_STEP_STATES.includes(state)) throw new Error('state is open, done or skipped.');
     if (pr !== null && (!Number.isSafeInteger(pr) || pr < 1)) throw new Error('pr is a positive whole number.');
     if (note !== null && (typeof note !== 'string' || note.length > 500))
@@ -993,7 +994,7 @@ export function queueBatchText(
   closing: QueueClosing | null = null,
   agent: QueueAgent | null = null,
 ): string {
-  if (!b) return `Queue ${queue} has no batch.`;
+  if (!b) return `${queueName(queue)} has no batch.`;
   const mark = { open: '[ ]', done: '[x]', skipped: '[skipped]' } as const;
   const waiting = !wait
     ? []
@@ -1005,7 +1006,7 @@ export function queueBatchText(
           `Waiting: merging catches up. ${wait.repo} has ${wait.open} open PRs (limit ${wait.limit}): the queue takes no new step and resumes at ${wait.limit} or fewer.`,
         ];
   return [
-    `Queue ${queue}, batch ${b.batch}: ${b.steps.length} steps, frozen ${b.frozen}`,
+    `${queueName(queue)}, batch ${b.batch}: ${b.steps.length} steps, frozen ${b.frozen}`,
     // F-185-T07: the freeze's batch note and each step's brief.
     ...(b.note ? [`Note: ${b.note}`] : []),
     ...waiting,

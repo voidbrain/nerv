@@ -18,8 +18,8 @@ import { pinClock } from './fixtures/clock.mjs';
 const CLOCK = pinClock();
 const DAY = 86_400_000;
 const WORDS = {
-  en: { lines: ['Claude: 10 h a week, 80% used', 'Codex: allowance unknown'], queue: 'Queue A' },
-  it: { lines: ['Claude: 10 h a settimana, 80% usato', 'Codex: quota sconosciuta'], queue: 'Coda A' },
+  en: { lines: ['Claude: 10 h a week, 80% used', 'Codex: allowance unknown'], queue: 'Q-01' },
+  it: { lines: ['Claude: 10 h a settimana, 80% usato', 'Codex: quota sconosciuta'], queue: 'Q-01' },
 };
 
 for (const language of /** @type {const} */ (['en', 'it'])) {

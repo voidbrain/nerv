@@ -6,6 +6,8 @@
  * a pin keeps its home position, so leaving Now returns a step to its old place.
  */
 
+import { queueName } from './queue-runs.ts';
+
 export interface Positions {
   now: string[];
   /** "repo:area" -> refs in their place inside the area. */
@@ -67,7 +69,7 @@ function positionsOf(value: unknown): Positions {
   }
   if (v.queues !== undefined) {
     if (!Array.isArray(v.queues) || v.queues.length > MAX) throw new Error('queues must be a list of lists.');
-    out.queues = v.queues.map((q, i) => list(q, REF, `queue ${i + 1}`));
+    out.queues = v.queues.map((q, i) => list(q, REF, queueName(i + 1)));
   }
   if (v.parked !== undefined) out.parked = list(v.parked, REF, 'parked');
   list([...(out.queues ?? []).flat(), ...(out.parked ?? [])], REF, 'queues and parked');

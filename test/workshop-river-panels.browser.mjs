@@ -19,7 +19,7 @@ const WORDS = {
   en: {
     heads: ['Run', '', 'Planned', 'Unplanned'],
     runMeta: "the same as the Timeline's Queues in parallel",
-    later: /^Start 1 agent at (?:today|tomorrow) \d\d:\d\d · Queue C$/,
+    later: /^Start 1 agent at (?:today|tomorrow) \d\d:\d\d · Q-03$/,
     calendar: 'Plan calendar',
     today: 'Mon 7 Dec',
     picked: 'clicked day',
@@ -32,7 +32,7 @@ const WORDS = {
   it: {
     heads: ['Esecuzione', '', 'Pianificati', 'Da pianificare'],
     runMeta: 'la stessa impostazione di Code in parallelo della Timeline',
-    later: /^Avvia 1 agente alle (?:oggi|domani) \d\d:\d\d · Coda C$/,
+    later: /^Avvia 1 agente alle (?:oggi|domani) \d\d:\d\d · Q-03$/,
     calendar: 'Calendario del piano',
     today: 'lun 7 dic',
     picked: 'giorno scelto',
@@ -159,8 +159,8 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
 // its top, the runs and the queues in parallel in words; a click (a button: Enter too) opens the Run panel in place
 // of the batch panel and gives it the focus.
 const LINE = {
-  en: /^Run · 2 queues in parallel · Start 1 agent at (?:today|tomorrow) \d\d:\d\d · Queue C$/,
-  it: /^Esecuzione · 2 code in parallelo · Avvia 1 agente alle (?:oggi|domani) \d\d:\d\d · Coda C$/,
+  en: /^Run · 2 queues in parallel · Start 1 agent at (?:today|tomorrow) \d\d:\d\d · Q-03$/,
+  it: /^Esecuzione · 2 code in parallelo · Avvia 1 agente alle (?:oggi|domani) \d\d:\d\d · Q-03$/,
 };
 for (const language of /** @type {const} */ (['en', 'it'])) {
   test(
@@ -201,8 +201,8 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
 
 // F-181-T30: every run row has Ask Misato; it opens the Workshop's chat about that row's agents (its About line).
 const ABOUT = {
-  en: /^About: Start 1 agent at (?:today|tomorrow) \d\d:\d\d · Queue C: Queue C · claude$/,
-  it: /^Riguardo a: Avvia 1 agente alle (?:oggi|domani) \d\d:\d\d · Coda C: Coda C · claude$/,
+  en: /^About: Start 1 agent at (?:today|tomorrow) \d\d:\d\d · Q-03: Q-03 · claude$/,
+  it: /^Riguardo a: Avvia 1 agente alle (?:oggi|domani) \d\d:\d\d · Q-03: Q-03 · claude$/,
 };
 for (const language of /** @type {const} */ (['en', 'it'])) {
   test(`each run row asks Misato about its agents (${language})`, { timeout: 180000 }, async () => {

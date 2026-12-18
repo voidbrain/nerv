@@ -24,7 +24,7 @@ const CLOCK = pinClock();
 
 const WORDS = {
   en: {
-    queue: 'Queue B',
+    queue: 'Q-02',
     now: /^now \d\d:\d\d$/,
     from: 'from',
     blocked: 'Blocked',
@@ -43,7 +43,7 @@ const WORDS = {
     day: 'Day',
     zooms: ['Day', 'Week', 'Month', '3 months', '6 months', 'All'],
     toNow: /Now$/,
-    stack: 'Stack Queue B',
+    stack: 'Stack Q-02',
     lineFrom: 'Line from',
     lineTo: 'to',
     pickDay: /^Pick a day to see its sessions and nights\.$/m,
@@ -61,7 +61,7 @@ const WORDS = {
     missing: 'F-001-T99: not in the planned batches',
   },
   it: {
-    queue: 'Coda B',
+    queue: 'Q-02',
     now: /^adesso \d\d:\d\d$/,
     from: 'dal',
     blocked: 'Bloccato',
@@ -84,7 +84,7 @@ const WORDS = {
     day: 'Giorno',
     zooms: ['Giorno', 'Settimana', 'Mese', '3 mesi', '6 mesi', 'Tutto'],
     toNow: /Adesso$/,
-    stack: 'Impila Coda B',
+    stack: 'Impila Q-02',
     stackAll: 'Impila tutto',
     plannedInfo: 'Un piano, impostato qui o nella Timeline: gli agenti in esecuzione non lo leggono ancora.',
     kept: /1\/10 fatti[\s\S]*9 h rimaste \(stima\)/,
@@ -263,7 +263,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           const kept = await evaluate(`${river}.querySelector('[data-batch-id="q1-b1"]').textContent`);
           // F-181-T33 (the mock, 🧱 Bricks 0.32.0): the band's head says the time it runs since, its day on the rail's
           // day line; the panel says since when in words (below).
-          assert.match(kept, /^ ?A·1\b.*\d\d:\d\d · 1\/10/);
+          assert.match(kept, /^ ?Q-01·1\b.*\d\d:\d\d · 1\/10/);
           assert.doesNotMatch(kept, new RegExp(`· ${words.from} `));
           // F-181-T08 (owner 2026-12-09: "I'd show lines too"; 2026-12-11: "overlapping, weird start end point, no
           // arrows"): with no batch selected the river draws every dependency line, in bx-work-graph's line style
@@ -287,7 +287,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           // Each batch says when it starts.
           assert.match(
             await evaluate(`${river}.querySelector('[data-batch-id="q1-b2"]').textContent`),
-            /^ ?A·2\b.*\d\d:\d\d/,
+            /^ ?Q-01·2\b.*\d\d:\d\d/,
           );
           // Bricks 0.23.0 (F-033-T08, F-033-T11): the future zone's days, nights and owner marks left the river (they
           // move to the calendar beside it, F-181-T13); the zoom is a select named in the page's words, Day first.
@@ -525,7 +525,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
             await evaluate(`document.querySelector('[data-testid="rv-found"]').textContent.trim()`),
             words.found,
           );
-          assert.match(await evaluate(`document.querySelector('[data-testid="rv-panel"]').innerText`), /A·2/);
+          assert.match(await evaluate(`document.querySelector('[data-testid="rv-panel"]').innerText`), /Q-01·2/);
           await search('F-001-T99');
           await until(`/T99/.test(document.querySelector('[data-testid="rv-found"]').textContent)`, 5000);
           assert.equal(
@@ -544,17 +544,17 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           await evaluate('window.releaseResize()');
           assert.equal(await evaluate(`document.activeElement === ${band('q1-b2')}`), true, 'focus back on the batch');
           await evaluate(`${band('q1-b2')}.click()`);
-          await until(`/A·2/.test(${panelText})`, 5000);
+          await until(`/Q-01·2/.test(${panelText})`, 5000);
           await evaluate(`${band('q1-b1')}.click()`);
-          await until(`/A·1/.test(${panelText})`, 5000);
+          await until(`/Q-01·1/.test(${panelText})`, 5000);
           await evaluate(`document.querySelector('[data-testid="rv-tools"]').click()`);
           await until(`!document.querySelector('[data-testid="rv-panel"]')`, 5000);
           await evaluate(`${band('q1-b2')}.click()`);
-          await until(`/A·2/.test(${panelText})`, 5000);
+          await until(`/Q-01·2/.test(${panelText})`, 5000);
           await evaluate(`${river}.querySelector('bx-river').click()`);
           await until(`!document.querySelector('[data-testid="rv-panel"]')`, 5000);
           await evaluate(`${band('q1-b2')}.click()`);
-          await until(`/A·2/.test(${panelText})`, 5000);
+          await until(`/Q-01·2/.test(${panelText})`, 5000);
           // The end of a pan (a press moved more than 5 px) and a click while the task panel holds the page leave the
           // panel open.
           const empty = `${river}.querySelector('bx-river')`;
@@ -566,7 +566,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
             evaluate(`${empty}.dispatchEvent(new MouseEvent('click', { bubbles: true, clientX: ${x}, clientY: 10 }))`);
           const stillOpen = async () => {
             await new Promise((r) => setTimeout(r, 300));
-            return evaluate(`/A·2/.test(${panelText})`);
+            return evaluate(`/Q-01·2/.test(${panelText})`);
           };
           await pointer('pointerdown', 10);
           await clickAt(40);
@@ -582,7 +582,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           await clickAt(0);
           await until(`!document.querySelector('[data-testid="rv-panel"]')`, 5000);
           await evaluate(`${band('q1-b2')}.click()`);
-          await until(`/A·2/.test(${panelText})`, 5000);
+          await until(`/Q-01·2/.test(${panelText})`, 5000);
 
           // F-181-T09: the what-if queue switch re-plans the river and is the Timeline's setting. F-181-T17: it sits in the
           // Run block on top of the plan column, which the batch panel takes the place of: close the panel first.
@@ -602,7 +602,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           await queues(2);
           await until(`${river}.querySelectorAll('.bx-rv-head').length === 2`, 5000);
           await evaluate(`${band('q1-b2')}.click()`);
-          await until(`/A·2/.test(${panelText})`, 5000);
+          await until(`/Q-01·2/.test(${panelText})`, 5000);
           await evaluate(AXE_SOURCE);
           assert.deepEqual(await evaluate(textContrast('nerv-river')), [], 'every river text reads at WCAG AA');
           // B-338: the bands list their steps, so the panel opened above scrolled the view: axe reads it from its top.

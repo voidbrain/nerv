@@ -141,7 +141,7 @@ describe('B-441-T04 a held queue tells the owner and turns stuck when the hold l
     clock = new Date('2030-01-09T08:05:00Z');
     await supervisor.tick();
     assert.equal(notes.length, 1, 'said at the first pass after quiet hours');
-    assert.match(notes[0]!, /Queue A .*beta:F-009-T01/);
+    assert.match(notes[0]!, /^Q-01 .*beta:F-009-T01/);
     assert.equal(status().state, 'stuck', 'a hold past 2 hours is stuck');
     const h = supervisor.health()[0]!;
     assert.equal(h.state, 'idle');

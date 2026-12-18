@@ -17,8 +17,8 @@ import { pinClock } from './fixtures/clock.mjs';
 
 const CLOCK = pinClock();
 const WORDS = {
-  en: { rows: ['Steps', 'Batches', 'Areas'], nav: ['Previous', 'Today', 'Next'], queue: 'Queue 1' },
-  it: { rows: ['Passi', 'Lotti', 'Aree'], nav: ['Precedente', 'Oggi', 'Successivo'], queue: 'Coda 1' },
+  en: { rows: ['Steps', 'Batches', 'Areas'], nav: ['Previous', 'Today', 'Next'], queue: 'Q-01' },
+  it: { rows: ['Passi', 'Lotti', 'Aree'], nav: ['Precedente', 'Oggi', 'Successivo'], queue: 'Q-01' },
 };
 
 for (const language of /** @type {const} */ (['en', 'it'])) {

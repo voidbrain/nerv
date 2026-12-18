@@ -1,0 +1,37 @@
+{
+  "version": 1,
+  "id": "B-448-T01",
+  "parent": "B-448",
+  "title": "Failing test first, then every user-facing queue name reads Q-0N (one formatter, CLI accepts 1 or Q-01)",
+  "goal": "Failing test first, then every user-facing queue name reads Q-0N (one formatter, CLI accepts 1 or Q-01)",
+  "status": "implemented",
+  "acceptance": [
+    "The notice text and the River head both show Q-01; the CLI accepts 1, Q-01 and q-1 and refuses anything else; API fields keep the integer."
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "2 h agent",
+    "basis": "Estimated 2026-12-18 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-18",
+    "agentHours": 2.0
+  },
+  "category": "code",
+  "prs": [{"pr": 1941, "note": "record and fix"}],
+  "areas": [
+    "workshop-and-planning"
+  ]
+}

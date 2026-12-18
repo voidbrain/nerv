@@ -66,7 +66,7 @@ function node(id: string, placement: number, extra: Partial<WorkGraphNode> = {})
   };
 }
 
-/** Queue 2 holds T1 (open in its batch) and T3 (done in its batch before, PR #7 still open); T2 waits on LIB. */
+/** Q-02 holds T1 (open in its batch) and T3 (done in its batch before, PR #7 still open); T2 waits on LIB. */
 function stuckWorld(language: 'en' | 'it', count = 2) {
   const db = new DatabaseSync(':memory:');
   const q = new QueueStore(db);
@@ -76,7 +76,7 @@ function stuckWorld(language: 'en' | 'it', count = 2) {
   q.sweep(2, 'skipped', 'nothing landed', clock);
   q.report(2, REPORT, clock);
   q.freeze(2, [T1], clock);
-  q.setControl(2, 'paused', clock); // queue 2 asks for no start card of its own
+  q.setControl(2, 'paused', clock); // Q-02 asks for no start card of its own
   let nodes = [
     node(T1, 1),
     node(T2, 2, { dependsOn: [LIB] }),
@@ -132,8 +132,8 @@ describe('B-435-T04 a stuck queue sends the owner one information card saying wh
     assert.equal(
       w.notes[0],
       [
-        'Queue A cannot start anything: no step can run now, so no batch was frozen. Why, and what would unstick it:',
-        "- a:F-001-T01 is in queue B's batch: it is free once queue B is done with it or stops.",
+        'Q-01 cannot start anything: no step can run now, so no batch was frozen. Why, and what would unstick it:',
+        "- a:F-001-T01 is in Q-02's batch: it is free once Q-02 is done with it or stops.",
         '- a:F-001-T02 waits on lib:F-009-T05: it can start once that step is done or merged.',
         '- a:F-001-T03 is already in PR #7: merging or closing that PR moves it on.',
       ].join('\n'),
@@ -259,8 +259,8 @@ describe('B-435-T04 a stuck queue sends the owner one information card saying wh
     assert.equal(
       w.notes[0],
       [
-        'La coda A non può avviare nulla: nessun passo può partire ora, quindi nessun lotto è stato congelato. Perché, e cosa la sbloccherebbe:',
-        '- a:F-001-T01 è nel lotto della coda B: si libera quando la coda B lo ha finito o si ferma.',
+        'Q-01 non può avviare nulla: nessun passo può partire ora, quindi nessun lotto è stato congelato. Perché, e cosa la sbloccherebbe:',
+        '- a:F-001-T01 è nel lotto di Q-02: si libera quando Q-02 lo ha finito o si ferma.',
         '- a:F-001-T02 aspetta lib:F-009-T05: può partire quando quel passo è finito o unito.',
         '- a:F-001-T03 è già nella PR #7: unire o chiudere quella PR lo sblocca.',
       ].join('\n'),
