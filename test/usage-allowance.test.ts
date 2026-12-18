@@ -145,10 +145,7 @@ describe('F-170-T06 allowance snapshots', () => {
       { provider: 'antigravity', reason: 'unknown' },
       { provider: 'qwen', reason: 'local' },
     ]);
-    const withQwen = usageView(
-      [{ provider: 'qwen', observedAt: '2026-12-06T11:00:00.000Z', buckets: [session] }],
-      NOW,
-    );
+    const withQwen = usageView([{ provider: 'qwen', observedAt: '2026-12-06T11:00:00.000Z', buckets: [session] }], NOW);
     assert.deepEqual(withQwen.state === 'ready' && withQwen.noLimit.map((n) => n.provider), ['antigravity']);
   });
 
