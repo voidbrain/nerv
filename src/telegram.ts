@@ -13,6 +13,7 @@ import { requestLanguage } from './misato.ts';
 import { githubCardText } from './needs-view.ts';
 import { formatQueuedMessage, formatQueueFullMessage, QueueCancelledError, QueueFullError } from './request-queue.ts';
 import type { AuthFailures } from './auth-failures.ts';
+import { codingDigest, codingNoticeHtml, codingNoticeText, type CodingJobNotice } from './coding-job-notice.ts';
 /**
  * Aoba, the Telegram channel (F-003), with Pen Pen's deliveries (F-023). Outbound HTTPS only (long polling): no open
  * port, no mesh. It answers exactly one private chat, the owner's; everything else is ignored. Messages go to Misato,
@@ -103,9 +104,9 @@ export class TelegramApi {
     else if (response.ok && value.ok) this.auth?.succeeded('telegram');
     // Never echo the URL: it contains the token.
     if (!response.ok || !value.ok)
-      throw withoutToken(
-        new Error(`Telegram ${method} failed: ${value.description ?? 'HTTP ' + response.status}`),
-        token,
+      throw Object.assign(
+        withoutToken(new Error(`Telegram ${method} failed: ${value.description ?? 'HTTP ' + response.status}`), token),
+        { status: response.status },
       );
     return value.result as T;
   }
@@ -139,10 +140,12 @@ export class TelegramApi {
     if (bytes.length > maxBytes) throw new Error(`Photo exceeds ${maxBytes} byte limit (${bytes.length} bytes).`);
     return bytes;
   }
-  send(chatId: number, text: string, buttons?: Button[][]) {
+  /** B-450: `html` sends in Telegram's HTML parse mode; the caller escapes every piece of text it did not write. */
+  send(chatId: number, text: string, buttons?: Button[][], html = false) {
     return this.call<{ message_id: number }>('sendMessage', {
       chat_id: chatId,
       text: text.slice(0, MAX_TEXT),
+      ...(html ? { parse_mode: 'HTML' } : {}),
       ...(buttons ? { reply_markup: { inline_keyboard: buttons } } : {}),
     });
   }
@@ -217,7 +220,7 @@ export interface State {
   inbox?: { sequence: number; id?: string };
   cards: string[];
   /** B-446-T01: coding-job notices held in quiet hours, sent as one digest when they end. */
-  heldJobs?: { id: string; message: string }[];
+  heldJobs?: { id: string; message: string; notice?: CodingJobNotice }[];
   /** Before F-028 the brief was sent from here: kept only to read the last one once. */ brief?: {
     date: string;
     at: string;
@@ -330,8 +333,8 @@ export interface RemoteDecide {
   pendingApprovalIds?(baseId: string, ids: string[]): Promise<string[]>;
   decide(baseId: string, approvalId: string, decision: 'approve' | 'reject'): Promise<string>;
 }
-/** A brief or an alert keeps its own text on Telegram; any other inbox item reads as a reminder. */
-const plainKind = (kind: string) => kind === 'brief' || kind === 'alert';
+/** A brief, an alert or a coding job's line keeps its own text on Telegram; any other inbox item reads as a reminder. */
+const plainKind = (kind: string) => kind === 'brief' || kind === 'alert' || kind === 'coding_job';
 
 export class TelegramChannel {
   readonly api: TelegramApi;
@@ -390,7 +393,8 @@ export class TelegramChannel {
     if (route === 'local') this.apiResult(result === 'accepted' ? 'responding' : 'failed');
   }
   /** Everything this base sends on its own (cards, reminders, brief, follow-ups): relayed while quiet, else its own bot; a failed relay falls back to its own bot, so nothing is lost. */
-  private async out(text: string, buttons?: Button[][]): Promise<void> {
+  /** B-450: `html`, when given, is what this base's own bot sends; a relay through the main base stays `text`. */
+  private async out(text: string, buttons?: Button[][], html?: string): Promise<void> {
     const quiet = await this.quiet();
     if (buttons) {
       buttons = await this.pendingRows(buttons);
@@ -406,7 +410,7 @@ export class TelegramChannel {
         return;
       }
     }
-    await this.sendLocal(text, buttons, quiet || this.routeState.destination !== undefined);
+    await this.sendLocal(html ?? text, buttons, quiet || this.routeState.destination !== undefined, undefined, !!html);
   }
   private apiResult(state: 'responding' | 'failed') {
     this.routeState = { ...this.routeState, api: { state, at: new Date().toISOString() } };
@@ -503,8 +507,14 @@ export class TelegramChannel {
     this.delivered('local', 'accepted', false);
     return true;
   }
-  private sendLocal(text: string, buttons?: Button[][], fallback = false, baseId?: string): Promise<void> {
-    if (!buttons) return this.sendMessage(text, undefined, fallback, baseId);
+  private sendLocal(
+    text: string,
+    buttons?: Button[][],
+    fallback = false,
+    baseId?: string,
+    html = false,
+  ): Promise<void> {
+    if (!buttons) return this.sendMessage(text, undefined, fallback, baseId, html);
     if (this.cardWaiters >= 16) return Promise.reject(new Error('Telegram card queue is full; delivery deferred.'));
     this.cardWaiters++;
     const operation = this.cardQueue.then(() => this.sendMessage(text, buttons, fallback, baseId));
@@ -513,7 +523,7 @@ export class TelegramChannel {
       this.cardWaiters--;
     });
   }
-  private async sendMessage(text: string, buttons?: Button[][], fallback = false, baseId?: string) {
+  private async sendMessage(text: string, buttons?: Button[][], fallback = false, baseId?: string, html = false) {
     if (buttons) {
       buttons = await this.pendingRows(buttons, baseId);
       if (!buttons.length) return;
@@ -521,7 +531,7 @@ export class TelegramChannel {
         throw new Error('Telegram card cleanup backlog is full; delivery deferred.');
     }
     try {
-      const message = await this.api.send(this.chatId, text, buttons);
+      const message = await this.api.send(this.chatId, text, buttons, html);
       this.delivered('local', 'accepted', fallback);
       if (buttons?.length) {
         this.state.messages = [
@@ -1054,10 +1064,23 @@ export class TelegramChannel {
             !!(await this.store.deliveryState?.(item.id))?.push;
           // B-446-T01 (owner 2026-12-18): in quiet hours a coding-job notice waits for one digest; cards are never held.
           if (item.kind === 'coding_job' && this.store.quietHours?.()) {
-            this.state.heldJobs = [...(this.state.heldJobs ?? []), { id: item.id, message: item.message }];
+            this.state.heldJobs = [
+              ...(this.state.heldJobs ?? []),
+              { id: item.id, message: item.message, ...(item.notice ? { notice: item.notice } : {}) },
+            ];
           } else if (item.kind !== 'approval' && item.kind !== 'alert_inbox' && !pushFirst) {
             try {
-              await this.out(plainKind(item.kind) ? item.message : `⏰ ${item.message}`);
+              // B-450: a coding job's notice by its outcome, in HTML; ⏰ is for reminders only.
+              if (item.kind === 'coding_job' && item.notice) {
+                const text = codingNoticeText(item.notice);
+                // B-450 review: HTML Telegram refuses to parse (a 400) goes again as plain text. Any other failure (a
+                // timeout, the network, a 5xx) may have been delivered: it is the send's, retried as before.
+                await this.out(text, undefined, codingNoticeHtml(item.notice)).catch((e: unknown) => {
+                  if ((e as { status?: number }).status === 400 && /parse|entit/i.test(String((e as Error).message)))
+                    return this.out(text);
+                  throw e;
+                });
+              } else await this.out(plainKind(item.kind) ? item.message : `⏰ ${item.message}`);
             } catch (e) {
               await this.recordDelivery(item.id, 'failed', e instanceof Error ? e.message : 'send failed');
               throw e;
@@ -1087,10 +1110,7 @@ export class TelegramChannel {
   private async sendHeldJobs(): Promise<void> {
     const held = this.state.heldJobs ?? [];
     if (!held.length || this.store.quietHours?.()) return;
-    const cut = (m: string) => (m.length > 240 ? m.slice(0, 239) + '…' : m);
-    await this.out(
-      `⏰ Coding jobs during quiet hours (${held.length}):\n${held.map((h) => `• ${cut(h.message)}`).join('\n')}`,
-    );
+    await this.out(codingDigest(held, this.store.language?.() ?? 'en'));
     for (const h of held) await this.recordDelivery(h.id, 'sent');
     this.state.heldJobs = [];
     this.save();

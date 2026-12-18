@@ -19,6 +19,7 @@ import { QueueSupervisor } from '../src/queue-supervisor.ts';
 import type { RunnerChoice } from '../src/queue-runs.ts';
 import { QueueStore } from '../src/queue-store.ts';
 import { Store } from '../src/store.ts';
+import type { CodingJobNotice } from '../src/coding-job-notice.ts';
 
 const A1 = 'alpha:F-001-T01';
 const A2 = 'alpha:F-001-T02';
@@ -97,7 +98,7 @@ function setup(options: { nodes?: WorkGraphNode[]; language?: 'en' | 'it'; runne
       git(worktree, 'commit', '-qm', `step ${agents.length}`);
       return ok;
     },
-    notify: () => {},
+    notify: (line, actor, notice) => store.addCodingJobNotice(line, actor, notice),
     onJobEnd: (runId, state, reason, end) => store.queues().grants.endJob(runId, state, reason, new Date(), end),
     proposePr: (proposal) => store.proposeCodingPr(proposal),
   });
@@ -160,6 +161,9 @@ function setup(options: { nodes?: WorkGraphNode[]; language?: 'en' | 'it'; runne
     requests,
     opened,
     agents,
+    // B-450: the job notices the inbox keeps.
+    notices: (on: Store = store): CodingJobNotice[] =>
+      on.inboxPage(0, 20).items.flatMap((i) => (i.notice ? [i.notice] : [])),
     rows,
     pending,
     of,
@@ -560,6 +564,77 @@ describe(
         decision: string | null;
       };
       assert.equal(card.decision, null, 'the new card waits for the owner');
+    });
+
+    it('B-450: a covered push tells the job as done, with its queue and the PR it opened', async () => {
+      const h = setup();
+      h.queues.freeze(1, [A1]);
+      await h.supervisor.tick();
+      approveAllow(h);
+      await h.supervisor.tick();
+      await h.settled();
+      assert.equal(h.opened.length, 1, 'the PR opened');
+      assert.deepEqual(
+        h.notices().map((n) => [n.outcome, n.queue, n.prUrl]),
+        [['done', 1, 'https://example.invalid/alpha/pull/1']],
+      );
+    });
+
+    it('B-450 review: a push whose answer rejects still writes the job line, as failed', async () => {
+      const h = setup();
+      h.queues.freeze(1, [A1]);
+      await h.supervisor.tick();
+      approveAllow(h);
+      const decide = h.store.decide.bind(h.store);
+      h.store.decide = ((id: string, d: never, source?: string) =>
+        source?.startsWith('grant:') && h.of('coding.push_pr').some((r) => r.approvalId === id)
+          ? { decision: 'approve', pending: Promise.reject(new Error('gh went away')) }
+          : decide(id, d, source)) as typeof h.store.decide;
+      await h.supervisor.tick();
+      await h.settled();
+      await new Promise((r) => setTimeout(r, 50));
+      h.store.decide = decide;
+      const notices = h.notices();
+      assert.deepEqual(
+        notices.map((n) => n.outcome),
+        ['failed'],
+      );
+      assert.match(notices[0]!.summary!, /gh went away/);
+      const line = h.store.inboxPage(0, 20).items.find((i) => i.notice)!.message;
+      assert.match(
+        line,
+        /^Coding job f-001-t01-.* completed: agent reports success.*Its PR under a queue grant did not open/,
+      );
+    });
+
+    it('B-450 review: a restart during the push still writes the job line, with the PR it opens on resume', async () => {
+      const h = setup();
+      h.queues.freeze(1, [A1]);
+      await h.supervisor.tick();
+      approveAllow(h);
+      // The service stops while the push runs: its executor never answers here.
+      const decide = h.store.decide.bind(h.store);
+      h.store.decide = ((id: string, d: never, source?: string) =>
+        source?.startsWith('grant:') && h.of('coding.push_pr').some((r) => r.approvalId === id)
+          ? { decision: 'approve', pending: new Promise(() => {}) }
+          : decide(id, d, source)) as typeof h.store.decide;
+      await h.supervisor.tick();
+      await h.settled();
+      assert.equal(h.opened.length, 0);
+      assert.deepEqual(h.notices(), [], 'no line before the push answers');
+      stores.splice(stores.indexOf(h.store), 1);
+      h.store.close();
+      const restarted = new Store(h.dbPath);
+      stores.push(restarted);
+      restarted.codingPrOpener = () => 'https://example.invalid/alpha/pull/9';
+      restarted.resumeGrantPushes();
+      await new Promise((r) => setTimeout(r, 50));
+      assert.deepEqual(
+        h.notices(restarted).map((n) => [n.outcome, n.queue, n.prUrl]),
+        [['done', 1, 'https://example.invalid/alpha/pull/9']],
+      );
+      restarted.resumeGrantPushes();
+      assert.equal(h.notices(restarted).length, 1, 'told once');
     });
 
     it('review 4: covered starts and pushes put nothing in the inbox; only the queue card does', async () => {
