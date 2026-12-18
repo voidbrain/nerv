@@ -148,7 +148,7 @@ test(
         );
         const gantt = await evaluate(`document.querySelector('[data-testid="wg-timeline"] bx-gantt').textContent`);
         assert.doesNotMatch(gantt, /F-001-T01|F-010-T01/, 'the filter holds in the Timeline');
-        assert.match(gantt, /Queue \d/, 'a row per queue');
+        assert.match(gantt, /Q-\d\d/, 'a row per queue');
 
         // Italian: the filter and the mark in Italian words.
         const it = makeServer(store, token, { webRoot: root, language: 'it', timeZone: 'Europe/Rome' });

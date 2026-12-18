@@ -156,6 +156,7 @@ export class QueuesPanel {
     ),
   );
   protected readonly nextQueue = computed(() => (this.positionsDraft.positions().queues ?? []).length + 1);
+  protected readonly queueName = queueName;
 
   constructor() {
     // Parked lives in the order file: read the positions once, as a card's move does.
