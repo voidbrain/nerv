@@ -43,7 +43,9 @@ import {
   type StartStepParams,
   type StartStepReply,
 } from './queue-start.ts';
-import { QueueStore, type QueueBatch, type QueueControl, type StuckReason } from './queue-store.ts';
+import { closeBatch } from './queue-close.ts';
+import { QueueStore, type QueueBatch, type QueueControl, type QueueNext, type StuckReason } from './queue-store.ts';
+import { sweepProposal, type StepEvidence } from './queue-sweep.ts';
 import { nextInQueue, type OpenPrCount, type PrWait, type QueueWait, type RunningJob } from './queues.ts';
 import type { AllowanceSnapshot } from './usage-allowance.ts';
 export type { StartStepReply } from './queue-start.ts';
@@ -79,6 +81,10 @@ export interface QueueSupervisorDeps {
    * card approved by the grant). Absent: no queue card, one start card per batch (F-185-T04).
    */
   coverBatch?(params: { grant: string; request: string; card: StartBatchCard }): Promise<{ approvalId: string }>;
+  /** F-185-T37: the closing sweep's evidence for a finished batch (absent: none is read, nothing is proposed to close). */
+  sweepEvidence?(batch: QueueBatch): ReadonlyMap<string, StepEvidence>;
+  /** F-185-T37: freezes the queue's next batch once its batch is closed (`queue N next`; absent: nothing freezes). */
+  next?(queue: number): Promise<QueueNext>;
   /** config.json timeZone, for the queue card's end (absent: the machine's). */
   timeZone?(): string | undefined;
   /** F-164-T93: the nervous RPC `queue.stopJob`: stops the queue's running job, its step back to Ready. */
@@ -452,6 +458,8 @@ export class QueueSupervisor {
         this.sweptBatch.set(queue, b.batch);
         this.sweepAll();
       }
+      // F-185-T37: a finished batch no agent runs closes by itself, and the next one freezes.
+      if (!running && !b.steps.some((s) => s.state === 'open')) await this.closeFinished(queue, b, count);
       // F-185-T34: a queue grant past its end, or for another runner or model than the queue's now, ends first.
       if (this.deps.coverBatch && !st.control && queue <= count) this.holdStanding(queue, settings, now);
       const g = this.store.grants.get(queue, b.batch);
@@ -496,6 +504,33 @@ export class QueueSupervisor {
     this.idleSince = trackIdle(this.idleSince, out, count, now);
     // A hold past its limit is idle since the hold began, so health names it at once.
     for (const st of out) if (st.heldStuck) this.idleSince.set(st.queue, this.holds.get(st.queue)!.since);
+  }
+
+  /**
+   * F-185-T37: every step of the latest batch is done or skipped and no job runs. An agent outside NERV that has not
+   * ended holds the closing; a closing an agent wrote first stays (only an open sweep and a missing report are
+   * written). Once closed, the next batch freezes (a Pause, Stop, night queue or queue above the count does not); a
+   * freeze that fails or finds nothing to start is tried again on the next pass.
+   */
+  private async closeFinished(queue: number, b: QueueBatch, count: number): Promise<void> {
+    const outside = this.store.agent(queue, b.batch);
+    if (outside && !outside.ended) return;
+    try {
+      const closing = this.store.closing(queue, b.batch);
+      if (!closing || closing.sweep === 'open' || !closing.report) {
+        const evidence = this.deps.sweepEvidence?.(b) ?? new Map();
+        const items = sweepProposal(b, evidence);
+        const done = closeBatch(b, items, evidence, this.store.grants.jobs(queue, b.batch));
+        if (!closing?.report) this.store.report(queue, done.report, this.deps.now?.() ?? new Date());
+        if (!closing || closing.sweep === 'open')
+          this.store.sweep(queue, 'skipped', done.note.slice(0, 500), this.deps.now?.() ?? new Date());
+      }
+      if (!this.deps.next || this.store.control(queue) || queue > count || this.store.night(queue)) return;
+      // Nothing could start yet (the store keeps why): the next pass asks again.
+      if ((await this.deps.next(queue)).frozen) this.again = true;
+    } catch {
+      console.error(`${queueName(queue)} could not close batch ${b.batch} by itself; the next pass tries again.`);
+    }
   }
 
   /**
