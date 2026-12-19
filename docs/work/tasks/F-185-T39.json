@@ -1,0 +1,40 @@
+{
+  "version": 1,
+  "id": "F-185-T39",
+  "parent": "F-185",
+  "title": "NERV opens the closing sweep's records-only PR for a batch it closed, as the owner decided in F-185-T38",
+  "goal": "NERV opens the closing sweep's records-only PR for a batch it closed, as the owner decided in F-185-T38",
+  "status": "planned",
+  "acceptance": [
+    "When NERV closes a batch by itself (F-185-T37) and the sweep proposal names steps to close, NERV opens the records-only sweep PR through the existing record-PR path, with or without an approval card as F-185-T38's answer says, and records the sweep 'done' naming that PR (or 'sweep: nothing to close'). Tests: a closed batch with closeable steps opens one records-only PR and the sweep names it; with nothing to close no PR opens; the card follows the owner's answer."
+  ],
+  "dependsOn": [
+    "F-185-T37",
+    "F-185-T38"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "2 h agent",
+    "basis": "Estimated 2026-12-19 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-19",
+    "agentHours": 2
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "coding-agents"
+  ]
+}

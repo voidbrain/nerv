@@ -14,6 +14,7 @@ import { fingerprint } from '../src/mcp.ts';
 import { QueueStore } from '../src/queue-store.ts';
 import type { ProcessClient } from '../src/process-client.ts';
 import { readQueueNext } from '../src/runtime-tools.ts';
+import { ShippedReader } from '../src/shipped-work.ts';
 import { makeServer } from '../src/server.ts';
 import { Store } from '../src/store.ts';
 
@@ -97,7 +98,13 @@ function closedQueue(home: string): Store {
 async function serve(store: Store, toolsProcess: () => ProcessClient, deadlineMs?: number) {
   const home = (store as unknown as { home?: string }).home;
   Object.assign(store, {
-    queueNext: (queue: number) => readQueueNext({ home, toolsProcess, deadlineMs }, store.queues(), queue),
+    // B-445 review of #2011: a fake reader of merged work, so the route tests make no GitHub calls.
+    queueNext: (queue: number) =>
+      readQueueNext(
+        { home, toolsProcess, deadlineMs, shipped: new ShippedReader(async () => '[]') },
+        store.queues(),
+        queue,
+      ),
   });
   const api = makeServer(store, TOKEN, { language: 'en', timeZone: 'Europe/Rome' });
   await new Promise<void>((done) => api.listen(0, '127.0.0.1', () => done()));

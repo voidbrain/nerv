@@ -14,6 +14,7 @@ import { fingerprint } from '../src/mcp.ts';
 import { ProcessClient } from '../src/process-client.ts';
 import { readQueueNext } from '../src/runtime-tools.ts';
 import { makeServer } from '../src/server.ts';
+import { ShippedReader } from '../src/shipped-work.ts';
 import { Store } from '../src/store.ts';
 import { BATCH_SIZE } from '../src/queues.ts';
 
@@ -89,7 +90,13 @@ describe('F-185-T14 the join: the next batch is frozen by the service once the b
     const tools = new ProcessClient(new URL('../src/tools-process.ts', import.meta.url), [home], 'tools', 30_000);
     const store = new Store(databasePath(home), undefined, { home });
     Object.assign(store, {
-      queueNext: (queue: number) => readQueueNext({ home, toolsProcess: () => tools }, store.queues(), queue),
+      // B-445-T07: no GitHub read from a test: no merged work.
+      queueNext: (queue: number) =>
+        readQueueNext(
+          { home, toolsProcess: () => tools, shipped: new ShippedReader(async () => '[]') },
+          store.queues(),
+          queue,
+        ),
     });
     const token = 'q'.repeat(32);
     const api = makeServer(store, token, { language: 'en', timeZone: 'Europe/Rome' });
