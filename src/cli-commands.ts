@@ -320,13 +320,32 @@ export async function tryRunCliCommand(
     }
     // F-185-T14: the service freezes the queue's next batch once its batch is closed (admin token, as `devices`).
     const next = async () => {
-      const response = await fetch(`http://127.0.0.1:${readConfig(home).port}/api/queues/${queue}/next`, {
+      const base = `http://127.0.0.1:${readConfig(home).port}`;
+      const authorization = `Bearer ${readToken(home)}`;
+      const response = await fetch(`${base}/api/queues/${queue}/next`, {
         method: 'POST',
-        headers: { authorization: `Bearer ${readToken(home)}` },
-      }).catch(() => {
-        throw new Error('NERV Agency is not running: start it with serve, launch or service start.');
+        headers: { authorization },
+      }).catch(async () => {
+        // B-441-T09: a dropped or timed-out reply from a service that still answers is a freeze still running.
+        const up = await fetch(`${base}/api/status`, { headers: { authorization } }).then(
+          (r) => r.ok,
+          () => false,
+        );
+        throw new Error(
+          up
+            ? `The freeze is still running: see it with queue ${queue} in a minute, or retry queue ${queue} next.`
+            : 'NERV Agency is not running: start it with serve, launch or service start.',
+        );
       });
-      const value = (await response.json()) as { note?: string; error?: string };
+      const text = await response.text();
+      let value: { note?: string; error?: string };
+      try {
+        value = JSON.parse(text) as typeof value;
+      } catch {
+        throw new Error(
+          `NERV Agency sent ${text ? 'an unreadable' : 'an empty'} reply (${response.status}): the freeze may still be running; retry queue ${queue} next.`,
+        );
+      }
       if (!response.ok) throw new Error(value.error ?? `Request failed (${response.status}).`);
       return value.note ?? '';
     };

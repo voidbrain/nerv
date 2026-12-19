@@ -910,7 +910,7 @@ export function makeServer(
           reply(200, { state: 'unavailable', reason: 'No allowance snapshots in the work-usage store.' });
           return;
         }
-        reply(200, usageView(snapshots, Date.now()));
+        reply(200, usageView(snapshots, Date.now(), store.runnerLastStarts?.()));
       } else if (path === '/api/queues/controls') {
         // F-164-T93: Pause, Stop and Resume per queue, Pause all and Resume all (a change: admin token or owner session).
         if (url.search) throw new Error('Unknown queue controls query.');

@@ -16,6 +16,7 @@ export type QueueCause =
   | 'owner'
   | 'release'
   | 'card'
+  | 'approval-limit'
   | 'update-uncertain'
   | 'disk'
   | 'index'
@@ -66,6 +67,8 @@ const ACTIONS: Record<DateLanguage, Record<QueueCause, string>> = {
     owner: 'waits for your decision or step',
     release: 'starts once the release is published',
     card: 'waits for your card in the inbox',
+    'approval-limit':
+      "the approval's step limit is used up: approve a new queue card (save the queue count) or raise the limit",
     'update-uncertain': 'waits for you to reconcile (nerv eva reconcile)',
     disk: 'starts once the disk has room again',
     index: 'reads the live index again every minute',
@@ -80,6 +83,8 @@ const ACTIONS: Record<DateLanguage, Record<QueueCause, string>> = {
     owner: 'aspetta la tua decisione o il tuo passo',
     release: 'avvia quando la release è pubblicata',
     card: 'aspetta la tua carta nella posta',
+    'approval-limit':
+      "il limite di passi dell'approvazione è esaurito: approva una nuova carta della coda (salva il numero di code) o alza il limite",
     'update-uncertain': 'aspetta che tu riconcili (nerv eva reconcile)',
     disk: 'avvia quando il disco ha di nuovo spazio',
     index: "rilegge l'indice live ogni minuto",
