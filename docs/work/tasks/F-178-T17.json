@@ -8,7 +8,8 @@
   "acceptance": [
     "Split from F-178-T07 (part e, 2026-12-14): the river (its small mark is size box, owner 2026-12-11 \"drop gene\"), the calendar (block), the Gantt (bar) and the search results (row) draw every step through bx-step-card, as Bricks parts; NERV passes StepCardItem data only",
     "Each place that still draws its own step markup in NERV moves; one already drawn by a Bricks part that uses bx-step-card is checked and named in the evidence",
-    "Browser tests on each place, committed failing first; axe; en and it; NERV's own step markup and its CSS for these places go (no dead code)"
+    "Browser tests on each place, committed failing first; axe; en and it; NERV's own step markup and its CSS for these places go (no dead code)",
+    "2026-12-19 (queue 1 batch 108): skipped, not started. The step asks Bricks parts (bx-river, bx-calendar, bx-gantt, bx-search-popover) to draw bx-step-card inside; NERV only passes StepCardItem data to them. That is a Bricks change that is not recorded as a Bricks step nor released: record the Bricks need (each of the four parts draws bx-step-card in its size: river box, calendar block, Gantt bar, search row) and its release, then build this step."
   ],
   "dependsOn": [
     "F-178-T07"
