@@ -1,0 +1,44 @@
+{
+  "version": 1,
+  "id": "F-192-T04",
+  "parent": "F-192",
+  "title": "A review job for each queue PR: fresh-context reviewer, verdict comment with head sha, draft until APPROVE",
+  "goal": "A review job for each queue PR: fresh-context reviewer, verdict comment with head sha, draft until APPROVE",
+  "status": "planned",
+  "acceptance": [
+    "When a queue job opens a PR, NERV starts a review job (model chosen per F-192-T01: strong for design and security, mid otherwise) and posts \"Review verdict: APPROVE|CHANGES / head <sha>\"; the PR stays draft until APPROVE on its current head; a test covers both verdicts"
+  ],
+  "dependsOn": [
+    "F-192-T01"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "4 h agent",
+    "basis": "Estimated 2026-12-19 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-19",
+    "agentHours": 4
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 2066,
+      "note": "keeper folded in from F-248 (owner 2026-12-19)"
+    }
+  ],
+  "areas": [
+    "coding-agents"
+  ]
+}

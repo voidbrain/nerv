@@ -4,9 +4,10 @@
   "parent": "F-192",
   "title": "Coordinator window on the Coding page, started with its brief",
   "goal": "Coordinator window on the Coding page, started with its brief",
-  "status": "planned",
+  "status": "closed",
   "acceptance": [
-    "Owner 2026-12-09 (option 1): a Coordinator window on /coding, a terminal session (F-174-T02) started with the brief F-192-T01 decides, in its own worktree; one at a time; reopened in the same folder after a service restart or update; its status, last line and usage bar like other agent windows (F-174-T05); the owner can type to it directly; browser test en and it"
+    "Owner 2026-12-09 (option 1): a Coordinator window on /coding, a terminal session (F-174-T02) started with the brief F-192-T01 decides, in its own worktree; one at a time; reopened in the same folder after a service restart or update; its status, last line and usage bar like other agent windows (F-174-T05); the owner can type to it directly; browser test en and it",
+    "Dropped 2026-12-19 (owner \"ok\"): Misato herself is the keeper on a model chosen per job, so no separate coordinator window or handoff is built; what she does in the background shows in the agents panel (F-174-T07)."
   ],
   "dependsOn": [
     "F-192-T01",
@@ -30,9 +31,10 @@
     "estimate": "2 h agent",
     "basis": "Estimated 2026-12-09 at agent speed. Not a measurement. Re-estimated 2026-12-10 from 3 h to 2 h by the calibration (node tools/work-items.mjs calibrate: 30 steps closed since 2026-11-26, median actual/baseline 0.75): feature build steps of 3 h or more such as F-005-T15 (0.17x), F-164-T82 (0.5x) and F-164-T41 (0.83x) took less.",
     "reviewed": "2026-12-10",
-    "agentHours": 2,
+    "agentHours": 0,
     "baselineAgentHours": 3,
-    "estimateAgentHours": 2
+    "estimateAgentHours": 2,
+    "ownerHours": 0
   },
   "category": "code",
   "prs": [
