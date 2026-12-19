@@ -21,6 +21,7 @@ import {
   type QueueState,
   type RunFailure,
 } from './queue-health.ts';
+import { landGreenText, type LandGreenResult } from './queue-land.ts';
 import { heldText, nervHold, QUEUE_HOLD_STUCK_MS, type NervHold } from './queue-hold.ts';
 import { queueHealth, trackIdle, type QueueCause, type QueueHealth } from './queue-idle.ts';
 import {
@@ -109,8 +110,15 @@ export interface QueueSupervisorDeps {
   branchPrs?(repo: string, branch: string): Promise<readonly number[]>;
   /** B-440-T01: sweeps one coding repository's idle worktrees (absent: no sweep runs). */
   sweep?(repo: string): Promise<void>;
+  /** B-441-T12: starts the repository's lander for its green, reviewed PRs and names the failing ones (absent: none). */
+  landGreen?(repo: string): Promise<LandGreenResult>;
+  /** B-441-T12: one line in the queue log (absent: none is written). */
+  log?(line: string): void;
   now?(): Date;
 }
+
+/** B-441-T12: a held repository's lander is asked for at most this often. */
+export const LAND_EVERY_MS = 10 * 60_000;
 
 /** B-440-T01: below this much free space (GB) the queues start nothing new. */
 export const DISK_MIN_FREE_GB = 20;
@@ -338,6 +346,8 @@ export class QueueSupervisor {
   private diskLow = false;
   /** B-440-T01, review of #1932: the low spell's notice was said (it waits for quiet hours to end). */
   private diskSaid = false;
+  /** B-441-T12: when each repository's lander was last asked for (ms). */
+  private readonly landAsked = new Map<string, number>();
   /** B-441-T14: the free GB after the low-disk sweep when it is still under the minimum, until said once. */
   private diskStill: number | null = null;
   private diskStillSaid = false;
@@ -701,6 +711,27 @@ export class QueueSupervisor {
       this.nightlyDay = day;
       this.sweepAll();
     }
+  }
+
+  /**
+   * B-441-T12: a queue over its repository's open-PR limit asks for the repository's lander (green, reviewed,
+   * non-draft PRs) in the background, at most once per LAND_EVERY_MS per repository; the one line (what started, what
+   * fails) goes to the queue log, and to the inbox unless NERV is quiet. A count that cannot be read lands nothing.
+   */
+  private landOverLimit(queue: number, wait: PrWait, now: Date): void {
+    const land = this.deps.landGreen;
+    if (!land || wait.open === null) return;
+    const last = this.landAsked.get(wait.repo);
+    if (last !== undefined && now.getTime() - last < LAND_EVERY_MS) return;
+    this.landAsked.set(wait.repo, now.getTime());
+    const open = wait.open;
+    void land(wait.repo)
+      .then((result) => {
+        const line = landGreenText(queue, wait.repo, open, wait.limit, result);
+        this.deps.log?.(line);
+        if (!this.deps.quiet?.(now)) this.deps.notify?.(line);
+      })
+      .catch(() => console.error(`Lander start for ${wait.repo} failed.`));
   }
 
   /**
@@ -1348,6 +1379,7 @@ export class QueueSupervisor {
     if (next.prWait) {
       waits.push(w.prs(next.prWait));
       causes.add('pr-limit');
+      this.landOverLimit(queue, next.prWait, ctx.now);
     }
     const busy = new Set(candidates.map((c) => c.slice(0, c.indexOf(':'))).filter((r) => running.has(r)));
     for (const r of busy) {
