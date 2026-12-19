@@ -4,7 +4,7 @@
   "parent": "B-454",
   "title": "Failing test first: the moving-again notice names each queue and never repeats a line",
   "goal": "Failing test first: the moving-again notice names each queue and never repeats a line",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Failing tests first: a moving-again line names its queue (or source) and the message never repeats a line; stalls falling due within a window (for example 30 minutes in the day) are said together in one message; a queue that goes idle again within that window is not re-announced; overdue procedures in other repositories go to Your turn only, not to Telegram.",
     "2026-12-18, implemented in PR #1977: failing tests first (7d94fe262: test/stall-notices.test.ts 'movedLine and movedMessage (B-454-T01)', test/stall-watch.test.ts 'two queues that run again give one line each'), then the fix (dbfc06463): movedLine names the queue of an idle:queue:N stall ('Queue 1 runs again (none since …)' / 'La coda 1 è di nuovo al lavoro (nessun job da …)', the same naming as stallLine) and movedMessage drops repeated lines. The other acceptance parts (stalls due within a window in one message, no re-announce, other repos' overdue procedures to Your turn only) stay with B-454-T02 and B-454-T03."
@@ -25,16 +25,20 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "1 h agent",
-    "basis": "Estimated 2026-12-18 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-18",
-    "agentHours": 1
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-18 at agent speed. Not a measurement. Closed 2026-12-19 (verification sweep #2002): #1977 (cf2298db1, CI 50377570196 failed) merged; the merge commit's run 50377570196 failed in plan on GitHub fetch errors, unrelated; tests: test/stall-notices.test.ts, test/stall-watch.test.ts (PR run 50356476918 and train run 50374572560 green); the window, re-announce and Your-turn parts are B-454-T02 and B-454-T03; the live install runs main at 1802ff0f5. No actual: a records sweep cannot tell when the step started.",
+    "reviewed": "2026-12-19",
+    "agentHours": 0
   },
   "category": "code",
   "prs": [
     {
       "pr": 1977,
       "note": "implemented"
+    },
+    {
+      "pr": 2002,
+      "note": "verification sweep 2026-12-19"
     }
   ],
   "areas": [
