@@ -31,7 +31,12 @@
     "agentHours": 2
   },
   "category": "research",
-  "prs": [],
+  "prs": [
+    {
+      "pr": 2066,
+      "note": "record opened"
+    }
+  ],
   "areas": [
     "coding-agents"
   ]
