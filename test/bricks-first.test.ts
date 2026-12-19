@@ -53,7 +53,7 @@ function webSources(dir = 'web/src'): Map<string, string> {
 }
 
 test('F-178-T02: a hand-built role fails and names the Bricks part; a listed interim passes', () => {
-  const files = new Map([['web/src/tabs.ts', '<div role="tablist"><button role="tab">A</button></div>']]);
+  const files = new Map([['web/src/tabs.ts', '<div role="tablist"><span role="tab">A</span></div>']]);
   assert.deepEqual(unlisted(files, ''), ['web/src/tabs.ts hand-builds a tablist: use bx-tabs from @voidbrain/bricks']);
   assert.deepEqual(unlisted(files, '- interim: `web/src/tabs.ts` tablist -> bx-tabs, F-000-T01'), []);
   assert.deepEqual(unlisted(new Map([['web/src/ok.ts', '<bx-tabs label="A" />']]), ''), []);
@@ -80,7 +80,9 @@ test('F-178-T02: every hand-built role in web/src is a listed interim, and every
 // until the baseline is lowered in the same change, so each removal locks in. A new interim needs an owner decision
 // quoted on its line, and the baseline raised with it.
 test('F-178-T11: native controls are detected and the interim count equals the committed baseline', () => {
-  const native = new Map([['web/src/x.ts', '<select></select><input><textarea></textarea><button>a</button><table></table>']]);
+  const native = new Map([
+    ['web/src/x.ts', '<select></select><input><textarea></textarea><button>a</button><table></table>'],
+  ]);
   assert.equal(unlisted(native, '').length, 5);
   const record = readFileSync('docs/work/records/F-178.md', 'utf8');
   const baseline = (JSON.parse(readFileSync('docs/bricks-interims.json', 'utf8')) as { count: number }).count;
