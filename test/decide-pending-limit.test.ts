@@ -2,7 +2,7 @@
 // so the lookup was always refused and the card's item keys were never locked. Invented data only.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Runtime } from '../src/runtime.ts';
@@ -32,6 +32,31 @@ test('B-461-T01: decide() asks approvals.pending within its schema limit, so the
     };
     await runtime.decide('00000000-0000-4000-8000-000000000000', 'reject').catch(() => undefined);
     assert.deepEqual(refused, [], 'the pending lookup passed the RPC schema');
+  } finally {
+    await runtime.close();
+    rmSync(home, { recursive: true, force: true });
+  }
+});
+
+test('B-461-T01: decide() finds a real pending card and locks its item keys', async () => {
+  const home = mkdtempSync(join(tmpdir(), 'nerv-b461-'));
+  writeFileSync(join(home, 'scrolls.json'), JSON.stringify({ blue: ['reminders.cancel'] }), { mode: 0o600 });
+  const runtime = new Runtime(join(home, 'nerv.sqlite'), undefined, home);
+  try {
+    await runtime.ready();
+    const act = await runtime.act({ request: 'Cancel it', tool: 'reminders.cancel', args: { id: 'r-1' } });
+    assert.equal(act.outcome, 'approval');
+    const locks = (
+      runtime as unknown as { itemLocks: { withLock: (k: string | string[], f: () => unknown) => unknown } }
+    ).itemLocks;
+    const original = locks.withLock.bind(locks);
+    const taken: (string | string[])[] = [];
+    locks.withLock = (keys, fn) => {
+      taken.push(keys);
+      return original(keys, fn);
+    };
+    assert.equal((await runtime.decide(act.approvalId!, 'reject', 'api')).decision, 'reject');
+    assert.deepEqual(taken[0], ['reminder:r-1'], "decide() locked the pending card's item keys");
   } finally {
     await runtime.close();
     rmSync(home, { recursive: true, force: true });
