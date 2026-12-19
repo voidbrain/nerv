@@ -6,7 +6,7 @@
   "goal": "x",
   "status": "implemented",
   "acceptance": [
-    "'nerv memory episodes' lists recallable episodes with ids and taint; 'nerv memory forget-episode ID' (and a chat tool) marks it forgotten so context.intake no longer recalls it, keeps it in history, goes through the gate (owner card for the chat tool) and can be undone. Tests first."
+    "'nerv memory episodes' lists recallable episodes with ids and taint; 'nerv memory forget-episode ID' (offering it to Misato in chat moved to B-443-T03, which keeps the owner card) marks it forgotten so context.intake no longer recalls it, keeps it in history, goes through the gate (owner card for the chat tool) and can be undone. Tests first."
   ],
   "dependsOn": [],
   "resources": [
