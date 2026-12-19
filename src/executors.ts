@@ -261,6 +261,7 @@ export const builtinTools: Tool[] = [
   // for the owner's card, so NERV's own proposal of it can never be granted by a Casper verdict.
   { name: 'coding.push_pr', effect: 'write-external', card: true },
   // F-228-T05: an unknown npm package a coding job asked for: NERV's own card, so no verdict or lane ever installs it.
+  // Not offered to Misato (UNLISTED_DESCRIPTORS): only the coding job's package request proposes it.
   { name: 'coding.install_package', effect: 'write-external', card: true },
   // F-150: the solution-order reorder PR is Orange behind owner approval, like coding.push_pr; it never merges.
   { name: 'solution.reorder_pr', effect: 'write-external' },
@@ -749,13 +750,6 @@ const rawToolDocs: ToolDoc[] = [
     args: '{"worktreePath": string, "branch": string, "baseBranch": string, "title": string, "body"?: string, "diffSummary": string, "head": commit SHA it describes, "remote"?: string}',
   },
   {
-    name: 'coding.install_package',
-    effect: 'write-external',
-    about:
-      "NERV's own card for an npm package a coding job asked for that no repository of the owner uses; installs it with scripts off only after the owner's approval. Never propose it.",
-    args: '{"runId": string, "jobId": string, "repoId": string, "branch": string, "name": string, "version": exact version, "dev": boolean, "why": string}',
-  },
-  {
     name: 'solution.reorder_pr',
     effect: 'write-external',
     about:
@@ -961,6 +955,12 @@ export const toolDocs: ToolDoc[] = rawToolDocs.map((doc) => {
  * queue.start_batch (F-185-T04: only the service's queue supervisor proposes it) and queue.allow (F-185-T34, likewise).
  */
 const UNLISTED_DESCRIPTORS: Record<string, { about: string; args: string }> = {
+  // F-228-T05: only the coding job's package request makes this card; Misato never proposes it, and her docs have no room.
+  'coding.install_package': {
+    about:
+      "NERV's own card for an npm package a coding job asked for that no repository of the owner uses; installs it with scripts off only after the owner's approval.",
+    args: '{"runId": string, "jobId": string, "repoId": string, "branch": string, "name": string, "version": exact version, "dev": boolean, "why": string}',
+  },
   'lane.approve': {
     about:
       'Turns on a lane the owner proposed with nerv lane propose: its listed claude-sdk (or local opencode) coding jobs start without a card each, inside its dollar cap (or job count) and expiry.',
