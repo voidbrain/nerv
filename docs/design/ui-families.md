@@ -54,7 +54,7 @@ Bricks part: **`bx-card`** (a heading, a meta slot, a region named by its headin
 |---|---|---|
 | /full | Agenda, Live index, Coding jobs, Comms, Health, Settings, Notifications, Models, Model usage, Modules, Pilots, Tools, Skills, Lilith, Bases, Needs, Sorties, Sortie detail, Coming up, "Moving here" (20) | Glance tiles (`bx-stat`) |
 | /workshop | the Live index frame | areas panel, runway panel, arrange mode, Summary sections, Backlog, Timeline, River (each a plain block inside the Workshop) |
-| / (simple page) | none | status card, reminders, inbox, doctor view, battery cards (`web/src/status-card.ts`, `reminders-panel.ts`, `inbox-panel.ts`, `doctor-view.ts`, `battery-cards.ts`) |
+| / (simple page) | none | status card (Bricks' `bx-surface`), reminders, inbox, doctor view, battery cards (`reminders-panel.ts`, `inbox-panel.ts`, `doctor-view.ts`, `battery-cards.ts`) |
 
 Differs only by data: every `nerv-panel` section, and the simple page's cards. Truly different: the Workshop's side column parts, which are folds in a column, not raised panels (they stay `bx-disclosure`).
 
