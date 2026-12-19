@@ -4,7 +4,7 @@
   "parent": "F-164",
   "title": "Edit an area from an Edit button and a dialog",
   "goal": "Area edits are not an always-on form",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "Owner feedback 2026-12-04 in chat, on the live Workshop (\"edit areas as a always on form? so how to i point it t an area to edit? why not a button edit, dialog, delete inside too?\", \"'Move its steps to?' what about that?\")",
     "Each area has an Edit button; its dialog renames it and removes it; removing asks where its open steps go (\"Move its steps to\", the other areas of the same project) and says so in words; the always-on form is removed",
@@ -42,10 +42,10 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "2 h agent",
-    "basis": "Estimated 2026-12-04 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-04",
-    "agentHours": 2,
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-04 at agent speed. Not a measurement. Closed 2026-12-19 (verification sweep #2002): #1114 (c86fddf64, CI 47565744058 green) merged; tests: test/area-edit.browser.mjs (Edit button, bx-dialog, move steps, en, it, axe, phone width with textContrast) in CI group browser-workshop-k, green in PR run 50274253719; the 2026-12-06 'phone' hold is the phone-width check this test makes; the live install runs main at 1802ff0f5. No actual: a records sweep cannot tell when the step started.",
+    "reviewed": "2026-12-19",
+    "agentHours": 0,
     "baselineAgentHours": 2,
     "estimateAgentHours": 2
   },
@@ -57,6 +57,10 @@
     {
       "pr": 1114,
       "note": "found from git log by B-370-T01"
+    },
+    {
+      "pr": 2002,
+      "note": "verification sweep 2026-12-19"
     }
   ]
 }

@@ -4,7 +4,7 @@
   "parent": "B-385",
   "title": "Failing tests, then both Claude runners load no settings file",
   "goal": "Failing tests, then both Claude runners load no settings file",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "A Claude job loads no settings file: the owner's user hooks do not run in a job session (unit tests for both runners, a real-CLI test on macOS)",
     "2026-12-14, kept implemented (closing sweep): its acceptance names a real-CLI test on macOS that CI does not show running",
@@ -26,16 +26,20 @@
   ],
   "effort": {
     "size": "small",
-    "estimate": "0.5 h agent",
-    "basis": "Estimated 2026-12-14 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-14",
-    "agentHours": 0.5
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-14 at agent speed. Not a measurement. Closed 2026-12-19 (verification sweep #2002): #1648 (d16bb492d, CI 49290620948 green) merged; tests: unit tests in test/claude-sdk-runner.test.ts and test/coding-agents.test.ts; the real-CLI test 'B-385: a real claude-sdk job loads none of the owner's settings' (test/api-credit-proxy.test.ts) runs on the Native macOS job, where a skip fails (tools/macos-node-tests.mjs): run 50401465168 at 1802ff0f5, 82 passed, 0 skipped; the live install runs main at 1802ff0f5. No actual: a records sweep cannot tell when the step started.",
+    "reviewed": "2026-12-19",
+    "agentHours": 0
   },
   "category": "code",
   "prs": [
     {
       "pr": 1648,
       "note": "fix: both Claude runners load no settings file"
+    },
+    {
+      "pr": 2002,
+      "note": "verification sweep 2026-12-19"
     }
   ],
   "areas": [

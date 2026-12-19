@@ -1,9 +1,0 @@
-{
-  "version": 1,
-  "id": "B-437",
-  "kind": "bug",
-  "title": "A queue job on the claude-sdk runner cannot report its progress, so its finished step stays open",
-  "priority": "P1",
-  "opened": "2026-12-17",
-  "reviewed": "2026-12-17"
-}
