@@ -199,6 +199,8 @@ jobs:
         run: npm run check:conflicts
       - name: Archive blocks and closure index (F-135, B-160)
         run: npm run check:archive-recap
+      - name: Generated runtime section of the architecture (F-245-T02)
+        run: npm run check:architecture-map
       - run: npm run check:recap
       # F-125-T02: check:recap has just written this week's recap into the fresh build; later checks rebuild without it.
       - name: Which backlog views

@@ -130,6 +130,30 @@ export function shippedSteps(steps: readonly string[], sources: readonly Shipped
   return found;
 }
 
+/**
+ * B-445-T04: whether a skip's mark still holds for `n` when the graph at hand may lack its done prerequisites: on the
+ * Workshop's open part, a done prerequisite is named only by its met edge (`metDone`, coordinator:B-030-T02) until the
+ * done part arrives. Such a prerequisite reads as done with the status the mark saved for it when that was done too.
+ */
+export function skipMarkHolds(
+  mark: string,
+  n: WorkGraphNode,
+  byId: ReadonlyMap<string, WorkGraphNode>,
+  metDone: ReadonlySet<string>,
+): boolean {
+  const missing = (n.dependsOn ?? []).filter((d) => !byId.has(d) && metDone.has(d));
+  if (!missing.length) return skipMark(n, byId) === mark;
+  const saved = new Map(
+    ((JSON.parse(mark) as unknown[])[10] as [string, string | null, string | null][]).map((d) => [d[0], d]),
+  );
+  const look = new Map(byId);
+  for (const d of missing) {
+    const s = saved.get(d);
+    look.set(d, { state: 'done', status: s?.[1] === 'done' ? s[2] : 'done' } as WorkGraphNode);
+  }
+  return skipMark(n, look) === mark;
+}
+
 const byOrder = (a: WorkGraphNode, b: WorkGraphNode) =>
   (a.placement ?? Infinity) - (b.placement ?? Infinity) || a.id.localeCompare(b.id);
 
