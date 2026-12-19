@@ -13,8 +13,16 @@ import { browser } from './fixtures/browser.mjs';
 import { AXE_SOURCE, axeRun, textContrast } from './fixtures/axe.mjs';
 
 const WORDS = {
-  en: { week: /^Claude week: 27% used, \d+% expected by now, resets /, rings: 'Agent usage' },
-  it: { week: /^Claude settimana: 27% usato, \d+% previsto a questo punto, si azzera /, rings: 'Uso degli agenti' },
+  en: {
+    week: /^Claude week: 27% used, \d+% expected by now, resets /,
+    rings: 'Agent usage',
+    noLimit: ['Antigravity no limit known', 'Qwen local, no quota'],
+  },
+  it: {
+    week: /^Claude settimana: 27% usato, \d+% previsto a questo punto, si azzera /,
+    rings: 'Uso degli agenti',
+    noLimit: ['Antigravity nessun limite noto', 'Qwen locale, nessuna quota'],
+  },
 };
 
 for (const language of /** @type {const} */ (['en', 'it'])) {
@@ -74,6 +82,13 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           await evaluate(`document.querySelector('[data-testid="usage-reset"]').title`),
           language === 'en' ? /^resets / : /^si azzera /,
         );
+        // B-439-T04: the backend's noLimit runners reach the header, one line each, beside the rings.
+        assert.deepEqual(
+          await evaluate(
+            `[...document.querySelectorAll('[data-testid="usage-no-limit"]')].map((li) => [...li.children].map((c) => c.textContent.trim()).join(' '))`,
+          ),
+          w.noLimit,
+        );
         await evaluate(AXE_SOURCE);
         // axe cannot decide a one-letter text; the letters' contrast is measured instead.
         assert.deepEqual(
@@ -91,7 +106,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         await new Promise((done) => setTimeout(done, 300));
         assert.ok(
           await evaluate(`document.documentElement.scrollWidth <= document.documentElement.clientWidth`),
-          'no sideways scroll at 390 px',
+          'no sideways scroll at 390 px, the two no-limit lines included',
         );
         assert.deepEqual(errors, [], 'no page errors');
       });
