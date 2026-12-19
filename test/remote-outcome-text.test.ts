@@ -39,9 +39,10 @@ test('B-094: a reply after kaji.run carries the results already recorded, and ke
     withRemoteResults('Sent to Tabgha.', ['Tabgha ran reminders.add (“Stretch”).']),
     'Sent to Tabgha.\n\nTabgha ran reminders.add (“Stretch”).',
   );
+  // B-456-T02 changed this requirement: a refused result leads, and the reply's "Sent." claim is dropped.
   assert.equal(
     withRemoteResults('Sent.', ['NERV-03 refused reminders.add: busy.', 'NERV-02 may have run x.']),
-    'Sent.\n\nNERV-03 refused reminders.add: busy.\nNERV-02 may have run x.',
+    'It did not succeed:\nNERV-03 refused reminders.add: busy.\nNERV-02 may have run x.',
   );
 });
 

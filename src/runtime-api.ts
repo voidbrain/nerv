@@ -35,9 +35,22 @@ export interface ExternalTools {
   suspended: { name: string; why: string }[];
 }
 
-/** B-094: Misato's reply after a kaji.run, with the results other bases already sent for that sortie; unchanged when none arrived. */
-export function withRemoteResults(reply: string, results: string[]): string {
-  return results.length ? `${reply}\n\n${results.join('\n')}` : reply;
+/** B-456-T02: a remote result (remoteOutcomeText) that says the action did not run or failed. */
+const REMOTE_FAILED = /\b(?:failed|could not|did not run|refused)\b|nothing was sent/i;
+/** B-456-T02: a reply that says a job went out, waits in a queue or runs. */
+const CLAIMS_SENT =
+  /\b(?:inviat[oaie]|spedit[oaie]|in coda|in stampa|sta stampando|avviat[oaie]|partit[oaie]|sent|queued|printing|started)\b/iu;
+
+/**
+ * B-094: Misato's reply after a kaji.run, with the results other bases already sent for that sortie; unchanged when
+ * none arrived. B-456-T02: when a result failed, the failure leads in the request's language, and a reply that claims
+ * the job was sent, queued or printing is dropped; a reply that claims nothing follows the failure.
+ */
+export function withRemoteResults(reply: string, results: string[], lang: 'it' | 'en' = 'en'): string {
+  if (!results.length) return reply;
+  if (!results.some((r) => REMOTE_FAILED.test(r))) return `${reply}\n\n${results.join('\n')}`;
+  const lead = lang === 'it' ? 'Non è andato a buon fine:' : 'It did not succeed:';
+  return `${lead}\n${results.join('\n')}${CLAIMS_SENT.test(reply) ? '' : `\n\n${reply}`}`;
 }
 /** What the owner reads when another base answered a kaji.run (F-036 slice 3b). */
 export function remoteOutcomeText(
