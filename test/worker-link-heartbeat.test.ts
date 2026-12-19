@@ -234,7 +234,43 @@ test(
     }
   },
 );
-test('F-014: concurrent replay and overload execute the same durable request once', { timeout: 30000 }, async () => {
+// B-444-T05 (Windows CI, #1941: windows-1 failed the case above with "Worker result unknown after timeout", worker.run,
+// budget 2,000 ms, elapsed 2,011 ms, the heartbeat's last frame 37 ms earlier): the worker's nervous process serves its
+// calls one after another, and every answered ping started a presence write (kaji.seen) on it, one per heartbeat. A write
+// slower than the heartbeat interval piled up ahead of the run's own calls (claim, gate, finish) without bound.
+test(
+  'B-444-T05: presence writes slower than the heartbeat do not queue ahead of a worker.run reply',
+  { timeout: 30000 },
+  async () => {
+    const f = await fixture(500, 500);
+    try {
+      const call = f.rb.nervous.call.bind(f.rb.nervous);
+      let tail: Promise<unknown> = Promise.resolve(),
+        seen = 0;
+      // The worker's nervous process, one call at a time; a presence write takes 1,000 ms, as on a loaded Windows runner.
+      f.rb.nervous.call = (method, params = {}, timeout) => {
+        const next = tail.then(async () => {
+          if (method === 'kaji.seen') {
+            seen++;
+            await wait(1000);
+          }
+          return call(method, params, timeout);
+        });
+        tail = next.catch(() => {});
+        return next;
+      };
+      await f.start();
+      await until(() => seen >= 2);
+      await wait(2500);
+      const started = performance.now();
+      assert.equal(((await f.main.run('NERV-02', item(201), 2000)) as { outcome: string }).outcome, 'grant');
+      assert.ok(performance.now() - started < 1900, 'the run waited behind queued presence writes');
+    } finally {
+      await f.close();
+    }
+  },
+);
+test('F-014: concurrent replay and overload execute the same durable request once',{ timeout: 30000 }, async () => {
   // Keep heartbeat traffic out of this deliberate four-slot saturation; heartbeat expiry has its own case.
   const f = await fixture(10000);
   try {
