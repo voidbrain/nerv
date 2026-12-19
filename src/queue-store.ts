@@ -153,7 +153,7 @@ export interface QueueControlRow {
 
 /** The headings a batch report holds (docs/design/F-185-T05.md); `nerv queue N report --template` prints them. */
 export const REPORT_HEADINGS = ['Landed', 'Failed', 'Waiting on the owner', 'Next batch'] as const;
-const REPORT_MAX = 8000;
+export const REPORT_MAX = 8000;
 
 const MAX_QUEUES = 8;
 const DAY = 86_400_000;
@@ -434,6 +434,16 @@ export class QueueStore {
       .prepare('UPDATE queue_closings SET sweep = ?, sweep_note = ?, sweep_updated = ? WHERE queue = ? AND batch = ?')
       .run(state, note?.trim() || null, now.toISOString(), queue, b.batch);
     return this.closing(queue)!;
+  }
+
+  /**
+   * F-185-T37: NERV's own report of a batch, rewritten with the freeze's outcome under Next batch once the freeze ran
+   * (the batch is then no longer the latest). The supervisor passes only a report NERV wrote; cut to the report's size.
+   */
+  reportNext(queue: number, batch: number, text: string): void {
+    this.db
+      .prepare('UPDATE queue_closings SET report = ? WHERE queue = ? AND batch = ?')
+      .run(text.slice(0, REPORT_MAX), queue, batch);
   }
 
   /**
