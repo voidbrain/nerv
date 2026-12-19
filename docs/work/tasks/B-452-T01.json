@@ -4,7 +4,7 @@
   "parent": "B-452",
   "title": "Reset the job HEAD on refusal and run the job's git with maintenance.auto=false and gc.auto=0",
   "goal": "Reset the job HEAD on refusal and run the job's git with maintenance.auto=false and gc.auto=0",
-  "status": "implemented",
+  "status": "closed",
   "acceptance": [
     "A job whose object folder holds a pack ends failed, its HEAD back at its start commit with the work left as uncommitted files, and git fetch in the primary repository works; the job's git runs with maintenance.auto=false and gc.auto=0, and a commit past the automatic-maintenance threshold writes no pack."
   ],
@@ -24,16 +24,20 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "3 h agent",
-    "basis": "Estimated 2026-12-18 at agent speed. Not a measurement.",
-    "reviewed": "2026-12-18",
-    "agentHours": 3
+    "estimate": "0 remaining",
+    "basis": "Estimated 2026-12-18 at agent speed. Not a measurement. Closed 2026-12-19 (verification sweep #2002): #1962 (090bdb335, CI 50343381201 green) merged; tests: test/coding-job.test.ts, test/coding-job-timeout.test.ts (PR run 50333277811 green); live: src/job-commands.ts sets maintenance.auto=false and gc.auto=0 on the job's git; the live install runs main at 1802ff0f5. No actual: a records sweep cannot tell when the step started.",
+    "reviewed": "2026-12-19",
+    "agentHours": 0
   },
   "category": "code",
   "prs": [
     {
       "pr": 1962,
       "note": "reset HEAD on refusal, gc.auto=0; needs security review"
+    },
+    {
+      "pr": 2002,
+      "note": "verification sweep 2026-12-19"
     }
   ],
   "areas": [

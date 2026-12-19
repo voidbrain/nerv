@@ -11,7 +11,7 @@ Closed records in this archive, grouped by closing date (Monday–Sunday). Links
 
 | Closing week | Features closed | Bugs closed |
 |---|---:|---:|
-| [2026-12-14 – 2026-12-20](#archive-week-2026-12-14) | 17 | 72 |
+| [2026-12-14 – 2026-12-20](#archive-week-2026-12-14) | 17 | 81 |
 | [2026-12-07 – 2026-12-13](#archive-week-2026-12-07) | 10 | 91 |
 | [2026-11-30 – 2026-12-06](#archive-week-2026-11-30) | 8 | 23 |
 | [2026-11-23 – 2026-11-29](#archive-week-2026-11-23) | 11 | 34 |
@@ -15678,6 +15678,332 @@ Merged evidence: [PR #424](https://github.com/voidbrain/nerv/pull/424) delivered
 | Opened | 2026-12-14 |
 | Verification | Pending |
 | Reviewed | 2026-12-14 |
+
+</details>
+
+---
+
+## Closed 2026-12-19
+
+### B-392
+
+**A coding job can still change shared Git data: swap objects, and write refs made while it runs**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P2 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-19: Every step closed 2026-12-19 by the verification sweep: #1680 (via #1661, train #1838) merged on green CI; real-CLI test on Native macOS run 50401465168.
+
+| | |
+|---|---|
+| **Issue** | Found by the B-390 design review, 2026-12-14. The job sandbox (B-390) lets a job write only its own index, HEAD, logs and branch and the common objects/, and denies every other existing entry of .git plus a fixed list of names. Left: (1) objects/ is shared and writable, so a job can replace an existing loose object or pack file with other content: git checkout in the owner's checkout or a later job then gives the job's content with no error (only fsck notices); objects/info/alternates is writable too. (2) A ref created while the job runs (an owner branch, a later job's coding/<id>) has no loose file at the start, so it is not denied and the job could overwrite it. (3) Repositories with the reftable ref format cannot commit in a job (reftable/ is denied); untested. |
+| **Reproduce** | In a job sandbox, replace .git/objects/<xx>/<rest> of a blob on main with another object's file; git checkout -- <file> in the main checkout gives the other content. Create a branch in the main checkout while a job runs; the job writes refs/heads/<that branch>. |
+| **Check** | A job cannot change an object or ref it did not create; a real-CLI test proves it |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-19: Every step closed 2026-12-19 by the verification sweep: #1680 (via #1661, train #1838) merged on green CI; real-CLI test on Native macOS run 50401465168. 2026-12-14: opened; first step B-392-T01. 2026-12-14, B-392-T01 (#1680, stacked on #1661): a job's git writes its objects to `worktrees/job-<id>/objects` (`jobGitEnv`) and commits on a detached HEAD (`detachJobHead`). The sandbox denies the whole shared folder (objects, refs, logs, packed-refs, reftable). After the run, NERV imports the objects through index-pack and moves the branch (`adoptJobCommits`). The real-CLI test proves no swap, no mid-run ref write and a reftable commit. Design review fixes: only regular loose files are taken (a FIFO froze NERV), a symref HEAD is refused, and the agent's error is kept. Residual, accepted: new names in the common folder outside the deny list are data only.
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-14 |
+| Verification | Pending |
+| Reviewed | 2026-12-14 |
+
+</details>
+
+---
+
+### B-450
+
+**Coding-job Telegram notices all show ⏰ and raw job text, whatever the outcome**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P2 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-19: Every step closed 2026-12-19 by the verification sweep: #1950 merged on green CI (PR run 50292853974).
+
+| | |
+|---|---|
+| **Issue** | Owner 2026-12-18 in chat: every inbox item that is not a brief or alert reaches Telegram prefixed with ⏰ (src/telegram.ts plainKind, the inbox loop and the push fallback), so a coding_job notice reads as a reminder whatever the job came to, as raw job text; the quiet-hours digest (B-446-T01) does the same. Related: B-446 (quiet-hours digest), B-448 (queue names Q-0N, #1941). |
+| **Reproduce** | A queue job ends with its PR opened, or fails: Telegram gets '⏰ Coding job <id> (repo, agent) completed: ...' in both cases. |
+| **Check** | A coding-job notice carries its outcome as data on the inbox item and reaches Telegram in HTML parse mode: a bold first line with the outcome emoji (✅ done/PR opened, ❌ failed, ⏸️ waiting on the owner, ⏭️ skipped, 🛑 stopped, ▶️ started), the queue (Q-0N), step ID and title; then PR #N linked and the duration; then at most 3 lines of summary; job text escaped; the quiet-hours digest lists one line per job with the emoji, step and PR; English and Italian; ⏰ only for reminders; a test per outcome, for escaping <script> and &, and for the digest. |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-19: Every step closed 2026-12-19 by the verification sweep: #1950 merged on green CI (PR run 50292853974). 2026-12-18: re-review of #1950: the plain-text fallback runs only when Telegram answers 400 with a parse or entity error; a timeout, network error or 5xx rethrows and is retried as before (it may have been delivered, so no plain copy). Test committed failing first. 2026-12-18: review of #1950 (changes): (1) an HTML send Telegram refuses goes again as plain text (`codingNoticeText`), so the inbox checkpoint moves on; raw fields are cut before escaping (ids 40, title 120, summary 280 characters, a PR URL over 300 not shown), so the HTML stays well-formed and under 4000. (2) A covered push keeps the job's line in `grant_push_lines` until it answers: a rejected push and a push resumed after a restart (`resumeGrantPushes`) still write it, with the PR or why not. (3) Outcomes: grant failures and the resume's "grant ended" line are ❌ on the job's line; a push proposed before this change has no kept line and stays plain as before. Lane notices stay plain, no emoji: they tell a lane, not one job, and have no step or PR. Tests committed failing first. 2026-12-18: B-450-T01 implemented in [#1950](https://github.com/voidbrain/nerv/pull/1950). The outcome is data beside the inbox line (`delivery_coding_jobs`, `src/coding-job-notice.ts`), set in `src/coding-job-runner.ts`; a finished job's notice waits for its PR (`CodingPrProposal.told`: the card waits ⏸️, or a queue grant opened it ✅ with its URL). Telegram sends it in HTML only from this base's own bot; a relay through the main base stays plain text (the relay contract is plain text). Lane notices (no outcome) go plain, without ⏰. Q-0N is formatted locally until B-448 (#1941) lands its `queueName` formatter: switch to it then. No per-job NERV page URL exists, so no job link line. Related: B-446 (quiet-hours digest, whose lines this changes). Tests committed failing first. Not seen on a phone yet. 2026-12-18: opened; first step B-450-T01.
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-18 |
+| Verification | Pending |
+| Reviewed | 2026-12-18 |
+
+</details>
+
+---
+
+### B-437
+
+**A queue job on the claude-sdk runner cannot report its progress, so its finished step stays open**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P1 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-19: Every step closed 2026-12-19 by the verification sweep: #1889 and #1935 merged on green CI (PR run 50266018160).
+
+| | |
+|---|---|
+| **Issue** | 2026-12-17: queue 2 (claude-sdk) ran nerv:B-429-T01; the job ended 08:52 'completed' but queue_steps still says open. Earlier jobs on that runner said the same: 'I can't run nerv queue or queue_progress here, so the queue state is unreported' (B-428-T01, 2026-12-16). Claude CLI jobs get the nerv-queue MCP server (src/coding-agents.ts:31, mcp__nerv-queue__queue_progress); claude-sdk jobs do not, so the queue cannot move on and its batch never closes. |
+| **Reproduce** | Start a queue on runner claude-sdk; let its job finish; read queue_steps: the step stays open. |
+| **Check** | A failing test first across the join: a claude-sdk queue job gets the nerv-queue tools (queue_progress, queue_report) with the same queue fixed at start and the same checks as the claude runner; its done step is marked done with its PR; a job that ends completed without reporting is marked from the job's own result by the supervisor, or flagged to the owner once |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-19: Every step closed 2026-12-19 by the verification sweep: #1889 and #1935 merged on green CI (PR run 50266018160). 2026-12-17: opened; first step B-437-T01. 2026-12-18: B-437-T01 implemented on the job branch: the claude-sdk runner gets the queue's MCP server like the claude runner; a job that ends with its step open is flagged to the owner once. Left: a live claude-sdk job on the next queue run proves the tools reach the agent.
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-17 |
+| Verification | Pending |
+| Reviewed | 2026-12-17 |
+
+</details>
+
+---
+
+### B-440
+
+**The disk filled during the day: no worktree sweep ran after the night's batches, and nothing stopped the queues before the disk was full**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P1 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-19: Every step closed 2026-12-19 by the verification sweep: #1894 and #1932 merged on green CI (PR run 50263087036).
+
+| | |
+|---|---|
+| **Issue** | 2026-12-17 ~11:40 the data volume reached 1.2 GB free and every command failed (ENOSPC): agents stopped mid-push, landers stopped. The Harness rule (project-harness:F-151-T01) says to sweep at batch end and nightly, and its free-disk guard (F-147-T03) exists, but nothing runs either automatically: the last sweep was by hand on 12-16. One manual sweep freed ~12 GB; 146 worktrees still hold 19.5 GB of installs. Bricks has no tools/worktree-sweep.mjs (its harness reconcile, bricks#452, is open). |
+| **Reproduce** | Run queues and landers for a day without a hand sweep; df -h shows the data volume filling; nothing warns or pauses. |
+| **Check** | NERV runs the worktree sweep (--apply) for every coding repo after each batch ends and once a night, and pauses starting new jobs with one inbox notice when free space drops under 20 GB, resuming when it is back; failing test first across the supervisor and the sweep call. |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-19: Every step closed 2026-12-19 by the verification sweep: #1894 and #1932 merged on green CI (PR run 50263087036). 2026-12-17: opened; first step B-440-T01.
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-17 |
+| Verification | Pending |
+| Reviewed | 2026-12-17 |
+
+</details>
+
+---
+
+### B-434
+
+**Stopping queues hides the wrong lanes: the river drops the last queues, not the stopped ones**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P1 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-19: Every step closed 2026-12-19 by the verification sweep: #1862 and #1961 merged; PR run 50356772926 and train run 50374572560 green, the merge run 50377570196 failed on GitHub fetch errors.
+
+| | |
+|---|---|
+| **Issue** | forecastQueues (src/queue-runs.ts) lowers the queue count by the number of stopped queues (F-185-T24, owner '1800 lowers'), and the river then draws queues 1..count. With queues A and C stopped out of 3, the count is 1 and the river shows only queue A (stopped) while queue B, the one running a job, disappears. Seen 2026-12-16 19:49 on NERV-01 (owner: 'i stopped queue c and queue b disappeared?'); queue_jobs showed queue 2 running nerv:B-410-T02. |
+| **Reproduce** | Three queues, stop queues 1 and 3 (queue_controls), keep queue 2 running a job: the river shows Queue A only. |
+| **Check** | The river and the forecast drop the stopped queues themselves: with A and C stopped, Queue B shows with its running batch, and the forecast still counts one running queue; a test across the controls and the river lanes |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-19: Every step closed 2026-12-19 by the verification sweep: #1862 and #1961 merged; PR run 50356772926 and train run 50374572560 green, the merge run 50377570196 failed on GitHub fetch errors. 2026-12-16: opened; first step B-434-T01. 2026-12-16: B-434-T01 implemented on the job branch (NERV job, queue 1 batch 22): failing test da51c1786, fix ed833bffe. `riverPlan` (src/batch-river.ts) takes the queues' stored controls and skips the stopped queues by number; the river plans over its drawn lanes (and the what-if over lanes plus the added ones). The forecast's count stays `forecastQueues`. Test across both: test/batch-river.test.ts, "B-434". Not yet checked on the live river; the queue menu still offers Stop only on the last running queue (F-185-T24), unchanged. 2026-12-16 review of #1862: B-434-T01 fixes the river lanes and the queue count; the queue menu's Stop now stays on the last queue not stopped, by number. The forecast still books work under 1..count: B-434-T02.
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-16 |
+| Verification | Pending |
+| Reviewed | 2026-12-16 |
+
+</details>
+
+---
+
+### B-446
+
+**x**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P1 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-19: Every step closed 2026-12-19 by the verification sweep: #1924 and #1921 merged on green CI (PR run 50235260224).
+
+| | |
+|---|---|
+| **Issue** | Owner 2026-12-18 00:3x: "why coding job notif telegram arriving in silent hours?" Every 'Coding job ... completed' delivery (src/store.ts:352 and :396, kind coding_job) is sent at once, ignoring the watch's quietHours (23:00-08:00 in config). Stall, drain and stuck-queue notices already hold them (B-435-T04, runtime.ts:1936, :2002). Seen 2026-12-17 22:21, 23:21 and 23:22 UTC (23:21-00:22 CET). |
+| **Reproduce** | A queue job ends at 00:20 CET: Telegram gets 'Coding job ... completed' at once. |
+| **Check** | In quiet hours a coding_job notice is held and sent as one morning digest when quiet hours end (one message listing the night's jobs: step, outcome, PR), unless it needs the owner now (it carries a card); the River/inbox shows each at once as today; failing test first. |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-19: Every step closed 2026-12-19 by the verification sweep: #1924 and #1921 merged on green CI (PR run 50235260224). 2026-12-17: opened; first step B-446-T01.
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-17 |
+| Verification | Pending |
+| Reviewed | 2026-12-17 |
+
+</details>
+
+---
+
+### B-385
+
+**A Claude job loads the owner's user settings, and a failing user hook ends the job**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P2 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-19: Every step closed 2026-12-19 by the verification sweep: #1648 merged on green CI; real-CLI test on Native macOS run 50401465168, 0 skipped.
+
+| | |
+|---|---|
+| **Issue** | Job coding-f-104-t02-ff022e81 (Grover, claude-sdk Sonnet, 2026-12-14) failed at the end: 'Claude Code process exited with code 1. stderr: SessionEnd hook [http://127.0.0.1:19847/hook/…/session-end] failed: HTTP 403'. Both Claude runners load settingSources user (src/claude-sdk-runner.ts; --setting-sources user in src/coding-agents.ts), so the owner's own hooks, plugins and MCP servers run inside every job session. The job also left 8 files uncommitted. |
+| **Reproduce** | Put a SessionEnd hook in ~/.claude/settings.json and run a claude-sdk job: the hook runs in the job session |
+| **Check** | A Claude job loads no settings file: the owner's user hooks do not run in a job session (unit tests for both runners, a real-CLI test on macOS) |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-19: Every step closed 2026-12-19 by the verification sweep: #1648 merged on green CI; real-CLI test on Native macOS run 50401465168, 0 skipped. 2026-12-14: opened at the coordinator's request the same day; first step B-385-T01. The job's 8 uncommitted files are lost work like B-383's (a timed-out job); the cause here was the user hook. 2026-12-14: B-385-T01 implemented in #1648.
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-14 |
+| Verification | Pending |
+| Reviewed | 2026-12-14 |
+
+</details>
+
+---
+
+### B-241
+
+**Workshop filters show only their value, so "All, All, All" does not say which filter is which**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P2 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-19: Every step closed 2026-12-19 by the verification sweep: #1163 merged; test/workshop-top.browser.mjs green in CI group browser-workshop-a, PR run 50274253719.
+
+| | |
+|---|---|
+| **Issue** | Owner 2026-12-06 in chat, with a screenshot of the Workshop filter row showing four pickers that read "All", "All", "All", "None (full graph)": "all, all, all. all what?". Since F-169-T10 (#1135) the Project, Lane, Area and Goal filters are compact pickers that show only their value once one is chosen, so no one can tell which is which. |
+| **Reproduce** | Open the Workshop Steps tab on a wide window: the four pickers after the search box read "All", "All", "All", "None (full graph)" with no visible name. |
+| **Check** | B-241-T01: each compact filter shows its name with its value; a browser test committed failing first. |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-19: Every step closed 2026-12-19 by the verification sweep: #1163 merged; test/workshop-top.browser.mjs green in CI group browser-workshop-a, PR run 50274253719. 2026-12-10 (𖣂 NERV:F-195-T04 closing sweep): B-241-T01 merged green, but its browser test is not in CI yet (B-256-T03); B-241-T02 verifies once it is. 2026-12-06: B-241-T01 implemented: each filter shows its name as a muted prefix inside its box ("Project All"), accessible label kept; browser test failing first. 2026-12-06: recorded from the owner's chat feedback. Estimates before the JSON migration (F-190-T01): 🟢 Small, 2026-12-06 at agent speed: 0.5 h agent (T01). Not a measurement. PR / evidence: Pending; [#1162](https://github.com/voidbrain/nerv/pull/1162); [#1163](https://github.com/voidbrain/nerv/pull/1163)
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-06 |
+| Verification | Pending |
+| Reviewed | 2026-12-06 |
+
+</details>
+
+---
+
+### B-206
+
+**Dragging in the order list makes the rows behind blink; a drop placeholder the size of the dragged row**
+
+| Signal | Priority | Status | Effort |
+|:---:|---|---|---|
+| 🔵 | ◻️ P3 | Closed | 🟢 Small |
+
+💻 **→ Human action required: No**<br />Closed 2026-12-19: Every step closed 2026-12-19 by the verification sweep: #1665 merged; test/sortable-order.browser.mjs green in CI group browser-workshop-j, PR run 50274253719.
+
+| | |
+|---|---|
+| **Issue** | Owner 2026-12-04 in a 𖣂 nerv session, after moving coordinator:F-035 up (F-032-T03 check): "drag and drop orders works but object behind blinks. what about creating projection of \\"to be dropped\\" obj for its volume?". Assumed surface: the sortable order list (`web/src/sortable-list.ts`), where the other rows slide by `transform` (`.item.shifting`, 120 ms) on every pointer move. |
+| **Reproduce** | In the Workshop order list, drag an item several places up or down slowly: the rows it passes flash as they shift. |
+| **Check** | While dragging, a placeholder with the dragged row size marks the drop position and the other rows move once per slot change, never flashing; a browser test committed failing first; the owner drags once without blinking. |
+
+<details>
+<summary>Next action, estimates and evidence</summary>
+
+**Next action / closure evidence:** Closed 2026-12-19: Every step closed 2026-12-19 by the verification sweep: #1665 merged; test/sortable-order.browser.mjs green in CI group browser-workshop-j, PR run 50274253719. 2026-12-14 (Workshop bug batch): B-206-T03 implemented: test/sortable-order.browser.mjs is in browser-workshop-g (B-256-T02, fdacb1bff); that group passed (20 tests) in the browser-extended job of CI run 49287018988 on train #1651 (3817700), merged to main 2026-12-14 12:52 UTC; main pushes skip the browser job, so the train run is the evidence. 2026-12-10 (𖣂 NERV:F-195-T02 closing sweep): the code steps merged green, but test/sortable-order.browser.mjs, the test for this step, is not in the CI browser suite yet (test/browser-suite-coverage.test.ts AWAITING_FIX, until B-256-T02 makes the draft bar Bricks), so the UI check ran only locally; B-206-T03 verifies once B-256-T02 lands. 2026-12-06: B-206-T02 done by the agent in headless Chrome on invented data: dragging one item three places down shows a placeholder the dragged row's height, each passed row moves once and no row behind changes. 2026-12-04: recorded at the owner request. B-206-T01, then the agent check B-206-T02. 2026-12-04: cause: the drop slot was measured from the passed rows while their 120 ms slide was running and the target shift was subtracted, so the boundary moved under the pointer and the gap flipped back and forth. Fix: the slot boxes are measured once at grab time (dropSlot, landingTop in web/src/sortable-list-layout.ts) and a dashed placeholder the size of the dragged row marks the landing slot. Browser test committed failing first (test/sortable-order.browser.mjs: the passed row changed style more than once). Estimates before the JSON migration (F-190-T01): 🟢 Small, 2026-12-04 at agent speed: 1.5 h agent (T01) + 0.25 h owner (T02). Not a measurement. PR / evidence: Plan: [#1001](https://github.com/voidbrain/nerv/pull/1001); fix: [#1004](https://github.com/voidbrain/nerv/pull/1004); [#1156](https://github.com/voidbrain/nerv/pull/1156)
+
+**Estimates:** No remaining effort.
+
+| Field | Value |
+|---|---|
+| PR / evidence | — |
+| Components | — |
+| Decisions | — |
+| Opened | 2026-12-04 |
+| Verification | Pending |
+| Reviewed | 2026-12-04 |
 
 </details>
 
