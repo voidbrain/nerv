@@ -111,7 +111,7 @@ test(
         await open();
         assert.deepEqual(await evaluate(rows()), ['alpha:F-001', 'beta:F-002', 'alpha:F-003']);
         assert.match(
-          await evaluate(`document.querySelector('bx-sortable-list li .detail')?.textContent`),
+          await evaluate(`document.querySelector('bx-sortable-list li .bx-sortable-list-detail')?.textContent`),
           /^first note — \d+\. alpha:F-001/,
         );
         assert.equal(await evaluate(`document.querySelector('[data-testid="li-order-save"] button').disabled`), true);
@@ -121,15 +121,15 @@ test(
         // B-197 (c): a pointer drag moves the rows it passes out of the way live, before the drop.
         const rowBox = (id) =>
           evaluate(
-            `JSON.stringify(document.querySelector('bx-sortable-list li[data-item-id="${id}"] .handle').getBoundingClientRect())`,
+            `JSON.stringify(document.querySelector('bx-sortable-list li[data-item-id="${id}"] .bx-sortable-list-handle').getBoundingClientRect())`,
           ).then((j) => JSON.parse(j));
         const h1 = await rowBox('alpha:F-001');
         const midBeta = (await rowBox('beta:F-002')).top + 30;
         const ptr = (type, y) =>
-          `document.querySelector('bx-sortable-list li[data-item-id="alpha:F-001"] .handle').dispatchEvent(new PointerEvent('${type}', { bubbles: true, pointerId: 7, button: 0, clientX: ${h1.left + 4}, clientY: ${y} }))`;
+          `document.querySelector('bx-sortable-list li[data-item-id="alpha:F-001"] .bx-sortable-list-handle').dispatchEvent(new PointerEvent('${type}', { bubbles: true, pointerId: 7, button: 0, clientX: ${h1.left + 4}, clientY: ${y} }))`;
         const betaTop = (await rowBox('beta:F-002')).top;
         await evaluate(
-          `(() => { const h = document.querySelector('bx-sortable-list li[data-item-id="alpha:F-001"] .handle'); h.setPointerCapture = () => {}; })()`,
+          `(() => { const h = document.querySelector('bx-sortable-list li[data-item-id="alpha:F-001"] .bx-sortable-list-handle'); h.setPointerCapture = () => {}; })()`,
         );
         await evaluate(ptr('pointerdown', h1.top + 4));
         await evaluate(ptr('pointermove', midBeta + 20));
@@ -139,7 +139,7 @@ test(
         );
         // The passed row slid up to open the gap (after its short transition).
         await until(
-          `document.querySelector('bx-sortable-list li[data-item-id="beta:F-002"] .handle').getBoundingClientRect().top < ${betaTop} - 10`,
+          `document.querySelector('bx-sortable-list li[data-item-id="beta:F-002"] .bx-sortable-list-handle').getBoundingClientRect().top < ${betaTop} - 10`,
           5000,
         );
         await evaluate(ptr('pointercancel', midBeta + 20));
@@ -163,27 +163,27 @@ test(
         await new Promise((r) => setTimeout(r, 300));
         assert.equal(await evaluate('window.__b206'), 1, 'the passed row moves once, never back and forth');
         const holder = await evaluate(
-          `(() => { const p = document.querySelector('bx-sortable-list .placeholder'); if (!p) return null; const r = p.getBoundingClientRect(); return { top: r.top, height: r.height }; })()`,
+          `(() => { const p = document.querySelector('bx-sortable-list .bx-sortable-list-placeholder'); if (!p) return null; const r = p.getBoundingClientRect(); return { top: r.top, height: r.height }; })()`,
         );
         assert.ok(holder, 'a placeholder marks where the row lands');
         assert.ok(Math.abs(holder.height - dragged.height) <= 1, 'the placeholder has the dragged row height');
         assert.ok(Math.abs(holder.top - (beta.top + beta.height - dragged.height)) <= 2, 'it sits in the landing slot');
         await evaluate(ptr('pointercancel', justPast));
-        await until(`!document.querySelector('bx-sortable-list .placeholder')`, 5000);
+        await until(`!document.querySelector('bx-sortable-list .bx-sortable-list-placeholder')`, 5000);
         await until(`!document.querySelector('bx-sortable-list li[data-item-id="beta:F-002"]').style.transform`, 5000);
 
         // Keyboard grab: Space grabs, ArrowDown moves, Space drops; the live region announces every step.
-        await evaluate(key('bx-sortable-list li[data-item-id="alpha:F-001"] .handle', ' '));
+        await evaluate(key('bx-sortable-list li[data-item-id="alpha:F-001"] .bx-sortable-list-handle', ' '));
         await until(
           `document.querySelector('bx-sortable-list [role="status"]')?.textContent.includes('grabbed')`,
           5000,
         );
-        await evaluate(key('bx-sortable-list li[data-item-id="alpha:F-001"] .handle', 'ArrowDown'));
+        await evaluate(key('bx-sortable-list li[data-item-id="alpha:F-001"] .bx-sortable-list-handle', 'ArrowDown'));
         await until(
           `document.querySelector('bx-sortable-list [role="status"]')?.textContent.includes('position 2 of 3')`,
           5000,
         );
-        await evaluate(key('bx-sortable-list li[data-item-id="alpha:F-001"] .handle', ' '));
+        await evaluate(key('bx-sortable-list li[data-item-id="alpha:F-001"] .bx-sortable-list-handle', ' '));
         await until(
           `document.querySelector('bx-sortable-list [role="status"]')?.textContent.includes('dropped')`,
           5000,
@@ -203,7 +203,7 @@ test(
         // The keyboard move above saved a draft; its note appears above the list. Wait for it so the list does not move
         // under the pointer mid-drag (that race made the gap check flaky).
         await until(`!!document.querySelector('[data-testid="li-order-draft"]')`, 5000);
-        const start = await box(item('beta:F-002') + ' .handle');
+        const start = await box(item('beta:F-002') + ' .bx-sortable-list-handle');
         const last = await box(item('alpha:F-003'));
         const mouse = (type, x, y) =>
           page('Input.dispatchMouseEvent', {
@@ -225,7 +225,7 @@ test(
         await mouse('mouseReleased', start.x, last.bottom - 2);
         await until(`JSON.stringify(${rows()}) === JSON.stringify(['alpha:F-001','alpha:F-003','beta:F-002'])`, 5000);
         assert.equal(await evaluate(`document.querySelector('${item('alpha:F-003')}').style.transform`), '');
-        const back = await box(item('beta:F-002') + ' .handle');
+        const back = await box(item('beta:F-002') + ' .bx-sortable-list-handle');
         const first = await box(item('alpha:F-001'));
         const touch = (type, y) =>
           page('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x: back.x, y }] });
@@ -284,11 +284,11 @@ test(
         );
 
         // A move ahead of a prerequisite moves the prerequisite ahead too, and says why.
-        const handle = 'bx-sortable-list li[data-item-id="alpha:F-003"] .handle';
+        const handle = 'bx-sortable-list li[data-item-id="alpha:F-003"] .bx-sortable-list-handle';
         for (const k of [' ', 'ArrowUp', 'ArrowUp', ' ']) await evaluate(key(handle, k));
         await until(`JSON.stringify(${rows()}) === JSON.stringify(['alpha:F-001','alpha:F-003','beta:F-002'])`, 5000);
         await until(
-          `document.querySelector('bx-sortable-list li[data-item-id="alpha:F-001"] .detail')?.textContent.includes('moved ahead because alpha:F-003 needs it')`,
+          `document.querySelector('bx-sortable-list li[data-item-id="alpha:F-001"] .bx-sortable-list-detail')?.textContent.includes('moved ahead because alpha:F-003 needs it')`,
           5000,
         );
 
