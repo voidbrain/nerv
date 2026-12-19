@@ -4,7 +4,7 @@
  * or retry once in a fresh session. Plain TypeScript, no framework; the queue supervisor (F-221-T01) applies it.
  */
 import { RUNNERS, runnerAgent, type Runner } from './queue-runs.ts';
-import type { AllowanceSnapshot } from './usage-allowance.ts';
+import { isStaleBucket, type AllowanceSnapshot } from './usage-allowance.ts';
 
 export type QueueState = 'running' | 'waiting' | 'paused' | 'stuck' | 'idle';
 export type RunFailureCause =
@@ -215,8 +215,14 @@ export function runnersWithRoom(
     const mine = snapshots.filter((s) => s.provider === provider);
     return (
       mine.length > 0 &&
+      // B-439-T07: a stale full window is unknown, not full.
       !mine.some((s) =>
-        s.buckets.some((b) => b.usedPercent >= 100 && (b.resetsAt === null || Date.parse(b.resetsAt) > now)),
+        s.buckets.some(
+          (b) =>
+            b.usedPercent >= 100 &&
+            !isStaleBucket(b, s.observedAt, now) &&
+            (b.resetsAt === null || Date.parse(b.resetsAt) > now),
+        ),
       )
     );
   });
