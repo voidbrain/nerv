@@ -7,6 +7,8 @@
  * too. Restart puts running rows back to waiting; exit 9 is failed with a notice, never retried on its own.
  */
 import { execFile, spawn, type ChildProcess } from 'node:child_process';
+import { existsSync } from 'node:fs';
+import { delimiter, join } from 'node:path';
 import { promisify } from 'node:util';
 import type { DatabaseSync } from 'node:sqlite';
 import { fileURLToPath } from 'node:url';
@@ -121,6 +123,18 @@ export interface LanderDeps {
   retryMs?: number;
   /** How long one lander may run before it is stopped (LANDER_TIMEOUT_MS). */
   timeoutMs?: number;
+  /** The environment the lander starts from (default process.env; tests pass the service's). */
+  env?: NodeJS.ProcessEnv;
+  /** Tool folders added to its PATH (default: Homebrew and the user's bin folders). */
+  toolDirs?: readonly string[];
+}
+
+/** Whether a `gh` executable is on the environment's PATH. */
+function ghOnPath(env: NodeJS.ProcessEnv): boolean {
+  return (env.PATH ?? '')
+    .split(delimiter)
+    .filter(Boolean)
+    .some((d) => existsSync(join(d, 'gh')) || existsSync(join(d, 'gh.exe')));
 }
 
 /** A lander waits for CI rounds and splits failing trains; past this it is stopped and its PRs said not landed. */
@@ -217,8 +231,17 @@ export class Lander {
       ...waiting.flatMap((r) => ['--expect', `${r.pr}=${r.head}`]),
       ...(this.deps.every ? ['--every', String(this.deps.every)] : []),
     ];
-    const env: NodeJS.ProcessEnv = { ...process.env, GH_REPO: `voidbrain/${repo}` };
+    // B-470: the service's PATH lacks Homebrew, so the tool's gh would not be found
+    const env = gitCommandEnv({ ...(this.deps.env ?? process.env), GH_REPO: `voidbrain/${repo}` }, this.deps.toolDirs);
     delete env.GH_HOST;
+    if (!ghOnPath(env)) {
+      this.fail(
+        repo,
+        ids,
+        `The GitHub CLI (gh) is not installed or not found on this Mac, so the lander for ${repo} did not start`,
+      );
+      return;
+    }
     const child = spawn(process.execPath, args, { cwd, env, stdio: ['ignore', 'pipe', 'pipe'] });
     this.children.set(repo, child);
     let tail = '';

@@ -145,6 +145,40 @@ describe('the landings table and restarts', () => {
     return file;
   };
 
+  // B-470: the launchd service has no Homebrew on PATH; the lander finds gh in the known tool folders or fails at once
+  const serviceEnv = { PATH: '/usr/bin:/bin' };
+  const probe = () => {
+    const file = join(dir, 'probe-gh.mjs');
+    writeFileSync(
+      file,
+      `import { execFileSync } from 'node:child_process';
+try { execFileSync('gh', ['--version'], { stdio: 'ignore' }); } catch { process.exit(1); }`,
+    );
+    return file;
+  };
+
+  it("finds gh with the service's environment (no shell PATH)", async () => {
+    const { lander } = setup(['13'], probe(), {
+      env: serviceEnv,
+      toolDirs: [bin],
+      readPr: () => pr(13, D, 'feat/thirteen', { state: 'MERGED' }),
+    });
+    lander.request({ repo: 'alpha', pr: 13, head: D }, 'train');
+    await lander.settled('alpha');
+    assert.equal(lander.rows()[0]!.state, 'merged');
+  });
+
+  it('a missing gh fails at once with one owner-facing line, never retried', async () => {
+    const { lander, notices } = setup(['13'], probe(), { env: serviceEnv, toolDirs: [] });
+    lander.request({ repo: 'alpha', pr: 13, head: D }, 'train');
+    await lander.settled('alpha');
+    assert.equal(lander.rows()[0]!.state, 'failed');
+    assert.equal(notices.length, 1);
+    assert.match(notices[0]!, /^The GitHub CLI \(gh\) is not installed or not found on this Mac/);
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    assert.equal(lander.rows()[0]!.state, 'failed');
+  });
+
   it('exit 9 is failed with a notice naming the branch, never retried on its own', async () => {
     const { lander, notices } = setup(['13'], stub(9, 'train/12-13 is on the remote'));
     lander.request({ repo: 'alpha', pr: 13, head: D }, 'train');
