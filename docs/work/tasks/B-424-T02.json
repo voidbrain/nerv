@@ -1,0 +1,48 @@
+{
+  "version": 1,
+  "id": "B-424-T02",
+  "parent": "B-424",
+  "title": "Hold the other solution PR tools to the Orange card the Workshop design names",
+  "goal": "solution.positions_pr, solution.area_edit_pr, solution.notes_pr and solution.new_record_pr (also proposed from src/finding-send.ts:99) wait for the owner's card at any Sync Ratio, like solution.reorder_pr since B-424-T01: today none has card: true, so each is granted on its own at Sync Ratio >= 80",
+  "status": "planned",
+  "acceptance": [
+    "A failing test first: a Casper approval at Sync Ratio 90 on each tool the design puts behind the Orange card gives approval; each tool's design line is cited",
+    "2026-12-15, reviewer's list (review of #1809): solution.positions_pr, solution.area_edit_pr, solution.notes_pr, solution.new_record_pr (also via src/finding-send.ts:99) lack card: true and auto-grant at Sync >= 80",
+    "2026-12-19 (closing sweep of stale PRs): brought onto main from branch queue/s2-1215 (PR #1809, closed, branch kept); not started. Main still has no card: true on these tools."
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-15 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-15",
+    "agentHours": 1
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 1809,
+      "note": "step opened; closed 2026-12-19, branch queue/s2-1215 kept"
+    },
+    {
+      "pr": 2068,
+      "note": "salvaged from the stale PRs closed 2026-12-19"
+    }
+  ],
+  "areas": [
+    "old-dashboard-migration"
+  ]
+}

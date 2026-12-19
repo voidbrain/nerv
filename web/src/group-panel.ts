@@ -1,6 +1,6 @@
 import { queueName } from '../../src/queue-runs.ts';
 import { Component, computed, inject, input, output } from '@angular/core';
-import { BxGroupPanel, type StepCardItem } from '@voidbrain/bricks/components';
+import { BxCopyBlock, BxDisclosure, BxGroupPanel, type StepCardItem } from '@voidbrain/bricks/components';
 import { formatDate } from '../../src/dates.ts';
 import type { StepGroup } from '../../src/step-groups.ts';
 import type { WorkingMarker } from '../../src/working-marker.ts';
@@ -15,7 +15,7 @@ import { workingShort } from './working-words.ts';
  */
 @Component({
   selector: 'nerv-group-panel',
-  imports: [BxGroupPanel],
+  imports: [BxCopyBlock, BxDisclosure, BxGroupPanel],
   template: `
     <bx-group-panel
       class="gp-panel"
@@ -31,12 +31,20 @@ import { workingShort } from './working-words.ts';
       (action)="closed.emit()"
       (closed)="closed.emit()"
     />
+    @for (p of pasteSteps(); track p.id) {
+      <!-- An owner step's text to paste stays with its step: one code block per text, with a copy button. -->
+      <bx-disclosure class="gp-paste" data-testid="gp-paste" [summary]="p.shown + ' · ' + p.title + ' · ' + t().agPaste">
+        @for (text of p.paste; track text) {
+          <bx-copy-block [text]="text" [copyLabel]="t().pasteCopy" [copiedLabel]="t().pasteCopied" />
+        }
+      </bx-disclosure>
+    }
   `,
   styles: `
     /* A grid row of minmax(0, 1fr) keeps the panel within the host's max-block-size, so its steps scroll inside. */
     :host {
       display: grid;
-      grid-template-rows: minmax(0, 1fr);
+      grid-template-rows: minmax(0, 1fr) auto;
       min-block-size: 0;
       /* bx-group-panel reads the Bricks tokens: map them to the workspace's, as the river does. */
       --bx-text: var(--text);
@@ -55,6 +63,14 @@ import { workingShort } from './working-words.ts';
     .gp-panel {
       min-block-size: 0;
     }
+    .gp-paste {
+      min-inline-size: 0;
+      margin-block-start: var(--bx-space-2);
+      font-size: var(--bx-font-size-sm);
+    }
+    .gp-paste bx-copy-block {
+      margin-block-start: var(--bx-space-1);
+    }
     /* Reaching the end of the steps never scrolls the page. */
     .gp-panel ::ng-deep .bx-gp-steps {
       overscroll-behavior: contain;
@@ -70,6 +86,8 @@ export class GroupPanel {
   readonly active = input<string | null>(null);
   /** B-325: a Back button's word when the panel returns to something (F-181-T13: Back to the plan); the X closes. */
   readonly backLabel = input<string | null>(null);
+  /** F-207-T01: each owner step's text to paste, by step ID; a step with some shows it in its own "To paste" section. */
+  readonly paste = input<ReadonlyMap<string, readonly string[]>>(new Map());
   readonly stepOpen = output<string>();
   readonly closed = output<void>();
 
@@ -141,6 +159,13 @@ export class GroupPanel {
       };
     });
   });
+
+  protected readonly pasteSteps = computed(() =>
+    this.group().steps.flatMap((s) => {
+      const paste = this.paste().get(s.id) ?? [];
+      return paste.length ? [{ id: s.id, shown: refName(this.repos(), s.id), title: s.title, paste }] : [];
+    }),
+  );
 
   /** The row's shown ID back to the step's own ID. */
   protected open(shown: string): void {

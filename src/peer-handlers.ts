@@ -11,7 +11,7 @@ export interface PeerHandlersDeps<TChat extends object, TSortie, TEvent> {
   decide(
     approvalId: string,
     decision: 'approve' | 'reject',
-    source: 'telegram',
+    source: `peer:${string}`,
   ): Promise<{ decision: string; result?: unknown; error?: string }>;
   chat(message: string, conversation: string): Promise<TChat>;
   sortie(sortieId: string): Promise<TSortie | null>;
@@ -20,7 +20,7 @@ export interface PeerHandlersDeps<TChat extends object, TSortie, TEvent> {
 
 export interface PeerHandlers<TChat extends object, TSortie, TEvent> {
   onRelay(from: string, relay: unknown): Promise<boolean>;
-  onDecide(approvalId: string, decision: 'approve' | 'reject'): Promise<string>;
+  onDecide(approvalId: string, decision: 'approve' | 'reject', from: string): Promise<string>;
   onChat(from: string, message: string, conversation?: string): Promise<TChat & { base: { id: string; name: string } }>;
   onSortie(from: string, sortieId: string): Promise<{ sortie: TSortie; events: TEvent[] } | null>;
 }
@@ -36,7 +36,9 @@ export function createPeerHandlers<TChat extends object, TSortie, TEvent>(
       const name = (await deps.bases()).find((b) => b.baseId === from)?.name ?? from;
       return aoba.relayed(from, name, relay);
     },
-    onDecide: async (approvalId, decision) => decisionText(await deps.decide(approvalId, decision, 'telegram')),
+    // B-462: the approval's history names the peer base that relayed the decision, not a chat channel.
+    onDecide: async (approvalId, decision, from) =>
+      decisionText(await deps.decide(approvalId, decision, `peer:${from}`)),
     onChat: async (from, message, conversation) => ({
       ...(await deps.chat(message, `kaji:${from.toLowerCase()}${conversation ? '-' + conversation : ''}`)),
       base: { id: deps.base.id, name: deps.base.name },

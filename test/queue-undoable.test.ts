@@ -1,0 +1,233 @@
+// B-467-T01: a freeze leaves out a step a queue job cannot finish. Of 178 queue jobs (2026-12-16 to 12-19), 28 ended
+// with no result because the step needed an owner decision, a browser, live or device check, or a package first. The
+// six cases below are shortened from the task files those jobs ran (B-199-T02, B-111-T02, B-270-T02, B-356-T01,
+// F-174-T12, B-459-T01); the rest are invented.
+import assert from 'node:assert/strict';
+import { DatabaseSync } from 'node:sqlite';
+import { describe, it } from 'node:test';
+import { QueueStore } from '../src/queue-store.ts';
+import { readTaskTexts, undoableNeed, undoableSteps, type TaskText } from '../src/queue-undoable.ts';
+import type { WorkGraphNode } from '../src/live-index.ts';
+
+const code = (...acceptance: string[]): TaskText => ({ title: 'Invented step', category: 'code', acceptance });
+
+describe('B-467-T01 what a job cannot finish, from the task file', () => {
+  it('an open owner question is an owner need', () => {
+    assert.equal(undoableNeed(code('🧑 Owner question first: (a) one panel or (b) two?')), 'owner');
+  });
+  it('an approval only the owner gives is an owner need', () => {
+    assert.equal(undoableNeed(code("The job opens the card; the approval is the owner's")), 'owner');
+  });
+  it('a step waiting for the owner is an owner need; a UI mark for the owner is not', () => {
+    assert.equal(undoableNeed(code("An end that waits on the owner's session is a mark of its own")), undefined);
+    assert.equal(undoableNeed(code("The step waits for the owner's side-by-side check")), 'owner');
+  });
+  it('an owner-check, purchase or night-run category is an owner need', () => {
+    for (const category of ['owner-check', 'purchase', 'night-run'])
+      assert.equal(undoableNeed({ category, acceptance: ['Invented'] }), 'owner');
+  });
+  it('an answered owner question is not', () => {
+    assert.equal(undoableNeed(code('Owner question answered 2030-01-02: (a)', 'Unit tests')), undefined);
+  });
+  it('a browser check is a check need', () => {
+    assert.equal(undoableNeed(code('Browser check of the card, screenshot in the PR')), 'check');
+  });
+  it('a live check is a check need', () => {
+    assert.equal(undoableNeed({ title: 'Live check: the service answers', category: 'research' }), 'check');
+  });
+  it('a device or printer check is a check need', () => {
+    assert.equal(undoableNeed(code('Checked on the phone at 390 px')), 'check');
+    assert.equal(undoableNeed(code('The label is tested on the printer')), 'check');
+    assert.equal(
+      undoableNeed(code('On the phone the page scrolls in one column; a printer card on the dashboard')),
+      undefined,
+    );
+    assert.equal(undoableNeed({ category: 'hardware', acceptance: ['Invented'] }), 'check');
+  });
+  it('a visual check against the approved mock is a check need', () => {
+    assert.equal(undoableNeed(code('A screenshot beside the approved mock is attached')), 'check');
+  });
+  it('a screenshot as the evidence of a step that is not code is a check need; on a code step it is not', () => {
+    assert.equal(undoableNeed({ category: 'research', acceptance: ['Evidence is the screenshot'] }), 'check');
+    assert.equal(undoableNeed(code('Unit tests; a screenshot of the panel in the PR')), undefined);
+  });
+  it('a package request or a new package is a package need', () => {
+    assert.equal(undoableNeed(code('Needs a NERV-PACKAGE-REQUEST for the parser')), 'package');
+    assert.equal(undoableNeed(code('Adds a new npm package for diffs')), 'package');
+  });
+  it('Bricks first with no Bricks step named is a package need; with one named, dependsOn waits for it', () => {
+    assert.equal(undoableNeed(code('Bricks first for the buttons; browser test en and it with axe')), 'package');
+    assert.equal(undoableNeed(code('Bricks first: bricks:F-033-T40; browser test with axe')), undefined);
+  });
+  it('an ordinary code step with unit and browser tests is not', () => {
+    assert.equal(
+      undoableNeed(code('A failing test first, then the fix', 'Browser test in en and it with axe, run in CI')),
+      undefined,
+    );
+  });
+
+  describe('the 2026-12-18/19 cases', () => {
+    it("B-199-T02: the approval of the card is the owner's", () => {
+      assert.equal(
+        undoableNeed({
+          category: 'docs',
+          acceptance: [
+            "The agent runs `nerv job start` and records the Blue card it opens; it never approves that card itself (the approval is the owner's, B-199-T03)",
+            'The agent runs this check itself (browser automation with screenshots, the CLI, logs or CI on this Mac)',
+          ],
+        }),
+        'owner',
+      );
+    });
+    it('B-111-T02: the live service answers', () => {
+      assert.equal(
+        undoableNeed({
+          title: 'Live check: the service records health samples',
+          category: 'research',
+          acceptance: ['The live service answers /api/health/metrics with a sample less than a minute old'],
+        }),
+        'check',
+      );
+    });
+    it('B-270-T02: the next update leaves the service running', () => {
+      assert.equal(
+        undoableNeed({
+          title: 'Live check: the next nerv update leaves the service running',
+          category: 'research',
+          acceptance: ['Read only; waits for an agent allowed to read the live service'],
+        }),
+        'check',
+      );
+    });
+    it('B-356-T01: the panel beside the approved mock', () => {
+      assert.equal(
+        undoableNeed(
+          code(
+            'Browser test committed failing first: the train head is a button that opens the train panel',
+            'Kept implemented: visual: the train panel beside the approved mock is still to attach',
+          ),
+        ),
+        'check',
+      );
+    });
+    it('F-174-T12: Bricks first for the buttons', () => {
+      assert.equal(
+        undoableNeed(
+          code('One button per installed agent CLI. Bricks first for the buttons; browser test en and it with axe'),
+        ),
+        'package',
+      );
+    });
+    it('B-459-T01: ten CI runs of the browser tests', () => {
+      assert.equal(
+        undoableNeed(code('The overlapping element is named; ten CI runs of browser-extended without the failure')),
+        'check',
+      );
+    });
+  });
+
+  it('undoableSteps names only the steps whose task file says so; a step with no file read is not left out', () => {
+    const tasks = new Map<string, TaskText>([
+      ['a:B-001-T01', code('🧑 Owner question first')],
+      ['a:B-001-T02', code('Unit tests')],
+    ]);
+    assert.deepEqual(
+      [...undoableSteps(['a:B-001-T01', 'a:B-001-T02', 'a:B-001-T03'], tasks)],
+      [['a:B-001-T01', 'owner']],
+    );
+  });
+
+  it('readTaskTexts reads each repository in one cat-file on its origin default branch', async () => {
+    const asked: string[] = [];
+    const one = JSON.stringify({ title: 'é one' });
+    const texts = await readTaskTexts(
+      [{ id: 'a', localPath: '/invented/a', defaultBranch: 'main' }],
+      ['a:B-001-T01', 'a:B-001-T02', 'b:B-001-T01', 'a:not-a-step'],
+      async (cwd, input) => {
+        asked.push(cwd, input);
+        return `0123 blob ${Buffer.byteLength(one)}\n${one}\n` + 'origin/main:docs/work/tasks/B-001-T02.json missing\n';
+      },
+    );
+    assert.deepEqual(asked, [
+      '/invented/a',
+      'origin/main:docs/work/tasks/B-001-T01.json\norigin/main:docs/work/tasks/B-001-T02.json\n',
+    ]);
+    assert.deepEqual([...texts], [['a:B-001-T01', { title: 'é one' }]]);
+  });
+});
+
+const at = new Date('2030-01-07T09:00:00Z');
+function node(id: string, placement: number): WorkGraphNode {
+  const [repo, stepId] = id.split(':') as [string, string];
+  return {
+    id,
+    repo,
+    stepId,
+    parent: `${repo}:${stepId.slice(0, 5)}`,
+    kind: 'step',
+    title: id,
+    lane: 'agent',
+    runner: null,
+    areas: [],
+    area: 'misc',
+    areaRank: null,
+    pinned: false,
+    block: null,
+    placement,
+    ownerKind: null,
+    remainingHours: 0.5,
+    agentHours: 0.5,
+    ownerHours: null,
+    estimate: 0.5,
+    estimateMissing: false,
+    actualHours: null,
+    status: 'planned',
+    state: 'available',
+    source: { repo, file: null, commit: null, url: null },
+    slack: null,
+    earliestStart: null,
+    earliestStartAtLeast: false,
+    implementedOn: null,
+    closedOn: null,
+    notBefore: null,
+    prs: [],
+    category: 'code',
+    agentReady: true,
+    claim: null,
+    onCriticalPath: false,
+    dependsOn: [],
+    unlocks: [],
+    mustFollow: [],
+    mustPrecede: [],
+  };
+}
+
+describe('B-467-T01 the freeze leaves such a step out', () => {
+  const T1 = 'a:F-001-T01';
+  const T2 = 'a:F-001-T02';
+  const graph = () => [node(T1, 1), node(T2, 2)];
+
+  it('is neither frozen nor carried, and the note names why in plain words; the ordinary step freezes', () => {
+    const q = new QueueStore(new DatabaseSync(':memory:'));
+    const r = q.next(1, graph(), at, new Map(), [], new Map(), new Map(), new Map([[T1, 'check']]));
+    assert.deepEqual(
+      r.batch!.steps.map((s) => s.step),
+      [T2],
+    );
+    assert.match(r.note, /a:F-001-T01 left out: needs a browser, visual, live, device or printer check/);
+  });
+
+  it('the owner naming it on the run overrides the rule', () => {
+    const q = new QueueStore(new DatabaseSync(':memory:'));
+    const r = q.next(1, graph(), at, new Map(), [T1], new Map(), new Map(), new Map([[T1, 'owner']]));
+    assert.deepEqual(r.batch!.steps[0]!.step, T1);
+  });
+
+  it('with nothing else to run, the queue is stuck with the reason, kept while it holds', () => {
+    const q = new QueueStore(new DatabaseSync(':memory:'));
+    const r = q.next(1, [node(T1, 1)], at, new Map(), [], new Map(), new Map(), new Map([[T1, 'package']]));
+    assert.equal(r.frozen, false);
+    assert.match(r.note, /a:F-001-T01 left out: needs a new package or a Bricks part first/);
+    assert.deepEqual(q.stuckNow(1, [node(T1, 1)], at), [{ kind: 'undoable', step: T1, need: 'package' }]);
+  });
+});

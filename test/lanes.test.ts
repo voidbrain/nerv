@@ -13,6 +13,7 @@ import { codingJobArgs } from '../src/coding-job-start.ts';
 import { builtinToolDescriptors, toolDocs } from '../src/executors.ts';
 import type { Proposal } from '../src/ledger.ts';
 import type { OwnerAction } from '../src/runtime-api.ts';
+import { createPeerHandlers } from '../src/peer-handlers.ts';
 
 /**
  * F-223-T03, T05, T06: lanes. Neutral fixtures: invented repositories, steps and texts; a fake Agent SDK and a fake
@@ -963,6 +964,38 @@ describe('F-223-T10: the owner hears when a lane stops by itself', { skip: posix
       t.store.lanes.revoke(laneId);
       t.store.laneStarts();
       assert.deepEqual(notices(t.store), []);
+    } finally {
+      t.close();
+    }
+  });
+});
+
+describe('B-462-T01: a relayed Telegram tap, across the peer handler and the approval store', { skip: posix }, () => {
+  it('the main base relays the tap: the lane turns on and its history names the peer base; a dashboard approve is still refused', async () => {
+    const t = setup();
+    try {
+      const { card } = await t.store.createLane({ refs: ['alpha:F-001-T01'], model: 'sonnet', capUsd: 2 });
+      const proposed = await t.act({ request: 'approve lane', tool: 'lane.approve', args: card });
+      const approvalId = proposed.approvalId!;
+      assert.throws(() => t.store.decide(approvalId, 'approve', 'dashboard'), /only by a tap in Telegram/);
+      // The handler as the service wires it: /kaji/decide answers only the main base, whose only caller is Aoba's
+      // remote.decide, the owner's tap on a relayed card.
+      const handlers = createPeerHandlers({
+        base: { id: 'NERV-02', name: 'Second' },
+        getAoba: () => undefined,
+        bases: async () => [],
+        decide: async (id, decision, source) => t.store.decide(id, decision, source),
+        chat: async () => ({ reply: 'ok' }),
+        sortie: async () => null,
+        events: async () => [],
+      });
+      assert.match(await handlers.onDecide(approvalId, 'approve', 'NERV-01'), /Approved/);
+      assert.equal(t.store.lanes.get(String(card.laneId))?.state, 'active');
+      const row = t.store.db.prepare('SELECT decision, source FROM approvals WHERE id=?').get(approvalId) as {
+        decision: string;
+        source: string;
+      };
+      assert.deepEqual({ ...row }, { decision: 'approve', source: 'peer:NERV-01' });
     } finally {
       t.close();
     }

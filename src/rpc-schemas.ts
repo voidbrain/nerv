@@ -509,7 +509,8 @@ export const methodSchemas = {
     properties: {
       id: { type: 'string', minLength: 1, maxLength: 100 },
       decision: { enum: ['approve', 'reject', 'edit'] },
-      source: { enum: ['api', 'dashboard', 'cli', 'telegram'] },
+      // B-462: a decision relayed by a paired base names that base as `peer:<base id>`.
+      source: { type: 'string', pattern: '^(api|dashboard|cli|telegram|peer:[A-Za-z0-9._-]{1,64})$' },
       useSuggestedFix: { type: 'boolean' },
     },
     additionalProperties: false,
