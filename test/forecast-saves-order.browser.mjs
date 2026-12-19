@@ -54,10 +54,13 @@ test('an older settings save reply never overwrites a newer change', { timeout: 
   const proxy = createServer((req, res) => {
     const forward = () =>
       req.pipe(
-        httpRequest({ host: '127.0.0.1', port: innerPort, path: req.url, method: req.method, headers: req.headers }, (r) => {
-          res.writeHead(r.statusCode ?? 502, r.headers);
-          r.pipe(res);
-        }),
+        httpRequest(
+          { host: '127.0.0.1', port: innerPort, path: req.url, method: req.method, headers: req.headers },
+          (r) => {
+            res.writeHead(r.statusCode ?? 502, r.headers);
+            r.pipe(res);
+          },
+        ),
       );
     if (req.method === 'PUT' && req.url?.endsWith('/live-index/forecast-settings') && !held) {
       held = true;

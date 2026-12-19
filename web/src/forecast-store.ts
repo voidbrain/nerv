@@ -134,18 +134,27 @@ export class ForecastStore {
     await this.loadNights();
   }
 
-  private async put(next: Partial<ForecastSettings>): Promise<void> {
+  /** B-453: the saves wait for one another, so the service sees them in order and an older reply never lands last. */
+  private saving: Promise<void> = Promise.resolve();
+  private newest = 0;
+
+  private put(next: Partial<ForecastSettings>): Promise<void> {
     this.saved.set(next);
+    const mine = ++this.newest;
+    this.saving = this.saving.then(() => this.send(next, mine));
+    return this.saving;
+  }
+
+  private async send(next: Partial<ForecastSettings>, mine: number): Promise<void> {
     // F-170-T15: the night queues are the queue state's, not the settings'.
     const { nights, ...settings } = next;
     try {
-      this.saved.set({
-        ...((await this.session.request('live-index/forecast-settings', {
-          method: 'PUT',
-          body: JSON.stringify(settings),
-        })) as Partial<ForecastSettings>),
-        ...(nights ? { nights } : {}),
-      });
+      const reply = (await this.session.request('live-index/forecast-settings', {
+        method: 'PUT',
+        body: JSON.stringify(settings),
+      })) as Partial<ForecastSettings>;
+      // A newer save is waiting: its change is on screen already, and its own reply comes after.
+      if (mine === this.newest) this.saved.set({ ...reply, ...(nights ? { nights } : {}) });
       this.unsaved.set(false);
     } catch {
       this.unsaved.set(true);
