@@ -1,0 +1,40 @@
+{
+  "version": 1,
+  "id": "B-467-T02",
+  "parent": "B-467",
+  "title": "Daily job-outcome counts per queue: merged, duplicate, no result, failed, closed, and credit per landed job",
+  "goal": "Daily job-outcome counts per queue: merged, duplicate, no result, failed, closed, and credit per landed job",
+  "status": "planned",
+  "acceptance": [
+    "The queue page shows per day and per queue how many jobs merged, repeated a step, ended with no result, failed or had their PR closed, with the reason group, and dollars spent per landed job for claude-sdk runs",
+    "A test reads queue_jobs fixtures and gets the same counts as the 2026-12-19 hand count (178 jobs: 55 merged, 51 duplicate, 28 no result)"
+  ],
+  "dependsOn": [
+    "B-467-T01"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "medium",
+    "estimate": "2 h agent",
+    "basis": "Estimated 2026-12-19 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-19",
+    "agentHours": 2
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "coding-agents"
+  ]
+}

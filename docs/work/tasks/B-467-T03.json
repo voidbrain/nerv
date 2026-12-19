@@ -1,0 +1,37 @@
+{
+  "version": 1,
+  "id": "B-467-T03",
+  "parent": "B-467",
+  "title": "Read the 10 closed-as-wrong PRs and the 6 unclassified jobs, and record a fix for each repeated cause",
+  "goal": "Read the 10 closed-as-wrong PRs and the 6 unclassified jobs, and record a fix for each repeated cause",
+  "status": "planned",
+  "acceptance": [
+    "Each of the 16 jobs gets a cause in the record; a cause seen twice or more gets its own step or names the existing record"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-19 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-19",
+    "agentHours": 1
+  },
+  "category": "research",
+  "prs": [],
+  "areas": [
+    "coding-agents"
+  ]
+}

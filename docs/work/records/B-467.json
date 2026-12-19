@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "B-467",
+  "kind": "bug",
+  "title": "Queue jobs that cannot finish still run and spend credit",
+  "priority": "P1",
+  "opened": "2026-12-19",
+  "reviewed": "2026-12-19"
+}
