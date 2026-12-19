@@ -4,7 +4,7 @@
   "parent": "F-178",
   "title": "NERV may pin @voidbrain/bricks to a Bricks next build; the npm release becomes the reconcile step; a check fails after 3 days on a next build",
   "goal": "A Bricks-first change reaches NERV the same hour it lands in Bricks, without weakening the owner's npm approval",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Owner 2026-12-18 in chat (\"ok both\") approved recording this",
     "The problem: every Bricks-first change waits through 4-5 hops: the Bricks PR and its train, a Bricks release PR, the owner's npm approval, a NERV adoption PR (e.g. F-181-T48), then the NERV PR that uses it",
