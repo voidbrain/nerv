@@ -283,7 +283,7 @@ export class KajiLink {
     onOperator?: (baseId: string, entry: SignedOperatorEntry, bases: BaseEntry[]) => void;
     onVerdict?: (from: string, ask: VerdictAsk) => Promise<PeerVerdict | null>;
     onPendingApprovals?: (ids: string[]) => Promise<string[]>;
-    onDecide?: (approvalId: string, decision: 'approve' | 'reject') => Promise<string>;
+    onDecide?: (approvalId: string, decision: 'approve' | 'reject', from: string) => Promise<string>;
     onSortie?: (from: string, sortieId: string) => Promise<{ sortie: unknown; events: unknown[] } | null>;
     /** F-172-T03: a request that fails its signature check (not a clock skew) is an attack signal. */
     onAttack?: (detail: string) => void;
@@ -455,7 +455,8 @@ export class KajiLink {
     return true;
   }
   private readonly onLeaseRenew: ((from: string, req: LeaseRenewRequest) => Promise<LeaseRenewResult>) | undefined;
-  private readonly onDecide: ((approvalId: string, decision: 'approve' | 'reject') => Promise<string>) | undefined;
+  private readonly onDecide:
+    ((approvalId: string, decision: 'approve' | 'reject', from: string) => Promise<string>) | undefined;
   private readonly onAttack: ((detail: string) => void) | undefined;
   private readonly onSortie:
     ((from: string, sortieId: string) => Promise<{ sortie: unknown; events: unknown[] } | null>) | undefined;
@@ -911,7 +912,7 @@ export class KajiLink {
           return;
         }
         if (this.staleEpochReply(req.headers, reply)) return;
-        reply(200, { outcome: await this.onDecide(d.approvalId, d.decision) });
+        reply(200, { outcome: await this.onDecide(d.approvalId, d.decision, from) });
         return;
       }
       // F-016-T18: any enrolled base pushes owner-signed records (a new main, a revoke). Each is verified against the
