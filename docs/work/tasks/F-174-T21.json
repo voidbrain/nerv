@@ -1,0 +1,39 @@
+{
+  "version": 1,
+  "id": "F-174-T21",
+  "parent": "F-174",
+  "title": "Owner: answer the 5 questions in the remote-hosts design (docs/decisions/coding-remote-hosts.md)",
+  "goal": "Owner: answer the 5 questions in the remote-hosts design (docs/decisions/coding-remote-hosts.md)",
+  "status": "planned",
+  "acceptance": [
+    "The owner answers the 5 questions of docs/decisions/coding-remote-hosts.md in chat, in plain words (recommendations are given for questions 2 to 5); the answers and their date go in the design note and F-174's Notes before any remote-host code"
+  ],
+  "dependsOn": [
+    "F-174-T14"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "0.25 h agent",
+    "basis": "Estimated 2026-12-19 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-19",
+    "agentHours": 0.25
+  },
+  "category": "owner-check",
+  "prs": [],
+  "areas": [
+    "coding-agents"
+  ]
+}
