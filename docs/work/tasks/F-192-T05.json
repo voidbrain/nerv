@@ -1,15 +1,15 @@
 {
   "version": 1,
-  "id": "F-248-T05",
-  "parent": "F-248",
-  "title": "Night run: a whole day of queues with no Claude Code session, compared with a keeper day",
-  "goal": "Night run: a whole day of queues with no Claude Code session, compared with a keeper day",
+  "id": "F-192-T05",
+  "parent": "F-192",
+  "title": "CHANGES go back to a fix job on the same branch, then re-review; two rounds, then an owner card",
+  "goal": "CHANGES go back to a fix job on the same branch, then re-review; two rounds, then an owner card",
   "status": "planned",
   "acceptance": [
-    "One day with only NERV keeping the queues; the B-467-T02 counts (merged, duplicate, no result, failed, closed) and credit per landed job compared with 2026-12-19, recorded in F-248.md"
+    "A CHANGES verdict starts a fix job with the review text on the PR branch (no force-push, no main merge without conflict); after two CHANGES rounds NERV sends the owner one card instead; tested"
   ],
   "dependsOn": [
-    "F-248-T03,F-248-T04"
+    "F-192-T04"
   ],
   "resources": [
     "AGENTS.md"
@@ -26,12 +26,12 @@
   ],
   "effort": {
     "size": "medium",
-    "estimate": "2 h agent",
+    "estimate": "3 h agent",
     "basis": "Estimated 2026-12-19 at agent speed. Not a measurement.",
     "reviewed": "2026-12-19",
-    "agentHours": 2
+    "agentHours": 3
   },
-  "category": "night-run",
+  "category": "code",
   "prs": [],
   "areas": [
     "coding-agents"
