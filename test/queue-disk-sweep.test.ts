@@ -16,6 +16,8 @@ function world(
   quiet?: (now: Date) => boolean,
   /** What a sweep does to the free space (B-441-T14); default: frees nothing. */
   onSweep?: (setFree: (gb: number) => void) => void,
+  /** A sweep waits for this before it frees anything (B-441-T14 review of #2024); default: no wait. */
+  gate?: Promise<void>,
 ) {
   const db = new DatabaseSync(':memory:');
   const q = new QueueStore(db);
@@ -44,6 +46,7 @@ function world(
     freeGB: () => freeGB,
     sweep: async (repo) => {
       swept.push(repo);
+      await gate;
       onSweep?.((gb) => (freeGB = gb));
     },
     now: () => clock,
@@ -181,6 +184,43 @@ describe('B-440-T01 the sweep after a batch and the free-disk guard', () => {
         lines.join('\n'),
       );
       assert.equal(w.notes.length, 1, 'only the first notice');
+    } finally {
+      console.log = log;
+    }
+  });
+
+  it('B-441-T14 review of #2024: a new low spell during a running sweep waits for it and logs once', async () => {
+    const lines: string[] = [];
+    const log = console.log;
+    console.log = (...a: unknown[]) => void lines.push(a.join(' '));
+    try {
+      let release!: () => void;
+      const gate = new Promise<void>((r) => (release = r));
+      const w = world('en', undefined, (set) => set(15), gate);
+      w.q.freeze(1, [T1], new Date('2030-01-08T09:00:00Z'));
+      w.setFree(12);
+      await w.supervisor.tick();
+      w.setFree(30);
+      await w.supervisor.tick();
+      w.setFree(12);
+      await w.supervisor.tick();
+      await new Promise((r) => setImmediate(r));
+      await w.supervisor.tick();
+      assert.deepEqual(w.swept, ['alpha', 'beta'], 'the running sweep is not started again');
+      assert.deepEqual(
+        lines.filter((l) => /worktree sweep/i.test(l)),
+        [],
+        'no line for a sweep that has not ended',
+      );
+      assert.equal(w.notes.length, 2, 'one notice per spell, no still-low result yet');
+      release();
+      await new Promise((r) => setImmediate(r));
+      await w.supervisor.tick();
+      const sweepLines = lines.filter((l) => /worktree sweep/i.test(l));
+      assert.equal(sweepLines.length, 1, 'one line, for the spell that is on');
+      assert.match(sweepLines[0]!, /freed 3\.0 GB, 15\.0 GB free/);
+      assert.equal(w.notes.length, 3);
+      assert.match(w.notes[2]!, /15\.0 GB/);
     } finally {
       console.log = log;
     }
