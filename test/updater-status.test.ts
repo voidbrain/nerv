@@ -174,6 +174,13 @@ test('B-123: an updater that throws is failed; one silent for 15 minutes is unce
     const stale = readUpdaterStatus(home, later)!;
     assert.equal(stale.state, 'uncertain');
     assert.match(stale.recovery.join(' '), /updater\.log/);
+    // B-441-T10: the cause in plain words and a recovery the owner can paste as it is.
+    assert.match(
+      stale.reasons[0]!,
+      /^The update has not reported any progress since .+; it may have stopped halfway\.$/,
+    );
+    assert.ok(stale.recovery.some((r) => r.includes('`tail -n 50 ~/.nerv/updater.log`')));
+    assert.ok(stale.recovery.some((r) => r.includes('`nerv nodes lifecycle-inspect --action start`')));
     assert.equal(readUpdaterStatus(home)!.state, 'running', 'only the reading is derived; the file is unchanged');
 
     writeFileSync(join(home, UPDATER_STATUS), '{not json');

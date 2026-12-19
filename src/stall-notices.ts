@@ -15,10 +15,11 @@ import { nightLength } from './night-queue.ts';
 import { agentCanStart, inProgress, liveClaim, type WorkGraphNode } from './live-index.ts';
 import { awaitsVerification } from './queues.ts';
 import type { QueueHealth } from './queue-idle.ts';
+import type { UpdaterStatus } from './updater-status.ts';
 import { projectName } from './running-agents.ts';
 import type { ProjectHealth } from './workshop-health.ts';
 
-export type StallKind = 'idle' | 'no-lander' | 'queue' | 'overdue';
+export type StallKind = 'idle' | 'no-lander' | 'queue' | 'overdue' | 'update';
 
 /**
  * The stall ledger (src/stall-watch.ts). F-191-T18: a replicated coordinator table, so every Store makes it: a new
@@ -62,6 +63,8 @@ export interface StallInput {
   health: readonly ProjectHealth[] | null;
   /** B-441-T01: each queue's health from the supervisor (src/queue-idle.ts); an idle one is named with its cause. */
   queues?: readonly Pick<QueueHealth, 'queue' | 'state' | 'wait' | 'since' | 'action'>[];
+  /** B-441-T10: the last self-update (src/updater-status.ts); an uncertain one is said, never released by NERV (F-005). */
+  updater?: Pick<UpdaterStatus, 'state' | 'at' | 'reasons' | 'recovery' | 'dismissed'> | null;
 }
 
 export interface StallScan {
@@ -81,6 +84,8 @@ export const STALL_AFTER_MS: Record<StallKind, number> = {
   'no-lander': 30 * MIN,
   queue: 60 * MIN,
   overdue: 0,
+  // B-441-T10: an uncertain self-update is said at once; it already waited out the updater's silence.
+  update: 0,
 };
 /** A queue agent that said it started this long ago and never ended is not taken as running. */
 const QUEUE_AGENT_STALE_MS = 12 * HOUR;
@@ -173,6 +178,15 @@ export function scanStalls(input: StallInput): StallScan {
 
   stalls.push(...queues);
 
+  const { updater } = input;
+  if (updater?.state === 'uncertain' && !updater.dismissed)
+    stalls.push({
+      key: 'update:uncertain',
+      kind: 'update',
+      since: updater.at,
+      what: [...updater.reasons, ...updater.recovery],
+    });
+
   if (input.health === null) unread.push('overdue:');
   else
     for (const p of input.health) {
@@ -236,6 +250,10 @@ export function stallLine(
       if (stall.night)
         return it ? `La coda notturna di ${when} non è partita.` : `The night queue of ${when} did not start.`;
       return it ? `La coda prevista per ${when} non è partita.` : `The queue set for ${when} did not start.`;
+    case 'update':
+      return it
+        ? `L'aggiornamento di NERV è incerto da ${when}. NERV non lo rilascia da solo; per ripristinare: ${stall.what.join(' · ')}`
+        : `NERV's self-update is uncertain since ${when}. NERV does not release it; to recover: ${stall.what.join(' · ')}`;
     case 'overdue':
       return it ? `${project}: ${what} in ritardo dal ${when}.` : `${project}: ${what} overdue since ${when}.`;
   }
@@ -246,8 +264,11 @@ export interface StallsView {
   stalls: { key: string; line: string }[];
 }
 
-/** B-441-T02: the stalls a moving-again notice is sent for, once said and then cleared. */
-export const MOVES_AGAIN: ReadonlySet<StallKind> = new Set(['idle', 'queue']);
+/**
+ * B-441-T02: the stalls a moving-again notice is sent for, once said and then cleared; a night queue's cover lets them
+ * speak in quiet hours. B-441-T10: an uncertain self-update too, so a night run does not hold it to morning.
+ */
+export const MOVES_AGAIN: ReadonlySet<StallKind> = new Set(['idle', 'queue', 'update']);
 
 /** B-441-T02: a said idle or queue stall that cleared, in a line; B-454-T01: a queue's names the queue (B-448: as Q-NN, like stallLine). */
 export function movedLine(
@@ -263,6 +284,10 @@ export function movedLine(
       ? `${queueName(Number(q))} è di nuovo al lavoro (nessun job da ${when}).`
       : `${queueName(Number(q))} runs again (none since ${when}).`;
   }
+  if (stall.kind === 'update')
+    return it
+      ? `L'aggiornamento di NERV non è più incerto (lo era da ${when}).`
+      : `NERV's self-update is settled (uncertain since ${when}).`;
   if (stall.kind === 'idle')
     return it ? `Un agente è di nuovo al lavoro (nessuno da ${when}).` : `An agent runs again (none since ${when}).`;
   if (stall.night) return it ? `La coda notturna di ${when} è partita.` : `The night queue of ${when} started.`;
