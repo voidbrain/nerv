@@ -37,20 +37,43 @@ export interface ExternalTools {
 
 /** B-456-T02: a remote result (remoteOutcomeText) that says the action did not run or failed. */
 const REMOTE_FAILED = /\b(?:failed|could not|did not run|refused)\b|nothing was sent/i;
+/** B-456-T02 review: "could not confirm whether it finished": it may have run, so it is never called failed. */
+const REMOTE_UNCERTAIN = /\bcould not confirm\b/i;
 /** B-456-T02: a reply that says a job went out, waits in a queue or runs. */
 const CLAIMS_SENT =
   /\b(?:inviat[oaie]|spedit[oaie]|in coda|in stampa|sta stampando|avviat[oaie]|partit[oaie]|sent|queued|printing|started)\b/iu;
+const OUTCOME_WORDS = {
+  en: {
+    failed: 'It did not succeed:',
+    part: 'Part of it did not succeed:',
+    unsure: 'Not confirmed:',
+    label: 'Failed: ',
+  },
+  it: {
+    failed: 'Non è andato a buon fine:',
+    part: 'Una parte non è andata a buon fine:',
+    unsure: 'Non confermato:',
+    label: 'Non riuscito: ',
+  },
+} as const;
 
 /**
  * B-094: Misato's reply after a kaji.run, with the results other bases already sent for that sortie; unchanged when
- * none arrived. B-456-T02: when a result failed, the failure leads in the request's language, and a reply that claims
- * the job was sent, queued or printing is dropped; a reply that claims nothing follows the failure.
+ * none arrived. B-456-T02: when every result failed, the failure leads in the request's language, and a reply that
+ * claims the job was sent, queued or printing is dropped. When only some failed, the lead says so, the failed lines
+ * are named and the reply stays; an uncertain result leads as not confirmed, never as failed.
  */
 export function withRemoteResults(reply: string, results: string[], lang: 'it' | 'en' = 'en'): string {
   if (!results.length) return reply;
-  if (!results.some((r) => REMOTE_FAILED.test(r))) return `${reply}\n\n${results.join('\n')}`;
-  const lead = lang === 'it' ? 'Non è andato a buon fine:' : 'It did not succeed:';
-  return `${lead}\n${results.join('\n')}${CLAIMS_SENT.test(reply) ? '' : `\n\n${reply}`}`;
+  const words = OUTCOME_WORDS[lang];
+  const failed = results.map((r) => REMOTE_FAILED.test(r) && !REMOTE_UNCERTAIN.test(r));
+  const unsure = results.some((r) => REMOTE_UNCERTAIN.test(r));
+  if (failed.every(Boolean))
+    return `${words.failed}\n${results.join('\n')}${CLAIMS_SENT.test(reply) ? '' : `\n\n${reply}`}`;
+  if (failed.some(Boolean))
+    return `${words.part}\n${results.map((r, i) => (failed[i] ? `${words.label}${r}` : r)).join('\n')}\n\n${reply}`;
+  if (unsure) return `${words.unsure}\n${results.join('\n')}\n\n${reply}`;
+  return `${reply}\n\n${results.join('\n')}`;
 }
 /** What the owner reads when another base answered a kaji.run (F-036 slice 3b). */
 export function remoteOutcomeText(

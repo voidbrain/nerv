@@ -112,7 +112,29 @@ export function printerIdentityError(
 }
 
 /** The connections whose certificate named the serial: a data connection may resume only one of their sessions. */
-const verified = new WeakSet<Duplex>();
+const verified = new WeakSet<object>();
+
+/**
+ * B-456-T01: the check on a connected socket. `reuse`: the control socket whose session was offered; the socket is
+ * resumed only when one was. A socket whose certificate names the serial is remembered as checked.
+ */
+export function checkPrinterSocket(
+  config: LanPrinterConfig,
+  port: number,
+  socket: Pick<TLSSocket, 'getPeerCertificate' | 'isSessionReused'>,
+  reuse?: object,
+): string | undefined {
+  const cn = socket.getPeerCertificate()?.subject?.CN;
+  const resumed = reuse !== undefined && socket.isSessionReused();
+  const problem = printerIdentityError(
+    config,
+    port,
+    { ...(cn ? { cn } : {}), resumed },
+    resumed && verified.has(reuse),
+  );
+  if (!problem && cn === config.serial) verified.add(socket);
+  return problem;
+}
 
 /**
  * The one connection NERV opens to a printer: TLS to the configured address. The certificate must chain to the
@@ -143,20 +165,12 @@ export function tlsPrinterConnect(config: LanPrinterConfig): PrinterConnect {
       }, 10_000);
       socket.once('secureConnect', () => {
         clearTimeout(timer);
-        const cn = socket.getPeerCertificate()?.subject?.CN;
-        const resumed = Boolean(session) && socket.isSessionReused();
-        const problem = printerIdentityError(
-          config,
-          port,
-          { ...(cn ? { cn } : {}), resumed },
-          resumed && reuse !== undefined && verified.has(reuse),
-        );
+        const problem = checkPrinterSocket(config, port, socket, session ? reuse : undefined);
         if (problem) {
           socket.destroy();
           fail(new Error(problem));
           return;
         }
-        if (cn === config.serial) verified.add(socket);
         done(socket);
       });
       socket.once('error', (error) => {

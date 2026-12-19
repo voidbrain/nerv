@@ -339,7 +339,9 @@ async function pickParts(
   const words = item.words.filter((w) => w !== position);
   const matching = (named: string[]) =>
     printed.filter((p) => {
-      const have = fold(`${p.part.replace(/-/g, ' ')} ${p.name} ${(p.aliases ?? []).join(' ')}`)
+      const have = fold(
+        `${p.part.replace(/-/g, ' ')} ${p.name} ${(Array.isArray(p.aliases) ? p.aliases.filter((a) => typeof a === 'string') : []).join(' ')}`,
+      )
         .split(/\s+/u)
         .map(stem);
       return named.every((w) => have.includes(w)) && (!position || p.positions.includes(position));
