@@ -103,14 +103,14 @@ function served(graph: WorkGraphData, part?: 'open' | 'done'): LiveIndexGraphVie
 test('B-445-T04 across the join: the skip the supervisor marked is held by the River, and freed once it changed', async () => {
   let graph = graphOf();
   const store = new Store(':memory:');
-  Object.assign(store, {
-    liveIndexGraph: async (_q: unknown, part?: 'open' | 'done') => served(graph, part),
-  });
+  const liveIndexGraph = async (_q?: unknown, part?: 'open' | 'done') => served(graph, part);
+  Object.assign(store, { liveIndexGraph });
   const q = store.queues();
   q.freeze(1, ['alpha:S01', 'alpha:S02'], new Date('2030-01-07T09:00:00Z'));
   // The supervisor's pass reads the whole graph (runtime: liveIndexGraph() with no part) and marks the open steps;
   // the queue job then skips S01 with no graph at hand, so the skip takes that mark.
-  q.seeOpen((await store.liveIndexGraph!()).state === 'ready' ? graph.nodes : []);
+  const whole = await liveIndexGraph();
+  q.seeOpen(whole.state === 'ready' ? whole.graph.nodes : []);
   q.progress(1, 'alpha:S01', { state: 'skipped', note: 'invented owner check' }, new Date('2030-01-07T10:00:00Z'));
 
   const token = 'k'.repeat(32);

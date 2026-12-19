@@ -4,7 +4,14 @@
  * next, each taking the steps the earlier batches finish. Plain TypeScript, no I/O.
  */
 import { agentCanStart, isOwnersStep, type StepCategory, type WorkGraphNode } from './live-index.ts';
-import { awaitsVerification, BATCH_SIZE, freezeBatch, nextInQueue, skipMark, waitsOnPrerequisite } from './queues.ts';
+import {
+  awaitsVerification,
+  BATCH_SIZE,
+  freezeBatch,
+  nextInQueue,
+  skipMarkHolds,
+  waitsOnPrerequisite,
+} from './queues.ts';
 import { isoDay } from './forecast.ts';
 import type { QueueControlState } from './queue-runs.ts';
 import type { StepBlock } from './workshop-runway.ts';
@@ -180,17 +187,19 @@ export function servedLanes<T extends ServedLane>(
 /**
  * B-445-T04: the skips that still hold, as QueueStore.heldSkips reads them: `marks` are each step's latest skip with the
  * mark it was made under (GET /api/live-index/queue-batches, `skipMarks`); one holds while the step's skipMark now is
- * that mark. A step the graph no longer has holds nothing.
+ * that mark. A step the graph no longer has holds nothing. `metDone`: the done prerequisites the graph names only by a
+ * met edge (metPrerequisites), so a skip holds on the open part alone as on the whole graph (skipMarkHolds).
  */
 export function heldSkipSteps(
   marks: readonly { step: string; mark: string }[],
   byId: ReadonlyMap<string, WorkGraphNode>,
+  metDone: ReadonlySet<string> = new Set(),
 ): Set<string> {
   return new Set(
     marks
       .filter((m) => {
         const n = byId.get(m.step);
-        return !!n && skipMark(n, byId) === m.mark;
+        return !!n && skipMarkHolds(m.mark, n, byId, metDone);
       })
       .map((m) => m.step),
   );

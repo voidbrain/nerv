@@ -694,6 +694,8 @@ function storedFlag(key: string): boolean {
 export class RiverView {
   /** Every node of the graph: the queues freeze from all of them, as F-164-T12 does. */
   readonly nodes = input.required<readonly WorkGraphNode[]>();
+  /** B-445-T04: the done prerequisites the open part names only by a met edge (metPrerequisites), for held skips. */
+  readonly metDone = input<ReadonlyMap<string, unknown>>(new Map());
   /** B-295: the projects' icons and names, so a step reads "🚦 Coordinator:B-020-T01". */
   readonly repos = input<readonly RepoName[]>([]);
   /** F-181-T07: the coding jobs, so a step a job runs on says which agent and since when (F-164-T05). */
@@ -1191,7 +1193,11 @@ export class RiverView {
       frozen: this.frozenAt(),
       numbers: this.numbers(),
       closed: this.closedLanes(),
-      heldSkips: heldSkipSteps(this.skipMarks(), new Map(this.nodes().map((n) => [n.id, n]))),
+      heldSkips: heldSkipSteps(
+        this.skipMarks(),
+        new Map(this.nodes().map((n) => [n.id, n])),
+        new Set(this.metDone().keys()),
+      ),
     });
   }
   /** F-164-T05: what runs on each step, from evidence only. */
