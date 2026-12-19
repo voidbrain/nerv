@@ -42,7 +42,7 @@ Governance and naming follow the [architecture vocabulary](architecture/vocabula
 <!-- recap:end -->
 
 <!-- totals:start -->
-**Remaining effort:** 884 h agent + 29.75 h owner across 579 open steps of 116 features and 101 other records. 178.5 h of actual effort recorded on 156 steps. Generated from the task files.
+**Remaining effort:** 884.5 h agent + 29.75 h owner across 580 open steps of 116 features and 101 other records. 178.5 h of actual effort recorded on 156 steps. Generated from the task files.
 <!-- totals:end -->
 
 ## Work items
@@ -1820,9 +1820,9 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
 |---|---|---|---|---|---|:---:|:---:|:---:|
-| 🔴 Open | 🔺 P1 | 🟣 Very large | 8.5 h | — | — | 🤖 | — | — |
+| 🔴 Open | 🔺 P1 | 🟣 Very large | 9 h | — | — | 🤖 | — | — |
 
-💻 **→** Next: B-439-T02 — Each ring shows its reset time and the time left, as herdr does (Planned).
+💻 **→** Next: B-439-T02 — Each ring shows its reset time and the time left, as herdr does (Implemented; verification pending).
 
 | | |
 |---|---|
@@ -1832,15 +1832,16 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 **Steps**
 
-| Effort | Step | Estimate | Actual | Remaining | Status | Areas | PRs |
-|---|---|---|---|---|---|---|---|
-| 🟡 Medium | <a id="b-439-t02"></a>B-439-T02 — Each ring shows its reset time and the time left, as herdr does | — | 0 h | 1.5 h | Planned | coding-agents | — |
-| 🟢 Small | <a id="b-439-t03"></a>B-439-T03 — Codex's limits shown once | — | 0 h | 1 h | Implemented; verification pending | coding-agents | [PR #1960](https://github.com/voidbrain/nerv/pull/1960) implementation |
-| 🟡 Medium | <a id="b-439-t04"></a>B-439-T04 — Antigravity and Qwen in the usage bar | — | 0 h | 2 h | Planned | coding-agents | — |
-| 🟡 Medium | <a id="b-439-t05"></a>B-439-T05 — Claude API credit: spent and left per credit grant | — | 0 h | 2 h | Planned | coding-agents | — |
-| 🟢 Small | <a id="b-439-t06"></a>B-439-T06 — A usage source that stops is flagged within a day | — | 0 h | 1 h | Planned | coding-agents | — |
-| 🟢 Small | <a id="b-439-t07"></a>B-439-T07 — The forecast and the allowance consumers still read stale usage windows as current | — | 0 h | 1 h | Planned | coding-agents | — |
-| 🟣 Very large | **Total** | — | 0 h (0 of 7 steps recorded) | 8.5 h | 1 of 7 completed | | |
+| Effort | Step | Estimate | Actual | Remaining | Status | Depends on | Unlocks | Areas | PRs |
+|---|---|---|---|---|---|---|---|---|---|
+| 🟡 Medium | <a id="b-439-t02"></a>B-439-T02 — Each ring shows its reset time and the time left, as herdr does | — | 0 h | 1.5 h | Implemented; verification pending | — | [B-439-T08](#b-439-t08) | coding-agents | [PR #1994](https://github.com/voidbrain/nerv/pull/1994) implementation |
+| 🟢 Small | <a id="b-439-t03"></a>B-439-T03 — Codex's limits shown once | — | 0 h | 1 h | Implemented; verification pending | — | — | coding-agents | [PR #1960](https://github.com/voidbrain/nerv/pull/1960) implementation |
+| 🟡 Medium | <a id="b-439-t04"></a>B-439-T04 — Antigravity and Qwen in the usage bar | — | 0 h | 2 h | Planned | — | — | coding-agents | — |
+| 🟡 Medium | <a id="b-439-t05"></a>B-439-T05 — Claude API credit: spent and left per credit grant | — | 0 h | 2 h | Planned | — | — | coding-agents | — |
+| 🟢 Small | <a id="b-439-t06"></a>B-439-T06 — A usage source that stops is flagged within a day | — | 0 h | 1 h | Planned | — | — | coding-agents | — |
+| 🟢 Small | <a id="b-439-t07"></a>B-439-T07 — The forecast and the allowance consumers still read stale usage windows as current | — | 0 h | 1 h | Planned | — | — | coding-agents | — |
+| 🟢 Small | <a id="b-439-t08"></a>B-439-T08 — Screenshot of the usage rings beside herdr's | — | 0 h | 0.5 h | Planned | [B-439-T02](#b-439-t02) | — | coding-agents | — |
+| 🟣 Very large | **Total** | — | 0 h (0 of 8 steps recorded) | 9 h | 1 of 8 completed | | | | |
 
 <details><summary>Done steps (1)</summary>
 
@@ -1857,7 +1858,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | Steps: B-439-T01: [PR #1894](https://github.com/voidbrain/nerv/pull/1894) record; [PR #1936](https://github.com/voidbrain/nerv/pull/1936) this change; [PR #2002](https://github.com/voidbrain/nerv/pull/2002) verification sweep 2026-12-19 · B-439-T03: [PR #1960](https://github.com/voidbrain/nerv/pull/1960) implementation. — |
+| PR / evidence | Steps: B-439-T01: [PR #1894](https://github.com/voidbrain/nerv/pull/1894) record; [PR #1936](https://github.com/voidbrain/nerv/pull/1936) this change; [PR #2002](https://github.com/voidbrain/nerv/pull/2002) verification sweep 2026-12-19 · B-439-T02: [PR #1994](https://github.com/voidbrain/nerv/pull/1994) implementation · B-439-T03: [PR #1960](https://github.com/voidbrain/nerv/pull/1960) implementation. — |
 | Components | — |
 | Decisions | — |
 | Opened | 2026-12-17 |
@@ -3782,9 +3783,9 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Status | Priority | Effort | Remaining | Depends on | Unlocks | Agent | Procedures | Decisions |
 |---|---|---|---|---|---|:---:|:---:|:---:|
-| 🔴 Open | 🔶 P2 | 🟢 Small | 1 h | `bricks:B-054-T01` | — | ⏳ | — | — |
+| 🟡 Implemented | 🔶 P2 | 🟢 Small | 1 h | `bricks:B-054-T01` | — | 🤖 | — | — |
 
-💻 **→** Next: B-352-T02 — Adopt bx-river's host tools input and drop the River's ::ng-deep tools rule (Planned).
+💻 **→** Next: B-352-T02 — Adopt bx-river's host tools input and drop the River's ::ng-deep tools rule (Implemented; verification pending).
 
 | | |
 |---|---|
@@ -3796,7 +3797,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Effort | Step | Estimate | Actual | Remaining | Status | Depends on | Unlocks | Areas | PRs |
 |---|---|---|---|---|---|---|---|---|---|
-| 🟢 Small | <a id="b-352-t02"></a>B-352-T02 — Adopt bx-river's host tools input and drop the River's ::ng-deep tools rule | — | 0 h | 1 h | Planned | `bricks:B-054-T01` | — | workshop-and-planning | [PR #1804](https://github.com/voidbrain/nerv/pull/1804) skipped: waits on Bricks release; [PR #1824](https://github.com/voidbrain/nerv/pull/1824) Queue QA 2026-12-16 |
+| 🟢 Small | <a id="b-352-t02"></a>B-352-T02 — Adopt bx-river's host tools input and drop the River's ::ng-deep tools rule | — | 0 h | 1 h | Implemented; verification pending | `bricks:B-054-T01` | — | workshop-and-planning | [PR #1804](https://github.com/voidbrain/nerv/pull/1804) skipped: waits on Bricks release; [PR #1824](https://github.com/voidbrain/nerv/pull/1824) Queue QA 2026-12-16; [PR #1986](https://github.com/voidbrain/nerv/pull/1986) queue job PR |
 | 🟢 Small | **Total** | — | 0 h (0 of 2 steps recorded) | 1 h | 1 of 2 completed | | | | |
 
 <details><summary>Done steps (1)</summary>
@@ -3814,7 +3815,7 @@ Bugs (🐞 B-) and features (✨ F-) in one list, ordered by priority (`P1` → 
 
 | Field | Value |
 |---|---|
-| PR / evidence | Steps: B-352-T01: [PR #1568](https://github.com/voidbrain/nerv/pull/1568) batch 55; [PR #1606](https://github.com/voidbrain/nerv/pull/1606) closing sweep · B-352-T02: [PR #1804](https://github.com/voidbrain/nerv/pull/1804) skipped: waits on Bricks release; [PR #1824](https://github.com/voidbrain/nerv/pull/1824) Queue QA 2026-12-16. — |
+| PR / evidence | Steps: B-352-T01: [PR #1568](https://github.com/voidbrain/nerv/pull/1568) batch 55; [PR #1606](https://github.com/voidbrain/nerv/pull/1606) closing sweep · B-352-T02: [PR #1804](https://github.com/voidbrain/nerv/pull/1804) skipped: waits on Bricks release; [PR #1824](https://github.com/voidbrain/nerv/pull/1824) Queue QA 2026-12-16; [PR #1986](https://github.com/voidbrain/nerv/pull/1986) queue job PR. — |
 | Components | — |
 | Decisions | — |
 | Opened | 2026-12-13 |

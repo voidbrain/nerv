@@ -64,9 +64,15 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           `${rings}.map((r) => r.querySelector('[aria-label]')?.getAttribute('aria-label') ?? r.getAttribute('aria-label') ?? '')`,
         );
         assert.match(names[1], w.week);
+        // B-439-T02: each ring shows when it resets and the time left; the age in minutes is gone.
+        const left = await evaluate(
+          `[...document.querySelectorAll('[data-testid="usage-reset"]')].map((e) => e.textContent.trim())`,
+        );
+        assert.match(left[0], /^↻ 2h (29|30)m$/);
+        assert.match(left[1], /^↻ 2d 23h$/);
         assert.match(
-          await evaluate(`document.querySelector('[data-testid="usage-provider"] .age').textContent`),
-          /5 min/,
+          await evaluate(`document.querySelector('[data-testid="usage-reset"]').title`),
+          language === 'en' ? /^resets / : /^si azzera /,
         );
         await evaluate(AXE_SOURCE);
         // axe cannot decide a one-letter text; the letters' contrast is measured instead.
