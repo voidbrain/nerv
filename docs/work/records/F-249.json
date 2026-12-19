@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "id": "F-249",
+  "kind": "feature",
+  "title": "Telegram notice levels: only very important messages reach the phone",
+  "priority": "P1",
+  "opened": "2026-12-19",
+  "reviewed": "2026-12-19"
+}
