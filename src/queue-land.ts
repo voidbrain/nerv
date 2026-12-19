@@ -1,7 +1,7 @@
 /**
  * B-441-T12: a queue held by its repository's open-PR limit (F-185-T11) is not left to wait on the owner: NERV's lander
- * (src/lander.ts) lands the repository's green, reviewed, non-draft PRs as one train, and the failing ones are named in
- * one message. Review of #2023: "reviewed" is the owner's rule, a PR comment (no repository has a GitHub review rule,
+ * (src/lander.ts) lands the repository's green, reviewed, non-draft PRs (each alone, --one), and the failing ones are
+ * named in one message. Review of #2023: "reviewed" is the owner's rule, a PR comment (no repository has a GitHub review rule,
  * so reviewDecision is empty): the latest "Review verdict:" comment says APPROVE and its "head <sha>" is the PR's
  * current head. One sent back (CHANGES) is named, never landed; one never reviewed, or approved on an older head, waits.
  * The repositories are public, so anyone can comment: only a verdict by the gh user NERV runs as, or by an OWNER, MEMBER
@@ -50,9 +50,14 @@ function latestVerdict(
       (typeof c?.authorAssociation === 'string' && REVIEWERS.has(c.authorAssociation));
     if (!trusted) continue;
     const body = typeof c?.body === 'string' ? c.body : '';
-    const v = /Review verdict:\s*(APPROVE|CHANGES)\b/.exec(body);
+    // review of #2023: the verdict is the comment's first line and its head a line of its own, so a quoted older
+    // verdict further down is no verdict
+    const v = /^\s*Review verdict:\s*(APPROVE|CHANGES)\b/.exec(body.split('\n', 1)[0]!);
     if (v)
-      found = { verdict: v[1] as 'APPROVE' | 'CHANGES', head: /\bhead\s+([0-9a-f]{40})\b/.exec(body)?.[1] ?? null };
+      found = {
+        verdict: v[1] as 'APPROVE' | 'CHANGES',
+        head: /^\s*head\s+([0-9a-f]{40})\s*$/m.exec(body)?.[1] ?? null,
+      };
   }
   return found;
 }
@@ -133,11 +138,14 @@ export function outsideLander(
 /** What the landing needs of NERV's lander: its rows (the lock) and a request. */
 export interface LanderLike {
   rows(): { repo: string; pr: number; state: string }[];
-  request(target: { repo: string; pr: number; head: string }, mode: 'train'): unknown;
+  request(target: { repo: string; pr: number; head: string }, mode: 'one'): unknown;
 }
 
 /**
- * Starts the repository's lander for its green PRs, as one train. A repository whose lander still has waiting or running
+ * Starts the repository's lander for its green PRs, each requested alone. Review of #2023 (security): a train of one
+ * joins every other green, non-draft PR of its base, with no verdict or fork check (tools/merge-when-green.mjs,
+ * F-141-T02), so NERV never requests a train: mode 'one' runs the tool with --one, which lands only the PR named and
+ * joins nothing, one PR per run (src/lander.ts). A repository whose lander still has waiting or running
  * rows gets nothing: the PRs it holds are its own, and a second request would be a second lander.
  */
 export async function landGreenPrs(
@@ -159,7 +167,7 @@ export async function landGreenPrs(
   const started: number[] = [];
   for (const g of green) {
     try {
-      deps.lander.request({ repo, pr: g.pr, head: g.head }, 'train');
+      deps.lander.request({ repo, pr: g.pr, head: g.head }, 'one');
       started.push(g.pr);
     } catch {
       // already waiting to land, or the repository left the allowlist: the next pass reads it again
