@@ -261,7 +261,8 @@ export const builtinTools: Tool[] = [
   // for the owner's card, so NERV's own proposal of it can never be granted by a Casper verdict.
   { name: 'coding.push_pr', effect: 'write-external', card: true },
   // F-150: the solution-order reorder PR is Orange behind owner approval, like coding.push_pr; it never merges.
-  { name: 'solution.reorder_pr', effect: 'write-external' },
+  // B-424: every call waits for the owner's card (docs/decisions/workshop-v2.md), so a Casper approval never grants it.
+  { name: 'solution.reorder_pr', effect: 'write-external', card: true },
   // F-164-T26: the positions and area order PR, Orange like the reorder PR; it never merges.
   { name: 'solution.positions_pr', effect: 'write-external' },
   // F-164-T27: an area edit's PRs (one per repository touched), Orange like the reorder PR; they never merge.
