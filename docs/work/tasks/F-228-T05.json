@@ -4,9 +4,10 @@
   "parent": "F-228",
   "title": "Telegram card for an unknown package: the owner's tap approves or refuses",
   "goal": "Telegram card for an unknown package: the owner's tap approves or refuses",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
-    "An unknown package request becomes a Telegram card (package, exact version, why, repository and job); the owner's tap approves or refuses it, a refusal ends the request and tells the job; no approval, no install; the card shows in the approvals view; tests for approve, refuse and no answer"
+    "An unknown package request becomes a Telegram card (package, exact version, why, repository and job); the owner's tap approves or refuses it, a refusal ends the request and tells the job; no approval, no install; the card shows in the approvals view; tests for approve, refuse and no answer",
+    "2026-12-19 (queue 1 batch 115, branch queue/q1-b115): implemented as the card tool coding.install_package (src/coding-job-runner.ts askOwner, approvePackage, refusePackage; src/store.ts proposePackageCard and the refusal hook in decide); tests in test/package-card.test.ts. The agent sandbox could not run the git-based tests (git init failed there), so CI runs them first. A refusal tells the owner in the inbox: the job's output had already ended. The tap covers exactly that package at that exact version; any other unknown package its lockfile adds still needs its own approval, and a request waits in memory only, so a card answered after a service restart installs nothing."
   ],
   "dependsOn": [
     "F-228-T03"

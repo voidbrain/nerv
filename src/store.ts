@@ -75,7 +75,13 @@ import { ApiCreditSpend, createClaudeSdkRunner, readApiCreditKey, SDK_MODELS } f
 import { ApiCreditProxy } from './api-credit-proxy.ts';
 import { Lander } from './lander.ts';
 import { ghViewer, landGreenPrs, outsideLander, readOpenPrList, type LandGreenResult } from './queue-land.ts';
-import { CODING_JOB_TIMEOUT_MS, CodingJobs, type CodingJobEnd, type CodingPrProposal } from './coding-job-runner.ts';
+import {
+  CODING_JOB_TIMEOUT_MS,
+  CodingJobs,
+  type CodingJobEnd,
+  type CodingPrProposal,
+  type PackageCard,
+} from './coding-job-runner.ts';
 import { codingContextWindow } from './coding-route-window.ts';
 import { laneCardArgs, laneNotice, Lanes, stepSnapshot } from './lanes.ts';
 import { randomUUID } from 'node:crypto';
@@ -345,6 +351,7 @@ export class Store {
       // F-185-T04: the nervous process writes a queue job's end, never the supervisor.
       onJobEnd: (runId, state, reason, end) => this.queues().grants.endJob(runId, state, reason, new Date(), end),
       proposePr: (proposal) => this.proposeCodingPr(proposal),
+      requestPackageApproval: (card) => this.proposePackageCard(card),
     });
     return this.codingJobsValue;
   }
@@ -539,6 +546,27 @@ export class Store {
     }
     this.runGrantPush(covered.approvalId, covered.cover.id, proposal.jobId);
     return covered.approvalId;
+  }
+  /**
+   * F-228-T05: the owner's card for an unknown package a job asked for (a card tool: always the owner's tap, never a
+   * grant or a lane). The approval shows in the approvals view and, once approved, installs and restarts the job.
+   */
+  proposePackageCard(card: PackageCard): string {
+    this.assertActiveCoordinator();
+    const sortieId = this.ledger.openSortie(
+      OWNER_SOURCE,
+      `NERV asks: install ${card.name}@${card.version} for coding job ${card.runId}`,
+      'trusted',
+    );
+    const result = this.runAction(sortieId, {
+      tool: 'coding.install_package',
+      stage: 'production',
+      args: { ...card },
+      approvalTtlMs: AUTO_PR_CARD_TTL_MS,
+    });
+    if (result.outcome !== 'approval' || !result.approvalId)
+      throw new Error(`the gate answered ${result.outcome}: ${result.reason}`);
+    return result.approvalId;
   }
   /**
    * F-185-T34: an action approved by a queue grant: its card is made through the gate (ballot, ledger action, approval)
@@ -1317,7 +1345,21 @@ export class Store {
   }
   decide(id: string, decision: Decision, source = 'api', options?: { useSuggestedFix?: boolean }): DecideResult {
     if (!this.workerJobs.approval(id)) this.assertActiveCoordinator();
-    return this.sortiesController.decide(id, decision, source, options);
+    // F-228-T05: a refused package card ends its request and tells the owner; only a card still waiting counts.
+    const packageCard =
+      decision === 'reject'
+        ? (this.db
+            .prepare(
+              "SELECT x.args FROM approvals a JOIN actions x ON x.id=a.action_id WHERE a.id=? AND a.decision IS NULL AND x.tool='coding.install_package'",
+            )
+            .get(id) as { args: string } | undefined)
+        : undefined;
+    const out = this.sortiesController.decide(id, decision, source, options);
+    if (packageCard) {
+      const card = JSON.parse(packageCard.args) as PackageCard;
+      this.codingJobs?.refusePackage({ runId: card.runId, name: card.name, version: card.version });
+    }
+    return out;
   }
   authorizeApproved(sortieId: string, actionId: string): { tool: string; args: Record<string, unknown> } {
     return this.sortiesController.authorizeApproved(sortieId, actionId);
