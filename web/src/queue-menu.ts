@@ -26,7 +26,7 @@ export interface QueueChoice {
 
 /**
  * F-181-T39: a River queue head's ⋯ (the approved mock), a 🧱 Bricks bx-menu at the button. A queue running now offers
- * Stack or Unstack (the head's Stack) and Ask Misato (the Run block's link); a queue set for later offers Remove. The
+ * Stack or Unstack (a band's Stack) and Ask Misato (the Run block's link); a queue set for later offers Remove. The
  * River does the action. F-185-T24: a queue + Queue added offers Change model… (a 🧱 Bricks bx-dialog with its
  * runner's models), a queue running now Pause or Resume and the last queue still running Stop, through the queue's one
  * stored control (F-164-T93, /api/queues/controls; src/queue-runs.ts queueControls).

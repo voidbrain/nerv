@@ -289,7 +289,7 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
         // F-170-T26: Proposed sorts, by the ISO day (bx-data-table's sort value), not by its words.
         const proposedHead = `[...${table}.querySelectorAll('thead th')][4]`;
         assert.equal(await evaluate(`${proposedHead}.getAttribute('aria-sort')`), 'none');
-        await evaluate(`${proposedHead}.querySelector('button.sort').click()`);
+        await evaluate(`${proposedHead}.querySelector('button.bx-data-table-sort').click()`);
         await until(`${proposedHead}.getAttribute('aria-sort') === 'ascending'`, 5000);
         const press = (scope, text) =>
           `[...${scope}.querySelectorAll('button')].find((b) => b.textContent.trim() === ${JSON.stringify(text)}).click()`;

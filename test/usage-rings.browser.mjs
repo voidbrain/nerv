@@ -96,7 +96,11 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           { violations: [], undecided: [] },
           'axe',
         );
-        assert.deepEqual(await evaluate(textContrast('nerv-usage-rings bx-ring-meter .text')), [], 'letters readable');
+        assert.deepEqual(
+          await evaluate(textContrast('nerv-usage-rings bx-ring-meter .bx-ring-meter-text')),
+          [],
+          'letters readable',
+        );
         await page('Emulation.setDeviceMetricsOverride', {
           width: 390,
           height: 844,
