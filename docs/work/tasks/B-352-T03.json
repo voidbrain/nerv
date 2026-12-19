@@ -4,7 +4,7 @@
   "parent": "B-352",
   "title": "Test gap: the River test proves the now line was off-screen before Now is pressed",
   "goal": "Test gap: the River test proves the now line was off-screen before Now is pressed",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "After #1986 the River test no longer shows the now line out of view before Now; the test scrolls it off-screen first, asserts it is not visible, presses Now and asserts it is visible; the test fails if Now does nothing"
   ],
@@ -33,6 +33,10 @@
   "prs": [
     {
       "pr": 2033,
+      "note": "recorded"
+    },
+    {
+      "pr": 2060,
       "note": "recorded"
     }
   ],
