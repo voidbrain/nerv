@@ -1,0 +1,41 @@
+{
+  "version": 1,
+  "id": "F-178-T19",
+  "parent": "F-178",
+  "title": "Replace the native controls in web/src with Bricks parts and lower the interim baseline",
+  "goal": "Every native select, input, textarea, button and table listed as an interim in the F-178 record is a Bricks part (bx-select, bx-input, bx-button, bx-data-table), and docs/bricks-interims.json counts down to zero",
+  "status": "planned",
+  "acceptance": [
+    "Found by F-178-T11 (2026-12-19): 52 native-control interim lines in docs/work/records/F-178.md, each naming this step",
+    "Each replacement removes its interim line and lowers the count in docs/bricks-interims.json in the same change; the interim list is split into small steps per file group when this one is picked up, each with an estimate",
+    "A control with no Bricks part becomes a Bricks step first (never a local workaround)"
+  ],
+  "dependsOn": [
+    "F-178-T11"
+  ],
+  "resources": [
+    "AGENTS.md"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "large",
+    "estimate": "8 h agent",
+    "basis": "Estimated 2026-12-19 at agent speed, to be split into steps of at most 2 h. Not a measurement.",
+    "reviewed": "2026-12-19",
+    "agentHours": 8
+  },
+  "category": "code",
+  "prs": [],
+  "areas": [
+    "old-dashboard-migration"
+  ]
+}
