@@ -81,6 +81,8 @@ describe('B-445-T07 the freeze reads merged work', () => {
     const asked: string[][] = [];
     const shipped = new ShippedReader(async (args) => {
       asked.push(args);
+      // B-445-T05: the freeze reads open PRs too; none is open here.
+      if (args.includes('open')) return '[]';
       return JSON.stringify([
         {
           number: 8,
