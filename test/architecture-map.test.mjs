@@ -13,14 +13,8 @@ function fixture() {
   const dir = mkdtempSync(join(tmpdir(), 'nerv-architecture-map-'));
   mkdirSync(join(dir, 'src'), { recursive: true });
   mkdirSync(join(dir, 'docs/architecture'), { recursive: true });
-  writeFileSync(
-    join(dir, 'src/brain-process.ts'),
-    '// Execution boundary: model routes only.\nexport const x = 1;\n',
-  );
-  writeFileSync(
-    join(dir, 'src/server.ts'),
-    "if (req.method === 'GET' && path === '/api/status') {}\n",
-  );
+  writeFileSync(join(dir, 'src/brain-process.ts'), '// Execution boundary: model routes only.\nexport const x = 1;\n');
+  writeFileSync(join(dir, 'src/server.ts'), "if (req.method === 'GET' && path === '/api/status') {}\n");
   writeFileSync(
     join(dir, 'src/eva-runner.ts'),
     "/** Runs a job. */\nconst sandboxBin = '/usr/bin/sandbox-exec';\nconst p = process.env.HOME;\n",
@@ -50,10 +44,7 @@ test('the check fails while the committed section is stale, and passes after a w
     assert.equal(checkRuntime({ rootDir: dir }).ok, false);
     writeRuntime({ rootDir: dir });
     assert.equal(checkRuntime({ rootDir: dir }).ok, true);
-    writeFileSync(
-      join(dir, 'src/server.ts'),
-      "if (path === '/api/status') {}\nif (path === '/api/added') {}\n",
-    );
+    writeFileSync(join(dir, 'src/server.ts'), "if (path === '/api/status') {}\nif (path === '/api/added') {}\n");
     const stale = checkRuntime({ rootDir: dir });
     assert.equal(stale.ok, false);
     assert.match(stale.errors.join('\n'), /node tools\/architecture-map\.mjs/);
