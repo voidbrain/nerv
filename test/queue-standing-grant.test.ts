@@ -202,6 +202,17 @@ const approveAllow = (h: ReturnType<typeof setup>) => {
   return card;
 };
 
+// B-447-T03: after a coverBatch refusal the batch asks with the owner's card: made through the gate as the
+// supervisor's act makes it, it waits for the owner, neither approved nor covered by the grant.
+const askWithCard = (h: ReturnType<typeof setup>, card: StartBatchCard) => {
+  const sortie = h.store.ledger.openSortie('owner', `Q-0${card.queue} batch ${card.batch}`, 'trusted');
+  const r = h.store.runAction(sortie, { tool: 'queue.start_batch', stage: 'production', args: { ...card } });
+  assert.ok(r.approvalId, `the owner's card was made: ${r.reason ?? ''}`);
+  const row = h.rows().find((x) => x.approvalId === r.approvalId)!;
+  assert.equal(row.decision, null, 'the card waits for the owner');
+  assert.equal(row.source, null, 'no grant approved it');
+};
+
 describe(
   'F-185-T34 one queue approval: batches start and PRs open with no card each',
   { skip: process.platform === 'win32' },
@@ -292,14 +303,16 @@ describe(
       await h.settled();
       const card = h.of('queue.start_batch')[0]!.args as unknown as StartBatchCard;
       const before = h.rows().length;
-      // Paused with the grant row still live: the guard under test is the store's own.
+      // The Pause as the owner's button makes it: it also ends the grant, and the store names the Pause.
       h.queues.setControl(1, 'paused');
+      const next = { ...card, batch: card.batch + 1 };
       assert.throws(
-        () => h.store.queueCoverBatch({ grant, request: 'cover', card: { ...card, batch: card.batch + 1 } }),
+        () => h.store.queueCoverBatch({ grant, request: 'cover', card: next }),
         /Q-01 is paused or stopped\./,
       );
       assert.equal(h.rows().length, before, 'no card was made or approved');
       assert.equal(h.queues.grants.get(1, card.batch + 1), null, 'no batch grant was claimed');
+      askWithCard(h, next);
     });
 
     it('coverBatch refuses a batch that is not waiting for its start and writes no second card', async () => {
@@ -323,6 +336,7 @@ describe(
         /is not waiting for its start\./,
       );
       assert.equal(h.rows().length, before, 'no second card was made');
+      askWithCard(h, { ...card, batch: card.batch + 1 });
     });
 
     it('a declined queue card starts nothing and covers no push; a save asks again', async () => {
