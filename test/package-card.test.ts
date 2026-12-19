@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, it } from 'node:test';
 import { CodingJobs } from '../src/coding-job-runner.ts';
+import type { CodingJobNotice } from '../src/coding-job-notice.ts';
 import type { InstallInput } from '../src/package-install.ts';
 import { card } from '../src/telegram.ts';
 import { Store } from '../src/store.ts';
@@ -32,6 +33,7 @@ function setup() {
   const store = new Store(join(root, 'nerv.db'));
   stores.push(store);
   const inbox: string[] = [];
+  const notices: CodingJobNotice[] = [];
   const installs: InstallInput[] = [];
   let runs = 0;
   store.codingJobs = new CodingJobs({
@@ -46,7 +48,10 @@ function setup() {
       return { ok: true, commit };
     },
     requestPackageApproval: (c) => store.proposePackageCard(c),
-    notify: (line) => inbox.push(line),
+    notify: (line, _actor, notice) => {
+      inbox.push(line);
+      if (notice) notices.push(notice);
+    },
   });
   const sortie = store.ledger.openSortie('owner', 'job', 'trusted');
   const cards = () =>
@@ -65,7 +70,7 @@ function setup() {
     await store.codingJobs!.settled(jobId);
     return jobId;
   };
-  return { store, cards, run, inbox, installs };
+  return { store, cards, run, inbox, notices, installs };
 }
 
 describe('F-228-T05 the owner card for an unknown package', () => {
@@ -92,7 +97,7 @@ describe('F-228-T05 the owner card for an unknown package', () => {
     assert.equal(store.codingJobs!.list().length, 1, 'no restart');
     assert.match(inbox.join('\n'), /tiny-date@1\.2\.3 .*approval card is waiting/);
     // The card is in the approvals view the owner and Telegram read.
-    const pending = store.ledger.pendingApprovals(new Date(), 50).find((a) => a.card.tool === 'coding.install_package');
+    const pending = store.ledger.pendingApprovals(new Date(), 20).find((a) => a.card.tool === 'coding.install_package');
     assert.ok(pending, 'listed with the pending approvals');
     assert.match(card(pending).text, /npm package tiny-date@1\.2\.3 for sample, job .* Why: parse dates/);
   });
@@ -118,10 +123,13 @@ describe('F-228-T05 the owner card for an unknown package', () => {
     assert.equal(cards()[0]!.decision, 'approve');
   });
 
-  it('refuse ends the request: nothing installs, the job does not restart and the owner is told', async () => {
-    const { store, cards, run, inbox, installs } = setup();
-    await run();
+  it('refuse ends the request: nothing installs, the job does not restart, and the job and the owner are told', async () => {
+    const { store, cards, run, inbox, notices, installs } = setup();
+    const jobId = await run();
     store.decide(cards()[0]!.id, 'reject', 'telegram');
+    const told = notices.at(-1)!;
+    assert.deepEqual([told.outcome, told.jobId, told.repoId], ['stopped', jobId, 'sample'], "the job's own line");
+    assert.match(told.summary!, /you refused tiny-date@1\.2\.3/);
     assert.deepEqual(installs, []);
     assert.equal(store.codingJobs!.list().length, 1, 'no restart');
     assert.match(inbox.join('\n'), /you refused tiny-date@1\.2\.3\. Nothing was installed and the request ended/);
@@ -132,7 +140,10 @@ describe('F-228-T05 the owner card for an unknown package', () => {
     const { store, cards, run, installs } = setup();
     await run();
     store.db.prepare("UPDATE approvals SET expires = '2000-01-01T00:00:00.000Z'").run();
-    assert.throws(() => store.decide(cards()[0]!.id, 'approve', 'telegram'));
+    // A tap after the card expired settles it as expired (the ledger's ttl), never as approved.
+    const out = store.decide(cards()[0]!.id, 'approve', 'telegram');
+    if (out.pending) await out.pending;
+    assert.equal(cards()[0]!.decision, 'expired');
     assert.deepEqual(installs, [], 'no answer, no install');
     assert.equal(store.codingJobs!.list().length, 1, 'no restart');
   });

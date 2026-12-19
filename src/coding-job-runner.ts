@@ -203,6 +203,8 @@ export class CodingJobs {
       res: CodingJobResult;
       pkg: PackageRequest;
       sortieId: string;
+      /** The job's own line (B-450 notice), so a refusal tells the job, not only the inbox. */
+      tell: (outcome: CodingJobOutcome, text: string) => CodingJobNotice;
     }
   >();
   constructor(deps: CodingJobDeps) {
@@ -543,7 +545,7 @@ export class CodingJobs {
           }
           if (pkg && installed) {
             const id = `${pkg.name}@${pkg.version}`;
-            if (!installed.ok && installed.owner && this.askOwner(input, res, pkg, sortieId)) {
+            if (!installed.ok && installed.owner && this.askOwner(input, res, pkg, sortieId, notice)) {
               // F-228-T05: the owner's card decides; nothing installs and nothing restarts until the tap.
               const line = `Coding job ${runId} (${repo.id}) asks for ${id} (${pkg.why}): ${installed.why}. Your approval card is waiting; nothing is installed until you approve it.`;
               this.deps.notify(line, undefined, notice('waiting', line));
@@ -706,6 +708,7 @@ export class CodingJobs {
     res: CodingJobResult,
     pkg: PackageRequest,
     sortieId: string,
+    tell: (outcome: CodingJobOutcome, text: string) => CodingJobNotice,
   ): boolean {
     if (!this.deps.requestPackageApproval) return false;
     try {
@@ -723,7 +726,7 @@ export class CodingJobs {
       console.error(`Coding job ${input.runId}: the package card was not made: ${e instanceof Error ? e.message : e}`);
       return false;
     }
-    this.waitingPackages.set(input.runId, { input, res, pkg, sortieId });
+    this.waitingPackages.set(input.runId, { input, res, pkg, sortieId, tell });
     return true;
   }
 
@@ -751,11 +754,13 @@ export class CodingJobs {
     return { jobId: input.jobId, package: id, restartId };
   }
 
-  /** F-228-T05: the owner refused the card: the request ends, nothing is installed, and the job's output says so. */
+  /** F-228-T05: the owner refused the card: the request ends, nothing is installed, and the job's line says so. */
   refusePackage(card: { runId: string; name: string; version: string }): void {
+    const waiting = this.waitingPackages.get(card.runId);
     this.waitingPackages.delete(card.runId);
     const line = `Coding job ${card.runId}: you refused ${card.name}@${card.version}. Nothing was installed and the request ended; the job does not restart (its branch keeps its work).`;
-    this.deps.notify(line);
+    // The run has ended, so the job is told on its own line (its notice), which the inbox also shows the owner.
+    this.deps.notify(line, undefined, waiting?.tell('stopped', line));
   }
 
   /** F-185-T04: a failing listener never changes the job's own outcome. */
