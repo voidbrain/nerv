@@ -14,7 +14,7 @@ import { afterEach, describe, it } from 'node:test';
 import { CodingJobs, type CodingPrProposal } from '../src/coding-job-runner.ts';
 import type { CodingJobAgentOutput } from '../src/coding-job.ts';
 import type { WorkGraphNode } from '../src/live-index.ts';
-import { approveQueueAllow, type StartBatchCard } from '../src/queue-start.ts';
+import { approveQueueAllow, nightRequest, parseNightCard, type StartBatchCard } from '../src/queue-start.ts';
 import { QueueSupervisor } from '../src/queue-supervisor.ts';
 import { changeQueueAgent, type RunnerChoice } from '../src/queue-runs.ts';
 import { QueueStore } from '../src/queue-store.ts';
@@ -109,6 +109,7 @@ function setup(options: { nodes?: WorkGraphNode[]; language?: 'en' | 'it'; runne
   };
   const requests: { tool: string; request: string }[] = [];
   let clock: Date | null = null;
+  let quietEnd: Date | null = null;
   let runner: RunnerChoice = options.runner ?? { runner: 'claude', model: 'default' };
   const supervisor = new QueueSupervisor({
     db: store.db,
@@ -135,6 +136,7 @@ function setup(options: { nodes?: WorkGraphNode[]; language?: 'en' | 'it'; runne
     stopJob: async (q) => store.queueStopJob(q),
     coverBatch: async (p) => store.queueCoverBatch(p),
     now: () => clock ?? new Date(),
+    quietEnd: () => quietEnd,
   });
   const rows = (): Row[] =>
     (
@@ -185,6 +187,8 @@ function setup(options: { nodes?: WorkGraphNode[]; language?: 'en' | 'it'; runne
       };
     },
     setClock: (d: Date) => (clock = d),
+    /** F-185-T35: quiet hours run until this time (null: they do not run). */
+    setQuietEnd: (d: Date | null) => (quietEnd = d),
     setRunner: (r: RunnerChoice) => (runner = r),
     queues: store.queues(),
   };
@@ -755,6 +759,140 @@ describe(
       assert.equal(h.of('coding.push_pr')[0]!.decision, null, 'the push asks');
       await h.supervisor.tick();
       assert.equal(h.grantId(), undefined, 'the grant ended');
+    });
+  },
+);
+
+describe(
+  'F-185-T35 a night card: one approval lets every running queue work until quiet hours end',
+  { skip: process.platform === 'win32' },
+  () => {
+    const end = new Date(Date.now() + 6 * 3_600_000);
+    const until = new Date(Math.floor(end.getTime() / 60_000) * 60_000).toISOString();
+    const nightCard = (h: ReturnType<typeof setup>) => h.pending().find((r) => r.tool === 'queue.allow_night');
+
+    it('quiet hours: one card names every queue; approved, batches start and PRs open with no card', async () => {
+      const h = setup();
+      h.store.forecastSettings().save({ queues: 2 });
+      h.queues.freeze(1, [A1]);
+      h.queues.freeze(2, [A2]);
+      h.setQuietEnd(new Date(until));
+      await h.supervisor.tick();
+      assert.deepEqual(
+        h.pending().map((r) => r.tool),
+        ['queue.allow_night'],
+        'one card, no per-queue card',
+      );
+      assert.deepEqual(h.pending()[0]!.args, {
+        queues: [
+          { queue: 1, runner: 'claude', model: 'default', until },
+          { queue: 2, runner: 'claude', model: 'default', until },
+        ],
+      });
+      // Review of #1991 (requirement made explicit): the card names each queue's runner and model, as queue.allow's does.
+      assert.match(h.requests[0]!.request, /^Night, until .*, with no more cards: Q-01 on claude, Q-02 on claude\. /);
+      assert.match(h.requests[0]!.request, /holds across a service restart/);
+      assert.equal(h.agents.length, 0, 'nothing starts before the owner approves');
+      // Like a queue card, it turns on only by a tap in Telegram.
+      assert.throws(
+        () => h.store.decide(nightCard(h)!.approvalId, 'approve', 'dashboard'),
+        /only by a tap in Telegram/,
+      );
+      const out = h.store.decide(nightCard(h)!.approvalId, 'approve', 'telegram') as { error?: string };
+      assert.equal(out.error, undefined);
+      const grants = h.store.db.prepare('SELECT queue, until, state FROM queue_standing ORDER BY queue').all();
+      assert.deepEqual(
+        grants.map((g) => ({ ...g })),
+        [
+          { queue: 1, until, state: 'approved' },
+          { queue: 2, until, state: 'approved' },
+        ],
+      );
+      await h.supervisor.tick();
+      await h.settled();
+      const starts = h.of('queue.start_batch');
+      assert.ok(starts.length >= 1, 'a batch started');
+      assert.match(starts[0]!.source ?? '', /^grant:/);
+      assert.equal(h.of('coding.push_pr')[0]!.decision, 'approve', 'the PR opened with no push card');
+      assert.deepEqual(h.pending(), [], 'no card at all');
+    });
+
+    // Review of #1991, owner B-447 "2 B" (docs/decisions/standing-approval-limits.md): opencode-local runs unsandboxed
+    // and is refused under a standing approval, so the night card leaves it out and names it as asking with its own card.
+    it('an opencode-local queue is left off the night card, which names it as needing its own card', async () => {
+      const h = setup();
+      h.store
+        .forecastSettings()
+        .save({ queues: 2, runs: [{ runner: 'opencode-local', model: 'default', start: 'now' }] });
+      h.queues.freeze(1, [A1]);
+      h.queues.freeze(2, [A2]);
+      h.setQuietEnd(new Date(until));
+      await h.supervisor.tick();
+      const card = nightCard(h);
+      assert.ok(card);
+      assert.deepEqual(card.args, { queues: [{ queue: 1, runner: 'claude', model: 'default', until }] });
+      const request = h.requests.find((r) => r.tool === 'queue.allow_night')!.request;
+      assert.match(request, /^Night, until .*, with no more cards: Q-01 on claude\. /);
+      assert.match(request, /Q-02 runs on opencode-local, unsandboxed: it asks with its own cards\./);
+      h.store.decide(card.approvalId, 'approve', 'telegram');
+      const rows = h.store.db.prepare("SELECT queue FROM queue_standing WHERE state = 'approved'").all();
+      assert.deepEqual(
+        rows.map((r) => r.queue),
+        [1],
+        'no standing grant for the opencode-local queue',
+      );
+    });
+
+    it('a night card for an opencode-local queue is refused; the Italian text names runner, model and own cards', () => {
+      assert.throws(
+        () => parseNightCard({ queues: [{ queue: 1, runner: 'opencode-local', model: 'gemma4:26b', until }] }),
+        /opencode-local/,
+      );
+      const it = nightRequest({ queues: [{ queue: 1, runner: 'codex', model: 'gpt-5', until }] }, 'it', {
+        now: new Date(),
+        timeZone: 'Europe/Rome',
+        own: [3],
+      });
+      assert.match(it, /^Notte, fino a .*, senza altre carte: Q-01 su codex gpt-5\. /);
+      assert.match(it, /Resta valido anche dopo un riavvio del servizio/);
+      assert.match(it, /Q-03 gira su opencode-local, senza sandbox: chiede con le sue carte\./);
+    });
+
+    it('declined: the queue starts nothing and no second card is made', async () => {
+      const h = setup();
+      h.queues.freeze(1, [A1]);
+      h.setQuietEnd(new Date(until));
+      await h.supervisor.tick();
+      h.store.decide(nightCard(h)!.approvalId, 'reject', 'telegram');
+      await h.supervisor.tick();
+      await h.supervisor.tick();
+      assert.equal(h.agents.length, 0);
+      assert.deepEqual(h.pending(), []);
+      assert.equal(h.of('queue.allow_night').length, 1, 'asked once');
+    });
+
+    it('a Pause ends the night grant of that queue at once', async () => {
+      const h = setup();
+      h.queues.freeze(1, [A1]);
+      h.setQuietEnd(new Date(until));
+      await h.supervisor.tick();
+      h.store.decide(nightCard(h)!.approvalId, 'approve', 'telegram');
+      assert.ok(h.grantId(), 'approved');
+      await h.supervisor.control(1, 'pause');
+      assert.equal(h.grantId(), undefined);
+    });
+
+    it('with a queue grant already, or outside quiet hours, no night card is made', async () => {
+      const h = setup();
+      h.queues.freeze(1, [A1]);
+      await h.supervisor.tick();
+      assert.deepEqual(
+        h.pending().map((r) => r.tool),
+        ['queue.allow'],
+      );
+      h.setQuietEnd(new Date(until));
+      await h.supervisor.tick();
+      assert.equal(h.of('queue.allow_night').length, 0);
     });
   },
 );

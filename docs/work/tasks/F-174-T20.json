@@ -4,7 +4,7 @@
   "parent": "F-174",
   "title": "Design: text suggestions in the terminal and the code editor",
   "goal": "Design: text suggestions in the terminal and the code editor",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "Owner 2026-12-15 in chat: \"possibly, even for terminal and coding, text suggestion?\"",
     "Compares and recommends: in the terminal, completion of commands, flags, paths and git branches from the shell and its history (no model), and optionally a local model (Casper's or the F-126 coder) suggesting the next command; in the editor, completion and errors from language servers (F-174-T09) and optionally a model suggesting the next lines. Cost, memory (a local model beside Misato), privacy (nothing leaves the Mac without the owner's choice) and speed for each; the owner picks before code"
@@ -35,6 +35,10 @@
     {
       "pr": 1774,
       "note": "recorded"
+    },
+    {
+      "pr": 2008,
+      "note": "queue coding job"
     }
   ],
   "areas": [
