@@ -5,7 +5,7 @@ import { WebSocket } from 'ws';
 import { Store } from '../src/store.ts';
 import { makeServer } from '../src/server.ts';
 import { handleFrame, authorize, validateParams, MAX_FRAME_BYTES } from '../src/rpc.ts';
-import { validateSurface } from '../shared/surface.ts';
+import { validateSurface } from '@voidbrain/bricks/contract';
 test('JSON-RPC validates frames, preserves IDs, errors, notifications and bounded batches', async () => {
   const handler = () => ({ ok: true });
   assert.deepEqual(await handleFrame('{', handler), {
