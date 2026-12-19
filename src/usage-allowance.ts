@@ -7,7 +7,6 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
-import type { ApiCreditGrant } from './config.ts';
 
 /** The harness work-usage store (project-harness:F-048): the server's usage rings and the queue supervisor read it. */
 export const workUsageStore = (): string =>
@@ -91,6 +90,19 @@ export interface NoLimit {
   provider: string;
   reason: 'local' | 'unknown';
 }
+/**
+ * B-439-T05: one Console credit grant (config.json apiCredit.grants). `usedUsd` is what the Console showed spent at
+ * `asOf` (UTC ISO); recorded claude-sdk spend after that counts on top. Here, not in config.ts, so the web bundle that
+ * reads this module never pulls in config.ts and what it imports.
+ */
+export interface ApiCreditGrant {
+  name: string;
+  usd: number;
+  /** The last day the grant is good, YYYY-MM-DD (UTC). */
+  expires: string;
+  usedUsd?: number;
+  asOf?: string;
+}
 /** B-439-T05: one Console credit grant of the Claude API runner, with what is spent and left of it. */
 export interface ApiGrantView {
   name: string;
@@ -109,6 +121,8 @@ const cents = (n: number): number => Math.round(n * 100) / 100;
 /**
  * B-439-T05: spent and left per grant, earliest expiry first. A grant starts from the Console figure the owner gave
  * (`usedUsd` at `asOf`); `spentSince(asOf)` is the recorded claude-sdk spend after that time (all of it for undefined).
+ * A grant without `asOf` starts at the newest reading of any grant: what was spent before it is already inside that
+ * figure; with no reading at all it counts all recorded spend.
  * Recorded spend fills the earliest-expiring grant first, then the next. An expired grant is left out and takes none.
  */
 export function apiGrantView(
@@ -119,10 +133,14 @@ export function apiGrantView(
   const live = grants
     .filter((g) => Date.parse(g.expires) + DAY_MINUTES * 60000 > now)
     .sort((a, b) => a.expires.localeCompare(b.expires));
+  const newest = grants.reduce<string | undefined>(
+    (n, g) => (g.asOf && (!n || Date.parse(g.asOf) > Date.parse(n)) ? g.asOf : n),
+    undefined,
+  );
   let allocated = 0;
   return live.map((g) => {
     const base = g.usedUsd ?? 0;
-    const pool = Math.max(0, spentSince(g.asOf) - allocated);
+    const pool = Math.max(0, spentSince(g.asOf ?? newest) - allocated);
     const take = Math.min(pool, g.usd - base);
     allocated += take;
     const spentUsd = cents(base + take);

@@ -35,7 +35,6 @@ import {
   validateLanguage,
   validateTimeZone,
   DEFAULT_CHANNEL_FRESH_SECONDS,
-  type ApiCreditGrant,
   type LanguageCode,
   type ScheduleSettings,
 } from './config.ts';
@@ -188,7 +187,7 @@ import {
 import { QueueSupervisor, type StartStepReply } from './queue-supervisor.ts';
 import { readSweepEvidence } from './queue-sweep.ts';
 import { runnerLastStarts } from './queue-grants.ts';
-import { readAllowances, workUsageStore } from './usage-allowance.ts';
+import { readAllowances, workUsageStore, type ApiCreditGrant } from './usage-allowance.ts';
 import { DEFAULT_QUEUE_RUNNER, runRows } from './queue-runs.ts';
 import { OpenPrCounts, branchPrs, countOpenPrs, ghList } from './open-prs.ts';
 import type { LandGreenResult } from './queue-land.ts';

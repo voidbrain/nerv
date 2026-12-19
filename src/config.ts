@@ -16,6 +16,7 @@ import {
   writeSync,
   linkSync,
 } from 'node:fs';
+import type { ApiCreditGrant } from './usage-allowance.ts';
 import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { randomBytes } from 'node:crypto';
@@ -540,18 +541,6 @@ export function readModelKey(home: string): string | undefined {
   const key = readFileSync(file, 'utf8').trim();
   if (key.length < 20 || /[\s]/.test(key)) throw new Error('Invalid anthropic-key file.');
   return key;
-}
-/**
- * B-439-T05: one Console credit grant. `usedUsd` is what the Console showed spent at `asOf` (UTC ISO); recorded
- * claude-sdk spend after `asOf` (all of it without one) counts on top.
- */
-export interface ApiCreditGrant {
-  name: string;
-  usd: number;
-  /** The last day the grant is good, YYYY-MM-DD (UTC). */
-  expires: string;
-  usedUsd?: number;
-  asOf?: string;
 }
 export interface ApiCreditCaps {
   jobUsd: number;
