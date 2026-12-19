@@ -297,6 +297,7 @@ function storedFlag(key: string): boolean {
         [parked]="pool().parked"
         [labels]="labels()"
         [stacked]="stackedBatches()"
+        [stackedNote]="true"
         [openGroups]="openGroups()"
         [(zoom)]="zoom"
         [tools]="false"
