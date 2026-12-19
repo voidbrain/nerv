@@ -6,7 +6,7 @@
   "goal": "Every open CodeQL alert on main in product code is traced to its source and either fixed with a failing test first or named with its reason for the owner's dismissal",
   "status": "planned",
   "acceptance": [
-    "Alert 148 (js/stack-trace-exposure, src/server.ts reply sink, opened 2026-12-15 after B-305-T01 fixed alert 69) traced through its SARIF code flow; if a stack or internal path can reach a reply, a failing test first and the fix",
+    "Alert 148 (js/stack-trace-exposure, src/server.ts reply sink) traced through its SARIF code flow; if a stack or internal path can reach a reply, a failing test first and the fix",
     "Alert 146 (js/shell-command-injection-from-environment, src/node-lifecycle-execution.ts command(): spawn with an argument array, no shell) and alerts 150/151 (js/incomplete-sanitization, src/chronicle.ts pilot.promoted: a display replace of the first '>') each confirmed or refuted with the reason in docs/verification.md#codeql-alert-triage-b305, with the dismissal commands for the owner",
     "The open count on main is then 0 or only alerts this record names"
   ],
@@ -36,9 +36,20 @@
     {
       "pr": 1899,
       "note": "recorded"
+    },
+    {
+      "pr": 2097,
+      "note": "implementation"
     }
   ],
   "areas": [
     "security"
+  ],
+  "relates": [
+    {
+      "step": "B-305-T01",
+      "kind": "distinct",
+      "why": "T01 triaged the 29 alerts opened 2026-12-05 to 2026-12-12; T03 covers four new ones (146, 148, 150, 151) opened since 2026-12-13"
+    }
   ]
 }
