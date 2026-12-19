@@ -7,8 +7,7 @@
   "status": "implemented",
   "acceptance": [
     "A throw inside the success handler of a coding job (handOff, notify or proposePr) still reports the job's end to its lane once, as a failure with the reason (F-223-T03); test failing first",
-    "Found 2026-12-15 in the review of #1662's merge with main",
-    "2026-12-19, implemented: the failing test is the first commit on this branch (test/coding-job-runner.test.ts); the fix in src/coding-job-runner.ts catches a throw in the success handler and reports the lane end once with the reason (a flag keeps a handler that already reported from reporting twice). Not run locally (the job sandbox blocks git init in tests); CI runs it. Branch is NERV's job branch; pushed by NERV."
+    "Found 2026-12-15 in the review of #1662's merge with main"
   ],
   "dependsOn": [],
   "resources": [
@@ -32,7 +31,12 @@
     "agentHours": 1
   },
   "category": "code",
-  "prs": [],
+  "prs": [
+    {
+      "pr": 2084,
+      "note": "lane end reported once when the success handler throws; none twice after a package restart"
+    }
+  ],
   "areas": [
     "coding-agents"
   ]

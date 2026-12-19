@@ -543,6 +543,8 @@ export class CodingJobs {
               end({ result: res });
               return res;
             }
+            // B-410-T01: the restarted job now owns the lane's end, so a throw below reports no second one.
+            reported = true;
             const line = `Coding job ${runId} (${repo.id}) asked for ${id} (${pkg.why}): pre-approved, installed on ${res.branch} and restarted as ${restartId}.`;
             this.deps.notify(line, undefined, notice('started', line));
             // F-223-T03 with F-228: the restarted job carries the lane on; its own end is the one the lane counts.
