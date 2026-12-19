@@ -852,7 +852,9 @@ describe('F-164-T93 QueueSupervisor: Pause, Stop and Resume', () => {
 // B-449-T01: on 2026-12-18 the three queues sat idle from 10:24 to 11:43 CET, the cause 'other' and the batch never
 // ending: each open step waited on a prerequisite implemented but not verified, in no batch.
 describe('B-449-T01 a batch blocked on unverified prerequisites', () => {
-  it('names the cause prerequisite and the step waited on, and ends the batch so the next can freeze', async () => {
+  // B-441-T08 (requirement changed, review of #2000): a wait on verification is its own cause, 'verification', so the
+  // health action says "verified", not "done or merged".
+  it('names the cause verification and the step waited on, and ends the batch so the next can freeze', async () => {
     const h = harness({
       queues: 1,
       nodes: [
@@ -867,7 +869,7 @@ describe('B-449-T01 a batch blocked on unverified prerequisites', () => {
     await h.supervisor.tick();
     assert.equal(h.starts.length, 0);
     const st = h.status(1);
-    assert.deepEqual(st.causes, ['prerequisite']);
+    assert.deepEqual(st.causes, ['verification']);
     assert.deepEqual(st.waiting, [
       { step: A1, on: B1, queue: 'verification' },
       { step: A2, on: B1, queue: 'verification' },
