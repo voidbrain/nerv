@@ -869,6 +869,8 @@ export function makeServer(
           past: store.queuePast?.() ?? [],
           // F-185-T19: the steps a queue skipped twice in a row, for Your turn.
           skippedTwice: store.queues?.().skippedTwice() ?? [],
+          // B-445-T04: each step's latest skip with its mark, for the River's forecast to leave out the ones that hold.
+          skipMarks: store.queues?.().skipMarks() ?? [],
         });
       } else if (req.method === 'GET' && path === '/api/live-index/step-landings') {
         // F-238-T01: each done queue step of the river's batches with its PR's state on GitHub, from the Landing zone.

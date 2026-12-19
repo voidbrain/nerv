@@ -875,7 +875,10 @@ test('B-445-T04: the forecast leaves out a skip that still holds, and takes it a
   ]);
   const closed = new Map([[2, { steps: [{ step: id(2), state: 'skipped', note: 'too big' }], before: [] }]]);
   const everywhere = (heldSkips: ReadonlySet<string>) =>
-    riverPlan(nodes, { queues: 2, rounds: 3, current, closed, heldSkips }).flatMap((b) => steps(b));
+    // The running batch q1-b1 is the store's own and draws its skipped step; the forecast is every batch after it.
+    riverPlan(nodes, { queues: 2, rounds: 3, current, closed, heldSkips })
+      .filter((b) => b.id !== 'q1-b1')
+      .flatMap((b) => steps(b));
   assert.ok(everywhere(new Set()).includes('S00'), 'a skip with nothing held is carried, as before');
   assert.ok(everywhere(new Set()).includes('S02'));
   const held = everywhere(new Set([id(0), id(2)]));

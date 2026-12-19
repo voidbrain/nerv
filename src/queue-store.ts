@@ -804,6 +804,21 @@ export class QueueStore {
    * and the step's mark now is the same. The owner frees one by freezing it by hand, or (a first one) by naming it.
    */
   private heldSkips(byId: ReadonlyMap<string, WorkGraphNode>): { step: string; note: string; skips: number }[] {
+    return this.latestSkips().flatMap((r) => {
+      const n = byId.get(r.step);
+      return n && r.mark === skipMark(n, byId) ? [{ step: r.step, note: r.note ?? '', skips: r.skips }] : [];
+    });
+  }
+
+  /**
+   * B-445-T04: each step's latest batch row, in any queue, when it is a skip marked when it was made, with its mark: what
+   * the River needs (served as skipMarks) to tell, as heldSkips does, which skips still hold.
+   */
+  skipMarks(): { step: string; mark: string }[] {
+    return this.latestSkips().map((r) => ({ step: r.step, mark: r.mark }));
+  }
+
+  private latestSkips(): { step: string; note: string | null; mark: string; skips: number }[] {
     const rows = this.db
       .prepare(
         'SELECT s.step, s.state, s.note, m.mark, m.skips FROM queue_steps s ' +
@@ -812,12 +827,7 @@ export class QueueStore {
       )
       .all() as { step: string; state: string; note: string | null; mark: string; skips: number }[];
     const latest = new Map(rows.map((r) => [r.step, r]));
-    return [...latest.values()].flatMap((r) => {
-      const n = byId.get(r.step);
-      return r.state === 'skipped' && n && r.mark === skipMark(n, byId)
-        ? [{ step: r.step, note: r.note ?? '', skips: r.skips }]
-        : [];
-    });
+    return [...latest.values()].filter((r) => r.state === 'skipped');
   }
 
   /**

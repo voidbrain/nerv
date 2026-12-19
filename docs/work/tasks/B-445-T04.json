@@ -4,7 +4,7 @@
   "parent": "B-445",
   "title": "The River's forecast leaves out a skip that still holds, as the queue's freeze does since B-445-T01",
   "goal": "The River's forecast leaves out a skip that still holds, as the queue's freeze does since B-445-T01",
-  "status": "planned",
+  "status": "implemented",
   "acceptance": [
     "src/batch-river.ts no longer forecasts a skipped step into a queue's next batch while its skip holds (QueueStore.heldSkips: its skipMark unchanged); a failing test first."
   ],

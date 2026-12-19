@@ -4,7 +4,7 @@
  * next, each taking the steps the earlier batches finish. Plain TypeScript, no I/O.
  */
 import { agentCanStart, isOwnersStep, type StepCategory, type WorkGraphNode } from './live-index.ts';
-import { awaitsVerification, BATCH_SIZE, freezeBatch, nextInQueue, waitsOnPrerequisite } from './queues.ts';
+import { awaitsVerification, BATCH_SIZE, freezeBatch, nextInQueue, skipMark, waitsOnPrerequisite } from './queues.ts';
 import { isoDay } from './forecast.ts';
 import type { QueueControlState } from './queue-runs.ts';
 import type { StepBlock } from './workshop-runway.ts';
@@ -178,6 +178,25 @@ export function servedLanes<T extends ServedLane>(
 }
 
 /**
+ * B-445-T04: the skips that still hold, as QueueStore.heldSkips reads them: `marks` are each step's latest skip with the
+ * mark it was made under (GET /api/live-index/queue-batches, `skipMarks`); one holds while the step's skipMark now is
+ * that mark. A step the graph no longer has holds nothing.
+ */
+export function heldSkipSteps(
+  marks: readonly { step: string; mark: string }[],
+  byId: ReadonlyMap<string, WorkGraphNode>,
+): Set<string> {
+  return new Set(
+    marks
+      .filter((m) => {
+        const n = byId.get(m.step);
+        return !!n && skipMark(n, byId) === m.mark;
+      })
+      .map((m) => m.step),
+  );
+}
+
+/**
  * F-166-T37 (owner 2026-12-13): a batch's steps as the Workshop's Show done shows them on the River: off leaves its
  * done steps out (the band's count still counts them), on keeps every step in its order.
  */
@@ -202,7 +221,10 @@ export function riverPlan(
     controls = [],
     numbers = new Map(),
     closed = new Map(),
+    heldSkips = new Set(),
   }: {
+    /** B-445-T04: the steps whose latest skip still holds (heldSkipSteps): no batch of any queue carries or freezes them. */
+    heldSkips?: ReadonlySet<string>;
     queues: number;
     /** B-434: the queues' stored controls; a stopped queue draws no batch, by its number (a paused one still does). */
     controls?: readonly QueueControlState[];
@@ -246,7 +268,7 @@ export function riverPlan(
   const closedSkips = new Map<number, { skips: Set<string>; before: Set<string> }>();
   /** The steps a freeze of `queue` in `round` may not take because a closed batch's queue holds them. */
   const heldFrom = (queue: number, round: number) => {
-    const out = new Set<string>();
+    const out = new Set<string>(heldSkips);
     for (const [q, c] of closedSkips) {
       if (q === queue) {
         if (round === 1) c.skips.forEach((id) => out.add(id));
@@ -268,7 +290,14 @@ export function riverPlan(
       queue,
       skips
         .map((s) => byId.get(s.step)!)
-        .filter((n) => !twice.has(n.id) && agentCanStart(n) && !waitsOnPrerequisite(n, byId) && !awaitsVerification(n))
+        .filter(
+          (n) =>
+            !twice.has(n.id) &&
+            !heldSkips.has(n.id) &&
+            agentCanStart(n) &&
+            !waitsOnPrerequisite(n, byId) &&
+            !awaitsVerification(n),
+        )
         .map((n) => n.id),
     );
   }
@@ -314,7 +343,7 @@ export function riverPlan(
           : [
               ...(round === 2 ? (carry.get(queue) ?? []) : []).filter((id) => {
                 const n = byId.get(id)!;
-                return !isDone(n) && n.block === null;
+                return !isDone(n) && n.block === null && !heldSkips.has(id);
               }),
               ...nodes
                 .filter(
