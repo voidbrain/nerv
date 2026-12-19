@@ -18,6 +18,7 @@ import {
 } from '../src/queue-land.ts';
 import { QueueStore } from '../src/queue-store.ts';
 import { DEFAULT_QUEUE_RUNNER } from '../src/queue-runs.ts';
+import { Lander } from '../src/lander.ts';
 import { approveStartBatch, type StartBatchCard } from '../src/queue-start.ts';
 import { QueueSupervisor, type QueueSupervisorDeps, type StartStepReply } from '../src/queue-supervisor.ts';
 
@@ -117,6 +118,28 @@ describe('B-441-T12 which open PRs a lander takes', () => {
     );
   });
 
+  // Review of #2023: a verdict is the comment's first line, and its head is a line of its own; a quoted older verdict
+  // inside a later comment is no verdict.
+  it('a quoted older APPROVE, or a head named inside a sentence, never counts as a verdict', () => {
+    const quote = {
+      author: { login: 'voidbrain' },
+      authorAssociation: 'OWNER',
+      body: `Recap of the thread, invented.\n> Review verdict: APPROVE\n> head ${sha(1)}`,
+    };
+    assert.deepEqual(partitionPrs('alpha', [pr(1, { comments: [quote] })]).green, [], 'a quoted APPROVE');
+    assert.deepEqual(
+      partitionPrs('alpha', [pr(2, { comments: [verdict('CHANGES', sha(2)), quote] })]).failing,
+      [{ pr: 2, why: 'changes requested' }],
+      'a quoted APPROVE does not override CHANGES',
+    );
+    const inline = {
+      author: { login: 'voidbrain' },
+      authorAssociation: 'OWNER',
+      body: `Review verdict: APPROVE\nEarlier the reviewer read head ${sha(3)} only.`,
+    };
+    assert.deepEqual(partitionPrs('alpha', [pr(3, { comments: [inline] })]).green, [], 'a head inside a sentence');
+  });
+
   it('green, reviewed, non-draft PRs land; failing, conflicting and sent-back ones are named; drafts and pending stay quiet', () => {
     const p = partitionPrs('alpha', LIST);
     assert.deepEqual(
@@ -155,13 +178,16 @@ describe('B-441-T12 the lander starts once', () => {
   const lander = () => {
     const rows: { repo: string; pr: number; state: string }[] = [];
     const requests: number[] = [];
+    const modes: string[] = [];
     return {
       requests,
+      modes,
       rows,
       lander: {
         rows: () => rows,
-        request: (t: { repo: string; pr: number; head: string }) => {
+        request: (t: { repo: string; pr: number; head: string }, mode: string) => {
           requests.push(t.pr);
+          modes.push(mode);
           rows.push({ repo: t.repo, pr: t.pr, state: 'waiting' });
           return rows.at(-1)!;
         },
@@ -178,6 +204,9 @@ describe('B-441-T12 the lander starts once', () => {
     assert.deepEqual(second.started, []);
     assert.equal(second.running, true);
     assert.deepEqual(l.requests, [1, 2], 'no second lander, no second request');
+    // Review of #2023 (security): a train of one joins every other green PR (tools/merge-when-green.mjs, F-141-T02),
+    // with no verdict or fork check; --one lands only the PRs named.
+    assert.deepEqual(l.modes, ['one', 'one'], 'each approved PR is requested alone, so the tool runs with --one');
   });
 
   it('a lander outside NERV holding the repository lock is said, and NERV requests nothing', async () => {
@@ -428,4 +457,84 @@ else { process.stderr.write('fake gh: unknown ' + a.join(' ')); process.exit(1);
       rmSync(home, { recursive: true, force: true });
     }
   });
+});
+
+// Review of #2023 (security): the join across NERV's request and the real tools/merge-when-green.mjs (fake gh on PATH,
+// as test/lander.test.ts runs it). A train of one joins every other green, non-draft PR of the base (F-141-T02), with
+// no verdict or fork check; NERV's landing must merge the approved PR and nothing else.
+describe('B-441-T12 the lander NERV starts lands only the approved PR', { skip: process.platform === 'win32' }, () => {
+  it(
+    'a green fork PR and a green PR sent back (CHANGES) stay open while the approved one merges',
+    { timeout: 60_000 },
+    async () => {
+      const home = mkdtempSync(join(tmpdir(), 'nerv-land-only-'));
+      const bin = join(home, 'bin');
+      const checkout = join(home, 'alpha');
+      mkdirSync(bin);
+      mkdirSync(checkout);
+      const full = (n: number, extra: Record<string, unknown>) => ({
+        ...pr(n, extra),
+        title: `PR ${n}`,
+        headRepositoryOwner: { login: n === 2 ? 'passer-by' : 'voidbrain' },
+      });
+      const state = join(home, 'state.json');
+      writeFileSync(
+        state,
+        JSON.stringify({
+          '1': full(1, approved(1)),
+          '2': full(2, { isCrossRepository: true, comments: [] }),
+          '3': full(3, { comments: [verdict('CHANGES', sha(3))] }),
+        }),
+      );
+      writeFileSync(
+        join(bin, 'gh'),
+        `#!/usr/bin/env node
+const fs = require('node:fs');
+const f = ${JSON.stringify(state)};
+const a = process.argv.slice(2), prs = JSON.parse(fs.readFileSync(f, 'utf8'));
+const out = (v) => process.stdout.write(JSON.stringify(v));
+if (a[0] === 'pr' && a[1] === 'view') {
+  const p = prs[a[2]], o = {};
+  for (const k of a[a.indexOf('--json') + 1].split(',')) o[k] = p[k];
+  out(o);
+} else if (a[0] === 'pr' && a[1] === 'list') out(Object.values(prs).filter((p) => p.state === 'OPEN'));
+else if (a[0] === 'pr' && a[1] === 'merge') { prs[a[2]].state = 'MERGED'; fs.writeFileSync(f, JSON.stringify(prs)); }
+else if (a[0] === 'repo' && a[1] === 'view') out({ nameWithOwner: 'voidbrain/alpha', defaultBranchRef: { name: 'main' } });
+else if (a[0] === 'api' && a[1] === 'graphql') out({ data: { repository: { pullRequest: { isMergeQueueEnabled: false, isInMergeQueue: false } } } });
+else if (a[0] === 'api') out({ behind_by: 0, base_commit: { sha: 'c'.repeat(40) } });
+else { process.stderr.write('fake gh: unknown ' + a.join(' ')); process.exit(1); }
+`,
+      );
+      chmodSync(join(bin, 'gh'), 0o755);
+      const saved = { PATH: process.env.PATH, XDG_CACHE_HOME: process.env.XDG_CACHE_HOME };
+      process.env.PATH = bin + delimiter + process.env.PATH;
+      process.env.XDG_CACHE_HOME = join(home, 'cache');
+      const lander = new Lander({
+        db: new DatabaseSync(':memory:'),
+        checkout: (repo) => (repo === 'alpha' ? checkout : undefined),
+        notify: () => {},
+        every: 1,
+      });
+      try {
+        const r = await landGreenPrs('alpha', { lander, list: readOpenPrList, viewer: async () => 'voidbrain' });
+        assert.deepEqual(r.started, [1]);
+        await lander.settled('alpha');
+        const after = JSON.parse((await import('node:fs')).readFileSync(state, 'utf8')) as Record<
+          string,
+          { state: string }
+        >;
+        assert.deepEqual(
+          [after['1']!.state, after['2']!.state, after['3']!.state],
+          ['MERGED', 'OPEN', 'OPEN'],
+          'the fork PR and the sent-back PR never join the landing',
+        );
+      } finally {
+        lander.stop();
+        process.env.PATH = saved.PATH;
+        if (saved.XDG_CACHE_HOME === undefined) delete process.env.XDG_CACHE_HOME;
+        else process.env.XDG_CACHE_HOME = saved.XDG_CACHE_HOME;
+        rmSync(home, { recursive: true, force: true });
+      }
+    },
+  );
 });
