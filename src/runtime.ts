@@ -1949,6 +1949,7 @@ export class Runtime implements StoreApi {
       stopJob: (queue) => this.nervous.call('queue.stopJob', { queue }),
       // B-441-T12: over the open-PR limit, the repository's lander lands its green PRs; one line in the queue log.
       landGreen: (repo) => this.nervous.call('queue.landGreen', { repo }) as Promise<LandGreenResult>,
+      // No queue log exists: the line goes to the service log (stdout), beside the inbox.
       log: (line) => console.log(line),
       openPrs: this.testOpenPrs ?? ((repo) => countOpenPrs(repo, (a) => ghList(a, 5_000))),
       ...(config()?.queueOpenPrLimit !== undefined ? { prLimit: config()!.queueOpenPrLimit! } : {}),

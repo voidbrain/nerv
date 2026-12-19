@@ -73,7 +73,7 @@ import type { PrinterConnect } from './printer-lan.ts';
 import { ApiCreditSpend, createClaudeSdkRunner, readApiCreditKey, SDK_MODELS } from './claude-sdk-runner.ts';
 import { ApiCreditProxy } from './api-credit-proxy.ts';
 import { Lander } from './lander.ts';
-import { landGreenPrs, readOpenPrList, type LandGreenResult } from './queue-land.ts';
+import { landGreenPrs, outsideLander, readOpenPrList, type LandGreenResult } from './queue-land.ts';
 import { CODING_JOB_TIMEOUT_MS, CodingJobs, type CodingJobEnd, type CodingPrProposal } from './coding-job-runner.ts';
 import { codingContextWindow } from './coding-route-window.ts';
 import { laneCardArgs, laneNotice, Lanes, stepSnapshot } from './lanes.ts';
@@ -1735,17 +1735,17 @@ export class Store {
       params,
     );
   }
+  /** B-441-T12: the lander of a repository whose queue waits on the open-PR limit, for its green PRs (the lander lives here). */
+  async queueLandGreen(repo: string): Promise<LandGreenResult> {
+    const lander = this.lander;
+    if (!lander) throw new Error("NERV's lander is not available on this base.");
+    return landGreenPrs(repo, { lander, list: readOpenPrList, outside: outsideLander });
+  }
   /**
    * F-164-T93: the nervous RPC queue.stopJob: the queue's Stop stops its running job (its work kept on its branch),
    * then marks the job row, so Resume starts its step again once it ends cancelled; null when no job of the queue
    * runs here (none, or one that just ended): nothing to stop.
    */
-  /** B-441-T12: the lander of a repository whose queue waits on the open-PR limit, for its green PRs (the lander lives here). */
-  async queueLandGreen(repo: string): Promise<LandGreenResult> {
-    const lander = this.lander;
-    if (!lander) throw new Error("NERV's lander is not available on this base.");
-    return landGreenPrs(repo, { lander, list: readOpenPrList });
-  }
   queueStopJob(queue: number): { jobId: string } | null {
     const job = this.queues().grants.running(queue);
     if (!job || !this.codingJobs) return null;

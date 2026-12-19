@@ -254,7 +254,8 @@ describe('B-441-T12 the queue supervisor over the open-PR limit', () => {
 });
 
 // B-441-T12 review: the join from the Runtime's supervisor dep through the nervous RPC queue.landGreen to the Store's
-// lander, with a fake gh on PATH and the lock folder in a temporary cache. Invented PRs only.
+// lander, with a fake gh on PATH and HOME (so the lock folder ~/.cache/merge-when-green) in a temporary folder: the
+// nervous process gets only PATH, LANG and HOME (src/process-client.ts). Invented PRs only.
 describe('B-441-T12 the join: Runtime → queue.landGreen → Store', { skip: process.platform === 'win32' }, () => {
   it(
     'lands only the approved green PR, and says an outside lander instead of starting one',
@@ -277,10 +278,10 @@ else { process.stderr.write('fake gh: unknown ' + a.join(' ')); process.exit(1);
 `,
       );
       chmodSync(join(bin, 'gh'), 0o755);
-      const saved = { PATH: process.env.PATH, XDG_CACHE_HOME: process.env.XDG_CACHE_HOME };
+      const saved = { PATH: process.env.PATH, HOME: process.env.HOME };
       process.env.PATH = bin + delimiter + process.env.PATH;
-      process.env.XDG_CACHE_HOME = join(home, 'cache');
-      mkdirSync(join(home, 'cache', 'merge-when-green'), { recursive: true });
+      process.env.HOME = home;
+      mkdirSync(join(home, '.cache', 'merge-when-green'), { recursive: true });
       writeFileSync(
         join(home, 'config.json'),
         JSON.stringify({ timeZone: 'UTC', codingRepos: [{ id: 'alpha', localPath: checkout, defaultBranch: 'main' }] }),
@@ -291,7 +292,7 @@ else { process.stderr.write('fake gh: unknown ' + a.join(' ')); process.exit(1);
         await runtime.ready();
         const land = (runtime as unknown as { queueSupervisor(): { deps: QueueSupervisorDeps } }).queueSupervisor().deps
           .landGreen!;
-        const lock = join(home, 'cache', 'merge-when-green', 'voidbrain@alpha.lock');
+        const lock = join(home, '.cache', 'merge-when-green', 'voidbrain@alpha.lock');
         writeFileSync(lock, JSON.stringify({ pid: child.pid, prs: [5] }));
         const held = await land('alpha');
         assert.deepEqual(held.started, []);
@@ -304,8 +305,7 @@ else { process.stderr.write('fake gh: unknown ' + a.join(' ')); process.exit(1);
         child.kill();
         await runtime.close();
         process.env.PATH = saved.PATH;
-        if (saved.XDG_CACHE_HOME === undefined) delete process.env.XDG_CACHE_HOME;
-        else process.env.XDG_CACHE_HOME = saved.XDG_CACHE_HOME;
+        process.env.HOME = saved.HOME;
         rmSync(home, { recursive: true, force: true });
       }
     },
