@@ -37,7 +37,7 @@
     },
     {
       "pr": 2009,
-      "note": "queue coding job"
+      "note": "queue job; review fix 12-19: one freeze per queue, 10 s bound (server socket drops at 15 s), CLI names a running freeze and an empty reply; route and CLI tests"
     }
   ],
   "areas": [
