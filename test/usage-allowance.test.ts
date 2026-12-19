@@ -136,6 +136,20 @@ describe('F-170-T06 allowance snapshots', () => {
     );
   });
 
+  // B-439-T04: Antigravity and the local Qwen runner have no allowance snapshot: each says so in words instead of
+  // vanishing from the bar; a real snapshot (when a source appears) replaces its line.
+  it('lists Antigravity and local Qwen as having no limit known, until a snapshot exists', () => {
+    const view = usageView([{ provider: 'claude', observedAt: '2026-12-06T11:00:00.000Z', buckets: [session] }], NOW);
+    assert.equal(view.state, 'ready');
+    if (view.state !== 'ready') return;
+    assert.deepEqual(view.noLimit, [
+      { provider: 'antigravity', reason: 'unknown' },
+      { provider: 'qwen', reason: 'local' },
+    ]);
+    const withQwen = usageView([{ provider: 'qwen', observedAt: '2026-12-06T11:00:00.000Z', buckets: [session] }], NOW);
+    assert.deepEqual(withQwen.state === 'ready' && withQwen.noLimit.map((n) => n.provider), ['antigravity']);
+  });
+
   // B-439-T03: one Codex reading lists the same limits under default:* and codex:*; they show once.
   it('shows the default:* and codex:* buckets of one Codex reading as one S and one W ring', () => {
     const at = (bucket: string, w: typeof session) => ({ ...w, bucket });
