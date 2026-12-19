@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { afterEach, describe, it } from 'node:test';
 import { CodingJobs, type CodingPrProposal } from '../src/coding-job-runner.ts';
-import type { CodingJobAgentOutput } from '../src/coding-job.ts';
+import { standingPushRefusal, type CodingJobAgentOutput } from '../src/coding-job.ts';
 import { Store } from '../src/store.ts';
 import type { CodingJobNotice } from '../src/coding-job-notice.ts';
 
@@ -94,6 +94,34 @@ describe('F-224 a finished job proposes its own Open PR card', () => {
     // F-191-T19: the card names the commit its diff describes, read from the repository's own checkout.
     assert.equal(all[0]!.args.head, git(repo, 'rev-parse', `coding/${jobId}`).trim());
     assert.equal(git(repo, 'branch', '-r').trim(), '', 'no push happened');
+  });
+
+  it('B-447-T07 a proposal with no standing grant makes no network call to the remote', async () => {
+    const { run, repo, cards } = setup([
+      (w) => {
+        commit()(w);
+        return ok;
+      },
+    ]);
+    // A remote whose upload-pack leaves a marker: any ls-remote or fetch would write it.
+    const marker = join(dirs[0]!, 'remote-touched');
+    const origin = join(dirs[0]!, 'origin.git');
+    execFileSync('git', ['init', '-q', '--bare', '-b', 'main', origin]);
+    git(repo, 'remote', 'add', 'origin', origin);
+    git(repo, 'config', 'remote.origin.uploadpack', `touch ${marker} && git-upload-pack`);
+    await run('F-001-T01');
+    assert.equal(cards().length, 1, 'the owner card is proposed');
+    assert.equal(existsSync(marker), false, 'the remote was never asked');
+  });
+
+  it('B-447-T07 the push check fails closed when git does not answer in time', () => {
+    const { repo } = setup([]);
+    const worktree = join(dirs[0]!, 'sample.worktrees', 'job-x');
+    mkdirSync(dirname(worktree), { recursive: true });
+    git(repo, 'worktree', 'add', '-q', '--detach', worktree);
+    const head = git(worktree, 'rev-parse', 'HEAD').trim();
+    const request = { worktreePath: worktree, baseBranch: 'main', head, remote: 'origin' };
+    assert.match(standingPushRefusal(request, 1) ?? '', /could not be checked/);
   });
 
   it('a job with no commits proposes nothing', async () => {

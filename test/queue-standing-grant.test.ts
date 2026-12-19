@@ -80,6 +80,8 @@ function setup(
     agentMove?: [string, string];
     /** B-447-T01: the fake agent adds a second commit and points the shared refs/remotes/origin/main at its first. */
     agentForgeBase?: boolean;
+    /** B-447-T07: the base branch is gone from the remote when the job's push is checked. */
+    baseGoneFromRemote?: boolean;
   } = {},
 ) {
   const root = mkdtempSync(join(tmpdir(), 'nerv-queue-grant-'));
@@ -125,6 +127,7 @@ function setup(
         git(worktree, 'commit', '-qm', 'harmless');
         git(worktree, 'update-ref', 'refs/remotes/origin/main', 'HEAD~1');
       }
+      if (options.baseGoneFromRemote) git(origin, 'update-ref', '-d', 'refs/heads/main');
       return ok;
     },
     notify: (line, actor, notice) => store.addCodingJobNotice(line, actor, notice),
@@ -891,6 +894,22 @@ describe(
     });
     it('a job that moves its local copy of main past its workflow edit: the edit still asks', async () => {
       await asks(setup({ agentFile: '.github/workflows/ci.yml', agentForgeBase: true }), '.github/workflows/ci.yml');
+    });
+    it('B-447-T07 a base branch missing on the remote: the push waits for the owner and the card names why', async () => {
+      const h = setup({ baseGoneFromRemote: true });
+      h.queues.freeze(1, [A1]);
+      await h.supervisor.tick();
+      approveAllow(h);
+      await h.supervisor.tick();
+      await h.settled();
+      const push = h.of('coding.push_pr')[0]!;
+      assert.equal(push.decision, null, 'the push waits for the owner');
+      assert.equal(h.opened.length, 0, 'no PR opened');
+      const card = h.store.db.prepare('SELECT card FROM approvals WHERE id = ?').get(push.approvalId) as {
+        card: string;
+      };
+      assert.match(card.card, /standing approval/i, 'the card names why it asks');
+      assert.match(card.card, /could not be checked/, 'and that the files could not be checked');
     });
     it('a file the harness does not list still pushes under the standing approval', async () => {
       const h = setup({ baseFiles: { '.harness.json': harness } });
