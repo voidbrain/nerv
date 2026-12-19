@@ -15,7 +15,7 @@ function world(
   language: 'en' | 'it' = 'en',
   quiet?: (now: Date) => boolean,
   /** What a sweep does to the free space (B-441-T14); default: frees nothing. */
-  onSweep?: (setFree: (gb: number) => void) => void,
+  onSweep?: (setFree: (gb: number) => void, breakFree: () => void) => void,
   /** A sweep waits for this before it frees anything (B-441-T14 review of #2024); default: no wait. */
   gate?: Promise<void>,
 ) {
@@ -23,6 +23,7 @@ function world(
   const q = new QueueStore(db);
   let clock = new Date('2030-01-08T10:00:00Z');
   let freeGB = 50;
+  let freeBroken = false;
   const notes: string[] = [];
   const acts: unknown[] = [];
   const swept: string[] = [];
@@ -43,11 +44,17 @@ function world(
     startStep: async () => ({ state: 'failed', reason: 'not in this test' }),
     notify: (message) => notes.push(message),
     timeZone: () => 'UTC',
-    freeGB: () => freeGB,
+    freeGB: () => {
+      if (freeBroken) throw new Error('statfs failed (invented)');
+      return freeGB;
+    },
     sweep: async (repo) => {
       swept.push(repo);
       await gate;
-      onSweep?.((gb) => (freeGB = gb));
+      onSweep?.(
+        (gb) => (freeGB = gb),
+        () => (freeBroken = true),
+      );
     },
     now: () => clock,
     ...(quiet ? { quiet } : {}),
@@ -186,6 +193,31 @@ describe('B-440-T01 the sweep after a batch and the free-disk guard', () => {
       assert.equal(w.notes.length, 1, 'only the first notice');
     } finally {
       console.log = log;
+    }
+  });
+
+  it('B-441-T14 review of #2024: a free-space read that fails after the sweep is logged, not left unhandled', async () => {
+    const unhandled: unknown[] = [];
+    const onUnhandled = (e: unknown) => void unhandled.push(e);
+    process.on('unhandledRejection', onUnhandled);
+    const errors: string[] = [];
+    const error = console.error;
+    console.error = (...a: unknown[]) => void errors.push(a.join(' '));
+    try {
+      const w = world('en', undefined, (_set, breakFree) => breakFree());
+      w.q.freeze(1, [T1], new Date('2030-01-08T09:00:00Z'));
+      w.setFree(12);
+      await w.supervisor.tick();
+      await new Promise((r) => setImmediate(r));
+      await new Promise((r) => setImmediate(r));
+      assert.deepEqual(unhandled, [], 'no unhandled rejection');
+      assert.ok(
+        errors.some((l) => /worktree sweep/i.test(l) && /statfs failed/.test(l)),
+        errors.join('\n'),
+      );
+    } finally {
+      console.error = error;
+      process.off('unhandledRejection', onUnhandled);
     }
   });
 
