@@ -1,0 +1,47 @@
+{
+  "version": 1,
+  "id": "B-469-T01",
+  "parent": "B-469",
+  "title": "Main red after the paste sections: a browser test outside the suite and two hand-built disclosures",
+  "goal": "Main red after the paste sections: a browser test outside the suite and two hand-built disclosures",
+  "status": "implemented",
+  "acceptance": [
+    "Failing tests (already committed, red on main): test/browser-suite-coverage.test.ts and test/bricks-first.test.ts. After the fix both pass, and agenda-card, paste-blocks-phone, workshop-calendar-paste, plan-column-panel and workshop-river browser tests stay green after npm run build.",
+    "Relates to F-207-T01 (PR #2079), which added the browser test and the two details elements"
+  ],
+  "dependsOn": [],
+  "resources": [
+    "evals/suite.json",
+    "web/src/agenda-card.ts",
+    "web/src/group-panel.ts",
+    "test/browser-suite-coverage.test.ts",
+    "test/bricks-first.test.ts"
+  ],
+  "capabilities": [
+    "bounded-edit"
+  ],
+  "privacy": "Neutral content only; no secrets, tokens or personal data in Git. Fixtures are invented.",
+  "validation": [
+    "The checks in AGENTS.md, \"Checks before you finish\"; CI"
+  ],
+  "escalation": [
+    "Material scope growth or effort increase goes to the owner before adoption"
+  ],
+  "effort": {
+    "size": "small",
+    "estimate": "1 h agent",
+    "basis": "Estimated 2026-12-19 at agent speed. Not a measurement.",
+    "reviewed": "2026-12-19",
+    "agentHours": 1
+  },
+  "category": "code",
+  "prs": [
+    {
+      "pr": 2100,
+      "note": "suite entry; two bx-disclosure swaps"
+    }
+  ],
+  "areas": [
+    "ci-and-tests"
+  ]
+}
