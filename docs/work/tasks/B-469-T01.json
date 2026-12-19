@@ -36,7 +36,10 @@
   },
   "category": "code",
   "prs": [
-    2100
+    {
+      "pr": 2100,
+      "note": "suite entry; two bx-disclosure swaps"
+    }
   ],
   "areas": [
     "ci-and-tests"
