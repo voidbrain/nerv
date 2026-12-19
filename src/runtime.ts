@@ -183,6 +183,7 @@ import {
   type QueueNext,
   type ServedQueueBatch,
 } from './queue-store.ts';
+import { readSweepEvidence } from './queue-sweep.ts';
 import { QueueSupervisor, type StartStepReply } from './queue-supervisor.ts';
 import { runnerLastStarts } from './queue-grants.ts';
 import { readAllowances, workUsageStore } from './usage-allowance.ts';
@@ -1977,6 +1978,8 @@ export class Runtime implements StoreApi {
             },
           }
         : {}),
+      // F-185-T37: a settled batch's report and sweep are written by NERV from its PRs when no agent wrote them.
+      closingEvidence: (batch) => readSweepEvidence(batch),
     });
     return this.queueSupervisorValue;
   }

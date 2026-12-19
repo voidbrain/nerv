@@ -8,6 +8,8 @@
  */
 import type { DatabaseSync } from 'node:sqlite';
 import { batchBrief } from './batch-brief.ts';
+import { autoClose } from './queue-autoclose.ts';
+import type { StepEvidence } from './queue-sweep.ts';
 import { EvaJobs } from './eva-jobs.ts';
 import type { WorkGraphNode } from './live-index.ts';
 import type { GrantState, QueueGrant, QueueJob, StandingGrant } from './queue-grants.ts';
@@ -101,6 +103,11 @@ export interface QueueSupervisorDeps {
   freeGB?(): number;
   /** B-440-T01: sweeps one coding repository's idle worktrees (absent: no sweep runs). */
   sweep?(repo: string): Promise<void>;
+  /**
+   * F-185-T37: what can be read of a settled batch's steps (their PRs and CI); with it NERV writes the batch's report
+   * and sweep itself when no agent did (absent: the closing waits for an agent).
+   */
+  closingEvidence?(batch: QueueBatch): ReadonlyMap<string, StepEvidence>;
   now?(): Date;
 }
 
@@ -451,6 +458,16 @@ export class QueueSupervisor {
       if (!running && !b.steps.some((s) => s.state === 'open') && this.sweptBatch.get(queue) !== b.batch) {
         this.sweptBatch.set(queue, b.batch);
         this.sweepAll();
+      }
+      // F-185-T37: a settled batch closes by itself (report, sweep) unless an agent wrote its closing first.
+      if (!running && this.deps.closingEvidence && !b.steps.some((s) => s.state === 'open')) {
+        const c = this.store.closing(queue, b.batch);
+        if (!c || c.sweep === 'open' || !c.report)
+          try {
+            autoClose(this.store, queue, this.deps.closingEvidence(b), now);
+          } catch (e) {
+            console.error(`${queueName(queue)} closing failed; the next pass retries: ${(e as Error).message}`);
+          }
       }
       // F-185-T34: a queue grant past its end, or for another runner or model than the queue's now, ends first.
       if (this.deps.coverBatch && !st.control && queue <= count) this.holdStanding(queue, settings, now);
