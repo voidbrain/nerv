@@ -280,6 +280,51 @@ describe(
       );
     });
 
+    // B-447-T03: Store.queueCoverBatch refuses what the grant may not cover; nothing is written, so the batch asks
+    // with the owner's card.
+    it('coverBatch refuses a batch of a paused queue and writes no card', async () => {
+      const h = setup();
+      h.queues.freeze(1, [A1]);
+      await h.supervisor.tick();
+      approveAllow(h);
+      const grant = h.grantId()!;
+      await h.supervisor.tick();
+      await h.settled();
+      const card = h.of('queue.start_batch')[0]!.args as unknown as StartBatchCard;
+      const before = h.rows().length;
+      // Paused with the grant row still live: the guard under test is the store's own.
+      h.queues.setControl(1, 'paused');
+      assert.throws(
+        () => h.store.queueCoverBatch({ grant, request: 'cover', card: { ...card, batch: card.batch + 1 } }),
+        /Q-01 is paused or stopped\./,
+      );
+      assert.equal(h.rows().length, before, 'no card was made or approved');
+      assert.equal(h.queues.grants.get(1, card.batch + 1), null, 'no batch grant was claimed');
+    });
+
+    it('coverBatch refuses a batch that is not waiting for its start and writes no second card', async () => {
+      const h = setup();
+      h.queues.freeze(1, [A1]);
+      await h.supervisor.tick();
+      approveAllow(h);
+      const grant = h.grantId()!;
+      await h.supervisor.tick();
+      await h.settled();
+      const card = h.of('queue.start_batch')[0]!.args as unknown as StartBatchCard;
+      assert.equal(h.queues.grants.get(1, card.batch)!.state, 'approved', 'the batch already started');
+      const before = h.rows().length;
+      assert.throws(
+        () => h.store.queueCoverBatch({ grant, request: 'cover', card }),
+        /batch 1 of Q-01 is not waiting for its start\./,
+      );
+      // A batch that was never proposed is refused the same way.
+      assert.throws(
+        () => h.store.queueCoverBatch({ grant, request: 'cover', card: { ...card, batch: card.batch + 1 } }),
+        /is not waiting for its start\./,
+      );
+      assert.equal(h.rows().length, before, 'no second card was made');
+    });
+
     it('a declined queue card starts nothing and covers no push; a save asks again', async () => {
       const h = setup();
       h.queues.freeze(1, [A1]);
