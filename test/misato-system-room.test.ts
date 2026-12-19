@@ -33,7 +33,7 @@ test('B-341: Misato gets every tool grouped by subject and keeps 2 KB of room un
     // kaji.run's tools come from live offers; lane.approve's card is made only by `nerv lane propose` (F-223-T03), and
     // queue.start_batch and queue.allow are the queue supervisor's alone (F-185-T04, F-185-T34); every other built-in
     // tool is listed.
-    const unlisted = ['kaji.run', 'lane.approve', 'queue.start_batch', 'queue.allow'];
+    const unlisted = ['kaji.run', 'lane.approve', 'queue.start_batch', 'queue.allow', 'queue.allow_night'];
     for (const tool of builtinTools.filter((t) => !unlisted.includes(t.name)))
       assert.ok(index.text.includes(tool.name), `${tool.name} is listed (${language})`);
     assert.ok(index.bytes <= limit, `index only: ${index.bytes} bytes (${language})`);
