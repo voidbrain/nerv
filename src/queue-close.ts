@@ -7,7 +7,7 @@
 import { queueName } from './queue-runs.ts';
 import type { QueueJob } from './queue-grants.ts';
 import type { QueueBatch } from './queue-store.ts';
-import type { StepEvidence, SweepItem } from './queue-sweep.ts';
+import { openOwnerQuestion, type StepEvidence, type SweepItem } from './queue-sweep.ts';
 
 /** A skip note that names something only the owner can do or decide. */
 const OWNER_NOTE =
@@ -23,10 +23,22 @@ export interface BatchClosing {
 
 const prOf = (s: { pr: number | null }) => (s.pr ? ` · #${s.pr}` : '');
 
+/** The first line of a report NERV wrote itself; an agent's report never carries it. */
+const BY_NERV = "closed by NERV from the queue's own data.";
+const NEXT_HEADING = '## Next batch';
+
+/** Whether NERV wrote this report (its Next batch then takes the freeze's outcome). */
+export const reportByNerv = (report: string): boolean => report.includes(BY_NERV);
+
+/** NERV's report with its Next batch section set to what the freeze did. */
+export const withNextBatch = (report: string, next: string): string =>
+  `${report.slice(0, report.lastIndexOf(NEXT_HEADING))}${NEXT_HEADING}\n${next}`;
+
 /**
  * The batch's closing from its own data. Landed: done steps whose PR merged; a done step whose PR is open is "in review".
- * Failed: a step whose last job failed, with the cause. Waiting on the owner: skips whose note names an owner action,
- * and the steps the sweep keeps implemented for a check a merge cannot prove. Next batch: the freeze plan.
+ * Failed: a step whose last job failed, with the cause, and a done step whose PR closed without merging. Waiting on the
+ * owner: skips whose note names an owner action, open owner questions on the batch's steps, and the steps the sweep
+ * keeps implemented for a check a merge cannot prove. Next batch: filled with the freeze's outcome once it ran.
  */
 export function closeBatch(
   b: QueueBatch,
@@ -37,14 +49,19 @@ export function closeBatch(
   const landed: string[] = [];
   const failed: string[] = [];
   const waiting: string[] = [];
-  const merged = (step: string) => {
+  const prState = (step: string) => {
     const pr = evidence.get(step)?.pr;
-    return pr !== null && pr !== undefined && typeof pr !== 'string' && pr.state === 'MERGED';
+    return pr !== null && pr !== undefined && typeof pr !== 'string' ? pr.state : null;
   };
   for (const s of b.steps) {
-    if (s.state === 'done')
+    const task = evidence.get(s.step)?.task;
+    const question = task && typeof task !== 'string' ? openOwnerQuestion(task) : null;
+    if (question) waiting.push(`- ${s.step}${prOf(s)} · open owner question: ${question}`);
+    if (s.state === 'done' && s.pr !== null && prState(s.step) === 'CLOSED')
+      failed.push(`- ${s.step}${prOf(s)} · closed without merging`);
+    else if (s.state === 'done')
       landed.push(
-        `- ${s.step}${prOf(s)} · ${s.pr === null ? 'done, no PR named' : merged(s.step) ? 'merged' : 'in review'}`,
+        `- ${s.step}${prOf(s)} · ${s.pr === null ? 'done, no PR named' : prState(s.step) === 'MERGED' ? 'merged' : 'in review'}`,
       );
     if (s.state === 'skipped') {
       const last = jobs.filter((j) => j.step === s.step).at(-1);
@@ -65,7 +82,7 @@ export function closeBatch(
       waiting.push(`- ${i.step}${prOf(i)} · stays implemented: ${i.reason}`);
   const list = (lines: string[]) => (lines.length ? lines.join('\n') : '- none');
   const report = [
-    `${queueName(b.queue)}, batch ${b.batch}: closed by NERV from the queue's own data.`,
+    `${queueName(b.queue)}, batch ${b.batch}: ${BY_NERV}`,
     '',
     '## Landed',
     list(landed),
@@ -76,8 +93,8 @@ export function closeBatch(
     '## Waiting on the owner',
     list(waiting),
     '',
-    '## Next batch',
-    'The next batch freezes by itself now: a step needing judgement is listed above and does not hold it.',
+    NEXT_HEADING,
+    'Not frozen yet: NERV freezes it next (a step needing judgement is listed above and does not hold it).',
   ].join('\n');
   const note = close.length
     ? `sweep proposal: close ${close.map((i) => i.step).join(', ')}; the records-only PR is not opened by NERV yet`

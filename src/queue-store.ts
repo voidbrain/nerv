@@ -437,6 +437,16 @@ export class QueueStore {
   }
 
   /**
+   * F-185-T37: NERV's own report of a batch, rewritten with the freeze's outcome under Next batch once the freeze ran
+   * (the batch is then no longer the latest). The supervisor passes only a report NERV wrote; cut to the report's size.
+   */
+  reportNext(queue: number, batch: number, text: string): void {
+    this.db
+      .prepare('UPDATE queue_closings SET report = ? WHERE queue = ? AND batch = ?')
+      .run(text.slice(0, REPORT_MAX), queue, batch);
+  }
+
+  /**
    * The batch report, plain text with the four headings; replaced while its batch is the latest. F-185-T17: with the
    * agent hours the batch took and whether the agent's context ran out, which the next batches' budget measures.
    */

@@ -43,7 +43,7 @@ import {
   type StartStepParams,
   type StartStepReply,
 } from './queue-start.ts';
-import { closeBatch } from './queue-close.ts';
+import { closeBatch, reportByNerv, withNextBatch } from './queue-close.ts';
 import { QueueStore, type QueueBatch, type QueueControl, type QueueNext, type StuckReason } from './queue-store.ts';
 import { sweepProposal, type StepEvidence } from './queue-sweep.ts';
 import { nextInQueue, type OpenPrCount, type PrWait, type QueueWait, type RunningJob } from './queues.ts';
@@ -114,6 +114,9 @@ export interface QueueSupervisorDeps {
 export const DISK_MIN_FREE_GB = 20;
 /** B-440-T01: the nightly sweep runs from this hour, in the owner's time zone. */
 const NIGHT_SWEEP_HOUR = 3;
+/** F-185-T37: the first wait before a closed batch's freeze that found nothing or failed is asked again; it doubles. */
+const FREEZE_RETRY_MS = 5 * 60_000;
+const FREEZE_RETRY_MAX_MS = 60 * 60_000;
 
 /** What a queue is doing, for the views (F-185-T21). */
 export interface QueueStatus {
@@ -311,6 +314,8 @@ export class QueueSupervisor {
   private timer?: NodeJS.Timeout;
   /** B-440-T01: the last batch of each queue whose end has swept the repositories. */
   private readonly sweptBatch = new Map<number, number>();
+  /** F-185-T37: a closed batch whose next freeze found nothing or failed: not asked again before `until`. */
+  private readonly freezeWait = new Map<number, { batch: number; until: number; ms: number }>();
   /** B-440-T01: the local day of the last nightly sweep ('' before the first); undefined until the first pass. */
   private nightlyDay?: string;
   /** B-440-T01: whether the disk was low in the last pass (one notice per spell). */
@@ -509,28 +514,58 @@ export class QueueSupervisor {
   /**
    * F-185-T37: every step of the latest batch is done or skipped and no job runs. An agent outside NERV that has not
    * ended holds the closing; a closing an agent wrote first stays (only an open sweep and a missing report are
-   * written). Once closed, the next batch freezes (a Pause, Stop, night queue or queue above the count does not); a
-   * freeze that fails or finds nothing to start is tried again on the next pass.
+   * written). Once closed, the next batch freezes (a Pause, Stop, night queue or queue above the count does not), and
+   * NERV's own report names what the freeze did under Next batch. A freeze that finds nothing or fails is asked again
+   * after a wait that doubles (FREEZE_RETRY_MS up to FREEZE_RETRY_MAX_MS), not every pass: each ask reads the live index.
    */
   private async closeFinished(queue: number, b: QueueBatch, count: number): Promise<void> {
     const outside = this.store.agent(queue, b.batch);
     if (outside && !outside.ended) return;
+    const now = this.deps.now?.() ?? new Date();
+    const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
     try {
       const closing = this.store.closing(queue, b.batch);
       if (!closing || closing.sweep === 'open' || !closing.report) {
         const evidence = this.deps.sweepEvidence?.(b) ?? new Map();
         const items = sweepProposal(b, evidence);
         const done = closeBatch(b, items, evidence, this.store.grants.jobs(queue, b.batch));
-        if (!closing?.report) this.store.report(queue, done.report, this.deps.now?.() ?? new Date());
-        if (!closing || closing.sweep === 'open')
-          this.store.sweep(queue, 'skipped', done.note.slice(0, 500), this.deps.now?.() ?? new Date());
+        if (!closing?.report) this.store.report(queue, done.report, now);
+        if (!closing || closing.sweep === 'open') this.store.sweep(queue, 'skipped', done.note.slice(0, 500), now);
       }
-      if (!this.deps.next || this.store.control(queue) || queue > count || this.store.night(queue)) return;
-      // Nothing could start yet (the store keeps why): the next pass asks again.
-      if ((await this.deps.next(queue)).frozen) this.again = true;
-    } catch {
-      console.error(`${queueName(queue)} could not close batch ${b.batch} by itself; the next pass tries again.`);
+    } catch (e) {
+      console.error(
+        `${queueName(queue)} could not close batch ${b.batch} by itself: ${message(e)}; the next pass tries again.`,
+      );
+      return;
     }
+    if (!this.deps.next || this.store.control(queue) || queue > count || this.store.night(queue)) return;
+    const wait = this.freezeWait.get(queue);
+    if (wait?.batch === b.batch && now.getTime() < wait.until) return;
+    const backOff = () => {
+      const ms = wait?.batch === b.batch ? Math.min(wait.ms * 2, FREEZE_RETRY_MAX_MS) : FREEZE_RETRY_MS;
+      this.freezeWait.set(queue, { batch: b.batch, until: now.getTime() + ms, ms });
+      return ms;
+    };
+    let next: string;
+    try {
+      const r = await this.deps.next(queue);
+      if (r.frozen && r.batch) {
+        this.freezeWait.delete(queue);
+        this.again = true;
+        next = `${r.note} Steps: ${r.batch.steps.map((s) => s.step).join(', ')}.`;
+      } else {
+        backOff();
+        next = r.note;
+      }
+    } catch (e) {
+      const ms = backOff();
+      console.error(
+        `${queueName(queue)} closed batch ${b.batch} but could not start the next batch: ${message(e)}; tried again in ${ms / 60_000} min.`,
+      );
+      next = `could not start the next batch: ${message(e)}`;
+    }
+    const report = this.store.closing(queue, b.batch)?.report;
+    if (report && reportByNerv(report)) this.store.reportNext(queue, b.batch, withNextBatch(report, next));
   }
 
   /**

@@ -62,6 +62,13 @@ export interface SweepItem {
   runs: number[];
 }
 
+/** F-185-T37: the owner question a step's acceptance asks with no answer recorded on it ("Owner <date> …"), if any. */
+export function openOwnerQuestion(task: SweepTask): string | null {
+  if (task.acceptance.some((a) => ANSWER.test(a))) return null;
+  const line = task.acceptance.find((a) => OWNER_QUESTION.test(a));
+  return line ? line.replace(/^.*?owner question:?\s*/i, '') : null;
+}
+
 /** The words a line uses that name a check a merge cannot prove, if any. */
 export function checkWordsIn(line: string): string | null {
   const lower = line.toLowerCase();
