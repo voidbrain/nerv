@@ -1189,3 +1189,7 @@ Verification sweep 2026-12-19 (branch records/verify-sweep-1219-1, records-only 
 ## 2026-12-19 — merge train #2006
 
 Merge train #2006: #2000, #1998, merged together from main and tested by one CI run; each PR keeps its own merge commit and its own record names.
+
+## 2026-12-19 — merge train #2007
+
+Merge train #2007: #1994, #1986, #1991, #1993, merged together from main and tested by one CI run; each PR keeps its own merge commit and its own record names.
