@@ -227,7 +227,12 @@ test(
         await wait(12);
       }
       assert.equal(hellos - negotiated, 0, 'session must not reconnect while registry IPC is slow');
-      assert.equal(((await f.main.run('NERV-02', item(200), 2000)) as { outcome: string }).outcome, 'grant');
+      // B-444-T05: the answer waits on five serial calls to the worker's nervous process (worker.claim, sorties.open,
+      // actions.preview, actions.act, worker.finish: each needs the one before and the result must be durable before it is
+      // sent, so none can move). Loaded Windows runners took 0.6-2.6 s per call, so 2 s failed with "Worker result unknown
+      // after timeout" (#1941) while the session stayed healthy. This line checks that the session is still usable, not
+      // the store's speed: the budget covers five calls at the 1.2 s this test already treats as slow.
+      assert.equal(((await f.main.run('NERV-02', item(200), 6000)) as { outcome: string }).outcome, 'grant');
     } finally {
       WebSocket.prototype.send = send;
       await f.close();
