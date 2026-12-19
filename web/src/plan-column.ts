@@ -328,6 +328,12 @@ export class PlanColumn {
   private items(g: SlotGroup): string[] {
     return g.steps.map((s) => `${refName(this.repos(), s.id)} · ${s.title}`);
   }
+  /** B-326-T01: a slot's start and end (HH:MM) for its chip: in the narrow column the chip shows its icon, the time stays in its name. */
+  private timeOf(g: SlotGroup): { start: string; end: string } {
+    const lang = this.language();
+    const time = (ms: number) => formatDate(new Date(ms).toISOString(), lang).time;
+    return { start: time(g.start), end: time(g.start + slotFill(g).of * 3_600_000) };
+  }
   protected readonly calSessions = computed<CalendarSession[]>(() =>
     this.groups().flatMap((g) =>
       g.kind === 'session'
@@ -338,6 +344,7 @@ export class PlanColumn {
               label: `${this.t().gpSession} · ${this.t().gpMinutes.replace('{n}', String(g.minutes))}`,
               items: this.items(g),
               state: this.stateOf(g),
+              time: this.timeOf(g),
             },
           ]
         : [],
@@ -354,6 +361,7 @@ export class PlanColumn {
               hours: g.hours,
               model: g.model,
               state: 'planned' as const,
+              time: this.timeOf(g),
             },
           ]
         : [],

@@ -634,6 +634,15 @@ for (const language of /** @type {const} */ (['en', 'it'])) {
           assert.ok(await evaluate(`${plan}.querySelectorAll('[data-cal-session]').length > 0`), 'Me stays on');
           await evaluate(`${plan}.querySelector('[data-testid="rv-plan-show-nights"] [role="switch"]').click()`);
           await until(`${plan}.querySelectorAll('[data-cal-night]').length > 0`, 5000);
+          // B-326-T01 (owner "a", 2026-12-16): at 320 px a day-cell chip shows its icon only; its start time stays in
+          // its accessible name and tooltip, so every session and night chip names a time.
+          assert.deepEqual(
+            await evaluate(
+              `[...${plan}.querySelectorAll('[data-cal-session] button, [data-cal-night] button')].filter((b) => !/\\d{1,2}[:.]\\d{2}/.test((b.getAttribute('aria-label') ?? '') + ' ' + (b.getAttribute('title') ?? '') + ' ' + b.textContent)).length`,
+            ),
+            0,
+            'every plan-column chip names its time',
+          );
           // F-181-T26 and B-326 (owner 2026-12-11: "keep calendar always on, scroll only section", "reserve plus zone
           // for the day selected so the queue dont move"; this replaces one cut line per slot with its title): each
           // slot is a bx-step-card row with its whole text, wrapped, nothing cut; the column has a frame like the batch
